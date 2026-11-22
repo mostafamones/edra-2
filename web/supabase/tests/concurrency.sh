@@ -1663,6 +1663,19 @@ wait
 expect_ok cn18a "the removal holding the concern failed"; expect_ok cn18b "the send behind a removal failed"
 psqlx -tA -c "select count(*) from public.notifications where message_id = '$NC_M3'" | grep -qx 0 || fail "a participant removed concurrently was notified"
 grep -qi deadlock "$OUT"/cn1[78]* && fail "a concern notification race deadlocked"
+# QB. Two identical question-bank import saves race (an uncertain retry): the second waits on the first and
+#     reuses its question, document, section, topic and memberships instead of duplicating or failing.
+QB_Q="$(uuid)"; QB_DOC="$(uuid)"
+qb_save="$as_admin select public.save_question_bank_import('$ACADEMY','[{\"id\":\"$QB_Q\",\"unitId\":null,\"section\":{\"name\":\"Race\",\"firstPage\":2,\"continues\":false},\"topics\":[\"Race topic\"],\"payload\":{\"prompt\":\"Race\",\"choices\":[],\"visuals\":[],\"source\":{\"file\":\"race.pdf\",\"page\":2}}}]','{\"id\":\"$QB_DOC\",\"name\":\"Race book\"}');"
+hold qb1 qb2 "$qb_save"
+start qb2 "$qb_save"
+wait
+expect_ok qb1 "the question-bank save holding the question failed"
+expect_ok qb2 "an identical concurrent question-bank retry failed"
+[ "$(psqlx -tA -c "select count(*) from public.question_bank_memberships where question_id = '$QB_Q'")" = 3 ] \
+  || fail "a concurrent retry duplicated or lost question-bank memberships"
+[ "$(psqlx -tA -c "select count(*) from public.question_bank_collections where academy_id = '$ACADEMY'")" = 3 ] \
+  || fail "a concurrent retry duplicated question-bank collections"
 
 # R1. Retirement: installing the quiz fence holds every quiz table; a concurrent quiz start and a
 #     concurrent quiz creation wait for it, then are refused. No attempt or quiz row is written.
