@@ -18,22 +18,20 @@ import { ConcernLocalFiles } from "./local";
 import type { ConcernUpload } from "./uploads";
 import { ConcernBody } from "./body";
 import { ConcernIconButton } from "./icon-button";
-import { ConcernMessageInput, mentionIds, type MentionChoice } from "./mentions";
 import { ConcernReceipts } from "./receipts";
 import { browserScopeGeneration } from "@/lib/browser-scope";
 
 type Commands = ReturnType<typeof useConcernCommands>;
-export function ConcernMessageItem({ message, outgoing, first = true, readSeq, academyId, userId, settled, commands, onReply, participants, receipts, avatarUrls, replyAttachments }: {
+export function ConcernMessageItem({ message, outgoing, first = true, readSeq, academyId, userId, settled, commands, onReply, onEdit, editing = false, participants, receipts, avatarUrls, replyAttachments }: {
   message: ConcernMessage; first?: boolean; readSeq?: number;
   /** Set while this is a local, not yet confirmed send. */
   outgoing?: { failure: ConcernFailure | null; files: ConcernUpload[]; onRetry: () => void; onDiscard: () => void }; academyId: string; userId: string; settled: boolean; commands: Commands; onReply: (message: ConcernMessage) => void;
+  /** Opens the message in the main composer; `editing` marks the one open there. */
+  onEdit: (message: ConcernMessage) => void; editing?: boolean;
   participants: ConcernParticipant[]; receipts: ConcernParticipant[]; avatarUrls: Record<string, string>;
   /** The quoted message's real attachments, when it is loaded, so the quote can say Image or Document. */
   replyAttachments?: ConcernAttachment[];
 }) {
-  const [editing, setEditing] = useState(false);
-  const [body, setBody] = useState(message.body ?? "");
-  const [mentions, setMentions] = useState<MentionChoice[]>([]);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [emoji, setEmoji] = useState("");
@@ -44,7 +42,6 @@ export function ConcernMessageItem({ message, outgoing, first = true, readSeq, a
   const own = message.authorId === userId;
   // Only deletion makes a placeholder: a live media-only message has no text.
   const deleted = message.deletedAt !== null;
-  const hasMedia = message.attachments.length > 0;
   const editable = own && now < Date.parse(message.createdAt) + CONCERN_LIMITS.editWindowSeconds * 1000;
   useEffect(() => {
     if (!own || deleted || settled) return;
@@ -86,6 +83,7 @@ export function ConcernMessageItem({ message, outgoing, first = true, readSeq, a
   }, [working, outgoing, error]);
   const status = !deleted && (working || confirmed) ? <span role="status" aria-label={working ? (outgoing ? "Sending…" : "Saving…") : confirmed ?? undefined} className="ms-1 inline-flex align-[-3px] text-muted-foreground">
     <HugeiconsIcon icon={working ? Loading03Icon : Tick02Icon} strokeWidth={1.5} aria-hidden="true" className={cn("size-3.5", working && "animate-spin")} /></span> : null;
+  const edited = message.editedAt && <span className="ms-1 text-[11px] text-muted-foreground">(edited)</span>;
   // Text only fades while its message waits on its own files to finish uploading.
   const uploading = !!outgoing && !outgoing.failure && outgoing.files.some((file) => file.status === "uploading" || file.status === "verifying");
   // A one-line message centres its seen heads on that line; anything taller keeps them at the bottom.
@@ -97,29 +95,22 @@ export function ConcernMessageItem({ message, outgoing, first = true, readSeq, a
     const observer = new ResizeObserver(() => setOneLine(element.clientHeight <= 24));
     observer.observe(element);
     return () => observer.disconnect();
-  }, [editing, deleted]);
-  const centered = oneLine && !editing && message.reactions.length === 0 && !outgoing?.failure && !error;
+  }, [deleted]);
+  const centered = oneLine && message.reactions.length === 0 && !outgoing?.failure && !error;
   const initials = (message.authorName ?? "Staff").split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
   return <article data-concern-seq={outgoing ? undefined : message.seq} data-concern-read-seq={outgoing ? undefined : readSeq} data-concern-message={message.id} tabIndex={-1}
-    className={cn("group/message relative flex min-w-0 gap-2 rounded-md ps-1 pe-1 hover:bg-muted/40 focus-visible:outline-2 focus-visible:outline-ring target:bg-muted", first && "mt-1.5 py-0.5", message.mentions.includes(userId) && "bg-primary/10 hover:bg-primary/15")}>
+    className={cn("group/message relative flex min-w-0 gap-2 rounded-md ps-1 pe-1 hover:bg-muted/40 focus-visible:outline-2 focus-visible:outline-ring target:bg-muted", first && "mt-1.5 py-0.5", editing && "bg-muted", message.mentions.includes(userId) && "bg-primary/10 hover:bg-primary/15")}>
     <div className="flex w-11 shrink-0 justify-center">{first
       ? <Avatar aria-hidden="true" size="lg" className="after:border-0"><AvatarImage src={avatarUrls[author?.avatarPath ?? ""]} alt="" /><AvatarFallback className="text-xs">{initials}</AvatarFallback></Avatar>
       : <time dateTime={message.createdAt} title={new Date(message.createdAt).toLocaleString()} className="invisible flex h-5 items-center text-[10px] leading-none whitespace-nowrap tabular-nums text-muted-foreground group-hover/message:visible">{new Date(message.createdAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</time>}</div>
     <div className="flex min-w-0 flex-1 flex-col">
       {first && <div className="flex items-baseline gap-2"><span className="text-sm font-semibold break-words" dir="auto">{name}</span>{time}</div>}
-      {editing && !settled && !deleted ? <form className="w-full" onSubmit={(event) => { event.preventDefault(); if (body.trim() || hasMedia) { setEditing(false); void run(() => commands.edit(message.id, { body: body.trim() ? body : null, mentions: body.trim() ? mentionIds(body, mentions) : [] }), undefined, () => setEditing(true)); } }}>
-        <ConcernMessageInput id={`edit-${message.id}`} label="Edit message" value={body} onChange={setBody} disabled={pending} participants={participants} avatarUrls={avatarUrls}
-          onMention={(participant) => setMentions((current) => [...current.filter((entry) => entry.userId !== participant.userId), participant])}>
-          <Button type="button" size="sm" variant="ghost" disabled={pending} onClick={() => setEditing(false)}>Cancel</Button>
-          <Button size="sm" type="submit" disabled={pending || (!body.trim() && !hasMedia)}>{pending ? "Saving…" : "Save"}</Button>
-        </ConcernMessageInput>
-      </form> : <div ref={text} className={cn("min-w-0 text-sm transition-opacity", uploading && "opacity-70", deleted && "italic text-muted-foreground")}>
+      <div ref={text} className={cn("min-w-0 text-sm transition-opacity", uploading && "opacity-70", deleted && "italic text-muted-foreground")}>
         {message.replyTo && <blockquote className="mb-1 mt-0.5 rounded-md border-s-2 bg-muted/50 px-2 py-1 text-xs text-muted-foreground"><span className="block font-medium text-foreground" dir="auto">{message.replyTo.authorId === userId ? "You" : message.replyTo.authorName ?? "Staff"}</span><QuotedText deleted={message.replyTo.deleted} body={message.replyTo.body} media={message.replyTo.media} attachments={replyAttachments} /></blockquote>}
-        {deleted ? "Message deleted" : message.body !== null && <ConcernBody body={message.body} scope={{ academyId, userId }} mentions={mentioned} suffix={status} />}
+        {deleted ? "Message deleted" : message.body !== null && <ConcernBody body={message.body} scope={{ academyId, userId }} mentions={mentioned} suffix={<>{edited}{status}</>} />}
         {!deleted && (outgoing ? <ConcernLocalFiles label="Attachments" files={outgoing.files} /> : <ConcernAttachments attachments={message.attachments} academyId={academyId} concernId={message.concernId} onReply={settled ? undefined : () => onReply(message)} />)}
-        {!deleted && message.body === null && status}
-        {!deleted && message.editedAt && <span className="text-[11px] text-muted-foreground">(edited)</span>}
-      </div>}
+        {!deleted && message.body === null && <>{edited}{status}</>}
+      </div>
       {!deleted && message.reactions.length > 0 && <div className="-mt-0.5 flex flex-wrap gap-1 pb-1">
         {message.reactions.map((reaction) => {
           const mine = reaction.userIds.includes(userId);
@@ -149,10 +140,10 @@ export function ConcernMessageItem({ message, outgoing, first = true, readSeq, a
       {own && <DropdownMenu><DropdownMenuTrigger asChild><ConcernIconButton label="Message actions" icon={MoreHorizontalIcon} /></DropdownMenuTrigger><DropdownMenuContent align="end" onCloseAutoFocus={(event) => {
         if (!menuFocus.current) return;
         event.preventDefault();
-        document.getElementById(`edit-${message.id}`)?.focus();
+        document.getElementById("concern-message")?.focus();
         menuFocus.current = null;
       }}>
-        {editable && <DropdownMenuItem onSelect={() => { menuFocus.current = "edit"; setBody(message.body ?? ""); setMentions(participants.filter((participant) => message.mentions.includes(participant.userId))); setEditing(true); }}>Edit</DropdownMenuItem>}
+        {editable && <DropdownMenuItem onSelect={() => { menuFocus.current = "edit"; onEdit(message); }}>Edit</DropdownMenuItem>}
         {own && <DropdownMenuItem variant="destructive" onSelect={() => void run(() => commands.remove(message.id))}>Delete</DropdownMenuItem>}
       </DropdownMenuContent></DropdownMenu>}
     </div>}

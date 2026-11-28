@@ -204,12 +204,13 @@ describe("floating concern panel consumers", () => {
     mount(); await openChat();
     await menu(); fireEvent.click(await screen.findByRole("menuitem", { name: "Edit" }));
     state.editConcernMessage.mockResolvedValueOnce({ ok: false, code: "edit_expired", message: "Messages can only be edited within five minutes of sending." });
-    typeMessage(screen.getByLabelText("Edit message"), "Corrected");
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    typeMessage(screen.getByLabelText("Message"), "Corrected");
+    fireEvent.click(screen.getByRole("button", { name: "Save edit" }));
     await screen.findByText("Messages can only be edited within five minutes of sending.");
-    expect(messageText(screen.getByLabelText("Edit message"))).toBe("Corrected");
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(messageText(screen.getByLabelText("Message"))).toBe("Corrected");
+    fireEvent.click(screen.getByRole("button", { name: "Save edit" }));
     await screen.findByText("(edited)");
+    await waitFor(() => expect(messageText(screen.getByLabelText("Message"))).toBe(""));
     expect(screen.getByText("Corrected")).toBeTruthy();
     await menu(); fireEvent.click(await screen.findByRole("menuitem", { name: "Delete" }));
     await waitFor(() => expect(screen.queryByText("Corrected")).toBeNull());

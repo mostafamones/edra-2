@@ -37,6 +37,7 @@ export function ConcernConversation({ scope, concernId, active, target, onDenied
   const thread = useConcernThread(scope, concernId, active && !!detail.data && !detail.isError);
   const [typing, setTyping] = useState(false);
   const [replyId, setReplyId] = useState<string | null>(null);
+  const [editId, setEditId] = useState<string | null>(null);
   const [jumping, setJumping] = useState(!!target);
   const [jumpError, setJumpError] = useState<string | null>(null);
   const [readError, setReadError] = useState(false);
@@ -164,6 +165,7 @@ export function ConcernConversation({ scope, concernId, active, target, onDenied
   const shown = all.filter((message) => message.deletedAt === null);
   const readSeq = (message: ConcernMessage) => { let seq = message.seq; for (const next of all.slice(all.indexOf(message) + 1)) { if (next.deletedAt === null) break; seq = next.seq; } return seq; };
   const reply = messages.find((message) => message.id === replyId) ?? null;
+  const editing = messages.find((message) => message.id === editId && message.deletedAt === null) ?? null;
   // A form opened for one state closes itself once someone else changes it.
   const decision = deciding === (settled ? "reopen" : "settle") && detail.data.canManage && !detail.isError ? deciding : null;
   const copy = () => { void navigator.clipboard.writeText(concernId).then(() => { if (isCurrent()) setCopied(true); }, () => { if (isCurrent()) setCopied(false); }); };
@@ -191,7 +193,7 @@ export function ConcernConversation({ scope, concernId, active, target, onDenied
       {!!thread.olderError && <ConcernFeedback retry={() => void thread.loadOlder()}>Could not load older messages</ConcernFeedback>}
       {!shown.length && !thread.isLoading && <ConcernFeedback>No messages</ConcernFeedback>}
       {shown.map((message, index) => { const pending = outgoing.find((entry) => entry.message.id === message.id);
-        return <ConcernMessageItem key={message.id} message={message} replyAttachments={messages.find((item) => item.id === message.replyTo?.id)?.attachments} first={!sameRun(shown[index - 1], message)} readSeq={readSeq(message)} academyId={scope.academyId} userId={scope.userId} settled={settled || detail.isError} commands={commands} onReply={(item) => { setReplyId(item.id); }} participants={participants}
+        return <ConcernMessageItem key={message.id} message={message} replyAttachments={messages.find((item) => item.id === message.replyTo?.id)?.attachments} first={!sameRun(shown[index - 1], message)} readSeq={readSeq(message)} academyId={scope.academyId} userId={scope.userId} settled={settled || detail.isError} commands={commands} onReply={(item) => { setReplyId(item.id); }} onEdit={(item) => setEditId(item.id)} editing={message.id === editing?.id} participants={participants}
           receipts={pending ? [] : participants.filter((participant) => participant.lastReadSeq >= message.seq && participant.lastReadSeq <= readSeq(message) && participant.userId !== scope.userId && participant.userId !== message.authorId)} avatarUrls={avatars.data ?? {}}
           outgoing={pending && { failure: pending.failure, onRetry: () => void deliver(pending), files: pending.files, onDiscard: () => discard(pending) }} />; })}
       </div>
@@ -199,6 +201,7 @@ export function ConcernConversation({ scope, concernId, active, target, onDenied
     {readError && reading && <div role="alert" className="flex items-center gap-2 px-4 text-xs"><span>Could not update read receipt</span><Button size="sm" variant="ghost" onClick={() => setReadRetry((value) => value + 1)}>Retry receipt</Button></div>}
     {decision && <ConcernLifecycleForm key={decision} mode={decision} detail={detail.data} lifecycle={lifecycle} onClose={() => setDeciding(null)} />}
     {reading && !decision && !settled && !detail.isError && <ConcernComposer userId={scope.userId} participants={participants} avatarUrls={avatars.data} reply={reply} onReplyChange={(message) => setReplyId(message?.id ?? null)} onTyping={setTyping}
+      editing={editing} onEditingChange={(message) => setEditId(message?.id ?? null)} onSave={(message, input) => commands.edit(message.id, input)}
       onSend={(payload, preview) => {
         pinned.current = true;
         void deliver({ payload, failure: null, files: preview.files, message: outgoingMessage(payload, preview, concernId, scope.userId, participants.find((participant) => participant.userId === scope.userId)?.name ?? null) });
