@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
+import { StudentsToWatch } from "./components/watch";
 import { HomeView } from "./view";
 import { rate, type Overview, type Week } from "./overview";
 vi.mock("@/components/shared/link", () => ({ default: ({ href, children, ...props }: { href: string; children: React.ReactNode }) => <a href={href} {...props}>{children}</a> }));
@@ -60,4 +61,23 @@ it("never shows a rate without finalized marks, and hides sections the server di
   cleanup();
   render(<HomeView academyName="Academy" base="/a" live={read([])} overview={read({ ...data, attentionCount: 0, attention: [] })} />);
   expect(screen.queryByText("Alerts")).toBeNull();
+});
+
+it("separates falling trends from generally low averages and allows overlap", () => {
+  const student = { ...dashboard.watch![0], trend: [] };
+  render(<StudentsToWatch base="/a" students={[
+    { ...student, id: "fall", name: "Falling student", score: 80, change: -2 },
+    { ...student, id: "low", name: "Low student", score: 30, change: 5 },
+    { ...student, id: "both", name: "Both signals", score: 40, change: -15 },
+  ]} />);
+  expect(screen.getByRole("radio", { name: "Falling" }).getAttribute("aria-checked")).toBe("true");
+  expect(screen.getAllByRole("link").map(link => link.getAttribute("href"))).toEqual(["/a/students/both", "/a/students/fall"]);
+  fireEvent.click(screen.getByRole("radio", { name: "Low average" }));
+  expect(screen.getAllByRole("link").map(link => link.getAttribute("href"))).toEqual(["/a/students/low", "/a/students/both"]);
+});
+it("keeps both tabs available with distinct empty states", () => {
+  render(<StudentsToWatch base="/a" students={[]} />);
+  expect(screen.getByText("No falling trends")).toBeTruthy();
+  fireEvent.click(screen.getByRole("radio", { name: "Low average" }));
+  expect(screen.getByText("No low averages")).toBeTruthy();
 });
