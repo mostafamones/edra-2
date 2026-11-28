@@ -244,7 +244,10 @@ describe("voice recorder", () => {
     static isTypeSupported = vi.fn((type: string) => type === "audio/webm;codecs=opus");
     state = "inactive"; mimeType = "audio/webm;codecs=opus";
     ondataavailable: ((event: { data: Blob }) => void) | null = null; onstop: (() => void) | null = null; onerror: (() => void) | null = null;
+    onpause: (() => void) | null = null; onresume: (() => void) | null = null;
     start() { this.state = "recording"; }
+    pause() { this.state = "paused"; this.onpause?.(); }
+    resume() { this.state = "recording"; this.onresume?.(); }
     stop() { this.state = "inactive"; this.ondataavailable?.({ data: new Blob(["opus"], { type: "audio/webm" }) }); this.onstop?.(); }
   }
 
@@ -252,7 +255,6 @@ describe("voice recorder", () => {
     vi.stubGlobal("MediaRecorder", undefined);
     await openChat();
     fireEvent.click(screen.getByRole("button", { name: "Record voice note" }));
-    fireEvent.click(screen.getByRole("button", { name: "Record" }));
     expect((await screen.findByRole("alert")).textContent).toBe("Voice notes are not supported in this browser.");
     vi.stubGlobal("MediaRecorder", FakeRecorder);
     const getUserMedia = vi.fn().mockRejectedValueOnce(new DOMException("denied", "NotAllowedError"));
@@ -262,7 +264,7 @@ describe("voice recorder", () => {
     const { stream } = microphone();
     getUserMedia.mockResolvedValueOnce(stream);
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-    expect(await screen.findByRole("button", { name: "Stop recording" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Preview recording" })).toBeTruthy();
   });
 
   it("reviews before attaching, releases the microphone and uploads the take as a voice note", async () => {
@@ -274,8 +276,11 @@ describe("voice recorder", () => {
     state.finish.mockImplementation(async ({ attachmentId }) => ({ ok: true, attachment: { ...voice, id: attachmentId } }));
     await openChat();
     fireEvent.click(screen.getByRole("button", { name: "Record voice note" }));
-    fireEvent.click(screen.getByRole("button", { name: "Record" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Stop recording" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Pause recording" }));
+    expect(track.stop).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Resume recording" }));
+    fireEvent.click(screen.getByRole("button", { name: "Pause recording" }));
+    fireEvent.click(screen.getByRole("button", { name: "Preview recording" }));
     expect(track.stop).toHaveBeenCalled();
     expect(await screen.findByRole("button", { name: "Play voice note" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Attach" }));
@@ -294,11 +299,10 @@ describe("voice recorder", () => {
     Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: { getUserMedia: vi.fn(() => granted.promise) } });
     await openChat();
     fireEvent.click(screen.getByRole("button", { name: "Record voice note" }));
-    fireEvent.click(screen.getByRole("button", { name: "Record" }));
     expect(await screen.findByText("Waiting for microphone…")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Cancel voice note" }));
     await act(async () => granted.resolve(stream));
     expect(track.stop).toHaveBeenCalled();
-    expect(screen.queryByRole("button", { name: "Stop recording" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Preview recording" })).toBeNull();
   });
 });

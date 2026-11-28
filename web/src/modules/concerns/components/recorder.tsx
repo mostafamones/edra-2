@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "react";
-import { Cancel01Icon, Delete02Icon, Mic01Icon, StopIcon, Tick02Icon } from "@hugeicons/core-free-icons";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { Cancel01Icon, Delete02Icon, Mic01Icon, PauseIcon, PlayIcon, StopIcon, Tick02Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Button } from "@/components/ui/button";
 import { CONCERN_LIMITS } from "../contracts";
@@ -42,7 +42,7 @@ function releaseRecording(active: { current: Active }) {
 }
 
 type Review = { blob: Blob; url: string; seconds: number; type: string };
-type State = { status: "idle" | "requesting" | "recording" } | { status: "review"; review: Review } | { status: "error"; message: string };
+type State = { status: "idle" | "requesting" | "recording" | "paused" } | { status: "review"; review: Review } | { status: "error"; message: string };
 
 /**
  * Records one voice note (up to five minutes), then offers review, playback, discard or attach.
@@ -50,13 +50,17 @@ type State = { status: "idle" | "requesting" | "recording" } | { status: "review
  */
 export function ConcernRecorder({ onAttach, onClose }: { onAttach: (voice: { blob: Blob; name: string; durationSeconds: number }) => void; onClose: () => void }) {
   const [state, setState] = useState<State>({ status: "idle" });
+  const [stream, setStream] = useState<MediaStream | null>(null);
   const [elapsed, setElapsed] = useState(0);
   const session = useRef(0);
   const active = useRef<Active>({ recorder: null, stream: null, timer: null, url: null });
 
   const release = () => releaseRecording(active);
 
+  const autoStart = useEffectEvent(() => { void start(); });
+
   useEffect(() => {
+    autoStart();
     // Recover from a denied prompt once the person allows the microphone in browser settings.
     let status: PermissionStatus | null = null;
     const changed = () => { if (status?.state !== "denied") setState((current) => current.status === "error" ? { status: "idle" } : current); };
@@ -93,7 +97,12 @@ export function ConcernRecorder({ onAttach, onClose }: { onAttach: (voice: { blo
       return;
     }
     const chunks: Blob[] = [];
-    const began = performance.now();
+    let began = performance.now();
+    let recordedMs = 0;
+    let paused = false;
+    const duration = () => (recordedMs + (paused ? 0 : performance.now() - began)) / 1000;
+    recorder.onpause = () => { recordedMs += performance.now() - began; paused = true; };
+    recorder.onresume = () => { paused = false; began = performance.now(); };
     recorder.ondataavailable = (event) => { if (event.data.size > 0) chunks.push(event.data); };
     recorder.onerror = () => {
       if (token !== session.current) return;
@@ -102,7 +111,7 @@ export function ConcernRecorder({ onAttach, onClose }: { onAttach: (voice: { blo
     };
     recorder.onstop = () => {
       if (token !== session.current) return;
-      const seconds = Math.min((performance.now() - began) / 1000, STOP_AT_SECONDS);
+      const seconds = Math.min(duration(), STOP_AT_SECONDS);
       const recorded = (recorder.mimeType || type).split(";")[0];
       const blob = new Blob(chunks, { type: recorded });
       const current = active.current;
@@ -114,17 +123,18 @@ export function ConcernRecorder({ onAttach, onClose }: { onAttach: (voice: { blo
       setState({ status: "review", review: { blob, url, seconds, type: recorded } });
     };
     const timer = window.setInterval(() => {
-      const seconds = (performance.now() - began) / 1000;
+      const seconds = duration();
       setElapsed(seconds);
       // The server measures the stored recording itself; this stop keeps takes within its limit.
       if (seconds >= STOP_AT_SECONDS && recorder.state === "recording") recorder.stop();
     }, 250);
     active.current = { recorder, stream, timer, url: null };
+    setStream(stream);
     recorder.start(1000);
     setState({ status: "recording" });
   }
 
-  const stop = () => { if (active.current.recorder?.state === "recording") active.current.recorder.stop(); };
+  const stop = () => { if (active.current.recorder && active.current.recorder.state !== "inactive") active.current.recorder.stop(); };
   const discard = () => { session.current += 1; release(); setState({ status: "idle" }); };
   const close = () => { discard(); onClose(); };
 
@@ -140,10 +150,16 @@ export function ConcernRecorder({ onAttach, onClose }: { onAttach: (voice: { blo
         <Button type="button" size="sm" variant="outline" onClick={discard}><HugeIcon icon={Delete02Icon} />Discard</Button>
       </div>
     </> : <div className="flex items-center gap-2">
-      {state.status === "recording"
+      {(state.status === "recording" || state.status === "paused")
         ? <><span className="size-2 shrink-0 animate-pulse rounded-full bg-destructive" aria-hidden="true" />
           <span role="timer" aria-label="Recording time" className="text-sm tabular-nums">{formatDuration(elapsed)} / {formatDuration(STOP_AT_SECONDS)}</span>
-          <div className="flex-1" /><ConcernIconButton label="Stop recording" icon={StopIcon} onClick={stop} /></>
+          <RecordingWaveform stream={stream} paused={state.status === "paused"} />
+          <ConcernIconButton label={state.status === "paused" ? "Resume recording" : "Pause recording"} icon={state.status === "paused" ? PlayIcon : PauseIcon} onClick={() => {
+            const recorder = active.current.recorder;
+            if (recorder?.state === "recording") { recorder.pause(); setState({ status: "paused" }); }
+            else if (recorder?.state === "paused") { recorder.resume(); setState({ status: "recording" }); }
+          }} />
+          <ConcernIconButton label="Preview recording" icon={StopIcon} onClick={stop} /></>
         : <><Button type="button" size="sm" variant="outline" disabled={state.status === "requesting"} onClick={() => void start()}>
           <HugeIcon icon={Mic01Icon} />{state.status === "requesting" ? "Waiting for microphone…" : state.status === "error" ? "Try again" : "Record"}</Button><div className="flex-1" /></>}
       <ConcernIconButton label="Cancel voice note" icon={Cancel01Icon} onClick={close} />
@@ -154,4 +170,37 @@ export function ConcernRecorder({ onAttach, onClose }: { onAttach: (voice: { blo
 
 function HugeIcon({ icon }: { icon: Parameters<typeof HugeiconsIcon>[0]["icon"] }) {
   return <HugeiconsIcon icon={icon} strokeWidth={1.5} aria-hidden="true" />;
+}
+
+/** Live microphone amplitude; the paused take retains its last waveform. */
+function RecordingWaveform({ stream, paused }: { stream: MediaStream | null; paused: boolean }) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    if (!stream || paused || typeof AudioContext === "undefined") return;
+    const context = new AudioContext();
+    const analyser = context.createAnalyser();
+    analyser.fftSize = 256;
+    const source = context.createMediaStreamSource(stream);
+    source.connect(analyser);
+    const samples = new Uint8Array(analyser.fftSize);
+    let frame = 0;
+    const draw = () => {
+      const element = canvas.current;
+      const pen = element?.getContext("2d");
+      if (element && pen) {
+        analyser.getByteTimeDomainData(samples);
+        pen.clearRect(0, 0, element.width, element.height);
+        pen.fillStyle = getComputedStyle(element).color;
+        for (let index = 0; index < 48; index++) {
+          const amplitude = Math.abs(samples[Math.floor(index * samples.length / 48)] - 128) / 128;
+          const height = Math.max(3, amplitude * 36);
+          pen.fillRect(index * 5, (40 - height) / 2, 2, height);
+        }
+      }
+      frame = requestAnimationFrame(draw);
+    };
+    draw();
+    return () => { cancelAnimationFrame(frame); source.disconnect(); void context.close(); };
+  }, [stream, paused]);
+  return <canvas ref={canvas} width={240} height={40} className="h-10 min-w-0 flex-1 text-primary" aria-hidden="true" />;
 }

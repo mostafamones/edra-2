@@ -93,7 +93,7 @@ export function ConcernMessageInput({ id, label: ariaLabel, value, onChange, par
 }) {
   const [suggest, setSuggest] = useState<Suggest | null>(null);
   const [active, setActive] = useState(0);
-  // One pill row until the text wraps (or something is attached above it); stays tall until emptied so it never flickers.
+  // One pill row until the text wraps; previews do not change the input shape.
   const [grown, setGrown] = useState(!!value);
   const anchor = useRef({ getBoundingClientRect: () => new DOMRect() });
   const latest = useRef<Latest | null>(null);
@@ -132,7 +132,7 @@ export function ConcernMessageInput({ id, label: ariaLabel, value, onChange, par
   }, [editor, value]);
   useEffect(() => { editor?.setEditable(!disabled); }, [editor, disabled]);
   if (grown && !value) setGrown(false);
-  const wide = grown || !!header;
+  const wide = grown;
   useEffect(() => { if (inputRef && editor) inputRef.current = editor.view.dom; }, [editor, inputRef]);
 
   function startMention() {
@@ -145,8 +145,8 @@ export function ConcernMessageInput({ id, label: ariaLabel, value, onChange, par
 
   return <Popover open={!!suggest && !disabled} onOpenChange={(next) => { if (!next) setSuggest(null); }}>
     <PopoverAnchor virtualRef={anchor} />
+    {header}
     <InputGroup data-disabled={disabled || undefined} className={cn("h-auto has-[[data-slot=input-group-control]:focus-visible]:bg-muted", wide ? "rounded-2xl" : "items-stretch rounded-3xl", className)}>
-      {header}
       <EditorContent editor={editor} className={cn("min-w-0", wide ? "w-full [&>.ProseMirror]:pb-0.5" : "flex flex-1 [&>.ProseMirror]:flex [&>.ProseMirror]:flex-col [&>.ProseMirror]:justify-center")} />
       <InputGroupAddon align={wide ? "block-end" : "inline-end"} className={cn("justify-end gap-0.5", wide ? "pt-0" : "self-center py-0 pr-1.5 has-[>button]:mr-0")}>
         <Tooltip><TooltipTrigger asChild>
