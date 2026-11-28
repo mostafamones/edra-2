@@ -4,7 +4,7 @@ import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
 
 import { publicEnv } from "@/lib/env/public";
-import { cookieAuthority } from "@/lib/supabase/authority";
+import { cookieAuthority, type Authority } from "@/lib/supabase/authority";
 import type { Database } from "@/lib/supabase/database.types";
 import { CONCERN_LIMITS, type ConcernAttachment } from "./contracts";
 import { concernFailure, concernFailureFromDatabase, type ConcernFailure } from "./errors";
@@ -48,7 +48,7 @@ export type FinishUploadResult = { ok: true; attachment: ConcernAttachment } | C
  * Reserves an upload (retry-safe by attachment id) and issues a one-time signed URL for a fresh
  * object. `url` is null when the bytes were already accepted by an earlier attempt.
  */
-export async function startConcernUpload(value: unknown): Promise<StartUploadResult> {
+export async function startConcernUpload(value: unknown, authority?: Authority): Promise<StartUploadResult> {
   const parsed = reserveAttachmentInput.safeParse(value);
   if (!parsed.success) return concernFailure(value && typeof value === "object" && "bytes" in value
     && Number(value.bytes) > CONCERN_LIMITS.attachmentBytes ? "attachment_too_large" : "validation");
@@ -57,7 +57,7 @@ export async function startConcernUpload(value: unknown): Promise<StartUploadRes
   const v = parsed.data;
   const reserved = await runConcernCommand((db) => db.rpc("reserve_concern_attachment", {
     p_academy_id: v.academyId, p_concern_id: v.concernId, p_attachment_id: v.attachmentId, p_kind: v.kind, p_name: v.name, p_bytes: v.bytes,
-  }), (data) => recordSchema.parse(data));
+  }), (data) => recordSchema.parse(data), false, authority);
   if ("ok" in reserved) return reserved;
   if (reserved.state === "ready") return { ok: true, url: null };
   try {
@@ -74,7 +74,7 @@ export async function startConcernUpload(value: unknown): Promise<StartUploadRes
 }
 
 /** Server-side acceptance after the upload: real size, real type and, for voice, the container's own duration. */
-export async function finishConcernUpload(value: unknown): Promise<FinishUploadResult> {
+export async function finishConcernUpload(value: unknown, authority?: Authority): Promise<FinishUploadResult> {
   const parsed = attachmentInput.safeParse(value);
   if (!parsed.success) return concernFailure("validation");
   const admin = storageAdmin();
@@ -82,7 +82,7 @@ export async function finishConcernUpload(value: unknown): Promise<FinishUploadR
   const v = parsed.data;
   const record = await runConcernCommand((db) => db.rpc("concern_attachment_upload", {
     p_academy_id: v.academyId, p_concern_id: v.concernId, p_attachment_id: v.attachmentId,
-  }), (data) => recordSchema.parse(data));
+  }), (data) => recordSchema.parse(data), false, authority);
   if ("ok" in record) return record;
   if (record.state === "ready") return { ok: true, attachment: descriptor(record) };
   try {
@@ -122,13 +122,13 @@ export async function finishConcernUpload(value: unknown): Promise<FinishUploadR
 }
 
 /** Cancels the caller's own unsent upload. Sent media are unaffected. */
-export async function discardConcernUpload(value: unknown): Promise<{ ok: true } | ConcernFailure> {
+export async function discardConcernUpload(value: unknown, authority?: Authority): Promise<{ ok: true } | ConcernFailure> {
   const parsed = attachmentInput.safeParse(value);
   if (!parsed.success) return concernFailure("validation");
   const v = parsed.data;
   const result = await runConcernCommand((db) => db.rpc("discard_concern_attachment", {
     p_academy_id: v.academyId, p_concern_id: v.concernId, p_attachment_id: v.attachmentId,
-  }), () => ({ ok: true as const }));
+  }), () => ({ ok: true as const }), false, authority);
   return result;
 }
 
@@ -181,10 +181,10 @@ const plain = (status: number) => new Response(null, { status, headers: { "Cache
  * seeking) rechecks current academy membership, concern participation and that the message is not
  * deleted. Nothing is publicly or durably cacheable, and only proven image/PDF/voice types render inline.
  */
-export async function serveConcernMedia(request: Request, params: { academyId: string; concernId: string; attachmentId: string }) {
+export async function serveConcernMedia(request: Request, params: { academyId: string; concernId: string; attachmentId: string }, authority?: Authority) {
   const ids = z.object({ academyId: z.guid(), concernId: z.guid(), attachmentId: z.guid() }).safeParse(params);
   if (!ids.success) return plain(404);
-  const caller = await cookieAuthority();
+  const caller = authority ?? await cookieAuthority();
   if (!caller) return plain(401);
   if (!serviceKey()) return plain(503);
   const { academyId, concernId, attachmentId } = ids.data;
