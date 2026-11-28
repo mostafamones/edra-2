@@ -68,7 +68,10 @@ export const concernInboxSchema = z.object({
     id: z.string(), title: z.string(), status, updatedAt: timestamp, muted: z.boolean(), lastReadSeq: z.number().int(),
     unread: z.number().int(), unreadMentions: z.number().int(),
     last: z.object({ seq: z.number().int(), authorId: z.string(), authorName: z.string().nullable(), body: z.string().nullable(),
-      deleted: z.boolean(), createdAt: timestamp, media: mediaSummary }).nullable(),
+      deleted: z.boolean(), createdAt: timestamp, media: mediaSummary,
+      authorAvatarPath: z.string().nullable().default(null), replyToName: z.string().nullable().default(null),
+      readerCount: z.number().int().default(0),
+      readers: z.array(z.object({ userId: z.string(), name: z.string().nullable(), avatarPath: z.string().nullable() })).default([]) }).nullable(),
   })),
 });
 export type ConcernInboxPage = z.infer<typeof concernInboxSchema>;
