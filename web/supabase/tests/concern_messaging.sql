@@ -206,6 +206,25 @@ select pg_temp.expect_error(format('select public.set_concern_reaction(%s,%s,%s,
 select pg_temp.expect_error(format('select public.edit_concern_message(%s,%s,%s,''x'')',pg_temp.q('academy'),pg_temp.q('thread'),pg_temp.q('m1')), 'message_deleted');
 reset role;
 
+-- Inbox previews skip deleted messages, including a deleted tail and an entirely deleted history.
+savepoint inbox_preview;
+update public.concern_messages set deleted_at = now(), body = null where concern_id = pg_temp.id('thread') and seq >= 3;
+select pg_temp.act('admin');
+set local role authenticated;
+select pg_temp.check((select c->'last' = 'null'::jsonb from jsonb_array_elements(public.concern_inbox(pg_temp.id('academy'))->'concerns') c
+  where (c->>'id')::uuid = pg_temp.id('thread')), 'all-deleted history has no inbox preview');
+reset role;
+rollback to savepoint inbox_preview;
+savepoint inbox_preview_tail;
+update public.concern_messages set deleted_at = now(), body = null where concern_id = pg_temp.id('thread') and seq = 5;
+select pg_temp.act('admin');
+set local role authenticated;
+select pg_temp.check((select (c->'last'->>'seq')::int = 3 and not (c->'last'->>'deleted')::boolean
+  from jsonb_array_elements(public.concern_inbox(pg_temp.id('academy'))->'concerns') c
+  where (c->>'id')::uuid = pg_temp.id('thread')), 'inbox falls back past deleted tail');
+reset role;
+rollback to savepoint inbox_preview_tail;
+
 -- Receipts and unread -------------------------------------------------------------------------------
 select pg_temp.act('admin');
 set local role authenticated;

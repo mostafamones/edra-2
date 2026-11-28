@@ -29,7 +29,7 @@ export function shortWhen(iso: string, now = new Date()) {
 }
 
 const initials = (name: string | null) => (name ?? "Staff").split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
-const row = "h-auto w-full items-start justify-start gap-3 rounded-lg px-3 py-2.5 text-start font-normal whitespace-normal focus-visible:outline-2 focus-visible:outline-ring";
+const row = "h-auto w-full items-center justify-start gap-3 rounded-lg px-3 py-2.5 text-start font-normal whitespace-normal focus-visible:outline-2 focus-visible:outline-ring";
 
 function When({ at, className }: { at: string; className?: string }) {
   return <time dateTime={at} title={new Date(at).toLocaleString()} className={cn("shrink-0 text-xs tabular-nums text-muted-foreground", className)}>{shortWhen(at)}</time>;
@@ -37,23 +37,25 @@ function When({ at, className }: { at: string; className?: string }) {
 
 function Entry({ entry, userId, urls, onSelect }: { entry: ConcernInboxEntry; userId: string; urls: Record<string, string>; onSelect: () => void }) {
   const unread = entry.unread > 0;
-  const last = entry.last;
+  const last = entry.last?.deleted ? null : entry.last;
   return <Button type="button" variant="ghost" className={cn(row, unread && "bg-primary/5 hover:bg-primary/10")} onClick={onSelect}>
-    <Avatar size="lg" aria-hidden="true" className="after:border-0 data-[size=lg]:size-12">
-      {entry.status !== "settled" && <AvatarImage src={urls[last?.authorAvatarPath ?? ""]} alt="" />}
-      <AvatarFallback className={cn("text-sm", entry.status === "settled" && "text-primary")}>
-        {entry.status === "settled" ? <HugeiconsIcon icon={CheckmarkCircle02Icon} strokeWidth={1.5} className="size-6" />
-          : last ? initials(last.authorName) : <HugeiconsIcon icon={Message01Icon} strokeWidth={1.5} className="size-6" />}
-      </AvatarFallback>
-    </Avatar>
-    <span className="min-w-0 flex-1">
+    <span className="relative block size-12 shrink-0" aria-hidden="true">
+      {entry.participants.length > 0 ? entry.participants.slice(0, 2).map((person, index) => <Avatar key={person.userId}
+        className={cn("absolute after:border-0 ring-2 ring-background", entry.participants.length === 1 ? "inset-0 size-12" : index === 0 ? "start-0 top-0 size-8" : "end-0 bottom-0 size-8")}>
+        <AvatarImage src={urls[person.avatarPath ?? ""]} alt="" />
+        <AvatarFallback className="text-xs">{initials(person.name)}</AvatarFallback>
+      </Avatar>) : <Avatar size="lg" className="after:border-0 data-[size=lg]:size-12">
+        <AvatarFallback><HugeiconsIcon icon={entry.status === "settled" ? CheckmarkCircle02Icon : Message01Icon} strokeWidth={1.5} className="size-6" /></AvatarFallback>
+      </Avatar>}
+    </span>
+    <span className="block min-w-0 flex-1">
       <span className="flex items-baseline gap-2">
         <span className={cn("min-w-0 flex-1 truncate", unread ? "font-semibold" : "font-medium")} dir="auto">{entry.title}</span>
         <When at={last?.createdAt ?? entry.updatedAt} className={unread ? "font-medium text-primary" : undefined} />
       </span>
       <span className="mt-0.5 flex items-center gap-2">
-        <span className={cn("flex min-w-0 flex-1 items-center gap-1.5 text-sm", unread ? "text-foreground" : "text-muted-foreground", last?.deleted && "italic")} dir="auto">
-          {last ? <><span className="min-w-0 truncate">{last.authorName && <span className="font-medium">{last.authorId === userId ? "You" : last.authorName}: </span>}{last.deleted ? "Message deleted" : last.body}</span>{!last.deleted && <MediaMarker media={last.media} />}</> : <span className="truncate">No messages yet</span>}
+        <span className={cn("flex min-w-0 flex-1 items-center gap-1.5 text-sm", unread ? "text-foreground" : "text-muted-foreground")} dir="auto">
+          {last ? <><span className="min-w-0 truncate">{last.authorName && <span className="font-medium">{last.authorId === userId ? "You" : last.authorName}: </span>}{last.body}</span><MediaMarker media={last.media} /></> : <span className="truncate">No messages yet</span>}
         </span>
         {last?.authorId === userId && last.readerCount > 0 && <AvatarGroup aria-hidden="true" title={`Seen by ${last.readers.map((reader) => reader.name ?? "Staff").join(", ")}${last.readerCount > last.readers.length ? ` and ${last.readerCount - last.readers.length} more` : ""}`} className="shrink-0">
           {last.readers.map((reader) => <Avatar key={reader.userId} size="sm" className="after:border-0 data-[size=sm]:size-3.5"><AvatarImage src={urls[reader.avatarPath ?? ""]} alt="" /><AvatarFallback className="text-[7px]">{initials(reader.name)}</AvatarFallback></Avatar>)}
@@ -104,7 +106,7 @@ export function ConcernInbox({ scope, active, onSelect }: { scope: ConcernScope;
   const search = useConcernSearch(scope, input, active && searching);
   const validSearch = input.trim().length >= 2 && input.trim().length <= 100;
   const entries = inbox.data?.pages.flatMap((page) => page.concerns) ?? [];
-  const paths = [...new Set(entries.flatMap((entry) => [entry.last?.authorAvatarPath, ...(entry.last?.readers.map((reader) => reader.avatarPath) ?? [])]).filter((path): path is string => !!path))].sort();
+  const paths = [...new Set(entries.flatMap((entry) => [...entry.participants.map((person) => person.avatarPath), entry.last?.authorAvatarPath, ...(entry.last?.readers.map((reader) => reader.avatarPath) ?? [])]).filter((path): path is string => !!path))].sort();
   const avatars = useQuery({ queryKey: [...concernKeys.inbox(scope, status), "avatars", paths], queryFn: () => resolveProfileAvatars(paths), enabled: active && paths.length > 0, staleTime: 45 * 60_000, gcTime: 50 * 60_000 });
   return <div className="flex min-h-0 flex-1 flex-col">
     <div className="flex flex-wrap items-center gap-2 border-b px-4 pb-3">

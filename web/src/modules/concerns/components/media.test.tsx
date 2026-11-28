@@ -71,6 +71,32 @@ const picker = () => document.querySelector<HTMLInputElement>('input[type="file"
 function choose(...files: File[]) { fireEvent.change(picker(), { target: { files } }); }
 
 describe("concern media consumers", () => {
+  it("hides deleted inbox previews returned by an older server or cache", async () => {
+    const rpc = state.rpc.getMockImplementation()!;
+    state.rpc.mockImplementation(async (name: string) => {
+      const result = await rpc(name);
+      if (name === "concern_inbox") {
+        result.data.concerns[0].participants = [
+          { userId: "one", name: "Mona Khaled", avatarPath: null },
+          { userId: "two", name: "Sara Said", avatarPath: null },
+        ];
+        result.data.concerns[0].last = {
+          seq: 2, authorId: "user-a", authorName: "Deleted author", body: null,
+          deleted: true, createdAt: stamp, media: null,
+        };
+      }
+      return result;
+    });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
+    render(<QueryClientProvider client={client}><ConcernPanelProvider><main /></ConcernPanelProvider></QueryClientProvider>);
+    fireEvent.click(screen.getByRole("button", { name: "Open concerns" }));
+    expect(await screen.findByText("No messages yet")).toBeTruthy();
+    expect(screen.queryByText("Message deleted")).toBeNull();
+    expect(screen.queryByText(/Deleted author/)).toBeNull();
+    expect(screen.getByText("MK")).toBeTruthy();
+    expect(screen.getByText("SS")).toBeTruthy();
+  });
+
   it("previews media in the inbox, renders media-only messages as media and keeps deletion placeholders separate", async () => {
     messages = [
       message(1, { body: null, attachments: [voice, pdf, image, other] }),
