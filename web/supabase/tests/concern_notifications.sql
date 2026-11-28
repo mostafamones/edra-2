@@ -277,15 +277,15 @@ select pg_temp.check(not exists (select 1 from public.notification_deliveries d 
 insert into nt_ids(name) values ('m9');
 select pg_temp.send('owner','m9','For spare');
 update public.notification_deliveries set attempts = 5 where notification_id in (select id from public.notifications where message_id = pg_temp.id('m9'));
-create temporary table attempted as select x from jsonb_array_elements(pg_temp.claim()) x;
-select pg_temp.check(not exists (select 1 from attempted where x->'notification'->>'messageId' = pg_temp.id('m9')::text), 'attempt limit not pushed');
+-- Claim before checking state: in one statement the state subquery would run before claim().
+select pg_temp.check(jsonb_array_length(pg_temp.claim()) = 0, 'attempt limit not pushed');
 select pg_temp.check((select bool_and(state = 'failed') from public.notification_deliveries
   where notification_id in (select id from public.notifications where message_id = pg_temp.id('m9'))), 'attempt limit fails delivery');
-select pg_temp.check(not exists (select 1 from attempted), 'no other work due: ' || coalesce((select jsonb_agg(x - 'p256dh' - 'auth')::text from attempted), ''));
 insert into nt_ids(name) values ('m10');
 select pg_temp.send('owner','m10','Expiring');
 update public.notification_deliveries set expires_at = clock_timestamp() - interval '1 second' where notification_id in (select id from public.notifications where message_id = pg_temp.id('m10'));
-select pg_temp.check(jsonb_array_length(pg_temp.claim()) = 0 and (select bool_and(state = 'skipped') from public.notification_deliveries
+select pg_temp.check(jsonb_array_length(pg_temp.claim()) = 0, 'expired delivery not pushed');
+select pg_temp.check((select bool_and(state = 'skipped') from public.notification_deliveries
   where notification_id in (select id from public.notifications where message_id = pg_temp.id('m10'))), 'expired delivery skipped');
 insert into nt_ids(name) values ('m11');
 select pg_temp.send('owner','m11','Gone');
