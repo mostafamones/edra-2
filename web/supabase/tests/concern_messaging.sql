@@ -210,7 +210,7 @@ reset role;
 
 -- Inbox previews skip deleted messages, including a deleted tail and an entirely deleted history.
 savepoint inbox_preview;
-update public.concern_messages set deleted_at = now(), body = null where concern_id = pg_temp.id('thread') and seq >= 3;
+update public.concern_messages set deleted_at = now(), body = null, mentions = '{}', edited_at = null where concern_id = pg_temp.id('thread') and seq >= 3;
 select pg_temp.act('admin');
 set local role authenticated;
 select pg_temp.check((select c->'last' = 'null'::jsonb from jsonb_array_elements(public.concern_inbox(pg_temp.id('academy'))->'concerns') c
@@ -218,7 +218,7 @@ select pg_temp.check((select c->'last' = 'null'::jsonb from jsonb_array_elements
 reset role;
 rollback to savepoint inbox_preview;
 savepoint inbox_preview_tail;
-update public.concern_messages set deleted_at = now(), body = null where concern_id = pg_temp.id('thread') and seq = 5;
+update public.concern_messages set deleted_at = now(), body = null, mentions = '{}', edited_at = null where concern_id = pg_temp.id('thread') and seq = 5;
 select pg_temp.act('admin');
 set local role authenticated;
 select pg_temp.check((select (c->'last'->>'seq')::int = 3 and not (c->'last'->>'deleted')::boolean
