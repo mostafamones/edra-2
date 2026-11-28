@@ -31,14 +31,15 @@ function ConcernAttachmentItem({ attachment, url, download, onReply }: { attachm
         <img src={url} alt={attachment.name} loading="lazy" decoding="async" className="max-h-56 max-w-full rounded-md border object-contain" onError={() => setBroken(true)} />
       </button></DialogTrigger>
       <DialogContent aria-describedby={undefined} showCloseButton={false} className="w-auto max-w-[calc(100vw-2rem)] p-0 sm:max-w-[calc(100vw-4rem)]"
+        onOpenAutoFocus={(event) => { event.preventDefault(); (event.currentTarget as HTMLElement).focus(); }}
         onCloseAutoFocus={(event) => { if (!replying.current) return; replying.current = false; event.preventDefault(); document.getElementById("concern-message")?.focus(); }}>
         <DialogTitle className="sr-only">{attachment.name}</DialogTitle>
         <img src={url} alt={attachment.name} decoding="async" className="mx-auto max-h-[85vh] max-w-full rounded-lg object-contain" />
-        <div className="absolute end-2 top-2 flex items-center gap-0.5 rounded-md border bg-popover p-0.5 shadow-xs">
+        <div className="absolute end-2 top-2 flex items-center gap-0.5 rounded-md border border-white/10 bg-black/60 p-0.5 text-white shadow-xs backdrop-blur-md [&_button]:text-white [&_a]:text-white [&_button:hover]:bg-white/15 [&_a:hover]:bg-white/15">
           {onReply && <ConcernIconButton label="Reply" icon={ReplyIcon} onClick={() => { replying.current = true; onReply(); setOpen(false); }} />}
-          <Tooltip><TooltipTrigger asChild><Button asChild size="icon-sm" variant="ghost"><a href={download} aria-label="Download">
+          <Tooltip delayDuration={500}><TooltipTrigger asChild><Button asChild size="icon-sm" variant="ghost"><a href={download} aria-label="Download">
             <HugeiconsIcon icon={Download01Icon} strokeWidth={1.5} aria-hidden="true" /></a></Button></TooltipTrigger><TooltipContent>Download</TooltipContent></Tooltip>
-          <DialogClose asChild><ConcernIconButton label="Close" icon={Cancel01Icon} /></DialogClose>
+          <DialogClose asChild><Button type="button" size="icon-sm" variant="ghost" aria-label="Close"><HugeiconsIcon icon={Cancel01Icon} strokeWidth={1.5} aria-hidden="true" /></Button></DialogClose>
         </div>
       </DialogContent>
     </Dialog>;
