@@ -60,7 +60,7 @@ function Entry({ entry, userId, urls, onSelect }: { entry: ConcernInboxEntry; us
         {isNew(entry) && <Badge className="h-4 shrink-0 self-center px-1.5 text-[10px]">NEW</Badge>}
         <When at={last?.createdAt ?? entry.updatedAt} className="ms-auto" />
       </span>
-      <span className="mt-1 flex items-center gap-2">
+      <span className="mt-1.5 flex items-center gap-2">
         <span className={cn("flex min-w-0 flex-1 items-center gap-1.5 text-sm leading-tight", unread ? "text-foreground" : "text-muted-foreground")} dir="auto">
           {last ? <><span className="min-w-0 truncate">{last.authorName && <span className="font-medium">{last.authorId === userId ? "You" : last.authorName}: </span>}{last.body}</span><MediaMarker media={last.media} /></> : <span className="truncate">No messages yet</span>}
         </span>
