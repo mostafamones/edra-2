@@ -68,6 +68,7 @@ export const concernInboxSchema = z.object({
     id: z.string(), title: z.string(), status, updatedAt: timestamp, muted: z.boolean(), lastReadSeq: z.number().int(),
     /** The academy staff room, always first on the first Ongoing page. */
     pinned: z.boolean().default(false),
+    createdAt: timestamp.nullable().default(null),
     unread: z.number().int(), unreadMentions: z.number().int(),
     participants: z.array(z.object({ userId: z.string(), name: z.string().nullable(), avatarPath: z.string().nullable() })).default([]),
     last: z.object({ seq: z.number().int(), authorId: z.string(), authorName: z.string().nullable(), body: z.string().nullable(),

@@ -29,6 +29,11 @@ export function shortWhen(iso: string, now = new Date()) {
   return date.toLocaleDateString([], { day: "numeric", month: "short", ...(date.getFullYear() !== now.getFullYear() && { year: "numeric" }) });
 }
 
+const NEW_FOR = 3 * 3_600_000;
+/** New: created within the last three hours, or never opened (nothing read yet). The staff room is never new. */
+export const isNew = (entry: ConcernInboxEntry, now = Date.now()) => !entry.pinned
+  && (entry.lastReadSeq === 0 || (!!entry.createdAt && now - new Date(entry.createdAt).getTime() < NEW_FOR));
+
 const initials = (name: string | null) => (name ?? "Staff").split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
 const row = "h-auto w-full items-center justify-start gap-3 rounded-lg px-3 py-2.5 text-start font-normal whitespace-normal focus-visible:outline-2 focus-visible:outline-ring";
 
@@ -52,7 +57,7 @@ function Entry({ entry, userId, urls, onSelect }: { entry: ConcernInboxEntry; us
     <span className="block min-w-0 flex-1">
       <span className="flex items-baseline gap-2">
         <span className={cn("min-w-0 truncate font-heading text-base leading-tight", unread ? "font-semibold" : "font-medium")} dir="auto">{entry.title}</span>
-        {entry.last && entry.lastReadSeq === 0 && <Badge className="h-4 shrink-0 self-center px-1.5 text-[10px]">NEW</Badge>}
+        {isNew(entry) && <Badge className="h-4 shrink-0 self-center px-1.5 text-[10px]">NEW</Badge>}
         <When at={last?.createdAt ?? entry.updatedAt} className="ms-auto" />
       </span>
       <span className="mt-0.5 flex items-center gap-2">
