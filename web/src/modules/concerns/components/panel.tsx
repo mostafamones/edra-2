@@ -39,7 +39,7 @@ export function ConcernLauncher() {
   return <TooltipProvider delayDuration={350}><Tooltip><TooltipTrigger asChild>
     <Button ref={launcher} variant="outline" size="icon" className="relative" aria-label="Open concerns" aria-expanded={open} onClick={() => setOpen(true)}>
       <HugeiconsIcon icon={Message01Icon} strokeWidth={1.5} aria-hidden="true" />
-      {unread.data && unread.data.messages > 0 && <Badge variant="secondary" className="absolute -end-1 -top-1 h-4 min-w-4 px-1 text-[10px]" aria-label={`${unread.data.messages} unread messages`}>{unread.data.messages}</Badge>}
+      {unread.data && unread.data.messages > 0 && <Badge className="absolute -end-1 -top-1 h-4 min-w-4 px-1 text-[10px] tabular-nums ring-2 ring-background" aria-label={`${unread.data.messages} unread messages`}>{unread.data.messages > 99 ? "99+" : unread.data.messages}</Badge>}
       {unread.isError && <HugeiconsIcon icon={AlertCircleIcon} strokeWidth={1.5} className="absolute -end-1 -top-1 size-4 rounded-full bg-background text-destructive" aria-label="Unread count unavailable" />}
     </Button>
   </TooltipTrigger><TooltipContent>Concerns</TooltipContent></Tooltip></TooltipProvider>;

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { AtIcon, CheckmarkCircle02Icon, Message01Icon, NotificationOff01Icon, Search01Icon } from "@hugeicons/core-free-icons";
+import { AtIcon, CheckmarkCircle02Icon, Message01Icon, NotificationOff01Icon, PinIcon, Search01Icon } from "@hugeicons/core-free-icons";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarGroup, AvatarGroupCount, AvatarImage } from "@/components/ui/avatar";
@@ -51,6 +51,7 @@ function Entry({ entry, userId, urls, onSelect }: { entry: ConcernInboxEntry; us
     <span className="block min-w-0 flex-1">
       <span className="flex items-baseline gap-2">
         <span className={cn("min-w-0 flex-1 truncate", unread ? "font-semibold" : "font-medium")} dir="auto">{entry.title}</span>
+        {entry.pinned && <HugeiconsIcon icon={PinIcon} strokeWidth={1.5} className="size-3.5 shrink-0 self-center text-muted-foreground" aria-label="Pinned" />}
         <When at={last?.createdAt ?? entry.updatedAt} className={unread ? "font-medium text-primary" : undefined} />
       </span>
       <span className="mt-0.5 flex items-center gap-2">
@@ -62,7 +63,7 @@ function Entry({ entry, userId, urls, onSelect }: { entry: ConcernInboxEntry; us
           {last.readerCount > last.readers.length && <AvatarGroupCount className="group-has-data-[size=sm]/avatar-group:size-3.5 text-[7px]">+{last.readerCount - last.readers.length}</AvatarGroupCount>}
         </AvatarGroup>}
         {entry.muted && <HugeiconsIcon icon={NotificationOff01Icon} strokeWidth={1.5} className="size-4 shrink-0 text-muted-foreground" aria-label="Muted" />}
-        {entry.unreadMentions > 0 && <Badge variant="secondary" className="size-5 shrink-0 rounded-full p-0 text-primary" aria-label={`${entry.unreadMentions} unread mentions`}><HugeiconsIcon icon={AtIcon} strokeWidth={1.5} /></Badge>}
+        {entry.unreadMentions > 0 && <Badge className="size-5 shrink-0 rounded-full p-0" aria-label={`${entry.unreadMentions} unread mentions`}><HugeiconsIcon icon={AtIcon} strokeWidth={1.5} /></Badge>}
         {unread && <Badge className="h-5 min-w-5 shrink-0 rounded-full px-1.5 tabular-nums" aria-label={`${entry.unread} unread messages`}>{entry.unread > 99 ? "99+" : entry.unread}</Badge>}
       </span>
     </span>
