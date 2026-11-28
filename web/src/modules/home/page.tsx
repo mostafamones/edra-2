@@ -1,7 +1,7 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { AcademyGate } from "@/modules/auth";
 import type { AcademyEntry } from "@/modules/academies";
-import { useCanonicalHref } from "@/modules/navigation";
+import { QuickActions, useCanonicalHref } from "@/modules/navigation";
 import { useAccountProfile } from "@/modules/account";
 import { HeaderActions } from "@/components/shared/header-actions";
 import { TodayEvents } from "@/modules/calendar";
@@ -20,6 +20,6 @@ function HomeContent({ academy }: { academy: AcademyEntry }) {
   const overview = useQuery(homeOverviewOptions(academy.id));
   return <>
     <HeaderActions><TodayEvents academy={academy} /></HeaderActions>
-    <HomeView name={account.name} academyName={academy.name} base={href("/app")} live={{ ...live, data: live.data?.pages.flatMap(page => page.sessions) }} overview={overview} />
+    <HomeView name={account.name} actions={<QuickActions />} academyName={academy.name} base={href("/app")} live={{ ...live, data: live.data?.pages.flatMap(page => page.sessions) }} overview={overview} />
   </>;
 }

@@ -1,4 +1,4 @@
-import type { ComponentProps } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { QueryContent } from "@/components/shared/query-content";
 import { Card } from "@/components/ui/card";
 import { ACADEMY_TIME_ZONE } from "@/lib/academy-time";
@@ -16,13 +16,16 @@ const today = new Intl.DateTimeFormat("en-GB", { timeZone: ACADEMY_TIME_ZONE, we
 type Read<T> = ComponentProps<typeof QueryContent<T>>["query"];
 
 /** Staff dashboard; the only full-width page. Live sessions fail independently of the overview. */
-export function HomeView({ name, academyName, base, live, overview }: {
-  name?: string | null; academyName: string; base: string; live: Read<LiveSession[]>; overview: Read<Overview>;
+export function HomeView({ name, actions, academyName, base, live, overview }: {
+  name?: string | null; actions?: ReactNode; academyName: string; base: string; live: Read<LiveSession[]>; overview: Read<Overview>;
 }) {
   return <main className="page-shell max-w-none" aria-label={academyName}>
-    <header className="space-y-1">
-      <p className="text-sm text-muted-foreground">{today.format(new Date())}</p>
-      <h1 dir="auto" className="font-heading text-2xl font-semibold tracking-tight">Welcome back{name ? `, ${name.split(/\s+/)[0]}` : ""}</h1>
+    <header className="flex flex-wrap items-end justify-between gap-4">
+      <div className="space-y-1">
+        <p className="text-sm text-muted-foreground">{today.format(new Date())}</p>
+        <h1 dir="auto" className="font-heading text-2xl font-semibold tracking-tight">Welcome back{name ? `, ${name.split(/\s+/)[0]}` : ""}</h1>
+      </div>
+      {actions}
     </header>
     {live.error && <QueryContent query={live} label="live sessions" isEmpty={() => false} emptyTitle="No live sessions">{() => null}</QueryContent>}
     <QueryContent query={overview} label="academy overview" isEmpty={() => false} emptyTitle="No overview">

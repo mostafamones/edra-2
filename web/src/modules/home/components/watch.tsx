@@ -23,6 +23,8 @@ export function StudentsToWatch({ students, base }: { students: NonNullable<Over
   const group = groups.find(group => group.id === tab)!;
   return <Card aria-labelledby="home-watch" className="min-w-0 gap-0 rounded-xl py-0 shadow-none">
     <div className="flex items-center justify-between gap-2 border-b px-5 py-4"><h2 id="home-watch" className={heading}>Students to watch</h2><Segmented label="Students to watch" value={tab} options={groups.map(({ id, label }) => ({ value: id, label }))} onChange={setTab} /></div>
+    {/* Fixed to six 60px rows plus five dividers so switching tabs or short lists never resize the row beside it. */}
+    <div className="h-[365px]">
     {group.students.length ? <ul className="divide-y">{group.students.map(student => <li key={student.id}>
       <Link href={`${base}/students/${student.id}`} className={`flex items-center gap-3 px-5 py-3 transition-colors hover:bg-muted/40 ${focus}`}>
         <Avatar className="size-8"><AvatarFallback className="text-xs">{initials(student.name)}</AvatarFallback></Avatar>
@@ -39,6 +41,7 @@ export function StudentsToWatch({ students, base }: { students: NonNullable<Over
         <span className="shrink-0 text-right tabular-nums"><span className="block text-sm font-semibold text-destructive">{Math.round(student.score)}%</span><span className="block text-xs text-muted-foreground">{student.change === null ? "Low performance" : `${student.change > 0 ? "+" : ""}${Math.round(student.change)} pts`}</span></span>
         <HugeiconsIcon icon={ArrowRight01Icon} strokeWidth={1.5} className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
       </Link>
-    </li>)}</ul> : <p className="px-5 py-12 text-center text-sm text-muted-foreground">{group.empty}</p>}
+    </li>)}</ul> : <p className="flex h-full items-center justify-center px-5 text-sm text-muted-foreground">{group.empty}</p>}
+    </div>
   </Card>;
 }
