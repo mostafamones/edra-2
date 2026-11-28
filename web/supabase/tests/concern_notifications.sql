@@ -68,8 +68,8 @@ end $$;
 
 insert into auth.users(id) select id from nt_ids where name in ('owner','admin','member','mutee','spare','outsider');
 insert into public.academies(id,name,slug,icon,subject,created_by) values
- (pg_temp.id('academy'),'Notification fixture','concern-notify-'||pg_temp.id('academy'),'school','Math',pg_temp.id('owner')),
- (pg_temp.id('other'),'Other notifications','concern-notify-'||pg_temp.id('other'),'school','Math',pg_temp.id('outsider'));
+ (pg_temp.id('academy'),'Notification fixture','notify-'||pg_temp.id('academy'),'school','Math',pg_temp.id('owner')),
+ (pg_temp.id('other'),'Other notifications','notify-'||pg_temp.id('other'),'school','Math',pg_temp.id('outsider'));
 insert into public.academy_memberships(academy_id,user_id,role,created_by) values
  (pg_temp.id('academy'),pg_temp.id('owner'),'owner',pg_temp.id('owner')),
  (pg_temp.id('academy'),pg_temp.id('admin'),'admin',pg_temp.id('owner')),
@@ -187,7 +187,7 @@ select pg_temp.check(not exists (select 1 from claimed where x->'notification'->
 select pg_temp.check(not exists (select 1 from claimed where x->'notification'->>'kind' = 'concern_message'), 'focused concern suppresses ordinary push');
 select pg_temp.check(exists (select 1 from claimed where x->'notification'->>'kind' = 'concern_mention' and x->>'endpoint' = pg_temp.endpoint('member')), 'mention pushed despite focus');
 select pg_temp.check(not exists (select 1 from claimed where x->>'endpoint' = pg_temp.endpoint('mutee') and x->'notification'->>'kind' <> 'concern_added'), 'read notifications not pushed');
-select pg_temp.check((select bool_and(x->>'academySlug' = 'concern-notify-' || pg_temp.id('academy') and x->>'p256dh' = pg_temp.p256dh()) from claimed), 'claim payload');
+select pg_temp.check((select bool_and(x->>'academySlug' = 'notify-' || pg_temp.id('academy') and x->>'p256dh' = pg_temp.p256dh()) from claimed), 'claim payload');
 select pg_temp.check(jsonb_array_length(pg_temp.claim()) = 0, 'leased deliveries are not claimed twice');
 select pg_temp.check((select count(*) from public.notification_deliveries where state = 'skipped') >= 3, 'undeliverable work finished as skipped');
 
