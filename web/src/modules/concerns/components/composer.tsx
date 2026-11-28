@@ -3,7 +3,8 @@ import { useRef, useState } from "react";
 import { ArrowUp02Icon, Attachment01Icon, Cancel01Icon, Mic01Icon } from "@hugeicons/core-free-icons";
 import type { useConcernCommands } from "../commands";
 import { CONCERN_LIMITS } from "../contracts";
-import { concernMediaLabel, concernMediaSummary } from "../media";
+import { concernMediaSummary } from "../media";
+import { QuotedText } from "./quote";
 import { type ConcernMessage, type ConcernParticipant } from "../validation";
 import { ConcernIconButton } from "./icon-button";
 import { ConcernMessageInput, mentionIds, type MentionChoice } from "./mentions";
@@ -34,10 +35,10 @@ export function ConcernComposer({ onSend, userId, participants, avatarUrls, repl
     if ("error" in result) setProblem(result.error); else { setProblem(null); setStaged((current) => [...current, ...result.items]); }
   };
   const files = (list: FileList) => [...list].map((file) => ({ blob: file, name: file.name, kind: "file" as const }));
-  const header = (reply || staged.length > 0 || recording) && <div className="w-full space-y-2 px-2 pt-2">
-    {reply && <div className="flex items-start gap-2 rounded-lg border-s-2 border-primary bg-muted/60 py-1.5 ps-2.5 pe-1 text-xs">
+  const header = (reply || staged.length > 0 || recording) && <div className="w-full space-y-2 px-2 pt-3.5">
+    {reply && <div className="flex items-start gap-2 rounded-lg border-s-2 border-primary bg-background/70 py-1.5 ps-2.5 pe-1 text-xs">
       <div className="min-w-0 flex-1"><span className="font-medium" dir="auto">Replying to {reply.authorId === userId ? "yourself" : reply.authorName ?? "Staff"}</span>
-        <p className="line-clamp-1 break-words text-muted-foreground" dir="auto">{reply.deletedAt ? "Message deleted" : reply.body ?? concernMediaLabel(concernMediaSummary(reply.attachments))}</p></div>
+        <p className="text-muted-foreground"><QuotedText deleted={!!reply.deletedAt} body={reply.body} media={concernMediaSummary(reply.attachments)} /></p></div>
       <ConcernIconButton label="Cancel reply" icon={Cancel01Icon} className="size-6" onClick={() => onReplyChange(null)} />
     </div>}
     <ConcernLocalFiles compact label="Attachments to send" files={staged} onRemove={(file) => { releasePreviews([file]); setStaged((current) => current.filter((item) => item !== file)); setProblem(null); }} />
@@ -67,8 +68,7 @@ export function ConcernComposer({ onSend, userId, participants, avatarUrls, repl
       onBlur={() => onTyping(false)}>
       <ConcernIconButton label="Attach files" icon={Attachment01Icon} disabled={full} onClick={() => picker.current?.click()} />
       <ConcernIconButton label="Record voice note" icon={Mic01Icon} aria-pressed={recording} className="aria-pressed:bg-accent aria-pressed:text-foreground" disabled={full} onClick={() => setRecording((value) => !value)} />
-      <div className="flex-1" />
-      <ConcernIconButton label="Send message" icon={ArrowUp02Icon} type="submit" variant="default" className="rounded-full transition-opacity disabled:opacity-30" disabled={!sendable} />
+      <ConcernIconButton label="Send message" icon={ArrowUp02Icon} type="submit" variant={sendable ? "default" : "ghost"} className="rounded-full" disabled={!sendable} />
     </ConcernMessageInput>
     {problem && <p role="alert" className="px-1 text-sm text-destructive">{problem}</p>}
   </form>;
