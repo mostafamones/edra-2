@@ -170,8 +170,9 @@ export function buildScenario(options = {}) {
   for (let start = addDays(startsOn, (8 - weekdayOf(startsOn)) % 7); !calendar && addDays(start, 6) < referenceDate; start = addDays(start, 7)) {
     weeks.push(start);
   }
-  // v7 sets work only in weeks whose results can be received, marked and announced before the reference date.
-  const assessmentWeeks = calendar ? weeks.filter((start) => addDays(start, 11) < referenceDate) : weeks;
+  // A Saturday assignment is due Tuesday at 23:59; a late result is announced three days later,
+  // Friday at 23:59 (12 days after the Sunday week start). Keep that date before the reference date.
+  const assessmentWeeks = calendar ? weeks.filter((start) => addDays(start, 12) < referenceDate) : weeks;
   if (weeks.length === 0) {
     throw new Error(
       `Insufficient history: reference date ${referenceDate} has no complete teaching week in academic year ${startsOn} to ${endsOn}. Choose a later reference date.`,

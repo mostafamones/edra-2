@@ -63,6 +63,18 @@ describe("edra-dev-v7 calendar", () => {
     for (const a of scenario.assignments) assert.ok(a.dueAt > a.assignedAt && a.dueAt < "2026-11-25", a.key);
   });
 
+  it("finishes result histories before reference dates on every weekday", () => {
+    for (const day of [22, 23, 24, 25, 26, 27, 28]) {
+      const referenceDate = `2026-11-${day}`;
+      const generated = buildScenario({ recipeVersion: "edra-dev-v7", students: 300, referenceDate });
+      for (const result of [...generated.assignmentResults, ...generated.examResults]) {
+        for (const field of ["receivedAt", "gradedAt", "announcedAt"]) {
+          if (result[field]) assert.ok(cairoDate(result[field]) < referenceDate, `${result.key} ${field}`);
+        }
+      }
+    }
+  });
+
   it("covers the term with a lesson and practice unit per topic", () => {
     const perLevel = Object.groupBy(scenario.library.units, (u) => u.levelKey);
     assert.ok(Object.values(perLevel).every((units) => units.length === 17));
