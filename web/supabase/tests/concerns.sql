@@ -98,7 +98,8 @@ select pg_temp.check((select count(*) from public.concerns where not staff_room)
 reset role;
 
 delete from public.academy_memberships where academy_id=pg_temp.id('academy') and user_id=pg_temp.id('member');
-insert into public.academy_memberships(academy_id,user_id,role,created_by) values (pg_temp.id('academy'),pg_temp.id('member'),'instructor',pg_temp.id('owner'));
+-- now() is fixed per transaction; a real rejoin gets a new membership timestamp.
+insert into public.academy_memberships(academy_id,user_id,role,created_by,created_at) values (pg_temp.id('academy'),pg_temp.id('member'),'instructor',pg_temp.id('owner'),clock_timestamp());
 set local role authenticated;
 select pg_temp.check(public.concern_has_access(pg_temp.id('academy'),(select id from pg_temp.staff_room)), 'rejoined staff rejoin the staff room');
 select pg_temp.check(not public.concern_has_access(pg_temp.id('academy'),pg_temp.id('thread')), 'rejoining restores no other concern');
