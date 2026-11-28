@@ -12,9 +12,11 @@ A student’s academy record holds their academic relationship and history with 
 
 ## Academy ownership
 
-Each academy has one Owner. The account that creates the academy becomes its Owner. An account may own one academy in the MVP and may also belong to other academies as staff.
+Each academy has one Owner. The account that creates the academy becomes its Owner. An account may own more than one academy and may also belong to other academies as staff.
 
-Ownership transfer is outside the MVP. Normal staff-management actions cannot remove, suspend or demote the Owner.
+The Owner may transfer ownership. After transfer, the former Owner remains a Head Admin and may separately choose to leave the academy. Recipient eligibility and whether a transfer requires acceptance remain undecided; a settings placeholder does not implement transfer. Normal staff-management actions cannot remove, suspend or demote the Owner.
+
+These ownership and leaving decisions were confirmed by the owner on 2026-11-28. They describe the product contract, not completed implementation; the existing academy-creation ownership limit requires a separate implementation change.
 
 ## Staff roles
 
@@ -27,7 +29,7 @@ These are fixed academy roles. Custom roles and individual permission overrides 
 
 ## Owner-reserved actions
 
-Only the Owner may delete or close the academy, appoint or remove a Head Admin, change a Head Admin’s role, or suspend and restore a Head Admin’s access.
+Only the Owner may transfer ownership, delete or close the academy, appoint or remove a Head Admin, change a Head Admin’s role, or suspend and restore a Head Admin’s access.
 
 Head Admins may manage Admins and Instructors. Admins may invite and manage Instructors. Instructors do not manage staff memberships.
 
@@ -51,7 +53,7 @@ Role changes determine the member’s permissions within that academy. Suspensio
 
 Changes to staff access preserve the academy’s academic records and the attribution of earlier work. Removing a membership does not delete the person’s Edra account or affect their memberships in other academies.
 
-Staff management does not permit self-removal, self-suspension or changing one’s own role. Any future leave-academy flow is a separate product decision.
+Staff management does not permit self-removal, self-suspension or changing one’s own role. Leaving an academy is a separate voluntary membership action. The Owner must transfer ownership before leaving. Leaving preserves academic records and attribution, the person's Edra account, and their other academy memberships. Membership settings reserve a place for this flow; its mutation and detailed lifecycle are not implemented by the settings split.
 
 ## Related domain rules
 
