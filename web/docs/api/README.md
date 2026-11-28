@@ -4,6 +4,7 @@
 - [Assignments OpenAPI](assignments.openapi.yaml).
 - [Quizzes OpenAPI](quizzes.openapi.yaml).
 - [Exams OpenAPI](exams.openapi.yaml).
+- [Concerns OpenAPI](concerns.openapi.yaml).
 
 Contracts were checked against current route handlers, v1 builders, shared HTTP authority/errors and relevant domain types. This is source verification, not deployment or cloud verification. Bearer authentication is separate from cookie web actions; mixed cookie/bearer requests are rejected. Native clients do not need CORS; browser callers use configured origins.
 
@@ -20,3 +21,5 @@ Current role enforcement uses owner/head_admin/admin/instructor; Head Admin has 
 Quizzes v1 is staff reads only (list, detail with key, students with work and result state). Staff quiz commands are cookie web actions. The student quiz database wrappers resolve connected ordinary-session accounts but still deny through `content_unavailable` pending content integration, and have no HTTP route; see [quiz module integration](../../src/modules/quizzes/README.md).
 
 Exams v1 is staff reads only (list, detail with key, students with work, departures and result state). Staff exam commands are cookie web actions. The student exam database wrappers resolve connected ordinary-session accounts; a bounded cookie-only `POST /api/student/exams/{examId}/departure` supports teardown delivery through the same fenced service (see Exams OpenAPI); standalone exams need no released content, and attached exams are denied pending the content integration. The student web app (EDRA-232) uses cookie server functions over `list_my_exams`, `get_my_exam_overview` and `start_my_exam`; there is no student bearer API. Student state returns question material only during the student's active attempt or after solution qualification, and official results are total-only. Source contracts do not prove deployment; connected verification evidence and remaining release gates are in the [student exam release record](../technical/student-exam-release.md). File/photo evidence and solution videos are deferred; see [exam module integration](../../src/modules/exams/README.md).
+
+Concerns v1 exposes every concern operation of the web panel to bearer clients: inbox, unread, search, active staff for participant choice, detail, message pages and revision catch-up, send/edit/delete, reactions, read receipts, typing, mute, history, participants, rename, settle/reopen, Owner recovery, record links, media upload/verify/discard/download and in-app concern notifications. Handlers (`src/modules/concerns/v1.ts`) call the same database commands as the web panel. Browser push subscription stays web-only; native push is separate delivery.
