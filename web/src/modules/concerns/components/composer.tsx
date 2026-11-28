@@ -13,9 +13,9 @@ import { releasePreviews, stageUploads, type ConcernUpload } from "./uploads";
 
 export type ConcernSendPayload = Parameters<ReturnType<typeof useConcernCommands>["send"]>[0];
 /** Hands each message to the conversation at once (it shows, uploads its files and delivers it) and clears for the next one. */
-export function ConcernComposer({ onSend, participants, avatarUrls, reply, onReplyChange, onTyping }: {
+export function ConcernComposer({ onSend, userId, participants, avatarUrls, reply, onReplyChange, onTyping }: {
   onSend: (payload: ConcernSendPayload, preview: { reply: ConcernMessage | null; files: ConcernUpload[] }) => void;
-  participants: ConcernParticipant[]; avatarUrls?: Record<string, string>;
+  userId: string; participants: ConcernParticipant[]; avatarUrls?: Record<string, string>;
   reply: ConcernMessage | null; onReplyChange: (message: ConcernMessage | null) => void; onTyping: (typing: boolean) => void;
 }) {
   const [body, setBody] = useState("");
@@ -36,7 +36,7 @@ export function ConcernComposer({ onSend, participants, avatarUrls, reply, onRep
   const files = (list: FileList) => [...list].map((file) => ({ blob: file, name: file.name, kind: "file" as const }));
   const header = (reply || staged.length > 0 || recording) && <div className="w-full space-y-2 px-2 pt-2">
     {reply && <div className="flex items-start gap-2 rounded-lg border-s-2 border-primary bg-muted/60 py-1.5 ps-2.5 pe-1 text-xs">
-      <div className="min-w-0 flex-1"><span className="font-medium" dir="auto">Replying to {reply.authorName ?? "Staff"}</span>
+      <div className="min-w-0 flex-1"><span className="font-medium" dir="auto">Replying to {reply.authorId === userId ? "yourself" : reply.authorName ?? "Staff"}</span>
         <p className="line-clamp-1 break-words text-muted-foreground" dir="auto">{reply.deletedAt ? "Message deleted" : reply.body ?? concernMediaLabel(concernMediaSummary(reply.attachments))}</p></div>
       <ConcernIconButton label="Cancel reply" icon={Cancel01Icon} className="size-6" onClick={() => onReplyChange(null)} />
     </div>}

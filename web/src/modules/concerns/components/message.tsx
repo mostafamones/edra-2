@@ -70,20 +70,22 @@ export function ConcernMessageItem({ message, outgoing, first = true, readSeq, a
   const name = message.authorName ?? "Staff";
   const time = <time dateTime={message.createdAt} title={new Date(message.createdAt).toLocaleString()} className="text-xs text-muted-foreground">{new Date(message.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</time>;
   const mentioned = participants.filter((participant) => message.mentions.includes(participant.userId)).map((participant) => ({ userId: participant.userId, name: participant.name, avatarUrl: avatarUrls[participant.avatarPath ?? ""] }));
-  // A send shows a spinner, then a brief check once the server confirms it.
-  const sending = !!outgoing && !outgoing.failure;
-  const [confirmed, setConfirmed] = useState(false);
-  const wasSending = useRef(sending);
+  // A send or update shows a spinner, then a brief check once the server confirms it; the text stays solid.
+  const working = (!!outgoing && !outgoing.failure) || pending;
+  const [confirmed, setConfirmed] = useState<"Sent" | "Saved" | null>(null);
+  const wasWorking = useRef<"Sent" | "Saved" | null>(null);
   useEffect(() => {
-    const finished = wasSending.current && !outgoing;
-    wasSending.current = sending;
+    const finished = !working && !outgoing && !error && wasWorking.current;
+    wasWorking.current = working ? (outgoing ? "Sent" : "Saved") : null;
     if (!finished) return;
-    setConfirmed(true);
-    const timer = setTimeout(() => setConfirmed(false), 1500);
+    setConfirmed(finished);
+    const timer = setTimeout(() => setConfirmed(null), 1500);
     return () => clearTimeout(timer);
-  }, [sending, outgoing]);
-  const status = !deleted && (sending || confirmed) ? <span role="status" aria-label={outgoing ? "Sending…" : "Sent"} className="ms-1 inline-flex align-[-3px] text-muted-foreground">
-    <HugeiconsIcon icon={outgoing ? Loading03Icon : Tick02Icon} strokeWidth={1.5} aria-hidden="true" className={cn("size-3.5", outgoing && "animate-spin")} /></span> : null;
+  }, [working, outgoing, error]);
+  const status = !deleted && (working || confirmed) ? <span role="status" aria-label={working ? (outgoing ? "Sending…" : "Saving…") : confirmed ?? undefined} className="ms-1 inline-flex align-[-3px] text-muted-foreground">
+    <HugeiconsIcon icon={working ? Loading03Icon : Tick02Icon} strokeWidth={1.5} aria-hidden="true" className={cn("size-3.5", working && "animate-spin")} /></span> : null;
+  // Text only fades while its message waits on its own files to finish uploading.
+  const uploading = !!outgoing && !outgoing.failure && outgoing.files.some((file) => file.status === "uploading" || file.status === "verifying");
   // A one-line message centres its seen heads on that line; anything taller keeps them at the bottom.
   const text = useRef<HTMLDivElement>(null);
   const [oneLine, setOneLine] = useState(false);
@@ -110,7 +112,7 @@ export function ConcernMessageItem({ message, outgoing, first = true, readSeq, a
           <Button type="button" size="sm" variant="ghost" disabled={pending} onClick={() => setEditing(false)}>Cancel</Button>
           <Button size="sm" type="submit" disabled={pending || (!body.trim() && !hasMedia)}>{pending ? "Saving…" : "Save"}</Button>
         </ConcernMessageInput>
-      </form> : <div ref={text} className={cn("min-w-0 text-sm transition-opacity", outgoing && !outgoing.failure && "opacity-70", deleted && "italic text-muted-foreground")}>
+      </form> : <div ref={text} className={cn("min-w-0 text-sm transition-opacity", uploading && "opacity-70", deleted && "italic text-muted-foreground")}>
         {message.replyTo && <blockquote className="mb-1 rounded-md border-s-2 bg-muted/50 px-2 py-1 text-xs text-muted-foreground"><span className="block font-medium text-foreground" dir="auto">{message.replyTo.authorName ?? "Staff"}</span><span className="line-clamp-2 break-words" dir="auto">{message.replyTo.deleted ? "Message deleted" : message.replyTo.body ?? concernMediaLabel(message.replyTo.media)}</span></blockquote>}
         {deleted ? "Message deleted" : message.body !== null && <ConcernBody body={message.body} scope={{ academyId, userId }} mentions={mentioned} suffix={status} />}
         {!deleted && (outgoing ? <ConcernLocalFiles label="Attachments" files={outgoing.files} /> : <ConcernAttachments attachments={message.attachments} academyId={academyId} concernId={message.concernId} onReply={settled ? undefined : () => onReply(message)} />)}
@@ -123,7 +125,7 @@ export function ConcernMessageItem({ message, outgoing, first = true, readSeq, a
           const people = reaction.userIds.map((id) => participants.find((participant) => participant.userId === id));
           return <Tooltip key={reaction.emoji}><TooltipTrigger asChild><button type="button"
             className={cn("inline-flex h-6 items-center gap-1 rounded-md border ps-1.5 pe-1 text-xs disabled:opacity-60", mine ? "border-foreground/30 bg-muted" : "bg-background hover:bg-muted")}
-            aria-label={`${reaction.emoji}, ${reaction.userIds.length} reactions`} aria-pressed={mine} disabled={settled || pending} onClick={() => react(reaction.emoji)}>
+            aria-label={`${reaction.emoji}, ${reaction.userIds.length} reactions`} aria-pressed={mine} disabled={settled} onClick={() => react(reaction.emoji)}>
             <span aria-hidden="true">{reaction.emoji}</span>
             <span className="flex -space-x-1" aria-hidden="true">{people.slice(0, 3).map((person, index) => <Avatar key={person?.userId ?? index} className="size-4 ring-1 ring-background"><AvatarImage src={avatarUrls[person?.avatarPath ?? ""]} alt="" /><AvatarFallback className="text-[8px]">{(person?.name ?? "S").slice(0, 1)}</AvatarFallback></Avatar>)}</span>
             {people.length > 3 && <span className="tabular-nums text-muted-foreground" aria-hidden="true">+{people.length - 3}</span>}
@@ -138,11 +140,11 @@ export function ConcernMessageItem({ message, outgoing, first = true, readSeq, a
       {error && <p role="alert" className="px-1 text-sm text-destructive">{error}</p>}
     </div>
     {!settled && !deleted && !outgoing && !editing && <div className="absolute end-6 top-0 flex -translate-y-1/2 items-center rounded-md border bg-popover shadow-xs opacity-0 transition-opacity group-hover/message:opacity-100 focus-within:opacity-100 has-[[data-state=open]]:opacity-100">
-      <Popover open={reactionOpen} onOpenChange={setReactionOpen}><PopoverTrigger asChild><ConcernIconButton label="Add reaction" icon={SmileIcon} disabled={pending} /></PopoverTrigger><PopoverContent className="w-60" side="top">
-        <div className="flex flex-wrap gap-1">{["👍", "❤️", "✅", "👀", "🙏", "🎉"].map((value) => <Button key={value} type="button" variant="ghost" size="icon-sm" aria-label={`React ${value}`} disabled={pending} onClick={() => react(value)}>{value}</Button>)}</div>
-        <form className="flex gap-2" onSubmit={(event) => { event.preventDefault(); react(emoji); }}><Input aria-label="Emoji" value={emoji} maxLength={16} onChange={(event) => setEmoji(event.target.value)} /><Button type="submit" size="sm" disabled={pending || !emoji}>Add</Button></form>
+      <Popover open={reactionOpen} onOpenChange={setReactionOpen}><PopoverTrigger asChild><ConcernIconButton label="Add reaction" icon={SmileIcon} /></PopoverTrigger><PopoverContent className="w-60" side="top">
+        <div className="flex flex-wrap gap-1">{["👍", "❤️", "✅", "👀", "🙏", "🎉"].map((value) => <Button key={value} type="button" variant="ghost" size="icon-sm" aria-label={`React ${value}`} onClick={() => react(value)}>{value}</Button>)}</div>
+        <form className="flex gap-2" onSubmit={(event) => { event.preventDefault(); react(emoji); }}><Input aria-label="Emoji" value={emoji} maxLength={16} onChange={(event) => setEmoji(event.target.value)} /><Button type="submit" size="sm" disabled={!emoji}>Add</Button></form>
       </PopoverContent></Popover>
-      <DropdownMenu><DropdownMenuTrigger asChild><ConcernIconButton label="Message actions" icon={MoreHorizontalIcon} disabled={pending} /></DropdownMenuTrigger><DropdownMenuContent align="end" onCloseAutoFocus={(event) => {
+      <DropdownMenu><DropdownMenuTrigger asChild><ConcernIconButton label="Message actions" icon={MoreHorizontalIcon} /></DropdownMenuTrigger><DropdownMenuContent align="end" onCloseAutoFocus={(event) => {
         if (!menuFocus.current) return;
         event.preventDefault();
         document.getElementById(menuFocus.current === "reply" ? "concern-message" : `edit-${message.id}`)?.focus();
