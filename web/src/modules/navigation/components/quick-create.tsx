@@ -18,7 +18,7 @@ import { useAuth } from "@/modules/auth";
 
 import { canViewStaffItem, STAFF_CREATE_ITEMS } from "../manifest";
 
-const icons: Record<string, ComponentProps<typeof HugeiconsIcon>["icon"]> = {
+export const icons: Record<string, ComponentProps<typeof HugeiconsIcon>["icon"]> = {
   students: StudentsIcon,
   sessions: TeachingIcon,
   schedules: Calendar03Icon,

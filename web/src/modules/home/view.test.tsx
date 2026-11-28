@@ -47,7 +47,7 @@ it("compares the last four weeks with the four before and links students to watc
   expect(screen.getByRole("link", { name: /Algebra/ }).getAttribute("href")).toBe("/a/attendance/s1");
   expect(screen.getByText("Draft")).toBeTruthy();
   expect(screen.getAllByText("50%")).toHaveLength(2); // panel and tile, marked-weighted: (40×4 + 90×1) / 5
-  expect(screen.getByText("3 below 50%")).toBeTruthy();
+  expect(screen.queryByText("3 below 50%")).toBeNull(); // a bare count names no students
 });
 it("never shows a rate without finalized marks, and hides sections the server did not report", () => {
   expect(rate([{attended: 3, counted: 4}, {attended: 0, counted: 0}, {attended: 5, counted: 6}])).toBe(80);
