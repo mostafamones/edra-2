@@ -1,5 +1,5 @@
 import { newUuid } from "@/lib/uuid";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowUp02Icon, Attachment01Icon, Cancel01Icon, Mic01Icon } from "@hugeicons/core-free-icons";
 import type { useConcernCommands } from "../commands";
 import { CONCERN_LIMITS } from "../contracts";
@@ -22,6 +22,11 @@ export function ConcernComposer({ onSend, userId, participants, avatarUrls, repl
   const [body, setBody] = useState("");
   const [mentions, setMentions] = useState<MentionChoice[]>([]);
   const [problem, setProblem] = useState<string | null>(null);
+  useEffect(() => {
+    if (!problem) return;
+    const timer = setTimeout(() => setProblem(null), 4000);
+    return () => clearTimeout(timer);
+  }, [problem]);
   const [recording, setRecording] = useState(false);
   const [dragging, setDragging] = useState(false);
   // Files stay on this device until the message is sent.

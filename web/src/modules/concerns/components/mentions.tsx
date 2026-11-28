@@ -147,8 +147,9 @@ export function ConcernMessageInput({ id, label: ariaLabel, value, onChange, par
     <PopoverAnchor virtualRef={anchor} />
     {header}
     <InputGroup data-disabled={disabled || undefined} className={cn("h-auto has-[[data-slot=input-group-control]:focus-visible]:bg-muted", wide ? "rounded-2xl" : "items-stretch rounded-3xl", className)}>
-      {error && <InputGroupAddon align="block-start" className="px-3 pt-2.5 pb-0"><p role="alert" className="text-sm text-destructive">{error}</p></InputGroupAddon>}
-      <EditorContent editor={editor} className={cn("min-w-0", wide ? "w-full [&>.ProseMirror]:pb-0.5" : "flex flex-1 [&>.ProseMirror]:flex [&>.ProseMirror]:flex-col [&>.ProseMirror]:justify-center")} />
+      {error && <p role="alert" className="sr-only">{error}</p>}
+      {/* The error briefly takes the text's place; the parent clears it. */}
+      <EditorContent editor={editor} data-error={error || undefined} className={cn("relative min-w-0", error && "[&>.ProseMirror]:opacity-0 before:pointer-events-none before:absolute before:inset-0 before:flex before:items-center before:overflow-hidden before:px-3 before:text-sm before:whitespace-nowrap before:text-destructive before:content-[attr(data-error)]", wide ? "w-full [&>.ProseMirror]:pb-0.5" : "flex flex-1 [&>.ProseMirror]:flex [&>.ProseMirror]:flex-col [&>.ProseMirror]:justify-center")} />
       <InputGroupAddon align={wide ? "block-end" : "inline-end"} className={cn("justify-end gap-0.5", wide ? "pt-0" : "self-center py-0 pr-1.5 has-[>button]:mr-0")}>
         <Tooltip><TooltipTrigger asChild>
           <InputGroupButton size="icon-sm" aria-label="Mention participant" disabled={disabled} onMouseDown={(event) => event.preventDefault()} onClick={startMention}><HugeiconsIcon icon={AtIcon} strokeWidth={1.5} aria-hidden="true" /></InputGroupButton>
