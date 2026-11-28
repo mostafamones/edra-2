@@ -28,7 +28,7 @@ export function StudentsToWatch({ students, base }: { students: NonNullable<Over
     <div className="h-[365px]">
     {group.students.length ? <ul className="divide-y">{group.students.map(student => <li key={student.id}>
       <Link href={`${base}/students/${student.id}`} className={`flex items-center gap-3 px-5 py-3 transition-colors hover:bg-muted/40 ${focus}`}>
-        <Avatar className="size-8"><AvatarFallback className="text-xs">{initials(student.name)}</AvatarFallback></Avatar>
+        <Avatar className="size-8"><AvatarFallback className="text-xs text-foreground">{initials(student.name)}</AvatarFallback></Avatar>
         <span className="min-w-0 flex-1"><span dir="auto" className="block truncate text-sm font-medium">{student.name}</span><span dir="auto" className="block truncate text-xs text-muted-foreground">{student.level}</span></span>
         <span className="w-20 shrink-0" role="img" aria-label={`Weekly combined performance: ${student.trend.map(point => point.score === null ? "no data" : `${point.score}%`).join(", ")}`}>
           <ChartContainer config={{ score: { label: "Performance", color: "var(--muted-foreground)" } }} className="pointer-events-none h-8 w-full [mask-image:linear-gradient(to_right,transparent,black_45%)]">

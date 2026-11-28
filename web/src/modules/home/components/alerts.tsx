@@ -21,7 +21,7 @@ export function HomeAlerts({ data, live, base }: { data: Overview; live: LiveSes
     {total === 0 ? <div className="flex flex-col items-center justify-center gap-2 px-5 py-8 text-center text-sm text-muted-foreground"><HugeiconsIcon icon={CheckmarkCircle02Icon} strokeWidth={1.5} className="size-6" aria-hidden="true" />All caught up</div> : <ul className="divide-y">
       {live?.map(session => <li key={session.id}><Link href={`${base}/attendance/${session.id}`} className={`flex items-center gap-3 px-5 py-3 transition-colors hover:bg-primary/5 ${focus}`}>
         <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary/10" aria-hidden="true"><span className="relative flex size-2.5"><span className="absolute inline-flex size-full animate-ping rounded-full bg-primary opacity-60 motion-reduce:hidden" /><span className="relative inline-flex size-2.5 rounded-full bg-primary" /></span></span>
-        <span className="min-w-0 flex-1"><span dir="auto" className="block truncate text-sm font-medium">{session.scheduleTitle}</span><span className="block text-xs text-primary">Live now</span></span>
+        <span className="min-w-0 flex-1"><span dir="auto" className="block truncate text-sm font-medium">{session.scheduleTitle}</span><span className="block text-xs font-medium text-emerald-700 dark:text-emerald-400">Live now</span></span>
         <HugeiconsIcon icon={ArrowRight01Icon} strokeWidth={1.5} className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
       </Link></li>)}
       {data.attention.map(item => {

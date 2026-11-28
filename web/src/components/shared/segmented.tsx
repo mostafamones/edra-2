@@ -52,7 +52,7 @@ export function Segmented<T extends string>({ label, value, options, onChange, d
       {options.map((option) => {
         const item = (
           <RadioGroupPrimitive.Item value={option.value} aria-label={option.hint}
-            className={cn("relative flex h-full items-center justify-center rounded-md px-3 text-sm font-medium whitespace-nowrap text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-checked:text-foreground", fill && "flex-1")}>
+            className={cn("relative flex h-full items-center justify-center rounded-md px-3 text-sm font-medium whitespace-nowrap text-foreground/70 transition-colors outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-checked:text-foreground", fill && "flex-1")}>
             {option.label}
           </RadioGroupPrimitive.Item>
         );
