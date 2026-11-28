@@ -112,10 +112,13 @@ function ScopedConcernPanel({ academyId, userId, manager, owner, children }: Con
         onOpenAutoFocus={(event) => { event.preventDefault(); const input = content.current?.querySelector<HTMLElement>("input:not([disabled]),textarea:not([disabled])") ?? content.current?.querySelector<HTMLElement>("button"); input?.focus(); }}
         onCloseAutoFocus={(event) => { event.preventDefault(); launcher.current?.focus(); }}
         onEscapeKeyDown={(event) => { if (event.target instanceof Element && event.target.closest("[data-concern-title-edit]")) event.preventDefault(); }}>
-        <header className="flex shrink-0 items-center gap-2 px-3 py-3">
-          {view !== "list" && <ConcernIconButton label="Back to concerns" icon={ArrowLeft01Icon} onClick={back} />}
+        <header className="flex shrink-0 items-center gap-2 px-4.5 py-3">
+          {view !== "list" && <ConcernIconButton label="Back to concerns" icon={ArrowLeft01Icon} onClick={back} className={"-ml-2.5"} />}
           {view === "chat" && selected ? <ConcernTitle key={selected.id} scope={scope} concernId={selected.id} fallback={selected.title} active={open} onDenied={denied} />
-            : <FloatingSheetTitle className="min-w-0 flex-1 truncate" title={title} dir="auto">{title}</FloatingSheetTitle>}
+            : <div className="flex min-w-0 flex-1 items-center gap-2">
+              <FloatingSheetTitle className="min-w-0 truncate text-base font-semibold" title={title} dir="auto">{title}</FloatingSheetTitle>
+              {view === "list" && <Badge variant="secondary" className="text-[11px]">BETA</Badge>}
+            </div>}
           {view === "list" && owner && <ConcernIconButton label="Recover concern" icon={SquareUnlock02Icon} onClick={() => setView("recover")} />}
           {view === "list" && manager && <ConcernIconButton label="New concern" icon={PlusSignIcon} onClick={() => setView("create")} />}
           <span ref={setToolbar} className={view === "chat" ? "flex shrink-0 items-center gap-1" : "hidden"} />

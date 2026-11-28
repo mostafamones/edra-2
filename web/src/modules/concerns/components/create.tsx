@@ -1,3 +1,4 @@
+import { cn } from "@/lib/utils";
 import { newUuid } from "@/lib/uuid";
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -23,7 +24,7 @@ type Person = { userId: string; name: string | null; avatarUrl?: string };
 const initials = (name: string | null) => (name ?? "Staff").split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
 
 function Face({ person, size }: { person: Person; size?: "sm" | "default" | "lg" }) {
-  return <Avatar size={size} aria-hidden="true"><AvatarImage src={person.avatarUrl} alt="" /><AvatarFallback>{initials(person.name)}</AvatarFallback></Avatar>;
+  return <Avatar size={size} aria-hidden="true" className="after:border-0"><AvatarImage src={person.avatarUrl} alt="" /><AvatarFallback>{initials(person.name)}</AvatarFallback></Avatar>;
 }
 
 /** Pick a title and people first; the concern is created atomically by the first message sent from the draft chat. */
@@ -69,7 +70,7 @@ export function CreateConcern({ scope, isCurrent, onCreated, onTitle }: { scope:
         {members.isLoading ? <ConcernFeedback>Loading staff…</ConcernFeedback> : members.isError ? <ConcernFeedback retry={() => void members.refetch()}>Could not load staff</ConcernFeedback>
           : <div role="group" aria-label="People" className="grid grid-cols-4 gap-1">
             <Toggle pressed={wholeTeam} onPressedChange={setWholeTeam} aria-label="Everyone" className="h-auto flex-col gap-1.5 px-1 py-2 data-[state=on]:bg-transparent">
-              <Avatar size="lg" aria-hidden="true" className={wholeTeam ? "ring-2 ring-primary ring-offset-2 ring-offset-background" : undefined}>
+              <Avatar size="lg" aria-hidden="true" className={cn("after:border-0", wholeTeam ? "ring-2 ring-primary ring-offset-2 ring-offset-background" : undefined)}>
                 <AvatarFallback><HugeiconsIcon icon={UserGroupIcon} strokeWidth={1.5} className="size-5" /></AvatarFallback>
                 {wholeTeam && <AvatarBadge><HugeiconsIcon icon={Tick02Icon} strokeWidth={1.5} /></AvatarBadge>}
               </Avatar>
@@ -79,7 +80,7 @@ export function CreateConcern({ scope, isCurrent, onCreated, onTitle }: { scope:
               const on = wholeTeam || selected.includes(person.userId);
               return <Toggle key={person.userId} pressed={on} disabled={wholeTeam} aria-label={person.name ?? "Staff"} className="h-auto flex-col gap-1.5 px-1 py-2 data-[state=on]:bg-transparent disabled:opacity-100"
                 onPressedChange={(pressed) => setSelected((current) => pressed ? [...current, person.userId] : current.filter((id) => id !== person.userId))}>
-                <Avatar size="lg" aria-hidden="true" className={on ? "ring-2 ring-primary ring-offset-2 ring-offset-background" : "opacity-70"}>
+                <Avatar size="lg" aria-hidden="true" className={cn("after:border-0", on ? "ring-2 ring-primary ring-offset-2 ring-offset-background" : "opacity-70")}>
                   <AvatarImage src={person.avatarUrl} alt="" /><AvatarFallback>{initials(person.name)}</AvatarFallback>
                   {on && <AvatarBadge><HugeiconsIcon icon={Tick02Icon} strokeWidth={1.5} /></AvatarBadge>}
                 </Avatar>

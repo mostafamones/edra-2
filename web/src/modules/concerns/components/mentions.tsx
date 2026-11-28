@@ -162,7 +162,7 @@ export function ConcernMessageInput({ id, label: ariaLabel, value, onChange, par
       <Command shouldFilter={false} value={suggest?.items[active]?.userId ?? ""} label="Participants">
         <CommandList><CommandEmpty>No matching participants</CommandEmpty>
           {suggest?.items.map((choice) => <CommandItem key={choice.userId} value={choice.userId} className="gap-2 px-1.5 py-1" onMouseDown={(event) => event.preventDefault()} onSelect={() => pick(choice)}>
-            <Avatar size="sm" aria-hidden="true"><AvatarImage src={choice.avatarUrl ?? avatarUrls?.[choice.avatarPath ?? ""]} alt="" /><AvatarFallback className="text-[10px]">{label(choice).split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase()}</AvatarFallback></Avatar>
+            <Avatar size="sm" aria-hidden="true" className="after:border-0"><AvatarImage src={choice.avatarUrl ?? avatarUrls?.[choice.avatarPath ?? ""]} alt="" /><AvatarFallback className="text-[10px]">{label(choice).split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase()}</AvatarFallback></Avatar>
             <span className="min-w-0 flex-1 truncate" dir="auto">{label(choice)}</span>
           </CommandItem>)}
         </CommandList>

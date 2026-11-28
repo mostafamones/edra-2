@@ -23,7 +23,7 @@ export function ConcernTitle({ scope, concernId, fallback, active, onDenied }: {
     if (!next || next === title) return close();
     void attempt.run((requestId) => lifecycle.rename(next, requestId), close);
   };
-  if (draft === null) return <FloatingSheetTitle className="min-w-0 flex-1 truncate" title={title} dir="auto"
+  if (draft === null) return <FloatingSheetTitle className="min-w-0 flex-1 truncate text-base font-semibold" title={title} dir="auto"
     {...editable && { tabIndex: 0, "aria-keyshortcuts": "Enter", onDoubleClick: () => setDraft(title), onKeyDown: (event: React.KeyboardEvent) => { if (event.key === "Enter") { event.preventDefault(); setDraft(title); } } }}>{title}</FloatingSheetTitle>;
   return <div className="min-w-0 flex-1">
     <FloatingSheetTitle className="sr-only">{title}</FloatingSheetTitle>
