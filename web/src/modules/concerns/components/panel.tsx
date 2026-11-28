@@ -71,6 +71,7 @@ function ScopedConcernPanel({ academyId, userId, manager, owner, children }: Con
   const activation = useRef(0);
   const launcher = useRef<HTMLButtonElement>(null);
   const content = useRef<HTMLDivElement>(null);
+  const [toolbar, setToolbar] = useState<HTMLSpanElement | null>(null);
   useEffect(() => () => { void forgetConcernScope(client, scope); }, [client, scope]);
   useLayoutEffect(() => {
     if (!open) return;
@@ -117,6 +118,7 @@ function ScopedConcernPanel({ academyId, userId, manager, owner, children }: Con
             : <FloatingSheetTitle className="min-w-0 flex-1 truncate" title={title} dir="auto">{title}</FloatingSheetTitle>}
           {view === "list" && owner && <ConcernIconButton label="Recover concern" icon={SquareUnlock02Icon} onClick={() => setView("recover")} />}
           {view === "list" && manager && <ConcernIconButton label="New concern" icon={PlusSignIcon} onClick={() => setView("create")} />}
+          <span ref={setToolbar} className={view === "chat" ? "flex shrink-0 items-center gap-1" : "hidden"} />
           <ConcernIconButton label="Close concerns" icon={Cancel01Icon} onClick={() => setOpen(false)} />
         </header>
         <div className={view === "list" ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
@@ -128,7 +130,7 @@ function ScopedConcernPanel({ academyId, userId, manager, owner, children }: Con
         {view === "error" && owner && deniedId && <RecoverConcern key={deniedId} scope={scope} initialId={deniedId} onRecovered={(id) => { void activate({ academyId, concernId: id }); }} />}
         {view === "recover" && owner && <RecoverConcern scope={scope} onRecovered={(id) => { void activate({ academyId, concernId: id }); }} />}
         {view === "create" && manager && <CreateConcern scope={scope} isCurrent={current} onTitle={setDraftTitle} onCreated={(id) => { void activate({ academyId, concernId: id }); }} />}
-        {selected && <div className={view === "chat" ? "flex min-h-0 flex-1 flex-col" : "hidden"}><ConcernConversation key={selected.id} scope={scope} concernId={selected.id} active={open && view === "chat"} target={selected.target} onDenied={denied} /></div>}
+        {selected && <div className={view === "chat" ? "flex min-h-0 flex-1 flex-col" : "hidden"}><ConcernConversation key={selected.id} scope={scope} concernId={selected.id} active={open && view === "chat"} target={selected.target} onDenied={denied} toolbar={toolbar} /></div>}
       </FloatingSheetContent>
     </FloatingSheet>
     </Activity>}

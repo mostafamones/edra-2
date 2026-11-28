@@ -1,7 +1,9 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Copy01Icon, UserMultipleIcon } from "@hugeicons/core-free-icons";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { resolveProfileAvatars } from "@/modules/account/browser";
 import { useConcernCommands, useConcernLifecycle, useConcernMedia } from "../commands";
 import { useConcernLive } from "../live";
@@ -25,8 +27,9 @@ import { useViewedConcernMessages } from "./use-viewed";
 import { useConcernFocusSignal } from "./use-focus-signal";
 
 export type ConcernJump = { messageId: string; seq?: number | null };
-export function ConcernConversation({ scope, concernId, active, target, onDenied }: {
-  scope: ConcernScope; concernId: string; active: boolean; target: ConcernJump | null; onDenied: () => void;
+/** `toolbar` is the panel header slot beside the close button; the conversation's actions render there while active. */
+export function ConcernConversation({ scope, concernId, active, target, onDenied, toolbar }: {
+  scope: ConcernScope; concernId: string; active: boolean; target: ConcernJump | null; onDenied: () => void; toolbar: HTMLElement | null;
 }) {
   const client = useQueryClient();
   const detail = useConcernDetail(scope, concernId, active);
@@ -165,18 +168,16 @@ export function ConcernConversation({ scope, concernId, active, target, onDenied
   const decision = deciding === (settled ? "reopen" : "settle") && detail.data.canManage && !detail.isError ? deciding : null;
   const copy = () => { void navigator.clipboard.writeText(concernId).then(() => { if (isCurrent()) setCopied(true); }, () => { if (isCurrent()) setCopied(false); }); };
   return <div className="flex min-h-0 flex-1 flex-col">
-    <div className="flex shrink-0 flex-wrap items-center gap-2 border-b px-4 py-2 text-xs text-muted-foreground">
-      <span role="status">{settled ? "Settled" : live.status === "live" ? "Connected" : live.status === "connecting" ? "Connecting…" : "Connection interrupted"}</span>
-      {live.status === "degraded" && <Button size="sm" variant="ghost" onClick={() => { void syncConcernThread(client, scope, concernId); void detail.refetch(); live.reconnect(); }}>Reconnect</Button>}
-      {live.typers.length > 0 && !settled && <span role="status">Typing activity</span>}
-      <span className="ms-auto flex items-center gap-1">
-        <ConcernIconButton label="People" icon={UserMultipleIcon} aria-pressed={section === "people"} className={section === "people" ? "bg-muted" : undefined} onClick={() => setSection((value) => value === "people" ? "messages" : "people")} />
-        <ConcernIconButton label={copied ? "Concern ID copied" : "Copy concern ID"} icon={Copy01Icon} onClick={copy} />
-        {copied === false && <span role="alert">Could not copy</span>}
-        {!settled && !detail.isError && <ConcernLinkPicker scope={scope} concernId={concernId} lifecycle={lifecycle} />}
-        {detail.data.canManage && !detail.isError && !decision && <Button size="sm" variant="outline" onClick={() => { setDeciding(settled ? "reopen" : "settle"); setSection("messages"); }}>{settled ? "Reopen" : "Settle"}</Button>}
-      </span>
-    </div>
+    {active && toolbar && createPortal(<>
+      {!settled && live.status === "degraded" && <Badge variant="destructive" role="status">Disconnected</Badge>}
+      {!settled && live.status === "degraded" && <Button size="sm" variant="ghost" onClick={() => { void syncConcernThread(client, scope, concernId); void detail.refetch(); live.reconnect(); }}>Reconnect</Button>}
+      <ConcernIconButton label="People" icon={UserMultipleIcon} aria-pressed={section === "people"} className={section === "people" ? "bg-muted" : undefined} onClick={() => setSection((value) => value === "people" ? "messages" : "people")} />
+      <ConcernIconButton label={copied ? "Concern ID copied" : "Copy concern ID"} icon={Copy01Icon} onClick={copy} />
+      {copied === false && <span role="alert" className="text-xs text-destructive">Could not copy</span>}
+      {!settled && !detail.isError && <ConcernLinkPicker scope={scope} concernId={concernId} lifecycle={lifecycle} />}
+      {detail.data.canManage && !detail.isError && !decision && <Button size="sm" variant="outline" onClick={() => { setDeciding(settled ? "reopen" : "settle"); setSection("messages"); }}>{settled ? "Reopen" : "Settle"}</Button>}
+    </>, toolbar)}
+    {live.typers.length > 0 && !settled && <p role="status" className="shrink-0 border-b px-4 py-1 text-xs text-muted-foreground">Typing activity</p>}
     <ConcernLinkList scope={scope} concernId={concernId} editable={!settled && !detail.isError} lifecycle={lifecycle} active={active} />
     {settled && detail.data.outcome && <div className="shrink-0 border-b bg-muted/40 px-4 py-3"><h3 className="mb-1 text-xs font-medium">Outcome</h3><p className="max-h-32 overflow-y-auto whitespace-pre-wrap break-words text-sm" dir="auto">{detail.data.outcome}</p>
       {detail.data.settledAt && <p className="mt-1 text-xs text-muted-foreground" dir="auto">{detail.data.settledByName ?? "Staff"} · <time dateTime={detail.data.settledAt}>{new Date(detail.data.settledAt).toLocaleString()}</time></p>}</div>}

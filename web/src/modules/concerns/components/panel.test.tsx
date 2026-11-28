@@ -440,7 +440,7 @@ describe("floating concern panel consumers", () => {
     expect(inputs).toHaveLength(4);
     expect(inputs.every((input) => JSON.stringify(input) === JSON.stringify(inputs[0]))).toBe(true);
     expect(inputs[0]).toMatchObject({ academyId: "academy-a", concernId: "concern-1", outcome: "Parents informed", expectedVersion: 1 });
-    expect(screen.getByText("Settled", { selector: "[role=status]" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Outcome" })).toBeTruthy();
     expect(screen.queryByLabelText("Message")).toBeNull();
     expect(screen.getByRole("button", { name: "Reopen" })).toBeTruthy();
   });
