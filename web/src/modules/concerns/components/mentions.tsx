@@ -14,6 +14,7 @@ import { Command, CommandEmpty, CommandItem, CommandList } from "@/components/ui
 import { InputGroup, InputGroupAddon, InputGroupButton } from "@/components/ui/input-group";
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { cn } from "cn";
 import { CONCERN_BODY_MAX } from "../validation";
 import { splitMentions } from "./body";
 
@@ -85,10 +86,10 @@ function messageExtensions({ latest, anchor, setSuggest, setActive, pick }: Hand
  * line, and typing `@` (or the @ button) opens the participant list at the caret. `children`
  * render inline beside the @ button (send, attach…). The value stays plain text.
  */
-export function ConcernMessageInput({ id, label: ariaLabel, value, onChange, participants, onMention, onBlur, disabled, inputRef, children, avatarUrls }: {
+export function ConcernMessageInput({ id, label: ariaLabel, value, onChange, participants, onMention, onBlur, disabled, inputRef, children, header, className, avatarUrls }: {
   id: string; label: string; value: string; onChange: (value: string) => void; participants: MentionChoice[];
   onMention: (choice: MentionChoice) => void; onBlur?: () => void; disabled?: boolean;
-  inputRef?: RefObject<HTMLElement | null>; children?: ReactNode; avatarUrls?: Record<string, string>;
+  inputRef?: RefObject<HTMLElement | null>; children?: ReactNode; header?: ReactNode; className?: string; avatarUrls?: Record<string, string>;
 }) {
   const [suggest, setSuggest] = useState<Suggest | null>(null);
   const [active, setActive] = useState(0);
@@ -139,7 +140,8 @@ export function ConcernMessageInput({ id, label: ariaLabel, value, onChange, par
 
   return <Popover open={!!suggest && !disabled} onOpenChange={(next) => { if (!next) setSuggest(null); }}>
     <PopoverAnchor virtualRef={anchor} />
-    <InputGroup data-disabled={disabled || undefined} className="h-auto border-input bg-background focus-within:border-ring has-[[data-slot=input-group-control]:focus-visible]:bg-background">
+    <InputGroup data-disabled={disabled || undefined} className={cn("h-auto rounded-xl border-input bg-background shadow-xs transition-[border-color,box-shadow] focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/20 has-[[data-slot=input-group-control]:focus-visible]:bg-background", className)}>
+      {header}
       <EditorContent editor={editor} className="w-full min-w-0" />
       <InputGroupAddon align="block-end">
         <Tooltip><TooltipTrigger asChild>

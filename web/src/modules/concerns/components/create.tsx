@@ -1,7 +1,7 @@
 import { newUuid } from "@/lib/uuid";
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Edit02Icon, SentIcon, Tick02Icon, UserGroupIcon } from "@hugeicons/core-free-icons";
+import { Edit02Icon, ArrowUp02Icon, Tick02Icon, UserGroupIcon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Avatar, AvatarBadge, AvatarFallback, AvatarGroup, AvatarGroupCount, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -116,7 +116,7 @@ export function CreateConcern({ scope, isCurrent, onCreated, onTitle }: { scope:
         <div className="flex-1" />
         {pending ? <span role="status" className="text-xs text-muted-foreground">Sending…</span>
           : attempt ? <><Button type="button" size="sm" onClick={() => void submit(attempt)}>Retry send</Button>{!uncertain && <Button type="button" size="sm" variant="outline" onClick={() => { setAttempt(null); setError(null); input.current?.focus(); }}>Edit message</Button>}</>
-            : <ConcernIconButton label="Send message" icon={SentIcon} type="submit" variant="default" className="rounded-full" disabled={!body.trim()} />}
+            : <ConcernIconButton label="Send message" icon={ArrowUp02Icon} type="submit" variant="default" className="rounded-full" disabled={!body.trim()} />}
       </ConcernMessageInput>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
     </form>

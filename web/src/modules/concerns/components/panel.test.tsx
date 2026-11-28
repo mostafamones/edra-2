@@ -320,7 +320,7 @@ describe("floating concern panel consumers", () => {
   it("preserves replies, selects a participant mention and toggles reactions through real commands/cache", async () => {
     mount(); await openChat();
     await menu(); fireEvent.click(await screen.findByRole("menuitem", { name: "Reply" }));
-    expect(screen.getByText("Reply to Mona")).toBeTruthy();
+    expect(screen.getByText("Replying to Mona")).toBeTruthy();
     await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText("Message")));
     fireEvent.click(screen.getByRole("button", { name: "Mention participant" }));
     const option = await screen.findByRole("option", { name: "Omar" });

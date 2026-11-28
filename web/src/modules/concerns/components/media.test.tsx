@@ -165,6 +165,13 @@ describe("concern media consumers", () => {
     choose(new File(["data"], "removed.txt"));
     fireEvent.click(await screen.findByRole("button", { name: "Remove attachment" }));
     expect(screen.queryByRole("list", { name: "Attachments to send" })).toBeNull();
+    // Dropped and pasted files stage like picked ones.
+    const box = screen.getByRole("textbox", { name: "Message" });
+    fireEvent.drop(box, { dataTransfer: { files: [new File(["d"], "dropped.txt")], types: ["Files"] } });
+    fireEvent.paste(box, { clipboardData: { files: [new File(["p"], "pasted.txt")] } });
+    expect(await screen.findByText("dropped.txt")).toBeTruthy();
+    expect(screen.getByText("pasted.txt")).toBeTruthy();
+    for (const remove of screen.getAllByRole("button", { name: "Remove attachment" })) fireEvent.click(remove);
     expect(state.start).not.toHaveBeenCalled();
 
     state.upload.mockResolvedValueOnce("failed");
