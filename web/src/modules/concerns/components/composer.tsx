@@ -42,7 +42,7 @@ export function ConcernComposer({ onSend, userId, participants, avatarUrls, repl
       <ConcernIconButton label="Cancel reply" icon={Cancel01Icon} className="size-6" onClick={() => onReplyChange(null)} />
     </div>}
     <ConcernLocalFiles compact label="Attachments to send" files={staged} onRemove={(file) => { releasePreviews([file]); setStaged((current) => current.filter((item) => item !== file)); setProblem(null); }} />
-    {recording && <ConcernRecorder onClose={() => setRecording(false)} onAttach={(voice) => add([{ ...voice, kind: "voice" }])} />}
+    {recording && <ConcernRecorder onError={(message) => { setProblem(message); setRecording(false); }} onClose={() => setRecording(false)} onAttach={(voice) => add([{ ...voice, kind: "voice" }])} />}
   </div>;
   return <form className="shrink-0 space-y-1.5 px-3 pt-2 pb-3" onSubmit={(event) => {
     event.preventDefault();
@@ -61,15 +61,14 @@ export function ConcernComposer({ onSend, userId, participants, avatarUrls, repl
       if (picked?.length) add(files(picked));
       event.currentTarget.value = "";
     }} />
-    <ConcernMessageInput id="concern-message" label="Message" inputRef={input} value={body} participants={participants} avatarUrls={avatarUrls} header={header}
+    <ConcernMessageInput id="concern-message" label="Message" inputRef={input} value={body} participants={participants} avatarUrls={avatarUrls} header={header} error={problem}
       className={dragging ? "border-dashed border-primary bg-primary/5 has-[[data-slot=input-group-control]:focus-visible]:bg-primary/5" : undefined}
-      onChange={(text) => { setBody(text); onTyping(text.trim().length > 0); }}
+      onChange={(text) => { setProblem(null); setBody(text); onTyping(text.trim().length > 0); }}
       onMention={(participant) => setMentions((current) => [...current.filter((entry) => entry.userId !== participant.userId), participant])}
       onBlur={() => onTyping(false)}>
       <ConcernIconButton label="Attach files" icon={Attachment01Icon} disabled={full} onClick={() => picker.current?.click()} />
-      <ConcernIconButton label="Record voice note" icon={Mic01Icon} aria-pressed={recording} className="aria-pressed:bg-accent aria-pressed:text-foreground" disabled={full} onClick={() => setRecording((value) => !value)} />
+      <ConcernIconButton label="Record voice note" icon={Mic01Icon} aria-pressed={recording} className="aria-pressed:bg-accent aria-pressed:text-foreground" disabled={full} onClick={() => { setProblem(null); setRecording((value) => !value); }} />
       <ConcernIconButton label="Send message" icon={ArrowUp02Icon} type="submit" variant={sendable ? "default" : "ghost"} className="rounded-full" disabled={!sendable} />
     </ConcernMessageInput>
-    {problem && <p role="alert" className="px-1 text-sm text-destructive">{problem}</p>}
   </form>;
 }

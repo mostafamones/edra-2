@@ -48,7 +48,7 @@ type State = { status: "idle" | "requesting" | "recording" | "paused" } | { stat
  * Records one voice note (up to five minutes), then offers review, playback, discard or attach.
  * Closing, collapsing the panel or leaving the concern stops the microphone and discards the take.
  */
-export function ConcernRecorder({ onAttach, onClose }: { onAttach: (voice: { blob: Blob; name: string; durationSeconds: number }) => void; onClose: () => void }) {
+export function ConcernRecorder({ onAttach, onClose, onError }: { onAttach: (voice: { blob: Blob; name: string; durationSeconds: number }) => void; onClose: () => void; onError: (message: string) => void }) {
   const [state, setState] = useState<State>({ status: "idle" });
   const [stream, setStream] = useState<MediaStream | null>(null);
   const [elapsed, setElapsed] = useState(0);
@@ -56,6 +56,11 @@ export function ConcernRecorder({ onAttach, onClose }: { onAttach: (voice: { blo
   const active = useRef<Active>({ recorder: null, stream: null, timer: null, url: null });
 
   const release = () => releaseRecording(active);
+
+  const reportError = useEffectEvent((message: string) => onError(message));
+  useEffect(() => {
+    if (state.status === "error") reportError(state.message);
+  }, [state]);
 
   const autoStart = useEffectEvent(() => { void start(); });
 
@@ -74,6 +79,10 @@ export function ConcernRecorder({ onAttach, onClose }: { onAttach: (voice: { blo
   }, []);
 
   async function start() {
+    if (window.isSecureContext === false) {
+      setState({ status: "error", message: "Microphone access requires HTTPS. Open this app over HTTPS to record a voice note." });
+      return;
+    }
     const type = concernVoiceFormat();
     if (!type) { setState({ status: "error", message: "Voice notes are not supported in this browser." }); return; }
     const token = ++session.current;
@@ -138,6 +147,8 @@ export function ConcernRecorder({ onAttach, onClose }: { onAttach: (voice: { blo
   const discard = () => { session.current += 1; release(); setState({ status: "idle" }); };
   const close = () => { discard(); onClose(); };
 
+  if (state.status === "error") return null;
+
   return <div className="space-y-2 rounded-lg border p-2" role="group" aria-label="Voice note">
     {state.status === "review" ? <>
       <ConcernVoicePlayer src={state.review.url} durationSeconds={state.review.seconds} />
@@ -161,10 +172,9 @@ export function ConcernRecorder({ onAttach, onClose }: { onAttach: (voice: { blo
           }} />
           <ConcernIconButton label="Preview recording" icon={StopIcon} onClick={stop} /></>
         : <><Button type="button" size="sm" variant="outline" disabled={state.status === "requesting"} onClick={() => void start()}>
-          <HugeIcon icon={Mic01Icon} />{state.status === "requesting" ? "Waiting for microphone…" : state.status === "error" ? "Try again" : "Record"}</Button><div className="flex-1" /></>}
+          <HugeIcon icon={Mic01Icon} />{state.status === "requesting" ? "Waiting for microphone…" : "Record"}</Button><div className="flex-1" /></>}
       <ConcernIconButton label="Cancel voice note" icon={Cancel01Icon} onClick={close} />
     </div>}
-    {state.status === "error" && <p role="alert" className="text-sm text-destructive">{state.message}</p>}
   </div>;
 }
 

@@ -86,10 +86,10 @@ function messageExtensions({ latest, anchor, setSuggest, setActive, pick }: Hand
  * line, and typing `@` (or the @ button) opens the participant list at the caret. `children`
  * render inline beside the @ button (send, attach…). The value stays plain text.
  */
-export function ConcernMessageInput({ id, label: ariaLabel, value, onChange, participants, onMention, onBlur, disabled, inputRef, children, header, className, avatarUrls }: {
+export function ConcernMessageInput({ id, label: ariaLabel, value, onChange, participants, onMention, onBlur, disabled, inputRef, children, header, error, className, avatarUrls }: {
   id: string; label: string; value: string; onChange: (value: string) => void; participants: MentionChoice[];
   onMention: (choice: MentionChoice) => void; onBlur?: () => void; disabled?: boolean;
-  inputRef?: RefObject<HTMLElement | null>; children?: ReactNode; header?: ReactNode; className?: string; avatarUrls?: Record<string, string>;
+  inputRef?: RefObject<HTMLElement | null>; children?: ReactNode; header?: ReactNode; error?: string | null; className?: string; avatarUrls?: Record<string, string>;
 }) {
   const [suggest, setSuggest] = useState<Suggest | null>(null);
   const [active, setActive] = useState(0);
@@ -147,6 +147,7 @@ export function ConcernMessageInput({ id, label: ariaLabel, value, onChange, par
     <PopoverAnchor virtualRef={anchor} />
     {header}
     <InputGroup data-disabled={disabled || undefined} className={cn("h-auto has-[[data-slot=input-group-control]:focus-visible]:bg-muted", wide ? "rounded-2xl" : "items-stretch rounded-3xl", className)}>
+      {error && <InputGroupAddon align="block-start" className="px-3 pt-2.5 pb-0"><p role="alert" className="text-sm text-destructive">{error}</p></InputGroupAddon>}
       <EditorContent editor={editor} className={cn("min-w-0", wide ? "w-full [&>.ProseMirror]:pb-0.5" : "flex flex-1 [&>.ProseMirror]:flex [&>.ProseMirror]:flex-col [&>.ProseMirror]:justify-center")} />
       <InputGroupAddon align={wide ? "block-end" : "inline-end"} className={cn("justify-end gap-0.5", wide ? "pt-0" : "self-center py-0 pr-1.5 has-[>button]:mr-0")}>
         <Tooltip><TooltipTrigger asChild>

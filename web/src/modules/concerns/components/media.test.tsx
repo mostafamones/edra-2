@@ -261,6 +261,17 @@ describe("concern media consumers", () => {
 });
 
 describe("voice recorder", () => {
+  it("identifies an insecure HTTP origin before checking browser recording support", async () => {
+    vi.stubGlobal("isSecureContext", false);
+    vi.stubGlobal("MediaRecorder", undefined);
+    await openChat();
+    fireEvent.click(screen.getByRole("button", { name: "Record voice note" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toBe("Microphone access requires HTTPS. Open this app over HTTPS to record a voice note.");
+    expect(alert.closest('[data-slot="input-group"]')).toBeTruthy();
+    expect(screen.queryByRole("group", { name: "Voice note" })).toBeNull();
+  });
+
   function microphone() {
     const track = { stop: vi.fn() };
     const stream = { getTracks: () => [track] } as unknown as MediaStream;
@@ -285,11 +296,11 @@ describe("voice recorder", () => {
     vi.stubGlobal("MediaRecorder", FakeRecorder);
     const getUserMedia = vi.fn().mockRejectedValueOnce(new DOMException("denied", "NotAllowedError"));
     Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: { getUserMedia } });
-    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    fireEvent.click(screen.getByRole("button", { name: "Record voice note" }));
     expect((await screen.findByRole("alert")).textContent).toBe("Microphone access is blocked. Allow it for this site, then try again.");
     const { stream } = microphone();
     getUserMedia.mockResolvedValueOnce(stream);
-    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    fireEvent.click(screen.getByRole("button", { name: "Record voice note" }));
     expect(await screen.findByRole("button", { name: "Preview recording" })).toBeTruthy();
   });
 
