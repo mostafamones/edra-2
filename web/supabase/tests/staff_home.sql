@@ -68,6 +68,8 @@ select set_config('request.jwt.claim.sub','',true);
 select pg_temp.expect_error(format('select public.staff_home(%L)',pg_temp.id('academy')),'forbidden');
 reset role;
 -- Assignment-only evidence must flag low performance even with no attendance.
+-- Rolled back afterwards so the student projection checks below still see an empty assessment history.
+savepoint watch_fixture;
 insert into label_ids(name) values ('watch-a'),('watch-b'),('watch-part-a'),('watch-part-b');
 insert into public.assignments(id,academy_id,academic_year_id,title,audience,level_id,due_at,created_by,updated_by)
 select pg_temp.id(n),pg_temp.id('academy'),pg_temp.id('year'),'Watch fixture','level','preparatory-3',now()-d*interval '1 day',pg_temp.id('owner'),pg_temp.id('owner')
@@ -89,6 +91,7 @@ select pg_temp.check(public.staff_home(pg_temp.id('academy'))#>>'{watch,0,score}
 select pg_temp.check(jsonb_array_length(public.staff_home(pg_temp.id('academy'))#>'{watch,0,trend}')=8,'eight weekly points preserve gaps');
 select pg_temp.check(public.staff_home(pg_temp.id('academy'))#>'{watch,0,change}'='null'::jsonb,'missing prior evidence is unknown');
 reset role;
+rollback to savepoint watch_fixture;
 -- The staff student projection reuses real unit progress and never accepts a foreign record.
 update public.content_units set state='published',published_revision=1,published_version=version where id=pg_temp.id('unit');
 insert into public.content_revisions(unit_id,academy_id,revision,document,published_by)
