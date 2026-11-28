@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { AtIcon, CheckmarkCircle02Icon, Message01Icon, NotificationOff01Icon, PinIcon, Search01Icon } from "@hugeicons/core-free-icons";
+import { CheckmarkCircle02Icon, Message01Icon, NotificationOff01Icon, PinIcon, Search01Icon } from "@hugeicons/core-free-icons";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarGroup, AvatarGroupCount, AvatarImage } from "@/components/ui/avatar";
@@ -38,7 +38,7 @@ function When({ at, className }: { at: string; className?: string }) {
 function Entry({ entry, userId, urls, onSelect }: { entry: ConcernInboxEntry; userId: string; urls: Record<string, string>; onSelect: () => void }) {
   const unread = entry.unread > 0;
   const last = entry.last?.deleted ? null : entry.last;
-  return <Button type="button" variant="ghost" className={cn(row, unread && "bg-primary/5 hover:bg-primary/10")} onClick={onSelect}>
+  return <Button type="button" variant="ghost" className={row} onClick={onSelect}>
     <span className="relative block size-12 shrink-0" aria-hidden="true">
       {entry.participants.length > 0 ? entry.participants.slice(0, 2).map((person, index) => <Avatar key={person.userId}
         className={cn("absolute after:border-0 ring-2 ring-background", entry.participants.length === 1 ? "inset-0 size-12" : index === 0 ? "start-0 top-0 size-8" : "end-0 bottom-0 size-8")}>
@@ -52,7 +52,7 @@ function Entry({ entry, userId, urls, onSelect }: { entry: ConcernInboxEntry; us
       <span className="flex items-baseline gap-2">
         <span className={cn("min-w-0 flex-1 truncate", unread ? "font-semibold" : "font-medium")} dir="auto">{entry.title}</span>
         {entry.pinned && <HugeiconsIcon icon={PinIcon} strokeWidth={1.5} className="size-3.5 shrink-0 self-center text-muted-foreground" aria-label="Pinned" />}
-        <When at={last?.createdAt ?? entry.updatedAt} className={unread ? "font-medium text-primary" : undefined} />
+        <When at={last?.createdAt ?? entry.updatedAt} />
       </span>
       <span className="mt-0.5 flex items-center gap-2">
         <span className={cn("flex min-w-0 flex-1 items-center gap-1.5 text-sm", unread ? "text-foreground" : "text-muted-foreground")} dir="auto">
@@ -63,8 +63,8 @@ function Entry({ entry, userId, urls, onSelect }: { entry: ConcernInboxEntry; us
           {last.readerCount > last.readers.length && <AvatarGroupCount className="group-has-data-[size=sm]/avatar-group:size-3.5 text-[7px]">+{last.readerCount - last.readers.length}</AvatarGroupCount>}
         </AvatarGroup>}
         {entry.muted && <HugeiconsIcon icon={NotificationOff01Icon} strokeWidth={1.5} className="size-4 shrink-0 text-muted-foreground" aria-label="Muted" />}
-        {entry.unreadMentions > 0 && <Badge className="size-5 shrink-0 rounded-full p-0" aria-label={`${entry.unreadMentions} unread mentions`}><HugeiconsIcon icon={AtIcon} strokeWidth={1.5} /></Badge>}
-        {unread && <Badge className="h-5 min-w-5 shrink-0 rounded-full px-1.5 tabular-nums" aria-label={`${entry.unread} unread messages`}>{entry.unread > 99 ? "99+" : entry.unread}</Badge>}
+        {unread && <span className="shrink-0 text-sm font-semibold tabular-nums text-primary" aria-label={`${entry.unread} unread messages`}>+{entry.unread > 99 ? "99" : entry.unread}</span>}
+        {entry.unreadMentions > 0 && <span className="shrink-0 text-sm font-semibold text-primary" aria-label={`${entry.unreadMentions} unread mentions`}>@</span>}
       </span>
     </span>
   </Button>;
