@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { advanceBrowserScope } from "@/lib/browser-scope";
 import type { ConcernAttachment } from "../contracts";
 import type { ConcernDetail, ConcernMessage } from "../validation";
-import { ConcernPanelProvider } from "./panel";
+import { ConcernLauncher, ConcernPanelProvider } from "./panel";
 
 const state = vi.hoisted(() => ({
   rpc: vi.fn(), send: vi.fn(), start: vi.fn(), finish: vi.fn(), discard: vi.fn(), upload: vi.fn(),
@@ -55,13 +55,14 @@ beforeEach(() => {
   vi.spyOn(document, "hasFocus").mockReturnValue(true);
   HTMLElement.prototype.scrollIntoView = vi.fn();
   HTMLElement.prototype.scrollTo = vi.fn();
+  document.elementFromPoint = vi.fn(() => null); // jsdom lacks it; ProseMirror calls it on drop
   vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => {});
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 async function openChat() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
-  const view = render(<QueryClientProvider client={client}><ConcernPanelProvider><main /></ConcernPanelProvider></QueryClientProvider>);
+  const view = render(<QueryClientProvider client={client}><ConcernPanelProvider><ConcernLauncher /><main /></ConcernPanelProvider></QueryClientProvider>);
   fireEvent.click(screen.getByRole("button", { name: "Open concerns" }));
   fireEvent.click(await screen.findByRole("button", { name: /Attendance follow-up/ }));
   await screen.findByLabelText("Message");
@@ -88,7 +89,7 @@ describe("concern media consumers", () => {
       return result;
     });
     const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
-    render(<QueryClientProvider client={client}><ConcernPanelProvider><main /></ConcernPanelProvider></QueryClientProvider>);
+    render(<QueryClientProvider client={client}><ConcernPanelProvider><ConcernLauncher /><main /></ConcernPanelProvider></QueryClientProvider>);
     fireEvent.click(screen.getByRole("button", { name: "Open concerns" }));
     expect(await screen.findByText("No messages yet")).toBeTruthy();
     expect(screen.queryByText("Message deleted")).toBeNull();
@@ -104,7 +105,7 @@ describe("concern media consumers", () => {
       message(3, { body: null, deletedAt: stamp }),
     ];
     const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
-    render(<QueryClientProvider client={client}><ConcernPanelProvider><main /></ConcernPanelProvider></QueryClientProvider>);
+    render(<QueryClientProvider client={client}><ConcernPanelProvider><ConcernLauncher /><main /></ConcernPanelProvider></QueryClientProvider>);
     fireEvent.click(screen.getByRole("button", { name: "Open concerns" }));
     expect(await screen.findByText("Voice note")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Attendance follow-up/ }));
@@ -197,7 +198,7 @@ describe("concern media consumers", () => {
     // Dropped and pasted files stage like picked ones.
     const box = screen.getByRole("textbox", { name: "Message" });
     fireEvent.drop(box, { dataTransfer: { files: [new File(["d"], "dropped.txt")], types: ["Files"] } });
-    fireEvent.paste(box, { clipboardData: { files: [new File(["p"], "pasted.txt")] } });
+    fireEvent.paste(box, { clipboardData: { files: [new File(["p"], "pasted.txt")], getData: () => "" } });
     expect(await screen.findByText("dropped.txt")).toBeTruthy();
     expect(screen.getByText("pasted.txt")).toBeTruthy();
     for (const remove of screen.getAllByRole("button", { name: "Remove attachment" })) fireEvent.click(remove);
