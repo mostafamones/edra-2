@@ -1,8 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Copy01Icon, Notification01Icon, NotificationOff01Icon } from "@hugeicons/core-free-icons";
+import { Copy01Icon, Notification01Icon, NotificationOff01Icon, UserMultipleIcon } from "@hugeicons/core-free-icons";
 import { Button } from "@/components/ui/button";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { resolveProfileAvatars } from "@/modules/account/browser";
 import { useConcernCommands, useConcernLifecycle, useConcernMedia } from "../commands";
 import { useConcernLive } from "../live";
@@ -14,7 +13,6 @@ import type { ConcernFailure } from "../errors";
 import { concernMediaSummary } from "../media";
 import { browserScopeGeneration } from "@/lib/browser-scope";
 import { ConcernMessageItem } from "./message";
-import { ConcernHistory } from "./history";
 import { newUuid } from "@/lib/uuid";
 import { concernFailure } from "../errors";
 import { releasePreviews, transferUpload, type ConcernUpload } from "./uploads";
@@ -43,7 +41,7 @@ export function ConcernConversation({ scope, concernId, active, target, onDenied
   const commands = useConcernCommands(scope, concernId, () => { if (isCurrent()) onDenied(); });
   const lifecycle = useConcernLifecycle(scope, concernId, () => { if (isCurrent()) onDenied(); });
   const media = useConcernMedia(scope, concernId, () => { if (isCurrent()) onDenied(); });
-  const [section, setSection] = useState<"messages" | "people" | "history">("messages");
+  const [section, setSection] = useState<"messages" | "people">("messages");
   const [deciding, setDeciding] = useState<"settle" | "reopen" | null>(null);
   const [copied, setCopied] = useState<boolean | null>(null);
   const [muting, setMuting] = useState(false);
@@ -178,6 +176,7 @@ export function ConcernConversation({ scope, concernId, active, target, onDenied
       {live.status === "degraded" && <Button size="sm" variant="ghost" onClick={() => { void syncConcernThread(client, scope, concernId); void detail.refetch(); live.reconnect(); }}>Reconnect</Button>}
       {live.typers.length > 0 && !settled && <span role="status">Typing activity</span>}
       <span className="ms-auto flex items-center gap-1">
+        <ConcernIconButton label="People" icon={UserMultipleIcon} aria-pressed={section === "people"} className={section === "people" ? "bg-muted" : undefined} onClick={() => setSection((value) => value === "people" ? "messages" : "people")} />
         <ConcernIconButton label={copied ? "Concern ID copied" : "Copy concern ID"} icon={Copy01Icon} onClick={copy} />
         {copied === false && <span role="alert">Could not copy</span>}
         {muteError && <span role="alert">Could not change notifications</span>}
@@ -186,17 +185,14 @@ export function ConcernConversation({ scope, concernId, active, target, onDenied
         {detail.data.canManage && !detail.isError && !decision && <Button size="sm" variant="outline" onClick={() => { setDeciding(settled ? "reopen" : "settle"); setSection("messages"); }}>{settled ? "Reopen" : "Settle"}</Button>}
       </span>
     </div>
-    <Tabs value={section} onValueChange={(value) => setSection(value as typeof section)} className="shrink-0 border-b px-4 py-2">
-      <TabsList className="w-full"><TabsTrigger value="messages">Messages</TabsTrigger><TabsTrigger value="people">People</TabsTrigger><TabsTrigger value="history">History</TabsTrigger></TabsList>
-    </Tabs>
     {settled && detail.data.outcome && <div className="shrink-0 border-b bg-muted/40 px-4 py-3"><h3 className="mb-1 text-xs font-medium">Outcome</h3><p className="max-h-32 overflow-y-auto whitespace-pre-wrap break-words text-sm" dir="auto">{detail.data.outcome}</p>
       {detail.data.settledAt && <p className="mt-1 text-xs text-muted-foreground" dir="auto">{detail.data.settledByName ?? "Staff"} · <time dateTime={detail.data.settledAt}>{new Date(detail.data.settledAt).toLocaleString()}</time></p>}</div>}
     {detail.isError && detail.data && <ConcernFeedback retry={() => void detail.refetch()}>Could not refresh concern</ConcernFeedback>}
     {jumpError && <div role="alert" className="px-4 py-2 text-sm"><p>{jumpError}</p><Button size="sm" variant="outline" onClick={() => setJumpRetry((value) => value + 1)}>Retry jump</Button></div>}
     {jumping && <p role="status" className="px-4 py-2 text-sm">Opening message…</p>}
     {section === "people" && <ConcernPeople scope={scope} detail={detail.data} lifecycle={lifecycle} />}
-    {section === "history" && <ConcernHistory scope={scope} concernId={concernId} active={active} />}
     <div ref={scroll} hidden={!reading} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-1" aria-label="Messages" tabIndex={0} onScroll={(event) => { const element = event.currentTarget; pinned.current = element.scrollHeight - element.scrollTop - element.clientHeight < 48; previous.current.height = element.scrollHeight; }}>
+      <div className="flex min-h-full flex-col justify-end">
       {thread.data?.hasMore && <div className="p-2 text-center"><Button size="sm" variant="ghost" disabled={thread.loadingOlder || jumping} onClick={() => void thread.loadOlder()}>{thread.loadingOlder ? "Loading…" : "Load older messages"}</Button></div>}
       {!!thread.olderError && <ConcernFeedback retry={() => void thread.loadOlder()}>Could not load older messages</ConcernFeedback>}
       {!shown.length && !thread.isLoading && <ConcernFeedback>No messages</ConcernFeedback>}
@@ -204,6 +200,7 @@ export function ConcernConversation({ scope, concernId, active, target, onDenied
         return <ConcernMessageItem key={message.id} message={message} first={!sameRun(shown[index - 1], message)} readSeq={readSeq(message)} academyId={scope.academyId} userId={scope.userId} settled={settled || detail.isError} commands={commands} onReply={(item) => { setReplyId(item.id); }} participants={participants}
           receipts={pending ? [] : participants.filter((participant) => participant.lastReadSeq >= message.seq && participant.lastReadSeq <= readSeq(message) && participant.userId !== scope.userId && participant.userId !== message.authorId)} avatarUrls={avatars.data ?? {}}
           outgoing={pending && { failure: pending.failure, onRetry: () => void deliver(pending), files: pending.files, onDiscard: () => discard(pending) }} />; })}
+      </div>
     </div>
     {readError && reading && <div role="alert" className="flex items-center gap-2 px-4 text-xs"><span>Could not update read receipt</span><Button size="sm" variant="ghost" onClick={() => setReadRetry((value) => value + 1)}>Retry receipt</Button></div>}
     {decision && <ConcernLifecycleForm key={decision} mode={decision} detail={detail.data} lifecycle={lifecycle} onClose={() => setDeciding(null)} />}
