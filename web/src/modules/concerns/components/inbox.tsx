@@ -138,7 +138,7 @@ export function ConcernInbox({ scope, active, onSelect }: { scope: ConcernScope;
           : entries.length === 0 ? <ConcernFeedback>No {status} concerns</ConcernFeedback>
           : <ul className="space-y-0.5 p-2">{entries.map((entry, index) => <Fragment key={entry.id}>
             <li><Entry entry={entry} userId={scope.userId} urls={avatars.data ?? {}} onSelect={() => onSelect({ concernId: entry.id, messageId: null, seq: null })} /></li>
-            {entry.pinned && index < entries.length - 1 && <li role="none" className="px-3 py-1"><Separator /></li>}
+            {entry.pinned && index < entries.length - 1 && <li role="none" className="px-3 py-1"><Separator className="bg-border/50" /></li>}
           </Fragment>)}</ul>}
         {inbox.isError && inbox.data && <ConcernFeedback retry={() => void inbox.refetch()}>Could not refresh concerns</ConcernFeedback>}
         {inbox.hasNextPage && <div className="flex justify-center pb-3"><Button variant="ghost" size="sm" disabled={inbox.isFetchingNextPage} onClick={() => void inbox.fetchNextPage()}>{inbox.isFetchingNextPage ? "Loading…" : "Load more"}</Button></div>}
