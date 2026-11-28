@@ -3,13 +3,13 @@ import { useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 
 import {
-  addConcernParticipants, recoverConcern, removeConcernParticipant, renameConcern, reopenConcern, setConcernMuted, settleConcern,
+  addConcernParticipants, linkConcernEntity, recoverConcern, unlinkConcernEntity, removeConcernParticipant, renameConcern, reopenConcern, setConcernMuted, settleConcern,
   createConcern, deleteConcernMessage, editConcernMessage, markConcernRead, sendConcernMessage, setConcernReaction,
 } from "./actions";
 import { discardConcernUpload, finishConcernUpload, startConcernUpload } from "./media-actions";
 import { forgetConcern, invalidateConcernLists, concernKeys, type ConcernScope } from "./queries";
 import { mergeMessages, withRetry } from "./thread";
-import type { ConcernDetail, ConcernMessage, ConcernThread, CreateConcernInput, SendMessageInput } from "./validation";
+import type { ConcernDetail, ConcernLinkKind, ConcernMessage, ConcernThread, CreateConcernInput, SendMessageInput } from "./validation";
 
 type Body = { body: string | null; mentions: string[] };
 
@@ -157,6 +157,7 @@ export function useCreateConcern(scope: ConcernScope) {
 function refreshConcern(queryClient: ReturnType<typeof useQueryClient>, scope: ConcernScope, concernId: string) {
   void queryClient.invalidateQueries({ queryKey: concernKeys.detail(scope, concernId) });
   void queryClient.invalidateQueries({ queryKey: concernKeys.history(scope, concernId) });
+  void queryClient.invalidateQueries({ queryKey: concernKeys.links(scope, concernId) });
   void invalidateConcernLists(queryClient, scope);
 }
 
@@ -191,6 +192,9 @@ export function useConcernLifecycle(scope: ConcernScope, concernId: string, onDe
       run((target) => renameConcern({ academyId: target.academyId, concernId, title, requestId })),
     /** Idempotent: a retry sets the same value. */
     mute: (muted: boolean) => run((target) => setConcernMuted({ academyId: target.academyId, concernId, muted })),
+    /** Idempotent: a retry links or unlinks the same record. */
+    link: (kind: ConcernLinkKind, entityId: string) => run((target) => linkConcernEntity({ academyId: target.academyId, concernId, kind, entityId })),
+    unlink: (kind: ConcernLinkKind, entityId: string) => run((target) => unlinkConcernEntity({ academyId: target.academyId, concernId, kind, entityId })),
   };
 }
 

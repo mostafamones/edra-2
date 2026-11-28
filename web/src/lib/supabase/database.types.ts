@@ -8431,6 +8431,14 @@ export type Database = {
         Args: { p_academy_id: string; p_concern_id: string }
         Returns: boolean
       }
+      concern_link_candidates: {
+        Args: { p_academy_id: string; p_concern_id: string; p_kind: string; p_query: string }
+        Returns: Json
+      }
+      concern_links: {
+        Args: { p_academy_id: string; p_concern_id: string }
+        Returns: Json
+      }
       concern_history: {
         Args: { p_academy_id: string; p_concern_id: string }
         Returns: Json
@@ -9737,6 +9745,10 @@ export type Database = {
         Args: { p_academy_id: string; p_exam_id: string; p_token: string }
         Returns: Json
       }
+      link_concern_entity: {
+        Args: { p_academy_id: string; p_concern_id: string; p_entity_id: string; p_kind: string }
+        Returns: Json
+      }
       rename_concern: {
         Args: {
           p_academy_id: string
@@ -10447,6 +10459,10 @@ export type Database = {
       }
       suspend_staff_member: {
         Args: { p_academy_id: string; p_user_id: string }
+        Returns: Json
+      }
+      unlink_concern_entity: {
+        Args: { p_academy_id: string; p_concern_id: string; p_entity_id: string; p_kind: string }
         Returns: Json
       }
       unretire_student_code: {

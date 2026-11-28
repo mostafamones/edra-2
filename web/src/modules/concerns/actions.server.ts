@@ -4,7 +4,7 @@ import type { ConcernFailure } from "./errors";
 import { concernFailure } from "./errors";
 import { runConcernCommand } from "./server";
 import {
-  addParticipantsInput, concernStateSchema, muteInput, recoverInput, removeParticipantInput, renameInput, reopenInput, settleInput, type ConcernState,
+  addParticipantsInput, concernLinksSchema, concernStateSchema, linkInput, muteInput, recoverInput, removeParticipantInput, renameInput, reopenInput, settleInput, type ConcernState,
   concernMessageSchema, createConcernInput, deleteMessageInput, editMessageInput, markReadInput, reactionInput, sendMessageInput,
   type ConcernMessage,
 } from "./validation";
@@ -154,4 +154,23 @@ export async function setConcernMuted(value: unknown): Promise<{ ok: true; muted
   const v = parsed.data;
   return runConcernCommand((db) => db.rpc("set_concern_muted", { p_academy_id: v.academyId, p_concern_id: v.concernId, p_muted: v.muted }),
     (data) => ({ ok: true as const, ...z.object({ muted: z.boolean() }).parse(data) }));
+}
+
+export type ConcernLinksResult = { ok: true; links: z.infer<typeof concernLinksSchema> } | ConcernFailure;
+const toLinks = (data: unknown) => ({ ok: true as const, links: concernLinksSchema.parse(data) });
+
+/** Any participant, ongoing only. The record must belong to the academy; linking twice changes nothing. */
+export async function linkConcernEntity(value: unknown): Promise<ConcernLinksResult> {
+  const parsed = linkInput.safeParse(value);
+  if (!parsed.success) return concernFailure("validation");
+  const v = parsed.data;
+  return runConcernCommand((db) => db.rpc("link_concern_entity", { p_academy_id: v.academyId, p_concern_id: v.concernId, p_kind: v.kind, p_entity_id: v.entityId }), toLinks);
+}
+
+/** Any participant, ongoing only. Unlinking a missing link changes nothing. */
+export async function unlinkConcernEntity(value: unknown): Promise<ConcernLinksResult> {
+  const parsed = linkInput.safeParse(value);
+  if (!parsed.success) return concernFailure("validation");
+  const v = parsed.data;
+  return runConcernCommand((db) => db.rpc("unlink_concern_entity", { p_academy_id: v.academyId, p_concern_id: v.concernId, p_kind: v.kind, p_entity_id: v.entityId }), toLinks);
 }

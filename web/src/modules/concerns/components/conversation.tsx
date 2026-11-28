@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Copy01Icon, Notification01Icon, NotificationOff01Icon, UserMultipleIcon } from "@hugeicons/core-free-icons";
+import { Copy01Icon, UserMultipleIcon } from "@hugeicons/core-free-icons";
 import { Button } from "@/components/ui/button";
 import { resolveProfileAvatars } from "@/modules/account/browser";
 import { useConcernCommands, useConcernLifecycle, useConcernMedia } from "../commands";
@@ -18,6 +18,7 @@ import { concernFailure } from "../errors";
 import { releasePreviews, transferUpload, type ConcernUpload } from "./uploads";
 import { ConcernIconButton } from "./icon-button";
 import { ConcernLifecycleForm } from "./lifecycle";
+import { ConcernLinkList, ConcernLinkPicker } from "./links";
 import { ConcernPeople } from "./people";
 import { useConcernFence } from "./use-fence";
 import { useViewedConcernMessages } from "./use-viewed";
@@ -44,8 +45,6 @@ export function ConcernConversation({ scope, concernId, active, target, onDenied
   const [section, setSection] = useState<"messages" | "people">("messages");
   const [deciding, setDeciding] = useState<"settle" | "reopen" | null>(null);
   const [copied, setCopied] = useState<boolean | null>(null);
-  const [muting, setMuting] = useState(false);
-  const [muteError, setMuteError] = useState(false);
   // Sends show at once; each stays here until the server's copy is in the thread or it is discarded.
   const [outgoing, setOutgoing] = useState<Outgoing[]>([]);
   const transfers = useRef(new Map<string, AbortController>());
@@ -164,11 +163,6 @@ export function ConcernConversation({ scope, concernId, active, target, onDenied
   const reply = messages.find((message) => message.id === replyId) ?? null;
   // A form opened for one state closes itself once someone else changes it.
   const decision = deciding === (settled ? "reopen" : "settle") && detail.data.canManage && !detail.isError ? deciding : null;
-  const toggleMute = () => {
-    const muted = !detail.data?.muted;
-    setMuting(true); setMuteError(false);
-    void lifecycle.mute(muted).then((result) => { if (!isCurrent()) return; setMuting(false); setMuteError(!result.ok); });
-  };
   const copy = () => { void navigator.clipboard.writeText(concernId).then(() => { if (isCurrent()) setCopied(true); }, () => { if (isCurrent()) setCopied(false); }); };
   return <div className="flex min-h-0 flex-1 flex-col">
     <div className="flex shrink-0 flex-wrap items-center gap-2 border-b px-4 py-2 text-xs text-muted-foreground">
@@ -179,12 +173,11 @@ export function ConcernConversation({ scope, concernId, active, target, onDenied
         <ConcernIconButton label="People" icon={UserMultipleIcon} aria-pressed={section === "people"} className={section === "people" ? "bg-muted" : undefined} onClick={() => setSection((value) => value === "people" ? "messages" : "people")} />
         <ConcernIconButton label={copied ? "Concern ID copied" : "Copy concern ID"} icon={Copy01Icon} onClick={copy} />
         {copied === false && <span role="alert">Could not copy</span>}
-        {muteError && <span role="alert">Could not change notifications</span>}
-        <ConcernIconButton label={detail.data.muted ? "Unmute concern" : "Mute concern"} icon={detail.data.muted ? NotificationOff01Icon : Notification01Icon}
-          disabled={muting || detail.isError} onClick={toggleMute} />
+        {!settled && !detail.isError && <ConcernLinkPicker scope={scope} concernId={concernId} lifecycle={lifecycle} />}
         {detail.data.canManage && !detail.isError && !decision && <Button size="sm" variant="outline" onClick={() => { setDeciding(settled ? "reopen" : "settle"); setSection("messages"); }}>{settled ? "Reopen" : "Settle"}</Button>}
       </span>
     </div>
+    <ConcernLinkList scope={scope} concernId={concernId} editable={!settled && !detail.isError} lifecycle={lifecycle} active={active} />
     {settled && detail.data.outcome && <div className="shrink-0 border-b bg-muted/40 px-4 py-3"><h3 className="mb-1 text-xs font-medium">Outcome</h3><p className="max-h-32 overflow-y-auto whitespace-pre-wrap break-words text-sm" dir="auto">{detail.data.outcome}</p>
       {detail.data.settledAt && <p className="mt-1 text-xs text-muted-foreground" dir="auto">{detail.data.settledByName ?? "Staff"} · <time dateTime={detail.data.settledAt}>{new Date(detail.data.settledAt).toLocaleString()}</time></p>}</div>}
     {detail.isError && detail.data && <ConcernFeedback retry={() => void detail.refetch()}>Could not refresh concern</ConcernFeedback>}

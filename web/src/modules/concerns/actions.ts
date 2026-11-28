@@ -15,6 +15,8 @@ import {
   renameConcern as renameConcernServer,
   recoverConcern as recoverConcernServer,
   setConcernMuted as setConcernMutedServer,
+  linkConcernEntity as linkConcernEntityServer,
+  unlinkConcernEntity as unlinkConcernEntityServer,
 } from "./actions.server";
 
 const createConcernFn = createServerFn({ method: "POST", strict: false })
@@ -119,4 +121,20 @@ const setConcernMutedFn = createServerFn({ method: "POST", strict: false })
 
 export async function setConcernMuted(...args: Parameters<typeof setConcernMutedServer>): Promise<Awaited<ReturnType<typeof setConcernMutedServer>>> {
   return setConcernMutedFn({ data: { args } }) as Promise<Awaited<ReturnType<typeof setConcernMutedServer>>>;
+}
+
+const linkConcernEntityFn = createServerFn({ method: "POST", strict: false })
+  .validator(z.object({ args: z.tuple([z.unknown()]) }))
+  .handler(({ data }) => linkConcernEntityServer(...(data.args as Parameters<typeof linkConcernEntityServer>)));
+
+export async function linkConcernEntity(...args: Parameters<typeof linkConcernEntityServer>): Promise<Awaited<ReturnType<typeof linkConcernEntityServer>>> {
+  return linkConcernEntityFn({ data: { args } }) as Promise<Awaited<ReturnType<typeof linkConcernEntityServer>>>;
+}
+
+const unlinkConcernEntityFn = createServerFn({ method: "POST", strict: false })
+  .validator(z.object({ args: z.tuple([z.unknown()]) }))
+  .handler(({ data }) => unlinkConcernEntityServer(...(data.args as Parameters<typeof unlinkConcernEntityServer>)));
+
+export async function unlinkConcernEntity(...args: Parameters<typeof unlinkConcernEntityServer>): Promise<Awaited<ReturnType<typeof unlinkConcernEntityServer>>> {
+  return unlinkConcernEntityFn({ data: { args } }) as Promise<Awaited<ReturnType<typeof unlinkConcernEntityServer>>>;
 }

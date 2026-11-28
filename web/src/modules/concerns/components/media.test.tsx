@@ -42,6 +42,7 @@ beforeEach(() => {
     if (name === "concern_inbox") return { data: { concerns: [{ id: "concern-1", title: "Attendance follow-up", status: "ongoing", updatedAt: stamp, muted: false, lastReadSeq: 0, unread: 0, unreadMentions: 0,
       last: { seq: 2, authorId: "user-a", authorName: "Mona", body: null, deleted: false, createdAt: stamp, media: { count: 1, voice: true } } }], hasMore: false }, error: null };
     if (name === "concern_message_changes") return { data: { messages: [], cursor: 2, hasMore: false }, error: null };
+    if (name === "concern_links") return { data: [], error: null };
     throw new Error(`Unexpected RPC ${name}`);
   });
   state.start.mockResolvedValue({ ok: true, url: "https://upload.test/once" });

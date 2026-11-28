@@ -287,8 +287,8 @@ review (both themes, 360/1440 px) and the multi-user journey.
 
 ## Notifications (EDRA-296)
 
-`set_concern_muted(academy, concern, muted)` (`useConcernLifecycle().mute`, conversation header
-Mute/Unmute) is the caller's own preference, allowed when settled; detail `muted` reflects it. Muted
+`set_concern_muted(academy, concern, muted)` (`useConcernLifecycle().mute`; no longer offered in the
+conversation header) is the caller's own preference, allowed when settled; detail `muted` reflects it. Muted
 participants get no ordinary message alerts (in-app or push); mentions, being added, settlement and
 reopening still notify, and unread counts are unchanged. `set_concern_focus(academy, concern|null,
 tab)` is sent every 20 s by `components/use-focus-signal.ts` while the conversation is open in the
@@ -297,3 +297,15 @@ Commands that can notify (`createConcern`, `sendConcernMessage`, add participant
 pass `notify` to `runConcernCommand`, which schedules push dispatch after the response with the
 Worker's `waitUntil`; the per-minute Cron Trigger retries. Recipients, previews and authority are in
 the database; see the notifications module README.
+
+## Linked records
+
+Migration `20261128190000_concern_links.sql` lets any participant link academy records to an ongoing
+concern: student (academy student profile, named by its latest annual record), group, session,
+schedule, assignment or content unit. `concern_links(academy, concern)` reads them (label null once
+the record is gone); `concern_link_candidates(academy, concern, kind, query)` returns up to 20
+unlinked records of one kind in the concern's academy; `link_concern_entity` / `unlink_concern_entity`
+(`useConcernLifecycle().link/unlink`) are idempotent, refuse records from another academy and are
+capped at 50 links. The conversation header's link button (which replaced Mute) opens the picker;
+linked records show as badges under the header. Links are not history events and are not broadcast
+live: other participants see them on their next detail refresh.

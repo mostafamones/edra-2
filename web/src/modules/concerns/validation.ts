@@ -126,6 +126,12 @@ export const renameInput = target.extend({ ...request, title: concernTitleSchema
 export const recoverInput = target.extend(request);
 /** The caller's own notification preference; allowed when settled. */
 export const muteInput = target.extend({ muted: z.boolean() });
+export const CONCERN_LINK_KINDS = ["student", "group", "session", "schedule", "assignment", "content_unit"] as const;
+export const concernLinkKindSchema = z.enum(CONCERN_LINK_KINDS);
+/** A linked academy record; the label is null once the record no longer exists. */
+export const concernLinkSchema = z.object({ kind: concernLinkKindSchema, id: z.string(), label: z.string().nullable() });
+export const concernLinksSchema = z.array(concernLinkSchema);
+export const linkInput = target.extend({ kind: concernLinkKindSchema, entityId: z.guid() });
 /** Names are stored as given for display and download; path separators and control characters are refused. */
 export const attachmentNameSchema = z.string().trim().min(1).max(255).regex(/^[^/\\\p{Cc}]+$/u);
 export const reserveAttachmentInput = target.extend({
@@ -146,3 +152,5 @@ export type RemoveParticipantInput = z.infer<typeof removeParticipantInput>;
 export type SettleInput = z.infer<typeof settleInput>;
 export type ReopenInput = z.infer<typeof reopenInput>;
 export type RecoverInput = z.infer<typeof recoverInput>;
+export type ConcernLink = z.infer<typeof concernLinkSchema>;
+export type ConcernLinkKind = z.infer<typeof concernLinkKindSchema>;

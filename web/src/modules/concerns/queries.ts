@@ -5,7 +5,7 @@ import { browserScopeGeneration } from "@/lib/browser-scope";
 import { createClient } from "@/lib/supabase/client";
 import { applyChanges, prependOlder } from "./thread";
 import {
-  concernDetailSchema, concernHistorySchema, concernInboxSchema, concernMessageSchema, concernSearchSchema, concernThreadSchema, concernUnreadSchema,
+  concernDetailSchema, concernHistorySchema, concernLinksSchema, type ConcernLinkKind, concernInboxSchema, concernMessageSchema, concernSearchSchema, concernThreadSchema, concernUnreadSchema,
   type ConcernThread,
 } from "./validation";
 import { z } from "zod";
@@ -27,6 +27,8 @@ export const concernKeys = {
   detail: (scope: ConcernScope, concernId: string) => [...root(scope), "concern", concernId, "detail"] as const,
   thread: (scope: ConcernScope, concernId: string) => [...root(scope), "concern", concernId, "thread"] as const,
   history: (scope: ConcernScope, concernId: string) => [...root(scope), "concern", concernId, "history"] as const,
+  links: (scope: ConcernScope, concernId: string) => [...root(scope), "concern", concernId, "links"] as const,
+  candidates: (scope: ConcernScope, concernId: string, kind: string, query: string) => [...root(scope), "concern", concernId, "candidates", kind, query] as const,
   search: (scope: ConcernScope, query: string) => [...root(scope), "search", query] as const,
 };
 
@@ -56,6 +58,10 @@ export const loadConcernDetail = (scope: ConcernScope, concernId: string) =>
   read((rpc) => rpc("concern_detail", { p_academy_id: scope.academyId, p_concern_id: concernId }), concernDetailSchema);
 export const loadConcernHistory = (scope: ConcernScope, concernId: string) =>
   read((rpc) => rpc("concern_history", { p_academy_id: scope.academyId, p_concern_id: concernId }), concernHistorySchema);
+export const loadConcernLinks = (scope: ConcernScope, concernId: string) =>
+  read((rpc) => rpc("concern_links", { p_academy_id: scope.academyId, p_concern_id: concernId }), concernLinksSchema);
+export const loadConcernLinkCandidates = (scope: ConcernScope, concernId: string, kind: ConcernLinkKind, query: string) =>
+  read((rpc) => rpc("concern_link_candidates", { p_academy_id: scope.academyId, p_concern_id: concernId, p_kind: kind, p_query: query }), concernLinksSchema);
 export const loadConcernUnread = (scope: ConcernScope) =>
   read((rpc) => rpc("concern_unread", { p_academy_id: scope.academyId }), concernUnreadSchema);
 export const loadConcernSearch = (scope: ConcernScope, query: string) =>
@@ -171,6 +177,24 @@ export function useConcernDetail(scope: ConcernScope, concernId: string | null, 
   });
   useForgetOnDenied(scope, concernId ?? "", query.error);
   return query;
+}
+
+/** Academy records linked to the concern. */
+export function useConcernLinks(scope: ConcernScope, concernId: string, enabled = true) {
+  const query = useQuery({ queryKey: concernKeys.links(scope, concernId), queryFn: () => loadConcernLinks(scope, concernId), enabled, retry });
+  useForgetOnDenied(scope, concernId, query.error);
+  return query;
+}
+
+/** Unlinked records of one kind matching the query, at most 20. */
+export function useConcernLinkCandidates(scope: ConcernScope, concernId: string, kind: ConcernLinkKind | null, input: string) {
+  const [query, setQuery] = useState("");
+  useEffect(() => {
+    const timer = setTimeout(() => setQuery(input.trim().slice(0, 100)), SEARCH_DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, [input]);
+  return useQuery({ queryKey: concernKeys.candidates(scope, concernId, kind ?? "", query), queryFn: () => loadConcernLinkCandidates(scope, concernId, kind!, query),
+    enabled: !!kind, retry, staleTime: 30_000, placeholderData: (previous) => previous });
 }
 
 /** Lifecycle and membership history; refetched whenever detail changes. */

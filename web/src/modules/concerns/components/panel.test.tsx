@@ -14,14 +14,14 @@ const state = vi.hoisted(() => ({
   academyId: "academy-a", userId: "user-a", role: "admin", mobile: false,
   rpc: vi.fn(), members: vi.fn(), avatars: vi.fn(), live: vi.fn(), inboxLive: vi.fn(),
   createConcern: vi.fn(), sendConcernMessage: vi.fn(), editConcernMessage: vi.fn(), deleteConcernMessage: vi.fn(), setConcernReaction: vi.fn(), markConcernRead: vi.fn(),
-  addConcernParticipants: vi.fn(), removeConcernParticipant: vi.fn(), settleConcern: vi.fn(), reopenConcern: vi.fn(), recoverConcern: vi.fn(), setConcernMuted: vi.fn(), renameConcern: vi.fn(),
+  addConcernParticipants: vi.fn(), removeConcernParticipant: vi.fn(), settleConcern: vi.fn(), reopenConcern: vi.fn(), recoverConcern: vi.fn(), setConcernMuted: vi.fn(), renameConcern: vi.fn(), linkConcernEntity: vi.fn(), unlinkConcernEntity: vi.fn(), links: [] as unknown[],
 }));
 vi.mock("@/modules/auth", () => ({ useAuth: () => ({ user: { id: state.userId }, activeAcademy: { id: state.academyId, role: state.role } }) }));
 vi.mock("@/modules/account/browser", () => ({ accountName: (profile: { full_name: string }) => profile.full_name, resolveProfileAvatars: state.avatars }));
 vi.mock("@/modules/staff", () => ({ fetchTeamMembers: state.members, staffQueryKeys: { members: (user: string, academy: string) => ["staff", user, academy, "members"] } }));
 vi.mock("@/lib/supabase/client", () => ({ createClient: () => ({ rpc: state.rpc }) }));
 vi.mock("../actions", () => ({ createConcern: state.createConcern, sendConcernMessage: state.sendConcernMessage, editConcernMessage: state.editConcernMessage, deleteConcernMessage: state.deleteConcernMessage, setConcernReaction: state.setConcernReaction, markConcernRead: state.markConcernRead,
-  addConcernParticipants: state.addConcernParticipants, removeConcernParticipant: state.removeConcernParticipant, settleConcern: state.settleConcern, reopenConcern: state.reopenConcern, recoverConcern: state.recoverConcern, setConcernMuted: state.setConcernMuted, renameConcern: state.renameConcern }));
+  addConcernParticipants: state.addConcernParticipants, removeConcernParticipant: state.removeConcernParticipant, settleConcern: state.settleConcern, reopenConcern: state.reopenConcern, recoverConcern: state.recoverConcern, setConcernMuted: state.setConcernMuted, renameConcern: state.renameConcern, linkConcernEntity: state.linkConcernEntity, unlinkConcernEntity: state.unlinkConcernEntity }));
 vi.mock("../live", () => ({ useConcernLive: (args: unknown) => { state.live(args); return { status: "live", typers: ["untrusted"], reconnect: vi.fn() }; }, useConcernInboxLive: (scope: unknown) => { state.inboxLive(scope); return { status: "live" }; } }));
 
 const stamp = new Date().toISOString();
@@ -75,6 +75,8 @@ beforeEach(() => {
     ], error: null };
     if (name === "concern_message_changes") return { data: { messages: [], cursor: 2, hasMore: false }, error: null };
     if (name === "set_concern_focus") return { data: null, error: null };
+    if (name === "concern_links") return { data: state.links, error: null };
+    if (name === "concern_link_candidates") return { data: [{ kind: input.p_kind, id: "33333333-3333-4333-8333-333333333333", label: "Sara Ali" }], error: null };
     throw new Error(`Unexpected RPC ${name}`);
   });
   vi.stubGlobal("matchMedia", vi.fn(() => ({ matches: state.mobile, addEventListener: vi.fn(), removeEventListener: vi.fn() })));
@@ -520,21 +522,28 @@ describe("floating concern panel consumers", () => {
     expect(mounted.client.getQueryData(concernKeys.thread({ academyId: "academy-a", userId: "user-a" }, "concern-1"))).toBeUndefined();
   });
 
-  it("mutes only this participant's ordinary alerts, keeps failures visible, and signals focus only while the open chat is visible and focused", async () => {
+  it("links an academy record, keeps failures visible, and signals focus only while the open chat is visible and focused", async () => {
     mount();
     await openChat();
     const focus = () => state.rpc.mock.calls.filter(([name]) => name === "set_concern_focus").map(([, input]) => input.p_concern_id);
     await waitFor(() => expect(focus()).toEqual(["concern-1"]));
     const tab = state.rpc.mock.calls.find(([name]) => name === "set_concern_focus")![1].p_client_id;
     expect(tab).toMatch(/^[0-9a-f-]{36}$/);
-    state.setConcernMuted.mockResolvedValueOnce({ ok: false, code: "validation", message: "x" });
-    fireEvent.click(screen.getByRole("button", { name: "Mute concern" }));
-    expect(await screen.findByText("Could not change notifications")).toBeTruthy();
-    state.setConcernMuted.mockImplementation(async ({ muted }) => { currentDetail = detail({ muted }); return { ok: true, muted }; });
-    fireEvent.click(screen.getByRole("button", { name: "Mute concern" }));
-    await screen.findByRole("button", { name: "Unmute concern" });
-    expect(state.setConcernMuted).toHaveBeenLastCalledWith({ academyId: "academy-a", concernId: "concern-1", muted: true });
-    expect(screen.queryByText("Could not change notifications")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Mute concern" })).toBeNull();
+    const pick = async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Link a record" }));
+      fireEvent.click(await screen.findByRole("option", { name: "Student" }));
+      fireEvent.click(await screen.findByRole("option", { name: "Sara Ali" }));
+    };
+    state.linkConcernEntity.mockResolvedValueOnce({ ok: false, code: "validation", message: "x" });
+    await pick();
+    expect(await screen.findByText("Could not link record")).toBeTruthy();
+    state.linkConcernEntity.mockImplementation(async ({ kind, entityId }) => { state.links = [{ kind, id: entityId, label: "Sara Ali" }]; return { ok: true, links: state.links }; });
+    await pick();
+    expect(await screen.findByRole("button", { name: "Unlink Sara Ali" })).toBeTruthy();
+    expect(state.linkConcernEntity).toHaveBeenLastCalledWith({ academyId: "academy-a", concernId: "concern-1", kind: "student", entityId: "33333333-3333-4333-8333-333333333333" });
+    expect(screen.queryByText("Could not link record")).toBeNull();
+    state.links = [];
     vi.mocked(document.hasFocus).mockReturnValue(false);
     act(() => { window.dispatchEvent(new Event("blur")); });
     await waitFor(() => expect(focus().at(-1)).toBeNull());
