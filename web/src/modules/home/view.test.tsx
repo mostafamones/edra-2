@@ -41,8 +41,8 @@ it("compares the last four weeks with the four before and links students to watc
   expect(screen.getByText("+15 pts")).toBeTruthy();
   expect(screen.getByText("+4 new")).toBeTruthy();
   expect(screen.getByRole("img", { name: /Weekly combined performance: 60%, 42%/ })).toBeTruthy();
-  expect(screen.getByText("42%")).toBeTruthy();
   expect(screen.getByText("-18 pts")).toBeTruthy();
+  expect(screen.queryByText("42%")).toBeNull(); // Falling shows the drop, not the average
   expect(screen.getByRole("link", { name: /Nour Ali/ }).getAttribute("href")).toBe("/a/students/r1");
   expect(screen.getByRole("link", { name: /Algebra/ }).getAttribute("href")).toBe("/a/attendance/s1");
   expect(screen.getByText("Draft")).toBeTruthy();
@@ -74,6 +74,8 @@ it("separates falling trends from generally low averages and allows overlap", ()
   expect(screen.getAllByRole("link").map(link => link.getAttribute("href"))).toEqual(["/a/students/both", "/a/students/fall"]);
   fireEvent.click(screen.getByRole("radio", { name: "Low average" }));
   expect(screen.getAllByRole("link").map(link => link.getAttribute("href"))).toEqual(["/a/students/low", "/a/students/both"]);
+  expect(screen.getByText("30%")).toBeTruthy();
+  expect(screen.queryByText("+5 pts")).toBeNull(); // Low average shows only the average
 });
 it("keeps both tabs available with distinct empty states", () => {
   render(<StudentsToWatch base="/a" students={[]} />);

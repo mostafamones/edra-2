@@ -38,7 +38,7 @@ export function StudentsToWatch({ students, base }: { students: NonNullable<Over
             </AreaChart>
           </ChartContainer>
         </span>
-        <span className="shrink-0 text-right tabular-nums"><span className="block text-sm font-semibold text-destructive">{Math.round(student.score)}%</span><span className="block text-xs text-muted-foreground">{student.change === null ? "Low performance" : `${student.change > 0 ? "+" : ""}${Math.round(student.change)} pts`}</span></span>
+        <span className="shrink-0 text-right text-sm font-semibold text-destructive tabular-nums">{group.id === "falling" ? `${Math.round(student.change!)} pts` : `${Math.round(student.score)}%`}</span>
         <HugeiconsIcon icon={ArrowRight01Icon} strokeWidth={1.5} className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
       </Link>
     </li>)}</ul> : <p className="flex h-full items-center justify-center px-5 text-sm text-muted-foreground">{group.empty}</p>}
