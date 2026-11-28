@@ -1,0 +1,141 @@
+import { Activity, createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { AlertCircleIcon, ArrowLeft01Icon, Cancel01Icon, Message01Icon, PlusSignIcon, SquareUnlock02Icon } from "@hugeicons/core-free-icons";
+import { HugeiconsIcon } from "@hugeicons/react";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { FloatingSheet, FloatingSheetContent, FloatingSheetTitle } from "@/components/ui/floating-sheet";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { browserScopeGeneration } from "@/lib/browser-scope";
+import { useAuth } from "@/modules/auth";
+import { isAcademyManager } from "@/modules/academies";
+import type { ConcernTarget } from "../contracts";
+import { concernKeys, forgetConcern, forgetConcernScope, isConcernDenied, loadConcernDetail, useConcernUnread, type ConcernScope } from "../queries";
+import { useConcernInboxLive } from "../live";
+import { ConcernConversation, type ConcernJump } from "./conversation";
+import { CreateConcern } from "./create";
+import { ConcernFeedback } from "./feedback";
+import { ConcernIconButton } from "./icon-button";
+import { ConcernInbox } from "./inbox";
+import { useConcernFence } from "./use-fence";
+import { RecoverConcern } from "./recover";
+import { ConcernTitle } from "./title";
+
+export type OpenConcernResult = "opened" | "different_academy" | "unavailable" | "superseded";
+type PanelContext = { openConcern: (target: ConcernTarget) => Promise<OpenConcernResult> };
+const Context = createContext<PanelContext | null>(null);
+
+/** Notification adapters can route academies first, then call this access-rechecking entry point. */
+export function useConcernPanel() { return useContext(Context); }
+
+type LauncherContext = { open: boolean; setOpen: (value: boolean) => void; unread: ReturnType<typeof useConcernUnread>; launcher: RefObject<HTMLButtonElement | null> };
+const Launcher = createContext<LauncherContext | null>(null);
+
+/** The header button that opens the panel; renders nothing outside an academy panel. */
+export function ConcernLauncher() {
+  const state = useContext(Launcher);
+  if (!state) return null;
+  const { open, setOpen, unread, launcher } = state;
+  return <TooltipProvider delayDuration={350}><Tooltip><TooltipTrigger asChild>
+    <Button ref={launcher} variant="outline" size="icon" className="relative" aria-label="Open concerns" aria-expanded={open} onClick={() => setOpen(true)}>
+      <HugeiconsIcon icon={Message01Icon} strokeWidth={1.5} aria-hidden="true" />
+      {unread.data && unread.data.messages > 0 && <Badge className="absolute -end-1 -top-1 h-4 min-w-4 px-1 text-[10px] tabular-nums ring-2 ring-background" aria-label={`${unread.data.messages} unread messages`}>{unread.data.messages > 99 ? "99+" : unread.data.messages}</Badge>}
+      {unread.isError && <HugeiconsIcon icon={AlertCircleIcon} strokeWidth={1.5} className="absolute -end-1 -top-1 size-4 rounded-full bg-background text-destructive" aria-label="Unread count unavailable" />}
+    </Button>
+  </TooltipTrigger><TooltipContent>Concerns</TooltipContent></Tooltip></TooltipProvider>;
+}
+
+/** Mount once in the persistent academy layout, inside auth and the shared QueryClient. */
+export function ConcernPanelProvider({ children }: { children: ReactNode }) {
+  const { activeAcademy, user } = useAuth();
+  if (!activeAcademy || !user) return children;
+  return <ScopedConcernPanel key={`${activeAcademy.id}:${user.id}:${browserScopeGeneration()}`} academyId={activeAcademy.id} userId={user.id} manager={isAcademyManager(activeAcademy.role)} owner={activeAcademy.role === "owner"}>{children}</ScopedConcernPanel>;
+}
+
+/** `manager`/`owner` only choose which entry points to show; the database decides every command. */
+function ScopedConcernPanel({ academyId, userId, manager, owner, children }: ConcernScope & { manager: boolean; owner: boolean; children: ReactNode }) {
+  const scope = useMemo(() => ({ academyId, userId }), [academyId, userId]);
+  const client = useQueryClient();
+  const current = useConcernFence();
+  const unread = useConcernUnread(scope);
+  useConcernInboxLive(scope);
+  const [open, setOpenState] = useState(false);
+  const [everOpened, setEverOpened] = useState(false);
+  const setOpen = useCallback((value: boolean) => { setEverOpened(true); setOpenState(value); }, []);
+  const [view, setView] = useState<"list" | "create" | "recover" | "chat" | "loading" | "error">("list");
+  const [draftTitle, setDraftTitle] = useState<string | null>(null);
+  // The concern an Owner was just denied, offered for explicit recovery.
+  const [deniedId, setDeniedId] = useState<string | null>(null);
+  const [selected, setSelected] = useState<{ id: string; title: string; target: ConcernJump | null } | null>(null);
+  const [failure, setFailure] = useState<string | null>(null);
+  const activation = useRef(0);
+  const launcher = useRef<HTMLButtonElement>(null);
+  const content = useRef<HTMLDivElement>(null);
+  const [toolbar, setToolbar] = useState<HTMLSpanElement | null>(null);
+  useEffect(() => () => { void forgetConcernScope(client, scope); }, [client, scope]);
+  useLayoutEffect(() => {
+    if (!open) return;
+    if (view === "list" || view === "create" || view === "recover") content.current?.querySelector<HTMLInputElement>("input")?.focus();
+    else if (view === "loading") content.current?.querySelector<HTMLButtonElement>("header button")?.focus();
+  }, [open, view]);
+  const selectedId = useRef<string | null>(null);
+  useEffect(() => { selectedId.current = selected?.id ?? null; }, [selected]);
+  const denied = useCallback(() => {
+    if (!current()) return;
+    activation.current += 1; setDeniedId(selectedId.current); setSelected(null); setView("error"); setFailure("You no longer have access to this concern.");
+  }, [current]);
+  const activate = useCallback(async (target: ConcernTarget, seq?: number | null): Promise<OpenConcernResult> => {
+    if (target.academyId !== academyId) return "different_academy";
+    const request = ++activation.current;
+    setOpen(true); setSelected(null); setView("loading"); setFailure(null); setDeniedId(null);
+    try {
+      const detail = await client.fetchQuery({ queryKey: concernKeys.detail(scope, target.concernId), queryFn: () => loadConcernDetail(scope, target.concernId), staleTime: 0, retry: false });
+      if (!current() || request !== activation.current) return "superseded";
+      setSelected({ id: target.concernId, title: detail.title, target: target.messageId ? { messageId: target.messageId, seq } : null }); setView("chat");
+      return "opened";
+    } catch (error) {
+      if (!current() || request !== activation.current) return "superseded";
+      if (isConcernDenied(error)) await forgetConcern(client, scope, target.concernId);
+      if (!current() || request !== activation.current) return "superseded";
+      if (isConcernDenied(error)) setDeniedId(target.concernId);
+      setFailure(isConcernDenied(error) ? "You no longer have access to this concern." : "Could not open concern. Return to the list and try again."); setView("error");
+      return "unavailable";
+    }
+  }, [academyId, client, current, scope, setOpen]);
+  const context = useMemo(() => ({ openConcern: (target: ConcernTarget) => activate(target) }), [activate]);
+  const back = () => { activation.current += 1; setView("list"); setFailure(null); setDeniedId(null); };
+  const title = view === "create" ? draftTitle ?? "New concern" : view === "recover" ? "Recover concern" : view === "chat" ? selected?.title ?? "Concern" : "Concerns";
+  return <Context.Provider value={context}><Launcher.Provider value={{ open, setOpen, unread, launcher }}>{children}</Launcher.Provider><TooltipProvider delayDuration={350}>
+    {(open || everOpened) && <Activity mode={open ? "visible" : "hidden"}>
+    <FloatingSheet open onOpenChange={setOpen}>
+      <FloatingSheetContent ref={content} data-concern-panel="" aria-modal aria-describedby={undefined} showCloseButton={false} className="w-xl max-w-[calc(100vw-2rem)] gap-0"
+        onOpenAutoFocus={(event) => { event.preventDefault(); const input = content.current?.querySelector<HTMLElement>("input:not([disabled]),textarea:not([disabled])") ?? content.current?.querySelector<HTMLElement>("button"); input?.focus(); }}
+        onCloseAutoFocus={(event) => { event.preventDefault(); launcher.current?.focus(); }}
+        onEscapeKeyDown={(event) => { if (event.target instanceof Element && event.target.closest("[data-concern-title-edit]")) event.preventDefault(); }}>
+        <header className="flex shrink-0 items-center gap-2 px-4.5 py-3">
+          {view !== "list" && <ConcernIconButton label="Back to concerns" icon={ArrowLeft01Icon} onClick={back} className={"-ml-2.5"} />}
+          {view === "chat" && selected ? <ConcernTitle key={selected.id} scope={scope} concernId={selected.id} fallback={selected.title} active={open} onDenied={denied} />
+            : <div className="flex min-w-0 flex-1 items-center gap-2">
+              <FloatingSheetTitle className="min-w-0 truncate text-base font-semibold" title={title} dir="auto">{title}</FloatingSheetTitle>
+              {view === "list" && <Badge variant="secondary" className="text-[11px]">BETA</Badge>}
+            </div>}
+          {view === "list" && owner && <ConcernIconButton label="Recover concern" icon={SquareUnlock02Icon} onClick={() => setView("recover")} />}
+          {view === "list" && manager && <ConcernIconButton label="New concern" icon={PlusSignIcon} onClick={() => setView("create")} />}
+          <span ref={setToolbar} className={view === "chat" ? "flex shrink-0 items-center gap-1" : "hidden"} />
+          <ConcernIconButton label="Close concerns" icon={Cancel01Icon} onClick={() => setOpen(false)} />
+        </header>
+        <div className={view === "list" ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
+          {unread.isError && <ConcernFeedback retry={() => void unread.refetch()}>Could not load unread count</ConcernFeedback>}
+          <ConcernInbox scope={scope} active={open && view === "list"} onSelect={(hit) => { void activate({ academyId, concernId: hit.concernId, ...(hit.messageId ? { messageId: hit.messageId } : {}) }, hit.seq); }} />
+        </div>
+        {view === "loading" && <ConcernFeedback>Opening concern…</ConcernFeedback>}
+        {view === "error" && <ConcernFeedback>{failure}</ConcernFeedback>}
+        {view === "error" && owner && deniedId && <RecoverConcern key={deniedId} scope={scope} initialId={deniedId} onRecovered={(id) => { void activate({ academyId, concernId: id }); }} />}
+        {view === "recover" && owner && <RecoverConcern scope={scope} onRecovered={(id) => { void activate({ academyId, concernId: id }); }} />}
+        {view === "create" && manager && <CreateConcern scope={scope} isCurrent={current} onTitle={setDraftTitle} onCreated={(id) => { void activate({ academyId, concernId: id }); }} />}
+        {selected && <div className={view === "chat" ? "flex min-h-0 flex-1 flex-col" : "hidden"}><ConcernConversation key={selected.id} scope={scope} concernId={selected.id} active={open && view === "chat"} target={selected.target} onDenied={denied} toolbar={toolbar} /></div>}
+      </FloatingSheetContent>
+    </FloatingSheet>
+    </Activity>}
+  </TooltipProvider></Context.Provider>;
+}

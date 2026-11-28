@@ -18,6 +18,8 @@ Participating leadership can add or remove staff while a concern is ongoing. New
 
 Selecting the whole team captures the current active staff. Future staff are added explicitly, rather than automatically becoming participants.
 
+Each academy also has one Staff room: a concern that every staff member belongs to automatically, including staff who join or rejoin later, with the full history. It is always pinned at the top of the Ongoing list. It cannot be settled, renamed or have participants added or removed; suspended or removed staff lose access as usual.
+
 ## Settlement and reopening
 
 Settlement requires a written outcome and makes the concern read-only. Participants retain access to its discussion and outcome subject to current participation and active academy membership.
@@ -43,6 +45,8 @@ Allow up to 10 attachments per message, each up to 25 MB. Provide image previews
 ## Creation and academy context
 
 A concern has a required title, opening message and selected participants. The creator is automatically included. Links belong in messages rather than only on the whole concern. Staff can include arbitrary URLs, including links to academy records. Do not require a thread-level record association. Linked records retain their own access permissions.
+
+Participating leadership can rename an ongoing concern; on the web, double-clicking the title in the open concern's header edits it inline. Settled concerns cannot be renamed. Each rename is recorded in concern history with the new title.
 
 ## Web surface
 
