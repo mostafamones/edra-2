@@ -12,7 +12,7 @@ import type { useConcernCommands } from "../commands";
 import type { ConcernFailure } from "../errors";
 import { CONCERN_LIMITS } from "../contracts";
 import { concernEmojiSchema, type ConcernMessage, type ConcernParticipant } from "../validation";
-import { concernMediaLabel } from "../media";
+import { QuotedText } from "./quote";
 import { ConcernAttachments } from "./attachments";
 import { ConcernLocalFiles } from "./local";
 import type { ConcernUpload } from "./uploads";
@@ -67,7 +67,7 @@ export function ConcernMessageItem({ message, outgoing, first = true, readSeq, a
     void run(() => commands.react(message.id, value, on), () => { setReactionOpen(false); setEmoji(""); });
   }
   const author = participants.find((participant) => participant.userId === message.authorId);
-  const name = message.authorName ?? "Staff";
+  const name = own ? "You" : message.authorName ?? "Staff";
   const time = <time dateTime={message.createdAt} title={new Date(message.createdAt).toLocaleString()} className="text-xs text-muted-foreground">{new Date(message.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</time>;
   const mentioned = participants.filter((participant) => message.mentions.includes(participant.userId)).map((participant) => ({ userId: participant.userId, name: participant.name, avatarUrl: avatarUrls[participant.avatarPath ?? ""] }));
   // A send or update shows a spinner, then a brief check once the server confirms it; the text stays solid.
@@ -97,37 +97,36 @@ export function ConcernMessageItem({ message, outgoing, first = true, readSeq, a
     return () => observer.disconnect();
   }, [editing, deleted]);
   const centered = oneLine && !editing && message.reactions.length === 0 && !outgoing?.failure && !error;
-  const initials = name.split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
+  const initials = (message.authorName ?? "Staff").split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
   return <article data-concern-seq={outgoing ? undefined : message.seq} data-concern-read-seq={outgoing ? undefined : readSeq} data-concern-message={message.id} tabIndex={-1}
     className={cn("group/message relative flex min-w-0 gap-3 rounded-md ps-3 pe-1 hover:bg-muted/40 focus-visible:outline-2 focus-visible:outline-ring target:bg-muted", first && "mt-1.5 py-0.5", message.mentions.includes(userId) && "bg-primary/10 hover:bg-primary/15")}>
     <div className="flex w-12 shrink-0 justify-center">{first
-      ? <Avatar aria-hidden="true" size="lg"><AvatarImage src={avatarUrls[author?.avatarPath ?? ""]} alt="" /><AvatarFallback className="text-xs">{initials}</AvatarFallback></Avatar>
+      ? <Avatar aria-hidden="true" size="lg" className="after:border-0"><AvatarImage src={avatarUrls[author?.avatarPath ?? ""]} alt="" /><AvatarFallback className="text-xs">{initials}</AvatarFallback></Avatar>
       : <time dateTime={message.createdAt} title={new Date(message.createdAt).toLocaleString()} className="invisible flex h-5 items-center text-[10px] leading-none whitespace-nowrap tabular-nums text-muted-foreground group-hover/message:visible">{new Date(message.createdAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</time>}</div>
     <div className="flex min-w-0 flex-1 flex-col">
       {first && <div className="flex items-baseline gap-2"><span className="text-sm font-semibold break-words" dir="auto">{name}</span>{time}</div>}
       {editing && !settled && !deleted ? <form className="w-full" onSubmit={(event) => { event.preventDefault(); if (body.trim() || hasMedia) { setEditing(false); void run(() => commands.edit(message.id, { body: body.trim() ? body : null, mentions: body.trim() ? mentionIds(body, mentions) : [] }), undefined, () => setEditing(true)); } }}>
         <ConcernMessageInput id={`edit-${message.id}`} label="Edit message" value={body} onChange={setBody} disabled={pending} participants={participants} avatarUrls={avatarUrls}
           onMention={(participant) => setMentions((current) => [...current.filter((entry) => entry.userId !== participant.userId), participant])}>
-          <div className="flex-1" />
           <Button type="button" size="sm" variant="ghost" disabled={pending} onClick={() => setEditing(false)}>Cancel</Button>
           <Button size="sm" type="submit" disabled={pending || (!body.trim() && !hasMedia)}>{pending ? "Saving…" : "Save"}</Button>
         </ConcernMessageInput>
       </form> : <div ref={text} className={cn("min-w-0 text-sm transition-opacity", uploading && "opacity-70", deleted && "italic text-muted-foreground")}>
-        {message.replyTo && <blockquote className="mb-1 mt-1.5 rounded-md border-s-2 bg-muted/50 px-2 py-1 text-xs text-muted-foreground"><span className="block font-medium text-foreground" dir="auto">{message.replyTo.authorId === userId ? "You" : message.replyTo.authorName ?? "Staff"}</span><QuotedText deleted={message.replyTo.deleted} body={message.replyTo.body} media={message.replyTo.media} /></blockquote>}
+        {message.replyTo && <blockquote className="mb-1 mt-0.5 rounded-md border-s-2 bg-muted/50 px-2 py-1 text-xs text-muted-foreground"><span className="block font-medium text-foreground" dir="auto">{message.replyTo.authorId === userId ? "You" : message.replyTo.authorName ?? "Staff"}</span><QuotedText deleted={message.replyTo.deleted} body={message.replyTo.body} media={message.replyTo.media} /></blockquote>}
         {deleted ? "Message deleted" : message.body !== null && <ConcernBody body={message.body} scope={{ academyId, userId }} mentions={mentioned} suffix={status} />}
         {!deleted && (outgoing ? <ConcernLocalFiles label="Attachments" files={outgoing.files} /> : <ConcernAttachments attachments={message.attachments} academyId={academyId} concernId={message.concernId} onReply={settled ? undefined : () => onReply(message)} />)}
         {!deleted && message.body === null && status}
         {!deleted && message.editedAt && <span className="text-[11px] text-muted-foreground">(edited)</span>}
       </div>}
-      {!deleted && message.reactions.length > 0 && <div className="mt-1 flex flex-wrap gap-1">
+      {!deleted && message.reactions.length > 0 && <div className="-mt-0.5 flex flex-wrap gap-1 pb-1">
         {message.reactions.map((reaction) => {
           const mine = reaction.userIds.includes(userId);
           const people = reaction.userIds.map((id) => participants.find((participant) => participant.userId === id));
           return <Tooltip key={reaction.emoji}><TooltipTrigger asChild><button type="button"
-            className={cn("inline-flex h-6 items-center gap-1 rounded-md border ps-1.5 pe-1 text-xs disabled:opacity-60", mine ? "border-foreground/30 bg-muted" : "bg-background hover:bg-muted")}
+            className={cn("inline-flex h-6 items-center gap-1 rounded-md ps-1.5 pe-1 text-xs disabled:opacity-60", mine ? "bg-background" : "bg-muted hover:bg-muted/70")}
             aria-label={`${reaction.emoji}, ${reaction.userIds.length} reactions`} aria-pressed={mine} disabled={settled} onClick={() => react(reaction.emoji)}>
             <span aria-hidden="true">{reaction.emoji}</span>
-            <span className="flex -space-x-1" aria-hidden="true">{people.slice(0, 3).map((person, index) => <Avatar key={person?.userId ?? index} className="size-4 ring-1 ring-background"><AvatarImage src={avatarUrls[person?.avatarPath ?? ""]} alt="" /><AvatarFallback className="text-[8px]">{(person?.name ?? "S").slice(0, 1)}</AvatarFallback></Avatar>)}</span>
+            <span className="flex -space-x-1" aria-hidden="true">{people.slice(0, 3).map((person, index) => <Avatar key={person?.userId ?? index} className="after:border-0 size-4"><AvatarImage src={avatarUrls[person?.avatarPath ?? ""]} alt="" /><AvatarFallback className="text-[8px]">{(person?.name ?? "S").slice(0, 1)}</AvatarFallback></Avatar>)}</span>
             {people.length > 3 && <span className="tabular-nums text-muted-foreground" aria-hidden="true">+{people.length - 3}</span>}
           </button></TooltipTrigger><TooltipContent>{people.map((person) => person?.name ?? "Staff").join(", ")}</TooltipContent></Tooltip>;
         })}

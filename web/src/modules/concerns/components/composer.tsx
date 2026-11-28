@@ -36,7 +36,7 @@ export function ConcernComposer({ onSend, userId, participants, avatarUrls, repl
   };
   const files = (list: FileList) => [...list].map((file) => ({ blob: file, name: file.name, kind: "file" as const }));
   const header = (reply || staged.length > 0 || recording) && <div className="w-full space-y-2 px-2 pt-2">
-    {reply && <div className="flex items-start gap-2 rounded-lg border-s-2 border-primary bg-background/70 py-1.5 ps-2.5 pe-1 text-xs">
+    {reply && <div className="flex items-start gap-2 rounded-lg border-s-2 border-primary bg-foreground/5 py-1.5 ps-2.5 pe-1 text-xs">
       <div className="min-w-0 flex-1"><span className="font-medium" dir="auto">Replying to {reply.authorId === userId ? "yourself" : reply.authorName ?? "Staff"}</span>
         <p className="text-muted-foreground"><QuotedText deleted={!!reply.deletedAt} body={reply.body} media={concernMediaSummary(reply.attachments)} /></p></div>
       <ConcernIconButton label="Cancel reply" icon={Cancel01Icon} className="size-6" onClick={() => onReplyChange(null)} />
