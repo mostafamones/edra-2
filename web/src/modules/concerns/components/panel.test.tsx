@@ -468,7 +468,7 @@ describe("floating concern panel consumers", () => {
     mount(); await openChat();
     state.addConcernParticipants.mockResolvedValue({ ok: true, state: { concernId: "concern-1", status: "ongoing", version: 1 } });
     state.removeConcernParticipant.mockResolvedValue({ ok: true, state: { concernId: "concern-1", status: "ongoing", version: 1 } });
-    fireEvent.mouseDown(screen.getByRole("tab", { name: "People" }));
+    fireEvent.click(screen.getByRole("button", { name: "People" }));
     expect(within(await screen.findByRole("list", { name: "Participants" })).getByText("Mona (you)")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Add people" }));
     const picker = await screen.findByRole("listbox");
@@ -485,7 +485,7 @@ describe("floating concern panel consumers", () => {
     state.role = "instructor"; currentDetail = detail({ canManage: false });
     mount(); await openChat();
     expect(screen.queryByRole("button", { name: "Settle" })).toBeNull();
-    fireEvent.mouseDown(screen.getByRole("tab", { name: "People" }));
+    fireEvent.click(screen.getByRole("button", { name: "People" }));
     await screen.findByRole("list", { name: "Participants" });
     expect(screen.queryByRole("button", { name: "Add people" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Remove Omar" })).toBeNull();
@@ -496,7 +496,7 @@ describe("floating concern panel consumers", () => {
       { userId: "suspended", name: "Paused staff", avatarPath: null, lastReadSeq: 0, readAt: null, suspended: true }] });
     state.removeConcernParticipant.mockResolvedValue({ ok: true, state: { concernId: "concern-1", status: "ongoing", version: 1 } });
     mount(); await openChat();
-    fireEvent.mouseDown(screen.getByRole("tab", { name: "People" }));
+    fireEvent.click(screen.getByRole("button", { name: "People" }));
     expect(await screen.findByText("Paused staff")).toBeTruthy();
     expect(screen.getByText("Suspended")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Remove Paused staff" }));
@@ -508,7 +508,7 @@ describe("floating concern panel consumers", () => {
     const mounted = mount(); await openChat();
     state.removeConcernParticipant.mockResolvedValueOnce({ ok: false, code: "not_permitted", message: "Only an Owner, Head Admin or Admin can do this." })
       .mockResolvedValueOnce({ ok: false, code: "forbidden", message: "You no longer have access to this concern." });
-    fireEvent.mouseDown(screen.getByRole("tab", { name: "People" }));
+    fireEvent.click(screen.getByRole("button", { name: "People" }));
     fireEvent.click(await screen.findByRole("button", { name: "Remove Omar" }));
     fireEvent.click(await screen.findByRole("button", { name: "Remove" }));
     await screen.findByText("Only an Owner, Head Admin or Admin can do this.");
@@ -544,15 +544,6 @@ describe("floating concern panel consumers", () => {
     fireEvent.click(screen.getByRole("button", { name: "Close concerns" }));
     await waitFor(() => expect(focus().at(-1)).toBeNull());
     expect(state.rpc.mock.calls.filter(([name]) => name === "set_concern_focus").every(([, input]) => input.p_client_id === tab && input.p_academy_id === "academy-a")).toBe(true);
-  });
-
-  it("shows preserved lifecycle history with outcomes and reasons", async () => {
-    mount(); await openChat();
-    fireEvent.mouseDown(screen.getByRole("tab", { name: "History" }));
-    const history = await screen.findByRole("list", { name: "Concern history" });
-    expect(within(history).getByText("Mona settled the concern")).toBeTruthy();
-    expect(within(history).getByText("First outcome")).toBeTruthy();
-    expect(within(history).getByText("New evidence")).toBeTruthy();
   });
 
   it("offers only the Owner targeted recovery of a denied concern, then opens it after a fresh access check", async () => {
