@@ -113,10 +113,9 @@ export function CreateConcern({ scope, isCurrent, onCreated, onTitle }: { scope:
       <ConcernMessageInput id="concern-message" label="Message" inputRef={input} value={body} onChange={setBody} disabled={locked} participants={participants}
         onMention={(participant) => setMentions((current) => [...current.filter((entry) => entry.userId !== participant.userId), participant])}
        >
-        <div className="flex-1" />
         {pending ? <span role="status" className="text-xs text-muted-foreground">Sending…</span>
           : attempt ? <><Button type="button" size="sm" onClick={() => void submit(attempt)}>Retry send</Button>{!uncertain && <Button type="button" size="sm" variant="outline" onClick={() => { setAttempt(null); setError(null); input.current?.focus(); }}>Edit message</Button>}</>
-            : <ConcernIconButton label="Send message" icon={ArrowUp02Icon} type="submit" variant="default" className="rounded-full" disabled={!body.trim()} />}
+            : <ConcernIconButton label="Send message" icon={ArrowUp02Icon} type="submit" variant={body.trim() ? "default" : "ghost"} className="rounded-full" disabled={!body.trim()} />}
       </ConcernMessageInput>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
     </form>

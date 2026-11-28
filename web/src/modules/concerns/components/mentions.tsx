@@ -93,6 +93,8 @@ export function ConcernMessageInput({ id, label: ariaLabel, value, onChange, par
 }) {
   const [suggest, setSuggest] = useState<Suggest | null>(null);
   const [active, setActive] = useState(0);
+  // One pill row until the text wraps (or something is attached above it); stays tall until emptied so it never flickers.
+  const [grown, setGrown] = useState(!!value);
   const anchor = useRef({ getBoundingClientRect: () => new DOMRect() });
   const latest = useRef<Latest | null>(null);
   useLayoutEffect(() => { latest.current = { participants, onChange, onMention, onBlur, suggest, active }; });
@@ -119,6 +121,7 @@ export function ConcernMessageInput({ id, label: ariaLabel, value, onChange, par
       const text = editorText(current);
       if (text.length > CONCERN_BODY_MAX) { current.commands.undo(); return; }
       latest.current?.onChange(text);
+      if (text.includes("\n") || current.view.dom.scrollHeight > 48) setGrown(true);
     },
     onBlur: () => latest.current?.onBlur?.(),
   });
@@ -128,6 +131,8 @@ export function ConcernMessageInput({ id, label: ariaLabel, value, onChange, par
     if (editor && value !== editorText(editor)) editor.commands.setContent(editorContent(value, latest.current?.participants ?? []), { emitUpdate: false });
   }, [editor, value]);
   useEffect(() => { editor?.setEditable(!disabled); }, [editor, disabled]);
+  if (grown && !value) setGrown(false);
+  const wide = grown || !!header;
   useEffect(() => { if (inputRef && editor) inputRef.current = editor.view.dom; }, [editor, inputRef]);
 
   function startMention() {
@@ -140,10 +145,10 @@ export function ConcernMessageInput({ id, label: ariaLabel, value, onChange, par
 
   return <Popover open={!!suggest && !disabled} onOpenChange={(next) => { if (!next) setSuggest(null); }}>
     <PopoverAnchor virtualRef={anchor} />
-    <InputGroup data-disabled={disabled || undefined} className={cn("h-auto rounded-xl border-input bg-background shadow-xs transition-[border-color,box-shadow] focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/20 has-[[data-slot=input-group-control]:focus-visible]:bg-background", className)}>
+    <InputGroup data-disabled={disabled || undefined} className={cn("h-auto has-[[data-slot=input-group-control]:focus-visible]:bg-muted", wide ? "rounded-2xl" : "items-stretch rounded-3xl", className)}>
       {header}
-      <EditorContent editor={editor} className="w-full min-w-0" />
-      <InputGroupAddon align="block-end">
+      <EditorContent editor={editor} className={cn("min-w-0", wide ? "w-full [&>.ProseMirror]:pb-0.5" : "flex flex-1 [&>.ProseMirror]:flex [&>.ProseMirror]:flex-col [&>.ProseMirror]:justify-center")} />
+      <InputGroupAddon align={wide ? "block-end" : "inline-end"} className={cn("justify-end gap-0.5", wide ? "pt-0" : "self-center py-0 pr-1.5 has-[>button]:mr-0")}>
         <Tooltip><TooltipTrigger asChild>
           <InputGroupButton size="icon-sm" aria-label="Mention participant" disabled={disabled} onMouseDown={(event) => event.preventDefault()} onClick={startMention}><HugeiconsIcon icon={AtIcon} strokeWidth={1.5} aria-hidden="true" /></InputGroupButton>
         </TooltipTrigger><TooltipContent>Mention</TooltipContent></Tooltip>
