@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Loading03Icon, MoreHorizontalIcon, SmileIcon, Tick02Icon } from "@hugeicons/core-free-icons";
+import { Loading03Icon, MoreHorizontalIcon, ReplyIcon, SmileIcon, Tick02Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -10,7 +10,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { useConcernCommands } from "../commands";
 import type { ConcernFailure } from "../errors";
-import { CONCERN_LIMITS } from "../contracts";
+import { CONCERN_LIMITS, type ConcernAttachment } from "../contracts";
 import { concernEmojiSchema, type ConcernMessage, type ConcernParticipant } from "../validation";
 import { QuotedText } from "./quote";
 import { ConcernAttachments } from "./attachments";
@@ -23,11 +23,13 @@ import { ConcernReceipts } from "./receipts";
 import { browserScopeGeneration } from "@/lib/browser-scope";
 
 type Commands = ReturnType<typeof useConcernCommands>;
-export function ConcernMessageItem({ message, outgoing, first = true, readSeq, academyId, userId, settled, commands, onReply, participants, receipts, avatarUrls }: {
+export function ConcernMessageItem({ message, outgoing, first = true, readSeq, academyId, userId, settled, commands, onReply, participants, receipts, avatarUrls, replyAttachments }: {
   message: ConcernMessage; first?: boolean; readSeq?: number;
   /** Set while this is a local, not yet confirmed send. */
   outgoing?: { failure: ConcernFailure | null; files: ConcernUpload[]; onRetry: () => void; onDiscard: () => void }; academyId: string; userId: string; settled: boolean; commands: Commands; onReply: (message: ConcernMessage) => void;
   participants: ConcernParticipant[]; receipts: ConcernParticipant[]; avatarUrls: Record<string, string>;
+  /** The quoted message's real attachments, when it is loaded, so the quote can say Image or Document. */
+  replyAttachments?: ConcernAttachment[];
 }) {
   const [editing, setEditing] = useState(false);
   const [body, setBody] = useState(message.body ?? "");
@@ -38,7 +40,7 @@ export function ConcernMessageItem({ message, outgoing, first = true, readSeq, a
   const [reactionOpen, setReactionOpen] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const busy = useRef(false);
-  const menuFocus = useRef<"reply" | "edit" | null>(null);
+  const menuFocus = useRef<"edit" | null>(null);
   const own = message.authorId === userId;
   // Only deletion makes a placeholder: a live media-only message has no text.
   const deleted = message.deletedAt !== null;
@@ -112,7 +114,7 @@ export function ConcernMessageItem({ message, outgoing, first = true, readSeq, a
           <Button size="sm" type="submit" disabled={pending || (!body.trim() && !hasMedia)}>{pending ? "Saving…" : "Save"}</Button>
         </ConcernMessageInput>
       </form> : <div ref={text} className={cn("min-w-0 text-sm transition-opacity", uploading && "opacity-70", deleted && "italic text-muted-foreground")}>
-        {message.replyTo && <blockquote className="mb-1 mt-0.5 rounded-md border-s-2 bg-muted/50 px-2 py-1 text-xs text-muted-foreground"><span className="block font-medium text-foreground" dir="auto">{message.replyTo.authorId === userId ? "You" : message.replyTo.authorName ?? "Staff"}</span><QuotedText deleted={message.replyTo.deleted} body={message.replyTo.body} media={message.replyTo.media} /></blockquote>}
+        {message.replyTo && <blockquote className="mb-1 mt-0.5 rounded-md border-s-2 bg-muted/50 px-2 py-1 text-xs text-muted-foreground"><span className="block font-medium text-foreground" dir="auto">{message.replyTo.authorId === userId ? "You" : message.replyTo.authorName ?? "Staff"}</span><QuotedText deleted={message.replyTo.deleted} body={message.replyTo.body} media={message.replyTo.media} attachments={replyAttachments} /></blockquote>}
         {deleted ? "Message deleted" : message.body !== null && <ConcernBody body={message.body} scope={{ academyId, userId }} mentions={mentioned} suffix={status} />}
         {!deleted && (outgoing ? <ConcernLocalFiles label="Attachments" files={outgoing.files} /> : <ConcernAttachments attachments={message.attachments} academyId={academyId} concernId={message.concernId} onReply={settled ? undefined : () => onReply(message)} />)}
         {!deleted && message.body === null && status}
@@ -143,16 +145,16 @@ export function ConcernMessageItem({ message, outgoing, first = true, readSeq, a
         <div className="flex flex-wrap gap-1">{["👍", "❤️", "✅", "👀", "🙏", "🎉"].map((value) => <Button key={value} type="button" variant="ghost" size="icon-sm" aria-label={`React ${value}`} onClick={() => react(value)}>{value}</Button>)}</div>
         <form className="flex gap-2" onSubmit={(event) => { event.preventDefault(); react(emoji); }}><Input aria-label="Emoji" value={emoji} maxLength={16} onChange={(event) => setEmoji(event.target.value)} /><Button type="submit" size="sm" disabled={!emoji}>Add</Button></form>
       </PopoverContent></Popover>
-      <DropdownMenu><DropdownMenuTrigger asChild><ConcernIconButton label="Message actions" icon={MoreHorizontalIcon} /></DropdownMenuTrigger><DropdownMenuContent align="end" onCloseAutoFocus={(event) => {
+      <ConcernIconButton label="Reply" icon={ReplyIcon} onClick={() => { onReply(message); document.getElementById("concern-message")?.focus(); }} />
+      {own && <DropdownMenu><DropdownMenuTrigger asChild><ConcernIconButton label="Message actions" icon={MoreHorizontalIcon} /></DropdownMenuTrigger><DropdownMenuContent align="end" onCloseAutoFocus={(event) => {
         if (!menuFocus.current) return;
         event.preventDefault();
-        document.getElementById(menuFocus.current === "reply" ? "concern-message" : `edit-${message.id}`)?.focus();
+        document.getElementById(`edit-${message.id}`)?.focus();
         menuFocus.current = null;
       }}>
-        <DropdownMenuItem onSelect={() => { menuFocus.current = "reply"; onReply(message); }}>Reply</DropdownMenuItem>
         {editable && <DropdownMenuItem onSelect={() => { menuFocus.current = "edit"; setBody(message.body ?? ""); setMentions(participants.filter((participant) => message.mentions.includes(participant.userId))); setEditing(true); }}>Edit</DropdownMenuItem>}
         {own && <DropdownMenuItem variant="destructive" onSelect={() => void run(() => commands.remove(message.id))}>Delete</DropdownMenuItem>}
-      </DropdownMenuContent></DropdownMenu>
+      </DropdownMenuContent></DropdownMenu>}
     </div>}
     <div className={cn("w-4 shrink-0 self-end", centered && "flex h-5 items-center")}><ConcernReceipts participants={receipts} avatarUrls={avatarUrls} /></div>
   </article>;

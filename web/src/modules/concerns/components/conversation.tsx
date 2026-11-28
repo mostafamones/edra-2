@@ -197,7 +197,7 @@ export function ConcernConversation({ scope, concernId, active, target, onDenied
       {!!thread.olderError && <ConcernFeedback retry={() => void thread.loadOlder()}>Could not load older messages</ConcernFeedback>}
       {!shown.length && !thread.isLoading && <ConcernFeedback>No messages</ConcernFeedback>}
       {shown.map((message, index) => { const pending = outgoing.find((entry) => entry.message.id === message.id);
-        return <ConcernMessageItem key={message.id} message={message} first={!sameRun(shown[index - 1], message)} readSeq={readSeq(message)} academyId={scope.academyId} userId={scope.userId} settled={settled || detail.isError} commands={commands} onReply={(item) => { setReplyId(item.id); }} participants={participants}
+        return <ConcernMessageItem key={message.id} message={message} replyAttachments={messages.find((item) => item.id === message.replyTo?.id)?.attachments} first={!sameRun(shown[index - 1], message)} readSeq={readSeq(message)} academyId={scope.academyId} userId={scope.userId} settled={settled || detail.isError} commands={commands} onReply={(item) => { setReplyId(item.id); }} participants={participants}
           receipts={pending ? [] : participants.filter((participant) => participant.lastReadSeq >= message.seq && participant.lastReadSeq <= readSeq(message) && participant.userId !== scope.userId && participant.userId !== message.authorId)} avatarUrls={avatars.data ?? {}}
           outgoing={pending && { failure: pending.failure, onRetry: () => void deliver(pending), files: pending.files, onDiscard: () => discard(pending) }} />; })}
       </div>

@@ -13,6 +13,7 @@ import { resolveProfileAvatars } from "@/modules/account/browser";
 import { concernKeys, useConcernInbox, useConcernSearch, type ConcernScope } from "../queries";
 import type { ConcernInboxEntry, ConcernSearchHit } from "../validation";
 import { concernMediaLabel } from "../media";
+import { MediaMarker } from "./quote";
 import { ConcernFeedback } from "./feedback";
 
 const DAY = 86_400_000;
@@ -37,9 +38,8 @@ function When({ at, className }: { at: string; className?: string }) {
 function Entry({ entry, userId, urls, onSelect }: { entry: ConcernInboxEntry; userId: string; urls: Record<string, string>; onSelect: () => void }) {
   const unread = entry.unread > 0;
   const last = entry.last;
-  const preview = last && (last.deleted ? "Message deleted" : last.body ?? concernMediaLabel(last.media));
   return <Button type="button" variant="ghost" className={cn(row, unread && "bg-primary/5 hover:bg-primary/10")} onClick={onSelect}>
-    <Avatar size="lg" aria-hidden="true" className="data-[size=lg]:size-12">
+    <Avatar size="lg" aria-hidden="true" className="after:border-0 data-[size=lg]:size-12">
       {entry.status !== "settled" && <AvatarImage src={urls[last?.authorAvatarPath ?? ""]} alt="" />}
       <AvatarFallback className={cn("text-sm", entry.status === "settled" && "text-primary")}>
         {entry.status === "settled" ? <HugeiconsIcon icon={CheckmarkCircle02Icon} strokeWidth={1.5} className="size-6" />
@@ -52,11 +52,11 @@ function Entry({ entry, userId, urls, onSelect }: { entry: ConcernInboxEntry; us
         <When at={last?.createdAt ?? entry.updatedAt} className={unread ? "font-medium text-primary" : undefined} />
       </span>
       <span className="mt-0.5 flex items-center gap-2">
-        <span className={cn("min-w-0 flex-1 truncate text-sm", unread ? "text-foreground" : "text-muted-foreground", last?.deleted && "italic")} dir="auto">
-          {last ? <>{last.authorName && <span className="font-medium">{last.authorId === userId ? "You" : last.authorName}: </span>}{preview}</> : "No messages yet"}
+        <span className={cn("flex min-w-0 flex-1 items-center gap-1.5 text-sm", unread ? "text-foreground" : "text-muted-foreground", last?.deleted && "italic")} dir="auto">
+          {last ? <><span className="min-w-0 truncate">{last.authorName && <span className="font-medium">{last.authorId === userId ? "You" : last.authorName}: </span>}{last.deleted ? "Message deleted" : last.body}</span>{!last.deleted && <MediaMarker media={last.media} />}</> : <span className="truncate">No messages yet</span>}
         </span>
         {last?.authorId === userId && last.readerCount > 0 && <AvatarGroup aria-hidden="true" title={`Seen by ${last.readers.map((reader) => reader.name ?? "Staff").join(", ")}${last.readerCount > last.readers.length ? ` and ${last.readerCount - last.readers.length} more` : ""}`} className="shrink-0">
-          {last.readers.map((reader) => <Avatar key={reader.userId} size="sm" className="data-[size=sm]:size-3.5"><AvatarImage src={urls[reader.avatarPath ?? ""]} alt="" /><AvatarFallback className="text-[7px]">{initials(reader.name)}</AvatarFallback></Avatar>)}
+          {last.readers.map((reader) => <Avatar key={reader.userId} size="sm" className="after:border-0 data-[size=sm]:size-3.5"><AvatarImage src={urls[reader.avatarPath ?? ""]} alt="" /><AvatarFallback className="text-[7px]">{initials(reader.name)}</AvatarFallback></Avatar>)}
           {last.readerCount > last.readers.length && <AvatarGroupCount className="group-has-data-[size=sm]/avatar-group:size-3.5 text-[7px]">+{last.readerCount - last.readers.length}</AvatarGroupCount>}
         </AvatarGroup>}
         {entry.muted && <HugeiconsIcon icon={NotificationOff01Icon} strokeWidth={1.5} className="size-4 shrink-0 text-muted-foreground" aria-label="Muted" />}
