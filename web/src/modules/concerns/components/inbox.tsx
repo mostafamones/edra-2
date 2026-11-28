@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { AtIcon, CheckmarkCircle02Icon, ArrowTurnBackwardIcon, Message01Icon, NotificationOff01Icon, Search01Icon } from "@hugeicons/core-free-icons";
+import { AtIcon, CheckmarkCircle02Icon, Message01Icon, NotificationOff01Icon, Search01Icon } from "@hugeicons/core-free-icons";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarGroup, AvatarGroupCount, AvatarImage } from "@/components/ui/avatar";
@@ -39,11 +39,11 @@ function Entry({ entry, userId, urls, onSelect }: { entry: ConcernInboxEntry; us
   const last = entry.last;
   const preview = last && (last.deleted ? "Message deleted" : last.body ?? concernMediaLabel(last.media));
   return <Button type="button" variant="ghost" className={cn(row, unread && "bg-primary/5 hover:bg-primary/10")} onClick={onSelect}>
-    <Avatar size="lg" aria-hidden="true">
+    <Avatar size="lg" aria-hidden="true" className="data-[size=lg]:size-12">
       {entry.status !== "settled" && <AvatarImage src={urls[last?.authorAvatarPath ?? ""]} alt="" />}
-      <AvatarFallback className={cn("text-xs", entry.status === "settled" && "text-primary")}>
-        {entry.status === "settled" ? <HugeiconsIcon icon={CheckmarkCircle02Icon} strokeWidth={1.5} className="size-5" />
-          : last ? initials(last.authorName) : <HugeiconsIcon icon={Message01Icon} strokeWidth={1.5} className="size-5" />}
+      <AvatarFallback className={cn("text-sm", entry.status === "settled" && "text-primary")}>
+        {entry.status === "settled" ? <HugeiconsIcon icon={CheckmarkCircle02Icon} strokeWidth={1.5} className="size-6" />
+          : last ? initials(last.authorName) : <HugeiconsIcon icon={Message01Icon} strokeWidth={1.5} className="size-6" />}
       </AvatarFallback>
     </Avatar>
     <span className="min-w-0 flex-1">
@@ -55,18 +55,14 @@ function Entry({ entry, userId, urls, onSelect }: { entry: ConcernInboxEntry; us
         <span className={cn("min-w-0 flex-1 truncate text-sm", unread ? "text-foreground" : "text-muted-foreground", last?.deleted && "italic")} dir="auto">
           {last ? <>{last.authorName && <span className="font-medium">{last.authorId === userId ? "You" : last.authorName}: </span>}{preview}</> : "No messages yet"}
         </span>
+        {last?.authorId === userId && last.readerCount > 0 && <AvatarGroup aria-hidden="true" title={`Seen by ${last.readers.map((reader) => reader.name ?? "Staff").join(", ")}${last.readerCount > last.readers.length ? ` and ${last.readerCount - last.readers.length} more` : ""}`} className="shrink-0">
+          {last.readers.map((reader) => <Avatar key={reader.userId} size="sm" className="data-[size=sm]:size-3.5"><AvatarImage src={urls[reader.avatarPath ?? ""]} alt="" /><AvatarFallback className="text-[7px]">{initials(reader.name)}</AvatarFallback></Avatar>)}
+          {last.readerCount > last.readers.length && <AvatarGroupCount className="group-has-data-[size=sm]/avatar-group:size-3.5 text-[7px]">+{last.readerCount - last.readers.length}</AvatarGroupCount>}
+        </AvatarGroup>}
         {entry.muted && <HugeiconsIcon icon={NotificationOff01Icon} strokeWidth={1.5} className="size-4 shrink-0 text-muted-foreground" aria-label="Muted" />}
         {entry.unreadMentions > 0 && <Badge variant="secondary" className="size-5 shrink-0 rounded-full p-0 text-primary" aria-label={`${entry.unreadMentions} unread mentions`}><HugeiconsIcon icon={AtIcon} strokeWidth={1.5} /></Badge>}
         {unread && <Badge className="h-5 min-w-5 shrink-0 rounded-full px-1.5 tabular-nums" aria-label={`${entry.unread} unread messages`}>{entry.unread > 99 ? "99+" : entry.unread}</Badge>}
       </span>
-      {(last?.replyToName || (last?.authorId === userId && last.readerCount > 0)) && <span className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
-        {last.replyToName && <span className="flex min-w-0 flex-1 items-center gap-1"><HugeiconsIcon icon={ArrowTurnBackwardIcon} strokeWidth={1.5} className="size-3.5 shrink-0" aria-hidden="true" /><span className="truncate" dir="auto">Replying to {last.replyToName}</span></span>}
-        {last.authorId === userId && last.readerCount > 0 && <span className="ms-auto flex shrink-0 items-center gap-1.5" title={`Seen by ${last.readers.map((reader) => reader.name ?? "Staff").join(", ")}${last.readerCount > last.readers.length ? ` and ${last.readerCount - last.readers.length} more` : ""}`}>
-          Seen
-          <AvatarGroup aria-hidden="true">{last.readers.map((reader) => <Avatar key={reader.userId} size="sm" className="size-4"><AvatarImage src={urls[reader.avatarPath ?? ""]} alt="" /><AvatarFallback className="text-[8px]">{initials(reader.name)}</AvatarFallback></Avatar>)}
-            {last.readerCount > last.readers.length && <AvatarGroupCount className="size-4 text-[8px]">+{last.readerCount - last.readers.length}</AvatarGroupCount>}</AvatarGroup>
-        </span>}
-      </span>}
     </span>
   </Button>;
 }
