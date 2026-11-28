@@ -192,7 +192,7 @@ export function ConcernConversation({ scope, concernId, active, target, onDenied
     {jumping && <p role="status" className="px-4 py-2 text-sm">Opening message…</p>}
     {section === "people" && <ConcernPeople scope={scope} detail={detail.data} lifecycle={lifecycle} />}
     <div ref={scroll} hidden={!reading} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-1" aria-label="Messages" tabIndex={0} onScroll={(event) => { const element = event.currentTarget; pinned.current = element.scrollHeight - element.scrollTop - element.clientHeight < 48; previous.current.height = element.scrollHeight; }}>
-      <div className="flex min-h-full flex-col justify-end">
+      <div className="flex min-h-full flex-col justify-end pb-4">
       {thread.data?.hasMore && <div className="p-2 text-center"><Button size="sm" variant="ghost" disabled={thread.loadingOlder || jumping} onClick={() => void thread.loadOlder()}>{thread.loadingOlder ? "Loading…" : "Load older messages"}</Button></div>}
       {!!thread.olderError && <ConcernFeedback retry={() => void thread.loadOlder()}>Could not load older messages</ConcernFeedback>}
       {!shown.length && !thread.isLoading && <ConcernFeedback>No messages</ConcernFeedback>}
