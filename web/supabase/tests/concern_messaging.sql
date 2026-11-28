@@ -127,6 +127,8 @@ select pg_temp.check((public.send_concern_message(pg_temp.id('academy'),pg_temp.
 select pg_temp.check((public.send_concern_message(pg_temp.id('academy'),pg_temp.id('thread'),pg_temp.id('m2'),'Reply',pg_temp.id('m1'))->>'seq')::int=2, 'send retry returns original');
 select pg_temp.check((select (c->>'unread')::int=0 and (c->>'lastReadSeq')::int=2 from jsonb_array_elements(public.concern_inbox(pg_temp.id('academy'))->'concerns') c
   where (c->>'id')::uuid=pg_temp.id('thread')), 'own send marks read');
+select pg_temp.check((select jsonb_array_length(c->'participants')=2 and not (c->'participants') @> jsonb_build_array(jsonb_build_object('userId',pg_temp.id('member')))
+  from jsonb_array_elements(public.concern_inbox(pg_temp.id('academy'))->'concerns') c where (c->>'id')::uuid=pg_temp.id('team')), 'inbox avatars exclude viewer');
 select pg_temp.expect_error(format('select public.send_concern_message(%s,%s,%s,''x'')',pg_temp.q('academy'),pg_temp.q('team'),pg_temp.q('m2')), 'conflict');
 select pg_temp.expect_error(format('select public.send_concern_message(%s,%s,%s,''x'',null,array[%s]::uuid[])',
   pg_temp.q('academy'),pg_temp.q('thread'),pg_temp.q('m3'),pg_temp.q('owner')), 'invalid_mention');
