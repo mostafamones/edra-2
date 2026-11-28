@@ -19,7 +19,7 @@ type Read<T> = ComponentProps<typeof QueryContent<T>>["query"];
 export function HomeView({ name, actions, academyName, base, live, overview }: {
   name?: string | null; actions?: ReactNode; academyName: string; base: string; live: Read<LiveSession[]>; overview: Read<Overview>;
 }) {
-  return <main className="page-shell max-w-none" aria-label={academyName}>
+  return <main className="page-shell max-w-none py-[var(--page-padding-x)]" aria-label={academyName}>
     <header className="flex flex-wrap items-end justify-between gap-4">
       <div className="space-y-1">
         <p className="text-sm text-muted-foreground">{today.format(new Date())}</p>
