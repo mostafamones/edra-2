@@ -7,7 +7,7 @@ import { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet
 import { advanceBrowserScope } from "@/lib/browser-scope";
 import type { ConcernDetail, ConcernMessage, ConcernThread } from "../validation";
 import { concernKeys } from "../queries";
-import { ConcernPanelProvider, useConcernPanel } from "./panel";
+import { ConcernLauncher, ConcernPanelProvider, useConcernPanel } from "./panel";
 import { messageText, typeMessage } from "./editor.testing";
 
 const state = vi.hoisted(() => ({
@@ -98,7 +98,7 @@ function mount() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } }); clients.push(client);
   let control: ReturnType<typeof useConcernPanel> = null;
   function Page() { const [page, setPage] = useState("Home"); control = useConcernPanel(); return <main><h1>{page}</h1><button onClick={() => setPage("Team")}>Navigate within academy</button></main>; }
-  const ui = () => <QueryClientProvider client={client}><ConcernPanelProvider><Page /></ConcernPanelProvider></QueryClientProvider>;
+  const ui = () => <QueryClientProvider client={client}><ConcernPanelProvider><ConcernLauncher /><Page /></ConcernPanelProvider></QueryClientProvider>;
   const result = render(ui());
   return { ...result, client, ui, getControl: () => control };
 }
@@ -367,7 +367,7 @@ describe("floating concern panel consumers", () => {
 
   it("keeps the mounted chat and draft through real TanStack child-route navigation", async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } }); clients.push(client);
-    const root = createRootRoute({ component: () => <QueryClientProvider client={client}><ConcernPanelProvider><Outlet /></ConcernPanelProvider></QueryClientProvider> });
+    const root = createRootRoute({ component: () => <QueryClientProvider client={client}><ConcernPanelProvider><ConcernLauncher /><Outlet /></ConcernPanelProvider></QueryClientProvider> });
     const home = createRoute({ getParentRoute: () => root, path: "/home", component: () => <h1>Home route</h1> });
     const team = createRoute({ getParentRoute: () => root, path: "/team", component: () => <h1>Team route</h1> });
     const router = createRouter({ routeTree: root.addChildren([home, team]), history: createMemoryHistory({ initialEntries: ["/home"] }) });

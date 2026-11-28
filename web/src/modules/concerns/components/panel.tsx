@@ -1,4 +1,4 @@
-import { Activity, createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Activity, createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { AlertCircleIcon, ArrowLeft01Icon, Cancel01Icon, Message01Icon, PlusSignIcon, SquareUnlock02Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
@@ -27,6 +27,23 @@ const Context = createContext<PanelContext | null>(null);
 
 /** Notification adapters can route academies first, then call this access-rechecking entry point. */
 export function useConcernPanel() { return useContext(Context); }
+
+type LauncherContext = { open: boolean; setOpen: (value: boolean) => void; unread: ReturnType<typeof useConcernUnread>; launcher: RefObject<HTMLButtonElement | null> };
+const Launcher = createContext<LauncherContext | null>(null);
+
+/** The header button that opens the panel; renders nothing outside an academy panel. */
+export function ConcernLauncher() {
+  const state = useContext(Launcher);
+  if (!state) return null;
+  const { open, setOpen, unread, launcher } = state;
+  return <TooltipProvider delayDuration={350}><Tooltip><TooltipTrigger asChild>
+    <Button ref={launcher} variant="outline" size="icon" className="relative" aria-label="Open concerns" aria-expanded={open} onClick={() => setOpen(true)}>
+      <HugeiconsIcon icon={Message01Icon} strokeWidth={1.5} aria-hidden="true" />
+      {unread.data && unread.data.messages > 0 && <Badge variant="secondary" className="absolute -end-1 -top-1 h-4 min-w-4 px-1 text-[10px]" aria-label={`${unread.data.messages} unread messages`}>{unread.data.messages}</Badge>}
+      {unread.isError && <HugeiconsIcon icon={AlertCircleIcon} strokeWidth={1.5} className="absolute -end-1 -top-1 size-4 rounded-full bg-background text-destructive" aria-label="Unread count unavailable" />}
+    </Button>
+  </TooltipTrigger><TooltipContent>Concerns</TooltipContent></Tooltip></TooltipProvider>;
+}
 
 /** Mount once in the persistent academy layout, inside auth and the shared QueryClient. */
 export function ConcernPanelProvider({ children }: { children: ReactNode }) {
@@ -87,14 +104,7 @@ function ScopedConcernPanel({ academyId, userId, manager, owner, children }: Con
   const context = useMemo(() => ({ openConcern: (target: ConcernTarget) => activate(target) }), [activate]);
   const back = () => { activation.current += 1; setView("list"); setFailure(null); setDeniedId(null); };
   const title = view === "create" ? draftTitle ?? "New concern" : view === "recover" ? "Recover concern" : view === "chat" ? selected?.title ?? "Concern" : "Concerns";
-  return <Context.Provider value={context}>{children}<TooltipProvider delayDuration={350}>
-    <Tooltip><TooltipTrigger asChild>
-    <Button ref={launcher} size="icon" className="fixed end-4 bottom-4 z-40 size-12 rounded-full shadow-lg [&_svg:not([class*='size-'])]:size-6" aria-label="Open concerns" aria-expanded={open} onClick={() => setOpen(true)}>
-      <HugeiconsIcon icon={Message01Icon} strokeWidth={1.5} aria-hidden="true" />
-      {unread.data && unread.data.messages > 0 && <Badge variant="secondary" className="absolute -end-1 -top-1 min-w-5 px-1 shadow-sm" aria-label={`${unread.data.messages} unread messages`}>{unread.data.messages}</Badge>}
-      {unread.isError && <HugeiconsIcon icon={AlertCircleIcon} strokeWidth={1.5} className="absolute -end-1 -top-1 size-5 rounded-full bg-background text-destructive" aria-label="Unread count unavailable" />}
-    </Button>
-    </TooltipTrigger><TooltipContent side="left">Concerns</TooltipContent></Tooltip>
+  return <Context.Provider value={context}><Launcher.Provider value={{ open, setOpen, unread, launcher }}>{children}</Launcher.Provider><TooltipProvider delayDuration={350}>
     {(open || everOpened) && <Activity mode={open ? "visible" : "hidden"}>
     <FloatingSheet open onOpenChange={setOpen}>
       <FloatingSheetContent ref={content} data-concern-panel="" aria-modal aria-describedby={undefined} showCloseButton={false} className="w-2xl max-w-[calc(100vw-2rem)] gap-0"

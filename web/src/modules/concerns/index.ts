@@ -15,4 +15,4 @@ export {
   type ConcernSearchHit, type ConcernThread, type ConcernUnread,
 } from "./validation";
 
-export { ConcernPanelProvider, useConcernPanel, type OpenConcernResult } from "./components/panel";
+export { ConcernLauncher, ConcernPanelProvider, useConcernPanel, type OpenConcernResult } from "./components/panel";
