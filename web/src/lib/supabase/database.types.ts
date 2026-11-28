@@ -2533,12 +2533,14 @@ export type Database = {
           kind: string
           mime_type: string
           name: string
+          placeholder: boolean
           playback_id: string | null
           provider_asset_id: string | null
           provider_upload_id: string | null
           status: string
           storage_path: string | null
           unit_id: string
+          youtube_id: string | null
         }
         Insert: {
           academy_id: string
@@ -2550,12 +2552,14 @@ export type Database = {
           kind: string
           mime_type: string
           name: string
+          placeholder: boolean
           playback_id?: string | null
           provider_asset_id?: string | null
           provider_upload_id?: string | null
           status?: string
           storage_path?: string | null
           unit_id: string
+          youtube_id?: string | null
         }
         Update: {
           academy_id?: string
@@ -2567,12 +2571,14 @@ export type Database = {
           kind?: string
           mime_type?: string
           name?: string
+          placeholder?: boolean
           playback_id?: string | null
           provider_asset_id?: string | null
           provider_upload_id?: string | null
           status?: string
           storage_path?: string | null
           unit_id?: string
+          youtube_id?: string | null
         }
         Relationships: [
           {
@@ -8322,6 +8328,18 @@ export type Database = {
         Args: { p_logical_id: string; p_run_id: string }
         Returns: Json
       }
+      dev_academy_command_begin: {
+        Args: {
+          p_command_id: string
+          p_control_id: string
+          p_expected_revision: number
+          p_kind: string
+          p_previous_session_id: string
+          p_target_logical_id: string
+          p_target_run_id: string
+        }
+        Returns: Json
+      }
       dev_command_begin: {
         Args: {
           p_command_id: string
@@ -9158,6 +9176,16 @@ export type Database = {
         }
         Returns: string
       }
+      register_placeholder_video: {
+        Args: {
+          p_academy_id: string
+          p_duration_seconds: number
+          p_id: string
+          p_name: string
+          p_unit_id: string
+        }
+        Returns: string
+      }
       release_my_exam_editor: {
         Args: { p_academy_id: string; p_exam_id: string; p_token: string }
         Returns: Json
@@ -9171,6 +9199,10 @@ export type Database = {
           p_session: Database["public"]["Tables"]["sessions"]["Row"]
         }
         Returns: Json
+      }
+      register_youtube_lesson: {
+        Args: { p_academy_id: string; p_unit_id: string; p_asset_id: string; p_youtube_id: string; p_title: string; p_duration?: number }
+        Returns: string
       }
       remove_staff_member: {
         Args: { p_academy_id: string; p_user_id: string }
