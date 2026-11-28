@@ -1,5 +1,6 @@
 import { HugeiconsIcon } from "@hugeicons/react";
-import { ArrowUpRight01Icon } from "@hugeicons/core-free-icons";
+import { ArrowUpRight01Icon, AssignmentsIcon } from "@hugeicons/core-free-icons";
+import { HomeEmpty } from "./empty";
 import Link from "@/components/shared/link";
 import { Bar, BarChart, CartesianGrid, Cell, XAxis, YAxis } from "recharts";
 import { Button } from "@/components/ui/button";
@@ -44,6 +45,6 @@ export function AssignmentPerformance({ items, base }: { items: NonNullable<Over
           {series.map(item => <Cell key={item.id} fill={barColor(item.average)} />)}
         </Bar>
       </BarChart>
-    </ChartContainer> : <p className="py-16 text-center text-sm text-muted-foreground">No marked assignments yet</p>}
+    </ChartContainer> : <HomeEmpty icon={AssignmentsIcon} title="No marked assignments yet" className="flex-1" />}
   </Card>;
 }

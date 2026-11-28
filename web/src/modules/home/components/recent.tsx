@@ -1,5 +1,6 @@
 import { HugeiconsIcon } from "@hugeicons/react";
-import { ArrowUpRight01Icon } from "@hugeicons/core-free-icons";
+import { ArrowUpRight01Icon, TeachingIcon } from "@hugeicons/core-free-icons";
+import { HomeEmpty } from "./empty";
 import Link from "@/components/shared/link";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
@@ -20,6 +21,6 @@ export function RecentSessions({ sessions, base }: { sessions: NonNullable<Overv
         <span className="flex items-center gap-2"><span className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted" aria-hidden="true"><span className="block h-full rounded-full bg-[var(--chart-2)]" style={{ width: `${percent ?? 0}%` }} /></span><span className="w-8 text-right text-xs text-muted-foreground tabular-nums">{session.attended}/{session.counted}</span></span>
         <span className="text-right text-sm font-semibold tabular-nums">{percent === null ? "—" : `${percent}%`}</span>
       </Link></li>;
-    })}</ul> : <p className="px-5 py-12 text-center text-sm text-muted-foreground">No ended sessions yet</p>}
+    })}</ul> : <HomeEmpty icon={TeachingIcon} title="No ended sessions yet" className="flex-1" />}
   </Card>;
 }

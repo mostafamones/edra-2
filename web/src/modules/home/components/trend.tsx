@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from "recharts";
+import { Calendar03Icon } from "@hugeicons/core-free-icons";
 import { Card } from "@/components/ui/card";
+import { HomeEmpty } from "./empty";
 import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, type ChartConfig } from "@/components/ui/chart";
 import { Segmented } from "@/components/shared/segmented";
 import { rate, type Week } from "../overview";
@@ -47,6 +49,6 @@ export function AttendanceTrend({ weeks }: { weeks: Week[] }) {
         {statuses.map(status => <Area key={status} dataKey={status} type="monotone" stroke={`var(--color-${status})`} strokeWidth={1.5} fill={`url(#home-fill-${status})`} isAnimationActive={false} />)}
         <ChartLegend content={<ChartLegendContent />} />
       </AreaChart>
-    </ChartContainer> : <p className="py-24 text-center text-sm text-muted-foreground">No finalized sessions in the last {range} weeks</p>}
+    </ChartContainer> : <HomeEmpty icon={Calendar03Icon} title={`No finalized sessions in the last ${range} weeks`} className="flex-1" />}
   </Card>;
 }

@@ -19,9 +19,9 @@ for (const width of [360, 1440]) for (const theme of ["light", "dark"]) {
   test(`admin home ${width} ${theme}`, async ({ page }, info) => {
     await page.setViewportSize({ width, height: 1000 });
     await page.goto(`/?view=home&theme=${theme}`);
-    await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: /Welcome back/ })).toBeVisible();
     await expect(page.getByRole("link", { name: "Start session" })).toHaveAttribute("href", "/coding/attendance/new");
-    await expect(page.getByRole("link", { name: /View active students/ })).toHaveAttribute("href", "/coding/students");
+    await expect(page.getByRole("link", { name: /Open active students/ })).toHaveAttribute("href", "/coding/students");
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     expect((await accessibility(page)).violations).toEqual([]);
     await page.screenshot({ path: info.outputPath(`home-${width}-${theme}.png`), fullPage: true });
@@ -33,7 +33,15 @@ test("home failed reads recover without false empty states", async ({ page }) =>
   await expect(page.getByText("Couldn’t load academy overview")).toBeVisible();
   await expect(page.getByText("No live sessions", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Retry", exact: true }).first().click();
-  await expect(page.getByText("Live", { exact: true })).toBeVisible();
+  await expect(page.getByText("Live now", { exact: true })).toBeVisible();
+});
+
+test("empty home shows each card's empty state", async ({ page }) => {
+  await page.goto("/?view=home&state=empty");
+  for (const title of ["No finalized sessions in the last 8 weeks", "No falling trends", "No marked assignments yet", "No ended sessions yet"]) await expect(page.getByText(title, { exact: true })).toBeVisible();
+  // Nothing to act on hides Alerts rather than claiming an empty queue beside the chart.
+  await expect(page.getByText("Alerts", { exact: true })).toHaveCount(0);
+  expect((await accessibility(page)).violations).toEqual([]);
 });
 
 test("populated history remains readable on a narrow screen", async ({ page }, info) => {

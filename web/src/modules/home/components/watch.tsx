@@ -3,7 +3,8 @@ import { Area, AreaChart, YAxis } from "recharts";
 import { ChartContainer } from "@/components/ui/chart";
 import Link from "@/components/shared/link";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { ArrowRight01Icon } from "@hugeicons/core-free-icons";
+import { ArrowRight01Icon, UserCheck01Icon } from "@hugeicons/core-free-icons";
+import { HomeEmpty } from "./empty";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Segmented } from "@/components/shared/segmented";
 import { Card } from "@/components/ui/card";
@@ -41,7 +42,7 @@ export function StudentsToWatch({ students, base }: { students: NonNullable<Over
         <span className="shrink-0 text-right text-sm font-semibold text-destructive tabular-nums">{group.id === "falling" ? `${Math.round(student.change!)} pts` : `${Math.round(student.score)}%`}</span>
         <HugeiconsIcon icon={ArrowRight01Icon} strokeWidth={1.5} className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
       </Link>
-    </li>)}</ul> : <p className="flex h-full items-center justify-center px-5 text-sm text-muted-foreground">{group.empty}</p>}
+    </li>)}</ul> : <HomeEmpty icon={UserCheck01Icon} title={group.empty} className="h-full" />}
     </div>
   </Card>;
 }
