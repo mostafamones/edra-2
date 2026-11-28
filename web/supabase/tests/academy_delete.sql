@@ -45,6 +45,7 @@ do $$
 declare
   p constant uuid := 'dededede-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
   call_p constant text := 'select public.delete_academy(''dededede-aaaa-4aaa-8aaa-aaaaaaaaaaaa'', %L)';
+  violated_constraint text;
 begin
   perform pg_temp.check(not has_function_privilege('anon', 'public.delete_academy(uuid, text)', 'execute'), 'anon cannot call');
   perform pg_temp.check(pg_temp.error_as(null, format(call_p, 'Delete Academy P')) = 'not_authenticated', 'signed out refused');
@@ -55,11 +56,15 @@ begin
   perform pg_temp.check(pg_temp.error_as('de111111-1111-4111-8111-111111111111', format(call_p, null)) = 'academy_name_mismatch', 'missing name refused');
 
   set local session_replication_role = replica;
-  update public.academy_memberships set suspended_at = now() where academy_id = p and role = 'owner';
-  set local session_replication_role = origin;
-  perform pg_temp.check(pg_temp.error_as('de111111-1111-4111-8111-111111111111', format(call_p, 'Delete Academy P')) = 'forbidden', 'suspended owner refused');
-  set local session_replication_role = replica;
-  update public.academy_memberships set suspended_at = null where academy_id = p and role = 'owner';
+  -- Owners cannot be suspended, even with staff-management triggers disabled. Assert the
+  -- invariant instead of constructing an invalid fixture to test an unreachable state.
+  begin
+    update public.academy_memberships set suspended_at = now() where academy_id = p and role = 'owner';
+    raise exception 'FAILED: Owner suspension should violate its check constraint';
+  exception when check_violation then
+    get stacked diagnostics violated_constraint = constraint_name;
+    perform pg_temp.check(violated_constraint = 'academy_memberships_owner_not_suspended', 'Owner suspension constraint enforced');
+  end;
   set local session_replication_role = origin;
 
   perform pg_temp.check(exists (select 1 from public.academies where id = p) and exists (select 1 from public.academic_years where academy_id = p),
