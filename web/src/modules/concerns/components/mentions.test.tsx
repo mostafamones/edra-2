@@ -30,6 +30,8 @@ it("the @ button opens the list, picking inserts a chip, Enter submits and the v
   const box = await screen.findByLabelText("Message");
   await waitFor(() => expect(messageText(box)).toBe("hi"));
   fireEvent.click(screen.getByRole("button", { name: "Mention participant" }));
+  // Tiptap focuses asynchronously; picking before the DOM selection exists throws in jsdom.
+  await waitFor(() => expect(document.activeElement).toBe(box));
   const option = await screen.findByRole("option", { name: "Omar" });
   fireEvent.click(option);
   expect(onMention).toHaveBeenCalledWith(omar);
