@@ -107,7 +107,7 @@ function ScopedConcernPanel({ academyId, userId, manager, owner, children }: Con
   return <Context.Provider value={context}><Launcher.Provider value={{ open, setOpen, unread, launcher }}>{children}</Launcher.Provider><TooltipProvider delayDuration={350}>
     {(open || everOpened) && <Activity mode={open ? "visible" : "hidden"}>
     <FloatingSheet open onOpenChange={setOpen}>
-      <FloatingSheetContent ref={content} data-concern-panel="" aria-modal aria-describedby={undefined} showCloseButton={false} className="w-2xl max-w-[calc(100vw-2rem)] gap-0"
+      <FloatingSheetContent ref={content} data-concern-panel="" aria-modal aria-describedby={undefined} showCloseButton={false} className="w-xl max-w-[calc(100vw-2rem)] gap-0"
         onOpenAutoFocus={(event) => { event.preventDefault(); const input = content.current?.querySelector<HTMLElement>("input:not([disabled]),textarea:not([disabled])") ?? content.current?.querySelector<HTMLElement>("button"); input?.focus(); }}
         onCloseAutoFocus={(event) => { event.preventDefault(); launcher.current?.focus(); }}
         onEscapeKeyDown={(event) => { if (event.target instanceof Element && event.target.closest("[data-concern-title-edit]")) event.preventDefault(); }}>
