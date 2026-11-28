@@ -1,11 +1,12 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { CheckmarkCircle02Icon, Message01Icon, NotificationOff01Icon, PinIcon, Search01Icon } from "@hugeicons/core-free-icons";
+import { CheckmarkCircle02Icon, Message01Icon, NotificationOff01Icon, Search01Icon } from "@hugeicons/core-free-icons";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarGroup, AvatarGroupCount, AvatarImage } from "@/components/ui/avatar";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
+import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
@@ -50,9 +51,9 @@ function Entry({ entry, userId, urls, onSelect }: { entry: ConcernInboxEntry; us
     </span>
     <span className="block min-w-0 flex-1">
       <span className="flex items-baseline gap-2">
-        <span className={cn("min-w-0 flex-1 truncate font-heading text-base leading-tight", unread ? "font-semibold" : "font-medium")} dir="auto">{entry.title}</span>
-        {entry.pinned && <HugeiconsIcon icon={PinIcon} strokeWidth={1.5} className="size-3.5 shrink-0 self-center text-muted-foreground" aria-label="Pinned" />}
-        <When at={last?.createdAt ?? entry.updatedAt} />
+        <span className={cn("min-w-0 truncate font-heading text-base leading-tight", unread ? "font-semibold" : "font-medium")} dir="auto">{entry.title}</span>
+        {entry.last && entry.lastReadSeq === 0 && <Badge className="h-4 shrink-0 self-center px-1.5 text-[10px]">NEW</Badge>}
+        <When at={last?.createdAt ?? entry.updatedAt} className="ms-auto" />
       </span>
       <span className="mt-0.5 flex items-center gap-2">
         <span className={cn("flex min-w-0 flex-1 items-center gap-1.5 text-sm leading-tight", unread ? "text-foreground" : "text-muted-foreground")} dir="auto">
@@ -130,7 +131,10 @@ export function ConcernInbox({ scope, active, onSelect }: { scope: ConcernScope;
         {inbox.isLoading ? <Loading label="Loading concerns…" />
           : inbox.isError && !inbox.data ? <ConcernFeedback retry={() => void inbox.refetch()}>Could not load concerns</ConcernFeedback>
           : entries.length === 0 ? <ConcernFeedback>No {status} concerns</ConcernFeedback>
-          : <ul className="space-y-0.5 p-2">{entries.map((entry) => <li key={entry.id}><Entry entry={entry} userId={scope.userId} urls={avatars.data ?? {}} onSelect={() => onSelect({ concernId: entry.id, messageId: null, seq: null })} /></li>)}</ul>}
+          : <ul className="space-y-0.5 p-2">{entries.map((entry, index) => <Fragment key={entry.id}>
+            <li><Entry entry={entry} userId={scope.userId} urls={avatars.data ?? {}} onSelect={() => onSelect({ concernId: entry.id, messageId: null, seq: null })} /></li>
+            {entry.pinned && index < entries.length - 1 && <li role="none" className="px-3 py-1"><Separator /></li>}
+          </Fragment>)}</ul>}
         {inbox.isError && inbox.data && <ConcernFeedback retry={() => void inbox.refetch()}>Could not refresh concerns</ConcernFeedback>}
         {inbox.hasNextPage && <div className="flex justify-center pb-3"><Button variant="ghost" size="sm" disabled={inbox.isFetchingNextPage} onClick={() => void inbox.fetchNextPage()}>{inbox.isFetchingNextPage ? "Loading…" : "Load more"}</Button></div>}
       </>}
