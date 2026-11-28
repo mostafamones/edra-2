@@ -18,6 +18,8 @@ Participating leadership can add or remove staff while a concern is ongoing. New
 
 Selecting the whole team captures the current active staff. Future staff are added explicitly, rather than automatically becoming participants.
 
+Each academy also has one Staff room: a concern that every staff member belongs to automatically, including staff who join or rejoin later, with the full history. It is always pinned at the top of the Ongoing list. It cannot be settled, renamed or have participants added or removed; suspended or removed staff lose access as usual.
+
 ## Settlement and reopening
 
 Settlement requires a written outcome and makes the concern read-only. Participants retain access to its discussion and outcome subject to current participation and active academy membership.

@@ -2642,6 +2642,7 @@ export type Database = {
           outcome: string | null
           settled_at: string | null
           settled_by: string | null
+          staff_room: boolean
           status: string
           title: string
           updated_at: string
@@ -2655,6 +2656,7 @@ export type Database = {
           outcome?: string | null
           settled_at?: string | null
           settled_by?: string | null
+          staff_room?: boolean
           status?: string
           title: string
           updated_at?: string
@@ -2668,6 +2670,7 @@ export type Database = {
           outcome?: string | null
           settled_at?: string | null
           settled_by?: string | null
+          staff_room?: boolean
           status?: string
           title?: string
           updated_at?: string

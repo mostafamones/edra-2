@@ -257,7 +257,7 @@ select pg_temp.act('owner');
 set local role authenticated;
 select pg_temp.expect_error(format('select public.concern_detail(%s,%s)',pg_temp.q('academy'),pg_temp.q('thread')), 'forbidden');
 select pg_temp.check(jsonb_array_length(public.search_concerns(pg_temp.id('academy'),'leak'))=0, 'no pre-recovery search');
-select pg_temp.check(jsonb_array_length(public.concern_inbox(pg_temp.id('academy'))->'concerns')=0, 'no pre-recovery list');
+select pg_temp.check(not exists (select 1 from jsonb_array_elements(public.concern_inbox(pg_temp.id('academy'))->'concerns') c where not (c->>'pinned')::boolean), 'no pre-recovery list');
 select pg_temp.expect_error(format('select public.recover_concern(%s,%s,%s)',pg_temp.q('academy'),pg_temp.q('foreign'),pg_temp.q('r8')), 'concern_not_found');
 select pg_temp.expect_error(format('select public.recover_concern(%s,gen_random_uuid(),%s)',pg_temp.q('academy'),pg_temp.q('r8')), 'concern_not_found');
 reset role;

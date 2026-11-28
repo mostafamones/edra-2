@@ -58,6 +58,15 @@ Notification delivery (EDRA-296) lives in `src/modules/notifications` (see its R
 database assertions are verified against the disposable CI database, not a shared
 cloud reset or local developer stack.
 
+## Staff room
+
+Migration `20261128200000_concern_staff_room.sql` gives each academy one `concerns.staff_room` row
+(unique per academy). An `academy_memberships` insert trigger creates it on demand and adds or
+re-captures the member, so new and rejoined staff join without events or notifications. Triggers
+refuse settling, renaming and participant removal with `not_permitted`; `concern_detail` reports
+`canManage = false` for it. `concern_inbox` returns it first with `pinned: true` on the first page
+only, so `(updated_at, id)` cursors on later pages stay stable.
+
 ## Authority and lifecycle (EDRA-292)
 
 Migration `20261105023758_concern_lifecycle.sql` adds, all under the shared concern lock:

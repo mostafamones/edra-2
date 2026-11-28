@@ -50,12 +50,12 @@ function Entry({ entry, userId, urls, onSelect }: { entry: ConcernInboxEntry; us
     </span>
     <span className="block min-w-0 flex-1">
       <span className="flex items-baseline gap-2">
-        <span className={cn("min-w-0 flex-1 truncate", unread ? "font-semibold" : "font-medium")} dir="auto">{entry.title}</span>
+        <span className={cn("min-w-0 flex-1 truncate font-heading text-base leading-tight", unread ? "font-semibold" : "font-medium")} dir="auto">{entry.title}</span>
         {entry.pinned && <HugeiconsIcon icon={PinIcon} strokeWidth={1.5} className="size-3.5 shrink-0 self-center text-muted-foreground" aria-label="Pinned" />}
         <When at={last?.createdAt ?? entry.updatedAt} />
       </span>
       <span className="mt-0.5 flex items-center gap-2">
-        <span className={cn("flex min-w-0 flex-1 items-center gap-1.5 text-sm", unread ? "text-foreground" : "text-muted-foreground")} dir="auto">
+        <span className={cn("flex min-w-0 flex-1 items-center gap-1.5 text-sm leading-tight", unread ? "text-foreground" : "text-muted-foreground")} dir="auto">
           {last ? <><span className="min-w-0 truncate">{last.authorName && <span className="font-medium">{last.authorId === userId ? "You" : last.authorName}: </span>}{last.body}</span><MediaMarker media={last.media} /></> : <span className="truncate">No messages yet</span>}
         </span>
         {last?.authorId === userId && last.readerCount > 0 && <AvatarGroup aria-hidden="true" title={`Seen by ${last.readers.map((reader) => reader.name ?? "Staff").join(", ")}${last.readerCount > last.readers.length ? ` and ${last.readerCount - last.readers.length} more` : ""}`} className="shrink-0">
@@ -63,8 +63,10 @@ function Entry({ entry, userId, urls, onSelect }: { entry: ConcernInboxEntry; us
           {last.readerCount > last.readers.length && <AvatarGroupCount className="group-has-data-[size=sm]/avatar-group:size-3.5 text-[7px]">+{last.readerCount - last.readers.length}</AvatarGroupCount>}
         </AvatarGroup>}
         {entry.muted && <HugeiconsIcon icon={NotificationOff01Icon} strokeWidth={1.5} className="size-4 shrink-0 text-muted-foreground" aria-label="Muted" />}
-        {unread && <span className="shrink-0 text-sm font-semibold tabular-nums text-primary" aria-label={`${entry.unread} unread messages`}>+{entry.unread > 99 ? "99" : entry.unread}</span>}
-        {entry.unreadMentions > 0 && <span className="shrink-0 text-sm font-semibold text-primary" aria-label={`${entry.unreadMentions} unread mentions`}>@</span>}
+        {(unread || entry.unreadMentions > 0) && <span className="flex shrink-0 items-center gap-1 text-sm leading-tight font-semibold tabular-nums text-primary">
+          {unread && <span aria-label={`${entry.unread} unread messages`}>+{entry.unread > 99 ? "99" : entry.unread}</span>}
+          {entry.unreadMentions > 0 && <span aria-label={`${entry.unreadMentions} unread mentions`}>@</span>}
+        </span>}
       </span>
     </span>
   </Button>;
