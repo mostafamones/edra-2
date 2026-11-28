@@ -1,4 +1,5 @@
-import { useRef, useState } from "react";
+import { useRef, useState, type ComponentProps } from "react";
+import { cn } from "cn";
 import { Cancel01Icon, Download01Icon, File01Icon, ReplyIcon, Pdf01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Button } from "@/components/ui/button";
@@ -28,13 +29,13 @@ function ConcernAttachmentItem({ attachment, url, download, onReply }: { attachm
   if (attachment.contentType.startsWith("image/") && !broken) {
     return <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild><button type="button" className="inline-block max-w-full cursor-zoom-in rounded-md focus-visible:outline-2 focus-visible:outline-ring">
-        <img src={url} alt={attachment.name} loading="lazy" decoding="async" className="max-h-56 max-w-full rounded-md border object-contain" onError={() => setBroken(true)} />
+        <LoadingImage src={url} alt={attachment.name} loading="lazy" decoding="async" placeholder="h-40 w-56" className="max-h-56 max-w-full rounded-md border object-contain" onError={() => setBroken(true)} />
       </button></DialogTrigger>
       <DialogContent aria-describedby={undefined} showCloseButton={false} className="w-auto max-w-[calc(100vw-2rem)] p-0 sm:max-w-[calc(100vw-4rem)]"
         onOpenAutoFocus={(event) => { event.preventDefault(); (event.currentTarget as HTMLElement).focus(); }}
         onCloseAutoFocus={(event) => { if (!replying.current) return; replying.current = false; event.preventDefault(); document.getElementById("concern-message")?.focus(); }}>
         <DialogTitle className="sr-only">{attachment.name}</DialogTitle>
-        <img src={url} alt={attachment.name} decoding="async" className="mx-auto max-h-[85vh] max-w-full rounded-lg object-contain" />
+        <LoadingImage src={url} alt={attachment.name} decoding="async" placeholder="h-[60vh] w-[min(48rem,calc(100vw-2rem))]" className="mx-auto max-h-[85vh] max-w-full rounded-lg object-contain" />
         <div className="absolute end-2 top-2 flex items-center gap-0.5 rounded-md border border-white/10 bg-black/60 p-0.5 text-white shadow-xs backdrop-blur-md [&_button]:text-white [&_a]:text-white [&_button:hover]:bg-white/15 [&_a:hover]:bg-white/15">
           {onReply && <ConcernIconButton label="Reply" icon={ReplyIcon} onClick={() => { replying.current = true; onReply(); setOpen(false); }} />}
           <Tooltip delayDuration={500}><TooltipTrigger asChild><Button asChild size="icon-sm" variant="ghost"><a href={download} aria-label="Download">
@@ -53,4 +54,13 @@ function ConcernAttachmentItem({ attachment, url, download, onReply }: { attachm
     <Tooltip><TooltipTrigger asChild><Button asChild size="icon-sm" variant="ghost"><a href={download} aria-label={`Download ${attachment.name}`}>
       <HugeiconsIcon icon={Download01Icon} strokeWidth={1.5} aria-hidden="true" /></a></Button></TooltipTrigger><TooltipContent>Download</TooltipContent></Tooltip>
   </div>;
+}
+
+/** Holds a photo-sized skeleton box until the image bytes arrive, instead of a zero-size dot. */
+function LoadingImage({ placeholder, className, onLoad, ...props }: ComponentProps<"img"> & { placeholder: string }) {
+  const [loaded, setLoaded] = useState(false);
+  // A cached image can finish before React attaches onLoad.
+  return <img {...props} ref={(node) => { if (node?.complete && node.naturalWidth) setLoaded(true); }}
+    onLoad={(event) => { setLoaded(true); onLoad?.(event); }}
+    className={cn(className, !loaded && cn(placeholder, "animate-pulse bg-muted text-transparent"))} />;
 }
