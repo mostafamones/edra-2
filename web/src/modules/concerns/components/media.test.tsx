@@ -152,6 +152,8 @@ describe("concern media consumers", () => {
     expect(within(dialog).getByRole("img", { name: "board.png" }).getAttribute("src")).toBe("/api/concerns/academy-a/concern-1/img-1");
     expect(within(dialog).getByRole("link", { name: "Download" }).getAttribute("href")).toBe("/api/concerns/academy-a/concern-1/img-1?download=1");
     expect(document.querySelector('a[target="_blank"]')).toBeNull();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Reply" }));
+    expect(await screen.findByRole("button", { name: "Cancel reply" })).toBeTruthy();
   });
 
   it("checks limits when picking, retries failed uploads with the same id, renews it after a refusal and discards", async () => {
