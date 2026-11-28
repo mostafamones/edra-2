@@ -28,7 +28,7 @@ export function AssignmentPerformance({ items, base }: { items: NonNullable<Over
       <Button asChild variant="outline" size="sm"><Link href={`${base}/assignments`}>Assignments<HugeiconsIcon icon={ArrowUpRight01Icon} strokeWidth={1.5} aria-hidden="true" /></Link></Button>
     </div>
     {items.length ? <ChartContainer config={config} className="aspect-auto h-56 w-full px-1 xl:h-auto xl:min-h-48 xl:flex-1" role="img" aria-label={`Assignment averages: ${items.map(item => `${item.title}, ${Math.round(item.average)}%, ${item.marked} of ${item.recipients} marked`).join("; ")}`}>
-      <BarChart data={series} accessibilityLayer barCategoryGap="20%" margin={{ left: 4, right: 16, top: 8, bottom: 0 }}>
+      <BarChart data={series} accessibilityLayer barCategoryGap="8%" margin={{ left: 4, right: 16, top: 8, bottom: 0 }}>
         <CartesianGrid vertical={false} strokeDasharray="3 3" />
         <YAxis domain={[0, 100]} ticks={[0, 50, 100]} tickFormatter={value => `${value}%`} tickLine={false} axisLine={false} width={40} tick={{ fontSize: 11 }} />
         <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={10} minTickGap={24} tick={{ fontSize: 11 }} />
@@ -40,7 +40,7 @@ export function AssignmentPerformance({ items, base }: { items: NonNullable<Over
             {item.below > 0 && <span className="text-destructive">{item.below} below 50%</span>}
           </div> : null;
         }} />
-        <Bar dataKey="average" radius={[2, 2, 0, 0]} maxBarSize={28} isAnimationActive={false}>
+        <Bar dataKey="average" radius={[2, 2, 0, 0]} maxBarSize={40} isAnimationActive={false}>
           {series.map(item => <Cell key={item.id} fill={barColor(item.average)} />)}
         </Bar>
       </BarChart>
