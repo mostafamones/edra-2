@@ -49,7 +49,9 @@ read or command forgets that concern's cache. `useConcernLive` joins the private
 `concern:<academy>:<concern>` channel; `useConcernInboxLive` joins `concern-inbox:<user>:<academy>`.
 Broadcasts carry only ids and revisions, never content; typing is a database-attributed broadcast (see below), shown only for current
 participants and expired on the viewer's clock. Channels rejoin every 20 minutes to re-run
-authorization, and a degraded channel falls back to polling the change feed.
+authorization, and a degraded channel falls back to polling the change feed. Closed thread
+windows stay cached for 30 minutes: the inbox channel keeps them current, and reopening shows the
+window at once, after the usual access recheck, then catches up from its cursor.
 
 Attachments and voice notes (EDRA-294) fill the message `attachments` array; see "Media" below.
 Notification delivery (EDRA-296) lives in `src/modules/notifications` (see its README). Generated database types and

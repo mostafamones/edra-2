@@ -48,6 +48,8 @@ const isForbidden = (error: unknown) => error instanceof ConcernReadError && err
 const retry = (count: number, error: unknown) => !isForbidden(error) && count < 1;
 
 export const PAGE_SIZE = 50;
+/** Closed threads stay cached (and kept current by the inbox channel) so reopening shows them at once; reopening still rechecks access and catches up from the cursor. */
+const THREAD_GC_MS = 30 * 60_000;
 export const loadConcernPage = (scope: ConcernScope, concernId: string, beforeSeq?: number) =>
   read((rpc) => rpc("concern_messages_page", { p_academy_id: scope.academyId, p_concern_id: concernId, p_before_seq: beforeSeq, p_limit: PAGE_SIZE }),
     concernThreadSchema);
@@ -138,6 +140,7 @@ export function useConcernThread(scope: ConcernScope, concernId: string | null, 
     queryFn: () => loadConcernPage(scope, concernId!),
     enabled: !!concernId && enabled,
     staleTime: Infinity,
+    gcTime: THREAD_GC_MS,
     refetchOnWindowFocus: false,
     retry,
   });
@@ -254,7 +257,7 @@ export async function loadConcernTarget(queryClient: QueryClient, scope: Concern
   if (!isCurrent()) return;
   let current = queryClient.getQueryData<ConcernThread>(key);
   if (!current) {
-    await queryClient.fetchQuery({ queryKey: key, queryFn: () => loadConcernPage(scope, concernId), staleTime: Infinity });
+    await queryClient.fetchQuery({ queryKey: key, queryFn: () => loadConcernPage(scope, concernId), staleTime: Infinity, gcTime: THREAD_GC_MS });
     current = queryClient.getQueryData<ConcernThread>(key);
   }
   while (isCurrent() && current?.hasMore && !current.messages.some((message) => message.id === target.messageId)
