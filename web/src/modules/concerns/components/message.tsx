@@ -99,7 +99,7 @@ export function ConcernMessageItem({ message, outgoing, first = true, readSeq, a
   const centered = oneLine && !editing && message.reactions.length === 0 && !outgoing?.failure && !error;
   const initials = name.split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
   return <article data-concern-seq={outgoing ? undefined : message.seq} data-concern-read-seq={outgoing ? undefined : readSeq} data-concern-message={message.id} tabIndex={-1}
-    className={cn("group/message relative flex min-w-0 gap-3 rounded-md ps-3 pe-1 py-0.5 hover:bg-muted/40 focus-visible:outline-2 focus-visible:outline-ring target:bg-muted", first && "mt-2 py-1", message.mentions.includes(userId) && "bg-primary/10 hover:bg-primary/15")}>
+    className={cn("group/message relative flex min-w-0 gap-3 rounded-md ps-3 pe-1 hover:bg-muted/40 focus-visible:outline-2 focus-visible:outline-ring target:bg-muted", first && "mt-1.5 py-0.5", message.mentions.includes(userId) && "bg-primary/10 hover:bg-primary/15")}>
     <div className="flex w-12 shrink-0 justify-center">{first
       ? <Avatar aria-hidden="true" size="lg"><AvatarImage src={avatarUrls[author?.avatarPath ?? ""]} alt="" /><AvatarFallback className="text-xs">{initials}</AvatarFallback></Avatar>
       : <time dateTime={message.createdAt} title={new Date(message.createdAt).toLocaleString()} className="invisible flex h-5 items-center text-[10px] leading-none whitespace-nowrap tabular-nums text-muted-foreground group-hover/message:visible">{new Date(message.createdAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</time>}</div>
@@ -113,7 +113,7 @@ export function ConcernMessageItem({ message, outgoing, first = true, readSeq, a
           <Button size="sm" type="submit" disabled={pending || (!body.trim() && !hasMedia)}>{pending ? "Saving…" : "Save"}</Button>
         </ConcernMessageInput>
       </form> : <div ref={text} className={cn("min-w-0 text-sm transition-opacity", uploading && "opacity-70", deleted && "italic text-muted-foreground")}>
-        {message.replyTo && <blockquote className="mb-1 rounded-md border-s-2 bg-muted/50 px-2 py-1 text-xs text-muted-foreground"><span className="block font-medium text-foreground" dir="auto">{message.replyTo.authorName ?? "Staff"}</span><span className="line-clamp-2 break-words" dir="auto">{message.replyTo.deleted ? "Message deleted" : message.replyTo.body ?? concernMediaLabel(message.replyTo.media)}</span></blockquote>}
+        {message.replyTo && <blockquote className="mb-1 mt-1.5 rounded-md border-s-2 bg-muted/50 px-2 py-1 text-xs text-muted-foreground"><span className="block font-medium text-foreground" dir="auto">{message.replyTo.authorId === userId ? "You" : message.replyTo.authorName ?? "Staff"}</span><QuotedText deleted={message.replyTo.deleted} body={message.replyTo.body} media={message.replyTo.media} /></blockquote>}
         {deleted ? "Message deleted" : message.body !== null && <ConcernBody body={message.body} scope={{ academyId, userId }} mentions={mentioned} suffix={status} />}
         {!deleted && (outgoing ? <ConcernLocalFiles label="Attachments" files={outgoing.files} /> : <ConcernAttachments attachments={message.attachments} academyId={academyId} concernId={message.concernId} onReply={settled ? undefined : () => onReply(message)} />)}
         {!deleted && message.body === null && status}
