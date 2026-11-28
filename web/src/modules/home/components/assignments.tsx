@@ -19,15 +19,15 @@ export function AssignmentPerformance({ items, base }: { items: NonNullable<Over
   const marked = items.reduce((total, item) => total + item.marked, 0);
   const overall = marked ? Math.round(items.reduce((total, item) => total + item.average * item.marked, 0) / marked) : null;
   const series = items.map(item => ({ ...item, label: day.format(new Date(item.at)) }));
-  return <Card aria-labelledby="home-assignments" className="h-full min-w-0 gap-4 rounded-xl pb-2 shadow-none">
-    <div className="flex flex-wrap items-start justify-between gap-4 px-6">
+  return <Card aria-labelledby="home-assignments" className="h-full min-w-0 gap-2 rounded-xl pt-4 pb-2 shadow-none">
+    <div className="flex flex-wrap items-start justify-between gap-4 px-5">
       <div className="space-y-1">
         <h2 id="home-assignments" className="text-sm text-muted-foreground">Performance</h2>
         {overall !== null && <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1"><span className="font-heading text-4xl font-semibold tabular-nums tracking-tight">{overall}%</span><span className="text-sm text-muted-foreground tabular-nums">{items.length} {items.length === 1 ? "assignment" : "assignments"}</span></p>}
       </div>
       <Button asChild variant="outline" size="sm"><Link href={`${base}/assignments`}>Assignments<HugeiconsIcon icon={ArrowUpRight01Icon} strokeWidth={1.5} aria-hidden="true" /></Link></Button>
     </div>
-    {items.length ? <ChartContainer config={config} className="aspect-auto h-64 w-full px-2" role="img" aria-label={`Assignment averages: ${items.map(item => `${item.title}, ${Math.round(item.average)}%, ${item.marked} of ${item.recipients} marked`).join("; ")}`}>
+    {items.length ? <ChartContainer config={config} className="aspect-auto h-56 w-full px-1 xl:h-auto xl:min-h-48 xl:flex-1" role="img" aria-label={`Assignment averages: ${items.map(item => `${item.title}, ${Math.round(item.average)}%, ${item.marked} of ${item.recipients} marked`).join("; ")}`}>
       <BarChart data={series} accessibilityLayer barCategoryGap="20%" margin={{ left: 4, right: 16, top: 8, bottom: 0 }}>
         <CartesianGrid vertical={false} strokeDasharray="3 3" />
         <YAxis domain={[0, 100]} ticks={[0, 50, 100]} tickFormatter={value => `${value}%`} tickLine={false} axisLine={false} width={40} tick={{ fontSize: 11 }} />
