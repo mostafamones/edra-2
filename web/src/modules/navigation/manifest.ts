@@ -29,6 +29,8 @@ export const NAV_ICONS = {
   notifications: Bell,
   integrations: Plug,
   account: UserRound,
+  ownership: UserCog,
+  membership: IdCard,
   learning: GraduationCap,
 } satisfies Record<string, Icon>;
 
@@ -45,11 +47,18 @@ export type PagePreview = {
   actions?: readonly string[];
 };
 
+/** A page that is reserved but not built: its sections and actions render as unavailable "Coming soon" entries. */
+export type PagePlaceholder = {
+  title: string;
+  sections: readonly { title: string; actions?: readonly string[] }[];
+};
+
 export type NavItem = {
   label: string;
   href: string;
   icon: NavIcon;
   preview?: PagePreview;
+  placeholder?: PagePlaceholder;
   roles?: readonly StaffRole[];
   children?: readonly NavItem[];
 };
@@ -78,19 +87,35 @@ export const STAFF_MANAGEMENT_NAV: readonly { label: string; items: readonly Man
   {
     label: "Academy",
     items: [
-      { label: "General", href: "/app/manage/academy", also: ["/app/manage/academy/structure", "/app/manage/academy/enrollment"] },
+      { label: "Profile", href: "/app/manage/academy" },
+      { label: "Structure", href: "/app/manage/academy/structure" },
       { label: "Team", href: "/app/manage/team" },
-      { label: "Bookings", href: "/app/manage/bookings" },
+      { label: "Ownership", href: "/app/manage/ownership" },
     ],
   },
   {
-    label: "Operations",
+    label: "Students",
     items: [
+      { label: "Enrollment", href: "/app/manage/enrollment" },
+      { label: "Bookings", href: "/app/manage/bookings" },
       { label: "Coupons", href: "/app/manage/access" },
-      { label: "Messages", href: "/app/manage/messages", also: ["/app/manage/notifications", "/app/manage/integrations"] },
     ],
   },
-  { label: "Personal", items: [{ label: "Account", href: "/app/manage/account" }] },
+  {
+    label: "Communication",
+    items: [
+      { label: "Parent notifications", href: "/app/manage/notifications" },
+      { label: "Message log", href: "/app/manage/messages" },
+    ],
+  },
+  { label: "Connections", items: [{ label: "Integrations", href: "/app/manage/integrations" }] },
+  {
+    label: "Personal",
+    items: [
+      { label: "Account", href: "/app/manage/account" },
+      { label: "Membership", href: "/app/manage/membership" },
+    ],
+  },
 ];
 
 export const STAFF_GROUPS: readonly NavGroup[] = [
@@ -231,18 +256,12 @@ export const STAFF_GROUPS: readonly NavGroup[] = [
     label: "Operations",
     items: [
       {
-        label: "Messages",
+        label: "Message log",
         href: "/app/manage/messages",
         icon: "communications",
-        preview: {
-          title: "Messages",
-          purpose: "Follow the parent notifications created by published academic events.",
-          sections: [
-            "Events for absence, replacement attendance, published results, and parent-visible notes.",
-            "Queued, sent, failed, and retried delivery states.",
-            "Provider diagnostics shown only to authorized staff.",
-          ],
-          actions: ["Owners, Head Admins and Admins retry eligible failures; Instructors see simple delivery status."],
+        placeholder: {
+          title: "Message log",
+          sections: [{ title: "Parent message delivery log" }],
         },
       },
       {
@@ -267,15 +286,11 @@ export const STAFF_GROUPS: readonly NavGroup[] = [
     items: [
       {
         label: "Manage",
-        // No page of its own: /app/manage redirects to General.
+        // No page of its own: /app/manage redirects to Profile.
         href: "/app/manage",
         icon: "settings",
         children: [
-          {
-            label: "General",
-            href: "/app/manage/academy",
-            icon: "academy",
-          },
+          { label: "Profile", href: "/app/manage/academy", icon: "academy" },
           {
             label: "Structure",
             href: "/app/manage/academy/structure",
@@ -290,11 +305,7 @@ export const STAFF_GROUPS: readonly NavGroup[] = [
               ],
             },
           },
-          {
-            label: "Enrollment",
-            href: "/app/manage/academy/enrollment",
-            icon: "studentEnrollment",
-          },
+          { label: "Enrollment", href: "/app/manage/enrollment", icon: "studentEnrollment" },
           {
             label: "Team",
             href: "/app/manage/team",
@@ -309,19 +320,16 @@ export const STAFF_GROUPS: readonly NavGroup[] = [
               ],
             },
           },
+          { label: "Ownership", href: "/app/manage/ownership", icon: "ownership", roles: ["owner"] },
+          { label: "Membership", href: "/app/manage/membership", icon: "membership" },
           {
-            label: "Notifications",
+            label: "Parent notifications",
             href: "/app/manage/notifications",
             icon: "notifications",
             roles: MANAGERS,
-            preview: {
-              title: "Notifications",
-              purpose: "Set academy rules for proactive parent communication.",
-              sections: [
-                "Parent event types for absence, replacement attendance, results, and visible notes.",
-                "Delivery preferences and the relationship to publication actions.",
-                "Operational defaults for failed-message handling.",
-              ],
+            placeholder: {
+              title: "Parent notifications",
+              sections: [{ title: "Parent message policy" }],
             },
           },
           {
@@ -329,14 +337,9 @@ export const STAFF_GROUPS: readonly NavGroup[] = [
             href: "/app/manage/integrations",
             icon: "integrations",
             roles: MANAGERS,
-            preview: {
+            placeholder: {
               title: "Integrations",
-              purpose: "Inspect the services used for parent delivery and protected video.",
-              sections: [
-                "WhatsApp delivery and protected-video provider connection status.",
-                "Provider health and relevant setup guidance.",
-                "Credential controls restricted to the Owner.",
-              ],
+              sections: [{ title: "WhatsApp" }, { title: "Video providers" }, { title: "AI assistants" }],
             },
           },
         ],

@@ -1,7 +1,8 @@
-import { AcademyPending } from "@/routes/-components/academy-pending";
 import { createFileRoute } from "@tanstack/react-router";
-import { StudentEnrollmentPage } from "@/modules/students";
+import { redirect } from "@/lib/navigation";
+import { staffAcademyPath } from "@/lib/routing";
 
-function Page() { return <StudentEnrollmentPage />; }
-
-export const Route = createFileRoute("/app/$academySlug/manage/academy/enrollment/")({ component: Page, pendingComponent: AcademyPending, pendingMs: 0 });
+/** The pre-split Enrollment address; keeps its query string. */
+export const Route = createFileRoute("/app/$academySlug/manage/academy/enrollment/")({
+  loader: ({ params: { academySlug }, location }) => redirect(staffAcademyPath(academySlug, `/manage/enrollment${location.searchStr}`)),
+});

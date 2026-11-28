@@ -3,7 +3,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { IconAlertCircle, IconCheck, IconCopy, IconRefresh } from "@/components/shared/icons";
 import { toast } from "sonner";
 
-import { useBreadcrumbTitle } from "@/components/shared/breadcrumb-title";
 import { SettingsGroup } from "@/components/shared/settings-group";
 import { SettingsRow as Row } from "@/components/shared/settings-row";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -24,7 +23,7 @@ import { StudentCodesRow } from "../../codes/components/page";
 import { getStudentEnrollmentSettings, setStudentInvite, updateStudentEnrollmentSettings } from "../actions";
 import type { EnrollmentSettings } from "../types";
 
-/** General → Enrollment: every staff role can copy the link; managers open enrollment, reset the link, and configure student codes. */
+/** Enrollment: every staff role can copy the link; managers open enrollment, reset the link, and configure student codes. */
 export function StudentEnrollmentPage() {
   return <AcademyGate>{(academy) => <StudentEnrollment academy={academy} />}</AcademyGate>;
 }
@@ -32,7 +31,6 @@ export function StudentEnrollmentPage() {
 type Result = Awaited<ReturnType<typeof getStudentEnrollmentSettings>>;
 
 function StudentEnrollment({ academy }: { academy: AcademyEntry }) {
-  useBreadcrumbTitle("Students");
   const queryClient = useQueryClient();
   const isCurrent = useAcademyScope();
   const key = ["student-enrollment", academy.id] as const;

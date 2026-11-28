@@ -1,7 +1,9 @@
+import { useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { AlertCircleIcon } from "@hugeicons/core-free-icons";
 
+import { ComingSoon } from "@/components/shared/coming-soon";
 import { SettingsGroup } from "@/components/shared/settings-group";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -18,7 +20,7 @@ import { ProfilePicture } from "./picture";
 import { DisplaySettings } from "./display";
 
 /** Personal account settings, shared by the staff `/account` and student `/profile` pages. */
-export function AccountSettings() {
+export function AccountSettings({ staff = false }: { staff?: boolean }) {
   const { user } = useAuth();
   const { profile, name, avatarUrl, isLoading, error, refetch } = useAccountProfile();
   const contacts = useAccountContacts();
@@ -26,6 +28,11 @@ export function AccountSettings() {
   const resumed = (purpose: string) => contacts.data?.operations.find((operation) => operation.purpose === purpose) ?? null;
   const failed = Boolean(error || contacts.error);
   const ready = Boolean(user && !isLoading && profile && contacts.data);
+
+  // The sections load after the page, so a #notifications link scrolls once they exist.
+  useEffect(() => {
+    if (ready && staff && window.location.hash) document.getElementById(window.location.hash.slice(1))?.scrollIntoView();
+  }, [ready, staff]);
 
   async function contactChanged(loginPhone: boolean) {
     // A new login phone reaches the session's user (header, menus) only through a refreshed token.
@@ -73,6 +80,8 @@ export function AccountSettings() {
             <SettingsGroup title="Display">
               <DisplaySettings key={`display:${user.id}`} />
             </SettingsGroup>
+            {staff && <ComingSoon id="notifications" title="Notifications" />}
+            {staff && <ComingSoon id="connected-apps" title="Connected apps" />}
             <SettingsGroup title="Security">
               <PasswordChange key={`password:${user.id}`} />
               <AccountDeletion key={`delete:${user.id}`} />

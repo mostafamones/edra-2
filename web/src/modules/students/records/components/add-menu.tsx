@@ -27,7 +27,7 @@ export function AddStudentMenu({ academyId, canImport }: { academyId: string; ca
             <Link href={href("/app/students/new")}><HugeiconsIcon icon={UserAdd01Icon} />Create a student</Link>
           </DropdownMenuItem>
           <DropdownMenuItem asChild>
-            <Link href={href("/app/manage/academy/enrollment")}><HugeiconsIcon icon={UserCheck01Icon} />Invite students<HugeiconsIcon icon={Link01Icon} className="ml-auto text-muted-foreground" /></Link>
+            <Link href={href("/app/manage/enrollment")}><HugeiconsIcon icon={UserCheck01Icon} />Invite students<HugeiconsIcon icon={Link01Icon} className="ml-auto text-muted-foreground" /></Link>
           </DropdownMenuItem>
           {canImport && (
             <>

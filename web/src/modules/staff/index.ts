@@ -7,3 +7,4 @@ export type { StaffJoinState } from "./types";
 export { isTerminalJoinState } from "./types";
 export { parseStaffInviteLink } from "./link";
 export { copyInvitationLink } from "./clipboard";
+export { MembershipPage } from "./components/membership";

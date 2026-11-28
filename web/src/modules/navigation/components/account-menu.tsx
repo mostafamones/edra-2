@@ -14,7 +14,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from "@/components/ui/sidebar";
-import { isAcademyManager } from "@/modules/academies";
 import { useAccountProfile } from "@/modules/account";
 import { useAuth } from "@/modules/auth";
 import { DeveloperModeMenuItem } from "@/modules/development";
@@ -55,9 +54,9 @@ export function AccountMenu({ portal }: { portal: "staff" | "student" }) {
                 <IconUser className="size-4" />Account
               </Link>
             </DropdownMenuItem>
-            {portal === "staff" && activeAcademy && isAcademyManager(activeAcademy.role) ? (
+            {portal === "staff" && activeAcademy ? (
               <DropdownMenuItem asChild>
-                <Link href={href("/app/manage/notifications")} className="gap-2 py-2">
+                <Link href={href("/app/manage/account") + "#notifications"} className="gap-2 py-2">
                   <IconBell className="size-4" />Notifications
                 </Link>
               </DropdownMenuItem>
