@@ -45,7 +45,7 @@ export class McpGrantStore {
             || grant.resource !== input.resource || grant.codeHash !== input.hash || grant.challenge !== input.challenge || grant.redirectUri !== input.redirectUri || !input.accessHash) break;
           await tx.put("grant", { ...grant, accessHash: input.accessHash, codeHash: "" });
           await tx.setAlarm(grant.sessionExpires);
-          return Response.json({ expiresIn: Math.floor((grant.sessionExpires - now) / 1000) });
+          return Response.json({ expiresIn: Math.floor((grant.sessionExpires - now) / 1000), scope: grant.scope });
         }
         case "/read": {
           if (!grant?.accessHash || grant.sessionExpires <= now || grant.accessHash !== input.hash) break;

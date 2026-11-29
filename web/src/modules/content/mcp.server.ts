@@ -1,11 +1,13 @@
 ﻿import "@tanstack/react-start/server-only";
+import { literalSearch } from "@/lib/search";
 import type { Authority } from "@/lib/supabase/authority";
 import { documentSchema } from "./types";
 
-export async function listMcpLessons({ db }: Authority, academyId: string, after?: string) {
+export async function listMcpLessons({ db }: Authority, academyId: string, { cursor, search }: { cursor?: string; search?: string }) {
   let query = db.from("content_units").select("id,state,version,updated_at,title:draft->>title")
     .eq("academy_id", academyId).order("id").limit(21);
-  if (after) query = query.gt("id", after);
+  if (cursor) query = query.gt("id", cursor);
+  if (search) query = query.ilike("draft->>title", literalSearch(search));
   const { data, error } = await query;
   if (error) throw new Error("Unable to list lessons.");
   return { lessons: data.slice(0, 20), nextCursor: data.length > 20 ? data[19].id : null };
@@ -23,7 +25,7 @@ export async function getMcpLesson(authority: Authority, academyId: string, id: 
   const row = await read(authority, academyId, id);
   const { title, description, items } = documentSchema.parse(row.draft);
   return { id, version: row.version, state: row.state, title, description,
-    materials: items.map(({ kind, title }) => ({ kind, title })) };
+    materials: items.map(({ id, kind, title }) => ({ id, kind, title })) };
 }
 
 export async function updateMcpLesson(authority: Authority, academyId: string,

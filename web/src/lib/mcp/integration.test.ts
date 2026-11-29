@@ -3,7 +3,7 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Authority } from "@/lib/supabase/authority";
 import { McpGrantStore, type Grant } from "./grants";
-import { scope } from "./oauth.server";
+import { draftScope, scope } from "./oauth.server";
 import { handleMcp } from "./handler.server";
 
 const { mocks, origin, clientId, redirectUri } = vi.hoisted(() => ({
@@ -58,8 +58,8 @@ async function consent(override: Record<string, string> = {}, source = origin) {
     code_challenge: await challenge(), state: "oauth-state", academy_id: academy.id, decision: "allow", ...override,
   }, source);
 }
-async function issueCode() {
-  const response = await consent();
+async function issueCode(permissions: Record<string, string> = {}) {
+  const response = await consent(permissions);
   expect(response.status).toBe(303);
   const url = new URL(response.headers.get("location")!);
   expect(url.searchParams.get("state")).toBe("oauth-state");
@@ -85,13 +85,26 @@ it("challenges unauthenticated clients, publishes discovery, and refuses foreign
   expect(response.status).toBe(401);
   expect(response.headers.get("www-authenticate")).toContain(`${origin}/.well-known/oauth-protected-resource/api/mcp`);
   const metadata = await handleMcp(new Request(`${origin}/.well-known/oauth-protected-resource/api/mcp`));
-  expect(await metadata.json()).toMatchObject({ resource, authorization_servers: [origin], scopes_supported: [scope] });
+  expect(await metadata.json()).toMatchObject({ resource, authorization_servers: [origin], scopes_supported: [scope, draftScope] });
   expect((await consent({}, "https://foreign.example")).status).toBe(403);
+  expect((await consent({ scope: draftScope })).status).toBe(400);
   expect((await consent({ resource: "https://foreign.example/mcp" })).status).toBe(400);
   expect((await consent({ redirect_uri: "https://foreign.example" })).status).toBe(400);
   const denied = await consent({ academy_id: otherAcademy.id });
   expect(denied.headers.get("location")).toContain("error=access_denied");
   expect((mocks.namespace.EDRA_MCP_GRANTS as ReturnType<typeof namespace>).grants.size).toBe(0);
+});
+
+it("supports an operator-registered public PKCE client with an exact HTTPS callback", async () => {
+  const client = { client_id: "inspector-test", redirect_uri: "https://client.example/oauth" };
+  vi.stubEnv("EDRA_MCP_CLIENT_ID", client.client_id);
+  vi.stubEnv("EDRA_MCP_REDIRECT_URI", client.redirect_uri);
+  const response = await consent(client);
+  expect(response.status).toBe(303);
+  expect(fetch).not.toHaveBeenCalled();
+  const code = new URL(response.headers.get("location")!).searchParams.get("code")!;
+  expect((await exchange(code, { ...client, redirect_uri: client.redirect_uri + "/other" })).status).toBe(400);
+  expect((await exchange(code, client)).status).toBe(200);
 });
 
 it("checks PKCE, spends a code once under a race, and stores neither raw credential nor Supabase bearer", async () => {
@@ -113,7 +126,13 @@ it("round-trips the SDK through Edra OAuth and guards a versioned write, other a
   const row = { id: unitId, version: 3, state: "draft", draft };
   const otherRow = { ...row, id: otherId };
   const rpc = vi.fn(async (name: string) => name === "consume_api_quota" ? { data: { allowed: true }, error: null } : { data: 4, error: null });
-  const db = { rpc, from: () => ({ select: () => {
+  const page = Array.from({ length: 21 }, (_, index) => ({ id: String(index), title: "Roots" }));
+  const listQuery = {
+    eq: vi.fn().mockReturnThis(), order: vi.fn().mockReturnThis(), limit: vi.fn().mockReturnThis(),
+    gt: vi.fn().mockReturnThis(), ilike: vi.fn().mockResolvedValue({ data: page, error: null }),
+  };
+  const db = { rpc, from: () => ({ select: (columns: string) => {
+    if (columns.includes("title:draft")) return listQuery;
     const filters = new Map<string, unknown>();
     const query = { eq(key: string, value: unknown) { filters.set(key, value); return query; }, maybeSingle: async () => ({
       data: filters.get("academy_id") === academy.id && filters.get("id") === unitId ? row
@@ -122,7 +141,7 @@ it("round-trips the SDK through Edra OAuth and guards a versioned write, other a
     return query;
   } }) };
   mocks.bearer.mockImplementation(async (token: string) => token === "test-supabase-session" ? { userId: "staff", db } as unknown as Authority : null);
-  const { access_token: token } = await (await exchange(await issueCode())).json();
+  const { access_token: token } = await (await exchange(await issueCode({ scope: [scope, draftScope].join(" "), allow_draft_edits: "yes" }))).json();
   const transport = new StreamableHTTPClientTransport(new URL(resource), {
     requestInit: { headers: { Authorization: `Bearer ${token}` } },
     fetch: (input, init) => handleMcp(new Request(input, init)),
@@ -130,13 +149,37 @@ it("round-trips the SDK through Edra OAuth and guards a versioned write, other a
   const client = new Client({ name: "test", version: "1" });
   await client.connect(transport);
   try {
+    const { access_token: readToken, scope: grantedScope } = await (await exchange(await issueCode({ scope: [scope, draftScope].join(" ") }))).json();
+    expect(grantedScope).toBe(scope);
+    const readonly = new Client({ name: "read-only", version: "1" });
+    await readonly.connect(new StreamableHTTPClientTransport(new URL(resource), {
+      requestInit: { headers: { Authorization: "Bearer " + readToken } },
+      fetch: (input, init) => handleMcp(new Request(input, init)),
+    }));
+    try {
+      expect((await readonly.listTools()).tools.map(tool => tool.name)).not.toContain("update_lesson_draft");
+      expect((await readonly.callTool({ name: "update_lesson_draft", arguments: { id: unitId, version: 3, title: "Denied" } })).isError).toBe(true);
+    } finally { await readonly.close(); }
     expect((await client.listTools()).tools.map(tool => tool.name)).toContain("update_lesson_draft");
+    expect((await client.callTool({ name: "list_lessons", arguments: { cursor: unitId, search: " Roots " } })).structuredContent).toEqual({
+      lessons: page.slice(0, 20), nextCursor: page[19].id,
+    });
+    expect(listQuery.eq).toHaveBeenCalledWith("academy_id", academy.id);
+    expect(listQuery.gt).toHaveBeenCalledWith("id", unitId);
+    expect(listQuery.ilike).toHaveBeenCalledWith("draft->>title", "%Roots%");
+    expect(listQuery.limit).toHaveBeenCalledWith(21);
     expect((await client.callTool({ name: "get_lesson", arguments: { id: unitId } })).structuredContent).toMatchObject({ title: "Roots", version: 3 });
     expect((await client.callTool({ name: "update_lesson_draft", arguments: { id: otherId, version: 3, title: "Wrong academy" } })).isError).toBe(true);
     expect((await client.callTool({ name: "update_lesson_draft", arguments: { id: unitId, version: 2, title: "Stale" } })).isError).toBe(true);
     expect(rpc.mock.calls.filter(([name]) => name === "save_content_unit")).toHaveLength(0);
     expect((await client.callTool({ name: "update_lesson_draft", arguments: { id: unitId, version: 3, title: "Square roots" } })).structuredContent).toEqual({ id: unitId, version: 4, title: "Square roots" });
     expect(rpc).toHaveBeenCalledWith("save_content_unit", { p_academy_id: academy.id, p_unit_id: unitId, p_version: 3, p_document: { ...draft, title: "Square roots" } });
+    const grants = (mocks.namespace.EDRA_MCP_GRANTS as ReturnType<typeof namespace>).grants;
+    const readId = readToken.split(".")[0];
+    const readGrant = grants.get(readId)!;
+    grants.set(readId, { ...readGrant, scope: [scope, draftScope].join(" ") });
+    const alteredGrant = await handleMcp(new Request(resource, { method: "POST", headers: { Authorization: "Bearer " + readToken } }));
+    expect(alteredGrant.status).toBe(401);
     mocks.academies.mockResolvedValueOnce([otherAcademy]);
     const authenticated = () => handleMcp(new Request(resource, { method: "POST", headers: { Authorization: `Bearer ${token}` } }));
     expect((await authenticated()).status).toBe(401);
