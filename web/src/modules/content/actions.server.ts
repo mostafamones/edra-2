@@ -1,5 +1,6 @@
 import "@tanstack/react-start/server-only";
 import { z } from "zod";
+import type { Authority } from "@/lib/supabase/authority";
 import { academyInstant } from "@/lib/academy-time";
 import { contentCaller, contentError, contentResult, readContentUnit, readContentWorkspace, readReuseSources, readUnitHistory, readUnitPublication } from "./data";
 import { documentSchema } from "./types";
@@ -18,10 +19,10 @@ export async function loadUnitPanels(academyId: string, unitId: string) {
   return { history, assessments, sources };
 }
 const scopeSchema = z.object({ academyId: z.guid(), yearId: z.guid(), levelId: z.string().min(1), trackId: z.guid().nullable(), unitId: z.guid() });
-export async function createUnit(value: unknown) {
+export async function createUnit(value: unknown, authority?: Authority) {
   return contentResult(async () => {
   const input = scopeSchema.extend({ title: z.string().trim().min(1).max(200) }).parse(value);
-  const { db } = await contentCaller(input.academyId);
+  const { db } = await contentCaller(input.academyId, authority);
   const { error } = await db.rpc("create_content_unit", { p_academy_id: input.academyId, p_year_id: input.yearId, p_level_id: input.levelId, p_track_id: input.trackId!, p_unit_id: input.unitId, p_title: input.title });
   contentError(error); return input.unitId;
   });
@@ -33,10 +34,10 @@ export async function saveUnit(value: unknown) {
   const { error } = await db.rpc("save_content_unit", { p_academy_id: input.academyId, p_unit_id: input.unitId, p_version: input.version, p_document: input.document }); contentError(error);
   });
 }
-export async function changeUnit(value: unknown) {
+export async function changeUnit(value: unknown, authority?: Authority) {
   return contentResult(async () => {
   const input = z.object({ academyId: z.guid(), unitId: z.guid(), version: z.number().int().positive(), action: z.enum(["submit", "publish", "archive", "restore", "feedback", "request_changes"]), feedback: z.string().max(5000).default("") }).parse(value);
-  const { db } = await contentCaller(input.academyId);
+  const { db } = await contentCaller(input.academyId, authority);
   const { error } = await db.rpc("change_content_unit", { p_academy_id: input.academyId, p_unit_id: input.unitId, p_version: input.version, p_action: input.action, p_feedback: input.feedback }); contentError(error);
   });
 }

@@ -34,10 +34,13 @@ function Consent() {
       {result.academies.length ? <ul className="list-disc space-y-1 pl-5 text-sm">
         <li>Read academy and lesson information</li>
       </ul> : <p role="status">No staff academies available.</p>}
-      {result.canRequestEdits && result.academies.length > 0 && <div className="flex items-center gap-2">
-        <Checkbox id="mcp-draft-edits" name="allow_draft_edits" value="yes" />
-        <Label htmlFor="mcp-draft-edits">Allow edits to lesson draft titles and descriptions</Label>
-      </div>}
+      {academy && result.permissions.length > 0 && <fieldset className="space-y-3">
+        <legend className="mb-2 text-sm font-medium">Optional permissions</legend>
+        {result.permissions.map(permission => <div key={permission.scope} className="flex items-center gap-2">
+          <Checkbox id={permission.scope} name="permissions" value={permission.scope} />
+          <Label htmlFor={permission.scope}>{permission.label}</Label>
+        </div>)}
+      </fieldset>}
       <div className="flex justify-end gap-2">
         <Button variant="outline" name="decision" value="deny" type="submit">Decline</Button>
         <Button name="decision" value="allow" type="submit" disabled={!academy}>Connect</Button>

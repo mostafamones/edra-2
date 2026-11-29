@@ -22,6 +22,7 @@
     "test:ui": "playwright test --config playwright.ui.config.ts",
     "test:ui:unit": "vitest run src/components/shared/query-content.test.tsx src/modules/content/coupons/page.test.tsx src/modules/content/coupons/queries.test.ts src/modules/content/coupons/pages.test.ts src/modules/content/coupons/print.test.tsx src/modules/content/panels.test.tsx src/modules/content/components/editor.test.tsx",
     "preview": "vite preview",
+    "mcp:inspect": "node scripts/mcp-inspector.mjs",
     "test:workers": "node workers-test/run.mjs",
     "check:client-secrets": "node workers-test/client-secrets.mjs"
   },

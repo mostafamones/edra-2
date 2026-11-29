@@ -12,6 +12,7 @@ import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/modules/auth";
 
 import { accountQueryKeys, useAccountContacts, useAccountProfile } from "../queries";
+import { AssistantConnections } from "./assistant-connections";
 import { ContactChange } from "./contact";
 import { AccountDeletion } from "./delete";
 import { ProfileNames } from "./names";
@@ -81,7 +82,7 @@ export function AccountSettings({ staff = false }: { staff?: boolean }) {
               <DisplaySettings key={`display:${user.id}`} />
             </SettingsGroup>
             {staff && <ComingSoon id="notifications" title="Notifications" />}
-            {staff && <ComingSoon id="connected-apps" title="Connected apps" />}
+            {staff && <AssistantConnections key={user.id} userId={user.id} />}
             <SettingsGroup title="Security">
               <PasswordChange key={`password:${user.id}`} />
               <AccountDeletion key={`delete:${user.id}`} />

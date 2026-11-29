@@ -1,3 +1,5 @@
+import { accountOperation, cleanConnections, type AccountStorage } from "./account-store";
+
 /** Private Worker binding. Only the Edra Worker can send requests to this object. */
 export interface Grant {
   academyId: string;
@@ -17,23 +19,24 @@ export interface GrantNamespace {
   get(id: unknown): { fetch(request: Request): Promise<Response> };
 }
 
-interface Storage {
-  get<T>(key: string): Promise<T | undefined>;
-  put(key: string, value: Grant): Promise<void>;
-  delete(key: string): Promise<boolean>;
-  setAlarm(time: number): Promise<void>;
-  transaction<T>(callback: (transaction: Pick<Storage, "get" | "put" | "delete" | "setAlarm">) => Promise<T>): Promise<T>;
+interface Storage extends AccountStorage {
+  transaction<T>(callback: (transaction: AccountStorage) => Promise<T>): Promise<T>;
 }
 
 export class McpGrantStore {
   constructor(private readonly state: { storage: Storage }) {}
 
   async fetch(request: Request) {
+    const path = new URL(request.url).pathname;
+    if (path.startsWith("/account/")) {
+      const input = await request.json();
+      return this.state.storage.transaction(tx => accountOperation(tx, path.slice(9), input));
+    }
     const input = await request.json() as { grant?: Grant; hash?: string; challenge?: string; resource?: string; redirectUri?: string; accessHash?: string };
     return this.state.storage.transaction(async tx => {
       const grant = await tx.get<Grant>("grant");
       const now = Date.now();
-      switch (new URL(request.url).pathname) {
+      switch (path) {
         case "/create": {
           if (grant || !input.grant) break;
           await tx.put("grant", input.grant);
@@ -63,7 +66,7 @@ export class McpGrantStore {
   async alarm() {
     await this.state.storage.transaction(async tx => {
       const grant = await tx.get<Grant>("grant");
-      if (!grant) return;
+      if (!grant) return cleanConnections(tx);
       const expires = grant.accessHash ? grant.sessionExpires : grant.codeExpires;
       if (expires <= Date.now()) await tx.delete("grant");
       else await tx.setAlarm(expires);

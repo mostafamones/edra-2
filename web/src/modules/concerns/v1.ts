@@ -121,12 +121,18 @@ function route<M extends Method>(methods: string, handlers: Record<M, ["read" | 
   const out = {} as Record<M, Handler>;
   for (const method of Object.keys(handlers) as M[]) {
     const [kind, run] = handlers[method];
-    out[method] = (request, params) => withStaffApi(request, methods, kind, (context) => {
-      if (!Object.values(params).every((value) => z.guid().safeParse(value).success)) return Promise.resolve(apiError(context, "NOT_FOUND"));
-      return run(context, request, params);
-    });
+    out[method] = (request, params) => withStaffApi(request, methods, kind, context => invoke(run, context, request, params));
   }
-  return { ...out, OPTIONS: (request: Request) => preflight(request, methods) };
+  return {
+    ...out,
+    withAuthority: (method: M, context: StaffApiContext, request: Request, params: Params) => invoke(handlers[method][1], context, request, params),
+    OPTIONS: (request: Request) => preflight(request, methods),
+  };
+}
+
+function invoke(run: Run, context: StaffApiContext, request: Request, params: Params) {
+  if (!Object.values(params).every(value => z.guid().safeParse(value).success)) return Promise.resolve(apiError(context, "NOT_FOUND"));
+  return run(context, request, params);
 }
 
 const keyed = (run: (context: StaffApiContext, request: Request, params: Params, requestId: string) => Promise<Response>): Run =>

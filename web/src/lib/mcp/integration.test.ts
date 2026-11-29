@@ -2,20 +2,28 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Authority } from "@/lib/supabase/authority";
-import { McpGrantStore, type Grant } from "./grants";
-import { draftScope, scope } from "./oauth.server";
+import { McpGrantStore } from "./grants";
+import type { ConnectionGrant } from "./account-store";
+import { attendanceScope, draftScope, publicationScope, scope, scopes, teachingScope } from "./scopes";
+import { connectionSettings, decideApproval, revokeConnection } from "./settings.server";
 import { handleMcp } from "./handler.server";
+import { config } from "./oauth.server";
+import "./tools.server";
 
 const { mocks, origin, clientId, redirectUri } = vi.hoisted(() => ({
-  mocks: { academies: vi.fn(), bearer: vi.fn(), namespace: { EDRA_MCP_GRANTS: undefined as unknown } },
+  mocks: { academies: vi.fn(), bearer: vi.fn(), cookie: vi.fn(), request: vi.fn(), session: vi.fn(), academyForSession: vi.fn(), publishAttendance: vi.fn(), bulkAttendance: vi.fn(), namespace: { EDRA_MCP_GRANTS: undefined as unknown } },
   origin: "https://app.edra.example",
   clientId: "https://chatgpt.com/oauth/client.json",
   redirectUri: "https://chatgpt.com/connector_platform_oauth_redirect",
 }));
+vi.mock(import("@/modules/sessions/server"), async original => ({ ...await original(), getSession: mocks.session }));
+vi.mock(import("@/modules/sessions/v1"), async original => ({ ...await original(), withSessionAcademy: mocks.academyForSession }));
+vi.mock(import("@/modules/attendance/v1"), async original => ({ ...await original(), publishResponse: mocks.publishAttendance, bulkResponse: mocks.bulkAttendance }));
 vi.mock("cloudflare:workers", () => ({ env: mocks.namespace }));
-vi.mock("@/lib/routing", () => ({ platformOrigin: () => origin }));
-vi.mock("@/modules/academies/server", () => ({ listStaffAcademies: mocks.academies }));
-vi.mock("@/lib/supabase/authority", () => ({ bearerAuthority: mocks.bearer, cookieAuthority: vi.fn() }));
+vi.mock(import("@/lib/server/request"), async original => ({ ...await original(), getRequest: mocks.request }));
+vi.mock(import("@/lib/routing"), async original => ({ ...await original(), platformOrigin: () => process.env.MCP_TEST_STAFF_ORIGIN ?? origin }));
+vi.mock(import("@/modules/academies/server"), async original => ({ ...await original(), listStaffAcademies: mocks.academies }));
+vi.mock("@/lib/supabase/authority", () => ({ bearerAuthority: mocks.bearer, cookieAuthority: mocks.cookie }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: () => ({ auth: { getSession: () => ({ data: { session: {
   access_token: "test-supabase-session", expires_at: (Date.now() + 180000) / 1000,
 } } }) } }) }));
@@ -28,14 +36,14 @@ const otherId = "f63b1f5c-58f1-4edb-91ba-cb5cf2a1a0e4";
 
 function namespace() {
   const entries = new Map<string, McpGrantStore>();
-  const grants = new Map<string, Grant>();
+  const grants = new Map<string, unknown>();
   return { grants, idFromName: (name: string) => name, get(name: string) {
     if (!entries.has(name)) {
       let queue = Promise.resolve<unknown>(null);
       const store = {
-        get: async <T,>() => grants.get(name) as T | undefined,
-        put: async (_: string, grant: Grant) => { grants.set(name, grant); },
-        delete: async () => grants.delete(name), setAlarm: async () => {},
+        get: async <T,>(key: string) => structuredClone(grants.get(name + key)) as T | undefined,
+        put: async <T,>(key: string, grant: T) => { grants.set(name + key, structuredClone(grant)); },
+        delete: async (key: string) => grants.delete(name + key), setAlarm: async () => {},
       };
       entries.set(name, new McpGrantStore({ storage: { ...store, transaction: callback => {
         const next = queue.then(() => callback(store)); queue = next.catch(() => null); return next;
@@ -49,17 +57,19 @@ const verifier = "V".repeat(43);
 async function challenge() {
   return Buffer.from(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))).toString("base64url");
 }
-function post(path: string, data: Record<string, string>, originHeader?: string) {
+function post(path: string, data: Record<string, string> | URLSearchParams, originHeader?: string) {
   return handleMcp(new Request(resource + path, { method: "POST", body: new URLSearchParams(data), headers: originHeader ? { Origin: originHeader } : {} }));
 }
-async function consent(override: Record<string, string> = {}, source = origin) {
-  return post("/authorize", {
+async function consent(override: Record<string, string> = {}, source = origin, grants: string[] = []) {
+  const params = new URLSearchParams({
     client_id: clientId, redirect_uri: redirectUri, resource, scope, response_type: "code", code_challenge_method: "S256",
     code_challenge: await challenge(), state: "oauth-state", academy_id: academy.id, decision: "allow", ...override,
-  }, source);
+  });
+  for (const permission of grants) params.append("permissions", permission);
+  return post("/authorize", params, source);
 }
-async function issueCode(permissions: Record<string, string> = {}) {
-  const response = await consent(permissions);
+async function issueCode(permissions: Record<string, string> = {}, grants: string[] = []) {
+  const response = await consent(permissions, origin, grants);
   expect(response.status).toBe(303);
   const url = new URL(response.headers.get("location")!);
   expect(url.searchParams.get("state")).toBe("oauth-state");
@@ -70,6 +80,7 @@ function exchange(code: string, override: Record<string, string> = {}) {
 }
 
 beforeEach(() => {
+  vi.stubEnv("EDRA_MCP_CLIENTS", "");
   vi.stubEnv("EDRA_MCP_CLIENT_ID", clientId);
   vi.stubEnv("EDRA_MCP_REDIRECT_URI", redirectUri);
   vi.stubEnv("EDRA_MCP_GRANT_KEY", "ab".repeat(32));
@@ -85,7 +96,7 @@ it("challenges unauthenticated clients, publishes discovery, and refuses foreign
   expect(response.status).toBe(401);
   expect(response.headers.get("www-authenticate")).toContain(`${origin}/.well-known/oauth-protected-resource/api/mcp`);
   const metadata = await handleMcp(new Request(`${origin}/.well-known/oauth-protected-resource/api/mcp`));
-  expect(await metadata.json()).toMatchObject({ resource, authorization_servers: [origin], scopes_supported: [scope, draftScope] });
+  expect(await metadata.json()).toMatchObject({ resource, authorization_servers: [origin], scopes_supported: scopes });
   expect((await consent({}, "https://foreign.example")).status).toBe(403);
   expect((await consent({ scope: draftScope })).status).toBe(400);
   expect((await consent({ resource: "https://foreign.example/mcp" })).status).toBe(400);
@@ -107,6 +118,44 @@ it("supports an operator-registered public PKCE client with an exact HTTPS callb
   expect((await exchange(code, client)).status).toBe(200);
 });
 
+it("allows the exact loopback inspector client only in opted-in development", () => {
+  const staff = "http://app.lvh.me:3001";
+  const callback = "http://127.0.0.1:6274/oauth/callback";
+  vi.stubEnv("MCP_TEST_STAFF_ORIGIN", staff);
+  vi.stubEnv("EDRA_MCP_CLIENT_ID", "edra-local-inspector");
+  vi.stubEnv("EDRA_MCP_REDIRECT_URI", callback);
+  vi.stubEnv("EDRA_MCP_LOCAL_TEST", "");
+  expect(config()).toBeNull();
+
+  vi.stubEnv("EDRA_MCP_LOCAL_TEST", "true");
+  expect(config()?.clients.get("edra-local-inspector")?.redirectUri).toBe(callback);
+  vi.stubEnv("EDRA_MCP_REDIRECT_URI", callback + "/other");
+  expect(config()).toBeNull();
+  vi.stubEnv("EDRA_MCP_REDIRECT_URI", callback);
+  vi.stubEnv("MCP_TEST_STAFF_ORIGIN", origin);
+  expect(config()).toBeNull();
+  vi.stubEnv("MCP_TEST_STAFF_ORIGIN", staff);
+  vi.stubEnv("DEV", false);
+  expect(config()).toBeNull();
+});
+
+it("registers ChatGPT and a preregistered client together and rejects cross-client exchange", async () => {
+  const inspector = { id: "inspector-test", redirect_uri: "https://client.example/oauth" };
+  vi.stubEnv("EDRA_MCP_CLIENTS", JSON.stringify([{ id: clientId, redirect_uri: redirectUri }, inspector]));
+  const code = await issueCode({ client_id: inspector.id, redirect_uri: inspector.redirect_uri });
+  expect((await exchange(code)).status).toBe(400);
+  expect((await exchange(code, { client_id: inspector.id, redirect_uri: inspector.redirect_uri })).status).toBe(200);
+  expect((await exchange(await issueCode())).status).toBe(200);
+});
+
+it("fails closed when the pinned ChatGPT client metadata redirects", async () => {
+  vi.mocked(fetch).mockResolvedValueOnce(new Response(null, {
+    status: 302, headers: { Location: "https://foreign.example/oauth/client.json" },
+  }));
+  expect((await consent()).status).toBe(403);
+  expect(fetch).toHaveBeenCalledExactlyOnceWith(clientId, expect.objectContaining({ redirect: "manual" }));
+});
+
 it("checks PKCE, spends a code once under a race, and stores neither raw credential nor Supabase bearer", async () => {
   const code = await issueCode();
   expect((await exchange(code, { code_verifier: "X".repeat(43) })).status).toBe(400);
@@ -117,7 +166,7 @@ it("checks PKCE, spends a code once under a race, and stores neither raw credent
   expect(token).not.toBe(code);
   const stored = JSON.stringify([...(mocks.namespace.EDRA_MCP_GRANTS as ReturnType<typeof namespace>).grants]);
   expect(stored).not.toContain("test-supabase-session");
-  expect(stored).not.toContain(token.split(".")[1]);
+  expect(stored).not.toContain(token.split(".")[2]);
 });
 
 it("round-trips the SDK through Edra OAuth and guards a versioned write, other academies, and revocation", async () => {
@@ -141,7 +190,7 @@ it("round-trips the SDK through Edra OAuth and guards a versioned write, other a
     return query;
   } }) };
   mocks.bearer.mockImplementation(async (token: string) => token === "test-supabase-session" ? { userId: "staff", db } as unknown as Authority : null);
-  const { access_token: token } = await (await exchange(await issueCode({ scope: [scope, draftScope].join(" "), allow_draft_edits: "yes" }))).json();
+  const { access_token: token } = await (await exchange(await issueCode({ scope: [scope, draftScope].join(" "), permissions: draftScope }))).json();
   const transport = new StreamableHTTPClientTransport(new URL(resource), {
     requestInit: { headers: { Authorization: `Bearer ${token}` } },
     fetch: (input, init) => handleMcp(new Request(input, init)),
@@ -175,9 +224,9 @@ it("round-trips the SDK through Edra OAuth and guards a versioned write, other a
     expect((await client.callTool({ name: "update_lesson_draft", arguments: { id: unitId, version: 3, title: "Square roots" } })).structuredContent).toEqual({ id: unitId, version: 4, title: "Square roots" });
     expect(rpc).toHaveBeenCalledWith("save_content_unit", { p_academy_id: academy.id, p_unit_id: unitId, p_version: 3, p_document: { ...draft, title: "Square roots" } });
     const grants = (mocks.namespace.EDRA_MCP_GRANTS as ReturnType<typeof namespace>).grants;
-    const readId = readToken.split(".")[0];
-    const readGrant = grants.get(readId)!;
-    grants.set(readId, { ...readGrant, scope: [scope, draftScope].join(" ") });
+    const [owner, readId] = readToken.split(".");
+    const readGrant = (grants.get("mcp:" + owner + "account") as { grants: ConnectionGrant[] }).grants.find(item => item.id === readId)!;
+    readGrant.scope = [scope, draftScope].join(" ");
     const alteredGrant = await handleMcp(new Request(resource, { method: "POST", headers: { Authorization: "Bearer " + readToken } }));
     expect(alteredGrant.status).toBe(401);
     mocks.academies.mockResolvedValueOnce([otherAcademy]);
@@ -185,7 +234,92 @@ it("round-trips the SDK through Edra OAuth and guards a versioned write, other a
     expect((await authenticated()).status).toBe(401);
     rpc.mockResolvedValueOnce({ data: { allowed: false }, error: null });
     expect((await authenticated()).status).toBe(429);
-    expect((await post("/revoke", { client_id: clientId, token })).ok).toBe(true);
+    const [, connectionId] = token.split(".");
+    mocks.request.mockReturnValue(new Request(origin + "/account", { method: "POST", headers: { Origin: origin } }));
+    mocks.cookie.mockResolvedValue({ userId: "other-staff", db });
+    expect(await connectionSettings()).toMatchObject({ enabled: true, connections: [], activity: [] });
+    await revokeConnection(connectionId);
+    expect((await client.listTools()).tools.length).toBeGreaterThan(0);
+    mocks.cookie.mockResolvedValue({ userId: "staff", db });
+    const account = await connectionSettings();
+    expect(account).toMatchObject({ connections: expect.arrayContaining([expect.objectContaining({ id: connectionId, scope: scope + " " + draftScope })]),
+      activity: expect.arrayContaining([expect.objectContaining({ action: "update_lesson_draft", result: "succeeded" })]) });
+    expect(JSON.stringify(account)).not.toContain("Square roots");
+    await revokeConnection(connectionId);
     expect((await authenticated()).status).toBe(401);
+    expect((await post("/revoke", { client_id: clientId, token: readToken })).ok).toBe(true);
+    expect(await connectionSettings()).toMatchObject({ enabled: true, connections: [],
+      activity: expect.arrayContaining([expect.objectContaining({ action: "revoked", connectionId })]) });
   } finally { await client.close(); }
-});
+}, 20000);
+
+it("requires a same-origin signed-in approval for publication and claims it once", async () => {
+  const db = { rpc: vi.fn(async () => ({ data: { allowed: true }, error: null })) };
+  const ownAuthority = { userId: "staff", db };
+  mocks.bearer.mockResolvedValue(ownAuthority);
+  mocks.cookie.mockResolvedValue(ownAuthority);
+  mocks.session.mockResolvedValue({ ok: true, data: { scheduleTitle: "Algebra" } });
+  mocks.academyForSession.mockImplementation(async (_context, _id, invoke) => invoke(academy.id));
+  mocks.publishAttendance.mockResolvedValue(Response.json({ outcome: "published" }));
+  const permissions = [teachingScope, publicationScope];
+  const { access_token: token } = await (await exchange(await issueCode({ scope: [scope, ...permissions].join(" ") }, permissions))).json();
+  const client = new Client({ name: "approval-test", version: "1" });
+  await client.connect(new StreamableHTTPClientTransport(new URL(resource), {
+    requestInit: { headers: { Authorization: "Bearer " + token } }, fetch: (input, init) => handleMcp(new Request(input, init)),
+  }));
+  try {
+    const args = { session_id: unitId, expected_revision: 4, idempotency_key: otherId };
+    const queue = async (arguments_: typeof args) => client.callTool({ name: "request_attendance_publication", arguments: arguments_ });
+    const first = await queue(args);
+    expect(first.structuredContent).toMatchObject({ status: "approval_required" });
+    const approvalId = (first.structuredContent as { approval_id: string }).approval_id;
+    expect((await queue(args)).structuredContent).toMatchObject({ approval_id: approvalId });
+    expect((await queue({ ...args, expected_revision: 8 })).structuredContent).toMatchObject({ error: { code: "IDEMPOTENCY_CONFLICT" } });
+    expect(mocks.publishAttendance).not.toHaveBeenCalled();
+    mocks.request.mockReturnValue(new Request(origin + "/account", { method: "POST", headers: { Origin: "https://foreign.example" } }));
+    await expect(decideApproval(approvalId, true)).rejects.toThrow("Invalid request origin");
+    mocks.request.mockReturnValue(new Request(origin + "/account", { method: "POST", headers: { Origin: origin } }));
+    mocks.cookie.mockResolvedValue({ userId: "other-staff", db });
+    expect(await decideApproval(approvalId, true)).toMatchObject({ ok: false });
+    mocks.cookie.mockResolvedValue(ownAuthority);
+    const results = await Promise.all([decideApproval(approvalId, true), decideApproval(approvalId, true)]);
+    expect(results.filter(result => result.ok)).toHaveLength(1);
+    expect(mocks.publishAttendance).toHaveBeenCalledTimes(1);
+    const [context, request, academyId, sessionId] = mocks.publishAttendance.mock.calls[0];
+    expect(context.authority).toBe(ownAuthority);
+    expect([academyId, sessionId]).toEqual([academy.id, unitId]);
+    expect(request.headers.get("idempotency-key")).toBe(otherId);
+    expect(await request.json()).toEqual({ expected_revision: 4 });
+    expect(await connectionSettings()).toMatchObject({ approvals: [], activity: expect.arrayContaining([
+      expect.objectContaining({ action: "approve_publish_attendance", result: "succeeded" }),
+    ]) });
+  } finally { await client.close(); }
+}, 20000);
+
+it("limits bulk attendance to reviewed changes in the connected academy", async () => {
+  const db = { rpc: vi.fn(async () => ({ data: { allowed: true }, error: null })) };
+  const authority = { userId: "staff", db };
+  mocks.bearer.mockResolvedValue(authority);
+  mocks.academies.mockResolvedValue([academy, otherAcademy]);
+  mocks.academyForSession.mockImplementation(async (_context, sessionId, invoke) => invoke(sessionId === otherId ? otherAcademy.id : academy.id));
+  mocks.bulkAttendance.mockResolvedValue(Response.json({ changed: 1 }));
+  const scopes = [scope, teachingScope, attendanceScope];
+  const { access_token: token } = await (await exchange(await issueCode({ scope: scopes.join(" ") }, scopes))).json();
+  const client = new Client({ name: "attendance-test", version: "1" });
+  await client.connect(new StreamableHTTPClientTransport(new URL(resource), {
+    requestInit: { headers: { Authorization: "Bearer " + token } }, fetch: (input, init) => handleMcp(new Request(input, init)),
+  }));
+  try {
+    const changes = [{ annual_student_record_id: unitId, status: "present", expected_version: 4 }];
+    const args = { idempotency_key: otherId, changes };
+    expect((await client.callTool({ name: "record_attendance", arguments: { ...args, session_id: otherId } })).structuredContent)
+      .toMatchObject({ error: { code: "NOT_FOUND" } });
+    expect(mocks.bulkAttendance).not.toHaveBeenCalled();
+    expect((await client.callTool({ name: "record_attendance", arguments: { ...args, session_id: unitId } })).structuredContent).toEqual({ changed: 1 });
+    const [context, request, academyId, sessionId] = mocks.bulkAttendance.mock.calls[0];
+    expect(context.authority).toBe(authority);
+    expect([academyId, sessionId]).toEqual([academy.id, unitId]);
+    expect(request.headers.get("idempotency-key")).toBe(otherId);
+    expect(await request.json()).toEqual({ changes });
+  } finally { await client.close(); }
+}, 20000);

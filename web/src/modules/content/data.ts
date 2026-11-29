@@ -1,6 +1,6 @@
 import "@tanstack/react-start/server-only";
 import { z } from "zod";
-import { cookieAuthority } from "@/lib/supabase/authority";
+import { cookieAuthority, type Authority } from "@/lib/supabase/authority";
 import { fetchAllPages } from "@/lib/supabase/paginate";
 import { isAcademyManager } from "@/modules/academies/roles";
 import { readOfferingTrackLabels } from "@/modules/academies/structure";
@@ -12,9 +12,9 @@ export async function contentResult<T>(run: () => Promise<T>): Promise<ContentRe
   catch (error) { return { ok: false, message: error instanceof z.ZodError ? "Check the fields and try again." : error instanceof Error ? error.message : "Could not complete this change. Please retry." }; }
 }
 
-export async function contentCaller(academyId: string) {
+export async function contentCaller(academyId: string, authority?: Authority) {
   if (!z.guid().safeParse(academyId).success) throw new Error("Invalid academy.");
-  const caller = await cookieAuthority();
+  const caller = authority ?? await cookieAuthority();
   if (!caller) throw new Error("Sign in to continue.");
   const { data, error } = await caller.db.from("academy_memberships").select("role").eq("academy_id", academyId).eq("user_id", caller.userId).is("suspended_at", null).maybeSingle();
   if (error || !data) throw new Error("You no longer have access to this academy.");

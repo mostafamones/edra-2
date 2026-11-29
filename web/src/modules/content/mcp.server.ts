@@ -48,3 +48,14 @@ export async function updateMcpLesson(authority: Authority, academyId: string,
   }
   return { id, version: data, ...fields };
 }
+
+export async function listMcpLessonOptions({ db }: Authority, academyId: string) {
+  const [year, levels, tracks] = await Promise.all([
+    db.from("academic_years").select("id,start_year").eq("academy_id", academyId).is("closed_at", null).maybeSingle(),
+    db.from("academy_levels").select("level_id,global_levels(name)").eq("academy_id", academyId).is("stopped_at", null).order("sort_order"),
+    db.from("academy_tracks").select("id,level_id,name").eq("academy_id", academyId).is("retired_at", null).order("name"),
+  ]);
+  if (year.error || levels.error || tracks.error) throw new Error("Unable to list lesson options.");
+  const offered = new Set(levels.data.map(level => level.level_id));
+  return { academicYear: year.data, levels: levels.data, tracks: tracks.data.filter(track => offered.has(track.level_id)) };
+}

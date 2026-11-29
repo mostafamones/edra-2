@@ -54,9 +54,9 @@ export async function loadUnitPanels(...args: Parameters<typeof loadUnitPanelsSe
 
 const createUnitFn = createServerFn({ method: "POST", strict: false })
   .validator(z.object({ args: z.tuple([z.unknown()]) }))
-  .handler(({ data }) => createUnitServer(...(data.args as Parameters<typeof createUnitServer>)));
+  .handler(({ data }) => createUnitServer(data.args[0]));
 
-export async function createUnit(...args: Parameters<typeof createUnitServer>): Promise<Awaited<ReturnType<typeof createUnitServer>>> {
+export async function createUnit(...args: [value: Parameters<typeof createUnitServer>[0]]): Promise<Awaited<ReturnType<typeof createUnitServer>>> {
   return createUnitFn({ data: { args } }) as Promise<Awaited<ReturnType<typeof createUnitServer>>>;
 }
 
@@ -70,9 +70,9 @@ export async function saveUnit(...args: Parameters<typeof saveUnitServer>): Prom
 
 const changeUnitFn = createServerFn({ method: "POST", strict: false })
   .validator(z.object({ args: z.tuple([z.unknown()]) }))
-  .handler(({ data }) => changeUnitServer(...(data.args as Parameters<typeof changeUnitServer>)));
+  .handler(({ data }) => changeUnitServer(data.args[0]));
 
-export async function changeUnit(...args: Parameters<typeof changeUnitServer>): Promise<Awaited<ReturnType<typeof changeUnitServer>>> {
+export async function changeUnit(...args: [value: Parameters<typeof changeUnitServer>[0]]): Promise<Awaited<ReturnType<typeof changeUnitServer>>> {
   return changeUnitFn({ data: { args } }) as Promise<Awaited<ReturnType<typeof changeUnitServer>>>;
 }
 
