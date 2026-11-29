@@ -212,7 +212,6 @@ function ScheduleFields({
               </FieldGroup>
             </FieldSet>
 
-            <Separator />
             <FieldSet className="gap-0">
               <AudienceFields groups={groups} levels={levels} tracks={tracks} levelNames={levelNames} />
             </FieldSet>
