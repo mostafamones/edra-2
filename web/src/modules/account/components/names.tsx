@@ -1,15 +1,12 @@
 import { useState } from "react";
+import { UnsavedBar } from "@/components/shared/unsaved-bar";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { useQueryClient } from "@tanstack/react-query";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { Loading03Icon } from "@hugeicons/core-free-icons";
 import { toast } from "sonner";
 
 import { SettingsRow } from "@/components/shared/settings-row";
 import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
-import { ActionBar, ActionBarSeparator } from "@/components/ui/action-bar";
 import { PREVIEW_STATUS_KEY } from "@/modules/development";
 
 import { saveProfile } from "../actions";
@@ -55,18 +52,7 @@ export function ProfileNames({ userId, profile }: { userId: string; profile: Acc
         </NameRow>
       </div>
       {(isDirty || formError) && (
-        // Pinned like the students bulk bar so the settings list never grows a row.
-        <ActionBar aria-label="Unsaved changes">
-          {formError
-            ? <span role="alert" className="px-2 text-destructive">{formError}</span>
-            : <span className="px-2 font-medium">Unsaved changes</span>}
-          <ActionBarSeparator />
-          <Button type="button" variant="ghost" size="sm" disabled={pending} onClick={() => { form.reset(); setFormError(null); }}>Cancel</Button>
-          <Button type="submit" size="sm" disabled={pending || !isDirty}>
-            {pending && <HugeiconsIcon icon={Loading03Icon} strokeWidth={1.5} className="animate-spin" aria-hidden="true" />}
-            Save
-          </Button>
-        </ActionBar>
+        <UnsavedBar pending={pending} error={formError} saveDisabled={!isDirty} onDiscard={() => { form.reset(); setFormError(null); }} />
       )}
     </form>
   );

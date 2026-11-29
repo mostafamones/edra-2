@@ -21,6 +21,7 @@ import { copyInvitationLink } from "@/modules/staff";
 
 import { getStudentEnrollmentSettings, setStudentInvite, updateStudentEnrollmentSettings } from "../actions";
 import type { EnrollmentSettings } from "../types";
+import { enrollmentSettingsOptions } from "../options";
 
 /** Enrollment: every staff role can copy the link; managers open enrollment, reset the link, and configure student codes. */
 export function StudentEnrollmentPage() {
@@ -32,15 +33,9 @@ type Result = Awaited<ReturnType<typeof getStudentEnrollmentSettings>>;
 function StudentEnrollment({ academy }: { academy: AcademyEntry }) {
   const queryClient = useQueryClient();
   const isCurrent = useAcademyScope();
-  const key = ["student-enrollment", academy.id] as const;
-  const query = useQuery({
-    queryKey: key,
-    queryFn: async () => {
-      const result = await getStudentEnrollmentSettings(academy.id);
-      if (!result.ok) throw new Error(result.error);
-      return result.settings;
-    },
-  });
+  const options = enrollmentSettingsOptions(academy.id);
+  const key = options.queryKey;
+  const query = useQuery(options);
   const change = useMutation({
     mutationFn: async ({ action }: { action: () => Promise<Result>; success?: string }) => {
       const result = await action();

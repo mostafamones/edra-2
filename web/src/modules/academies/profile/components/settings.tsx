@@ -1,4 +1,5 @@
 import { useState, type ComponentType, type ReactNode } from "react";
+import { UnsavedBar } from "@/components/shared/unsaved-bar";
 import { RadioGroup as RadioGroupPrimitive } from "radix-ui";
 import { useRouter } from "@/lib/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -6,7 +7,7 @@ import { Controller, useForm, useWatch } from "react-hook-form";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Call02Icon } from "@hugeicons/core-free-icons";
 import { SiFacebook, SiGooglemaps, SiInstagram, SiTiktok, SiWhatsapp } from "@/components/shared/brands";
-import { IconAlertCircle, IconLink, IconLoader2, IconPlus } from "@/components/shared/icons";
+import { IconAlertCircle, IconLink, IconPlus } from "@/components/shared/icons";
 import { toast } from "sonner";
 
 import { PhoneInput, TextInput } from "@/components/shared/app-input";
@@ -158,19 +159,7 @@ function ProfileForm({ profile }: { profile: AcademyProfile }) {
         <ProfilePreview icon={icon} name={name} subject={subject} slug={profile.slug} phone={phone ?? ""} whatsapp={whatsapp ?? ""} />
       </div>
       {!readOnly && (isDirty || isSubmitting) && (
-        <div className="pointer-events-none sticky order-last bottom-6 z-10 flex justify-center lg:col-span-2">
-          <div role="region" aria-label="Unsaved changes"
-            className="pointer-events-auto flex items-center gap-4 rounded-lg border bg-background/95 py-1.5 pr-1.5 pl-5 shadow-lg backdrop-blur animate-in fade-in-0 slide-in-from-bottom-2">
-            <span className="text-sm font-medium">Unsaved changes</span>
-            <div className="flex gap-1">
-              <Button type="button" variant="destructive" disabled={isSubmitting} onClick={() => { form.reset(); setNotice(null); }}>Discard</Button>
-              <Button type="submit" disabled={isSubmitting || notice?.kind === "conflict"}>
-                {isSubmitting && <IconLoader2 className="animate-spin" aria-hidden="true" />}
-                Save
-              </Button>
-            </div>
-          </div>
-        </div>
+        <UnsavedBar pending={isSubmitting} saveDisabled={notice?.kind === "conflict"} onDiscard={() => { form.reset(); setNotice(null); }} />
       )}
     </form>
   );

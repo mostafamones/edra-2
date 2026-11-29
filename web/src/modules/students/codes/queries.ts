@@ -1,3 +1,4 @@
+import { queryOptions } from "@tanstack/react-query";
 import { z } from "zod";
 
 import { createClient } from "@/lib/supabase/client";
@@ -70,3 +71,12 @@ export async function fetchStudentCodes(academyId: string, recordIds: string[], 
   if (error) throw new Error(error.message);
   return z.record(z.string(), z.string()).parse(data);
 }
+
+/** Student-code settings. A draft is never replaced behind the user's back: reloads are explicit. */
+export const studentCodeSettingsOptions = (userId: string, academyId: string) => queryOptions({
+  queryKey: studentCodeQueryKeys.settings(userId, academyId),
+  queryFn: ({ signal }) => fetchStudentCodeSettings(academyId, signal),
+  staleTime: Infinity,
+  refetchOnWindowFocus: false,
+  refetchOnReconnect: false,
+});

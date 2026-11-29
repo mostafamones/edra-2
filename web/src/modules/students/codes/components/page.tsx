@@ -16,7 +16,7 @@ import { useAuth } from "@/modules/auth";
 import { loadStructure, structureQueryKey } from "@/modules/groups";
 
 import { canConfigureStudentCodes } from "../permissions";
-import { fetchLevelStudentCounts, fetchStudentCodeSettings, studentCodeQueryKeys } from "../queries";
+import { fetchLevelStudentCounts, studentCodeQueryKeys, studentCodeSettingsOptions } from "../queries";
 import type { StudentCodeSettings } from "../types";
 import { BulkStudentCodes } from "./bulk";
 import { StudentCodeSettingsEditor } from "./editor";
@@ -31,14 +31,7 @@ export function StudentCodesRow({ academy }: { academy: AcademyEntry }) {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const settingsKey = studentCodeQueryKeys.settings(user?.id ?? "", academy.id);
-  // A draft is never replaced behind the user's back: reloads are explicit.
-  const settingsQuery = useQuery({
-    queryKey: settingsKey,
-    queryFn: ({ signal }) => fetchStudentCodeSettings(academy.id, signal),
-    staleTime: Infinity,
-    refetchOnWindowFocus: false,
-    refetchOnReconnect: false,
-  });
+  const settingsQuery = useQuery(studentCodeSettingsOptions(user?.id ?? "", academy.id));
   const structureQuery = useQuery({ queryKey: structureQueryKey(academy.id), queryFn: () => loadStructure(academy.id) });
   // Counts are a hint only: a failure leaves the subtext out instead of blocking the page.
   const levelIds = structureQuery.data?.levels.map((level) => level.level_id) ?? [];

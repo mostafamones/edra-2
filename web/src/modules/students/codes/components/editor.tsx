@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { UnsavedBar } from "@/components/shared/unsaved-bar";
 import { IconInfoCircle, IconListNumbers, IconRefresh } from "@/components/shared/icons";
 import { toast } from "sonner";
 
@@ -209,12 +210,7 @@ export function StudentCodeSettingsEditor({ academyId, settings, levels, onSaved
       )}
       {error && <FieldError>{error}</FieldError>}
 
-      {dirty && (
-        <div className="flex justify-end gap-2 animate-in fade-in-0">
-          <Button type="button" variant="destructive" onClick={discard} disabled={saving || !settings.enabled}>Discard</Button>
-          <Button type="submit" disabled={saving || stale || !settings.enabled}>{saving ? "Saving…" : "Save formats"}</Button>
-        </div>
-      )}
+      {dirty && <UnsavedBar pending={saving} onDiscard={discard} discardDisabled={!settings.enabled} saveDisabled={stale || !settings.enabled} />}
     </form>
   );
 }

@@ -1,8 +1,9 @@
 import { useCallback, useState, type ReactNode } from "react";
+import { UnsavedBar } from "@/components/shared/unsaved-bar";
 import { motion, useReducedMotion } from "framer-motion";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { AlertCircleIcon, Copy01Icon, LinkSquare02Icon, Loading03Icon, Tick02Icon, ViewIcon } from "@hugeicons/core-free-icons";
+import { AlertCircleIcon, Copy01Icon, LinkSquare02Icon, Tick02Icon, ViewIcon } from "@hugeicons/core-free-icons";
 import { toast } from "sonner";
 
 import { SettingsGroup } from "@/components/shared/settings-group";
@@ -22,7 +23,8 @@ import type { AcademyEntry } from "@/modules/academies";
 import { useAcademyScope } from "@/modules/auth";
 import { copyInvitationLink } from "@/modules/staff";
 
-import { getStudentBookingSettings, saveStudentBookingSettings } from "../actions";
+import { saveStudentBookingSettings } from "../actions";
+import { bookingSettingsOptions } from "../options";
 import type { BookingCatalog, BookingConfiguration, BookingSettings, ParticipationMode } from "../types";
 import { previewPrograms } from "../validation";
 import { GroupSchedule } from "../../enrollment/components/group-schedule";
@@ -44,15 +46,9 @@ type ChoiceField = "excludedLevelIds" | "excludedTrackIds" | "excludedGroupIds";
 export function BookingSettingsPanel({ academy }: { academy: AcademyEntry }) {
   const queryClient = useQueryClient();
   const isCurrent = useAcademyScope();
-  const key = ["student-booking-settings", academy.id] as const;
-  const query = useQuery({
-    queryKey: key,
-    queryFn: async () => {
-      const result = await getStudentBookingSettings(academy.id);
-      if (!result.ok) throw new Error(result.error);
-      return result.settings;
-    },
-  });
+  const options = bookingSettingsOptions(academy.id);
+  const key = options.queryKey;
+  const query = useQuery(options);
   const [draft, setDraft] = useState<{ revision: number; value: Draft } | null>(null);
   const save = useMutation({
     mutationFn: async (input: { settings: BookingSettings; value: Draft }) => {
@@ -176,18 +172,7 @@ export function BookingSettingsPanel({ academy }: { academy: AcademyEntry }) {
         </Row>
       </SettingsGroup>
 
-      {manage && dirty && (
-        <div className="sticky bottom-4 z-10 flex items-center justify-between gap-4 rounded-lg border bg-background/95 px-4 py-3 shadow-lg backdrop-blur" role="status">
-          <span className="text-sm font-medium">Unsaved changes</span>
-          <div className="flex gap-2">
-            <Button type="button" variant="ghost" disabled={save.isPending} onClick={() => setDraft(null)}>Discard</Button>
-            <Button type="button" disabled={save.isPending} onClick={() => save.mutate({ settings, value })}>
-              {save.isPending && <HugeiconsIcon icon={Loading03Icon} strokeWidth={1.5} className="animate-spin" aria-hidden="true" />}
-              Save
-            </Button>
-          </div>
-        </div>
-      )}
+      {manage && dirty && <UnsavedBar pending={save.isPending} onDiscard={() => setDraft(null)} onSave={() => save.mutate({ settings, value })} />}
     </div>
   );
 }
