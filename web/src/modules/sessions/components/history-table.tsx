@@ -62,14 +62,14 @@ export function HistoryTable({ sessions, canManage, now, staff }: { sessions: Pa
           const open = !folded.has(day.date);
           return (
             <Fragment key={day.date}>
-              <TableRow className="bg-muted/40 hover:bg-muted/60">
+              <TableRow className="hover:bg-transparent">
                 <TableCell colSpan={COLUMNS} className="p-0">
                   <h3>
                     <button type="button" aria-expanded={open} onClick={() => toggle(day.date)}
-                      className="flex w-full items-center gap-2 px-2 py-1.5 text-left text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
-                      <IconChevronDown aria-hidden="true" className={`size-3.5 text-muted-foreground transition-transform duration-200 ${open ? "" : "-rotate-90"}`} />
+                      className="flex w-full items-center gap-1.5 px-2 pt-4 pb-1.5 text-left text-xs font-medium text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:text-foreground">
+                      <IconChevronDown aria-hidden="true" className={`size-3.5 transition-transform duration-200 ${open ? "" : "-rotate-90"}`} />
                       {heading(day.date, day.sessions[0].startedAt)}
-                      <span className="font-normal text-muted-foreground tabular-nums">{day.sessions.length}</span>
+                      <span className="font-normal opacity-70 tabular-nums">{day.sessions.length}</span>
                     </button>
                   </h3>
                 </TableCell>
