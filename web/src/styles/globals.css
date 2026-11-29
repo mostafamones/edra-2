@@ -169,3 +169,35 @@ body [data-sonner-toaster],
 body [data-sonner-toast] {
   font-family: inherit;
 }
+
+/* Sidebar motion: shadcn ships a linear 200ms width change; ease it and keep every moving part in step. */
+[data-slot="sidebar-gap"],
+[data-slot="sidebar-container"],
+[data-sidebar="menu-button"],
+[data-sidebar="group-label"] {
+  transition-duration: 300ms;
+  transition-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+/* Sidebar sections slide and fade; distinct keyframe names so Radix waits for the close animation. */
+@keyframes sidebar-section-open {
+  from { height: 0; opacity: 0; }
+  to { height: var(--radix-collapsible-content-height); opacity: 1; }
+}
+@keyframes sidebar-section-close {
+  from { height: var(--radix-collapsible-content-height); opacity: 1; }
+  to { height: 0; opacity: 0; }
+}
+.sidebar-section {
+  overflow: hidden;
+}
+.sidebar-section[data-state="open"] {
+  animation: sidebar-section-open 250ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+.sidebar-section[data-state="closed"] {
+  animation: sidebar-section-close 200ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar-section[data-state] { animation: none; }
+}
