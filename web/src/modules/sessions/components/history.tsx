@@ -85,7 +85,7 @@ export function SessionHistory({ academy }: { academy: AcademyEntry }) {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 id="history-heading" className="text-sm font-semibold">History</h2>
           <div className="flex flex-wrap items-center gap-2">
-            <InputGroup className="sm:w-72">
+            <InputGroup className="sm:w-md">
             <InputGroupInput
               value={searchText}
               onChange={(event) => setSearchText(event.target.value)}
@@ -108,20 +108,21 @@ export function SessionHistory({ academy }: { academy: AcademyEntry }) {
               ),
             }]}>
               {!filtered && (
-                <>
-                  <Button variant="outline" size="icon" aria-label="Previous week" onClick={() => setWeek(shiftDate(week, -7))}>
+                // One segment in the group: a divider only between it and the filter button.
+                <nav aria-label="History weeks" data-slot="week-pager" className="flex items-stretch overflow-hidden rounded-md bg-muted/60 *:rounded-none">
+                  <Button variant="ghost" size="icon" aria-label="Previous week" onClick={() => setWeek(shiftDate(week, -7))}>
                     <HugeiconsIcon icon={ArrowLeft01Icon} strokeWidth={1.5} />
                   </Button>
                   <Tooltip>
                     <TooltipTrigger asChild>
-                      <Button variant="outline" aria-label={`${formatWeek(week)}, go to this week`} onClick={() => setWeek(thisWeek)}>{formatWeek(week)}</Button>
+                      <Button variant="ghost" aria-label={`${formatWeek(week)}, go to this week`} onClick={() => setWeek(thisWeek)}>{formatWeek(week)}</Button>
                     </TooltipTrigger>
                     {week !== thisWeek && <TooltipContent>Return to this week</TooltipContent>}
                   </Tooltip>
-                  <Button variant="outline" size="icon" aria-label="Next week" disabled={week >= thisWeek} onClick={() => setWeek(shiftDate(week, 7))}>
+                  <Button variant="ghost" size="icon" aria-label="Next week" disabled={week >= thisWeek} onClick={() => setWeek(shiftDate(week, 7))}>
                     <HugeiconsIcon icon={ArrowRight01Icon} strokeWidth={1.5} />
                   </Button>
-                </>
+                </nav>
               )}
             </FilterPopover>
           </div>
