@@ -9,7 +9,7 @@ import { HeaderActions } from "@/components/shared/header-actions";
 import { Segmented } from "@/components/shared/segmented";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { ToggleBadge, ToggleBadgeGroup } from "@/components/shared/toggle-badge";
-import { AcademyGate } from "@/modules/auth";
+import { AcademyGate, useAuth } from "@/modules/auth";
 import { clockLabel } from "./time";
 import type { AcademyEntry } from "@/modules/academies";
 import { academyNow } from "@/modules/schedules";
@@ -17,6 +17,8 @@ import { useStartSession } from "@/modules/sessions";
 import { dateLabel, type CalendarEvent, layoutEvents, minutes, monthGrid, shiftDay, shiftMonth, weekDays } from "./events";
 import { EventButton } from "./event";
 import { useCalendarEvents } from "./use-events";
+
+import { useCalendarOptions } from "./use-options";
 
 const HOUR = 72;
 const SHOWN = [
@@ -41,14 +43,22 @@ export function StaffCalendarPage() {
 
 function CalendarContent({ academy }: { academy: AcademyEntry }) {
   // 12-hour AM/PM unless the viewer opts into 24-hour here; the account time setting does not apply to the calendar.
-  const [hour24, setHour24] = useState(false);
+  const { user } = useAuth();
+  const { options, update } = useCalendarOptions(user?.id, academy.id);
+  const { hour24, view, level, track, group } = options;
+  const setHour24 = (hour24: boolean) => update(current => ({ ...current, hour24 }));
+  const setView = (view: string) => update(current => ({ ...current, view }));
+  const setLevel = (level: string) => update(current => ({ ...current, level }));
+  const setTrack = (track: string) => update(current => ({ ...current, track }));
+  const setGroup = (group: string) => update(current => ({ ...current, group }));
+  const hidden = new Set(options.hidden);
+  const setHidden = (change: ReadonlySet<CalendarEvent["kind"]> | ((current: ReadonlySet<CalendarEvent["kind"]>) => ReadonlySet<CalendarEvent["kind"]>)) => update(current => ({
+    ...current, hidden: [...(typeof change === "function" ? change(new Set(current.hidden as CalendarEvent["kind"][])) : change)],
+  }));
   const timeFormat = hour24 ? "24h" : "12h";
   const clock = (value: number) => clockLabel(value, timeFormat);
   const [wall, setWall] = useState(academyNow);
   const [selected, setSelected] = useState(() => academyNow().slice(0, 10));
-  const [view, setView] = useState("month"), [level, setLevel] = useState("all");
-  const [track, setTrack] = useState("all"), [group, setGroup] = useState("all");
-  const [hidden, setHidden] = useState<ReadonlySet<CalendarEvent["kind"]>>(new Set());
   useEffect(() => { const timer = setInterval(() => setWall(academyNow()), 60_000); return () => clearInterval(timer); }, []);
   const today = wall.slice(0, 10), days = weekDays(selected), range = view === "month" ? monthGrid(selected) : days;
   // The period button only offers a tooltip when it would actually move the view.
