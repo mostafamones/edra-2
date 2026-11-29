@@ -8,7 +8,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import type { AcademyEntry } from "@/modules/academies";
 import { formatAcademyDateTime } from "../../due";
 import type { MarkFocus } from "../../focus";
-import { assignmentPermissions, isManager } from "../../permissions";
+import { assignmentPermissions } from "../../permissions";
 import { assignmentQueryKey, loadAssignment } from "../../queries";
 import type { Assignment } from "../../types";
 import { AssignmentMarking } from "../marking/sheet";
@@ -58,7 +58,7 @@ function Workspace({ academy, assignment }: { academy: AcademyEntry; assignment:
           )}
         </>
       )}
-      mark={permissions.mark ? <AssignmentMarking assignment={assignment} manager={isManager(academy.role)} /> : undefined}
+      mark={permissions.mark ? <AssignmentMarking assignment={assignment} /> : undefined}
       canEdit={permissions.edit} editInMenu={!permissions.editStructure}
       more={(edit) => <LifecycleActions assignment={assignment} permissions={permissions} edit={edit} />}
       yearOpen={assignment.yearOpen} archived={assignment.state === "archived"} ready={assignment.ready}
