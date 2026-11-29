@@ -1,8 +1,9 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { AcademyGate } from "@/modules/auth";
 import type { AcademyEntry } from "@/modules/academies";
 import { QuickActions, useCanonicalHref } from "@/modules/navigation";
 import { useAccountProfile } from "@/modules/account";
+import { AcademyGate, useAuth } from "@/modules/auth";
+import { HomeConcerns } from "./components/concerns";
 import { HeaderActions } from "@/components/shared/header-actions";
 import { TodayEvents } from "@/modules/calendar";
 import { homeLiveOptions } from "./queries";
@@ -16,10 +17,11 @@ export function StaffHomePage() {
 function HomeContent({ academy }: { academy: AcademyEntry }) {
   const href = useCanonicalHref();
   const account = useAccountProfile();
+  const { user } = useAuth();
   const live = useInfiniteQuery(homeLiveOptions(academy.id));
   const overview = useQuery(homeOverviewOptions(academy.id));
   return <>
     <HeaderActions><TodayEvents academy={academy} /></HeaderActions>
-    <HomeView name={account.name} actions={<QuickActions />} academyName={academy.name} base={href("/app")} live={{ ...live, data: live.data?.pages.flatMap(page => page.sessions) }} overview={overview} />
+    <HomeView name={account.name} actions={<QuickActions />} concerns={user && <HomeConcerns scope={{ academyId: academy.id, userId: user.id }} />} academyName={academy.name} base={href("/app")} live={{ ...live, data: live.data?.pages.flatMap(page => page.sessions) }} overview={overview} />
   </>;
 }

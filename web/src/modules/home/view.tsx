@@ -16,8 +16,8 @@ const today = new Intl.DateTimeFormat("en-GB", { timeZone: ACADEMY_TIME_ZONE, we
 type Read<T> = ComponentProps<typeof QueryContent<T>>["query"];
 
 /** Staff dashboard; the only full-width page. Live sessions fail independently of the overview. */
-export function HomeView({ name, actions, academyName, base, live, overview }: {
-  name?: string | null; actions?: ReactNode; academyName: string; base: string; live: Read<LiveSession[]>; overview: Read<Overview>;
+export function HomeView({ name, actions, concerns, academyName, base, live, overview }: {
+  name?: string | null; actions?: ReactNode; concerns?: ReactNode; academyName: string; base: string; live: Read<LiveSession[]>; overview: Read<Overview>;
 }) {
   return <main className="page-shell max-w-none py-[var(--page-padding-x)]" aria-label={academyName}>
     <header className="flex flex-wrap items-end justify-between gap-4">
@@ -31,19 +31,29 @@ export function HomeView({ name, actions, academyName, base, live, overview }: {
     <QueryContent query={overview} label="academy overview" isEmpty={() => false} emptyTitle="No overview">
       {data => data.year === null ? <Card className="p-5 font-medium">No open academic year</Card> : <>
         <HomeStats data={data} base={base} />
-        <div className="grid gap-4 xl:grid-cols-3">
-          <div className="min-w-0 xl:col-span-2">{data.attendance && <AttendanceTrend weeks={data.attendance} />}</div>
-          <div className="flex min-w-0 flex-col gap-4">
-            {/* An empty alert card only takes space from the watch list; failed live reads already show their own error. */}
-            {data.attentionCount + (live.data?.length ?? 0) > 0 && <HomeAlerts data={data} live={live.data ?? null} base={base} />}
-            {data.watch && <StudentsToWatch students={data.watch} base={base} />}
-          </div>
-        </div>
-        {/* auto-fit lets either card take the full row when the other is not reported */}
-        <div className="grid gap-4 xl:grid-cols-[repeat(auto-fit,minmax(0,1fr))]">
-          {data.assignments && <AssignmentPerformance items={data.assignments} base={base} />}
-          {data.recent && <RecentSessions sessions={data.recent} base={base} />}
-        </div>
+        {(() => {
+          // An empty alert card only takes space from the watch list; failed live reads already show their own error.
+          const alerts = data.attentionCount + (live.data?.length ?? 0) > 0;
+          // With both side cards the column is too tall for one chart: Performance shares it and Concerns takes its row slot.
+          const dense = alerts && !!data.watch && !!data.assignments;
+          return <>
+            <div className="grid gap-4 xl:grid-cols-3">
+              <div className={`min-w-0 xl:col-span-2 ${dense ? "grid gap-4 xl:grid-rows-2" : ""}`}>
+                {data.attendance && <AttendanceTrend weeks={data.attendance} />}
+                {dense && data.assignments && <AssignmentPerformance items={data.assignments} base={base} />}
+              </div>
+              <div className="flex min-w-0 flex-col gap-4">
+                {alerts && <HomeAlerts data={data} live={live.data ?? null} base={base} />}
+                {data.watch && <StudentsToWatch students={data.watch} base={base} />}
+              </div>
+            </div>
+            {/* auto-fit lets either card take the full row when the other is not reported */}
+            <div className="grid gap-4 xl:grid-cols-[repeat(auto-fit,minmax(0,1fr))]">
+              {dense ? concerns : data.assignments && <AssignmentPerformance items={data.assignments} base={base} />}
+              {data.recent && <RecentSessions sessions={data.recent} base={base} />}
+            </div>
+          </>;
+        })()}
       </>}
     </QueryContent>
   </main>;
