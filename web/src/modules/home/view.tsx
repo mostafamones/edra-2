@@ -1,4 +1,5 @@
-import { useEffect, useState, type ComponentProps, type ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
+import { LateSkeleton } from "@/components/shared/late-skeleton";
 import { rise } from "@/lib/rise";
 import { QueryContent } from "@/components/shared/query-content";
 import { Card } from "@/components/ui/card";
@@ -21,8 +22,6 @@ type Read<T> = ComponentProps<typeof QueryContent<T>>["query"];
 export function HomeView({ name, actions, concerns, academyName, base, live, overview }: {
   name?: string | null; actions?: ReactNode; concerns?: ReactNode; academyName: string; base: string; live: Read<LiveSession[]>; overview: Read<Overview>;
 }) {
-  const slow = useSlow(overview.isPending);
-  const [skeletonGone, setSkeletonGone] = useState(false);
   return <main className="page-shell max-w-none py-[var(--page-padding-x)]" aria-label={academyName}>
     <header className="rise-in flex flex-wrap items-end justify-between gap-4">
       <div className="space-y-1">
@@ -33,9 +32,8 @@ export function HomeView({ name, actions, concerns, academyName, base, live, ove
     </header>
     {live.error && <QueryContent query={live} label="live sessions" isEmpty={() => false} emptyTitle="No live sessions">{() => null}</QueryContent>}
     <div className="relative flex flex-col gap-(--page-section-gap)">
-    {/* A skeleton that was shown fades out over the cards rising in, instead of vanishing. */}
-    {slow && !overview.isPending && !skeletonGone && <div className="cover-fade pointer-events-none absolute inset-x-0 top-0 z-10" onAnimationEnd={event => { if (event.target === event.currentTarget) setSkeletonGone(true); }}><HomeSkeleton /></div>}
-    <QueryContent query={overview} label="academy overview" isEmpty={() => false} emptyTitle="No overview" loading={slow ? <HomeSkeleton /> : false}>
+    <LateSkeleton pending={overview.isPending && !overview.error} skeleton={<HomeSkeleton />} />
+    <QueryContent query={overview} label="academy overview" isEmpty={() => false} emptyTitle="No overview" loading={false}>
       {data => data.year === null ? <Card className="rise-in [--rise:1] p-5 font-medium">No open academic year</Card> : <>
         <HomeStats data={data} base={base} />
         {(() => {
@@ -71,17 +69,6 @@ export function HomeView({ name, actions, concerns, academyName, base, live, ove
     </QueryContent>
     </div>
   </main>;
-}
-
-/** True once a read has stayed pending past the delay, so fast loads never flash a skeleton. Stays true. */
-function useSlow(pending: boolean, delay = 400) {
-  const [slow, setSlow] = useState(false);
-  useEffect(() => {
-    if (!pending) return;
-    const timer = setTimeout(() => setSlow(true), delay);
-    return () => clearTimeout(timer);
-  }, [pending, delay]);
-  return slow;
 }
 
 /** Mirrors the loaded layout: four stats, chart beside two side cards, then the bottom pair. */

@@ -6,6 +6,7 @@ import { rise } from "@/lib/rise";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { FilterPopover } from "@/components/shared/filter-popover";
+import { LateSkeleton } from "@/components/shared/late-skeleton";
 import { HeaderActions } from "@/components/shared/header-actions";
 import { Segmented } from "@/components/shared/segmented";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -101,7 +102,9 @@ function CalendarContent({ academy }: { academy: AcademyEntry }) {
       ]} />
     </div>
     {failures.length > 0 && <div role="alert" className="flex flex-wrap items-center gap-3 rounded-lg border border-destructive/30 p-4 text-sm"><span>Couldn’t refresh {failures.map(query => query === assessments ? "assessments" : query === live || query === history ? "sessions" : "schedules").filter((name, index, names) => names.indexOf(name) === index).join(" and ")}. Calendar may be incomplete.</span><Button size="sm" variant="outline" onClick={() => failures.forEach(query => void query.refetch())}>Retry</Button></div>}
-    {loading && <CalendarSkeleton view={view} />}
+    <div className="relative flex flex-col gap-(--page-section-gap)">
+    <LateSkeleton pending={loading} skeleton={<CalendarSkeleton view={view} />} />
+    {loading && <span role="status" className="sr-only">Loading calendar</span>}
     {!loading && !year && <div className="rounded-xl bg-card p-8 text-center">No open academic year</div>}
     {!loading && year && <>
       <div className="rise-in space-y-4 md:hidden" style={rise(1)}>
@@ -149,6 +152,7 @@ function CalendarContent({ academy }: { academy: AcademyEntry }) {
         {!visible.length && <p className="pt-4 text-center text-sm text-muted-foreground">{failures.length ? "Calendar unavailable" : "No events this week"}</p>}
       </div>}
     </>}
+    </div>
   </main>;
 }
 
@@ -156,18 +160,18 @@ function CalendarContent({ academy }: { academy: AcademyEntry }) {
 function CalendarSkeleton({ view }: { view: string }) {
   const frame = "hidden h-[calc(100svh-15rem)] min-h-96 flex-col overflow-hidden rounded-xl border border-border/60 md:flex";
   const cols = "grid-cols-[4.5rem_repeat(7,minmax(0,1fr))]";
-  return <div role="status" aria-label="Loading calendar">
-    <Skeleton className="h-96 w-full md:hidden" />
-    {view === "month" ? <div className={`${frame} min-h-[30rem]`}>
+  return <div aria-hidden="true">
+    <Skeleton className="rise-in h-96 w-full md:hidden" style={rise(1)} />
+    {view === "month" ? <div className={`rise-in ${frame} min-h-[30rem]`} style={rise(1)}>
       <div className="grid grid-cols-7 border-b border-border/40 bg-muted/20">{Array.from({ length: 7 }, (_, index) => <div key={index} className="px-2 py-2.5"><Skeleton className="h-3.5 w-8" /></div>)}</div>
       <div className="grid min-h-0 flex-1 grid-cols-7 grid-rows-6 gap-px bg-border/40">{Array.from({ length: 42 }, (_, index) =>
-        <div key={index} className="flex flex-col gap-1.5 bg-background p-1.5"><Skeleton className="size-6 rounded-full" />{index % 3 !== 1 && <Skeleton className="h-4 w-4/5" />}{index % 4 === 0 && <Skeleton className="h-4 w-3/5" />}</div>)}</div>
-    </div> : view === "week" ? <div className={frame}>
+        <div key={index} className="rise-children flex flex-col gap-1.5 bg-background p-1.5" style={rise(1.5 + (Math.floor(index / 7) + index % 7) * 0.35)}><Skeleton className="size-6 rounded-full" />{index % 3 !== 1 && <Skeleton className="h-4 w-4/5" />}{index % 4 === 0 && <Skeleton className="h-4 w-3/5" />}</div>)}</div>
+    </div> : view === "week" ? <div className={`rise-in ${frame}`} style={rise(1)}>
       <div className={`grid ${cols} border-b border-border/40 bg-muted/20`}><div />{Array.from({ length: 7 }, (_, index) =>
         <div key={index} className="flex items-center justify-center gap-2 border-l border-border/40 px-2 py-3"><Skeleton className="h-3.5 w-8" /><Skeleton className="size-8 rounded-full" /></div>)}</div>
       <div className={`grid min-h-0 flex-1 ${cols}`}><div className="flex flex-col gap-14 p-2 pt-3">{Array.from({ length: 5 }, (_, index) => <Skeleton key={index} className="h-3 w-8" />)}</div>{Array.from({ length: 7 }, (_, index) =>
         <div key={index} className="flex flex-col gap-3 border-l border-border/40 p-2">{index % 2 === 0 && <Skeleton className="h-24 w-full" />}<Skeleton className="h-16 w-full" />{index % 3 === 0 && <Skeleton className="h-20 w-full" />}</div>)}</div>
-    </div> : <div className={`${frame} divide-y divide-border/40`}>{Array.from({ length: 7 }, (_, index) =>
+    </div> : <div className={`rise-in ${frame} divide-y divide-border/40`} style={rise(1)}>{Array.from({ length: 7 }, (_, index) =>
       <div key={index} className="grid flex-1 grid-cols-[7rem_minmax(0,1fr)] gap-4 px-4 py-3"><Skeleton className="size-9 rounded-full" /><div className="flex flex-col gap-2">{index % 2 === 0 && <Skeleton className="h-10 w-full" />}<Skeleton className="h-10 w-full" /></div></div>)}</div>}
   </div>;
 }

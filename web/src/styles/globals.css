@@ -204,9 +204,9 @@ body [data-sonner-toast] {
 
 /* Page entrances: blocks rise in one after another; --rise is each block's place in the sequence (see lib/rise.ts).
    backwards (not both) so no transform/filter lingers to trap popovers or stacking. */
+/* No `to` frame: each element lands on its own resting styles (e.g. a muted past event's opacity-60). */
 @keyframes rise-in {
   from { opacity: 0; translate: 0 12px; filter: blur(4px); }
-  to { opacity: 1; translate: 0; filter: blur(0); }
 }
 .rise-in,
 .rise-children > * {
@@ -220,7 +220,7 @@ body [data-sonner-toast] {
   animation: cover-fade 350ms ease-out forwards;
 }
 /* The fading copy is remounted; without this its tiles would replay their entrance. */
-.cover-fade .rise-in { animation: none; }
+.cover-fade .rise-in, .cover-fade .rise-children > * { animation: none; }
 @media (prefers-reduced-motion: reduce) {
   .rise-in, .rise-children > * { animation: none; }
   /* No animationend fires without the animation, so drop the fading skeleton outright. */
