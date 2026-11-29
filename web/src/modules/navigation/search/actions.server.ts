@@ -37,12 +37,12 @@ export async function searchAcademy(value: unknown): Promise<SearchOutcome> {
             detail: item.unit?.title ?? "Standalone", path: `assignments/${item.id}` }));
         }),
       ]);
-      return { ok: true, value: { userId: caller.userId, academyId: academy.academy.id, scope: academy.academy.name, groups, unavailable } };
+      return { ok: true, value: { userId: caller.userId, academyId: academy.academy.id, groups, unavailable } };
     }
-    const academy = await caller.db.from("academies").select("id,name").eq("slug", slug).maybeSingle();
+    const academy = await caller.db.from("academies").select("id").eq("slug", slug).maybeSingle();
     if (academy.error || !academy.data || !await academyMember(academy.data.id, caller)) return { ok: false, message: "You no longer have access to this academy." };
     const academyId = academy.data.id;
-    const year = await caller.db.from("academic_years").select("id,start_year").eq("academy_id", academyId).is("closed_at", null).maybeSingle();
+    const year = await caller.db.from("academic_years").select("id").eq("academy_id", academyId).is("closed_at", null).maybeSingle();
     if (year.error) return { ok: false, message: "Could not load the academic year." };
     if (year.data) {
       const yearId = year.data.id;
@@ -71,6 +71,6 @@ export async function searchAcademy(value: unknown): Promise<SearchOutcome> {
     }
     const order = ["Students", "Content units", "Assignments", "Quizzes", "Exams"];
     groups.sort((a, b) => order.indexOf(a.label) - order.indexOf(b.label));
-    return { ok: true, value: { userId: caller.userId, academyId, scope: `${academy.data.name}${year.data ? ` · ${year.data.start_year}–${year.data.start_year + 1}` : ""}`, groups, unavailable } };
+    return { ok: true, value: { userId: caller.userId, academyId, groups, unavailable } };
   } catch { return { ok: false, message: "Search is unavailable. Please retry." }; }
 }

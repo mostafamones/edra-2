@@ -18,7 +18,7 @@ beforeEach(() => {
   mocks.auth.mockReturnValue({ user: { id: "user" }, loading: false, activeAcademy: { id: "academy-id", name: "Academy", slug: "academy", role: "admin" } });
   vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
   Element.prototype.scrollIntoView = vi.fn();
-  mocks.search.mockResolvedValue({ ok: true, value: { userId: "user", academyId: "academy-id", scope: "Academy · 2026–2027", unavailable: [], groups: [{ label: "Students", records: [{ id: "nour", title: "Nour Online", detail: "Secondary · Science", path: "students?record=nour" }] }] } });
+  mocks.search.mockResolvedValue({ ok: true, value: { userId: "user", academyId: "academy-id", unavailable: [], groups: [{ label: "Students", records: [{ id: "nour", title: "Nour Online", detail: "Secondary · Science", path: "students?record=nour" }] }] } });
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 function open() {
@@ -91,4 +91,27 @@ it("does not display records returned for another signed-in identity", async () 
   mocks.search.mockResolvedValue({ ok: true, value: { userId: "other", academyId: "academy-id", groups: [{ label: "Students", records: [{ id: "private", title: "Private student", detail: "", path: "students" }] }], unavailable: [] } });
   open(); fireEvent.change(await screen.findByRole("combobox", { name: "Search Edra" }), { target: { value: "Private" } });
   expect(await screen.findByRole("alert")).toBeTruthy(); expect(screen.queryByRole("option", { name: /Private student/ })).toBeNull();
+});
+it("switches to another academy from the Switch academy step", async () => {
+  const setActiveAcademy = vi.fn(), active = { id: "academy-id", name: "Academy", slug: "academy", role: "admin" }, other = { id: "other-id", name: "Other academy", slug: "other", role: "admin" };
+  mocks.auth.mockReturnValue({ user: { id: "user" }, loading: false, activeAcademy: active, academies: [active, other], setActiveAcademy });
+  open(); fireEvent.change(await screen.findByRole("combobox", { name: "Search Edra" }), { target: { value: "switch academy" } });
+  fireEvent.click(await screen.findByRole("option", { name: /Switch academy/ }));
+  expect(screen.queryByRole("option", { name: /^Academy$/ })).toBeNull();
+  fireEvent.click(await screen.findByRole("option", { name: /Other academy/ }));
+  expect(setActiveAcademy).toHaveBeenCalledWith(other); expect(mocks.push).toHaveBeenCalledWith(expect.stringContaining("/other"));
+});
+it("opens account settings at the chosen control", async () => {
+  open(); fireEvent.change(await screen.findByRole("combobox", { name: "Search Edra" }), { target: { value: "profile picture" } });
+  fireEvent.click(await screen.findByRole("option", { name: /Change profile picture/ }));
+  expect(mocks.push).toHaveBeenCalledWith(expect.stringMatching(/\/academy\/manage\/account#profile-picture$/));
+});
+it("keeps earlier results listed while the next query loads", async () => {
+  open(); const input = await screen.findByRole("combobox", { name: "Search Edra" });
+  fireEvent.change(input, { target: { value: "Nour" } });
+  await screen.findByRole("option", { name: /Nour Online/ });
+  mocks.search.mockReturnValue(new Promise(() => {}));
+  fireEvent.change(input, { target: { value: "Nour On" } });
+  await waitFor(() => expect(mocks.search).toHaveBeenCalledTimes(2));
+  expect(screen.getByRole("option", { name: /Nour Online/ })).toBeTruthy();
 });
