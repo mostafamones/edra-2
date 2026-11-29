@@ -39,17 +39,17 @@ export function ScheduleRow({ schedule, startsAt, date, slotCount, sessionCount,
       className={`border-l-3 ${oneOff ? "border-foreground/20" : "border-primary"} ring-0 bg-card/40 shadow-sm transition-colors hover:bg-muted/30 ${archived ? "opacity-60" : ""}`}
     >
       <CardContent className="flex flex-row items-center gap-2 py-1">
-        <div className="flex flex-col items-center gap-0 px-2 pr-4">
+        <div className="flex w-24 shrink-0 flex-col px-2 tabular-nums">
           {date ? <span className="text-xs text-muted-foreground">{formatDate(date)}</span> : null}
           <span className="flex items-center gap-1.5 text-[15px]">
-            <IconClock className="size-4 text-muted-foreground" />
+            <IconClock className="size-4 text-muted-foreground" aria-hidden="true" />
             {formatTime(startsAt)}
           </span>
         </div>
 
-        <div className="flex flex-col items-start gap-0.5">
-          <div className="flex flex-wrap items-center gap-2">
-            <h3 className="truncate text-base font-medium">{schedule.title}</h3>
+        <div className="flex min-w-0 flex-1 flex-col items-start gap-0.5">
+          <div className="flex max-w-full flex-wrap items-center gap-x-2 gap-y-1">
+            <h3 className="min-w-0 max-w-full truncate text-base font-medium" title={schedule.title}>{schedule.title}</h3>
             <Badge variant="secondary" className="text-[11px]">{schedule.mandatory ? "Mandatory" : "Optional"}</Badge>
             {oneOff ? <Badge variant="secondary" className="text-[11px]">One-off</Badge> : null}
             {slotCount !== undefined && slotCount > 1 && !oneOff ? (
@@ -60,7 +60,7 @@ export function ScheduleRow({ schedule, startsAt, date, slotCount, sessionCount,
             ) : null}
             {archived ? <Badge variant="outline" className="text-[11px] text-muted-foreground">Archived</Badge> : null}
           </div>
-          <div className="flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-0.5 text-xs text-muted-foreground">
             {level ? (
               <span className="flex items-center gap-1"><IconSchool className="size-3" />{level}</span>
             ) : null}
@@ -76,22 +76,20 @@ export function ScheduleRow({ schedule, startsAt, date, slotCount, sessionCount,
         </div>
 
         {(onEdit || onArchive) && (
-          <div className="ml-auto">
-            <div className="flex items-center gap-2">
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="icon-sm" className="text-muted-foreground" aria-label={`Actions for ${schedule.title}`}>
-                    <IconDotsVertical className="size-4" />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  {onEdit && <DropdownMenuItem onSelect={onEdit}><IconEdit className="size-4" />Edit</DropdownMenuItem>}
-                  {onArchive && (
-                    <DropdownMenuItem variant="destructive" onSelect={onArchive}><IconArchive className="size-4" />Archive</DropdownMenuItem>
-                  )}
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
+          <div className="ml-auto shrink-0">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon-sm" className="text-muted-foreground" aria-label={`Actions for ${schedule.title}`}>
+                  <IconDotsVertical className="size-4" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                {onEdit && <DropdownMenuItem onSelect={onEdit}><IconEdit className="size-4" />Edit</DropdownMenuItem>}
+                {onArchive && (
+                  <DropdownMenuItem variant="destructive" onSelect={onArchive}><IconArchive className="size-4" />Archive</DropdownMenuItem>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         )}
       </CardContent>

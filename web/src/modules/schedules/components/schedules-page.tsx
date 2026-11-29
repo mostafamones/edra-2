@@ -206,7 +206,7 @@ function SchedulesContent({ academy }: { academy: AcademyEntry }) {
                   Past one-offs ({list.past.length})
                 </Button>
               </CollapsibleTrigger>
-              <CollapsibleContent className="mt-2.5 grid gap-2">{list.past.map(oneOffRow)}</CollapsibleContent>
+              <CollapsibleContent className="mt-2 grid gap-2">{list.past.map(oneOffRow)}</CollapsibleContent>
             </Collapsible>
           )}
         </div>

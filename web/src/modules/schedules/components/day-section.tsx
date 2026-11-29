@@ -15,7 +15,7 @@ export function DaySection({ title, count, children }: { title: string; count: n
           <Badge variant="secondary" aria-label={`${count} ${count === 1 ? "entry" : "entries"}`}>{count}</Badge>
           <div className="h-px flex-1 bg-border" aria-hidden="true" />
           <IconChevronDown
-            className="size-4 text-muted-foreground transition-transform group-data-[state=closed]/day:-rotate-[-90deg]"
+            className="size-4 text-muted-foreground transition-transform group-data-[state=closed]/day:-rotate-90"
             aria-hidden="true"
           />
         </CollapsibleTrigger>
