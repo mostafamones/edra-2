@@ -1,6 +1,7 @@
 import type { ComponentProps, ReactNode } from "react";
 import { QueryContent } from "@/components/shared/query-content";
 import { Card } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 import { ACADEMY_TIME_ZONE } from "@/lib/academy-time";
 import type { LiveSession } from "@/modules/sessions";
 import type { Overview } from "./overview";
@@ -28,7 +29,7 @@ export function HomeView({ name, actions, concerns, academyName, base, live, ove
       {actions}
     </header>
     {live.error && <QueryContent query={live} label="live sessions" isEmpty={() => false} emptyTitle="No live sessions">{() => null}</QueryContent>}
-    <QueryContent query={overview} label="academy overview" isEmpty={() => false} emptyTitle="No overview">
+    <QueryContent query={overview} label="academy overview" isEmpty={() => false} emptyTitle="No overview" loading={<HomeSkeleton />}>
       {data => data.year === null ? <Card className="home-rise [--rise:1] p-5 font-medium">No open academic year</Card> : <>
         <HomeStats data={data} base={base} />
         {(() => {
@@ -63,4 +64,24 @@ export function HomeView({ name, actions, concerns, academyName, base, live, ove
       </>}
     </QueryContent>
   </main>;
+}
+
+/** Mirrors the loaded layout: four stats, chart beside two side cards, then the bottom pair. */
+function HomeSkeleton() {
+  return <div className="flex flex-col gap-(--page-section-gap)" aria-hidden="true">
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      {[0, 1, 2, 3].map(index => <Skeleton key={index} className="h-31 rounded-xl" />)}
+    </div>
+    <div className="grid gap-4 xl:grid-cols-3">
+      <Skeleton className="h-96 rounded-xl xl:col-span-2" />
+      <div className="flex flex-col gap-4">
+        <Skeleton className="h-44 rounded-xl xl:h-auto xl:flex-1" />
+        <Skeleton className="h-48 rounded-xl xl:h-auto xl:flex-1" />
+      </div>
+    </div>
+    <div className="grid gap-4 xl:grid-cols-2">
+      <Skeleton className="h-72 rounded-xl" />
+      <Skeleton className="h-72 rounded-xl" />
+    </div>
+  </div>;
 }
