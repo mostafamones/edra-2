@@ -8,6 +8,7 @@ import {
   previewStudentGroupChange as previewStudentGroupChangeServer,
   setStudentRecordsGroup as setStudentRecordsGroupServer,
 } from "./actions.server";
+import { readStudentSearchIndex as readStudentSearchIndexServer } from "./search-index.server";
 
 const createStudentRecordFn = createServerFn({ method: "POST", strict: false })
   .validator(z.object({ args: z.tuple([z.unknown()]) }))
@@ -47,4 +48,12 @@ const setStudentRecordsGroupFn = createServerFn({ method: "POST", strict: false 
 
 export async function setStudentRecordsGroup(...args: Parameters<typeof setStudentRecordsGroupServer>): Promise<Awaited<ReturnType<typeof setStudentRecordsGroupServer>>> {
   return setStudentRecordsGroupFn({ data: { args } }) as Promise<Awaited<ReturnType<typeof setStudentRecordsGroupServer>>>;
+}
+
+const readStudentSearchIndexFn = createServerFn({ method: "POST", strict: false })
+  .validator(z.object({ value: z.unknown() }))
+  .handler(({ data }) => readStudentSearchIndexServer(data.value));
+
+export async function readStudentSearchIndex(value: unknown, signal?: AbortSignal): Promise<Awaited<ReturnType<typeof readStudentSearchIndexServer>>> {
+  return readStudentSearchIndexFn({ data: { value }, signal });
 }
