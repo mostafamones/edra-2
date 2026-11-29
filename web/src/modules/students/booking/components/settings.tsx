@@ -40,6 +40,14 @@ const SAVE_ERRORS: Record<string, string> = {
 };
 
 type Draft = Omit<BookingConfiguration, "revision">;
+
+/** Toggling a choice off and on again reorders its exclusion list, so lists compare as sets. */
+export function sameDraft(a: Draft, b: Draft) {
+  return (Object.keys(a) as (keyof Draft)[]).every((field) => {
+    const x = a[field], y = b[field];
+    return Array.isArray(x) && Array.isArray(y) ? x.length === y.length && x.every((id) => y.includes(id)) : x === y;
+  });
+}
 type ChoiceField = "excludedLevelIds" | "excludedTrackIds" | "excludedGroupIds";
 
 /** Booking form settings: managers edit and save atomically; every staff role can copy the link and preview. */
@@ -101,7 +109,7 @@ export function BookingSettingsPanel({ academy }: { academy: AcademyEntry }) {
   const { revision, ...saved } = settings.settings;
   // A draft made against an older revision is dropped once newer settings arrive.
   const value = draft && draft.revision === revision ? draft.value : saved;
-  const dirty = value !== saved;
+  const dirty = !sameDraft(value, saved);
   const manage = settings.canManage;
   const editable = manage && !save.isPending;
   const change = (next: Partial<Draft>) => setDraft({ revision, value: { ...value, ...next } });
