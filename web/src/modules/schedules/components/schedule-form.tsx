@@ -6,6 +6,7 @@ import { toast } from "sonner";
 
 import { IconAlertCircle, IconInfoCircle } from "@/components/shared/icons";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -184,21 +185,24 @@ function ScheduleFields({
               </FieldGroup>
               <Separator />
               <FieldGroup className="gap-5">
-                <FieldLegend className="mb-[-12]">Schedule type</FieldLegend>
                 {!schedule && kinds.length > 1 ? (
-                  <ChoiceCards
-                    name="kind"
-                    label="Schedule type"
-                    value={kind}
-                    options={KIND_OPTIONS}
-                    onChange={(value) => { form.setValue("kind", value, { shouldDirty: true }); form.clearErrors(); }}
-                  />
+                  <>
+                    <FieldLegend className="mb-[-12]">Schedule type</FieldLegend>
+                    <ChoiceCards
+                      name="kind"
+                      label="Schedule type"
+                      value={kind}
+                      options={KIND_OPTIONS}
+                      onChange={(value) => { form.setValue("kind", value, { shouldDirty: true }); form.clearErrors(); }}
+                    />
+                  </>
                 ) : (
-                  <FieldDescription>
-                    {kind === "recurring" ? "Recurring schedule" : "One-off schedule"}
-                    {schedule ? " · The type can’t change after creation." : " · Instructors can create one-off schedules."}
-                  </FieldDescription>
+                  <div className="flex items-center justify-between gap-3">
+                    <FieldLegend className="mb-0">Schedule type</FieldLegend>
+                    <Badge variant="secondary">{kind === "recurring" ? "Recurring" : "One-off"}</Badge>
+                  </div>
                 )}
+                {!schedule && kinds.length === 1 && <FieldDescription>Instructors can create one-off schedules.</FieldDescription>}
 
                 {kind === "recurring" ? (
                   <SlotFields />
