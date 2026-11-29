@@ -21,7 +21,7 @@ export function useSessionMenuCommands(academy: AcademyEntry | null, enabled: bo
     if (!academy || !sessions?.length) return [];
     const href = (id: string) => `/${academy.slug}/attendance/${id}`;
     return [{
-      id: "attendance", name: "attendance", title: "Open attendance", keywords: "attendance live session roll call حضور", submitLabel: "Open attendance", instant: true,
+      id: "attendance", name: "attendance", title: "Open a live session’s attendance", keywords: "attendance live session roll call حضور", submitLabel: "Open attendance", instant: true,
       args: [{ name: "session", label: "Session", kind: "choice",
         choices: () => sessions.map(session => ({ value: session.id, label: session.scheduleTitle, detail: session.groupName ?? session.levelName ?? undefined })) }],
       ...(sessions.length === 1 ? { open: () => navigate(href(sessions[0].id)) } : {}),

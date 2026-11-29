@@ -20,7 +20,7 @@ export function useConcernMenuCommands(academyId: string | undefined, userId: st
     if (!start) return [];
     const others = members.data?.filter(member => !member.suspended_at && member.user_id !== userId);
     return [{
-      id: "concern", name: "concern", title: "New concern", keywords: "concern issue report raise", submitLabel: "Write first message", instant: true,
+      id: "concern", name: "concern", title: "Start a concern with staff", keywords: "concern issue report raise", submitLabel: "Write first message", instant: true,
       args: [
         { name: "title", label: "Title", kind: "text", parse: raw => { const result = concernTitleSchema.safeParse(raw); return result.success ? { value: result.data } : { error: "Use 1 to 120 characters." }; } },
         { name: "people", label: "People", kind: "choice", multiple: true,

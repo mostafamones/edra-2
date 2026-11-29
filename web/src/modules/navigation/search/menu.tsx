@@ -48,12 +48,15 @@ type Mode =
 const SEARCH: Mode = { kind: "search" };
 const REMOTE_STUDENT_LIMIT = 6;
 /** What /create and /suspend offer as their type, in this order. Lists show only the branch command. */
-const BRANCHES: Record<string, { title: string; ids: string[]; people?: boolean }> = {
-  create: { title: "Create", ids: ["student-create", "group-create", "schedule-create"] },
-  suspend: { title: "Suspend", ids: ["student-suspend", "staff-suspend"], people: true },
-  generate: { title: "Generate", ids: ["coupon-generate", "codes-generate"] },
+// `ids` maps each variant to the noun its title uses, so a title names only what the role can do.
+const BRANCHES: Record<string, { title: string; ids: Record<string, string>; people?: boolean }> = {
+  create: { title: "Create", ids: { "student-create": "students", "group-create": "groups", "schedule-create": "schedules" } },
+  suspend: { title: "Suspend", ids: { "student-suspend": "students", "staff-suspend": "instructors" }, people: true },
+  generate: { title: "Generate", ids: { "coupon-generate": "coupons", "codes-generate": "student codes" } },
 };
-const BRANCHED = Object.values(BRANCHES).flatMap(item => item.ids);
+const BRANCHED = Object.values(BRANCHES).flatMap(item => Object.keys(item.ids));
+/** "a", "a or b", "a, b or c". */
+const orList = (items: string[]) => items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} or ${items.at(-1)}`;
 const SEP = "|";
 
 /**
@@ -150,7 +153,10 @@ function Menu({ platform, academies = [], slug, disabled, className }: Props & {
   ];
   // /create and /suspend take the type first, then continue as that type's own command.
   const variantsOf = (ids: string[]) => ids.flatMap(id => structured.filter(item => item.id === id));
-  const branches = Object.entries(BRANCHES).flatMap(([id, item]) => branch(id, item.title, variantsOf(item.ids), item.people));
+  const branches = Object.entries(BRANCHES).flatMap(([id, item]) => {
+    const variants = variantsOf(Object.keys(item.ids));
+    return branch(id, `${item.title} ${orList(variants.map(variant => item.ids[variant.id]))}`, variants, item.people);
+  });
   const composable = [...branches, ...structured];
   // Typing a full variant ("/create group …") still matches it; lists show the branch alone.
   const slashable = [...composable, ...linkCommands];
@@ -209,7 +215,7 @@ function Menu({ platform, academies = [], slug, disabled, className }: Props & {
     if (quick) { switchAcademy(quick.slug); return; }
     if (command.open && (!rest || !command.args.length)) { command.open(); return; }
     const { values, errors } = resolveArgs(command, parseArgText(rest, command));
-    const variants = BRANCHES[command.id] ? variantsOf(BRANCHES[command.id].ids) : null;
+    const variants = BRANCHES[command.id] ? variantsOf(Object.keys(BRANCHES[command.id].ids)) : null;
     const target = variants && !errors.type ? branchTarget(variants, values.type) : undefined;
     if (target) { compose(target.command, target.values, undefined, command.id); return; }
     compose(command, values, Object.keys(errors).length ? errors : undefined);

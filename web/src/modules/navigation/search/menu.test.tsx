@@ -338,6 +338,7 @@ it("starts a concern at its first message as soon as the people are chosen", asy
 });
 it("/suspend lists the types, then instructors and students to pick directly", async () => {
   await openAndType("/suspend");
+  expect(await screen.findByText("Suspend students or instructors")).toBeTruthy();
   fireEvent.keyDown(screen.getByRole("combobox", { name: "Search Edra" }), { key: "Enter" });
   await screen.findByRole("combobox", { name: "Type" });
   expect(await screen.findByRole("group", { name: "Instructors" })).toBeTruthy();
