@@ -17,6 +17,8 @@ const verifierPattern = /^[A-Za-z0-9._~-]{43,128}$/;
 const credentialPattern = /^([a-f0-9]{64})\.([a-f0-9]{32})\.([a-f0-9]{64})$/;
 const oauthFields = ["response_type", "client_id", "redirect_uri", "resource", "scope", "state", "code_challenge", "code_challenge_method"] as const;
 
+const localClient = "edra-local-inspector";
+const localCallback = "http://127.0.0.1:6274/oauth/callback";
 const chatGptClientId = "https://chatgpt.com/oauth/client.json";
 const registration = z.strictObject({ id: z.string().max(200), redirect_uri: z.string().max(800), name: z.string().trim().min(1).max(100).optional() });
 
@@ -24,14 +26,19 @@ export function config() {
   const { EDRA_MCP_CLIENT_ID, EDRA_MCP_REDIRECT_URI, EDRA_MCP_CLIENTS, EDRA_MCP_GRANT_KEY: key } = process.env;
   if (!key || !/^[a-f0-9]{64}$/i.test(key)) return null;
   try {
-    const origin = new URL(platformOrigin("staff")).origin;
-    if (!origin.startsWith("https://")) return null;
+    const staff = new URL(platformOrigin("staff"));
+    const { origin } = staff;
+    const local = import.meta.env.DEV && process.env.EDRA_MCP_LOCAL_TEST === "true"
+      && staff.protocol === "http:" && staff.hostname === "app.lvh.me" && staff.port !== "";
+    if (!local && staff.protocol !== "https:") return null;
     const values = EDRA_MCP_CLIENTS ? JSON.parse(EDRA_MCP_CLIENTS) : [{ id: EDRA_MCP_CLIENT_ID, redirect_uri: EDRA_MCP_REDIRECT_URI }];
     const parsed = z.array(registration).min(1).max(20).parse(values);
     const clients = new Map(parsed.map(entry => {
       const callback = new URL(entry.redirect_uri);
       const usesClientMetadata = entry.id === chatGptClientId;
-      if ((!usesClientMetadata && !/^[a-zA-Z0-9_-]{3,100}$/.test(entry.id)) || callback.protocol !== "https:"
+      const loopbackCallback = local && entry.id === localClient && entry.redirect_uri === localCallback;
+      if ((local && !loopbackCallback) || (!usesClientMetadata && !/^[a-zA-Z0-9_-]{3,100}$/.test(entry.id))
+        || (callback.protocol !== "https:" && !loopbackCallback)
         || (usesClientMetadata && callback.origin !== "https://chatgpt.com") || callback.username || callback.password || callback.hash) throw Error("Invalid MCP client registration.");
       return [entry.id, { clientId: entry.id, usesClientMetadata, redirectUri: entry.redirect_uri, redirectOrigin: callback.origin,
         label: usesClientMetadata ? "ChatGPT" : entry.name ?? entry.id }];

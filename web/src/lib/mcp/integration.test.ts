@@ -7,6 +7,7 @@ import type { ConnectionGrant } from "./account-store";
 import { attendanceScope, draftScope, publicationScope, scope, scopes, teachingScope } from "./scopes";
 import { connectionSettings, decideApproval, revokeConnection } from "./settings.server";
 import { handleMcp } from "./handler.server";
+import { config } from "./oauth.server";
 import "./tools.server";
 
 const { mocks, origin, clientId, redirectUri } = vi.hoisted(() => ({
@@ -20,7 +21,7 @@ vi.mock(import("@/modules/sessions/v1"), async original => ({ ...await original(
 vi.mock(import("@/modules/attendance/v1"), async original => ({ ...await original(), publishResponse: mocks.publishAttendance, bulkResponse: mocks.bulkAttendance }));
 vi.mock("cloudflare:workers", () => ({ env: mocks.namespace }));
 vi.mock(import("@/lib/server/request"), async original => ({ ...await original(), getRequest: mocks.request }));
-vi.mock(import("@/lib/routing"), async original => ({ ...await original(), platformOrigin: () => origin }));
+vi.mock(import("@/lib/routing"), async original => ({ ...await original(), platformOrigin: () => process.env.MCP_TEST_STAFF_ORIGIN ?? origin }));
 vi.mock(import("@/modules/academies/server"), async original => ({ ...await original(), listStaffAcademies: mocks.academies }));
 vi.mock("@/lib/supabase/authority", () => ({ bearerAuthority: mocks.bearer, cookieAuthority: mocks.cookie }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: () => ({ auth: { getSession: () => ({ data: { session: {
@@ -115,6 +116,27 @@ it("supports an operator-registered public PKCE client with an exact HTTPS callb
   const code = new URL(response.headers.get("location")!).searchParams.get("code")!;
   expect((await exchange(code, { ...client, redirect_uri: client.redirect_uri + "/other" })).status).toBe(400);
   expect((await exchange(code, client)).status).toBe(200);
+});
+
+it("allows the exact loopback inspector client only in opted-in development", () => {
+  const staff = "http://app.lvh.me:3001";
+  const callback = "http://127.0.0.1:6274/oauth/callback";
+  vi.stubEnv("MCP_TEST_STAFF_ORIGIN", staff);
+  vi.stubEnv("EDRA_MCP_CLIENT_ID", "edra-local-inspector");
+  vi.stubEnv("EDRA_MCP_REDIRECT_URI", callback);
+  vi.stubEnv("EDRA_MCP_LOCAL_TEST", "");
+  expect(config()).toBeNull();
+
+  vi.stubEnv("EDRA_MCP_LOCAL_TEST", "true");
+  expect(config()?.clients.get("edra-local-inspector")?.redirectUri).toBe(callback);
+  vi.stubEnv("EDRA_MCP_REDIRECT_URI", callback + "/other");
+  expect(config()).toBeNull();
+  vi.stubEnv("EDRA_MCP_REDIRECT_URI", callback);
+  vi.stubEnv("MCP_TEST_STAFF_ORIGIN", origin);
+  expect(config()).toBeNull();
+  vi.stubEnv("MCP_TEST_STAFF_ORIGIN", staff);
+  vi.stubEnv("DEV", false);
+  expect(config()).toBeNull();
 });
 
 it("registers ChatGPT and a preregistered client together and rejects cross-client exchange", async () => {

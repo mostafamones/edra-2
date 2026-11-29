@@ -35,7 +35,16 @@ Activity includes the tool and its outcome and is limited to the latest 100 entr
 4. In ChatGPT, add a custom MCP server using the Worker endpoint URL and OAuth. If the client supports preregistration, use its configured public client ID. Start with a read-only connection and a development academy.
 5. For a hosted smoke test, link an authorized account, search for a lesson, try a foreign record ID, request one harmless publication against disposable data and decline it, check activity, and revoke the connection. The next tool call should require relinking.
 
-For local source verification run the MCP integration tests and Worker suite below. To connect a real client to a development environment, use the normal Edra development Worker with a reachable HTTPS staff origin. Do not include private Worker bindings in a browser build.
+## Test with the local inspector
+
+1. From `web/`, use your existing public Supabase configuration and set `VITE_EDRA_APP_ORIGIN=http://app.lvh.me:3001`. If you use the local learner and marketing routes, configure their origins on port 3001 too. The application still uses the configured Supabase project.
+2. In the ignored `web/.dev.vars`, set `EDRA_MCP_LOCAL_TEST=true`, `EDRA_MCP_CLIENT_ID=edra-local-inspector`, `EDRA_MCP_REDIRECT_URI=http://127.0.0.1:6274/oauth/callback`, and `EDRA_MCP_GRANT_KEY` to a locally generated 64-character hex secret. Leave `EDRA_MCP_CLIENTS` unset for this setup.
+3. Run `npm run dev -- --port 3001` and `npm run mcp:inspect` in separate terminals. Open [Edra MCP Inspector](http://127.0.0.1:6274/), connect your Edra account, select a test academy and approve the scopes you want to test.
+4. Try `get_academy_context` and `list_lessons` with `{}`. Use **Revoke connection** to end the test.
+
+The inspector binds to the local machine and stores access tokens in memory. The HTTP callback is enabled only in opt-in Edra development mode for that exact client and callback. Testing from ChatGPT requires a reachable HTTPS development Worker or compatible private tunnel.
+
+## Automated verification
 
 ~~~text
 npm test -- src/lib/mcp/integration.test.ts
