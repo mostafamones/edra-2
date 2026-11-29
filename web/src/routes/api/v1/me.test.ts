@@ -38,7 +38,7 @@ vi.mock("@/lib/supabase/authority", () => ({
 
 import { GET } from "@/lib/api/adapters/v1/me/handler.server";
 
-const call = (headers: Record<string, string> = { authorization: "Bearer aaa.bbb.ccc" }) => GET(new Request("http://app.localhost:3000/api/v1/me", { headers }));
+const call = (headers: Record<string, string> = { authorization: "Bearer aaa.bbb.ccc" }) => GET(new Request("http://app.edra.localhost:3000/api/v1/me", { headers }));
 
 beforeEach(() => {
   state.profile = { full_name: "Mona Adel", display_name: " Ms. Mona ", avatar_path: "user-1/a.webp" };
@@ -61,7 +61,7 @@ describe("GET /api/v1/me", () => {
   });
 
   it("ignores a caller-supplied user id", async () => {
-    await GET(new Request("http://app.localhost:3000/api/v1/me?user_id=other", { headers: { authorization: "Bearer aaa.bbb.ccc" } }));
+    await GET(new Request("http://app.edra.localhost:3000/api/v1/me?user_id=other", { headers: { authorization: "Bearer aaa.bbb.ccc" } }));
     expect(state.filters).toEqual([["profiles", "id", "user-1"]]);
   });
 

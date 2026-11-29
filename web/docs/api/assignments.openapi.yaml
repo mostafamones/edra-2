@@ -48,8 +48,8 @@ info:
     announces the selected students' complete results atomically; a changed result of an announced student
     becomes a correction, and the previous official result stays official until then.
 servers:
-  - url: http://app.localhost:3000
-    description: Local development (the staff origin; requires the app.localhost host)
+  - url: http://app.edra.localhost:3000
+    description: Local development (the staff origin; requires the app.edra.localhost host)
   - url: "{staffOrigin}"
     description: Deployed staff origin (the value of EDRA_APP_ORIGIN; not yet decided for production)
     variables:

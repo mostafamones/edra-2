@@ -53,7 +53,7 @@ vi.mock("@/lib/supabase/authority", () => ({
 import { GET } from "@/lib/api/adapters/v1/academies/[academyId]/schedules/handler.server";
 
 function call(query = "") {
-  const url = `http://app.localhost:3000/api/v1/academies/${ACADEMY}/schedules${query}`;
+  const url = `http://app.edra.localhost:3000/api/v1/academies/${ACADEMY}/schedules${query}`;
   const request = Object.assign(new Request(url, { headers: { authorization: `Bearer ${TOKEN}` } }), { nextUrl: new URL(url) });
   return GET(request as never, { params: Promise.resolve({ academyId: ACADEMY }) });
 }

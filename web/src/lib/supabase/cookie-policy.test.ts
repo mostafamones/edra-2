@@ -5,10 +5,10 @@ import { AUTH_COOKIE_NAME, authCookieOptions, isLegacyAuthCookie } from "./cooki
 const initial = { ...publicEnv };
 afterEach(() => { vi.unstubAllEnvs(); Object.assign(publicEnv, initial); });
 describe("shared auth cookie policy", () => {
-  it("uses host-only cookies for localhost platform hosts", () => {
-    vi.stubEnv("EDRA_APP_ORIGIN", "http://app.localhost:3000");
-    vi.stubEnv("EDRA_LEARN_ORIGIN", "http://learn.localhost:3000");
-    expect(authCookieOptions()).toMatchObject({ name: AUTH_COOKIE_NAME, domain: undefined, path: "/", sameSite: "lax", secure: false });
+  it("shares cookies across the edra.localhost platform hosts", () => {
+    vi.stubEnv("EDRA_APP_ORIGIN", "http://app.edra.localhost:3000");
+    vi.stubEnv("EDRA_LEARN_ORIGIN", "http://learn.edra.localhost:3000");
+    expect(authCookieOptions()).toMatchObject({ name: AUTH_COOKIE_NAME, domain: "edra.localhost", path: "/", sameSite: "lax", secure: false });
   });
   it("rejects unrelated hosts and shared provider domains", () => {
     publicEnv.cookieDomain = "example.com";

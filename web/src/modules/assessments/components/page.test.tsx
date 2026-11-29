@@ -158,7 +158,7 @@ describe("staff Assessments page", () => {
     expect(within(sheet).getByRole("spinbutton", { name: "Timer" })).toBeTruthy();
     expect(within(sheet).getByLabelText("Opens")).toBeTruthy();
     expect(within(sheet).queryByLabelText(/instructions|question|correct answer/i)).toBeNull();
-    expect(within(sheet).getByRole("link", { name: "Edit questions" }).getAttribute("href")).toBe("http://app.localhost:3000/science/exams/e1/edit");
+    expect(within(sheet).getByRole("link", { name: "Edit questions" }).getAttribute("href")).toBe("http://app.edra.localhost:3000/science/exams/e1/edit");
     fireEvent.change(name, { target: { value: "Renamed exam" } });
     fireEvent.change(within(sheet).getByRole("textbox", { name: "Part 1" }), { target: { value: "New part name" } });
     fireEvent.change(within(sheet).getByRole("spinbutton", { name: "Timer" }), { target: { value: "45" } });
@@ -176,7 +176,7 @@ describe("staff Assessments page", () => {
     fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false, pointerType: "mouse" });
     const menu = await screen.findByRole("menu");
     expect(within(menu).getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Edit", "Summary", "Mark", "Labels", "Open editor", "Close", "Archive"]);
-    expect(within(menu).getByRole("menuitem", { name: "Open editor" }).getAttribute("href")).toBe("http://app.localhost:3000/science/exams/e1/edit");
+    expect(within(menu).getByRole("menuitem", { name: "Open editor" }).getAttribute("href")).toBe("http://app.edra.localhost:3000/science/exams/e1/edit");
     fireEvent.click(within(menu).getByRole("menuitem", { name: "Summary" }));
     const sheet = await screen.findByRole("dialog", { name: "Edit exam" });
     expect(within(sheet).getByRole("tab", { name: "Summary" }).getAttribute("aria-selected")).toBe("true");
@@ -368,7 +368,7 @@ describe("staff Assessments page", () => {
     fireEvent.click(within(sheet).getByRole("link", { name: "Edit questions" }));
     expect(mocks.push).not.toHaveBeenCalled();
     fireEvent.click(await screen.findByRole("button", { name: "Discard unsaved changes" }));
-    expect(mocks.push).toHaveBeenCalledWith("http://app.localhost:3000/science/assignments/a1/edit");
+    expect(mocks.push).toHaveBeenCalledWith("http://app.edra.localhost:3000/science/assignments/a1/edit");
   });
 
   it("blocks closing during a save and reconciles an unconfirmed outcome through an explicit reload", async () => {
@@ -405,9 +405,9 @@ describe("staff Assessments page", () => {
       .toEqual(["Details", "Type", "Parts", "Date", "Status", "Marked", "Actions"]);
     const tableLinks = links(table);
     expect(tableLinks).toEqual([
-      ["Term exam", "http://app.localhost:3000/science/exams/e1"],
-      ["Unit homework", "http://app.localhost:3000/science/assignments/a1"],
-      ["Weekly quiz", "http://app.localhost:3000/science/quizzes/q1"],
+      ["Term exam", "http://app.edra.localhost:3000/science/exams/e1"],
+      ["Unit homework", "http://app.edra.localhost:3000/science/assignments/a1"],
+      ["Weekly quiz", "http://app.edra.localhost:3000/science/quizzes/q1"],
     ]);
     expect(within(table).getByText("2 parts")).toBeTruthy();
     expect(within(table).queryByText("10.5")).toBeNull();
@@ -528,9 +528,9 @@ describe("staff Assessments page", () => {
     fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false, pointerType: "mouse" });
     const menu = await screen.findByRole("menu");
     expect(within(menu).getAllByRole("menuitem").map((item) => [item.textContent, item.getAttribute("href")])).toEqual([
-      ["Assignment", "http://app.localhost:3000/science/assignments/new"],
-      ["Quiz", "http://app.localhost:3000/science/quizzes/new"],
-      ["Exam", "http://app.localhost:3000/science/exams/new"],
+      ["Assignment", "http://app.edra.localhost:3000/science/assignments/new"],
+      ["Quiz", "http://app.edra.localhost:3000/science/quizzes/new"],
+      ["Exam", "http://app.edra.localhost:3000/science/exams/new"],
     ]);
   });
 

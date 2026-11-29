@@ -58,8 +58,8 @@ info:
     hand. Solution release covers the key, model answers and solution notes. Recording a
     `solutions_qualified` effect is not video access or parent delivery.
 servers:
-  - url: http://app.localhost:3000
-    description: Local development (the staff origin; requires the app.localhost host)
+  - url: http://app.edra.localhost:3000
+    description: Local development (the staff origin; requires the app.edra.localhost host)
   - url: "{staffOrigin}"
     description: Deployed staff origin (the value of EDRA_APP_ORIGIN)
     variables:

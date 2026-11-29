@@ -5,7 +5,7 @@ import { createVideoUpload, deleteVideo, muxRequest, MuxRequestError, type MuxUp
 // Opt in explicitly with server-side development credentials. Creates only its
 // own disposable test resources, then cancels/deletes them; never lists user media.
 it.skipIf(process.env.EDRA_MUX_DELETE_SMOKE !== "1")("deletes a real disposable Mux asset and cancels an unused upload", async () => {
-  const upload = await createVideoUpload("edra-deletion-smoke", "http://app.localhost:3000");
+  const upload = await createVideoUpload("edra-deletion-smoke", "http://app.edra.localhost:3000");
   await deleteVideo(null, upload.id);
   expect((await muxRequest<MuxUpload>(`video/v1/uploads/${upload.id}`)).status).toBe("cancelled");
   const asset = await muxRequest<{ id: string }>("video/v1/assets", {

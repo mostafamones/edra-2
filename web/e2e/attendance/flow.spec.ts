@@ -11,10 +11,10 @@ const fixture = privateJson(process.env.ATTENDANCE_FIXTURE) as {
 };
 const [a, b, c] = fixture.academies;
 const [target, control] = b.students;
-const staff = "http://app.localhost:3100";
+const staff = "http://app.edra.localhost:3100";
 async function guardTraffic(context: BrowserContext) {
   const unexpected: string[] = [];
-  const allowed = new Set([staff, "http://localhost:3100", "http://learn.localhost:3100", fixture.apiUrl.replace(/\/$/, "")]);
+  const allowed = new Set([staff, "http://edra.localhost:3100", "http://learn.edra.localhost:3100", fixture.apiUrl.replace(/\/$/, "")]);
   await context.route("**/*", async (route) => {
     const origin = new URL(route.request().url()).origin;
     if (allowed.has(origin)) await route.continue();
@@ -129,7 +129,7 @@ test("password UI check-in persists as a draft; signed-out and cross-academy req
 
   const signedOut = await page.context().browser()!.newContext();
   const guestTraffic = await guardTraffic(signedOut);
-  const anonymous = await playwright.request.newContext({ baseURL: "http://127.0.0.1:3100", extraHTTPHeaders: { Host: "app.localhost:3100" } });
+  const anonymous = await playwright.request.newContext({ baseURL: "http://127.0.0.1:3100", extraHTTPHeaders: { Host: "app.edra.localhost:3100" } });
   try {
     const guest = await signedOut.newPage();
     await guest.goto(staff + path);
@@ -159,7 +159,7 @@ test("password UI check-in persists as a draft; signed-out and cross-academy req
   const auth = createClient(fixture.apiUrl, fixture.publicKey, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
   const { data, error } = await auth.auth.signInWithPassword({ phone: fixture.phone, password: fixture.password });
   expect(error).toBeNull();
-  const bearer = await playwright.request.newContext({ baseURL: "http://127.0.0.1:3100", extraHTTPHeaders: { Host: "app.localhost:3100", Authorization: `Bearer ${data.session!.access_token}` } });
+  const bearer = await playwright.request.newContext({ baseURL: "http://127.0.0.1:3100", extraHTTPHeaders: { Host: "app.edra.localhost:3100", Authorization: `Bearer ${data.session!.access_token}` } });
   try {
     const permitted = await bearer.get(`/api/v1/sessions/${session}/attendance`);
     expect(permitted.status()).toBe(200);

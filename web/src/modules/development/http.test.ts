@@ -24,7 +24,7 @@ import { previewPost, previewStatusGet, type PreviewAction } from "./http";
 const runId = "12345678-1234-4123-8123-123456789012";
 const commandId = "3f2b9c1e-5d4a-4b8e-9c2f-1a2b3c4d5e6f";
 const logicalId = "account:student:ali-1";
-const staffOrigin = "http://app.localhost:3000";
+const staffOrigin = "http://app.edra.localhost:3000";
 
 const bodies: Record<PreviewAction, Record<string, unknown>> = {
   enter: { runId, studentLogicalId: null, returnTo: null },
@@ -33,7 +33,7 @@ const bodies: Record<PreviewAction, Record<string, unknown>> = {
   exit: { runId: null },
 };
 
-const post = (body: unknown, headers: Record<string, string> = {}) => new Request("http://app.localhost:3000/api/development/preview", {
+const post = (body: unknown, headers: Record<string, string> = {}) => new Request("http://app.edra.localhost:3000/api/development/preview", {
   method: "POST",
   headers: { Origin: staffOrigin, "Content-Type": "application/json", ...headers },
   body: typeof body === "string" ? body : JSON.stringify(body),
@@ -90,7 +90,7 @@ describe("previewPost gating", () => {
     expect(api.enterPreview).not.toHaveBeenCalled();
   });
 
-  it.each(["http://app.localhost:3000", "http://learn.localhost:3000"])("accepts the canonical origin %s", async (origin) => {
+  it.each(["http://app.edra.localhost:3000", "http://learn.edra.localhost:3000"])("accepts the canonical origin %s", async (origin) => {
     api.enterPreview.mockResolvedValue({ ok: true, destination: "/x" });
     expect((await previewPost(post(bodies.enter, { Origin: origin }), "enter")).status).toBe(200);
   });

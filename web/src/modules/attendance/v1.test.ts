@@ -27,7 +27,7 @@ const entry = (version: number, status = "late") => ({
   published_status: null, published_at: null,
 });
 
-const request = (body: unknown, key: string | null = KEY) => new Request("http://app.localhost:3000/x", {
+const request = (body: unknown, key: string | null = KEY) => new Request("http://app.edra.localhost:3000/x", {
   method: "POST", headers: { "content-type": "application/json", ...(key ? { "idempotency-key": key } : {}) }, body: JSON.stringify(body),
 });
 
@@ -91,10 +91,10 @@ describe("attendance v1 writes", () => {
 
   it("searches and adds unexpected attendees", async () => {
     state.result = { data: { items: [], has_more: false }, error: null };
-    const search = await attendeeSearchResponse(context, new Request("http://app.localhost:3000/x?q=0042&limit=5&offset=10"), ACADEMY, SESSION);
+    const search = await attendeeSearchResponse(context, new Request("http://app.edra.localhost:3000/x?q=0042&limit=5&offset=10"), ACADEMY, SESSION);
     expect(await search.json()).toEqual({ items: [], has_more: false });
     expect(state.calls.at(-1)?.args).toEqual({ p_academy_id: ACADEMY, p_session_id: SESSION, p_query: "0042", p_limit: 5, p_offset: 10 });
-    expect((await attendeeSearchResponse(context, new Request("http://app.localhost:3000/x?limit=500"), ACADEMY, SESSION)).status).toBe(400);
+    expect((await attendeeSearchResponse(context, new Request("http://app.edra.localhost:3000/x?limit=500"), ACADEMY, SESSION)).status).toBe(400);
 
     state.result = { data: { outcome: "already_on_roster", entry: entry(1, "present"), revision: 4, replayed: false }, error: null };
     const added = await addAttendeeResponse(context, request({ annual_student_record_id: STUDENT, expected_revision: 4 }), ACADEMY, SESSION);

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createMemoryHistory, createRootRoute, createRoute, createRouter } from "@tanstack/react-router";
 
 vi.mock("@/lib/env/public", () => ({ publicEnv: {
-  marketingOrigin: "https://localhost:3000", appOrigin: "https://app.localhost:3000", learnOrigin: "https://learn.localhost:3000",
+  marketingOrigin: "https://edra.localhost:3000", appOrigin: "https://app.edra.localhost:3000", learnOrigin: "https://learn.edra.localhost:3000",
 } }));
 import { routerRewrite } from "./rewrite";
 import { validDevelopmentTunnelHost } from "./development";
@@ -36,8 +36,8 @@ it("does not infer aliases on the server or use a presentation hint across origi
 });
 
 it("lets canonical staff and student hosts override the presentation hint", () => {
-  browser("http://learn.localhost:3000", "staff");
-  expect(routerRewrite.input({ url: new URL("http://learn.localhost:3000/academy/courses") }).pathname).toBe("/learn/academy/academy/courses");
+  browser("http://learn.edra.localhost:3000", "staff");
+  expect(routerRewrite.input({ url: new URL("http://learn.edra.localhost:3000/academy/courses") }).pathname).toBe("/learn/academy/academy/courses");
 });
 
 it("ignores development hints and tunnel configuration in production", () => {
@@ -53,9 +53,9 @@ it("accepts only an exact host for Vite and the server gateway", () => {
 });
 
 it("keeps the existing assets academy slug distinct from framework assets", () => {
-  const academy = new URL("https://app.localhost:3000/assets/students");
+  const academy = new URL("https://app.edra.localhost:3000/assets/students");
   expect(routerRewrite.input({ url: academy }).pathname).toBe("/app/assets/students");
-  const bundle = new URL("https://app.localhost:3000/_build/assets/entry.js");
+  const bundle = new URL("https://app.edra.localhost:3000/_build/assets/entry.js");
   expect(routerRewrite.input({ url: bundle }).href).toBe(bundle.href);
 });
 
@@ -67,7 +67,7 @@ it.each([
   for (const isServer of [true, false]) {
     const root = createRootRoute();
     const page = createRoute({ getParentRoute: () => root, path: "/invite/booking/$token", loader: ({ params }) => params.token });
-    const router = createRouter({ routeTree: root.addChildren([page]), isServer, origin: "https://learn.localhost:3000", history: createMemoryHistory({ initialEntries: [`/invite/booking/${encoded}`] }) });
+    const router = createRouter({ routeTree: root.addChildren([page]), isServer, origin: "https://learn.edra.localhost:3000", history: createMemoryHistory({ initialEntries: [`/invite/booking/${encoded}`] }) });
     await router.load();
     expect(router.state.matches.at(-1)?.loaderData).toBe(expected);
   }
@@ -81,25 +81,25 @@ it.each([
   const root = createRootRoute();
   const page = createRoute({ getParentRoute: () => root, path: "/app/$academySlug/$id" });
   const load = async (path: string) => {
-    const router = createRouter({ routeTree: root.addChildren([page]), isServer: true, origin: "https://app.localhost:3000", rewrite: routerRewrite, history: createMemoryHistory({ initialEntries: [path] }) });
+    const router = createRouter({ routeTree: root.addChildren([page]), isServer: true, origin: "https://app.edra.localhost:3000", rewrite: routerRewrite, history: createMemoryHistory({ initialEntries: [path] }) });
     await router.load();
     const result = (router as unknown as { _serverResult: { type: string; redirect?: { options: { href: string } } } })._serverResult;
     expect(result.type).toBe(result.redirect ? "redirect" : "render");
     return result.redirect?.options.href ?? null;
   };
   const location = await load(`/academy/${segment}?q=1`);
-  expect(location && new URL(location, "https://app.localhost:3000").pathname).toBe(redirected);
+  expect(location && new URL(location, "https://app.edra.localhost:3000").pathname).toBe(redirected);
   if (redirected) expect(await load(`${redirected}?q=1`)).toBeNull();
 });
 
 it("preserves initial legacy paths and sends later legacy navigation through the gateway", async () => {
   const root = createRootRoute();
   const page = createRoute({ getParentRoute: () => root, path: "/app", loader: ({ location }) => location.publicHref });
-  const router = createRouter({ routeTree: root.addChildren([page]), isServer: false, origin: "https://app.localhost:3000", rewrite: routerRewrite,
+  const router = createRouter({ routeTree: root.addChildren([page]), isServer: false, origin: "https://app.edra.localhost:3000", rewrite: routerRewrite,
     history: createMemoryHistory({ initialEntries: ["/app/x?q=1"] }) });
   await router.load();
   expect(router.state.matches.at(-1)?.loaderData).toBe("/app/x?q=1");
-  expect(requiresDocumentNavigation("/app/y?q=2", "https://app.localhost:3000/")).toBe(true);
-  expect(requiresDocumentNavigation("/learn/courses?q=2", "https://learn.localhost:3000/")).toBe(true);
-  expect(requiresDocumentNavigation("/academy/students", "https://app.localhost:3000/")).toBe(false);
+  expect(requiresDocumentNavigation("/app/y?q=2", "https://app.edra.localhost:3000/")).toBe(true);
+  expect(requiresDocumentNavigation("/learn/courses?q=2", "https://learn.edra.localhost:3000/")).toBe(true);
+  expect(requiresDocumentNavigation("/academy/students", "https://app.edra.localhost:3000/")).toBe(false);
 });

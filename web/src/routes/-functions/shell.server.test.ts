@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ host: "learn.localhost:3000", claims: true, amr: [{ method: "password" }] as unknown, academies: [] as { slug: string }[], remembered: undefined as string | undefined, staff: false, profile: { level_id: "level", parent_phone_verified_at: "yes", parent_phone: "123" }, invite: null as string | null, studentAcademies: [] as unknown[], join: { kind: "none" }, entry: null as { kind: string, token: string } | null, preview: { kind: "unauthenticated" }, form: vi.fn(), previewFn: vi.fn() }));
+const mocks = vi.hoisted(() => ({ host: "learn.edra.localhost:3000", claims: true, amr: [{ method: "password" }] as unknown, academies: [] as { slug: string }[], remembered: undefined as string | undefined, staff: false, profile: { level_id: "level", parent_phone_verified_at: "yes", parent_phone: "123" }, invite: null as string | null, studentAcademies: [] as unknown[], join: { kind: "none" }, entry: null as { kind: string, token: string } | null, preview: { kind: "unauthenticated" }, form: vi.fn(), previewFn: vi.fn() }));
 vi.mock("@tanstack/react-start/server-only", () => ({}));
 vi.mock("@/lib/server/request", () => ({ headers: async () => new Headers({ host: mocks.host }), cookies: async () => ({ get: () => mocks.remembered ? { value: mocks.remembered } : undefined }) }));
 vi.mock("@/lib/navigation", () => ({ redirect: (url: string) => { throw new Error(`redirect:${url}`); } }));
@@ -11,7 +11,7 @@ vi.mock("@/modules/students/server", () => ({ getStudentProfile: async () => ({ 
 import { account, academyCreate, booking, instructorJoin, onboarding, signedIn, student, studentJoin } from "./shell.server";
 import { staffAcademyHref, staffEntryHref, studentBookingHref, studentHref } from "@/lib/routing";
 
-beforeEach(() => { mocks.host = "learn.localhost:3000"; mocks.claims = true; mocks.amr = [{ method: "password" }]; mocks.academies = []; mocks.remembered = undefined; mocks.staff = false; mocks.invite = null; mocks.studentAcademies = []; mocks.join = { kind: "none" }; mocks.entry = null; mocks.previewFn.mockReset(); mocks.form.mockReset(); });
+beforeEach(() => { mocks.host = "learn.edra.localhost:3000"; mocks.claims = true; mocks.amr = [{ method: "password" }]; mocks.academies = []; mocks.remembered = undefined; mocks.staff = false; mocks.invite = null; mocks.studentAcademies = []; mocks.join = { kind: "none" }; mocks.entry = null; mocks.previewFn.mockReset(); mocks.form.mockReset(); });
 describe("shell guards", () => {
   it.each(["otp", "recovery", "magiclink", undefined])("rejects %s sessions at the server-function boundary", async method => {
     mocks.amr = method ? [{ method }] : undefined;
@@ -30,7 +30,7 @@ describe("shell guards", () => {
     await expect(onboarding()).resolves.toBeUndefined();
     await expect(academyCreate()).resolves.toBe("user");
   });
-  it("redirects booking to the student host before reading entry", async () => { mocks.host = "localhost:3000"; await expect(booking("token")).rejects.toThrow(`redirect:${studentBookingHref("token")}`); expect(mocks.previewFn).not.toHaveBeenCalled(); });
+  it("redirects booking to the student host before reading entry", async () => { mocks.host = "edra.localhost:3000"; await expect(booking("token")).rejects.toThrow(`redirect:${studentBookingHref("token")}`); expect(mocks.previewFn).not.toHaveBeenCalled(); });
   it.each(["connected", "existing", "enroll", "staff_help", "level_unavailable", "closed", "changed"])("redirects booking state %s to onboarding", async kind => { mocks.previewFn.mockResolvedValue({ kind }); await expect(booking("token")).rejects.toThrow(`redirect:${studentBookingHref("token", "/join")}`); expect(mocks.form).not.toHaveBeenCalled(); });
   it("redirects account to login or the remembered workspace", async () => { mocks.claims = false; await expect(account()).rejects.toThrow("redirect:/auth/login?next=/account"); mocks.claims = true; mocks.academies = [{ slug: "first" }, { slug: "second" }]; mocks.remembered = "second"; await expect(account()).rejects.toThrow(`redirect:${staffAcademyHref("second", "/manage/account")}`); });
   it("keeps student onboarding redirect priority", async () => { mocks.staff = true; await expect(student()).rejects.toThrow(`redirect:${staffEntryHref()}`); mocks.staff = false; mocks.invite = "token"; mocks.studentAcademies = [{}]; await expect(student()).rejects.toThrow("redirect:/onboarding/student/join"); });

@@ -14,24 +14,24 @@ function local() {
 describe("trusted platform routes", () => {
   it("classifies exact hosts including ports without substring or suffix trust", () => {
     local();
-    expect(classifyHost("app.localhost:3000")).toBe("staff");
-    expect(classifyHost("learn.localhost:3000")).toBe("student");
-    expect(classifyHost("localhost:3000")).toBe("marketing");
-    for (const host of ["app.localhost.attacker:3000", "app.localhost:4000", "evil-app.localhost:3000", "preview.vercel.app", "app.localhost:3000@evil.test"]) expect(classifyHost(host)).toBeNull();
+    expect(classifyHost("app.edra.localhost:3000")).toBe("staff");
+    expect(classifyHost("learn.edra.localhost:3000")).toBe("student");
+    expect(classifyHost("edra.localhost:3000")).toBe("marketing");
+    for (const host of ["app.edra.localhost.attacker:3000", "app.edra.localhost:4000", "evil-app.edra.localhost:3000", "preview.vercel.app", "app.edra.localhost:3000@evil.test"]) expect(classifyHost(host)).toBeNull();
   });
   it.each([3000, 3001, 3002, 3003, 3004])("accepts local platform origins on port %s", port => {
     local();
-    expect(classifyHost(`localhost:${port}`)).toBe("marketing");
-    expect(classifyHost(`app.localhost:${port}`)).toBe("staff");
-    expect(classifyHost(`learn.localhost:${port}`)).toBe("student");
-    expect(validateReturnDestination(`http://learn.localhost:${port}/profile`)).toEqual({ platform: "student", path: "/profile" });
-    expect(classifyHost(`app.localhost.evil:${port}`)).toBeNull();
+    expect(classifyHost(`edra.localhost:${port}`)).toBe("marketing");
+    expect(classifyHost(`app.edra.localhost:${port}`)).toBe("staff");
+    expect(classifyHost(`learn.edra.localhost:${port}`)).toBe("student");
+    expect(validateReturnDestination(`http://learn.edra.localhost:${port}/profile`)).toEqual({ platform: "student", path: "/profile" });
+    expect(classifyHost(`app.edra.localhost.evil:${port}`)).toBeNull();
   });
   it("rejects ports outside the development range", () => {
     local();
     for (const port of [2999, 3005, 30000]) {
-      expect(classifyHost(`app.localhost:${port}`)).toBeNull();
-      expect(validateReturnDestination(`http://learn.localhost:${port}/profile`)).toBeNull();
+      expect(classifyHost(`app.edra.localhost:${port}`)).toBeNull();
+      expect(validateReturnDestination(`http://learn.edra.localhost:${port}/profile`)).toBeNull();
     }
   });
   it("accepts no development tunnel unless one exact host is configured", () => {
@@ -63,7 +63,7 @@ describe("trusted platform routes", () => {
     expect(describeRoute("staff", "/").internalPath).toBe("/app");
     expect(describeRoute("student", "/").internalPath).toBe("/learn");
     expect(describeRoute("marketing", "/").internalPath).toBe("/");
-    expect(describeRoute("staff", "/magd/students?name=a%20b")).toMatchObject({ academySlug: "magd", scope: "academy", internalPath: "/app/magd/students", canonical: "http://app.localhost:3000/magd/students?name=a%20b" });
+    expect(describeRoute("staff", "/magd/students?name=a%20b")).toMatchObject({ academySlug: "magd", scope: "academy", internalPath: "/app/magd/students", canonical: "http://app.edra.localhost:3000/magd/students?name=a%20b" });
     expect(describeRoute("staff", "/account")).toMatchObject({ scope: "global", internalPath: "/account" });
     expect(describeRoute("student", "/profile")).toMatchObject({ scope: "global", internalPath: "/learn/profile" });
     expect(describeRoute("student", "/magd/content")).toMatchObject({ scope: "academy", internalPath: "/learn/academy/magd/content" });
@@ -71,19 +71,19 @@ describe("trusted platform routes", () => {
   });
   it("keeps manifest identifiers separate from hrefs and matches public or rewritten pathnames", () => {
     local();
-    expect(publicHref("/app/students/new", "magd")).toBe("http://app.localhost:3000/magd/students/new");
-    expect(publicHref("/app/manage/account", "magd")).toBe("http://app.localhost:3000/magd/manage/account");
-    expect(publicHref("/app/manage/account")).toBe("http://app.localhost:3000/account");
-    expect(publicHref("/learn/profile")).toBe("http://learn.localhost:3000/profile");
+    expect(publicHref("/app/students/new", "magd")).toBe("http://app.edra.localhost:3000/magd/students/new");
+    expect(publicHref("/app/manage/account", "magd")).toBe("http://app.edra.localhost:3000/magd/manage/account");
+    expect(publicHref("/app/manage/account")).toBe("http://app.edra.localhost:3000/account");
+    expect(publicHref("/learn/profile")).toBe("http://learn.edra.localhost:3000/profile");
     expect(internalStaffPath("/magd/students", "magd")).toBe("/app/students");
     expect(internalStaffPath("/app/magd/students", "magd")).toBe("/app/students");
     expect(internalStudentPath("/profile")).toBe("/learn/profile");
     expect(() => staffAcademyHref("profile")).toThrow();
   });
   it("rejects conflicting browser/server configuration and duplicate platforms", () => {
-    local(); vi.stubEnv("EDRA_APP_ORIGIN", "http://app.localhost:3000"); vi.stubEnv("VITE_EDRA_APP_ORIGIN", "http://wrong.localhost:3000");
+    local(); vi.stubEnv("EDRA_APP_ORIGIN", "http://app.edra.localhost:3000"); vi.stubEnv("VITE_EDRA_APP_ORIGIN", "http://wrong.edra.localhost:3000");
     expect(() => platformOrigins()).toThrow(/must match/);
-    vi.stubEnv("VITE_EDRA_APP_ORIGIN", "http://app.localhost:3000"); vi.stubEnv("EDRA_LEARN_ORIGIN", "http://app.localhost:3000");
+    vi.stubEnv("VITE_EDRA_APP_ORIGIN", "http://app.edra.localhost:3000"); vi.stubEnv("EDRA_LEARN_ORIGIN", "http://app.edra.localhost:3000");
     expect(() => platformOrigins()).toThrow(/distinct/);
   });
   it("requires explicit production origins and HTTPS", () => {
@@ -96,10 +96,10 @@ describe("trusted platform routes", () => {
 describe("return destination safety", () => {
   it("allows configured platform origins and academy deep links only", () => {
     local();
-    expect(validateReturnDestination("http://learn.localhost:3000/profile?tab=parent")).toEqual({ platform: "student", path: "/profile?tab=parent" });
+    expect(validateReturnDestination("http://learn.edra.localhost:3000/profile?tab=parent")).toEqual({ platform: "student", path: "/profile?tab=parent" });
     expect(validateReturnDestination("/magd/students?group=123")).toEqual({ platform: "staff", path: "/magd/students?group=123" });
   });
-  it.each(["//evil.test", "/%2f%2fevil.test", "/%252f%252fevil.test", "/%5cevil.test", "/magd/%00", "/magd/%zz", "https://evil.test/profile", "http://user:pass@app.localhost:3000/magd", "/auth/login", "/api/students", "/_next/static/x", "/invite/staff/token", "/magd#access_token=secret"])("rejects %s", value => {
+  it.each(["//evil.test", "/%2f%2fevil.test", "/%252f%252fevil.test", "/%5cevil.test", "/magd/%00", "/magd/%zz", "https://evil.test/profile", "http://user:pass@app.edra.localhost:3000/magd", "/auth/login", "/api/students", "/_next/static/x", "/invite/staff/token", "/magd#access_token=secret"])("rejects %s", value => {
     local(); expect(validateReturnDestination(value)).toBeNull();
   });
   it("rejects decoded control characters and URL authority bypasses", () => {
