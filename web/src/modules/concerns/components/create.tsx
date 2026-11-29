@@ -17,6 +17,7 @@ import type { ConcernScope } from "../queries";
 import { CONCERN_TITLE_MAX, type CreateConcernInput, type StartDirectInput } from "../validation";
 import { outgoingMessage } from "./conversation";
 import { ConcernMessageItem } from "./message";
+import { ConcernEmptyChat } from "./empty";
 import { useConcernFence } from "./use-fence";
 import { ConcernFeedback } from "./feedback";
 import { ConcernIconButton } from "./icon-button";
@@ -116,6 +117,7 @@ export function CreateConcern({ scope, isCurrent, onCreated, onTitle, direct }: 
     </div>}
     {/* Same layout as the conversation, so the hand-off once the chat exists does not move anything. */}
     <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-1"><div className="flex min-h-full flex-col justify-end pb-4">
+      {!sent && <ConcernEmptyChat name={direct?.name ?? (title.trim() || "Staff")} people={chosen} />}
       {sent && <ConcernMessageItem message={sent} academyId={scope.academyId} userId={scope.userId} settled={false} commands={commands} onReply={() => undefined} onEdit={() => undefined}
         participants={me ? [{ userId: me.user_id, name: accountName(me.profiles), avatarPath: me.profiles.avatar_path, lastReadSeq: 0, readAt: null }] : []} receipts={[]}
         avatarUrls={me?.avatarUrl && me.profiles.avatar_path ? { [me.profiles.avatar_path]: me.avatarUrl } : {}}

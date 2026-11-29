@@ -22,6 +22,8 @@ import { ConcernIconButton } from "./icon-button";
 import { ConcernLifecycleForm } from "./lifecycle";
 import { ConcernLinkList, ConcernLinkPicker } from "./links";
 import { ConcernPeople } from "./people";
+import { ConcernEmptyChat } from "./empty";
+import { concernName } from "./title";
 import { useConcernFence } from "./use-fence";
 import { useViewedConcernMessages } from "./use-viewed";
 import { useConcernFocusSignal } from "./use-focus-signal";
@@ -191,7 +193,8 @@ export function ConcernConversation({ scope, concernId, active, target, onDenied
       <div className="flex min-h-full flex-col justify-end pb-4">
       {thread.data?.hasMore && <div className="p-2 text-center"><Button size="sm" variant="ghost" disabled={thread.loadingOlder || jumping} onClick={() => void thread.loadOlder()}>{thread.loadingOlder ? "Loading…" : "Load older messages"}</Button></div>}
       {!!thread.olderError && <ConcernFeedback retry={() => void thread.loadOlder()}>Could not load older messages</ConcernFeedback>}
-      {!shown.length && !thread.isLoading && <ConcernFeedback>No messages</ConcernFeedback>}
+      {!shown.length && !thread.isLoading && !thread.data?.hasMore && <ConcernEmptyChat name={concernName(detail.data, scope.userId)}
+        people={participants.filter((participant) => participant.userId !== scope.userId).map((participant) => ({ ...participant, avatarUrl: avatars.data?.[participant.avatarPath ?? ""] }))} />}
       {shown.map((message, index) => { const pending = outgoing.find((entry) => entry.message.id === message.id);
         return <ConcernMessageItem key={message.id} message={message} replyAttachments={messages.find((item) => item.id === message.replyTo?.id)?.attachments} first={!sameRun(shown[index - 1], message)} readSeq={readSeq(message)} academyId={scope.academyId} userId={scope.userId} settled={settled || detail.isError} commands={commands} onReply={(item) => { setReplyId(item.id); }} onEdit={(item) => setEditId(item.id)} editing={message.id === editing?.id} participants={participants}
           receipts={pending ? [] : participants.filter((participant) => participant.lastReadSeq >= message.seq && participant.lastReadSeq <= readSeq(message) && participant.userId !== scope.userId && participant.userId !== message.authorId)} avatarUrls={avatars.data ?? {}}
