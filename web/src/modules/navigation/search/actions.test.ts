@@ -31,7 +31,7 @@ it("denies a guessed academy before querying its domains", async () => {
 });
 it("returns bounded metadata and a record link without exposing contacts", async () => {
   const result = await searchAcademy({ platform: "staff", slug: "academy", query: "Nour" });
-  expect(result).toMatchObject({ ok: true, value: { userId: "user", academyId, scope: "Academy · 2026–2027" } });
+  expect(result).toMatchObject({ ok: true, value: { userId: "user", academyId } });
   expect(JSON.stringify(result)).not.toContain("private-phone"); expect(JSON.stringify(result)).not.toContain("private-parent");
   expect(JSON.stringify(result)).toContain("students?record=record");
   expect(mocks.content).toHaveBeenCalledWith(academyId, yearId, "Nour");

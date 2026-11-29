@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { commandEntries, filteredCommands } from "./catalog";
+import { accountEntries, commandEntries, filteredCommands } from "./catalog";
 it("only offers commands permitted by the existing role manifest", () => {
   expect(commandEntries("staff", "academy", "instructor").some(item => item.title === "Parent notifications")).toBe(false);
   expect(commandEntries("staff", "academy", "admin").some(item => item.title === "Parent notifications")).toBe(true);
@@ -38,4 +38,10 @@ it("ranks exact command matches above incidental keywords and tolerates a small 
 it("offers Ownership only to the Owner", () => {
   for (const role of ["head_admin", "admin", "instructor"] as const) expect(commandEntries("staff", "academy", role).some(item => item.title === "Ownership")).toBe(false);
   expect(commandEntries("staff", "academy", "owner").some(item => item.title === "Ownership")).toBe(true);
+});
+it("offers personal account commands and only lists academy switching when another academy exists", () => {
+  const staff = accountEntries("staff", "academy", { switchable: false, createAcademy: false }).map(item => item.title);
+  expect(staff).not.toContain("Switch academy"); expect(staff).not.toContain("Change parent phone"); expect(staff).toContain("Sign out");
+  expect(accountEntries("staff", "academy", { switchable: true, createAcademy: false })[0].command).toBe("switch-academy");
+  expect(accountEntries("student", "academy", { switchable: false, createAcademy: false }).find(item => item.title === "Change parent phone")?.href).toMatch(/\/profile#parent_phone-change$/);
 });
