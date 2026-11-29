@@ -4,6 +4,7 @@ import { IconArchive, IconChevronDown, IconEdit } from "@/components/shared/icon
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Popover, PopoverContent, PopoverHeader, PopoverTitle, PopoverTrigger } from "@/components/ui/popover";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { audienceLabel, laneLayout, occurrencesOn, type AudienceLookup, type Occurrence } from "../derive";
 import type { Schedule, ScheduleSession, ScheduleSlot } from "../queries";
 import { academyNow, formatTime, formatTimeRange } from "../time";
@@ -92,12 +93,17 @@ export function DayRows({ schedules, slots, dates, lookup, now, actionsFor }: Pr
             </CollapsibleContent>
           </div>
         </div>
-        <CollapsibleTrigger asChild>
-          <Button variant="secondary" size="sm" className="absolute right-2 bottom-2 z-20 border border-border shadow-md">
-            <IconChevronDown className={`transition-transform duration-300 ${expanded ? "rotate-180" : ""}`} aria-hidden="true" />
-            {expanded ? "Hide the rest of the week" : "Show the rest of the week"}
-          </Button>
-        </CollapsibleTrigger>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <CollapsibleTrigger asChild>
+              <Button variant="secondary" size="icon-sm" aria-label={expanded ? "Hide the rest of the week" : "Show the rest of the week"}
+                className="absolute right-2 bottom-2 z-20 border border-border shadow-md">
+                <IconChevronDown className={`transition-transform duration-300 ${expanded ? "rotate-180" : ""}`} aria-hidden="true" />
+              </Button>
+            </CollapsibleTrigger>
+          </TooltipTrigger>
+          <TooltipContent>{expanded ? "Hide the rest of the week" : "Show the rest of the week"}</TooltipContent>
+        </Tooltip>
       </section>
     </Collapsible>
   );
