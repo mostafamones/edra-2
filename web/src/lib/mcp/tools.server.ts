@@ -19,7 +19,7 @@ import { quizResponse, quizzesResponse, quizStudentsResponse, withQuizAcademy } 
 import { schedulesResponse } from "@/modules/schedules/v1";
 import { endSession, getSession, listSessionHistory, readSessionHistoryQuery } from "@/modules/sessions/server";
 import { liveSessionsResponse, readStatusError, sessionV1, startSessionResponse, withSessionAcademy } from "@/modules/sessions/v1";
-import { getMcpStudent, listMcpStudents } from "@/modules/students/mcp.server";
+import { getMcpStudent, getMcpStudentAttendance, listMcpStudents } from "@/modules/students/mcp.server";
 import { attendanceApproval, lessonApproval, resultsApproval } from "./approval";
 import type { authorizeTools } from "./oauth.server";
 import { assessmentsScope, attendanceScope, concernsScope, draftScope, gradingScope, messagingScope, publicationScope, scope, studentsScope, teachingScope } from "./scopes";
@@ -164,7 +164,7 @@ export async function serveTools(request: Request, grant: GrantContext) {
       const result = await listSessionHistory({ ...parsed, academyId }, authority);
       return result.ok ? apiJson(ctx, snakeKeys(result.data)) : readStatusError(ctx, result.status);
     });
-  add("analyze_attendance", "Analyze academy attendance", "Summarize official attendance by class and week, with optional session totals. Defaults to mandatory sessions. The rate is (present + late) / (present + late + absent). Excused, unknown, and unpublished values are reported separately. Supply inclusive academy-local dates; follow next_cursor with the same filters to cover more sessions. Each response covers one page. No student details.", [teachingScope],
+  add("analyze_attendance", "Analyze academy attendance", "Summarize official attendance by class and week, with optional session totals. Defaults to mandatory sessions. The rate is (present + late) / (present + late + absent). Excused, unknown, and unpublished values are reported separately. The optional q matches session metadata. For an individual student use get_student_attendance. Supply inclusive academy-local dates; follow next_cursor with the same filters to cover more sessions.", [teachingScope],
     z.strictObject({ ...sessionHistory, limit: page.limit.default(50), session_kind: z.enum(["mandatory", "optional", "all"]).default("mandatory"), include_sessions: z.boolean().default(false) }),
     async ({ session_kind, include_sessions, ...input }) => {
       const ctx = context();
@@ -173,7 +173,7 @@ export async function serveTools(request: Request, grant: GrantContext) {
       const result = await analyzeAttendance(academyId, filters, authority, session_kind, include_sessions);
       return result.ok ? apiJson(ctx, result.data) : readStatusError(ctx, result.status);
     });
-  add("list_attendance_follow_up", "Find repeated absences", "Find student records with repeated published absences in mandatory sessions on one page of history. Returns stable record IDs and counts. Use a bounded date range and check coverage before treating the ranking as complete. This does not contact students or change records.", [teachingScope, studentsScope],
+  add("list_attendance_follow_up", "Find repeated absences", "Find student records with repeated published absences in mandatory sessions on one page of history. An empty list only means no matches on this page. For one student's attendance use get_student_attendance. This does not contact students or change records.", [teachingScope, studentsScope],
     z.strictObject({ ...sessionHistory, limit: page.limit.default(50), minimum_absences: z.number().int().min(2).max(50).default(2), student_limit: page.limit }),
     async ({ minimum_absences, student_limit, ...input }) => {
       const ctx = context();
@@ -278,6 +278,9 @@ export async function serveTools(request: Request, grant: GrantContext) {
     input => listMcpStudents(context(), academyId, input));
   add("get_student", "Get student enrollment record", "Read enrollment and access status for a student record ID. Results omit contact details.", [studentsScope],
     z.strictObject({ annual_student_record_id: id }), ({ annual_student_record_id }) => getMcpStudent(context(), academyId, annual_student_record_id));
+  add("get_student_attendance", "Get a student's attendance", "Read one annual student record's published mandatory attendance rate as shown in Edra, status counts, and optionally recent finalized sessions. Find the record ID with search_students. A null rate means no countable records. The total covers the record's full academic year even when recent sessions are limited.", [teachingScope, studentsScope],
+    z.strictObject({ annual_student_record_id: id, recent_limit: z.number().int().min(0).max(20).default(0) }),
+    ({ annual_student_record_id, recent_limit }) => getMcpStudentAttendance(context(), academyId, annual_student_record_id, recent_limit));
 
   add("send_concern_message", "Send a concern message", "Send text to a concern you can participate in. Confirm the recipient and final text with the user. Reuse the same message UUID if retrying.", [concernsScope, messagingScope],
     z.strictObject({ concern_id: id, message_id: id, body: concernText, reply_to_id: id.optional() }),

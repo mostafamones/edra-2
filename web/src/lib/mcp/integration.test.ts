@@ -365,7 +365,7 @@ it("reports published attendance and requires student-read permission for indivi
     order: vi.fn().mockReturnThis(), range: vi.fn().mockReturnThis(),
     overrideTypes: vi.fn().mockResolvedValue({ data: entries, error: null }),
   };
-  const db = { rpc: vi.fn(async () => ({ data: { allowed: true }, error: null })), from: vi.fn(() => select) };
+  const db = { rpc: vi.fn(async () => ({ data: { allowed: true }, error: null })), from: vi.fn<(table: string) => object>().mockReturnValue(select) };
   mocks.bearer.mockResolvedValue({ userId: "staff", db });
   const clientFor = async (...permissions: string[]) => {
     const { access_token: token } = await (await exchange(await issueCode({ scope: [scope, ...permissions].join(" ") }, permissions))).json();
@@ -380,6 +380,7 @@ it("reports published attendance and requires student-read permission for indivi
     const tools = (await reportOnly.listTools()).tools.map(tool => tool.name);
     expect(tools).toContain("analyze_attendance");
     expect(tools).not.toContain("list_attendance_follow_up");
+    expect(tools).not.toContain("get_student_attendance");
     const result = await reportOnly.callTool({ name: "analyze_attendance", arguments: { include_sessions: true } });
     expect(result.structuredContent).toMatchObject({
       source: "latest_published_attendance",
@@ -402,5 +403,40 @@ it("reports published attendance and requires student-read permission for indivi
     expect((await followUp.callTool({ name: "list_attendance_follow_up", arguments: {} })).structuredContent).toMatchObject({
       matched_students: 1, students: [{ student_record_id: academy.id, absent: 2 }],
     });
+    const membership = {
+      select: vi.fn().mockReturnThis(), eq: vi.fn().mockReturnThis(), is: vi.fn().mockReturnThis(),
+      maybeSingle: vi.fn().mockResolvedValue({ data: { role: academy.role }, error: null }),
+    };
+    const records = {
+      select: vi.fn().mockReturnThis(), eq: vi.fn().mockReturnThis(),
+      maybeSingle: vi.fn().mockResolvedValue({ data: { academic_year_id: academy.id }, error: null }),
+    };
+    const attendance = {
+      select: vi.fn().mockReturnThis(), eq: vi.fn().mockReturnThis(), order: vi.fn().mockReturnThis(),
+      range: vi.fn().mockResolvedValue({ error: null, data: [
+        { session_id: unitId, session_started_at: active.startedAt, status: "late", mandatory: true },
+        { session_id: otherId, session_started_at: second.startedAt, status: "present", mandatory: true },
+        { session_id: otherAcademy.id, session_started_at: active.startedAt, status: "absent", mandatory: false },
+      ] }),
+    };
+    // Supabase checks the connected membership, resolves the annual record in that academy,
+    // then reads the same counted view and denominator as the student's page.
+    const sources: Record<string, object> = { academy_memberships: membership, annual_student_records: records, counted_attendance: attendance };
+    db.from.mockImplementation(table => sources[table] ?? select);
+    const getAttendance = (id: string) => followUp.callTool({
+      name: "get_student_attendance", arguments: { annual_student_record_id: id, recent_limit: 1 },
+    });
+    expect((await getAttendance(unitId)).structuredContent).toMatchObject({
+      student_record_id: unitId, academic_year_id: academy.id, attendance_rate_percent: 100,
+      displayed_attendance_percent: 100, present: 1, late: 1, absent: 0, rate_denominator: 2,
+      published_mandatory_sessions: 2, recent_sessions: [{ session_id: unitId, status: "late", mandatory: true }],
+    });
+    expect(attendance.eq).toHaveBeenCalledWith("academy_id", academy.id);
+    expect(attendance.eq).toHaveBeenCalledWith("academic_year_id", academy.id);
+    expect(attendance.eq).toHaveBeenCalledWith("annual_student_record_id", unitId);
+    expect(records.select).toHaveBeenCalledWith("academic_year_id");
+    records.maybeSingle.mockResolvedValueOnce({ data: null, error: null });
+    expect((await getAttendance(otherId)).structuredContent).toMatchObject({ error: { code: "NOT_FOUND" } });
+    expect(attendance.range).toHaveBeenCalledTimes(1);
   } finally { await followUp.close(); }
 }, 20000);
