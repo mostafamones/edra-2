@@ -149,7 +149,7 @@ export function ConcernInbox({ scope, active, onSelect, onPerson }: { scope: Con
         <div role="group" aria-label="Show" className="contents">
           {FILTERS.map(([value, label]) => <Button key={value} type="button" size="xs" variant={status === value ? "default" : "outline"} className="rounded-full px-2.5" aria-pressed={status === value} onClick={() => setStatus(value)}>{label}</Button>)}
         </div>
-        <Separator orientation="vertical" className="mx-1 h-4 self-center" />
+        <Separator orientation="vertical" className="mx-1 h-4 data-vertical:self-center" />
         {/* shortcut: only the current academy's chats load; the others are shown for the coming cross-academy inbox. */}
         <div role="group" aria-label="Academies" className="contents">
           {academies.map((academy) => <Button key={academy.id} type="button" size="xs" variant={academy.id === scope.academyId ? "default" : "outline"} className="rounded-full px-2.5"
