@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { Group } from "@/modules/groups";
-import { audienceLabel, buildAudienceLookup, DEFAULT_FILTERS, deriveScheduleList, groupByLevel, type ScheduleFilters } from "./derive";
+import { audienceLabel, buildAudienceLookup, DEFAULT_FILTERS, deriveScheduleList, groupByLevel, laneLayout, occurrencesOn, type ScheduleFilters } from "./derive";
 import type { Schedule, ScheduleSession, ScheduleSlot } from "./queries";
 
 const ACADEMY = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -117,5 +117,17 @@ describe("schedule list derivation", () => {
     expect(first.entries.map(({ row, label }) => [row.schedule.id, label])).toEqual([
       ["Physics", "Science"], ["Mock exam", "Whole level"], ["Early review", "Whole level"], ["Late review", "Whole level"], ["Math", "Sunday A"],
     ]);
+  });
+
+  it("projects a date's weekly slots and one-off dates, skipping archived schedules", () => {
+    // 2030-10-05 is a Saturday (ISO 6).
+    const archived = schedule("Gone", { archived_at: "2030-09-01T00:00:00Z" });
+    const extra = [...slots, slot("s7", "Gone", 6, "08:00", "09:00")];
+    const onSaturday = occurrencesOn("2030-10-05", [...schedules, archived], extra, [...sessions, session("o6", "Mock exam", "2030-10-05", "15:00", "16:00")]);
+    expect(onSaturday.map((item) => [item.schedule.id, item.startsAt])).toEqual([
+      ["Algebra", "09:00:00"], ["Mock exam", "15:00:00"], ["Physics", "16:00:00"], ["Math", "16:00:00"],
+    ]);
+    expect(laneLayout(onSaturday).placed.map(({ lane }) => lane)).toEqual([0, 0, 0, 1]);
+    expect(laneLayout(onSaturday).lanes).toBe(2);
   });
 });

@@ -14,19 +14,18 @@ import { AcademyGate, useAuth } from "@/modules/auth";
 import type { AcademyEntry } from "@/modules/academies";
 import { groupListQueryKey, loadGroups, loadStructure, structureQueryKey } from "@/modules/groups";
 import {
-  buildAudienceLookup, DEFAULT_FILTERS, deriveScheduleList, groupByLevel, isFiltering, type ScheduleFilters,
+  buildAudienceLookup, DEFAULT_FILTERS, deriveScheduleList, groupByLevel, isFiltering, matchesFilters, type ScheduleFilters,
 } from "../derive";
 import { canArchiveSchedule, canEditSchedule } from "../permissions";
 import { loadSchedules, scheduleListQueryKey, type Schedule, type ScheduleSession, type ScheduleSlot } from "../queries";
 import { ArchiveDialog } from "./archive-dialog";
+import { DayRows } from "./day-rows";
 import { ScheduleEditSheet } from "./edit-sheet";
 import { OneOffTable } from "./one-off-table";
 import { SchedulesToolbar } from "./toolbar";
 
 type Slots = {
-  /** Shown above the schedule lists, such as the coming classes. */
-  top?: (academy: AcademyEntry) => ReactNode;
-  /** Shown below them, such as session history. */
+  /** Shown below the schedule lists, such as session history. */
   bottom?: (academy: AcademyEntry) => ReactNode;
 };
 
@@ -46,7 +45,7 @@ function useMinuteClock() {
   return now;
 }
 
-function SchedulesContent({ academy, top, bottom }: { academy: AcademyEntry } & Slots) {
+function SchedulesContent({ academy, bottom }: { academy: AcademyEntry } & Slots) {
   const href = useCanonicalHref();
   const academyId = academy.id;
   const { user } = useAuth();
@@ -60,6 +59,8 @@ function SchedulesContent({ academy, top, bottom }: { academy: AcademyEntry } & 
     queryKey: scheduleListQueryKey(academyId, archived),
     queryFn: () => loadSchedules(academyId, { archived }),
   });
+  // The row calendar always shows active schedules, whichever list is being browsed.
+  const activeQuery = useQuery({ queryKey: scheduleListQueryKey(academyId, false), queryFn: () => loadSchedules(academyId) });
   const structureQuery = useQuery({ queryKey: structureQueryKey(academyId), queryFn: () => loadStructure(academyId) });
   // Audience labels need archived groups too: an archived schedule may point at an archived group.
   const activeGroupsQuery = useQuery({ queryKey: groupListQueryKey(academyId, false), queryFn: () => loadGroups(academyId) });
@@ -103,7 +104,15 @@ function SchedulesContent({ academy, top, bottom }: { academy: AcademyEntry } & 
   return (
     <main className="page-shell">
       <h1 className="sr-only">Schedules</h1>
-      {top?.(academy)}
+      {data?.year && activeQuery.data && (
+        <DayRows
+          schedules={activeQuery.data.schedules.filter((schedule) => matchesFilters(schedule, data.lookup, filters))}
+          slots={activeQuery.data.slots}
+          dates={activeQuery.data.sessions}
+          lookup={data.lookup}
+          now={now}
+        />
+      )}
       <SchedulesToolbar
         filters={filters}
         onFiltersChange={setFilters}

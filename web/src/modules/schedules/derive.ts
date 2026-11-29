@@ -169,3 +169,36 @@ export function groupByLevel<T extends { schedule: Schedule }>(rows: T[], lookup
     }))
     .sort((a, b) => rank(a.levelId) - rank(b.levelId) || Number(a.levelId === null) - Number(b.levelId === null) || a.name.localeCompare(b.name));
 }
+
+export type Occurrence = { schedule: Schedule; startsAt: string; endsAt: string };
+
+/** ISO weekday (1 = Monday … 7 = Sunday) of a "YYYY-MM-DD" date. */
+const isoWeekday = (day: string) => new Date(`${day}T12:00:00Z`).getUTCDay() || 7;
+
+/** The planned classes of active schedules on a date: weekly slots on its weekday and one-off dates on it, by start. */
+export function occurrencesOn(day: string, schedules: Schedule[], slots: ScheduleSlot[], dates: ScheduleSession[]): Occurrence[] {
+  const active = new Map(schedules.filter((schedule) => !schedule.archived_at).map((schedule) => [schedule.id, schedule]));
+  const weekday = isoWeekday(day);
+  const found: Occurrence[] = [];
+  for (const slot of slots) {
+    const schedule = active.get(slot.schedule_id);
+    if (schedule?.kind === "recurring" && slot.weekday === weekday) found.push({ schedule, startsAt: slot.starts_at, endsAt: slot.ends_at });
+  }
+  for (const date of dates) {
+    const schedule = active.get(date.schedule_id);
+    if (schedule?.kind === "one_off" && date.occurs_on === day) found.push({ schedule, startsAt: date.starts_at, endsAt: date.ends_at });
+  }
+  return found.sort((a, b) => byText(a.startsAt, b.startsAt) || byText(a.endsAt, b.endsAt) || a.schedule.title.localeCompare(b.schedule.title));
+}
+
+/** Stacks overlapping occurrences: each goes in the first lane free by its start. `lanes` is the row's lane count. */
+export function laneLayout(items: Occurrence[]) {
+  const ends: string[] = [];
+  const placed = items.map((item) => {
+    let lane = ends.findIndex((end) => end <= item.startsAt);
+    if (lane < 0) lane = ends.length;
+    ends[lane] = item.endsAt;
+    return { item, lane };
+  });
+  return { placed, lanes: Math.max(1, ends.length) };
+}
