@@ -25,7 +25,7 @@ export function useStaffCommands(academy: AcademyEntry | null, userId: string | 
     const commands: StructuredCommand[] = [];
     // Promoting and demoting is for Owners and Head Admins only, among the roles their authority covers.
     if (academy.role === "owner" || academy.role === "head_admin") commands.push({
-      id: "staff-role", name: "role", title: "Change role", keywords: "role promote demote admin head instructor", submitLabel: "Change role",
+      id: "staff-role", name: "role", title: "Promote or demote staff", keywords: "role promote demote admin head instructor", submitLabel: "Change role",
       args: [
         { name: "member", label: "Member", kind: "choice", choices: () => members.data?.filter(item => roleChoices(academy.role, item.role, userId, item.user_id).length)
           .map(item => ({ value: item.user_id, label: accountName(item.profiles) || "Unnamed", detail: ROLE_LABELS[item.role] })) },
