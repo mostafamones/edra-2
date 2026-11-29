@@ -24,7 +24,7 @@ export type CommandArg = {
 
 export type CommandOutcome =
   /** `go` navigates to `href` at once instead of offering it; `after` runs once the menu closes. */
-  | { ok: true; message?: string; href?: string; go?: boolean; after?: () => void }
+  | { ok: true; message?: string; href?: string; go?: boolean; after?: () => void; /** Continue with this command instead of closing (/create → /create student). */ next?: StructuredCommand }
   | { ok: false; message: string; fieldErrors?: Record<string, string> };
 
 export type StructuredCommand = {
