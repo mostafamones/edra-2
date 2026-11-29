@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { format } from "date-fns";
 import type { DateRange } from "react-day-picker";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { IconAlertCircle, IconArchive, IconHistory, IconSearch, IconSearchOff } from "@/components/shared/icons";
+import { IconAlertCircle, IconArchive, IconChevronLeft, IconChevronRight, IconHistory, IconSearch, IconSearchOff } from "@/components/shared/icons";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -15,6 +15,7 @@ import { useAuth } from "@/modules/auth";
 import { fetchTeamMembers, staffQueryKeys } from "@/modules/staff";
 import { fetchSessionHistory, historyQueryKey } from "../queries";
 import type { HistoryArchiveFilter } from "../types";
+import { academyDate, formatWeek, shiftDate, weekStart } from "./format";
 import { HistoryRange } from "./history-range";
 import { HistoryTable } from "./history-table";
 
@@ -44,20 +45,22 @@ const ARCHIVE_FILTER_LABELS: Record<HistoryArchiveFilter, string> = {
   all: "All sessions",
 };
 
-/** Searchable finished-session history; its unfiltered query shares the cache with the Sessions page. */
+/** Finished-session history, one academy week (Sunday to Saturday) at a time; a search or date range spans all weeks. */
 export function SessionHistory({ academy }: { academy: AcademyEntry }) {
   const now = useMinuteClock();
   const [searchText, setSearchText] = useState("");
   const search = useDebounced(searchText.trim());
   const [range, setRange] = useState<DateRange | undefined>();
   const [archive, setArchive] = useState<HistoryArchiveFilter>("active");
+  const thisWeek = weekStart(academyDate(now.toISOString()));
+  const [week, setWeek] = useState(thisWeek);
+  const filtered = search !== "" || !!range?.from;
   const filter = useMemo(() => ({
     search,
-    from: range?.from ? format(range.from, "yyyy-MM-dd") : null,
-    to: range?.from ? format(range.to ?? range.from, "yyyy-MM-dd") : null,
+    from: range?.from ? format(range.from, "yyyy-MM-dd") : filtered ? null : week,
+    to: range?.from ? format(range.to ?? range.from, "yyyy-MM-dd") : filtered ? null : shiftDate(week, 6),
     archive,
-  }), [search, range, archive]);
-  const filtered = search !== "" || filter.from !== null;
+  }), [search, range, archive, filtered, week]);
   const history = useInfiniteQuery({
     queryKey: historyQueryKey(academy.id, filter),
     queryFn: ({ pageParam, signal }) => fetchSessionHistory(academy.id, filter, pageParam, signal),
@@ -133,7 +136,7 @@ export function SessionHistory({ academy }: { academy: AcademyEntry }) {
             <Empty className="min-h-40 rounded-xl border border-dashed border-border bg-card/20 py-10">
               <EmptyHeader className="gap-1">
                 <EmptyMedia variant="icon"><IconArchive aria-hidden="true" /></EmptyMedia>
-                <EmptyTitle>No archived sessions</EmptyTitle>
+                <EmptyTitle>No archived sessions this week</EmptyTitle>
                 <EmptyDescription>Archived sessions are kept here and don’t count toward attendance.</EmptyDescription>
               </EmptyHeader>
               <EmptyContent><Button size="sm" variant="outline" onClick={() => setArchive("active")}>Show unarchived sessions</Button></EmptyContent>
@@ -142,8 +145,7 @@ export function SessionHistory({ academy }: { academy: AcademyEntry }) {
             <Empty className="min-h-40 rounded-xl border border-dashed border-border bg-card/20 py-10">
               <EmptyHeader className="gap-1">
                 <EmptyMedia variant="icon"><IconHistory aria-hidden="true" /></EmptyMedia>
-                <EmptyTitle>No past sessions</EmptyTitle>
-                <EmptyDescription>Finished sessions appear here.</EmptyDescription>
+                <EmptyTitle>No sessions this week</EmptyTitle>
               </EmptyHeader>
             </Empty>
           )
@@ -157,6 +159,19 @@ export function SessionHistory({ academy }: { academy: AcademyEntry }) {
             )}
           </div>
         ))}
+
+        {!filtered && (
+          <nav aria-label="History weeks" className="flex items-center justify-end gap-1">
+            {week !== thisWeek && <Button variant="ghost" size="sm" onClick={() => setWeek(thisWeek)}>This week</Button>}
+            <Button variant="ghost" size="icon-sm" aria-label="Previous week" onClick={() => setWeek(shiftDate(week, -7))}>
+              <IconChevronLeft />
+            </Button>
+            <span aria-live="polite" className="min-w-36 text-center text-sm tabular-nums">{formatWeek(week)}</span>
+            <Button variant="ghost" size="icon-sm" aria-label="Next week" disabled={week >= thisWeek} onClick={() => setWeek(shiftDate(week, 7))}>
+              <IconChevronRight />
+            </Button>
+          </nav>
+        )}
       </section>
   );
 }

@@ -43,3 +43,20 @@ export function sessionAudience(session: {
 }
 
 export const startedByLabel = (name: string | null) => name ?? "A staff member";
+
+/** A "YYYY-MM-DD" date moved by whole days. */
+export function shiftDate(date: string, days: number) {
+  const day = new Date(`${date}T12:00:00Z`);
+  day.setUTCDate(day.getUTCDate() + days);
+  return day.toISOString().slice(0, 10);
+}
+
+/** The Sunday that starts the academy week containing a "YYYY-MM-DD" date. */
+export const weekStart = (date: string) => shiftDate(date, -new Date(`${date}T12:00:00Z`).getUTCDay());
+
+/** A Sunday-to-Saturday week, e.g. "Nov 22 – 28, 2026" or "Nov 29 – Dec 5, 2026". */
+export function formatWeek(start: string) {
+  const end = shiftDate(start, 6);
+  return new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short", day: "numeric", year: "numeric" })
+    .formatRange(new Date(`${start}T12:00:00Z`), new Date(`${end}T12:00:00Z`));
+}
