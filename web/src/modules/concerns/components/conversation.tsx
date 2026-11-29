@@ -217,7 +217,7 @@ function sameRun(previous: ConcernMessage | undefined, next: ConcernMessage | un
 
 type Outgoing = { payload: ConcernSendPayload; message: ConcernMessage; failure: ConcernFailure | null; files: ConcernUpload[] };
 /** The local stand-in shown while a message is on its way; the server's copy replaces it by id. */
-function outgoingMessage(payload: ConcernSendPayload, preview: { reply: ConcernMessage | null }, concernId: string, userId: string, name: string | null): ConcernMessage {
+export function outgoingMessage(payload: ConcernSendPayload, preview: { reply: ConcernMessage | null }, concernId: string, userId: string, name: string | null): ConcernMessage {
   const reply = preview.reply;
   return {
     id: payload.messageId, concernId, seq: -1, revision: 0, authorId: userId, authorName: name, body: payload.body, mentions: payload.mentions,

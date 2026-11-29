@@ -28,7 +28,7 @@ function message(seq: number, extra: Partial<ConcernMessage> = {}): ConcernMessa
   return { id: `message-${seq}`, concernId: "concern-1", seq, revision: seq, body: `Message ${seq}`, authorId: "user-a", authorName: "Mona", mentions: [], createdAt: stamp, editedAt: null, deletedAt: null, replyTo: null, reactions: [], attachments: [], ...extra };
 }
 const detail: ConcernDetail = { id: "concern-1", title: "Attendance follow-up", status: "ongoing", createdAt: stamp, createdBy: "user-a", settledAt: null, outcome: null, lastSeq: 2, muted: false,
-  version: 1, settledBy: null, settledByName: null, canManage: true, participants: [{ userId: "user-a", name: "Mona", avatarPath: null, lastReadSeq: 0, readAt: null }] };
+  version: 1, settledBy: null, settledByName: null, canManage: true, direct: false, participants: [{ userId: "user-a", name: "Mona", avatarPath: null, lastReadSeq: 0, readAt: null }] };
 let messages: ConcernMessage[];
 function deferred<T>() { let resolve!: (value: T) => void; const promise = new Promise<T>((done) => { resolve = done; }); return { resolve, promise }; }
 
