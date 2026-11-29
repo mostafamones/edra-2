@@ -169,3 +169,60 @@ body [data-sonner-toaster],
 body [data-sonner-toast] {
   font-family: inherit;
 }
+
+/* Sidebar motion: shadcn ships a linear 200ms width change; ease it and keep every moving part in step. */
+[data-slot="sidebar-gap"],
+[data-slot="sidebar-container"],
+[data-sidebar="menu-button"],
+[data-sidebar="group-label"] {
+  transition-duration: 300ms;
+  transition-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+/* Sidebar sections slide and fade; distinct keyframe names so Radix waits for the close animation. */
+@keyframes sidebar-section-open {
+  from { height: 0; opacity: 0; }
+  to { height: var(--radix-collapsible-content-height); opacity: 1; }
+}
+@keyframes sidebar-section-close {
+  from { height: var(--radix-collapsible-content-height); opacity: 1; }
+  to { height: 0; opacity: 0; }
+}
+.sidebar-section {
+  overflow: hidden;
+}
+.sidebar-section[data-state="open"] {
+  animation: sidebar-section-open 250ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+.sidebar-section[data-state="closed"] {
+  animation: sidebar-section-close 200ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar-section[data-state] { animation: none; }
+}
+
+/* Page entrances: blocks rise in one after another; --rise is each block's place in the sequence (see lib/rise.ts).
+   backwards (not both) so no transform/filter lingers to trap popovers or stacking. */
+/* No `to` frame: each element lands on its own resting styles (e.g. a muted past event's opacity-60). */
+@keyframes rise-in {
+  from { opacity: 0; translate: 0 12px; filter: blur(4px); }
+}
+.rise-in,
+.rise-children > * {
+  animation: rise-in 600ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation-delay: calc(var(--rise, 0) * 70ms);
+}
+@keyframes cover-fade {
+  to { opacity: 0; }
+}
+.cover-fade {
+  animation: cover-fade 350ms ease-out forwards;
+}
+/* The fading copy is remounted; without this its tiles would replay their entrance. */
+.cover-fade .rise-in, .cover-fade .rise-children > * { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .rise-in, .rise-children > * { animation: none; }
+  /* No animationend fires without the animation, so drop the fading skeleton outright. */
+  .cover-fade { display: none; }
+}

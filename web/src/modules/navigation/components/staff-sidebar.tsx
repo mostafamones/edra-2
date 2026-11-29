@@ -117,10 +117,10 @@ function WorkspaceSection({ label, icon, items, pathname, closeMobile, sidebarOp
           <SidebarMenuButton tooltip={label} isActive={active} aria-label={`Toggle ${label} pages`} className="text-sidebar-foreground/75">
             <HugeiconsIcon icon={icon} strokeWidth={1.5} aria-hidden="true" />
             <span>{label}</span>
-            <HugeiconsIcon icon={ArrowDown01Icon} strokeWidth={1.5} className="ml-auto transition-transform group-data-[state=open]/collapsible:rotate-180 group-data-[collapsible=icon]:hidden" aria-hidden="true" />
+            <HugeiconsIcon icon={ArrowDown01Icon} strokeWidth={1.5} className="ml-auto transition-transform duration-250 ease-[cubic-bezier(0.32,0.72,0,1)] group-data-[state=open]/collapsible:rotate-180 group-data-[collapsible=icon]:hidden" aria-hidden="true" />
           </SidebarMenuButton>
         </CollapsibleTrigger>
-        <CollapsibleContent className="overflow-hidden data-[state=closed]:animate-collapsible-up data-[state=open]:animate-collapsible-down">
+        <CollapsibleContent className="sidebar-section">
           <SidebarMenuSub>
             {items.map((item) => (
               <SidebarMenuSubItem key={item.href}>
