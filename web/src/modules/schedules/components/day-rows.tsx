@@ -1,9 +1,10 @@
 import { useState, type CSSProperties } from "react";
-import { IconArchive, IconChevronDown, IconEdit } from "@/components/shared/icons";
+import { IconArchive, IconChevronDown, IconEdit, IconMapPin, IconUsers } from "@/components/shared/icons";
 
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { Popover, PopoverContent, PopoverHeader, PopoverTitle, PopoverTrigger } from "@/components/ui/popover";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { audienceLabel, laneLayout, occurrencesOn, type AudienceLookup, type Occurrence } from "../derive";
 import type { Schedule, ScheduleSession, ScheduleSlot } from "../queries";
@@ -11,7 +12,7 @@ import { academyNow, formatTime, formatTimeRange } from "../time";
 
 /** Lane height shared by every row. */
 const LANE = 60;
-const GAP = 6;
+const GAP = 4;
 /** Days after the featured day's neighbour that "Show the rest of the week" reveals. */
 const WEEK_AFTER = 4;
 // Positions and sizes glide when the axis or a row's height changes.
@@ -60,16 +61,19 @@ export function DayRows({ schedules, slots, dates, lookup, now, actionsFor }: Pr
   const byDay = new Map([...around, ...rest].map((day) => [day, occurrencesOn(day, schedules, slots, dates)]));
   // One axis for every shown row, so hours line up.
   const shown = [...around, ...(expanded ? rest : [])].flatMap((day) => byDay.get(day)!);
-  const from = shown.length ? Math.max(0, Math.floor(Math.min(...shown.map((item) => minutesOf(item.startsAt))) / 60) - 1) : 8;
-  const to = shown.length ? Math.min(24, Math.ceil(Math.max(...shown.map((item) => minutesOf(item.endsAt))) / 60) + 1) : 18;
-  const hours = Array.from({ length: to - from + 1 }, (_, index) => from + index);
-  const left = (minutes: number) => `${((minutes - from * 60) / ((to - from) * 60)) * 100}%`;
+  // Whole hours from the first start's hour to the last end's hour, with half an hour of margin either side.
+  const first = shown.length ? Math.floor(Math.min(...shown.map((item) => minutesOf(item.startsAt))) / 60) : 8;
+  const last = shown.length ? Math.ceil(Math.max(...shown.map((item) => minutesOf(item.endsAt))) / 60) : 18;
+  const hours = Array.from({ length: last - first + 1 }, (_, index) => first + index);
+  const from = first * 60 - 30, span = (last - first) * 60 + 60;
+  const left = (minutes: number) => `${((minutes - from) / span) * 100}%`;
+  const width = (minutes: number) => `${(minutes / span) * 100}%`;
   // Every row is as tall as the busiest one, so all rows share one height.
   const lanes = Math.max(1, ...[...around, ...rest].map((day) => laneLayout(byDay.get(day)!).lanes));
 
   const row = (day: string) => (
     <DayRow key={day} day={day} label={dateLabel(day, { weekday: "long" })} items={byDay.get(day)!} featured={day === featured}
-      lanes={lanes} hours={hours} left={left} today={today} lookup={lookup} actionsFor={actionsFor} />
+      lanes={lanes} hours={hours} left={left} width={width} today={today} lookup={lookup} actionsFor={actionsFor} />
   );
 
   return (
@@ -81,7 +85,7 @@ export function DayRows({ schedules, slots, dates, lookup, now, actionsFor }: Pr
               <span />
               <div className="relative h-7" aria-hidden="true">
                 {hours.map((hour) => (
-                  <span key={hour} className={`absolute top-1.5 -translate-x-1/2 text-[11px] whitespace-nowrap text-muted-foreground tabular-nums first:translate-x-0 last:-translate-x-full ${GLIDE}`} style={{ left: left(hour * 60) }}>
+                  <span key={hour} className={`absolute top-1.5 -translate-x-1/2 text-[11px] whitespace-nowrap text-muted-foreground tabular-nums ${GLIDE}`} style={{ left: left(hour * 60) }}>
                     {hourLabel(hour)}
                   </span>
                 ))}
@@ -111,12 +115,11 @@ export function DayRows({ schedules, slots, dates, lookup, now, actionsFor }: Pr
 
 type RowProps = {
   day: string; label: string; items: Occurrence[]; featured: boolean; lanes: number; hours: number[];
-  left: (minutes: number) => string; today: string; lookup: AudienceLookup; actionsFor: Props["actionsFor"];
+  left: (minutes: number) => string; width: (minutes: number) => string; today: string; lookup: AudienceLookup; actionsFor: Props["actionsFor"];
 };
 
-function DayRow({ day, label, items, featured, lanes, hours, left, today, lookup, actionsFor }: RowProps) {
+function DayRow({ day, label, items, featured, lanes, hours, left, width, today, lookup, actionsFor }: RowProps) {
   const { placed } = laneLayout(items);
-  const span = (hours[hours.length - 1] - hours[0]) * 60;
   return (
     <div role="group" aria-label={`${label}, ${dateLabel(day, { day: "numeric", month: "long" })}`}
       className={`grid grid-cols-[7.5rem_minmax(0,1fr)] border-b border-border/40 last:border-b-0 ${featured ? "bg-primary/[0.03]" : ""}`}>
@@ -131,7 +134,8 @@ function DayRow({ day, label, items, featured, lanes, hours, left, today, lookup
           const start = minutesOf(item.startsAt), end = minutesOf(item.endsAt);
           return (
             <ScheduleBlock key={`${item.schedule.id}-${item.startsAt}`} item={item} day={label} lookup={lookup} actions={actionsFor(item.schedule)}
-              style={{ left: left(start), width: `max(4.5rem, ${((Math.max(end, start + 30) - start) / span) * 100}%)`, top: GAP + index * LANE, height: LANE - GAP }} />
+              // 2px inset on each side leaves a 4px gap between back-to-back classes.
+              style={{ left: `calc(${left(start)} + 2px)`, width: `calc(max(4.5rem, ${width(Math.max(end, start + 30) - start)}) - 4px)`, top: GAP + index * LANE, height: LANE - GAP }} />
           );
         })}
       </div>
@@ -158,20 +162,33 @@ function ScheduleBlock({ item, day, lookup, actions, style }: BlockProps) {
           </span>
         </button>
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-72">
-        <PopoverHeader>
-          <PopoverTitle dir="auto">{schedule.title}</PopoverTitle>
-        </PopoverHeader>
-        <dl className="mt-3 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-sm">
-          <dt className="text-muted-foreground">Time</dt><dd className="tabular-nums">{day}, {time}</dd>
-          <dt className="text-muted-foreground">Audience</dt><dd dir="auto">{audienceLabel(schedule, lookup)}</dd>
-          {schedule.location && <><dt className="text-muted-foreground">Location</dt><dd dir="auto">{schedule.location}</dd></>}
-          <dt className="text-muted-foreground">Attendance</dt><dd>{schedule.mandatory ? "Mandatory" : "Optional"}</dd>
-        </dl>
+      <PopoverContent align="start" className="w-80 gap-0 overflow-hidden p-0">
+        <div className="flex gap-3 p-4">
+          <span aria-hidden="true" className={`w-1 shrink-0 rounded-full ${schedule.mandatory ? "bg-primary" : "bg-muted-foreground/50"}`} />
+          <div className="flex min-w-0 flex-1 flex-col gap-1">
+            <div className="flex items-start justify-between gap-2">
+              <p dir="auto" className="text-base leading-tight font-semibold">{schedule.title}</p>
+              <Badge variant="secondary" className="shrink-0">{schedule.mandatory ? "Mandatory" : "Optional"}</Badge>
+            </div>
+            <p className="text-sm text-muted-foreground tabular-nums">{day} · {time}</p>
+          </div>
+        </div>
+        <ul className="flex flex-col gap-2 border-t border-border/60 px-4 py-3 text-sm">
+          <li className="flex items-center gap-2.5">
+            <IconUsers aria-label="Audience" className="size-4 shrink-0 text-muted-foreground" />
+            <span dir="auto" className="min-w-0 truncate">{audienceLabel(schedule, lookup)}</span>
+          </li>
+          {schedule.location && (
+            <li className="flex items-center gap-2.5">
+              <IconMapPin aria-label="Location" className="size-4 shrink-0 text-muted-foreground" />
+              <span dir="auto" className="min-w-0 truncate">{schedule.location}</span>
+            </li>
+          )}
+        </ul>
         {(actions.onEdit || actions.onArchive) && (
-          <div className="mt-4 flex gap-2">
-            {actions.onEdit && <Button size="sm" variant="outline" onClick={run(actions.onEdit)}><IconEdit />Edit</Button>}
-            {actions.onArchive && <Button size="sm" variant="ghost" className="text-destructive" onClick={run(actions.onArchive)}><IconArchive />Archive</Button>}
+          <div className="flex gap-2 border-t border-border/60 bg-muted/30 px-4 py-3">
+            {actions.onEdit && <Button size="sm" variant="secondary" className="flex-1" onClick={run(actions.onEdit)}><IconEdit />Edit</Button>}
+            {actions.onArchive && <Button size="sm" variant="destructive" className="flex-1" onClick={run(actions.onArchive)}><IconArchive />Archive</Button>}
           </div>
         )}
       </PopoverContent>
