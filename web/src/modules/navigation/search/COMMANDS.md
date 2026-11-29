@@ -45,7 +45,7 @@ Every slash command in the search menu and how it behaves today. To request a ch
 - **Needs update:** [ ]
 - **Change:**
 
-## /move student
+## /move
 
 - **Who:** roles that can change student groups.
 - **Arguments:** student, group (groups for that student's level and track, plus Unassigned).
@@ -53,7 +53,15 @@ Every slash command in the search menu and how it behaves today. To request a ch
 - **Needs update:** [ ]
 - **Change:**
 
-## /suspend student
+## /suspend
+
+- **Who:** anyone who can use at least one of the types below.
+- **Arguments:** one pick from three sections: Type (student, instructor), Instructors and Students (the best matches as you type, a few per section).
+- **Behaviour:** picking a type continues as that type's command below; picking a person continues with them already filled in. Typing the type straight away works too: `/suspend stud`. Backspace on the next step's first argument returns here.
+- **Needs update:** [ ]
+- **Change:**
+
+### /suspend student
 
 - **Who:** roles that can manage student suspension.
 - **Arguments:** student, reason (optional).
@@ -61,7 +69,7 @@ Every slash command in the search menu and how it behaves today. To request a ch
 - **Needs update:** [ ]
 - **Change:**
 
-## /suspend instructor
+### /suspend instructor
 
 - **Who:** staff who can manage instructors, using the team page's rule.
 - **Arguments:** instructor (only instructors you may manage who aren't already suspended).
@@ -100,5 +108,54 @@ Every slash command in the search menu and how it behaves today. To request a ch
 - **Arguments:** assessment (assignments, quizzes and exams, labelled by type).
 - **Behaviour:** closes the menu and opens the assessment quick-edit sheet on its Mark tab, over the current page.
 - **Limits:** it only lists the newest 96 assessments in the open year. Navigating to another page closes the sheet.
+- **Needs update:** [ ]
+- **Change:**
+
+## /role
+
+- **Who:** Owners and Head Admins.
+- **Arguments:** member (only members whose role you may change), role (the roles your authority covers, other than their current one).
+- **Behaviour:** waits for Enter, changes the role with the team page's action, and refreshes the team list.
+- **Needs update:** [ ]
+- **Change:**
+
+## /academy
+
+- **Who:** anyone with another academy to switch to.
+- **Arguments:** none; `/academy 2` switches straight to the second academy in the switcher.
+- **Behaviour:** opens the academy switcher. Its first ten academies show 1–9 and 0, and pressing the number switches at once.
+- **Needs update:** [ ]
+- **Change:**
+
+## /publish
+
+- **Who:** content managers.
+- **Arguments:** unit (published units in an open year with unpublished changes).
+- **Behaviour:** after the unit is chosen, shows what publishing would release (the working draft against the live version), then waits for Enter and publishes the changes, as "Publish changes" in the library does. A unit that was never published still needs its first publication in the editor.
+- **Needs update:** [ ]
+- **Change:**
+
+## /access
+
+- **Who:** staff; Revoke is offered to managers only.
+- **Arguments:** student, unit (published units in an open year for the student's level and track), action (Grant or Revoke), reason (Revoke only).
+- **Behaviour:** waits for Enter. Grant gives the unit's default access period, or extends it as the unit's access panel does; Revoke needs active access. Both read the student's current access first, so the server checks against what is live.
+- **Needs update:** [ ]
+- **Change:**
+
+## /coupon
+
+- **Who:** staff who can see coupons.
+- **Arguments:** coupon type (the open year's academy-wide types).
+- **Behaviour:** runs as soon as the type is chosen: copies one unused code of that type and shows it. Codes this browser already copied are skipped, so running it again gives another one.
+- **Limits:** it looks through the newest 100 batches. Another staff member, or another browser, could copy the same unused code.
+- **Needs update:** [ ]
+- **Change:**
+
+## /coupons generate
+
+- **Who:** staff who can generate coupons.
+- **Arguments:** coupon type, count (1 to 1,000).
+- **Behaviour:** runs as soon as the count is entered: generates the batch, copies every code (one per line) and shows a toast that opens Coupons.
 - **Needs update:** [ ]
 - **Change:**

@@ -118,7 +118,7 @@ export function useStudentCommands(academy: AcademyEntry | null, index: StudentI
 
     if (canChangeStudentGroups(academy.role)) {
       commands.push({
-        id: "student-group", name: "move student", title: "Move student to group", keywords: "move student group assign unassign", submitLabel: "Change group",
+        id: "student-group", name: "move", title: "Move student to group", keywords: "move student group assign unassign", submitLabel: "Change group",
         args: [
           { name: "student", label: "Student", kind: "choice", choices: studentChoices },
           { name: "group", label: "Group", kind: "choice", hidden: values => !values.student,
