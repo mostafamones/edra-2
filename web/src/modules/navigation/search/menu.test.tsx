@@ -3,19 +3,31 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useImperativeHandle, type Ref } from "react";
-const mocks = vi.hoisted(() => ({ search: vi.fn(), push: vi.fn(), closeMobile: vi.fn(), auth: vi.fn() }));
+const mocks = vi.hoisted(() => ({ search: vi.fn(), push: vi.fn(), closeMobile: vi.fn(), auth: vi.fn(), index: vi.fn(), create: vi.fn(), move: vi.fn(), toast: vi.fn() }));
 vi.mock("@/lib/navigation", () => ({ usePathname: () => "/academy", useRouter: () => ({ push: mocks.push }) }));
 vi.mock("./actions", () => ({ searchAcademy: mocks.search }));
-vi.mock("@/modules/auth", () => ({ useAuth: mocks.auth }));
+vi.mock("@/modules/auth", () => ({ useAuth: mocks.auth, useAcademyScope: () => () => true }));
+vi.mock("sonner", () => ({ toast: { success: mocks.toast, error: vi.fn() } }));
+vi.mock("@/modules/students/records/actions", () => ({
+  readStudentSearchIndex: mocks.index, createStudentRecord: mocks.create, setStudentRecordsGroup: mocks.move,
+  updateStudentRecord: vi.fn(), setStudentRecordsArchived: vi.fn(), previewStudentGroupChange: vi.fn(),
+}));
+vi.mock("@/modules/groups", async (original) => ({
+  ...(await original<typeof import("@/modules/groups")>()),
+  loadStructure: async () => ({ levels: [{ level_id: "sec-1", sort_order: 1 }], tracks: [], levelNames: { "sec-1": "Secondary 1" } }),
+  loadGroups: async () => ({ year: { id: "year" }, groups: [{ id: "00000000-0000-4000-8000-000000000001", level_id: "sec-1", track_id: null, name: "Saturday A", archived_at: null }] }),
+}));
 vi.mock("@/components/ui/sidebar", () => ({ useSidebar: () => ({ setOpenMobile: mocks.closeMobile }) }));
 vi.mock("@/modules/sessions", () => ({ StartSessionCommand: function FakeSessionCommand({ onBack, onBusyChange, ref }: { onBack: () => void; onBusyChange: (busy: boolean) => void; ref?: Ref<{ back: () => void }> }) {
   useImperativeHandle(ref, () => ({ back: onBack }));
   return <><button onClick={onBack}>Back to search</button><button onClick={() => onBusyChange(true)}>Start test request</button><button onClick={() => onBusyChange(false)}>Finish test request</button></>;
 } }));
 import { SearchMenu } from "./menu";
+const nour = { id: "nour", name: "Nour Online", phone: "+201012345678", parentPhone: "+201112345678", levelId: "sec-1", trackId: null, groupId: null, placement: "Secondary 1", archived: false, version: 3 };
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.auth.mockReturnValue({ user: { id: "user" }, loading: false, activeAcademy: { id: "academy-id", name: "Academy", slug: "academy", role: "admin" } });
+  mocks.index.mockResolvedValue({ ok: true, data: { academicYearId: "year", total: 1, nextPage: null, rows: [nour] } });
   vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
   Element.prototype.scrollIntoView = vi.fn();
   mocks.search.mockResolvedValue({ ok: true, value: { userId: "user", academyId: "academy-id", unavailable: [], groups: [{ label: "Students", records: [{ id: "nour", title: "Nour Online", detail: "Secondary · Science", path: "students?record=nour" }] }] } });
@@ -107,11 +119,129 @@ it("opens account settings at the chosen control", async () => {
   expect(mocks.push).toHaveBeenCalledWith(expect.stringMatching(/\/academy\/manage\/account#profile-picture$/));
 });
 it("keeps earlier results listed while the next query loads", async () => {
+  mocks.search.mockResolvedValue({ ok: true, value: { userId: "user", academyId: "academy-id", unavailable: [], groups: [{ label: "Assignments", records: [{ id: "a1", title: "Algebra sheet", detail: "Unit 1", path: "assignments/a1" }] }] } });
   open(); const input = await screen.findByRole("combobox", { name: "Search Edra" });
-  fireEvent.change(input, { target: { value: "Nour" } });
-  await screen.findByRole("option", { name: /Nour Online/ });
+  fireEvent.change(input, { target: { value: "Algebra" } });
+  await screen.findByRole("option", { name: /Algebra sheet/ });
   mocks.search.mockReturnValue(new Promise(() => {}));
-  fireEvent.change(input, { target: { value: "Nour On" } });
+  fireEvent.change(input, { target: { value: "Algebra s" } });
   await waitFor(() => expect(mocks.search).toHaveBeenCalledTimes(2));
-  expect(screen.getByRole("option", { name: /Nour Online/ })).toBeTruthy();
+  expect(screen.getByRole("option", { name: /Algebra sheet/ })).toBeTruthy();
+});
+async function openAndType(value: string) {
+  open(); const input = await screen.findByRole("combobox", { name: "Search Edra" });
+  fireEvent.change(input, { target: { value } }); return input;
+}
+it("warms the student index at launch, before the menu opens, and answers locally before the server", async () => {
+  render(<QueryClientProvider client={new QueryClient()}><SearchMenu platform="staff" /></QueryClientProvider>);
+  await waitFor(() => expect(mocks.index).toHaveBeenCalledWith({ academyId: "academy-id", page: 0 }, expect.anything()));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  mocks.search.mockReturnValue(new Promise(() => {}));
+  fireEvent.click(screen.getByRole("button", { name: "Search and commands" }));
+  fireEvent.change(await screen.findByRole("combobox", { name: "Search Edra" }), { target: { value: "nour" } });
+  expect(await screen.findByRole("option", { name: /Nour Online/ })).toBeTruthy();
+  expect(mocks.index).toHaveBeenCalledTimes(1);
+});
+it("matches phones typed with Arabic digits by prefix, never by typo", async () => {
+  mocks.search.mockReturnValue(new Promise(() => {}));
+  open(); await waitFor(() => expect(mocks.index).toHaveBeenCalled());
+  const input = await screen.findByRole("combobox", { name: "Search Edra" });
+  fireEvent.change(input, { target: { value: "٠١٠١٢٣" } });
+  expect(await screen.findByRole("option", { name: /Nour Online/ })).toBeTruthy();
+  fireEvent.change(input, { target: { value: "0101299" } });
+  await waitFor(() => expect(screen.queryByRole("option", { name: /Nour Online/ })).toBeNull());
+});
+it("offers Create student for an unknown phone only after the server confirms it is free", async () => {
+  let answer: (value: unknown) => void = () => {};
+  mocks.search.mockReturnValue(new Promise(resolve => { answer = resolve; }));
+  await openAndType("01099999999");
+  expect(await screen.findByText(/Checking 01099999999/)).toBeTruthy();
+  expect(screen.queryByRole("option", { name: /Create student with/ })).toBeNull();
+  answer({ ok: true, value: { userId: "user", academyId: "academy-id", unavailable: [], groups: [{ label: "Students", records: [] }] } });
+  fireEvent.click(await screen.findByRole("option", { name: /Create student with 01099999999/ }));
+  expect(await screen.findByRole("button", { name: /phone:\s*01099999999/ })).toBeTruthy();
+  expect(mocks.create).not.toHaveBeenCalled();
+});
+it("does not claim a phone is free when the student search fails", async () => {
+  mocks.search.mockResolvedValue({ ok: true, value: { userId: "user", academyId: "academy-id", unavailable: ["Students"], groups: [] } });
+  await openAndType("01099999999");
+  expect(await screen.findByText(/Students unavailable/)).toBeTruthy();
+  expect(screen.queryByRole("option", { name: /Create student/ })).toBeNull();
+});
+it("never offers creation for a phone a student already has", async () => {
+  mocks.search.mockResolvedValue({ ok: true, value: { userId: "user", academyId: "academy-id", unavailable: [], groups: [{ label: "Students", records: [] }] } });
+  open(); await waitFor(() => expect(mocks.index).toHaveBeenCalled());
+  fireEvent.change(await screen.findByRole("combobox", { name: "Search Edra" }), { target: { value: "+20 101 234 5678" } });
+  expect(await screen.findByRole("option", { name: /Nour Online/ })).toBeTruthy();
+  await waitFor(() => expect(mocks.search).toHaveBeenCalled());
+  expect(screen.queryByRole("option", { name: /Create student/ })).toBeNull();
+});
+it("composes Add student argument by argument, edits the previous one with Backspace and submits once", async () => {
+  mocks.create.mockResolvedValue({ ok: true, data: { id: "new-id", version: 1 } });
+  await openAndType("add student");
+  fireEvent.click(await screen.findByRole("option", { name: /Add student/ }));
+
+  const field = async (label: string) => screen.findByRole("combobox", { name: label });
+  fireEvent.change(await field("Name"), { target: { value: "Ahmed Ali" } }); fireEvent.keyDown(await field("Name"), { key: "Tab" });
+  fireEvent.change(await field("Student phone"), { target: { value: "0101" } }); fireEvent.keyDown(await field("Student phone"), { key: "Tab" });
+  expect(await screen.findByRole("alert")).toBeTruthy();
+  fireEvent.change(await field("Student phone"), { target: { value: "" } }); fireEvent.keyDown(await field("Student phone"), { key: "Backspace" });
+  expect(((await field("Name")) as HTMLInputElement).value).toBe("Ahmed Ali");
+  fireEvent.keyDown(await field("Name"), { key: "Tab" });
+  fireEvent.change(await field("Student phone"), { target: { value: "٠١٠٩٨٧٦٥٤٣٢" } }); fireEvent.keyDown(await field("Student phone"), { key: "Tab" });
+  fireEvent.change(await field("Parent phone"), { target: { value: "01198765432" } }); fireEvent.keyDown(await field("Parent phone"), { key: "Tab" });
+  fireEvent.click(await screen.findByRole("option", { name: /Secondary 1/ }));
+  fireEvent.click(await screen.findByRole("option", { name: /Saturday A/ }));
+  fireEvent.click(await screen.findByRole("option", { name: /Online only/ }));
+  expect(screen.getByRole("button", { name: /name:\s*Ahmed Ali/ })).toBeTruthy();
+  fireEvent.click(await screen.findByRole("option", { name: /^Add student/ }));
+  await waitFor(() => expect(mocks.create).toHaveBeenCalledTimes(1));
+  expect(mocks.create).toHaveBeenCalledWith({ academyId: "academy-id", academicYearId: "year", fullName: "Ahmed Ali", studentPhone: "+201098765432", parentPhone: "+201198765432", levelId: "sec-1", trackId: null, primaryGroupId: "00000000-0000-4000-8000-000000000001", participationType: "online_only" });
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(mocks.toast).toHaveBeenCalledWith("Ahmed Ali was added.", expect.objectContaining({ action: expect.objectContaining({ label: "Open" }) }));
+});
+it("returns a duplicate phone from the server to the phone argument", async () => {
+  mocks.create.mockResolvedValue({ ok: false, code: "duplicate_student_phone", message: "Duplicate", fieldErrors: { studentPhone: "Another student this year already uses this student phone number." } });
+  await openAndType('/student create name:"Ahmed Ali" phone:01098765432 parent:01198765432 level:"Secondary 1" group:"No group" type:"In person"');
+  fireEvent.keyDown(screen.getByRole("combobox", { name: "Search Edra" }), { key: "Enter" });
+  expect(await screen.findByRole("button", { name: /name:\s*Ahmed Ali/ })).toBeTruthy();
+  fireEvent.click(await screen.findByRole("option", { name: /^Add student/ }));
+  expect(await screen.findByText(/already uses this student phone/)).toBeTruthy();
+  expect(((await screen.findByRole("combobox", { name: "Student phone" })) as HTMLInputElement).value).toBe("01098765432");
+});
+it("limits group changes to managers and runs them with the indexed version", async () => {
+  mocks.move.mockResolvedValue({ ok: true, data: { changed: [{ id: "nour", version: 4 }], unchanged: [] } });
+  mocks.auth.mockReturnValue({ user: { id: "user" }, loading: false, activeAcademy: { id: "academy-id", name: "Academy", slug: "academy", role: "instructor" } });
+  const view = render(<QueryClientProvider client={new QueryClient()}><SearchMenu platform="staff" /></QueryClientProvider>);
+  fireEvent.click(screen.getByRole("button", { name: "Search and commands" }));
+  fireEvent.change(await screen.findByRole("combobox", { name: "Search Edra" }), { target: { value: "/student" } });
+  expect(await screen.findByRole("option", { name: /student create/ })).toBeTruthy();
+  expect(screen.queryByRole("option", { name: /student group/ })).toBeNull();
+  view.unmount();
+  mocks.auth.mockReturnValue({ user: { id: "user" }, loading: false, activeAcademy: { id: "academy-id", name: "Academy", slug: "academy", role: "admin" } });
+  open(); await waitFor(() => expect(mocks.index).toHaveBeenCalled());
+  const input = await screen.findByRole("combobox", { name: "Search Edra" });
+  fireEvent.change(input, { target: { value: "nour" } });
+  await screen.findByRole("option", { name: /Nour Online/ });
+  fireEvent.keyDown(input, { key: "ArrowRight" });
+  fireEvent.click(await screen.findByRole("option", { name: "Change group" }));
+  fireEvent.click(await screen.findByRole("option", { name: /Saturday A/ }));
+  fireEvent.click(await screen.findByRole("option", { name: /^Change group/ }));
+  await waitFor(() => expect(mocks.move).toHaveBeenCalledWith({ academyId: "academy-id", academicYearId: "year" }, [{ id: "nour", version: 3 }], "00000000-0000-4000-8000-000000000001"));
+});
+it("shows no student data from an index read for the previous academy", async () => {
+  let late: (value: unknown) => void = () => {};
+  mocks.index.mockReturnValueOnce(new Promise(resolve => { late = resolve; }));
+  const client = new QueryClient();
+  const view = render(<QueryClientProvider client={client}><SearchMenu platform="staff" /></QueryClientProvider>);
+  await waitFor(() => expect(mocks.index).toHaveBeenCalledTimes(1));
+  mocks.auth.mockReturnValue({ user: { id: "user" }, loading: false, activeAcademy: { id: "other-id", name: "Other", slug: "other", role: "admin" } });
+  mocks.index.mockResolvedValue({ ok: true, data: { academicYearId: "year-2", total: 0, nextPage: null, rows: [] } });
+  view.rerender(<QueryClientProvider client={client}><SearchMenu platform="staff" /></QueryClientProvider>);
+  late({ ok: true, data: { academicYearId: "year", total: 1, nextPage: null, rows: [nour] } });
+  mocks.search.mockReturnValue(new Promise(() => {}));
+  fireEvent.click(screen.getByRole("button", { name: "Search and commands" }));
+  fireEvent.change(await screen.findByRole("combobox", { name: "Search Edra" }), { target: { value: "nour" } });
+  await waitFor(() => expect(mocks.index).toHaveBeenCalledWith({ academyId: "other-id", page: 0 }, expect.anything()));
+  expect(screen.queryByRole("option", { name: /Nour Online/ })).toBeNull();
 });

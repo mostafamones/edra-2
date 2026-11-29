@@ -3,6 +3,7 @@ import { z } from "zod";
 import { cookieAuthority } from "@/lib/supabase/authority";
 import { academyMember } from "@/lib/supabase/membership";
 import { validAcademySlug } from "@/lib/routing";
+import { westernDigits } from "@/lib/phone";
 import { listStudentRecords, readListParams, getMyStudentAcademy } from "@/modules/students/server";
 import { readLearningList, searchStaffContent } from "@/modules/content/server";
 import { listMyAssignments, searchStaffAssignments } from "@/modules/assignments/server";
@@ -48,11 +49,12 @@ export async function searchAcademy(value: unknown): Promise<SearchOutcome> {
       const yearId = year.data.id;
       await Promise.all([
         collect("Students", async () => {
-          const params = readListParams(new URLSearchParams({ q: query })).params;
+          // Archived records included: a phone stays taken by them, so the menu can confirm a phone is free.
+          const params = readListParams(new URLSearchParams({ q: westernDigits(query), status: "all" })).params;
           const result = await listStudentRecords(academyId, params);
           if (!result.ok) throw new Error("unavailable");
           return result.data.rows.slice(0, 6).map(row => ({ id: row.id, title: row.fullName,
-            detail: [row.levelName, row.trackName, row.groupName].filter(Boolean).join(" · "),
+            detail: [row.levelName, row.trackName, row.groupName, row.archivedAt ? "Archived" : null].filter(Boolean).join(" · "),
             path: `students?record=${row.id}` }));
         }),
         collect("Content units", () => searchStaffContent(academyId, yearId, query)),
