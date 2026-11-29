@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { format } from "date-fns";
 import type { DateRange } from "react-day-picker";
-import { useInfiniteQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { IconAlertCircle, IconArchive, IconHistory, IconSearch, IconSearchOff } from "@/components/shared/icons";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -11,6 +11,8 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/in
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { isAcademyManager, type AcademyEntry } from "@/modules/academies";
+import { useAuth } from "@/modules/auth";
+import { fetchTeamMembers, staffQueryKeys } from "@/modules/staff";
 import { fetchSessionHistory, historyQueryKey } from "../queries";
 import type { HistoryArchiveFilter } from "../types";
 import { HistoryRange } from "./history-range";
@@ -63,6 +65,14 @@ export function SessionHistory({ academy }: { academy: AcademyEntry }) {
     getNextPageParam: (page) => page.nextCursor,
   });
   const pastSessions = useMemo(() => history.data?.pages.flatMap((page) => page.sessions) ?? [], [history.data]);
+  // Avatars and roles for "Started by"; names fall back to the session's snapshot while this loads or fails.
+  const { user } = useAuth();
+  const members = useQuery({
+    queryKey: staffQueryKeys.members(user?.id ?? "", academy.id),
+    queryFn: ({ signal }) => fetchTeamMembers(academy.id, signal),
+    enabled: !!user,
+  });
+  const staff = useMemo(() => new Map(members.data?.map((member) => [member.user_id, member])), [members.data]);
 
   return (
       <section aria-labelledby="history-heading" className="flex flex-col gap-2.5">
@@ -139,7 +149,7 @@ export function SessionHistory({ academy }: { academy: AcademyEntry }) {
           )
         ) : (
           <div className="grid gap-2">
-            <HistoryTable sessions={pastSessions} canManage={isAcademyManager(academy.role)} now={now} />
+            <HistoryTable sessions={pastSessions} canManage={isAcademyManager(academy.role)} now={now} staff={staff} />
             {history.hasNextPage && (
               <Button variant="ghost" size="sm" className="justify-self-center" onClick={() => void history.fetchNextPage()} disabled={history.isFetchingNextPage}>
                 {history.isFetchingNextPage ? "Loading…" : "Show more"}

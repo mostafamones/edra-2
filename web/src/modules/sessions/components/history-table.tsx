@@ -1,12 +1,14 @@
-import { Fragment, useState } from "react";
+import { useState } from "react";
 import Link from "@/components/shared/link";
 import { IconArchive, IconArchiveOff, IconChevronDown, IconClipboardList, IconDots } from "@/components/shared/icons";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useCanonicalHref } from "@/modules/navigation";
+import { StaffPreview, type TeamMember } from "@/modules/staff";
 import type { PastSession } from "../types";
 import { ArchiveSessionDialog } from "./archive-dialog";
 import { academyDate, formatClock, formatDay, sessionAudience, startedByLabel } from "./format";
@@ -18,22 +20,16 @@ function dayBefore(date: string) {
   return day.toISOString().slice(0, 10);
 }
 
-const COLUMNS = 5;
+export type StaffLookup = ReadonlyMap<string, TeamMember>;
 
 /**
- * Finished sessions under collapsible academy-clock date headings, newest first. The title link covers its row;
+ * Finished sessions in collapsible academy-clock days, newest first. The title link covers its row;
  * the menu views attendance and, for managers, archives or restores (the server re-checks role and year).
  */
-export function HistoryTable({ sessions, canManage, now }: { sessions: PastSession[]; canManage: boolean; now: Date }) {
+export function HistoryTable({ sessions, canManage, now, staff }: { sessions: PastSession[]; canManage: boolean; now: Date; staff: StaffLookup }) {
   const today = academyDate(now.toISOString());
   const yesterday = dayBefore(today);
   const heading = (date: string, iso: string) => (date === today ? "Today" : date === yesterday ? "Yesterday" : formatDay(iso));
-  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
-  const toggle = (date: string) => setCollapsed((current) => {
-    const next = new Set(current);
-    if (!next.delete(date)) next.add(date);
-    return next;
-  });
 
   const days: { date: string; sessions: PastSession[] }[] = [];
   for (const session of sessions) {
@@ -43,51 +39,48 @@ export function HistoryTable({ sessions, canManage, now }: { sessions: PastSessi
   }
 
   return (
-    <Table aria-label="Session history">
-      <TableHeader>
-        <TableRow>
-          <TableHead>Class</TableHead>
-          <TableHead>Time</TableHead>
-          <TableHead className="hidden lg:table-cell">Started by</TableHead>
-          <TableHead className="hidden text-right sm:table-cell">Students</TableHead>
-          <TableHead className="w-10"><span className="sr-only">Actions</span></TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {days.map((day) => {
-          const open = !collapsed.has(day.date);
-          return (
-            <Fragment key={day.date}>
-              <TableRow className="hover:bg-transparent">
-                <TableCell colSpan={COLUMNS} className="pt-3 pb-1">
-                  <h3>
-                    <Button variant="ghost" size="sm" aria-expanded={open} onClick={() => toggle(day.date)}
-                      className="-ml-2 text-xs font-semibold text-muted-foreground">
-                      <IconChevronDown className={`transition-transform duration-200 ${open ? "" : "-rotate-90"}`} aria-hidden="true" />
-                      {heading(day.date, day.sessions[0].startedAt)}
-                      <span className="font-normal tabular-nums">{day.sessions.length}</span>
-                    </Button>
-                  </h3>
-                </TableCell>
-              </TableRow>
-              {open && day.sessions.map((session) => <HistoryRow key={session.id} session={session} canManage={canManage} />)}
-            </Fragment>
-          );
-        })}
-      </TableBody>
-    </Table>
+    <div className="flex flex-col">
+      {days.map((day, index) => (
+        <Collapsible key={day.date} defaultOpen className="group/day border-b border-border/60 last:border-b-0">
+          <h3>
+            <CollapsibleTrigger className="flex w-full items-center gap-2 py-2.5 text-left text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
+              <IconChevronDown aria-hidden="true" className="size-4 text-muted-foreground transition-transform duration-200 group-data-[state=closed]/day:-rotate-90" />
+              {heading(day.date, day.sessions[0].startedAt)}
+              <span className="text-muted-foreground tabular-nums">{day.sessions.length}</span>
+            </CollapsibleTrigger>
+          </h3>
+          <CollapsibleContent className="overflow-hidden data-[state=closed]:animate-collapsible-up data-[state=open]:animate-collapsible-down">
+            <Table aria-label={`Sessions, ${heading(day.date, day.sessions[0].startedAt)}`} className="table-fixed">
+              <TableHeader className={index === 0 ? "" : "sr-only"}>
+                <TableRow className="hover:bg-transparent">
+                  <TableHead>Class</TableHead>
+                  <TableHead className="w-32">Time</TableHead>
+                  <TableHead className="hidden w-48 lg:table-cell">Started by</TableHead>
+                  <TableHead className="hidden w-24 text-right sm:table-cell">Students</TableHead>
+                  <TableHead className="w-12"><span className="sr-only">Actions</span></TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {day.sessions.map((session) => <HistoryRow key={session.id} session={session} canManage={canManage} staff={staff} />)}
+              </TableBody>
+            </Table>
+          </CollapsibleContent>
+        </Collapsible>
+      ))}
+    </div>
   );
 }
 
 /** Keeps its archive dialog mounted so an unanswered request reuses its retry key when reopened. */
-function HistoryRow({ session, canManage }: { session: PastSession; canManage: boolean }) {
+function HistoryRow({ session, canManage, staff }: { session: PastSession; canManage: boolean; staff: StaffLookup }) {
+  const starter = staff.get(session.startedBy);
   const href = useCanonicalHref();
   const [changing, setChanging] = useState(false);
   const archived = session.sessionArchivedAt !== null;
   const detailsHref = href(`/app/attendance/${session.id}`);
   return (
     <TableRow className={`relative ${archived ? "text-muted-foreground" : ""}`}>
-      <TableCell className="max-w-72">
+      <TableCell>
         <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
           <Link
             href={detailsHref}
@@ -104,7 +97,9 @@ function HistoryRow({ session, canManage }: { session: PastSession; canManage: b
       <TableCell className="tabular-nums">
         <time dateTime={session.startedAt}>{formatClock(session.startedAt)}</time>–<time dateTime={session.endedAt}>{formatClock(session.endedAt)}</time>
       </TableCell>
-      <TableCell className="hidden max-w-48 truncate lg:table-cell">{startedByLabel(session.startedByName)}</TableCell>
+      <TableCell className="relative z-10 hidden lg:table-cell">
+        <StaffPreview name={startedByLabel(session.startedByName)} avatarUrl={starter?.avatarUrl} role={starter?.role} withAvatar />
+      </TableCell>
       <TableCell className="hidden text-right tabular-nums sm:table-cell">
         {session.attendedCount ?? "—"}<span className="text-muted-foreground">/{session.rosterCount}</span>
       </TableCell>
@@ -123,7 +118,7 @@ function HistoryRow({ session, canManage }: { session: PastSession; canManage: b
               <>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem className="whitespace-nowrap" onSelect={() => setChanging(true)}>
-                  {archived ? <><IconArchiveOff />Restore…</> : <><IconArchive />Archive…</>}
+                  {archived ? <><IconArchiveOff />Restore</> : <><IconArchive />Archive</>}
                 </DropdownMenuItem>
               </>
             )}
