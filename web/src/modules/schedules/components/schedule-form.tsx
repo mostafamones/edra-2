@@ -171,7 +171,7 @@ function ScheduleFields({
           <div className="flex flex-col gap-6">
             <FieldSet className="gap-6">
               <FieldLegend className="mb-3">Details</FieldLegend>
-              <FieldGroup className="grid gap-5 sm:grid-cols-2">
+              <FieldGroup className="grid gap-5 sm:grid-cols-[7fr_4fr] sm:gap-x-3">
                 <Field data-invalid={Boolean(titleError) || undefined}>
                   <FieldLabel htmlFor="schedule-title">Name</FieldLabel>
                   <Input id="schedule-title" maxLength={100} placeholder="e.g. Third Secondary weekly class" {...register("title")} {...errorProps(titleError, "schedule-title")} />
