@@ -1,12 +1,12 @@
 import { useState, type CSSProperties } from "react";
-import { IconArchive, IconChevronDown, IconEdit, IconMapPin, IconUsers } from "@/components/shared/icons";
+import { IconArchive, IconChevronDown, IconEdit, IconMapPin, IconSchool, IconUsersGroup } from "@/components/shared/icons";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { audienceLabel, laneLayout, occurrencesOn, type AudienceLookup, type Occurrence } from "../derive";
+import { audienceDetails, laneLayout, occurrencesOn, type AudienceLookup, type Occurrence } from "../derive";
 import type { Schedule, ScheduleSession, ScheduleSlot } from "../queries";
 import { academyNow, formatTime, formatTimeRange } from "../time";
 
@@ -150,6 +150,8 @@ function ScheduleBlock({ item, day, lookup, actions, style }: BlockProps) {
   const [open, setOpen] = useState(false);
   const { schedule } = item;
   const time = formatTimeRange(item.startsAt, item.endsAt);
+  const byGroup = schedule.audience === "group";
+  const audience = audienceDetails(schedule, lookup);
   const run = (action: () => void) => () => { setOpen(false); action(); };
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -175,8 +177,10 @@ function ScheduleBlock({ item, day, lookup, actions, style }: BlockProps) {
         </div>
         <ul className="flex flex-col gap-2 border-t border-border/60 px-4 py-3 text-sm">
           <li className="flex items-center gap-2.5">
-            <IconUsers aria-label="Audience" className="size-4 shrink-0 text-muted-foreground" />
-            <span dir="auto" className="min-w-0 truncate">{audienceLabel(schedule, lookup)}</span>
+            {byGroup
+              ? <IconUsersGroup aria-label="Group" className="size-4 shrink-0 text-muted-foreground" />
+              : <IconSchool aria-label="Level and track" className="size-4 shrink-0 text-muted-foreground" />}
+            <span dir="auto" className="min-w-0 truncate">{byGroup ? audience.group : [audience.level, audience.track].filter(Boolean).join(" · ")}</span>
           </li>
           {schedule.location && (
             <li className="flex items-center gap-2.5">
