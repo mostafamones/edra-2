@@ -21,7 +21,7 @@ import { accountEntries, commandEntries, filteredCommands, type CommandEntry } f
 import { searchAcademy } from "./actions";
 import { CommandComposer } from "./composer";
 import { matchStudents, phoneDigits, typedPhone } from "./local";
-import { recentItems, rememberRecent, type RecentItem } from "./recent";
+import { byUsage, readUsage, recentItems, rememberRecent, rememberUse, type RecentItem } from "./recent";
 import { StudentActions } from "./record-actions";
 import { commandShortcut, slashOpensSearch } from "./types";
 import { commandIcon } from "./icons";
@@ -87,8 +87,11 @@ function Menu({ platform, academies = [], slug, disabled, className }: Props & {
   const structuredEntries: CommandEntry[] = structured.map(item => ({ title: item.title, href: `#command:${item.id}`, group: "Actions", keywords: `${item.name} ${item.keywords ?? ""}`, command: "structured" }));
   const catalog = commandEntries(platform, slug, activeAcademy?.role ?? null)
     .filter(item => !(structured.some(entry => entry.id === "student-create") && item.href.endsWith("/students/new")));
-  const commands = filteredCommands([...structuredEntries, ...catalog,
+  const matched = filteredCommands([...structuredEntries, ...catalog,
     ...accountEntries(platform, slug, { switchable: otherAcademies.length > 0, createAcademy: platform === "staff" && !staffAcademies.some(a => a.role === "owner") })], text);
+  const recentScope = `${user?.id}:${platform}:${slug}`;
+  // With nothing typed, the commands people use most (and lately) come first.
+  const commands = text ? matched : byUsage(matched, open ? readUsage(recentScope) : {});
   const current = query.slice(0, 100) === debounced;
   const remoteReady = current && text.length >= 2 && records.isSuccess && !records.isFetching && !records.isPlaceholderData;
   // Earlier results stay listed while the next query loads, so the list does not flicker.
@@ -112,7 +115,6 @@ function Menu({ platform, academies = [], slug, disabled, className }: Props & {
   const checkingPhone = !!createCommand && !!phone && !phoneTaken && !phoneFree && !records.isError && !studentsUnavailable;
   const offerName = !!createCommand && !phoneDigits(text) && !text.startsWith("/") && text.length >= 3 && !local.length && remoteReady && !remoteStudents.length;
 
-  const recentScope = `${user?.id}:${platform}:${slug}`;
   const recent = text ? [] : recentItems(recentScope);
   const slash = text.startsWith("/") ? matchCommand(text, structured) : null;
   const slashCommands = text.startsWith("/") && !slash ? rankChoices(structured.map(item => ({ value: item.id, label: item.name, detail: item.title, keywords: item.keywords })), text.slice(1)) : [];
@@ -124,6 +126,7 @@ function Menu({ platform, academies = [], slug, disabled, className }: Props & {
   }
   function compose(command: StructuredCommand, initial: ArgValues = {}, errors?: Record<string, string>) { setMode({ kind: "compose", id: command.id, initial, errors }); }
   function chooseCommand(item: CommandEntry) {
+    if (item.command !== "sign-out") rememberUse(recentScope, item.href);
     if (item.command === "start-session" && platform === "staff" && activeAcademy) setMode({ kind: "start-session" });
     else if (item.command === "switch-academy") setMode({ kind: "switch-academy" });
     else if (item.command === "sign-out") signOutForm.current?.requestSubmit();
@@ -209,9 +212,10 @@ function Menu({ platform, academies = [], slug, disabled, className }: Props & {
             <span dir="auto" className="min-w-0 flex-1 truncate">{item.title}</span>{item.detail && <span dir="auto" className="max-w-[45%] shrink-0 truncate text-xs text-muted-foreground">{item.detail}</span>}
           </CommandItem>)}</CommandGroup>}
           {studentsFirst && studentRows}
-          {[...new Set(groupOrder)].map(label => {
-            const entries = commands.filter(item => item.group === label).slice(0, text ? 8 : 6);
-            if (label === "Account" && !text) return null;
+          {(text ? [...new Set(groupOrder)] : ["Suggested"]).map(label => {
+            // Nothing typed: one list of the most used actions and pages, without what Recent already shows.
+            const entries = text ? commands.filter(item => item.group === label).slice(0, 8)
+              : commands.filter(item => item.group !== "Account" && !recent.some(entry => entry.href === item.href)).slice(0, 8);
             return entries.length ? <CommandGroup key={label} heading={label}>{entries.map(item => <CommandItem key={item.href} value={item.href} onSelect={() => chooseCommand(item)} className="min-h-10 cursor-pointer gap-3 px-3">
               {/* Page icons mirror the sidebar; other rows read better without one. */}
               {item.group === "Pages" && <HugeiconsIcon icon={commandIcon(item.icon)} strokeWidth={1.5} className="size-4 text-muted-foreground" />}
