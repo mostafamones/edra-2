@@ -139,13 +139,13 @@ export function useContentMenuCommands(academy: AcademyEntry | null, userId: str
             }
             if (!batches.hasMore) break;
           }
-          throw new Error(`No unused ${type.name} coupons. Generate some with /coupons generate.`);
+          throw new Error(`No unused ${type.name} coupons. Generate some with /generate coupons.`);
         })();
         try { await copyText(code, clipboardHost()); return { ok: true, message: `Copied ${await code}.` }; }
         catch (error) { return { ok: false, message: error instanceof Error ? error.message : "Could not copy a coupon." }; }
       },
     }, {
-      id: "coupon-generate", name: "coupons generate", title: "Generate coupons", keywords: "coupons generate create batch codes", submitLabel: "Generate and copy", instant: true,
+      id: "coupon-generate", name: "generate coupons", title: "Generate coupons", keywords: "coupons generate create batch codes", submitLabel: "Generate and copy", instant: true,
       args: [typeArg, { name: "count", label: "Count", kind: "text",
         parse: raw => { const count = Number(raw.trim()); return Number.isInteger(count) && count >= 1 && count <= 1000 ? { value: String(count) } : { error: "Enter 1 to 1,000." }; } }],
       run: async values => {

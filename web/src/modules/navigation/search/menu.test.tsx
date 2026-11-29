@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useImperativeHandle, type Ref } from "react";
-const mocks = vi.hoisted(() => ({ search: vi.fn(), push: vi.fn(), closeMobile: vi.fn(), auth: vi.fn(), index: vi.fn(), create: vi.fn(), move: vi.fn(), toast: vi.fn(), live: vi.fn(), team: vi.fn(), startConcern: vi.fn(), schedule: vi.fn(), role: vi.fn() }));
+const mocks = vi.hoisted(() => ({ search: vi.fn(), push: vi.fn(), closeMobile: vi.fn(), auth: vi.fn(), index: vi.fn(), create: vi.fn(), move: vi.fn(), toast: vi.fn(), live: vi.fn(), team: vi.fn(), startConcern: vi.fn(), schedule: vi.fn(), role: vi.fn(), codeSettings: vi.fn(), codePreview: vi.fn(), codeGenerate: vi.fn() }));
 vi.mock("@/lib/navigation", () => ({ usePathname: () => "/academy", useRouter: () => ({ push: mocks.push }) }));
 vi.mock("./actions", () => ({ searchAcademy: mocks.search }));
 vi.mock("@/modules/auth", () => ({ useAuth: mocks.auth, useAcademyScope: () => () => true }));
@@ -18,6 +18,8 @@ vi.mock("@/modules/groups", async (original) => ({
   loadGroups: async () => ({ year: { id: "year" }, groups: [{ id: "00000000-0000-4000-8000-000000000001", level_id: "sec-1", track_id: null, name: "Saturday A", archived_at: null }] }),
 }));
 vi.mock("@/modules/content", () => ({ useContentMenuCommands: () => [] }));
+vi.mock("@/modules/students/codes/queries", async (original) => ({ ...(await original<typeof import("@/modules/students/codes/queries")>()), fetchStudentCodeSettings: mocks.codeSettings }));
+vi.mock("@/modules/students/codes/actions", () => ({ previewStudentCodeGeneration: mocks.codePreview, generateStudentCodes: mocks.codeGenerate }));
 vi.mock("@/modules/staff/actions", async (original) => ({ ...(await original<typeof import("@/modules/staff/actions")>()), changeStaffMemberRole: mocks.role }));
 vi.mock("@/modules/schedules/actions", () => ({ createSchedule: mocks.schedule }));
 vi.mock("@/components/ui/sidebar", () => ({ useSidebar: () => ({ setOpenMobile: mocks.closeMobile }) }));
@@ -36,6 +38,7 @@ beforeEach(() => {
   mocks.auth.mockReturnValue({ user: { id: "user" }, loading: false, activeAcademy: { id: "academy-id", name: "Academy", slug: "academy", role: "admin" } });
   mocks.index.mockResolvedValue({ ok: true, data: { academicYearId: "year", total: 1, nextPage: null, rows: [nour] } });
   mocks.live.mockResolvedValue({ sessions: [], nextCursor: null });
+  mocks.codeSettings.mockResolvedValue({ enabled: false, defaultPattern: null, version: 1, levels: [] });
   mocks.team.mockResolvedValue([
     { user_id: "amal", role: "instructor", created_at: "", suspended_at: null, profiles: { full_name: "Amal Hany", display_name: null, phone: null, avatar_path: null } },
     { user_id: "badr", role: "instructor", created_at: "", suspended_at: null, profiles: { full_name: "Badr Adel", display_name: null, phone: null, avatar_path: null } },
@@ -375,6 +378,20 @@ it("/academy switches by number, typed or pressed", async () => {
   fireEvent.keyDown(screen.getByRole("combobox", { name: "Search Edra" }), { key: "Enter" });
   fireEvent.keyDown(await screen.findByLabelText("Find academy"), { key: "1" });
   expect(setActiveAcademy).toHaveBeenCalledWith(other);
+});
+it("/generate student codes reviews the summary, then generates with its token", async () => {
+  const options = { start: null, step: 1, parity: "any" };
+  mocks.codeSettings.mockResolvedValue({ enabled: true, defaultPattern: "S####", version: 4, levels: [] });
+  mocks.codePreview.mockResolvedValue({ ok: true, data: { settingsVersion: 4, options, token: "t".repeat(32), targets: 12, coded: 2, missing: 10, patterns: [{ pattern: "S####", levelIds: ["sec-1"], missing: 10, available: 9000, examples: ["S0003"] }], missingFormat: [] } });
+  mocks.codeGenerate.mockResolvedValue({ ok: true, data: { targets: 12, assigned: 10, skipped: 2, mode: "all", ids: [], settingsVersion: 4, options, order: "name" } });
+  await openAndType("/generate");
+  fireEvent.keyDown(screen.getByRole("combobox", { name: "Search Edra" }), { key: "Enter" });
+  fireEvent.click(await screen.findByRole("option", { name: /student codes/ }));
+  fireEvent.click(await screen.findByRole("option", { name: /All students/ }));
+  expect(await screen.findByText("10 of 12 students need a code")).toBeTruthy();
+  fireEvent.click(screen.getByRole("option", { name: /^Generate codes/ }));
+  await waitFor(() => expect(mocks.codeGenerate).toHaveBeenCalledWith(expect.objectContaining({ academyId: "academy-id", mode: "all", ids: [], expectedVersion: 4, previewToken: "t".repeat(32) })));
+  expect(mocks.toast).toHaveBeenCalledWith("Generated 10 codes for all students.", expect.anything());
 });
 it("suspends an instructor the manager may manage", async () => {
   await openAndType("/suspend instructor");
