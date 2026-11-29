@@ -26,11 +26,11 @@ function shiftDay(day: string, amount: number) {
 const dateLabel = (day: string, options: Intl.DateTimeFormatOptions) =>
   new Intl.DateTimeFormat("en-GB", { ...options, timeZone: "UTC" }).format(new Date(`${day}T12:00:00Z`));
 
-function dayName(day: string, today: string) {
+function relativeDay(day: string, today: string) {
   if (day === today) return "Today";
   if (day === shiftDay(today, 1)) return "Tomorrow";
   if (day === shiftDay(today, -1)) return "Yesterday";
-  return dateLabel(day, { weekday: "long" });
+  return undefined;
 }
 
 type Props = { schedules: Schedule[]; slots: ScheduleSlot[]; dates: ScheduleSession[]; lookup: AudienceLookup; now: Date };
@@ -60,7 +60,7 @@ export function DayRows({ schedules, slots, dates, lookup, now }: Props) {
   const lanes = Math.max(1, ...[...around, ...rest].map((day) => laneLayout(byDay.get(day)!).lanes));
 
   const row = (day: string) => (
-    <DayRow key={day} day={day} label={dayName(day, today)} items={byDay.get(day)!} featured={day === featured}
+    <DayRow key={day} day={day} label={dateLabel(day, { weekday: "long" })} items={byDay.get(day)!} featured={day === featured}
       lanes={lanes} hours={hours} left={left} today={today} lookup={lookup} />
   );
 
@@ -109,7 +109,9 @@ function DayRow({ day, label, items, featured, lanes, hours, left, today, lookup
       className={`grid grid-cols-[7.5rem_minmax(0,1fr)] border-b border-border/40 last:border-b-0 ${featured ? "bg-primary/[0.03]" : ""}`}>
       <div className={`flex flex-col justify-center px-3 py-2 ${day === today ? "text-primary" : ""}`}>
         <span className="text-sm font-semibold">{label}</span>
-        <span className="text-xs text-muted-foreground">{dateLabel(day, { day: "numeric", month: "short" })}</span>
+        <span className="text-xs text-muted-foreground">
+          {[relativeDay(day, today), dateLabel(day, { day: "numeric", month: "short" })].filter(Boolean).join(" · ")}
+        </span>
       </div>
       <div className={`relative ${GLIDE}`} style={{ height: lanes * LANE + GAP }}>
         {hours.map((hour) => <div key={hour} aria-hidden="true" className={`absolute inset-y-0 border-l border-border/30 ${GLIDE}`} style={{ left: left(hour * 60) }} />)}

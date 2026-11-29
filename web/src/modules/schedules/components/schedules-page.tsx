@@ -104,6 +104,14 @@ function SchedulesContent({ academy, bottom }: { academy: AcademyEntry } & Slots
   return (
     <main className="page-shell">
       <h1 className="sr-only">Schedules</h1>
+      <SchedulesToolbar
+        filters={filters}
+        onFiltersChange={setFilters}
+        archived={archived}
+        onArchivedChange={setArchived}
+        levels={structureQuery.data?.levels ?? []}
+        levelNames={structureQuery.data?.levelNames ?? {}}
+      />
       {data?.year && activeQuery.data && (
         <DayRows
           schedules={activeQuery.data.schedules.filter((schedule) => matchesFilters(schedule, data.lookup, filters))}
@@ -113,14 +121,6 @@ function SchedulesContent({ academy, bottom }: { academy: AcademyEntry } & Slots
           now={now}
         />
       )}
-      <SchedulesToolbar
-        filters={filters}
-        onFiltersChange={setFilters}
-        archived={archived}
-        onArchivedChange={setArchived}
-        levels={structureQuery.data?.levels ?? []}
-        levelNames={structureQuery.data?.levelNames ?? {}}
-      />
 
       {failed && (
         <Alert variant="destructive">
