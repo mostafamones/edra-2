@@ -186,9 +186,9 @@ function ScheduleBlock({ item, day, lookup, actions, style }: BlockProps) {
           )}
         </ul>
         {(actions.onEdit || actions.onArchive) && (
-          <div className="flex gap-2 border-t border-border/60 bg-muted/30 px-4 py-3">
-            {actions.onEdit && <Button size="sm" variant="secondary" className="flex-1" onClick={run(actions.onEdit)}><IconEdit />Edit</Button>}
-            {actions.onArchive && <Button size="sm" variant="destructive" className="flex-1" onClick={run(actions.onArchive)}><IconArchive />Archive</Button>}
+          <div className="flex gap-2 px-4 pb-4">
+            {actions.onEdit && <Button size="sm" variant="outline" className="flex-1" onClick={run(actions.onEdit)}><IconEdit />Edit</Button>}
+            {actions.onArchive && <Button size="sm" variant="outline" className="flex-1" onClick={run(actions.onArchive)}><IconArchive />Archive</Button>}
           </div>
         )}
       </PopoverContent>
