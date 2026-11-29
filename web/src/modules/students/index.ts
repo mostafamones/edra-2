@@ -49,3 +49,7 @@ export type { BookingForm, BookingOutcome, BookingRegistrations, BookingSettings
 export { StudentBookingForm } from "./booking/components/form";
 export { StudentBookingSettings, StudentRegistrations } from "./booking/components/page";
 export { useBookingRegistrationStatus } from "./booking/status";
+export { useStudentSearchIndex } from "./records/search-index";
+export type { StudentIndex, StudentIndexRow } from "./records/search-index";
+export { useStudentCommands } from "./records/commands";
+export { toDomesticPhone } from "./records/validation";
