@@ -190,6 +190,13 @@ it("does not claim a phone is free when the student search fails", async () => {
   expect(await screen.findByText(/Students unavailable/)).toBeTruthy();
   expect(screen.queryByRole("option", { name: /Create student/ })).toBeNull();
 });
+it("offers no creation for typed text that is not a phone", async () => {
+  mocks.search.mockResolvedValue({ ok: true, value: { userId: "user", academyId: "academy-id", groups: [], unavailable: [] } });
+  await openAndType("delet");
+  await waitFor(() => expect(mocks.search).toHaveBeenCalled());
+  expect(screen.queryByRole("group", { name: "Create" })).toBeNull();
+  expect(screen.queryByRole("option", { name: /Create student/ })).toBeNull();
+});
 it("never offers creation for a phone a student already has", async () => {
   mocks.search.mockResolvedValue({ ok: true, value: { userId: "user", academyId: "academy-id", unavailable: [], groups: [{ label: "Students", records: [] }] } });
   open(); await waitFor(() => expect(mocks.index).toHaveBeenCalled());
