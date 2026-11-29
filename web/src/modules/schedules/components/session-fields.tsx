@@ -1,6 +1,9 @@
 import { Controller, useFieldArray, useFormContext } from "react-hook-form";
 
 import { IconPlus, IconTrash } from "@/components/shared/icons";
+import type { ReactNode } from "react";
+
+import { SectionHeader } from "@/components/shared/section-header";
 import { Button } from "@/components/ui/button";
 import { FieldError, FieldLabel } from "@/components/ui/field";
 import { MAX_SESSIONS, type ScheduleFormValues } from "../validation";
@@ -10,23 +13,25 @@ import { TimeSelect } from "./time-select";
 const NEW_SESSION = { date: "", startsAt: "", endsAt: "" };
 const ROW = "grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)_2.25rem] items-start gap-2";
 
-type Props = { minDate: string; maxDate: string; disabled?: boolean };
+type Props = { minDate: string; maxDate: string; disabled?: boolean; badge?: ReactNode };
 
 /** Dated sessions for a one-off schedule: 1–50 rows in one card, each a date with start and end times. */
-export function SessionFields({ minDate, maxDate, disabled }: Props) {
+export function SessionFields({ minDate, maxDate, disabled, badge }: Props) {
   const { control, formState: { errors } } = useFormContext<ScheduleFormValues>();
   const { fields, append, remove } = useFieldArray({ control, name: "sessions" });
   const listError = errors.sessions?.root?.message ?? errors.sessions?.message;
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex items-center justify-between gap-3">
-        <h4 className="text-base font-medium">Sessions</h4>
-        <Button type="button" variant="outline" size="sm" onClick={() => append({ ...NEW_SESSION })}
-          disabled={disabled || fields.length >= MAX_SESSIONS}>
-          <IconPlus />Add session
-        </Button>
-      </div>
+      <SectionHeader unpadded size="base" title="Timing" action={
+        <div className="flex items-center gap-2">
+          {badge}
+          <Button type="button" variant="outline" size="sm" onClick={() => append({ ...NEW_SESSION })}
+            disabled={disabled || fields.length >= MAX_SESSIONS}>
+            <IconPlus />Add session
+          </Button>
+        </div>
+      } />
       <div className="flex flex-col gap-3 rounded-md border bg-card p-3">
         <div className={ROW} aria-hidden="true">
           <FieldLabel>Date</FieldLabel>

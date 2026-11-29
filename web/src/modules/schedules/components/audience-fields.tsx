@@ -80,7 +80,7 @@ export function AudienceFields({ groups, levels, tracks, levelNames, disabled }:
           name="levelId"
           render={({ field }) => (
             <LevelTrackSelect
-              id="schedule" levels={levels} tracks={tracks} levelNames={levelNames} disabled={disabled}
+              id="schedule" className="sm:gap-x-2" levels={levels} tracks={tracks} levelNames={levelNames} disabled={disabled}
               levelId={field.value} trackId={trackId}
               levelError={errors.levelId?.message} trackError={errors.trackId?.message}
               onChange={(next) => {

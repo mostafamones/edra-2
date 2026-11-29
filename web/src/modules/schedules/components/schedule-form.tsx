@@ -159,6 +159,17 @@ function ScheduleFields({
     }
   }
 
+  const typeLabel = kind === "recurring" ? "Recurring" : "One-off";
+  // Shown only when the type is fixed; while choice cards are on screen they already show it.
+  const typeBadge = (schedule || kinds.length === 1) && (schedule ? (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Badge variant="secondary" tabIndex={0} className="h-7 rounded-md px-3 text-sm">{typeLabel}</Badge>
+      </TooltipTrigger>
+      <TooltipContent>The type can’t change after creation.</TooltipContent>
+    </Tooltip>
+  ) : <Badge variant="secondary" className="h-7 rounded-md px-3 text-sm">{typeLabel}</Badge>);
+
   const titleError = errors.title?.message;
   const locationError = errors.location?.message;
   const errorProps = (message: string | undefined, id: string) =>
@@ -195,18 +206,12 @@ function ScheduleFields({
                       onChange={(value) => { form.setValue("kind", value, { shouldDirty: true }); form.clearErrors(); }}
                     />
                   </>
-                ) : (
-                  <div className="flex items-center justify-between gap-3">
-                    <FieldLegend className="mb-0">Schedule type</FieldLegend>
-                    <Badge variant="secondary" className="h-7 rounded-md px-3 text-sm">{kind === "recurring" ? "Recurring" : "One-off"}</Badge>
-                  </div>
-                )}
-                {!schedule && kinds.length === 1 && <FieldDescription>Instructors can create one-off schedules.</FieldDescription>}
+                ) : !schedule && <FieldDescription>Instructors can create one-off schedules.</FieldDescription>}
 
                 {kind === "recurring" ? (
-                  <SlotFields />
+                  <SlotFields badge={typeBadge} />
                 ) : (
-                  <SessionFields minDate={year.starts_on} maxDate={year.ends_on} />
+                  <SessionFields minDate={year.starts_on} maxDate={year.ends_on} badge={typeBadge} />
                 )}
               </FieldGroup>
             </FieldSet>
