@@ -2,7 +2,7 @@ import { build } from 'esbuild';
 import sharp from 'sharp';
 import { mkdtemp, mkdir, writeFile, readFile, copyFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { manyScanCmyk } from './image-scans.mjs';
 
@@ -124,7 +124,7 @@ try {
      b.onResolve({filter:/@tanstack\/react-start\/server-only/},()=>({path:'marker',namespace:'marker'})); b.onLoad({filter:/.*/,namespace:'marker'},()=>({contents:''}));
      b.onResolve({filter:/\.wasm\?module$/},args=>{const full=resolve(args.path.startsWith('.') ? args.resolveDir : 'node_modules',args.path.replace(/\?module$/, ''));const name=`wasm${modules.length}.wasm`;modules.push({name,full});return {path:`./${name}`,external:true};});
     }}]});
-    const out = outfile.slice(0, outfile.lastIndexOf('/'));
+    const out = dirname(outfile);
     for (const m of modules) await copyFile(m.full, join(out, m.name));
     const wasm=modules.map(m=>`(name = ${JSON.stringify(m.name)}, wasm = embed ${JSON.stringify(m.name)})`).join(',');
     await writeFile(join(out, 'config.capnp'), `using Workerd = import "/workerd/workerd.capnp";\nconst config :Workerd.Config = (services = [(name = "test", worker = (compatibilityDate = "2026-10-30", modules = [(name = "test.mjs", esModule = embed "test.mjs"),${wasm}]))]);`);
@@ -173,7 +173,10 @@ export default { async fetch(request, env) {
   console.log(`bundle scan: no sharp input or specifier; ${compileSites.length} bytes/streaming compile fallback sites and ${bytesInstantiate} instantiate-from-bytes sites exist as library fallbacks; the workerd run below fails on any that executes`);
   console.log(`bundle packages: ${[...new Set(Object.keys(main.metafile.inputs).map(path => path.match(/node_modules\/((?:@[^/]+\/)?[^/]+)/)?.[1]).filter(Boolean))].join(', ')}`);
 
-  const run = (config, command = ['node_modules/.bin/workerd', 'test', config]) => {
+  const workerd = process.platform === 'win32'
+    ? [process.execPath, resolve('node_modules/workerd/bin/workerd')]
+    : [resolve('node_modules/.bin/workerd')];
+  const run = (config, command = [...workerd, 'test', config]) => {
     const start = Date.now(); const result = spawnSync(command[0], command.slice(1), { stdio: command[0] === '/usr/bin/time' ? ['inherit', 'inherit', 'pipe'] : 'inherit', encoding: 'utf8' });
     return { ...result, wall: Date.now() - start };
   };

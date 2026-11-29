@@ -1,6 +1,8 @@
 import defaultEntry, { createServerEntry } from '@tanstack/react-start/server-entry'
 import { gateway } from './lib/server/gateway'
 
+export { McpGrantStore } from './lib/mcp/grants'
+
 type ScheduledContext = { waitUntil(promise: Promise<unknown>): void }
 const MEDIA_CRON = '*/15 * * * *'
 
