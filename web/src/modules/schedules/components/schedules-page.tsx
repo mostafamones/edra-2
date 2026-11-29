@@ -1,6 +1,6 @@
 import { useCanonicalHref } from "@/modules/navigation";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import Link from "@/components/shared/link";
 import { useQuery } from "@tanstack/react-query";
 import { IconAlertCircle as AlertCircle, IconCalendarClock as CalendarClock, IconChevronDown as ChevronDown, IconPlus as Plus, IconSearchOff as SearchX } from "@/components/shared/icons";
@@ -8,7 +8,6 @@ import { IconAlertCircle as AlertCircle, IconCalendarClock as CalendarClock, Ico
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { Segmented } from "@/components/shared/segmented";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AcademyGate, useAuth } from "@/modules/auth";
@@ -25,11 +24,17 @@ import { OneOffTable } from "./one-off-table";
 import { SchedulesToolbar } from "./toolbar";
 import { Timetable } from "./timetable";
 
-type View = "weekly" | "one_off";
+type Slots = {
+  /** Shown above the schedule lists, such as the coming classes. */
+  top?: (academy: AcademyEntry) => ReactNode;
+  /** Shown below them, such as session history. */
+  bottom?: (academy: AcademyEntry) => ReactNode;
+};
 
-export function SchedulesPage() {
+/** The route composes other modules' sections into the slots, so this module does not import them. */
+export function SchedulesPage(slots: Slots) {
   // The gate re-mounts the content per academy, which resets filters, the sheet, and dialogs.
-  return <AcademyGate>{(academy) => <SchedulesContent academy={academy} />}</AcademyGate>;
+  return <AcademyGate>{(academy) => <SchedulesContent academy={academy} {...slots} />}</AcademyGate>;
 }
 
 /** Re-renders every minute so one-offs move to Past once they end. */
@@ -42,13 +47,12 @@ function useMinuteClock() {
   return now;
 }
 
-function SchedulesContent({ academy }: { academy: AcademyEntry }) {
+function SchedulesContent({ academy, top, bottom }: { academy: AcademyEntry } & Slots) {
   const href = useCanonicalHref();
   const academyId = academy.id;
   const { user } = useAuth();
   const now = useMinuteClock();
   const [archived, setArchived] = useState(false);
-  const [view, setView] = useState<View>("weekly");
   const [filters, setFilters] = useState<ScheduleFilters>(DEFAULT_FILTERS);
   const [editing, setEditing] = useState<{ schedule: Schedule; slots: ScheduleSlot[]; sessions: ScheduleSession[] } | null>(null);
   const [archiving, setArchiving] = useState<Schedule | null>(null);
@@ -100,6 +104,7 @@ function SchedulesContent({ academy }: { academy: AcademyEntry }) {
   return (
     <main className="page-shell">
       <h1 className="sr-only">Schedules</h1>
+      {top?.(academy)}
       <SchedulesToolbar
         filters={filters}
         onFiltersChange={setFilters}
@@ -168,26 +173,18 @@ function SchedulesContent({ academy }: { academy: AcademyEntry }) {
           )}
         </Empty>
       ) : (
-        <div className="flex flex-col gap-3">
-          <Segmented<View>
-            label="Schedule kind"
-            value={view}
-            onChange={setView}
-            options={[
-              { value: "weekly", label: <>Weekly<span className="ml-1.5 text-muted-foreground tabular-nums">{list.weekly.length}</span></> },
-              { value: "one_off", label: <>One-off<span className="ml-1.5 text-muted-foreground tabular-nums">{list.upcoming.length}</span></> },
-            ]}
-          />
+        <div className="flex flex-col gap-8">
+          {list.weekly.length > 0 && (
+            <section aria-labelledby="weekly-heading" className="flex flex-col gap-2">
+              <SectionHeading id="weekly-heading" count={list.weekly.length}>Weekly</SectionHeading>
+              <Timetable sections={sectioned(list.weekly)} actionsFor={actionsFor} />
+            </section>
+          )}
 
-          {view === "weekly" ? (
-            list.weekly.length > 0
-              ? <Timetable sections={sectioned(list.weekly)} actionsFor={actionsFor} />
-              : <KindEmpty title={archived ? "No archived weekly schedules" : "No weekly schedules"} />
-          ) : (
-            <>
-              {list.upcoming.length > 0
-                ? <OneOffTable label="Upcoming one-offs" sections={sectioned(list.upcoming)} actionsFor={actionsFor} />
-                : <KindEmpty title={archived ? "No archived upcoming one-offs" : "No upcoming one-offs"} />}
+          {(list.upcoming.length > 0 || list.past.length > 0) && (
+            <section aria-labelledby="one-off-heading" className="flex flex-col gap-2">
+              <SectionHeading id="one-off-heading" count={list.upcoming.length}>One-off</SectionHeading>
+              {list.upcoming.length > 0 && <OneOffTable label="Upcoming one-offs" sections={sectioned(list.upcoming)} actionsFor={actionsFor} />}
               {list.past.length > 0 && (
                 <Collapsible defaultOpen={false} className="group/past">
                   <CollapsibleTrigger asChild>
@@ -201,10 +198,12 @@ function SchedulesContent({ academy }: { academy: AcademyEntry }) {
                   </CollapsibleContent>
                 </Collapsible>
               )}
-            </>
+            </section>
           )}
         </div>
       ))}
+
+      {bottom?.(academy)}
 
       <ScheduleEditSheet academy={academy} editing={editing} onClose={() => setEditing(null)} />
       <ArchiveDialog academyId={academyId} schedule={archiving} onClose={() => setArchiving(null)} />
@@ -212,13 +211,10 @@ function SchedulesContent({ academy }: { academy: AcademyEntry }) {
   );
 }
 
-function KindEmpty({ title }: { title: string }) {
+function SectionHeading({ id, count, children }: { id: string; count: number; children: ReactNode }) {
   return (
-    <Empty className="min-h-40 rounded-xl border border-dashed border-border py-10">
-      <EmptyHeader className="gap-1">
-        <EmptyMedia variant="icon"><CalendarClock aria-hidden="true" /></EmptyMedia>
-        <EmptyTitle>{title}</EmptyTitle>
-      </EmptyHeader>
-    </Empty>
+    <h2 id={id} className="flex items-baseline gap-2 text-base font-semibold">
+      {children}<span className="text-sm font-normal text-muted-foreground tabular-nums">{count}</span>
+    </h2>
   );
 }
