@@ -13,7 +13,15 @@ Every slash command in the search menu and how it behaves today. To request a ch
 - **Running:** commands that change data (create, move, suspend) wait for Enter or Run once every argument is filled. Commands that only open something (/concern, /mark, /attendance) run as soon as the last argument is filled. Errors appear under the input, and the argument they belong to reopens.
 - **Footer:** every key hint is also a button that does the same thing.
 
-## /create student
+## /create
+
+- **Who:** anyone who can create at least one of the types below.
+- **Arguments:** type (student, group or schedule, as allowed for your role). Typing it straight away works too: `/create group`, `/create sched`.
+- **Behaviour:** picking the type continues as that type's command below. Backspace on its first argument returns to the type.
+- **Needs update:** [ ]
+- **Change:**
+
+### /create student
 
 - **Who:** roles that can add students.
 - **Arguments:** name, student phone, parent phone, level, track (only when the level has tracks), group (optional, filtered to the level), type.
@@ -21,7 +29,7 @@ Every slash command in the search menu and how it behaves today. To request a ch
 - **Needs update:** [ ]
 - **Change:**
 
-## /create group
+### /create group
 
 - **Who:** academy managers.
 - **Arguments:** name (at least 2 characters), level, track (optional, only when the level has tracks; includes "All tracks").
@@ -29,19 +37,11 @@ Every slash command in the search menu and how it behaves today. To request a ch
 - **Needs update:** [ ]
 - **Change:**
 
-## /create schedule
+### /create schedule
 
-- **Who:** anyone who can see the new-schedule page.
-- **Arguments:** none.
-- **Behaviour:** opens the existing new-schedule page.
-- **Needs update:** [ ]
-- **Change:**
-
-## /create assignment, /create quiz, /create exam
-
-- **Who:** anyone who can see the matching new page.
-- **Arguments:** none.
-- **Behaviour:** opens the existing creation page for that assessment type.
+- **Who:** managers create weekly or one-off schedules; instructors create one-offs only.
+- **Arguments:** name, kind (Weekly or One-off; skipped when only one is allowed), for (a group, a level, or a level's track), days (weekly; several), date (one-off; `5/12`, `2026-12-05`, `today`, `tomorrow`), start time, end time (`4`, `4:30`, `16:30`; 1–6 without am/pm read as afternoon), location (optional).
+- **Behaviour:** creates the schedule with attendance marked mandatory, every chosen day at the same time (one-off: one session), then shows a toast that opens Schedules. Different times per day, several one-off dates, or optional attendance still need the schedule page.
 - **Needs update:** [ ]
 - **Change:**
 

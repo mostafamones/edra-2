@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useImperativeHandle, type Ref } from "react";
-const mocks = vi.hoisted(() => ({ search: vi.fn(), push: vi.fn(), closeMobile: vi.fn(), auth: vi.fn(), index: vi.fn(), create: vi.fn(), move: vi.fn(), toast: vi.fn(), live: vi.fn(), team: vi.fn(), startConcern: vi.fn() }));
+const mocks = vi.hoisted(() => ({ search: vi.fn(), push: vi.fn(), closeMobile: vi.fn(), auth: vi.fn(), index: vi.fn(), create: vi.fn(), move: vi.fn(), toast: vi.fn(), live: vi.fn(), team: vi.fn(), startConcern: vi.fn(), schedule: vi.fn() }));
 vi.mock("@/lib/navigation", () => ({ usePathname: () => "/academy", useRouter: () => ({ push: mocks.push }) }));
 vi.mock("./actions", () => ({ searchAcademy: mocks.search }));
 vi.mock("@/modules/auth", () => ({ useAuth: mocks.auth, useAcademyScope: () => () => true }));
@@ -17,6 +17,7 @@ vi.mock("@/modules/groups", async (original) => ({
   loadStructure: async () => ({ levels: [{ level_id: "sec-1", sort_order: 1 }], tracks: [], levelNames: { "sec-1": "Secondary 1" } }),
   loadGroups: async () => ({ year: { id: "year" }, groups: [{ id: "00000000-0000-4000-8000-000000000001", level_id: "sec-1", track_id: null, name: "Saturday A", archived_at: null }] }),
 }));
+vi.mock("@/modules/schedules/actions", () => ({ createSchedule: mocks.schedule }));
 vi.mock("@/components/ui/sidebar", () => ({ useSidebar: () => ({ setOpenMobile: mocks.closeMobile }) }));
 vi.mock("@/modules/sessions/queries", async (original) => ({ ...(await original<typeof import("@/modules/sessions/queries")>()), fetchLiveSessions: mocks.live }));
 vi.mock("@/modules/staff/queries", async (original) => ({ ...(await original<typeof import("@/modules/staff/queries")>()), fetchTeamMembers: mocks.team }));
@@ -224,7 +225,7 @@ it("limits group changes to managers and runs them with the indexed version", as
   const view = render(<QueryClientProvider client={new QueryClient()}><SearchMenu platform="staff" /></QueryClientProvider>);
   fireEvent.click(screen.getByRole("button", { name: "Search and commands" }));
   fireEvent.change(await screen.findByRole("combobox", { name: "Search Edra" }), { target: { value: "/create" } });
-  expect(await screen.findByRole("option", { name: /create student/ })).toBeTruthy();
+  expect(await screen.findByRole("option", { name: /\/create/ })).toBeTruthy();
   fireEvent.change(screen.getByRole("combobox", { name: "Search Edra" }), { target: { value: "/move" } });
   await waitFor(() => expect(screen.queryByRole("option", { name: /move student/ })).toBeNull());
   expect(screen.queryByRole("option", { name: /suspend/ })).toBeNull();
@@ -268,6 +269,36 @@ it("uses the input alone for typed arguments, and Backspace before the first one
   fireEvent.change(await screen.findByRole("combobox", { name: "Name" }), { target: { value: "" } });
   fireEvent.keyDown(screen.getByRole("combobox", { name: "Name" }), { key: "Backspace" });
   expect(await screen.findByRole("combobox", { name: "Search Edra" })).toBeTruthy();
+});
+it("/create takes the type first, continues as that command, and Back returns to the type", async () => {
+  await openAndType("/create");
+  fireEvent.keyDown(screen.getByRole("combobox", { name: "Search Edra" }), { key: "Enter" });
+  await screen.findByRole("combobox", { name: "Type" });
+  expect(screen.getByRole("option", { name: /student/ })).toBeTruthy();
+  expect(screen.getByRole("option", { name: /schedule/ })).toBeTruthy();
+  fireEvent.click(screen.getByRole("option", { name: /group/ }));
+  const name = await screen.findByRole("combobox", { name: "Name" });
+  expect(screen.getByText("/create group")).toBeTruthy();
+  fireEvent.keyDown(name, { key: "Backspace" });
+  expect(await screen.findByRole("combobox", { name: "Type" })).toBeTruthy();
+});
+it("/create with a typed type skips straight to that command", async () => {
+  await openAndType("/create sched");
+  fireEvent.keyDown(screen.getByRole("combobox", { name: "Search Edra" }), { key: "Enter" });
+  await screen.findByRole("combobox", { name: "Name" });
+  expect(screen.getByText("/create schedule")).toBeTruthy();
+});
+it("creates a weekly schedule in the palette", async () => {
+  mocks.schedule.mockResolvedValue({ ok: true });
+  await openAndType('/create schedule name:Physics kind:Weekly for:"Saturday A" days:Saturday,Monday start:4 end:6');
+  fireEvent.keyDown(screen.getByRole("combobox", { name: "Search Edra" }), { key: "Enter" });
+  fireEvent.keyDown(await screen.findByRole("combobox", { name: "Location" }), { key: "Tab" });
+  fireEvent.click(await screen.findByRole("option", { name: /Create schedule/ }));
+  await waitFor(() => expect(mocks.schedule).toHaveBeenCalledWith({
+    academyId: "academy-id", title: "Physics", kind: "recurring", mandatory: true, location: null, audience: "group",
+    groupId: "00000000-0000-4000-8000-000000000001", levelId: null, trackId: null,
+    slots: [{ weekday: 6, startsAt: "16:00", endsAt: "18:00" }, { weekday: 1, startsAt: "16:00", endsAt: "18:00" }], sessions: [],
+  }));
 });
 it("opens with suggestions, commands and pages, and no visible Search title", async () => {
   open();

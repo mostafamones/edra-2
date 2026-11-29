@@ -16,6 +16,7 @@ import { MarkSheet, useMarkMenuCommands, type AssessmentListItem } from "@/modul
 import { useAuth } from "@/modules/auth";
 import { useConcernMenuCommands } from "@/modules/concerns";
 import { useGroupCommands } from "@/modules/groups";
+import { useScheduleCommands } from "@/modules/schedules";
 import { StartSessionCommand, useSessionMenuCommands } from "@/modules/sessions";
 import { useStaffCommands } from "@/modules/staff";
 import { toDomesticPhone, useStudentCommands, useStudentSearchIndex, type StudentIndexRow } from "@/modules/students";
@@ -42,10 +43,11 @@ export function SearchMenu(props: Props) {
 
 type Mode =
   | { kind: "search" } | { kind: "start-session" } | { kind: "switch-academy" } | { kind: "student"; row: StudentIndexRow }
-  | { kind: "compose"; id: string; initial: ArgValues; errors?: Record<string, string> };
+  | { kind: "compose"; id: string; initial: ArgValues; errors?: Record<string, string>; from?: string };
 const SEARCH: Mode = { kind: "search" };
 const REMOTE_STUDENT_LIMIT = 6;
-const LINK_NOUNS: Record<string, string> = { schedules: "schedule", assignments: "assignment", quizzes: "quiz", exams: "exam" };
+/** What /create offers as its type, in this order. */
+const CREATE_IDS = ["student-create", "group-create", "schedule-create"];
 
 function Menu({ platform, academies = [], slug, disabled, className }: Props & { slug?: string; disabled: boolean }) {
   const { user, activeAcademy, academies: staffAcademies = [], setActiveAcademy } = useAuth();
@@ -80,6 +82,7 @@ function Menu({ platform, academies = [], slug, disabled, className }: Props & {
   const structured = [
     ...useStudentCommands(staffAcademy, index, open),
     ...useGroupCommands(staffAcademy, open),
+    ...useScheduleCommands(staffAcademy, open),
     ...useStaffCommands(staffAcademy, user?.id, open),
     ...useConcernMenuCommands(staffAcademy?.id, user?.id, open),
     ...useSessionMenuCommands(staffAcademy, open, href => choose(href)),
@@ -100,13 +103,23 @@ function Menu({ platform, academies = [], slug, disabled, className }: Props & {
   const otherAcademies = platform === "staff" ? staffAcademies.filter(a => a.id !== activeAcademy?.id) : academies.filter(a => a.slug !== slug);
   const structuredEntries: CommandEntry[] = structured.map(item => ({ title: item.title, href: `#command:${item.id}`, group: "Actions", keywords: `${item.name} ${item.keywords ?? ""}`, command: "structured" }));
   const catalog = commandEntries(platform, slug, activeAcademy?.role ?? null)
-    .filter(item => !(structured.some(entry => entry.id === "student-create") && item.href.endsWith("/students/new")));
-  // Catalog actions that open a page or flow are also slash commands: /start, /create schedule, /create quiz…
-  const linkCommands: StructuredCommand[] = catalog.filter(item => item.group === "Actions").flatMap(item => {
-    const noun = item.command === "start-session" ? "start" : LINK_NOUNS[/\/([a-z]+)\/new$/.exec(item.href)?.[1] ?? ""];
-    return noun ? [{ id: `link:${item.href}`, name: noun === "start" ? "start" : `create ${noun}`, title: item.title, submitLabel: item.title, args: [], run: async () => ({ ok: true }), open: () => chooseCommand(item) }] : [];
-  });
-  const slashable = [...structured, ...linkCommands];
+    // Pages the palette now creates in place are not listed twice.
+    .filter(item => !(structured.some(entry => entry.id === "student-create") && item.href.endsWith("/students/new"))
+      && !(structured.some(entry => entry.id === "schedule-create") && item.href.endsWith("/schedules/new")));
+  // Starting a session keeps its own step flow; /start opens it.
+  const linkCommands: StructuredCommand[] = catalog.filter(item => item.command === "start-session")
+    .map(item => ({ id: `link:${item.href}`, name: "start", title: item.title, submitLabel: item.title, args: [], run: async () => ({ ok: true }), open: () => chooseCommand(item) }));
+  // /create takes the type first, then continues as that type's own command.
+  const createVariants = CREATE_IDS.flatMap(id => structured.filter(item => item.id === id));
+  const createAny: StructuredCommand[] = createVariants.length ? [{
+    id: "create", name: "create", title: "Create", keywords: "new add", submitLabel: "Continue", instant: true,
+    args: [{ name: "type", label: "Type", kind: "choice", choices: () => createVariants.map(item => ({ value: item.id, label: item.name.replace(/^create /, ""), detail: item.title })) }],
+    run: async values => { const next = createVariants.find(item => item.id === values.type); return next ? { ok: true, next } : { ok: false, message: "Choose what to create." }; },
+  }] : [];
+  const composable = [...createAny, ...structured];
+  // Typing a full variant ("/create group …") still matches it; lists show /create alone.
+  const slashable = [...composable, ...linkCommands];
+  const listed = slashable.filter(item => !CREATE_IDS.includes(item.id));
   const matched = filteredCommands([...structuredEntries, ...catalog,
     ...accountEntries(platform, slug, { switchable: otherAcademies.length > 0, createAcademy: platform === "staff" && !staffAcademies.some(a => a.role === "owner") })], text);
   const recentScope = `${user?.id}:${platform}:${slug}`;
@@ -137,14 +150,14 @@ function Menu({ platform, academies = [], slug, disabled, className }: Props & {
 
   const recent = text ? [] : recentItems(recentScope);
   const slash = text.startsWith("/") ? matchCommand(text, slashable) : null;
-  const slashCommands = text.startsWith("/") && !slash ? rankChoices(slashable.map(item => ({ value: item.id, label: item.name, detail: item.title, keywords: item.keywords })), text.slice(1)) : [];
+  const slashCommands = text.startsWith("/") && !slash ? rankChoices(listed.map(item => ({ value: item.id, label: item.name, detail: item.title, keywords: item.keywords })), text.slice(1)) : [];
 
   function close() { setOpen(false); setSearch(""); setMode(SEARCH); setOpenMobile(false); }
   function choose(href: string, remember?: RecentItem) {
     if (remember) rememberRecent(recentScope, remember);
     chosen.current = true; close(); router.push(href);
   }
-  function compose(command: StructuredCommand, initial: ArgValues = {}, errors?: Record<string, string>) { setMode({ kind: "compose", id: command.id, initial, errors }); }
+  function compose(command: StructuredCommand, initial: ArgValues = {}, errors?: Record<string, string>, from?: string) { setMode({ kind: "compose", id: command.id, initial, errors, from }); }
   function begin(command: StructuredCommand) { if (command.open) command.open(); else compose(command); }
   function chooseCommand(item: CommandEntry) {
     if (item.command !== "sign-out") rememberUse(recentScope, item.href);
@@ -157,6 +170,8 @@ function Menu({ platform, academies = [], slug, disabled, className }: Props & {
   function composeTyped(command: StructuredCommand, rest: string) {
     if (command.open && (!rest || !command.args.length)) { command.open(); return; }
     const { values, errors } = resolveArgs(command, parseArgText(rest, command));
+    const variant = command.id === "create" && !errors.type ? createVariants.find(item => item.id === values.type) : undefined;
+    if (variant) { compose(variant, {}, undefined, "create"); return; }
     compose(command, values, Object.keys(errors).length ? errors : undefined);
   }
   function openStudent(row: { id: string; title: string; detail?: string }) {
@@ -175,7 +190,7 @@ function Menu({ platform, academies = [], slug, disabled, className }: Props & {
     if (row) { event.preventDefault(); setMode({ kind: "student", row }); }
   }
 
-  const composing = mode.kind === "compose" ? structured.find(item => item.id === mode.id) : undefined;
+  const composing = mode.kind === "compose" ? composable.find(item => item.id === mode.id) : undefined;
   const groupCommand = structured.find(item => item.id === "student-group");
   const title = mode.kind === "start-session" ? "Start session" : mode.kind === "switch-academy" ? "Switch academy" : composing ? composing.title : mode.kind === "student" ? "Student" : "Search";
   const groupOrder = [...(text && commands[0] && !studentsFirst ? [commands[0].group] : []), "Actions", "Pages", "Account"];
@@ -184,7 +199,7 @@ function Menu({ platform, academies = [], slug, disabled, className }: Props & {
     const shown = new Set(recent.map(item => item.href));
     const suggested = commands.filter(item => item.group !== "Account" && !shown.has(item.href)).slice(0, 5);
     for (const item of suggested) shown.add(item.href);
-    const slash = slashable.filter(command => !shown.has(`#command:${command.id}`) && !shown.has(command.id.replace(/^link:/, ""))).slice(0, 8);
+    const slash = listed.filter(command => !shown.has(`#command:${command.id}`) && !shown.has(command.id.replace(/^link:/, ""))).slice(0, 8);
     return { suggested, slash, pages: commands.filter(item => item.group === "Pages" && !shown.has(item.href)).slice(0, 6), account: commands.filter(item => item.group === "Account").slice(0, 4) };
   })();
   const entryGroup = (label: string, entries: CommandEntry[]) => entries.length ? <CommandGroup key={label} heading={label}>{entries.map(item => <CommandItem key={item.href} value={item.href} onSelect={() => chooseCommand(item)} className="min-h-10 cursor-pointer gap-3 px-3">
@@ -219,7 +234,7 @@ function Menu({ platform, academies = [], slug, disabled, className }: Props & {
     className={`min-w-0 flex-1 justify-start pr-1.75 text-muted-foreground ${className ?? ""}`}>
     <HugeiconsIcon icon={Search01Icon} strokeWidth={1.5} className="size-4 shrink-0" /><span className="truncate font-normal">Search</span><Kbd className="ml-auto h-4 min-w-4 bg-foreground/10 text-[10px]" aria-label="Command K or Control K">⌘ K</Kbd>
   </Button><Dialog open={open} onOpenChange={value => { if (busy) return; setOpen(value); if (!value) { setSearch(""); setMode(SEARCH); } }}>
-    <DialogContent aria-describedby={undefined} showCloseButton={false} onOpenAutoFocus={event => { event.preventDefault(); inputRef.current?.focus(); }} onEscapeKeyDown={event => { if (busy || mode.kind !== "search") { event.preventDefault(); if (!busy) { if (commandRef.current) commandRef.current.back(); else setMode(SEARCH); } } }} onCloseAutoFocus={event => { if (chosen.current) { chosen.current = false; event.preventDefault(); } }} onPointerDownOutside={event => { if (busy) event.preventDefault(); }} className="top-[12%] max-h-[80dvh] translate-y-0 gap-3 overflow-hidden p-0 sm:max-w-xl [&_[data-slot=command-item]>svg:last-child]:hidden">
+    <DialogContent aria-describedby={undefined} showCloseButton={false} onOpenAutoFocus={event => { event.preventDefault(); inputRef.current?.focus(); }} onEscapeKeyDown={event => { if (busy || mode.kind !== "search") { event.preventDefault(); if (!busy) { if (commandRef.current) commandRef.current.back(); else setMode(SEARCH); } } }} onCloseAutoFocus={event => { if (chosen.current) { chosen.current = false; event.preventDefault(); } }} onPointerDownOutside={event => { if (busy) event.preventDefault(); }} className="top-[12%] max-h-[80dvh] rounded-[calc(var(--radius)+0.5rem)] translate-y-0 gap-3 overflow-hidden p-0 sm:max-w-xl [&_[data-slot=command-item]>svg:last-child]:hidden">
       {mode.kind !== "search" && !busy && closeButton("absolute top-3 right-3")}
       {/* Search needs no visible title: the input says what it is, and the close button sits beside it. */}
       <DialogHeader className={mode.kind === "search" ? "sr-only" : "px-4 pt-4"}><DialogTitle>{title}</DialogTitle></DialogHeader>
@@ -227,8 +242,9 @@ function Menu({ platform, academies = [], slug, disabled, className }: Props & {
       : mode.kind === "student" ? <StudentActions student={mode.row} onBack={() => setMode(SEARCH)} onOpen={() => openStudent({ id: mode.row.id, title: mode.row.name, detail: mode.row.placement })}
           onChangeGroup={groupCommand ? () => compose(groupCommand, { student: mode.row.id }) : undefined} />
       : composing ? <CommandComposer key={mode.kind === "compose" ? `${mode.id}:${JSON.stringify(mode.initial)}` : ""} ref={commandRef} command={composing} initial={mode.kind === "compose" ? mode.initial : {}} initialErrors={mode.kind === "compose" ? mode.errors : undefined}
-          onBack={() => setMode(SEARCH)} onBusyChange={setBusy}
+          onBack={() => { const from = mode.kind === "compose" ? composable.find(item => item.id === mode.from) : undefined; if (from) compose(from); else setMode(SEARCH); }} onBusyChange={setBusy}
           onDone={outcome => {
+            if (outcome.next) { compose(outcome.next, {}, undefined, composing.id); return; }
             const href = outcome.href;
             chosen.current = true; close();
             if (outcome.go && href) router.push(href);
@@ -237,17 +253,14 @@ function Menu({ platform, academies = [], slug, disabled, className }: Props & {
           }} />
       : mode.kind === "start-session" && activeAcademy ? <StartSessionCommand ref={commandRef} academyId={activeAcademy.id} onBack={() => setMode(SEARCH)} onBusyChange={setBusy} onComplete={close} />
       : <Command shouldFilter={false} label="Search Edra" value={highlight} onValueChange={setHighlight} onKeyDown={rootKeys} className="rounded-t-none!">
-        <div className="flex items-center gap-1 pe-2 pt-2">
-          <div className="min-w-0 flex-1"><CommandInput ref={inputRef} autoFocus aria-label="Search Edra" placeholder="Search or type /" value={search} maxLength={200} onValueChange={setSearch}
-            onKeyDown={event => { if (event.key === "Enter" && slash) { event.preventDefault(); composeTyped(slash.command, slash.rest); } }} /></div>
-          {((searching && (groups.length > 0 || local.length > 0)) || (text.length >= 2 && index.loading && !index.complete)) && <HugeiconsIcon icon={Loading03Icon} strokeWidth={1.5} role="status" aria-label="Searching" className="size-3.5 shrink-0 animate-spin text-muted-foreground" />}
-          {closeButton("")}
-        </div>
+        <CommandInput ref={inputRef} autoFocus aria-label="Search Edra" placeholder="Search or type /" value={search} maxLength={200} onValueChange={setSearch}
+          onKeyDown={event => { if (event.key === "Enter" && slash) { event.preventDefault(); composeTyped(slash.command, slash.rest); } }}
+          end={<>{((searching && (groups.length > 0 || local.length > 0)) || (text.length >= 2 && index.loading && !index.complete)) && <HugeiconsIcon icon={Loading03Icon} strokeWidth={1.5} role="status" aria-label="Searching" className="size-3.5 shrink-0 animate-spin text-muted-foreground" />}{closeButton("rounded-md")}</>} />
         <CommandList className="max-h-[55dvh]">
           {text.startsWith("/") ? <CommandGroup heading="Commands">
             {slash ? <CommandItem value={`slash:${slash.command.id}`} onSelect={() => composeTyped(slash.command, slash.rest)} className="min-h-11 cursor-pointer gap-3 px-3">
               <span className="font-mono text-sm">/{slash.command.name}</span><span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">{slash.command.title}</span><CommandShortcut className="tracking-normal">↵</CommandShortcut>
-            </CommandItem> : slashCommands.map(choice => <CommandItem key={choice.value} value={`slash:${choice.value}`} onSelect={() => { const command = slashable.find(item => item.id === choice.value); if (command) begin(command); }} className="min-h-11 cursor-pointer gap-3 px-3">
+            </CommandItem> : slashCommands.map(choice => <CommandItem key={choice.value} value={`slash:${choice.value}`} onSelect={() => { const command = listed.find(item => item.id === choice.value); if (command) begin(command); }} className="min-h-11 cursor-pointer gap-3 px-3">
               <span className="font-mono text-sm">/{choice.label}</span><span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">{choice.detail}</span>
             </CommandItem>)}
             {!slash && !slashCommands.length && <p role="status" className="px-4 py-6 text-center text-sm text-muted-foreground">No commands</p>}
