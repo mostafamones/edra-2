@@ -62,8 +62,9 @@ export function HistoryTable({ sessions, canManage, now, staff }: { sessions: Pa
           const open = !folded.has(day.date);
           return (
             <Fragment key={day.date}>
-              <TableRow className="hover:bg-transparent">
-                <TableCell colSpan={COLUMNS} className="p-0">
+              <TableRow>
+                {/* The row primitive tints cells on hover and while a control in it is expanded. */}
+                <TableCell colSpan={COLUMNS} className="bg-transparent! p-0">
                   <h3>
                     <button type="button" aria-expanded={open} onClick={() => toggle(day.date)}
                       className="flex w-full items-center gap-1.5 px-2 py-1.5 text-left text-xs font-medium text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:text-foreground">
