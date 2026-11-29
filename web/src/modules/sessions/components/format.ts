@@ -54,8 +54,11 @@ export function shiftDate(date: string, days: number) {
 /** The Sunday that starts the academy week containing a "YYYY-MM-DD" date. */
 export const weekStart = (date: string) => shiftDate(date, -new Date(`${date}T12:00:00Z`).getUTCDay());
 
-/** A Sunday-to-Saturday week in the calendar's style, e.g. "22 Nov – 28 Nov". */
-export function formatWeek(start: string) {
+/** "YYYY-MM-DD" days in the calendar's style: "22 Nov – 28 Nov", or "22 Nov" for one day. */
+export function formatDays(from: string, to: string) {
   const label = (day: string) => new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", day: "numeric", month: "short" }).format(new Date(`${day}T12:00:00Z`));
-  return `${label(start)} – ${label(shiftDate(start, 6))}`;
+  return from === to ? label(from) : `${label(from)} – ${label(to)}`;
 }
+
+/** A Sunday-to-Saturday week, e.g. "22 Nov – 28 Nov". */
+export const formatWeek = (start: string) => formatDays(start, shiftDate(start, 6));

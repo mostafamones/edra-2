@@ -13,13 +13,13 @@ import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTi
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Calendar } from "@/components/ui/calendar";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { isAcademyManager, type AcademyEntry } from "@/modules/academies";
 import { useAuth } from "@/modules/auth";
 import { fetchTeamMembers, staffQueryKeys } from "@/modules/staff";
 import { fetchSessionHistory, historyQueryKey } from "../queries";
 import { HISTORY_ARCHIVE_FILTERS, type HistoryArchiveFilter } from "../types";
-import { academyDate, formatWeek, shiftDate, weekStart } from "./format";
+import { academyDate, formatDays, shiftDate, weekStart } from "./format";
 import { HistoryTable } from "./history-table";
 
 /** The search text, applied after the user pauses typing. */
@@ -48,22 +48,34 @@ const ARCHIVE_FILTER_LABELS: Record<HistoryArchiveFilter, string> = {
   all: "All sessions",
 };
 
-/** Finished-session history, one academy week (Sunday to Saturday) at a time; a search or date range spans all weeks. */
+/**
+ * Finished-session history for one academy week (Sunday to Saturday) or a picked date range; the search
+ * applies within it. Until a week is picked, an empty current week falls back to last week.
+ */
 export function SessionHistory({ academy }: { academy: AcademyEntry }) {
   const now = useMinuteClock();
   const [searchText, setSearchText] = useState("");
   const search = useDebounced(searchText.trim());
   const [range, setRange] = useState<DateRange | undefined>();
   const [archive, setArchive] = useState<HistoryArchiveFilter>("active");
+  const [pickedWeek, setPickedWeek] = useState<string | null>(null);
+  const [picking, setPicking] = useState(false);
   const thisWeek = weekStart(academyDate(now.toISOString()));
-  const [week, setWeek] = useState(thisWeek);
-  const filtered = search !== "" || !!range?.from;
-  const filter = useMemo(() => ({
-    search,
-    from: range?.from ? format(range.from, "yyyy-MM-dd") : filtered ? null : week,
-    to: range?.from ? format(range.to ?? range.from, "yyyy-MM-dd") : filtered ? null : shiftDate(week, 6),
-    archive,
-  }), [search, range, archive, filtered, week]);
+  const weekFilter = (start: string) => ({ search, from: start, to: shiftDate(start, 6), archive });
+  // Same key as showing this week, so the probe is the first page when this week has sessions.
+  const thisWeekQuery = useInfiniteQuery({
+    queryKey: historyQueryKey(academy.id, weekFilter(thisWeek)),
+    queryFn: ({ pageParam, signal }) => fetchSessionHistory(academy.id, weekFilter(thisWeek), pageParam, signal),
+    initialPageParam: null as string | null,
+    getNextPageParam: (page) => page.nextCursor,
+    enabled: pickedWeek === null && !range?.from,
+  });
+  const week = pickedWeek ?? (thisWeekQuery.data?.pages[0]?.sessions.length === 0 ? shiftDate(thisWeek, -7) : thisWeek);
+  const ranged = !!range?.from;
+  const filtered = search !== "";
+  const filter = ranged
+    ? { search, from: format(range.from!, "yyyy-MM-dd"), to: format(range.to ?? range.from!, "yyyy-MM-dd"), archive }
+    : weekFilter(week);
   const history = useInfiniteQuery({
     queryKey: historyQueryKey(academy.id, filter),
     queryFn: ({ pageParam, signal }) => fetchSessionHistory(academy.id, filter, pageParam, signal),
@@ -98,32 +110,35 @@ export function SessionHistory({ academy }: { academy: AcademyEntry }) {
               id: "archive", label: "Sessions", value: archive, defaultValue: "active",
               onChange: (value) => setArchive(value as HistoryArchiveFilter),
               options: HISTORY_ARCHIVE_FILTERS.map((value) => ({ value, label: ARCHIVE_FILTER_LABELS[value] })),
-            }]} sections={[{
-              id: "dates", active: !!range?.from, onReset: () => setRange(undefined),
-              content: (
-                <div className="flex flex-col gap-1">
-                  <p className="text-xs text-muted-foreground">Dates</p>
-                  <Calendar mode="range" selected={range} onSelect={setRange} numberOfMonths={1} defaultMonth={range?.from} className="mx-auto p-0" />
-                </div>
-              ),
             }]}>
-              {!filtered && (
-                // One segment in the group: a divider only between it and the filter button.
-                <nav aria-label="History weeks" data-slot="week-pager" className="flex items-stretch overflow-hidden rounded-md bg-muted/60 *:rounded-none">
-                  <Button variant="ghost" size="icon" aria-label="Previous week" onClick={() => setWeek(shiftDate(week, -7))}>
+              {/* One segment in the group: a divider only between it and the filter button. */}
+              <nav aria-label="History period" data-slot="week-pager" className="flex items-stretch overflow-hidden rounded-md bg-muted/60 *:rounded-none">
+                {!ranged && (
+                  <Button variant="ghost" size="icon" aria-label="Previous week" onClick={() => setPickedWeek(shiftDate(week, -7))}>
                     <HugeiconsIcon icon={ArrowLeft01Icon} strokeWidth={1.5} />
                   </Button>
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <Button variant="ghost" aria-label={`${formatWeek(week)}, go to this week`} onClick={() => setWeek(thisWeek)}>{formatWeek(week)}</Button>
-                    </TooltipTrigger>
-                    {week !== thisWeek && <TooltipContent>Return to this week</TooltipContent>}
-                  </Tooltip>
-                  <Button variant="ghost" size="icon" aria-label="Next week" disabled={week >= thisWeek} onClick={() => setWeek(shiftDate(week, 7))}>
+                )}
+                <Popover open={picking} onOpenChange={setPicking}>
+                  <PopoverTrigger asChild>
+                    <Button variant="ghost" aria-label={`Showing ${formatDays(filter.from, filter.to)}, pick dates`}>
+                      {formatDays(filter.from, filter.to)}
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent align="end" className="w-auto p-0">
+                    <Calendar mode="range" selected={range} onSelect={setRange} numberOfMonths={1} defaultMonth={range?.from} />
+                    <div className="border-t border-border p-2">
+                      <Button variant="ghost" size="sm" className="w-full" onClick={() => { setRange(undefined); setPickedWeek(thisWeek); setPicking(false); }}>
+                        This week
+                      </Button>
+                    </div>
+                  </PopoverContent>
+                </Popover>
+                {!ranged && (
+                  <Button variant="ghost" size="icon" aria-label="Next week" disabled={week >= thisWeek} onClick={() => setPickedWeek(shiftDate(week, 7))}>
                     <HugeiconsIcon icon={ArrowRight01Icon} strokeWidth={1.5} />
                   </Button>
-                </nav>
-              )}
+                )}
+              </nav>
             </FilterPopover>
           </div>
         </div>
@@ -153,15 +168,15 @@ export function SessionHistory({ academy }: { academy: AcademyEntry }) {
               <EmptyHeader className="gap-1">
                 <EmptyMedia variant="icon"><IconSearchOff aria-hidden="true" /></EmptyMedia>
                 <EmptyTitle>No matching sessions</EmptyTitle>
-                <EmptyDescription>Try a different search or dates.</EmptyDescription>
+                <EmptyDescription>Try a different search.</EmptyDescription>
               </EmptyHeader>
-              <EmptyContent><Button size="sm" variant="outline" onClick={() => { setSearchText(""); setRange(undefined); }}>Clear filters</Button></EmptyContent>
+              <EmptyContent><Button size="sm" variant="outline" onClick={() => setSearchText("")}>Clear search</Button></EmptyContent>
             </Empty>
           ) : archive === "archived" ? (
             <Empty className="min-h-40 rounded-xl border border-dashed border-border bg-card/20 py-10">
               <EmptyHeader className="gap-1">
                 <EmptyMedia variant="icon"><IconArchive aria-hidden="true" /></EmptyMedia>
-                <EmptyTitle>No archived sessions this week</EmptyTitle>
+                <EmptyTitle>{!ranged && week === thisWeek ? "No archived sessions this week" : "No archived sessions in these dates"}</EmptyTitle>
                 <EmptyDescription>Archived sessions are kept here and don’t count toward attendance.</EmptyDescription>
               </EmptyHeader>
               <EmptyContent><Button size="sm" variant="outline" onClick={() => setArchive("active")}>Show unarchived sessions</Button></EmptyContent>
@@ -170,7 +185,7 @@ export function SessionHistory({ academy }: { academy: AcademyEntry }) {
             <Empty className="min-h-40 rounded-xl border border-dashed border-border bg-card/20 py-10">
               <EmptyHeader className="gap-1">
                 <EmptyMedia variant="icon"><IconHistory aria-hidden="true" /></EmptyMedia>
-                <EmptyTitle>No sessions this week</EmptyTitle>
+                <EmptyTitle>{!ranged && week === thisWeek ? "No sessions this week" : "No sessions in these dates"}</EmptyTitle>
               </EmptyHeader>
             </Empty>
           )

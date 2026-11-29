@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { formatWeek, shiftDate, weekStart } from "./format";
+import { formatDays, formatWeek, shiftDate, weekStart } from "./format";
 
 describe("history weeks", () => {
   it("starts weeks on Sunday and shifts across months", () => {
@@ -13,5 +13,6 @@ describe("history weeks", () => {
   it("labels a week range", () => {
     expect(formatWeek("2026-11-22")).toBe("22 Nov – 28 Nov");
     expect(formatWeek("2026-11-29")).toBe("29 Nov – 5 Dec");
+    expect(formatDays("2026-11-03", "2026-11-03")).toBe("3 Nov");
   });
 });
