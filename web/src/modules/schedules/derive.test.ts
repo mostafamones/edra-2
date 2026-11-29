@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { Group } from "@/modules/groups";
-import { audienceLabel, buildAudienceLookup, clockTime, DEFAULT_FILTERS, deriveScheduleList, dragRange, laneLayout, occurrencesOn, type ScheduleFilters } from "./derive";
+import { allGroupsScheduled, audienceLabel, buildAudienceLookup, clockTime, DEFAULT_FILTERS, deriveScheduleList, dragRange, laneLayout, occurrencesOn, type ScheduleFilters } from "./derive";
 import type { Schedule, ScheduleSession, ScheduleSlot } from "./queries";
 
 const ACADEMY = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -123,5 +123,15 @@ describe("schedule list derivation", () => {
     expect(dragRange(600, 605)).toBeNull();
     expect(dragRange(-30, 24 * 60 + 20)).toEqual({ start: 0, end: 23 * 60 + 45 });
     expect(clockTime(16 * 60 + 5)).toBe("16:05");
+  });
+
+  it("knows when every active group has its own weekly schedule", () => {
+    const groups = [group("a", "A", "secondary-1", null), group("b", "B", "secondary-1", null), group("old", "Old", "secondary-1", null, true)];
+    const weekly = (id: string) => schedule(`w-${id}`, { audience: "group", group_id: id, level_id: null });
+    expect(allGroupsScheduled(groups, [weekly("a"), weekly("b")])).toBe(true);
+    expect(allGroupsScheduled(groups, [weekly("a")])).toBe(false);
+    expect(allGroupsScheduled(groups, [weekly("a"), { ...weekly("b"), kind: "one_off" }])).toBe(false);
+    expect(allGroupsScheduled(groups, [weekly("a"), { ...weekly("b"), archived_at: "2030-09-01T00:00:00Z" }])).toBe(false);
+    expect(allGroupsScheduled([], [])).toBe(false);
   });
 });

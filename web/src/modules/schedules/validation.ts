@@ -157,8 +157,8 @@ type ExistingSchedule = {
   group_id: string | null; level_id: string | null; track_id: string | null; mandatory: boolean;
 };
 
-/** A class sketched on the row calendar: its name, a "YYYY-MM-DD" day, and HH:mm times. */
-export type ScheduleDraft = { title: string; day: string; startsAt: string; endsAt: string };
+/** A class sketched on the row calendar: its name, a "YYYY-MM-DD" day, HH:mm times, and a preferred kind. */
+export type ScheduleDraft = { title: string; day: string; startsAt: string; endsAt: string; kind?: ScheduleKind };
 
 /**
  * Starting values: a new schedule targets a group with mandatory attendance and one blank Saturday

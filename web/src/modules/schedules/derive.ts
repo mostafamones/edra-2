@@ -185,3 +185,12 @@ export function dragRange(anchor: number, current: number) {
 
 /** Minutes since midnight as "HH:mm". */
 export const clockTime = (minutes: number) => `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+
+/** True when every active group already has an active weekly schedule of its own. */
+export function allGroupsScheduled(groups: Group[], schedules: Schedule[]) {
+  const scheduled = new Set(schedules
+    .filter((schedule) => schedule.kind === "recurring" && schedule.audience === "group" && !schedule.archived_at)
+    .map((schedule) => schedule.group_id));
+  const active = groups.filter((group) => !group.archived_at);
+  return active.length > 0 && active.every((group) => scheduled.has(group.id));
+}

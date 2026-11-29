@@ -133,7 +133,7 @@ function ScheduleFields({
   const schema = useMemo(() => scheduleFormSchema(academy.id, year), [academy.id, year]);
   const form = useForm<ScheduleFormValues, unknown, ScheduleInput>({
     resolver: zodResolver(schema),
-    defaultValues: scheduleFormDefaults(kinds[0], schedule, slots, sessions, draft),
+    defaultValues: scheduleFormDefaults(draft?.kind && kinds.includes(draft.kind) ? draft.kind : kinds[0], schedule, slots, sessions, draft),
   });
   const { control, register, formState: { errors, isDirty, isSubmitting } } = form;
   const [kind, mandatory] = useWatch({ control, name: ["kind", "mandatory"] });

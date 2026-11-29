@@ -13,7 +13,7 @@ import { useSearchParams } from "@/lib/navigation";
 import type { AcademyEntry } from "@/modules/academies";
 import { groupListQueryKey, loadGroups, loadStructure, structureQueryKey } from "@/modules/groups";
 import {
-  buildAudienceLookup, DEFAULT_FILTERS, deriveScheduleList, isFiltering, matchesFilters, type ScheduleFilters,
+  allGroupsScheduled, buildAudienceLookup, DEFAULT_FILTERS, deriveScheduleList, isFiltering, matchesFilters, type ScheduleFilters,
 } from "../derive";
 import { canArchiveSchedule, canEditSchedule } from "../permissions";
 import { loadSchedules, scheduleListQueryKey, type Schedule, type ScheduleSession, type ScheduleSlot } from "../queries";
@@ -128,7 +128,8 @@ function SchedulesContent({ academy, header, bottom }: { academy: AcademyEntry }
           lookup={data.lookup}
           now={now}
           actionsFor={actionsFor}
-          onCreate={(draft) => setEditing({ draft })}
+          // Every group already meets weekly, so a sketched class is most likely an extra one-off.
+          onCreate={(draft) => setEditing({ draft: allGroupsScheduled(activeGroupsQuery.data?.groups ?? [], activeQuery.data!.schedules) ? { ...draft, kind: "one_off" } : draft })}
           pending={editing && editing !== "new" && "draft" in editing ? editing.draft : null}
         />
       )}
