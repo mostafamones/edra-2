@@ -1,11 +1,13 @@
 import { useImperativeHandle, useRef, useState, type KeyboardEvent, type Ref } from "react";
+import { HugeiconsIcon } from "@hugeicons/react";
+import { Tick02Icon } from "@hugeicons/core-free-icons";
 import { Button } from "@/components/ui/button";
-import { Kbd } from "@/components/ui/kbd";
 import { Command, CommandGroup, CommandInput, CommandItem, CommandList, CommandShortcut } from "@/components/ui/command";
 import {
-  applyArg, displayValue, isRequired, missingArgs, omit, rankChoices, settleValues, visibleArgs,
+  applyArg, displayValue, isRequired, missingArgs, omit, rankChoices, settleValues, splitValues, visibleArgs,
   type ArgValues, type CommandOutcome, type StructuredCommand,
 } from "@/lib/commands";
+import { Hints } from "./hints";
 
 type Props = {
   command: StructuredCommand;
@@ -19,7 +21,8 @@ type Props = {
 
 /**
  * Fills a structured command's arguments one at a time. Chosen values stay as chips and can be reopened.
- * Enter picks, Tab advances (or skips an optional argument), Shift+Tab and Backspace on an empty input reopen the previous one.
+ * Typed arguments use the input alone. Enter and Tab both commit (Tab skips an empty optional argument);
+ * Shift+Tab and Backspace on an empty input reopen the previous one, and before the first they cancel.
  */
 export function CommandComposer({ command, initial, initialErrors = {}, onBack, onBusyChange, onDone, ref }: Props) {
   const [values, setValues] = useState(() => settleValues(command, initial));
@@ -32,7 +35,7 @@ export function CommandComposer({ command, initial, initialErrors = {}, onBack, 
   const [active, setActive] = useState<string | null>(() => Object.keys(initialErrors)[0] ?? pendingOf(settleValues(command, initial), new Set()));
   const [draft, setDraft] = useState(() => {
     const first = Object.keys(initialErrors)[0], arg = command.args.find(item => item.name === first);
-    return arg ? displayValue(arg, initial) : "";
+    return arg && arg.kind !== "choice" ? displayValue(arg, initial) : "";
   });
   const [highlight, setHighlight] = useState("");
   const [running, setRunning] = useState(false);
@@ -44,22 +47,41 @@ export function CommandComposer({ command, initial, initialErrors = {}, onBack, 
   const arg = args.find(item => item.name === active) ?? null;
   const choices = arg?.kind === "choice" ? arg.choices?.(values) : undefined;
   const ranked = choices ? rankChoices(choices, draft).slice(0, 50) : [];
+  const picked = arg?.multiple ? splitValues(values[arg.name]) : [];
   const missing = missingArgs(command, values);
 
   function focus() { requestAnimationFrame(() => inputRef.current?.focus()); }
   function open(name: string | null, next = values) {
     const target = command.args.find(item => item.name === name);
-    setActive(name); setDraft(target ? displayValue(target, next) : ""); setHighlight(""); focus();
+    setActive(name); setDraft(target && target.kind !== "choice" ? displayValue(target, next) : ""); setHighlight(""); focus();
+  }
+  function store(name: string, value: string | null) {
+    const next = settleValues(command, value === null ? omit(values, name) : { ...values, [name]: value });
+    setValues(next); setFailure(null); setErrors(current => omit(current, name));
+    return next;
   }
   function commit(name: string, value: string) {
-    const next = settleValues(command, { ...values, [name]: value });
-    const skip = new Set(skipped); skip.delete(name);
-    setValues(next); setSkipped(skip); setFailure(null);
-    setErrors(current => omit(current, name));
+    const next = store(name, value);
+    const skip = new Set(skipped); skip.delete(name); setSkipped(skip);
     setActive(pendingOf(next, skip)); setDraft(""); setHighlight(""); focus();
   }
-  function applyDraft() {
-    if (!arg) return;
+  function toggle(name: string, value: string) {
+    const next = picked.includes(value) ? picked.filter(item => item !== value) : [...picked, value];
+    store(name, next.length ? next.join(",") : null); setDraft(""); focus();
+  }
+  /** Moves past the active argument: a typed value is applied, an empty optional one is skipped. */
+  function advance() {
+    if (!arg) { void submit(); return; }
+    if (arg.multiple && !draft.trim()) {
+      if (picked.length || !isRequired(arg, values)) { const skip = new Set(skipped).add(arg.name); setSkipped(skip); open(pendingOf(values, skip)); }
+      else setErrors(current => ({ ...current, [arg.name]: `Choose ${arg.label.toLowerCase()}.` }));
+      return;
+    }
+    if (arg.kind === "choice" && highlight.startsWith("choice:")) {
+      const value = highlight.slice(7);
+      if (arg.multiple) toggle(arg.name, value); else commit(arg.name, value);
+      return;
+    }
     if (!draft.trim()) {
       if (!isRequired(arg, values)) { const skip = new Set(skipped).add(arg.name); setSkipped(skip); setDraft(""); setActive(pendingOf(values, skip)); }
       return;
@@ -71,7 +93,7 @@ export function CommandComposer({ command, initial, initialErrors = {}, onBack, 
   function previous() {
     const position = arg ? args.indexOf(arg) : args.length;
     const before = args[position - 1];
-    if (before) open(before.name);
+    if (before) open(before.name); else onBack();
   }
   async function submit() {
     if (running) return;
@@ -93,11 +115,11 @@ export function CommandComposer({ command, initial, initialErrors = {}, onBack, 
     if (running) { if (event.key !== "Escape") event.preventDefault(); return; }
     if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) { event.preventDefault(); void submit(); }
     else if (event.key === "Tab" && event.shiftKey) { event.preventDefault(); previous(); }
-    else if (event.key === "Tab") {
-      event.preventDefault();
-      if (arg?.kind === "choice" && highlight.startsWith("choice:")) commit(arg.name, highlight.slice(7));
-      else applyDraft();
-    } else if (event.key === "Backspace" && !draft) { event.preventDefault(); previous(); }
+    else if (event.key === "Tab") { event.preventDefault(); advance(); }
+    // Typed arguments have no list to pick from, so Enter commits the input; a multiple choice toggles the highlighted row.
+    else if (event.key === "Enter" && (!arg || arg.kind !== "choice")) { event.preventDefault(); advance(); }
+    else if (event.key === "Enter" && arg?.multiple && !highlight.startsWith("choice:")) { event.preventDefault(); advance(); }
+    else if (event.key === "Backspace" && !draft) { event.preventDefault(); previous(); }
   }
 
   return <Command shouldFilter={false} label={arg ? arg.label : command.title} value={highlight} onValueChange={setHighlight} onKeyDown={keys} className="rounded-t-none!">
@@ -121,24 +143,25 @@ export function CommandComposer({ command, initial, initialErrors = {}, onBack, 
       {arg?.kind === "choice" && (choices === undefined
         ? <p role="status" className="px-3 py-2 text-sm text-muted-foreground">Loading…</p>
         : <CommandGroup heading={arg.label}>
-          {ranked.map(choice => <CommandItem key={choice.value} value={`choice:${choice.value}`} onSelect={() => commit(arg.name, choice.value)} className="min-h-10 cursor-pointer gap-3 px-3">
+          {ranked.map(choice => <CommandItem key={choice.value} value={`choice:${choice.value}`} onSelect={() => arg.multiple ? toggle(arg.name, choice.value) : commit(arg.name, choice.value)}
+            aria-checked={arg.multiple ? picked.includes(choice.value) : undefined} className="min-h-10 cursor-pointer gap-3 px-3">
             <span dir="auto" className="min-w-0 flex-1 truncate">{choice.label}</span>
             {choice.detail && <span dir="auto" className="shrink-0 truncate text-xs text-muted-foreground">{choice.detail}</span>}
+            {arg.multiple && picked.includes(choice.value) && <HugeiconsIcon icon={Tick02Icon} strokeWidth={1.5} aria-label="Added" className="size-4 shrink-0" />}
           </CommandItem>)}
           {!ranked.length && <p role="status" className="px-3 py-2 text-sm text-muted-foreground">No matches</p>}
         </CommandGroup>)}
-      {arg && arg.kind !== "choice" && draft.trim() && <CommandGroup heading={arg.label}>
-        <CommandItem value="typed" onSelect={applyDraft} className="min-h-10 cursor-pointer gap-3 px-3"><span dir="auto" className="min-w-0 flex-1 truncate">{draft.trim()}</span><CommandShortcut className="tracking-normal">↵</CommandShortcut></CommandItem>
-      </CommandGroup>}
-      {arg && !isRequired(arg, values) && !draft.trim() && arg.kind !== "choice" && <CommandItem value="skip" onSelect={applyDraft} className="min-h-10 cursor-pointer px-3 text-muted-foreground">Skip</CommandItem>}
-      {(!arg || missing.length === 0) && <CommandGroup>
+      {!arg && <CommandGroup>
         <CommandItem value="submit" disabled={running} onSelect={() => void submit()} className="min-h-11 cursor-pointer gap-3 px-3 font-medium">
-          <span className="min-w-0 flex-1 truncate">{running ? "Working…" : command.submitLabel}</span><CommandShortcut className="tracking-normal">{arg ? "⌘↵" : "↵"}</CommandShortcut>
+          <span className="min-w-0 flex-1 truncate">{running ? "Working…" : command.submitLabel}</span><CommandShortcut className="tracking-normal">↵</CommandShortcut>
         </CommandItem>
       </CommandGroup>}
     </CommandList>
-    <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-1 border-t px-3 py-2 text-xs text-muted-foreground">
-      <span><Kbd>↵</Kbd> Select</span><span><Kbd>Tab</Kbd> Next</span><span><Kbd>⌫</Kbd> Previous</span><span><Kbd>Esc</Kbd> Back</span>
-    </div>
+    <Hints disabled={running} items={[
+      { keys: "↵", label: arg ? (arg.multiple ? "Toggle" : "Select") : "Run", onClick: () => arg?.multiple && highlight.startsWith("choice:") ? toggle(arg.name, highlight.slice(7)) : advance() },
+      ...(arg ? [{ keys: "Tab", label: "Next", onClick: advance }] : []),
+      { keys: "⌫", label: "Previous", onClick: previous },
+      { keys: "Esc", label: "Back", onClick: onBack },
+    ]} />
   </Command>;
 }

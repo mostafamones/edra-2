@@ -18,22 +18,29 @@ export type CommandArg = {
   parse?: (raw: string, values: ArgValues) => { value: string } | { error: string };
   /** How a stored value reads in the argument chip. */
   display?: (value: string, values: ArgValues) => string;
+  /** A choice argument that keeps several values, stored comma-separated; Enter toggles, Tab moves on. */
+  multiple?: boolean;
 };
 
 export type CommandOutcome =
-  | { ok: true; message: string; href?: string }
+  /** `go` navigates to `href` at once instead of offering it; `after` runs once the menu closes. */
+  | { ok: true; message?: string; href?: string; go?: boolean; after?: () => void }
   | { ok: false; message: string; fieldErrors?: Record<string, string> };
 
 export type StructuredCommand = {
   id: string;
-  /** What is typed after "/", e.g. "student create". */
+  /** What is typed after "/", e.g. "create student". */
   name: string;
   title: string;
   keywords?: string;
   submitLabel: string;
   args: CommandArg[];
   run: (values: ArgValues) => Promise<CommandOutcome>;
+  /** Opens its own flow instead of filling arguments (e.g. start a session). */
+  open?: () => void;
 };
+
+export const splitValues = (value: string | undefined) => value ? value.split(",").filter(Boolean) : [];
 
 export function omit(values: Record<string, string>, name: string) {
   const next = { ...values }; delete next[name]; return next;
@@ -51,7 +58,13 @@ export function settleValues(command: StructuredCommand, values: ArgValues): Arg
     for (const arg of command.args) {
       if (!(arg.name in next)) continue;
       const choices = arg.choices?.(next);
-      if (arg.hidden?.(next) || (choices && !choices.some(choice => choice.value === next[arg.name]))) {
+      const valid = (value: string) => !choices || choices.some(choice => choice.value === value);
+      if (arg.multiple && !arg.hidden?.(next)) {
+        const kept = splitValues(next[arg.name]).filter(valid);
+        if (kept.join(",") !== next[arg.name]) { next = kept.length ? { ...next, [arg.name]: kept.join(",") } : omit(next, arg.name); changed = true; }
+        continue;
+      }
+      if (arg.hidden?.(next) || !valid(next[arg.name])) {
         next = omit(next, arg.name); changed = true;
       }
     }
@@ -83,6 +96,10 @@ export function matchCommand(text: string, commands: StructuredCommand[]) {
 export function parseArgText(rest: string, command: StructuredCommand) {
   const raw: Record<string, string> = {};
   const names = new Set(command.args.map(arg => arg.name));
+  // Text before the first `name:` fills the first argument: `/suspend student Ahmed Ali`.
+  const lead = rest.split(/\s(?=[\p{L}_-]+:)/u)[0];
+  const first = command.args[0]?.name, leadValue = lead.trim().replace(/^"|"$/g, "");
+  if (first && leadValue && !/^[\p{L}_-]+:/u.test(lead)) raw[first] = leadValue;
   for (const match of rest.matchAll(/([\p{L}_-]+):(?:"([^"]*)"?|(\S*))/gu)) {
     const name = match[1].toLowerCase();
     if (names.has(name)) raw[name] = (match[2] ?? match[3] ?? "").trim();
@@ -108,6 +125,15 @@ export function applyArg(arg: CommandArg, text: string, values: ArgValues): { va
   if (arg.kind === "choice") {
     const choices = arg.choices?.(values);
     if (!choices) return { error: `${arg.label} options are still loading.` };
+    if (arg.multiple) {
+      const picked: string[] = [];
+      for (const part of text.split(",").map(item => item.trim()).filter(Boolean)) {
+        const result = applyArg({ ...arg, multiple: false }, part, values);
+        if ("error" in result) return result;
+        if (!picked.includes(result.value)) picked.push(result.value);
+      }
+      return picked.length ? { value: picked.join(",") } : { error: `Choose ${arg.label.toLowerCase()}.` };
+    }
     const exact = choices.find(choice => choice.value === text || choice.label.toLowerCase() === text.trim().toLowerCase());
     const best = exact ?? rankChoices(choices, text)[0];
     return best ? { value: best.value } : { error: `No ${arg.label.toLowerCase()} matches “${text}”.` };
@@ -119,5 +145,6 @@ export function displayValue(arg: CommandArg, values: ArgValues) {
   const value = values[arg.name];
   if (value === undefined) return "";
   if (arg.display) return arg.display(value, values);
-  return arg.choices?.(values)?.find(choice => choice.value === value)?.label ?? value;
+  const label = (item: string) => arg.choices?.(values)?.find(choice => choice.value === item)?.label ?? item;
+  return arg.multiple ? splitValues(value).map(label).join(", ") : label(value);
 }
