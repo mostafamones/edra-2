@@ -11,7 +11,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { FloatingSheet, FloatingSheetContent, FloatingSheetHeader, FloatingSheetTitle, FloatingSheetTrigger } from "@/components/ui/floating-sheet";
+import { SidePanel } from "@/components/shared/side-panel";
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -193,25 +193,21 @@ export function BookingSettingsPanel({ academy }: { academy: AcademyEntry }) {
 }
 
 function OfferingsSheet({ catalog, ...props }: { catalog: BookingCatalog } & OfferingProps) {
+  const [open, setOpen] = useState(false);
   return (
-    <FloatingSheet>
-      <FloatingSheetTrigger asChild>
-        <Button id="booking-offerings" type="button" variant="ghost" size="sm">
-          <HugeiconsIcon icon={LinkSquare02Icon} strokeWidth={1.5} aria-hidden="true" />
-          {props.manage ? "Manage" : "View"}
-        </Button>
-      </FloatingSheetTrigger>
-      <FloatingSheetContent className="gap-0" aria-describedby={undefined}>
-        <FloatingSheetHeader className="border-b">
-          <FloatingSheetTitle className="text-lg font-semibold">Levels and groups</FloatingSheetTitle>
-        </FloatingSheetHeader>
-        <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
+    <>
+      <Button id="booking-offerings" type="button" variant="ghost" size="sm" onClick={() => setOpen(true)}>
+        <HugeiconsIcon icon={LinkSquare02Icon} strokeWidth={1.5} aria-hidden="true" />
+        {props.manage ? "Manage" : "View"}
+      </Button>
+      {open && (
+        <SidePanel title="Levels and groups" onClose={() => setOpen(false)}>
           {catalog.length === 0
             ? <p className="p-2 text-sm text-muted-foreground">No levels are offered.</p>
             : catalog.map((level) => <LevelOfferings key={level.id} level={level} {...props} />)}
-        </div>
-      </FloatingSheetContent>
-    </FloatingSheet>
+        </SidePanel>
+      )}
+    </>
   );
 }
 

@@ -19,7 +19,6 @@ import type { AcademyEntry } from "@/modules/academies";
 import { AcademyGate, useAcademyScope } from "@/modules/auth";
 import { copyInvitationLink } from "@/modules/staff";
 
-import { StudentCodesRow } from "../../codes/components/page";
 import { getStudentEnrollmentSettings, setStudentInvite, updateStudentEnrollmentSettings } from "../actions";
 import type { EnrollmentSettings } from "../types";
 
@@ -125,11 +124,6 @@ function StudentEnrollment({ academy }: { academy: AcademyEntry }) {
               )}
             </div>
           </Row>
-        </SettingsGroup>
-      )}
-      {settings && (
-        <SettingsGroup title="Student codes">
-          <StudentCodesRow academy={academy} />
         </SettingsGroup>
       )}
       <AlertDialog open={confirmReset} onOpenChange={setConfirmReset}>
