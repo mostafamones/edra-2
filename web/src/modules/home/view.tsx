@@ -7,7 +7,7 @@ import type { Overview } from "./overview";
 import { HomeStats } from "./components/stats";
 import { AttendanceTrend } from "./components/trend";
 import { HomeAlerts } from "./components/alerts";
-import { StudentsToWatch } from "./components/watch";
+import { StudentsToWatch, watchLength } from "./components/watch";
 import { RecentSessions } from "./components/recent";
 import { AssignmentPerformance } from "./components/assignments";
 
@@ -36,9 +36,11 @@ export function HomeView({ name, actions, concerns, academyName, base, live, ove
           const alerts = data.attentionCount + (live.data?.length ?? 0) > 0;
           // With both side cards the column is too tall for one chart: Performance shares it and Concerns takes its row slot.
           const dense = alerts && !!data.watch && !!data.assignments;
-          // Alerts and the watch list share eight rows, split 6/2 or 5/3 either way (never 4/4 or 7/1); four alerts take 5/3 so none is hidden.
+          // Alerts and the watch list share eight rows, split 6/2 or 5/3 either way (never 4/4 or 7/1).
+          // The watch list takes the larger share unless it has three students or fewer and Alerts needs the rows.
           const alertRows = alerts ? (live.data?.length ?? 0) + data.attention.length : 0;
-          const watchRows = alertRows <= 2 ? 6 : alertRows === 3 ? 5 : alertRows <= 5 ? 3 : 2;
+          const watched = data.watch ? watchLength(data.watch) : 0;
+          const watchRows = watched >= 6 || alertRows <= 2 ? 6 : watched >= 4 || alertRows === 3 ? 5 : watched === 3 || alertRows <= 5 ? 3 : 2;
           return <>
             <div className="grid gap-4 xl:grid-cols-3">
               <div className={`min-w-0 xl:col-span-2 ${dense ? "grid gap-4 xl:grid-rows-2" : ""}`}>

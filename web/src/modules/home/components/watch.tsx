@@ -13,13 +13,18 @@ import { focus, heading } from "./shared";
 
 const initials = (name: string) => name.split(/\s+/).slice(0, 2).map(part => part[0]).join("").toUpperCase();
 
+const falling = (student: NonNullable<Overview["watch"]>[number]) => student.change !== null && student.change < 0;
+const low = (student: NonNullable<Overview["watch"]>[number]) => student.score < 50;
+/** Rows the longer tab would fill. */
+export const watchLength = (students: NonNullable<Overview["watch"]>) => Math.max(students.filter(falling).length, students.filter(low).length);
+
 /** Students with low or declining combined performance. */
 export function StudentsToWatch({ students, base, rows = 6 }: { students: NonNullable<Overview["watch"]>; base: string; rows?: number }) {
   const gradientId = `watch${useId().replace(/:/g, "")}`;
   const [tab, setTab] = useState<"falling" | "low">("falling");
   const groups = [
-    { id: "falling", label: "Falling", empty: "No falling trends", students: students.filter(student => student.change !== null && student.change < 0).sort((a, b) => a.change! - b.change! || a.score - b.score).slice(0, rows) },
-    { id: "low", label: "Low average", empty: "No low averages", students: students.filter(student => student.score < 50).sort((a, b) => a.score - b.score).slice(0, rows) },
+    { id: "falling", label: "Falling", empty: "No falling trends", students: students.filter(falling).sort((a, b) => a.change! - b.change! || a.score - b.score).slice(0, rows) },
+    { id: "low", label: "Low average", empty: "No low averages", students: students.filter(low).sort((a, b) => a.score - b.score).slice(0, rows) },
   ] as const;
   const group = groups.find(group => group.id === tab)!;
   return <Card aria-labelledby="home-watch" className="min-w-0 gap-0 rounded-xl py-0 shadow-none">
