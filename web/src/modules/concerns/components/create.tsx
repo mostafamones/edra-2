@@ -116,7 +116,7 @@ export function CreateConcern({ scope, isCurrent, onCreated, onTitle, direct }: 
       <ConcernIconButton label="Edit details" icon={Edit02Icon} disabled={locked} onClick={() => setStep("details")} />
     </div>}
     {/* Same layout as the conversation, so the hand-off once the chat exists does not move anything. */}
-    <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-1"><div className="flex min-h-full flex-col justify-end pb-4">
+    <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2"><div className="flex min-h-full flex-col justify-end pb-4">
       {!sent && <ConcernEmptyChat name={direct?.name ?? (title.trim() || "Staff")} people={chosen} />}
       {sent && <ConcernMessageItem message={sent} academyId={scope.academyId} userId={scope.userId} settled={false} commands={commands} onReply={() => undefined} onEdit={() => undefined}
         participants={me ? [{ userId: me.user_id, name: accountName(me.profiles), avatarPath: me.profiles.avatar_path, lastReadSeq: 0, readAt: null }] : []} receipts={[]}
