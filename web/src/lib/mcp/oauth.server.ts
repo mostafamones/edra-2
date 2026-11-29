@@ -5,41 +5,55 @@ import { platformOrigin } from "@/lib/routing";
 import { cookieAuthority, bearerAuthority } from "@/lib/supabase/authority";
 import { createClient } from "@/lib/supabase/server";
 import { listStaffAcademies } from "@/modules/academies/server";
+import type { Approval, ApprovalInput } from "./approval";
 import type { GrantNamespace } from "./grants";
+import { optionalScopes, scope, scopes, selectScopes } from "./scopes";
+export { draftScope, scope } from "./scopes";
 
 export const mcpPath = "/api/mcp";
 export const consentPath = "/auth/chatgpt";
 export const protectedPath = "/.well-known/oauth-protected-resource/api/mcp";
-export const scope = "edra:lessons:read";
-export const draftScope = "edra:lessons:draft";
-export const scopes = [scope, draftScope];
 const verifierPattern = /^[A-Za-z0-9._~-]{43,128}$/;
-const credentialPattern = /^([a-f0-9]{32})\.([a-f0-9]{64})$/;
+const credentialPattern = /^([a-f0-9]{64})\.([a-f0-9]{32})\.([a-f0-9]{64})$/;
 const oauthFields = ["response_type", "client_id", "redirect_uri", "resource", "scope", "state", "code_challenge", "code_challenge_method"] as const;
 
+const chatGptClientId = "https://chatgpt.com/oauth/client.json";
+const registration = z.strictObject({ id: z.string().max(200), redirect_uri: z.string().max(800), name: z.string().trim().min(1).max(100).optional() });
+
 export function config() {
-  const { EDRA_MCP_CLIENT_ID: clientId, EDRA_MCP_GRANT_KEY: key, EDRA_MCP_REDIRECT_URI: redirectUri } = process.env;
-  const usesClientMetadata = clientId === "https://chatgpt.com/oauth/client.json";
-  if (!clientId || (!usesClientMetadata && !/^[a-zA-Z0-9_-]{3,100}$/.test(clientId)) || !key || !/^[a-f0-9]{64}$/i.test(key) || !redirectUri) return null;
+  const { EDRA_MCP_CLIENT_ID, EDRA_MCP_REDIRECT_URI, EDRA_MCP_CLIENTS, EDRA_MCP_GRANT_KEY: key } = process.env;
+  if (!key || !/^[a-f0-9]{64}$/i.test(key)) return null;
   try {
-    const callback = new URL(redirectUri);
     const origin = new URL(platformOrigin("staff")).origin;
-    if (!origin.startsWith("https://") || callback.protocol !== "https:" || (usesClientMetadata && callback.origin !== "https://chatgpt.com") || callback.username || callback.password || callback.hash) return null;
-    return { clientId, usesClientMetadata, key, redirectUri, origin, resource: origin + mcpPath };
+    if (!origin.startsWith("https://")) return null;
+    const values = EDRA_MCP_CLIENTS ? JSON.parse(EDRA_MCP_CLIENTS) : [{ id: EDRA_MCP_CLIENT_ID, redirect_uri: EDRA_MCP_REDIRECT_URI }];
+    const parsed = z.array(registration).min(1).max(20).parse(values);
+    const clients = new Map(parsed.map(entry => {
+      const callback = new URL(entry.redirect_uri);
+      const usesClientMetadata = entry.id === chatGptClientId;
+      if ((!usesClientMetadata && !/^[a-zA-Z0-9_-]{3,100}$/.test(entry.id)) || callback.protocol !== "https:"
+        || (usesClientMetadata && callback.origin !== "https://chatgpt.com") || callback.username || callback.password || callback.hash) throw Error("Invalid MCP client registration.");
+      return [entry.id, { clientId: entry.id, usesClientMetadata, redirectUri: entry.redirect_uri, redirectOrigin: callback.origin,
+        label: usesClientMetadata ? "ChatGPT" : entry.name ?? entry.id }];
+    }));
+    if (clients.size !== parsed.length) return null;
+    return { clients, key, origin, resource: origin + mcpPath };
   } catch { return null; }
 }
 type Config = NonNullable<ReturnType<typeof config>>;
+type Client = NonNullable<ReturnType<Config["clients"]["get"]>>;
 
 function parseConsent(params: URLSearchParams, cfg: Config) {
   if (oauthFields.some(key => params.getAll(key).length > 1)) return null;
+  const client = cfg.clients.get(params.get("client_id") ?? "");
   const challenge = params.get("code_challenge");
   const state = params.get("state");
   const requested = (params.get("scope") ?? scope).split(" ");
-  if (params.get("response_type") !== "code" || params.get("client_id") !== cfg.clientId
-    || params.get("redirect_uri") !== cfg.redirectUri || params.get("code_challenge_method") !== "S256"
+  if (params.get("response_type") !== "code" || !client
+    || params.get("redirect_uri") !== client.redirectUri || params.get("code_challenge_method") !== "S256"
     || !challenge || !/^[A-Za-z0-9_-]{43}$/.test(challenge) || !state || state.length > 256
     || params.get("resource") !== cfg.resource || !requested.includes(scope) || requested.some(item => !scopes.includes(item))) return null;
-  return { challenge, state, canRequestEdits: requested.includes(draftScope), fields: oauthFields.flatMap(key => params.has(key) ? [[key, params.get(key)!] as const] : []) };
+  return { client, challenge, state, requested, fields: oauthFields.flatMap(key => params.has(key) ? [[key, params.get(key)!] as const] : []) };
 }
 
 export async function loadMcpConsent(data: { query: string }) {
@@ -47,18 +61,18 @@ export async function loadMcpConsent(data: { query: string }) {
   if (!cfg || new URL(getRequest().url).origin !== cfg.origin) return { status: "unavailable" } as const;
   const consent = parseConsent(new URLSearchParams(data.query), cfg);
   if (!consent) return { status: "invalid" } as const;
-  if (!await approvedClient(cfg)) return { status: "unavailable" } as const;
+  if (!await approvedClient(consent.client)) return { status: "unavailable" } as const;
   const authority = await cookieAuthority();
   if (!authority) return { status: "sign-in" } as const;
   try {
     const academies = (await listStaffAcademies(authority)).map(({ id, name }) => ({ id, name }));
-    return { status: "ready", fields: consent.fields, canRequestEdits: consent.canRequestEdits, clientLabel: cfg.usesClientMetadata ? "ChatGPT" : cfg.clientId, academies } as const;
+    return { status: "ready", fields: consent.fields, permissions: optionalScopes.filter(item => consent.requested.includes(item.scope)), clientLabel: consent.client.label, academies } as const;
   } catch { return { status: "unavailable" } as const; }
 }
 
 const noStore = { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" };
 function oauthError(error: string, status = 400) { return Response.json({ error }, { status, headers: noStore }); }
-async function form(request: Request) {
+async function form(request: Request, repeatable = new Set<string>()) {
   if (request.headers.get("content-type")?.split(";")[0] !== "application/x-www-form-urlencoded" || !request.body) return null;
   const reader = request.body.getReader();
   const decoder = new TextDecoder();
@@ -71,7 +85,7 @@ async function form(request: Request) {
     text += decoder.decode(value, { stream: true });
   }
   const params = new URLSearchParams(text + decoder.decode());
-  return [...params.keys()].some(key => params.getAll(key).length > 1) ? null : params;
+  return [...params.keys()].some(key => !repeatable.has(key) && params.getAll(key).length > 1) ? null : params;
 }
 
 const random = () => crypto.randomUUID().replaceAll("-", "");
@@ -79,51 +93,66 @@ async function hash(value: string) {
   const bytes = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)));
   return btoa(String.fromCharCode(...bytes)).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
 }
-function grantRequest(store: GrantNamespace, id: string, operation: string, payload: object) {
-  return store.get(store.idFromName(id)).fetch(new Request(`https://grant.internal/${operation}`, { method: "POST", body: JSON.stringify(payload) }));
+
+export async function accountKey(cfg: Config, userId: string) {
+  const bytes = Uint8Array.from(cfg.key.match(/../g)!, hex => Number.parseInt(hex, 16));
+  const key = await crypto.subtle.importKey("raw", bytes, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const digest = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode("edra-mcp-account:" + userId));
+  return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
 }
-function callback(cfg: Config, state: string, result: { code: string } | { error: string }) {
-  const url = new URL(cfg.redirectUri);
+
+export function accountRequest(store: GrantNamespace, owner: string, operation: string, payload: object = {}) {
+  return store.get(store.idFromName("mcp:" + owner)).fetch(new Request("https://grant.internal/account/" + operation, {
+    method: "POST", body: JSON.stringify(payload),
+  }));
+}
+
+function callback(cfg: Config, client: Client, state: string, result: { code: string } | { error: string }) {
+  const url = new URL(client.redirectUri);
   for (const [key, value] of Object.entries({ ...result, state, iss: cfg.origin })) url.searchParams.set(key, value);
   return new Response(null, { status: 303, headers: { ...noStore, Location: url.href } });
 }
 async function consent(request: Request, cfg: Config, store: GrantNamespace) {
   if (request.headers.get("origin") !== cfg.origin) return oauthError("invalid_request", 403);
-  const input = await form(request);
+  const input = await form(request, new Set(["permissions"]));
   const authorization = input && parseConsent(input, cfg);
   if (!input || !authorization) return oauthError("invalid_request");
-  const { state, challenge } = authorization;
-  if (!await approvedClient(cfg)) return oauthError("invalid_client", 403);
-  if (input.get("decision") === "deny") return callback(cfg, state, { error: "access_denied" });
+  const { client, state, challenge } = authorization;
+  if (!await approvedClient(client)) return oauthError("invalid_client", 403);
+  if (input.get("decision") === "deny") return callback(cfg, client, state, { error: "access_denied" });
   const academyId = input.get("academy_id");
   if (input.get("decision") !== "allow" || !z.guid().safeParse(academyId).success) return oauthError("invalid_request");
   const db = await createClient();
   // Only the verified access token is retained. The user's refresh token and session cookies never leave Edra.
   const { data: { session } } = await db.auth.getSession();
   const verified = session && await bearerAuthority(session.access_token);
-  if (!session || !verified || !session.expires_at || !academyId) return callback(cfg, state, { error: "access_denied" });
+  if (!session || !verified || !session.expires_at || !academyId) return callback(cfg, client, state, { error: "access_denied" });
   const academies = await listStaffAcademies(verified);
-  if (!academies.some(academy => academy.id === academyId)) return callback(cfg, state, { error: "access_denied" });
-  const grantedScope = authorization.canRequestEdits && input.get("allow_draft_edits") === "yes"
-    ? scopes.join(" ") : scope;
+  const academy = academies.find(item => item.id === academyId);
+  if (!academy) return callback(cfg, client, state, { error: "access_denied" });
+  const grantedScope = selectScopes(authorization.requested, input.getAll("permissions")).join(" ");
+  const owner = await accountKey(cfg, verified.userId);
   const id = random(), secret = random() + random(), now = Date.now();
   const sessionExpires = Math.min(session.expires_at * 1000, now + 60 * 60_000);
-  const result = await grantRequest(store, id, "create", { grant: {
-    academyId, sealedSession: await seal(cfg, [id, academyId, grantedScope], session.access_token), sessionExpires, challenge, redirectUri: cfg.redirectUri, resource: cfg.resource, scope: grantedScope,
-    codeHash: await hash(JSON.stringify([cfg.clientId, secret])), codeExpires: Math.min(now + 120_000, sessionExpires),
+  const result = await accountRequest(store, owner, "create", { id, grant: {
+    id, academyId, academyName: academy.name, clientId: client.clientId, clientName: client.label, createdAt: now,
+    sealedSession: await seal(cfg, [client.clientId, client.redirectUri, owner, id, academyId, grantedScope], session.access_token),
+    sessionExpires, challenge, redirectUri: client.redirectUri, resource: cfg.resource, scope: grantedScope,
+    codeHash: await hash(JSON.stringify([client.clientId, secret])), codeExpires: Math.min(now + 120_000, sessionExpires),
   } });
+  if (result.status === 429) return oauthError("temporarily_unavailable", 429);
   if (!result.ok) return oauthError("server_error", 500);
-  return callback(cfg, state, { code: `${id}.${secret}` });
+  return callback(cfg, client, state, { code: [owner, id, secret].join(".") });
 }
-async function approvedClient(cfg: Config) {
-  if (!cfg.usesClientMetadata) return true;
+async function approvedClient(client: Client) {
+  if (!client.usesClientMetadata) return true;
   try {
     // Pin the metadata URL; never fetch a URL supplied by an OAuth request.
-    const response = await fetch(cfg.clientId, { redirect: "error", signal: AbortSignal.timeout(5000), headers: { Accept: "application/json" } });
+    const response = await fetch(client.clientId, { redirect: "error", signal: AbortSignal.timeout(5000), headers: { Accept: "application/json" } });
     if (!response.ok) return false;
     const metadata = await response.json() as Record<string, unknown>;
     const methods = metadata.token_endpoint_auth_methods_supported ?? [metadata.token_endpoint_auth_method];
-    return metadata.client_id === cfg.clientId && Array.isArray(metadata.redirect_uris) && metadata.redirect_uris.includes(cfg.redirectUri)
+    return metadata.client_id === client.clientId && Array.isArray(metadata.redirect_uris) && metadata.redirect_uris.includes(client.redirectUri)
       && Array.isArray(methods) && methods.includes("none");
   } catch { return false; }
 }
@@ -133,7 +162,7 @@ async function encryptionKey(cfg: Config) {
   return crypto.subtle.importKey("raw", bytes, "AES-GCM", false, ["encrypt", "decrypt"]);
 }
 function additionalData(cfg: Config, binding: string[]) {
-  return new TextEncoder().encode(JSON.stringify([cfg.resource, cfg.clientId, cfg.redirectUri, ...binding]));
+  return new TextEncoder().encode(JSON.stringify([cfg.resource, ...binding]));
 }
 async function seal(cfg: Config, binding: string[], token: string) {
   const iv = crypto.getRandomValues(new Uint8Array(12));
@@ -152,20 +181,41 @@ export async function authorizeTools(request: Request, cfg: Config, store: Grant
   const match = /^Bearer (\S+)$/i.exec(request.headers.get("authorization") ?? "");
   const parts = match && credentialPattern.exec(match[1]);
   if (!parts) return null;
-  const response = await grantRequest(store, parts[1], "read", { hash: await hash(parts[2]) });
+  const [, owner, id, secret] = parts;
+  const tokenHash = await hash(secret);
+  const response = await accountRequest(store, owner, "read", { id, hash: tokenHash });
   if (!response.ok) return null;
-  const grant = await response.json() as { academyId: string; sealedSession: number[]; resource: string; scope: string };
-  if (grant.resource !== cfg.resource || ![scope, scopes.join(" ")].includes(grant.scope)) return null;
-  const decoded = await unseal(cfg, [parts[1], grant.academyId, grant.scope], grant.sealedSession);
+  const grant = await response.json() as { academyId: string; clientId: string; sealedSession: number[]; resource: string; scope: string };
+  const client = cfg.clients.get(grant.clientId);
+  const permittedScopes = new Set(grant.scope.split(" "));
+  if (!client || grant.resource !== cfg.resource || !permittedScopes.has(scope) || [...permittedScopes].some(item => !scopes.includes(item))) return null;
+  const decoded = await unseal(cfg, [client.clientId, client.redirectUri, owner, id, grant.academyId, grant.scope], grant.sealedSession);
   if (!decoded) return null;
   const authority = await bearerAuthority(decoded);
-  if (!authority) return null;
+  if (!authority || await accountKey(cfg, authority.userId) !== owner) return null;
   const quota = await authority.db.rpc("consume_api_quota", { p_bucket: "api:mcp", p_limit: 120, p_window_seconds: 60 });
   if (quota.error?.code === "EDRA_SESSION_INACTIVE") return null;
   if (quota.error) return { error: 503 } as const;
   if ((quota.data as { allowed?: boolean } | null)?.allowed !== true) return { error: 429 } as const;
   const academy = (await listStaffAcademies(authority)).find(item => item.id === grant.academyId);
-  return academy ? { authority, academy, canEdit: grant.scope.split(" ").includes(draftScope) } : null;
+  return academy ? { authority, academy, permittedScopes,
+    requestApproval: async (payload: ApprovalInput, subject: string) => {
+      const response = await accountRequest(store, owner, "request-approval", { id, hash: tokenHash, payload, subject, academySlug: academy.slug });
+      if (response.status === 409) throw new Error("This action key already has different details.");
+      if (response.status === 429) throw new Error("Review the existing approval requests before requesting more.");
+      if (!response.ok) throw new Error("Connection is no longer available.");
+      return await response.json() as Approval;
+    },
+    audit: async (action: string) => {
+      const start = await accountRequest(store, owner, "start", { id, hash: tokenHash, action });
+      if (!start.ok) throw new Error("Connection is no longer available.");
+      const { eventId } = await start.json() as { eventId: string };
+      return async (success: boolean) => {
+        const result = await accountRequest(store, owner, "finish", { id, eventId, success });
+        if (!result.ok) throw new Error("Could not update MCP activity.");
+      };
+    },
+  } : null;
 }
 
 export async function oauth(request: Request, path: string, cfg: Config, store: GrantNamespace) {
@@ -173,7 +223,7 @@ export async function oauth(request: Request, path: string, cfg: Config, store: 
     const metadata = path === protectedPath || path === "/.well-known/oauth-protected-resource" ? {
       resource: cfg.resource, authorization_servers: [cfg.origin], scopes_supported: scopes, bearer_methods_supported: ["header"],
     } : path === "/.well-known/oauth-authorization-server" ? {
-      issuer: cfg.origin, authorization_response_iss_parameter_supported: true, client_id_metadata_document_supported: cfg.usesClientMetadata, authorization_endpoint: cfg.origin + consentPath, token_endpoint: `${cfg.resource}/token`,
+      issuer: cfg.origin, authorization_response_iss_parameter_supported: true, client_id_metadata_document_supported: cfg.clients.has(chatGptClientId), authorization_endpoint: cfg.origin + consentPath, token_endpoint: `${cfg.resource}/token`,
       revocation_endpoint: `${cfg.resource}/revoke`, scopes_supported: scopes, response_types_supported: ["code"],
       grant_types_supported: ["authorization_code"], code_challenge_methods_supported: ["S256"],
       token_endpoint_auth_methods_supported: ["none"],
@@ -186,22 +236,23 @@ export async function oauth(request: Request, path: string, cfg: Config, store: 
   if (path !== `${mcpPath}/token` && path !== `${mcpPath}/revoke`) return new Response(null, { status: 405 });
   const input = await form(request);
   if (!input) return oauthError("invalid_request");
-  if (request.headers.has("authorization") || input.get("client_id") !== cfg.clientId || input.has("client_secret") || input.has("client_assertion")) return oauthError("invalid_client", 401);
+  const client = cfg.clients.get(input.get("client_id") ?? "");
+  if (!client || request.headers.has("authorization") || input.has("client_secret") || input.has("client_assertion")) return oauthError("invalid_client", 401);
   if (path === `${mcpPath}/revoke`) {
     const parts = credentialPattern.exec(input.get("token") ?? "");
-    if (parts) await grantRequest(store, parts[1], "revoke", { hash: await hash(parts[2]) });
+    if (parts) await accountRequest(store, parts[1], "revoke", { id: parts[2], hash: await hash(parts[3]), clientId: client.clientId });
     return new Response(null, { headers: noStore });
   }
   if (input.get("grant_type") !== "authorization_code") return oauthError("unsupported_grant_type");
   const resource = input.get("resource");
   if (resource !== cfg.resource) return oauthError("invalid_target");
   const parts = credentialPattern.exec(input.get("code") ?? ""), verifier = input.get("code_verifier") ?? "";
-  if (!parts || !verifierPattern.test(verifier) || input.get("redirect_uri") !== cfg.redirectUri) return oauthError("invalid_grant");
+  if (!parts || !verifierPattern.test(verifier) || input.get("redirect_uri") !== client.redirectUri) return oauthError("invalid_grant");
   const token = random() + random();
-  const result = await grantRequest(store, parts[1], "exchange", {
-    hash: await hash(JSON.stringify([cfg.clientId, parts[2]])), challenge: await hash(verifier), redirectUri: cfg.redirectUri, resource, accessHash: await hash(token),
+  const result = await accountRequest(store, parts[1], "exchange", {
+    id: parts[2], hash: await hash(JSON.stringify([client.clientId, parts[3]])), challenge: await hash(verifier), redirectUri: client.redirectUri, resource, accessHash: await hash(token),
   });
   if (!result.ok) return oauthError("invalid_grant");
   const { expiresIn, scope: grantedScope } = await result.json() as { expiresIn: number; scope: string };
-  return Response.json({ access_token: `${parts[1]}.${token}`, token_type: "Bearer", expires_in: expiresIn, scope: grantedScope }, { headers: noStore });
+  return Response.json({ access_token: [parts[1], parts[2], token].join("."), token_type: "Bearer", expires_in: expiresIn, scope: grantedScope }, { headers: noStore });
 }

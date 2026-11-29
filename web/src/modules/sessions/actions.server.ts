@@ -2,6 +2,7 @@ import "@tanstack/react-start/server-only";
 
 import { z } from "zod";
 
+import type { Authority } from "@/lib/supabase/authority";
 import { sessionActor } from "./data";
 import { failure, failureFromDatabase } from "./errors";
 import { runStartSession } from "./start";
@@ -39,11 +40,11 @@ export async function startSession(value: unknown): Promise<StartResult> {
 }
 
 /** Ends a live session. It leaves the live list; its details and roster stay as history. */
-export async function endSession(value: unknown): Promise<EndResult> {
+export async function endSession(value: unknown, authority?: Authority): Promise<EndResult> {
   const parsed = endSchema.safeParse(value);
   if (!parsed.success) return failure("validation");
   const { academyId, sessionId } = parsed.data;
-  const actor = await sessionActor(academyId);
+  const actor = await sessionActor(academyId, authority);
   if (!actor) return failure("forbidden");
   try {
     const { data, error } = await actor.db.rpc("end_session", { p_academy_id: academyId, p_session_id: sessionId });

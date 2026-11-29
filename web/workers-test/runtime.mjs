@@ -30,15 +30,21 @@ export default {
     assert(discovery.ok && (await discovery.json()).resource === mcp, "MCP resource must be bound to the staff endpoint");
     const store = env.EDRA_MCP_GRANTS;
     const grant = store.get(store.newUniqueId());
-    const record = { resource: mcp, scope: "fixture", codeHash: "code", challenge: "challenge", redirectUri: "fixture", sessionExpires: Date.now() + 60_000, codeExpires: Date.now() + 30_000, academyId: "academy", sealedSession: [42] };
-    const call = (path, data) => grant.fetch("https://grant.internal/" + path, { method: "POST", body: JSON.stringify(data) });
+    const record = { id: "connection", academyName: "Fixture", clientName: "Fixture", clientId: "fixture", createdAt: Date.now(), resource: mcp, scope: "fixture", codeHash: "code", challenge: "challenge", redirectUri: "fixture", sessionExpires: Date.now() + 60_000, codeExpires: Date.now() + 30_000, academyId: "academy", sealedSession: [42] };
+    const call = (path, data) => grant.fetch("https://grant.internal/account/" + path, { method: "POST", body: JSON.stringify({ id: record.id, ...data }) });
     assert((await call("create", { grant: record })).status === 204, "The Worker must persist and schedule cleanup of an OAuth grant");
     const exchange = (accessHash) => call("exchange", { hash: record.codeHash, challenge: record.challenge, resource: mcp, redirectUri: record.redirectUri, accessHash });
     const responses = await Promise.all([exchange("first"), exchange("second")]);
     assert(responses.filter(response => response.ok).length === 1, "A grant can be redeemed only once in real Worker storage");
     const hash = responses[0].ok ? "first" : "second";
     assert((await call("read", { hash })).ok, "Redeeming a grant must allow token lookup");
-    assert((await call("revoke", { hash })).ok && !(await call("read", { hash })).ok, "Revoked MCP tokens must stop working");
+    const audit = await call("start", { hash, action: "get_academy_context" });
+    assert(audit.ok, "A live connection must be able to start an audit entry");
+    const { eventId } = await audit.json();
+    assert((await call("finish", { eventId, success: true })).ok, "The Worker must record the outcome");
+    const listed = await (await call("list", {})).json();
+    assert(listed.connections.length === 1 && listed.activity[0].result === "succeeded" && !("sealedSession" in listed.connections[0]), "Settings must return only connection and activity metadata");
+    assert((await call("owner-revoke", {})).ok && !(await call("read", { hash })).ok, "Owner revocation must immediately stop subsequent MCP calls");
     // Legacy matrix: a submitted request never crosses origins; navigations keep their query.
     assert((await send(`${origins[0]}/app`, "POST")).status === 409, "Cross-host legacy POST must be 409");
     const studentLegacy = await send(`${origins[2]}/learn/courses?a=b%20c`, "GET");
