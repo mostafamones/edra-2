@@ -1,5 +1,5 @@
 import Link from "@/components/shared/link";
-import { useId } from "react";
+import { useId, type CSSProperties } from "react";
 import { Area, AreaChart } from "recharts";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { ArrowRight01Icon } from "@hugeicons/core-free-icons";
@@ -45,7 +45,7 @@ export function HomeStats({ data, base }: { data: Overview; base: string }) {
     }] : []),
   ];
   return <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-    {stats.map(stat => {
+    {stats.map((stat, index) => {
       const body = <>
         {stat.spark && <Spark values={stat.spark} />}
         <span className="relative flex items-center justify-between gap-2 text-sm text-muted-foreground">{stat.label}{stat.href && <HugeiconsIcon icon={ArrowRight01Icon} strokeWidth={1.5} className="size-4 opacity-0 transition-opacity group-hover:opacity-100" aria-hidden="true" />}</span>
@@ -53,7 +53,7 @@ export function HomeStats({ data, base }: { data: Overview; base: string }) {
         <span className={`relative block h-4 text-xs font-medium tabular-nums ${tones[stat.tone]}`}>{stat.change}{stat.change && stat.spark && <span className="font-normal text-muted-foreground"> {stat.versus ?? "vs prior 4 weeks"}</span>}</span>
       </>;
       const box = "relative isolate flex flex-col gap-1.5 overflow-hidden rounded-xl p-5";
-      return <Card key={stat.label} className="gap-0 rounded-xl p-0 shadow-none">
+      return <Card key={stat.label} className="home-rise gap-0 rounded-xl p-0 shadow-none" style={{ "--rise": index + 1 } as CSSProperties}>
         {stat.href ? <Link href={stat.href} className={`group ${box} transition-colors hover:bg-muted/30 ${focus}`}>{body}<span className="sr-only">Open {stat.label.toLowerCase()}</span></Link> : <div className={box}>{body}</div>}
       </Card>;
     })}

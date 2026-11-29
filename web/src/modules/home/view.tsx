@@ -20,7 +20,7 @@ export function HomeView({ name, actions, concerns, academyName, base, live, ove
   name?: string | null; actions?: ReactNode; concerns?: ReactNode; academyName: string; base: string; live: Read<LiveSession[]>; overview: Read<Overview>;
 }) {
   return <main className="page-shell max-w-none py-[var(--page-padding-x)]" aria-label={academyName}>
-    <header className="flex flex-wrap items-end justify-between gap-4">
+    <header className="home-rise flex flex-wrap items-end justify-between gap-4">
       <div className="space-y-1">
         <p className="text-sm text-muted-foreground">{today.format(new Date())}</p>
         <h1 dir="auto" className="font-heading text-2xl font-semibold tracking-tight">Welcome back{name ? `, ${name.split(/\s+/)[0]}` : ""}</h1>
@@ -29,7 +29,7 @@ export function HomeView({ name, actions, concerns, academyName, base, live, ove
     </header>
     {live.error && <QueryContent query={live} label="live sessions" isEmpty={() => false} emptyTitle="No live sessions">{() => null}</QueryContent>}
     <QueryContent query={overview} label="academy overview" isEmpty={() => false} emptyTitle="No overview">
-      {data => data.year === null ? <Card className="p-5 font-medium">No open academic year</Card> : <>
+      {data => data.year === null ? <Card className="home-rise [--rise:1] p-5 font-medium">No open academic year</Card> : <>
         <HomeStats data={data} base={base} />
         {(() => {
           // An empty alert card only takes space from the watch list; failed live reads already show their own error.
@@ -43,18 +43,18 @@ export function HomeView({ name, actions, concerns, academyName, base, live, ove
           const watchRows = watched >= 6 || alertRows <= 2 ? 6 : watched >= 4 || alertRows === 3 ? 5 : watched === 3 || alertRows <= 5 ? 3 : 2;
           return <>
             <div className="grid gap-4 xl:grid-cols-3">
-              <div className={`min-w-0 xl:col-span-2 ${dense ? "grid gap-4 xl:grid-rows-2" : ""}`}>
+              <div className={`home-rise [--rise:5] min-w-0 xl:col-span-2 ${dense ? "grid gap-4 xl:grid-rows-2" : ""}`}>
                 {data.attendance && <AttendanceTrend weeks={data.attendance} compact={dense} />}
                 {dense && data.assignments && <AssignmentPerformance items={data.assignments} base={base} />}
               </div>
-              <div className="flex min-w-0 flex-col gap-4">
+              <div className="home-rise [--rise:6] flex min-w-0 flex-col gap-4">
                 {/* When the two charts need more height than the side cards, Alerts stretches to fill the gap. */}
                 {alerts && <HomeAlerts data={data} live={live.data ?? null} base={base} limit={data.watch ? 8 - watchRows : undefined} className={dense ? "xl:flex-1" : ""} />}
                 {data.watch && <StudentsToWatch students={data.watch} base={base} rows={watchRows} />}
               </div>
             </div>
             {/* auto-fit lets either card take the full row when the other is not reported */}
-            <div className="grid gap-4 xl:grid-cols-[repeat(auto-fit,minmax(0,1fr))]">
+            <div className="home-rise [--rise:7] grid gap-4 xl:grid-cols-[repeat(auto-fit,minmax(0,1fr))]">
               {dense ? concerns : data.assignments && <AssignmentPerformance items={data.assignments} base={base} />}
               {data.recent && <RecentSessions sessions={data.recent} base={base} />}
             </div>
