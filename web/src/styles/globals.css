@@ -202,26 +202,27 @@ body [data-sonner-toast] {
   .sidebar-section[data-state] { animation: none; }
 }
 
-/* Home dashboard entrance: cards rise in one after another; --rise is each card's place in the sequence.
+/* Page entrances: blocks rise in one after another; --rise is each block's place in the sequence (see lib/rise.ts).
    backwards (not both) so no transform/filter lingers to trap popovers or stacking. */
-@keyframes home-rise {
+@keyframes rise-in {
   from { opacity: 0; translate: 0 12px; filter: blur(4px); }
   to { opacity: 1; translate: 0; filter: blur(0); }
 }
-.home-rise {
-  animation: home-rise 600ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+.rise-in,
+.rise-children > * {
+  animation: rise-in 600ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
   animation-delay: calc(var(--rise, 0) * 70ms);
 }
-@keyframes home-fade-out {
+@keyframes cover-fade {
   to { opacity: 0; }
 }
-.home-fade-out {
-  animation: home-fade-out 350ms ease-out forwards;
+.cover-fade {
+  animation: cover-fade 350ms ease-out forwards;
 }
 /* The fading copy is remounted; without this its tiles would replay their entrance. */
-.home-fade-out .home-rise { animation: none; }
+.cover-fade .rise-in { animation: none; }
 @media (prefers-reduced-motion: reduce) {
-  .home-rise { animation: none; }
+  .rise-in, .rise-children > * { animation: none; }
   /* No animationend fires without the animation, so drop the fading skeleton outright. */
-  .home-fade-out { display: none; }
+  .cover-fade { display: none; }
 }
