@@ -1,8 +1,10 @@
+import type { ReactNode } from "react";
 import { searchScore } from "./search";
 
 /** Structured commands for the search menu: named, typed arguments filled one after another. */
 export type ArgValues = Record<string, string>;
-export type ArgChoice = { value: string; label: string; detail?: string; keywords?: string };
+/** `group` lists the choice under its own heading (at most a few per heading); ungrouped choices sit under the argument label. */
+export type ArgChoice = { value: string; label: string; detail?: string; keywords?: string; group?: string };
 
 export type CommandArg = {
   name: string;
@@ -24,7 +26,7 @@ export type CommandArg = {
 
 export type CommandOutcome =
   /** `go` navigates to `href` at once instead of offering it; `after` runs once the menu closes. */
-  | { ok: true; message?: string; href?: string; go?: boolean; after?: () => void; /** Continue with this command instead of closing (/create → /create student). */ next?: StructuredCommand }
+  | { ok: true; message?: string; href?: string; go?: boolean; after?: () => void; /** Continue with this command, prefilled, instead of closing (/create → /create student). */ next?: StructuredCommand; nextValues?: ArgValues }
   | { ok: false; message: string; fieldErrors?: Record<string, string> };
 
 export type StructuredCommand = {
@@ -40,6 +42,8 @@ export type StructuredCommand = {
   open?: () => void;
   /** Runs as soon as its last argument is filled, with no confirm step. For commands that only open something. */
   instant?: boolean;
+  /** Shown above the confirm row once every argument is filled, e.g. what publishing would release. */
+  preview?: (values: ArgValues) => ReactNode;
 };
 
 export const splitValues = (value: string | undefined) => value ? value.split(",").filter(Boolean) : [];

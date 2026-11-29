@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useImperativeHandle, type Ref } from "react";
-const mocks = vi.hoisted(() => ({ search: vi.fn(), push: vi.fn(), closeMobile: vi.fn(), auth: vi.fn(), index: vi.fn(), create: vi.fn(), move: vi.fn(), toast: vi.fn(), live: vi.fn(), team: vi.fn(), startConcern: vi.fn(), schedule: vi.fn() }));
+const mocks = vi.hoisted(() => ({ search: vi.fn(), push: vi.fn(), closeMobile: vi.fn(), auth: vi.fn(), index: vi.fn(), create: vi.fn(), move: vi.fn(), toast: vi.fn(), live: vi.fn(), team: vi.fn(), startConcern: vi.fn(), schedule: vi.fn(), role: vi.fn() }));
 vi.mock("@/lib/navigation", () => ({ usePathname: () => "/academy", useRouter: () => ({ push: mocks.push }) }));
 vi.mock("./actions", () => ({ searchAcademy: mocks.search }));
 vi.mock("@/modules/auth", () => ({ useAuth: mocks.auth, useAcademyScope: () => () => true }));
@@ -17,6 +17,8 @@ vi.mock("@/modules/groups", async (original) => ({
   loadStructure: async () => ({ levels: [{ level_id: "sec-1", sort_order: 1 }], tracks: [], levelNames: { "sec-1": "Secondary 1" } }),
   loadGroups: async () => ({ year: { id: "year" }, groups: [{ id: "00000000-0000-4000-8000-000000000001", level_id: "sec-1", track_id: null, name: "Saturday A", archived_at: null }] }),
 }));
+vi.mock("@/modules/content", () => ({ useContentMenuCommands: () => [] }));
+vi.mock("@/modules/staff/actions", async (original) => ({ ...(await original<typeof import("@/modules/staff/actions")>()), changeStaffMemberRole: mocks.role }));
 vi.mock("@/modules/schedules/actions", () => ({ createSchedule: mocks.schedule }));
 vi.mock("@/components/ui/sidebar", () => ({ useSidebar: () => ({ setOpenMobile: mocks.closeMobile }) }));
 vi.mock("@/modules/sessions/queries", async (original) => ({ ...(await original<typeof import("@/modules/sessions/queries")>()), fetchLiveSessions: mocks.live }));
@@ -59,6 +61,13 @@ it("opens and toggles with Ctrl+K inside a field while preserving typed slash", 
   fireEvent.keyDown(screen.getByLabelText("Other input"), { key: "k", ctrlKey: true }); expect(await screen.findByRole("dialog")).toBeTruthy();
   fireEvent.keyDown(document.body, { key: "k", ctrlKey: true }); await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   fireEvent.keyDown(document.body, { key: "k", metaKey: true }); expect(await screen.findByRole("dialog")).toBeTruthy();
+});
+it("opens from / outside fields with the slash typed, listing commands", async () => {
+  render(<QueryClientProvider client={new QueryClient()}><SearchMenu platform="staff" /></QueryClientProvider>);
+  fireEvent.keyDown(document.body, { key: "/" });
+  const input = await screen.findByRole("combobox", { name: "Search Edra" });
+  expect((input as HTMLInputElement).value).toBe("/");
+  expect(await screen.findByText("Commands")).toBeTruthy();
 });
 it("drills into Start session without navigating, and can return to search", async () => {
   open(); fireEvent.change(await screen.findByRole("combobox", { name: "Search Edra" }), { target: { value: "start session" } });
@@ -227,7 +236,7 @@ it("limits group changes to managers and runs them with the indexed version", as
   fireEvent.change(await screen.findByRole("combobox", { name: "Search Edra" }), { target: { value: "/create" } });
   expect(await screen.findByRole("option", { name: /\/create/ })).toBeTruthy();
   fireEvent.change(screen.getByRole("combobox", { name: "Search Edra" }), { target: { value: "/move" } });
-  await waitFor(() => expect(screen.queryByRole("option", { name: /move student/ })).toBeNull());
+  await waitFor(() => expect(screen.queryByRole("option", { name: /\/move/ })).toBeNull());
   expect(screen.queryByRole("option", { name: /suspend/ })).toBeNull();
   view.unmount();
   mocks.auth.mockReturnValue({ user: { id: "user" }, loading: false, activeAcademy: { id: "academy-id", name: "Academy", slug: "academy", role: "admin" } });
@@ -323,6 +332,49 @@ it("starts a concern at its first message as soon as the people are chosen", asy
   fireEvent.keyDown(screen.getByRole("combobox", { name: "People" }), { key: "Tab" });
   // Instant: no confirm step once the last argument is filled.
   await waitFor(() => expect(mocks.startConcern).toHaveBeenCalledWith({ title: "Fees", participantIds: ["amal", "badr"], wholeTeam: false }));
+});
+it("/suspend lists the types, then instructors and students to pick directly", async () => {
+  await openAndType("/suspend");
+  fireEvent.keyDown(screen.getByRole("combobox", { name: "Search Edra" }), { key: "Enter" });
+  await screen.findByRole("combobox", { name: "Type" });
+  expect(await screen.findByRole("group", { name: "Instructors" })).toBeTruthy();
+  expect(await screen.findByRole("group", { name: "Students" })).toBeTruthy();
+  expect(screen.getByRole("option", { name: /^student/ })).toBeTruthy();
+  fireEvent.click(await screen.findByRole("option", { name: /Amal Hany/ }));
+  expect(await screen.findByText("/suspend instructor")).toBeTruthy();
+  expect(screen.getByRole("button", { name: /instructor:\s*Amal Hany/ })).toBeTruthy();
+  expect(screen.getByRole("option", { name: /^Suspend/ })).toBeTruthy();
+});
+it("/suspend with a typed type skips to that command", async () => {
+  await openAndType("/suspend stud");
+  fireEvent.keyDown(screen.getByRole("combobox", { name: "Search Edra" }), { key: "Enter" });
+  expect(await screen.findByRole("combobox", { name: "Student" })).toBeTruthy();
+});
+it("/role is for Owners and Head Admins and changes a member's role", async () => {
+  mocks.role.mockResolvedValue({ ok: true });
+  mocks.auth.mockReturnValue({ user: { id: "user" }, loading: false, activeAcademy: { id: "academy-id", name: "Academy", slug: "academy", role: "owner" } });
+  await openAndType("/role");
+  fireEvent.keyDown(screen.getByRole("combobox", { name: "Search Edra" }), { key: "Enter" });
+  fireEvent.click(await screen.findByRole("option", { name: /Amal Hany/ }));
+  fireEvent.click(await screen.findByRole("option", { name: /^Head Admin/ }));
+  fireEvent.click(await screen.findByRole("option", { name: /^Change role/ }));
+  await waitFor(() => expect(mocks.role).toHaveBeenCalledWith("academy-id", "amal", "head_admin"));
+  cleanup();
+  mocks.auth.mockReturnValue({ user: { id: "user" }, loading: false, activeAcademy: { id: "academy-id", name: "Academy", slug: "academy", role: "admin" } });
+  await openAndType("/role");
+  expect(await screen.findByText("No commands")).toBeTruthy();
+});
+it("/academy switches by number, typed or pressed", async () => {
+  const setActiveAcademy = vi.fn(), active = { id: "academy-id", name: "Academy", slug: "academy", role: "admin" }, other = { id: "other-id", name: "Other academy", slug: "other", role: "admin" };
+  mocks.auth.mockReturnValue({ user: { id: "user" }, loading: false, activeAcademy: active, academies: [active, other], setActiveAcademy });
+  await openAndType("/academy 1");
+  fireEvent.keyDown(screen.getByRole("combobox", { name: "Search Edra" }), { key: "Enter" });
+  expect(setActiveAcademy).toHaveBeenCalledWith(other);
+  cleanup(); setActiveAcademy.mockClear();
+  await openAndType("/academy");
+  fireEvent.keyDown(screen.getByRole("combobox", { name: "Search Edra" }), { key: "Enter" });
+  fireEvent.keyDown(await screen.findByLabelText("Find academy"), { key: "1" });
+  expect(setActiveAcademy).toHaveBeenCalledWith(other);
 });
 it("suspends an instructor the manager may manage", async () => {
   await openAndType("/suspend instructor");

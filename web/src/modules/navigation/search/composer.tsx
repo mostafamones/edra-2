@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Command, CommandGroup, CommandInput, CommandItem, CommandList, CommandShortcut } from "@/components/ui/command";
 import {
   applyArg, displayValue, isRequired, missingArgs, omit, rankChoices, settleValues, splitValues, visibleArgs,
-  type ArgValues, type CommandOutcome, type StructuredCommand,
+  type ArgChoice, type ArgValues, type CommandOutcome, type StructuredCommand,
 } from "@/lib/commands";
 import { Hints } from "./hints";
 
@@ -46,7 +46,10 @@ export function CommandComposer({ command, initial, initialErrors = {}, onBack, 
   const args = visibleArgs(command, values);
   const arg = args.find(item => item.name === active) ?? null;
   const choices = arg?.kind === "choice" ? arg.choices?.(values) : undefined;
-  const ranked = choices ? rankChoices(choices, draft).slice(0, 50) : [];
+  const ranked = choices ? rankChoices(choices, draft) : [];
+  // Grouped choices (e.g. /suspend's types, instructors, students) show a few per heading, in rank order of their best match.
+  const sections = [...new Set(ranked.map(choice => choice.group ?? ""))]
+    .map(group => ({ group, items: ranked.filter(choice => (choice.group ?? "") === group).slice(0, group ? 8 : 50) }));
   const picked = arg?.multiple ? splitValues(values[arg.name]) : [];
 
   function focus() { requestAnimationFrame(() => inputRef.current?.focus()); }
@@ -116,6 +119,9 @@ export function CommandComposer({ command, initial, initialErrors = {}, onBack, 
     if (first) open(first.name);
   }
 
+  function choose(value: string) {
+    if (arg?.multiple) toggle(arg.name, value); else if (arg) commit(arg.name, value);
+  }
   function keys(event: KeyboardEvent) {
     if (running) { if (event.key !== "Escape") event.preventDefault(); return; }
     if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) { event.preventDefault(); void submit(); }
@@ -147,15 +153,8 @@ export function CommandComposer({ command, initial, initialErrors = {}, onBack, 
       {failure && <p role="alert" className="px-3 py-2 text-sm text-destructive">{failure}</p>}
       {arg?.kind === "choice" && (choices === undefined
         ? <p role="status" className="px-3 py-2 text-sm text-muted-foreground">Loading…</p>
-        : <CommandGroup heading={arg.label}>
-          {ranked.map(choice => <CommandItem key={choice.value} value={`choice:${choice.value}`} onSelect={() => arg.multiple ? toggle(arg.name, choice.value) : commit(arg.name, choice.value)}
-            aria-checked={arg.multiple ? picked.includes(choice.value) : undefined} className="min-h-10 cursor-pointer gap-3 px-3">
-            <span dir="auto" className="min-w-0 flex-1 truncate">{choice.label}</span>
-            {choice.detail && <span dir="auto" className="shrink-0 truncate text-xs text-muted-foreground">{choice.detail}</span>}
-            {arg.multiple && picked.includes(choice.value) && <HugeiconsIcon icon={Tick02Icon} strokeWidth={1.5} aria-label="Added" className="size-4 shrink-0" />}
-          </CommandItem>)}
-          {!ranked.length && <p role="status" className="px-3 py-2 text-sm text-muted-foreground">No matches</p>}
-        </CommandGroup>)}
+        : sections.length ? sections.map(({ group, items }) => <ChoiceGroup key={group} heading={group || arg.label} items={items} picked={arg.multiple ? picked : null} onChoose={choose} />) : <p role="status" className="px-3 py-2 text-sm text-muted-foreground">No matches</p>)}
+      {!arg && command.preview?.(values)}
       {!arg && <CommandGroup>
         <CommandItem value="submit" disabled={running} onSelect={() => void submit()} className="min-h-11 cursor-pointer gap-3 px-3 font-medium">
           <span className="min-w-0 flex-1 truncate">{running ? "Working…" : command.submitLabel}</span><CommandShortcut className="tracking-normal">↵</CommandShortcut>
@@ -169,4 +168,16 @@ export function CommandComposer({ command, initial, initialErrors = {}, onBack, 
       { keys: "Esc", label: "Back", onClick: onBack },
     ]} />
   </Command>;
+}
+
+/** One heading of choices; `picked` marks the chosen rows of a multiple choice. */
+function ChoiceGroup({ heading, items, picked, onChoose }: { heading: string; items: ArgChoice[]; picked: string[] | null; onChoose: (value: string) => void }) {
+  return <CommandGroup heading={heading}>
+    {items.map(choice => <CommandItem key={choice.value} value={`choice:${choice.value}`} onSelect={() => onChoose(choice.value)}
+      aria-checked={picked ? picked.includes(choice.value) : undefined} className="min-h-10 cursor-pointer gap-3 px-3">
+      <span dir="auto" className="min-w-0 flex-1 truncate">{choice.label}</span>
+      {choice.detail && <span dir="auto" className="shrink-0 truncate text-xs text-muted-foreground">{choice.detail}</span>}
+      {picked?.includes(choice.value) && <HugeiconsIcon icon={Tick02Icon} strokeWidth={1.5} aria-label="Added" className="size-4 shrink-0" />}
+    </CommandItem>)}
+  </CommandGroup>;
 }

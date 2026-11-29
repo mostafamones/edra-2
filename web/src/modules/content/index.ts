@@ -8,3 +8,4 @@ export { COURSE_ROWS, CourseCard } from "./student/card";
 export { StudentLearningUnit } from "./student/unit";
 export { StudentMaterial } from "./student/material";
 export { loadStaffStudentLearning, loadStaffUnitMaterials } from "./progress/staff";
+export { useContentMenuCommands } from "./menu-commands";

@@ -4,8 +4,9 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { StructuredCommand } from "@/lib/commands";
 import type { AcademyEntry } from "@/modules/academies";
 import { accountName } from "@/modules/account/browser";
-import { suspendStaffMember } from "./actions";
-import { canManageMember } from "./permissions";
+import { changeStaffMemberRole, suspendStaffMember } from "./actions";
+import { ROLE_LABELS } from "./format";
+import { canManageMember, roleChoices, type InvitableRole } from "./permissions";
 import { fetchTeamMembers, staffQueryKeys } from "./queries";
 
 /** Staff commands for the search menu. Choices follow the team page's authority rules; the server checks again. */
@@ -20,7 +21,29 @@ export function useStaffCommands(academy: AcademyEntry | null, userId: string | 
     if (!academy || !userId || !allowed) return [];
     const instructors = members.data?.filter(member => member.role === "instructor" && !member.suspended_at && canManageMember(academy.role, member.role, userId, member.user_id));
     const name = (id: string) => accountName(members.data?.find(member => member.user_id === id)?.profiles) || "The instructor";
-    return [{
+    const member = (id: string | undefined) => members.data?.find(item => item.user_id === id);
+    const commands: StructuredCommand[] = [];
+    // Promoting and demoting is for Owners and Head Admins only, among the roles their authority covers.
+    if (academy.role === "owner" || academy.role === "head_admin") commands.push({
+      id: "staff-role", name: "role", title: "Change role", keywords: "role promote demote admin head instructor", submitLabel: "Change role",
+      args: [
+        { name: "member", label: "Member", kind: "choice", choices: () => members.data?.filter(item => roleChoices(academy.role, item.role, userId, item.user_id).length)
+          .map(item => ({ value: item.user_id, label: accountName(item.profiles) || "Unnamed", detail: ROLE_LABELS[item.role] })) },
+        { name: "role", label: "Role", kind: "choice", hidden: values => !values.member, choices: values => {
+          const target = member(values.member);
+          return target && roleChoices(academy.role, target.role, userId, target.user_id).map(role => ({ value: role, label: ROLE_LABELS[role] }));
+        } },
+      ],
+      run: async values => {
+        const targetAcademyId = academy.id, label = ROLE_LABELS[values.role as InvitableRole];
+        const result = await changeStaffMemberRole(targetAcademyId, values.member, values.role as InvitableRole)
+          .catch(() => ({ ok: false as const, message: "Couldn’t update this member. Check your connection and try again." }));
+        await queryClient.invalidateQueries({ queryKey: staffQueryKeys.members(userId, targetAcademyId) });
+        if (!result.ok) return { ok: false, message: result.message };
+        return { ok: true, message: `${accountName(member(values.member)?.profiles) || "The member"} is now ${label}.`, href: `/${academy.slug}/manage/team` };
+      },
+    });
+    commands.push({
       id: "staff-suspend", name: "suspend instructor", title: "Suspend instructor", keywords: "suspend block instructor staff teacher", submitLabel: "Suspend",
       args: [{ name: "instructor", label: "Instructor", kind: "choice", choices: () => instructors?.map(member => ({ value: member.user_id, label: accountName(member.profiles) || "Unnamed", detail: member.profiles.phone ?? undefined })) }],
       run: async values => {
@@ -31,6 +54,7 @@ export function useStaffCommands(academy: AcademyEntry | null, userId: string | 
         if (!result.ok) return { ok: false, message: result.message };
         return { ok: true, message: result.unchanged ? `${name(values.instructor)} is already suspended.` : `${name(values.instructor)} was suspended.`, href: `/${academy.slug}/manage/team` };
       },
-    } satisfies StructuredCommand];
+    });
+    return commands;
   }, [academy, userId, allowed, members.data, queryClient]);
 }

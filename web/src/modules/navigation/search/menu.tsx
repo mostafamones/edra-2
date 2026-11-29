@@ -5,7 +5,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { Cancel01Icon, Loading03Icon, Search01Icon } from "@hugeicons/core-free-icons";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Kbd } from "@/components/ui/kbd";
+import { Kbd, KbdGroup } from "@/components/ui/kbd";
 import { Dialog, DialogClose, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Command, CommandInput, CommandList, CommandGroup, CommandItem, CommandShortcut } from "@/components/ui/command";
 import { useSidebar } from "@/components/ui/sidebar";
@@ -17,6 +17,7 @@ import { useAuth } from "@/modules/auth";
 import { useConcernMenuCommands } from "@/modules/concerns";
 import { useGroupCommands } from "@/modules/groups";
 import { useScheduleCommands } from "@/modules/schedules";
+import { useContentMenuCommands } from "@/modules/content";
 import { StartSessionCommand, useSessionMenuCommands } from "@/modules/sessions";
 import { useStaffCommands } from "@/modules/staff";
 import { toDomesticPhone, useStudentCommands, useStudentSearchIndex, type StudentIndexRow } from "@/modules/students";
@@ -46,8 +47,38 @@ type Mode =
   | { kind: "compose"; id: string; initial: ArgValues; errors?: Record<string, string>; from?: string };
 const SEARCH: Mode = { kind: "search" };
 const REMOTE_STUDENT_LIMIT = 6;
-/** What /create offers as its type, in this order. */
+/** What /create and /suspend offer as their type, in this order. Lists show only the branch command. */
 const CREATE_IDS = ["student-create", "group-create", "schedule-create"];
+const SUSPEND_IDS = ["student-suspend", "staff-suspend"];
+const BRANCHED = [...CREATE_IDS, ...SUSPEND_IDS];
+const SEP = "|";
+
+/**
+ * One command whose first argument picks a variant (/create → /create group). With `people`, each variant's
+ * first-argument choices are listed too, under their own headings, and picking one prefills it (/suspend → Amal).
+ */
+function branch(id: string, title: string, variants: StructuredCommand[], people = false): StructuredCommand[] {
+  if (!variants.length) return [];
+  return [{
+    id, name: id, title, submitLabel: "Continue", instant: true,
+    args: [{ name: "type", label: "Type", kind: "choice", choices: () => [
+      ...variants.map(item => ({ value: item.id, label: item.name.slice(id.length + 1), detail: item.title, group: people ? "Type" : undefined })),
+      ...(people ? variants.flatMap(item => {
+        const first = item.args[0];
+        return first?.kind === "choice" ? (first.choices?.({}) ?? []).map(choice => ({ ...choice, value: `${item.id}${SEP}${choice.value}`, group: `${first.label}s` })) : [];
+      }) : []),
+    ] }],
+    run: async values => {
+      const target = branchTarget(variants, values.type);
+      return target ? { ok: true, next: target.command, nextValues: target.values } : { ok: false, message: "Choose one of the options." };
+    },
+  }];
+}
+function branchTarget(variants: StructuredCommand[], value: string | undefined) {
+  const [id, picked] = (value ?? "").split(SEP);
+  const command = variants.find(item => item.id === id);
+  return command && { command, values: picked === undefined ? {} : { [command.args[0].name]: picked } };
+}
 
 function Menu({ platform, academies = [], slug, disabled, className }: Props & { slug?: string; disabled: boolean }) {
   const { user, activeAcademy, academies: staffAcademies = [], setActiveAcademy } = useAuth();
@@ -71,7 +102,7 @@ function Menu({ platform, academies = [], slug, disabled, className }: Props & {
       if (commandShortcut(event)) {
         event.preventDefault();
         if (!busy) { setOpen(value => !value); setSearch(""); setMode(SEARCH); }
-      } else if (slashOpensSearch(event, event.target)) { event.preventDefault(); setOpen(true); }
+      } else if (slashOpensSearch(event, event.target)) { event.preventDefault(); setSearch("/"); setMode(SEARCH); setOpen(true); }
     }
     window.addEventListener("keydown", shortcut, true); return () => window.removeEventListener("keydown", shortcut, true);
   }, [disabled, busy]);
@@ -87,6 +118,7 @@ function Menu({ platform, academies = [], slug, disabled, className }: Props & {
     ...useConcernMenuCommands(staffAcademy?.id, user?.id, open),
     ...useSessionMenuCommands(staffAcademy, open, href => choose(href)),
     ...useMarkMenuCommands(staffAcademy, open, setMarking),
+    ...useContentMenuCommands(staffAcademy, user?.id, open, index.rows),
   ];
   const records = useQuery({ queryKey: ["command-search", user?.id, platform, slug, debounced],
     enabled: open && mode.kind === "search" && !text.startsWith("/") && !disabled && !!slug && validAcademySlug(slug) && debounced.length >= 2,
@@ -107,19 +139,18 @@ function Menu({ platform, academies = [], slug, disabled, className }: Props & {
     .filter(item => !(structured.some(entry => entry.id === "student-create") && item.href.endsWith("/students/new"))
       && !(structured.some(entry => entry.id === "schedule-create") && item.href.endsWith("/schedules/new")));
   // Starting a session keeps its own step flow; /start opens it.
-  const linkCommands: StructuredCommand[] = catalog.filter(item => item.command === "start-session")
-    .map(item => ({ id: `link:${item.href}`, name: "start", title: item.title, submitLabel: item.title, args: [], run: async () => ({ ok: true }), open: () => chooseCommand(item) }));
-  // /create takes the type first, then continues as that type's own command.
-  const createVariants = CREATE_IDS.flatMap(id => structured.filter(item => item.id === id));
-  const createAny: StructuredCommand[] = createVariants.length ? [{
-    id: "create", name: "create", title: "Create", keywords: "new add", submitLabel: "Continue", instant: true,
-    args: [{ name: "type", label: "Type", kind: "choice", choices: () => createVariants.map(item => ({ value: item.id, label: item.name.replace(/^create /, ""), detail: item.title })) }],
-    run: async values => { const next = createVariants.find(item => item.id === values.type); return next ? { ok: true, next } : { ok: false, message: "Choose what to create." }; },
-  }] : [];
-  const composable = [...createAny, ...structured];
-  // Typing a full variant ("/create group …") still matches it; lists show /create alone.
+  const linkCommands: StructuredCommand[] = [
+    ...catalog.filter(item => item.command === "start-session")
+      .map(item => ({ id: `link:${item.href}`, name: "start", title: item.title, submitLabel: item.title, args: [], run: async () => ({ ok: true as const }), open: () => chooseCommand(item) })),
+    ...(otherAcademies.length ? [{ id: "academy", name: "academy", title: "Switch academy", keywords: "switch change academy", submitLabel: "Switch", args: [], run: async () => ({ ok: true as const }), open: () => setMode({ kind: "switch-academy" }) }] : []),
+  ];
+  // /create and /suspend take the type first, then continue as that type's own command.
+  const variantsOf = (ids: string[]) => ids.flatMap(id => structured.filter(item => item.id === id));
+  const branches = [...branch("create", "Create", variantsOf(CREATE_IDS)), ...branch("suspend", "Suspend", variantsOf(SUSPEND_IDS), true)];
+  const composable = [...branches, ...structured];
+  // Typing a full variant ("/create group …") still matches it; lists show the branch alone.
   const slashable = [...composable, ...linkCommands];
-  const listed = slashable.filter(item => !CREATE_IDS.includes(item.id));
+  const listed = slashable.filter(item => !BRANCHED.includes(item.id));
   const matched = filteredCommands([...structuredEntries, ...catalog,
     ...accountEntries(platform, slug, { switchable: otherAcademies.length > 0, createAcademy: platform === "staff" && !staffAcademies.some(a => a.role === "owner") })], text);
   const recentScope = `${user?.id}:${platform}:${slug}`;
@@ -152,7 +183,8 @@ function Menu({ platform, academies = [], slug, disabled, className }: Props & {
   const slash = text.startsWith("/") ? matchCommand(text, slashable) : null;
   const slashCommands = text.startsWith("/") && !slash ? rankChoices(listed.map(item => ({ value: item.id, label: item.name, detail: item.title, keywords: item.keywords })), text.slice(1)) : [];
 
-  function close() { setOpen(false); setSearch(""); setMode(SEARCH); setOpenMobile(false); }
+  // The view stays as it is while the dialog animates out (resetting here flashed the search list); onCloseAutoFocus resets it.
+  function close() { setOpen(false); setOpenMobile(false); }
   function choose(href: string, remember?: RecentItem) {
     if (remember) rememberRecent(recentScope, remember);
     chosen.current = true; close(); router.push(href);
@@ -168,10 +200,14 @@ function Menu({ platform, academies = [], slug, disabled, className }: Props & {
     else choose(item.href, item.group === "Pages" ? { title: item.title, href: item.href } : undefined);
   }
   function composeTyped(command: StructuredCommand, rest: string) {
+    // /academy 3 switches to the third academy in the switcher's list.
+    const quick = command.id === "academy" && /^\d+$/.test(rest) ? otherAcademies[Number(rest) - 1] : undefined;
+    if (quick) { switchAcademy(quick.slug); return; }
     if (command.open && (!rest || !command.args.length)) { command.open(); return; }
     const { values, errors } = resolveArgs(command, parseArgText(rest, command));
-    const variant = command.id === "create" && !errors.type ? createVariants.find(item => item.id === values.type) : undefined;
-    if (variant) { compose(variant, {}, undefined, "create"); return; }
+    const variants = command.id === "create" ? variantsOf(CREATE_IDS) : command.id === "suspend" ? variantsOf(SUSPEND_IDS) : null;
+    const target = variants && !errors.type ? branchTarget(variants, values.type) : undefined;
+    if (target) { compose(target.command, target.values, undefined, command.id); return; }
     compose(command, values, Object.keys(errors).length ? errors : undefined);
   }
   function openStudent(row: { id: string; title: string; detail?: string }) {
@@ -232,9 +268,9 @@ function Menu({ platform, academies = [], slug, disabled, className }: Props & {
 
   return <><Button type="button" variant="outline" size="sm" aria-label="Search and commands" disabled={disabled} onClick={() => setOpen(true)}
     className={`min-w-0 flex-1 justify-start pr-1.75 text-muted-foreground ${className ?? ""}`}>
-    <HugeiconsIcon icon={Search01Icon} strokeWidth={1.5} className="size-4 shrink-0" /><span className="truncate font-normal">Search</span><Kbd className="ml-auto h-4 min-w-4 bg-foreground/10 text-[10px]" aria-label="Command K or Control K">⌘ K</Kbd>
-  </Button><Dialog open={open} onOpenChange={value => { if (busy) return; setOpen(value); if (!value) { setSearch(""); setMode(SEARCH); } }}>
-    <DialogContent aria-describedby={undefined} showCloseButton={false} onOpenAutoFocus={event => { event.preventDefault(); inputRef.current?.focus(); }} onEscapeKeyDown={event => { if (busy || mode.kind !== "search") { event.preventDefault(); if (!busy) { if (commandRef.current) commandRef.current.back(); else setMode(SEARCH); } } }} onCloseAutoFocus={event => { if (chosen.current) { chosen.current = false; event.preventDefault(); } }} onPointerDownOutside={event => { if (busy) event.preventDefault(); }} className="top-[12%] max-h-[80dvh] rounded-[calc(var(--radius)+0.5rem)] translate-y-0 gap-3 overflow-hidden p-0 sm:max-w-xl [&_[data-slot=command-item]>svg:last-child]:hidden">
+    <HugeiconsIcon icon={Search01Icon} strokeWidth={1.5} className="size-4 shrink-0" /><span className="truncate font-normal">Search</span><KbdGroup className="ml-auto"><Kbd className="h-4 min-w-4 bg-foreground/10 text-[10px]" aria-label="Command K or Control K">⌘ K</Kbd><Kbd className="h-4 min-w-4 bg-foreground/10 text-[10px]" aria-label="Slash">/</Kbd></KbdGroup>
+  </Button><Dialog open={open} onOpenChange={value => { if (!busy) setOpen(value); }}>
+    <DialogContent aria-describedby={undefined} showCloseButton={false} onOpenAutoFocus={event => { event.preventDefault(); inputRef.current?.focus(); }} onEscapeKeyDown={event => { if (busy || mode.kind !== "search") { event.preventDefault(); if (!busy) { if (commandRef.current) commandRef.current.back(); else setMode(SEARCH); } } }} onCloseAutoFocus={event => { setSearch(""); setMode(SEARCH); if (chosen.current) { chosen.current = false; event.preventDefault(); } }} onPointerDownOutside={event => { if (busy) event.preventDefault(); }} className="top-[12%] max-h-[80dvh] rounded-[calc(var(--radius)+0.5rem)] translate-y-0 gap-3 overflow-hidden p-0 sm:max-w-xl [&_[data-slot=command-item]>svg:last-child]:hidden">
       {mode.kind !== "search" && !busy && closeButton("absolute top-3 right-3")}
       {/* Search needs no visible title: the input says what it is, and the close button sits beside it. */}
       <DialogHeader className={mode.kind === "search" ? "sr-only" : "px-4 pt-4"}><DialogTitle>{title}</DialogTitle></DialogHeader>
@@ -244,7 +280,7 @@ function Menu({ platform, academies = [], slug, disabled, className }: Props & {
       : composing ? <CommandComposer key={mode.kind === "compose" ? `${mode.id}:${JSON.stringify(mode.initial)}` : ""} ref={commandRef} command={composing} initial={mode.kind === "compose" ? mode.initial : {}} initialErrors={mode.kind === "compose" ? mode.errors : undefined}
           onBack={() => { const from = mode.kind === "compose" ? composable.find(item => item.id === mode.from) : undefined; if (from) compose(from); else setMode(SEARCH); }} onBusyChange={setBusy}
           onDone={outcome => {
-            if (outcome.next) { compose(outcome.next, {}, undefined, composing.id); return; }
+            if (outcome.next) { compose(outcome.next, outcome.nextValues ?? {}, undefined, composing.id); return; }
             const href = outcome.href;
             chosen.current = true; close();
             if (outcome.go && href) router.push(href);
@@ -309,11 +345,17 @@ function closeButton(className: string) {
 function AcademyCommand({ academies, onSelect, onBack }: { academies: { name: string; slug: string }[]; onSelect: (slug: string) => void; onBack: () => void }) {
   const [search, setSearch] = useState("");
   const shown = academies.filter(academy => matchesSearch(academy.name, search));
-  return <Command shouldFilter={false} label="Switch academy" className="rounded-t-none!">
+  // 1–9 and 0 (for the tenth) switch at once.
+  function quick(event: React.KeyboardEvent) {
+    if (!/^\d$/.test(event.key) || event.metaKey || event.ctrlKey || event.altKey) return;
+    const target = shown[(Number(event.key) || 10) - 1];
+    if (target) { event.preventDefault(); onSelect(target.slug); }
+  }
+  return <Command shouldFilter={false} label="Switch academy" onKeyDown={quick} className="rounded-t-none!">
     <CommandInput autoFocus aria-label="Find academy" placeholder="Find academy" value={search} maxLength={100} onValueChange={setSearch} />
     <CommandList className="max-h-[55dvh]">
-      {shown.length ? <CommandGroup>{shown.map(academy => <CommandItem key={academy.slug} value={academy.slug} onSelect={() => onSelect(academy.slug)} className="min-h-11 cursor-pointer gap-3 px-3">
-        <span dir="auto" className="min-w-0 flex-1 truncate">{academy.name}</span><CommandShortcut className="tracking-normal opacity-0 group-data-selected/command-item:opacity-100">↵</CommandShortcut>
+      {shown.length ? <CommandGroup>{shown.map((academy, position) => <CommandItem key={academy.slug} value={academy.slug} onSelect={() => onSelect(academy.slug)} className="min-h-11 cursor-pointer gap-3 px-3">
+        <span dir="auto" className="min-w-0 flex-1 truncate">{academy.name}</span>{position < 10 && <Kbd aria-label={`Press ${(position + 1) % 10}`}>{(position + 1) % 10}</Kbd>}
       </CommandItem>)}</CommandGroup> : <p role="status" className="px-4 py-8 text-center text-sm text-muted-foreground">No academies</p>}
     </CommandList>
     <Hints items={[{ keys: "↵", label: "Open", onClick: () => press("Enter") }, { keys: "Esc", label: "Back", onClick: onBack }]} />
