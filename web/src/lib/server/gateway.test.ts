@@ -24,6 +24,11 @@ describe('gateway', () => {
     expect(response.status).toBe(200); expect(response.headers.get('location')).toBeNull()
   })
   it('rejects unknown actual host', async () => { const response = await gateway(request('evil.example', '/', 'GET', { 'x-forwarded-host': 'app.lvh.me:3000' }), pass); expect(response.status).toBe(421); expect(await response.text()).toBe('Unknown platform host'); expect(refresh).not.toHaveBeenCalled() })
+  it('preserves the consent form origin without sharing its OAuth query as a referrer', async () => {
+    const response = await gateway(request('app.lvh.me:3000', '/auth/chatgpt?state=private'), pass)
+    expect(response.headers.get('referrer-policy')).toBe('origin')
+    expect(response.headers.get('content-security-policy')).toContain("form-action 'self'")
+  })
   it('overwrites untrusted routing headers and forwards refreshed cookies', async () => {
     refresh.mockResolvedValue({ requestCookieHeader: 'session=fresh', responseHeaders: new Headers({ 'set-cookie': 'session=fresh; Path=/', 'cache-control': 'private, no-store' }) })
     const response = await gateway(request('learn.lvh.me:3000', '/profile?x=1', 'GET', { 'x-edra-platform': 'staff', 'x-edra-public-path': '/spoof' }), pass)

@@ -49,7 +49,8 @@ export async function gateway(request: Request, downstream: (request: Request) =
   if (url.pathname === '/auth/chatgpt') {
     if (platform !== 'staff') return new Response(null, { status: 404 })
     session.responseHeaders.set('content-security-policy', "frame-ancestors 'none'; form-action 'self' https://chatgpt.com; base-uri 'none'")
-    session.responseHeaders.set('referrer-policy', 'no-referrer')
+    // Keep the browser's Origin on the consent POST without exposing the OAuth query.
+    session.responseHeaders.set('referrer-policy', 'origin')
   }
   if (legacyPlatform && platform !== legacyPlatform) return merge(Response.redirect(new URL(publicPath, platformOrigin(legacyPlatform)), 307), session.responseHeaders, [])
   if (session.redirect) return merge(session.redirect, session.responseHeaders, [])

@@ -13,7 +13,7 @@ export const Route = createFileRoute("/auth/chatgpt")({
     if (result.status === "sign-in") throw redirect({ to: "/auth/login", search: { next: location.pathname + location.searchStr } });
     return result;
   },
-  head: () => ({ meta: [{ title: "Connect AI assistant · Edra" }, { name: "referrer", content: "no-referrer" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Connect AI assistant · Edra" }, { name: "referrer", content: "origin" }, { name: "robots", content: "noindex" }] }),
   component: Consent,
 });
 
