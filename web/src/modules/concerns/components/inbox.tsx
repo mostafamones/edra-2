@@ -8,10 +8,12 @@ import { Avatar, AvatarFallback, AvatarGroup, AvatarGroupCount, AvatarImage } fr
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
-import { resolveProfileAvatars } from "@/modules/account/browser";
-import { concernKeys, useConcernInbox, useConcernSearch, type ConcernScope } from "../queries";
+import { accountName, resolveProfileAvatars } from "@/modules/account/browser";
+import { fetchTeamMembers, staffQueryKeys } from "@/modules/staff";
+import type { ConcernPerson } from "./create";
+import { concernName } from "./title";
+import { concernKeys, useConcernInbox, useConcernSearch, type ConcernScope, type ConcernStatusFilter } from "../queries";
 import type { ConcernInboxEntry, ConcernSearchHit } from "../validation";
 import { concernMediaLabel } from "../media";
 import { MediaMarker } from "./quote";
@@ -44,10 +46,12 @@ function When({ at, className }: { at: string; className?: string }) {
 function Entry({ entry, userId, urls, onSelect }: { entry: ConcernInboxEntry; userId: string; urls: Record<string, string>; onSelect: () => void }) {
   const unread = entry.unread > 0;
   const last = entry.last?.deleted ? null : entry.last;
+  // A private chat shows only the other person.
+  const people = entry.direct ? entry.participants.filter((person) => person.userId !== userId).slice(0, 1) : entry.participants.slice(0, 2);
   return <Button type="button" variant="ghost" className={row} onClick={onSelect}>
     <span className="relative block size-12 shrink-0" aria-hidden="true">
-      {entry.participants.length > 0 ? entry.participants.slice(0, 2).map((person, index) => <Avatar key={person.userId}
-        className={cn("absolute after:border-0 ring-2 ring-background", entry.participants.length === 1 ? "inset-0 size-12" : index === 0 ? "start-0 top-0 size-8" : "end-0 bottom-0 size-8")}>
+      {people.length > 0 ? people.map((person, index) => <Avatar key={person.userId}
+        className={cn("absolute after:border-0 ring-2 ring-background", people.length === 1 ? "inset-0 size-12" : index === 0 ? "start-0 top-0 size-8" : "end-0 bottom-0 size-8")}>
         <AvatarImage src={urls[person.avatarPath ?? ""]} alt="" />
         <AvatarFallback className="text-xs">{initials(person.name)}</AvatarFallback>
       </Avatar>) : <Avatar size="lg" className="after:border-0 data-[size=lg]:size-12">
@@ -56,7 +60,7 @@ function Entry({ entry, userId, urls, onSelect }: { entry: ConcernInboxEntry; us
     </span>
     <span className="block min-w-0 flex-1">
       <span className="flex items-baseline gap-2">
-        <span className={cn("min-w-0 truncate font-heading text-base leading-tight", unread ? "font-semibold" : "font-medium")} dir="auto">{entry.title}</span>
+        <span className={cn("min-w-0 truncate font-heading text-base leading-tight", unread ? "font-semibold" : "font-medium")} dir="auto">{concernName(entry, userId)}</span>
         {isNew(entry) && <Badge className="h-4 shrink-0 self-center px-1.5 text-[10px]">NEW</Badge>}
         <When at={last?.createdAt ?? entry.updatedAt} className="ms-auto" />
       </span>
@@ -98,6 +102,16 @@ function Hit({ hit, onSelect }: { hit: ConcernSearchHit; onSelect: () => void })
   </Button>;
 }
 
+function Person({ person, onSelect }: { person: ConcernPerson; onSelect: () => void }) {
+  return <Button type="button" variant="ghost" className={row} onClick={onSelect}>
+    <Avatar aria-hidden="true" className="after:border-0"><AvatarImage src={person.avatarUrl} alt="" /><AvatarFallback className="text-xs">{initials(person.name)}</AvatarFallback></Avatar>
+    <span className="min-w-0 flex-1 truncate font-medium" dir="auto">{person.name ?? "Staff"}</span>
+  </Button>;
+}
+
+const FILTERS = [["ongoing", "Ongoing"], ["group", "Group"], ["direct", "Individuals"], ["settled", "Settled"]] as const;
+const EMPTY = { ongoing: "No ongoing concerns", group: "No group concerns", direct: "No individual chats", settled: "No settled concerns" };
+
 function Loading({ label }: { label: string }) {
   return <div role="status" aria-label={label} className="space-y-1 p-2">
     {Array.from({ length: 5 }, (_, index) => <div key={index} className="flex gap-3 px-3 py-2.5">
@@ -107,8 +121,9 @@ function Loading({ label }: { label: string }) {
   </div>;
 }
 
-export function ConcernInbox({ scope, active, onSelect }: { scope: ConcernScope; active: boolean; onSelect: (hit: Pick<ConcernSearchHit, "concernId" | "messageId" | "seq">) => void }) {
-  const [status, setStatus] = useState<"ongoing" | "settled">("ongoing");
+/** `onPerson` starts (or opens) a private chat with a staff member found by name. */
+export function ConcernInbox({ scope, active, onSelect, onPerson }: { scope: ConcernScope; active: boolean; onSelect: (hit: Pick<ConcernSearchHit, "concernId" | "messageId" | "seq">) => void; onPerson: (person: ConcernPerson) => void }) {
+  const [status, setStatus] = useState<Exclude<ConcernStatusFilter, null>>("ongoing");
   const [input, setInput] = useState("");
   const searching = input.trim().length > 0;
   const inbox = useConcernInbox(scope, status, active && !searching);
@@ -116,26 +131,37 @@ export function ConcernInbox({ scope, active, onSelect }: { scope: ConcernScope;
   const validSearch = input.trim().length >= 2 && input.trim().length <= 100;
   const entries = inbox.data?.pages.flatMap((page) => page.concerns) ?? [];
   const paths = [...new Set(entries.flatMap((entry) => [...entry.participants.map((person) => person.avatarPath), entry.last?.authorAvatarPath, ...(entry.last?.readers.map((reader) => reader.avatarPath) ?? [])]).filter((path): path is string => !!path))].sort();
+  const members = useQuery({ queryKey: staffQueryKeys.members(scope.userId, scope.academyId), queryFn: ({ signal }) => fetchTeamMembers(scope.academyId, signal), enabled: active && searching, staleTime: 5 * 60_000 });
+  const needle = input.trim().toLocaleLowerCase();
+  const people: ConcernPerson[] = (members.data ?? []).filter((member) => !member.suspended_at && member.user_id !== scope.userId)
+    .map((member) => ({ userId: member.user_id, name: accountName(member.profiles), avatarUrl: member.avatarUrl }))
+    .filter((person) => person.name?.toLocaleLowerCase().includes(needle)).slice(0, 5);
   const avatars = useQuery({ queryKey: [...concernKeys.inbox(scope, status), "avatars", paths], queryFn: () => resolveProfileAvatars(paths), enabled: active && paths.length > 0, staleTime: 45 * 60_000, gcTime: 50 * 60_000 });
   return <div className="flex min-h-0 flex-1 flex-col">
-    <div className="flex flex-wrap items-center gap-2 border-b px-4 pb-3">
-      <InputGroup className="min-w-48 flex-1">
+    <div className="space-y-2 px-4 pb-2">
+      <InputGroup className="w-full">
         <InputGroupAddon><HugeiconsIcon icon={Search01Icon} strokeWidth={1.5} aria-hidden="true" /></InputGroupAddon>
-        <InputGroupInput aria-label="Search concerns and messages" value={input} maxLength={100} onChange={(event) => setInput(event.target.value)} />
+        <InputGroupInput aria-label="Search people, concerns and messages" value={input} maxLength={100} onChange={(event) => setInput(event.target.value)} />
       </InputGroup>
-      {!searching && <Tabs value={status} onValueChange={(value) => setStatus(value as typeof status)}><TabsList><TabsTrigger value="ongoing">Ongoing</TabsTrigger><TabsTrigger value="settled">Settled</TabsTrigger></TabsList></Tabs>}
+      {!searching && <div role="group" aria-label="Show" className="flex flex-wrap gap-1.5">
+        {FILTERS.map(([value, label]) => <Button key={value} type="button" size="xs" variant={status === value ? "default" : "outline"} className="rounded-full px-2.5" aria-pressed={status === value} onClick={() => setStatus(value)}>{label}</Button>)}
+      </div>}
     </div>
     <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain" aria-label={searching ? "Search results" : "Concerns"}>
       {searching ? <>
-        {!validSearch ? <ConcernFeedback>Enter at least two characters</ConcernFeedback>
+        {people.length > 0 && <section aria-label="People" className="p-2 pb-0">
+          <h3 className="px-3 pt-1 pb-0.5 text-xs font-medium text-muted-foreground">People</h3>
+          <ul className="space-y-0.5">{people.map((person) => <li key={person.userId}><Person person={person} onSelect={() => onPerson(person)} /></li>)}</ul>
+        </section>}
+        {!validSearch && people.length > 0 ? null : !validSearch ? <ConcernFeedback>Enter at least two characters</ConcernFeedback>
           : search.isDebouncing || search.isLoading ? <Loading label="Searching…" />
           : search.isError ? <ConcernFeedback retry={() => void search.refetch()}>Could not search concerns</ConcernFeedback>
-          : !search.data?.length ? <ConcernFeedback>No matching concerns or messages</ConcernFeedback>
+          : !search.data?.length ? (people.length ? null : <ConcernFeedback>No matching people, concerns or messages</ConcernFeedback>)
           : <ul className="space-y-0.5 p-2">{search.data.map((hit) => <li key={`${hit.concernId}:${hit.messageId ?? "title"}`}><Hit hit={hit} onSelect={() => onSelect(hit)} /></li>)}</ul>}
       </> : <>
         {inbox.isLoading ? <Loading label="Loading concerns…" />
           : inbox.isError && !inbox.data ? <ConcernFeedback retry={() => void inbox.refetch()}>Could not load concerns</ConcernFeedback>
-          : entries.length === 0 ? <ConcernFeedback>No {status} concerns</ConcernFeedback>
+          : entries.length === 0 ? <ConcernFeedback>{EMPTY[status]}</ConcernFeedback>
           : <ul className="space-y-0.5 p-2">{entries.map((entry, index) => <Fragment key={entry.id}>
             <li><Entry entry={entry} userId={scope.userId} urls={avatars.data ?? {}} onSelect={() => onSelect({ concernId: entry.id, messageId: null, seq: null })} /></li>
             {entry.pinned && index < entries.length - 1 && <li role="none" className="px-3 py-1"><Separator className="bg-border/50" /></li>}

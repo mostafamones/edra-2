@@ -58,6 +58,8 @@ export const concernDetailSchema = z.object({
   version: z.number().int(), settledBy: z.string().nullable(), settledByName: z.string().nullable(),
   /** Presentation only: the database rechecks the current role on every command. */
   canManage: z.boolean(),
+  /** A private chat between two staff members. */
+  direct: z.boolean().default(false),
   participants: z.array(concernParticipantSchema),
 });
 export type ConcernDetail = z.infer<typeof concernDetailSchema>;
@@ -68,6 +70,7 @@ export const concernInboxSchema = z.object({
     id: z.string(), title: z.string(), status, updatedAt: timestamp, muted: z.boolean(), lastReadSeq: z.number().int(),
     /** The academy staff room, always first on the first Ongoing page. */
     pinned: z.boolean().default(false),
+    direct: z.boolean().default(false),
     createdAt: timestamp.nullable().default(null),
     unread: z.number().int(), unreadMentions: z.number().int(),
     participants: z.array(z.object({ userId: z.string(), name: z.string().nullable(), avatarPath: z.string().nullable() })).default([]),
@@ -108,6 +111,10 @@ export const createConcernInput = z.object({
   academyId: z.guid(), concernId: z.guid(), messageId: z.guid(), title: concernTitleSchema, body: concernBodySchema,
   participantIds: z.array(z.guid()).max(500), wholeTeam: z.boolean(), mentions: ids,
 });
+/** The first message to someone starts the pair's private chat, or lands in the existing one. */
+export const startDirectInput = z.object({
+  academyId: z.guid(), concernId: z.guid(), messageId: z.guid(), userId: z.guid(), body: concernBodySchema, mentions: ids,
+});
 /** Text, media or both. Media are the sender's own verified uploads, bound once by the database. */
 export const sendMessageInput = target.extend({
   messageId: z.guid(), body: concernBodySchema.nullable(), replyToId: z.guid().nullable(), mentions: ids,
@@ -145,6 +152,7 @@ export const reserveAttachmentInput = target.extend({
 export const attachmentInput = target.extend({ attachmentId: z.guid() });
 
 export type CreateConcernInput = z.infer<typeof createConcernInput>;
+export type StartDirectInput = z.infer<typeof startDirectInput>;
 export type SendMessageInput = z.input<typeof sendMessageInput>;
 export type ReserveAttachmentInput = z.infer<typeof reserveAttachmentInput>;
 export type EditMessageInput = z.infer<typeof editMessageInput>;

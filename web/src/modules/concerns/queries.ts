@@ -16,7 +16,7 @@ import { z } from "zod";
  * academy purge and `forgetConcernScope` remove them together.
  */
 export type ConcernScope = { academyId: string; userId: string };
-export type ConcernStatusFilter = "ongoing" | "settled" | null;
+export type ConcernStatusFilter = "ongoing" | "settled" | "group" | "direct" | null;
 
 const root = (scope: ConcernScope) => ["concerns", scope.academyId, scope.userId] as const;
 export const concernKeys = {
@@ -247,6 +247,16 @@ export function useConcernSearch(scope: ConcernScope, input: string, enabled = t
   });
   const isDebouncing = query !== input.trim();
   return { ...result, data: enabled && !isDebouncing ? result.data : undefined, isDebouncing };
+}
+
+/** Loads a chat's detail and newest messages so the panel can show it without a loading step. */
+export async function primeConcern(queryClient: QueryClient, scope: ConcernScope, concernId: string) {
+  const thread = concernKeys.thread(scope, concernId);
+  await Promise.all([
+    queryClient.fetchQuery({ queryKey: concernKeys.detail(scope, concernId), queryFn: () => loadConcernDetail(scope, concernId), staleTime: 0, retry: false }),
+    queryClient.getQueryData(thread) ? syncConcernThread(queryClient, scope, concernId)
+      : queryClient.fetchQuery({ queryKey: thread, queryFn: () => loadConcernPage(scope, concernId), staleTime: Infinity, gcTime: THREAD_GC_MS, retry: false }),
+  ]);
 }
 
 /** Search jumps bridge every missing page before changing the visible window. Never advance the
