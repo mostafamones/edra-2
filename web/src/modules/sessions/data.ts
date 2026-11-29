@@ -73,6 +73,7 @@ const pastRowSchema = liveRowSchema.extend({
   // Archival fields are optional so reads still parse against a database without them.
   archived_at: z.string().nullish(),
   archived_by_name: z.string().nullish(),
+  attended_count: z.number().nullish(),
 });
 const rosterRowSchema = z.object({
   annual_student_record_id: z.string(),
@@ -258,6 +259,7 @@ export async function listSessionHistory(query: SessionHistoryQuery = {}, author
           ...toSummary(row), academyName: row.academy_name, academySlug: row.academy_slug, rosterCount: row.roster_count,
           endedAt: row.ended_at, endedByName: row.ended_by_name, endReason: row.end_reason,
           sessionArchivedAt: row.archived_at ?? null, sessionArchivedByName: row.archived_by_name ?? null,
+          attendedCount: row.attended_count ?? null,
         })),
         nextCursor: rows.length > limit && last ? encodeCursor({ startedAt: last.started_at, id: last.id }) : null,
       },

@@ -1,6 +1,6 @@
 import { Fragment, useState } from "react";
 import Link from "@/components/shared/link";
-import { IconArchive, IconArchiveOff, IconClipboardList, IconDots } from "@/components/shared/icons";
+import { IconArchive, IconArchiveOff, IconChevronDown, IconClipboardList, IconDots } from "@/components/shared/icons";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -18,16 +18,22 @@ function dayBefore(date: string) {
   return day.toISOString().slice(0, 10);
 }
 
-const COLUMNS = 6;
+const COLUMNS = 5;
 
 /**
- * Finished sessions under academy-clock date headings, newest first. The title link covers its row;
+ * Finished sessions under collapsible academy-clock date headings, newest first. The title link covers its row;
  * the menu views attendance and, for managers, archives or restores (the server re-checks role and year).
  */
 export function HistoryTable({ sessions, canManage, now }: { sessions: PastSession[]; canManage: boolean; now: Date }) {
   const today = academyDate(now.toISOString());
   const yesterday = dayBefore(today);
   const heading = (date: string, iso: string) => (date === today ? "Today" : date === yesterday ? "Yesterday" : formatDay(iso));
+  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
+  const toggle = (date: string) => setCollapsed((current) => {
+    const next = new Set(current);
+    if (!next.delete(date)) next.add(date);
+    return next;
+  });
 
   const days: { date: string; sessions: PastSession[] }[] = [];
   for (const session of sessions) {
@@ -42,23 +48,32 @@ export function HistoryTable({ sessions, canManage, now }: { sessions: PastSessi
         <TableRow>
           <TableHead>Class</TableHead>
           <TableHead>Time</TableHead>
-          <TableHead className="hidden md:table-cell">Audience</TableHead>
           <TableHead className="hidden lg:table-cell">Started by</TableHead>
           <TableHead className="hidden text-right sm:table-cell">Students</TableHead>
           <TableHead className="w-10"><span className="sr-only">Actions</span></TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
-        {days.map((day) => (
-          <Fragment key={day.date}>
-            <TableRow className="hover:bg-transparent">
-              <TableCell colSpan={COLUMNS} className="pt-4 pb-1 text-xs font-semibold text-muted-foreground">
-                <h3>{heading(day.date, day.sessions[0].startedAt)}</h3>
-              </TableCell>
-            </TableRow>
-            {day.sessions.map((session) => <HistoryRow key={session.id} session={session} canManage={canManage} />)}
-          </Fragment>
-        ))}
+        {days.map((day) => {
+          const open = !collapsed.has(day.date);
+          return (
+            <Fragment key={day.date}>
+              <TableRow className="hover:bg-transparent">
+                <TableCell colSpan={COLUMNS} className="pt-3 pb-1">
+                  <h3>
+                    <Button variant="ghost" size="sm" aria-expanded={open} onClick={() => toggle(day.date)}
+                      className="-ml-2 text-xs font-semibold text-muted-foreground">
+                      <IconChevronDown className={`transition-transform duration-200 ${open ? "" : "-rotate-90"}`} aria-hidden="true" />
+                      {heading(day.date, day.sessions[0].startedAt)}
+                      <span className="font-normal tabular-nums">{day.sessions.length}</span>
+                    </Button>
+                  </h3>
+                </TableCell>
+              </TableRow>
+              {open && day.sessions.map((session) => <HistoryRow key={session.id} session={session} canManage={canManage} />)}
+            </Fragment>
+          );
+        })}
       </TableBody>
     </Table>
   );
@@ -84,14 +99,15 @@ function HistoryRow({ session, canManage }: { session: PastSession; canManage: b
           {session.endReason === "auto" && <Badge variant="secondary" className="text-[11px]">Auto-closed</Badge>}
           {archived && <Badge variant="outline" className="text-[11px]"><IconArchive aria-hidden="true" />Archived · not counted</Badge>}
         </div>
-        <span className="block truncate text-xs text-muted-foreground md:hidden">{sessionAudience(session)}</span>
+        <span className="block truncate text-xs text-muted-foreground">{sessionAudience(session)}</span>
       </TableCell>
       <TableCell className="tabular-nums">
         <time dateTime={session.startedAt}>{formatClock(session.startedAt)}</time>–<time dateTime={session.endedAt}>{formatClock(session.endedAt)}</time>
       </TableCell>
-      <TableCell className="hidden max-w-64 truncate md:table-cell">{sessionAudience(session)}</TableCell>
       <TableCell className="hidden max-w-48 truncate lg:table-cell">{startedByLabel(session.startedByName)}</TableCell>
-      <TableCell className="hidden text-right tabular-nums sm:table-cell">{session.rosterCount}</TableCell>
+      <TableCell className="hidden text-right tabular-nums sm:table-cell">
+        {session.attendedCount ?? "—"}<span className="text-muted-foreground">/{session.rosterCount}</span>
+      </TableCell>
       <TableCell className="relative z-10 text-right">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
