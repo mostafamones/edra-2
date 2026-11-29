@@ -187,7 +187,6 @@ function Menu({ platform, academies = [], slug, disabled, className }: Props & {
   const phoneFree = !!phone && !phoneTaken && remoteReady && !studentsUnavailable && remoteStudents.length < REMOTE_STUDENT_LIMIT
     && remoteStudents.every(record => { const row = index.rows.find(item => item.id === record.id); return row && row.phone !== phone; });
   const checkingPhone = !!createCommand && !!phone && !phoneTaken && !phoneFree && !records.isError && !studentsUnavailable;
-  const offerName = !!createCommand && !phoneDigits(text) && !text.startsWith("/") && text.length >= 3 && !local.length && remoteReady && !remoteStudents.length;
 
   const recent = text ? [] : recentItems(recentScope);
   const slash = text.startsWith("/") ? matchCommand(text, slashable) : null;
@@ -265,13 +264,10 @@ function Menu({ platform, academies = [], slug, disabled, className }: Props & {
         <div className="min-w-0 flex-1"><p dir="auto" className="truncate font-medium">{record.title}</p><p dir="auto" className="truncate text-xs text-muted-foreground">{record.detail}</p></div>
       </CommandItem>)}
     </CommandGroup>}
-    {createCommand && (phoneFree || offerName || checkingPhone) && <CommandGroup heading="Create">
+    {createCommand && (phoneFree || checkingPhone) && <CommandGroup heading="Create">
       {checkingPhone && <p role="status" className="px-3 py-2 text-sm text-muted-foreground">Checking {toDomesticPhone(phone ?? "")}…</p>}
       {phoneFree && phone && <CommandItem value="create:phone" onSelect={() => compose(createCommand, { phone })} className="min-h-11 cursor-pointer px-3">
         <span className="flex-1">Create student with <span dir="ltr" className="tabular-nums">{toDomesticPhone(phone)}</span></span><CommandShortcut className="tracking-normal">↵</CommandShortcut>
-      </CommandItem>}
-      {offerName && <CommandItem value="create:name" onSelect={() => compose(createCommand, { name: text })} className="min-h-11 cursor-pointer px-3">
-        <span dir="auto" className="flex-1 truncate">Create student “{text}”</span><CommandShortcut className="tracking-normal">↵</CommandShortcut>
       </CommandItem>}
     </CommandGroup>}
   </>;
@@ -329,7 +325,7 @@ function Menu({ platform, academies = [], slug, disabled, className }: Props & {
           {otherGroups.map(group => <CommandGroup key={group.label} heading={group.label}>{group.records.map(record => <CommandItem key={`${group.label}:${record.id}`} value={`${group.label}:${record.id}`} onSelect={() => choose(`/${slug}/${record.path}`, { title: record.title, detail: record.detail, href: `/${slug}/${record.path}` })} className="min-h-12 cursor-pointer gap-3 px-3">
             <div className="min-w-0 flex-1"><p dir="auto" className="truncate font-medium">{record.title}</p><p dir="auto" className="truncate text-xs text-muted-foreground">{record.detail}</p></div>
           </CommandItem>)}</CommandGroup>)}
-          {!searching && !groups.length && !local.length && !commands.length && !recent.length && !records.isError && !records.data?.unavailable.length && !(phoneFree || offerName || checkingPhone) && <p role="status" className="px-4 py-8 text-center text-sm text-muted-foreground">No results</p>}
+          {!searching && !groups.length && !local.length && !commands.length && !recent.length && !records.isError && !records.data?.unavailable.length && !(phoneFree || checkingPhone) && <p role="status" className="px-4 py-8 text-center text-sm text-muted-foreground">No results</p>}
           {current && text.length >= 2 && !!records.data?.unavailable.length && <div role="alert" className="flex items-center justify-between gap-2 px-3 py-2 text-sm"><span>{records.data.unavailable.join(", ")} unavailable</span><Button variant="ghost" size="sm" onClick={() => void records.refetch()}>Retry</Button></div>}
           {staffAcademy && index.failed && text.length >= 2 && <p role="status" className="px-3 py-2 text-xs text-muted-foreground">Showing server results only</p>}
           </>}
