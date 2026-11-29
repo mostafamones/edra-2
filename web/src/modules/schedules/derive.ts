@@ -137,44 +137,35 @@ export function deriveScheduleList(
   };
 }
 
-export type AudienceGroup<T> = { id: string; name: string; track?: string; rows: T[] };
 export type LevelSection<T> = {
   /** A level id, or null when the audience's level is unknown. */
   levelId: string | null;
   name: string;
-  /** Whole-level and track-wide rows, with the track (if any) to show beside each. */
-  direct: { row: T; track?: string }[];
-  groups: AudienceGroup<T>[];
+  /** Rows named by their audience inside the level: whole-level and track rows first, then groups by name. */
+  entries: { row: T; label: string }[];
 };
 
 /**
- * Nests rows under their level, then under their group; whole-level and track rows sit directly
- * under the level. Levels follow `levelOrder` (the academy's level order), then name; groups sort
- * by name; rows keep their incoming order.
+ * Sections rows by level, in `levelOrder` (the academy's level order), then name. Within a level,
+ * whole-level and track rows keep their incoming order ahead of group rows, which sort by group name.
  */
 export function groupByLevel<T extends { schedule: Schedule }>(rows: T[], lookup: AudienceLookup, levelOrder: string[]): LevelSection<T>[] {
-  const sections = new Map<string | null, LevelSection<T>>();
+  const sections = new Map<string | null, LevelSection<T> & { groups: { row: T; label: string }[] }>();
   for (const row of rows) {
     const parts = audienceParts(row.schedule, lookup);
     let section = sections.get(parts.levelId);
-    if (!section) {
-      section = { levelId: parts.levelId, name: parts.level ?? "Unknown level", direct: [], groups: [] };
-      sections.set(parts.levelId, section);
-    }
-    if (row.schedule.audience !== "group") {
-      section.direct.push({ row, track: parts.wholeLevel ? undefined : parts.track });
-      continue;
-    }
-    const id = row.schedule.group_id ?? "";
-    let group = section.groups.find((entry) => entry.id === id);
-    if (!group) section.groups.push(group = { id, name: parts.group ?? "Unknown group", track: parts.track, rows: [] });
-    group.rows.push(row);
+    if (!section) sections.set(parts.levelId, section = { levelId: parts.levelId, name: parts.level ?? "Unknown level", entries: [], groups: [] });
+    if (row.schedule.audience === "group") section.groups.push({ row, label: parts.group ?? "Unknown group" });
+    else section.entries.push({ row, label: parts.wholeLevel ? "Whole level" : parts.track ?? "Track" });
   }
   const rank = (id: string | null) => {
     const index = id === null ? -1 : levelOrder.indexOf(id);
     return index === -1 ? levelOrder.length : index;
   };
   return [...sections.values()]
-    .map((section) => ({ ...section, groups: section.groups.sort((a, b) => a.name.localeCompare(b.name)) }))
+    .map(({ groups, ...section }) => ({
+      ...section,
+      entries: [...section.entries, ...groups.sort((a, b) => a.label.localeCompare(b.label))],
+    }))
     .sort((a, b) => rank(a.levelId) - rank(b.levelId) || Number(a.levelId === null) - Number(b.levelId === null) || a.name.localeCompare(b.name));
 }

@@ -15,16 +15,15 @@ import { AcademyGate, useAuth } from "@/modules/auth";
 import type { AcademyEntry } from "@/modules/academies";
 import { groupListQueryKey, loadGroups, loadStructure, structureQueryKey } from "@/modules/groups";
 import {
-  buildAudienceLookup, DEFAULT_FILTERS, deriveScheduleList, groupByLevel, isFiltering, type ScheduleFilters, type SessionRow,
+  buildAudienceLookup, DEFAULT_FILTERS, deriveScheduleList, groupByLevel, isFiltering, type ScheduleFilters,
 } from "../derive";
 import { canArchiveSchedule, canEditSchedule } from "../permissions";
 import { loadSchedules, scheduleListQueryKey, type Schedule, type ScheduleSession, type ScheduleSlot } from "../queries";
-import { formatDate, formatTimeRange } from "../time";
 import { ArchiveDialog } from "./archive-dialog";
 import { ScheduleEditSheet } from "./edit-sheet";
-import { LevelGrid } from "./level-grid";
-import { ScheduleCard, WeekDays } from "./schedule-card";
+import { OneOffTable } from "./one-off-table";
 import { SchedulesToolbar } from "./toolbar";
+import { Timetable } from "./timetable";
 
 type View = "weekly" | "one_off";
 
@@ -98,15 +97,6 @@ function SchedulesContent({ academy }: { academy: AcademyEntry }) {
     };
   }
 
-  const oneOffCard = ({ schedule, session, sessionCount }: SessionRow, label: string, sublabel?: string) => (
-    <ScheduleCard key={session.id} schedule={schedule} label={label} sublabel={sublabel} {...actionsFor(schedule)}>
-      <p className="tabular-nums">
-        {formatDate(session.occurs_on)} <span className="text-muted-foreground">· {formatTimeRange(session.starts_at, session.ends_at)}</span>
-      </p>
-      {sessionCount > 1 && <p className="text-xs text-muted-foreground">{sessionCount} dates</p>}
-    </ScheduleCard>
-  );
-
   return (
     <main className="page-shell">
       <h1 className="sr-only">Schedules</h1>
@@ -135,9 +125,7 @@ function SchedulesContent({ academy }: { academy: AcademyEntry }) {
           {[3, 2].map((rows, section) => (
             <div key={section} aria-hidden="true" className="flex flex-col gap-2">
               <Skeleton className="h-4 w-24" />
-              <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
-                {Array.from({ length: rows }, (_, index) => <Skeleton key={index} className="h-28 rounded-xl" />)}
-              </div>
+              {Array.from({ length: rows }, (_, index) => <Skeleton key={index} className="h-12 rounded-lg" />)}
             </div>
           ))}
         </div>
@@ -193,16 +181,12 @@ function SchedulesContent({ academy }: { academy: AcademyEntry }) {
 
           {view === "weekly" ? (
             list.weekly.length > 0
-              ? <LevelGrid sections={sectioned(list.weekly)} renderCard={(row, label, sublabel) => (
-                <ScheduleCard key={row.schedule.id} schedule={row.schedule} label={label} sublabel={sublabel} {...actionsFor(row.schedule)}>
-                  <WeekDays slots={row.slots} />
-                </ScheduleCard>
-              )} />
+              ? <Timetable sections={sectioned(list.weekly)} actionsFor={actionsFor} />
               : <KindEmpty title={archived ? "No archived weekly schedules" : "No weekly schedules"} />
           ) : (
             <>
               {list.upcoming.length > 0
-                ? <LevelGrid sections={sectioned(list.upcoming)} renderCard={oneOffCard} />
+                ? <OneOffTable label="Upcoming one-offs" sections={sectioned(list.upcoming)} actionsFor={actionsFor} />
                 : <KindEmpty title={archived ? "No archived upcoming one-offs" : "No upcoming one-offs"} />}
               {list.past.length > 0 && (
                 <Collapsible defaultOpen={false} className="group/past">
@@ -213,7 +197,7 @@ function SchedulesContent({ academy }: { academy: AcademyEntry }) {
                     </Button>
                   </CollapsibleTrigger>
                   <CollapsibleContent className="mt-2">
-                    <LevelGrid sections={sectioned(list.past)} renderCard={oneOffCard} />
+                    <OneOffTable label="Past one-offs" sections={sectioned(list.past)} actionsFor={actionsFor} />
                   </CollapsibleContent>
                 </Collapsible>
               )}

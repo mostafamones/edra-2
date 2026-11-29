@@ -105,17 +105,17 @@ describe("schedule list derivation", () => {
     expect(deriveScheduleList([archivedGroup], [slot("s9", "Old", 2, "10:00", "11:00")], [], lookup, { ...DEFAULT_FILTERS, search: "old group" }, NOW).matched).toBe(1);
   });
 
-  it("nests rows under levels in academy order, then groups by name, with level-wide rows direct", () => {
+  it("sections rows by level in academy order, level-wide rows first, then groups by name", () => {
     const extra = schedule("Second A", { audience: "group", group_id: "g-archived", level_id: null });
     const rows = [...schedules, extra].map((entry) => ({ schedule: entry }));
     const sections = groupByLevel(rows, lookup, ["secondary-2", "secondary-1"]);
     expect(sections.map((section) => section.name)).toEqual(["Second Secondary", "First Secondary"]);
     const [second, first] = sections;
-    expect(second.direct.map(({ row }) => row.schedule.id)).toEqual(["Algebra", "Revision"]);
-    expect(second.groups.map((group) => [group.name, group.rows.map((row) => row.schedule.id)])).toEqual([["Old Group", ["Second A"]]]);
-    expect(first.direct.map(({ row, track }) => [row.schedule.id, track])).toEqual([
-      ["Physics", "Science"], ["Mock exam", undefined], ["Early review", undefined], ["Late review", undefined],
+    expect(second.entries.map(({ row, label }) => [row.schedule.id, label])).toEqual([
+      ["Algebra", "Whole level"], ["Revision", "Whole level"], ["Second A", "Old Group"],
     ]);
-    expect(first.groups.map((group) => [group.name, group.track])).toEqual([["Sunday A", "Science"]]);
+    expect(first.entries.map(({ row, label }) => [row.schedule.id, label])).toEqual([
+      ["Physics", "Science"], ["Mock exam", "Whole level"], ["Early review", "Whole level"], ["Late review", "Whole level"], ["Math", "Sunday A"],
+    ]);
   });
 });
