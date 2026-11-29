@@ -8,6 +8,7 @@ import { SettingsGroup } from "@/components/shared/settings-group";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useHash } from "@/lib/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/modules/auth";
 
@@ -28,6 +29,9 @@ export function AccountSettings({ staff = false }: { staff?: boolean }) {
   const resumed = (purpose: string) => contacts.data?.operations.find((operation) => operation.purpose === purpose) ?? null;
   const failed = Boolean(error || contacts.error);
   const ready = Boolean(user && !isLoading && profile && contacts.data);
+  const hash = useHash();
+  // Search menu commands link to a control by id (e.g. #profile-picture); focusing it also scrolls it into view.
+  useEffect(() => { if (ready && hash) document.getElementById(hash.replace(/^#/, ""))?.focus(); }, [ready, hash]);
 
   // The sections load after the page, so a #notifications link scrolls once they exist.
   useEffect(() => {

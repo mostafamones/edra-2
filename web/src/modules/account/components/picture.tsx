@@ -122,7 +122,7 @@ export function ProfilePicture({ userId, profile, name, avatarUrl }: {
               <HugeiconsIcon icon={removing ? Loading03Icon : Delete02Icon} strokeWidth={1.5} className={removing ? "animate-spin" : undefined} aria-hidden="true" />
             </Button>
           )}
-          <Button variant="outline" size="sm" onClick={() => input.current?.click()} disabled={busy}>
+          <Button id="profile-picture" variant="outline" size="sm" onClick={() => input.current?.click()} disabled={busy}>
             <HugeiconsIcon icon={opening ? Loading03Icon : ImageUploadIcon} strokeWidth={1.5} className={opening ? "animate-spin" : undefined} aria-hidden="true" />
             {profile.avatarPath ? "Change picture" : "Upload picture"}
           </Button>
