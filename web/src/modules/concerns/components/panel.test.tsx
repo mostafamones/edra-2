@@ -16,7 +16,7 @@ const state = vi.hoisted(() => ({
   createConcern: vi.fn(), startDirectConcern: vi.fn(), sendConcernMessage: vi.fn(), editConcernMessage: vi.fn(), deleteConcernMessage: vi.fn(), setConcernReaction: vi.fn(), markConcernRead: vi.fn(),
   addConcernParticipants: vi.fn(), removeConcernParticipant: vi.fn(), settleConcern: vi.fn(), reopenConcern: vi.fn(), recoverConcern: vi.fn(), setConcernMuted: vi.fn(), renameConcern: vi.fn(), linkConcernEntity: vi.fn(), unlinkConcernEntity: vi.fn(), links: [] as unknown[],
 }));
-vi.mock("@/modules/auth", () => ({ useAuth: () => ({ user: { id: state.userId }, activeAcademy: { id: state.academyId, role: state.role } }) }));
+vi.mock("@/modules/auth", () => ({ useAuth: () => ({ user: { id: state.userId }, activeAcademy: { id: state.academyId, role: state.role }, academies: [{ id: state.academyId, name: "North" }, { id: "academy-other", name: "South" }] }) }));
 vi.mock("@/modules/account/browser", () => ({ accountName: (profile: { full_name: string }) => profile.full_name, resolveProfileAvatars: state.avatars }));
 vi.mock("@/modules/staff", () => ({ fetchTeamMembers: state.members, staffQueryKeys: { members: (user: string, academy: string) => ["staff", user, academy, "members"] } }));
 vi.mock("@/lib/supabase/client", () => ({ createClient: () => ({ rpc: state.rpc }) }));
@@ -301,6 +301,9 @@ describe("floating concern panel consumers", () => {
     fireEvent.click(screen.getByRole("button", { name: "Open concerns" }));
     await screen.findByRole("button", { name: /Attendance follow-up/ });
     expect(screen.queryByRole("button", { name: "New concern" })).toBeNull();
+    expect(screen.getByRole("button", { name: "North" }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("button", { name: "South" }).hasAttribute("disabled")).toBe(true);
+    expect(screen.queryByRole("button", { name: "Group" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Settled" }));
     await screen.findByText("No settled concerns");
     fireEvent.change(screen.getByLabelText("Search people, concerns and messages"), { target: { value: "absent" } });

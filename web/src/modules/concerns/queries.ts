@@ -16,7 +16,7 @@ import { z } from "zod";
  * academy purge and `forgetConcernScope` remove them together.
  */
 export type ConcernScope = { academyId: string; userId: string };
-export type ConcernStatusFilter = "ongoing" | "settled" | "group" | "direct" | null;
+export type ConcernStatusFilter = "ongoing" | "settled" | "direct" | null;
 
 const root = (scope: ConcernScope) => ["concerns", scope.academyId, scope.userId] as const;
 export const concernKeys = {
