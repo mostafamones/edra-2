@@ -9,14 +9,17 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
-import { AcademyGate } from "@/modules/auth";
+import { AcademyGate, useAuth } from "@/modules/auth";
 import type { AcademyEntry } from "@/modules/academies";
 import { groupListQueryKey, loadGroups, loadStructure, structureQueryKey } from "@/modules/groups";
 import {
   buildAudienceLookup, DEFAULT_FILTERS, deriveScheduleList, isFiltering, matchesFilters, type ScheduleFilters,
 } from "../derive";
-import { loadSchedules, scheduleListQueryKey } from "../queries";
+import { canArchiveSchedule, canEditSchedule } from "../permissions";
+import { loadSchedules, scheduleListQueryKey, type Schedule, type ScheduleSession, type ScheduleSlot } from "../queries";
+import { ArchiveDialog } from "./archive-dialog";
 import { DayRows } from "./day-rows";
+import { ScheduleEditSheet } from "./edit-sheet";
 import { SchedulesToolbar } from "./toolbar";
 
 type Slots = {
@@ -43,9 +46,12 @@ function useMinuteClock() {
 function SchedulesContent({ academy, bottom }: { academy: AcademyEntry } & Slots) {
   const href = useCanonicalHref();
   const academyId = academy.id;
+  const { user } = useAuth();
   const now = useMinuteClock();
   const [archived, setArchived] = useState(false);
   const [filters, setFilters] = useState<ScheduleFilters>(DEFAULT_FILTERS);
+  const [editing, setEditing] = useState<{ schedule: Schedule; slots: ScheduleSlot[]; sessions: ScheduleSession[] } | null>(null);
+  const [archiving, setArchiving] = useState<Schedule | null>(null);
 
   const schedulesQuery = useQuery({
     queryKey: scheduleListQueryKey(academyId, archived),
@@ -78,6 +84,20 @@ function SchedulesContent({ academy, bottom }: { academy: AcademyEntry } & Slots
     : undefined;
   const list = data ? deriveScheduleList(data.schedules, data.slots, data.sessions, data.lookup, filters, now) : undefined;
 
+  function actionsFor(schedule: Schedule) {
+    const active = activeQuery.data;
+    return {
+      onEdit: canEditSchedule(academy.role, schedule)
+        ? () => setEditing({
+          schedule,
+          slots: active?.slots.filter((slot) => slot.schedule_id === schedule.id) ?? [],
+          sessions: active?.sessions.filter((session) => session.schedule_id === schedule.id) ?? [],
+        })
+        : undefined,
+      onArchive: canArchiveSchedule(academy.role, schedule, user?.id) ? () => setArchiving(schedule) : undefined,
+    };
+  }
+
   return (
     <main className="page-shell">
       <h1 className="sr-only">Schedules</h1>
@@ -96,6 +116,7 @@ function SchedulesContent({ academy, bottom }: { academy: AcademyEntry } & Slots
           dates={activeQuery.data.sessions}
           lookup={data.lookup}
           now={now}
+          actionsFor={actionsFor}
         />
       )}
 
@@ -160,6 +181,9 @@ function SchedulesContent({ academy, bottom }: { academy: AcademyEntry } & Slots
       ) : null)}
 
       {bottom?.(academy)}
+
+      <ScheduleEditSheet academy={academy} editing={editing} onClose={() => setEditing(null)} />
+      <ArchiveDialog academyId={academyId} schedule={archiving} onClose={() => setArchiving(null)} />
 
     </main>
   );
