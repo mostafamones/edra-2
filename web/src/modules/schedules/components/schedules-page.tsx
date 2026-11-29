@@ -15,7 +15,7 @@ import { AcademyGate, useAuth } from "@/modules/auth";
 import type { AcademyEntry } from "@/modules/academies";
 import { groupListQueryKey, loadGroups, loadStructure, structureQueryKey } from "@/modules/groups";
 import {
-  buildAudienceLookup, DEFAULT_FILTERS, deriveScheduleList, isFiltering, type ScheduleFilters,
+  buildAudienceLookup, DEFAULT_FILTERS, deriveScheduleList, groupByLevel, isFiltering, type ScheduleFilters,
 } from "../derive";
 import { canArchiveSchedule, canEditSchedule } from "../permissions";
 import { loadSchedules, scheduleListQueryKey, type Schedule, type ScheduleSession, type ScheduleSlot } from "../queries";
@@ -81,6 +81,8 @@ function SchedulesContent({ academy }: { academy: AcademyEntry }) {
     }
     : undefined;
   const list = data ? deriveScheduleList(data.schedules, data.slots, data.sessions, data.lookup, filters, now) : undefined;
+  const levelOrder = data?.levels.map((level) => level.level_id) ?? [];
+  const sectioned = <T extends { schedule: Schedule }>(rows: T[]) => groupByLevel(rows, data!.lookup, levelOrder);
 
   function actionsFor(schedule: Schedule) {
     return {
@@ -180,12 +182,12 @@ function SchedulesContent({ academy }: { academy: AcademyEntry }) {
 
           {view === "weekly" ? (
             list.weekly.length > 0
-              ? <WeeklyTable rows={list.weekly} lookup={data.lookup} actionsFor={actionsFor} />
+              ? <WeeklyTable sections={sectioned(list.weekly)} actionsFor={actionsFor} />
               : <KindEmpty title={archived ? "No archived weekly schedules" : "No weekly schedules"} />
           ) : (
             <>
               {list.upcoming.length > 0
-                ? <OneOffTable label="Upcoming one-offs" rows={list.upcoming} lookup={data.lookup} actionsFor={actionsFor} />
+                ? <OneOffTable label="Upcoming one-offs" sections={sectioned(list.upcoming)} actionsFor={actionsFor} />
                 : <KindEmpty title={archived ? "No archived upcoming one-offs" : "No upcoming one-offs"} />}
               {list.past.length > 0 && (
                 <Collapsible defaultOpen={false} className="group/past">
@@ -196,7 +198,7 @@ function SchedulesContent({ academy }: { academy: AcademyEntry }) {
                     </Button>
                   </CollapsibleTrigger>
                   <CollapsibleContent className="mt-2">
-                    <OneOffTable label="Past one-offs" rows={list.past} lookup={data.lookup} actionsFor={actionsFor} />
+                    <OneOffTable label="Past one-offs" sections={sectioned(list.past)} actionsFor={actionsFor} />
                   </CollapsibleContent>
                 </Collapsible>
               )}
