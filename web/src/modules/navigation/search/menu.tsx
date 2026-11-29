@@ -299,9 +299,9 @@ function Menu({ platform, academies = [], slug, disabled, className }: Props & {
         <CommandList className="max-h-[55dvh]">
           {text.startsWith("/") ? <CommandGroup heading="Commands">
             {slash ? <CommandItem value={`slash:${slash.command.id}`} onSelect={() => composeTyped(slash.command, slash.rest)} className="min-h-11 cursor-pointer gap-3 px-3">
-              <span className="font-mono text-sm">/{slash.command.name}</span><span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">{slash.command.title}</span><CommandShortcut className="tracking-normal">↵</CommandShortcut>
+              <span className="font-mono text-sm">/{slash.command.name}</span><span className="min-w-0 flex-1 truncate text-end text-sm text-muted-foreground">{slash.command.title}</span><CommandShortcut className="tracking-normal">↵</CommandShortcut>
             </CommandItem> : slashCommands.map(choice => <CommandItem key={choice.value} value={`slash:${choice.value}`} onSelect={() => { const command = listed.find(item => item.id === choice.value); if (command) begin(command); }} className="min-h-11 cursor-pointer gap-3 px-3">
-              <span className="font-mono text-sm">/{choice.label}</span><span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">{choice.detail}</span>
+              <span className="font-mono text-sm">/{choice.label}</span><span className="min-w-0 flex-1 truncate text-end text-sm text-muted-foreground">{choice.detail}</span>
             </CommandItem>)}
             {!slash && !slashCommands.length && <p role="status" className="px-4 py-6 text-center text-sm text-muted-foreground">No commands</p>}
           </CommandGroup> : <>
@@ -314,7 +314,7 @@ function Menu({ platform, academies = [], slug, disabled, className }: Props & {
           {text ? [...new Set(groupOrder)].map(label => entryGroup(label, commands.filter(item => item.group === label).slice(0, 8))) : <>
             {entryGroup("Suggested", home.suggested)}
             {home.slash.length > 0 && <CommandGroup heading="Commands">{home.slash.map(command => <CommandItem key={command.id} value={`slash:${command.id}`} onSelect={() => begin(command)} className="min-h-10 cursor-pointer gap-3 px-3">
-              <span className="font-mono text-sm">/{command.name}</span><span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">{command.title}</span>
+              <span className="font-mono text-sm">/{command.name}</span><span className="min-w-0 flex-1 truncate text-end text-sm text-muted-foreground">{command.title}</span>
             </CommandItem>)}</CommandGroup>}
             {entryGroup("Pages", home.pages)}
             {entryGroup("Account", home.account)}
