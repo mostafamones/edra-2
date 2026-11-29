@@ -7,9 +7,9 @@ import { audienceLabel, laneLayout, occurrencesOn, type AudienceLookup, type Occ
 import type { Schedule, ScheduleSession, ScheduleSlot } from "../queries";
 import { academyNow, formatTime, formatTimeRange } from "../time";
 
-/** Lane heights: the featured day is the page's centrepiece; its neighbours and the week are compact. */
-const FEATURED_LANE = 92;
-const LANE = 52;
+/** Lane height shared by every row. */
+const LANE = 76;
+const GAP = 6;
 /** Days after the featured day's neighbour that "Show the rest of the week" reveals. */
 const WEEK_AFTER = 4;
 // Positions and sizes glide when the axis or a row's height changes.
@@ -56,11 +56,12 @@ export function DayRows({ schedules, slots, dates, lookup, now }: Props) {
   const to = shown.length ? Math.min(24, Math.ceil(Math.max(...shown.map((item) => minutesOf(item.endsAt))) / 60) + 1) : 18;
   const hours = Array.from({ length: to - from + 1 }, (_, index) => from + index);
   const left = (minutes: number) => `${((minutes - from * 60) / ((to - from) * 60)) * 100}%`;
-  const nowMinutes = minutesOf(wall.slice(11));
+  // Every row is as tall as the busiest one, so all rows share one height.
+  const lanes = Math.max(1, ...[...around, ...rest].map((day) => laneLayout(byDay.get(day)!).lanes));
 
-  const row = (day: string, size: "featured" | "compact") => (
-    <DayRow key={day} day={day} label={dayName(day, today)} items={byDay.get(day)!} size={size} hours={hours} left={left}
-      today={today} nowMinutes={nowMinutes} lookup={lookup} />
+  const row = (day: string) => (
+    <DayRow key={day} day={day} label={dayName(day, today)} items={byDay.get(day)!} featured={day === featured}
+      lanes={lanes} hours={hours} left={left} today={today} lookup={lookup} />
   );
 
   return (
@@ -78,11 +79,9 @@ export function DayRows({ schedules, slots, dates, lookup, now }: Props) {
                 ))}
               </div>
             </div>
-            {row(around[0], "compact")}
-            {row(around[1], expanded ? "compact" : "featured")}
-            {row(around[2], "compact")}
+            {around.map(row)}
             <CollapsibleContent className="overflow-hidden data-[state=closed]:animate-collapsible-up data-[state=open]:animate-collapsible-down">
-              {rest.map((day) => row(day, "compact"))}
+              {rest.map(row)}
             </CollapsibleContent>
           </div>
         </div>
@@ -98,49 +97,39 @@ export function DayRows({ schedules, slots, dates, lookup, now }: Props) {
 }
 
 type RowProps = {
-  day: string; label: string; items: Occurrence[]; size: "featured" | "compact"; hours: number[];
-  left: (minutes: number) => string; today: string; nowMinutes: number; lookup: AudienceLookup;
+  day: string; label: string; items: Occurrence[]; featured: boolean; lanes: number; hours: number[];
+  left: (minutes: number) => string; today: string; lookup: AudienceLookup;
 };
 
-function DayRow({ day, label, items, size, hours, left, today, nowMinutes, lookup }: RowProps) {
-  const featured = size === "featured";
-  const lane = featured ? FEATURED_LANE : LANE;
-  const gap = featured ? 8 : 4;
-  const { placed, lanes } = laneLayout(items);
+function DayRow({ day, label, items, featured, lanes, hours, left, today, lookup }: RowProps) {
+  const { placed } = laneLayout(items);
   const span = (hours[hours.length - 1] - hours[0]) * 60;
-  const showNow = day === today && nowMinutes >= hours[0] * 60 && nowMinutes <= hours[hours.length - 1] * 60;
   return (
     <div role="group" aria-label={`${label}, ${dateLabel(day, { day: "numeric", month: "long" })}`}
       className={`grid grid-cols-[7.5rem_minmax(0,1fr)] border-b border-border/40 last:border-b-0 ${featured ? "bg-primary/[0.03]" : ""}`}>
       <div className={`flex flex-col justify-center px-3 py-2 ${day === today ? "text-primary" : ""}`}>
-        <span className={`font-semibold transition-[font-size] duration-300 ${featured ? "text-lg" : "text-sm"}`}>{label}</span>
+        <span className="text-sm font-semibold">{label}</span>
         <span className="text-xs text-muted-foreground">{dateLabel(day, { day: "numeric", month: "short" })}</span>
       </div>
-      <div className={`relative ${GLIDE}`} style={{ height: lanes * lane + gap * 2 }}>
+      <div className={`relative ${GLIDE}`} style={{ height: lanes * LANE + GAP }}>
         {hours.map((hour) => <div key={hour} aria-hidden="true" className={`absolute inset-y-0 border-l border-border/30 ${GLIDE}`} style={{ left: left(hour * 60) }} />)}
         {items.length === 0 && <span className="absolute inset-0 grid place-items-center text-xs text-muted-foreground">No classes</span>}
         {placed.map(({ item, lane: index }) => {
           const start = minutesOf(item.startsAt), end = minutesOf(item.endsAt);
-          const past = day < today || (day === today && end <= nowMinutes);
           const time = formatTimeRange(item.startsAt, item.endsAt);
           const audience = audienceLabel(item.schedule, lookup);
           return (
             <div key={`${item.schedule.id}-${item.startsAt}`} title={`${item.schedule.title} · ${time} · ${audience}`}
               className={`absolute z-10 overflow-hidden rounded-md bg-background ${GLIDE}`}
-              style={{ left: left(start), width: `max(4.5rem, ${((Math.max(end, start + 30) - start) / span) * 100}%)`, top: gap + index * lane, height: lane - gap }}>
-              <div className={`flex h-full flex-col justify-center gap-0.5 border-l-[3px] px-2 text-xs leading-snug ${item.schedule.mandatory ? "border-primary bg-primary/15" : "border-muted-foreground/50 bg-muted"} ${past ? "opacity-55" : ""}`}>
-                <span dir="auto" className={`truncate font-semibold ${featured ? "text-sm" : ""}`}>{item.schedule.title}</span>
+              style={{ left: left(start), width: `max(4.5rem, ${((Math.max(end, start + 30) - start) / span) * 100}%)`, top: GAP + index * LANE, height: LANE - GAP }}>
+              <div className={`flex h-full flex-col justify-center gap-0.5 border-l-[3px] px-2 text-xs leading-snug ${item.schedule.mandatory ? "border-primary bg-primary/15" : "border-muted-foreground/50 bg-muted"}`}>
+                <span dir="auto" className="truncate text-sm font-semibold">{item.schedule.title}</span>
                 <span className="truncate text-muted-foreground tabular-nums">{time}</span>
-                {featured && <span className="truncate text-muted-foreground">{[audience, item.schedule.location].filter(Boolean).join(" · ")}</span>}
+                <span className="truncate text-muted-foreground">{[audience, item.schedule.location].filter(Boolean).join(" · ")}</span>
               </div>
             </div>
           );
         })}
-        {showNow && (
-          <div aria-label={`Current time ${formatTime(`${Math.floor(nowMinutes / 60)}:${nowMinutes % 60}`)}`}
-            className={`pointer-events-none absolute inset-y-0 z-20 border-l border-destructive before:absolute before:-top-0.5 before:-left-[3.5px] before:size-1.5 before:rounded-full before:bg-destructive ${GLIDE}`}
-            style={{ left: left(nowMinutes) }} />
-        )}
       </div>
     </div>
   );
