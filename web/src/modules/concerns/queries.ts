@@ -17,19 +17,28 @@ import { z } from "zod";
  */
 export type ConcernScope = { academyId: string; userId: string };
 export type ConcernStatusFilter = "ongoing" | "settled" | "direct" | null;
+/** Lists across every academy the caller belongs to. The ids end each key so the membership guard's academy purge still drops it. */
+export type ConcernEverywhere = { userId: string; academyIds: readonly string[] };
+export type ConcernListScope = ConcernScope | ConcernEverywhere;
 
 const root = (scope: ConcernScope) => ["concerns", scope.academyId, scope.userId] as const;
+const everywhere = (userId: string) => ["concerns", "all", userId] as const;
+const listKey = (scope: ConcernListScope, ...parts: string[]) =>
+  "academyIds" in scope ? [...everywhere(scope.userId), ...parts, ...scope.academyIds] : [...root(scope), ...parts];
+// Null reads every academy; generated types omit argument nullability.
+const academyArg = (scope: ConcernListScope) => ("academyIds" in scope ? null : scope.academyId) as string;
 export const concernKeys = {
   scope: root,
-  inbox: (scope: ConcernScope, status: ConcernStatusFilter) => [...root(scope), "inbox", status ?? "all"] as const,
-  unread: (scope: ConcernScope) => [...root(scope), "unread"] as const,
+  everywhere,
+  inbox: (scope: ConcernListScope, status: ConcernStatusFilter) => listKey(scope, "inbox", status ?? "all"),
+  unread: (scope: ConcernListScope) => listKey(scope, "unread"),
   concern: (scope: ConcernScope, concernId: string) => [...root(scope), "concern", concernId] as const,
   detail: (scope: ConcernScope, concernId: string) => [...root(scope), "concern", concernId, "detail"] as const,
   thread: (scope: ConcernScope, concernId: string) => [...root(scope), "concern", concernId, "thread"] as const,
   history: (scope: ConcernScope, concernId: string) => [...root(scope), "concern", concernId, "history"] as const,
   links: (scope: ConcernScope, concernId: string) => [...root(scope), "concern", concernId, "links"] as const,
   candidates: (scope: ConcernScope, concernId: string, kind: string, query: string) => [...root(scope), "concern", concernId, "candidates", kind, query] as const,
-  search: (scope: ConcernScope, query: string) => [...root(scope), "search", query] as const,
+  search: (scope: ConcernListScope, query: string) => listKey(scope, "search", query),
 };
 
 /** A read the database refused. `forbidden` means access ended: forget the concern's data. */
@@ -64,10 +73,10 @@ export const loadConcernLinks = (scope: ConcernScope, concernId: string) =>
   read((rpc) => rpc("concern_links", { p_academy_id: scope.academyId, p_concern_id: concernId }), concernLinksSchema);
 export const loadConcernLinkCandidates = (scope: ConcernScope, concernId: string, kind: ConcernLinkKind, query: string) =>
   read((rpc) => rpc("concern_link_candidates", { p_academy_id: scope.academyId, p_concern_id: concernId, p_kind: kind, p_query: query }), concernLinksSchema);
-export const loadConcernUnread = (scope: ConcernScope) =>
-  read((rpc) => rpc("concern_unread", { p_academy_id: scope.academyId }), concernUnreadSchema);
-export const loadConcernSearch = (scope: ConcernScope, query: string) =>
-  read((rpc) => rpc("search_concerns", { p_academy_id: scope.academyId, p_query: query }), concernSearchSchema);
+export const loadConcernUnread = (scope: ConcernListScope) =>
+  read((rpc) => rpc("concern_unread", { p_academy_id: academyArg(scope) }), concernUnreadSchema);
+export const loadConcernSearch = (scope: ConcernListScope, query: string) =>
+  read((rpc) => rpc("search_concerns", { p_academy_id: academyArg(scope), p_query: query }), concernSearchSchema);
 
 /** Drops one concern's cached data after access ends, and refreshes the lists that showed it. */
 export async function forgetConcern(queryClient: QueryClient, scope: ConcernScope, concernId: string) {
@@ -75,7 +84,7 @@ export async function forgetConcern(queryClient: QueryClient, scope: ConcernScop
   const cancelled = queryClient.cancelQueries({ queryKey: key });
   queryClient.removeQueries({ queryKey: key });
   await cancelled;
-  void queryClient.invalidateQueries({ queryKey: concernKeys.scope(scope), predicate: (query) => query.queryKey[3] !== "concern" });
+  void invalidateConcernLists(queryClient, scope);
 }
 
 /** Cancels and removes everything for an academy/account scope, e.g. when the panel switches academy. */
@@ -86,8 +95,10 @@ export async function forgetConcernScope(queryClient: QueryClient, scope: Concer
 }
 
 /** Refreshes lists and counts without refetching open threads (those sync incrementally). */
-export const invalidateConcernLists = (queryClient: QueryClient, scope: ConcernScope) =>
-  queryClient.invalidateQueries({ queryKey: concernKeys.scope(scope), predicate: (query) => query.queryKey[3] !== "concern" });
+export const invalidateConcernLists = (queryClient: QueryClient, scope: ConcernScope) => Promise.all([
+  queryClient.invalidateQueries({ queryKey: concernKeys.scope(scope), predicate: (query) => query.queryKey[3] !== "concern" }),
+  queryClient.invalidateQueries({ queryKey: everywhere(scope.userId) }),
+]);
 
 const syncing = new Map<string, Promise<void>>();
 
@@ -208,13 +219,13 @@ export function useConcernHistory(scope: ConcernScope, concernId: string, enable
 }
 
 /** The caller's concerns by latest activity, optionally filtered to Ongoing or Settled. */
-export function useConcernInbox(scope: ConcernScope, status: ConcernStatusFilter, enabled = true) {
+export function useConcernInbox(scope: ConcernListScope, status: ConcernStatusFilter, enabled = true) {
   return useInfiniteQuery({
     queryKey: concernKeys.inbox(scope, status),
     enabled,
     initialPageParam: null as { updatedAt: string; id: string } | null,
     queryFn: ({ pageParam }) => read((rpc) => rpc("concern_inbox", {
-      p_academy_id: scope.academyId, p_status: status ?? undefined, p_limit: PAGE_SIZE,
+      p_academy_id: academyArg(scope), p_status: status ?? undefined, p_limit: PAGE_SIZE,
       p_before_updated_at: pageParam?.updatedAt, p_before_id: pageParam?.id,
     }), concernInboxSchema),
     getNextPageParam: (page) => {
@@ -225,12 +236,12 @@ export function useConcernInbox(scope: ConcernScope, status: ConcernStatusFilter
   });
 }
 
-export const useConcernUnread = (scope: ConcernScope) =>
+export const useConcernUnread = (scope: ConcernListScope) =>
   useQuery({ queryKey: concernKeys.unread(scope), queryFn: () => loadConcernUnread(scope), retry });
 
 const SEARCH_DEBOUNCE_MS = 250;
 /** Debounced; results are not retained once the search closes. */
-export function useConcernSearch(scope: ConcernScope, input: string, enabled = true) {
+export function useConcernSearch(scope: ConcernListScope, input: string, enabled = true) {
   const [query, setQuery] = useState("");
   useEffect(() => {
     const timer = setTimeout(() => setQuery(input.trim()), SEARCH_DEBOUNCE_MS);

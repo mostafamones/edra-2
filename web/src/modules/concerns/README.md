@@ -44,7 +44,10 @@ Conversation writes are refused on settled concerns. Sends, edits and deletions 
 
 Browser reads (`queries.ts`) call `concern_detail`, `concern_messages_page`,
 `concern_message_changes`, `concern_inbox`, `concern_unread` and `search_concerns`; each
-rechecks live participation. Keys start with `["concerns", academyId, userId]`. A `forbidden`
+rechecks live participation. Keys start with `["concerns", academyId, userId]`. The panel's
+inbox, search and unread total pass a null academy to read every academy the caller is an active
+member of (keys `["concerns", "all", userId, …, ...academyIds]`); rows carry `academyId` and each
+chat opens in its own academy. One inbox channel is joined per academy. A `forbidden`
 read or command forgets that concern's cache. `useConcernLive` joins the private
 `concern:<academy>:<concern>` channel; `useConcernInboxLive` joins `concern-inbox:<user>:<academy>`.
 Broadcasts carry only ids and revisions, never content; typing is a database-attributed broadcast (see below), shown only for current
@@ -130,7 +133,7 @@ cleanup cancels/removes the prior concern scope. Commands and incremental/older 
 browser generations and replaced cache entries, including leave-and-return races.
 
 Public activation: `useConcernPanel()?.openConcern({ academyId, concernId, messageId? })` returns
-`opened`, `different_academy`, `unavailable` or `superseded`. It always rechecks current access
+`opened`, `different_academy` (not one of the caller's academies), `unavailable` or `superseded`. It always rechecks current access
 before displaying content, including when detail is already cached. A future notification adapter
 must route to the appropriate academy before calling it, handle `different_academy`, and never
 present notification payload text as current authorized content. ID-only message activation pages

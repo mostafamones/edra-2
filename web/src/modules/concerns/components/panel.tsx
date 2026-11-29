@@ -12,7 +12,7 @@ import { isAcademyManager } from "@/modules/academies";
 import type { ConcernTarget } from "../contracts";
 import type { ConcernDetail, ConcernInboxPage } from "../validation";
 import type { InfiniteData } from "@tanstack/react-query";
-import { concernKeys, forgetConcern, forgetConcernScope, isConcernDenied, loadConcernDetail, useConcernUnread, type ConcernScope } from "../queries";
+import { concernKeys, forgetConcern, forgetConcernScope, isConcernDenied, loadConcernDetail, useConcernUnread, type ConcernEverywhere, type ConcernScope } from "../queries";
 import { useConcernInboxLive } from "../live";
 import { ConcernConversation, type ConcernJump } from "./conversation";
 import { CreateConcern, type ConcernPerson } from "./create";
@@ -49,18 +49,29 @@ export function ConcernLauncher() {
 
 /** Mount once in the persistent academy layout, inside auth and the shared QueryClient. */
 export function ConcernPanelProvider({ children }: { children: ReactNode }) {
-  const { activeAcademy, user } = useAuth();
+  const { activeAcademy, academies, user } = useAuth();
+  const ids = academies.map((academy) => academy.id).join(",");
+  const academyIds = useMemo(() => ids ? ids.split(",") : [], [ids]);
   if (!activeAcademy || !user) return children;
-  return <ScopedConcernPanel key={`${activeAcademy.id}:${user.id}:${browserScopeGeneration()}`} academyId={activeAcademy.id} userId={user.id} manager={isAcademyManager(activeAcademy.role)} owner={activeAcademy.role === "owner"}>{children}</ScopedConcernPanel>;
+  return <ScopedConcernPanel key={`${activeAcademy.id}:${user.id}:${browserScopeGeneration()}`} academyId={activeAcademy.id} academyIds={academyIds} userId={user.id} manager={isAcademyManager(activeAcademy.role)} owner={activeAcademy.role === "owner"}>{children}</ScopedConcernPanel>;
 }
 
-/** `manager`/`owner` only choose which entry points to show; the database decides every command. */
-function ScopedConcernPanel({ academyId, userId, manager, owner, children }: ConcernScope & { manager: boolean; owner: boolean; children: ReactNode }) {
+/** Keeps one academy's inbox channel joined. */
+function InboxLive({ scope }: { scope: ConcernScope }) { useConcernInboxLive(scope); return null; }
+
+/**
+ * The inbox spans every academy the caller belongs to; each chat opens in its own academy. The
+ * active academy (`academyId`) is where new chats start. `manager`/`owner` only choose which entry
+ * points to show; the database decides every command.
+ */
+function ScopedConcernPanel({ academyId, academyIds, userId, manager, owner, children }: ConcernScope & { academyIds: string[]; manager: boolean; owner: boolean; children: ReactNode }) {
   const scope = useMemo(() => ({ academyId, userId }), [academyId, userId]);
+  // The active academy is always included, even before the academy list loads.
+  const all = useMemo<ConcernEverywhere>(() => ({ userId, academyIds: academyIds.includes(academyId) ? academyIds : [academyId, ...academyIds] }), [academyId, academyIds, userId]);
+  const scopes = useMemo(() => all.academyIds.map((id) => ({ academyId: id, userId })), [all, userId]);
   const client = useQueryClient();
   const current = useConcernFence();
-  const unread = useConcernUnread(scope);
-  useConcernInboxLive(scope);
+  const unread = useConcernUnread(all);
   const [open, setOpenState] = useState(false);
   const [everOpened, setEverOpened] = useState(false);
   const setOpen = useCallback((value: boolean) => { setEverOpened(true); setOpenState(value); }, []);
@@ -70,7 +81,8 @@ function ScopedConcernPanel({ academyId, userId, manager, owner, children }: Con
   const [direct, setDirect] = useState<ConcernPerson | null>(null);
   // The concern an Owner was just denied, offered for explicit recovery.
   const [deniedId, setDeniedId] = useState<string | null>(null);
-  const [selected, setSelected] = useState<{ id: string; title: string; target: ConcernJump | null } | null>(null);
+  const [selected, setSelected] = useState<{ id: string; academyId: string; title: string; target: ConcernJump | null } | null>(null);
+  const selectedScope = useMemo(() => selected ? { academyId: selected.academyId, userId } : scope, [selected, scope, userId]);
   const [failure, setFailure] = useState<string | null>(null);
   const activation = useRef(0);
   const launcher = useRef<HTMLButtonElement>(null);
@@ -89,37 +101,40 @@ function ScopedConcernPanel({ academyId, userId, manager, owner, children }: Con
     activation.current += 1; setDeniedId(selectedId.current); setSelected(null); setView("error"); setFailure("You no longer have access to this concern.");
   }, [current]);
   const activate = useCallback(async (target: ConcernTarget, seq?: number | null, primed = false): Promise<OpenConcernResult> => {
-    if (target.academyId !== academyId) return "different_academy";
+    if (!all.academyIds.includes(target.academyId)) return "different_academy";
     const request = ++activation.current;
+    const at = { academyId: target.academyId, userId };
     // Just created and preloaded: show it straight away, as if it had always been there.
-    const ready = primed ? client.getQueryData<ConcernDetail>(concernKeys.detail(scope, target.concernId)) : undefined;
-    if (ready) { setOpen(true); setFailure(null); setDeniedId(null); setSelected({ id: target.concernId, title: concernName(ready, userId), target: null }); setView("chat"); return "opened"; }
+    const ready = primed ? client.getQueryData<ConcernDetail>(concernKeys.detail(at, target.concernId)) : undefined;
+    if (ready) { setOpen(true); setFailure(null); setDeniedId(null); setSelected({ id: target.concernId, academyId: target.academyId, title: concernName(ready, userId), target: null }); setView("chat"); return "opened"; }
     setOpen(true); setSelected(null); setView("loading"); setFailure(null); setDeniedId(null);
     try {
-      const detail = await client.fetchQuery({ queryKey: concernKeys.detail(scope, target.concernId), queryFn: () => loadConcernDetail(scope, target.concernId), staleTime: 0, retry: false });
+      const detail = await client.fetchQuery({ queryKey: concernKeys.detail(at, target.concernId), queryFn: () => loadConcernDetail(at, target.concernId), staleTime: 0, retry: false });
       if (!current() || request !== activation.current) return "superseded";
-      setSelected({ id: target.concernId, title: concernName(detail, userId), target: target.messageId ? { messageId: target.messageId, seq } : null }); setView("chat");
+      setSelected({ id: target.concernId, academyId: target.academyId, title: concernName(detail, userId), target: target.messageId ? { messageId: target.messageId, seq } : null }); setView("chat");
       return "opened";
     } catch (error) {
       if (!current() || request !== activation.current) return "superseded";
-      if (isConcernDenied(error)) await forgetConcern(client, scope, target.concernId);
+      if (isConcernDenied(error)) await forgetConcern(client, at, target.concernId);
       if (!current() || request !== activation.current) return "superseded";
-      if (isConcernDenied(error)) setDeniedId(target.concernId);
+      // Recovery is offered only in the active academy, where the Owner role was checked.
+      if (isConcernDenied(error) && target.academyId === academyId) setDeniedId(target.concernId);
       setFailure(isConcernDenied(error) ? "You no longer have access to this concern." : "Could not open concern. Return to the list and try again."); setView("error");
       return "unavailable";
     }
-  }, [academyId, client, current, scope, setOpen, userId]);
+  }, [academyId, all, client, current, setOpen, userId]);
   /** Opens the existing private chat with this person when one is loaded; otherwise a draft (the server still finds an unloaded one on send). */
   const startDirect = useCallback((person: ConcernPerson) => {
-    const pages = client.getQueriesData<InfiniteData<ConcernInboxPage>>({ queryKey: [...concernKeys.scope(scope), "inbox"] }).flatMap(([, data]) => data?.pages ?? []);
-    const existing = pages.flatMap((page) => page.concerns).find((entry) => entry.direct && entry.participants.some((participant) => participant.userId === person.userId));
+    const pages = [[...concernKeys.scope(scope), "inbox"], [...concernKeys.everywhere(userId), "inbox"]]
+      .flatMap((queryKey) => client.getQueriesData<InfiniteData<ConcernInboxPage>>({ queryKey })).flatMap(([, data]) => data?.pages ?? []);
+    const existing = pages.flatMap((page) => page.concerns).find((entry) => entry.direct && entry.academyId === academyId && entry.participants.some((participant) => participant.userId === person.userId));
     if (existing) { void activate({ academyId, concernId: existing.id }); return; }
     activation.current += 1; setDirect(person); setView("create");
-  }, [academyId, activate, client, scope]);
+  }, [academyId, activate, client, scope, userId]);
   const context = useMemo(() => ({ openConcern: (target: ConcernTarget) => activate(target) }), [activate]);
   const back = () => { activation.current += 1; setView("list"); setFailure(null); setDeniedId(null); setDirect(null); };
   const title = view === "create" ? draftTitle ?? "New concern" : view === "recover" ? "Recover concern" : view === "chat" ? selected?.title ?? "Concern" : "Concerns";
-  return <Context.Provider value={context}><Launcher.Provider value={{ open, setOpen, unread, launcher }}>{children}</Launcher.Provider><TooltipProvider delayDuration={350}>
+  return <Context.Provider value={context}>{scopes.map((each) => <InboxLive key={each.academyId} scope={each} />)}<Launcher.Provider value={{ open, setOpen, unread, launcher }}>{children}</Launcher.Provider><TooltipProvider delayDuration={350}>
     {(open || everOpened) && <Activity mode={open ? "visible" : "hidden"}>
     <FloatingSheet open onOpenChange={setOpen}>
       <FloatingSheetContent ref={content} data-concern-panel="" aria-modal aria-describedby={undefined} showCloseButton={false} className="w-xl max-w-[calc(100vw-2rem)] gap-0"
@@ -128,7 +143,7 @@ function ScopedConcernPanel({ academyId, userId, manager, owner, children }: Con
         onEscapeKeyDown={(event) => { if (event.target instanceof Element && event.target.closest("[data-concern-title-edit]")) event.preventDefault(); }}>
         <header className="flex shrink-0 items-center gap-2 px-4.5 py-3">
           {view !== "list" && <ConcernIconButton label="Back to concerns" icon={ArrowLeft01Icon} onClick={back} className={"-ml-2.5"} />}
-          {view === "chat" && selected ? <ConcernTitle key={selected.id} scope={scope} concernId={selected.id} fallback={selected.title} active={open} onDenied={denied} />
+          {view === "chat" && selected ? <ConcernTitle key={selected.id} scope={selectedScope} concernId={selected.id} fallback={selected.title} active={open} onDenied={denied} />
             : <div className="flex min-w-0 flex-1 items-center gap-2">
               <FloatingSheetTitle className="min-w-0 truncate text-base font-semibold" title={title} dir="auto">{title}</FloatingSheetTitle>
               {view === "list" && <Badge variant="secondary" className="text-[11px]">BETA</Badge>}
@@ -140,7 +155,7 @@ function ScopedConcernPanel({ academyId, userId, manager, owner, children }: Con
         </header>
         <div className={view === "list" ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
           {unread.isError && <ConcernFeedback retry={() => void unread.refetch()}>Could not load unread count</ConcernFeedback>}
-          <ConcernInbox scope={scope} active={open && view === "list"} onPerson={startDirect} onSelect={(hit) => { void activate({ academyId, concernId: hit.concernId, ...(hit.messageId ? { messageId: hit.messageId } : {}) }, hit.seq); }} />
+          <ConcernInbox scope={scope} all={all} active={open && view === "list"} onPerson={startDirect} onSelect={(hit) => { void activate({ academyId: hit.academyId, concernId: hit.concernId, ...(hit.messageId ? { messageId: hit.messageId } : {}) }, hit.seq); }} />
         </div>
         {view === "loading" && <ConcernFeedback>Opening concern…</ConcernFeedback>}
         {view === "error" && <ConcernFeedback>{failure}</ConcernFeedback>}
@@ -148,7 +163,7 @@ function ScopedConcernPanel({ academyId, userId, manager, owner, children }: Con
         {view === "recover" && owner && <RecoverConcern scope={scope} onRecovered={(id) => { void activate({ academyId, concernId: id }); }} />}
         {view === "create" && (manager || direct) && <CreateConcern key={direct?.userId ?? "group"} scope={scope} isCurrent={current} onTitle={setDraftTitle} direct={direct ?? undefined}
           onCreated={(id) => { setDirect(null); void activate({ academyId, concernId: id }, null, true); }} />}
-        {selected && <div className={view === "chat" ? "flex min-h-0 flex-1 flex-col" : "hidden"}><ConcernConversation key={selected.id} scope={scope} concernId={selected.id} active={open && view === "chat"} target={selected.target} onDenied={denied} toolbar={toolbar} /></div>}
+        {selected && <div className={view === "chat" ? "flex min-h-0 flex-1 flex-col" : "hidden"}><ConcernConversation key={selected.id} scope={selectedScope} concernId={selected.id} active={open && view === "chat"} target={selected.target} onDenied={denied} toolbar={toolbar} /></div>}
       </FloatingSheetContent>
     </FloatingSheet>
     </Activity>}

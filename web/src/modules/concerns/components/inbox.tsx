@@ -14,7 +14,7 @@ import { fetchTeamMembers, staffQueryKeys } from "@/modules/staff";
 import { useAuth } from "@/modules/auth";
 import type { ConcernPerson } from "./create";
 import { concernName } from "./title";
-import { concernKeys, useConcernInbox, useConcernSearch, type ConcernScope, type ConcernStatusFilter } from "../queries";
+import { concernKeys, useConcernInbox, useConcernSearch, type ConcernEverywhere, type ConcernScope, type ConcernStatusFilter } from "../queries";
 import type { ConcernInboxEntry, ConcernSearchHit } from "../validation";
 import { concernMediaLabel } from "../media";
 import { MediaMarker } from "./quote";
@@ -44,7 +44,7 @@ function When({ at, className }: { at: string; className?: string }) {
   return <time dateTime={at} title={new Date(at).toLocaleString()} className={cn("shrink-0 text-xs tabular-nums text-muted-foreground", className)}>{shortWhen(at)}</time>;
 }
 
-function Entry({ entry, userId, urls, onSelect }: { entry: ConcernInboxEntry; userId: string; urls: Record<string, string>; onSelect: () => void }) {
+function Entry({ entry, userId, urls, academy, onSelect }: { entry: ConcernInboxEntry; userId: string; urls: Record<string, string>; academy?: string; onSelect: () => void }) {
   const unread = entry.unread > 0;
   const last = entry.last?.deleted ? null : entry.last;
   // A private chat shows only the other person.
@@ -63,7 +63,8 @@ function Entry({ entry, userId, urls, onSelect }: { entry: ConcernInboxEntry; us
       <span className="flex items-baseline gap-2">
         <span className={cn("min-w-0 truncate font-heading text-base leading-tight", unread ? "font-semibold" : "font-medium")} dir="auto">{concernName(entry, userId)}</span>
         {isNew(entry) && <Badge className="h-4 shrink-0 self-center px-1.5 text-[10px]">NEW</Badge>}
-        <When at={last?.createdAt ?? entry.updatedAt} className="ms-auto" />
+        {academy && <span className="ms-auto min-w-0 truncate text-xs text-muted-foreground" dir="auto">{academy}</span>}
+        <When at={last?.createdAt ?? entry.updatedAt} className={academy ? undefined : "ms-auto"} />
       </span>
       <span className="mt-0.5 flex items-center gap-2">
         <span className={cn("flex min-w-0 flex-1 items-center gap-1.5 text-sm leading-tight", unread ? "text-foreground" : "text-muted-foreground")} dir="auto">
@@ -122,14 +123,20 @@ function Loading({ label }: { label: string }) {
   </div>;
 }
 
-/** `onPerson` starts (or opens) a private chat with a staff member found by name. */
-export function ConcernInbox({ scope, active, onSelect, onPerson }: { scope: ConcernScope; active: boolean; onSelect: (hit: Pick<ConcernSearchHit, "concernId" | "messageId" | "seq">) => void; onPerson: (person: ConcernPerson) => void }) {
+/**
+ * Chats from every academy in `all`, optionally narrowed to one. `scope` is the active academy,
+ * whose staff `onPerson` starts (or opens) a private chat with.
+ */
+export function ConcernInbox({ scope, all, active, onSelect, onPerson }: { scope: ConcernScope; all: ConcernEverywhere; active: boolean; onSelect: (hit: Pick<ConcernSearchHit, "academyId" | "concernId" | "messageId" | "seq">) => void; onPerson: (person: ConcernPerson) => void }) {
   const [status, setStatus] = useState<Exclude<ConcernStatusFilter, null>>("ongoing");
   const { academies } = useAuth();
+  const [academy, setAcademy] = useState<string | null>(null);
+  const lists = academy ? { academyId: academy, userId: scope.userId } : all;
+  const names = new Map(academies.map((entry) => [entry.id, entry.name]));
   const [input, setInput] = useState("");
   const searching = input.trim().length > 0;
-  const inbox = useConcernInbox(scope, status, active && !searching);
-  const search = useConcernSearch(scope, input, active && searching);
+  const inbox = useConcernInbox(lists, status, active && !searching);
+  const search = useConcernSearch(lists, input, active && searching);
   const validSearch = input.trim().length >= 2 && input.trim().length <= 100;
   const entries = inbox.data?.pages.flatMap((page) => page.concerns) ?? [];
   const paths = [...new Set(entries.flatMap((entry) => [...entry.participants.map((person) => person.avatarPath), entry.last?.authorAvatarPath, ...(entry.last?.readers.map((reader) => reader.avatarPath) ?? [])]).filter((path): path is string => !!path))].sort();
@@ -138,7 +145,7 @@ export function ConcernInbox({ scope, active, onSelect, onPerson }: { scope: Con
   const people: ConcernPerson[] = (members.data ?? []).filter((member) => !member.suspended_at && member.user_id !== scope.userId)
     .map((member) => ({ userId: member.user_id, name: accountName(member.profiles), avatarUrl: member.avatarUrl }))
     .filter((person) => person.name?.toLocaleLowerCase().includes(needle)).slice(0, 5);
-  const avatars = useQuery({ queryKey: [...concernKeys.inbox(scope, status), "avatars", paths], queryFn: () => resolveProfileAvatars(paths), enabled: active && paths.length > 0, staleTime: 45 * 60_000, gcTime: 50 * 60_000 });
+  const avatars = useQuery({ queryKey: [...concernKeys.inbox(lists, status), "avatars", paths], queryFn: () => resolveProfileAvatars(paths), enabled: active && paths.length > 0, staleTime: 45 * 60_000, gcTime: 50 * 60_000 });
   return <div className="flex min-h-0 flex-1 flex-col">
     <div className="space-y-2 px-4 pb-2">
       <InputGroup className="w-full">
@@ -150,10 +157,9 @@ export function ConcernInbox({ scope, active, onSelect, onPerson }: { scope: Con
           {FILTERS.map(([value, label]) => <Button key={value} type="button" size="xs" variant={status === value ? "default" : "outline"} className="rounded-full px-2.5" aria-pressed={status === value} onClick={() => setStatus(value)}>{label}</Button>)}
         </div>
         <Separator orientation="vertical" className="mx-1 h-4 data-vertical:self-center" />
-        {/* shortcut: only the current academy's chats load; the others are shown for the coming cross-academy inbox. */}
         <div role="group" aria-label="Academies" className="contents">
-          {academies.map((academy) => <Button key={academy.id} type="button" size="xs" variant={academy.id === scope.academyId ? "default" : "outline"} className="rounded-full px-2.5"
-            aria-pressed={academy.id === scope.academyId} disabled={academy.id !== scope.academyId}>{academy.name}</Button>)}
+          {academies.map((each) => <Button key={each.id} type="button" size="xs" variant={academy === each.id ? "default" : "outline"} className="rounded-full px-2.5"
+            aria-pressed={academy === each.id} onClick={() => setAcademy((current) => current === each.id ? null : each.id)}>{each.name}</Button>)}
         </div>
       </div>}
     </div>
@@ -173,8 +179,9 @@ export function ConcernInbox({ scope, active, onSelect, onPerson }: { scope: Con
           : inbox.isError && !inbox.data ? <ConcernFeedback retry={() => void inbox.refetch()}>Could not load concerns</ConcernFeedback>
           : entries.length === 0 ? <ConcernFeedback>{EMPTY[status]}</ConcernFeedback>
           : <ul className="space-y-0.5 p-2">{entries.map((entry, index) => <Fragment key={entry.id}>
-            <li><Entry entry={entry} userId={scope.userId} urls={avatars.data ?? {}} onSelect={() => onSelect({ concernId: entry.id, messageId: null, seq: null })} /></li>
-            {entry.pinned && index < entries.length - 1 && <li role="none" className="px-3 py-1"><Separator className="bg-border/50" /></li>}
+            <li><Entry entry={entry} userId={scope.userId} urls={avatars.data ?? {}} academy={!academy && academies.length > 1 && !entry.pinned ? names.get(entry.academyId) : undefined}
+              onSelect={() => onSelect({ academyId: entry.academyId, concernId: entry.id, messageId: null, seq: null })} /></li>
+            {entry.pinned && index < entries.length - 1 && !entries[index + 1]?.pinned && <li role="none" className="px-3 py-1"><Separator className="bg-border/50" /></li>}
           </Fragment>)}</ul>}
         {inbox.isError && inbox.data && <ConcernFeedback retry={() => void inbox.refetch()}>Could not refresh concerns</ConcernFeedback>}
         {inbox.hasNextPage && <div className="flex justify-center pb-3"><Button variant="ghost" size="sm" disabled={inbox.isFetchingNextPage} onClick={() => void inbox.fetchNextPage()}>{inbox.isFetchingNextPage ? "Loading…" : "Load more"}</Button></div>}

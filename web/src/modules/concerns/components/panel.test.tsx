@@ -66,7 +66,7 @@ beforeEach(() => {
     if (name === "concern_unread") return { data: { concerns: 3, messages: 91, mentions: 1 }, error: null };
     if (name === "concern_detail") return { data: currentDetail, error: null };
     if (name === "concern_messages_page") return { data: { messages: currentMessages, hasMore: false, cursor: 2 }, error: null };
-    if (name === "concern_inbox") return { data: { concerns: input.p_status === "settled" ? [] : [{ id: "concern-1", title: "Attendance follow-up", status: "ongoing", updatedAt: stamp, muted: false, lastReadSeq: 0, unread: 2, unreadMentions: 0, last: { seq: 2, authorId: "user-a", authorName: "Mona", body: "Message 2", deleted: false, createdAt: stamp } }], hasMore: false }, error: null };
+    if (name === "concern_inbox") return { data: { concerns: input.p_status === "settled" ? [] : [{ id: "concern-1", academyId: "academy-a", title: "Attendance follow-up", status: "ongoing", updatedAt: stamp, muted: false, lastReadSeq: 0, unread: 2, unreadMentions: 0, last: { seq: 2, authorId: "user-a", authorName: "Mona", body: "Message 2", deleted: false, createdAt: stamp } }], hasMore: false }, error: null };
     if (name === "search_concerns") return { data: [], error: null };
     if (name === "concern_history") return { data: [
       { id: "h1", kind: "created", occurredAt: stamp, actorId: "user-a", actorName: "Mona", subjectId: null, subjectName: null, note: null },
@@ -146,7 +146,7 @@ describe("floating concern panel consumers", () => {
     expect(screen.queryByText("Private old title")).toBeNull();
     expect(screen.queryByRole("dialog")).toBeNull();
     await waitFor(() => expect(mounted.client.getQueryData(concernKeys.detail({ academyId: "academy-a", userId: "user-a" }, "late"))).toBeUndefined());
-    expect(state.inboxLive.mock.calls.at(-1)?.[0]).toEqual({ academyId: state.academyId, userId: state.userId });
+    expect(state.inboxLive.mock.calls.map(([scope]) => scope)).toContainEqual({ academyId: state.academyId, userId: state.userId });
     const calls = state.rpc.mock.calls.length;
     await expect(mounted.getControl()!.openConcern({ academyId: "different-academy", concernId: "other" })).resolves.toBe("different_academy");
     expect(state.rpc.mock.calls).toHaveLength(calls);
@@ -301,14 +301,34 @@ describe("floating concern panel consumers", () => {
     fireEvent.click(screen.getByRole("button", { name: "Open concerns" }));
     await screen.findByRole("button", { name: /Attendance follow-up/ });
     expect(screen.queryByRole("button", { name: "New concern" })).toBeNull();
-    expect(screen.getByRole("button", { name: "North" }).getAttribute("aria-pressed")).toBe("true");
-    expect(screen.getByRole("button", { name: "South" }).hasAttribute("disabled")).toBe(true);
+    expect(state.rpc).toHaveBeenCalledWith("concern_inbox", expect.objectContaining({ p_academy_id: null }));
+    expect(screen.getByRole("button", { name: "North" }).getAttribute("aria-pressed")).toBe("false");
+    fireEvent.click(screen.getByRole("button", { name: "South" }));
+    expect(screen.getByRole("button", { name: "South" }).getAttribute("aria-pressed")).toBe("true");
+    await waitFor(() => expect(state.rpc).toHaveBeenCalledWith("concern_inbox", expect.objectContaining({ p_academy_id: "academy-other" })));
+    fireEvent.click(screen.getByRole("button", { name: "South" }));
     expect(screen.queryByRole("button", { name: "Group" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Settled" }));
     await screen.findByText("No settled concerns");
     fireEvent.change(screen.getByLabelText("Search people, concerns and messages"), { target: { value: "absent" } });
     await screen.findByText("No matching people, concerns or messages");
     expect(state.rpc.mock.calls.filter(([name]) => name === "search_concerns")).toHaveLength(1);
+  });
+
+  it("lists chats from every academy and opens each in its own academy", async () => {
+    const original = state.rpc.getMockImplementation()!;
+    state.rpc.mockImplementation(async (name, input) => {
+      const result = await original(name, input);
+      return name === "concern_inbox" ? { ...result, data: { ...result.data, concerns: result.data.concerns.map((entry: object) => ({ ...entry, academyId: "academy-other" })) } } : result;
+    });
+    mount();
+    fireEvent.click(screen.getByRole("button", { name: "Open concerns" }));
+    const entry = await screen.findByRole("button", { name: /Attendance follow-up/ });
+    expect(within(entry).getByText("South")).toBeTruthy();
+    fireEvent.click(entry);
+    await screen.findByLabelText("Message");
+    expect(state.rpc).toHaveBeenCalledWith("concern_detail", expect.objectContaining({ p_academy_id: "academy-other", p_concern_id: "concern-1" }));
+    expect(state.rpc).toHaveBeenCalledWith("concern_unread", { p_academy_id: null });
   });
 
   it("recovers a search error and jumps to a historical result without reading unseen newer messages", async () => {
@@ -318,7 +338,7 @@ describe("floating concern panel consumers", () => {
     state.rpc.mockImplementation((name, input) => {
       if (name === "search_concerns") return Promise.resolve(failed
         ? { data: null, error: { code: "42501" } }
-        : { data: [{ concernId: "concern-1", title: "Historical concern", status: "ongoing", messageId: "message-1", seq: 1, body: "Historical text", authorName: "Mona", createdAt: stamp }], error: null });
+        : { data: [{ concernId: "concern-1", academyId: "academy-a", title: "Historical concern", status: "ongoing", messageId: "message-1", seq: 1, body: "Historical text", authorName: "Mona", createdAt: stamp }], error: null });
       if (name === "concern_messages_page") {
         if (input.p_before_seq === 2) return waiting.promise;
         const before = Number(input.p_before_seq ?? 61);
