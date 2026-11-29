@@ -31,14 +31,14 @@ export function formatClock(iso: string) {
   return timeFormat.format(new Date(iso));
 }
 
-/** "Sunday A · First Secondary · Science", "First Secondary · Whole level", or "First Secondary · Science". */
+/** "Sunday A · First Secondary · Science", "First Secondary", or "First Secondary · Science". */
 export function sessionAudience(session: {
   audience: "group" | "level" | "program"; groupName: string | null; levelName: string | null; levelId: string; trackName: string | null;
 }) {
   return [
     session.audience === "group" ? session.groupName ?? "Group" : null,
     session.levelName ?? session.levelId,
-    session.audience === "level" ? "Whole level" : session.trackName,
+    session.audience === "level" ? null : session.trackName,
   ].filter(Boolean).join(" · ");
 }
 

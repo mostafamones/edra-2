@@ -99,7 +99,7 @@ describe("schedule list derivation", () => {
   it("labels each audience shape, including archived groups", () => {
     expect(audienceLabel(schedules[0], lookup)).toBe("Sunday A · First Secondary · Science");
     expect(audienceLabel(schedules[1], lookup)).toBe("First Secondary · Science");
-    expect(audienceLabel(schedules[2], lookup)).toBe("Second Secondary · Whole level");
+    expect(audienceLabel(schedules[2], lookup)).toBe("Second Secondary");
     const archivedGroup = schedule("Old", { audience: "group", group_id: "g-archived", level_id: null, archived_at: "2030-09-02T00:00:00Z" });
     expect(audienceLabel(archivedGroup, lookup)).toBe("Old Group · Second Secondary");
     expect(deriveScheduleList([archivedGroup], [slot("s9", "Old", 2, "10:00", "11:00")], [], lookup, { ...DEFAULT_FILTERS, search: "old group" }, NOW).matched).toBe(1);
