@@ -148,6 +148,14 @@ it("registers ChatGPT and a preregistered client together and rejects cross-clie
   expect((await exchange(await issueCode())).status).toBe(200);
 });
 
+it("fails closed when the pinned ChatGPT client metadata redirects", async () => {
+  vi.mocked(fetch).mockResolvedValueOnce(new Response(null, {
+    status: 302, headers: { Location: "https://foreign.example/oauth/client.json" },
+  }));
+  expect((await consent()).status).toBe(403);
+  expect(fetch).toHaveBeenCalledExactlyOnceWith(clientId, expect.objectContaining({ redirect: "manual" }));
+});
+
 it("checks PKCE, spends a code once under a race, and stores neither raw credential nor Supabase bearer", async () => {
   const code = await issueCode();
   expect((await exchange(code, { code_verifier: "X".repeat(43) })).status).toBe(400);

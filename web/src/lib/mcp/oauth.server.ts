@@ -155,7 +155,7 @@ async function approvedClient(client: Client) {
   if (!client.usesClientMetadata) return true;
   try {
     // Pin the metadata URL; never fetch a URL supplied by an OAuth request.
-    const response = await fetch(client.clientId, { redirect: "error", signal: AbortSignal.timeout(5000), headers: { Accept: "application/json" } });
+    const response = await fetch(client.clientId, { redirect: "manual", signal: AbortSignal.timeout(5000), headers: { Accept: "application/json" } });
     if (!response.ok) return false;
     const metadata = await response.json() as Record<string, unknown>;
     const methods = metadata.token_endpoint_auth_methods_supported ?? [metadata.token_endpoint_auth_method];
