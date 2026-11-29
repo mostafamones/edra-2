@@ -36,15 +36,19 @@ export function HomeView({ name, actions, concerns, academyName, base, live, ove
           const alerts = data.attentionCount + (live.data?.length ?? 0) > 0;
           // With both side cards the column is too tall for one chart: Performance shares it and Concerns takes its row slot.
           const dense = alerts && !!data.watch && !!data.assignments;
+          // Alerts and the watch list share eight rows, split 6/2 or 5/3 either way (never 4/4 or 7/1); four alerts take 5/3 so none is hidden.
+          const alertRows = alerts ? (live.data?.length ?? 0) + data.attention.length : 0;
+          const watchRows = alertRows <= 2 ? 6 : alertRows === 3 ? 5 : alertRows <= 5 ? 3 : 2;
           return <>
             <div className="grid gap-4 xl:grid-cols-3">
               <div className={`min-w-0 xl:col-span-2 ${dense ? "grid gap-4 xl:grid-rows-2" : ""}`}>
-                {data.attendance && <AttendanceTrend weeks={data.attendance} />}
+                {data.attendance && <AttendanceTrend weeks={data.attendance} compact={dense} />}
                 {dense && data.assignments && <AssignmentPerformance items={data.assignments} base={base} />}
               </div>
               <div className="flex min-w-0 flex-col gap-4">
-                {alerts && <HomeAlerts data={data} live={live.data ?? null} base={base} />}
-                {data.watch && <StudentsToWatch students={data.watch} base={base} />}
+                {/* When the two charts need more height than the side cards, Alerts stretches to fill the gap. */}
+                {alerts && <HomeAlerts data={data} live={live.data ?? null} base={base} limit={data.watch ? 8 - watchRows : undefined} className={dense ? "xl:flex-1" : ""} />}
+                {data.watch && <StudentsToWatch students={data.watch} base={base} rows={watchRows} />}
               </div>
             </div>
             {/* auto-fit lets either card take the full row when the other is not reported */}

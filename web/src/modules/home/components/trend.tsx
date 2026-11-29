@@ -18,7 +18,8 @@ const config = {
 } satisfies ChartConfig;
 
 /** Official marks per week by status, present and late as one series. Range changes only slice the loaded twelve weeks. */
-export function AttendanceTrend({ weeks }: { weeks: Week[] }) {
+/** `compact` lowers the minimum chart height so it can share the column with Performance. */
+export function AttendanceTrend({ weeks, compact = false }: { weeks: Week[]; compact?: boolean }) {
   const [range, setRange] = useState<Range>("8");
   const shown = weeks.slice(-Number(range)).map(week => ({ ...week, label: weekLabel.format(new Date(week.week)), rate: rate([week]), attended: week.present + week.late }));
   const overall = rate(shown);
@@ -32,7 +33,7 @@ export function AttendanceTrend({ weeks }: { weeks: Week[] }) {
       </div>
       <Segmented label="Range" value={range} options={ranges} onChange={setRange} />
     </div>
-    {marked ? <ChartContainer config={config} className="aspect-auto h-72 w-full px-2 xl:h-auto xl:min-h-72 xl:flex-1" role="img" aria-label={`Weekly attendance: ${shown.map(week => `${week.label}, ${week.rate === null ? "no finalized sessions" : `${week.rate}%, ${week.absent} absent`}`).join("; ")}`}>
+    {marked ? <ChartContainer config={config} className={`aspect-auto h-72 w-full px-2 xl:h-auto xl:flex-1 ${compact ? "xl:min-h-48" : "xl:min-h-72"}`} role="img" aria-label={`Weekly attendance: ${shown.map(week => `${week.label}, ${week.rate === null ? "no finalized sessions" : `${week.rate}%, ${week.absent} absent`}`).join("; ")}`}>
       <AreaChart data={shown} accessibilityLayer margin={{ left: 4, right: 16, top: 8, bottom: 0 }}>
         <defs>{statuses.map(status => <linearGradient key={status} id={`home-fill-${status}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor={`var(--color-${status})`} stopOpacity={0.25} /><stop offset="100%" stopColor={`var(--color-${status})`} stopOpacity={0.02} /></linearGradient>)}</defs>
         <CartesianGrid vertical={false} strokeDasharray="3 3" />

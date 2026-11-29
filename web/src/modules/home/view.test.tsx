@@ -83,3 +83,15 @@ it("keeps both tabs available with distinct empty states", () => {
   fireEvent.click(screen.getByRole("radio", { name: "Low average" }));
   expect(screen.getByText("No low averages")).toBeTruthy();
 });
+it("splits eight rows 6/2 or 5/3 between alerts and students to watch, never 4/4 or 7/1", () => {
+  const student = dashboard.watch![0];
+  const watch = Array.from({ length: 8 }, (_, index) => ({ ...student, id: `r${index}`, name: `Student ${index}`, change: -10 - index }));
+  const attention = (count: number) => Array.from({ length: count }, (_, index) => ({ kind: "review" as const, id: `u${index}`, title: `Unit ${index}`, amount: 1 }));
+  const rows = (count: number) => {
+    render(<HomeView academyName="Academy" base="/a" live={read([])} overview={read({ ...dashboard, watch, attentionCount: count, attention: attention(count) })} />);
+    const shown = [screen.getAllByRole("link", { name: /Unit/ }).length, screen.getAllByRole("link", { name: /Student/ }).length];
+    cleanup();
+    return shown;
+  };
+  expect([2, 3, 4, 5, 8].map(rows)).toEqual([[2, 6], [3, 5], [4, 3], [5, 3], [6, 2]]);
+});
