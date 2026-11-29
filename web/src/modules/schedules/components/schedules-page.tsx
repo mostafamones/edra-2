@@ -129,6 +129,7 @@ function SchedulesContent({ academy, header, bottom }: { academy: AcademyEntry }
           now={now}
           actionsFor={actionsFor}
           onCreate={(draft) => setEditing({ draft })}
+          pending={editing && editing !== "new" && "draft" in editing ? editing.draft : null}
         />
       )}
 

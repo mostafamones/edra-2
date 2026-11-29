@@ -45,6 +45,8 @@ type Props = {
   actionsFor: (schedule: Schedule) => ScheduleActions;
   /** Dragging across a row sketches a class; naming it and pressing Enter hands it here. Omit to disable. */
   onCreate?: (draft: ScheduleDraft) => void;
+  /** A handed-over sketch that stays drawn while it is being created. */
+  pending?: ScheduleDraft | null;
 };
 
 /** A class being sketched: drag positions in minutes, then its name once the drag ends. */
@@ -55,7 +57,7 @@ type Sketch = { day: string; anchor: number; current: number; naming: boolean; t
  * Shows the featured day (today, or the next day within a week that has classes) between the day before
  * and the day after; the rest of the week unfolds below on the same axis.
  */
-export function DayRows({ schedules, slots, dates, lookup, now, actionsFor, onCreate }: Props) {
+export function DayRows({ schedules, slots, dates, lookup, now, actionsFor, onCreate, pending }: Props) {
   const wall = academyNow(now);
   const today = wall.slice(0, 10);
   const [expanded, setExpanded] = useState(false);
@@ -81,7 +83,7 @@ export function DayRows({ schedules, slots, dates, lookup, now, actionsFor, onCr
   const row = (day: string) => (
     <DayRow key={day} day={day} label={dateLabel(day, { weekday: "long" })} items={byDay.get(day)!} featured={day === featured}
       lanes={lanes} hours={hours} left={left} width={width} at={(fraction) => from + fraction * span} today={today} lookup={lookup}
-      actionsFor={actionsFor} sketch={sketch?.day === day ? sketch : null} onSketch={onCreate && setSketch}
+      actionsFor={actionsFor} sketch={sketch?.day === day ? sketch : null} pending={pending?.day === day ? pending : null} onSketch={onCreate && setSketch}
       onName={(title, range) => { setSketch(null); if (title) onCreate?.({ title, day, startsAt: clockTime(range.start), endsAt: clockTime(range.end) }); }} />
   );
 
@@ -128,20 +130,23 @@ type RowProps = {
   /** Minutes since midnight at a fraction of the row's width. */
   at: (fraction: number) => number;
   sketch: Sketch | null;
+  pending: ScheduleDraft | null;
   /** Unset when the viewer cannot sketch classes. */
   onSketch?: (sketch: Sketch | null) => void;
   /** The sketch's name ("" to discard it) and its snapped range. */
   onName: (title: string, range: { start: number; end: number }) => void;
 };
 
-function DayRow({ day, label, items, featured, lanes, hours, left, width, at, today, lookup, actionsFor, sketch, onSketch, onName }: RowProps) {
+function DayRow({ day, label, items, featured, lanes, hours, left, width, at, today, lookup, actionsFor, sketch, pending, onSketch, onName }: RowProps) {
   const { placed } = laneLayout(items);
   const track = useRef<HTMLDivElement>(null);
   const position = (clientX: number) => {
     const rect = track.current!.getBoundingClientRect();
-    return at((clientX - rect.left) / rect.width);
+    // Clamped to the row so a drag never runs past the first or last hour shown.
+    return at(Math.min(1, Math.max(0, (clientX - rect.left) / rect.width)));
   };
-  const range = sketch && dragRange(sketch.anchor, sketch.current);
+  const range = (sketch && dragRange(sketch.anchor, sketch.current))
+    ?? (pending && { start: minutesOf(pending.startsAt), end: minutesOf(pending.endsAt) });
   return (
     <div role="group" aria-label={`${label}, ${dateLabel(day, { day: "numeric", month: "long" })}`}
       className={`grid grid-cols-[7.5rem_minmax(0,1fr)] border-b border-border/40 last:border-b-0 ${featured ? "bg-primary/[0.03]" : ""}`}>
@@ -177,9 +182,10 @@ function DayRow({ day, label, items, featured, lanes, hours, left, width, at, to
           );
         })}
         {range && (
-          <div className="absolute z-30 flex flex-col justify-center gap-0.5 rounded-md border-2 border-dashed border-primary bg-background/90 px-2 text-xs"
-            style={{ left: `calc(${left(range.start)} + 2px)`, width: `calc(max(${sketch.naming ? "10rem" : "0rem"}, ${width(range.end - range.start)}) - 4px)`, top: GAP, bottom: GAP }}>
-            {sketch.naming && (
+          <div className="absolute z-30 flex flex-col justify-center gap-0.5 rounded-md border-2 border-dashed border-muted-foreground/60 bg-background/90 px-2 text-xs"
+            style={{ left: `calc(${left(range.start)} + 2px)`, width: `calc(max(${sketch?.naming || pending ? "10rem" : "0rem"}, ${width(range.end - range.start)}) - 4px)`, top: GAP, bottom: GAP }}>
+            {pending && <span dir="auto" className="truncate text-sm font-semibold">{pending.title}</span>}
+            {sketch?.naming && (
               <input autoFocus aria-label="Class name" placeholder="Class name" value={sketch.title} dir="auto"
                 className="w-full min-w-0 bg-transparent text-sm font-semibold outline-none placeholder:text-muted-foreground"
                 onChange={(event) => onSketch?.({ ...sketch, title: event.target.value })}
