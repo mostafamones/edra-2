@@ -10,7 +10,7 @@ import { ConcernLauncher, ConcernPanelProvider } from "./panel";
 const state = vi.hoisted(() => ({
   rpc: vi.fn(), send: vi.fn(), start: vi.fn(), finish: vi.fn(), discard: vi.fn(), upload: vi.fn(),
 }));
-vi.mock("@/modules/auth", () => ({ useAuth: () => ({ user: { id: "user-a" }, activeAcademy: { id: "academy-a", role: "admin" } }) }));
+vi.mock("@/modules/auth", () => ({ useAuth: () => ({ user: { id: "user-a" }, activeAcademy: { id: "academy-a", role: "admin" }, academies: [] }) }));
 vi.mock("@/modules/account/browser", () => ({ accountName: () => "", resolveProfileAvatars: vi.fn(async () => ({})) }));
 vi.mock("@/modules/staff", () => ({ fetchTeamMembers: vi.fn(async () => []), staffQueryKeys: { members: () => ["staff"] } }));
 vi.mock("@/lib/supabase/client", () => ({ createClient: () => ({ rpc: state.rpc }) }));

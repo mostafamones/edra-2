@@ -11,6 +11,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { accountName, resolveProfileAvatars } from "@/modules/account/browser";
 import { fetchTeamMembers, staffQueryKeys } from "@/modules/staff";
+import { useAuth } from "@/modules/auth";
 import type { ConcernPerson } from "./create";
 import { concernName } from "./title";
 import { concernKeys, useConcernInbox, useConcernSearch, type ConcernScope, type ConcernStatusFilter } from "../queries";
@@ -109,8 +110,8 @@ function Person({ person, onSelect }: { person: ConcernPerson; onSelect: () => v
   </Button>;
 }
 
-const FILTERS = [["ongoing", "Ongoing"], ["group", "Group"], ["direct", "Individuals"], ["settled", "Settled"]] as const;
-const EMPTY = { ongoing: "No ongoing concerns", group: "No group concerns", direct: "No individual chats", settled: "No settled concerns" };
+const FILTERS = [["ongoing", "Ongoing"], ["direct", "Individuals"], ["settled", "Settled"]] as const;
+const EMPTY = { ongoing: "No ongoing concerns", direct: "No individual chats", settled: "No settled concerns" };
 
 function Loading({ label }: { label: string }) {
   return <div role="status" aria-label={label} className="space-y-1 p-2">
@@ -124,6 +125,7 @@ function Loading({ label }: { label: string }) {
 /** `onPerson` starts (or opens) a private chat with a staff member found by name. */
 export function ConcernInbox({ scope, active, onSelect, onPerson }: { scope: ConcernScope; active: boolean; onSelect: (hit: Pick<ConcernSearchHit, "concernId" | "messageId" | "seq">) => void; onPerson: (person: ConcernPerson) => void }) {
   const [status, setStatus] = useState<Exclude<ConcernStatusFilter, null>>("ongoing");
+  const { academies } = useAuth();
   const [input, setInput] = useState("");
   const searching = input.trim().length > 0;
   const inbox = useConcernInbox(scope, status, active && !searching);
@@ -143,8 +145,16 @@ export function ConcernInbox({ scope, active, onSelect, onPerson }: { scope: Con
         <InputGroupAddon><HugeiconsIcon icon={Search01Icon} strokeWidth={1.5} aria-hidden="true" /></InputGroupAddon>
         <InputGroupInput aria-label="Search people, concerns and messages" value={input} maxLength={100} onChange={(event) => setInput(event.target.value)} />
       </InputGroup>
-      {!searching && <div role="group" aria-label="Show" className="flex flex-wrap gap-1">
-        {FILTERS.map(([value, label]) => <Button key={value} type="button" size="xs" variant={status === value ? "default" : "outline"} className="rounded-full px-2.5" aria-pressed={status === value} onClick={() => setStatus(value)}>{label}</Button>)}
+      {!searching && <div className="flex flex-wrap items-center gap-1">
+        <div role="group" aria-label="Show" className="contents">
+          {FILTERS.map(([value, label]) => <Button key={value} type="button" size="xs" variant={status === value ? "default" : "outline"} className="rounded-full px-2.5" aria-pressed={status === value} onClick={() => setStatus(value)}>{label}</Button>)}
+        </div>
+        <Separator orientation="vertical" className="mx-1 data-[orientation=vertical]:h-4" />
+        {/* shortcut: only the current academy's chats load; the others are shown for the coming cross-academy inbox. */}
+        <div role="group" aria-label="Academies" className="contents">
+          {academies.map((academy) => <Button key={academy.id} type="button" size="xs" variant={academy.id === scope.academyId ? "default" : "outline"} className="rounded-full px-2.5"
+            aria-pressed={academy.id === scope.academyId} disabled={academy.id !== scope.academyId}>{academy.name}</Button>)}
+        </div>
       </div>}
     </div>
     <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain" aria-label={searching ? "Search results" : "Concerns"}>
