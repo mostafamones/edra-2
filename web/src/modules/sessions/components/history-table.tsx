@@ -50,7 +50,7 @@ export function HistoryTable({ sessions, canManage, now, staff }: { sessions: Pa
     <Table aria-label="Session history">
       <TableHeader>
         <TableRow className="hover:bg-transparent">
-          <TableHead>Class</TableHead>
+          <TableHead className="pl-2.5">Class</TableHead>
           <TableHead>Time</TableHead>
           <TableHead className="hidden lg:table-cell">Started by</TableHead>
           <TableHead className="hidden text-right sm:table-cell">Students</TableHead>
@@ -95,7 +95,7 @@ function HistoryRow({ session, canManage, staff }: { session: PastSession; canMa
   const audience = sessionAudience(session).split(" · ").filter((part) => part !== session.scheduleTitle).join(" · ");
   return (
     <TableRow className={`relative ${archived ? "text-muted-foreground" : ""}`}>
-      <TableCell>
+      <TableCell className="pl-2.5">
         <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
           <Link
             href={detailsHref}
