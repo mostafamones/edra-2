@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
+import { SettingsPage } from "../src/routes/-components/settings-page";
 import { CouponsPage } from "../src/modules/content/coupons/page";
 import { VersionHistory } from "../src/modules/content/components/history";
 import { unitPanelOptions } from "../src/modules/content/panels";
@@ -35,7 +36,7 @@ function Preview() {
   return <QueryClientProvider client={cache}><TooltipProvider>
     <header className="flex flex-wrap items-end gap-4 border-b p-4"><div className="mr-auto"><p className="font-semibold">Edra UI review</p><p className="text-sm text-muted-foreground">Synthetic data · No academy changes</p></div><Choice label="View" field="view" value={view} values={["home", "coupons", "history"]} /><Choice label="State" field="state" value={state} values={["ready", "loading", "empty", "error"]} /><Choice label="Theme" field="theme" value={theme} values={["dark", "light"]} /></header>
     <div className="flex min-h-16 items-center justify-end border-b px-4" id="header-actions" />
-    <div data-testid="reference-view">{view === "home" ? <HomeExample state={state} /> : view === "coupons" ? <CouponsPage /> : <HistoryExample />}</div><Toaster />
+    <div data-testid="reference-view">{view === "home" ? <HomeExample state={state} /> : view === "coupons" ? <SettingsPage title="Coupons"><CouponsPage /></SettingsPage> : <HistoryExample />}</div><Toaster />
   </TooltipProvider></QueryClientProvider>;
 }
 createRoot(document.getElementById("root")!).render(<Preview />);
