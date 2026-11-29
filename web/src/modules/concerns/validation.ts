@@ -67,7 +67,7 @@ export type ConcernDetail = z.infer<typeof concernDetailSchema>;
 export const concernInboxSchema = z.object({
   hasMore: z.boolean(),
   concerns: z.array(z.object({
-    id: z.string(), title: z.string(), status, updatedAt: timestamp, muted: z.boolean(), lastReadSeq: z.number().int(),
+    id: z.string(), academyId: z.string(), title: z.string(), status, updatedAt: timestamp, muted: z.boolean(), lastReadSeq: z.number().int(),
     /** The academy staff room, always first on the first Ongoing page. */
     pinned: z.boolean().default(false),
     direct: z.boolean().default(false),
@@ -89,7 +89,7 @@ export type ConcernUnread = z.infer<typeof concernUnreadSchema>;
 
 /** A concern title match has no message fields. */
 export const concernSearchSchema = z.array(z.object({
-  concernId: z.string(), title: z.string(), status, messageId: z.string().nullable(), seq: z.number().int().nullable(),
+  concernId: z.string(), academyId: z.string(), title: z.string(), status, messageId: z.string().nullable(), seq: z.number().int().nullable(),
   body: z.string().nullable(), authorName: z.string().nullable(), createdAt: timestamp, media: mediaSummary,
 }));
 export type ConcernSearchHit = z.infer<typeof concernSearchSchema>[number];
