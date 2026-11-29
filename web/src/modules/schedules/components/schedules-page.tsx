@@ -22,7 +22,6 @@ import { ArchiveDialog } from "./archive-dialog";
 import { ScheduleEditSheet } from "./edit-sheet";
 import { OneOffTable } from "./one-off-table";
 import { SchedulesToolbar } from "./toolbar";
-import { Timetable } from "./timetable";
 
 type Slots = {
   /** Shown above the schedule lists, such as the coming classes. */
@@ -174,13 +173,6 @@ function SchedulesContent({ academy, top, bottom }: { academy: AcademyEntry } & 
         </Empty>
       ) : (
         <div className="flex flex-col gap-8">
-          {list.weekly.length > 0 && (
-            <section aria-labelledby="weekly-heading" className="flex flex-col gap-2">
-              <SectionHeading id="weekly-heading" count={list.weekly.length}>Weekly</SectionHeading>
-              <Timetable sections={sectioned(list.weekly)} actionsFor={actionsFor} />
-            </section>
-          )}
-
           {(list.upcoming.length > 0 || list.past.length > 0) && (
             <section aria-labelledby="one-off-heading" className="flex flex-col gap-2">
               <SectionHeading id="one-off-heading" count={list.upcoming.length}>One-off</SectionHeading>
