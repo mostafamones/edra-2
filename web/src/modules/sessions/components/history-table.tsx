@@ -1,10 +1,9 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import Link from "@/components/shared/link";
 import { IconArchive, IconArchiveOff, IconChevronDown, IconClipboardList, IconDots } from "@/components/shared/icons";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useCanonicalHref } from "@/modules/navigation";
@@ -22,14 +21,23 @@ function dayBefore(date: string) {
 
 export type StaffLookup = ReadonlyMap<string, TeamMember>;
 
+const COLUMNS = 5;
+
 /**
- * Finished sessions in collapsible academy-clock days, newest first. The title link covers its row;
- * the menu views attendance and, for managers, archives or restores (the server re-checks role and year).
+ * Finished sessions in one table, sectioned by academy-clock day (newest first); a day's heading row
+ * folds its sessions. The title link covers its row; the menu views attendance and, for managers,
+ * archives or restores (the server re-checks role and year).
  */
 export function HistoryTable({ sessions, canManage, now, staff }: { sessions: PastSession[]; canManage: boolean; now: Date; staff: StaffLookup }) {
   const today = academyDate(now.toISOString());
   const yesterday = dayBefore(today);
   const heading = (date: string, iso: string) => (date === today ? "Today" : date === yesterday ? "Yesterday" : formatDay(iso));
+  const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
+  const toggle = (date: string) => setFolded((current) => {
+    const next = new Set(current);
+    if (!next.delete(date)) next.add(date);
+    return next;
+  });
 
   const days: { date: string; sessions: PastSession[] }[] = [];
   for (const session of sessions) {
@@ -39,35 +47,39 @@ export function HistoryTable({ sessions, canManage, now, staff }: { sessions: Pa
   }
 
   return (
-    <div className="flex flex-col">
-      {days.map((day, index) => (
-        <Collapsible key={day.date} defaultOpen className="group/day border-b border-border/60 last:border-b-0">
-          <h3>
-            <CollapsibleTrigger className="flex w-full items-center gap-2 py-2.5 text-left text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
-              <IconChevronDown aria-hidden="true" className="size-4 text-muted-foreground transition-transform duration-200 group-data-[state=closed]/day:-rotate-90" />
-              {heading(day.date, day.sessions[0].startedAt)}
-              <span className="text-muted-foreground tabular-nums">{day.sessions.length}</span>
-            </CollapsibleTrigger>
-          </h3>
-          <CollapsibleContent className="overflow-hidden data-[state=closed]:animate-collapsible-up data-[state=open]:animate-collapsible-down">
-            <Table aria-label={`Sessions, ${heading(day.date, day.sessions[0].startedAt)}`} className="table-fixed">
-              <TableHeader className={index === 0 ? "" : "sr-only"}>
-                <TableRow className="hover:bg-transparent">
-                  <TableHead>Class</TableHead>
-                  <TableHead className="w-32">Time</TableHead>
-                  <TableHead className="hidden w-48 lg:table-cell">Started by</TableHead>
-                  <TableHead className="hidden w-24 text-right sm:table-cell">Students</TableHead>
-                  <TableHead className="w-12"><span className="sr-only">Actions</span></TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {day.sessions.map((session) => <HistoryRow key={session.id} session={session} canManage={canManage} staff={staff} />)}
-              </TableBody>
-            </Table>
-          </CollapsibleContent>
-        </Collapsible>
-      ))}
-    </div>
+    <Table aria-label="Session history">
+      <TableHeader>
+        <TableRow className="hover:bg-transparent">
+          <TableHead>Class</TableHead>
+          <TableHead>Time</TableHead>
+          <TableHead className="hidden lg:table-cell">Started by</TableHead>
+          <TableHead className="hidden text-right sm:table-cell">Students</TableHead>
+          <TableHead className="w-12"><span className="sr-only">Actions</span></TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {days.map((day) => {
+          const open = !folded.has(day.date);
+          return (
+            <Fragment key={day.date}>
+              <TableRow className="bg-muted/40 hover:bg-muted/60">
+                <TableCell colSpan={COLUMNS} className="p-0">
+                  <h3>
+                    <button type="button" aria-expanded={open} onClick={() => toggle(day.date)}
+                      className="flex w-full items-center gap-2 px-2 py-1.5 text-left text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
+                      <IconChevronDown aria-hidden="true" className={`size-3.5 text-muted-foreground transition-transform duration-200 ${open ? "" : "-rotate-90"}`} />
+                      {heading(day.date, day.sessions[0].startedAt)}
+                      <span className="font-normal text-muted-foreground tabular-nums">{day.sessions.length}</span>
+                    </button>
+                  </h3>
+                </TableCell>
+              </TableRow>
+              {open && day.sessions.map((session) => <HistoryRow key={session.id} session={session} canManage={canManage} staff={staff} />)}
+            </Fragment>
+          );
+        })}
+      </TableBody>
+    </Table>
   );
 }
 
@@ -78,6 +90,8 @@ function HistoryRow({ session, canManage, staff }: { session: PastSession; canMa
   const [changing, setChanging] = useState(false);
   const archived = session.sessionArchivedAt !== null;
   const detailsHref = href(`/app/attendance/${session.id}`);
+  // A class often carries its group's name; don't repeat it in the audience line.
+  const audience = sessionAudience(session).split(" · ").filter((part) => part !== session.scheduleTitle).join(" · ");
   return (
     <TableRow className={`relative ${archived ? "text-muted-foreground" : ""}`}>
       <TableCell>
@@ -92,16 +106,17 @@ function HistoryRow({ session, canManage, staff }: { session: PastSession; canMa
           {session.endReason === "auto" && <Badge variant="secondary" className="text-[11px]">Auto-closed</Badge>}
           {archived && <Badge variant="outline" className="text-[11px]"><IconArchive aria-hidden="true" />Archived · not counted</Badge>}
         </div>
-        <span className="block truncate text-xs text-muted-foreground">{sessionAudience(session)}</span>
+        <span dir="auto" className="block truncate text-xs text-muted-foreground">{audience}</span>
       </TableCell>
-      <TableCell className="tabular-nums">
+      <TableCell className="whitespace-nowrap text-muted-foreground tabular-nums">
         <time dateTime={session.startedAt}>{formatClock(session.startedAt)}</time>–<time dateTime={session.endedAt}>{formatClock(session.endedAt)}</time>
       </TableCell>
       <TableCell className="relative z-10 hidden lg:table-cell">
         <StaffPreview name={startedByLabel(session.startedByName)} avatarUrl={starter?.avatarUrl} role={starter?.role} withAvatar />
       </TableCell>
       <TableCell className="hidden text-right tabular-nums sm:table-cell">
-        {session.attendedCount ?? "—"}<span className="text-muted-foreground">/{session.rosterCount}</span>
+        <span className="font-medium">{session.attendedCount ?? "—"}</span>
+        <span className="text-muted-foreground"> / {session.rosterCount}</span>
       </TableCell>
       <TableCell className="relative z-10 text-right">
         <DropdownMenu>

@@ -23,7 +23,7 @@ export function StaffPreview({ name, avatarUrl, role, withAvatar = false, action
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <button type="button" className={`inline-flex max-w-full min-w-0 items-center gap-2 rounded-md text-left outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/50 ${className}`}>
+        <button type="button" className={`-mx-1 inline-flex max-w-full min-w-0 items-center gap-2 rounded-full py-0.5 text-left outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/50 data-[state=open]:bg-muted ${withAvatar ? "pr-2.5 pl-0.5" : "px-1.5"} ${className}`}>
           {withAvatar && (
             <Avatar size="sm" aria-hidden="true">
               <AvatarImage src={avatarUrl} alt="" />
