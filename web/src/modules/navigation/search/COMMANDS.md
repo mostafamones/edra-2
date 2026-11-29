@@ -10,7 +10,7 @@ Every slash command in the search menu and how it behaves today. To request a ch
 - **Choice arguments:** pick a row with Enter, Tab or a click. In a list that allows several picks, Enter or a click adds or removes the highlighted row, and Tab moves on.
 - **Going back:** Backspace on an empty input, Shift+Tab or Previous reopens the earlier argument. On the first argument they cancel the command. Esc or Back returns to search.
 - **Chips:** filled arguments stay as chips above the input. Click one to change it.
-- **Running:** once every argument is filled, Enter or Run runs the command. Errors appear under the input, and the argument they belong to reopens.
+- **Running:** commands that change data (create, move, suspend) wait for Enter or Run once every argument is filled. Commands that only open something (/concern, /mark, /attendance) run as soon as the last argument is filled. Errors appear under the input, and the argument they belong to reopens.
 - **Footer:** every key hint is also a button that does the same thing.
 
 ## /create student
