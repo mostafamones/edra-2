@@ -1,6 +1,6 @@
 import { Controller, useFormContext, useWatch } from "react-hook-form";
 
-import { Field, FieldDescription, FieldError } from "@/components/ui/field";
+import { Field, FieldDescription, FieldError, FieldLegend } from "@/components/ui/field";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { Group, Level, Track } from "@/modules/groups";
 import type { ScheduleFormValues } from "../validation";
@@ -43,7 +43,10 @@ export function AudienceFields({ groups, levels, tracks, levelNames, disabled }:
 
   return (
     <div className="flex flex-col gap-5">
-      <Segmented label="Audience" value={mode} options={MODES} onChange={changeMode} disabled={disabled} fill />
+      <div className="flex items-center justify-between gap-3">
+        <FieldLegend className="mb-0">Audience</FieldLegend>
+        <Segmented label="Audience" value={mode} options={MODES} onChange={changeMode} disabled={disabled} />
+      </div>
 
       {mode === "group" ? (
         <Field data-invalid={Boolean(errors.groupId) || undefined}>

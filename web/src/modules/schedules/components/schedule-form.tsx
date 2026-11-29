@@ -199,7 +199,7 @@ function ScheduleFields({
                 ) : (
                   <div className="flex items-center justify-between gap-3">
                     <FieldLegend className="mb-0">Schedule type</FieldLegend>
-                    <Badge variant="secondary">{kind === "recurring" ? "Recurring" : "One-off"}</Badge>
+                    <Badge variant="secondary" className="h-7 rounded-md px-3 text-sm">{kind === "recurring" ? "Recurring" : "One-off"}</Badge>
                   </div>
                 )}
                 {!schedule && kinds.length === 1 && <FieldDescription>Instructors can create one-off schedules.</FieldDescription>}
@@ -214,7 +214,6 @@ function ScheduleFields({
 
             <Separator />
             <FieldSet className="gap-0">
-              <FieldLegend className="mb-2">Audience</FieldLegend>
               <AudienceFields groups={groups} levels={levels} tracks={tracks} levelNames={levelNames} />
             </FieldSet>
 
