@@ -11,13 +11,14 @@ import { config } from "./oauth.server";
 import "./tools.server";
 
 const { mocks, origin, clientId, redirectUri } = vi.hoisted(() => ({
-  mocks: { academies: vi.fn(), bearer: vi.fn(), cookie: vi.fn(), request: vi.fn(), session: vi.fn(), academyForSession: vi.fn(), publishAttendance: vi.fn(), bulkAttendance: vi.fn(), namespace: { EDRA_MCP_GRANTS: undefined as unknown } },
+  mocks: { academies: vi.fn(), bearer: vi.fn(), cookie: vi.fn(), request: vi.fn(), session: vi.fn(), academyForSession: vi.fn(), getAttendance: vi.fn(), publishAttendance: vi.fn(), bulkAttendance: vi.fn(), namespace: { EDRA_MCP_GRANTS: undefined as unknown } },
   origin: "https://app.edra.example",
   clientId: "https://chatgpt.com/oauth/client.json",
   redirectUri: "https://chatgpt.com/connector_platform_oauth_redirect",
 }));
 vi.mock(import("@/modules/sessions/server"), async original => ({ ...await original(), getSession: mocks.session }));
 vi.mock(import("@/modules/sessions/v1"), async original => ({ ...await original(), withSessionAcademy: mocks.academyForSession }));
+vi.mock(import("@/modules/attendance/data"), async original => ({ ...await original(), getAttendance: mocks.getAttendance }));
 vi.mock(import("@/modules/attendance/v1"), async original => ({ ...await original(), publishResponse: mocks.publishAttendance, bulkResponse: mocks.bulkAttendance }));
 vi.mock("cloudflare:workers", () => ({ env: mocks.namespace }));
 vi.mock(import("@/lib/server/request"), async original => ({ ...await original(), getRequest: mocks.request }));
@@ -212,7 +213,9 @@ it("round-trips the SDK through Edra OAuth and guards a versioned write, other a
       fetch: (input, init) => handleMcp(new Request(input, init)),
     }));
     try {
-      expect((await readonly.listTools()).tools.map(tool => tool.name)).not.toContain("update_lesson_draft");
+      const names = (await readonly.listTools()).tools.map(tool => tool.name);
+      expect(names).not.toContain("update_lesson_draft");
+      expect(names).not.toContain("get_attendance_summary");
       expect((await readonly.callTool({ name: "update_lesson_draft", arguments: { id: unitId, version: 3, title: "Denied" } })).isError).toBe(true);
     } finally { await readonly.close(); }
     expect((await client.listTools()).tools.map(tool => tool.name)).toContain("update_lesson_draft");
@@ -304,12 +307,17 @@ it("requires a same-origin signed-in approval for publication and claims it once
   } finally { await client.close(); }
 }, 20000);
 
-it("limits bulk attendance to reviewed changes in the connected academy", async () => {
+it("returns only aggregate attendance totals and limits bulk changes to the connected academy", async () => {
   const db = { rpc: vi.fn(async () => ({ data: { allowed: true }, error: null })) };
   const authority = { userId: "staff", db };
   mocks.bearer.mockResolvedValue(authority);
   mocks.academies.mockResolvedValue([academy, otherAcademy]);
   mocks.academyForSession.mockImplementation(async (_context, sessionId, invoke) => invoke(sessionId === otherId ? otherAcademy.id : academy.id));
+  const counts = { unknown: 1, present: 9, late: 2, absent: 1, excused: 0, total: 13 };
+  mocks.getAttendance.mockResolvedValue({ ok: true, data: {
+    session: { id: unitId, scheduleTitle: "Algebra", archivedAt: null },
+    publication: "pending_corrections", counts, entries: [{ fullName: "Private roster name" }],
+  } });
   mocks.bulkAttendance.mockResolvedValue(Response.json({ changed: 1 }));
   const scopes = [scope, teachingScope, attendanceScope];
   const { access_token: token } = await (await exchange(await issueCode({ scope: scopes.join(" ") }, scopes))).json();
@@ -318,6 +326,13 @@ it("limits bulk attendance to reviewed changes in the connected academy", async 
     requestInit: { headers: { Authorization: "Bearer " + token } }, fetch: (input, init) => handleMcp(new Request(input, init)),
   }));
   try {
+    const summary = (session_id: string) => client.callTool({ name: "get_attendance_summary", arguments: { session_id } });
+    expect((await summary(otherId)).structuredContent).toMatchObject({ error: { code: "NOT_FOUND" } });
+    expect(mocks.getAttendance).not.toHaveBeenCalled();
+    expect((await summary(unitId)).structuredContent).toEqual({
+      session_id: unitId, title: "Algebra", archived_at: null, publication: "pending_corrections", counts,
+    });
+    expect(mocks.getAttendance).toHaveBeenCalledExactlyOnceWith(academy.id, unitId, authority);
     const changes = [{ annual_student_record_id: unitId, status: "present", expected_version: 4 }];
     const args = { idempotency_key: otherId, changes };
     expect((await client.callTool({ name: "record_attendance", arguments: { ...args, session_id: otherId } })).structuredContent)

@@ -7,6 +7,7 @@ import { z } from "zod";
 import type { StaffApiContext } from "@/lib/api/handler";
 import { apiError, apiJson, snakeKeys } from "@/lib/api/http";
 import { assignmentResponse, assignmentsResponse, marksResponse, patchMarksResponse, withAssignmentAcademy } from "@/modules/assignments/v1";
+import { getAttendance } from "@/modules/attendance/data";
 import { addAttendeeResponse, attendanceResponse, attendeeSearchResponse, bulkResponse, checkInResponse } from "@/modules/attendance/v1";
 import { concerns, concern, history, messages, mute, notificationRead, notifications, readState, search } from "@/modules/concerns/v1";
 import { concernBodySchema as concernText } from "@/modules/concerns/validation";
@@ -167,7 +168,14 @@ export async function serveTools(request: Request, grant: GrantContext) {
       const result = await getSession(academyId, session_id, authority);
       return result.ok ? apiJson(ctx, sessionV1(result.data)) : readStatusError(ctx, result.status);
     });
-  add("get_attendance", "Get session attendance", "Read the session roster, entries and current versions before recording attendance.", [teachingScope],
+  add("get_attendance_summary", "Get session attendance totals", "Get the current attendance counts and publication state for a session without student names or roster details. Use this for attendance summaries. Unknown means unrecorded. Omit archived sessions from aggregate attendance.", [teachingScope],
+    z.strictObject({ session_id: id }), ({ session_id }) => inAcademy(withSessionAcademy, session_id, async ctx => {
+      const result = await getAttendance(academyId, session_id, authority);
+      if (!result.ok) return readStatusError(ctx, result.status);
+      const { session, counts, publication } = result.data;
+      return apiJson(ctx, { session_id: session.id, title: session.scheduleTitle, archived_at: session.archivedAt, publication, counts });
+    }));
+  add("get_attendance", "Get session attendance", "Read the session roster, entries and current versions for student-level questions or before recording attendance. Use Get session attendance totals for aggregate questions.", [teachingScope],
     z.strictObject({ session_id: id }), ({ session_id }) => inAcademy(withSessionAcademy, session_id, ctx => attendanceResponse(ctx, academyId, session_id)));
   add("start_session", "Start a scheduled session", "Start a session from a schedule ID. Reuse the action UUID when retrying.", [teachingScope, attendanceScope],
     z.strictObject({ schedule_id: id, idempotency_key: id }), ({ idempotency_key, schedule_id }) => startSessionResponse(context(), change("POST", idempotency_key, { schedule_id }), academyId), "idempotent");

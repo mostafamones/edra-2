@@ -10,7 +10,7 @@ Read and write permissions are shown separately at connection time. Edra returns
 | --- | --- |
 | Read academy and lessons | Academy context, paged lesson title search, draft details with stable material IDs, open year and available levels and tracks |
 | Edit lesson drafts | Create a lesson draft and save a title or description against its version |
-| Read teaching | Find startable schedules, list live sessions, search session history, review a session roster and attendance |
+| Read teaching | Find startable schedules, list live sessions, search session history, view aggregate attendance totals, and review a session roster |
 | Record attendance | Start or end a scheduled session and save reviewed attendance changes in an atomic batch of up to 500 |
 | Read assessments | Lists and staff details for assignments, quizzes and exams. Search assignment work and marks with pagination |
 | Save assignment marks | Save a student's reviewed part marks, answers or feedback against the current version |
