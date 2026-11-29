@@ -320,3 +320,7 @@ unlinked records of one kind in the concern's academy; `link_concern_entity` / `
 capped at 50 links. The conversation header's link button (which replaced Mute) opens the picker;
 linked records show as badges under the header. Links are not history events and are not broadcast
 live: other participants see them on their next detail refresh.
+
+## Bearer API
+
+`v1.ts` serves `/api/v1/academies/{academyId}/concerns/**` and `/notifications/**` for native clients ([OpenAPI](../../../docs/api/concerns.openapi.yaml)). Command functions in `actions.server.ts` and `media.server.ts` take an optional `Authority`; the cookie server-function wrappers accept one argument only, so browsers always act as their cookie session.

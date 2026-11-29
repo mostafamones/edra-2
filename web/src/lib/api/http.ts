@@ -37,6 +37,20 @@ export type ApiErrorCode =
   | "HAS_MARKS"
   | "PUBLICATION_REJECTED"
   | "THROTTLED"
+  | "NOT_PERMITTED"
+  | "CONCERN_SETTLED"
+  | "CONCERN_STALE"
+  | "MESSAGE_NOT_FOUND"
+  | "MESSAGE_DELETED"
+  | "EDIT_EXPIRED"
+  | "REPLY_UNAVAILABLE"
+  | "INVALID_MENTION"
+  | "INVALID_PARTICIPANT"
+  | "ATTACHMENT_UNAVAILABLE"
+  | "ATTACHMENT_LIMIT"
+  | "ATTACHMENT_TOO_LARGE"
+  | "UNSUPPORTED_MEDIA"
+  | "VOICE_TOO_LONG"
   | "INTERNAL";
 
 const STATUS: Record<ApiErrorCode, number> = {
@@ -72,6 +86,20 @@ const STATUS: Record<ApiErrorCode, number> = {
   HAS_MARKS: 409,
   PUBLICATION_REJECTED: 409,
   THROTTLED: 429,
+  NOT_PERMITTED: 403,
+  CONCERN_SETTLED: 409,
+  CONCERN_STALE: 409,
+  MESSAGE_NOT_FOUND: 404,
+  MESSAGE_DELETED: 409,
+  EDIT_EXPIRED: 409,
+  REPLY_UNAVAILABLE: 409,
+  INVALID_MENTION: 422,
+  INVALID_PARTICIPANT: 422,
+  ATTACHMENT_UNAVAILABLE: 409,
+  ATTACHMENT_LIMIT: 422,
+  ATTACHMENT_TOO_LARGE: 422,
+  UNSUPPORTED_MEDIA: 422,
+  VOICE_TOO_LONG: 422,
   INTERNAL: 500,
 };
 
@@ -108,6 +136,20 @@ const MESSAGES: Record<ApiErrorCode, string> = {
   HAS_MARKS: "This student already has marks. Clear them first.",
   PUBLICATION_REJECTED: "Nothing was announced: some selected results are stale, incomplete, or not eligible. See details.failures.",
   THROTTLED: "Too many requests. Retry after the indicated delay.",
+  NOT_PERMITTED: "Only a participating Owner, Head Admin or Admin can do this.",
+  CONCERN_SETTLED: "This concern is settled. Reopen it before changing the conversation.",
+  CONCERN_STALE: "This concern changed. Review the latest state (expected_version) and try again.",
+  MESSAGE_NOT_FOUND: "This message no longer exists.",
+  MESSAGE_DELETED: "This message was deleted.",
+  EDIT_EXPIRED: "Messages can only be edited within five minutes of sending.",
+  REPLY_UNAVAILABLE: "The message you replied to was deleted.",
+  INVALID_MENTION: "A mentioned person is not a participant of this concern.",
+  INVALID_PARTICIPANT: "A selected person is not active staff of this academy.",
+  ATTACHMENT_UNAVAILABLE: "This attachment is no longer available. Remove it and try again.",
+  ATTACHMENT_LIMIT: "Too many attachments: at most 10 per message.",
+  ATTACHMENT_TOO_LARGE: "Files can be up to 25 MB.",
+  UNSUPPORTED_MEDIA: "This voice note could not be checked.",
+  VOICE_TOO_LONG: "Voice notes can be up to 5 minutes.",
   INTERNAL: "Something went wrong. Retry with the same Idempotency-Key.",
 };
 
