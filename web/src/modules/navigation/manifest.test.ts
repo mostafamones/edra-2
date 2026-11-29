@@ -60,7 +60,7 @@ describe("portal navigation manifest", () => {
 
   it("lists every settings entry once, resolvable and with the agreed visibility", () => {
     const entries = STAFF_MANAGEMENT_NAV.flatMap((group) => group.items);
-    expect(entries.map((entry) => entry.label)).toEqual(["Profile", "Structure", "Team", "Students", "Ownership", "Parent notifications", "Message log", "Integrations", "Account", "Membership"]);
+    expect(entries.map((entry) => entry.label)).toEqual(["Profile", "Structure", "Team", "Ownership", "Students", "Registrations", "Coupons", "Parent notifications", "Message log", "Integrations", "Account", "Membership"]);
     for (const entry of entries) expect(findStaffItem(entry.href)).toBeDefined();
     const ownership = findStaffItem("/app/manage/ownership")!;
     expect(canViewStaffItem(ownership, "owner")).toBe(true);

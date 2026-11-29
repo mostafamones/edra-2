@@ -18,6 +18,7 @@ import {
   SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
+  SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarMenuSub,
@@ -42,6 +43,7 @@ import { AcademySwitcher } from "./academy-switcher";
 import { useSectionOpenState } from "./open-state";
 import { QuickCreate } from "./quick-create";
 import { PortalFooter } from "./portal-footer";
+import { useBookingRegistrationStatus } from "@/modules/students";
 import { useManagementReturn } from "../use-management-return";
 
 function pageFor(href: string): NavItem {
@@ -204,6 +206,7 @@ function matchesQuery(entry: ManagementEntry, query: string) {
 
 function ManagementNavigation({ pathname, role, closeMobile, query }: { pathname: string; role: StaffRole | null; closeMobile: () => void; query: string }) {
   const href = useCanonicalHref();
+  const registrations = useBookingRegistrationStatus();
   const needle = query.trim().toLowerCase();
   // The longest matching entry wins, so Profile is not also active on its Structure sub-page.
   const current = STAFF_MANAGEMENT_NAV.flatMap((group) => group.items).flatMap((entry) => [entry.href, ...(entry.also ?? [])].filter((target) => activeFor(pathname, target)).map((target) => ({ entry: entry.href, length: target.length }))).sort((a, b) => b.length - a.length)[0]?.entry;
@@ -221,14 +224,21 @@ function ManagementNavigation({ pathname, role, closeMobile, query }: { pathname
               <SidebarMenu>
                 {entries.map((entry) => {
                   const active = entry.href === current;
+                  const isRegistrations = entry.href === "/app/manage/bookings";
+                  const icon = <HugeiconsIcon icon={managementIcons[entry.href]} strokeWidth={1.5} aria-hidden="true" />;
                   return (
                     <SidebarMenuItem key={entry.href}>
-                      <SidebarMenuButton asChild tooltip={entry.label} isActive={active} className="text-sidebar-foreground/75">
-                        <Link href={href(entry.href)} onClick={closeMobile} aria-current={active ? "page" : undefined}>
-                          <HugeiconsIcon icon={managementIcons[entry.href]} strokeWidth={1.5} aria-hidden="true" />
-                          <span>{entry.label}</span>
-                        </Link>
-                      </SidebarMenuButton>
+                      {isRegistrations && registrations.unavailable ? (
+                        <SidebarMenuButton tooltip={entry.label} disabled aria-disabled="true" className="text-sidebar-foreground/75">{icon}<span>{entry.label}</span></SidebarMenuButton>
+                      ) : (
+                        <SidebarMenuButton asChild tooltip={entry.label} isActive={active} className="text-sidebar-foreground/75">
+                          <Link href={href(entry.href)} onClick={closeMobile} aria-current={active ? "page" : undefined}>
+                            {icon}
+                            <span>{entry.label}</span>
+                          </Link>
+                        </SidebarMenuButton>
+                      )}
+                      {isRegistrations && registrations.total > 0 && <SidebarMenuBadge aria-label={`${registrations.total} registrations`}>{registrations.total}</SidebarMenuBadge>}
                     </SidebarMenuItem>
                   );
                 })}

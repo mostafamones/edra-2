@@ -90,17 +90,19 @@ export const STAFF_MANAGEMENT_NAV: readonly { label: string; items: readonly Man
       { label: "Profile", href: "/app/manage/academy" },
       { label: "Structure", href: "/app/manage/academy/structure" },
       { label: "Team", href: "/app/manage/team" },
-      { label: "Students", href: "/app/manage/enrollment", also: ["/app/manage/bookings", "/app/manage/access"] },
       { label: "Ownership", href: "/app/manage/ownership" },
     ],
   },
   {
-    label: "Communication",
+    label: "Operations",
     items: [
+      { label: "Students", href: "/app/manage/enrollment" },
+      { label: "Registrations", href: "/app/manage/bookings" },
+      { label: "Coupons", href: "/app/manage/access" },
       { label: "Parent notifications", href: "/app/manage/notifications" },
-      { label: "Message log", href: "/app/manage/messages" },
     ],
   },
+  { label: "Communication", items: [{ label: "Message log", href: "/app/manage/messages" }] },
   { label: "Connections", items: [{ label: "Integrations", href: "/app/manage/integrations" }] },
   {
     label: "Personal",
@@ -178,7 +180,7 @@ export const STAFF_GROUPS: readonly NavGroup[] = [
         icon: "groups",
       },
       {
-        label: "Bookings",
+        label: "Registrations",
         href: "/app/manage/bookings",
         icon: "bookings",
       },
@@ -298,7 +300,7 @@ export const STAFF_GROUPS: readonly NavGroup[] = [
               ],
             },
           },
-          { label: "Enrollment", href: "/app/manage/enrollment", icon: "studentEnrollment" },
+          { label: "Students", href: "/app/manage/enrollment", icon: "studentEnrollment" },
           {
             label: "Team",
             href: "/app/manage/team",

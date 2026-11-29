@@ -45,4 +45,5 @@ export {
 } from "./booking/actions";
 export type { BookingForm, BookingOutcome, BookingRegistrations, BookingSettings } from "./booking/types";
 export { StudentBookingForm } from "./booking/components/form";
-export { StudentBookingPage } from "./booking/components/page";
+export { StudentBookingSettings, StudentRegistrations } from "./booking/components/page";
+export { useBookingRegistrationStatus } from "./booking/status";

@@ -1,27 +1,14 @@
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AcademyGate } from "@/modules/auth";
 
 import { BookingRegistrationsList } from "./registrations";
 import { BookingSettingsPanel } from "./settings";
 
-/** Manage → Bookings: the registrations the form produced and its settings, one tab each. */
-export function StudentBookingPage() {
-  return (
-    <AcademyGate>
-      {(academy) => (
-        <>
-          <div className="flex flex-col gap-6">
-            <Tabs defaultValue="registrations" className="gap-8">
-              <TabsList variant="line" className="w-full justify-start border-b">
-                <TabsTrigger value="registrations" className="flex-none">Registrations</TabsTrigger>
-                <TabsTrigger value="settings" className="flex-none">Settings</TabsTrigger>
-              </TabsList>
-              <TabsContent value="registrations"><BookingRegistrationsList academy={academy} /></TabsContent>
-              <TabsContent value="settings"><BookingSettingsPanel academy={academy} /></TabsContent>
-            </Tabs>
-          </div>
-        </>
-      )}
-    </AcademyGate>
-  );
+/** Manage → Students: the booking form's settings, below enrollment and student codes. */
+export function StudentBookingSettings() {
+  return <AcademyGate>{(academy) => <BookingSettingsPanel academy={academy} />}</AcademyGate>;
+}
+
+/** Manage → Registrations: the registrations the booking form produced. */
+export function StudentRegistrations() {
+  return <AcademyGate>{(academy) => <BookingRegistrationsList academy={academy} />}</AcademyGate>;
 }
