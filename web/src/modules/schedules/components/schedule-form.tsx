@@ -31,7 +31,6 @@ import { ChoiceCards } from "@/components/shared/choice-cards";
 import { Segmented } from "@/components/shared/segmented";
 import { SessionFields } from "./session-fields";
 import { SlotFields } from "./slot-fields";
-import { Separator } from "@/components/ui/separator";
 
 export type FormStatus = { dirty: boolean; saving: boolean };
 
@@ -220,7 +219,6 @@ function ScheduleFields({
               <AudienceFields groups={groups} levels={levels} tracks={tracks} levelNames={levelNames} />
             </FieldSet>
 
-            <Separator className="mx-auto data-horizontal:w-1/2" />
             <FieldSet className="gap-10">
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-1.5">
