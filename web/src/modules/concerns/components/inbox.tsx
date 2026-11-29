@@ -143,7 +143,7 @@ export function ConcernInbox({ scope, active, onSelect, onPerson }: { scope: Con
         <InputGroupAddon><HugeiconsIcon icon={Search01Icon} strokeWidth={1.5} aria-hidden="true" /></InputGroupAddon>
         <InputGroupInput aria-label="Search people, concerns and messages" value={input} maxLength={100} onChange={(event) => setInput(event.target.value)} />
       </InputGroup>
-      {!searching && <div role="group" aria-label="Show" className="flex flex-wrap gap-1.5">
+      {!searching && <div role="group" aria-label="Show" className="flex flex-wrap gap-1">
         {FILTERS.map(([value, label]) => <Button key={value} type="button" size="xs" variant={status === value ? "default" : "outline"} className="rounded-full px-2.5" aria-pressed={status === value} onClick={() => setStatus(value)}>{label}</Button>)}
       </div>}
     </div>
