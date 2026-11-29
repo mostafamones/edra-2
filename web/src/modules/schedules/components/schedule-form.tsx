@@ -217,7 +217,7 @@ function ScheduleFields({
               <AudienceFields groups={groups} levels={levels} tracks={tracks} levelNames={levelNames} />
             </FieldSet>
 
-            <Separator />
+            <Separator className="mx-auto data-horizontal:w-1/2" />
             <FieldSet className="gap-10">
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-1.5">
