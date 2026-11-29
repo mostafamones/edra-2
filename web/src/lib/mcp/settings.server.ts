@@ -2,7 +2,7 @@
 import "@tanstack/react-start/server-only";
 import { env } from "cloudflare:workers";
 
-import type { StaffApiContext } from "@/lib/api/handler";
+import { staffApiQuota, type StaffApiContext } from "@/lib/api/handler";
 import { apiError } from "@/lib/api/http";
 import { publicationResponse, withAssignmentAcademy } from "@/modules/assignments/v1";
 import { changeUnit } from "@/modules/content/server";
@@ -25,7 +25,7 @@ async function owner(action: "list" | "revoke") {
   if (action === "revoke" && request.headers.get("origin") !== cfg.origin) throw new Error("Invalid request origin.");
   const authority = await cookieAuthority();
   if (!authority) throw new Error("Sign in to manage your connections.");
-  const quota = await authority.db.rpc("consume_api_quota", { p_bucket: "api:mcp-connections", p_limit: 60, p_window_seconds: 60 });
+  const quota = await staffApiQuota(authority, action === "list" ? "read" : "write");
   if (quota.error || (quota.data as { allowed?: boolean } | null)?.allowed !== true) throw new Error("Connection settings are unavailable.");
   return { cfg, store, authority, key: await accountKey(cfg, authority.userId) };
 }

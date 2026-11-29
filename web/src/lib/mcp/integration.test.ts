@@ -174,7 +174,13 @@ it("round-trips the SDK through Edra OAuth and guards a versioned write, other a
   const draft = { title: "Roots", description: "", items: [], accessDays: 11 };
   const row = { id: unitId, version: 3, state: "draft", draft };
   const otherRow = { ...row, id: otherId };
-  const rpc = vi.fn(async (name: string) => name === "consume_api_quota" ? { data: { allowed: true }, error: null } : { data: 4, error: null });
+  const rpc = vi.fn(async (name: string, args?: { p_bucket?: string }) => {
+    if (name !== "consume_api_quota") return { data: 4, error: null };
+    if (args?.p_bucket !== "api:read" && args?.p_bucket !== "api:write") {
+      return { data: null, error: { code: "P0001" } };
+    }
+    return { data: { allowed: true }, error: null };
+  });
   const page = Array.from({ length: 21 }, (_, index) => ({ id: String(index), title: "Roots" }));
   const listQuery = {
     eq: vi.fn().mockReturnThis(), order: vi.fn().mockReturnThis(), limit: vi.fn().mockReturnThis(),
@@ -210,6 +216,7 @@ it("round-trips the SDK through Edra OAuth and guards a versioned write, other a
       expect((await readonly.callTool({ name: "update_lesson_draft", arguments: { id: unitId, version: 3, title: "Denied" } })).isError).toBe(true);
     } finally { await readonly.close(); }
     expect((await client.listTools()).tools.map(tool => tool.name)).toContain("update_lesson_draft");
+    expect(rpc).toHaveBeenCalledWith("consume_api_quota", { p_bucket: "api:write", p_limit: 120, p_window_seconds: 60 });
     expect((await client.callTool({ name: "list_lessons", arguments: { cursor: unitId, search: " Roots " } })).structuredContent).toEqual({
       lessons: page.slice(0, 20), nextCursor: page[19].id,
     });
@@ -238,6 +245,7 @@ it("round-trips the SDK through Edra OAuth and guards a versioned write, other a
     mocks.request.mockReturnValue(new Request(origin + "/account", { method: "POST", headers: { Origin: origin } }));
     mocks.cookie.mockResolvedValue({ userId: "other-staff", db });
     expect(await connectionSettings()).toMatchObject({ enabled: true, connections: [], activity: [] });
+    expect(rpc).toHaveBeenCalledWith("consume_api_quota", { p_bucket: "api:read", p_limit: 300, p_window_seconds: 60 });
     await revokeConnection(connectionId);
     expect((await client.listTools()).tools.length).toBeGreaterThan(0);
     mocks.cookie.mockResolvedValue({ userId: "staff", db });

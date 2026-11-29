@@ -2,6 +2,7 @@ import "@tanstack/react-start/server-only";
 import { z } from "zod";
 import { getRequest } from "@/lib/server/request";
 import { platformOrigin } from "@/lib/routing";
+import { staffApiQuota } from "@/lib/api/handler";
 import { cookieAuthority, bearerAuthority } from "@/lib/supabase/authority";
 import { createClient } from "@/lib/supabase/server";
 import { listStaffAcademies } from "@/modules/academies/server";
@@ -200,7 +201,7 @@ export async function authorizeTools(request: Request, cfg: Config, store: Grant
   if (!decoded) return null;
   const authority = await bearerAuthority(decoded);
   if (!authority || await accountKey(cfg, authority.userId) !== owner) return null;
-  const quota = await authority.db.rpc("consume_api_quota", { p_bucket: "api:mcp", p_limit: 120, p_window_seconds: 60 });
+  const quota = await staffApiQuota(authority, "write");
   if (quota.error?.code === "EDRA_SESSION_INACTIVE") return null;
   if (quota.error) return { error: 503 } as const;
   if ((quota.data as { allowed?: boolean } | null)?.allowed !== true) return { error: 429 } as const;

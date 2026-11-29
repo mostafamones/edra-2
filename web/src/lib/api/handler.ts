@@ -12,6 +12,11 @@ const LIMITS = { read: { limit: 300, windowSeconds: 60 }, write: { limit: 120, w
 
 export type StaffApiContext = ApiContext & { authority: Authority };
 
+export function staffApiQuota(authority: Authority, kind: keyof typeof LIMITS) {
+  const { limit, windowSeconds } = LIMITS[kind];
+  return authority.db.rpc("consume_api_quota", { p_bucket: `api:${kind}`, p_limit: limit, p_window_seconds: windowSeconds });
+}
+
 /** The bearer token from `Authorization: Bearer <token>`, or null. */
 export function bearerToken(header: string | null): string | null {
   const match = /^Bearer[ ]+([A-Za-z0-9\-_]+\.[A-Za-z0-9\-_]+\.[A-Za-z0-9\-_]+)$/.exec(header?.trim() ?? "");
@@ -44,8 +49,7 @@ export async function withStaffApi(
     const authority = await bearerAuthority(token);
     if (!authority) return apiError(context, "UNAUTHENTICATED");
 
-    const { limit, windowSeconds } = LIMITS[kind];
-    const { data, error } = await authority.db.rpc("consume_api_quota", { p_bucket: `api:${kind}`, p_limit: limit, p_window_seconds: windowSeconds });
+    const { data, error } = await staffApiQuota(authority, kind);
     // The database refuses revoked and recovery-only sessions before any statement runs.
     if (error?.code === SESSION_INACTIVE) return apiError(context, "UNAUTHENTICATED");
     const quota = data as { allowed?: boolean; retry_after?: number } | null;
