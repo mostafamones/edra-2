@@ -109,9 +109,7 @@ function DayRow({ day, label, items, featured, lanes, hours, left, today, lookup
       className={`grid grid-cols-[7.5rem_minmax(0,1fr)] border-b border-border/40 last:border-b-0 ${featured ? "bg-primary/[0.03]" : ""}`}>
       <div className={`flex flex-col justify-center px-3 py-2 ${day === today ? "text-primary" : ""}`}>
         <span className="text-sm font-semibold">{label}</span>
-        <span className="text-xs text-muted-foreground">
-          {[relativeDay(day, today), dateLabel(day, { day: "numeric", month: "short" })].filter(Boolean).join(" · ")}
-        </span>
+        {relativeDay(day, today) && <span className="text-xs text-muted-foreground">{relativeDay(day, today)}</span>}
       </div>
       <div className={`relative ${GLIDE}`} style={{ height: lanes * LANE + GAP }}>
         {hours.map((hour) => <div key={hour} aria-hidden="true" className={`absolute inset-y-0 border-l border-border/30 ${GLIDE}`} style={{ left: left(hour * 60) }} />)}

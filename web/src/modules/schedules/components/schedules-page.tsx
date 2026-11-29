@@ -3,25 +3,20 @@ import { useCanonicalHref } from "@/modules/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "@/components/shared/link";
 import { useQuery } from "@tanstack/react-query";
-import { IconAlertCircle as AlertCircle, IconCalendarClock as CalendarClock, IconChevronDown as ChevronDown, IconPlus as Plus, IconSearchOff as SearchX } from "@/components/shared/icons";
+import { IconAlertCircle as AlertCircle, IconCalendarClock as CalendarClock, IconPlus as Plus, IconSearchOff as SearchX } from "@/components/shared/icons";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
-import { AcademyGate, useAuth } from "@/modules/auth";
+import { AcademyGate } from "@/modules/auth";
 import type { AcademyEntry } from "@/modules/academies";
 import { groupListQueryKey, loadGroups, loadStructure, structureQueryKey } from "@/modules/groups";
 import {
-  buildAudienceLookup, DEFAULT_FILTERS, deriveScheduleList, groupByLevel, isFiltering, matchesFilters, type ScheduleFilters,
+  buildAudienceLookup, DEFAULT_FILTERS, deriveScheduleList, isFiltering, matchesFilters, type ScheduleFilters,
 } from "../derive";
-import { canArchiveSchedule, canEditSchedule } from "../permissions";
-import { loadSchedules, scheduleListQueryKey, type Schedule, type ScheduleSession, type ScheduleSlot } from "../queries";
-import { ArchiveDialog } from "./archive-dialog";
+import { loadSchedules, scheduleListQueryKey } from "../queries";
 import { DayRows } from "./day-rows";
-import { ScheduleEditSheet } from "./edit-sheet";
-import { OneOffTable } from "./one-off-table";
 import { SchedulesToolbar } from "./toolbar";
 
 type Slots = {
@@ -35,7 +30,7 @@ export function SchedulesPage(slots: Slots) {
   return <AcademyGate>{(academy) => <SchedulesContent academy={academy} {...slots} />}</AcademyGate>;
 }
 
-/** Re-renders every minute so one-offs move to Past once they end. */
+/** Re-renders every minute so the row calendar follows the academy clock. */
 function useMinuteClock() {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
@@ -48,12 +43,9 @@ function useMinuteClock() {
 function SchedulesContent({ academy, bottom }: { academy: AcademyEntry } & Slots) {
   const href = useCanonicalHref();
   const academyId = academy.id;
-  const { user } = useAuth();
   const now = useMinuteClock();
   const [archived, setArchived] = useState(false);
   const [filters, setFilters] = useState<ScheduleFilters>(DEFAULT_FILTERS);
-  const [editing, setEditing] = useState<{ schedule: Schedule; slots: ScheduleSlot[]; sessions: ScheduleSession[] } | null>(null);
-  const [archiving, setArchiving] = useState<Schedule | null>(null);
 
   const schedulesQuery = useQuery({
     queryKey: scheduleListQueryKey(academyId, archived),
@@ -85,21 +77,6 @@ function SchedulesContent({ academy, bottom }: { academy: AcademyEntry } & Slots
     }
     : undefined;
   const list = data ? deriveScheduleList(data.schedules, data.slots, data.sessions, data.lookup, filters, now) : undefined;
-  const levelOrder = data?.levels.map((level) => level.level_id) ?? [];
-  const sectioned = <T extends { schedule: Schedule }>(rows: T[]) => groupByLevel(rows, data!.lookup, levelOrder);
-
-  function actionsFor(schedule: Schedule) {
-    return {
-      onEdit: canEditSchedule(academy.role, schedule)
-        ? () => setEditing({
-          schedule,
-          slots: data?.slots.filter((slot) => slot.schedule_id === schedule.id) ?? [],
-          sessions: data?.sessions.filter((session) => session.schedule_id === schedule.id) ?? [],
-        })
-        : undefined,
-      onArchive: canArchiveSchedule(academy.role, schedule, user?.id) ? () => setArchiving(schedule) : undefined,
-    };
-  }
 
   return (
     <main className="page-shell">
@@ -180,42 +157,10 @@ function SchedulesContent({ academy, bottom }: { academy: AcademyEntry } & Slots
             <EmptyContent><Button size="sm" variant="outline" onClick={() => setFilters(DEFAULT_FILTERS)}>Clear filters</Button></EmptyContent>
           )}
         </Empty>
-      ) : (
-        <div className="flex flex-col gap-8">
-          {(list.upcoming.length > 0 || list.past.length > 0) && (
-            <section aria-labelledby="one-off-heading" className="flex flex-col gap-2">
-              <SectionHeading id="one-off-heading" count={list.upcoming.length}>One-off</SectionHeading>
-              {list.upcoming.length > 0 && <OneOffTable label="Upcoming one-offs" sections={sectioned(list.upcoming)} actionsFor={actionsFor} />}
-              {list.past.length > 0 && (
-                <Collapsible defaultOpen={false} className="group/past">
-                  <CollapsibleTrigger asChild>
-                    <Button variant="ghost" size="sm" className="-ml-2 text-muted-foreground">
-                      <ChevronDown className="transition-transform group-data-[state=open]/past:rotate-180" aria-hidden="true" />
-                      Past one-offs ({list.past.length})
-                    </Button>
-                  </CollapsibleTrigger>
-                  <CollapsibleContent className="mt-2">
-                    <OneOffTable label="Past one-offs" sections={sectioned(list.past)} actionsFor={actionsFor} />
-                  </CollapsibleContent>
-                </Collapsible>
-              )}
-            </section>
-          )}
-        </div>
-      ))}
+      ) : null)}
 
       {bottom?.(academy)}
 
-      <ScheduleEditSheet academy={academy} editing={editing} onClose={() => setEditing(null)} />
-      <ArchiveDialog academyId={academyId} schedule={archiving} onClose={() => setArchiving(null)} />
     </main>
-  );
-}
-
-function SectionHeading({ id, count, children }: { id: string; count: number; children: ReactNode }) {
-  return (
-    <h2 id={id} className="flex items-baseline gap-2 text-base font-semibold">
-      {children}<span className="text-sm font-normal text-muted-foreground tabular-nums">{count}</span>
-    </h2>
   );
 }

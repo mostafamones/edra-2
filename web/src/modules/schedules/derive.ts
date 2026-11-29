@@ -137,39 +137,6 @@ export function deriveScheduleList(
   };
 }
 
-export type LevelSection<T> = {
-  /** A level id, or null when the audience's level is unknown. */
-  levelId: string | null;
-  name: string;
-  /** Rows named by their audience inside the level: whole-level and track rows first, then groups by name. */
-  entries: { row: T; label: string }[];
-};
-
-/**
- * Sections rows by level, in `levelOrder` (the academy's level order), then name. Within a level,
- * whole-level and track rows keep their incoming order ahead of group rows, which sort by group name.
- */
-export function groupByLevel<T extends { schedule: Schedule }>(rows: T[], lookup: AudienceLookup, levelOrder: string[]): LevelSection<T>[] {
-  const sections = new Map<string | null, LevelSection<T> & { groups: { row: T; label: string }[] }>();
-  for (const row of rows) {
-    const parts = audienceParts(row.schedule, lookup);
-    let section = sections.get(parts.levelId);
-    if (!section) sections.set(parts.levelId, section = { levelId: parts.levelId, name: parts.level ?? "Unknown level", entries: [], groups: [] });
-    if (row.schedule.audience === "group") section.groups.push({ row, label: parts.group ?? "Unknown group" });
-    else section.entries.push({ row, label: parts.wholeLevel ? "Whole level" : parts.track ?? "Track" });
-  }
-  const rank = (id: string | null) => {
-    const index = id === null ? -1 : levelOrder.indexOf(id);
-    return index === -1 ? levelOrder.length : index;
-  };
-  return [...sections.values()]
-    .map(({ groups, ...section }) => ({
-      ...section,
-      entries: [...section.entries, ...groups.sort((a, b) => a.label.localeCompare(b.label))],
-    }))
-    .sort((a, b) => rank(a.levelId) - rank(b.levelId) || Number(a.levelId === null) - Number(b.levelId === null) || a.name.localeCompare(b.name));
-}
-
 export type Occurrence = { schedule: Schedule; startsAt: string; endsAt: string };
 
 /** ISO weekday (1 = Monday … 7 = Sunday) of a "YYYY-MM-DD" date. */

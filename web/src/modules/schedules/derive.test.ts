@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { Group } from "@/modules/groups";
-import { audienceLabel, buildAudienceLookup, DEFAULT_FILTERS, deriveScheduleList, groupByLevel, laneLayout, occurrencesOn, type ScheduleFilters } from "./derive";
+import { audienceLabel, buildAudienceLookup, DEFAULT_FILTERS, deriveScheduleList, laneLayout, occurrencesOn, type ScheduleFilters } from "./derive";
 import type { Schedule, ScheduleSession, ScheduleSlot } from "./queries";
 
 const ACADEMY = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -103,20 +103,6 @@ describe("schedule list derivation", () => {
     const archivedGroup = schedule("Old", { audience: "group", group_id: "g-archived", level_id: null, archived_at: "2030-09-02T00:00:00Z" });
     expect(audienceLabel(archivedGroup, lookup)).toBe("Old Group · Second Secondary");
     expect(deriveScheduleList([archivedGroup], [slot("s9", "Old", 2, "10:00", "11:00")], [], lookup, { ...DEFAULT_FILTERS, search: "old group" }, NOW).matched).toBe(1);
-  });
-
-  it("sections rows by level in academy order, level-wide rows first, then groups by name", () => {
-    const extra = schedule("Second A", { audience: "group", group_id: "g-archived", level_id: null });
-    const rows = [...schedules, extra].map((entry) => ({ schedule: entry }));
-    const sections = groupByLevel(rows, lookup, ["secondary-2", "secondary-1"]);
-    expect(sections.map((section) => section.name)).toEqual(["Second Secondary", "First Secondary"]);
-    const [second, first] = sections;
-    expect(second.entries.map(({ row, label }) => [row.schedule.id, label])).toEqual([
-      ["Algebra", "Whole level"], ["Revision", "Whole level"], ["Second A", "Old Group"],
-    ]);
-    expect(first.entries.map(({ row, label }) => [row.schedule.id, label])).toEqual([
-      ["Physics", "Science"], ["Mock exam", "Whole level"], ["Early review", "Whole level"], ["Late review", "Whole level"], ["Math", "Sunday A"],
-    ]);
   });
 
   it("projects a date's weekly slots and one-off dates, skipping archived schedules", () => {
