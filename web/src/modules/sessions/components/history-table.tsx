@@ -67,7 +67,7 @@ export function HistoryTable({ sessions, canManage, now, staff }: { sessions: Pa
                 <TableCell colSpan={COLUMNS} className="bg-transparent! p-0">
                   <h3>
                     <button type="button" aria-expanded={open} onClick={() => toggle(day.date)}
-                      className="flex w-full items-center gap-1.5 px-2 py-1.5 text-left text-xs font-medium text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:text-foreground">
+                      className="flex w-full items-center gap-1.5 pr-2 pl-4 py-1.5 text-left text-xs font-medium text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:text-foreground">
                       {heading(day.date, day.sessions[0].startedAt)}
                       <span className="font-normal opacity-70 tabular-nums">{day.sessions.length}</span>
                       <IconChevronDown aria-hidden="true" className={`size-3.5 transition-transform duration-200 ${open ? "" : "-rotate-90"}`} />
