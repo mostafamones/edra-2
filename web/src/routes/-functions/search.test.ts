@@ -30,7 +30,7 @@ it("preserves search and public paths through a real student-host router", () =>
   const root = createRootRoute()
   const routeTree = root.addChildren([createRoute({ getParentRoute: () => root, path: "/learn/discover" })])
   const history = createMemoryHistory({ initialEntries: ["/discover?q=1e3&q=alpha&reset=1"] })
-  const router = createRouter({ routeTree, history, origin: "http://learn.lvh.me:3000", rewrite: routerRewrite, parseSearch: searchRecord, stringifySearch })
+  const router = createRouter({ routeTree, history, origin: "http://learn.localhost:3000", rewrite: routerRewrite, parseSearch: searchRecord, stringifySearch })
   const location = router.parseLocation(history.location)
   expect(location.publicHref).toBe("/discover?q=1e3&q=alpha&reset=1")
   expect(location.pathname).toBe("/learn/discover")

@@ -2,13 +2,13 @@ import { describe, expect, it } from "vitest";
 
 import { GET } from "@/lib/api/adapters/invite/student/[token]/handler.server";
 
-const origin = "http://learn.lvh.me:3000";
+const origin = "http://learn.localhost:3000";
 const token = "A".repeat(42) + "_";
 
 describe("student invitation entry", () => {
   it("keeps the token in an HttpOnly cookie and opens academy onboarding", async () => {
     const response = await GET(
-      new Request(`${origin}/invite/student/${token}`, { headers: { host: "learn.lvh.me:3000" } }),
+      new Request(`${origin}/invite/student/${token}`, { headers: { host: "learn.localhost:3000" } }),
       { params: Promise.resolve({ token }) },
     );
 

@@ -32,7 +32,7 @@ const recipient = (version: number, score = "7.50") => ({
   publication: null, publication_state: "unpublished",
 });
 
-const request = (body: unknown, key: string | null = KEY) => new Request("http://app.lvh.me:3000/x", {
+const request = (body: unknown, key: string | null = KEY) => new Request("http://app.localhost:3000/x", {
   method: "PATCH", headers: { "content-type": "application/json", ...(key ? { "idempotency-key": key } : {}) }, body: JSON.stringify(body),
 });
 

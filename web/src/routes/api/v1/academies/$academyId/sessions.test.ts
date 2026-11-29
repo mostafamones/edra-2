@@ -63,7 +63,7 @@ const detail = (session: Record<string, unknown> = {}) => ({
 function call(init: { headers?: Record<string, string>; body?: unknown; academyId?: string } = {}) {
   const academyId = init.academyId ?? ACADEMY;
   const headers = new Headers({ "content-type": "application/json", authorization: `Bearer ${TOKEN}`, "idempotency-key": KEY, ...init.headers });
-  const request = new Request(`http://app.lvh.me:3000/api/v1/academies/${academyId}/sessions`, {
+  const request = new Request(`http://app.localhost:3000/api/v1/academies/${academyId}/sessions`, {
     method: "POST", headers, body: typeof init.body === "string" ? init.body : JSON.stringify(init.body ?? { schedule_id: SCHEDULE }),
   });
   return POST(request as never, { params: Promise.resolve({ academyId }) });
@@ -160,7 +160,7 @@ describe("POST /api/v1/academies/{id}/sessions", () => {
   });
 
   it("advertises POST in preflight", () => {
-    const response = OPTIONS(new Request("http://app.lvh.me:3000/api/v1/academies/x/sessions", { method: "OPTIONS" }));
+    const response = OPTIONS(new Request("http://app.localhost:3000/api/v1/academies/x/sessions", { method: "OPTIONS" }));
     expect(response.status).toBe(204);
   });
 });

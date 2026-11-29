@@ -32,7 +32,7 @@ test("login renders and validates without an auth request", async ({ page }) => 
   await page.getByLabel("Password", { exact: true }).fill("smoke-password");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page.getByText("Enter a valid Egyptian mobile number", { exact: true })).toBeVisible();
-  await expect(page).toHaveURL("http://app.lvh.me:3100/auth/login");
+  await expect(page).toHaveURL("http://app.localhost:3100/auth/login");
 });
 
 test("hidden-document animation skips do not interrupt the page", async ({ page }) => {
@@ -55,9 +55,9 @@ test("hidden-document animation skips do not interrupt the page", async ({ page 
 
 test("signed-out staff and student paths preserve their return destination", async ({ page }) => {
   for (const { origin, path } of [
-    { origin: "http://app.lvh.me:3100", path: "/" },
-    { origin: "http://app.lvh.me:3100", path: "/smoke-academy/attendance?status=active" },
-    { origin: "http://learn.lvh.me:3100", path: "/" },
+    { origin: "http://app.localhost:3100", path: "/" },
+    { origin: "http://app.localhost:3100", path: "/smoke-academy/attendance?status=active" },
+    { origin: "http://learn.localhost:3100", path: "/" },
   ]) {
     await test.step(`${origin}${path}`, async () => {
       await page.goto(origin + path);
@@ -71,8 +71,20 @@ test("signed-out staff and student paths preserve their return destination", asy
 });
 
 test("missing marketing page renders the framework 404", async ({ page }) => {
-  const response = await page.goto("http://lvh.me:3100/__playwright_missing_page__");
+  const response = await page.goto("http://localhost:3100/__playwright_missing_page__");
   expect(response?.status()).toBe(404);
   await expect(page.getByRole("heading", { name: "404", exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "This page could not be found.", exact: true })).toBeVisible();
+});
+
+// Secure-context APIs are the reason local development uses the localhost family.
+test("local platform hosts provide secure contexts and accept host-only cookies", async ({ page, context }) => {
+  for (const host of ["localhost", "app.localhost", "learn.localhost"]) {
+    await page.goto(`http://${host}:3100/auth/login`);
+    expect(await page.evaluate(() => window.isSecureContext)).toBe(true);
+  }
+  await page.goto("http://app.localhost:3100/auth/login");
+  await page.evaluate(() => { document.cookie = "local-probe=1; Path=/; SameSite=Lax"; });
+  expect((await context.cookies("http://app.localhost:3100")).some(cookie => cookie.name === "local-probe")).toBe(true);
+  expect((await context.cookies("http://learn.localhost:3100")).some(cookie => cookie.name === "local-probe")).toBe(false);
 });

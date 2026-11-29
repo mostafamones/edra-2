@@ -7,20 +7,20 @@ export const AUTH_COOKIE_NAME = "edra-auth-v1";
 
 export function authCookieOptions(): CookieOptionsWithName {
   const configured = publicEnv.cookieDomain;
-  const domain = configured?.replace(/^\./, "") || (process.env.NODE_ENV !== "production" ? "lvh.me" : undefined);
-  if (!domain || !/^[a-z0-9]+(?:[.-][a-z0-9]+)+$/.test(domain) || domain.endsWith(".vercel.app") || domain === "vercel.app") {
+  const domain = configured?.replace(/^\./, "") || (process.env.NODE_ENV !== "production" ? "localhost" : undefined);
+  if (!domain || (!(domain === "localhost" && process.env.NODE_ENV !== "production") && !/^[a-z0-9]+(?:[.-][a-z0-9]+)+$/.test(domain)) || domain.endsWith(".vercel.app") || domain === "vercel.app") {
     throw new Error("Configure an owned parent domain for shared authentication cookies.");
   }
   const origins = platformOrigins();
   for (const platform of ["staff", "student"] as const) {
     const hostname = new URL(origins[platform]).hostname;
     if (hostname !== domain && !hostname.endsWith(`.${domain}`)) {
-      // localhost is only a legacy development entry, never a shared cookie host.
-      if (process.env.NODE_ENV !== "production" && hostname === "localhost") continue;
       throw new Error("Authentication cookie domain must contain both configured platform hosts.");
     }
   }
-  return { name: AUTH_COOKIE_NAME, domain, path: "/", sameSite: "lax", secure: process.env.NODE_ENV === "production" };
+  // Browsers reject Domain=localhost from app.localhost/learn.localhost.
+  // Keep local sessions host-only; production retains the shared owned domain.
+  return { name: AUTH_COOKIE_NAME, domain: domain === "localhost" ? undefined : domain, path: "/", sameSite: "lax", secure: process.env.NODE_ENV === "production" };
 }
 
 export function isLegacyAuthCookie(name: string) {

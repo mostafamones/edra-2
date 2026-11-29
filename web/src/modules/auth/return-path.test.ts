@@ -11,8 +11,8 @@ describe("safeNextPath", () => {
   it("preserves explicit academy URLs and rejects encoded bypasses", () => {
     expect(safeNextPath("/magd/students?student=42")).toBe("/magd/students?student=42");
     for (const path of ["/%2f%2fevil.example", "/%252f%252fevil.example", "/%61uth/login", "/bad%ZZ"]) expect(safeNextPath(path)).toBe("/");
-    expect(safeNextPath("http://learn.lvh.me:3000/profile")).toBe("http://learn.lvh.me:3000/profile");
-    expect(safeNextPath("http://user@learn.lvh.me:3000/profile")).toBe("/");
+    expect(safeNextPath("http://learn.localhost:3000/profile")).toBe("http://learn.localhost:3000/profile");
+    expect(safeNextPath("http://user@learn.localhost:3000/profile")).toBe("/");
   });
 
   it("rejects external and authentication-loop destinations", () => {

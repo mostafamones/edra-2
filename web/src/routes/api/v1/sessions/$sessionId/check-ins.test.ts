@@ -54,7 +54,7 @@ const entry = {
 
 function call(init: { headers?: Record<string, string>; body?: unknown } = {}) {
   const headers = new Headers({ "content-type": "application/json", authorization: `Bearer ${TOKEN}`, "idempotency-key": KEY, ...init.headers });
-  const request = new Request(`http://app.lvh.me:3000/api/v1/sessions/${SESSION}/check-ins`, {
+  const request = new Request(`http://app.localhost:3000/api/v1/sessions/${SESSION}/check-ins`, {
     method: "POST", headers, body: JSON.stringify(init.body ?? { annual_student_record_id: STUDENT }),
   });
   return POST(request, { params: Promise.resolve({ sessionId: SESSION }) });
@@ -202,11 +202,11 @@ describe("POST /api/v1/sessions/{id}/check-ins", () => {
 
   it("answers preflight without granting access, with CORS only for configured origins", async () => {
     vi.stubEnv("EDRA_API_ALLOWED_ORIGINS", "https://scanner.example");
-    const allowed = OPTIONS(new Request("http://app.lvh.me:3000/x", { method: "OPTIONS", headers: { origin: "https://scanner.example" } }));
+    const allowed = OPTIONS(new Request("http://app.localhost:3000/x", { method: "OPTIONS", headers: { origin: "https://scanner.example" } }));
     expect(allowed.status).toBe(204);
     expect(allowed.headers.get("access-control-allow-origin")).toBe("https://scanner.example");
     expect(allowed.headers.get("access-control-allow-headers")).toContain("Idempotency-Key");
-    const other = OPTIONS(new Request("http://app.lvh.me:3000/x", { method: "OPTIONS", headers: { origin: "https://evil.example" } }));
+    const other = OPTIONS(new Request("http://app.localhost:3000/x", { method: "OPTIONS", headers: { origin: "https://evil.example" } }));
     expect(other.headers.get("access-control-allow-origin")).toBeNull();
   });
 });

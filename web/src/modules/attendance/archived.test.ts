@@ -48,7 +48,7 @@ describe("archived attendance", () => {
 
   it("maps a rejected write on an archived session to SESSION_ARCHIVED", async () => {
     state.result = { data: null, error: { code: "P0001", message: "session_archived" } };
-    const response = await publishResponse(context, new Request("http://app.lvh.me:3000/x", {
+    const response = await publishResponse(context, new Request("http://app.localhost:3000/x", {
       method: "POST", headers: { "content-type": "application/json", "idempotency-key": KEY }, body: JSON.stringify({ expected_revision: 2 }),
     }), ACADEMY, SESSION);
     expect(response.status).toBe(409);
