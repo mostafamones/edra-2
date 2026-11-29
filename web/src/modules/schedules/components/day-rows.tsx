@@ -4,6 +4,7 @@ import { IconArchive, IconChevronDown, IconEdit } from "@/components/shared/icon
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Popover, PopoverContent, PopoverHeader, PopoverTitle, PopoverTrigger } from "@/components/ui/popover";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { audienceLabel, laneLayout, occurrencesOn, type AudienceLookup, type Occurrence } from "../derive";
 import type { Schedule, ScheduleSession, ScheduleSlot } from "../queries";
 import { academyNow, formatTime, formatTimeRange } from "../time";
@@ -73,7 +74,7 @@ export function DayRows({ schedules, slots, dates, lookup, now, actionsFor }: Pr
 
   return (
     <Collapsible open={expanded} onOpenChange={setExpanded} asChild>
-      <section aria-label="Classes this week" className="flex flex-col gap-1">
+      <section aria-label="Classes this week" className="relative">
         <div className="overflow-x-auto rounded-xl border border-border/60 bg-card/30">
           <div className="min-w-[40rem]">
             <div className="grid grid-cols-[7.5rem_minmax(0,1fr)] border-b border-border/40">
@@ -92,12 +93,17 @@ export function DayRows({ schedules, slots, dates, lookup, now, actionsFor }: Pr
             </CollapsibleContent>
           </div>
         </div>
-        <CollapsibleTrigger asChild>
-          <Button variant="ghost" size="sm" className="self-start text-muted-foreground">
-            <IconChevronDown className={`transition-transform duration-300 ${expanded ? "rotate-180" : ""}`} aria-hidden="true" />
-            {expanded ? "Hide the rest of the week" : "Show the rest of the week"}
-          </Button>
-        </CollapsibleTrigger>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <CollapsibleTrigger asChild>
+              <Button variant="outline" size="icon-sm" aria-label={expanded ? "Hide the rest of the week" : "Show the rest of the week"}
+                className="absolute right-2 bottom-2 z-20 rounded-full bg-background/90 text-muted-foreground shadow-sm backdrop-blur">
+                <IconChevronDown className={`transition-transform duration-300 ${expanded ? "rotate-180" : ""}`} aria-hidden="true" />
+              </Button>
+            </CollapsibleTrigger>
+          </TooltipTrigger>
+          <TooltipContent>{expanded ? "Hide the rest of the week" : "Show the rest of the week"}</TooltipContent>
+        </Tooltip>
       </section>
     </Collapsible>
   );
