@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { SessionsPage } from "@/modules/sessions/components/sessions-page";
+import { redirect } from "@/lib/navigation";
 
-function Page() { return <SessionsPage startOpen />; }
+import { staffAcademyPath } from "@/lib/routing";
 
-export const Route = createFileRoute("/app/$academySlug/attendance/new/")({ component: Page });
+// Starting a session happens on the Sessions page; keep older links working with the dialog open.
+export const Route = createFileRoute("/app/$academySlug/attendance/new/")({ loader: async ({ params: { academySlug }, parentMatchPromise }) => (await parentMatchPromise).loaderData?.status === "ok" ? redirect(staffAcademyPath(academySlug, "/schedules?start=open")) : undefined });

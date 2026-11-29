@@ -26,6 +26,8 @@ import { SchedulesToolbar } from "./toolbar";
 type Slots = {
   /** Shown in the app header's actions, such as today's sessions. */
   header?: (academy: AcademyEntry) => ReactNode;
+  /** Beside the page title, such as Start session. */
+  actions?: (academy: AcademyEntry) => ReactNode;
   /** Shown below the schedule lists, such as session history. */
   bottom?: (academy: AcademyEntry) => ReactNode;
 };
@@ -46,7 +48,7 @@ function useMinuteClock() {
   return now;
 }
 
-function SchedulesContent({ academy, header, bottom }: { academy: AcademyEntry } & Slots) {
+function SchedulesContent({ academy, header, actions, bottom }: { academy: AcademyEntry } & Slots) {
   const academyId = academy.id;
   const { user } = useAuth();
   const now = useMinuteClock();
@@ -109,7 +111,10 @@ function SchedulesContent({ academy, header, bottom }: { academy: AcademyEntry }
 
   return (
     <main className="page-shell">
-      <h1 className="sr-only">Schedules</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-bold tracking-tight">Sessions</h1>
+        {actions?.(academy)}
+      </div>
       {header && <HeaderActions>{header(academy)}</HeaderActions>}
       <SchedulesToolbar
         onCreate={() => setEditing("new")}
