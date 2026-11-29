@@ -16,3 +16,4 @@ export {
 } from "./validation";
 
 export { ConcernLauncher, ConcernPanelProvider, useConcernPanel, type OpenConcernResult } from "./components/panel";
+export { useConcernMenuCommands } from "./menu-commands";

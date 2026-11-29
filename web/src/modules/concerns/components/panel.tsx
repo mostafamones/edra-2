@@ -13,7 +13,7 @@ import type { ConcernTarget } from "../contracts";
 import { concernKeys, forgetConcern, forgetConcernScope, isConcernDenied, loadConcernDetail, useConcernUnread, type ConcernScope } from "../queries";
 import { useConcernInboxLive } from "../live";
 import { ConcernConversation, type ConcernJump } from "./conversation";
-import { CreateConcern } from "./create";
+import { CreateConcern, type ConcernDraft } from "./create";
 import { ConcernFeedback } from "./feedback";
 import { ConcernIconButton } from "./icon-button";
 import { ConcernInbox } from "./inbox";
@@ -22,7 +22,11 @@ import { RecoverConcern } from "./recover";
 import { ConcernTitle } from "./title";
 
 export type OpenConcernResult = "opened" | "different_academy" | "unavailable" | "superseded";
-type PanelContext = { openConcern: (target: ConcernTarget) => Promise<OpenConcernResult> };
+type PanelContext = {
+  openConcern: (target: ConcernTarget) => Promise<OpenConcernResult>;
+  /** Opens a new concern at its first message; managers only, like the panel's New concern. */
+  startConcern?: (draft: ConcernDraft) => void;
+};
 const Context = createContext<PanelContext | null>(null);
 
 /** Notification adapters can route academies first, then call this access-rechecking entry point. */
@@ -64,6 +68,7 @@ function ScopedConcernPanel({ academyId, userId, manager, owner, children }: Con
   const setOpen = useCallback((value: boolean) => { setEverOpened(true); setOpenState(value); }, []);
   const [view, setView] = useState<"list" | "create" | "recover" | "chat" | "loading" | "error">("list");
   const [draftTitle, setDraftTitle] = useState<string | null>(null);
+  const [draft, setDraft] = useState<{ value: ConcernDraft; id: number } | null>(null);
   // The concern an Owner was just denied, offered for explicit recovery.
   const [deniedId, setDeniedId] = useState<string | null>(null);
   const [selected, setSelected] = useState<{ id: string; title: string; target: ConcernJump | null } | null>(null);
@@ -102,8 +107,11 @@ function ScopedConcernPanel({ academyId, userId, manager, owner, children }: Con
       return "unavailable";
     }
   }, [academyId, client, current, scope, setOpen]);
-  const context = useMemo(() => ({ openConcern: (target: ConcernTarget) => activate(target) }), [activate]);
-  const back = () => { activation.current += 1; setView("list"); setFailure(null); setDeniedId(null); };
+  const context = useMemo(() => ({
+    openConcern: (target: ConcernTarget) => activate(target),
+    ...(manager ? { startConcern: (value: ConcernDraft) => { activation.current += 1; setDraft(current => ({ value, id: (current?.id ?? 0) + 1 })); setFailure(null); setView("create"); setOpen(true); } } : {}),
+  }), [activate, manager, setOpen]);
+  const back = () => { activation.current += 1; setView("list"); setFailure(null); setDeniedId(null); setDraft(null); };
   const title = view === "create" ? draftTitle ?? "New concern" : view === "recover" ? "Recover concern" : view === "chat" ? selected?.title ?? "Concern" : "Concerns";
   return <Context.Provider value={context}><Launcher.Provider value={{ open, setOpen, unread, launcher }}>{children}</Launcher.Provider><TooltipProvider delayDuration={350}>
     {(open || everOpened) && <Activity mode={open ? "visible" : "hidden"}>
@@ -120,7 +128,7 @@ function ScopedConcernPanel({ academyId, userId, manager, owner, children }: Con
               {view === "list" && <Badge variant="secondary" className="text-[11px]">BETA</Badge>}
             </div>}
           {view === "list" && owner && <ConcernIconButton label="Recover concern" icon={SquareUnlock02Icon} onClick={() => setView("recover")} />}
-          {view === "list" && manager && <ConcernIconButton label="New concern" icon={PlusSignIcon} onClick={() => setView("create")} />}
+          {view === "list" && manager && <ConcernIconButton label="New concern" icon={PlusSignIcon} onClick={() => { setDraft(null); setView("create"); }} />}
           <span ref={setToolbar} className={view === "chat" ? "flex shrink-0 items-center gap-1" : "hidden"} />
           <ConcernIconButton label="Close concerns" icon={Cancel01Icon} onClick={() => setOpen(false)} />
         </header>
@@ -132,7 +140,7 @@ function ScopedConcernPanel({ academyId, userId, manager, owner, children }: Con
         {view === "error" && <ConcernFeedback>{failure}</ConcernFeedback>}
         {view === "error" && owner && deniedId && <RecoverConcern key={deniedId} scope={scope} initialId={deniedId} onRecovered={(id) => { void activate({ academyId, concernId: id }); }} />}
         {view === "recover" && owner && <RecoverConcern scope={scope} onRecovered={(id) => { void activate({ academyId, concernId: id }); }} />}
-        {view === "create" && manager && <CreateConcern scope={scope} isCurrent={current} onTitle={setDraftTitle} onCreated={(id) => { void activate({ academyId, concernId: id }); }} />}
+        {view === "create" && manager && <CreateConcern key={draft?.id ?? 0} draft={draft?.value} scope={scope} isCurrent={current} onTitle={setDraftTitle} onCreated={(id) => { void activate({ academyId, concernId: id }); }} />}
         {selected && <div className={view === "chat" ? "flex min-h-0 flex-1 flex-col" : "hidden"}><ConcernConversation key={selected.id} scope={scope} concernId={selected.id} active={open && view === "chat"} target={selected.target} onDenied={denied} toolbar={toolbar} /></div>}
       </FloatingSheetContent>
     </FloatingSheet>

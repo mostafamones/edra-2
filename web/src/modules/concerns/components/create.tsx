@@ -28,15 +28,18 @@ function Face({ person, size }: { person: Person; size?: "sm" | "default" | "lg"
 }
 
 /** Pick a title and people first; the concern is created atomically by the first message sent from the draft chat. */
-export function CreateConcern({ scope, isCurrent, onCreated, onTitle }: { scope: ConcernScope; isCurrent: () => boolean; onCreated: (id: string) => void; onTitle: (title: string | null) => void }) {
+export type ConcernDraft = { title: string; participantIds: string[]; wholeTeam: boolean };
+
+/** A `draft` (from the search menu's /concern) skips straight to the first message. */
+export function CreateConcern({ scope, isCurrent, onCreated, onTitle, draft }: { scope: ConcernScope; isCurrent: () => boolean; onCreated: (id: string) => void; onTitle: (title: string | null) => void; draft?: ConcernDraft }) {
   const isMounted = useConcernFence();
   const members = useQuery({ queryKey: staffQueryKeys.members(scope.userId, scope.academyId), queryFn: ({ signal }) => fetchTeamMembers(scope.academyId, signal), staleTime: 5 * 60_000 });
   const others: Person[] = (members.data ?? []).filter((member) => !member.suspended_at && member.user_id !== scope.userId)
     .map((member) => ({ userId: member.user_id, name: accountName(member.profiles), avatarUrl: member.avatarUrl }));
-  const [step, setStep] = useState<"details" | "chat">("details");
-  const [title, setTitle] = useState("");
-  const [selected, setSelected] = useState<string[]>([]);
-  const [wholeTeam, setWholeTeam] = useState(false);
+  const [step, setStep] = useState<"details" | "chat">(draft ? "chat" : "details");
+  const [title, setTitle] = useState(draft?.title ?? "");
+  const [selected, setSelected] = useState<string[]>(draft?.participantIds ?? []);
+  const [wholeTeam, setWholeTeam] = useState(draft?.wholeTeam ?? false);
   const [body, setBody] = useState("");
   const [mentions, setMentions] = useState<MentionChoice[]>([]);
   const [pending, setPending] = useState(false);
