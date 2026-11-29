@@ -169,3 +169,19 @@ export function laneLayout(items: Occurrence[]) {
   });
   return { placed, lanes: Math.max(1, ends.length) };
 }
+
+/** Last quarter hour a dragged class may start or end on, so times stay within one day. */
+const LAST_QUARTER = 24 * 60 - 15;
+
+/**
+ * A drag between two axis positions (minutes since midnight), snapped to quarter hours in either
+ * direction; null when the drag is shorter than a quarter hour, such as a plain click.
+ */
+export function dragRange(anchor: number, current: number) {
+  const snap = (minutes: number) => Math.min(LAST_QUARTER, Math.max(0, Math.round(minutes / 15) * 15));
+  const [start, end] = [snap(Math.min(anchor, current)), snap(Math.max(anchor, current))];
+  return end > start ? { start, end } : null;
+}
+
+/** Minutes since midnight as "HH:mm". */
+export const clockTime = (minutes: number) => `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;

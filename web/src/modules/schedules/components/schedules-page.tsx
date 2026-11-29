@@ -16,6 +16,7 @@ import {
 } from "../derive";
 import { canArchiveSchedule, canEditSchedule } from "../permissions";
 import { loadSchedules, scheduleListQueryKey, type Schedule, type ScheduleSession, type ScheduleSlot } from "../queries";
+import type { ScheduleDraft } from "../validation";
 import { ArchiveDialog } from "./archive-dialog";
 import { DayRows } from "./day-rows";
 import { ScheduleEditSheet } from "./edit-sheet";
@@ -48,7 +49,7 @@ function SchedulesContent({ academy, bottom }: { academy: AcademyEntry } & Slots
   const now = useMinuteClock();
   const [archived, setArchived] = useState(false);
   const [filters, setFilters] = useState<ScheduleFilters>(DEFAULT_FILTERS);
-  const [editing, setEditing] = useState<{ schedule: Schedule; slots: ScheduleSlot[]; sessions: ScheduleSession[] } | "new" | null>(null);
+  const [editing, setEditing] = useState<{ schedule: Schedule; slots: ScheduleSlot[]; sessions: ScheduleSession[] } | "new" | { draft: ScheduleDraft } | null>(null);
   // `?create=open` (the Create a schedule command and other modules' links) opens the create sheet.
   const openCreate = useSearchParams().get("create") === "open";
   const [createSeen, setCreateSeen] = useState(false);
@@ -123,6 +124,7 @@ function SchedulesContent({ academy, bottom }: { academy: AcademyEntry } & Slots
           lookup={data.lookup}
           now={now}
           actionsFor={actionsFor}
+          onCreate={(draft) => setEditing({ draft })}
         />
       )}
 

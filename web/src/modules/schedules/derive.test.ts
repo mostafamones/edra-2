@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { Group } from "@/modules/groups";
-import { audienceLabel, buildAudienceLookup, DEFAULT_FILTERS, deriveScheduleList, laneLayout, occurrencesOn, type ScheduleFilters } from "./derive";
+import { audienceLabel, buildAudienceLookup, clockTime, DEFAULT_FILTERS, deriveScheduleList, dragRange, laneLayout, occurrencesOn, type ScheduleFilters } from "./derive";
 import type { Schedule, ScheduleSession, ScheduleSlot } from "./queries";
 
 const ACADEMY = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -115,5 +115,13 @@ describe("schedule list derivation", () => {
     ]);
     expect(laneLayout(onSaturday).placed.map(({ lane }) => lane)).toEqual([0, 0, 0, 1]);
     expect(laneLayout(onSaturday).lanes).toBe(2);
+  });
+
+  it("snaps a calendar drag to quarter hours in either direction", () => {
+    expect(dragRange(16 * 60 + 8, 17 * 60 + 38)).toEqual({ start: 16 * 60 + 15, end: 17 * 60 + 45 });
+    expect(dragRange(17 * 60 + 38, 16 * 60 + 8)).toEqual({ start: 16 * 60 + 15, end: 17 * 60 + 45 });
+    expect(dragRange(600, 605)).toBeNull();
+    expect(dragRange(-30, 24 * 60 + 20)).toEqual({ start: 0, end: 23 * 60 + 45 });
+    expect(clockTime(16 * 60 + 5)).toBe("16:05");
   });
 });

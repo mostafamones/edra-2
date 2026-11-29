@@ -3,19 +3,21 @@ import { useCallback, useState } from "react";
 import { FloatingSheet, FloatingSheetContent, FloatingSheetDescription, FloatingSheetHeader, FloatingSheetTitle } from "@/components/ui/floating-sheet";
 import type { AcademyEntry } from "@/modules/academies";
 import type { Schedule, ScheduleSession, ScheduleSlot } from "../queries";
+import type { ScheduleDraft } from "../validation";
 import { DiscardDialog } from "./discard-dialog";
 import { ScheduleForm, type FormStatus } from "./schedule-form";
 
 type Props = {
   academy: AcademyEntry;
-  /** The schedule being edited, "new" to create one; null closes the sheet. */
-  editing: { schedule: Schedule; slots: ScheduleSlot[]; sessions: ScheduleSession[] } | "new" | null;
+  /** The schedule being edited, "new" or a calendar draft to create one; null closes the sheet. */
+  editing: { schedule: Schedule; slots: ScheduleSlot[]; sessions: ScheduleSession[] } | "new" | { draft: ScheduleDraft } | null;
   onClose: () => void;
 };
 
 /** Floating sheet that creates or edits a whole schedule. Saving blocks dismissal; unsaved edits ask first. */
 export function ScheduleEditSheet({ academy, editing, onClose }: Props) {
-  const existing = editing === "new" ? undefined : editing ?? undefined;
+  const existing = editing && editing !== "new" && "schedule" in editing ? editing : undefined;
+  const draft = editing && editing !== "new" && "draft" in editing ? editing.draft : undefined;
   const [status, setStatus] = useState<FormStatus>({ dirty: false, saving: false });
   const [confirming, setConfirming] = useState(false);
   const onStatusChange = useCallback((next: FormStatus) => setStatus(next), []);
@@ -48,6 +50,7 @@ export function ScheduleEditSheet({ academy, editing, onClose }: Props) {
                 schedule={existing?.schedule}
                 slots={existing?.slots}
                 sessions={existing?.sessions}
+                draft={draft}
                 variant="sheet"
                 onSaved={close}
                 onCancel={requestClose}

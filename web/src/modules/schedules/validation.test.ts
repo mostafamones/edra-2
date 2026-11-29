@@ -176,4 +176,12 @@ describe("schedule form", () => {
     expect(formPaths(on("2030-08-15"))).toEqual(["sessions.0.date"]);
     expect(formPaths(on("2031-08-16"))).toEqual(["sessions.0.date"]);
   });
+
+  it("prefills a calendar draft into both the weekly slot and the one-off date", () => {
+    // 2026-12-01 is a Tuesday (ISO 2).
+    const values = scheduleFormDefaults("recurring", undefined, [], [], { title: "Physics", day: "2026-12-01", startsAt: "16:15", endsAt: "17:45" });
+    expect(values.title).toBe("Physics");
+    expect(values.slots).toEqual([{ weekday: 2, startsAt: "16:15", endsAt: "17:45" }]);
+    expect(values.sessions).toEqual([{ date: "2026-12-01", startsAt: "16:15", endsAt: "17:45" }]);
+  });
 });

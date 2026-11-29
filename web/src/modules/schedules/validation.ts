@@ -157,20 +157,27 @@ type ExistingSchedule = {
   group_id: string | null; level_id: string | null; track_id: string | null; mandatory: boolean;
 };
 
+/** A class sketched on the row calendar: its name, a "YYYY-MM-DD" day, and HH:mm times. */
+export type ScheduleDraft = { title: string; day: string; startsAt: string; endsAt: string };
+
 /**
  * Starting values: a new schedule targets a group with mandatory attendance and one blank Saturday
- * slot; an existing schedule loads its saved values with times trimmed to HH:mm.
+ * slot; a draft fills the title and both the weekly slot and the one-off date, so either kind keeps
+ * it. An existing schedule loads its saved values with times trimmed to HH:mm.
  */
 export function scheduleFormDefaults(
   kind: ScheduleKind,
   schedule?: ExistingSchedule,
   slots: { weekday: number; starts_at: string; ends_at: string }[] = [],
   sessions: { occurs_on: string; starts_at: string; ends_at: string }[] = [],
+  draft?: ScheduleDraft,
 ): ScheduleFormValues {
   if (!schedule) {
+    const times = draft ? { startsAt: draft.startsAt, endsAt: draft.endsAt } : {};
     return {
-      title: "", location: "", kind, audience: "group", groupId: "", levelId: "", trackId: "", mandatory: true,
-      slots: [{ ...BLANK_SLOT }], sessions: [{ ...BLANK_SESSION }],
+      title: draft?.title ?? "", location: "", kind, audience: "group", groupId: "", levelId: "", trackId: "", mandatory: true,
+      slots: [{ ...BLANK_SLOT, ...draft && { weekday: new Date(`${draft.day}T12:00:00Z`).getUTCDay() || 7 }, ...times }],
+      sessions: [{ ...BLANK_SESSION, ...draft && { date: draft.day }, ...times }],
     };
   }
   const ordered = [...slots].sort((a, b) =>

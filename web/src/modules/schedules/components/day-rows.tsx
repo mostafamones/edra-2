@@ -1,4 +1,4 @@
-import { useState, type CSSProperties } from "react";
+import { useRef, useState, type CSSProperties } from "react";
 import { IconArchive, IconChevronDown, IconEdit, IconMapPin, IconSchool, IconUsersGroup } from "@/components/shared/icons";
 
 import { Badge } from "@/components/ui/badge";
@@ -6,8 +6,9 @@ import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { audienceDetails, laneLayout, occurrencesOn, type AudienceLookup, type Occurrence } from "../derive";
+import { audienceDetails, clockTime, dragRange, laneLayout, occurrencesOn, type AudienceLookup, type Occurrence } from "../derive";
 import type { Schedule, ScheduleSession, ScheduleSlot } from "../queries";
+import type { ScheduleDraft } from "../validation";
 import { academyNow, formatTime, formatTimeRange } from "../time";
 
 /** Lane height shared by every row. */
@@ -42,17 +43,23 @@ export type ScheduleActions = { onEdit?: () => void; onArchive?: () => void };
 type Props = {
   schedules: Schedule[]; slots: ScheduleSlot[]; dates: ScheduleSession[]; lookup: AudienceLookup; now: Date;
   actionsFor: (schedule: Schedule) => ScheduleActions;
+  /** Dragging across a row sketches a class; naming it and pressing Enter hands it here. Omit to disable. */
+  onCreate?: (draft: ScheduleDraft) => void;
 };
+
+/** A class being sketched: drag positions in minutes, then its name once the drag ends. */
+type Sketch = { day: string; anchor: number; current: number; naming: boolean; title: string };
 
 /**
  * Planned classes on a horizontal time axis from an hour before the first class to an hour after the last.
  * Shows the featured day (today, or the next day within a week that has classes) between the day before
  * and the day after; the rest of the week unfolds below on the same axis.
  */
-export function DayRows({ schedules, slots, dates, lookup, now, actionsFor }: Props) {
+export function DayRows({ schedules, slots, dates, lookup, now, actionsFor, onCreate }: Props) {
   const wall = academyNow(now);
   const today = wall.slice(0, 10);
   const [expanded, setExpanded] = useState(false);
+  const [sketch, setSketch] = useState<Sketch | null>(null);
   const featured = Array.from({ length: 7 }, (_, index) => shiftDay(today, index))
     .find((day) => occurrencesOn(day, schedules, slots, dates).length > 0) ?? today;
 
@@ -73,7 +80,9 @@ export function DayRows({ schedules, slots, dates, lookup, now, actionsFor }: Pr
 
   const row = (day: string) => (
     <DayRow key={day} day={day} label={dateLabel(day, { weekday: "long" })} items={byDay.get(day)!} featured={day === featured}
-      lanes={lanes} hours={hours} left={left} width={width} today={today} lookup={lookup} actionsFor={actionsFor} />
+      lanes={lanes} hours={hours} left={left} width={width} at={(fraction) => from + fraction * span} today={today} lookup={lookup}
+      actionsFor={actionsFor} sketch={sketch?.day === day ? sketch : null} onSketch={onCreate && setSketch}
+      onName={(title, range) => { setSketch(null); if (title) onCreate?.({ title, day, startsAt: clockTime(range.start), endsAt: clockTime(range.end) }); }} />
   );
 
   return (
@@ -116,10 +125,23 @@ export function DayRows({ schedules, slots, dates, lookup, now, actionsFor }: Pr
 type RowProps = {
   day: string; label: string; items: Occurrence[]; featured: boolean; lanes: number; hours: number[];
   left: (minutes: number) => string; width: (minutes: number) => string; today: string; lookup: AudienceLookup; actionsFor: Props["actionsFor"];
+  /** Minutes since midnight at a fraction of the row's width. */
+  at: (fraction: number) => number;
+  sketch: Sketch | null;
+  /** Unset when the viewer cannot sketch classes. */
+  onSketch?: (sketch: Sketch | null) => void;
+  /** The sketch's name ("" to discard it) and its snapped range. */
+  onName: (title: string, range: { start: number; end: number }) => void;
 };
 
-function DayRow({ day, label, items, featured, lanes, hours, left, width, today, lookup, actionsFor }: RowProps) {
+function DayRow({ day, label, items, featured, lanes, hours, left, width, at, today, lookup, actionsFor, sketch, onSketch, onName }: RowProps) {
   const { placed } = laneLayout(items);
+  const track = useRef<HTMLDivElement>(null);
+  const position = (clientX: number) => {
+    const rect = track.current!.getBoundingClientRect();
+    return at((clientX - rect.left) / rect.width);
+  };
+  const range = sketch && dragRange(sketch.anchor, sketch.current);
   return (
     <div role="group" aria-label={`${label}, ${dateLabel(day, { day: "numeric", month: "long" })}`}
       className={`grid grid-cols-[7.5rem_minmax(0,1fr)] border-b border-border/40 last:border-b-0 ${featured ? "bg-primary/[0.03]" : ""}`}>
@@ -127,7 +149,23 @@ function DayRow({ day, label, items, featured, lanes, hours, left, width, today,
         <span className="text-sm font-semibold">{label}</span>
         {relativeDay(day, today) && <span className="text-xs text-muted-foreground">{relativeDay(day, today)}</span>}
       </div>
-      <div className={`relative ${GLIDE}`} style={{ height: lanes * LANE + GAP }}>
+      <div ref={track} className={`relative select-none ${onSketch ? "cursor-cell" : ""} ${GLIDE}`} style={{ height: lanes * LANE + GAP }}
+        onPointerDown={(event) => {
+          // Mouse and pen only: touch keeps scrolling the calendar sideways.
+          if (!onSketch || event.pointerType === "touch" || event.button !== 0 || (event.target as Element).closest("button, input")) return;
+          event.currentTarget.setPointerCapture(event.pointerId);
+          const minutes = position(event.clientX);
+          onSketch({ day, anchor: minutes, current: minutes, naming: false, title: "" });
+        }}
+        onPointerMove={(event) => {
+          if (sketch && !sketch.naming && event.currentTarget.hasPointerCapture(event.pointerId)) onSketch?.({ ...sketch, current: position(event.clientX) });
+        }}
+        onPointerUp={(event) => {
+          if (!sketch || sketch.naming) return;
+          const next = { ...sketch, current: position(event.clientX) };
+          onSketch?.(dragRange(next.anchor, next.current) ? { ...next, naming: true } : null);
+        }}
+        onPointerCancel={() => { if (sketch && !sketch.naming) onSketch?.(null); }}>
         {hours.map((hour) => <div key={hour} aria-hidden="true" className={`absolute inset-y-0 border-l border-border/30 ${GLIDE}`} style={{ left: left(hour * 60) }} />)}
         {items.length === 0 && <span className="absolute inset-0 grid place-items-center text-xs text-muted-foreground">No classes</span>}
         {placed.map(({ item, lane: index }) => {
@@ -138,6 +176,22 @@ function DayRow({ day, label, items, featured, lanes, hours, left, width, today,
               style={{ left: `calc(${left(start)} + 2px)`, width: `calc(max(4.5rem, ${width(Math.max(end, start + 30) - start)}) - 4px)`, top: GAP + index * LANE, height: LANE - GAP }} />
           );
         })}
+        {range && (
+          <div className="absolute z-30 flex flex-col justify-center gap-0.5 rounded-md border-2 border-dashed border-primary bg-background/90 px-2 text-xs"
+            style={{ left: `calc(${left(range.start)} + 2px)`, width: `calc(max(${sketch.naming ? "10rem" : "0rem"}, ${width(range.end - range.start)}) - 4px)`, top: GAP, bottom: GAP }}>
+            {sketch.naming && (
+              <input autoFocus aria-label="Class name" placeholder="Class name" value={sketch.title} dir="auto"
+                className="w-full min-w-0 bg-transparent text-sm font-semibold outline-none placeholder:text-muted-foreground"
+                onChange={(event) => onSketch?.({ ...sketch, title: event.target.value })}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") { event.preventDefault(); onName(sketch.title.trim(), range); }
+                  if (event.key === "Escape") onName("", range);
+                }}
+                onBlur={() => onName("", range)} />
+            )}
+            <span className="truncate text-muted-foreground tabular-nums">{formatTimeRange(clockTime(range.start), clockTime(range.end))}</span>
+          </div>
+        )}
       </div>
     </div>
   );

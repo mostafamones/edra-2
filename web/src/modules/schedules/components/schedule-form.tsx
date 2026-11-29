@@ -25,7 +25,7 @@ import { createSchedule, updateSchedule } from "../actions";
 import { creatableKinds } from "../permissions";
 import { schedulesRootKey, type Schedule, type ScheduleSession, type ScheduleSlot } from "../queries";
 import {
-  scheduleFormDefaults, scheduleFormSchema, type ScheduleFormValues, type ScheduleInput, type ScheduleKind,
+  scheduleFormDefaults, scheduleFormSchema, type ScheduleDraft, type ScheduleFormValues, type ScheduleInput, type ScheduleKind,
 } from "../validation";
 import { AudienceFields } from "./audience-fields";
 import { Segmented } from "@/components/shared/segmented";
@@ -41,6 +41,8 @@ type Props = {
   schedule?: Schedule;
   slots?: ScheduleSlot[];
   sessions?: ScheduleSession[];
+  /** Prefills a new schedule sketched on the row calendar. */
+  draft?: ScheduleDraft;
   /** "sheet" scrolls the fields above a fixed action footer. */
   variant?: "page" | "sheet";
   onSaved: () => void;
@@ -123,7 +125,7 @@ const ATTENDANCE_OPTIONS = [
 ];
 
 function ScheduleFields({
-  academy, schedule, slots, sessions, variant = "page", onSaved, onCancel, onStatusChange, year, levels, tracks, levelNames, groups,
+  academy, schedule, slots, sessions, draft, variant = "page", onSaved, onCancel, onStatusChange, year, levels, tracks, levelNames, groups,
 }: FieldsProps) {
   const queryClient = useQueryClient();
   const isCurrentAcademy = useAcademyScope();
@@ -131,7 +133,7 @@ function ScheduleFields({
   const schema = useMemo(() => scheduleFormSchema(academy.id, year), [academy.id, year]);
   const form = useForm<ScheduleFormValues, unknown, ScheduleInput>({
     resolver: zodResolver(schema),
-    defaultValues: scheduleFormDefaults(kinds[0], schedule, slots, sessions),
+    defaultValues: scheduleFormDefaults(kinds[0], schedule, slots, sessions, draft),
   });
   const { control, register, formState: { errors, isDirty, isSubmitting } } = form;
   const [kind, mandatory] = useWatch({ control, name: ["kind", "mandatory"] });
