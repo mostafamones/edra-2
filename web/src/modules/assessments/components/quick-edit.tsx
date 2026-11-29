@@ -12,7 +12,7 @@ import { FloatingSheet, FloatingSheetClose, FloatingSheetContent, FloatingSheetH
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { AcademyEntry } from "@/modules/academies";
-import { AssignmentMarking, isManager } from "@/modules/assignments";
+import { AssignmentMarking } from "@/modules/assignments";
 import { ExamMarking } from "@/modules/exams";
 import { useCanonicalHref } from "@/modules/navigation";
 import { QuizMarking } from "@/modules/quizzes";
@@ -29,7 +29,7 @@ const TAB_LABELS: Record<SheetTab, string> = { edit: "Edit", summary: "Summary",
 
 /** The owning type's marking flow, inline under the sheet's guard. */
 function MarkTab({ academy, details, guard }: { academy: AcademyEntry; details: AssessmentDetails; guard: (action: () => void) => void }) {
-  if (details.type === "assignment") return <AssignmentMarking assignment={details.value} manager={isManager(academy.role)} embedded={guard} />;
+  if (details.type === "assignment") return <AssignmentMarking assignment={details.value} embedded={guard} />;
   return details.type === "quiz" ? <QuizMarking academy={academy} quiz={details.value} embedded={guard} /> : <ExamMarking academy={academy} exam={details.value} embedded={guard} />;
 }
 
