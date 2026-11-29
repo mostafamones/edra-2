@@ -1,6 +1,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { HeaderActions } from "@/components/shared/header-actions";
 import { IconAlertCircle as AlertCircle, IconCalendarClock as CalendarClock, IconPlus as Plus, IconSearchOff as SearchX } from "@/components/shared/icons";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -23,6 +24,8 @@ import { ScheduleEditSheet } from "./edit-sheet";
 import { SchedulesToolbar } from "./toolbar";
 
 type Slots = {
+  /** Shown in the app header's actions, such as today's sessions. */
+  header?: (academy: AcademyEntry) => ReactNode;
   /** Shown below the schedule lists, such as session history. */
   bottom?: (academy: AcademyEntry) => ReactNode;
 };
@@ -43,7 +46,7 @@ function useMinuteClock() {
   return now;
 }
 
-function SchedulesContent({ academy, bottom }: { academy: AcademyEntry } & Slots) {
+function SchedulesContent({ academy, header, bottom }: { academy: AcademyEntry } & Slots) {
   const academyId = academy.id;
   const { user } = useAuth();
   const now = useMinuteClock();
@@ -107,6 +110,7 @@ function SchedulesContent({ academy, bottom }: { academy: AcademyEntry } & Slots
   return (
     <main className="page-shell">
       <h1 className="sr-only">Schedules</h1>
+      {header && <HeaderActions>{header(academy)}</HeaderActions>}
       <SchedulesToolbar
         onCreate={() => setEditing("new")}
         filters={filters}
