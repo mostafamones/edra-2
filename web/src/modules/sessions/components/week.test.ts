@@ -11,7 +11,7 @@ describe("history weeks", () => {
   });
 
   it("labels a week range", () => {
-    expect(formatWeek("2026-11-22")).toMatch(/^Nov 22\s*–\s*28, 2026$/);
-    expect(formatWeek("2026-11-29")).toMatch(/^Nov 29\s*–\s*Dec 5, 2026$/);
+    expect(formatWeek("2026-11-22")).toBe("22 Nov – 28 Nov");
+    expect(formatWeek("2026-11-29")).toBe("29 Nov – 5 Dec");
   });
 });

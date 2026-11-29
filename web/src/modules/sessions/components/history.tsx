@@ -2,21 +2,24 @@ import { useEffect, useMemo, useState } from "react";
 import { format } from "date-fns";
 import type { DateRange } from "react-day-picker";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { IconAlertCircle, IconArchive, IconChevronLeft, IconChevronRight, IconHistory, IconSearch, IconSearchOff } from "@/components/shared/icons";
+import { ArrowLeft01Icon, ArrowRight01Icon } from "@hugeicons/core-free-icons";
+import { HugeiconsIcon } from "@hugeicons/react";
+import { IconAlertCircle, IconArchive, IconHistory, IconSearch, IconSearchOff } from "@/components/shared/icons";
 
+import { FilterPopover } from "@/components/shared/filter-popover";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Calendar } from "@/components/ui/calendar";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { isAcademyManager, type AcademyEntry } from "@/modules/academies";
 import { useAuth } from "@/modules/auth";
 import { fetchTeamMembers, staffQueryKeys } from "@/modules/staff";
 import { fetchSessionHistory, historyQueryKey } from "../queries";
-import type { HistoryArchiveFilter } from "../types";
+import { HISTORY_ARCHIVE_FILTERS, type HistoryArchiveFilter } from "../types";
 import { academyDate, formatWeek, shiftDate, weekStart } from "./format";
-import { HistoryRange } from "./history-range";
 import { HistoryTable } from "./history-table";
 
 /** The search text, applied after the user pauses typing. */
@@ -82,15 +85,6 @@ export function SessionHistory({ academy }: { academy: AcademyEntry }) {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 id="history-heading" className="text-sm font-semibold">History</h2>
           <div className="flex flex-wrap items-center gap-2">
-            <Select value={archive} onValueChange={(value) => setArchive(value as HistoryArchiveFilter)}>
-              <SelectTrigger aria-label="Archived sessions" className="w-36"><SelectValue /></SelectTrigger>
-              <SelectContent>
-                {(Object.keys(ARCHIVE_FILTER_LABELS) as HistoryArchiveFilter[]).map((value) => (
-                  <SelectItem key={value} value={value}>{ARCHIVE_FILTER_LABELS[value]}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <HistoryRange value={range} onChange={setRange} />
             <InputGroup className="sm:w-72">
             <InputGroupInput
               value={searchText}
@@ -100,6 +94,36 @@ export function SessionHistory({ academy }: { academy: AcademyEntry }) {
             />
             <InputGroupAddon><IconSearch /></InputGroupAddon>
             </InputGroup>
+            <FilterPopover iconOnly fields={[{
+              id: "archive", label: "Sessions", value: archive, defaultValue: "active",
+              onChange: (value) => setArchive(value as HistoryArchiveFilter),
+              options: HISTORY_ARCHIVE_FILTERS.map((value) => ({ value, label: ARCHIVE_FILTER_LABELS[value] })),
+            }]} sections={[{
+              id: "dates", active: !!range?.from, onReset: () => setRange(undefined),
+              content: (
+                <div className="flex flex-col gap-1">
+                  <p className="text-xs text-muted-foreground">Dates</p>
+                  <Calendar mode="range" selected={range} onSelect={setRange} numberOfMonths={1} defaultMonth={range?.from} className="mx-auto p-0" />
+                </div>
+              ),
+            }]}>
+              {!filtered && (
+                <>
+                  <Button variant="outline" size="icon" aria-label="Previous week" onClick={() => setWeek(shiftDate(week, -7))}>
+                    <HugeiconsIcon icon={ArrowLeft01Icon} strokeWidth={1.5} />
+                  </Button>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button variant="outline" aria-label={`${formatWeek(week)}, go to this week`} onClick={() => setWeek(thisWeek)}>{formatWeek(week)}</Button>
+                    </TooltipTrigger>
+                    {week !== thisWeek && <TooltipContent>Return to this week</TooltipContent>}
+                  </Tooltip>
+                  <Button variant="outline" size="icon" aria-label="Next week" disabled={week >= thisWeek} onClick={() => setWeek(shiftDate(week, 7))}>
+                    <HugeiconsIcon icon={ArrowRight01Icon} strokeWidth={1.5} />
+                  </Button>
+                </>
+              )}
+            </FilterPopover>
           </div>
         </div>
 
@@ -159,19 +183,6 @@ export function SessionHistory({ academy }: { academy: AcademyEntry }) {
             )}
           </div>
         ))}
-
-        {!filtered && (
-          <nav aria-label="History weeks" className="flex items-center justify-end gap-1">
-            {week !== thisWeek && <Button variant="ghost" size="sm" onClick={() => setWeek(thisWeek)}>This week</Button>}
-            <Button variant="ghost" size="icon-sm" aria-label="Previous week" onClick={() => setWeek(shiftDate(week, -7))}>
-              <IconChevronLeft />
-            </Button>
-            <span aria-live="polite" className="min-w-36 text-center text-sm tabular-nums">{formatWeek(week)}</span>
-            <Button variant="ghost" size="icon-sm" aria-label="Next week" disabled={week >= thisWeek} onClick={() => setWeek(shiftDate(week, 7))}>
-              <IconChevronRight />
-            </Button>
-          </nav>
-        )}
       </section>
   );
 }
