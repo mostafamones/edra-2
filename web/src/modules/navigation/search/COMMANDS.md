@@ -1,0 +1,104 @@
+# Search menu commands
+
+Every slash command in the search menu and how it behaves today. To request a change, tick **Needs update** under the command and write what you want in **Change**. Add a new command as a new section using the same layout.
+
+## Shared behaviour
+
+- **Opening the menu:** Recent comes first, then Suggested (ordered by your use), then Commands, Pages and Account. Commands leaves out anything already shown in Suggested.
+- **Starting a command:** typing `/` filters commands. Any text after the command name fills the first argument, and `name: value` fills a named one, e.g. `/suspend student Ahmed reason: fees`.
+- **Text arguments** (name, phone, title, reason): use only the input, with no result list. Enter or Tab confirms. Tab on an empty optional argument skips it.
+- **Choice arguments:** pick a row with Enter, Tab or a click. In a list that allows several picks, Enter or a click adds or removes the highlighted row, and Tab moves on.
+- **Going back:** Backspace on an empty input, Shift+Tab or Previous reopens the earlier argument. On the first argument they cancel the command. Esc or Back returns to search.
+- **Chips:** filled arguments stay as chips above the input. Click one to change it.
+- **Running:** once every argument is filled, Enter or Run runs the command. Errors appear under the input, and the argument they belong to reopens.
+- **Footer:** every key hint is also a button that does the same thing.
+
+## /create student
+
+- **Who:** roles that can add students.
+- **Arguments:** name, student phone, parent phone, level, track (only when the level has tracks), group (optional, filtered to the level), type.
+- **Behaviour:** adds the student to the open academic year, then shows a toast with an Open action.
+- **Needs update:** [ ]
+- **Change:**
+
+## /create group
+
+- **Who:** academy managers.
+- **Arguments:** name (at least 2 characters), level, track (optional, only when the level has tracks; includes "All tracks").
+- **Behaviour:** creates the group with no capacity or notes, then shows a toast that opens the groups panel on Students.
+- **Needs update:** [ ]
+- **Change:**
+
+## /create schedule
+
+- **Who:** anyone who can see the new-schedule page.
+- **Arguments:** none.
+- **Behaviour:** opens the existing new-schedule page.
+- **Needs update:** [ ]
+- **Change:**
+
+## /create assignment, /create quiz, /create exam
+
+- **Who:** anyone who can see the matching new page.
+- **Arguments:** none.
+- **Behaviour:** opens the existing creation page for that assessment type.
+- **Needs update:** [ ]
+- **Change:**
+
+## /move student
+
+- **Who:** roles that can change student groups.
+- **Arguments:** student, group (groups for that student's level and track, plus Unassigned).
+- **Behaviour:** moves the student to the chosen group, or removes them from their group, then shows a toast.
+- **Needs update:** [ ]
+- **Change:**
+
+## /suspend student
+
+- **Who:** roles that can manage student suspension.
+- **Arguments:** student, reason (optional).
+- **Behaviour:** uses the same check and suspend steps as the students table. It refuses a student who is already suspended, and refreshes the student views afterwards.
+- **Needs update:** [ ]
+- **Change:**
+
+## /suspend instructor
+
+- **Who:** staff who can manage instructors, using the team page's rule.
+- **Arguments:** instructor (only instructors you may manage who aren't already suspended).
+- **Behaviour:** suspends the instructor and refreshes the team list.
+- **Needs update:** [ ]
+- **Change:**
+
+## /concern
+
+- **Who:** academy managers (the only role that can start concerns).
+- **Arguments:** title (1 to 120 characters), people (several, or Everyone).
+- **Behaviour:** closes the menu and opens the concerns panel on the first-message box, with the title and people filled in. Nothing is created until that message is sent.
+- **Needs update:** [ ]
+- **Change:**
+
+## /start
+
+- **Who:** staff in an academy.
+- **Arguments:** the existing start-session steps.
+- **Behaviour:** runs the same start-session flow as the Start session action.
+- **Needs update:** [ ]
+- **Change:**
+
+## /attendance
+
+- **Who:** staff in an academy. It only appears while a session is live.
+- **Arguments:** session. It's skipped when only one session is live.
+- **Behaviour:** opens that session's attendance page.
+- **Limit:** it only reads the first page of live sessions.
+- **Needs update:** [ ]
+- **Change:**
+
+## /mark
+
+- **Who:** staff in an academy.
+- **Arguments:** assessment (assignments, quizzes and exams, labelled by type).
+- **Behaviour:** closes the menu and opens the assessment quick-edit sheet on its Mark tab, over the current page.
+- **Limits:** it only lists the newest 96 assessments in the open year. Navigating to another page closes the sheet.
+- **Needs update:** [ ]
+- **Change:**
