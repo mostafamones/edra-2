@@ -2,13 +2,13 @@ import { describe, expect, it } from "vitest";
 
 import { GET } from "@/lib/api/adapters/invite/booking/[token]/join/handler.server";
 
-const origin = "http://learn.lvh.me:3000";
+const origin = "http://learn.edra.localhost:3000";
 const token = "B".repeat(42) + "-";
 
 describe("booking onboarding handoff", () => {
   it("records the booking entry in the HttpOnly pending cookie and opens academy onboarding", async () => {
     const response = await GET(
-      new Request(`${origin}/invite/booking/${token}/join`, { headers: { host: "learn.lvh.me:3000" } }),
+      new Request(`${origin}/invite/booking/${token}/join`, { headers: { host: "learn.edra.localhost:3000" } }),
       { params: Promise.resolve({ token }) },
     );
     expect(response.headers.get("location")).toBe(`${origin}/onboarding/student/join`);

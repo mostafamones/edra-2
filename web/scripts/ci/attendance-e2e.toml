@@ -18,7 +18,7 @@ enabled = true
 enabled = false
 [auth]
 enabled = true
-site_url = "http://app.lvh.me:3100"
+site_url = "http://app.edra.localhost:3100"
 [auth.sms]
 enable_signup = true
 enable_confirmations = false

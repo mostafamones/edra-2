@@ -71,8 +71,8 @@ An unregistered run or a run belonging to another project is refused. A destruct
 ## Running it locally
 
 1. From `web/`, `npm run dev` (port 3000). The ignored `web/.env.local` points at `edra-1` and sets `EDRA_DEV_MODE_ENABLED`, `EDRA_DEV_PROJECT_REF`, `EDRA_DEV_DEVELOPER_IDS`, `EDRA_DEV_ACADEMY_ENCRYPTION_KEY` and `SUPABASE_SERVICE_ROLE_KEY`. Developer mode is off in production builds and whenever any of these is missing or mismatched.
-2. Open `http://app.lvh.me:3000` and sign in with your normal password.
-3. In the academy switcher, pick the synthetic academy: staff `http://app.lvh.me:3000/edra-dev-be8db1dc`, students `http://learn.lvh.me:3000/edra-dev-be8db1dc`.
+2. Open `http://app.edra.localhost:3000` and sign in with your normal password.
+3. In the academy switcher, pick the synthetic academy: staff `http://app.edra.localhost:3000/edra-dev-be8db1dc`, students `http://learn.edra.localhost:3000/edra-dev-be8db1dc`.
 
 ## Manual browser acceptance (Pending)
 

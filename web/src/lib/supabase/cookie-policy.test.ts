@@ -5,10 +5,10 @@ import { AUTH_COOKIE_NAME, authCookieOptions, isLegacyAuthCookie } from "./cooki
 const initial = { ...publicEnv };
 afterEach(() => { vi.unstubAllEnvs(); Object.assign(publicEnv, initial); });
 describe("shared auth cookie policy", () => {
-  it("uses one namespace and parent scope for both local platform hosts", () => {
-    vi.stubEnv("EDRA_APP_ORIGIN", "http://app.lvh.me:3000");
-    vi.stubEnv("EDRA_LEARN_ORIGIN", "http://learn.lvh.me:3000");
-    expect(authCookieOptions()).toMatchObject({ name: AUTH_COOKIE_NAME, domain: "lvh.me", path: "/", sameSite: "lax", secure: false });
+  it("shares cookies across the edra.localhost platform hosts", () => {
+    vi.stubEnv("EDRA_APP_ORIGIN", "http://app.edra.localhost:3000");
+    vi.stubEnv("EDRA_LEARN_ORIGIN", "http://learn.edra.localhost:3000");
+    expect(authCookieOptions()).toMatchObject({ name: AUTH_COOKIE_NAME, domain: "edra.localhost", path: "/", sameSite: "lax", secure: false });
   });
   it("rejects unrelated hosts and shared provider domains", () => {
     publicEnv.cookieDomain = "example.com";
@@ -16,6 +16,16 @@ describe("shared auth cookie policy", () => {
     vi.stubEnv("EDRA_LEARN_ORIGIN", "https://learn.foreign.com");
     expect(() => authCookieOptions()).toThrow(/both configured platform/);
     publicEnv.cookieDomain = "vercel.app";
+    expect(() => authCookieOptions()).toThrow(/owned parent domain/);
+  });
+  it("keeps shared parent cookies for owned production hosts", () => {
+    vi.stubEnv("NODE_ENV", "production");
+    publicEnv.cookieDomain = "example.com";
+    vi.stubEnv("EDRA_APP_ORIGIN", "https://app.example.com");
+    vi.stubEnv("EDRA_LEARN_ORIGIN", "https://learn.example.com");
+    vi.stubEnv("EDRA_MARKETING_ORIGIN", "https://example.com");
+    expect(authCookieOptions()).toMatchObject({ domain: "example.com", secure: true });
+    publicEnv.cookieDomain = "localhost";
     expect(() => authCookieOptions()).toThrow(/owned parent domain/);
   });
   it("identifies only this project's old namespace and chunks", () => {

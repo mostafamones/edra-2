@@ -28,14 +28,14 @@ it("reloads other tabs without reloading the tab navigating to the student host"
   const otherReload = vi.fn();
   const stopCurrent = currentTab.onIdentityChange(currentReload);
   const stopOther = otherTab.onIdentityChange(otherReload);
-  await currentTab.leaveForIdentity("http://learn.lvh.me:3000/edra-dev-be8db1dc");
+  await currentTab.leaveForIdentity("http://learn.edra.localhost:3000/edra-dev-be8db1dc");
   expect(currentReload).not.toHaveBeenCalled();
   expect(otherReload).toHaveBeenCalledTimes(1);
-  expect(assign).toHaveBeenLastCalledWith("http://learn.lvh.me:3000/edra-dev-be8db1dc");
-  await currentTab.leaveForIdentity("http://app.lvh.me:3000/edra-dev-be8db1dc/students");
+  expect(assign).toHaveBeenLastCalledWith("http://learn.edra.localhost:3000/edra-dev-be8db1dc");
+  await currentTab.leaveForIdentity("http://app.edra.localhost:3000/edra-dev-be8db1dc/students");
   expect(currentReload).not.toHaveBeenCalled();
   expect(otherReload).toHaveBeenCalledTimes(2);
-  expect(assign).toHaveBeenLastCalledWith("http://app.lvh.me:3000/edra-dev-be8db1dc/students");
+  expect(assign).toHaveBeenLastCalledWith("http://app.edra.localhost:3000/edra-dev-be8db1dc/students");
   stopCurrent();
   stopOther();
 });

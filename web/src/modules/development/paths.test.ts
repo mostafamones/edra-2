@@ -7,12 +7,12 @@ const slug = "edra-dev-abc";
 describe("staffPreviewPath", () => {
   it.each(["/account", "/account?tab=profile", `/${slug}`, `/${slug}/students?q=ali&page=2`])("keeps the current staff page %s", (path) => {
     expect(staffPreviewPath(slug, path)).toBe(path);
-    expect(staffPreviewPath(slug, `http://app.lvh.me:3000${path}`)).toBe(path);
+    expect(staffPreviewPath(slug, `http://app.edra.localhost:3000${path}`)).toBe(path);
   });
 
   it.each([
     null, "/other-academy/students", `/${slug}-other/students`, "/auth/login", "/api/development/switch",
-    "//evil.test/account", "https://evil.test/account", "http://learn.lvh.me:3000/profile", "/account/../other-academy",
+    "//evil.test/account", "https://evil.test/account", "http://learn.edra.localhost:3000/profile", "/account/../other-academy",
   ])("rejects an unrelated or unsafe destination %s", (path) => {
     expect(staffPreviewPath(slug, path)).toBeNull();
   });
@@ -24,13 +24,13 @@ describe("studentsDirectoryPath", () => {
   });
 
   it("accepts an absolute staff-origin URL", () => {
-    expect(studentsDirectoryPath(slug, "http://app.lvh.me:3000/edra-dev-abc/students?status=all")).toBe("/edra-dev-abc/students?status=all");
+    expect(studentsDirectoryPath(slug, "http://app.edra.localhost:3000/edra-dev-abc/students?status=all")).toBe("/edra-dev-abc/students?status=all");
   });
 
   it.each([
     ["another academy", "/other-academy/students?q=ali"],
     ["another path", "/edra-dev-abc/groups?q=ali"],
-    ["a student origin URL", "http://learn.lvh.me:3000/edra-dev-abc/students"],
+    ["a student origin URL", "http://learn.edra.localhost:3000/edra-dev-abc/students"],
     ["an external URL", "https://evil.test/edra-dev-abc/students"],
     ["a protocol-relative URL", "//evil.com/edra-dev-abc/students"],
   ])("rejects %s", (_name, value) => {
@@ -53,7 +53,7 @@ describe("exitPath", () => {
   });
 
   it("falls back to the root for a student-origin URL", () => {
-    expect(exitPath("http://learn.lvh.me:3000/profile")).toBe("/");
+    expect(exitPath("http://learn.edra.localhost:3000/profile")).toBe("/");
   });
 
   it("falls back to the root for an external URL", () => {

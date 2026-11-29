@@ -22,9 +22,9 @@ function origin(value: string | undefined, fallback: string) {
 export function platformOrigins() {
   const browser = typeof window !== "undefined";
   const values = {
-    marketing: { server: !browser ? process.env.EDRA_MARKETING_ORIGIN : undefined, public: publicEnv.marketingOrigin, fallback: "http://lvh.me:3000" },
-    staff: { server: !browser ? process.env.EDRA_APP_ORIGIN : undefined, public: publicEnv.appOrigin, fallback: "http://app.lvh.me:3000" },
-    student: { server: !browser ? process.env.EDRA_LEARN_ORIGIN : undefined, public: publicEnv.learnOrigin, fallback: "http://learn.lvh.me:3000" },
+    marketing: { server: !browser ? process.env.EDRA_MARKETING_ORIGIN : undefined, public: publicEnv.marketingOrigin, fallback: "http://edra.localhost:3000" },
+    staff: { server: !browser ? process.env.EDRA_APP_ORIGIN : undefined, public: publicEnv.appOrigin, fallback: "http://app.edra.localhost:3000" },
+    student: { server: !browser ? process.env.EDRA_LEARN_ORIGIN : undefined, public: publicEnv.learnOrigin, fallback: "http://learn.edra.localhost:3000" },
   };
   const result = {} as Record<Platform, string>;
   for (const platform of ["marketing", "staff", "student"] as const) {
@@ -47,14 +47,14 @@ export function classifyHost(host: string): Platform | null {
     const configured = new URL(origins[platform]);
     if (host.toLowerCase() === configured.host.toLowerCase()) return platform;
     if (process.env.NODE_ENV !== "production" && configured.protocol === "http:"
-      && ["lvh.me", "app.lvh.me", "learn.lvh.me"].includes(configured.hostname)
+      && ["edra.localhost", "app.edra.localhost", "learn.edra.localhost"].includes(configured.hostname)
       && /^300[0-4]$/.test(configured.port)
       && /^300[0-4]$/.test(host.split(":")[1] ?? "")
       && host.toLowerCase() === `${configured.hostname}:${host.split(":")[1]}`) return platform;
   }
   const tunnel = developmentTunnelHost();
   if (tunnel && host.toLowerCase() === tunnel) return "staff";
-  // localhost is a bounded, development-only legacy marketing entry.
+  // Loopback IP is a bounded, development-only marketing alias.
   if (process.env.NODE_ENV !== "production" && /^(?:localhost|127\.0\.0\.1):300[0-4]$/.test(host)) return "marketing";
   return null;
 }
@@ -137,7 +137,7 @@ export function validateReturnDestination(value: unknown, platform: "staff" | "s
   try {
     const url = new URL(value);
     if (url.username || url.password) return null;
-    const target = (["staff", "student"] as const).find(p => platformOrigin(p) === url.origin || (process.env.NODE_ENV !== "production" && url.protocol === "http:" && ["app.lvh.me", "learn.lvh.me"].includes(url.hostname) && /^300[0-4]$/.test(url.port) && classifyHost(url.host) === p));
+    const target = (["staff", "student"] as const).find(p => platformOrigin(p) === url.origin || (process.env.NODE_ENV !== "production" && url.protocol === "http:" && ["app.edra.localhost", "learn.edra.localhost"].includes(url.hostname) && /^300[0-4]$/.test(url.port) && classifyHost(url.host) === p));
     const path = safeRelativePath(url.pathname + url.search + url.hash);
     return target && path ? { platform: target, path } : null;
   } catch { return null; }

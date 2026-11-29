@@ -48,7 +48,7 @@ function loginReady() {
       hostname: "127.0.0.1",
       port: 3100,
       path: "/auth/login",
-      headers: { host: "app.lvh.me:3100" },
+      headers: { host: "app.edra.localhost:3100" },
     }, (response) => {
       response.resume();
       response.on("end", () => resolve(response.statusCode === 200));

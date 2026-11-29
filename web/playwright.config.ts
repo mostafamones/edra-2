@@ -11,7 +11,7 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   reporter: [["line"], ["html", { open: "never" }]],
   use: {
-    baseURL: "http://app.lvh.me:3100",
+    baseURL: "http://app.edra.localhost:3100",
     storageState: { cookies: [], origins: [] },
     serviceWorkers: "block",
     screenshot: "only-on-failure",
@@ -22,7 +22,7 @@ export default defineConfig({
     use: {
       ...devices["Desktop Chrome"],
       launchOptions: {
-        args: ["--host-resolver-rules=MAP lvh.me 127.0.0.1, MAP *.lvh.me 127.0.0.1"],
+        args: ["--host-resolver-rules=MAP edra.localhost 127.0.0.1, MAP *.edra.localhost 127.0.0.1"],
       },
     },
   }],
@@ -33,15 +33,15 @@ export default defineConfig({
     timeout: 240_000,
     reuseExistingServer: false,
     env: {
-      // Keeps the HTTP lvh.me origins valid, as in the original development-runtime suite.
+      // Keeps the HTTP edra.localhost origins valid, as in the original development-runtime suite.
       NODE_ENV: "development",
-      VITE_EDRA_MARKETING_ORIGIN: "http://lvh.me:3100",
-      VITE_EDRA_APP_ORIGIN: "http://app.lvh.me:3100",
-      VITE_EDRA_LEARN_ORIGIN: "http://learn.lvh.me:3100",
-      EDRA_MARKETING_ORIGIN: "http://lvh.me:3100",
-      EDRA_APP_ORIGIN: "http://app.lvh.me:3100",
-      EDRA_LEARN_ORIGIN: "http://learn.lvh.me:3100",
-      VITE_EDRA_COOKIE_DOMAIN: "lvh.me",
+      VITE_EDRA_MARKETING_ORIGIN: "http://edra.localhost:3100",
+      VITE_EDRA_APP_ORIGIN: "http://app.edra.localhost:3100",
+      VITE_EDRA_LEARN_ORIGIN: "http://learn.edra.localhost:3100",
+      EDRA_MARKETING_ORIGIN: "http://edra.localhost:3100",
+      EDRA_APP_ORIGIN: "http://app.edra.localhost:3100",
+      EDRA_LEARN_ORIGIN: "http://learn.edra.localhost:3100",
+      VITE_EDRA_COOKIE_DOMAIN: "edra.localhost",
       EDRA_DEV_TUNNEL_HOST: "",
       VITE_SUPABASE_URL: "http://127.0.0.1:54321",
       VITE_SUPABASE_PUBLISHABLE_KEY: "playwright-placeholder-key",

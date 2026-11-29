@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { parseStudentInviteLink } from "./link";
 
 const token = "A".repeat(42) + "-";
-const origin = "http://learn.lvh.me:3000";
+const origin = "http://learn.edra.localhost:3000";
 
 describe("parseStudentInviteLink", () => {
   it("accepts a bare token or a link on the student origin", () => {

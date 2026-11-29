@@ -7,7 +7,7 @@ export const AUTH_COOKIE_NAME = "edra-auth-v1";
 
 export function authCookieOptions(): CookieOptionsWithName {
   const configured = publicEnv.cookieDomain;
-  const domain = configured?.replace(/^\./, "") || (process.env.NODE_ENV !== "production" ? "lvh.me" : undefined);
+  const domain = configured?.replace(/^\./, "") || (process.env.NODE_ENV !== "production" ? "edra.localhost" : undefined);
   if (!domain || !/^[a-z0-9]+(?:[.-][a-z0-9]+)+$/.test(domain) || domain.endsWith(".vercel.app") || domain === "vercel.app") {
     throw new Error("Configure an owned parent domain for shared authentication cookies.");
   }
@@ -15,8 +15,6 @@ export function authCookieOptions(): CookieOptionsWithName {
   for (const platform of ["staff", "student"] as const) {
     const hostname = new URL(origins[platform]).hostname;
     if (hostname !== domain && !hostname.endsWith(`.${domain}`)) {
-      // localhost is only a legacy development entry, never a shared cookie host.
-      if (process.env.NODE_ENV !== "production" && hostname === "localhost") continue;
       throw new Error("Authentication cookie domain must contain both configured platform hosts.");
     }
   }

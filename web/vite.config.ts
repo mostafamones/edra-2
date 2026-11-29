@@ -30,9 +30,9 @@ export default defineConfig(async ({ mode, command }) => {
       if (candidate === 3004 || explicit) throw new Error("Development port unavailable (3000–3004).");
     }
     for (const key of ["EDRA_MARKETING_ORIGIN", "EDRA_APP_ORIGIN", "EDRA_LEARN_ORIGIN"]) {
-      const host = key === "EDRA_APP_ORIGIN" ? "app.lvh.me" : key === "EDRA_LEARN_ORIGIN" ? "learn.lvh.me" : "lvh.me";
+      const host = key === "EDRA_APP_ORIGIN" ? "app.edra.localhost" : key === "EDRA_LEARN_ORIGIN" ? "learn.edra.localhost" : "edra.localhost";
       const url = new URL(env[`VITE_${key}`] || `http://${host}:3000`);
-      if (url.protocol === "http:" && ["lvh.me", "app.lvh.me", "learn.lvh.me"].includes(url.hostname)) {
+      if (url.protocol === "http:" && ["edra.localhost", "app.edra.localhost", "learn.edra.localhost"].includes(url.hostname)) {
         url.port = String(devPort);
         env[`VITE_${key}`] = url.origin;
       }
@@ -52,7 +52,7 @@ export default defineConfig(async ({ mode, command }) => {
     // Academy slugs may be "assets". Keep framework assets in an invalid slug namespace.
     build: { assetsDir: "_build/assets" },
     resolve: { tsconfigPaths: true },
-    server: { host: "127.0.0.1", port: devPort, strictPort: true, allowedHosts: ["lvh.me", "app.lvh.me", "learn.lvh.me", ...(tunnel ? [tunnel.split(":")[0]] : [])] },
+    server: { host: "127.0.0.1", port: devPort, strictPort: true, allowedHosts: ["edra.localhost", "app.edra.localhost", "learn.edra.localhost", ...(tunnel ? [tunnel.split(":")[0]] : [])] },
     plugins: [
       cloudflare({ viteEnvironment: { name: "ssr" } }),
       tanstackStart({ srcDirectory: "src", router: { routeFileIgnorePattern: "\\.test\\.[^.]+$" }, importProtection: { behavior: "error" } }),

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// @vitest-environment-options {"url":"http://app.lvh.me:3000/magd/students?x=hello%20world"}
+// @vitest-environment-options {"url":"http://app.edra.localhost:3000/magd/students?x=hello%20world"}
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider } from '@tanstack/react-router'
 import { useEffect } from 'react'
@@ -15,7 +15,7 @@ const Page = () => {
   useEffect(() => { api = current })
   return <p data-testid="at">{usePathname()}|{useSearchParams().get('x')}</p>
 }
-const root = createRootRoute({ component: () => <><Outlet /><Link href="/magd/exams?x=1">exams</Link><Link href="?x=2">query</Link><Link href="#part">hash</Link><Link href="https://learn.lvh.me:3000/courses" target="_blank">out</Link><Link href={{ pathname: "/magd/exams", query: { x: "a b" }, hash: "top" }} replace scroll={false}>object</Link></> })
+const root = createRootRoute({ component: () => <><Outlet /><Link href="/magd/exams?x=1">exams</Link><Link href="?x=2">query</Link><Link href="#part">hash</Link><Link href="https://learn.edra.localhost:3000/courses" target="_blank">out</Link><Link href={{ pathname: "/magd/exams", query: { x: "a b" }, hash: "top" }} replace scroll={false}>object</Link></> })
 const routeTree = root.addChildren([
   createRoute({ getParentRoute: () => root, path: '/app/$academySlug/students', component: Page }),
   createRoute({ getParentRoute: () => root, path: '/app/$academySlug/exams', component: Page }),
@@ -23,7 +23,7 @@ const routeTree = root.addChildren([
 
 it('maps public hrefs through the real router rewrite on the staff host', async () => {
   const history = createMemoryHistory({ initialEntries: ['/magd/students?x=hello%20world'] })
-  const router = createRouter({ routeTree, history, origin: 'http://app.lvh.me:3000', rewrite: routerRewrite })
+  const router = createRouter({ routeTree, history, origin: 'http://app.edra.localhost:3000', rewrite: routerRewrite })
   await act(async () => { render(<RouterProvider router={router as never} />) })
   await waitFor(() => expect(screen.getByTestId('at').textContent).toBe('/magd/students|hello world'))
   expect(router.state.location.pathname).toBe('/app/magd/students')
@@ -32,7 +32,7 @@ it('maps public hrefs through the real router rewrite on the staff host', async 
   expect(screen.getByText('query').getAttribute('href')).toBe('/magd/students?x=2')
   expect(screen.getByText('hash').getAttribute('href')).toBe('/magd/students?x=hello+world#part')
   const out = screen.getByText('out')
-  expect(out.getAttribute('href')).toBe('https://learn.lvh.me:3000/courses')
+  expect(out.getAttribute('href')).toBe('https://learn.edra.localhost:3000/courses')
   expect(out.getAttribute('target')).toBe('_blank')
   const before = router.state.location.href
   expect(fireEvent.click(out, { ctrlKey: true })).toBe(true)

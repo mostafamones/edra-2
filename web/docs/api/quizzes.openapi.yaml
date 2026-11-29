@@ -52,8 +52,8 @@ info:
     from it (for example after a key correction or exclusion). Fully automatic online work is announced
     in its acceptance transaction; everything else is announced by staff.
 servers:
-  - url: http://app.lvh.me:3000
-    description: Local development (the staff origin; requires the lvh.me host, not localhost)
+  - url: http://app.edra.localhost:3000
+    description: Local development (the staff origin; requires the app.edra.localhost host)
   - url: "{staffOrigin}"
     description: Deployed staff origin (the value of EDRA_APP_ORIGIN)
     variables:

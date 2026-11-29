@@ -63,8 +63,8 @@ info:
     **CORS** is only enabled for browser origins listed in the server's `EDRA_API_ALLOWED_ORIGINS`.
     Native apps do not need CORS. `OPTIONS` preflight is unauthenticated and grants nothing.
 servers:
-  - url: http://app.lvh.me:3000
-    description: Local development (the staff origin; requires the lvh.me host, not localhost)
+  - url: http://app.edra.localhost:3000
+    description: Local development (the staff origin; requires the app.edra.localhost host)
   - url: http://mones.ddns.net:3000
     description: Development server reachable over DDNS (for the mobile app and API clients)
   - url: "{staffOrigin}"
