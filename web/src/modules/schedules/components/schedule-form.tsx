@@ -182,14 +182,14 @@ function ScheduleFields({
           <div className="flex flex-col gap-6">
             <FieldSet className="gap-6">
               <FieldLegend className="mb-3">Details</FieldLegend>
-              <FieldGroup className="grid gap-5 sm:grid-cols-[7fr_3fr] sm:gap-x-2">
+              <FieldGroup className="grid gap-5 sm:grid-cols-[65fr_35fr] sm:gap-x-2">
                 <Field data-invalid={Boolean(titleError) || undefined}>
-                  <FieldLabel htmlFor="schedule-title">Name</FieldLabel>
+                  <FieldLabel htmlFor="schedule-title" className="px-2.5 text-muted-foreground">Name</FieldLabel>
                   <Input id="schedule-title" maxLength={100} placeholder="e.g. Third Secondary weekly class" {...register("title")} {...errorProps(titleError, "schedule-title")} />
                   <FieldError id="schedule-title-error">{titleError}</FieldError>
                 </Field>
                 <Field data-invalid={Boolean(locationError) || undefined}>
-                  <FieldLabel htmlFor="schedule-location">Location<span className="text-muted-foreground">(optional)</span></FieldLabel>
+                  <FieldLabel htmlFor="schedule-location" className="px-2.5 text-muted-foreground">Location<span className="text-muted-foreground">(optional)</span></FieldLabel>
                   <Input id="schedule-location" maxLength={120} placeholder="e.g. Room 3" {...register("location")} {...errorProps(locationError, "schedule-location")} />
                   <FieldError id="schedule-location-error">{locationError}</FieldError>
                 </Field>
