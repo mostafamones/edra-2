@@ -70,11 +70,11 @@ export function isFiltering(filters: ScheduleFilters) {
   return filters.search.trim() !== "" || filters.level !== ALL || filters.attendance !== ALL;
 }
 
-export type SlotRow = { schedule: Schedule; slot: ScheduleSlot; slotCount: number };
+export type WeeklyRow = { schedule: Schedule; slots: ScheduleSlot[] };
 export type SessionRow = { schedule: Schedule; session: ScheduleSession; sessionCount: number };
-export type WeekdaySection = { weekday: number; rows: SlotRow[] };
 export type ScheduleList = {
-  weekdays: WeekdaySection[];
+  /** One row per weekly schedule, its slots in Sunday-first week order. */
+  weekly: WeeklyRow[];
   upcoming: SessionRow[];
   past: SessionRow[];
   /** Schedules that passed the filters, counted once each. */
@@ -82,9 +82,12 @@ export type ScheduleList = {
 };
 
 const byText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+const weekIndex = (weekday: number) => WEEK_ORDER.indexOf(weekday as (typeof WEEK_ORDER)[number]);
+const compareSlots = (a: ScheduleSlot, b: ScheduleSlot) =>
+  weekIndex(a.weekday) - weekIndex(b.weekday) || byText(a.starts_at, b.starts_at) || byText(a.ends_at, b.ends_at) || byText(a.id, b.id);
 
 /**
- * Splits schedules into Sunday-first weekday sections (one row per weekly slot) and one row
+ * One row per weekly schedule, ordered by its first class of the Sunday-first week, and one row
  * per one-off session, upcoming or past. `now` decides which sessions have ended on the Cairo clock.
  */
 export function deriveScheduleList(
@@ -102,13 +105,12 @@ export function deriveScheduleList(
   const sessionsBySchedule = new Map<string, ScheduleSession[]>();
   for (const session of sessions) sessionsBySchedule.set(session.schedule_id, [...(sessionsBySchedule.get(session.schedule_id) ?? []), session]);
 
-  const rowsByDay = new Map<number, SlotRow[]>();
+  const weekly: WeeklyRow[] = [];
   const upcoming: SessionRow[] = [];
   const past: SessionRow[] = [];
   for (const schedule of visible) {
     if (schedule.kind === "recurring") {
-      const own = slotsBySchedule.get(schedule.id) ?? [];
-      for (const slot of own) rowsByDay.set(slot.weekday, [...(rowsByDay.get(slot.weekday) ?? []), { schedule, slot, slotCount: own.length }]);
+      weekly.push({ schedule, slots: [...(slotsBySchedule.get(schedule.id) ?? [])].sort(compareSlots) });
     } else {
       const own = sessionsBySchedule.get(schedule.id) ?? [];
       for (const session of own) {
@@ -117,18 +119,18 @@ export function deriveScheduleList(
     }
   }
 
-  const compareRows = (a: SlotRow, b: SlotRow) =>
-    byText(a.slot.starts_at, b.slot.starts_at) || byText(a.slot.ends_at, b.slot.ends_at)
-    || a.schedule.title.localeCompare(b.schedule.title) || byText(a.schedule.id, b.schedule.id)
-    || byText(a.slot.id, b.slot.id);
+  const compareWeekly = (a: WeeklyRow, b: WeeklyRow) => {
+    // A schedule without slots sorts last.
+    if (!a.slots[0] || !b.slots[0]) return Number(!a.slots[0]) - Number(!b.slots[0]) || a.schedule.title.localeCompare(b.schedule.title);
+    return compareSlots(a.slots[0], b.slots[0]) || a.schedule.title.localeCompare(b.schedule.title) || byText(a.schedule.id, b.schedule.id);
+  };
   const oneOffKey = (row: SessionRow) => `${row.session.occurs_on} ${row.session.starts_at} ${row.session.ends_at}`;
   const compareOneOffs = (a: SessionRow, b: SessionRow) =>
     byText(oneOffKey(a), oneOffKey(b)) || a.schedule.title.localeCompare(b.schedule.title)
     || byText(a.schedule.id, b.schedule.id) || byText(a.session.id, b.session.id);
 
   return {
-    weekdays: WEEK_ORDER.filter((day) => rowsByDay.has(day))
-      .map((weekday) => ({ weekday, rows: rowsByDay.get(weekday)!.sort(compareRows) })),
+    weekly: weekly.sort(compareWeekly),
     upcoming: upcoming.sort(compareOneOffs),
     past: past.sort((a, b) => compareOneOffs(b, a)),
     matched: visible.length,

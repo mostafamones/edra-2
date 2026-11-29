@@ -8,22 +8,24 @@ import { IconAlertCircle as AlertCircle, IconCalendarClock as CalendarClock, Ico
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { Segmented } from "@/components/shared/segmented";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AcademyGate, useAuth } from "@/modules/auth";
 import type { AcademyEntry } from "@/modules/academies";
 import { groupListQueryKey, loadGroups, loadStructure, structureQueryKey } from "@/modules/groups";
 import {
-  audienceDetails, buildAudienceLookup, DEFAULT_FILTERS, deriveScheduleList, isFiltering, type ScheduleFilters, type SessionRow,
+  buildAudienceLookup, DEFAULT_FILTERS, deriveScheduleList, isFiltering, type ScheduleFilters,
 } from "../derive";
 import { canArchiveSchedule, canEditSchedule } from "../permissions";
 import { loadSchedules, scheduleListQueryKey, type Schedule, type ScheduleSession, type ScheduleSlot } from "../queries";
-import { weekdayName } from "../time";
 import { ArchiveDialog } from "./archive-dialog";
-import { DaySection } from "./day-section";
 import { ScheduleEditSheet } from "./edit-sheet";
-import { ScheduleRow } from "./row";
+import { OneOffTable } from "./one-off-table";
 import { SchedulesToolbar } from "./toolbar";
+import { WeeklyTable } from "./weekly-table";
+
+type View = "weekly" | "one_off";
 
 export function SchedulesPage() {
   // The gate re-mounts the content per academy, which resets filters, the sheet, and dialogs.
@@ -46,6 +48,7 @@ function SchedulesContent({ academy }: { academy: AcademyEntry }) {
   const { user } = useAuth();
   const now = useMinuteClock();
   const [archived, setArchived] = useState(false);
+  const [view, setView] = useState<View>("weekly");
   const [filters, setFilters] = useState<ScheduleFilters>(DEFAULT_FILTERS);
   const [editing, setEditing] = useState<{ schedule: Schedule; slots: ScheduleSlot[]; sessions: ScheduleSession[] } | null>(null);
   const [archiving, setArchiving] = useState<Schedule | null>(null);
@@ -90,20 +93,6 @@ function SchedulesContent({ academy }: { academy: AcademyEntry }) {
         : undefined,
       onArchive: canArchiveSchedule(academy.role, schedule, user?.id) ? () => setArchiving(schedule) : undefined,
     };
-  }
-
-  function oneOffRow({ schedule, session, sessionCount }: SessionRow) {
-    return (
-      <ScheduleRow
-        key={session.id}
-        schedule={schedule}
-        date={session.occurs_on}
-        startsAt={session.starts_at}
-        sessionCount={sessionCount}
-        {...audienceDetails(schedule, data!.lookup)}
-        {...actionsFor(schedule)}
-      />
-    );
   }
 
   return (
@@ -178,36 +167,40 @@ function SchedulesContent({ academy }: { academy: AcademyEntry }) {
           )}
         </Empty>
       ) : (
-        <div className="flex flex-col gap-7">
-          {list.weekdays.map((section) => (
-            <DaySection key={section.weekday} title={weekdayName(section.weekday)} count={section.rows.length}>
-              {section.rows.map((row) => (
-                <ScheduleRow
-                  key={row.slot.id}
-                  schedule={row.schedule}
-                  startsAt={row.slot.starts_at}
-                  slotCount={row.slotCount}
-                  {...audienceDetails(row.schedule, data.lookup)}
-                  {...actionsFor(row.schedule)}
-                />
-              ))}
-            </DaySection>
-          ))}
+        <div className="flex flex-col gap-3">
+          <Segmented<View>
+            label="Schedule kind"
+            value={view}
+            onChange={setView}
+            options={[
+              { value: "weekly", label: <>Weekly <span className="text-muted-foreground tabular-nums">{list.weekly.length}</span></> },
+              { value: "one_off", label: <>One-off <span className="text-muted-foreground tabular-nums">{list.upcoming.length}</span></> },
+            ]}
+          />
 
-          {list.upcoming.length > 0 && (
-            <DaySection title="One-offs" count={list.upcoming.length}>{list.upcoming.map(oneOffRow)}</DaySection>
-          )}
-
-          {list.past.length > 0 && (
-            <Collapsible defaultOpen={false} className="group/past">
-              <CollapsibleTrigger asChild>
-                <Button variant="ghost" size="sm" className="-ml-2 text-muted-foreground">
-                  <ChevronDown className="transition-transform group-data-[state=open]/past:rotate-180" aria-hidden="true" />
-                  Past one-offs ({list.past.length})
-                </Button>
-              </CollapsibleTrigger>
-              <CollapsibleContent className="mt-2 grid gap-2">{list.past.map(oneOffRow)}</CollapsibleContent>
-            </Collapsible>
+          {view === "weekly" ? (
+            list.weekly.length > 0
+              ? <WeeklyTable rows={list.weekly} lookup={data.lookup} actionsFor={actionsFor} />
+              : <KindEmpty title={archived ? "No archived weekly schedules" : "No weekly schedules"} />
+          ) : (
+            <>
+              {list.upcoming.length > 0
+                ? <OneOffTable label="Upcoming one-offs" rows={list.upcoming} lookup={data.lookup} actionsFor={actionsFor} />
+                : <KindEmpty title={archived ? "No archived upcoming one-offs" : "No upcoming one-offs"} />}
+              {list.past.length > 0 && (
+                <Collapsible defaultOpen={false} className="group/past">
+                  <CollapsibleTrigger asChild>
+                    <Button variant="ghost" size="sm" className="-ml-2 text-muted-foreground">
+                      <ChevronDown className="transition-transform group-data-[state=open]/past:rotate-180" aria-hidden="true" />
+                      Past one-offs ({list.past.length})
+                    </Button>
+                  </CollapsibleTrigger>
+                  <CollapsibleContent className="mt-2">
+                    <OneOffTable label="Past one-offs" rows={list.past} lookup={data.lookup} actionsFor={actionsFor} />
+                  </CollapsibleContent>
+                </Collapsible>
+              )}
+            </>
           )}
         </div>
       ))}
@@ -215,5 +208,16 @@ function SchedulesContent({ academy }: { academy: AcademyEntry }) {
       <ScheduleEditSheet academy={academy} editing={editing} onClose={() => setEditing(null)} />
       <ArchiveDialog academyId={academyId} schedule={archiving} onClose={() => setArchiving(null)} />
     </main>
+  );
+}
+
+function KindEmpty({ title }: { title: string }) {
+  return (
+    <Empty className="min-h-40 rounded-xl border border-dashed border-border py-10">
+      <EmptyHeader className="gap-1">
+        <EmptyMedia variant="icon"><CalendarClock aria-hidden="true" /></EmptyMedia>
+        <EmptyTitle>{title}</EmptyTitle>
+      </EmptyHeader>
+    </Empty>
   );
 }

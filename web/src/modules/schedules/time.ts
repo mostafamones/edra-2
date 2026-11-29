@@ -20,6 +20,13 @@ export function formatTime(value: string) {
   return `${hours % 12 || 12}:${String(minutes).padStart(2, "0")} ${suffix}`;
 }
 
+/** "16:00", "17:30" → "4:00–5:30 PM"; the period is repeated only when it changes. */
+export function formatTimeRange(start: string, end: string) {
+  const from = formatTime(start);
+  const to = formatTime(end);
+  return from.slice(-2) === to.slice(-2) ? `${from.slice(0, -3)}–${to}` : `${from}–${to}`;
+}
+
 /** "2026-10-03" → "Sat, Oct 3, 2026", without shifting the calendar date across time zones. */
 export function formatDate(value: string) {
   return format(parseISO(value), "EEE, MMM d, yyyy");
