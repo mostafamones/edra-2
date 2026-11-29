@@ -66,7 +66,7 @@ export function StartSessionDialog({ academyId, open, onOpenChange, liveBySchedu
           )}
           {schedules.data?.year && options.length === 0 && (
             <p className="text-sm text-muted-foreground">
-              Every session starts from a schedule. <Link className="underline" href={href("/app/schedules/new")}>Create one</Link> first.
+              Every session starts from a schedule. <Link className="underline" href={href("/app/schedules?create=open")}>Create one</Link> first.
             </p>
           )}
         </div>

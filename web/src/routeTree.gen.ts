@@ -112,7 +112,6 @@ import { Route as AppAcademySlugManageOwnershipIndexRouteImport } from './routes
 import { Route as AppAcademySlugManageTeamIndexRouteImport } from './routes/app/$academySlug/manage/team/index'
 import { Route as AppAcademySlugQuizzesIdIndexRouteImport } from './routes/app/$academySlug/quizzes/$id/index'
 import { Route as AppAcademySlugQuizzesNewIndexRouteImport } from './routes/app/$academySlug/quizzes/new/index'
-import { Route as AppAcademySlugSchedulesNewIndexRouteImport } from './routes/app/$academySlug/schedules/new/index'
 import { Route as AppAcademySlugStudentsStudentIdIndexRouteImport } from './routes/app/$academySlug/students/$studentId/index'
 import { Route as AppAcademySlugStudentsImportIndexRouteImport } from './routes/app/$academySlug/students/import/index'
 import { Route as AppAcademySlugStudentsImportsIndexRouteImport } from './routes/app/$academySlug/students/imports/index'
@@ -725,12 +724,6 @@ const AppAcademySlugQuizzesNewIndexRoute =
     path: '/quizzes/new/',
     getParentRoute: () => AppAcademySlugRouteRoute,
   } as any)
-const AppAcademySlugSchedulesNewIndexRoute =
-  AppAcademySlugSchedulesNewIndexRouteImport.update({
-    id: '/schedules/new/',
-    path: '/schedules/new/',
-    getParentRoute: () => AppAcademySlugRouteRoute,
-  } as any)
 const AppAcademySlugStudentsStudentIdIndexRoute =
   AppAcademySlugStudentsStudentIdIndexRouteImport.update({
     id: '/students/$studentId/',
@@ -1143,7 +1136,6 @@ export interface FileRoutesByFullPath {
   '/app/$academySlug/manage/team/': typeof AppAcademySlugManageTeamIndexRoute
   '/app/$academySlug/quizzes/$id/': typeof AppAcademySlugQuizzesIdIndexRoute
   '/app/$academySlug/quizzes/new/': typeof AppAcademySlugQuizzesNewIndexRoute
-  '/app/$academySlug/schedules/new/': typeof AppAcademySlugSchedulesNewIndexRoute
   '/app/$academySlug/students/$studentId/': typeof AppAcademySlugStudentsStudentIdIndexRoute
   '/app/$academySlug/students/import/': typeof AppAcademySlugStudentsImportIndexRoute
   '/app/$academySlug/students/imports/': typeof AppAcademySlugStudentsImportsIndexRoute
@@ -1295,7 +1287,6 @@ export interface FileRoutesByTo {
   '/app/$academySlug/manage/team': typeof AppAcademySlugManageTeamIndexRoute
   '/app/$academySlug/quizzes/$id': typeof AppAcademySlugQuizzesIdIndexRoute
   '/app/$academySlug/quizzes/new': typeof AppAcademySlugQuizzesNewIndexRoute
-  '/app/$academySlug/schedules/new': typeof AppAcademySlugSchedulesNewIndexRoute
   '/app/$academySlug/students/$studentId': typeof AppAcademySlugStudentsStudentIdIndexRoute
   '/app/$academySlug/students/import': typeof AppAcademySlugStudentsImportIndexRoute
   '/app/$academySlug/students/imports': typeof AppAcademySlugStudentsImportsIndexRoute
@@ -1451,7 +1442,6 @@ export interface FileRoutesById {
   '/app/$academySlug/manage/team/': typeof AppAcademySlugManageTeamIndexRoute
   '/app/$academySlug/quizzes/$id/': typeof AppAcademySlugQuizzesIdIndexRoute
   '/app/$academySlug/quizzes/new/': typeof AppAcademySlugQuizzesNewIndexRoute
-  '/app/$academySlug/schedules/new/': typeof AppAcademySlugSchedulesNewIndexRoute
   '/app/$academySlug/students/$studentId/': typeof AppAcademySlugStudentsStudentIdIndexRoute
   '/app/$academySlug/students/import/': typeof AppAcademySlugStudentsImportIndexRoute
   '/app/$academySlug/students/imports/': typeof AppAcademySlugStudentsImportsIndexRoute
@@ -1608,7 +1598,6 @@ export interface FileRouteTypes {
     | '/app/$academySlug/manage/team/'
     | '/app/$academySlug/quizzes/$id/'
     | '/app/$academySlug/quizzes/new/'
-    | '/app/$academySlug/schedules/new/'
     | '/app/$academySlug/students/$studentId/'
     | '/app/$academySlug/students/import/'
     | '/app/$academySlug/students/imports/'
@@ -1760,7 +1749,6 @@ export interface FileRouteTypes {
     | '/app/$academySlug/manage/team'
     | '/app/$academySlug/quizzes/$id'
     | '/app/$academySlug/quizzes/new'
-    | '/app/$academySlug/schedules/new'
     | '/app/$academySlug/students/$studentId'
     | '/app/$academySlug/students/import'
     | '/app/$academySlug/students/imports'
@@ -1915,7 +1903,6 @@ export interface FileRouteTypes {
     | '/app/$academySlug/manage/team/'
     | '/app/$academySlug/quizzes/$id/'
     | '/app/$academySlug/quizzes/new/'
-    | '/app/$academySlug/schedules/new/'
     | '/app/$academySlug/students/$studentId/'
     | '/app/$academySlug/students/import/'
     | '/app/$academySlug/students/imports/'
@@ -2722,13 +2709,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAcademySlugQuizzesNewIndexRouteImport
       parentRoute: typeof AppAcademySlugRouteRoute
     }
-    '/app/$academySlug/schedules/new/': {
-      id: '/app/$academySlug/schedules/new/'
-      path: '/schedules/new'
-      fullPath: '/app/$academySlug/schedules/new/'
-      preLoaderRoute: typeof AppAcademySlugSchedulesNewIndexRouteImport
-      parentRoute: typeof AppAcademySlugRouteRoute
-    }
     '/app/$academySlug/students/$studentId/': {
       id: '/app/$academySlug/students/$studentId/'
       path: '/students/$studentId'
@@ -3105,7 +3085,6 @@ interface AppAcademySlugRouteRouteChildren {
   AppAcademySlugManageTeamIndexRoute: typeof AppAcademySlugManageTeamIndexRoute
   AppAcademySlugQuizzesIdIndexRoute: typeof AppAcademySlugQuizzesIdIndexRoute
   AppAcademySlugQuizzesNewIndexRoute: typeof AppAcademySlugQuizzesNewIndexRoute
-  AppAcademySlugSchedulesNewIndexRoute: typeof AppAcademySlugSchedulesNewIndexRoute
   AppAcademySlugStudentsStudentIdIndexRoute: typeof AppAcademySlugStudentsStudentIdIndexRoute
   AppAcademySlugStudentsImportIndexRoute: typeof AppAcademySlugStudentsImportIndexRoute
   AppAcademySlugStudentsImportsIndexRoute: typeof AppAcademySlugStudentsImportsIndexRoute
@@ -3155,7 +3134,6 @@ const AppAcademySlugRouteRouteChildren: AppAcademySlugRouteRouteChildren = {
   AppAcademySlugManageTeamIndexRoute: AppAcademySlugManageTeamIndexRoute,
   AppAcademySlugQuizzesIdIndexRoute: AppAcademySlugQuizzesIdIndexRoute,
   AppAcademySlugQuizzesNewIndexRoute: AppAcademySlugQuizzesNewIndexRoute,
-  AppAcademySlugSchedulesNewIndexRoute: AppAcademySlugSchedulesNewIndexRoute,
   AppAcademySlugStudentsStudentIdIndexRoute:
     AppAcademySlugStudentsStudentIdIndexRoute,
   AppAcademySlugStudentsImportIndexRoute:

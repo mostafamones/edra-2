@@ -9,8 +9,9 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
-  Field, FieldDescription, FieldError, FieldGroup, FieldLabel, FieldLegend, FieldSet,
+  Field, FieldError, FieldGroup, FieldLabel, FieldLegend, FieldSet,
 } from "@/components/ui/field";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -27,7 +28,6 @@ import {
   scheduleFormDefaults, scheduleFormSchema, type ScheduleFormValues, type ScheduleInput, type ScheduleKind,
 } from "../validation";
 import { AudienceFields } from "./audience-fields";
-import { ChoiceCards } from "@/components/shared/choice-cards";
 import { Segmented } from "@/components/shared/segmented";
 import { SessionFields } from "./session-fields";
 import { SlotFields } from "./slot-fields";
@@ -112,9 +112,9 @@ export function ScheduleForm(props: Props) {
 
 type FieldsProps = Props & { year: AcademicYear; levels: Level[]; tracks: Track[]; levelNames: Record<string, string>; groups: Group[] };
 
-const KIND_OPTIONS: { value: ScheduleKind; title: string; description: string }[] = [
-  { value: "recurring", title: "Recurring", description: "Meets every week on the same days." },
-  { value: "one_off", title: "One-off", description: "Meets once on a specific date." },
+const KIND_OPTIONS: { value: ScheduleKind; title: string }[] = [
+  { value: "recurring", title: "Recurring" },
+  { value: "one_off", title: "One-off" },
 ];
 
 const ATTENDANCE_OPTIONS = [
@@ -160,15 +160,23 @@ function ScheduleFields({
   }
 
   const typeLabel = kind === "recurring" ? "Recurring" : "One-off";
-  // Shown only when the type is fixed; while choice cards are on screen they already show it.
-  const typeBadge = (schedule || kinds.length === 1) && (schedule ? (
+  const badgeClass = "h-7 rounded-md px-3 text-sm";
+  // Creating with a choice of types: a select sits where the fixed-type badge would.
+  const typeBadge = !schedule && kinds.length > 1 ? (
+    <Select value={kind} onValueChange={(value) => { form.setValue("kind", value as ScheduleKind, { shouldDirty: true }); form.clearErrors(); }}>
+      <SelectTrigger size="sm" aria-label="Schedule type"><SelectValue /></SelectTrigger>
+      <SelectContent>
+        {KIND_OPTIONS.map((option) => <SelectItem key={option.value} value={option.value}>{option.title}</SelectItem>)}
+      </SelectContent>
+    </Select>
+  ) : schedule ? (
     <Tooltip>
       <TooltipTrigger asChild>
-        <Badge variant="secondary" tabIndex={0} className="h-7 rounded-md px-3 text-sm">{typeLabel}</Badge>
+        <Badge variant="secondary" tabIndex={0} className={badgeClass}>{typeLabel}</Badge>
       </TooltipTrigger>
       <TooltipContent>The type can’t change after creation.</TooltipContent>
     </Tooltip>
-  ) : <Badge variant="secondary" className="h-7 rounded-md px-3 text-sm">{typeLabel}</Badge>);
+  ) : <Badge variant="secondary" className={badgeClass}>{typeLabel}</Badge>;
 
   const titleError = errors.title?.message;
   const locationError = errors.location?.message;
@@ -195,19 +203,6 @@ function ScheduleFields({
                 </Field>
               </FieldGroup>
               <FieldGroup className="gap-5">
-                {!schedule && kinds.length > 1 ? (
-                  <>
-                    <FieldLegend className="mb-[-12]">Schedule type</FieldLegend>
-                    <ChoiceCards
-                      name="kind"
-                      label="Schedule type"
-                      value={kind}
-                      options={KIND_OPTIONS}
-                      onChange={(value) => { form.setValue("kind", value, { shouldDirty: true }); form.clearErrors(); }}
-                    />
-                  </>
-                ) : !schedule && <FieldDescription>Instructors can create one-off schedules.</FieldDescription>}
-
                 {kind === "recurring" ? (
                   <SlotFields badge={typeBadge} />
                 ) : (

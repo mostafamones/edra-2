@@ -371,7 +371,7 @@ export const STAFF_CREATE_ITEMS: readonly NavItem[] = [
   },
   {
     label: "Create a schedule",
-    href: "/app/schedules/new",
+    href: "/app/schedules?create=open",
     icon: "schedules",
   },
   { label: "Assignment", href: "/app/assignments/new", icon: "assignments" },

@@ -1,6 +1,3 @@
-import { useCanonicalHref } from "@/modules/navigation";
-
-import Link from "@/components/shared/link";
 import { IconPlus as Plus, IconSearch as SearchIcon } from "@/components/shared/icons";
 
 import { FilterPopover } from "@/components/shared/filter-popover";
@@ -16,11 +13,11 @@ type Props = {
   onArchivedChange: (archived: boolean) => void;
   levels: Level[];
   levelNames: Record<string, string>;
+  onCreate: () => void;
 };
 
 /** Search on the left; the Filter panel (status, level, attendance) and Create schedule on the right. */
-export function SchedulesToolbar({ filters, onFiltersChange, archived, onArchivedChange, levels, levelNames }: Props) {
-  const href = useCanonicalHref();
+export function SchedulesToolbar({ filters, onFiltersChange, archived, onArchivedChange, levels, levelNames, onCreate }: Props) {
   const set = (change: Partial<ScheduleFilters>) => onFiltersChange({ ...filters, ...change });
   return (
     <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
@@ -52,7 +49,7 @@ export function SchedulesToolbar({ filters, onFiltersChange, archived, onArchive
             onChange: (attendance) => set({ attendance: attendance as ScheduleFilters["attendance"] }),
           },
         ]}/>
-        <Button asChild className="flex-1 sm:flex-none"><Link href={href("/app/schedules/new")} ><Plus />Create schedule</Link></Button>
+        <Button className="flex-1 sm:flex-none" onClick={onCreate}><Plus />Create schedule</Button>
       </div>
     </div>
   );

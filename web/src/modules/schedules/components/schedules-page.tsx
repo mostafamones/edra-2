@@ -1,7 +1,5 @@
-import { useCanonicalHref } from "@/modules/navigation";
 
 import { useEffect, useState, type ReactNode } from "react";
-import Link from "@/components/shared/link";
 import { useQuery } from "@tanstack/react-query";
 import { IconAlertCircle as AlertCircle, IconCalendarClock as CalendarClock, IconPlus as Plus, IconSearchOff as SearchX } from "@/components/shared/icons";
 
@@ -10,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AcademyGate, useAuth } from "@/modules/auth";
+import { useSearchParams } from "@/lib/navigation";
 import type { AcademyEntry } from "@/modules/academies";
 import { groupListQueryKey, loadGroups, loadStructure, structureQueryKey } from "@/modules/groups";
 import {
@@ -44,13 +43,19 @@ function useMinuteClock() {
 }
 
 function SchedulesContent({ academy, bottom }: { academy: AcademyEntry } & Slots) {
-  const href = useCanonicalHref();
   const academyId = academy.id;
   const { user } = useAuth();
   const now = useMinuteClock();
   const [archived, setArchived] = useState(false);
   const [filters, setFilters] = useState<ScheduleFilters>(DEFAULT_FILTERS);
-  const [editing, setEditing] = useState<{ schedule: Schedule; slots: ScheduleSlot[]; sessions: ScheduleSession[] } | null>(null);
+  const [editing, setEditing] = useState<{ schedule: Schedule; slots: ScheduleSlot[]; sessions: ScheduleSession[] } | "new" | null>(null);
+  // `?create=open` (the Create a schedule command and other modules' links) opens the create sheet.
+  const openCreate = useSearchParams().get("create") === "open";
+  const [createSeen, setCreateSeen] = useState(false);
+  if (openCreate !== createSeen) {
+    setCreateSeen(openCreate);
+    if (openCreate) setEditing("new");
+  }
   const [archiving, setArchiving] = useState<Schedule | null>(null);
 
   const schedulesQuery = useQuery({
@@ -102,6 +107,7 @@ function SchedulesContent({ academy, bottom }: { academy: AcademyEntry } & Slots
     <main className="page-shell">
       <h1 className="sr-only">Schedules</h1>
       <SchedulesToolbar
+        onCreate={() => setEditing("new")}
         filters={filters}
         onFiltersChange={setFilters}
         archived={archived}
@@ -164,7 +170,7 @@ function SchedulesContent({ academy, bottom }: { academy: AcademyEntry } & Slots
           <EmptyContent className="w-full flex-row justify-center gap-2">
             {archived
               ? <Button size="sm" variant="outline" onClick={() => setArchived(false)}>View active schedules</Button>
-              : <Button size="sm" asChild><Link href={href("/app/schedules/new")} ><Plus />Create schedule</Link></Button>}
+              : <Button size="sm" onClick={() => setEditing("new")}><Plus />Create schedule</Button>}
           </EmptyContent>
         </Empty>
       ) : list.matched === 0 ? (
