@@ -152,10 +152,26 @@ Every slash command in the search menu and how it behaves today. To request a ch
 - **Needs update:** [ ]
 - **Change:**
 
-## /coupons generate
+## /generate
+
+- **Who:** anyone who can generate at least one of the types below.
+- **Arguments:** type (coupons; student codes when the academy has codes on). Typing it straight away works too: `/generate stud`.
+- **Behaviour:** picking the type continues as that type's command below. Backspace on its first argument returns to the type.
+- **Needs update:** [ ]
+- **Change:**
+
+### /generate coupons
 
 - **Who:** staff who can generate coupons.
 - **Arguments:** coupon type, count (1 to 1,000).
 - **Behaviour:** runs as soon as the count is entered: generates the batch, copies every code (one per line) and shows a toast that opens Coupons.
+- **Needs update:** [ ]
+- **Change:**
+
+### /generate student codes
+
+- **Who:** managers, in academies with student codes on.
+- **Arguments:** for (all students, a level, or a group).
+- **Behaviour:** shows how many students need a code, with example codes, and anything blocking it (a level without a format, a format out of numbers). Enter generates exactly that reviewed summary with the default numbering; a change in between is rejected as stale. Start number, step and odd/even still need the codes page.
 - **Needs update:** [ ]
 - **Change:**

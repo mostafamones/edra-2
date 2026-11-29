@@ -20,7 +20,7 @@ import { useScheduleCommands } from "@/modules/schedules";
 import { useContentMenuCommands } from "@/modules/content";
 import { StartSessionCommand, useSessionMenuCommands } from "@/modules/sessions";
 import { useStaffCommands } from "@/modules/staff";
-import { toDomesticPhone, useStudentCommands, useStudentSearchIndex, type StudentIndexRow } from "@/modules/students";
+import { toDomesticPhone, useStudentCodeCommands, useStudentCommands, useStudentSearchIndex, type StudentIndexRow } from "@/modules/students";
 import { validAcademySlug, studentAcademyPath } from "@/lib/routing";
 import { academySwitchHref } from "../switch-destination";
 import { accountEntries, commandEntries, filteredCommands, type CommandEntry } from "./catalog";
@@ -48,9 +48,12 @@ type Mode =
 const SEARCH: Mode = { kind: "search" };
 const REMOTE_STUDENT_LIMIT = 6;
 /** What /create and /suspend offer as their type, in this order. Lists show only the branch command. */
-const CREATE_IDS = ["student-create", "group-create", "schedule-create"];
-const SUSPEND_IDS = ["student-suspend", "staff-suspend"];
-const BRANCHED = [...CREATE_IDS, ...SUSPEND_IDS];
+const BRANCHES: Record<string, { title: string; ids: string[]; people?: boolean }> = {
+  create: { title: "Create", ids: ["student-create", "group-create", "schedule-create"] },
+  suspend: { title: "Suspend", ids: ["student-suspend", "staff-suspend"], people: true },
+  generate: { title: "Generate", ids: ["coupon-generate", "codes-generate"] },
+};
+const BRANCHED = Object.values(BRANCHES).flatMap(item => item.ids);
 const SEP = "|";
 
 /**
@@ -119,6 +122,7 @@ function Menu({ platform, academies = [], slug, disabled, className }: Props & {
     ...useSessionMenuCommands(staffAcademy, open, href => choose(href)),
     ...useMarkMenuCommands(staffAcademy, open, setMarking),
     ...useContentMenuCommands(staffAcademy, user?.id, open, index.rows),
+    ...useStudentCodeCommands(staffAcademy, user?.id, open),
   ];
   const records = useQuery({ queryKey: ["command-search", user?.id, platform, slug, debounced],
     enabled: open && mode.kind === "search" && !text.startsWith("/") && !disabled && !!slug && validAcademySlug(slug) && debounced.length >= 2,
@@ -146,7 +150,7 @@ function Menu({ platform, academies = [], slug, disabled, className }: Props & {
   ];
   // /create and /suspend take the type first, then continue as that type's own command.
   const variantsOf = (ids: string[]) => ids.flatMap(id => structured.filter(item => item.id === id));
-  const branches = [...branch("create", "Create", variantsOf(CREATE_IDS)), ...branch("suspend", "Suspend", variantsOf(SUSPEND_IDS), true)];
+  const branches = Object.entries(BRANCHES).flatMap(([id, item]) => branch(id, item.title, variantsOf(item.ids), item.people));
   const composable = [...branches, ...structured];
   // Typing a full variant ("/create group …") still matches it; lists show the branch alone.
   const slashable = [...composable, ...linkCommands];
@@ -205,7 +209,7 @@ function Menu({ platform, academies = [], slug, disabled, className }: Props & {
     if (quick) { switchAcademy(quick.slug); return; }
     if (command.open && (!rest || !command.args.length)) { command.open(); return; }
     const { values, errors } = resolveArgs(command, parseArgText(rest, command));
-    const variants = command.id === "create" ? variantsOf(CREATE_IDS) : command.id === "suspend" ? variantsOf(SUSPEND_IDS) : null;
+    const variants = BRANCHES[command.id] ? variantsOf(BRANCHES[command.id].ids) : null;
     const target = variants && !errors.type ? branchTarget(variants, values.type) : undefined;
     if (target) { compose(target.command, target.values, undefined, command.id); return; }
     compose(command, values, Object.keys(errors).length ? errors : undefined);

@@ -52,4 +52,5 @@ export { useBookingRegistrationStatus } from "./booking/status";
 export { useStudentSearchIndex } from "./records/search-index";
 export type { StudentIndex, StudentIndexRow } from "./records/search-index";
 export { useStudentCommands } from "./records/commands";
+export { useStudentCodeCommands } from "./codes/commands";
 export { toDomesticPhone } from "./records/validation";
