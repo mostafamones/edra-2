@@ -1,6 +1,7 @@
-import type { ComponentProps, ReactNode } from "react";
+import { useEffect, useState, type ComponentProps, type CSSProperties, type ReactNode } from "react";
 import { QueryContent } from "@/components/shared/query-content";
 import { Card } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 import { ACADEMY_TIME_ZONE } from "@/lib/academy-time";
 import type { LiveSession } from "@/modules/sessions";
 import type { Overview } from "./overview";
@@ -19,6 +20,8 @@ type Read<T> = ComponentProps<typeof QueryContent<T>>["query"];
 export function HomeView({ name, actions, concerns, academyName, base, live, overview }: {
   name?: string | null; actions?: ReactNode; concerns?: ReactNode; academyName: string; base: string; live: Read<LiveSession[]>; overview: Read<Overview>;
 }) {
+  const slow = useSlow(overview.isPending);
+  const [skeletonGone, setSkeletonGone] = useState(false);
   return <main className="page-shell max-w-none py-[var(--page-padding-x)]" aria-label={academyName}>
     <header className="home-rise flex flex-wrap items-end justify-between gap-4">
       <div className="space-y-1">
@@ -28,7 +31,10 @@ export function HomeView({ name, actions, concerns, academyName, base, live, ove
       {actions}
     </header>
     {live.error && <QueryContent query={live} label="live sessions" isEmpty={() => false} emptyTitle="No live sessions">{() => null}</QueryContent>}
-    <QueryContent query={overview} label="academy overview" isEmpty={() => false} emptyTitle="No overview" loading={false}>
+    <div className="relative flex flex-col gap-(--page-section-gap)">
+    {/* A skeleton that was shown fades out over the cards rising in, instead of vanishing. */}
+    {slow && !overview.isPending && !skeletonGone && <div className="home-fade-out pointer-events-none absolute inset-x-0 top-0 z-10" onAnimationEnd={event => { if (event.target === event.currentTarget) setSkeletonGone(true); }}><HomeSkeleton /></div>}
+    <QueryContent query={overview} label="academy overview" isEmpty={() => false} emptyTitle="No overview" loading={slow ? <HomeSkeleton /> : false}>
       {data => data.year === null ? <Card className="home-rise [--rise:1] p-5 font-medium">No open academic year</Card> : <>
         <HomeStats data={data} base={base} />
         {(() => {
@@ -62,6 +68,39 @@ export function HomeView({ name, actions, concerns, academyName, base, live, ove
         })()}
       </>}
     </QueryContent>
+    </div>
   </main>;
 }
 
+/** True once a read has stayed pending past the delay, so fast loads never flash a skeleton. Stays true. */
+function useSlow(pending: boolean, delay = 400) {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    if (!pending) return;
+    const timer = setTimeout(() => setSlow(true), delay);
+    return () => clearTimeout(timer);
+  }, [pending, delay]);
+  return slow;
+}
+
+const rise = (index: number) => ({ "--rise": index }) as CSSProperties;
+
+/** Mirrors the loaded layout: four stats, chart beside two side cards, then the bottom pair. */
+function HomeSkeleton() {
+  return <div className="flex flex-col gap-(--page-section-gap)" aria-hidden="true">
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      {[1, 2, 3, 4].map(index => <Skeleton key={index} className="home-rise h-31 rounded-xl" style={rise(index)} />)}
+    </div>
+    <div className="grid gap-4 xl:grid-cols-3">
+      <Skeleton className="home-rise h-96 rounded-xl xl:col-span-2" style={rise(5)} />
+      <div className="flex flex-col gap-4">
+        <Skeleton className="home-rise h-44 rounded-xl xl:h-auto xl:flex-1" style={rise(6)} />
+        <Skeleton className="home-rise h-48 rounded-xl xl:h-auto xl:flex-1" style={rise(6)} />
+      </div>
+    </div>
+    <div className="grid gap-4 xl:grid-cols-2">
+      <Skeleton className="home-rise h-72 rounded-xl" style={rise(7)} />
+      <Skeleton className="home-rise h-72 rounded-xl" style={rise(7)} />
+    </div>
+  </div>;
+}

@@ -212,6 +212,16 @@ body [data-sonner-toast] {
   animation: home-rise 600ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
   animation-delay: calc(var(--rise, 0) * 70ms);
 }
+@keyframes home-fade-out {
+  to { opacity: 0; }
+}
+.home-fade-out {
+  animation: home-fade-out 350ms ease-out forwards;
+}
+/* The fading copy is remounted; without this its tiles would replay their entrance. */
+.home-fade-out .home-rise { animation: none; }
 @media (prefers-reduced-motion: reduce) {
   .home-rise { animation: none; }
+  /* No animationend fires without the animation, so drop the fading skeleton outright. */
+  .home-fade-out { display: none; }
 }
