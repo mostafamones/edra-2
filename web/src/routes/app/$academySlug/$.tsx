@@ -7,7 +7,7 @@ import { staffAcademyPath } from "@/lib/routing";
 function StaffPreviewPage() {
   const { _splat } = Route.useParams();
   const item = findStaffItem(`/app/${_splat ?? ""}`);
-  if (!item || !item.preview) return null;
+  if (!item || !(item.preview || item.placeholder)) return null;
   return <StaffPreview item={item} preview={item.preview} />;
 }
 export const Route = createFileRoute("/app/$academySlug/$")({
@@ -38,7 +38,7 @@ export const Route = createFileRoute("/app/$academySlug/$")({
     };
     if (previousRoutes[href]) redirect(staffAcademyPath(academySlug, previousRoutes[href].slice(4)));
     const item = findStaffItem(href);
-    if (!item || !item.preview) notFound();
+    if (!item || !(item.preview || item.placeholder)) notFound();
   },
   component: StaffPreviewPage,
 });

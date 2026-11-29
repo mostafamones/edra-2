@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   ASSESSMENT_PATHS,
   STAFF_CREATE_ITEMS,
+  STAFF_MANAGEMENT_NAV,
   STAFF_WORKSPACE_SECTIONS,
   allStaffItems,
   allStudentItems,
@@ -55,5 +56,15 @@ describe("portal navigation manifest", () => {
     expect(STAFF_CREATE_ITEMS.filter((item) => ["assignments", "quizzes", "exams"].includes(item.icon)).map((item) => item.href))
       .toEqual(["/app/assignments/new", "/app/quizzes/new", "/app/exams/new"]);
     for (const href of ["/learn/assignments", "/learn/quizzes", "/learn/exams"]) expect(findStudentItem(href)).toBeDefined();
+  });
+
+  it("lists every settings entry once, resolvable and with the agreed visibility", () => {
+    const entries = STAFF_MANAGEMENT_NAV.flatMap((group) => group.items);
+    expect(entries.map((entry) => entry.label)).toEqual(["Profile", "Structure", "Team", "Ownership", "Students", "Registrations", "Coupons", "Parent notifications", "Message log", "Integrations", "Account", "Membership"]);
+    for (const entry of entries) expect(findStaffItem(entry.href)).toBeDefined();
+    const ownership = findStaffItem("/app/manage/ownership")!;
+    expect(canViewStaffItem(ownership, "owner")).toBe(true);
+    for (const role of ["head_admin", "admin", "instructor"] as const) expect(canViewStaffItem(ownership, role)).toBe(false);
+    expect(canViewStaffItem(findStaffItem("/app/manage/membership")!, "instructor")).toBe(true);
   });
 });

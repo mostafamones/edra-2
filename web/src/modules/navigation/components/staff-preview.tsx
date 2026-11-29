@@ -6,8 +6,9 @@ import { useAuth } from "@/modules/auth";
 
 import { canViewStaffItem, type NavItem, type PagePreview } from "../manifest";
 import { PagePreviewView } from "./preview";
+import { PlaceholderPage } from "./placeholder";
 
-export function StaffPreview({ item, preview }: { item: NavItem; preview: PagePreview }) {
+export function StaffPreview({ item, preview }: { item: NavItem; preview?: PagePreview }) {
   const href = useCanonicalHref();
   const { activeAcademy } = useAuth();
 
@@ -24,5 +25,6 @@ export function StaffPreview({ item, preview }: { item: NavItem; preview: PagePr
     );
   }
 
-  return <PagePreviewView preview={preview} />;
+  if (item.placeholder) return <PlaceholderPage placeholder={item.placeholder} />;
+  return preview ? <PagePreviewView preview={preview} /> : null;
 }

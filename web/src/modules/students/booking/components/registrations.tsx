@@ -14,7 +14,7 @@ import { staffAcademyPath } from "@/lib/routing";
 import type { AcademyEntry } from "@/modules/academies";
 
 import { PARTICIPATION_LABELS } from "../../records/validation";
-import { listStudentBookingRegistrations } from "../actions";
+import { bookingRegistrationsOptions } from "../options";
 import { REGISTRATIONS_PAGE_SIZE } from "../types";
 
 const when = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
@@ -22,11 +22,7 @@ const when = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle
 /** Successful booking registrations of the open year. They are ordinary student records. */
 export function BookingRegistrationsList({ academy }: { academy: AcademyEntry }) {
   const [page, setPage] = useState(0);
-  const query = useQuery({
-    queryKey: ["student-booking-registrations", academy.id, page],
-    queryFn: () => listStudentBookingRegistrations(academy.id, page),
-    placeholderData: keepPreviousData,
-  });
+  const query = useQuery({ ...bookingRegistrationsOptions(academy.id, page), placeholderData: keepPreviousData });
 
   let body;
   if (query.isPending) body = <Skeleton className="h-32 w-full" />;

@@ -7,7 +7,7 @@ import { SettingsRow } from "@/components/shared/settings-row";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { SidePanel } from "@/components/shared/side-panel";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { AcademyEntry } from "@/modules/academies";
@@ -16,7 +16,7 @@ import { useAuth } from "@/modules/auth";
 import { loadStructure, structureQueryKey } from "@/modules/groups";
 
 import { canConfigureStudentCodes } from "../permissions";
-import { fetchLevelStudentCounts, fetchStudentCodeSettings, studentCodeQueryKeys } from "../queries";
+import { fetchLevelStudentCounts, studentCodeQueryKeys, studentCodeSettingsOptions } from "../queries";
 import type { StudentCodeSettings } from "../types";
 import { BulkStudentCodes } from "./bulk";
 import { StudentCodeSettingsEditor } from "./editor";
@@ -31,14 +31,7 @@ export function StudentCodesRow({ academy }: { academy: AcademyEntry }) {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const settingsKey = studentCodeQueryKeys.settings(user?.id ?? "", academy.id);
-  // A draft is never replaced behind the user's back: reloads are explicit.
-  const settingsQuery = useQuery({
-    queryKey: settingsKey,
-    queryFn: ({ signal }) => fetchStudentCodeSettings(academy.id, signal),
-    staleTime: Infinity,
-    refetchOnWindowFocus: false,
-    refetchOnReconnect: false,
-  });
+  const settingsQuery = useQuery(studentCodeSettingsOptions(user?.id ?? "", academy.id));
   const structureQuery = useQuery({ queryKey: structureQueryKey(academy.id), queryFn: () => loadStructure(academy.id) });
   // Counts are a hint only: a failure leaves the subtext out instead of blocking the page.
   const levelIds = structureQuery.data?.levels.map((level) => level.level_id) ?? [];
@@ -128,12 +121,9 @@ export function StudentCodesRow({ academy }: { academy: AcademyEntry }) {
       <SettingsRow title="Retired codes" description="Codes that were replaced or removed and can’t be reused.">
         <Button type="button" variant="ghost" size="sm" onClick={() => setRetiredOpen(true)}>View<IconChevronRight data-icon="inline-end" /></Button>
       </SettingsRow>
-      <Sheet open={open} onOpenChange={setOpen}>
-        <SheetContent side="right" className={cn("gap-0 p-0 data-[side=right]:w-full data-[side=right]:sm:max-w-xl", FILLED_INPUTS)}>
-          <SheetHeader className="shrink-0 border-b px-6 py-5 pr-16">
-            <SheetTitle className="text-xl">Code formats</SheetTitle>
-          </SheetHeader>
-          <div className="flex min-h-0 flex-1 flex-col divide-y overflow-y-auto [&>*]:px-6 [&>*]:py-6">
+      {open && (
+        <SidePanel title="Code formats" onClose={() => setOpen(false)}>
+          <div className={cn("-mx-6 flex min-h-0 flex-1 flex-col divide-y [&>*]:px-6 [&>*]:py-6", FILLED_INPUTS)}>
             <div>{body}</div>
             {settings && structureQuery.data && (
               <BulkStudentCodes
@@ -144,22 +134,17 @@ export function StudentCodesRow({ academy }: { academy: AcademyEntry }) {
               />
             )}
           </div>
-        </SheetContent>
-      </Sheet>
-      <Sheet open={retiredOpen} onOpenChange={setRetiredOpen}>
-        <SheetContent side="right" className={cn("gap-0 p-0 data-[side=right]:w-full data-[side=right]:sm:max-w-xl", FILLED_INPUTS)}>
-          <SheetHeader className="shrink-0 border-b px-6 py-5 pr-16">
-            <SheetTitle className="text-xl">Retired codes</SheetTitle>
-          </SheetHeader>
-          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-6 py-5">
-            {structureQuery.data ? (
-              <RetiredStudentCodes academyId={academy.id} levelNames={structureQuery.data.levelNames} />
-            ) : (
-              <Skeleton className="h-40 w-full" />
-            )}
-          </div>
-        </SheetContent>
-      </Sheet>
+        </SidePanel>
+      )}
+      {retiredOpen && (
+        <SidePanel title="Retired codes" onClose={() => setRetiredOpen(false)}>
+          {structureQuery.data ? (
+            <RetiredStudentCodes academyId={academy.id} levelNames={structureQuery.data.levelNames} />
+          ) : (
+            <Skeleton className="h-40 w-full" />
+          )}
+        </SidePanel>
+      )}
     </>
   );
 }

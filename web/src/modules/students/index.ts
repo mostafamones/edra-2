@@ -23,6 +23,8 @@ export { changeStudentCode, generateStudentCodes, previewStudentCodeGeneration, 
 export { StudentCodeDialog } from "./codes/components/dialog";
 export type { CodeTarget } from "./codes/components/dialog";
 export { StudentCodesRow } from "./codes/components/page";
+export { StudentCodesSection } from "./codes/components/section";
+export { StudentSettingsGate } from "./settings-gate";
 export {
   exampleStudentCodes, formatStudentCode, normalizeStudentCode, parseStudentCodePattern, STUDENT_CODE_MAX_LENGTH,
 } from "./codes/pattern";
@@ -45,4 +47,5 @@ export {
 } from "./booking/actions";
 export type { BookingForm, BookingOutcome, BookingRegistrations, BookingSettings } from "./booking/types";
 export { StudentBookingForm } from "./booking/components/form";
-export { StudentBookingPage } from "./booking/components/page";
+export { StudentBookingSettings, StudentRegistrations } from "./booking/components/page";
+export { useBookingRegistrationStatus } from "./booking/status";

@@ -1,8 +1,8 @@
 import { expect, it } from "vitest";
 import { commandEntries, filteredCommands } from "./catalog";
 it("only offers commands permitted by the existing role manifest", () => {
-  expect(commandEntries("staff", "academy", "instructor").some(item => item.title === "Notifications")).toBe(false);
-  expect(commandEntries("staff", "academy", "admin").some(item => item.title === "Notifications")).toBe(true);
+  expect(commandEntries("staff", "academy", "instructor").some(item => item.title === "Parent notifications")).toBe(false);
+  expect(commandEntries("staff", "academy", "admin").some(item => item.title === "Parent notifications")).toBe(true);
 });
 it("does not offer academy mutations without academy context", () => {
   expect(commandEntries("staff", undefined, null).map(item => item.title)).toEqual(["Account"]);
@@ -34,4 +34,8 @@ it("ranks exact command matches above incidental keywords and tolerates a small 
   expect(filteredCommands(entries, "attendance")[0].title).toBe("Attendance");
   expect(filteredCommands(entries, "start sesion")[0].command).toBe("start-session");
   expect(filteredCommands(entries, "بدء حصة")[0].command).toBe("start-session");
+});
+it("offers Ownership only to the Owner", () => {
+  for (const role of ["head_admin", "admin", "instructor"] as const) expect(commandEntries("staff", "academy", role).some(item => item.title === "Ownership")).toBe(false);
+  expect(commandEntries("staff", "academy", "owner").some(item => item.title === "Ownership")).toBe(true);
 });

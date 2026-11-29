@@ -4,7 +4,7 @@ import Link from "@/components/shared/link";
 import { useRouter } from "@/lib/navigation";
 import { type ComponentProps } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { ArrowDown01Icon, ArrowLeft02Icon, AssignmentsIcon, Building03Icon, Calendar03Icon, FolderLibraryIcon, Home07Icon, Message01Icon, StudentsIcon, TeachingIcon, Task01Icon, Ticket01Icon, UserCircleIcon, UserGroupIcon } from "@hugeicons/core-free-icons";
+import { ArrowDown01Icon, ArrowLeft02Icon, AssignmentsIcon, Building03Icon, Calendar03Icon, FolderLibraryIcon, Home07Icon, Message01Icon, StudentsIcon, TeachingIcon, Task01Icon, Ticket01Icon, UserCircleIcon, UserGroupIcon, Structure01Icon as StructureIcon, Crown02Icon as OwnershipIcon, UserAdd01Icon as EnrollmentIcon, Notification01Icon as NotificationIcon, PlugSocketIcon as IntegrationsIcon, IdentityCardIcon as MembershipIcon } from "@hugeicons/core-free-icons";
 
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Button } from "@/components/ui/button";
@@ -18,6 +18,7 @@ import {
   SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
+  SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarMenuSub,
@@ -42,6 +43,7 @@ import { AcademySwitcher } from "./academy-switcher";
 import { useSectionOpenState } from "./open-state";
 import { QuickCreate } from "./quick-create";
 import { PortalFooter } from "./portal-footer";
+import { useBookingRegistrationStatus } from "@/modules/students";
 import { useManagementReturn } from "../use-management-return";
 
 function pageFor(href: string): NavItem {
@@ -183,11 +185,17 @@ function WorkspaceNavigation({ pathname, role, closeMobile, sidebarOpen, expandS
 
 const managementIcons: Record<string, WorkspaceIcon> = {
   "/app/manage/academy": Building03Icon,
+  "/app/manage/academy/structure": StructureIcon,
   "/app/manage/team": UserGroupIcon,
+  "/app/manage/ownership": OwnershipIcon,
+  "/app/manage/enrollment": EnrollmentIcon,
   "/app/manage/bookings": Task01Icon,
   "/app/manage/access": Ticket01Icon,
+  "/app/manage/notifications": NotificationIcon,
   "/app/manage/messages": Message01Icon,
+  "/app/manage/integrations": IntegrationsIcon,
   "/app/manage/account": UserCircleIcon,
+  "/app/manage/membership": MembershipIcon,
 };
 
 /** An entry matches by its own label or by the pages it covers, so "Structure" finds General. */
@@ -198,7 +206,10 @@ function matchesQuery(entry: ManagementEntry, query: string) {
 
 function ManagementNavigation({ pathname, role, closeMobile, query }: { pathname: string; role: StaffRole | null; closeMobile: () => void; query: string }) {
   const href = useCanonicalHref();
+  const registrations = useBookingRegistrationStatus();
   const needle = query.trim().toLowerCase();
+  // The longest matching entry wins, so Profile is not also active on its Structure sub-page.
+  const current = STAFF_MANAGEMENT_NAV.flatMap((group) => group.items).flatMap((entry) => [entry.href, ...(entry.also ?? [])].filter((target) => activeFor(pathname, target)).map((target) => ({ entry: entry.href, length: target.length }))).sort((a, b) => b.length - a.length)[0]?.entry;
   const visible = STAFF_MANAGEMENT_NAV.flatMap((group) => group.items).filter((entry) => canViewStaffItem(pageFor(entry.href), role) && matchesQuery(entry, needle));
   if (needle && visible.length === 0) return <p role="status" className="px-3 py-6 text-center text-sm text-sidebar-foreground/75 group-data-[collapsible=icon]:hidden">No results</p>;
   return (
@@ -212,15 +223,22 @@ function ManagementNavigation({ pathname, role, closeMobile, query }: { pathname
             <SidebarGroupContent>
               <SidebarMenu>
                 {entries.map((entry) => {
-                  const active = [entry.href, ...(entry.also ?? [])].some((target) => activeFor(pathname, target));
+                  const active = entry.href === current;
+                  const isRegistrations = entry.href === "/app/manage/bookings";
+                  const icon = <HugeiconsIcon icon={managementIcons[entry.href]} strokeWidth={1.5} aria-hidden="true" />;
                   return (
                     <SidebarMenuItem key={entry.href}>
-                      <SidebarMenuButton asChild tooltip={entry.label} isActive={active} className="text-sidebar-foreground/75">
-                        <Link href={href(entry.href)} onClick={closeMobile} aria-current={active ? "page" : undefined}>
-                          <HugeiconsIcon icon={managementIcons[entry.href]} strokeWidth={1.5} aria-hidden="true" />
-                          <span>{entry.label}</span>
-                        </Link>
-                      </SidebarMenuButton>
+                      {isRegistrations && registrations.unavailable ? (
+                        <SidebarMenuButton tooltip={entry.label} disabled aria-disabled="true" className="text-sidebar-foreground/75">{icon}<span>{entry.label}</span></SidebarMenuButton>
+                      ) : (
+                        <SidebarMenuButton asChild tooltip={entry.label} isActive={active} className="text-sidebar-foreground/75">
+                          <Link href={href(entry.href)} onClick={closeMobile} aria-current={active ? "page" : undefined}>
+                            {icon}
+                            <span>{entry.label}</span>
+                          </Link>
+                        </SidebarMenuButton>
+                      )}
+                      {isRegistrations && registrations.total > 0 && <SidebarMenuBadge aria-label={`${registrations.total} registrations`}>{registrations.total}</SidebarMenuBadge>}
                     </SidebarMenuItem>
                   );
                 })}

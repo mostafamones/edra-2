@@ -3,7 +3,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { IconAlertCircle, IconCheck, IconCopy, IconRefresh } from "@/components/shared/icons";
 import { toast } from "sonner";
 
-import { useBreadcrumbTitle } from "@/components/shared/breadcrumb-title";
 import { SettingsGroup } from "@/components/shared/settings-group";
 import { SettingsRow as Row } from "@/components/shared/settings-row";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -20,11 +19,11 @@ import type { AcademyEntry } from "@/modules/academies";
 import { AcademyGate, useAcademyScope } from "@/modules/auth";
 import { copyInvitationLink } from "@/modules/staff";
 
-import { StudentCodesRow } from "../../codes/components/page";
 import { getStudentEnrollmentSettings, setStudentInvite, updateStudentEnrollmentSettings } from "../actions";
 import type { EnrollmentSettings } from "../types";
+import { enrollmentSettingsOptions } from "../options";
 
-/** General → Enrollment: every staff role can copy the link; managers open enrollment, reset the link, and configure student codes. */
+/** Enrollment: every staff role can copy the link; managers open enrollment, reset the link, and configure student codes. */
 export function StudentEnrollmentPage() {
   return <AcademyGate>{(academy) => <StudentEnrollment academy={academy} />}</AcademyGate>;
 }
@@ -32,18 +31,11 @@ export function StudentEnrollmentPage() {
 type Result = Awaited<ReturnType<typeof getStudentEnrollmentSettings>>;
 
 function StudentEnrollment({ academy }: { academy: AcademyEntry }) {
-  useBreadcrumbTitle("Students");
   const queryClient = useQueryClient();
   const isCurrent = useAcademyScope();
-  const key = ["student-enrollment", academy.id] as const;
-  const query = useQuery({
-    queryKey: key,
-    queryFn: async () => {
-      const result = await getStudentEnrollmentSettings(academy.id);
-      if (!result.ok) throw new Error(result.error);
-      return result.settings;
-    },
-  });
+  const options = enrollmentSettingsOptions(academy.id);
+  const key = options.queryKey;
+  const query = useQuery(options);
   const change = useMutation({
     mutationFn: async ({ action }: { action: () => Promise<Result>; success?: string }) => {
       const result = await action();
@@ -127,11 +119,6 @@ function StudentEnrollment({ academy }: { academy: AcademyEntry }) {
               )}
             </div>
           </Row>
-        </SettingsGroup>
-      )}
-      {settings && (
-        <SettingsGroup title="Student codes">
-          <StudentCodesRow academy={academy} />
         </SettingsGroup>
       )}
       <AlertDialog open={confirmReset} onOpenChange={setConfirmReset}>

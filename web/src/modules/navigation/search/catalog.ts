@@ -8,7 +8,7 @@ export function commandEntries(platform: "staff" | "student", slug: string | und
   const pages = STAFF_GROUPS.flatMap(group => group.items.flatMap(item => [item, ...(item.children ?? [])]));
   return [
     ...(slug ? pages.filter(item => canViewStaffItem(item, role)).map(item => ({
-      // Manage has no page of its own; it opens General.
+      // Manage has no page of its own; it opens Profile.
       title: item.label, href: publicHref(item.href === "/app/manage" ? "/app/manage/academy" : item.href, slug), group: "Pages", icon: item.icon,
       ...(item.href === "/app/assessments" ? { keywords: "assignments quizzes exams homework" } : {}),
     })) : []),
