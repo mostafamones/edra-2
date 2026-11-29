@@ -4,19 +4,20 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Authority } from "@/lib/supabase/authority";
 import { McpGrantStore } from "./grants";
 import type { ConnectionGrant } from "./account-store";
-import { attendanceScope, draftScope, publicationScope, scope, scopes, teachingScope } from "./scopes";
+import { attendanceScope, draftScope, publicationScope, scope, scopes, studentsScope, teachingScope } from "./scopes";
 import { connectionSettings, decideApproval, revokeConnection } from "./settings.server";
 import { handleMcp } from "./handler.server";
 import { config } from "./oauth.server";
 import "./tools.server";
 
-const { mocks, origin, clientId, redirectUri } = vi.hoisted(() => ({
+const { mocks, history, origin, clientId, redirectUri } = vi.hoisted(() => ({
   mocks: { academies: vi.fn(), bearer: vi.fn(), cookie: vi.fn(), request: vi.fn(), session: vi.fn(), academyForSession: vi.fn(), getAttendance: vi.fn(), publishAttendance: vi.fn(), bulkAttendance: vi.fn(), namespace: { EDRA_MCP_GRANTS: undefined as unknown } },
+  history: vi.fn(),
   origin: "https://app.edra.example",
   clientId: "https://chatgpt.com/oauth/client.json",
   redirectUri: "https://chatgpt.com/connector_platform_oauth_redirect",
 }));
-vi.mock(import("@/modules/sessions/server"), async original => ({ ...await original(), getSession: mocks.session }));
+vi.mock(import("@/modules/sessions/server"), async original => ({ ...await original(), getSession: mocks.session, listSessionHistory: history }));
 vi.mock(import("@/modules/sessions/v1"), async original => ({ ...await original(), withSessionAcademy: mocks.academyForSession }));
 vi.mock(import("@/modules/attendance/data"), async original => ({ ...await original(), getAttendance: mocks.getAttendance }));
 vi.mock(import("@/modules/attendance/v1"), async original => ({ ...await original(), publishResponse: mocks.publishAttendance, bulkResponse: mocks.bulkAttendance }));
@@ -345,4 +346,61 @@ it("returns only aggregate attendance totals and limits bulk changes to the conn
     expect(request.headers.get("idempotency-key")).toBe(otherId);
     expect(await request.json()).toEqual({ changes });
   } finally { await client.close(); }
+}, 20000);
+
+it("reports published attendance and requires student-read permission for individual follow-up", async () => {
+  const active = { id: unitId, academicYearId: academy.id, scheduleId: unitId, groupId: null,
+    scheduleTitle: "Algebra", startedAt: "2026-11-01T22:10:00Z", mandatory: true, rosterCount: 4 };
+  const second = { ...active, id: otherId, rosterCount: 1, startedAt: "2026-11-03T11:00:00Z" };
+  const optional = { ...active, id: otherAcademy.id, mandatory: false };
+  history.mockResolvedValue({ ok: true, data: { sessions: [second, active, optional], nextCursor: "next-page" } });
+  const entries = [
+    { session_id: unitId, annual_student_record_id: academy.id, status: "absent" },
+    { session_id: otherId, annual_student_record_id: academy.id, status: "absent" },
+    { session_id: unitId, annual_student_record_id: otherId, status: "late" },
+    { session_id: unitId, annual_student_record_id: unitId, status: "excused" },
+  ];
+  const select = {
+    select: vi.fn().mockReturnThis(), eq: vi.fn().mockReturnThis(), in: vi.fn().mockReturnThis(),
+    order: vi.fn().mockReturnThis(), range: vi.fn().mockReturnThis(),
+    overrideTypes: vi.fn().mockResolvedValue({ data: entries, error: null }),
+  };
+  const db = { rpc: vi.fn(async () => ({ data: { allowed: true }, error: null })), from: vi.fn(() => select) };
+  mocks.bearer.mockResolvedValue({ userId: "staff", db });
+  const clientFor = async (...permissions: string[]) => {
+    const { access_token: token } = await (await exchange(await issueCode({ scope: [scope, ...permissions].join(" ") }, permissions))).json();
+    const client = new Client({ name: "attendance-report-test", version: "1" });
+    await client.connect(new StreamableHTTPClientTransport(new URL(resource), {
+      requestInit: { headers: { Authorization: "Bearer " + token } }, fetch: (input, init) => handleMcp(new Request(input, init)),
+    }));
+    return client;
+  };
+  const reportOnly = await clientFor(teachingScope);
+  try {
+    const tools = (await reportOnly.listTools()).tools.map(tool => tool.name);
+    expect(tools).toContain("analyze_attendance");
+    expect(tools).not.toContain("list_attendance_follow_up");
+    const result = await reportOnly.callTool({ name: "analyze_attendance", arguments: { include_sessions: true } });
+    expect(result.structuredContent).toMatchObject({
+      source: "latest_published_attendance",
+      overall: { absent: 2, late: 1, excused: 1, rate_denominator: 3, attendance_rate_percent: 33.33 },
+      coverage: { completed_sessions_read: 3, included_sessions: 2, roster_entries_without_published_value: 1, next_cursor: "next-page" },
+      by_class: [{ label: "Algebra", sessions: 2 }],
+      by_week: [{ week_start: "2026-11-02", sessions: 2 }],
+    });
+    expect(JSON.stringify(result.structuredContent)).not.toContain("annual_student_record_id");
+    expect(history).toHaveBeenCalledWith(expect.objectContaining({ academyId: academy.id, archive: "active", limit: 50 }), expect.anything());
+    expect(db.from).toHaveBeenCalledWith("counted_attendance");
+    expect(select.eq).toHaveBeenCalledWith("academy_id", academy.id);
+    expect(select.in).toHaveBeenCalledWith("session_id", [otherId, unitId]);
+    expect(select.select).toHaveBeenCalledWith("session_id,status");
+    expect((await reportOnly.callTool({ name: "analyze_attendance", arguments: { from: "2026-11-04", to: "2026-11-03" } })).isError).toBe(true);
+  } finally { await reportOnly.close(); }
+
+  const followUp = await clientFor(teachingScope, studentsScope);
+  try {
+    expect((await followUp.callTool({ name: "list_attendance_follow_up", arguments: {} })).structuredContent).toMatchObject({
+      matched_students: 1, students: [{ student_record_id: academy.id, absent: 2 }],
+    });
+  } finally { await followUp.close(); }
 }, 20000);

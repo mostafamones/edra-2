@@ -8,6 +8,7 @@ import type { StaffApiContext } from "@/lib/api/handler";
 import { apiError, apiJson, snakeKeys } from "@/lib/api/http";
 import { assignmentResponse, assignmentsResponse, marksResponse, patchMarksResponse, withAssignmentAcademy } from "@/modules/assignments/v1";
 import { getAttendance } from "@/modules/attendance/data";
+import { analyzeAttendance, listAttendanceFollowUp } from "@/modules/attendance/report.server";
 import { addAttendeeResponse, attendanceResponse, attendeeSearchResponse, bulkResponse, checkInResponse } from "@/modules/attendance/v1";
 import { concerns, concern, history, messages, mute, notificationRead, notifications, readState, search } from "@/modules/concerns/v1";
 import { concernBodySchema as concernText } from "@/modules/concerns/validation";
@@ -32,6 +33,7 @@ const version = z.number().int().min(0).max(2147483647);
 const shortSearch = z.string().trim().min(1).max(100);
 const page = { limit: z.number().int().min(1).max(50).default(20), offset: z.number().int().min(0).max(100000).default(0) };
 const assessmentPage = z.strictObject({ ...page, search: shortSearch.optional(), academic_year_id: id.optional() });
+const sessionHistory = { q: shortSearch.optional(), from: z.iso.date().optional(), to: z.iso.date().optional(), limit: page.limit, cursor: z.string().min(1).max(500).optional() };
 const edit = z.strictObject({
   id, version: version.min(1), title: z.string().trim().min(1).max(200).optional(), description: z.string().max(10000).optional(),
 }).refine(input => input.title !== undefined || input.description !== undefined, "Provide a title or description.");
@@ -154,13 +156,31 @@ export async function serveTools(request: Request, grant: GrantContext) {
   add("list_live_sessions", "List live sessions", "List active sessions. Use next_cursor to continue.", [teachingScope],
     z.strictObject({ limit: page.limit, cursor: z.string().min(1).max(500).optional() }), input => liveSessionsResponse(context(), academyId, query(input)));
   add("search_session_history", "Search session history", "Find ended sessions by name and date. Use the returned cursor with the same filters to continue.", [teachingScope],
-    z.strictObject({ q: shortSearch.optional(), from: z.iso.date().optional(), to: z.iso.date().optional(), limit: page.limit, cursor: z.string().min(1).max(500).optional() }),
+    z.strictObject(sessionHistory),
     async input => {
       const ctx = context();
       const parsed = readSessionHistoryQuery(query(input));
       if (!parsed) return apiError(ctx, "INVALID_REQUEST");
       const result = await listSessionHistory({ ...parsed, academyId }, authority);
       return result.ok ? apiJson(ctx, snakeKeys(result.data)) : readStatusError(ctx, result.status);
+    });
+  add("analyze_attendance", "Analyze academy attendance", "Summarize official attendance by class and week, with optional session totals. Defaults to mandatory sessions. The rate is (present + late) / (present + late + absent). Excused, unknown, and unpublished values are reported separately. Supply inclusive academy-local dates; follow next_cursor with the same filters to cover more sessions. Each response covers one page. No student details.", [teachingScope],
+    z.strictObject({ ...sessionHistory, limit: page.limit.default(50), session_kind: z.enum(["mandatory", "optional", "all"]).default("mandatory"), include_sessions: z.boolean().default(false) }),
+    async ({ session_kind, include_sessions, ...input }) => {
+      const ctx = context();
+      const filters = readSessionHistoryQuery(query(input));
+      if (!filters) return apiError(ctx, "INVALID_REQUEST");
+      const result = await analyzeAttendance(academyId, filters, authority, session_kind, include_sessions);
+      return result.ok ? apiJson(ctx, result.data) : readStatusError(ctx, result.status);
+    });
+  add("list_attendance_follow_up", "Find repeated absences", "Find student records with repeated published absences in mandatory sessions on one page of history. Returns stable record IDs and counts. Use a bounded date range and check coverage before treating the ranking as complete. This does not contact students or change records.", [teachingScope, studentsScope],
+    z.strictObject({ ...sessionHistory, limit: page.limit.default(50), minimum_absences: z.number().int().min(2).max(50).default(2), student_limit: page.limit }),
+    async ({ minimum_absences, student_limit, ...input }) => {
+      const ctx = context();
+      const filters = readSessionHistoryQuery(query(input));
+      if (!filters) return apiError(ctx, "INVALID_REQUEST");
+      const result = await listAttendanceFollowUp(academyId, filters, authority, minimum_absences, student_limit);
+      return result.ok ? apiJson(ctx, result.data) : readStatusError(ctx, result.status);
     });
   add("get_session", "Get session details", "Read the current session lifecycle and schedule.", [teachingScope],
     z.strictObject({ session_id: id }), async ({ session_id }) => {
