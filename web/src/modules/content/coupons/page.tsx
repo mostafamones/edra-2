@@ -48,12 +48,11 @@ function CouponWorkspace({ academy }: { academy: AcademyEntry }) {
   const batches = useQuery({ ...couponBatchesOptions(user?.id ?? "", academy.id, programs[0]?.yearId ?? null, prefix, applied.search, page), enabled: Boolean(user && options.data && !typing) });
   async function refresh() { await cache.invalidateQueries({ queryKey: rootKey }); }
   const filtered = Boolean(search) || Boolean(prefix);
-  return <main className="page-shell min-w-0">
+  return <>
     <HeaderActions>
       <GenerateDialog academyId={academy.id} programs={programs} allTypes={allTypes} onGenerated={async batch => { setSearch(""); setApplied({ search: "", page: 0 }); setOpened(batch); await refresh(); }} />
     </HeaderActions>
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-8">
-      <h1 className="text-2xl font-bold tracking-tight">Coupons</h1>
+    <div className="flex flex-col gap-8">
       <QueryContent query={options} label="coupon settings" isEmpty={() => false} emptyTitle="No coupon settings">{() => <>
         {programs.length > 0 && <CouponTypeList academyId={academy.id} programs={programs} allTypes={allTypes} manager={Boolean(batches.data?.manager)} onChanged={refresh} />}
 
@@ -85,5 +84,5 @@ function CouponWorkspace({ academy }: { academy: AcademyEntry }) {
     </div>
     <CouponBatchSheet academyId={academy.id} academyName={academy.name} userId={user?.id} batch={opened} onClose={() => setOpened(null)} onChanged={refresh}
       onCloseAutoFocus={event => { if (returnFocus.current?.isConnected) { event.preventDefault(); returnFocus.current.focus(); } }} />
-  </main>;
+  </>;
 }

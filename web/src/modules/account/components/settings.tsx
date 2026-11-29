@@ -48,7 +48,7 @@ export function AccountSettings({ staff = false }: { staff?: boolean }) {
   return (
     <main className="page-shell min-w-0">
       <div className="mx-auto flex w-full max-w-3xl flex-col gap-8">
-        <h1 className="text-2xl font-bold tracking-tight">Account</h1>
+        <h1 className="sr-only">Account</h1>
         {failed ? (
           <Alert variant="destructive">
             <HugeiconsIcon icon={AlertCircleIcon} strokeWidth={1.5} aria-hidden="true" />

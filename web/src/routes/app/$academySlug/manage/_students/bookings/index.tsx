@@ -3,4 +3,4 @@ import { StudentBookingPage } from "@/modules/students";
 
 function Page() { return <StudentBookingPage />; }
 
-export const Route = createFileRoute("/app/$academySlug/manage/bookings/")({ component: Page });
+export const Route = createFileRoute("/app/$academySlug/manage/_students/bookings/")({ component: Page });

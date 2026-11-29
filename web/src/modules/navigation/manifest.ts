@@ -90,15 +90,8 @@ export const STAFF_MANAGEMENT_NAV: readonly { label: string; items: readonly Man
       { label: "Profile", href: "/app/manage/academy" },
       { label: "Structure", href: "/app/manage/academy/structure" },
       { label: "Team", href: "/app/manage/team" },
+      { label: "Students", href: "/app/manage/enrollment", also: ["/app/manage/bookings", "/app/manage/access"] },
       { label: "Ownership", href: "/app/manage/ownership" },
-    ],
-  },
-  {
-    label: "Students",
-    items: [
-      { label: "Enrollment", href: "/app/manage/enrollment" },
-      { label: "Bookings", href: "/app/manage/bookings" },
-      { label: "Coupons", href: "/app/manage/access" },
     ],
   },
   {

@@ -9,9 +9,8 @@ export function StudentBookingPage() {
   return (
     <AcademyGate>
       {(academy) => (
-        <main className="page-shell min-w-0">
-          <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
-            <h1 className="text-2xl font-bold tracking-tight">Bookings</h1>
+        <>
+          <div className="flex flex-col gap-6">
             <Tabs defaultValue="registrations" className="gap-8">
               <TabsList variant="line" className="w-full justify-start border-b">
                 <TabsTrigger value="registrations" className="flex-none">Registrations</TabsTrigger>
@@ -21,7 +20,7 @@ export function StudentBookingPage() {
               <TabsContent value="settings"><BookingSettingsPanel academy={academy} /></TabsContent>
             </Tabs>
           </div>
-        </main>
+        </>
       )}
     </AcademyGate>
   );

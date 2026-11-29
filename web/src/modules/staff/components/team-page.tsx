@@ -21,7 +21,7 @@ function Team({ academy }: { academy: AcademyEntry }) {
   return (
     <main className="page-shell min-w-0">
       <div className="mx-auto flex w-full max-w-3xl flex-col gap-4">
-        <h1 className="text-2xl font-bold tracking-tight">Team</h1>
+        <h1 className="sr-only">Team</h1>
         <TeamMembers academy={academy} userId={userId} canManage={canManage} />
       </div>
     </main>

@@ -206,7 +206,7 @@ function ManagementNavigation({ pathname, role, closeMobile, query }: { pathname
   const href = useCanonicalHref();
   const needle = query.trim().toLowerCase();
   // The longest matching entry wins, so Profile is not also active on its Structure sub-page.
-  const current = STAFF_MANAGEMENT_NAV.flatMap((group) => group.items).filter((entry) => activeFor(pathname, entry.href)).sort((a, b) => b.href.length - a.href.length)[0]?.href;
+  const current = STAFF_MANAGEMENT_NAV.flatMap((group) => group.items).flatMap((entry) => [entry.href, ...(entry.also ?? [])].filter((target) => activeFor(pathname, target)).map((target) => ({ entry: entry.href, length: target.length }))).sort((a, b) => b.length - a.length)[0]?.entry;
   const visible = STAFF_MANAGEMENT_NAV.flatMap((group) => group.items).filter((entry) => canViewStaffItem(pageFor(entry.href), role) && matchesQuery(entry, needle));
   if (needle && visible.length === 0) return <p role="status" className="px-3 py-6 text-center text-sm text-sidebar-foreground/75 group-data-[collapsible=icon]:hidden">No results</p>;
   return (
