@@ -3,7 +3,7 @@ import { onboardingHref, publicHref } from "@/lib/routing";
 import type { CommandIcon } from "./icons";
 import { searchScore } from "@/lib/search";
 
-export type CommandEntry = { title: string; href: string; group: string; icon?: CommandIcon; keywords?: string; command?: "start-session" | "switch-academy" | "sign-out" };
+export type CommandEntry = { title: string; href: string; group: string; icon?: CommandIcon; keywords?: string; command?: "start-session" | "switch-academy" | "sign-out" | "structured" };
 export function commandEntries(platform: "staff" | "student", slug: string | undefined, role: StaffRole | null): CommandEntry[] {
   if (platform === "student") return allStudentItems().map(item => ({ title: item.label, href: publicHref(item.href), group: "Pages", icon: item.icon }));
   const pages = STAFF_GROUPS.flatMap(group => group.items.flatMap(item => [item, ...(item.children ?? [])]));
