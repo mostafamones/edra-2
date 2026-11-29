@@ -124,7 +124,7 @@ export function ContactChange({ purpose, label, current, resumed, onChanged }: P
             <span className="text-sm font-medium">{label}</span>
             <MaskedPhone phone={displayPhone(current)} />
           </div>
-          <Button variant="outline" size="sm" onClick={() => { setError(null); setStep({ kind: "entry" }); }}>Change</Button>
+          <Button id={`${purpose}-change`} variant="outline" size="sm" onClick={() => { setError(null); setStep({ kind: "entry" }); }}>Change</Button>
         </div>
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       </div>
