@@ -62,7 +62,7 @@ export function HistoryTable({ sessions, canManage, now, staff }: { sessions: Pa
           const open = !folded.has(day.date);
           return (
             <Fragment key={day.date}>
-              <TableRow>
+              <TableRow className={open ? "border-b-0" : undefined}>
                 {/* The row primitive tints cells on hover and while a control in it is expanded. */}
                 <TableCell colSpan={COLUMNS} className="bg-transparent! p-0">
                   <h3>
