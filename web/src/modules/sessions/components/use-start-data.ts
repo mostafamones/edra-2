@@ -55,19 +55,19 @@ export function useSessionsData(academyId: string, filter: HistoryFilter) {
     () => new Map(liveSessions.map((session) => [session.scheduleId, session.id])),
     [liveSessions],
   );
+  // Today's finished, unarchived sessions; an archived (mistaken) session does not count as the schedule having run.
+  // shortcut: reads only the loaded newest-first pages, so a day with more sessions than one page may miss its earliest ones.
+  const doneToday = useMemo(() => {
+    const today = academyDate(now.toISOString());
+    const finished = (filtered ? recent.data : history.data)?.pages.flatMap((page) => page.sessions) ?? [];
+    return finished.filter((session) => !session.sessionArchivedAt && academyDate(session.startedAt) === today);
+  }, [history.data, recent.data, filtered, now]);
   const upcoming = useMemo(() => {
     const data = options.schedules.data;
     if (!data || !live.data) return [];
-    const today = academyDate(now.toISOString());
-    const finished = (filtered ? recent.data : history.data)?.pages.flatMap((page) => page.sessions) ?? [];
-    const taken = new Set([
-      ...liveSessions.map((session) => session.scheduleId),
-      // An archived (mistaken) session does not count as the schedule having run.
-      ...finished.filter((session) => !session.sessionArchivedAt && academyDate(session.startedAt) === today)
-        .map((session) => session.scheduleId),
-    ]);
+    const taken = new Set([...liveSessions, ...doneToday].map((session) => session.scheduleId));
     return upcomingToday(data.schedules, data.slots, data.sessions, academyNow(now), taken);
-  }, [options.schedules.data, live.data, liveSessions, history.data, recent.data, filtered, now]);
+  }, [options.schedules.data, live.data, liveSessions, doneToday, now]);
 
-  return { live, liveSessions, liveBySchedule, history, pastSessions, upcoming, options };
+  return { live, liveSessions, liveBySchedule, history, pastSessions, doneToday, upcoming, options, now };
 }

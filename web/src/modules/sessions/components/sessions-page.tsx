@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { format } from "date-fns";
 import type { DateRange } from "react-day-picker";
 import { useRouter } from "@/lib/navigation";
-import { IconAlertCircle, IconArchive, IconBroadcast, IconHistory, IconPlayerPlay, IconSearch, IconSearchOff } from "@/components/shared/icons";
+import { IconAlertCircle, IconArchive, IconHistory, IconPlayerPlay, IconSearch, IconSearchOff } from "@/components/shared/icons";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -14,11 +14,10 @@ import { isAcademyManager, type AcademyEntry } from "@/modules/academies";
 import { AcademyGate } from "@/modules/auth";
 import type { HistoryArchiveFilter } from "../types";
 import { useCanonicalHref } from "@/modules/navigation";
-import { HistorySessionCard } from "./history-card";
 import { HistoryRange } from "./history-range";
-import { LiveSessionCard } from "./live-card";
+import { HistoryTable } from "./history-table";
 import { StartSessionDialog } from "./start-dialog";
-import { UpcomingCard } from "./upcoming-card";
+import { TodayTimeline } from "./today";
 import { useSessionsData } from "./use-start-data";
 import { useStartSession } from "./use-start-session";
 
@@ -62,7 +61,7 @@ function SessionsContent({ academy, startOpen }: { academy: AcademyEntry; startO
     archive,
   }), [search, range, archive]);
   const filtered = search !== "" || filter.from !== null;
-  const { live, liveSessions, liveBySchedule, history, pastSessions, upcoming, options } = useSessionsData(academy.id, filter);
+  const { live, liveSessions, liveBySchedule, history, pastSessions, doneToday, upcoming, options, now } = useSessionsData(academy.id, filter);
   const { start, pendingId } = useStartSession(academy.id);
 
   const startButton = <Button size="sm" onClick={() => setDialogOpen(true)}><IconPlayerPlay />Start session</Button>;
@@ -79,9 +78,8 @@ function SessionsContent({ academy, startOpen }: { academy: AcademyEntry; startO
       </div>
       <StartSessionDialog academyId={academy.id} open={dialogOpen} onOpenChange={onDialogChange} liveBySchedule={liveBySchedule} />
 
-      {!(live.data && liveSessions.length === 0 && upcoming.length > 0) && (
-      <section aria-labelledby="live-heading" className="flex flex-col gap-2.5">
-        <SectionHeading id="live-heading">Live now</SectionHeading>
+      <section aria-labelledby="today-heading" className="flex flex-col gap-2.5">
+        <SectionHeading id="today-heading">Today</SectionHeading>
 
         {live.isError && (
           <Alert variant="destructive">
@@ -97,49 +95,30 @@ function SessionsContent({ academy, startOpen }: { academy: AcademyEntry; startO
         )}
 
         {live.isPending && (
-          <div role="status" aria-label="Loading live sessions" className="grid gap-2">
-            {[0, 1].map((index) => <Skeleton key={index} className="h-16 rounded-xl" />)}
+          <div role="status" aria-label="Loading today’s sessions" className="grid gap-1">
+            {[0, 1, 2].map((index) => <Skeleton key={index} className="h-12 rounded-lg" />)}
           </div>
         )}
 
-        {live.data && (liveSessions.length === 0 ? (
-          <Empty className="min-h-40 rounded-xl border border-dashed border-border bg-card/20 py-10">
-            <EmptyHeader className="gap-1">
-              <EmptyMedia variant="icon"><IconBroadcast aria-hidden="true" /></EmptyMedia>
-              <EmptyTitle>No live sessions</EmptyTitle>
-              <EmptyDescription>Start one to take attendance.</EmptyDescription>
-            </EmptyHeader>
-          </Empty>
-        ) : (
-          <div className="grid gap-2">
-            {liveSessions.map((session) => <LiveSessionCard key={session.id} session={session} />)}
+        {live.data && (
+          <>
+            <TodayTimeline
+              live={liveSessions}
+              done={doneToday}
+              upcoming={upcoming}
+              lookup={options.lookup}
+              now={now}
+              pendingId={pendingId}
+              onStart={(id) => void start(id)}
+            />
             {live.hasNextPage && (
-              <Button variant="ghost" size="sm" className="justify-self-center" onClick={() => void live.fetchNextPage()} disabled={live.isFetchingNextPage}>
-                {live.isFetchingNextPage ? "Loading…" : "Show more"}
+              <Button variant="ghost" size="sm" className="self-center" onClick={() => void live.fetchNextPage()} disabled={live.isFetchingNextPage}>
+                {live.isFetchingNextPage ? "Loading…" : "Show more live sessions"}
               </Button>
             )}
-          </div>
-        ))}
+          </>
+        )}
       </section>
-      )}
-
-      {upcoming.length > 0 && liveSessions.length === 0 && (
-        <section aria-labelledby="upcoming-heading" className="flex flex-col gap-2.5">
-          <SectionHeading id="upcoming-heading">Upcoming today</SectionHeading>
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            {upcoming.map((item) => (
-              <UpcomingCard
-                key={item.schedule.id}
-                item={item}
-                lookup={options.lookup}
-                starting={pendingId === item.schedule.id}
-                disabled={pendingId !== null}
-                onStart={(id) => void start(id)}
-              />
-            ))}
-          </div>
-        </section>
-      )}
 
       <section aria-labelledby="history-heading" className="flex flex-col gap-2.5">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -215,9 +194,7 @@ function SessionsContent({ academy, startOpen }: { academy: AcademyEntry; startO
           )
         ) : (
           <div className="grid gap-2">
-            {pastSessions.map((session) => (
-              <HistorySessionCard key={session.id} session={session} canManage={isAcademyManager(academy.role)} />
-            ))}
+            <HistoryTable sessions={pastSessions} canManage={isAcademyManager(academy.role)} now={now} />
             {history.hasNextPage && (
               <Button variant="ghost" size="sm" className="justify-self-center" onClick={() => void history.fetchNextPage()} disabled={history.isFetchingNextPage}>
                 {history.isFetchingNextPage ? "Loading…" : "Show more"}
