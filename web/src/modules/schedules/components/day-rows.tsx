@@ -11,7 +11,7 @@ import type { Schedule, ScheduleSession, ScheduleSlot } from "../queries";
 import type { ScheduleDraft } from "../validation";
 import { academyNow, formatTime, formatTimeRange } from "../time";
 
-/** Lane height shared by every row. */
+/** Height of one lane; a row has as many lanes as its overlapping classes need. */
 const LANE = 60;
 const GAP = 4;
 /** Days after the featured day's neighbour that "Show the rest of the week" reveals. */
@@ -77,12 +77,10 @@ export function DayRows({ schedules, slots, dates, lookup, now, actionsFor, onCr
   const from = first * 60 - 30, span = (last - first) * 60 + 60;
   const left = (minutes: number) => `${((minutes - from) / span) * 100}%`;
   const width = (minutes: number) => `${(minutes / span) * 100}%`;
-  // Every row is as tall as the busiest one, so all rows share one height.
-  const lanes = Math.max(1, ...[...around, ...rest].map((day) => laneLayout(byDay.get(day)!).lanes));
 
   const row = (day: string) => (
     <DayRow key={day} day={day} label={dateLabel(day, { weekday: "long" })} items={byDay.get(day)!} featured={day === featured}
-      lanes={lanes} hours={hours} left={left} width={width} at={(fraction) => from + fraction * span} today={today} lookup={lookup}
+      hours={hours} left={left} width={width} at={(fraction) => from + fraction * span} today={today} lookup={lookup}
       actionsFor={actionsFor} sketch={sketch?.day === day ? sketch : null} pending={pending?.day === day ? pending : null} onSketch={onCreate && setSketch}
       onName={(title, range) => { setSketch(null); if (title) onCreate?.({ title, day, startsAt: clockTime(range.start), endsAt: clockTime(range.end) }); }} />
   );
@@ -125,7 +123,7 @@ export function DayRows({ schedules, slots, dates, lookup, now, actionsFor, onCr
 }
 
 type RowProps = {
-  day: string; label: string; items: Occurrence[]; featured: boolean; lanes: number; hours: number[];
+  day: string; label: string; items: Occurrence[]; featured: boolean; hours: number[];
   left: (minutes: number) => string; width: (minutes: number) => string; today: string; lookup: AudienceLookup; actionsFor: Props["actionsFor"];
   /** Minutes since midnight at a fraction of the row's width. */
   at: (fraction: number) => number;
@@ -137,8 +135,10 @@ type RowProps = {
   onName: (title: string, range: { start: number; end: number }) => void;
 };
 
-function DayRow({ day, label, items, featured, lanes, hours, left, width, at, today, lookup, actionsFor, sketch, pending, onSketch, onName }: RowProps) {
-  const { placed } = laneLayout(items);
+function DayRow({ day, label, items, featured, hours, left, width, at, today, lookup, actionsFor, sketch, pending, onSketch, onName }: RowProps) {
+  // One lane is the standard height; only a day with overlapping classes grows.
+  const { placed, lanes: used } = laneLayout(items);
+  const lanes = Math.max(1, used);
   const track = useRef<HTMLDivElement>(null);
   const position = (clientX: number) => {
     const rect = track.current!.getBoundingClientRect();
