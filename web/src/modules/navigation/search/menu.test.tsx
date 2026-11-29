@@ -283,14 +283,14 @@ it("lists /attendance only while a session is live and opens the only one direct
   fireEvent.click(await screen.findByRole("option", { name: /\/attendance/ }));
   await waitFor(() => expect(mocks.push).toHaveBeenCalledWith("/academy/attendance/s1"));
 });
-it("starts a concern with a title and several people at its first message", async () => {
+it("starts a concern at its first message as soon as the people are chosen", async () => {
   await openAndType("/concern Fees");
   fireEvent.keyDown(screen.getByRole("combobox", { name: "Search Edra" }), { key: "Enter" });
   await screen.findByRole("combobox", { name: "People" });
   fireEvent.click(await screen.findByRole("option", { name: /Amal Hany/ }));
   fireEvent.click(await screen.findByRole("option", { name: /Badr Adel/ }));
   fireEvent.keyDown(screen.getByRole("combobox", { name: "People" }), { key: "Tab" });
-  fireEvent.click(await screen.findByRole("option", { name: /Write first message/ }));
+  // Instant: no confirm step once the last argument is filled.
   await waitFor(() => expect(mocks.startConcern).toHaveBeenCalledWith({ title: "Fees", participantIds: ["amal", "badr"], wholeTeam: false }));
 });
 it("suspends an instructor the manager may manage", async () => {

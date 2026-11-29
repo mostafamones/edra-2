@@ -48,7 +48,6 @@ export function CommandComposer({ command, initial, initialErrors = {}, onBack, 
   const choices = arg?.kind === "choice" ? arg.choices?.(values) : undefined;
   const ranked = choices ? rankChoices(choices, draft).slice(0, 50) : [];
   const picked = arg?.multiple ? splitValues(values[arg.name]) : [];
-  const missing = missingArgs(command, values);
 
   function focus() { requestAnimationFrame(() => inputRef.current?.focus()); }
   function open(name: string | null, next = values) {
@@ -63,7 +62,12 @@ export function CommandComposer({ command, initial, initialErrors = {}, onBack, 
   function commit(name: string, value: string) {
     const next = store(name, value);
     const skip = new Set(skipped); skip.delete(name); setSkipped(skip);
-    setActive(pendingOf(next, skip)); setDraft(""); setHighlight(""); focus();
+    moveTo(pendingOf(next, skip), next);
+  }
+  /** Opens the next argument; past the last one an instant command runs straight away. */
+  function moveTo(name: string | null, next: ArgValues) {
+    if (name === null && command.instant) { setActive(null); setDraft(""); void submit(next); return; }
+    open(name, next);
   }
   function toggle(name: string, value: string) {
     const next = picked.includes(value) ? picked.filter(item => item !== value) : [...picked, value];
@@ -73,7 +77,7 @@ export function CommandComposer({ command, initial, initialErrors = {}, onBack, 
   function advance() {
     if (!arg) { void submit(); return; }
     if (arg.multiple && !draft.trim()) {
-      if (picked.length || !isRequired(arg, values)) { const skip = new Set(skipped).add(arg.name); setSkipped(skip); open(pendingOf(values, skip)); }
+      if (picked.length || !isRequired(arg, values)) { const skip = new Set(skipped).add(arg.name); setSkipped(skip); moveTo(pendingOf(values, skip), values); }
       else setErrors(current => ({ ...current, [arg.name]: `Choose ${arg.label.toLowerCase()}.` }));
       return;
     }
@@ -83,7 +87,7 @@ export function CommandComposer({ command, initial, initialErrors = {}, onBack, 
       return;
     }
     if (!draft.trim()) {
-      if (!isRequired(arg, values)) { const skip = new Set(skipped).add(arg.name); setSkipped(skip); setDraft(""); setActive(pendingOf(values, skip)); }
+      if (!isRequired(arg, values)) { const skip = new Set(skipped).add(arg.name); setSkipped(skip); moveTo(pendingOf(values, skip), values); }
       return;
     }
     const result = applyArg(arg, draft, values);
@@ -95,12 +99,13 @@ export function CommandComposer({ command, initial, initialErrors = {}, onBack, 
     const before = args[position - 1];
     if (before) open(before.name); else onBack();
   }
-  async function submit() {
+  async function submit(current = values) {
     if (running) return;
+    const missing = missingArgs(command, current);
     if (missing.length) { setErrors(current => ({ ...current, [missing[0].name]: `Choose ${missing[0].label.toLowerCase()}.` })); open(missing[0].name); return; }
     setRunning(true); onBusyChange(true); setFailure(null);
     let outcome: CommandOutcome;
-    try { outcome = await command.run(values); }
+    try { outcome = await command.run(current); }
     catch { outcome = { ok: false, message: "Something went wrong. Try again." }; }
     setRunning(false); onBusyChange(false);
     if (outcome.ok) { onDone(outcome); return; }

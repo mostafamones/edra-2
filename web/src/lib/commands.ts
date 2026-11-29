@@ -38,6 +38,8 @@ export type StructuredCommand = {
   run: (values: ArgValues) => Promise<CommandOutcome>;
   /** Opens its own flow instead of filling arguments (e.g. start a session). */
   open?: () => void;
+  /** Runs as soon as its last argument is filled, with no confirm step. For commands that only open something. */
+  instant?: boolean;
 };
 
 export const splitValues = (value: string | undefined) => value ? value.split(",").filter(Boolean) : [];
