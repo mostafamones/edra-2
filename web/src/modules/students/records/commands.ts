@@ -7,11 +7,13 @@ import type { AcademyEntry } from "@/modules/academies";
 import { useAcademyScope } from "@/modules/auth";
 import { groupDependencyQueryKey, groupListQueryKey, loadGroups, loadStructure, structureQueryKey } from "@/modules/groups";
 import { createStudentRecord, setStudentRecordsGroup } from "./actions";
-import { canChangeStudentGroups, canCreateStudentRecord } from "./permissions";
+import { canChangeStudentGroups, canCreateStudentRecord, canManageStudentSuspension } from "./permissions";
 import { studentsRootKey } from "./queries";
 import type { StudentIndex } from "./search-index";
+import { previewStudentSuspension, setStudentSuspension } from "./suspension";
+import { refreshSuspensionViews } from "./use-suspension";
 import type { StudentRecordField } from "./types";
-import { isGroupCompatible, PARTICIPATION_LABELS, PARTICIPATION_TYPES, studentNameSchema, toDomesticPhone } from "./validation";
+import { isGroupCompatible, PARTICIPATION_LABELS, PARTICIPATION_TYPES, studentNameSchema, suspensionReasonSchema, toDomesticPhone } from "./validation";
 
 const NO_GROUP = "none";
 const FIELD_ARGS: Record<StudentRecordField, string> = {
@@ -58,7 +60,7 @@ export function useStudentCommands(academy: AcademyEntry | null, index: StudentI
     const commands: StructuredCommand[] = [];
 
     if (canCreateStudentRecord(academy.role)) commands.push({
-      id: "student-create", name: "student create", title: "Add student", keywords: "new create student enroll register", submitLabel: "Add student",
+      id: "student-create", name: "create student", title: "Add student", keywords: "new create student enroll register", submitLabel: "Add student",
       args: [
         { name: "name", label: "Name", kind: "text", parse: raw => { const result = studentNameSchema.safeParse(raw); return result.success ? { value: result.data } : { error: result.error.issues[0]?.message ?? "Enter the student’s name." }; } },
         phoneArg("phone", "Student phone"),
@@ -88,13 +90,37 @@ export function useStudentCommands(academy: AcademyEntry | null, index: StudentI
       },
     });
 
+    const studentChoices = () => index.rows.filter(row => !row.archived)
+      .map(row => ({ value: row.id, label: row.name, detail: row.placement || toDomesticPhone(row.phone), keywords: `${toDomesticPhone(row.phone)} ${row.phone}` }));
+    const student = (values: ArgValues) => index.rows.find(row => row.id === values.student);
+
+    if (canManageStudentSuspension(academy.role)) commands.push({
+      id: "student-suspend", name: "suspend student", title: "Suspend student", keywords: "suspend block online access student", submitLabel: "Suspend",
+      args: [
+        { name: "student", label: "Student", kind: "choice", choices: studentChoices },
+        { name: "reason", label: "Reason", kind: "text", required: false, parse: raw => { const result = suspensionReasonSchema.safeParse(raw); return result.success ? { value: result.data ?? "" } : { error: result.error.issues[0]?.message ?? "Check the reason." }; } },
+      ],
+      run: async values => {
+        const row = student(values), targetAcademyId = academy.id;
+        if (!row) return { ok: false, message: "This student is no longer available." };
+        // The profile's current revision comes from a fresh read, as in the students table's confirmation.
+        const preview = await previewStudentSuspension({ academyId: targetAcademyId, recordIds: [row.id] }).catch(() => null);
+        const target = preview?.ok ? preview.data[0] : undefined;
+        if (!preview || !preview.ok || !target) return { ok: false, message: preview && !preview.ok ? preview.message : "Could not reach the server. Check your connection and try again." };
+        if (target.suspended) return { ok: false, message: `${row.name} is already suspended.` };
+        const result = await setStudentSuspension({ academyId: targetAcademyId, records: [{ id: row.id, revision: target.revision }], suspended: true, reason: values.reason || null })
+          .catch(() => ({ ok: false as const, message: "Could not reach the server. Check your connection and try again." }));
+        if (!result.ok) return { ok: false, message: result.message };
+        await refreshSuspensionViews(queryClient, targetAcademyId);
+        return { ok: true, message: `Suspended online access for ${row.name}.`, href: `/${academy.slug}/students?record=${row.id}` };
+      },
+    });
+
     if (canChangeStudentGroups(academy.role)) {
-      const student = (values: ArgValues) => index.rows.find(row => row.id === values.student);
       commands.push({
-        id: "student-group", name: "student group", title: "Change a student’s group", keywords: "move student group assign unassign", submitLabel: "Change group",
+        id: "student-group", name: "move student", title: "Move student to group", keywords: "move student group assign unassign", submitLabel: "Change group",
         args: [
-          { name: "student", label: "Student", kind: "choice",
-            choices: () => index.rows.filter(row => !row.archived).map(row => ({ value: row.id, label: row.name, detail: row.placement || toDomesticPhone(row.phone), keywords: `${toDomesticPhone(row.phone)} ${row.phone}` })) },
+          { name: "student", label: "Student", kind: "choice", choices: studentChoices },
           { name: "group", label: "Group", kind: "choice", hidden: values => !values.student,
             choices: values => { const row = student(values); return row ? groupChoices(row.levelId, row.trackId ?? "")?.map(choice => choice.value === NO_GROUP ? { ...choice, label: "Unassigned" } : choice) : undefined; } },
         ],

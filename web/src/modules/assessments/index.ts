@@ -5,3 +5,5 @@ export { ASSESSMENT_TYPES, TYPE_LABELS, TYPE_ROUTES } from "./types";
 export type { AssessmentListItem, AssessmentPage, AssessmentType } from "./types";
 export { loadStudentAssessments } from "./student";
 export { AssessmentDateTime } from "./components/date-time";
+export { useMarkMenuCommands } from "./menu-commands";
+export { MarkSheet } from "./components/mark-sheet";

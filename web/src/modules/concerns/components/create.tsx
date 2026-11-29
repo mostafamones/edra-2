@@ -33,18 +33,20 @@ function Face({ person, size }: { person: Person; size?: "sm" | "default" | "lg"
 }
 
 /**
- * Pick a title and people first (or pass `direct` for a private chat); the chat is created atomically by
- * the first message sent from this draft, which shows at once like any other send.
+ * Pick a title and people first (or pass `direct` for a private chat, or `draft` from /concern);
+ * the chat is created atomically by the first message sent from this draft, which shows at once like any other send.
  */
-export function CreateConcern({ scope, isCurrent, onCreated, onTitle, direct }: { scope: ConcernScope; isCurrent: () => boolean; onCreated: (id: string, academyId?: string) => void; onTitle: (title: string | null) => void; direct?: Person }) {
+export type ConcernDraft = { title: string; participantIds: string[]; wholeTeam: boolean };
+
+export function CreateConcern({ scope, isCurrent, onCreated, onTitle, direct, draft }: { scope: ConcernScope; isCurrent: () => boolean; onCreated: (id: string, academyId?: string) => void; onTitle: (title: string | null) => void; direct?: Person; draft?: ConcernDraft }) {
   const isMounted = useConcernFence();
   const members = useQuery({ queryKey: staffQueryKeys.members(scope.userId, scope.academyId), queryFn: ({ signal }) => fetchTeamMembers(scope.academyId, signal), staleTime: 5 * 60_000 });
   const others: Person[] = (members.data ?? []).filter((member) => !member.suspended_at && member.user_id !== scope.userId)
     .map((member) => ({ userId: member.user_id, name: accountName(member.profiles), avatarUrl: member.avatarUrl }));
-  const [step, setStep] = useState<"details" | "chat">(direct ? "chat" : "details");
-  const [title, setTitle] = useState("");
-  const [selected, setSelected] = useState<string[]>([]);
-  const [wholeTeam, setWholeTeam] = useState(false);
+  const [step, setStep] = useState<"details" | "chat">(direct || draft ? "chat" : "details");
+  const [title, setTitle] = useState(draft?.title ?? "");
+  const [selected, setSelected] = useState<string[]>(draft?.participantIds ?? []);
+  const [wholeTeam, setWholeTeam] = useState(draft?.wholeTeam ?? false);
   const [body, setBody] = useState("");
   const [mentions, setMentions] = useState<MentionChoice[]>([]);
   const [pending, setPending] = useState(false);
