@@ -64,7 +64,7 @@ function Entry({ entry, userId, urls, academy, onSelect }: { entry: ConcernInbox
         <span className={cn("min-w-0 truncate font-heading text-base leading-tight", unread ? "font-semibold" : "font-medium")} dir="auto">{concernName(entry, userId)}</span>
         {isNew(entry) && <Badge className="h-4 shrink-0 self-center px-1.5 text-[10px]">NEW</Badge>}
         {academy && <span className="ms-auto min-w-0 truncate text-xs text-muted-foreground" dir="auto">{academy}</span>}
-        <When at={last?.createdAt ?? entry.updatedAt} className={academy ? undefined : "ms-auto"} />
+        {!academy && <When at={last?.createdAt ?? entry.updatedAt} className="ms-auto" />}
       </span>
       <span className="mt-0.5 flex items-center gap-2">
         <span className={cn("flex min-w-0 flex-1 items-center gap-1.5 text-sm leading-tight", unread ? "text-foreground" : "text-muted-foreground")} dir="auto">
@@ -79,6 +79,7 @@ function Entry({ entry, userId, urls, academy, onSelect }: { entry: ConcernInbox
           {unread && <span aria-label={`${entry.unread} unread messages`}>+{entry.unread > 99 ? "99" : entry.unread}</span>}
           {entry.unreadMentions > 0 && <span aria-label={`${entry.unreadMentions} unread mentions`}>@</span>}
         </span>}
+        {academy && <When at={last?.createdAt ?? entry.updatedAt} />}
       </span>
     </span>
   </Button>;
@@ -140,6 +141,8 @@ export function ConcernInbox({ scope, all, active, onSelect, onPerson }: { scope
   const search = useConcernSearch(lists, input, active && searching);
   const validSearch = input.trim().length >= 2 && input.trim().length <= 100;
   const entries = inbox.data?.pages.flatMap((page) => page.concerns) ?? [];
+  // Rows name their academy only when the list mixes chats from more than one.
+  const mixed = new Set(entries.map((entry) => entry.academyId)).size > 1;
   const paths = [...new Set(entries.flatMap((entry) => [...entry.participants.map((person) => person.avatarPath), entry.last?.authorAvatarPath, ...(entry.last?.readers.map((reader) => reader.avatarPath) ?? [])]).filter((path): path is string => !!path))].sort();
   const members = useQuery({ queryKey: staffQueryKeys.members(scope.userId, scope.academyId), queryFn: ({ signal }) => fetchTeamMembers(scope.academyId, signal), enabled: active && searching, staleTime: 5 * 60_000 });
   const needle = input.trim().toLocaleLowerCase();
@@ -182,7 +185,7 @@ export function ConcernInbox({ scope, all, active, onSelect, onPerson }: { scope
           : inbox.isError && !inbox.data ? <ConcernFeedback retry={() => void inbox.refetch()}>Could not load concerns</ConcernFeedback>
           : entries.length === 0 ? <ConcernFeedback>{EMPTY[status]}</ConcernFeedback>
           : <ul className="space-y-0.5 p-2">{entries.map((entry, index) => <Fragment key={entry.id}>
-            <li><Entry entry={entry} userId={scope.userId} urls={avatars.data ?? {}} academy={!academy && academies.length > 1 && !entry.pinned && !entry.direct ? names.get(entry.academyId) : undefined}
+            <li><Entry entry={entry} userId={scope.userId} urls={avatars.data ?? {}} academy={mixed && !entry.pinned && !entry.direct ? names.get(entry.academyId) : undefined}
               onSelect={() => onSelect({ academyId: entry.academyId, concernId: entry.id, messageId: null, seq: null })} /></li>
             {entry.pinned && index < entries.length - 1 && !entries[index + 1]?.pinned && <li role="none" className="px-3 py-1"><Separator className="bg-border/50" /></li>}
           </Fragment>)}</ul>}

@@ -319,12 +319,15 @@ describe("floating concern panel consumers", () => {
     const original = state.rpc.getMockImplementation()!;
     state.rpc.mockImplementation(async (name, input) => {
       const result = await original(name, input);
-      return name === "concern_inbox" ? { ...result, data: { ...result.data, concerns: result.data.concerns.map((entry: object) => ({ ...entry, academyId: "academy-other" })) } } : result;
+      return name === "concern_inbox" ? { ...result, data: { ...result.data, concerns: result.data.concerns.flatMap((entry: object) => [{ ...entry, academyId: "academy-other" }, { ...entry, id: "concern-north", title: "North chat" }]) } } : result;
     });
     mount();
     fireEvent.click(screen.getByRole("button", { name: "Open concerns" }));
     const entry = await screen.findByRole("button", { name: /Attendance follow-up/ });
+    // Mixed academies: the label takes the top row and the time moves beside the unread count.
     expect(within(entry).getByText("South")).toBeTruthy();
+    expect(within(entry).getByLabelText("2 unread messages").parentElement?.nextElementSibling?.tagName).toBe("TIME");
+    expect(within(screen.getByRole("button", { name: /North chat/ })).getByText("North")).toBeTruthy();
     fireEvent.click(entry);
     await screen.findByLabelText("Message");
     expect(state.rpc).toHaveBeenCalledWith("concern_detail", expect.objectContaining({ p_academy_id: "academy-other", p_concern_id: "concern-1" }));
