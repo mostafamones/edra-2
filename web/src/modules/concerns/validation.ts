@@ -77,7 +77,7 @@ export const concernInboxSchema = z.object({
     last: z.object({ seq: z.number().int(), authorId: z.string(), authorName: z.string().nullable(), body: z.string().nullable(),
       deleted: z.boolean(), createdAt: timestamp, media: mediaSummary,
       authorAvatarPath: z.string().nullable().default(null), replyToName: z.string().nullable().default(null),
-      mentionNames: z.array(z.string().nullable()).default([]),
+      mentions: z.array(z.object({ userId: z.string(), name: z.string().nullable() })).default([]),
       readerCount: z.number().int().default(0),
       readers: z.array(z.object({ userId: z.string(), name: z.string().nullable(), avatarPath: z.string().nullable() })).default([]) }).nullable(),
   })),

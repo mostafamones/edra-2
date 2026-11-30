@@ -69,8 +69,8 @@ function Entry({ entry, userId, urls, academy, onSelect }: { entry: ConcernInbox
       </span>
       <span className="mt-0.5 flex items-center gap-2">
         <span className={cn("flex min-w-0 flex-1 items-center gap-1.5 text-sm leading-tight", unread ? "text-foreground" : "text-muted-foreground")} dir="auto">
-          {last ? <><span className="min-w-0 truncate">{last.authorName && <span className="font-medium">{last.authorId === userId ? "You" : last.authorName}: </span>}{last.body && splitMentions(last.body, last.mentionNames.map((name) => ({ userId: name ?? "", name })))
-            .map((part, index) => typeof part === "string" ? part : <span key={index} className="font-semibold">@{part.name}</span>)}</span><MediaMarker media={last.media} /></> : <span className="truncate">No messages yet</span>}
+          {last ? <><span className="min-w-0 truncate">{last.authorName && <span className="font-medium">{last.authorId === userId ? "You" : last.authorName}: </span>}{last.body && splitMentions(last.body, last.mentions)
+            .map((part, index) => typeof part === "string" ? part : <span key={index} className="font-semibold">@{part.name ?? "Staff"}</span>)}</span><MediaMarker media={last.media} /></> : <span className="truncate">No messages yet</span>}
         </span>
         {last?.authorId === userId && last.readerCount > 0 && <AvatarGroup aria-hidden="true" title={`Seen by ${last.readers.map((reader) => reader.name ?? "Staff").join(", ")}${last.readerCount > last.readers.length ? ` and ${last.readerCount - last.readers.length} more` : ""}`} className="shrink-0">
           {last.readers.map((reader) => <Avatar key={reader.userId} size="sm" className="after:border-0 data-[size=sm]:size-3.5"><AvatarImage src={urls[reader.avatarPath ?? ""]} alt="" /><AvatarFallback className="text-[7px]">{initials(reader.name)}</AvatarFallback></Avatar>)}

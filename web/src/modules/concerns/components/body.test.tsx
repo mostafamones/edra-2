@@ -3,18 +3,19 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, expect, it, vi } from "vitest";
 vi.mock("@/modules/staff", async (original) => ({ ...await original<typeof import("@/modules/staff")>(), fetchTeamMembers: vi.fn(async () => [{ user_id: "b", role: "admin" }]) }));
-const { ConcernBody, splitMentions } = await import("./body");
+const { ConcernBody, mentionText, splitMentions } = await import("./body");
 afterEach(cleanup);
 
-const mona = { userId: "a", name: "Mona" }, monaLee = { userId: "c", name: "Mona Lee" }, omar = { userId: "b", name: "Omar" };
-it("splits only recorded mentions, preferring the longest name and requiring a word end", () => {
-  expect(splitMentions("hi @Mona Lee and @Mona, @Monas", [mona, monaLee])).toEqual(["hi ", monaLee, " and ", mona, ", @Monas"]);
-  expect(splitMentions("hi @Omar", [mona])).toEqual(["hi @Omar"]);
+const mona = { userId: "a", name: "Mona" }, omar = { userId: "b", name: "Omar" };
+it("splits id tokens, naming each from the current people and leaving typed @text alone", () => {
+  expect(splitMentions("hi <@a>, <@b>! @Mona", [mona, omar])).toEqual(["hi ", mona, ", ", omar, "! @Mona"]);
+  expect(splitMentions("<@z>", [mona])).toEqual([{ userId: "z", name: null }]);
   expect(splitMentions("x", [])).toEqual(["x"]);
+  expect(mentionText("hi <@a> and <@z>", [{ ...mona, name: "Mona Renamed" }])).toBe("hi @Mona Renamed and @Staff");
 });
 
 it("renders a mention badge that opens the person's card with their role", async () => {
-  render(<QueryClientProvider client={new QueryClient()}><ConcernBody body="ping @Omar see https://x.test" mentions={[omar]} scope={{ academyId: "ac", userId: "a" }} /></QueryClientProvider>);
+  render(<QueryClientProvider client={new QueryClient()}><ConcernBody body="ping <@b> see https://x.test" mentions={[omar]} scope={{ academyId: "ac", userId: "a" }} /></QueryClientProvider>);
   expect(screen.getByRole("link", { name: "https://x.test" })).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "@Omar" }));
   expect(await screen.findByText("Admin")).toBeTruthy();
