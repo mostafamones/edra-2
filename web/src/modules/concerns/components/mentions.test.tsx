@@ -9,7 +9,7 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 const omar = { userId: "b", name: "Omar" };
 it("rebuilds stored text into chips and line breaks", () => {
-  expect(editorContent("hi @Omar\nok", [omar])).toEqual({ type: "doc", content: [{ type: "paragraph", content: [
+  expect(editorContent("hi <@b>\nok", [omar])).toEqual({ type: "doc", content: [{ type: "paragraph", content: [
     { type: "text", text: "hi " }, { type: "mention", attrs: { id: "b", label: "Omar" } }, { type: "hardBreak" }, { type: "text", text: "ok" },
   ] }] });
 });
@@ -35,7 +35,7 @@ it("the @ button opens the list, picking inserts a chip, Enter submits and the v
   const option = await screen.findByRole("option", { name: "Omar" });
   fireEvent.click(option);
   expect(onMention).toHaveBeenCalledWith(omar);
-  await waitFor(() => expect(latest).toBe("hi @Omar "));
+  await waitFor(() => expect(latest).toBe("hi <@b> "));
   expect(box.querySelector('[data-type="mention"]')?.textContent).toBe("@Omar");
   act(() => { box.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })); });
   expect(submit).toHaveBeenCalledTimes(1);

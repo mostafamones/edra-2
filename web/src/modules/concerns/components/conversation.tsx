@@ -22,6 +22,9 @@ import { ConcernIconButton } from "./icon-button";
 import { ConcernLifecycleForm } from "./lifecycle";
 import { ConcernLinkList, ConcernLinkPicker } from "./links";
 import { ConcernPeople } from "./people";
+import { ConcernEmptyChat } from "./empty";
+import { ConcernChatSkeleton } from "./skeleton";
+import { concernName } from "./title";
 import { useConcernFence } from "./use-fence";
 import { useViewedConcernMessages } from "./use-viewed";
 import { useConcernFocusSignal } from "./use-focus-signal";
@@ -120,6 +123,15 @@ export function ConcernConversation({ scope, concernId, active, target, onDenied
     else if (pinned.current && last > previous.current.last && consumedTarget.current === target) element.scrollTop = element.scrollHeight;
     previous.current = { first, last, height: element.scrollHeight };
   }, [version, jumping, messages, target, active]);
+  // Content that settles after the first paint (avatars, media, fonts, the composer growing) keeps a
+  // chat read from the bottom pinned there, so it never opens partway up.
+  useEffect(() => {
+    const element = scroll.current;
+    if (!active || !element?.firstElementChild || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => { if (pinned.current && !jumping) element.scrollTop = element.scrollHeight; });
+    observer.observe(element); observer.observe(element.firstElementChild);
+    return () => observer.disconnect();
+  }, [active, jumping, reading, detail.isLoading, thread.isLoading]);
 
   useEffect(() => {
     if (!active || !target || !thread.data || consumedTarget.current === target) return;
@@ -155,7 +167,7 @@ export function ConcernConversation({ scope, concernId, active, target, onDenied
   useViewedConcernMessages({ root: scroll, active: active && reading && !jumping && !jumpError && !!detail.data && !detail.isError,
     messageVersion: `${version}:${readRetry}`, onViewed: (seq) => { void commands.markRead(seq).then((result) => { if (isCurrent() && result) setReadError(!result.ok); }); } });
   if (denied) return <ConcernFeedback>Concern unavailable</ConcernFeedback>;
-  if (detail.isLoading || thread.isLoading) return <ConcernFeedback>Loading conversation…</ConcernFeedback>;
+  if (detail.isLoading || thread.isLoading) return <ConcernChatSkeleton />;
   if ((detail.isError && !detail.data) || !detail.data) return <ConcernFeedback retry={() => void detail.refetch()}>Could not load concern</ConcernFeedback>;
   if (thread.isError && !thread.data) return <ConcernFeedback retry={() => void thread.refetch()}>Could not load messages</ConcernFeedback>;
   const settled = detail.data.status === "settled";
@@ -187,11 +199,12 @@ export function ConcernConversation({ scope, concernId, active, target, onDenied
     {jumpError && <div role="alert" className="px-4 py-2 text-sm"><p>{jumpError}</p><Button size="sm" variant="outline" onClick={() => setJumpRetry((value) => value + 1)}>Retry jump</Button></div>}
     {jumping && <p role="status" className="px-4 py-2 text-sm">Opening message…</p>}
     {section === "people" && <ConcernPeople scope={scope} detail={detail.data} lifecycle={lifecycle} />}
-    <div ref={scroll} hidden={!reading} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-1" aria-label="Messages" tabIndex={0} onScroll={(event) => { const element = event.currentTarget; pinned.current = element.scrollHeight - element.scrollTop - element.clientHeight < 48; previous.current.height = element.scrollHeight; }}>
+    <div ref={scroll} hidden={!reading} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2" aria-label="Messages" tabIndex={0} onScroll={(event) => { const element = event.currentTarget; pinned.current = element.scrollHeight - element.scrollTop - element.clientHeight < 48; previous.current.height = element.scrollHeight; }}>
       <div className="flex min-h-full flex-col justify-end pb-4">
       {thread.data?.hasMore && <div className="p-2 text-center"><Button size="sm" variant="ghost" disabled={thread.loadingOlder || jumping} onClick={() => void thread.loadOlder()}>{thread.loadingOlder ? "Loading…" : "Load older messages"}</Button></div>}
       {!!thread.olderError && <ConcernFeedback retry={() => void thread.loadOlder()}>Could not load older messages</ConcernFeedback>}
-      {!shown.length && !thread.isLoading && <ConcernFeedback>No messages</ConcernFeedback>}
+      {!shown.length && !thread.isLoading && !thread.data?.hasMore && <ConcernEmptyChat name={concernName(detail.data, scope.userId)}
+        people={participants.filter((participant) => participant.userId !== scope.userId).map((participant) => ({ ...participant, avatarUrl: avatars.data?.[participant.avatarPath ?? ""] }))} />}
       {shown.map((message, index) => { const pending = outgoing.find((entry) => entry.message.id === message.id);
         return <ConcernMessageItem key={message.id} message={message} replyAttachments={messages.find((item) => item.id === message.replyTo?.id)?.attachments} first={!sameRun(shown[index - 1], message)} readSeq={readSeq(message)} academyId={scope.academyId} userId={scope.userId} settled={settled || detail.isError} commands={commands} onReply={(item) => { setReplyId(item.id); }} onEdit={(item) => setEditId(item.id)} editing={message.id === editing?.id} participants={participants}
           receipts={pending ? [] : participants.filter((participant) => participant.lastReadSeq >= message.seq && participant.lastReadSeq <= readSeq(message) && participant.userId !== scope.userId && participant.userId !== message.authorId)} avatarUrls={avatars.data ?? {}}
@@ -200,7 +213,7 @@ export function ConcernConversation({ scope, concernId, active, target, onDenied
     </div>
     {readError && reading && <div role="alert" className="flex items-center gap-2 px-4 text-xs"><span>Could not update read receipt</span><Button size="sm" variant="ghost" onClick={() => setReadRetry((value) => value + 1)}>Retry receipt</Button></div>}
     {decision && <ConcernLifecycleForm key={decision} mode={decision} detail={detail.data} lifecycle={lifecycle} onClose={() => setDeciding(null)} />}
-    {reading && !decision && !settled && !detail.isError && <ConcernComposer userId={scope.userId} participants={participants} avatarUrls={avatars.data} reply={reply} onReplyChange={(message) => setReplyId(message?.id ?? null)} onTyping={setTyping}
+    {reading && !decision && !settled && !detail.isError && <ConcernComposer active={active && !target} userId={scope.userId} participants={participants} avatarUrls={avatars.data} reply={reply} onReplyChange={(message) => setReplyId(message?.id ?? null)} onTyping={setTyping}
       editing={editing} onEditingChange={(message) => setEditId(message?.id ?? null)} onSave={(message, input) => commands.edit(message.id, input)}
       onSend={(payload, preview) => {
         pinned.current = true;
@@ -217,7 +230,7 @@ function sameRun(previous: ConcernMessage | undefined, next: ConcernMessage | un
 
 type Outgoing = { payload: ConcernSendPayload; message: ConcernMessage; failure: ConcernFailure | null; files: ConcernUpload[] };
 /** The local stand-in shown while a message is on its way; the server's copy replaces it by id. */
-function outgoingMessage(payload: ConcernSendPayload, preview: { reply: ConcernMessage | null }, concernId: string, userId: string, name: string | null): ConcernMessage {
+export function outgoingMessage(payload: ConcernSendPayload, preview: { reply: ConcernMessage | null }, concernId: string, userId: string, name: string | null): ConcernMessage {
   const reply = preview.reply;
   return {
     id: payload.messageId, concernId, seq: -1, revision: 0, authorId: userId, authorName: name, body: payload.body, mentions: payload.mentions,

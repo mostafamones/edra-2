@@ -7,13 +7,18 @@ import { useConcernDetail, type ConcernScope } from "../queries";
 import { CONCERN_TITLE_MAX } from "../validation";
 import { useConcernAttempt } from "./use-attempt";
 
+/** A private chat is named after the other person; other chats by their title. */
+export function concernName(concern: { title: string; direct?: boolean; participants: { userId: string; name: string | null }[] }, userId: string) {
+  return concern.direct ? concern.participants.find((person) => person.userId !== userId)?.name ?? "Staff" : concern.title;
+}
+
 /** The open concern's sheet title. Leadership can double-click (or press Enter) to rename an ongoing concern. */
 export function ConcernTitle({ scope, concernId, fallback, active, onDenied }: { scope: ConcernScope; concernId: string; fallback: string; active: boolean; onDenied: () => void }) {
   const detail = useConcernDetail(scope, concernId, active);
   const lifecycle = useConcernLifecycle(scope, concernId, onDenied);
   const attempt = useConcernAttempt();
   const [draft, setDraft] = useState<string | null>(null);
-  const title = detail.data?.title ?? fallback;
+  const title = detail.data ? concernName(detail.data, scope.userId) : fallback;
   const editable = !!detail.data?.canManage && detail.data.status === "ongoing";
   const close = () => { setDraft(null); attempt.reset(); };
   const save = () => {

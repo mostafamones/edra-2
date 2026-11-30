@@ -11,59 +11,62 @@ import { Label } from "@/components/ui/label";
 import { Toggle } from "@/components/ui/toggle";
 import { accountName } from "@/modules/account/browser";
 import { fetchTeamMembers, staffQueryKeys } from "@/modules/staff";
-import { useCreateConcern } from "../commands";
+import { useConcernCommands, useCreateConcern } from "../commands";
+import type { ConcernFailure } from "../errors";
 import type { ConcernScope } from "../queries";
-import { CONCERN_TITLE_MAX, type CreateConcernInput } from "../validation";
+import { CONCERN_TITLE_MAX, type CreateConcernInput, type StartDirectInput } from "../validation";
+import { outgoingMessage } from "./conversation";
+import { ConcernMessageItem } from "./message";
+import { ConcernEmptyChat } from "./empty";
 import { useConcernFence } from "./use-fence";
 import { ConcernFeedback } from "./feedback";
 import { ConcernIconButton } from "./icon-button";
 import { ConcernMessageInput, mentionIds, type MentionChoice } from "./mentions";
 
-type Attempt = Omit<CreateConcernInput, "academyId">;
-type Person = { userId: string; name: string | null; avatarUrl?: string };
+type Attempt = Omit<CreateConcernInput, "academyId"> | Omit<StartDirectInput, "academyId">;
+export type ConcernPerson = { userId: string; name: string | null; avatarUrl?: string };
+type Person = ConcernPerson;
 const initials = (name: string | null) => (name ?? "Staff").split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
 
 function Face({ person, size }: { person: Person; size?: "sm" | "default" | "lg" }) {
   return <Avatar size={size} aria-hidden="true" className="after:border-0"><AvatarImage src={person.avatarUrl} alt="" /><AvatarFallback>{initials(person.name)}</AvatarFallback></Avatar>;
 }
 
-/** Pick a title and people first; the concern is created atomically by the first message sent from the draft chat. */
+/** Pick a title and people first (or pass `direct` for a private chat, or `draft` from /concern); the chat is created atomically by the first message sent from this draft. */
 export type ConcernDraft = { title: string; participantIds: string[]; wholeTeam: boolean };
 
-/** A `draft` (from the search menu's /concern) skips straight to the first message. */
-export function CreateConcern({ scope, isCurrent, onCreated, onTitle, draft }: { scope: ConcernScope; isCurrent: () => boolean; onCreated: (id: string) => void; onTitle: (title: string | null) => void; draft?: ConcernDraft }) {
+export function CreateConcern({ scope, isCurrent, onCreated, onTitle, direct, draft }: { scope: ConcernScope; isCurrent: () => boolean; onCreated: (id: string, academyId?: string) => void; onTitle: (title: string | null) => void; direct?: Person; draft?: ConcernDraft }) {
   const isMounted = useConcernFence();
   const members = useQuery({ queryKey: staffQueryKeys.members(scope.userId, scope.academyId), queryFn: ({ signal }) => fetchTeamMembers(scope.academyId, signal), staleTime: 5 * 60_000 });
   const others: Person[] = (members.data ?? []).filter((member) => !member.suspended_at && member.user_id !== scope.userId)
     .map((member) => ({ userId: member.user_id, name: accountName(member.profiles), avatarUrl: member.avatarUrl }));
-  const [step, setStep] = useState<"details" | "chat">(draft ? "chat" : "details");
+  const [step, setStep] = useState<"details" | "chat">(direct || draft ? "chat" : "details");
   const [title, setTitle] = useState(draft?.title ?? "");
   const [selected, setSelected] = useState<string[]>(draft?.participantIds ?? []);
   const [wholeTeam, setWholeTeam] = useState(draft?.wholeTeam ?? false);
   const [body, setBody] = useState("");
   const [mentions, setMentions] = useState<MentionChoice[]>([]);
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [uncertain, setUncertain] = useState(false);
+  const [failure, setFailure] = useState<ConcernFailure | null>(null);
   const [attempt, setAttempt] = useState<Attempt | null>(null);
+  const commands = useConcernCommands(scope, attempt?.concernId ?? "");
   const inFlight = useRef(false);
   const input = useRef<HTMLElement>(null);
   const create = useCreateConcern(scope);
-  const chosen = others.filter((person) => wholeTeam || selected.includes(person.userId));
+  const chosen = direct ? [direct] : others.filter((person) => wholeTeam || selected.includes(person.userId));
   const ready = title.trim().length > 0 && chosen.length > 0;
 
-  useEffect(() => { onTitle(step === "chat" ? title.trim() : null); return () => onTitle(null); }, [onTitle, step, title]);
-  useEffect(() => { if (step === "chat") input.current?.focus(); }, [step]);
+  useEffect(() => { onTitle(direct ? direct.name ?? "Staff" : step === "chat" ? title.trim() : null); return () => onTitle(null); }, [onTitle, step, title, direct]);
 
   async function submit(payload: Attempt) {
     if (inFlight.current) return;
-    inFlight.current = true; setPending(true); setError(null); setAttempt(payload);
+    inFlight.current = true; setPending(true); setFailure(null); setAttempt(payload);
     const result = await create(payload);
     inFlight.current = false;
     if (!isCurrent()) return;
-    setPending(false);
-    if (result.ok) { if (isMounted()) onCreated(payload.concernId); }
-    else { setError(result.message); setUncertain(result.code === "unavailable"); }
+    // A private chat that already existed holds the message under its own id.
+    if (result.ok) { if (isMounted()) onCreated(result.concernId, result.academyId); return; }
+    setPending(false); setFailure(result);
   }
 
   if (step === "details") return <form className="flex min-h-0 flex-1 flex-col" onSubmit={(event) => { event.preventDefault(); if (ready) setStep("chat"); }}>
@@ -102,26 +105,34 @@ export function CreateConcern({ scope, isCurrent, onCreated, onTitle, draft }: {
 
   const locked = pending || attempt !== null;
   const participants = chosen.map(({ userId, name, avatarUrl }) => ({ userId, name, avatarUrl }));
+  const me = (members.data ?? []).find((member) => member.user_id === scope.userId);
+  const sent = attempt && outgoingMessage({ ...attempt, replyToId: null, attachmentIds: [] }, { reply: null }, attempt.concernId, scope.userId, me ? accountName(me.profiles) : null);
   return <div className="flex min-h-0 flex-1 flex-col">
-    <div className="flex items-center gap-2 border-b px-4 pb-3">
+    {!direct && <div className="flex items-center gap-2 border-b px-4 pb-3">
       <AvatarGroup aria-label={chosen.map((person) => person.name ?? "Staff").join(", ")}>{chosen.slice(0, 6).map((person) => <Face key={person.userId} person={person} size="sm" />)}{chosen.length > 6 && <AvatarGroupCount className="size-6 text-xs">+{chosen.length - 6}</AvatarGroupCount>}</AvatarGroup>
       <div className="flex-1" />
       <ConcernIconButton label="Edit details" icon={Edit02Icon} disabled={locked} onClick={() => setStep("details")} />
-    </div>
-    <div className="min-h-0 flex-1" />
-    <form className="shrink-0 space-y-2 p-3" onSubmit={(event) => {
+    </div>}
+    {/* Same layout as the conversation, so the hand-off once the chat exists does not move anything. */}
+    <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2"><div className="flex min-h-full flex-col justify-end pb-4">
+      {!sent && <ConcernEmptyChat name={direct?.name ?? (title.trim() || "Staff")} people={chosen} />}
+      {sent && <ConcernMessageItem message={sent} academyId={scope.academyId} userId={scope.userId} settled={false} commands={commands} onReply={() => undefined} onEdit={() => undefined}
+        participants={me ? [{ userId: me.user_id, name: accountName(me.profiles), avatarPath: me.profiles.avatar_path, lastReadSeq: 0, readAt: null }] : []} receipts={[]}
+        avatarUrls={me?.avatarUrl && me.profiles.avatar_path ? { [me.profiles.avatar_path]: me.avatarUrl } : {}}
+        outgoing={{ failure, files: [], onRetry: () => void submit(attempt), onDiscard: () => { setBody(attempt.body); setAttempt(null); setFailure(null); input.current?.focus(); } }} />}
+    </div></div>
+    <form className="shrink-0 space-y-1.5 px-3 pt-2 pb-3" onSubmit={(event) => {
       event.preventDefault();
       if (!body.trim() || locked) return;
-      void submit({ concernId: newUuid(), messageId: newUuid(), title: title.trim(), body, participantIds: selected, wholeTeam, mentions: mentionIds(body, mentions) });
+      const ids = { concernId: newUuid(), messageId: newUuid(), body, mentions: mentionIds(body, mentions) };
+      setBody("");
+      void submit(direct ? { ...ids, userId: direct.userId } : { ...ids, title: title.trim(), participantIds: selected, wholeTeam });
     }}>
-      <ConcernMessageInput id="concern-message" label="Message" inputRef={input} value={body} onChange={setBody} disabled={locked} participants={participants}
+      <ConcernMessageInput id="concern-message" label="Message" autoFocus={step === "chat"} inputRef={input} value={body} onChange={setBody} disabled={locked} participants={participants}
         onMention={(participant) => setMentions((current) => [...current.filter((entry) => entry.userId !== participant.userId), participant])}
        >
-        {pending ? <span role="status" className="text-xs text-muted-foreground">Sending…</span>
-          : attempt ? <><Button type="button" size="sm" onClick={() => void submit(attempt)}>Retry send</Button>{!uncertain && <Button type="button" size="sm" variant="outline" onClick={() => { setAttempt(null); setError(null); input.current?.focus(); }}>Edit message</Button>}</>
-            : <ConcernIconButton label="Send message" icon={ArrowUp02Icon} type="submit" variant={body.trim() ? "default" : "ghost"} className="rounded-full" disabled={!body.trim()} />}
+        <ConcernIconButton label="Send message" icon={ArrowUp02Icon} type="submit" variant={body.trim() && !locked ? "default" : "ghost"} className="rounded-md" disabled={!body.trim() || locked} />
       </ConcernMessageInput>
-      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
     </form>
   </div>;
 }

@@ -14,7 +14,9 @@ import { releasePreviews, stageUploads, type ConcernUpload } from "./uploads";
 
 export type ConcernSendPayload = Parameters<ReturnType<typeof useConcernCommands>["send"]>[0];
 /** Hands each message to the conversation at once (it shows, uploads its files and delivers it) and clears for the next one. */
-export function ConcernComposer({ onSend, userId, participants, avatarUrls, reply, onReplyChange, onTyping, editing, onEditingChange, onSave }: {
+export function ConcernComposer({ active, onSend, userId, participants, avatarUrls, reply, onReplyChange, onTyping, editing, onEditingChange, onSave }: {
+  /** Visible: focus the text box so typing can start at once. */
+  active: boolean;
   onSend: (payload: ConcernSendPayload, preview: { reply: ConcernMessage | null; files: ConcernUpload[] }) => void;
   userId: string; participants: ConcernParticipant[]; avatarUrls?: Record<string, string>;
   reply: ConcernMessage | null; onReplyChange: (message: ConcernMessage | null) => void; onTyping: (typing: boolean) => void;
@@ -60,7 +62,7 @@ export function ConcernComposer({ onSend, userId, participants, avatarUrls, repl
   </div></div> : (reply || staged.length > 0 || recording) && <div className="w-full space-y-2 px-2 pt-2">
     {reply && <div className="flex items-center gap-2 rounded-lg border-s-2 border-primary bg-foreground/5 py-1.5 ps-2.5 pe-1 text-xs">
       <div className="min-w-0 flex-1"><span className="font-medium" dir="auto">Replying to {reply.authorId === userId ? "yourself" : reply.authorName ?? "Staff"}</span>
-        <p className="text-muted-foreground"><QuotedText deleted={!!reply.deletedAt} body={reply.body} media={concernMediaSummary(reply.attachments)} attachments={reply.attachments} /></p></div>
+        <p className="text-muted-foreground"><QuotedText deleted={!!reply.deletedAt} body={reply.body} media={concernMediaSummary(reply.attachments)} attachments={reply.attachments} people={participants} /></p></div>
       <ConcernIconButton label="Cancel reply" icon={Cancel01Icon} className="size-6" onClick={() => onReplyChange(null)} />
     </div>}
     <ConcernLocalFiles compact label="Attachments to send" files={staged} onRemove={(file) => { releasePreviews([file]); setStaged((current) => current.filter((item) => item !== file)); setProblem(null); }} />
@@ -92,14 +94,14 @@ export function ConcernComposer({ onSend, userId, participants, avatarUrls, repl
       if (picked?.length) add(files(picked));
       event.currentTarget.value = "";
     }} />
-    <ConcernMessageInput id="concern-message" label="Message" inputRef={input} value={body} participants={participants} avatarUrls={avatarUrls} header={header} error={problem}
+    <ConcernMessageInput id="concern-message" label="Message" autoFocus={active} inputRef={input} value={body} participants={participants} avatarUrls={avatarUrls} header={header} error={problem}
       className={dragging ? "border-dashed border-primary bg-primary/5 has-[[data-slot=input-group-control]:focus-visible]:bg-primary/5" : undefined}
       onChange={(text) => { setProblem(null); setBody(text); if (!editing) onTyping(text.trim().length > 0); }}
       onMention={(participant) => setMentions((current) => [...current.filter((entry) => entry.userId !== participant.userId), participant])}
       onBlur={() => onTyping(false)}>
       {!editing && <ConcernIconButton label="Attach files" icon={Attachment01Icon} disabled={full} onClick={() => picker.current?.click()} />}
       {!editing && <ConcernIconButton label="Record voice note" icon={Mic01Icon} aria-pressed={recording} className="aria-pressed:bg-accent aria-pressed:text-foreground" disabled={full} onClick={() => { setProblem(null); setRecording((value) => !value); }} />}
-      <ConcernIconButton label={editing ? "Save edit" : "Send message"} icon={ArrowUp02Icon} type="submit" variant={sendable ? "default" : "ghost"} className="rounded-full" disabled={!sendable} />
+      <ConcernIconButton label={editing ? "Save edit" : "Send message"} icon={ArrowUp02Icon} type="submit" variant={sendable ? "default" : "ghost"} className="rounded-md" disabled={!sendable} />
     </ConcernMessageInput>
   </form>;
 }

@@ -4,12 +4,12 @@ import { useQueryClient } from "@tanstack/react-query";
 
 import {
   addConcernParticipants, linkConcernEntity, recoverConcern, unlinkConcernEntity, removeConcernParticipant, renameConcern, reopenConcern, setConcernMuted, settleConcern,
-  createConcern, deleteConcernMessage, editConcernMessage, markConcernRead, sendConcernMessage, setConcernReaction,
+  createConcern, startDirectConcern, deleteConcernMessage, editConcernMessage, markConcernRead, sendConcernMessage, setConcernReaction,
 } from "./actions";
 import { discardConcernUpload, finishConcernUpload, startConcernUpload } from "./media-actions";
-import { forgetConcern, invalidateConcernLists, concernKeys, type ConcernScope } from "./queries";
+import { forgetConcern, invalidateConcernLists, concernKeys, primeConcern, type ConcernScope } from "./queries";
 import { mergeMessages, withRetry } from "./thread";
-import type { ConcernDetail, ConcernLinkKind, ConcernMessage, ConcernThread, CreateConcernInput, SendMessageInput } from "./validation";
+import type { ConcernDetail, ConcernLinkKind, ConcernMessage, ConcernThread, CreateConcernInput, SendMessageInput, StartDirectInput } from "./validation";
 
 type Body = { body: string | null; mentions: string[] };
 
@@ -144,11 +144,16 @@ export function useConcernMedia(scope: ConcernScope, concernId: string, onDenied
 /** Creates a concern with its opening message. Generate both ids once and reuse them on retry. */
 export function useCreateConcern(scope: ConcernScope) {
   const queryClient = useQueryClient();
-  return async (input: Omit<CreateConcernInput, "academyId">) => {
+  /** A `userId` sends to that person's private chat. On success the chat is already loaded, so it opens without a loading step. */
+  return async (input: Omit<CreateConcernInput, "academyId"> | Omit<StartDirectInput, "academyId">) => {
     const target = { ...scope };
     const generation = browserScopeGeneration();
-    const result = await withRetry(() => createConcern({ ...input, academyId: target.academyId }));
-    if (result.ok && generation === browserScopeGeneration()) void invalidateConcernLists(queryClient, target);
+    const result = await withRetry(() => "userId" in input ? startDirectConcern({ ...input, academyId: target.academyId }) : createConcern({ ...input, academyId: target.academyId }));
+    if (result.ok && generation === browserScopeGeneration()) {
+      void invalidateConcernLists(queryClient, target);
+      // A failed preload only means the conversation loads itself.
+      await primeConcern(queryClient, { ...target, academyId: result.academyId ?? target.academyId }, result.concernId).catch(() => undefined);
+    }
     return result;
   };
 }

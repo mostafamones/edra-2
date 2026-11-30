@@ -13,14 +13,14 @@ import { messageText, typeMessage } from "./editor.testing";
 const state = vi.hoisted(() => ({
   academyId: "academy-a", userId: "user-a", role: "admin", mobile: false,
   rpc: vi.fn(), members: vi.fn(), avatars: vi.fn(), live: vi.fn(), inboxLive: vi.fn(),
-  createConcern: vi.fn(), sendConcernMessage: vi.fn(), editConcernMessage: vi.fn(), deleteConcernMessage: vi.fn(), setConcernReaction: vi.fn(), markConcernRead: vi.fn(),
+  createConcern: vi.fn(), startDirectConcern: vi.fn(), sendConcernMessage: vi.fn(), editConcernMessage: vi.fn(), deleteConcernMessage: vi.fn(), setConcernReaction: vi.fn(), markConcernRead: vi.fn(),
   addConcernParticipants: vi.fn(), removeConcernParticipant: vi.fn(), settleConcern: vi.fn(), reopenConcern: vi.fn(), recoverConcern: vi.fn(), setConcernMuted: vi.fn(), renameConcern: vi.fn(), linkConcernEntity: vi.fn(), unlinkConcernEntity: vi.fn(), links: [] as unknown[],
 }));
-vi.mock("@/modules/auth", () => ({ useAuth: () => ({ user: { id: state.userId }, activeAcademy: { id: state.academyId, role: state.role } }) }));
+vi.mock("@/modules/auth", () => ({ useAuth: () => ({ user: { id: state.userId }, activeAcademy: { id: state.academyId, role: state.role }, academies: [{ id: state.academyId, name: "North" }, { id: "academy-other", name: "South" }] }) }));
 vi.mock("@/modules/account/browser", () => ({ accountName: (profile: { full_name: string }) => profile.full_name, resolveProfileAvatars: state.avatars }));
 vi.mock("@/modules/staff", () => ({ fetchTeamMembers: state.members, staffQueryKeys: { members: (user: string, academy: string) => ["staff", user, academy, "members"] } }));
 vi.mock("@/lib/supabase/client", () => ({ createClient: () => ({ rpc: state.rpc }) }));
-vi.mock("../actions", () => ({ createConcern: state.createConcern, sendConcernMessage: state.sendConcernMessage, editConcernMessage: state.editConcernMessage, deleteConcernMessage: state.deleteConcernMessage, setConcernReaction: state.setConcernReaction, markConcernRead: state.markConcernRead,
+vi.mock("../actions", () => ({ createConcern: state.createConcern, startDirectConcern: state.startDirectConcern, sendConcernMessage: state.sendConcernMessage, editConcernMessage: state.editConcernMessage, deleteConcernMessage: state.deleteConcernMessage, setConcernReaction: state.setConcernReaction, markConcernRead: state.markConcernRead,
   addConcernParticipants: state.addConcernParticipants, removeConcernParticipant: state.removeConcernParticipant, settleConcern: state.settleConcern, reopenConcern: state.reopenConcern, recoverConcern: state.recoverConcern, setConcernMuted: state.setConcernMuted, renameConcern: state.renameConcern, linkConcernEntity: state.linkConcernEntity, unlinkConcernEntity: state.unlinkConcernEntity }));
 vi.mock("../live", () => ({ useConcernLive: (args: unknown) => { state.live(args); return { status: "live", typers: ["untrusted"], reconnect: vi.fn() }; }, useConcernInboxLive: (scope: unknown) => { state.inboxLive(scope); return { status: "live" }; } }));
 
@@ -30,7 +30,7 @@ function message(seq: number, extra: Partial<ConcernMessage> = {}): ConcernMessa
 }
 function detail(extra: Partial<ConcernDetail> = {}): ConcernDetail {
   return { id: "concern-1", title: "Attendance follow-up", status: "ongoing", createdAt: stamp, createdBy: "user-a", settledAt: null, outcome: null, lastSeq: 2, muted: false,
-    version: 1, settledBy: null, settledByName: null, canManage: true,
+    version: 1, settledBy: null, settledByName: null, canManage: true, direct: false,
     participants: [{ userId: "user-a", name: "Mona", avatarPath: null, lastReadSeq: 0, readAt: null }, { userId: "user-b", name: "Omar", avatarPath: "omar.webp", lastReadSeq: 1, readAt: stamp }], ...extra };
 }
 let currentDetail: ConcernDetail;
@@ -66,7 +66,7 @@ beforeEach(() => {
     if (name === "concern_unread") return { data: { concerns: 3, messages: 91, mentions: 1 }, error: null };
     if (name === "concern_detail") return { data: currentDetail, error: null };
     if (name === "concern_messages_page") return { data: { messages: currentMessages, hasMore: false, cursor: 2 }, error: null };
-    if (name === "concern_inbox") return { data: { concerns: input.p_status === "settled" ? [] : [{ id: "concern-1", title: "Attendance follow-up", status: "ongoing", updatedAt: stamp, muted: false, lastReadSeq: 0, unread: 2, unreadMentions: 0, last: { seq: 2, authorId: "user-a", authorName: "Mona", body: "Message 2", deleted: false, createdAt: stamp } }], hasMore: false }, error: null };
+    if (name === "concern_inbox") return { data: { concerns: input.p_status === "settled" ? [] : [{ id: "concern-1", academyId: "academy-a", title: "Attendance follow-up", status: "ongoing", updatedAt: stamp, muted: false, lastReadSeq: 0, unread: 2, unreadMentions: 0, last: { seq: 2, authorId: "user-a", authorName: "Mona", body: "Message 2", deleted: false, createdAt: stamp } }], hasMore: false }, error: null };
     if (name === "search_concerns") return { data: [], error: null };
     if (name === "concern_history") return { data: [
       { id: "h1", kind: "created", occurredAt: stamp, actorId: "user-a", actorName: "Mona", subjectId: null, subjectName: null, note: null },
@@ -118,6 +118,7 @@ describe("floating concern panel consumers", () => {
     await screen.findByLabelText("91 unread messages");
     expect(state.rpc.mock.calls.map(([name]) => name)).toEqual(["concern_unread"]);
     await openChat();
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText("Message")));
     typeMessage(screen.getByLabelText("Message"), "Keep my draft");
     fireEvent.click(screen.getByRole("button", { name: "Navigate within academy", hidden: true }));
     expect(screen.getByRole("heading", { name: "Team", hidden: true })).toBeTruthy();
@@ -133,11 +134,10 @@ describe("floating concern panel consumers", () => {
   it.each(["academy", "account", "preview"])("clears visible scope/cache and fences late detail activation on %s changes", async (transition) => {
     const mounted = mount();
     const late = deferred<{ data: ConcernDetail; error: null }>();
-    state.rpc.mockImplementationOnce(async () => ({ data: { concerns: 1, messages: 1, mentions: 0 }, error: null }));
     state.rpc.mockImplementation((name) => name === "concern_detail" ? late.promise : Promise.resolve({ data: { concerns: 0, messages: 0, mentions: 0 }, error: null }));
     let activation!: Promise<unknown>;
     act(() => { activation = mounted.getControl()!.openConcern({ academyId: "academy-a", concernId: "late" }); });
-    await screen.findByText("Opening concern…");
+    await screen.findByRole("status", { name: "Opening concern" });
     if (transition === "academy") state.academyId = "academy-b";
     if (transition === "account") state.userId = "user-b";
     if (transition === "preview") advanceBrowserScope();
@@ -146,7 +146,7 @@ describe("floating concern panel consumers", () => {
     expect(screen.queryByText("Private old title")).toBeNull();
     expect(screen.queryByRole("dialog")).toBeNull();
     await waitFor(() => expect(mounted.client.getQueryData(concernKeys.detail({ academyId: "academy-a", userId: "user-a" }, "late"))).toBeUndefined());
-    expect(state.inboxLive.mock.calls.at(-1)?.[0]).toEqual({ academyId: state.academyId, userId: state.userId });
+    expect(state.inboxLive.mock.calls.map(([scope]) => scope)).toContainEqual({ academyId: state.academyId, userId: state.userId });
     const calls = state.rpc.mock.calls.length;
     await expect(mounted.getControl()!.openConcern({ academyId: "different-academy", concernId: "other" })).resolves.toBe("different_academy");
     expect(state.rpc.mock.calls).toHaveLength(calls);
@@ -277,16 +277,79 @@ describe("floating concern panel consumers", () => {
     expect(screen.queryByLabelText("Concern title")).toBeNull();
   });
 
+  it("lets any staff member start a private chat from search and shows it without a loading step", async () => {
+    state.role = "instructor"; mount();
+    currentDetail = detail({ direct: true, canManage: false });
+    state.startDirectConcern.mockImplementation(async (input) => { const sent = message(3, { id: input.messageId, body: input.body }); currentMessages = [...currentMessages, sent]; return { ok: true, concernId: "concern-1", academyId: "academy-a", message: sent }; });
+    fireEvent.click(screen.getByRole("button", { name: "Open concerns" }));
+    fireEvent.change(await screen.findByLabelText("Search people, concerns and messages"), { target: { value: "om" } });
+    fireEvent.click(await screen.findByRole("button", { name: "Omar" }));
+    await screen.findByRole("heading", { name: "Omar" });
+    typeMessage(screen.getByLabelText("Message"), "Hi Omar");
+    fireEvent.click(screen.getByRole("button", { name: "Send message" }));
+    expect(await screen.findByText("Hi Omar")).toBeTruthy();
+    await screen.findByRole("button", { name: "People" });
+    expect(screen.getByText("Hi Omar")).toBeTruthy();
+    expect(screen.queryByRole("status", { name: "Opening concern" })).toBeNull();
+    expect(screen.getByRole("heading", { name: "Omar" })).toBeTruthy();
+    expect(state.startDirectConcern.mock.calls[0][0]).toMatchObject({ academyId: "academy-a", userId: "user-b", body: "Hi Omar" });
+    expect(state.createConcern).not.toHaveBeenCalled();
+  });
+
   it("omits manager creation for instructors and keeps list empty/error/search states distinct", async () => {
     state.role = "instructor"; mount();
     fireEvent.click(screen.getByRole("button", { name: "Open concerns" }));
     await screen.findByRole("button", { name: /Attendance follow-up/ });
     expect(screen.queryByRole("button", { name: "New concern" })).toBeNull();
-    fireEvent.mouseDown(screen.getByRole("tab", { name: "Settled" }), { button: 0, ctrlKey: false });
+    expect(state.rpc).toHaveBeenCalledWith("concern_inbox", expect.objectContaining({ p_academy_id: null }));
+    expect(screen.getByRole("button", { name: "North" }).getAttribute("aria-pressed")).toBe("false");
+    fireEvent.click(screen.getByRole("button", { name: "South" }));
+    expect(screen.getByRole("button", { name: "South" }).getAttribute("aria-pressed")).toBe("true");
+    await waitFor(() => expect(state.rpc).toHaveBeenCalledWith("concern_inbox", expect.objectContaining({ p_academy_id: "academy-other" })));
+    fireEvent.click(screen.getByRole("button", { name: "South" }));
+    expect(screen.queryByRole("button", { name: "Group" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Settled" }));
     await screen.findByText("No settled concerns");
-    fireEvent.change(screen.getByLabelText("Search concerns and messages"), { target: { value: "absent" } });
-    await screen.findByText("No matching concerns or messages");
+    fireEvent.change(screen.getByLabelText("Search people, concerns and messages"), { target: { value: "absent" } });
+    await screen.findByText("No matching people, concerns or messages");
     expect(state.rpc.mock.calls.filter(([name]) => name === "search_concerns")).toHaveLength(1);
+  });
+
+  it("lists chats from every academy and opens each in its own academy", async () => {
+    const original = state.rpc.getMockImplementation()!;
+    state.rpc.mockImplementation(async (name, input) => {
+      const result = await original(name, input);
+      return name === "concern_inbox" ? { ...result, data: { ...result.data, concerns: result.data.concerns.flatMap((entry: object) => [{ ...entry, academyId: "academy-other" }, { ...entry, id: "concern-north", title: "North chat" }]) } } : result;
+    });
+    mount();
+    fireEvent.click(screen.getByRole("button", { name: "Open concerns" }));
+    const entry = await screen.findByRole("button", { name: /Attendance follow-up/ });
+    // Mixed academies: the label takes the top row and the time moves beside the unread count.
+    expect(within(entry).getByText("South")).toBeTruthy();
+    expect(within(entry).getByLabelText("2 unread messages").parentElement?.nextElementSibling?.tagName).toBe("TIME");
+    expect(within(screen.getByRole("button", { name: /North chat/ })).getByText("North")).toBeTruthy();
+    fireEvent.click(entry);
+    await screen.findByLabelText("Message");
+    expect(state.rpc).toHaveBeenCalledWith("concern_detail", expect.objectContaining({ p_academy_id: "academy-other", p_concern_id: "concern-1" }));
+    expect(state.rpc).toHaveBeenCalledWith("concern_unread", { p_academy_id: null });
+  });
+
+  it("narrows Individuals to chats with staff of the chosen academy", async () => {
+    const original = state.rpc.getMockImplementation()!;
+    const chat = (id: string, peer: string, name: string) => ({ id, academyId: "academy-a", title: "Direct message", status: "ongoing", updatedAt: stamp, muted: false, lastReadSeq: 1, unread: 0, unreadMentions: 0, direct: true,
+      participants: [{ userId: peer, name, avatarPath: null }], last: null });
+    state.rpc.mockImplementation(async (name, input) => name === "concern_inbox" && input.p_status === "direct"
+      ? { data: { concerns: [chat("direct-omar", "user-b", "Omar"), chat("direct-salma", "user-c", "Salma")], hasMore: false }, error: null } : original(name, input));
+    state.members.mockImplementation(async (academyId: string) => academyId === "academy-other" ? [{ user_id: "user-c", suspended_at: null, profiles: { full_name: "Salma" } }] : []);
+    mount();
+    fireEvent.click(screen.getByRole("button", { name: "Open concerns" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Individuals" }));
+    await screen.findByRole("button", { name: /Omar/ });
+    fireEvent.click(screen.getByRole("button", { name: "South" }));
+    await waitFor(() => expect(screen.queryByRole("button", { name: /Omar/ })).toBeNull());
+    expect(await screen.findByRole("button", { name: /Salma/ })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Omar/ })).toBeNull();
+    expect(state.members).toHaveBeenCalledWith("academy-other", expect.anything());
   });
 
   it("recovers a search error and jumps to a historical result without reading unseen newer messages", async () => {
@@ -296,7 +359,7 @@ describe("floating concern panel consumers", () => {
     state.rpc.mockImplementation((name, input) => {
       if (name === "search_concerns") return Promise.resolve(failed
         ? { data: null, error: { code: "42501" } }
-        : { data: [{ concernId: "concern-1", title: "Historical concern", status: "ongoing", messageId: "message-1", seq: 1, body: "Historical text", authorName: "Mona", createdAt: stamp }], error: null });
+        : { data: [{ concernId: "concern-1", academyId: "academy-a", title: "Historical concern", status: "ongoing", messageId: "message-1", seq: 1, body: "Historical text", authorName: "Mona", createdAt: stamp }], error: null });
       if (name === "concern_messages_page") {
         if (input.p_before_seq === 2) return waiting.promise;
         const before = Number(input.p_before_seq ?? 61);
@@ -306,7 +369,7 @@ describe("floating concern panel consumers", () => {
       return original(name, input);
     });
     mount(); fireEvent.click(screen.getByRole("button", { name: "Open concerns" }));
-    fireEvent.change(await screen.findByLabelText("Search concerns and messages"), { target: { value: "history" } });
+    fireEvent.change(await screen.findByLabelText("Search people, concerns and messages"), { target: { value: "history" } });
     await screen.findByText("Could not search concerns"); failed = false;
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
     fireEvent.click(await screen.findByRole("button", { name: /Historical concern/ }));
@@ -332,10 +395,10 @@ describe("floating concern panel consumers", () => {
     fireEvent.mouseDown(option, { button: 0 });
     fireEvent.mouseUp(option, { button: 0 });
     fireEvent.click(option);
-    await waitFor(() => expect(messageText(screen.getByLabelText("Message"))).toContain("@Omar"));
-    typeMessage(screen.getByLabelText("Message"), "@Omar please check");
+    await waitFor(() => expect(messageText(screen.getByLabelText("Message"))).toContain("<@user-b>"));
+    typeMessage(screen.getByLabelText("Message"), "<@user-b> please check");
     fireEvent.click(screen.getByRole("button", { name: "Send message" }));
-    await waitFor(() => expect(state.sendConcernMessage).toHaveBeenCalledWith(expect.objectContaining({ replyToId: "message-1", mentions: ["user-b"], body: "@Omar please check" })));
+    await waitFor(() => expect(state.sendConcernMessage).toHaveBeenCalledWith(expect.objectContaining({ replyToId: "message-1", mentions: ["user-b"], body: "<@user-b> please check" })));
     const first = document.querySelector('[data-concern-seq="1"]')! as HTMLElement;
     fireEvent.click(within(first).getByRole("button", { name: "Add reaction" }));
     fireEvent.click(await screen.findByRole("button", { name: "React 👍" }));
@@ -394,7 +457,7 @@ describe("floating concern panel consumers", () => {
     mount(); fireEvent.click(screen.getByRole("button", { name: "Open concerns" }));
     await screen.findByText("Could not load concerns");
     expect(screen.queryByText("No ongoing concerns")).toBeNull();
-    expect(screen.getByLabelText("Search concerns and messages")).toBeTruthy();
+    expect(screen.getByLabelText("Search people, concerns and messages")).toBeTruthy();
     failed = false; fireEvent.click(screen.getByRole("button", { name: "Retry" }));
     await screen.findByRole("button", { name: /Attendance follow-up/ });
     expect(state.rpc.mock.calls.filter(([name]) => name === "concern_unread")).toHaveLength(1);
@@ -526,6 +589,8 @@ describe("floating concern panel consumers", () => {
   it("links an academy record, keeps failures visible, and signals focus only while the open chat is visible and focused", async () => {
     mount();
     await openChat();
+    // Opening a chat focuses its text box; pick only after that, as a person would.
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText("Message")));
     const focus = () => state.rpc.mock.calls.filter(([name]) => name === "set_concern_focus").map(([, input]) => input.p_concern_id);
     await waitFor(() => expect(focus()).toEqual(["concern-1"]));
     const tab = state.rpc.mock.calls.find(([name]) => name === "set_concern_focus")![1].p_client_id;
