@@ -395,10 +395,10 @@ describe("floating concern panel consumers", () => {
     fireEvent.mouseDown(option, { button: 0 });
     fireEvent.mouseUp(option, { button: 0 });
     fireEvent.click(option);
-    await waitFor(() => expect(messageText(screen.getByLabelText("Message"))).toContain("@Omar"));
-    typeMessage(screen.getByLabelText("Message"), "@Omar please check");
+    await waitFor(() => expect(messageText(screen.getByLabelText("Message"))).toContain("<@user-b>"));
+    typeMessage(screen.getByLabelText("Message"), "<@user-b> please check");
     fireEvent.click(screen.getByRole("button", { name: "Send message" }));
-    await waitFor(() => expect(state.sendConcernMessage).toHaveBeenCalledWith(expect.objectContaining({ replyToId: "message-1", mentions: ["user-b"], body: "@Omar please check" })));
+    await waitFor(() => expect(state.sendConcernMessage).toHaveBeenCalledWith(expect.objectContaining({ replyToId: "message-1", mentions: ["user-b"], body: "<@user-b> please check" })));
     const first = document.querySelector('[data-concern-seq="1"]')! as HTMLElement;
     fireEvent.click(within(first).getByRole("button", { name: "Add reaction" }));
     fireEvent.click(await screen.findByRole("button", { name: "React 👍" }));

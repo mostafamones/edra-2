@@ -16,16 +16,16 @@ import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "cn";
 import { CONCERN_BODY_MAX } from "../validation";
-import { splitMentions } from "./body";
+import { mentionToken, splitMentions } from "./body";
 
 export type MentionChoice = { userId: string; name: string | null; avatarPath?: string | null; avatarUrl?: string };
 const label = (choice: MentionChoice) => choice.name ?? "Staff";
 export const MENTION_CHIP = "rounded-md bg-primary/15 px-1 py-px font-medium text-primary";
 
-/** The plain-text body a message stores: mentions as `@Name`, line breaks as `\n`. */
+/** The plain-text body a message stores: mentions as `<@id>`, line breaks as `\n`. */
 export const editorText = (editor: Editor) => editor.getText({ blockSeparator: "\n" });
 
-/** Rebuilds editor content from a stored body, turning `@Name` of known people back into chips. */
+/** Rebuilds editor content from a stored body, turning `<@id>` back into chips named from `people`. */
 export function editorContent(text: string, people: MentionChoice[]): JSONContent {
   const content: JSONContent[] = [];
   text.split("\n").forEach((line, index) => {
@@ -48,7 +48,7 @@ function messageExtensions({ latest, anchor, setSuggest, setActive, pick }: Hand
   return [Document, Paragraph, Text, HardBreak, UndoRedo,
     Mention.configure({
       deleteTriggerWithBackspace: true,
-      renderText: ({ node }) => `@${node.attrs.label}`,
+      renderText: ({ node }) => mentionToken(node.attrs.id),
       renderHTML: ({ node }) => ["span", mergeAttributes({ "data-type": "mention", class: MENTION_CHIP }), `@${node.attrs.label}`],
       suggestion: {
         items: ({ query }) => latest.current!.participants.filter((choice) => label(choice).toLowerCase().includes(query.toLowerCase())),
@@ -175,5 +175,5 @@ export function ConcernMessageInput({ id, label: ariaLabel, value, onChange, par
 }
 
 export function mentionIds(body: string, selected: MentionChoice[]) {
-  return selected.filter((participant) => body.includes(`@${label(participant)}`)).map((participant) => participant.userId);
+  return selected.filter((participant) => body.includes(mentionToken(participant.userId))).map((participant) => participant.userId);
 }

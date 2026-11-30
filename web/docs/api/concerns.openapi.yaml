@@ -574,7 +574,7 @@ components:
         revision: { type: integer }
         author_id: { type: string }
         author_name: { type: [string, "null"] }
-        body: { type: [string, "null"], description: Null once deleted or for media-only messages; deleted_at decides the placeholder. }
+        body: { type: [string, "null"], description: "Null once deleted or for media-only messages; deleted_at decides the placeholder. A mention is stored as `<@user id>`; show it with that persons current name." }
         mentions: { type: array, items: { type: string } }
         created_at: { type: string }
         edited_at: { type: [string, "null"] }

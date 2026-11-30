@@ -3,6 +3,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import type { ConcernAttachment } from "../contracts";
 import { concernAttachmentsLabel, concernMediaLabel } from "../media";
 import type { ConcernMediaSummary } from "../validation";
+import { mentionText, type MentionPerson } from "./body";
 
 const ICONS = { voice: Mic01Icon, image: Image01Icon, document: File01Icon, mixed: Attachment01Icon };
 
@@ -14,10 +15,10 @@ export function MediaMarker({ media, attachments }: { media: ConcernMediaSummary
 }
 
 /** Quoted message preview: its text, then the media marker whenever it carries media. */
-export function QuotedText({ deleted, body, media, attachments }: { deleted: boolean; body: string | null; media: ConcernMediaSummary; attachments?: ConcernAttachment[] }) {
+export function QuotedText({ deleted, body, media, attachments, people }: { deleted: boolean; body: string | null; media: ConcernMediaSummary; attachments?: ConcernAttachment[]; people: MentionPerson[] }) {
   if (deleted) return <span className="line-clamp-2 break-words">Message deleted</span>;
   return <span className="flex min-w-0 items-center gap-1.5">
-    {body && <span className="line-clamp-2 min-w-0 break-words" dir="auto">{body}</span>}
+    {body && <span className="line-clamp-2 min-w-0 break-words" dir="auto">{mentionText(body, people)}</span>}
     <MediaMarker media={media} attachments={attachments} />
   </span>;
 }
