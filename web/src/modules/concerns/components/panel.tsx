@@ -5,6 +5,7 @@ import { AlertCircleIcon, ArrowLeft01Icon, Cancel01Icon, Message01Icon, PlusSign
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Kbd } from "@/components/ui/kbd";
 import { FloatingSheet, FloatingSheetContent, FloatingSheetTitle } from "@/components/ui/floating-sheet";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { browserScopeGeneration } from "@/lib/browser-scope";
@@ -89,6 +90,17 @@ function ScopedConcernPanel({ academyId, academyIds, userId, manager, owner, chi
   const [open, setOpenState] = useState(false);
   const [everOpened, setEverOpened] = useState(false);
   const setOpen = useCallback((value: boolean) => { setEverOpened(true); setOpenState(value); }, []);
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key.toLowerCase() !== "c" || event.ctrlKey || event.metaKey || event.altKey || event.isComposing || event.defaultPrevented || event.repeat) return;
+      const target = event.target;
+      if (target instanceof Element && target.closest('input,textarea,select,[contenteditable]:not([contenteditable="false"]),[role="textbox"],[role="combobox"],[role="dialog"]:not([data-concern-panel])')) return;
+      event.preventDefault();
+      setOpen(!open);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [open, setOpen]);
   const [view, setView] = useState<"list" | "create" | "recover" | "chat" | "loading" | "error">("list");
   const [draftTitle, setDraftTitle] = useState<string | null>(null);
   const [draft, setDraft] = useState<{ value: ConcernDraft; id: number } | null>(null);
@@ -179,7 +191,7 @@ function ScopedConcernPanel({ academyId, academyIds, userId, manager, owner, chi
             {view === "chat" && selected ? <ConcernTitle key={selected.id} scope={selectedScope} concernId={selected.id} fallback={selected.title} active={open} onDenied={denied} />
               : <div className={cn("flex min-w-0 flex-1 items-center gap-2", view === "list" && "ps-1")}>
                 <FloatingSheetTitle className="min-w-0 truncate text-base font-semibold" title={title} dir="auto">{title}</FloatingSheetTitle>
-                {view === "list" && <Badge variant="secondary" className="text-[11px]">BETA</Badge>}
+                {view === "list" && <><Kbd>C</Kbd><Badge variant="secondary" className="text-[11px]">BETA</Badge></>}
               </div>}
           </div>
           {view === "list" && owner && <ConcernIconButton label="Recover concern" icon={SquareUnlock02Icon} onClick={() => setView("recover")} />}

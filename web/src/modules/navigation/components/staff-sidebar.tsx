@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { usePortalPath, useCanonicalHref } from "../use-routing";
 
 import Link from "@/components/shared/link";
@@ -5,6 +6,7 @@ import { useRouter } from "@/lib/navigation";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { ArrowLeft02Icon } from "@hugeicons/core-free-icons";
 
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { SearchMenu } from "../search/menu";
 import {
@@ -50,13 +52,14 @@ function activeFor(pathname: string, href: string) {
   return pathname === href || (href !== "/app" && href !== "/app/manage" && pathname.startsWith(`${href}/`));
 }
 
-function StaffLink({ item, icon = STAFF_SIDEBAR_ICONS[item.href], pathname, closeMobile, also = [] }: {
+function StaffLink({ item, icon = STAFF_SIDEBAR_ICONS[item.href], pathname, closeMobile, also = [], badge }: {
   item: NavItem;
   icon?: SidebarIcon;
   pathname: string;
   closeMobile: () => void;
   /** Other pages that keep this entry active. */
   also?: readonly string[];
+  badge?: ReactNode;
 }) {
   const href = useCanonicalHref();
   const Icon = NAV_ICONS[item.icon];
@@ -69,6 +72,7 @@ function StaffLink({ item, icon = STAFF_SIDEBAR_ICONS[item.href], pathname, clos
           <span>{item.label}</span>
         </Link>
       </SidebarMenuButton>
+      {badge}
     </SidebarMenuItem>
   );
 }
@@ -90,7 +94,7 @@ function WorkspaceNavigation({ pathname, role, closeMobile }: {
             <StaffLink item={pageFor("/app/schedules")} pathname={pathname} closeMobile={closeMobile} also={["/app/attendance"]} />
             <StaffLink item={pageFor("/app/content")} pathname={pathname} closeMobile={closeMobile} />
             <StaffLink item={pageFor("/app/assessments")} pathname={pathname} closeMobile={closeMobile} also={ASSESSMENT_PATHS} />
-            {canViewStaffItem(questionBank, role) && <StaffLink item={questionBank} pathname={pathname} closeMobile={closeMobile} />}
+            {canViewStaffItem(questionBank, role) && <StaffLink item={questionBank} pathname={pathname} closeMobile={closeMobile} badge={<SidebarMenuBadge><Badge variant="secondary" className="h-4 px-1.5 text-[10px]">BETA</Badge></SidebarMenuBadge>} />}
           </SidebarMenu>
         </SidebarGroupContent>
       </SidebarGroup>

@@ -111,7 +111,7 @@ export function UnitActions({ unit, href, actions }: Props) {
         </TooltipTrigger>
         <TooltipContent>Actions</TooltipContent>
       </Tooltip>
-      <DropdownMenuContent align="end" onCloseAutoFocus={(event) => { if (opening.current) { event.preventDefault(); opening.current = false; } }}>
+      <DropdownMenuContent align="end" className="w-fit" onCloseAutoFocus={(event) => { if (opening.current) { event.preventDefault(); opening.current = false; } }}>
         <Items unit={unit} href={href} actions={actions} menu="dropdown" openerRef={trigger} openingRef={opening} />
       </DropdownMenuContent>
     </DropdownMenu>
