@@ -3,7 +3,7 @@ import { useRouter, useSearchParams } from "@/lib/navigation";
 import { TodayEvents } from "@/modules/calendar";
 import { useCanonicalHref } from "@/modules/navigation";
 import { SchedulesPage } from "@/modules/schedules/components/schedules-page";
-import { SessionHistory, StartSessionButton } from "@/modules/sessions";
+import { SessionsSection } from "@/modules/sessions";
 
 /** The Sessions page: planned classes, starting a session, and session history. */
 function Page() {
@@ -14,11 +14,10 @@ function Page() {
   return (
     <SchedulesPage
       header={(academy) => <TodayEvents academy={academy} />}
-      actions={(academy) => (
-        <StartSessionButton academyId={academy.id} defaultOpen={startOpen}
-          onClose={() => { if (startOpen) router.replace(href("/app/schedules")); }} />
+      bottom={(academy) => (
+        <SessionsSection academy={academy} startOpen={startOpen}
+          onStartClose={() => { if (startOpen) router.replace(href("/app/schedules")); }} />
       )}
-      bottom={(academy) => <SessionHistory academy={academy} />}
     />
   );
 }

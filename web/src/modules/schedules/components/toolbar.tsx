@@ -1,8 +1,7 @@
-import { IconPlus as Plus, IconSearch as SearchIcon } from "@/components/shared/icons";
+import { IconPlus as Plus } from "@/components/shared/icons";
 
 import { FilterPopover } from "@/components/shared/filter-popover";
 import { Button } from "@/components/ui/button";
-import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import type { Level } from "@/modules/groups";
 import { ALL, type ScheduleFilters } from "../derive";
 
@@ -16,21 +15,12 @@ type Props = {
   onCreate: () => void;
 };
 
-/** Search on the left; the Filter panel (status, level, attendance) and Create schedule on the right. */
+/** The page title on the left; the Filter panel (status, level, attendance) and Create schedule on the right. */
 export function SchedulesToolbar({ filters, onFiltersChange, archived, onArchivedChange, levels, levelNames, onCreate }: Props) {
   const set = (change: Partial<ScheduleFilters>) => onFiltersChange({ ...filters, ...change });
   return (
-    <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-      <InputGroup className="sm:max-w-sm">
-        <InputGroupInput
-          type="search"
-          placeholder="Search schedules, groups, levels"
-          aria-label="Search schedules"
-          value={filters.search}
-          onChange={(event) => set({ search: event.target.value })}
-        />
-        <InputGroupAddon><SearchIcon /></InputGroupAddon>
-      </InputGroup>
+    <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+      <h1 className="text-xl font-semibold tracking-tight">Schedules</h1>
       <div className="flex gap-2 sm:ml-auto">
       <FilterPopover iconOnly fields={[
           {

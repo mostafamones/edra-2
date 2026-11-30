@@ -26,8 +26,6 @@ import { SchedulesToolbar } from "./toolbar";
 type Slots = {
   /** Shown in the app header's actions, such as today's sessions. */
   header?: (academy: AcademyEntry) => ReactNode;
-  /** Beside the page title, such as Start session. */
-  actions?: (academy: AcademyEntry) => ReactNode;
   /** Shown below the schedule lists, such as session history. */
   bottom?: (academy: AcademyEntry) => ReactNode;
 };
@@ -48,7 +46,7 @@ function useMinuteClock() {
   return now;
 }
 
-function SchedulesContent({ academy, header, actions, bottom }: { academy: AcademyEntry } & Slots) {
+function SchedulesContent({ academy, header, bottom }: { academy: AcademyEntry } & Slots) {
   const academyId = academy.id;
   const { user } = useAuth();
   const now = useMinuteClock();
@@ -111,10 +109,6 @@ function SchedulesContent({ academy, header, actions, bottom }: { academy: Acade
 
   return (
     <main className="page-shell">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold tracking-tight">Sessions</h1>
-        {actions?.(academy)}
-      </div>
       {header && <HeaderActions>{header(academy)}</HeaderActions>}
       <SchedulesToolbar
         onCreate={() => setEditing("new")}
@@ -191,7 +185,7 @@ function SchedulesContent({ academy, header, actions, bottom }: { academy: Acade
           <EmptyHeader className="gap-1">
             <EmptyMedia variant="icon"><SearchX aria-hidden="true" /></EmptyMedia>
             <EmptyTitle>No matching schedules</EmptyTitle>
-            <EmptyDescription>Try a different search, or clear the filters to see every schedule.</EmptyDescription>
+            <EmptyDescription>Clear the filters to see every schedule.</EmptyDescription>
           </EmptyHeader>
           {isFiltering(filters) && (
             <EmptyContent><Button size="sm" variant="outline" onClick={() => setFilters(DEFAULT_FILTERS)}>Clear filters</Button></EmptyContent>
