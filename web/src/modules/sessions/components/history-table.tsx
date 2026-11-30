@@ -28,16 +28,17 @@ const COLUMNS = 5;
  * folds its sessions. The title link covers its row; the menu views attendance and, for managers,
  * archives or restores (the server re-checks role and year).
  */
-export function HistoryTable({ sessions, canManage, now, staff }: { sessions: PastSession[]; canManage: boolean; now: Date; staff: StaffLookup }) {
+type Props = { sessions: PastSession[]; canManage: boolean; now: Date; staff: StaffLookup; folded: ReadonlySet<string>; onFoldedChange: (folded: ReadonlySet<string>) => void };
+
+export function HistoryTable({ sessions, canManage, now, staff, folded, onFoldedChange }: Props) {
   const today = academyDate(now.toISOString());
   const yesterday = dayBefore(today);
   const heading = (date: string, iso: string) => (date === today ? "Today" : date === yesterday ? "Yesterday" : formatDay(iso));
-  const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
-  const toggle = (date: string) => setFolded((current) => {
-    const next = new Set(current);
+  const toggle = (date: string) => {
+    const next = new Set(folded);
     if (!next.delete(date)) next.add(date);
-    return next;
-  });
+    onFoldedChange(next);
+  };
 
   const days: { date: string; sessions: PastSession[] }[] = [];
   for (const session of sessions) {
