@@ -68,11 +68,12 @@ function CommandDialog({
 
 function CommandInput({
   className,
+  end,
   ...props
-}: React.ComponentProps<typeof CommandPrimitive.Input>) {
+}: React.ComponentProps<typeof CommandPrimitive.Input> & { end?: React.ReactNode }) {
   return (
-    <div data-slot="command-input-wrapper" className="p-1 pb-0">
-      <InputGroup className="h-8! rounded-lg! border-input/30 bg-input/30 shadow-none! *:data-[slot=input-group-addon]:pl-2!">
+    <div data-slot="command-input-wrapper" className="relative z-10 p-1 after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-4 after:backdrop-blur-sm after:mask-[linear-gradient(to_bottom,black,transparent)]">
+      <InputGroup className="h-10! rounded-lg! shadow-none! *:data-[slot=input-group-addon]:pl-3!">
         <CommandPrimitive.Input
           data-slot="command-input"
           className={cn(
@@ -81,9 +82,10 @@ function CommandInput({
           )}
           {...props}
         />
-        <InputGroupAddon>
+        <InputGroupAddon className="pr-1">
           <HugeiconsIcon icon={Search01Icon} strokeWidth={1.5} className="size-4 shrink-0 opacity-50" />
         </InputGroupAddon>
+        {end && <InputGroupAddon align="inline-end">{end}</InputGroupAddon>}
       </InputGroup>
     </div>
   )

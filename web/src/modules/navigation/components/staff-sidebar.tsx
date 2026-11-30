@@ -2,9 +2,8 @@ import { usePortalPath, useCanonicalHref } from "../use-routing";
 
 import Link from "@/components/shared/link";
 import { useRouter } from "@/lib/navigation";
-import { type ComponentProps } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { ArrowLeft02Icon, AssignmentsIcon, Building03Icon, Calendar03Icon, FolderLibraryIcon, Home07Icon, Message01Icon, StudentsIcon, TeachingIcon, Task01Icon, Ticket01Icon, UserCircleIcon, UserGroupIcon, Structure01Icon as StructureIcon, Crown02Icon as OwnershipIcon, UserAdd01Icon as EnrollmentIcon, Notification01Icon as NotificationIcon, PlugSocketIcon as IntegrationsIcon, IdentityCardIcon as MembershipIcon } from "@hugeicons/core-free-icons";
+import { ArrowLeft02Icon } from "@hugeicons/core-free-icons";
 
 import { Button } from "@/components/ui/button";
 import { SearchMenu } from "../search/menu";
@@ -34,6 +33,7 @@ import {
   type NavItem,
   type StaffRole,
 } from "../manifest";
+import { STAFF_SIDEBAR_ICONS, type SidebarIcon } from "../sidebar-icons";
 import { AcademySwitcher } from "./academy-switcher";
 import { QuickCreate } from "./quick-create";
 import { PortalFooter } from "./portal-footer";
@@ -50,11 +50,9 @@ function activeFor(pathname: string, href: string) {
   return pathname === href || (href !== "/app" && href !== "/app/manage" && pathname.startsWith(`${href}/`));
 }
 
-type WorkspaceIcon = ComponentProps<typeof HugeiconsIcon>["icon"];
-
-function StaffLink({ item, icon, pathname, closeMobile, also = [] }: {
+function StaffLink({ item, icon = STAFF_SIDEBAR_ICONS[item.href], pathname, closeMobile, also = [] }: {
   item: NavItem;
-  icon?: WorkspaceIcon;
+  icon?: SidebarIcon;
   pathname: string;
   closeMobile: () => void;
   /** Other pages that keep this entry active. */
@@ -86,12 +84,12 @@ function WorkspaceNavigation({ pathname, role, closeMobile }: {
       <SidebarGroup>
         <SidebarGroupContent className="flex flex-col gap-2">
           <SidebarMenu>
-            <StaffLink item={pageFor("/app")} icon={Home07Icon} pathname={pathname} closeMobile={closeMobile} />
-            <StaffLink item={pageFor("/app/calendar")} icon={Calendar03Icon} pathname={pathname} closeMobile={closeMobile} />
-            <StaffLink item={pageFor("/app/students")} icon={StudentsIcon} pathname={pathname} closeMobile={closeMobile} />
-            <StaffLink item={pageFor("/app/schedules")} icon={TeachingIcon} pathname={pathname} closeMobile={closeMobile} also={["/app/attendance"]} />
-            <StaffLink item={pageFor("/app/content")} icon={FolderLibraryIcon} pathname={pathname} closeMobile={closeMobile} />
-            <StaffLink item={pageFor("/app/assessments")} icon={AssignmentsIcon} pathname={pathname} closeMobile={closeMobile} also={ASSESSMENT_PATHS} />
+            <StaffLink item={pageFor("/app")} pathname={pathname} closeMobile={closeMobile} />
+            <StaffLink item={pageFor("/app/calendar")} pathname={pathname} closeMobile={closeMobile} />
+            <StaffLink item={pageFor("/app/students")} pathname={pathname} closeMobile={closeMobile} />
+            <StaffLink item={pageFor("/app/schedules")} pathname={pathname} closeMobile={closeMobile} also={["/app/attendance"]} />
+            <StaffLink item={pageFor("/app/content")} pathname={pathname} closeMobile={closeMobile} />
+            <StaffLink item={pageFor("/app/assessments")} pathname={pathname} closeMobile={closeMobile} also={ASSESSMENT_PATHS} />
             {canViewStaffItem(questionBank, role) && <StaffLink item={questionBank} pathname={pathname} closeMobile={closeMobile} />}
           </SidebarMenu>
         </SidebarGroupContent>
@@ -99,21 +97,6 @@ function WorkspaceNavigation({ pathname, role, closeMobile }: {
     </>
   );
 }
-
-const managementIcons: Record<string, WorkspaceIcon> = {
-  "/app/manage/academy": Building03Icon,
-  "/app/manage/academy/structure": StructureIcon,
-  "/app/manage/team": UserGroupIcon,
-  "/app/manage/ownership": OwnershipIcon,
-  "/app/manage/enrollment": EnrollmentIcon,
-  "/app/manage/bookings": Task01Icon,
-  "/app/manage/access": Ticket01Icon,
-  "/app/manage/notifications": NotificationIcon,
-  "/app/manage/messages": Message01Icon,
-  "/app/manage/integrations": IntegrationsIcon,
-  "/app/manage/account": UserCircleIcon,
-  "/app/manage/membership": MembershipIcon,
-};
 
 /** An entry matches by its own label or by the pages it covers, so "Structure" finds General. */
 function matchesQuery(entry: ManagementEntry, query: string) {
@@ -142,7 +125,7 @@ function ManagementNavigation({ pathname, role, closeMobile, query }: { pathname
                 {entries.map((entry) => {
                   const active = entry.href === current;
                   const isRegistrations = entry.href === "/app/manage/bookings";
-                  const icon = <HugeiconsIcon icon={managementIcons[entry.href]} strokeWidth={1.5} aria-hidden="true" />;
+                  const icon = <HugeiconsIcon icon={STAFF_SIDEBAR_ICONS[entry.href]} strokeWidth={1.5} aria-hidden="true" />;
                   return (
                     <SidebarMenuItem key={entry.href}>
                       {isRegistrations && registrations.unavailable ? (

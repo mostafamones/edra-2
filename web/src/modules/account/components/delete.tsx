@@ -41,7 +41,7 @@ export function AccountDeletion() {
     <SettingsRow title="Delete account">
       <AlertDialog open={open} onOpenChange={(next) => { if (busy) return; setOpen(next); setTyped(""); setError(""); }}>
         <AlertDialogTrigger asChild>
-          <Button variant="destructive" size="sm" disabled={generated}>Delete account</Button>
+          <Button id="delete-account" variant="destructive" size="sm" disabled={generated}>Delete account</Button>
         </AlertDialogTrigger>
         <AlertDialogContent>
           <AlertDialogHeader>

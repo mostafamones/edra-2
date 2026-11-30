@@ -17,7 +17,7 @@ import type { InfiniteData } from "@tanstack/react-query";
 import { concernKeys, forgetConcern, forgetConcernScope, isConcernDenied, loadConcernDetail, primeConcernThread, useConcernUnread, type ConcernEverywhere, type ConcernScope } from "../queries";
 import { useConcernInboxLive } from "../live";
 import { ConcernConversation, type ConcernJump } from "./conversation";
-import { CreateConcern, type ConcernPerson } from "./create";
+import { CreateConcern, type ConcernDraft, type ConcernPerson } from "./create";
 import { ConcernFeedback } from "./feedback";
 import { ConcernIconButton } from "./icon-button";
 import { ConcernInbox } from "./inbox";
@@ -27,7 +27,12 @@ import { ConcernChatSkeleton } from "./skeleton";
 import { concernName, ConcernTitle } from "./title";
 
 export type OpenConcernResult = "opened" | "different_academy" | "unavailable" | "superseded";
-type PanelContext = { openConcern: (target: ConcernTarget) => Promise<OpenConcernResult>; startDirect: (person: ConcernPerson) => void };
+type PanelContext = {
+  openConcern: (target: ConcernTarget) => Promise<OpenConcernResult>;
+  startDirect: (person: ConcernPerson) => void;
+  /** Opens a new concern at its first message; managers only, like the panel's New concern. */
+  startConcern?: (draft: ConcernDraft) => void;
+};
 const Context = createContext<PanelContext | null>(null);
 
 /** Notification adapters can route academies first, then call this access-rechecking entry point. */
@@ -86,6 +91,7 @@ function ScopedConcernPanel({ academyId, academyIds, userId, manager, owner, chi
   const setOpen = useCallback((value: boolean) => { setEverOpened(true); setOpenState(value); }, []);
   const [view, setView] = useState<"list" | "create" | "recover" | "chat" | "loading" | "error">("list");
   const [draftTitle, setDraftTitle] = useState<string | null>(null);
+  const [draft, setDraft] = useState<{ value: ConcernDraft; id: number } | null>(null);
   // The chat a draft just turned into: it replaces the draft in place, without a transition.
   const [created, setCreated] = useState<string | null>(null);
   // The chat being opened, named from the loaded inbox so its title is right before its detail arrives.
@@ -150,11 +156,15 @@ function ScopedConcernPanel({ academyId, academyIds, userId, manager, owner, chi
   const startDirect = useCallback((person: ConcernPerson) => {
     const existing = inboxEntries().find((entry) => entry.direct && entry.participants.some((participant) => participant.userId === person.userId));
     if (existing) { void activate({ academyId: existing.academyId, concernId: existing.id }); return; }
-    activation.current += 1; setOpen(true); setFailure(null); setDeniedId(null); setCreated(null); setDirect(person); setView("create");
+    activation.current += 1; setOpen(true); setFailure(null); setDeniedId(null); setCreated(null); setDirect(person); setDraft(null); setView("create");
   }, [activate, inboxEntries, setOpen]);
-  const context = useMemo(() => ({ openConcern: (target: ConcernTarget) => activate(target), startDirect }), [activate, startDirect]);
+  const context = useMemo(() => ({
+    openConcern: (target: ConcernTarget) => activate(target),
+    startDirect,
+    ...(manager ? { startConcern: (value: ConcernDraft) => { activation.current += 1; setDirect(null); setDraft(current => ({ value, id: (current?.id ?? 0) + 1 })); setFailure(null); setView("create"); setOpen(true); } } : {}),
+  }), [activate, manager, setOpen, startDirect]);
   const directMessage = useMemo(() => ({ userId, startDirect }), [userId, startDirect]);
-  const back = () => { activation.current += 1; setView("list"); setFailure(null); setDeniedId(null); setDirect(null); setCreated(null); };
+  const back = () => { activation.current += 1; setView("list"); setFailure(null); setDeniedId(null); setDirect(null); setDraft(null); setCreated(null); };
   const title = view === "create" ? draftTitle ?? "New concern" : view === "recover" ? "Recover concern" : view === "chat" ? selected?.title ?? "Concern" : view === "loading" ? opening?.title ?? "Concern" : "Concerns";
   return <Context.Provider value={context}><DirectMessageContext.Provider value={directMessage}>{scopes.map((each) => <InboxLive key={each.academyId} scope={each} />)}<Launcher.Provider value={{ open, setOpen, unread, launcher }}>{children}</Launcher.Provider><TooltipProvider delayDuration={350}>
     {(open || everOpened) && <Activity mode={open ? "visible" : "hidden"}>
@@ -173,7 +183,7 @@ function ScopedConcernPanel({ academyId, academyIds, userId, manager, owner, chi
               </div>}
           </div>
           {view === "list" && owner && <ConcernIconButton label="Recover concern" icon={SquareUnlock02Icon} onClick={() => setView("recover")} />}
-          {view === "list" && manager && <ConcernIconButton label="New concern" icon={PlusSignIcon} onClick={() => { setDirect(null); setView("create"); }} />}
+          {view === "list" && manager && <ConcernIconButton label="New concern" icon={PlusSignIcon} onClick={() => { setDirect(null); setDraft(null); setView("create"); }} />}
           <span ref={setToolbar} className={view === "chat" ? "flex shrink-0 items-center gap-1" : "hidden"} />
           <ConcernIconButton label="Close concerns" icon={Cancel01Icon} onClick={() => setOpen(false)} />
         </header>
@@ -185,8 +195,8 @@ function ScopedConcernPanel({ academyId, academyIds, userId, manager, owner, chi
         {view === "error" && <ConcernFeedback>{failure}</ConcernFeedback>}
         {view === "error" && owner && deniedId && <RecoverConcern key={deniedId} scope={scope} initialId={deniedId} onRecovered={(id) => { void activate({ academyId, concernId: id }); }} />}
         {view === "recover" && owner && <div className={cn("flex min-h-0 flex-1 flex-col", FORWARD)}><RecoverConcern scope={scope} onRecovered={(id) => { void activate({ academyId, concernId: id }); }} /></div>}
-        {view === "create" && (manager || direct) && <div key={direct?.userId ?? "group"} className={cn("flex min-h-0 flex-1 flex-col", FORWARD)}><CreateConcern scope={scope} isCurrent={current} onTitle={setDraftTitle} direct={direct ?? undefined}
-          onCreated={(id, at) => { setDirect(null); setCreated(id); void activate({ academyId: at ?? academyId, concernId: id }, null, true); }} /></div>}
+        {view === "create" && (manager || direct) && <div key={direct?.userId ?? `group:${draft?.id ?? 0}`} className={cn("flex min-h-0 flex-1 flex-col", FORWARD)}><CreateConcern scope={scope} isCurrent={current} onTitle={setDraftTitle} direct={direct ?? undefined} draft={draft?.value}
+          onCreated={(id, at) => { setDirect(null); setDraft(null); setCreated(id); void activate({ academyId: at ?? academyId, concernId: id }, null, true); }} /></div>}
         {selected && <div key={selected.id} className={view === "chat" ? cn("flex min-h-0 flex-1 flex-col", selected.id !== created && FORWARD) : "hidden"}><ConcernConversation key={selected.id} scope={selectedScope} concernId={selected.id} active={open && view === "chat"} target={selected.target} onDenied={denied} toolbar={toolbar} /></div>}
       </FloatingSheetContent>
     </FloatingSheet>

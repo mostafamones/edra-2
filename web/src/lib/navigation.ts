@@ -26,4 +26,5 @@ export function useRouter() {
   }, [router])
 }
 export function usePathname() { return useLocation({ select: location => new URL(location.publicHref, 'http://localhost').pathname }) }
+export function useHash() { return useLocation({ select: location => location.hash }) }
 export function useSearchParams() { const search = useLocation({ select: location => location.searchStr }); return useMemo(() => new URLSearchParams(search), [search]) }

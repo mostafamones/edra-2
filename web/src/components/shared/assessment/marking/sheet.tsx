@@ -24,6 +24,15 @@ type Props<R extends Row> = {
 };
 
 /** The student list renders in a portal outside the sheet; the sheet must not treat it as outside. */
+/** Keeps the modal sheet's scroll lock (a document listener) from cancelling wheel and touch scrolling in the list. */
+function keepScroll(node: HTMLElement | null) {
+  if (!node) return;
+  const stop = (event: Event) => event.stopPropagation();
+  node.addEventListener("wheel", stop);
+  node.addEventListener("touchmove", stop);
+  return () => { node.removeEventListener("wheel", stop); node.removeEventListener("touchmove", stop); };
+}
+
 export const inStudentList = (target: EventTarget | null) => target instanceof Element && target.closest("[data-slot=combobox-content]") !== null;
 
 /**
@@ -63,7 +72,7 @@ export function MarkingSheet<R extends Row>({ unavailable, roster, summary, form
       <ComboboxInput placeholder="Find a student by name or code" aria-label="Student" autoComplete="off" autoFocus showTrigger={false} />
       {/* Exactly the input's width (the default extra width pushes it left at the sheet's edge), and clickable
           although the modal sheet disables pointer events outside itself. */}
-      <ComboboxContent className="pointer-events-auto min-w-(--anchor-width)">
+      <ComboboxContent ref={keepScroll} className="pointer-events-auto min-w-(--anchor-width)">
         <ComboboxEmpty>No student matches.</ComboboxEmpty>
         <ComboboxList>
           {(row: R) => (

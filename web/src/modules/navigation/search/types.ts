@@ -1,6 +1,6 @@
 import type { SearchRecord } from "@/lib/search";
 export type SearchGroup = { label: string; records: SearchRecord[] };
-export type SearchResponse = { userId: string; academyId: string; scope: string; groups: SearchGroup[]; unavailable: string[] };
+export type SearchResponse = { userId: string; academyId: string; groups: SearchGroup[]; unavailable: string[] };
 export type SearchOutcome = { ok: true; value: SearchResponse } | { ok: false; message: string };
 
 export { matchesSearch } from "@/lib/search";

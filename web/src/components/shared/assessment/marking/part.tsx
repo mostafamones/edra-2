@@ -180,11 +180,14 @@ export function PartEntry({ part, saved, fastEnabled, mode, onModeChange, drafts
   return (
     <div ref={root} className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2 empty:hidden">
-        <div className="flex min-w-0 items-center gap-2">
-          <p className="truncate font-medium">{part.title}</p>
-          {fastMarked && <Badge variant="secondary"><IconBolt aria-hidden="true" />Fast marked</Badge>}
-          {saved?.requiresRemark && <Badge variant="destructive">Re-mark required</Badge>}
-          {fastEnabled && saved?.kind === "excused" && <Badge variant="secondary">Excused</Badge>}
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <div className="flex min-w-0 items-center gap-2">
+            <p className="truncate font-medium">{part.title}</p>
+            {fastMarked && <Badge variant="secondary"><IconBolt aria-hidden="true" />Fast marked</Badge>}
+            {saved?.requiresRemark && <Badge variant="destructive">Re-mark required</Badge>}
+            {fastEnabled && saved?.kind === "excused" && <Badge variant="secondary">Excused</Badge>}
+          </div>
+          {typed && mode === "questions" && <span className="text-sm text-muted-foreground tabular-nums">{entered}/{part.questions.length} entered</span>}
         </div>
         <div className="ml-auto flex items-center gap-2 empty:hidden">
           {typed && fastEnabled && (
@@ -193,6 +196,11 @@ export function PartEntry({ part, saved, fastEnabled, mode, onModeChange, drafts
                 { value: "questions", label: "By question" },
                 { value: "fast", label: "Fast mark" },
               ]} />
+          )}
+          {typed && mode === "questions" && (
+            <span className="text-sm text-muted-foreground tabular-nums">
+              <span className="font-semibold text-foreground">{formatScore(String(total))}</span> / {formatScore(part.maxScore)}
+            </span>
           )}
         </div>
       </div>
@@ -242,21 +250,13 @@ export function PartEntry({ part, saved, fastEnabled, mode, onModeChange, drafts
               );
             })}
           </ol>
-          <div className="flex items-center justify-between gap-2 text-sm text-muted-foreground">
-            <span className="tabular-nums">
-              <span className="font-semibold text-foreground">{formatScore(String(total))}</span> / {formatScore(part.maxScore)}
-            </span>
-            <span className="flex items-center gap-3">
-              <span className="tabular-nums">{entered}/{part.questions.length} entered</span>
-              {pages > 1 && (
-              <span className="flex items-center gap-1.5">
-                <span className="tabular-nums">{page * ANSWERS_PER_PAGE + 1}–{Math.min((page + 1) * ANSWERS_PER_PAGE, part.questions.length)}</span>
-                <Button type="button" variant="outline" size="icon-sm" aria-label="Previous questions" disabled={page === 0} onClick={() => goToPage(page - 1)}><IconChevronLeft /></Button>
-                <Button type="button" variant="outline" size="icon-sm" aria-label="Next questions" disabled={page >= pages - 1} onClick={() => goToPage(page + 1)}><IconChevronRight /></Button>
-              </span>
-              )}
-            </span>
-          </div>
+          {pages > 1 && (
+            <div className="flex items-center justify-end gap-1.5 text-sm text-muted-foreground">
+              <span className="tabular-nums">{page * ANSWERS_PER_PAGE + 1}–{Math.min((page + 1) * ANSWERS_PER_PAGE, part.questions.length)}</span>
+              <Button type="button" variant="outline" size="icon-sm" aria-label="Previous questions" disabled={page === 0} onClick={() => goToPage(page - 1)}><IconChevronLeft /></Button>
+              <Button type="button" variant="outline" size="icon-sm" aria-label="Next questions" disabled={page >= pages - 1} onClick={() => goToPage(page + 1)}><IconChevronRight /></Button>
+            </div>
+          )}
         </>
       ) : (
         <>

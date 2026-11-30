@@ -107,7 +107,7 @@ export function PasswordChange() {
       <div className="flex flex-col gap-2 px-6 py-5">
         <div className="flex items-center justify-between gap-6">
           <span className="text-sm font-medium">Password</span>
-          <Button variant="outline" size="sm" onClick={request} disabled={busy || resendSeconds > 0}>
+          <Button id="password" variant="outline" size="sm" onClick={request} disabled={busy || resendSeconds > 0}>
             {busy && <HugeiconsIcon icon={Loading03Icon} strokeWidth={1.5} className="animate-spin" aria-hidden="true" />}
             {resendSeconds > 0 ? `Change password (${resendSeconds}s)` : "Change password"}
           </Button>
