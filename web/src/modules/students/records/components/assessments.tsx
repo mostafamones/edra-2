@@ -147,7 +147,7 @@ export function StudentAssessments({
           <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
             <QueryContent query={current} label="assessment records" isEmpty={data => !data.total} emptyTitle="No assessment records">
               {data => (
-                <ul className="divide-y">
+                <ul className="space-y-3">
                   {data.items.map(item => <AssessmentRecord key={`${item.kind}:${item.id}`} item={item} base={base} />)}
                 </ul>
               )}
@@ -172,7 +172,7 @@ export function StudentAssessments({
 
 function AssessmentRecord({ item, base }: { item: StudentAssessmentData["items"][number]; base: string }) {
   return (
-    <li className="space-y-3 py-4 first:pt-0 last:pb-0">
+    <li className="space-y-3 rounded-xl border bg-muted/20 p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0 space-y-1">
           <Link dir="auto" className="break-words rounded text-sm font-semibold hover:underline focus-visible:ring-2 focus-visible:ring-ring" href={`${base}/${PATHS[item.kind]}/${item.id}`}>
