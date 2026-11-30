@@ -27,6 +27,14 @@ function useMinuteClock() {
   return now;
 }
 
+/** "in 25 min" / "in 1 h 5 min" from the academy wall clock ("YYYY-MM-DD HH:mm:ss") to a planned "HH:mm" start. */
+export function startsIn(startsAt: string, wall: string) {
+  const toMinutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
+  const left = toMinutes(startsAt) - toMinutes(wall.slice(11));
+  if (left <= 0) return "Now";
+  return left < 60 ? `in ${left} min` : `in ${Math.floor(left / 60)} h${left % 60 ? ` ${left % 60} min` : ""}`;
+}
+
 /** Live sessions, then today's classes still to start, as cards; `children` closes the grid (Start different session). */
 export function TodaySessions({ academyId, children }: { academyId: string; children?: ReactNode }) {
   const now = useMinuteClock();
@@ -81,18 +89,21 @@ export function TodaySessions({ academyId, children }: { academyId: string; chil
           </Card>
         </li>
       ))}
-      {upcoming.map(({ schedule, startsAt, endsAt }) => (
+      {upcoming.map(({ schedule, startsAt, endsAt }, index) => (
         <li key={schedule.id} className="grid">
-          <Card className="flex-row items-center gap-4 px-5">
+          <Card className="flex-row items-stretch gap-4 px-5">
             <div className="flex min-w-0 flex-1 flex-col gap-1">
               <span className="text-xs font-medium text-muted-foreground tabular-nums">
                 {formatTime(startsAt)} – {formatTime(endsAt)}{!schedule.mandatory && " · Optional"}
               </span>
               <span dir="auto" className="truncate text-base font-semibold">{schedule.title}</span>
             </div>
-            <Button size="sm" variant="secondary" className="shrink-0" disabled={pendingId !== null} onClick={() => void start(schedule.id)}>
-              <IconPlayerPlay />{pendingId === schedule.id ? "Starting" : "Start"}
-            </Button>
+            <div className="flex shrink-0 flex-col items-end justify-end gap-1">
+              {index === 0 && <span className="text-xs text-muted-foreground tabular-nums">{startsIn(startsAt, academyNow(now))}</span>}
+              <Button size="sm" variant="secondary" disabled={pendingId !== null} onClick={() => void start(schedule.id)}>
+                <IconPlayerPlay />{pendingId === schedule.id ? "Starting" : "Start"}
+              </Button>
+            </div>
           </Card>
         </li>
       ))}

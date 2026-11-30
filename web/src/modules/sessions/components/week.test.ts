@@ -16,3 +16,13 @@ describe("history weeks", () => {
     expect(formatDays("2026-11-03", "2026-11-03")).toBe("3 Nov");
   });
 });
+
+describe("startsIn", () => {
+  it("counts down to the planned start", async () => {
+    const { startsIn } = await import("./today");
+    expect(startsIn("10:30", "2026-11-30 10:05:00")).toBe("in 25 min");
+    expect(startsIn("12:00:00", "2026-11-30 10:00:00")).toBe("in 2 h");
+    expect(startsIn("11:10", "2026-11-30 10:05:00")).toBe("in 1 h 5 min");
+    expect(startsIn("10:00", "2026-11-30 10:05:00")).toBe("Now");
+  });
+});
