@@ -85,24 +85,58 @@ function Entry({ entry, userId, urls, academy, onSelect }: { entry: ConcernInbox
   </Button>;
 }
 
-function Hit({ hit, onSelect }: { hit: ConcernSearchHit; onSelect: () => void }) {
-  const settled = hit.status === "settled";
-  return <Button type="button" variant="ghost" className={row} onClick={onSelect}>
-    <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground" aria-hidden="true">
-      <HugeiconsIcon icon={hit.messageId ? Message01Icon : Search01Icon} strokeWidth={1.5} className="size-4" />
-    </span>
-    <span className="min-w-0 flex-1 space-y-0.5">
-      <span className="flex items-baseline gap-2">
-        <span className="min-w-0 flex-1 truncate font-medium" dir="auto">{hit.title}</span>
-        <When at={hit.createdAt} />
-      </span>
-      <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-        <Badge variant={settled ? "outline" : "secondary"} className="h-4 px-1.5 text-[10px]">{settled ? "Settled" : "Ongoing"}</Badge>
-        {hit.messageId && hit.authorName && <span className="truncate" dir="auto">{hit.authorName}</span>}
-      </span>
-      {hit.messageId && <span className="block line-clamp-2 whitespace-pre-wrap break-words text-sm text-muted-foreground" dir="auto">{hit.body ?? concernMediaLabel(hit.media)}</span>}
+/** Bolds every case-insensitive occurrence of `needle`. */
+export function Highlight({ text, needle }: { text: string; needle: string }) {
+  if (!needle) return text;
+  const parts = text.split(new RegExp(`(${needle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")})`, "i"));
+  return parts.map((part, index) => index % 2 ? <strong key={index} className="font-semibold text-foreground">{part}</strong> : part);
+}
+
+/** Starts a long body near its first match so the clamped preview shows it. */
+export function snippet(body: string, needle: string) {
+  const at = body.toLocaleLowerCase().indexOf(needle);
+  if (at < 60) return body;
+  const from = body.lastIndexOf(" ", at - 30) + 1;
+  return `…${body.slice(from || at - 30)}`;
+}
+
+type HitProps = { hit: ConcernSearchHit; needle: string; academy?: string; onSelect: () => void };
+
+function ChatHit({ hit, needle, academy, onSelect }: HitProps) {
+  return <Button type="button" variant="ghost" className={cn(row, "py-2")} onClick={onSelect}>
+    <span className="flex min-w-0 flex-1 items-baseline gap-2">
+      <span className="min-w-0 truncate text-sm font-medium" dir="auto"><Highlight text={hit.title} needle={needle} /></span>
+      {hit.status === "settled" && <Badge variant="outline" className="h-4 shrink-0 self-center px-1.5 text-[10px]">Settled</Badge>}
+      {academy && <span className="ms-auto min-w-0 truncate text-xs text-muted-foreground" dir="auto">{academy}</span>}
+      <When at={hit.createdAt} className={academy ? undefined : "ms-auto"} />
     </span>
   </Button>;
+}
+
+function MessageHit({ hit, needle, academy, userId, onSelect }: HitProps & { userId: string }) {
+  const name = hit.direct ? hit.peerName ?? "Staff" : hit.title;
+  const author = hit.authorId === userId ? "You" : hit.authorName;
+  return <Button type="button" variant="ghost" className={cn(row, "py-2")} onClick={onSelect}>
+    <span className="block min-w-0 flex-1">
+      <span className="flex items-baseline gap-2">
+        <span className="min-w-0 truncate text-sm font-medium" dir="auto">{name}</span>
+        {hit.status === "settled" && <Badge variant="outline" className="h-4 shrink-0 self-center px-1.5 text-[10px]">Settled</Badge>}
+        {academy && !hit.direct && <span className="ms-auto min-w-0 truncate text-xs text-muted-foreground" dir="auto">{academy}</span>}
+        <When at={hit.createdAt} className={academy && !hit.direct ? undefined : "ms-auto"} />
+      </span>
+      <span className="mt-0.5 block line-clamp-2 text-sm leading-snug break-words text-muted-foreground" dir="auto">
+        {author && <span className="font-medium">{author}: </span>}
+        {hit.body ? <Highlight text={snippet(hit.body, needle)} needle={needle} /> : concernMediaLabel(hit.media)}
+      </span>
+    </span>
+  </Button>;
+}
+
+function Results({ label, children }: { label: string; children: React.ReactNode }) {
+  return <section aria-label={label} className="px-2 pt-2">
+    <h3 className="px-3 pt-1 pb-0.5 text-xs font-medium text-muted-foreground">{label}</h3>
+    <ul className="space-y-0.5">{children}</ul>
+  </section>;
 }
 
 function Person({ person, onSelect }: { person: ConcernPerson; onSelect: () => void }) {
@@ -146,6 +180,9 @@ export function ConcernInbox({ scope, all, active, onSelect, onPerson }: { scope
   const paths = [...new Set(entries.flatMap((entry) => [...entry.participants.map((person) => person.avatarPath), entry.last?.authorAvatarPath, ...(entry.last?.readers.map((reader) => reader.avatarPath) ?? [])]).filter((path): path is string => !!path))].sort();
   const members = useQuery({ queryKey: staffQueryKeys.members(scope.userId, scope.academyId), queryFn: ({ signal }) => fetchTeamMembers(scope.academyId, signal), enabled: active && searching, staleTime: 5 * 60_000 });
   const needle = input.trim().toLocaleLowerCase();
+  const chats = search.data?.filter((hit) => !hit.messageId) ?? [];
+  const messages = search.data?.filter((hit) => hit.messageId) ?? [];
+  const hitAcademy = (hit: ConcernSearchHit) => !academy && academies.length > 1 ? names.get(hit.academyId) : undefined;
   const people: ConcernPerson[] = (members.data ?? []).filter((member) => !member.suspended_at && member.user_id !== scope.userId)
     .map((member) => ({ userId: member.user_id, name: accountName(member.profiles), avatarUrl: member.avatarUrl }))
     .filter((person) => person.name?.toLocaleLowerCase().includes(needle)).slice(0, 5);
@@ -171,15 +208,15 @@ export function ConcernInbox({ scope, all, active, onSelect, onPerson }: { scope
     </div>
     <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain" aria-label={searching ? "Search results" : "Concerns"}>
       {searching ? <>
-        {people.length > 0 && <section aria-label="People" className="p-2 pb-0">
-          <h3 className="px-3 pt-1 pb-0.5 text-xs font-medium text-muted-foreground">People</h3>
-          <ul className="space-y-0.5">{people.map((person) => <li key={person.userId}><Person person={person} onSelect={() => onPerson(person)} /></li>)}</ul>
-        </section>}
+        {people.length > 0 && <Results label="People">{people.map((person) => <li key={person.userId}><Person person={person} onSelect={() => onPerson(person)} /></li>)}</Results>}
         {!validSearch && people.length > 0 ? null : !validSearch ? <ConcernFeedback>Enter at least two characters</ConcernFeedback>
           : search.isDebouncing || search.isLoading ? <Loading label="Searching…" />
           : search.isError ? <ConcernFeedback retry={() => void search.refetch()}>Could not search concerns</ConcernFeedback>
           : !search.data?.length ? (people.length ? null : <ConcernFeedback>No matching people, concerns or messages</ConcernFeedback>)
-          : <ul className="space-y-0.5 p-2">{search.data.map((hit) => <li key={`${hit.concernId}:${hit.messageId ?? "title"}`}><Hit hit={hit} onSelect={() => onSelect(hit)} /></li>)}</ul>}
+          : <div className="pb-2">
+            {chats.length > 0 && <Results label="Concerns">{chats.map((hit) => <li key={hit.concernId}><ChatHit hit={hit} needle={needle} academy={hitAcademy(hit)} onSelect={() => onSelect(hit)} /></li>)}</Results>}
+            {messages.length > 0 && <Results label="Messages">{messages.map((hit) => <li key={hit.messageId}><MessageHit hit={hit} needle={needle} userId={scope.userId} academy={hitAcademy(hit)} onSelect={() => onSelect(hit)} /></li>)}</Results>}
+          </div>}
       </> : <>
         {inbox.isLoading ? <Loading label="Loading concerns…" />
           : inbox.isError && !inbox.data ? <ConcernFeedback retry={() => void inbox.refetch()}>Could not load concerns</ConcernFeedback>
