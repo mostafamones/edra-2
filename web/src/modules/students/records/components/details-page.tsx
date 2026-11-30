@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { IdentityCardIcon, PencilEdit02Icon, ViewIcon } from "@hugeicons/core-free-icons";
+import { IdentityCardIcon, PencilEdit02Icon, UserBlock01Icon, UserCheck01Icon, ViewIcon } from "@hugeicons/core-free-icons";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -95,16 +95,16 @@ function Details({ academy, recordId, returnQuery }: { academy: AcademyEntry; re
         {student && (
           <>
             <header className="rise-in flex flex-wrap items-start justify-between gap-4">
-              <div className="flex min-w-0 items-start gap-4">
+              <div className="flex min-w-0 items-start gap-3.5">
                 <Avatar className="size-12 shrink-0">
                   <AvatarFallback className="font-heading text-sm font-semibold text-foreground">{initials(student.fullName)}</AvatarFallback>
                 </Avatar>
-                <div className="min-w-0 space-y-2">
+                <div className="min-w-0 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <h1 dir="auto" className="break-words font-heading text-2xl font-semibold tracking-tight">{student.fullName}</h1>
+                    <h1 dir="auto" className="break-words font-heading text-2xl leading-tight font-semibold tracking-tight">{student.fullName}</h1>
                     <AccountDot state={student.onlineAccount} manuallySuspended={student.manuallySuspended} />
                   </div>
-                  <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
                     <Badge variant="secondary">{student.archivedAt ? "Archived" : "Active"}</Badge>
                     <Badge variant="secondary">{PARTICIPATION_LABELS[student.participationType]}</Badge>
                     {codesEnabled && studentCode && (
@@ -112,8 +112,8 @@ function Details({ academy, recordId, returnQuery }: { academy: AcademyEntry; re
                     )}
                     <StudentRecordLabels academy={academy} recordId={student.id} labelIds={student.labelIds} />
                   </div>
-                  {(student.manuallySuspended || student.archivedAt || student.latestSuspensionChange || openSuspension) && (
-                    <SuspensionStatus student={student} onChange={openSuspension} />
+                  {(student.manuallySuspended || student.archivedAt || student.latestSuspensionChange) && (
+                    <SuspensionStatus student={student} />
                   )}
                 </div>
               </div>
@@ -122,6 +122,12 @@ function Details({ academy, recordId, returnQuery }: { academy: AcademyEntry; re
                   <Button variant="outline" size="sm" onClick={() => setCodeOpen(true)}>
                     <HugeiconsIcon icon={IdentityCardIcon} strokeWidth={1.5} data-icon="inline-start" aria-hidden="true" />
                     {studentCode ? "Student code" : "Assign code"}
+                  </Button>
+                )}
+                {openSuspension && (
+                  <Button variant="outline" size="sm" onClick={() => openSuspension(!student.manuallySuspended)}>
+                    <HugeiconsIcon icon={student.manuallySuspended ? UserCheck01Icon : UserBlock01Icon} strokeWidth={1.5} data-icon="inline-start" aria-hidden="true" />
+                    {student.manuallySuspended ? "Restore" : "Suspend"}
                   </Button>
                 )}
                 <Button variant="outline" size="sm" onClick={() => setEditing(true)}>

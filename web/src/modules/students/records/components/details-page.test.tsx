@@ -209,6 +209,8 @@ describe("StudentDetailsPage", () => {
 
     expect(await screen.findByRole("heading", { name: "Ali Hassan" })).toBeTruthy();
     expect((await screen.findAllByText("S-042")).length).toBeGreaterThan(0);
+    expect(screen.getByRole("button", { name: "Suspend" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Edit student" })).toBeTruthy();
     expect(await screen.findByText("Secondary 2")).toBeTruthy();
     expect(await screen.findByText("Group A")).toBeTruthy();
 
