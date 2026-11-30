@@ -1,88 +1,98 @@
 import Link from "@/components/shared/link";
-import { useId, useState, type CSSProperties } from "react";
+import { useState } from "react";
 import type { UseQueryResult } from "@tanstack/react-query";
-import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from "recharts";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Calendar03Icon } from "@hugeicons/core-free-icons";
+import { cn } from "@/lib/utils";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { ChartContainer, ChartTooltip, type ChartConfig } from "@/components/ui/chart";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { Empty, EmptyContent, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
+import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { QueryContent } from "@/components/shared/query-content";
 import { Segmented } from "@/components/shared/segmented";
-import { attendanceInsights, loadStudentAttendance, studentAttendanceSummary } from "@/modules/attendance";
-import { formatAcademyLong } from "@/lib/academy-time";
-import { attendanceWindowRate, weeklyAttendanceTrend } from "../overview";
+import {
+  attendanceInsights,
+  loadStudentAttendance,
+  studentAttendanceSummary,
+  type AttendanceStatus,
+} from "@/modules/attendance";
+import { ACADEMY_TIME_ZONE, formatAcademyLong } from "@/lib/academy-time";
 
 type AttendanceData = Awaited<ReturnType<typeof loadStudentAttendance>>;
-type Range = "4" | "8" | "12" | "all";
+type BlockScope = "recent" | "all";
 
-const RANGES: { value: Range; label: string }[] = [
-  { value: "4", label: "4w" },
-  { value: "8", label: "8w" },
-  { value: "12", label: "12w" },
-  { value: "all", label: "All" },
-];
-const WEEK_LABEL = new Intl.DateTimeFormat("en", { month: "short", day: "numeric", timeZone: "UTC" });
-const COLORS: Record<string, string> = {
+const RECENT_BLOCK_LIMIT = 20;
+const BLOCK_DATE = new Intl.DateTimeFormat("en-GB", {
+  timeZone: ACADEMY_TIME_ZONE,
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+});
+
+const STATUS_BLOCKS: Record<AttendanceStatus, string> = {
   present: "bg-primary",
-  late: "bg-chart-3",
+  late: "bg-amber-500",
   absent: "bg-destructive",
-  excused: "bg-chart-2",
-  unknown: "bg-muted",
+  excused: "bg-sky-500",
+  unknown: "bg-muted-foreground/30",
 };
-const CHART_CONFIG = {
-  rate: { label: "Attendance rate", color: "var(--chart-2)" },
-} satisfies ChartConfig;
 
-/** Home-matched attendance trend chart paired with recent mandatory session pills and full history. */
+const STATUS_LABELS: Record<AttendanceStatus, string> = {
+  present: "Present",
+  late: "Late",
+  absent: "Absent",
+  excused: "Excused",
+  unknown: "Unknown",
+};
+
+const BREAKDOWN_STATUSES = ["present", "late", "absent", "excused"] as const;
+
+/** Mandatory session attendance blocks with status breakdown, observed insights, and full session history. */
 export function StudentAttendance({ query, base }: { query: UseQueryResult<AttendanceData, Error>; base: string }) {
-  const gradientId = `att${useId().replace(/:/g, "")}`;
   const [history, setHistory] = useState(false);
-  const [rangeOverride, setRangeOverride] = useState<Range | null>(null);
+  const [scope, setScope] = useState<BlockScope>("recent");
 
   const rows = query.data;
   const summary = rows ? studentAttendanceSummary(rows) : null;
-  const weeks = rows ? weeklyAttendanceTrend(rows) : [];
-  const defaultRange: Range = weeks.slice(-8).some(week => week.counted > 0) ? "8" : "all";
-  const range = rangeOverride ?? defaultRange;
-
-  const sliced = range === "all" ? weeks : weeks.slice(-Number(range));
-  const series = sliced.map(week => ({
-    ...week,
-    label: WEEK_LABEL.format(new Date(`${week.week}T00:00:00Z`)),
-  }));
-  const rangeRate = attendanceWindowRate(sliced);
-  const rangeAttended = sliced.reduce((sum, week) => sum + week.attended, 0);
-  const rangeCounted = sliced.reduce((sum, week) => sum + week.counted, 0);
-  const rangeSessions = sliced.reduce((sum, week) => sum + week.sessions, 0);
-  const hasMarkedInRange = sliced.some(week => week.counted > 0);
-
-  const recent = rows?.filter(row => row.mandatory).slice(0, 20).reverse() ?? [];
+  const mandatory = rows?.filter(row => row.mandatory) ?? [];
+  const hasMore = mandatory.length > RECENT_BLOCK_LIMIT;
+  const shown = (hasMore && scope === "recent" ? mandatory.slice(0, RECENT_BLOCK_LIMIT) : mandatory).slice().reverse();
+  const attended = summary ? summary.present + summary.late : 0;
+  const counted = summary ? attended + summary.absent : 0;
   const insights = !query.error && rows ? attendanceInsights(rows) : [];
 
   return (
-    <Card id="student-attendance" className="scroll-mt-24 gap-4 rounded-xl pb-4 shadow-none" aria-labelledby="student-attendance-title">
+    <Card id="student-attendance" className="scroll-mt-24 gap-4 rounded-xl pb-5 shadow-none" aria-labelledby="student-attendance-title">
       <Collapsible open={history} onOpenChange={setHistory}>
         <div className="flex flex-wrap items-start justify-between gap-4 px-5 pt-5 sm:px-6">
           <div className="space-y-1">
             <h2 id="student-attendance-title" className="text-sm text-muted-foreground">Attendance</h2>
-            {summary && (
+            {summary && rows && rows.length > 0 && (
               <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                 <span className="font-heading text-4xl font-semibold tabular-nums tracking-tight">
-                  {rangeRate === null ? "—" : `${rangeRate}%`}
+                  {summary.rate === null ? "—" : `${Math.round(summary.rate)}%`}
                 </span>
                 <span className="text-sm text-muted-foreground tabular-nums">
-                  {rangeCounted > 0
-                    ? `${rangeAttended} of ${rangeCounted} mandatory · ${rangeSessions} ${rangeSessions === 1 ? "session" : "sessions"}`
-                    : `${summary.present + summary.late + summary.absent} finalized mandatory`}
+                  {counted > 0
+                    ? `${attended} of ${counted} mandatory`
+                    : `${mandatory.length} finalized mandatory`}
                 </span>
               </p>
             )}
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            {weeks.length > 0 && <Segmented label="Attendance range" value={range} options={RANGES} onChange={setRangeOverride} />}
+            {hasMore && (
+              <Segmented
+                label="Mandatory sessions shown"
+                value={scope}
+                options={[
+                  { value: "recent", label: `Last ${RECENT_BLOCK_LIMIT}` },
+                  { value: "all", label: `All (${mandatory.length})` },
+                ]}
+                onChange={setScope}
+              />
+            )}
             {!!rows?.length && (
               <CollapsibleTrigger asChild>
                 <Button variant="outline" size="sm">{history ? "Hide sessions" : "Session history"}</Button>
@@ -91,120 +101,82 @@ export function StudentAttendance({ query, base }: { query: UseQueryResult<Atten
           </div>
         </div>
 
-        <div className="px-5 pt-4 sm:px-6">
+        <div className="px-5 pt-2 sm:px-6">
           <QueryContent query={query} label="attendance" isEmpty={data => !data.length} emptyTitle="No finalized attendance">
             {data => (
-              <div className="space-y-5">
-                {hasMarkedInRange ? (
-                  <ChartContainer
-                    config={CHART_CONFIG}
-                    className="aspect-auto h-56 w-full"
-                    role="img"
-                    aria-label={`Weekly mandatory attendance: ${series.filter(w => w.rate !== null).map(w => `${w.label}, ${w.rate}%`).join("; ")}`}
-                  >
-                    <AreaChart data={series} accessibilityLayer margin={{ left: 0, right: 12, top: 8, bottom: 0 }}>
-                      <defs>
-                        <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="0%" stopColor="var(--color-rate)" stopOpacity={0.28} />
-                          <stop offset="100%" stopColor="var(--color-rate)" stopOpacity={0.02} />
-                        </linearGradient>
-                      </defs>
-                      <CartesianGrid vertical={false} strokeDasharray="3 3" />
-                      <YAxis domain={[0, 100]} ticks={[0, 50, 100]} tickFormatter={value => `${value}%`} tickLine={false} axisLine={false} width={40} tick={{ fontSize: 11 }} />
-                      <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={10} minTickGap={20} tick={{ fontSize: 11 }} />
-                      <ChartTooltip
-                        cursor={{ stroke: "var(--border)" }}
-                        content={({ active, payload }) => {
-                          const week = payload?.[0]?.payload as (typeof series)[number] | undefined;
-                          if (!active || !week) return null;
-                          return (
-                            <div className="grid min-w-44 gap-1 rounded-lg border bg-background px-3 py-2 text-xs shadow-xl">
-                              <span className="font-medium">Week of {week.label}</span>
-                              <span className="flex justify-between gap-4 text-muted-foreground">
-                                <span>Mandatory rate</span>
-                                <span className="font-semibold text-foreground tabular-nums">{week.rate === null ? "—" : `${week.rate}%`}</span>
-                              </span>
-                              <div className="mt-0.5 grid grid-cols-2 gap-x-3 gap-y-0.5 border-t pt-1 text-muted-foreground">
-                                <span>Present: <strong className="font-medium text-foreground tabular-nums">{week.present}</strong></span>
-                                <span>Late: <strong className="font-medium text-foreground tabular-nums">{week.late}</strong></span>
-                                <span>Absent: <strong className="font-medium text-foreground tabular-nums">{week.absent}</strong></span>
-                                <span>Excused: <strong className="font-medium text-foreground tabular-nums">{week.excused}</strong></span>
-                              </div>
-                            </div>
-                          );
-                        }}
-                      />
-                      <Area
-                        dataKey="rate"
-                        type="monotone"
-                        stroke="var(--color-rate)"
-                        strokeWidth={1.75}
-                        fill={`url(#${gradientId})`}
-                        connectNulls
-                        dot={{ r: 3, fill: "var(--color-rate)", strokeWidth: 0 }}
-                        activeDot={{ r: 4 }}
-                        isAnimationActive={false}
-                      />
-                    </AreaChart>
-                  </ChartContainer>
-                ) : (
-                  <Empty className="min-h-40 rounded-lg border border-dashed py-8">
-                    <EmptyHeader className="gap-1">
-                      <EmptyMedia variant="icon"><HugeiconsIcon icon={Calendar03Icon} strokeWidth={1.5} aria-hidden="true" /></EmptyMedia>
-                      <EmptyTitle className="text-sm font-medium">
-                        {range === "all" ? "No finalized mandatory sessions" : `No finalized mandatory sessions in the last ${range} weeks`}
-                      </EmptyTitle>
-                    </EmptyHeader>
-                    {range !== "all" && weeks.some(w => w.counted > 0) && (
-                      <EmptyContent>
-                        <Button size="sm" variant="outline" onClick={() => setRangeOverride("all")}>Show all weeks</Button>
-                      </EmptyContent>
-                    )}
-                  </Empty>
-                )}
-
-                {summary && (
-                  <div className="space-y-2.5 border-t pt-4">
-                    {recent.length > 0 && (
-                      <>
-                        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-                          <span>Recent mandatory sessions</span>
-                          <span className="tabular-nums">
-                            <time dateTime={recent[0].session_started_at}>{formatAcademyLong(recent[0].session_started_at)}</time>
-                            {" – "}
-                            <time dateTime={recent.at(-1)!.session_started_at}>{formatAcademyLong(recent.at(-1)!.session_started_at)}</time>
-                          </span>
-                        </div>
-                        <ol
-                          style={{ "--session-count": recent.length, "--mobile-columns": Math.min(10, recent.length) } as CSSProperties}
-                          className="grid grid-cols-[repeat(var(--mobile-columns),minmax(0,1fr))] gap-1 sm:grid-cols-[repeat(var(--session-count),minmax(0,1fr))]"
-                          aria-label="Recent mandatory sessions, oldest to latest"
-                        >
-                          {recent.map(row => (
-                            <li key={row.session_id}>
-                              <Link
-                                href={`${base}/attendance/${row.session_id}`}
-                                title={`${formatAcademyLong(row.session_started_at)}: ${row.status}`}
-                                aria-label={`${formatAcademyLong(row.session_started_at)}: ${row.status}`}
-                                className={`block h-5 rounded-md ring-offset-background transition-opacity hover:opacity-75 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${COLORS[row.status]}`}
-                              />
-                            </li>
-                          ))}
-                        </ol>
-                      </>
-                    )}
+              <div className="space-y-4">
+                {shown.length > 0 && summary ? (
+                  <div className="space-y-3.5 rounded-xl border border-border/60 bg-muted/25 p-3.5 sm:p-4">
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-                      <dl className="flex flex-wrap gap-x-4 gap-y-1">
-                        {[["Present", summary.present], ["Late", summary.late], ["Absent", summary.absent], ["Excused", summary.excused]].map(([label, count]) => (
-                          <div key={label} className="flex items-center gap-1.5">
-                            <dt className="order-2">{String(label).toLowerCase()}</dt>
-                            <dd className="order-1 font-medium text-foreground tabular-nums">{count}</dd>
+                      <span>{hasMore && scope === "recent" ? `Recent ${RECENT_BLOCK_LIMIT} mandatory sessions` : "Mandatory sessions"}</span>
+                      <span className="tabular-nums">
+                        <time dateTime={shown[0].session_started_at}>{BLOCK_DATE.format(new Date(shown[0].session_started_at))}</time>
+                        {shown.length > 1 && (
+                          <>
+                            {" – "}
+                            <time dateTime={shown.at(-1)!.session_started_at}>{BLOCK_DATE.format(new Date(shown.at(-1)!.session_started_at))}</time>
+                          </>
+                        )}
+                      </span>
+                    </div>
+
+                    <TooltipProvider delayDuration={150}>
+                      <ol
+                        className="grid grid-cols-10 gap-1.5 sm:grid-cols-[repeat(20,minmax(0,1fr))]"
+                        aria-label="Mandatory sessions, oldest to latest"
+                      >
+                        {shown.map((row, index) => {
+                          const status = row.status as AttendanceStatus;
+                          const label = STATUS_LABELS[status] ?? row.status;
+                          const isLatest = index === shown.length - 1;
+                          return (
+                            <li key={row.session_id} className="min-w-0">
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <Link
+                                    href={`${base}/attendance/${row.session_id}`}
+                                    aria-label={`${formatAcademyLong(row.session_started_at)}: ${label}`}
+                                    className={cn(
+                                      "block h-9 w-full rounded-md ring-1 ring-inset ring-black/5 transition-[transform,opacity] duration-150 hover:-translate-y-0.5 hover:opacity-85 focus-visible:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background motion-reduce:transition-none motion-reduce:hover:translate-y-0 dark:ring-white/10",
+                                      STATUS_BLOCKS[status] ?? STATUS_BLOCKS.unknown,
+                                      isLatest && "ring-foreground/25 dark:ring-foreground/30",
+                                    )}
+                                  />
+                                </TooltipTrigger>
+                                <TooltipContent side="top" sideOffset={6} className="flex-col items-start gap-0.5 px-3 py-2">
+                                  <span className="flex items-center gap-1.5 font-medium">
+                                    <span className={cn("size-2 rounded-full", STATUS_BLOCKS[status] ?? STATUS_BLOCKS.unknown)} aria-hidden="true" />
+                                    {label}
+                                  </span>
+                                  <span className="text-[11px] opacity-80">{formatAcademyLong(row.session_started_at)}</span>
+                                </TooltipContent>
+                              </Tooltip>
+                            </li>
+                          );
+                        })}
+                      </ol>
+                    </TooltipProvider>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/50 pt-3 text-xs text-muted-foreground">
+                      <dl className="flex flex-wrap items-center gap-x-5 gap-y-1.5">
+                        {BREAKDOWN_STATUSES.map(status => (
+                          <div key={status} className="flex items-center gap-1.5">
+                            <span className={cn("order-1 size-2 shrink-0 rounded-full", STATUS_BLOCKS[status])} aria-hidden="true" />
+                            <dt className="order-3">{STATUS_LABELS[status].toLowerCase()}</dt>
+                            <dd className="order-2 font-medium text-foreground tabular-nums">{summary[status]}</dd>
                           </div>
                         ))}
                       </dl>
-                      {summary.unknown > 0 && <span>{summary.unknown} finalized Unknown · excluded from rate</span>}
+                      {summary.unknown > 0 && <span>{summary.unknown} unknown · excluded from rate</span>}
                     </div>
                   </div>
+                ) : (
+                  <Empty className="min-h-32 rounded-lg border border-dashed py-6">
+                    <EmptyHeader className="gap-1">
+                      <EmptyMedia variant="icon"><HugeiconsIcon icon={Calendar03Icon} strokeWidth={1.5} aria-hidden="true" /></EmptyMedia>
+                      <EmptyTitle className="text-sm font-medium">No finalized mandatory sessions</EmptyTitle>
+                    </EmptyHeader>
+                  </Empty>
                 )}
 
                 {insights.slice(0, 1).map(insight => (
@@ -217,14 +189,20 @@ export function StudentAttendance({ query, base }: { query: UseQueryResult<Atten
                     </div>
                     <CollapsibleContent>
                       <ul className="mt-2 divide-y">
-                        {insight.evidence.map(row => (
-                          <li key={row.session_id}>
-                            <Link href={`${base}/attendance/${row.session_id}`} className="flex flex-wrap justify-between gap-2 rounded py-2 text-xs hover:underline focus-visible:ring-2 focus-visible:ring-ring">
-                              <time dateTime={row.session_started_at}>{formatAcademyLong(row.session_started_at)}</time>
-                              <span className="capitalize">{row.status}</span>
-                            </Link>
-                          </li>
-                        ))}
+                        {insight.evidence.map(row => {
+                          const status = row.status as AttendanceStatus;
+                          return (
+                            <li key={row.session_id}>
+                              <Link href={`${base}/attendance/${row.session_id}`} className="flex flex-wrap items-center justify-between gap-2 rounded py-2 text-xs hover:underline focus-visible:ring-2 focus-visible:ring-ring">
+                                <time dateTime={row.session_started_at}>{formatAcademyLong(row.session_started_at)}</time>
+                                <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+                                  <span className={cn("size-2 rounded-full", STATUS_BLOCKS[status] ?? STATUS_BLOCKS.unknown)} aria-hidden="true" />
+                                  <span>{STATUS_LABELS[status] ?? row.status}</span>
+                                </span>
+                              </Link>
+                            </li>
+                          );
+                        })}
                       </ul>
                     </CollapsibleContent>
                   </Collapsible>
@@ -232,14 +210,20 @@ export function StudentAttendance({ query, base }: { query: UseQueryResult<Atten
 
                 <CollapsibleContent className="border-t pt-3">
                   <ul className="divide-y">
-                    {data.slice(0, 20).map(row => (
-                      <li key={row.session_id}>
-                        <Link href={`${base}/attendance/${row.session_id}`} className="flex flex-wrap justify-between gap-2 rounded py-2.5 text-sm hover:underline focus-visible:ring-2 focus-visible:ring-ring">
-                          <time dateTime={row.session_started_at}>{formatAcademyLong(row.session_started_at)}</time>
-                          <span className="capitalize text-muted-foreground">{row.status}{!row.mandatory && " · Optional"}</span>
-                        </Link>
-                      </li>
-                    ))}
+                    {data.slice(0, 20).map(row => {
+                      const status = row.status as AttendanceStatus;
+                      return (
+                        <li key={row.session_id}>
+                          <Link href={`${base}/attendance/${row.session_id}`} className="flex flex-wrap items-center justify-between gap-2 rounded py-2.5 text-sm hover:underline focus-visible:ring-2 focus-visible:ring-ring">
+                            <time dateTime={row.session_started_at}>{formatAcademyLong(row.session_started_at)}</time>
+                            <span className="inline-flex items-center gap-2 text-muted-foreground">
+                              <span className={cn("size-2 rounded-full", STATUS_BLOCKS[status] ?? STATUS_BLOCKS.unknown)} aria-hidden="true" />
+                              <span>{STATUS_LABELS[status] ?? row.status}{!row.mandatory && " · Optional"}</span>
+                            </span>
+                          </Link>
+                        </li>
+                      );
+                    })}
                   </ul>
                   {data.length > 20 && <p className="mt-2 text-xs text-muted-foreground">Showing 20 of {data.length} finalized sessions</p>}
                 </CollapsibleContent>
