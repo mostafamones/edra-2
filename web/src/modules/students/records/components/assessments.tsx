@@ -150,7 +150,7 @@ export function StudentAssessments({
             </FloatingSheetTitle>
           </FloatingSheetHeader>
           {!!query.data?.total && (
-            <div className="shrink-0 border-b px-6 py-3">
+            <div className="shrink-0 px-6 pt-4 pb-1">
               <div className="relative">
                 <HugeiconsIcon icon={Search01Icon} size={16} strokeWidth={1.5} aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
                 <Input
@@ -163,7 +163,7 @@ export function StudentAssessments({
               </div>
             </div>
           )}
-          <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
+          <div className="min-h-0 flex-1 overflow-y-auto px-6 pt-3 pb-5">
             <QueryContent query={current} label="assessment records" isEmpty={data => !data.total} emptyTitle="No assessment records">
               {data => {
                 const term = search.trim().toLocaleLowerCase();
