@@ -123,6 +123,15 @@ export function ConcernConversation({ scope, concernId, active, target, onDenied
     else if (pinned.current && last > previous.current.last && consumedTarget.current === target) element.scrollTop = element.scrollHeight;
     previous.current = { first, last, height: element.scrollHeight };
   }, [version, jumping, messages, target, active]);
+  // Content that settles after the first paint (avatars, media, fonts, the composer growing) keeps a
+  // chat read from the bottom pinned there, so it never opens partway up.
+  useEffect(() => {
+    const element = scroll.current;
+    if (!active || !element?.firstElementChild || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => { if (pinned.current && !jumping) element.scrollTop = element.scrollHeight; });
+    observer.observe(element); observer.observe(element.firstElementChild);
+    return () => observer.disconnect();
+  }, [active, jumping, reading, detail.isLoading, thread.isLoading]);
 
   useEffect(() => {
     if (!active || !target || !thread.data || consumedTarget.current === target) return;
