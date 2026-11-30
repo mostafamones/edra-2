@@ -22,6 +22,7 @@ vi.mock("@/modules/students/codes/queries", async (original) => ({ ...(await ori
 vi.mock("@/modules/students/codes/actions", () => ({ previewStudentCodeGeneration: mocks.codePreview, generateStudentCodes: mocks.codeGenerate }));
 vi.mock("@/modules/staff/actions", async (original) => ({ ...(await original<typeof import("@/modules/staff/actions")>()), changeStaffMemberRole: mocks.role, createStaffInvitation: mocks.invite }));
 vi.mock("@/modules/concerns/actions", async (original) => ({ ...(await original<typeof import("@/modules/concerns/actions")>()), startDirectConcern: mocks.direct }));
+vi.mock("@/modules/concerns/queries", async (original) => ({ ...(await original<typeof import("@/modules/concerns/queries")>()), primeConcern: vi.fn().mockResolvedValue(undefined) }));
 vi.mock("@/modules/sessions/actions", async (original) => ({ ...(await original<typeof import("@/modules/sessions/actions")>()), endSession: mocks.endSession }));
 vi.mock("@/modules/attendance/actions", async (original) => ({ ...(await original<typeof import("@/modules/attendance/actions")>()), recordCheckIn: mocks.checkIn }));
 vi.mock("@/modules/schedules/actions", () => ({ createSchedule: mocks.schedule }));
@@ -448,7 +449,7 @@ it("/present checks a student into a live session", async () => {
   fireEvent.keyDown(screen.getByRole("combobox", { name: "Search Edra" }), { key: "Enter" });
   fireEvent.click(await screen.findByRole("option", { name: /Nour Online/ }));
   fireEvent.click(await screen.findByRole("option", { name: /^Check in/ }));
-  await waitFor(() => expect(mocks.checkIn).toHaveBeenCalledWith({ academyId: "academy-id", sessionId: "s1", annualStudentRecordId: "nour" }));
+  await waitFor(() => expect(mocks.checkIn).toHaveBeenCalledWith({ academyId: "academy-id", sessionId: "s1", annualStudentRecordId: "nour", idempotencyKey: expect.any(String) }));
 });
 it("/invite invites a staff member by phone and role", async () => {
   mocks.invite.mockResolvedValue({ ok: true, invitation: { id: "inv1" } });

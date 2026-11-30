@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { newUuid } from "@/lib/uuid";
 import type { StructuredCommand } from "@/lib/commands";
 import type { AcademyEntry } from "@/modules/academies";
 import { fetchLiveSessions, liveSessionsQueryKey, sessionsRootKey } from "@/modules/sessions";
@@ -31,7 +32,7 @@ export function useAttendanceMenuCommands(academy: AcademyEntry | null, index: S
         const sessionId = sessions.length === 1 ? sessions[0].id : values.student ? values.session : sessions[0].id;
         const row = index.rows.find(item => item.id === values.student);
         if (!row) return { ok: false, message: "This student is no longer available." };
-        const result = await recordCheckIn({ academyId: academy.id, sessionId, annualStudentRecordId: row.id })
+        const result = await recordCheckIn({ academyId: academy.id, sessionId, annualStudentRecordId: row.id, idempotencyKey: newUuid() })
           .catch(() => ({ ok: false as const, message: "Could not record check-in. Check your connection and try again." }));
         if (!result.ok) return { ok: false, message: result.message };
         await Promise.all([

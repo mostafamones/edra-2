@@ -75,7 +75,10 @@ export async function searchAcademy(value: unknown): Promise<SearchOutcome> {
           if (!result.ok) throw new Error("unavailable");
           return result.data.schedules.map(item => ({
             id: item.id, title: item.title,
-            detail: [item.audienceLabel, item.liveSessionId ? "Live now" : item.location].filter(Boolean).join(" · "),
+            detail: [
+              item.groupName ?? ([item.levelName, item.trackName].filter(Boolean).join(" · ") || null),
+              item.liveSessionId ? "Live now" : item.location,
+            ].filter(Boolean).join(" · "),
             path: item.liveSessionId ? `attendance/${item.liveSessionId}` : "schedules",
           }));
         }),
