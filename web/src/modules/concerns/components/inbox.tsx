@@ -69,8 +69,8 @@ function Entry({ entry, userId, urls, academy, onSelect }: { entry: ConcernInbox
       </span>
       <span className="mt-0.5 flex items-center gap-2">
         <span className={cn("flex min-w-0 flex-1 items-center gap-1.5 text-sm leading-tight", unread ? "text-foreground" : "text-muted-foreground")} dir="auto">
-          {last ? <><span className="min-w-0 truncate">{last.authorName && <span className="font-medium">{last.authorId === userId ? "You" : last.authorName}: </span>}{last.body && splitMentions(last.body, last.mentionNames.map((name) => ({ userId: name ?? "", name })))
-            .map((part, index) => typeof part === "string" ? part : <span key={index} className="font-semibold">@{part.name}</span>)}</span><MediaMarker media={last.media} /></> : <span className="truncate">No messages yet</span>}
+          {last ? <><span className="min-w-0 truncate">{last.authorName && <span className="font-medium">{last.authorId === userId ? "You" : last.authorName}: </span>}{last.body && splitMentions(last.body, last.mentions)
+            .map((part, index) => typeof part === "string" ? part : <span key={index} className="font-semibold">@{part.name ?? "Staff"}</span>)}</span><MediaMarker media={last.media} /></> : <span className="truncate">No messages yet</span>}
         </span>
         {last?.authorId === userId && last.readerCount > 0 && <AvatarGroup aria-hidden="true" title={`Seen by ${last.readers.map((reader) => reader.name ?? "Staff").join(", ")}${last.readerCount > last.readers.length ? ` and ${last.readerCount - last.readers.length} more` : ""}`} className="shrink-0">
           {last.readers.map((reader) => <Avatar key={reader.userId} size="sm" className="after:border-0 data-[size=sm]:size-3.5"><AvatarImage src={urls[reader.avatarPath ?? ""]} alt="" /><AvatarFallback className="text-[7px]">{initials(reader.name)}</AvatarFallback></Avatar>)}
@@ -177,7 +177,13 @@ export function ConcernInbox({ scope, all, active, onSelect, onPerson }: { scope
   const inbox = useConcernInbox(lists, status, active && !searching);
   const search = useConcernSearch(lists, input, active && searching);
   const validSearch = input.trim().length >= 2 && input.trim().length <= 100;
-  const entries = inbox.data?.pages.flatMap((page) => page.concerns) ?? [];
+  // Individuals narrowed to an academy: chats with people who are also on that academy's staff.
+  const mutualsOf = status === "direct" ? academy : null;
+  const mutuals = useQuery({ queryKey: staffQueryKeys.members(scope.userId, mutualsOf ?? ""), queryFn: ({ signal }) => fetchTeamMembers(mutualsOf!, signal), enabled: active && !!mutualsOf, staleTime: 5 * 60_000 });
+  const mutualIds = new Set((mutuals.data ?? []).filter((member) => !member.suspended_at).map((member) => member.user_id));
+  // shortcut: filters the loaded pages only, so "Load more" may be needed to find older mutual chats; move into concern_inbox if lists grow long.
+  const entries = (inbox.data?.pages.flatMap((page) => page.concerns) ?? [])
+    .filter((entry) => !mutualsOf || entry.participants.some((person) => mutualIds.has(person.userId)));
   // Rows name their academy only when the list mixes chats from more than one.
   const mixed = new Set(entries.map((entry) => entry.academyId)).size > 1;
   const paths = [...new Set(entries.flatMap((entry) => [...entry.participants.map((person) => person.avatarPath), entry.last?.authorAvatarPath, ...(entry.last?.readers.map((reader) => reader.avatarPath) ?? [])]).filter((path): path is string => !!path))].sort();
@@ -200,7 +206,7 @@ export function ConcernInbox({ scope, all, active, onSelect, onPerson }: { scope
         <div role="group" aria-label="Show" className="contents">
           {FILTERS.map(([value, label]) => <Button key={value} type="button" size="xs" variant={status === value ? "default" : "outline"} className="rounded-full px-2.5" aria-pressed={status === value} onClick={() => setStatus(value)}>{label}</Button>)}
         </div>
-        {status !== "direct" && <>
+        {academies.length > 1 && <>
         <Separator orientation="vertical" className="mx-1 h-4 data-vertical:self-center" />
         <div role="group" aria-label="Academies" className="contents">
           {academies.map((each) => <Button key={each.id} type="button" size="xs" variant={academy === each.id ? "default" : "outline"} className="rounded-full px-2.5"
@@ -221,7 +227,8 @@ export function ConcernInbox({ scope, all, active, onSelect, onPerson }: { scope
             {messages.length > 0 && <Results label="Messages">{messages.map((hit) => <li key={hit.messageId}><MessageHit hit={hit} needle={needle} userId={scope.userId} academy={hitAcademy(hit)} onSelect={() => onSelect(hit)} /></li>)}</Results>}
           </div>}
       </> : <>
-        {inbox.isLoading ? <Loading label="Loading concerns…" />
+        {inbox.isLoading || mutuals.isLoading ? <Loading label="Loading concerns…" />
+          : mutuals.isError ? <ConcernFeedback retry={() => void mutuals.refetch()}>Could not load staff</ConcernFeedback>
           : inbox.isError && !inbox.data ? <ConcernFeedback retry={() => void inbox.refetch()}>Could not load concerns</ConcernFeedback>
           : entries.length === 0 ? <ConcernFeedback>{EMPTY[status]}</ConcernFeedback>
           : <ul className="space-y-0.5 p-2">{entries.map((entry, index) => <Fragment key={entry.id}>

@@ -334,6 +334,24 @@ describe("floating concern panel consumers", () => {
     expect(state.rpc).toHaveBeenCalledWith("concern_unread", { p_academy_id: null });
   });
 
+  it("narrows Individuals to chats with staff of the chosen academy", async () => {
+    const original = state.rpc.getMockImplementation()!;
+    const chat = (id: string, peer: string, name: string) => ({ id, academyId: "academy-a", title: "Direct message", status: "ongoing", updatedAt: stamp, muted: false, lastReadSeq: 1, unread: 0, unreadMentions: 0, direct: true,
+      participants: [{ userId: peer, name, avatarPath: null }], last: null });
+    state.rpc.mockImplementation(async (name, input) => name === "concern_inbox" && input.p_status === "direct"
+      ? { data: { concerns: [chat("direct-omar", "user-b", "Omar"), chat("direct-salma", "user-c", "Salma")], hasMore: false }, error: null } : original(name, input));
+    state.members.mockImplementation(async (academyId: string) => academyId === "academy-other" ? [{ user_id: "user-c", suspended_at: null, profiles: { full_name: "Salma" } }] : []);
+    mount();
+    fireEvent.click(screen.getByRole("button", { name: "Open concerns" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Individuals" }));
+    await screen.findByRole("button", { name: /Omar/ });
+    fireEvent.click(screen.getByRole("button", { name: "South" }));
+    await waitFor(() => expect(screen.queryByRole("button", { name: /Omar/ })).toBeNull());
+    expect(await screen.findByRole("button", { name: /Salma/ })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Omar/ })).toBeNull();
+    expect(state.members).toHaveBeenCalledWith("academy-other", expect.anything());
+  });
+
   it("recovers a search error and jumps to a historical result without reading unseen newer messages", async () => {
     const original = state.rpc.getMockImplementation()!;
     let failed = true;
