@@ -11,3 +11,6 @@
 /migration-evidence/
 migration-inventory.json
 migration-journal.md
+
+# Zed editor
+.zed/
