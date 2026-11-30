@@ -58,7 +58,6 @@ export function CreateConcern({ scope, isCurrent, onCreated, onTitle, direct }: 
   const ready = title.trim().length > 0 && chosen.length > 0;
 
   useEffect(() => { onTitle(direct ? direct.name ?? "Staff" : step === "chat" ? title.trim() : null); return () => onTitle(null); }, [onTitle, step, title, direct]);
-  useEffect(() => { if (step === "chat") input.current?.focus(); }, [step]);
 
   async function submit(payload: Attempt) {
     if (inFlight.current) return;
@@ -130,7 +129,7 @@ export function CreateConcern({ scope, isCurrent, onCreated, onTitle, direct }: 
       setBody("");
       void submit(direct ? { ...ids, userId: direct.userId } : { ...ids, title: title.trim(), participantIds: selected, wholeTeam });
     }}>
-      <ConcernMessageInput id="concern-message" label="Message" inputRef={input} value={body} onChange={setBody} disabled={locked} participants={participants}
+      <ConcernMessageInput id="concern-message" label="Message" autoFocus={step === "chat"} inputRef={input} value={body} onChange={setBody} disabled={locked} participants={participants}
         onMention={(participant) => setMentions((current) => [...current.filter((entry) => entry.userId !== participant.userId), participant])}
        >
         <ConcernIconButton label="Send message" icon={ArrowUp02Icon} type="submit" variant={body.trim() && !locked ? "default" : "ghost"} className="rounded-full" disabled={!body.trim() || locked} />

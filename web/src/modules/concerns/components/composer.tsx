@@ -14,7 +14,9 @@ import { releasePreviews, stageUploads, type ConcernUpload } from "./uploads";
 
 export type ConcernSendPayload = Parameters<ReturnType<typeof useConcernCommands>["send"]>[0];
 /** Hands each message to the conversation at once (it shows, uploads its files and delivers it) and clears for the next one. */
-export function ConcernComposer({ onSend, userId, participants, avatarUrls, reply, onReplyChange, onTyping, editing, onEditingChange, onSave }: {
+export function ConcernComposer({ active, onSend, userId, participants, avatarUrls, reply, onReplyChange, onTyping, editing, onEditingChange, onSave }: {
+  /** Visible: focus the text box so typing can start at once. */
+  active: boolean;
   onSend: (payload: ConcernSendPayload, preview: { reply: ConcernMessage | null; files: ConcernUpload[] }) => void;
   userId: string; participants: ConcernParticipant[]; avatarUrls?: Record<string, string>;
   reply: ConcernMessage | null; onReplyChange: (message: ConcernMessage | null) => void; onTyping: (typing: boolean) => void;
@@ -92,7 +94,7 @@ export function ConcernComposer({ onSend, userId, participants, avatarUrls, repl
       if (picked?.length) add(files(picked));
       event.currentTarget.value = "";
     }} />
-    <ConcernMessageInput id="concern-message" label="Message" inputRef={input} value={body} participants={participants} avatarUrls={avatarUrls} header={header} error={problem}
+    <ConcernMessageInput id="concern-message" label="Message" autoFocus={active} inputRef={input} value={body} participants={participants} avatarUrls={avatarUrls} header={header} error={problem}
       className={dragging ? "border-dashed border-primary bg-primary/5 has-[[data-slot=input-group-control]:focus-visible]:bg-primary/5" : undefined}
       onChange={(text) => { setProblem(null); setBody(text); if (!editing) onTyping(text.trim().length > 0); }}
       onMention={(participant) => setMentions((current) => [...current.filter((entry) => entry.userId !== participant.userId), participant])}

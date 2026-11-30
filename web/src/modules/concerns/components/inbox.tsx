@@ -108,7 +108,6 @@ function ChatHit({ hit, needle, academy, onSelect }: HitProps) {
       <span className="min-w-0 truncate text-sm font-medium" dir="auto"><Highlight text={hit.title} needle={needle} /></span>
       {hit.status === "settled" && <Badge variant="outline" className="h-4 shrink-0 self-center px-1.5 text-[10px]">Settled</Badge>}
       {academy && <span className="ms-auto min-w-0 truncate text-xs text-muted-foreground" dir="auto">{academy}</span>}
-      <When at={hit.createdAt} className={academy ? undefined : "ms-auto"} />
     </span>
   </Button>;
 }
@@ -121,13 +120,15 @@ function MessageHit({ hit, needle, academy, userId, onSelect }: HitProps & { use
       <span className="flex items-baseline gap-2">
         <span className="min-w-0 truncate text-sm font-medium" dir="auto">{name}</span>
         {hit.status === "settled" && <Badge variant="outline" className="h-4 shrink-0 self-center px-1.5 text-[10px]">Settled</Badge>}
-        {academy && !hit.direct && <span className="ms-auto min-w-0 truncate text-xs text-muted-foreground" dir="auto">{academy}</span>}
-        <When at={hit.createdAt} className={academy && !hit.direct ? undefined : "ms-auto"} />
       </span>
       <span className="mt-0.5 block line-clamp-2 text-sm leading-snug break-words text-muted-foreground" dir="auto">
         {author && <span className="font-medium">{author}: </span>}
         {hit.body ? <Highlight text={snippet(hit.body, needle)} needle={needle} /> : concernMediaLabel(hit.media)}
       </span>
+    </span>
+    <span className="flex max-w-1/3 shrink-0 flex-col items-end gap-0.5 self-start">
+      {academy && !hit.direct && <span className="max-w-full truncate text-xs text-muted-foreground" dir="auto">{academy}</span>}
+      <When at={hit.createdAt} />
     </span>
   </Button>;
 }

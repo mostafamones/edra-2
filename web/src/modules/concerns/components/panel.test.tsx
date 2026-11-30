@@ -118,6 +118,7 @@ describe("floating concern panel consumers", () => {
     await screen.findByLabelText("91 unread messages");
     expect(state.rpc.mock.calls.map(([name]) => name)).toEqual(["concern_unread"]);
     await openChat();
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText("Message")));
     typeMessage(screen.getByLabelText("Message"), "Keep my draft");
     fireEvent.click(screen.getByRole("button", { name: "Navigate within academy", hidden: true }));
     expect(screen.getByRole("heading", { name: "Team", hidden: true })).toBeTruthy();
