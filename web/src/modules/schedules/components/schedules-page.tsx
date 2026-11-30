@@ -145,11 +145,13 @@ function SchedulesContent({ academy, header, bottom }: { academy: AcademyEntry }
       )}
 
       {!data && !failed && (
-        <div role="status" aria-label="Loading schedules" className="flex flex-col gap-6">
-          {[3, 2].map((rows, section) => (
-            <div key={section} aria-hidden="true" className="flex flex-col gap-2">
-              <Skeleton className="h-4 w-24" />
-              {Array.from({ length: rows }, (_, index) => <Skeleton key={index} className="h-12 rounded-lg" />)}
+        <div role="status" aria-label="Loading schedules" className="overflow-hidden rounded-xl border border-border/60 bg-card/30">
+          {/* Mirrors the row calendar: an hour axis, then yesterday, the featured day, and tomorrow. */}
+          <div aria-hidden="true" className="h-7 border-b border-border/40" />
+          {[["18%", "22%"], ["40%", "16%"], ["28%", "20%"]].map(([start, length], index) => (
+            <div key={index} aria-hidden="true" className="grid h-16 grid-cols-[7.5rem_minmax(0,1fr)] border-b border-border/40 last:border-b-0">
+              <div className="flex items-center px-3"><Skeleton className="h-4 w-20" /></div>
+              <div className="relative"><Skeleton className="absolute inset-y-1 rounded-lg" style={{ left: start, width: length }} /></div>
             </div>
           ))}
         </div>
