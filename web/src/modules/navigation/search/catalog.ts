@@ -16,7 +16,7 @@ export function commandEntries(platform: "staff" | "student", slug: string | und
     ...(slug ? STAFF_CREATE_ITEMS.filter(item => canViewStaffItem(item, role)).map(item => ({
       title: ["Assignment", "Quiz", "Exam"].includes(item.label) ? `Create ${item.label.toLowerCase()}` : item.label, href: publicHref(item.href, slug), group: "Actions",
       icon: item.icon,
-      ...(item.href === "/app/attendance/new" ? { command: "start-session" as const, keywords: "class begin attendance schedule audience حصة بدء ابدا ابدأ حضور" } : {}),
+      ...(item.href === "/app/schedules?start=open" ? { command: "start-session" as const, keywords: "class begin attendance schedule audience حصة بدء ابدا ابدأ حضور" } : {}),
     })) : []),
   ];
 }

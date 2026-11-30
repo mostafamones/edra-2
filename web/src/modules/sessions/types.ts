@@ -46,6 +46,8 @@ export type PastSession = Omit<LiveSession, "autoEndAt"> & {
   /** When the session was archived (excluded from counted attendance); null when it is not archived. */
   sessionArchivedAt: string | null;
   sessionArchivedByName: string | null;
+  /** Roster students marked present or late; null when the database predates the count. */
+  attendedCount: number | null;
 };
 
 /** History filter: unarchived sessions (the default), archived sessions only, or both. */

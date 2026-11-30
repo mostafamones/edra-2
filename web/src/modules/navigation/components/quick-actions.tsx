@@ -7,7 +7,7 @@ import { canViewStaffItem, STAFF_CREATE_ITEMS } from "../manifest";
 import { icons } from "./quick-create";
 
 // The daily repeats, in order: every class starts a session; enrollment and weekly work follow.
-const daily: Record<string, string> = { "/app/attendance/new": "Start session", "/app/students/new": "Add student", "/app/assignments/new": "New assignment" };
+const daily: Record<string, string> = { "/app/schedules?start=open": "Start session", "/app/students/new": "Add student", "/app/assignments/new": "New assignment" };
 
 /** The most repeated Quick Create entries the viewer's role allows, as buttons. */
 export function QuickActions() {

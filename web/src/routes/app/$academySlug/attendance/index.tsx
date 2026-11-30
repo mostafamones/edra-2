@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { SessionsPage } from "@/modules/sessions/components/sessions-page";
+import { redirect } from "@/lib/navigation";
 
-function Page() { return <SessionsPage />; }
+import { staffAcademyPath } from "@/lib/routing";
 
-export const Route = createFileRoute("/app/$academySlug/attendance/")({ component: Page });
+// Sessions live on the schedules page now; keep older links working.
+export const Route = createFileRoute("/app/$academySlug/attendance/")({ loader: async ({ params: { academySlug }, parentMatchPromise }) => (await parentMatchPromise).loaderData?.status === "ok" ? redirect(staffAcademyPath(academySlug, "/schedules")) : undefined });

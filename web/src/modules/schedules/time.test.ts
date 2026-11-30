@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { academyNow, academyToday, formatDate, formatTime, isPastOneOff, parseTimeInput, TIME_OPTIONS, WEEK_ORDER, weekdayName } from "./time";
+import { academyNow, academyToday, formatDate, formatTime, formatTimeRange, isPastOneOff, parseTimeInput, TIME_OPTIONS, WEEK_ORDER, weekdayName } from "./time";
 
 describe("schedule time helpers", () => {
   it("orders the week Sunday to Saturday", () => {
@@ -12,6 +12,11 @@ describe("schedule time helpers", () => {
     expect(formatTime("09:05:00")).toBe("9:05 AM");
     expect(formatTime("12:30")).toBe("12:30 PM");
     expect(formatTime("23:55")).toBe("11:55 PM");
+  });
+
+  it("formats ranges, repeating the period only when it changes", () => {
+    expect(formatTimeRange("16:00:00", "17:30:00")).toBe("4:00–5:30 PM");
+    expect(formatTimeRange("11:00", "13:00")).toBe("11:00 AM–1:00 PM");
   });
 
   it("offers five-minute options saved as HH:mm", () => {

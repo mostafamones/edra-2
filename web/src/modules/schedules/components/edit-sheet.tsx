@@ -1,20 +1,23 @@
 import { useCallback, useState } from "react";
 
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { FloatingSheet, FloatingSheetContent, FloatingSheetDescription, FloatingSheetHeader, FloatingSheetTitle } from "@/components/ui/floating-sheet";
 import type { AcademyEntry } from "@/modules/academies";
 import type { Schedule, ScheduleSession, ScheduleSlot } from "../queries";
+import type { ScheduleDraft } from "../validation";
 import { DiscardDialog } from "./discard-dialog";
 import { ScheduleForm, type FormStatus } from "./schedule-form";
 
 type Props = {
   academy: AcademyEntry;
-  /** The schedule being edited; null closes the sheet. */
-  editing: { schedule: Schedule; slots: ScheduleSlot[]; sessions: ScheduleSession[] } | null;
+  /** The schedule being edited, "new" or a calendar draft to create one; null closes the sheet. */
+  editing: { schedule: Schedule; slots: ScheduleSlot[]; sessions: ScheduleSession[] } | "new" | { draft: ScheduleDraft } | null;
   onClose: () => void;
 };
 
-/** Side sheet that edits a whole schedule. Saving blocks dismissal; unsaved edits ask first. */
+/** Floating sheet that creates or edits a whole schedule. Saving blocks dismissal; unsaved edits ask first. */
 export function ScheduleEditSheet({ academy, editing, onClose }: Props) {
+  const existing = editing && editing !== "new" && "schedule" in editing ? editing : undefined;
+  const draft = editing && editing !== "new" && "draft" in editing ? editing.draft : undefined;
   const [status, setStatus] = useState<FormStatus>({ dirty: false, saving: false });
   const [confirming, setConfirming] = useState(false);
   const onStatusChange = useCallback((next: FormStatus) => setStatus(next), []);
@@ -33,24 +36,21 @@ export function ScheduleEditSheet({ academy, editing, onClose }: Props) {
 
   return (
     <>
-      <Sheet open={Boolean(editing)} onOpenChange={(open) => { if (!open) requestClose(); }}>
-        <SheetContent
-          side="right"
-          showCloseButton={!status.saving}
-          className="gap-0 overflow-hidden p-0 data-[side=right]:w-full data-[side=right]:sm:max-w-xl"
-        >
-          <SheetHeader className="shrink-0 border-b px-6 py-5 pr-16">
-            <SheetTitle className="text-xl">Edit schedule</SheetTitle>
-            <SheetDescription className="wrap-break-words">{editing?.schedule.title}</SheetDescription>
-          </SheetHeader>
+      <FloatingSheet open={Boolean(editing)} onOpenChange={(open) => { if (!open) requestClose(); }}>
+        <FloatingSheetContent showCloseButton={!status.saving} className="w-xl gap-0" {...!existing && { "aria-describedby": undefined }}>
+          <FloatingSheetHeader className="shrink-0 border-b px-6 py-5 pr-16">
+            <FloatingSheetTitle className="text-xl">{existing ? "Edit schedule" : "Create schedule"}</FloatingSheetTitle>
+            {existing && <FloatingSheetDescription className="wrap-break-words">{existing.schedule.title}</FloatingSheetDescription>}
+          </FloatingSheetHeader>
           <div className="flex min-h-0 flex-1 flex-col">
             {editing && (
               <ScheduleForm
-                key={editing.schedule.id}
+                key={existing?.schedule.id ?? "new"}
                 academy={academy}
-                schedule={editing.schedule}
-                slots={editing.slots}
-                sessions={editing.sessions}
+                schedule={existing?.schedule}
+                slots={existing?.slots}
+                sessions={existing?.sessions}
+                draft={draft}
                 variant="sheet"
                 onSaved={close}
                 onCancel={requestClose}
@@ -58,8 +58,8 @@ export function ScheduleEditSheet({ academy, editing, onClose }: Props) {
               />
             )}
           </div>
-        </SheetContent>
-      </Sheet>
+        </FloatingSheetContent>
+      </FloatingSheet>
       <DiscardDialog open={confirming} onOpenChange={setConfirming} onDiscard={close} />
     </>
   );

@@ -4,7 +4,6 @@ import {
   ASSESSMENT_PATHS,
   STAFF_CREATE_ITEMS,
   STAFF_MANAGEMENT_NAV,
-  STAFF_WORKSPACE_SECTIONS,
   allStaffItems,
   allStudentItems,
   canViewStaffItem,
@@ -27,7 +26,7 @@ describe("portal navigation manifest", () => {
         expect(prefix === "/app" ? findStaffItem(item.href) : findStudentItem(item.href)).toBe(item);
       }
     }
-    for (const href of ["/app/students?groups=open", "/app/schedules", "/app/schedules/new", "/app/attendance", "/app/attendance/new", "/app/students", "/app/students/new", "/app/manage/bookings"]) {
+    for (const href of ["/app/students?groups=open", "/app/schedules", "/app/schedules?create=open", "/app/attendance", "/app/attendance/new", "/app/students", "/app/students/new", "/app/manage/bookings"]) {
       expect(findStaffItem(href)?.preview).toBeUndefined();
     }
   });
@@ -51,7 +50,6 @@ describe("portal navigation manifest", () => {
   it("gives staff one Assessments destination and keeps student work pages separate", () => {
     expect(findStaffItem("/app/assessments")?.label).toBe("Assessments");
     for (const href of ["/app/assignments", "/app/quizzes", "/app/exams"]) expect(findStaffItem(href)).toBeUndefined();
-    expect(STAFF_WORKSPACE_SECTIONS.some((section) => section.label === "Assessments")).toBe(false);
     expect(ASSESSMENT_PATHS).toEqual(["/app/assessments", "/app/assignments", "/app/quizzes", "/app/exams"]);
     expect(STAFF_CREATE_ITEMS.filter((item) => ["assignments", "quizzes", "exams"].includes(item.icon)).map((item) => item.href))
       .toEqual(["/app/assignments/new", "/app/quizzes/new", "/app/exams/new"]);

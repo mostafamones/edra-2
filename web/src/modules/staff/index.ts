@@ -11,3 +11,4 @@ export { MembershipPage } from "./components/membership";
 
 export { fetchTeamMembers, staffQueryKeys } from "./queries";
 export type { TeamMember } from "./types";
+export { StaffPreview } from "./components/preview";

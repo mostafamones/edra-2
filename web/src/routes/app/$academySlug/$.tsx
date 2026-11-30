@@ -32,7 +32,7 @@ export const Route = createFileRoute("/app/$academySlug/$")({
       "/app/settings/integrations": "/app/manage/integrations",
       "/app/settings/account": "/app/manage/account",
       "/app/reports": "/app/students",
-      "/app/reports/attendance": "/app/attendance",
+      "/app/reports/attendance": "/app/schedules",
       "/app/reports/progress": "/app/students",
       "/app/reports/parents": "/app/students",
     };

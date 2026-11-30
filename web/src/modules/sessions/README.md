@@ -36,7 +36,7 @@ HTTP (cookie session):
 
 `metadataVersion` is the session's own version (incremented on lifecycle and archive changes). Session archival fields are named `sessionArchivedAt` / `sessionArchivedByName` to keep them distinct from a roster entry's student `archived`. Attendance must keep its own revision.
 
-Web paths: /<academySlug>/attendance, /new and /<id> on the staff host; internal routes are under /app/[academySlug]/attendance.
+Web paths: the Sessions page is /<academySlug>/schedules (Start session, today's classes, Session History; `?start=open` opens the start dialog). /<academySlug>/attendance and /attendance/new redirect there; session details stay at /<academySlug>/attendance/<id>.
 
 The detail route also composes the content module's taught-unit section. It records optional, matching published units before first attendance finalization, with frozen publication references and a versioned change history. It does not modify the session/roster snapshot or grant learning access. See [taught-content integration](../content/teaching/README.md). Successful archive/restore refreshes this section too.
 

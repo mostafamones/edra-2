@@ -4,9 +4,8 @@ import Link from "@/components/shared/link";
 import { useRouter } from "@/lib/navigation";
 import { type ComponentProps } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { ArrowDown01Icon, ArrowLeft02Icon, AssignmentsIcon, Building03Icon, Calendar03Icon, FolderLibraryIcon, Home07Icon, Message01Icon, StudentsIcon, TeachingIcon, Task01Icon, Ticket01Icon, UserCircleIcon, UserGroupIcon, Structure01Icon as StructureIcon, Crown02Icon as OwnershipIcon, UserAdd01Icon as EnrollmentIcon, Notification01Icon as NotificationIcon, PlugSocketIcon as IntegrationsIcon, IdentityCardIcon as MembershipIcon } from "@hugeicons/core-free-icons";
+import { ArrowLeft02Icon, AssignmentsIcon, Building03Icon, Calendar03Icon, FolderLibraryIcon, Home07Icon, Message01Icon, StudentsIcon, TeachingIcon, Task01Icon, Ticket01Icon, UserCircleIcon, UserGroupIcon, Structure01Icon as StructureIcon, Crown02Icon as OwnershipIcon, UserAdd01Icon as EnrollmentIcon, Notification01Icon as NotificationIcon, PlugSocketIcon as IntegrationsIcon, IdentityCardIcon as MembershipIcon } from "@hugeicons/core-free-icons";
 
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Button } from "@/components/ui/button";
 import { SearchMenu } from "../search/menu";
 import {
@@ -21,9 +20,6 @@ import {
   SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
-  SidebarMenuSub,
-  SidebarMenuSubButton,
-  SidebarMenuSubItem,
   useSidebar,
 } from "@/components/ui/sidebar";
 import { useAuth } from "@/modules/auth";
@@ -34,13 +30,11 @@ import {
   NAV_ICONS,
   STAFF_MANAGEMENT_NAV,
   ASSESSMENT_PATHS,
-  STAFF_WORKSPACE_SECTIONS,
   type ManagementEntry,
   type NavItem,
   type StaffRole,
 } from "../manifest";
 import { AcademySwitcher } from "./academy-switcher";
-import { useSectionOpenState } from "./open-state";
 import { QuickCreate } from "./quick-create";
 import { PortalFooter } from "./portal-footer";
 import { useBookingRegistrationStatus } from "@/modules/students";
@@ -81,71 +75,11 @@ function StaffLink({ item, icon, pathname, closeMobile, also = [] }: {
   );
 }
 
-const workspaceIcons: Record<string, WorkspaceIcon> = {
-  Teaching: TeachingIcon,
-};
-
-function WorkspaceSection({ label, icon, items, pathname, closeMobile, sidebarOpen, expandSidebar, savedOpen, onToggle }: {
-  label: string;
-  icon: WorkspaceIcon;
-  items: NavItem[];
-  pathname: string;
-  closeMobile: () => void;
-  sidebarOpen: boolean;
-  expandSidebar: () => void;
-  savedOpen: boolean | undefined;
-  onToggle: (open: boolean) => void;
-}) {
-  const href = useCanonicalHref();
-  const active = items.some((item) => activeFor(pathname, item.href));
-  return (
-    <Collapsible
-      asChild
-      open={savedOpen ?? active}
-      onOpenChange={(nextOpen) => {
-        if (!sidebarOpen) {
-          expandSidebar();
-          onToggle(true);
-        } else {
-          onToggle(nextOpen);
-        }
-      }}
-      className="group/collapsible"
-    >
-      <SidebarMenuItem>
-        <CollapsibleTrigger asChild>
-          <SidebarMenuButton tooltip={label} isActive={active} aria-label={`Toggle ${label} pages`} className="text-sidebar-foreground/75">
-            <HugeiconsIcon icon={icon} strokeWidth={1.5} aria-hidden="true" />
-            <span>{label}</span>
-            <HugeiconsIcon icon={ArrowDown01Icon} strokeWidth={1.5} className="ml-auto transition-transform duration-250 ease-[cubic-bezier(0.32,0.72,0,1)] group-data-[state=open]/collapsible:rotate-180 group-data-[collapsible=icon]:hidden" aria-hidden="true" />
-          </SidebarMenuButton>
-        </CollapsibleTrigger>
-        <CollapsibleContent className="sidebar-section">
-          <SidebarMenuSub>
-            {items.map((item) => (
-              <SidebarMenuSubItem key={item.href}>
-                <SidebarMenuSubButton asChild isActive={activeFor(pathname, item.href)} className="text-sidebar-foreground/75">
-                  <Link href={href(item.href)} onClick={closeMobile} aria-current={pathname === item.href ? "page" : undefined}>
-                    <span>{item.label}</span>
-                  </Link>
-                </SidebarMenuSubButton>
-              </SidebarMenuSubItem>
-            ))}
-          </SidebarMenuSub>
-        </CollapsibleContent>
-      </SidebarMenuItem>
-    </Collapsible>
-  );
-}
-
-function WorkspaceNavigation({ pathname, role, closeMobile, sidebarOpen, expandSidebar }: {
+function WorkspaceNavigation({ pathname, role, closeMobile }: {
   pathname: string;
   role: StaffRole | null;
   closeMobile: () => void;
-  sidebarOpen: boolean;
-  expandSidebar: () => void;
 }) {
-  const [savedOpen, setSavedOpen] = useSectionOpenState();
   const questionBank = pageFor("/app/question-bank");
   return (
     <>
@@ -155,24 +89,7 @@ function WorkspaceNavigation({ pathname, role, closeMobile, sidebarOpen, expandS
             <StaffLink item={pageFor("/app")} icon={Home07Icon} pathname={pathname} closeMobile={closeMobile} />
             <StaffLink item={pageFor("/app/calendar")} icon={Calendar03Icon} pathname={pathname} closeMobile={closeMobile} />
             <StaffLink item={pageFor("/app/students")} icon={StudentsIcon} pathname={pathname} closeMobile={closeMobile} />
-            {STAFF_WORKSPACE_SECTIONS.map((section) => {
-              const items = section.hrefs.map(pageFor).filter((item) => canViewStaffItem(item, role));
-              if (!items.length) return null;
-              return (
-                <WorkspaceSection
-                  key={section.label}
-                  label={section.label}
-                  icon={workspaceIcons[section.label]}
-                  items={items}
-                  pathname={pathname}
-                  closeMobile={closeMobile}
-                  sidebarOpen={sidebarOpen}
-                  expandSidebar={expandSidebar}
-                  savedOpen={savedOpen[section.label]}
-                  onToggle={(open) => setSavedOpen(section.label, open)}
-                />
-              );
-            })}
+            <StaffLink item={pageFor("/app/schedules")} icon={TeachingIcon} pathname={pathname} closeMobile={closeMobile} also={["/app/attendance"]} />
             <StaffLink item={pageFor("/app/content")} icon={FolderLibraryIcon} pathname={pathname} closeMobile={closeMobile} />
             <StaffLink item={pageFor("/app/assessments")} icon={AssignmentsIcon} pathname={pathname} closeMobile={closeMobile} also={ASSESSMENT_PATHS} />
             {canViewStaffItem(questionBank, role) && <StaffLink item={questionBank} pathname={pathname} closeMobile={closeMobile} />}
@@ -267,12 +184,11 @@ function BackFooter({ closeMobile, returnTo }: { closeMobile: () => void; return
 export function StaffSidebar() {
   const pathname = usePortalPath("staff");
   const { activeAcademy } = useAuth();
-  const { isMobile, open, setOpen, setOpenMobile } = useSidebar();
+  const { setOpenMobile } = useSidebar();
   const role = activeAcademy?.role ?? null;
   const management = pathname === "/app/manage" || pathname.startsWith("/app/manage/");
   const returnTo = useManagementReturn(activeAcademy?.slug, pathname, management);
   const closeMobile = () => setOpenMobile(false);
-  const expandSidebar = () => { if (!open) setOpen(true); };
 
   return (
     <Sidebar collapsible="icon" variant="inset" className="group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)+(--spacing(4)))]">
@@ -290,7 +206,7 @@ export function StaffSidebar() {
         {management ? (
           <ManagementNavigation pathname={pathname} role={role} closeMobile={closeMobile} query="" />
         ) : (
-          <WorkspaceNavigation pathname={pathname} role={role} closeMobile={closeMobile} sidebarOpen={open || isMobile} expandSidebar={expandSidebar} />
+          <WorkspaceNavigation pathname={pathname} role={role} closeMobile={closeMobile} />
         )}
       </SidebarContent>
       <SidebarFooter>{management ? <BackFooter closeMobile={closeMobile} returnTo={returnTo} /> : <PortalFooter />}</SidebarFooter>

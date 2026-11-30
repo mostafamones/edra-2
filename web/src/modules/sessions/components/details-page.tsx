@@ -56,7 +56,7 @@ function DetailsContent({ academy, sessionId, attendance, content }: { academy: 
             <EmptyDescription>This session does not exist in this academy.</EmptyDescription>
           </EmptyHeader>
           <EmptyContent>
-            <Button size="sm" variant="outline" asChild><Link href={href("/app/attendance")}><IconArrowLeft />Back to sessions</Link></Button>
+            <Button size="sm" variant="outline" asChild><Link href={href("/app/schedules")}><IconArrowLeft />Back to sessions</Link></Button>
           </EmptyContent>
         </Empty>
       )}

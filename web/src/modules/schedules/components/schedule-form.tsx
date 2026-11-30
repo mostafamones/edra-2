@@ -6,10 +6,12 @@ import { toast } from "sonner";
 
 import { IconAlertCircle, IconInfoCircle } from "@/components/shared/icons";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
-  Field, FieldDescription, FieldError, FieldGroup, FieldLabel, FieldLegend, FieldSet,
+  Field, FieldError, FieldGroup, FieldLabel, FieldLegend, FieldSet,
 } from "@/components/ui/field";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -23,10 +25,9 @@ import { createSchedule, updateSchedule } from "../actions";
 import { creatableKinds } from "../permissions";
 import { schedulesRootKey, type Schedule, type ScheduleSession, type ScheduleSlot } from "../queries";
 import {
-  scheduleFormDefaults, scheduleFormSchema, type ScheduleFormValues, type ScheduleInput, type ScheduleKind,
+  scheduleFormDefaults, scheduleFormSchema, type ScheduleDraft, type ScheduleFormValues, type ScheduleInput, type ScheduleKind,
 } from "../validation";
 import { AudienceFields } from "./audience-fields";
-import { ChoiceCards } from "@/components/shared/choice-cards";
 import { Segmented } from "@/components/shared/segmented";
 import { SessionFields } from "./session-fields";
 import { SlotFields } from "./slot-fields";
@@ -40,6 +41,8 @@ type Props = {
   schedule?: Schedule;
   slots?: ScheduleSlot[];
   sessions?: ScheduleSession[];
+  /** Prefills a new schedule sketched on the row calendar. */
+  draft?: ScheduleDraft;
   /** "sheet" scrolls the fields above a fixed action footer. */
   variant?: "page" | "sheet";
   onSaved: () => void;
@@ -111,9 +114,9 @@ export function ScheduleForm(props: Props) {
 
 type FieldsProps = Props & { year: AcademicYear; levels: Level[]; tracks: Track[]; levelNames: Record<string, string>; groups: Group[] };
 
-const KIND_OPTIONS: { value: ScheduleKind; title: string; description: string }[] = [
-  { value: "recurring", title: "Recurring", description: "Meets every week on the same days." },
-  { value: "one_off", title: "One-off", description: "Meets once on a specific date." },
+const KIND_OPTIONS: { value: ScheduleKind; title: string }[] = [
+  { value: "recurring", title: "Recurring" },
+  { value: "one_off", title: "One-off" },
 ];
 
 const ATTENDANCE_OPTIONS = [
@@ -122,7 +125,7 @@ const ATTENDANCE_OPTIONS = [
 ];
 
 function ScheduleFields({
-  academy, schedule, slots, sessions, variant = "page", onSaved, onCancel, onStatusChange, year, levels, tracks, levelNames, groups,
+  academy, schedule, slots, sessions, draft, variant = "page", onSaved, onCancel, onStatusChange, year, levels, tracks, levelNames, groups,
 }: FieldsProps) {
   const queryClient = useQueryClient();
   const isCurrentAcademy = useAcademyScope();
@@ -130,7 +133,7 @@ function ScheduleFields({
   const schema = useMemo(() => scheduleFormSchema(academy.id, year), [academy.id, year]);
   const form = useForm<ScheduleFormValues, unknown, ScheduleInput>({
     resolver: zodResolver(schema),
-    defaultValues: scheduleFormDefaults(kinds[0], schedule, slots, sessions),
+    defaultValues: scheduleFormDefaults(draft?.kind && kinds.includes(draft.kind) ? draft.kind : kinds[0], schedule, slots, sessions, draft),
   });
   const { control, register, formState: { errors, isDirty, isSubmitting } } = form;
   const [kind, mandatory] = useWatch({ control, name: ["kind", "mandatory"] });
@@ -158,6 +161,25 @@ function ScheduleFields({
     }
   }
 
+  const typeLabel = kind === "recurring" ? "Recurring" : "One-off";
+  const badgeClass = "h-7 rounded-md px-3 text-sm";
+  // Creating with a choice of types: a select sits where the fixed-type badge would.
+  const typeBadge = !schedule && kinds.length > 1 ? (
+    <Select value={kind} onValueChange={(value) => { form.setValue("kind", value as ScheduleKind, { shouldDirty: true }); form.clearErrors(); }}>
+      <SelectTrigger size="sm" aria-label="Schedule type"><SelectValue /></SelectTrigger>
+      <SelectContent>
+        {KIND_OPTIONS.map((option) => <SelectItem key={option.value} value={option.value}>{option.title}</SelectItem>)}
+      </SelectContent>
+    </Select>
+  ) : schedule ? (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Badge variant="secondary" tabIndex={0} className={badgeClass}>{typeLabel}</Badge>
+      </TooltipTrigger>
+      <TooltipContent>The type can’t change after creation.</TooltipContent>
+    </Tooltip>
+  ) : <Badge variant="secondary" className={badgeClass}>{typeLabel}</Badge>;
+
   const titleError = errors.title?.message;
   const locationError = errors.location?.message;
   const errorProps = (message: string | undefined, id: string) =>
@@ -170,50 +192,32 @@ function ScheduleFields({
           <div className="flex flex-col gap-6">
             <FieldSet className="gap-6">
               <FieldLegend className="mb-3">Details</FieldLegend>
-              <FieldGroup className="grid gap-5 sm:grid-cols-2">
+              <FieldGroup className="grid gap-5 sm:grid-cols-[65fr_35fr] sm:gap-x-2">
                 <Field data-invalid={Boolean(titleError) || undefined}>
-                  <FieldLabel htmlFor="schedule-title">Name</FieldLabel>
+                  <FieldLabel htmlFor="schedule-title" className="px-1 text-muted-foreground">Name</FieldLabel>
                   <Input id="schedule-title" maxLength={100} placeholder="e.g. Third Secondary weekly class" {...register("title")} {...errorProps(titleError, "schedule-title")} />
                   <FieldError id="schedule-title-error">{titleError}</FieldError>
                 </Field>
                 <Field data-invalid={Boolean(locationError) || undefined}>
-                  <FieldLabel htmlFor="schedule-location">Location<span className="text-muted-foreground">(optional)</span></FieldLabel>
+                  <FieldLabel htmlFor="schedule-location" className="px-1 text-muted-foreground">Location<span className="text-muted-foreground">(optional)</span></FieldLabel>
                   <Input id="schedule-location" maxLength={120} placeholder="e.g. Room 3" {...register("location")} {...errorProps(locationError, "schedule-location")} />
                   <FieldError id="schedule-location-error">{locationError}</FieldError>
                 </Field>
               </FieldGroup>
-              <Separator />
               <FieldGroup className="gap-5">
-                <FieldLegend className="mb-[-12]">Schedule type</FieldLegend>
-                {!schedule && kinds.length > 1 ? (
-                  <ChoiceCards
-                    name="kind"
-                    label="Schedule type"
-                    value={kind}
-                    options={KIND_OPTIONS}
-                    onChange={(value) => { form.setValue("kind", value, { shouldDirty: true }); form.clearErrors(); }}
-                  />
-                ) : (
-                  <FieldDescription>
-                    {kind === "recurring" ? "Recurring schedule" : "One-off schedule"}
-                    {schedule ? " · The type can’t change after creation." : " · Instructors can create one-off schedules."}
-                  </FieldDescription>
-                )}
-
                 {kind === "recurring" ? (
-                  <SlotFields />
+                  <SlotFields badge={typeBadge} />
                 ) : (
-                  <SessionFields minDate={year.starts_on} maxDate={year.ends_on} />
+                  <SessionFields minDate={year.starts_on} maxDate={year.ends_on} badge={typeBadge} />
                 )}
               </FieldGroup>
             </FieldSet>
 
-            <Separator />
             <FieldSet className="gap-0">
-              <FieldLegend className="mb-2">Audience</FieldLegend>
               <AudienceFields groups={groups} levels={levels} tracks={tracks} levelNames={levelNames} />
             </FieldSet>
 
+            <Separator className="mx-auto data-horizontal:w-1/2" />
             <FieldSet className="gap-10">
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-1.5">

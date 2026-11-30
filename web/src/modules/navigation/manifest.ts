@@ -68,14 +68,6 @@ export type NavGroup = {
   items: readonly NavItem[];
 };
 
-export type StaffNavSection = {
-  label: string;
-  hrefs: readonly string[];
-};
-
-export const STAFF_WORKSPACE_SECTIONS: readonly (StaffNavSection & { icon: NavIcon })[] = [
-  { label: "Teaching", icon: "schedules", hrefs: ["/app/schedules", "/app/attendance"] },
-];
 
 /** The Assessments list and the type-specific pages it opens; all keep the Assessments entry active. */
 export const ASSESSMENT_PATHS = ["/app/assessments", "/app/assignments", "/app/quizzes", "/app/exams"] as const;
@@ -148,19 +140,9 @@ export const STAFF_GROUPS: readonly NavGroup[] = [
           actions: ["Open a session or schedule from its event.", "Move to another week or return to today."],
         },
       },
-    ],
-  },
-  {
-    label: "Teaching",
-    items: [
       {
-        label: "Schedules",
+        label: "Sessions",
         href: "/app/schedules",
-        icon: "schedules",
-      },
-      {
-        label: "Attendance",
-        href: "/app/attendance",
         icon: "sessions",
       },
     ],
@@ -366,12 +348,12 @@ export const STAFF_CREATE_ITEMS: readonly NavItem[] = [
   },
   {
     label: "Start session",
-    href: "/app/attendance/new",
+    href: "/app/schedules?start=open",
     icon: "sessions",
   },
   {
     label: "Create a schedule",
-    href: "/app/schedules/new",
+    href: "/app/schedules?create=open",
     icon: "schedules",
   },
   { label: "Assignment", href: "/app/assignments/new", icon: "assignments" },

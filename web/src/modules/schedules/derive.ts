@@ -50,10 +50,10 @@ export function audienceDetails(schedule: Schedule, lookup: AudienceLookup) {
   return { level: parts.level, group: parts.group, track: parts.track };
 }
 
-/** "Sunday A · First Secondary · Science", "First Secondary · Whole level", or "First Secondary · Science". */
+/** "Sunday A · First Secondary · Science", "First Secondary", or "First Secondary · Science". */
 export function audienceLabel(schedule: Schedule, lookup: AudienceLookup) {
   const parts = audienceParts(schedule, lookup);
-  return [parts.group, parts.level, parts.wholeLevel ? "Whole level" : parts.track].filter(Boolean).join(" · ");
+  return [parts.group, parts.level, parts.wholeLevel ? null : parts.track].filter(Boolean).join(" · ");
 }
 
 export function matchesFilters(schedule: Schedule, lookup: AudienceLookup, filters: ScheduleFilters) {
@@ -70,11 +70,11 @@ export function isFiltering(filters: ScheduleFilters) {
   return filters.search.trim() !== "" || filters.level !== ALL || filters.attendance !== ALL;
 }
 
-export type SlotRow = { schedule: Schedule; slot: ScheduleSlot; slotCount: number };
+export type WeeklyRow = { schedule: Schedule; slots: ScheduleSlot[] };
 export type SessionRow = { schedule: Schedule; session: ScheduleSession; sessionCount: number };
-export type WeekdaySection = { weekday: number; rows: SlotRow[] };
 export type ScheduleList = {
-  weekdays: WeekdaySection[];
+  /** One row per weekly schedule, its slots in Sunday-first week order. */
+  weekly: WeeklyRow[];
   upcoming: SessionRow[];
   past: SessionRow[];
   /** Schedules that passed the filters, counted once each. */
@@ -82,9 +82,12 @@ export type ScheduleList = {
 };
 
 const byText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+const weekIndex = (weekday: number) => WEEK_ORDER.indexOf(weekday as (typeof WEEK_ORDER)[number]);
+const compareSlots = (a: ScheduleSlot, b: ScheduleSlot) =>
+  weekIndex(a.weekday) - weekIndex(b.weekday) || byText(a.starts_at, b.starts_at) || byText(a.ends_at, b.ends_at) || byText(a.id, b.id);
 
 /**
- * Splits schedules into Sunday-first weekday sections (one row per weekly slot) and one row
+ * One row per weekly schedule, ordered by its first class of the Sunday-first week, and one row
  * per one-off session, upcoming or past. `now` decides which sessions have ended on the Cairo clock.
  */
 export function deriveScheduleList(
@@ -102,13 +105,12 @@ export function deriveScheduleList(
   const sessionsBySchedule = new Map<string, ScheduleSession[]>();
   for (const session of sessions) sessionsBySchedule.set(session.schedule_id, [...(sessionsBySchedule.get(session.schedule_id) ?? []), session]);
 
-  const rowsByDay = new Map<number, SlotRow[]>();
+  const weekly: WeeklyRow[] = [];
   const upcoming: SessionRow[] = [];
   const past: SessionRow[] = [];
   for (const schedule of visible) {
     if (schedule.kind === "recurring") {
-      const own = slotsBySchedule.get(schedule.id) ?? [];
-      for (const slot of own) rowsByDay.set(slot.weekday, [...(rowsByDay.get(slot.weekday) ?? []), { schedule, slot, slotCount: own.length }]);
+      weekly.push({ schedule, slots: [...(slotsBySchedule.get(schedule.id) ?? [])].sort(compareSlots) });
     } else {
       const own = sessionsBySchedule.get(schedule.id) ?? [];
       for (const session of own) {
@@ -117,20 +119,78 @@ export function deriveScheduleList(
     }
   }
 
-  const compareRows = (a: SlotRow, b: SlotRow) =>
-    byText(a.slot.starts_at, b.slot.starts_at) || byText(a.slot.ends_at, b.slot.ends_at)
-    || a.schedule.title.localeCompare(b.schedule.title) || byText(a.schedule.id, b.schedule.id)
-    || byText(a.slot.id, b.slot.id);
+  const compareWeekly = (a: WeeklyRow, b: WeeklyRow) => {
+    // A schedule without slots sorts last.
+    if (!a.slots[0] || !b.slots[0]) return Number(!a.slots[0]) - Number(!b.slots[0]) || a.schedule.title.localeCompare(b.schedule.title);
+    return compareSlots(a.slots[0], b.slots[0]) || a.schedule.title.localeCompare(b.schedule.title) || byText(a.schedule.id, b.schedule.id);
+  };
   const oneOffKey = (row: SessionRow) => `${row.session.occurs_on} ${row.session.starts_at} ${row.session.ends_at}`;
   const compareOneOffs = (a: SessionRow, b: SessionRow) =>
     byText(oneOffKey(a), oneOffKey(b)) || a.schedule.title.localeCompare(b.schedule.title)
     || byText(a.schedule.id, b.schedule.id) || byText(a.session.id, b.session.id);
 
   return {
-    weekdays: WEEK_ORDER.filter((day) => rowsByDay.has(day))
-      .map((weekday) => ({ weekday, rows: rowsByDay.get(weekday)!.sort(compareRows) })),
+    weekly: weekly.sort(compareWeekly),
     upcoming: upcoming.sort(compareOneOffs),
     past: past.sort((a, b) => compareOneOffs(b, a)),
     matched: visible.length,
   };
+}
+
+export type Occurrence = { schedule: Schedule; startsAt: string; endsAt: string };
+
+/** ISO weekday (1 = Monday … 7 = Sunday) of a "YYYY-MM-DD" date. */
+const isoWeekday = (day: string) => new Date(`${day}T12:00:00Z`).getUTCDay() || 7;
+
+/** The planned classes of active schedules on a date: weekly slots on its weekday and one-off dates on it, by start. */
+export function occurrencesOn(day: string, schedules: Schedule[], slots: ScheduleSlot[], dates: ScheduleSession[]): Occurrence[] {
+  const active = new Map(schedules.filter((schedule) => !schedule.archived_at).map((schedule) => [schedule.id, schedule]));
+  const weekday = isoWeekday(day);
+  const found: Occurrence[] = [];
+  for (const slot of slots) {
+    const schedule = active.get(slot.schedule_id);
+    if (schedule?.kind === "recurring" && slot.weekday === weekday) found.push({ schedule, startsAt: slot.starts_at, endsAt: slot.ends_at });
+  }
+  for (const date of dates) {
+    const schedule = active.get(date.schedule_id);
+    if (schedule?.kind === "one_off" && date.occurs_on === day) found.push({ schedule, startsAt: date.starts_at, endsAt: date.ends_at });
+  }
+  return found.sort((a, b) => byText(a.startsAt, b.startsAt) || byText(a.endsAt, b.endsAt) || a.schedule.title.localeCompare(b.schedule.title));
+}
+
+/** Stacks overlapping occurrences: each goes in the first lane free by its start. `lanes` is the row's lane count. */
+export function laneLayout(items: Occurrence[]) {
+  const ends: string[] = [];
+  const placed = items.map((item) => {
+    let lane = ends.findIndex((end) => end <= item.startsAt);
+    if (lane < 0) lane = ends.length;
+    ends[lane] = item.endsAt;
+    return { item, lane };
+  });
+  return { placed, lanes: Math.max(1, ends.length) };
+}
+
+/** Last quarter hour a dragged class may start or end on, so times stay within one day. */
+const LAST_QUARTER = 24 * 60 - 15;
+
+/**
+ * A drag between two axis positions (minutes since midnight), snapped to quarter hours in either
+ * direction; null when the drag is shorter than a quarter hour, such as a plain click.
+ */
+export function dragRange(anchor: number, current: number) {
+  const snap = (minutes: number) => Math.min(LAST_QUARTER, Math.max(0, Math.round(minutes / 15) * 15));
+  const [start, end] = [snap(Math.min(anchor, current)), snap(Math.max(anchor, current))];
+  return end > start ? { start, end } : null;
+}
+
+/** Minutes since midnight as "HH:mm". */
+export const clockTime = (minutes: number) => `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+
+/** True when every active group already has an active weekly schedule of its own. */
+export function allGroupsScheduled(groups: Group[], schedules: Schedule[]) {
+  const scheduled = new Set(schedules
+    .filter((schedule) => schedule.kind === "recurring" && schedule.audience === "group" && !schedule.archived_at)
+    .map((schedule) => schedule.group_id));
+  const active = groups.filter((group) => !group.archived_at);
+  return active.length > 0 && active.every((group) => scheduled.has(group.id));
 }
