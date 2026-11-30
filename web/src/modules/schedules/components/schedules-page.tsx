@@ -108,7 +108,7 @@ function SchedulesContent({ academy, header, bottom }: { academy: AcademyEntry }
   }
 
   return (
-    <main className="page-shell">
+    <main className="page-shell duration-300 ease-out animate-in fade-in slide-in-from-bottom-2 motion-reduce:animate-none">
       {header && <HeaderActions>{header(academy)}</HeaderActions>}
       <SchedulesToolbar
         onCreate={() => setEditing("new")}
