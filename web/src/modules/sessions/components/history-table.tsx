@@ -130,7 +130,7 @@ function HistoryRow({ session, canManage, staff }: { session: PastSession; canMa
         <time dateTime={session.startedAt}>{formatClock(session.startedAt)}</time>–<time dateTime={session.endedAt}>{formatClock(session.endedAt)}</time>
       </TableCell>
       <TableCell className="relative z-10 hidden lg:table-cell">
-        <StaffPreview name={startedByLabel(session.startedByName)} avatarUrl={starter?.avatarUrl} role={starter?.role} withAvatar />
+        <StaffPreview userId={session.startedBy} name={startedByLabel(session.startedByName)} avatarUrl={starter?.avatarUrl} role={starter?.role} withAvatar />
       </TableCell>
       <TableCell className="hidden text-right tabular-nums sm:table-cell">
         <span className="font-medium">{session.attendedCount ?? "—"}</span>

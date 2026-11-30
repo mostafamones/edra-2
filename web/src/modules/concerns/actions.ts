@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import {
   createConcern as createConcernServer,
+  startDirectConcern as startDirectConcernServer,
   sendConcernMessage as sendConcernMessageServer,
   editConcernMessage as editConcernMessageServer,
   deleteConcernMessage as deleteConcernMessageServer,
@@ -25,6 +26,14 @@ const createConcernFn = createServerFn({ method: "POST", strict: false })
 
 export async function createConcern(...args: [value: unknown]): Promise<Awaited<ReturnType<typeof createConcernServer>>> {
   return createConcernFn({ data: { args } }) as Promise<Awaited<ReturnType<typeof createConcernServer>>>;
+}
+
+const startDirectConcernFn = createServerFn({ method: "POST", strict: false })
+  .validator(z.object({ args: z.tuple([z.unknown()]) }))
+  .handler(({ data }) => startDirectConcernServer(...(data.args as Parameters<typeof startDirectConcernServer>)));
+
+export async function startDirectConcern(...args: [value: unknown]): Promise<Awaited<ReturnType<typeof startDirectConcernServer>>> {
+  return startDirectConcernFn({ data: { args } }) as Promise<Awaited<ReturnType<typeof startDirectConcernServer>>>;
 }
 
 const sendConcernMessageFn = createServerFn({ method: "POST", strict: false })

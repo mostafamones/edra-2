@@ -2642,6 +2642,7 @@ export type Database = {
           outcome: string | null
           settled_at: string | null
           settled_by: string | null
+          direct_key: string | null
           staff_room: boolean
           status: string
           title: string
@@ -2656,6 +2657,7 @@ export type Database = {
           outcome?: string | null
           settled_at?: string | null
           settled_by?: string | null
+          direct_key?: string | null
           staff_room?: boolean
           status?: string
           title: string
@@ -2670,6 +2672,7 @@ export type Database = {
           outcome?: string | null
           settled_at?: string | null
           settled_by?: string | null
+          direct_key?: string | null
           staff_room?: boolean
           status?: string
           title?: string
@@ -10276,6 +10279,17 @@ export type Database = {
         Returns: Json
       }
       start_exam_attempt: { Args: { p_exam_id: string }; Returns: Json }
+      start_direct_concern: {
+        Args: {
+          p_academy_id: string
+          p_body: string
+          p_concern_id: string
+          p_mentions?: string[]
+          p_message_id: string
+          p_user_id: string
+        }
+        Returns: Json
+      }
       start_my_content_progress: {
         Args: { p_academy_id: string; p_item_id: string; p_unit_id: string }
         Returns: Json

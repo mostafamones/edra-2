@@ -58,6 +58,8 @@ export const concernDetailSchema = z.object({
   version: z.number().int(), settledBy: z.string().nullable(), settledByName: z.string().nullable(),
   /** Presentation only: the database rechecks the current role on every command. */
   canManage: z.boolean(),
+  /** A private chat between two staff members. */
+  direct: z.boolean().default(false),
   participants: z.array(concernParticipantSchema),
 });
 export type ConcernDetail = z.infer<typeof concernDetailSchema>;
@@ -65,15 +67,17 @@ export type ConcernDetail = z.infer<typeof concernDetailSchema>;
 export const concernInboxSchema = z.object({
   hasMore: z.boolean(),
   concerns: z.array(z.object({
-    id: z.string(), title: z.string(), status, updatedAt: timestamp, muted: z.boolean(), lastReadSeq: z.number().int(),
+    id: z.string(), academyId: z.string(), title: z.string(), status, updatedAt: timestamp, muted: z.boolean(), lastReadSeq: z.number().int(),
     /** The academy staff room, always first on the first Ongoing page. */
     pinned: z.boolean().default(false),
+    direct: z.boolean().default(false),
     createdAt: timestamp.nullable().default(null),
     unread: z.number().int(), unreadMentions: z.number().int(),
     participants: z.array(z.object({ userId: z.string(), name: z.string().nullable(), avatarPath: z.string().nullable() })).default([]),
     last: z.object({ seq: z.number().int(), authorId: z.string(), authorName: z.string().nullable(), body: z.string().nullable(),
       deleted: z.boolean(), createdAt: timestamp, media: mediaSummary,
       authorAvatarPath: z.string().nullable().default(null), replyToName: z.string().nullable().default(null),
+      mentions: z.array(z.object({ userId: z.string(), name: z.string().nullable() })).default([]),
       readerCount: z.number().int().default(0),
       readers: z.array(z.object({ userId: z.string(), name: z.string().nullable(), avatarPath: z.string().nullable() })).default([]) }).nullable(),
   })),
@@ -86,8 +90,9 @@ export type ConcernUnread = z.infer<typeof concernUnreadSchema>;
 
 /** A concern title match has no message fields. */
 export const concernSearchSchema = z.array(z.object({
-  concernId: z.string(), title: z.string(), status, messageId: z.string().nullable(), seq: z.number().int().nullable(),
-  body: z.string().nullable(), authorName: z.string().nullable(), createdAt: timestamp, media: mediaSummary,
+  concernId: z.string(), academyId: z.string(), title: z.string(), status, direct: z.boolean().default(false), peerName: z.string().nullable().default(null),
+  messageId: z.string().nullable(), seq: z.number().int().nullable(),
+  body: z.string().nullable(), authorId: z.string().nullable().default(null), authorName: z.string().nullable(), createdAt: timestamp, media: mediaSummary,
 }));
 export type ConcernSearchHit = z.infer<typeof concernSearchSchema>[number];
 
@@ -107,6 +112,10 @@ const target = z.object({ academyId: z.guid(), concernId: z.guid() });
 export const createConcernInput = z.object({
   academyId: z.guid(), concernId: z.guid(), messageId: z.guid(), title: concernTitleSchema, body: concernBodySchema,
   participantIds: z.array(z.guid()).max(500), wholeTeam: z.boolean(), mentions: ids,
+});
+/** The first message to someone starts the pair's private chat, or lands in the existing one. */
+export const startDirectInput = z.object({
+  academyId: z.guid(), concernId: z.guid(), messageId: z.guid(), userId: z.guid(), body: concernBodySchema, mentions: ids,
 });
 /** Text, media or both. Media are the sender's own verified uploads, bound once by the database. */
 export const sendMessageInput = target.extend({
@@ -145,6 +154,7 @@ export const reserveAttachmentInput = target.extend({
 export const attachmentInput = target.extend({ attachmentId: z.guid() });
 
 export type CreateConcernInput = z.infer<typeof createConcernInput>;
+export type StartDirectInput = z.infer<typeof startDirectInput>;
 export type SendMessageInput = z.input<typeof sendMessageInput>;
 export type ReserveAttachmentInput = z.infer<typeof reserveAttachmentInput>;
 export type EditMessageInput = z.infer<typeof editMessageInput>;

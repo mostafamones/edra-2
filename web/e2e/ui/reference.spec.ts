@@ -1,6 +1,8 @@
+import { createRequire } from "node:module";
 import { test, expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import type { AxeResults } from "axe-core";
+const require = createRequire(import.meta.url);
 async function accessibility(page: Page): Promise<AxeResults> {
   await page.addScriptTag({ path: require.resolve("axe-core/axe.min.js") });
   return page.evaluate(() => (window as unknown as { axe: { run: () => Promise<AxeResults> } }).axe.run());

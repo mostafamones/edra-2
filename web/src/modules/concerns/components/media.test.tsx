@@ -10,9 +10,9 @@ import { ConcernLauncher, ConcernPanelProvider } from "./panel";
 const state = vi.hoisted(() => ({
   rpc: vi.fn(), send: vi.fn(), start: vi.fn(), finish: vi.fn(), discard: vi.fn(), upload: vi.fn(),
 }));
-vi.mock("@/modules/auth", () => ({ useAuth: () => ({ user: { id: "user-a" }, activeAcademy: { id: "academy-a", role: "admin" } }) }));
+vi.mock("@/modules/auth", () => ({ useAuth: () => ({ user: { id: "user-a" }, activeAcademy: { id: "academy-a", role: "admin" }, academies: [] }) }));
 vi.mock("@/modules/account/browser", () => ({ accountName: () => "", resolveProfileAvatars: vi.fn(async () => ({})) }));
-vi.mock("@/modules/staff", () => ({ fetchTeamMembers: vi.fn(async () => []), staffQueryKeys: { members: () => ["staff"] } }));
+vi.mock("@/modules/staff", async (original) => ({ ...await original<typeof import("@/modules/staff")>(), fetchTeamMembers: vi.fn(async () => []), staffQueryKeys: { members: () => ["staff"] } }));
 vi.mock("@/lib/supabase/client", () => ({ createClient: () => ({ rpc: state.rpc }) }));
 vi.mock("../actions", () => ({ sendConcernMessage: state.send, markConcernRead: vi.fn(async ({ seq }) => ({ ok: true, lastReadSeq: seq, readAt: null })) }));
 vi.mock("../media-actions", () => ({ startConcernUpload: state.start, finishConcernUpload: state.finish, discardConcernUpload: state.discard }));
@@ -28,7 +28,7 @@ function message(seq: number, extra: Partial<ConcernMessage> = {}): ConcernMessa
   return { id: `message-${seq}`, concernId: "concern-1", seq, revision: seq, body: `Message ${seq}`, authorId: "user-a", authorName: "Mona", mentions: [], createdAt: stamp, editedAt: null, deletedAt: null, replyTo: null, reactions: [], attachments: [], ...extra };
 }
 const detail: ConcernDetail = { id: "concern-1", title: "Attendance follow-up", status: "ongoing", createdAt: stamp, createdBy: "user-a", settledAt: null, outcome: null, lastSeq: 2, muted: false,
-  version: 1, settledBy: null, settledByName: null, canManage: true, participants: [{ userId: "user-a", name: "Mona", avatarPath: null, lastReadSeq: 0, readAt: null }] };
+  version: 1, settledBy: null, settledByName: null, canManage: true, direct: false, participants: [{ userId: "user-a", name: "Mona", avatarPath: null, lastReadSeq: 0, readAt: null }] };
 let messages: ConcernMessage[];
 function deferred<T>() { let resolve!: (value: T) => void; const promise = new Promise<T>((done) => { resolve = done; }); return { resolve, promise }; }
 
@@ -39,7 +39,7 @@ beforeEach(() => {
     if (name === "concern_unread") return { data: { concerns: 0, messages: 0, mentions: 0 }, error: null };
     if (name === "concern_detail") return { data: detail, error: null };
     if (name === "concern_messages_page") return { data: { messages, hasMore: false, cursor: 2 }, error: null };
-    if (name === "concern_inbox") return { data: { concerns: [{ id: "concern-1", title: "Attendance follow-up", status: "ongoing", updatedAt: stamp, muted: false, lastReadSeq: 0, unread: 0, unreadMentions: 0,
+    if (name === "concern_inbox") return { data: { concerns: [{ id: "concern-1", academyId: "academy-a", title: "Attendance follow-up", status: "ongoing", updatedAt: stamp, muted: false, lastReadSeq: 0, unread: 0, unreadMentions: 0,
       last: { seq: 2, authorId: "user-a", authorName: "Mona", body: null, deleted: false, createdAt: stamp, media: { count: 1, voice: true } } }], hasMore: false }, error: null };
     if (name === "concern_message_changes") return { data: { messages: [], cursor: 2, hasMore: false }, error: null };
     if (name === "concern_links") return { data: [], error: null };

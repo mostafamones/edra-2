@@ -30,7 +30,7 @@ try {
       if (entry.isDirectory()) await walk(file);
       else if (entry.isFile()) {
         if (/^(?:\.dev\.vars|\.env)/.test(entry.name)) throw new Error("Secret-named artifact in dist");
-        if (entry.name.includes("server-fn-resolver") && entry.name.endsWith(".mjs")) resolver = file;
+        if (entry.name.includes("server-fn-resolver") && (entry.name.endsWith(".mjs") || entry.name.endsWith(".js"))) resolver = file;
         const extension = extname(file);
         const name = relative(directory, file).replaceAll("\\", "/");
         if (extension === ".node" || /(?:^|\/)sharp(?:\/|\.|$)/i.test(name)) sharpFound = true;
@@ -65,8 +65,14 @@ try {
     ids[name] = matches[0][1];
   }
   if (sharpFound) throw new Error("Server bundle contains sharp or a native addon");
-  await copyFile(resolve(root, "workers-test/runtime.mjs"), join(temp, "test.mjs"));
-  if (!entries.some((entry) => entry.startsWith('(name = "index.mjs"'))) throw new Error("Missing Worker entry dist/server/index.mjs");
+  const workerEntry = entries.some((entry) => entry.startsWith('(name = "index.mjs"'))
+    ? "index.mjs"
+    : entries.some((entry) => entry.startsWith('(name = "index.js"'))
+      ? "index.js"
+      : null;
+  if (!workerEntry) throw new Error("Missing Worker entry dist/server/index.mjs or dist/server/index.js");
+  const runtime = await readFile(resolve(root, "workers-test/runtime.mjs"), "utf8");
+  await writeFile(join(temp, "test.mjs"), runtime.replaceAll("./index.mjs", `./${workerEntry}`));
   const bindings = Object.entries({ ...fake, TEST_RPC_IDS: JSON.stringify(ids), EDRA_MCP_CLIENT_ID: "https://chatgpt.com/oauth/client.json", EDRA_MCP_REDIRECT_URI: "https://chatgpt.com/connector_platform_oauth_redirect", EDRA_MCP_GRANT_KEY: "11".repeat(32) }).map(([name, value]) => `(name = ${JSON.stringify(name)}, text = ${JSON.stringify(value)})`).join(", ");
   const config = `using Workerd = import "/workerd/workerd.capnp";\nconst config :Workerd.Config = (services = [(name = "test", worker = (compatibilityDate = "2026-10-30", compatibilityFlags = ["nodejs_compat"], globalOutbound = "blocked", durableObjectStorage = (inMemory = void), durableObjectNamespaces = [(className = "McpGrantStore", uniqueKey = "edra-mcp-tests", enableSql = true)], bindings = [${bindings}, (name = "EDRA_MCP_GRANTS", durableObjectNamespace = "McpGrantStore")], modules = [(name = "test.mjs", esModule = embed ${JSON.stringify("test.mjs")}), ${entries.join(", ")}])) , (name = "blocked", network = (allow = []))]);\n`;
   const path = join(temp, "config.capnp");

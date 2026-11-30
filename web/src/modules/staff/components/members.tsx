@@ -31,6 +31,7 @@ import { InvitationCard } from "./invitation-card";
 import { InviteDialog } from "./invite-dialog";
 import { RevokeDialog } from "./revoke-dialog";
 import { MemberActionDialog, type MemberAction } from "./member-dialog";
+import { StaffPreview } from "./preview";
 
 const DEFAULT_STATUS: InvitationStatusFilter = "pending";
 const STATUS_OPTIONS = [
@@ -211,7 +212,9 @@ function MemberCard({ academy, userId, member, onAction }: {
         <AvatarFallback className="text-xl">{initials}</AvatarFallback>
       </Avatar>
       <div className="mt-4 flex w-full min-w-0 flex-col items-center">
-        <h3 dir="auto" className="w-full truncate text-base font-semibold text-foreground">{name}</h3>
+        <h3 dir="auto" className="w-full truncate text-base font-semibold text-foreground">
+          <StaffPreview userId={suspended ? undefined : member.user_id} name={name} avatarUrl={member.avatarUrl} role={member.role} className="justify-center text-base font-semibold text-foreground" />
+        </h3>
         <p className={cn("text-sm", member.role === "owner" ? "text-primary" : "text-muted-foreground")}>
           {ROLE_LABELS[member.role]}{member.user_id === userId && <span className="text-muted-foreground"> · You</span>}
         </p>
