@@ -33,12 +33,12 @@ export function AssessmentCards({ groups, collapsed, onToggle, actions }: Props)
 
 function Cards({ rows, actions }: { rows: RowGroup["rows"]; actions: RowActions }) {
   return (
-    <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-      {rows.map((row) => {
+    <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 *:duration-300 *:ease-out *:animate-in *:fade-in *:slide-in-from-bottom-2 *:fill-mode-backwards motion-reduce:*:animate-none">
+      {rows.map((row, index) => {
         const { item, href, audience } = row;
         return (
         <AssessmentMenu key={itemKey(item)} row={row} actions={actions}>
-          <li className="min-w-0 rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+          <li style={{ animationDelay: `${Math.min(index, 12) * 35}ms` }} className="min-w-0 rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
             {/* Same stretched-link pattern as the existing assessment cards: the whole card is one target. */}
             <Card size="sm" className="relative h-full gap-0 rounded-lg py-0 ring-0 transition-colors focus-within:ring-3 focus-within:ring-ring/50 hover:bg-muted/30">
               <div className="flex items-start gap-3 p-4">

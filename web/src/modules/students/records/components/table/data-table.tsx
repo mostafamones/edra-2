@@ -170,11 +170,12 @@ const Body = memo(function Body({ rows, fetching, isSelected, rowActions, rowHre
     else router.push(rowHref(row));
   };
   return (
-    <TableBody className={cn("transition-opacity", fetching && "opacity-60")}>
-      {rows.map((row) => (
+    <TableBody className={cn("transition-opacity *:duration-200 *:ease-out *:animate-in *:fade-in *:slide-in-from-bottom-1 *:fill-mode-backwards motion-reduce:*:animate-none", fetching && "opacity-60")}>
+      {rows.map((row, index) => (
         <StudentRowMenu key={row.id} row={row.original} actions={rowActions}>
           <TableRow
             data-state={isSelected(row.id) ? "selected" : undefined}
+            style={{ animationDelay: `${Math.min(index, 15) * 25}ms` }}
             className="cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
             onClick={(event) => openRow(event, row.original)}
             onAuxClick={(event) => { if (event.button === 1) openRow(event, row.original); }}

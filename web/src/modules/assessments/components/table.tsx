@@ -26,7 +26,7 @@ export function AssessmentTable({ groups, collapsed, onToggle, actions }: Props)
             <TableHead className="w-12"><span className="sr-only">Actions</span></TableHead>
           </TableRow>
         </TableHeader>
-        <TableBody>
+        <TableBody className="*:duration-200 *:ease-out *:animate-in *:fade-in *:slide-in-from-bottom-1 *:fill-mode-backwards motion-reduce:*:animate-none">
           {groups.map((group) => (
             <Fragment key={group.key}>
               {group.type && (
@@ -36,12 +36,12 @@ export function AssessmentTable({ groups, collapsed, onToggle, actions }: Props)
                   </TableCell>
                 </TableRow>
               )}
-              {!collapsed.has(group.key) && group.rows.map((row) => {
+              {!collapsed.has(group.key) && group.rows.map((row, index) => {
                 const { item, href, audience } = row;
                 return (
                 // Fixed height so rows line up whatever their date or status wraps to.
                 <AssessmentMenu key={itemKey(item)} row={row} actions={actions}>
-                  <TableRow className="h-16 outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
+                  <TableRow style={{ animationDelay: `${Math.min(index, 15) * 25}ms` }} className="h-16 outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
                     <TableCell className="max-w-96 pl-4">
                       <div className="mb-0.5 flex min-w-0 items-center gap-2">
                         <Link href={href} className="block min-w-0 truncate rounded-sm font-medium outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50">{item.title}</Link>
