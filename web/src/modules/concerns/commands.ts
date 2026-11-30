@@ -152,7 +152,7 @@ export function useCreateConcern(scope: ConcernScope) {
     if (result.ok && generation === browserScopeGeneration()) {
       void invalidateConcernLists(queryClient, target);
       // A failed preload only means the conversation loads itself.
-      await primeConcern(queryClient, target, result.concernId).catch(() => undefined);
+      await primeConcern(queryClient, { ...target, academyId: result.academyId ?? target.academyId }, result.concernId).catch(() => undefined);
     }
     return result;
   };

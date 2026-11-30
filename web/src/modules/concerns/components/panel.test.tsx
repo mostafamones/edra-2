@@ -280,7 +280,7 @@ describe("floating concern panel consumers", () => {
   it("lets any staff member start a private chat from search and shows it without a loading step", async () => {
     state.role = "instructor"; mount();
     currentDetail = detail({ direct: true, canManage: false });
-    state.startDirectConcern.mockImplementation(async (input) => { const sent = message(3, { id: input.messageId, body: input.body }); currentMessages = [...currentMessages, sent]; return { ok: true, concernId: "concern-1", message: sent }; });
+    state.startDirectConcern.mockImplementation(async (input) => { const sent = message(3, { id: input.messageId, body: input.body }); currentMessages = [...currentMessages, sent]; return { ok: true, concernId: "concern-1", academyId: "academy-a", message: sent }; });
     fireEvent.click(screen.getByRole("button", { name: "Open concerns" }));
     fireEvent.change(await screen.findByLabelText("Search people, concerns and messages"), { target: { value: "om" } });
     fireEvent.click(await screen.findByRole("button", { name: "Omar" }));
