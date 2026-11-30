@@ -1,3 +1,5 @@
+@AGENTS.md
+
 # Antigravity verification cadence
 
 - Do not run thorough verification (`npm run lint`, `npm run typecheck`, `npm run build`, or multi-file test runs) after every prompt run or iterative UI/copy edit.
