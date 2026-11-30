@@ -45,7 +45,7 @@ function When({ at, className }: { at: string; className?: string }) {
   return <time dateTime={at} title={new Date(at).toLocaleString()} className={cn("shrink-0 text-xs tabular-nums text-muted-foreground", className)}>{shortWhen(at)}</time>;
 }
 
-function Entry({ entry, userId, urls, academy, onSelect }: { entry: ConcernInboxEntry; userId: string; urls: Record<string, string>; academy?: string; onSelect: () => void }) {
+function Entry({ entry, userId, urls, academy, team, onSelect }: { entry: ConcernInboxEntry; userId: string; urls: Record<string, string>; academy?: string; team: { userId: string; name: string | null }[]; onSelect: () => void }) {
   const unread = entry.unread > 0;
   const last = entry.last?.deleted ? null : entry.last;
   // A private chat shows only the other person.
@@ -69,7 +69,7 @@ function Entry({ entry, userId, urls, academy, onSelect }: { entry: ConcernInbox
       </span>
       <span className="mt-0.5 flex items-center gap-2">
         <span className={cn("flex min-w-0 flex-1 items-center gap-1.5 text-sm leading-tight", unread ? "text-foreground" : "text-muted-foreground")} dir="auto">
-          {last ? <><span className="min-w-0 truncate">{last.authorName && <span className="font-medium">{last.authorId === userId ? "You" : last.authorName}: </span>}{last.body && splitMentions(last.body, [...last.mentions.filter((mention) => mention.name), ...entry.participants])
+          {last ? <><span className="min-w-0 truncate">{last.authorName && <span className="font-medium">{last.authorId === userId ? "You" : last.authorName}: </span>}{last.body && splitMentions(last.body, [...last.mentions.filter((mention) => mention.name), ...entry.participants, ...team])
             .map((part, index) => typeof part === "string" ? part : <span key={index} className="font-semibold">@{part.name ?? "Staff"}</span>)}</span><MediaMarker media={last.media} /></> : <span className="truncate">No messages yet</span>}
         </span>
         {last?.authorId === userId && last.readerCount > 0 && <AvatarGroup aria-hidden="true" title={`Seen by ${last.readers.map((reader) => reader.name ?? "Staff").join(", ")}${last.readerCount > last.readers.length ? ` and ${last.readerCount - last.readers.length} more` : ""}`} className="shrink-0">
@@ -187,7 +187,8 @@ export function ConcernInbox({ scope, all, active, onSelect, onPerson }: { scope
   // Rows name their academy only when the list mixes chats from more than one.
   const mixed = new Set(entries.map((entry) => entry.academyId)).size > 1;
   const paths = [...new Set(entries.flatMap((entry) => [...entry.participants.map((person) => person.avatarPath), entry.last?.authorAvatarPath, ...(entry.last?.readers.map((reader) => reader.avatarPath) ?? [])]).filter((path): path is string => !!path))].sort();
-  const members = useQuery({ queryKey: staffQueryKeys.members(scope.userId, scope.academyId), queryFn: ({ signal }) => fetchTeamMembers(scope.academyId, signal), enabled: active && searching, staleTime: 5 * 60_000 });
+  const members = useQuery({ queryKey: staffQueryKeys.members(scope.userId, scope.academyId), queryFn: ({ signal }) => fetchTeamMembers(scope.academyId, signal), enabled: active, staleTime: 5 * 60_000 });
+  const team = (members.data ?? []).map((member) => ({ userId: member.user_id, name: accountName(member.profiles) }));
   const needle = input.trim().toLocaleLowerCase();
   const chats = search.data?.filter((hit) => !hit.messageId) ?? [];
   const messages = search.data?.filter((hit) => hit.messageId) ?? [];
@@ -232,7 +233,7 @@ export function ConcernInbox({ scope, all, active, onSelect, onPerson }: { scope
           : inbox.isError && !inbox.data ? <ConcernFeedback retry={() => void inbox.refetch()}>Could not load concerns</ConcernFeedback>
           : entries.length === 0 ? <ConcernFeedback>{EMPTY[status]}</ConcernFeedback>
           : <ul className="space-y-0.5 p-2">{entries.map((entry, index) => <Fragment key={entry.id}>
-            <li><Entry entry={entry} userId={scope.userId} urls={avatars.data ?? {}} academy={mixed && !entry.pinned && !entry.direct ? names.get(entry.academyId) : undefined}
+            <li><Entry entry={entry} userId={scope.userId} urls={avatars.data ?? {}} academy={mixed && !entry.pinned && !entry.direct ? names.get(entry.academyId) : undefined} team={team}
               onSelect={() => onSelect({ academyId: entry.academyId, concernId: entry.id, messageId: null, seq: null })} /></li>
             {entry.pinned && index < entries.length - 1 && !entries[index + 1]?.pinned && <li role="none" className="px-3 py-1"><Separator className="bg-border/50" /></li>}
           </Fragment>)}</ul>}
