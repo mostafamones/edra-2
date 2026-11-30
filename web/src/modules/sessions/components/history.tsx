@@ -95,7 +95,6 @@ export function SessionHistory({ academy }: { academy: AcademyEntry }) {
   return (
       <section aria-label="Session history" className="flex flex-col gap-2.5">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
             <InputGroup className="sm:w-md">
             <InputGroupInput
               value={searchText}
@@ -139,7 +138,6 @@ export function SessionHistory({ academy }: { academy: AcademyEntry }) {
                 )}
               </nav>
             </FilterPopover>
-          </div>
         </div>
 
         {history.isError && (
