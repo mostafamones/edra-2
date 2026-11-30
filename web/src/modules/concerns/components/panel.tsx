@@ -156,7 +156,7 @@ function ScopedConcernPanel({ academyId, academyIds, userId, manager, owner, chi
   const directMessage = useMemo(() => ({ userId, startDirect }), [userId, startDirect]);
   const back = () => { activation.current += 1; setView("list"); setFailure(null); setDeniedId(null); setDirect(null); setCreated(null); };
   const title = view === "create" ? draftTitle ?? "New concern" : view === "recover" ? "Recover concern" : view === "chat" ? selected?.title ?? "Concern" : view === "loading" ? opening?.title ?? "Concern" : "Concerns";
-  return <Context.Provider value={context}><DirectMessageContext.Provider value={directMessage}>{scopes.map((each) => <InboxLive key={each.academyId} scope={each} />)}<Launcher.Provider value={{ open, setOpen, unread, launcher }}>{children}</Launcher.Provider></DirectMessageContext.Provider><TooltipProvider delayDuration={350}>
+  return <Context.Provider value={context}><DirectMessageContext.Provider value={directMessage}>{scopes.map((each) => <InboxLive key={each.academyId} scope={each} />)}<Launcher.Provider value={{ open, setOpen, unread, launcher }}>{children}</Launcher.Provider><TooltipProvider delayDuration={350}>
     {(open || everOpened) && <Activity mode={open ? "visible" : "hidden"}>
     <FloatingSheet open onOpenChange={setOpen}>
       <FloatingSheetContent ref={content} data-concern-panel="" aria-modal aria-describedby={undefined} showCloseButton={false} className="w-xl max-w-[calc(100vw-2rem)] gap-0"
@@ -191,5 +191,5 @@ function ScopedConcernPanel({ academyId, academyIds, userId, manager, owner, chi
       </FloatingSheetContent>
     </FloatingSheet>
     </Activity>}
-  </TooltipProvider></Context.Provider>;
+  </TooltipProvider></DirectMessageContext.Provider></Context.Provider>;
 }
