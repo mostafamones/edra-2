@@ -34,6 +34,11 @@ export function useConcernPanel() { return useContext(Context); }
 type LauncherContext = { open: boolean; setOpen: (value: boolean) => void; unread: ReturnType<typeof useConcernUnread>; launcher: RefObject<HTMLButtonElement | null> };
 const Launcher = createContext<LauncherContext | null>(null);
 
+// Views slide in from the side they are navigated toward; showing a hidden view restarts the animation.
+const FADE = "animate-in fade-in-0 duration-200 motion-reduce:animate-none";
+const FORWARD = "animate-in fade-in-0 slide-in-from-end-4 duration-200 ease-out motion-reduce:animate-none";
+const BACK = "animate-in fade-in-0 slide-in-from-start-4 duration-200 ease-out motion-reduce:animate-none";
+
 /** The header button that opens the panel; renders nothing outside an academy panel. */
 export function ConcernLauncher() {
   const state = useContext(Launcher);
@@ -78,6 +83,8 @@ function ScopedConcernPanel({ academyId, academyIds, userId, manager, owner, chi
   const setOpen = useCallback((value: boolean) => { setEverOpened(true); setOpenState(value); }, []);
   const [view, setView] = useState<"list" | "create" | "recover" | "chat" | "loading" | "error">("list");
   const [draftTitle, setDraftTitle] = useState<string | null>(null);
+  // The chat a draft just turned into: it replaces the draft in place, without a transition.
+  const [created, setCreated] = useState<string | null>(null);
   // The person a private chat is being started with; null for a new group concern.
   const [direct, setDirect] = useState<ConcernPerson | null>(null);
   // The concern an Owner was just denied, offered for explicit recovery.
@@ -133,7 +140,7 @@ function ScopedConcernPanel({ academyId, academyIds, userId, manager, owner, chi
     activation.current += 1; setDirect(person); setView("create");
   }, [activate, client, scope, userId]);
   const context = useMemo(() => ({ openConcern: (target: ConcernTarget) => activate(target) }), [activate]);
-  const back = () => { activation.current += 1; setView("list"); setFailure(null); setDeniedId(null); setDirect(null); };
+  const back = () => { activation.current += 1; setView("list"); setFailure(null); setDeniedId(null); setDirect(null); setCreated(null); };
   const title = view === "create" ? draftTitle ?? "New concern" : view === "recover" ? "Recover concern" : view === "chat" ? selected?.title ?? "Concern" : "Concerns";
   return <Context.Provider value={context}>{scopes.map((each) => <InboxLive key={each.academyId} scope={each} />)}<Launcher.Provider value={{ open, setOpen, unread, launcher }}>{children}</Launcher.Provider><TooltipProvider delayDuration={350}>
     {(open || everOpened) && <Activity mode={open ? "visible" : "hidden"}>
@@ -144,27 +151,29 @@ function ScopedConcernPanel({ academyId, academyIds, userId, manager, owner, chi
         onEscapeKeyDown={(event) => { if (event.target instanceof Element && event.target.closest("[data-concern-title-edit]")) event.preventDefault(); }}>
         <header className="flex shrink-0 items-center gap-2 p-3">
           {view !== "list" && <ConcernIconButton label="Back to concerns" icon={ArrowLeft01Icon} onClick={back} />}
-          {view === "chat" && selected ? <ConcernTitle key={selected.id} scope={selectedScope} concernId={selected.id} fallback={selected.title} active={open} onDenied={denied} />
-            : <div className={cn("flex min-w-0 flex-1 items-center gap-2", view === "list" && "ps-1")}>
-              <FloatingSheetTitle className="min-w-0 truncate text-base font-semibold" title={title} dir="auto">{title}</FloatingSheetTitle>
-              {view === "list" && <Badge variant="secondary" className="text-[11px]">BETA</Badge>}
-            </div>}
+          <div key={view === "chat" && selected && selected.id !== created ? selected.id : view === "chat" ? "create" : view} className={cn("flex min-w-0 flex-1 items-center", FADE)}>
+            {view === "chat" && selected ? <ConcernTitle key={selected.id} scope={selectedScope} concernId={selected.id} fallback={selected.title} active={open} onDenied={denied} />
+              : <div className={cn("flex min-w-0 flex-1 items-center gap-2", view === "list" && "ps-1")}>
+                <FloatingSheetTitle className="min-w-0 truncate text-base font-semibold" title={title} dir="auto">{title}</FloatingSheetTitle>
+                {view === "list" && <Badge variant="secondary" className="text-[11px]">BETA</Badge>}
+              </div>}
+          </div>
           {view === "list" && owner && <ConcernIconButton label="Recover concern" icon={SquareUnlock02Icon} onClick={() => setView("recover")} />}
           {view === "list" && manager && <ConcernIconButton label="New concern" icon={PlusSignIcon} onClick={() => { setDirect(null); setView("create"); }} />}
           <span ref={setToolbar} className={view === "chat" ? "flex shrink-0 items-center gap-1" : "hidden"} />
           <ConcernIconButton label="Close concerns" icon={Cancel01Icon} onClick={() => setOpen(false)} />
         </header>
-        <div className={view === "list" ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
+        <div className={view === "list" ? cn("flex min-h-0 flex-1 flex-col", BACK) : "hidden"}>
           {unread.isError && <ConcernFeedback retry={() => void unread.refetch()}>Could not load unread count</ConcernFeedback>}
           <ConcernInbox scope={scope} all={all} active={open && view === "list"} onPerson={startDirect} onSelect={(hit) => { void activate({ academyId: hit.academyId, concernId: hit.concernId, ...(hit.messageId ? { messageId: hit.messageId } : {}) }, hit.seq); }} />
         </div>
         {view === "loading" && <ConcernFeedback>Opening concern…</ConcernFeedback>}
         {view === "error" && <ConcernFeedback>{failure}</ConcernFeedback>}
         {view === "error" && owner && deniedId && <RecoverConcern key={deniedId} scope={scope} initialId={deniedId} onRecovered={(id) => { void activate({ academyId, concernId: id }); }} />}
-        {view === "recover" && owner && <RecoverConcern scope={scope} onRecovered={(id) => { void activate({ academyId, concernId: id }); }} />}
-        {view === "create" && (manager || direct) && <CreateConcern key={direct?.userId ?? "group"} scope={scope} isCurrent={current} onTitle={setDraftTitle} direct={direct ?? undefined}
-          onCreated={(id, at) => { setDirect(null); void activate({ academyId: at ?? academyId, concernId: id }, null, true); }} />}
-        {selected && <div className={view === "chat" ? "flex min-h-0 flex-1 flex-col" : "hidden"}><ConcernConversation key={selected.id} scope={selectedScope} concernId={selected.id} active={open && view === "chat"} target={selected.target} onDenied={denied} toolbar={toolbar} /></div>}
+        {view === "recover" && owner && <div className={cn("flex min-h-0 flex-1 flex-col", FORWARD)}><RecoverConcern scope={scope} onRecovered={(id) => { void activate({ academyId, concernId: id }); }} /></div>}
+        {view === "create" && (manager || direct) && <div key={direct?.userId ?? "group"} className={cn("flex min-h-0 flex-1 flex-col", FORWARD)}><CreateConcern scope={scope} isCurrent={current} onTitle={setDraftTitle} direct={direct ?? undefined}
+          onCreated={(id, at) => { setDirect(null); setCreated(id); void activate({ academyId: at ?? academyId, concernId: id }, null, true); }} /></div>}
+        {selected && <div key={selected.id} className={view === "chat" ? cn("flex min-h-0 flex-1 flex-col", selected.id !== created && FORWARD) : "hidden"}><ConcernConversation key={selected.id} scope={selectedScope} concernId={selected.id} active={open && view === "chat"} target={selected.target} onDenied={denied} toolbar={toolbar} /></div>}
       </FloatingSheetContent>
     </FloatingSheet>
     </Activity>}
