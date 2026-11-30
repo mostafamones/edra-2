@@ -13,6 +13,7 @@ import { matchCommand, parseArgText, rankChoices, resolveArgs, type ArgValues, t
 import { westernDigits } from "@/lib/phone";
 import { matchesSearch } from "@/lib/search";
 import { MarkSheet, useMarkMenuCommands, type AssessmentListItem } from "@/modules/assessments";
+import { useAttendanceMenuCommands } from "@/modules/attendance";
 import { useAuth } from "@/modules/auth";
 import { useConcernMenuCommands } from "@/modules/concerns";
 import { useGroupCommands } from "@/modules/groups";
@@ -21,7 +22,8 @@ import { useContentMenuCommands } from "@/modules/content";
 import { StartSessionCommand, useSessionMenuCommands } from "@/modules/sessions";
 import { useStaffCommands } from "@/modules/staff";
 import { toDomesticPhone, useStudentCodeCommands, useStudentCommands, useStudentSearchIndex, type StudentIndexRow } from "@/modules/students";
-import { validAcademySlug, studentAcademyPath } from "@/lib/routing";
+import { validAcademySlug, publicHref } from "@/lib/routing";
+import { allStudentItems } from "../manifest";
 import { academySwitchHref } from "../switch-destination";
 import { accountEntries, commandEntries, filteredCommands, type CommandEntry } from "./catalog";
 import { searchAcademy } from "./actions";
@@ -52,6 +54,7 @@ const REMOTE_STUDENT_LIMIT = 6;
 const BRANCHES: Record<string, { title: string; ids: Record<string, string>; people?: boolean }> = {
   create: { title: "Create", ids: { "student-create": "students", "group-create": "groups", "schedule-create": "schedules" } },
   suspend: { title: "Suspend", ids: { "student-suspend": "students", "staff-suspend": "instructors" }, people: true },
+  restore: { title: "Restore", ids: { "student-restore": "students", "staff-restore": "instructors" }, people: true },
   generate: { title: "Generate", ids: { "coupon-generate": "coupons", "codes-generate": "student codes" } },
 };
 const BRANCHED = Object.values(BRANCHES).flatMap(item => Object.keys(item.ids));
@@ -123,6 +126,7 @@ function Menu({ platform, academies = [], slug, disabled, className }: Props & {
     ...useStaffCommands(staffAcademy, user?.id, open),
     ...useConcernMenuCommands(staffAcademy?.id, user?.id, open),
     ...useSessionMenuCommands(staffAcademy, open, href => choose(href)),
+    ...useAttendanceMenuCommands(staffAcademy, index, open),
     ...useMarkMenuCommands(staffAcademy, open, setMarking),
     ...useContentMenuCommands(staffAcademy, user?.id, open, index.rows),
     ...useStudentCodeCommands(staffAcademy, user?.id, open),
@@ -145,11 +149,15 @@ function Menu({ platform, academies = [], slug, disabled, className }: Props & {
     // Pages the palette now creates in place are not listed twice.
     .filter(item => !(structured.some(entry => entry.id === "student-create") && item.href.endsWith("/students/new"))
       && !(structured.some(entry => entry.id === "schedule-create") && item.href.endsWith("/schedules?create=open")));
-  // Starting a session keeps its own step flow; /start opens it.
+  // Starting a session keeps its own step flow; /start opens it. Student portal gets quick page commands (no /academy).
   const linkCommands: StructuredCommand[] = [
     ...catalog.filter(item => item.command === "start-session")
       .map(item => ({ id: `link:${item.href}`, name: "start", title: item.title, submitLabel: item.title, args: [], run: async () => ({ ok: true as const }), open: () => chooseCommand(item) })),
-    ...(otherAcademies.length ? [{ id: "academy", name: "academy", title: "Switch academy", keywords: "switch change academy", submitLabel: "Switch", args: [], run: async () => ({ ok: true as const }), open: () => setMode({ kind: "switch-academy" }) }] : []),
+    ...(platform === "staff" && otherAcademies.length ? [{ id: "academy", name: "academy", title: "Switch academy", keywords: "switch change academy", submitLabel: "Switch", args: [], run: async () => ({ ok: true as const }), open: () => setMode({ kind: "switch-academy" }) }] : []),
+    ...(platform === "student" ? allStudentItems().filter(item => ["/learn/calendar", "/learn/discover", "/learn/courses", "/learn/attendance", "/learn/results"].includes(item.href)).map(item => ({
+      id: `student-nav:${item.href}`, name: item.label.toLowerCase().replace(/\s+/g, "-"), title: `Open ${item.label}`, submitLabel: `Open ${item.label}`, args: [],
+      run: async () => ({ ok: true as const }), open: () => choose(publicHref(item.href)),
+    })) : []),
   ];
   // /create and /suspend take the type first, then continue as that type's own command.
   const variantsOf = (ids: string[]) => ids.flatMap(id => structured.filter(item => item.id === id));
@@ -162,7 +170,7 @@ function Menu({ platform, academies = [], slug, disabled, className }: Props & {
   const slashable = [...composable, ...linkCommands];
   const listed = slashable.filter(item => !BRANCHED.includes(item.id));
   const matched = filteredCommands([...structuredEntries, ...catalog,
-    ...accountEntries(platform, slug, { switchable: otherAcademies.length > 0, createAcademy: platform === "staff" && !staffAcademies.some(a => a.role === "owner") })], text);
+    ...accountEntries(platform, slug, { switchable: platform === "staff" && otherAcademies.length > 0, createAcademy: platform === "staff" && !staffAcademies.some(a => a.role === "owner") })], text);
   const recentScope = `${user?.id}:${platform}:${slug}`;
   // With nothing typed, the commands people use most (and lately) come first.
   const commands = text ? matched : byUsage(matched, open ? readUsage(recentScope) : {});
@@ -224,7 +232,7 @@ function Menu({ platform, academies = [], slug, disabled, className }: Props & {
   }
   function switchAcademy(target: string) {
     const academy = platform === "staff" && staffAcademies.find(a => a.slug === target);
-    if (!academy) return choose(studentAcademyPath(target));
+    if (!academy) return;
     const destination = academySwitchHref(pathname, activeAcademy?.slug, academy);
     setActiveAcademy(academy); choose(destination);
   }
@@ -237,6 +245,9 @@ function Menu({ platform, academies = [], slug, disabled, className }: Props & {
 
   const composing = mode.kind === "compose" ? composable.find(item => item.id === mode.id) : undefined;
   const groupCommand = structured.find(item => item.id === "student-group");
+  const accessCommand = structured.find(item => item.id === "access");
+  const suspendStudentCommand = structured.find(item => item.id === "student-suspend");
+  const restoreStudentCommand = structured.find(item => item.id === "student-restore");
   const title = mode.kind === "start-session" ? "Start session" : mode.kind === "switch-academy" ? "Switch academy" : composing ? composing.title : mode.kind === "student" ? "Student" : "Search";
   const groupOrder = [...(text && commands[0] && !studentsFirst ? [commands[0].group] : []), "Actions", "Pages", "Account"];
   // Nothing typed: what was used most and lately first, then a little of everything else.
@@ -282,7 +293,10 @@ function Menu({ platform, academies = [], slug, disabled, className }: Props & {
       <DialogHeader className={mode.kind === "search" ? "sr-only" : "px-4 pt-4"}><DialogTitle>{title}</DialogTitle></DialogHeader>
       {mode.kind === "switch-academy" ? <AcademyCommand academies={otherAcademies} onSelect={switchAcademy} onBack={() => setMode(SEARCH)} />
       : mode.kind === "student" ? <StudentActions student={mode.row} onBack={() => setMode(SEARCH)} onOpen={() => openStudent({ id: mode.row.id, title: mode.row.name, detail: mode.row.placement })}
-          onChangeGroup={groupCommand ? () => compose(groupCommand, { student: mode.row.id }) : undefined} />
+          onChangeGroup={groupCommand ? () => compose(groupCommand, { student: mode.row.id }) : undefined}
+          onAccess={accessCommand ? () => compose(accessCommand, { student: mode.row.id }) : undefined}
+          onSuspend={suspendStudentCommand ? () => compose(suspendStudentCommand, { student: mode.row.id }) : undefined}
+          onRestore={restoreStudentCommand ? () => compose(restoreStudentCommand, { student: mode.row.id }) : undefined} />
       : composing ? <CommandComposer key={mode.kind === "compose" ? `${mode.id}:${JSON.stringify(mode.initial)}` : ""} ref={commandRef} command={composing} initial={mode.kind === "compose" ? mode.initial : {}} initialErrors={mode.kind === "compose" ? mode.errors : undefined}
           onBack={() => { const from = mode.kind === "compose" ? composable.find(item => item.id === mode.from) : undefined; if (from) compose(from); else setMode(SEARCH); }} onBusyChange={setBusy}
           onDone={outcome => {

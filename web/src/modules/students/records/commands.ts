@@ -94,27 +94,46 @@ export function useStudentCommands(academy: AcademyEntry | null, index: StudentI
       .map(row => ({ value: row.id, label: row.name, detail: row.placement || toDomesticPhone(row.phone), keywords: `${toDomesticPhone(row.phone)} ${row.phone}` }));
     const student = (values: ArgValues) => index.rows.find(row => row.id === values.student);
 
-    if (canManageStudentSuspension(academy.role)) commands.push({
-      id: "student-suspend", name: "suspend student", title: "Suspend student", keywords: "suspend block online access student", submitLabel: "Suspend",
-      args: [
-        { name: "student", label: "Student", kind: "choice", choices: studentChoices },
-        { name: "reason", label: "Reason", kind: "text", required: false, parse: raw => { const result = suspensionReasonSchema.safeParse(raw); return result.success ? { value: result.data ?? "" } : { error: result.error.issues[0]?.message ?? "Check the reason." }; } },
-      ],
-      run: async values => {
-        const row = student(values), targetAcademyId = academy.id;
-        if (!row) return { ok: false, message: "This student is no longer available." };
-        // The profile's current revision comes from a fresh read, as in the students table's confirmation.
-        const preview = await previewStudentSuspension({ academyId: targetAcademyId, recordIds: [row.id] }).catch(() => null);
-        const target = preview?.ok ? preview.data[0] : undefined;
-        if (!preview || !preview.ok || !target) return { ok: false, message: preview && !preview.ok ? preview.message : "Could not reach the server. Check your connection and try again." };
-        if (target.suspended) return { ok: false, message: `${row.name} is already suspended.` };
-        const result = await setStudentSuspension({ academyId: targetAcademyId, records: [{ id: row.id, revision: target.revision }], suspended: true, reason: values.reason || null })
-          .catch(() => ({ ok: false as const, message: "Could not reach the server. Check your connection and try again." }));
-        if (!result.ok) return { ok: false, message: result.message };
-        await refreshSuspensionViews(queryClient, targetAcademyId);
-        return { ok: true, message: `Suspended online access for ${row.name}.`, href: `/${academy.slug}/students?record=${row.id}` };
-      },
-    });
+    if (canManageStudentSuspension(academy.role)) {
+      commands.push({
+        id: "student-suspend", name: "suspend student", title: "Suspend student", keywords: "suspend block online access student", submitLabel: "Suspend",
+        args: [
+          { name: "student", label: "Student", kind: "choice", choices: studentChoices },
+          { name: "reason", label: "Reason", kind: "text", required: false, parse: raw => { const result = suspensionReasonSchema.safeParse(raw); return result.success ? { value: result.data ?? "" } : { error: result.error.issues[0]?.message ?? "Check the reason." }; } },
+        ],
+        run: async values => {
+          const row = student(values), targetAcademyId = academy.id;
+          if (!row) return { ok: false, message: "This student is no longer available." };
+          // The profile's current revision comes from a fresh read, as in the students table's confirmation.
+          const preview = await previewStudentSuspension({ academyId: targetAcademyId, recordIds: [row.id] }).catch(() => null);
+          const target = preview?.ok ? preview.data[0] : undefined;
+          if (!preview || !preview.ok || !target) return { ok: false, message: preview && !preview.ok ? preview.message : "Could not reach the server. Check your connection and try again." };
+          if (target.suspended) return { ok: false, message: `${row.name} is already suspended.` };
+          const result = await setStudentSuspension({ academyId: targetAcademyId, records: [{ id: row.id, revision: target.revision }], suspended: true, reason: values.reason || null })
+            .catch(() => ({ ok: false as const, message: "Could not reach the server. Check your connection and try again." }));
+          if (!result.ok) return { ok: false, message: result.message };
+          await refreshSuspensionViews(queryClient, targetAcademyId);
+          return { ok: true, message: `Suspended online access for ${row.name}.`, href: `/${academy.slug}/students?record=${row.id}` };
+        },
+      });
+      commands.push({
+        id: "student-restore", name: "restore student", title: "Restore student", keywords: "restore unsuspend reactivate online access student", submitLabel: "Restore",
+        args: [{ name: "student", label: "Student", kind: "choice", choices: studentChoices }],
+        run: async values => {
+          const row = student(values), targetAcademyId = academy.id;
+          if (!row) return { ok: false, message: "This student is no longer available." };
+          const preview = await previewStudentSuspension({ academyId: targetAcademyId, recordIds: [row.id] }).catch(() => null);
+          const target = preview?.ok ? preview.data[0] : undefined;
+          if (!preview || !preview.ok || !target) return { ok: false, message: preview && !preview.ok ? preview.message : "Could not reach the server. Check your connection and try again." };
+          if (!target.suspended) return { ok: false, message: `${row.name} is not suspended.` };
+          const result = await setStudentSuspension({ academyId: targetAcademyId, records: [{ id: row.id, revision: target.revision }], suspended: false, reason: null })
+            .catch(() => ({ ok: false as const, message: "Could not reach the server. Check your connection and try again." }));
+          if (!result.ok) return { ok: false, message: result.message };
+          await refreshSuspensionViews(queryClient, targetAcademyId);
+          return { ok: true, message: `Restored online access for ${row.name}.`, href: `/${academy.slug}/students?record=${row.id}` };
+        },
+      });
+    }
 
     if (canChangeStudentGroups(academy.role)) {
       commands.push({

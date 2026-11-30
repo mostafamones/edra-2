@@ -10,11 +10,14 @@ type Props = {
   onOpen: () => void;
   /** Present only when the caller may change groups. */
   onChangeGroup?: () => void;
+  onAccess?: () => void;
+  onSuspend?: () => void;
+  onRestore?: () => void;
   onBack: () => void;
 };
 
 /** Secondary actions for one student result (→ from the result list). */
-export function StudentActions({ student, onOpen, onChangeGroup, onBack }: Props) {
+export function StudentActions({ student, onOpen, onChangeGroup, onAccess, onSuspend, onRestore, onBack }: Props) {
   // The clipboard fallback selects a field inside the dialog, where focus is trapped.
   const box = useRef<HTMLDivElement>(null);
   const [highlight, setHighlight] = useState("open");
@@ -27,6 +30,9 @@ export function StudentActions({ student, onOpen, onChangeGroup, onBack }: Props
     "copy-phone": () => void copy("Student phone", student.phone, box.current ?? document.body),
     "copy-parent": () => void copy("Parent phone", student.parentPhone, box.current ?? document.body),
     ...(onChangeGroup ? { group: onChangeGroup } : {}),
+    ...(onAccess ? { access: onAccess } : {}),
+    ...(onSuspend ? { suspend: onSuspend } : {}),
+    ...(onRestore ? { restore: onRestore } : {}),
   };
   return <Command label={`Actions for ${student.name}`} value={highlight} onValueChange={setHighlight} className="rounded-t-none!"
     onKeyDown={event => { if (event.key === "ArrowLeft" || event.key === "Backspace") { event.preventDefault(); onBack(); } }}>
@@ -45,6 +51,9 @@ export function StudentActions({ student, onOpen, onChangeGroup, onBack }: Props
           <span className="flex-1">Copy parent phone</span><span className="text-xs tabular-nums text-muted-foreground" dir="ltr">{toDomesticPhone(student.parentPhone)}</span>
         </CommandItem>
         {onChangeGroup && !student.archived && <CommandItem value="group" onSelect={onChangeGroup} className="min-h-10 cursor-pointer px-3">Change group</CommandItem>}
+        {onAccess && !student.archived && <CommandItem value="access" onSelect={onAccess} className="min-h-10 cursor-pointer px-3">Grant or revoke unit access</CommandItem>}
+        {onSuspend && !student.archived && <CommandItem value="suspend" onSelect={onSuspend} className="min-h-10 cursor-pointer px-3">Suspend online access</CommandItem>}
+        {onRestore && !student.archived && <CommandItem value="restore" onSelect={onRestore} className="min-h-10 cursor-pointer px-3">Restore online access</CommandItem>}
       </CommandGroup>
     </CommandList>
     <Hints items={[{ keys: "↵", label: "Run", onClick: () => run[highlight]?.() }, { keys: "←", label: "Back", onClick: onBack }]} />
