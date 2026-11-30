@@ -1,5 +1,6 @@
 import { ArrowDataTransferHorizontalIcon, BookOpen01Icon, Building03Icon, Calendar03Icon, Call02Icon, ChartHistogramIcon, CheckListIcon, Clock01Icon, Crown02Icon, Delete02Icon, File01Icon, FileEditIcon, FolderLibraryIcon, Home01Icon, IdentityCardIcon, Image01Icon, LockPasswordIcon, Logout01Icon, Message01Icon, Notification03Icon, PlayIcon, PlusSignIcon, School01Icon, Search01Icon, Settings01Icon, SmartPhone01Icon, Ticket01Icon, UserAdd01Icon, UserCircleIcon, UserEditIcon, UserGroupIcon } from "@hugeicons/core-free-icons";
 import type { NavIcon } from "../manifest";
+import type { SidebarIcon } from "../sidebar-icons";
 
 const icons = {
   overview: Home01Icon, calendar: Calendar03Icon, schedules: Calendar03Icon, sessions: PlayIcon,
@@ -14,7 +15,10 @@ const icons = {
 } satisfies Record<NavIcon, typeof Home01Icon> & Record<string, typeof Home01Icon>;
 
 export type CommandIcon = keyof typeof icons;
-export function commandIcon(icon?: CommandIcon) { return icon ? icons[icon] : Building03Icon; }
+export function commandIcon(icon?: CommandIcon | SidebarIcon) {
+  if (!icon) return Building03Icon;
+  return typeof icon === "string" ? icons[icon] : icon;
+}
 export function recordIcon(label: string) {
   return label === "Students" ? UserGroupIcon : label === "Content units" ? BookOpen01Icon : File01Icon;
 }

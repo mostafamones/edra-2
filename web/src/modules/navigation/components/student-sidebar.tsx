@@ -1,10 +1,9 @@
 import { useCanonicalHref, usePortalPath } from "../use-routing";
 
 import Link from "@/components/shared/link";
-import type { ComponentProps } from "react";
 import { usePathname } from "@/lib/navigation";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { AssignmentsIcon, Book02Icon, Building03Icon, Calendar03Icon, ChartBarLineIcon, Compass01Icon, Home07Icon, Mortarboard01Icon, Note01Icon, Task01Icon, TeachingIcon } from "@hugeicons/core-free-icons";
+import { Building03Icon, Mortarboard01Icon } from "@hugeicons/core-free-icons";
 
 import { SearchMenu } from "../search/menu";
 
@@ -25,19 +24,8 @@ import {
 import { studentAcademyPath } from "@/lib/routing";
 
 import { STUDENT_GROUPS } from "../manifest";
+import { STUDENT_SIDEBAR_ICONS } from "../sidebar-icons";
 import { PortalFooter } from "./portal-footer";
-
-const studentIcons: Record<string, ComponentProps<typeof HugeiconsIcon>["icon"]> = {
-  "/learn": Home07Icon,
-  "/learn/calendar": Calendar03Icon,
-  "/learn/discover": Compass01Icon,
-  "/learn/courses": Book02Icon,
-  "/learn/assignments": AssignmentsIcon,
-  "/learn/quizzes": Task01Icon,
-  "/learn/exams": Note01Icon,
-  "/learn/results": ChartBarLineIcon,
-  "/learn/attendance": TeachingIcon,
-};
 
 /** Academies the student is connected to; each links to its academy home. */
 export type StudentSidebarAcademy = { name: string; slug: string };
@@ -78,7 +66,7 @@ export function StudentSidebar({ academies = [] }: { academies?: StudentSidebarA
                   <SidebarMenuItem key={item.href}>
                     <SidebarMenuButton asChild tooltip={item.label} className="text-sidebar-foreground/75" isActive={isActive(item.href)}>
                       <Link href={href(item.href)} onClick={closeMobile} aria-current={isActive(item.href) ? "page" : undefined}>
-                        <HugeiconsIcon icon={studentIcons[item.href]} strokeWidth={1.5} aria-hidden="true" />
+                        <HugeiconsIcon icon={STUDENT_SIDEBAR_ICONS[item.href]} strokeWidth={1.5} aria-hidden="true" />
                         <span>{item.label}</span>
                       </Link>
                     </SidebarMenuButton>

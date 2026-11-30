@@ -1,20 +1,24 @@
 import { allStudentItems, STAFF_ACCOUNT, STAFF_CREATE_ITEMS, STAFF_GROUPS, canViewStaffItem, type StaffRole } from "../manifest";
+import { STAFF_SIDEBAR_ICONS, STUDENT_SIDEBAR_ICONS, type SidebarIcon } from "../sidebar-icons";
 import { onboardingHref, publicHref } from "@/lib/routing";
 import type { CommandIcon } from "./icons";
 import { searchScore } from "@/lib/search";
 
-export type CommandEntry = { title: string; href: string; group: string; icon?: CommandIcon; keywords?: string; command?: "start-session" | "switch-academy" | "sign-out" | "structured" };
+export type CommandEntry = { title: string; href: string; group: string; icon?: CommandIcon | SidebarIcon; keywords?: string; command?: "start-session" | "switch-academy" | "sign-out" | "structured" };
 export function commandEntries(platform: "staff" | "student", slug: string | undefined, role: StaffRole | null): CommandEntry[] {
-  if (platform === "student") return allStudentItems().map(item => ({ title: item.label, href: publicHref(item.href), group: "Pages", icon: item.icon }));
+  if (platform === "student") return allStudentItems().map(item => ({ title: item.label, href: publicHref(item.href), group: "Pages", icon: STUDENT_SIDEBAR_ICONS[item.href] ?? item.icon }));
   const pages = STAFF_GROUPS.flatMap(group => group.items.flatMap(item => [item, ...(item.children ?? [])]));
   return [
-    ...(slug ? pages.filter(item => canViewStaffItem(item, role)).map(item => ({
+    ...(slug ? pages.filter(item => canViewStaffItem(item, role)).map(item => {
       // Manage has no page of its own; it opens Profile.
-      title: item.label, href: publicHref(item.href === "/app/manage" ? "/app/manage/academy" : item.href, slug), group: "Pages", icon: item.icon,
-      ...(item.href === "/app/schedules" ? { keywords: "schedules attendance classes" } : {}),
-      ...(item.href === "/app/assessments" ? { keywords: "assignments quizzes exams homework" } : {}),
-    })) : []),
-    { title: STAFF_ACCOUNT.label, href: publicHref(STAFF_ACCOUNT.href, slug), group: "Pages", icon: STAFF_ACCOUNT.icon },
+      const target = item.href === "/app/manage" ? "/app/manage/academy" : item.href;
+      return {
+        title: item.label, href: publicHref(target, slug), group: "Pages", icon: STAFF_SIDEBAR_ICONS[target] ?? item.icon,
+        ...(item.href === "/app/schedules" ? { keywords: "schedules attendance classes" } : {}),
+        ...(item.href === "/app/assessments" ? { keywords: "assignments quizzes exams homework" } : {}),
+      };
+    }) : []),
+    { title: STAFF_ACCOUNT.label, href: publicHref(STAFF_ACCOUNT.href, slug), group: "Pages", icon: STAFF_SIDEBAR_ICONS[STAFF_ACCOUNT.href] ?? STAFF_ACCOUNT.icon },
     ...(slug ? STAFF_CREATE_ITEMS.filter(item => canViewStaffItem(item, role)).map(item => ({
       title: ["Assignment", "Quiz", "Exam"].includes(item.label) ? `Create ${item.label.toLowerCase()}` : item.label, href: publicHref(item.href, slug), group: "Actions",
       icon: item.icon,
