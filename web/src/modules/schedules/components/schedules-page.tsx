@@ -121,7 +121,8 @@ function SchedulesContent({ academy, header, bottom }: { academy: AcademyEntry }
       />
       {data?.year && activeQuery.data && (
         <DayRows
-          schedules={activeQuery.data.schedules.filter((schedule) => matchesFilters(schedule, data.lookup, filters))}
+          schedules={activeQuery.data.schedules}
+          dimmed={(schedule) => !matchesFilters(schedule, data.lookup, filters)}
           slots={activeQuery.data.slots}
           dates={activeQuery.data.sessions}
           lookup={data.lookup}

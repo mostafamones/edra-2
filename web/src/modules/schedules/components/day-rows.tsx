@@ -17,7 +17,7 @@ const GAP = 4;
 /** Days after the featured day's neighbour that "Show the rest of the week" reveals. */
 const WEEK_AFTER = 4;
 // Positions and sizes glide when the axis or a row's height changes.
-const GLIDE = "transition-[left,width,top,height] duration-300 ease-out motion-reduce:transition-none";
+const GLIDE = "transition-[left,width,top,height,opacity] duration-300 ease-out motion-reduce:transition-none";
 
 const minutesOf = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
 const hourLabel = (hour: number) => formatTime(`${hour % 24}:00`).replace(":00 ", " ");
@@ -43,6 +43,8 @@ export type ScheduleActions = { onEdit?: () => void; onArchive?: () => void };
 type Props = {
   schedules: Schedule[]; slots: ScheduleSlot[]; dates: ScheduleSession[]; lookup: AudienceLookup; now: Date;
   actionsFor: (schedule: Schedule) => ScheduleActions;
+  /** Schedules the filters leave out; they stay in place, faded. */
+  dimmed?: (schedule: Schedule) => boolean;
   /** Dragging across a row sketches a class; naming it and pressing Enter hands it here. Omit to disable. */
   onCreate?: (draft: ScheduleDraft) => void;
   /** A handed-over sketch that stays drawn while it is being created. */
@@ -57,7 +59,7 @@ type Sketch = { day: string; anchor: number; current: number; naming: boolean; t
  * Shows the featured day (today, or the next day within a week that has classes) between the day before
  * and the day after; the rest of the week unfolds below on the same axis.
  */
-export function DayRows({ schedules, slots, dates, lookup, now, actionsFor, onCreate, pending }: Props) {
+export function DayRows({ schedules, slots, dates, lookup, now, actionsFor, dimmed, onCreate, pending }: Props) {
   const wall = academyNow(now);
   const today = wall.slice(0, 10);
   const [expanded, setExpanded] = useState(false);
@@ -81,7 +83,7 @@ export function DayRows({ schedules, slots, dates, lookup, now, actionsFor, onCr
   const row = (day: string) => (
     <DayRow key={day} day={day} label={dateLabel(day, { weekday: "long" })} items={byDay.get(day)!} featured={day === featured}
       hours={hours} left={left} width={width} at={(fraction) => from + fraction * span} today={today} lookup={lookup}
-      actionsFor={actionsFor} sketch={sketch?.day === day ? sketch : null} pending={pending?.day === day ? pending : null} onSketch={onCreate && setSketch}
+      actionsFor={actionsFor} dimmed={dimmed} sketch={sketch?.day === day ? sketch : null} pending={pending?.day === day ? pending : null} onSketch={onCreate && setSketch}
       onName={(title, range) => { setSketch(null); if (title) onCreate?.({ title, day, startsAt: clockTime(range.start), endsAt: clockTime(range.end) }); }} />
   );
 
@@ -124,7 +126,7 @@ export function DayRows({ schedules, slots, dates, lookup, now, actionsFor, onCr
 
 type RowProps = {
   day: string; label: string; items: Occurrence[]; featured: boolean; hours: number[];
-  left: (minutes: number) => string; width: (minutes: number) => string; today: string; lookup: AudienceLookup; actionsFor: Props["actionsFor"];
+  left: (minutes: number) => string; width: (minutes: number) => string; today: string; lookup: AudienceLookup; actionsFor: Props["actionsFor"]; dimmed: Props["dimmed"];
   /** Minutes since midnight at a fraction of the row's width. */
   at: (fraction: number) => number;
   sketch: Sketch | null;
@@ -135,7 +137,7 @@ type RowProps = {
   onName: (title: string, range: { start: number; end: number }) => void;
 };
 
-function DayRow({ day, label, items, featured, hours, left, width, at, today, lookup, actionsFor, sketch, pending, onSketch, onName }: RowProps) {
+function DayRow({ day, label, items, featured, hours, left, width, at, today, lookup, actionsFor, dimmed, sketch, pending, onSketch, onName }: RowProps) {
   // One lane is the standard height; only a day with overlapping classes grows.
   const { placed, lanes: used } = laneLayout(items);
   const lanes = Math.max(1, used);
@@ -178,7 +180,7 @@ function DayRow({ day, label, items, featured, hours, left, width, at, today, lo
           return (
             <ScheduleBlock key={`${item.schedule.id}-${item.startsAt}`} item={item} day={label} lookup={lookup} actions={actionsFor(item.schedule)}
               // 2px inset on each side leaves a 4px gap between back-to-back classes.
-              style={{ left: `calc(${left(start)} + 2px)`, width: `calc(max(4.5rem, ${width(Math.max(end, start + 30) - start)}) - 4px)`, top: GAP + index * LANE, height: LANE - GAP }} />
+              style={{ left: `calc(${left(start)} + 2px)`, width: `calc(max(4.5rem, ${width(Math.max(end, start + 30) - start)}) - 4px)`, top: GAP + index * LANE, height: LANE - GAP, opacity: dimmed?.(item.schedule) ? 0.3 : undefined }} />
           );
         })}
         {range && (
