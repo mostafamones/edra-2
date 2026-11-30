@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { memo, useMemo, useState } from "react";
 import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from "recharts";
 import { Calendar03Icon } from "@hugeicons/core-free-icons";
 import { Card } from "@/components/ui/card";
@@ -19,9 +19,9 @@ const config = {
 
 /** Official marks per week by status, present and late as one series. Range changes only slice the loaded twelve weeks. */
 /** `compact` lowers the minimum chart height so it can share the column with Performance. */
-export function AttendanceTrend({ weeks, compact = false }: { weeks: Week[]; compact?: boolean }) {
+export const AttendanceTrend = memo(function AttendanceTrend({ weeks, compact = false }: { weeks: Week[]; compact?: boolean }) {
   const [range, setRange] = useState<Range>("8");
-  const shown = weeks.slice(-Number(range)).map(week => ({ ...week, label: weekLabel.format(new Date(week.week)), rate: rate([week]), attended: week.present + week.late }));
+  const shown = useMemo(() => weeks.slice(-Number(range)).map(week => ({ ...week, label: weekLabel.format(new Date(week.week)), rate: rate([week]), attended: week.present + week.late })), [weeks, range]);
   const overall = rate(shown);
   const sessions = shown.reduce((total, week) => total + week.sessions, 0);
   const marked = shown.some(week => week.present + week.late + week.absent + week.excused > 0);
@@ -52,4 +52,4 @@ export function AttendanceTrend({ weeks, compact = false }: { weeks: Week[]; com
       </AreaChart>
     </ChartContainer> : <HomeEmpty icon={Calendar03Icon} title={`No finalized sessions in the last ${range} weeks`} className="flex-1" />}
   </Card>;
-}
+});

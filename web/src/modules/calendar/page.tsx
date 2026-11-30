@@ -124,9 +124,9 @@ function CalendarContent({ academy }: { academy: AcademyEntry }) {
           : <div className="rounded-xl bg-card p-8 text-center text-sm text-muted-foreground">{failures.length ? "Calendar unavailable" : "No events"}</div>}
       </div>
       {view === "agenda" && <div className="hidden md:block">
-        {visible.length ? <div className={`rise-in ${FRAME} divide-y divide-border/40 overflow-y-auto rounded-xl border border-border/60`} style={rise(1)}>{days.map((day, dayIndex) => {
+        {visible.length ? <div className={`rise-in ${FRAME} divide-y divide-border/40 overflow-y-auto rounded-xl border border-border/60`} style={rise(1)}>{days.map((day) => {
           const dayEvents = visible.filter(event => event.day === day);
-          return <section key={day} aria-label={dateLabel(day, { weekday: "long", day: "numeric", month: "long" })} className={`rise-in grid grid-cols-[7rem_minmax(0,1fr)] gap-4 px-4 py-3 ${day === selected ? "bg-muted/30" : ""}`} style={rise(1.5 + dayIndex * 0.5)}>
+          return <section key={day} aria-label={dateLabel(day, { weekday: "long", day: "numeric", month: "long" })} className={`grid grid-cols-[7rem_minmax(0,1fr)] gap-4 px-4 py-3 ${day === selected ? "bg-muted/30" : ""}`}>
             <div className="flex items-center gap-2 self-start py-2">
               <span className={`flex size-9 items-center justify-center rounded-full text-lg font-semibold tabular-nums ${day === today ? "bg-primary text-primary-foreground" : ""}`}>{Number(day.slice(-2))}</span>
               <span className="flex flex-col text-xs leading-tight"><span className={`font-medium uppercase tracking-wide ${day === today ? "text-primary" : "text-muted-foreground"}`}>{dateLabel(day, { weekday: "short" })}</span><span className="text-muted-foreground">{dateLabel(day, { month: "short" })}</span></span>
@@ -139,7 +139,7 @@ function CalendarContent({ academy }: { academy: AcademyEntry }) {
         <div className="grid grid-cols-7 border-b border-border/40 bg-muted/20">{days.map(day => <span key={day} className="px-2 py-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">{dateLabel(day, { weekday: "short" })}</span>)}</div>
         <div className="grid min-h-0 flex-1 grid-cols-7 grid-rows-6">{range.map((day, index) => {
           const dayEvents = visible.filter(event => event.day === day), inMonth = day.slice(0, 7) === selected.slice(0, 7);
-          return <div key={day} className={`rise-children flex min-h-0 min-w-0 flex-col gap-0.5 overflow-hidden border-t border-border/40 p-1.5 ${index % 7 ? "border-l" : ""} ${inMonth ? "" : "bg-muted/20 text-muted-foreground"}`} style={rise(1.5 + (Math.floor(index / 7) + index % 7) * 0.35)}>
+          return <div key={day} className={`flex min-h-0 min-w-0 flex-col gap-0.5 overflow-hidden border-t border-border/40 p-1.5 ${index % 7 ? "border-l" : ""} ${inMonth ? "" : "bg-muted/20 text-muted-foreground"}`}>
             <button type="button" aria-label={`Show agenda for ${day}`} onClick={() => { setSelected(day); setView("agenda"); }} className={`mb-0.5 flex size-6 items-center justify-center self-start rounded-full text-xs font-medium tabular-nums outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring ${day === today ? "bg-primary text-primary-foreground hover:bg-primary" : ""}`}>{day.slice(-2).replace(/^0/, "")}</button>
             {dayEvents.slice(0, 3).map(event => <EventButton key={event.id} event={event} format={timeFormat} now={minutes(wall.slice(11))} academyId={academy.id} role={academy.role} chip today={today} pending={pendingId !== null} onStart={id => void start(id)} />)}
             {dayEvents.length > 3 && <button type="button" className="self-start rounded px-1.5 text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring" onClick={() => { setSelected(day); setView("agenda"); }}>+{dayEvents.length - 3} more</button>}
@@ -153,9 +153,9 @@ function CalendarContent({ academy }: { academy: AcademyEntry }) {
         </div>
         <div className="grid grid-cols-[4.5rem_repeat(7,minmax(0,1fr))]">
           <div className="relative border-t border-border/50" style={{ height }}>{Array.from({ length: lastHour - firstHour }, (_, index) => <span key={index} className="absolute left-2 text-[11px] tabular-nums text-muted-foreground" style={{ top: index * HOUR + 4 }}>{hourLabel(firstHour + index)}</span>)}</div>
-          {days.map((day, dayIndex) => <div key={day} className={`relative border-l border-border/30 ${day === today ? "bg-primary/5" : ""}`} style={{ height }}>
+          {days.map((day) => <div key={day} className={`relative border-l border-border/30 ${day === today ? "bg-primary/5" : ""}`} style={{ height }}>
             {Array.from({ length: lastHour - firstHour }, (_, index) => <div key={index} className="absolute inset-x-0 border-t border-border/40" style={{ top: index * HOUR }} />)}
-            {layoutEvents(timed.filter(event => event.day === day)).map(({ event, lane, lanes }) => <div key={event.id} className="rise-in absolute z-10 px-1" style={{ ...rise(2 + dayIndex * 0.5), top: (event.start / 60 - firstHour) * HOUR + 2, height: Math.max(28, (event.end - event.start) / 60 * HOUR - 4), left: `${lane / lanes * 100}%`, width: `${100 / lanes}%` }}>{renderEvent(event, event.end - event.start < 75 || lanes > 1)}</div>)}
+            {layoutEvents(timed.filter(event => event.day === day)).map(({ event, lane, lanes }) => <div key={event.id} className="absolute z-10 px-1" style={{ top: (event.start / 60 - firstHour) * HOUR + 2, height: Math.max(28, (event.end - event.start) / 60 * HOUR - 4), left: `${lane / lanes * 100}%`, width: `${100 / lanes}%` }}>{renderEvent(event, event.end - event.start < 75 || lanes > 1)}</div>)}
             {day === today && minutes(wall.slice(11)) >= firstHour * 60 && minutes(wall.slice(11)) < lastHour * 60 && <div data-now aria-label={`Current time ${clock(minutes(wall.slice(11)))}`} className="pointer-events-none absolute inset-x-0 border-t border-destructive before:absolute before:-left-0.5 before:-top-1 before:size-1.5 before:rounded-full before:bg-destructive" style={{ top: (minutes(wall.slice(11)) / 60 - firstHour) * HOUR }} />}
           </div>)}
         </div>
@@ -175,7 +175,7 @@ function CalendarSkeleton({ view }: { view: string }) {
     {view === "month" ? <div className={`rise-in ${frame} min-h-[30rem]`} style={rise(1)}>
       <div className="grid grid-cols-7 border-b border-border/40 bg-muted/20">{Array.from({ length: 7 }, (_, index) => <div key={index} className="px-2 py-2.5"><Skeleton className="h-3.5 w-8" /></div>)}</div>
       <div className="grid min-h-0 flex-1 grid-cols-7 grid-rows-6 gap-px bg-border/40">{Array.from({ length: 42 }, (_, index) =>
-        <div key={index} className="rise-children flex flex-col gap-1.5 bg-background p-1.5" style={rise(1.5 + (Math.floor(index / 7) + index % 7) * 0.35)}><Skeleton className="size-6 rounded-full" />{index % 3 !== 1 && <Skeleton className="h-4 w-4/5" />}{index % 4 === 0 && <Skeleton className="h-4 w-3/5" />}</div>)}</div>
+        <div key={index} className="flex flex-col gap-1.5 bg-background p-1.5"><Skeleton className="size-6 rounded-full" />{index % 3 !== 1 && <Skeleton className="h-4 w-4/5" />}{index % 4 === 0 && <Skeleton className="h-4 w-3/5" />}</div>)}</div>
     </div> : view === "week" ? <div className={`rise-in ${frame}`} style={rise(1)}>
       <div className={`grid ${cols} border-b border-border/40 bg-muted/20`}><div />{Array.from({ length: 7 }, (_, index) =>
         <div key={index} className="flex items-center justify-center gap-2 border-l border-border/40 px-2 py-3"><Skeleton className="h-3.5 w-8" /><Skeleton className="size-8 rounded-full" /></div>)}</div>
