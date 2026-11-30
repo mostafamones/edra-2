@@ -10,9 +10,13 @@ export function formatMoment(iso: string) {
   return startedFormat.format(new Date(iso));
 }
 
-/** A weekday and date on the academy clock, e.g. "Mon, Oct 5". */
+/** A weekday and date on the academy clock, e.g. "Friday, 27th November". */
 export function formatDay(iso: string) {
-  return new Intl.DateTimeFormat("en-US", { timeZone: ACADEMY_TIME_ZONE, weekday: "short", month: "short", day: "numeric" }).format(new Date(iso));
+  const parts = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: ACADEMY_TIME_ZONE, weekday: "long", month: "long", day: "numeric" })
+    .formatToParts(new Date(iso)).map((part) => [part.type, part.value]));
+  const day = Number(parts.day);
+  const suffix = day % 10 === 1 && day !== 11 ? "st" : day % 10 === 2 && day !== 12 ? "nd" : day % 10 === 3 && day !== 13 ? "rd" : "th";
+  return `${parts.weekday}, ${day}${suffix} ${parts.month}`;
 }
 
 /** The academy-clock calendar date of an instant, as "YYYY-MM-DD". */

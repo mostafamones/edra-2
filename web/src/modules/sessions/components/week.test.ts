@@ -26,3 +26,13 @@ describe("startsIn", () => {
     expect(startsIn("10:00", "2026-11-30 10:05:00")).toBe("Now");
   });
 });
+
+describe("formatDay", () => {
+  it("spells the day out with an ordinal on the academy clock", async () => {
+    const { formatDay } = await import("./format");
+    expect(formatDay("2026-11-27T10:00:00Z")).toBe("Friday, 27th November");
+    expect(formatDay("2026-11-01T10:00:00Z")).toBe("Sunday, 1st November");
+    expect(formatDay("2026-11-12T10:00:00Z")).toBe("Thursday, 12th November");
+    expect(formatDay("2026-11-22T23:30:00Z")).toBe("Monday, 23rd November");
+  });
+});
