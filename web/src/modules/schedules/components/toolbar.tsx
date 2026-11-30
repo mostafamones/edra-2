@@ -1,3 +1,4 @@
+import type { Dispatch, SetStateAction } from "react";
 import { IconPlus as Plus } from "@/components/shared/icons";
 
 import { FilterPopover } from "@/components/shared/filter-popover";
@@ -7,7 +8,7 @@ import { ALL, type ScheduleFilters } from "../derive";
 
 type Props = {
   filters: ScheduleFilters;
-  onFiltersChange: (filters: ScheduleFilters) => void;
+  onFiltersChange: Dispatch<SetStateAction<ScheduleFilters>>;
   archived: boolean;
   onArchivedChange: (archived: boolean) => void;
   levels: Level[];
@@ -17,7 +18,8 @@ type Props = {
 
 /** The page title on the left; the Filter panel (status, level, attendance) and Create schedule on the right. */
 export function SchedulesToolbar({ filters, onFiltersChange, archived, onArchivedChange, levels, levelNames, onCreate }: Props) {
-  const set = (change: Partial<ScheduleFilters>) => onFiltersChange({ ...filters, ...change });
+  // Updater form: Reset changes several fields in one go, and each must build on the previous one.
+  const set = (change: Partial<ScheduleFilters>) => onFiltersChange((current) => ({ ...current, ...change }));
   return (
     <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
       <div>
