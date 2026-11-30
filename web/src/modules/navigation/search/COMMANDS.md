@@ -77,11 +77,51 @@ Every slash command in the search menu and how it behaves today. To request a ch
 - **Needs update:** [ ]
 - **Change:**
 
+## /message
+
+- **Who:** staff in an academy. Aliases: `/msg`, `/dm`.
+- **Arguments:** staff member, message (1 to 2,000 characters).
+- **Behaviour:** sends a direct message to that staff member without opening the concerns panel, creating or reusing the private chat across shared academies, then shows a toast.
+- **Needs update:** [ ]
+- **Change:**
+
 ## /concern
 
 - **Who:** academy managers (the only role that can start concerns).
 - **Arguments:** title (1 to 120 characters), people (several, or Everyone).
 - **Behaviour:** closes the menu and opens the concerns panel on the first-message box, with the title and people filled in. Nothing is created until that message is sent.
+- **Needs update:** [ ]
+- **Change:**
+
+## /restore
+
+- **Who:** anyone who can restore at least one of the types below.
+- **Arguments:** one pick from Type (student, instructor), Instructors and Students.
+- **Behaviour:** picking the type or person continues as `/restore student` or `/restore instructor` to unsuspend online access.
+- **Needs update:** [ ]
+- **Change:**
+
+## /end
+
+- **Who:** staff in an academy. It only appears while a session is live.
+- **Arguments:** session (skipped when only one session is live).
+- **Behaviour:** waits for Enter, ends the live session, refreshes session lists, and shows a toast.
+- **Needs update:** [ ]
+- **Change:**
+
+## /present
+
+- **Who:** staff in an academy. It only appears while a session is live.
+- **Arguments:** session (skipped when only one session is live), student.
+- **Behaviour:** waits for Enter, checks the student in to the live session, and shows a toast.
+- **Needs update:** [ ]
+- **Change:**
+
+## /invite
+
+- **Who:** staff who can invite team members.
+- **Arguments:** phone, role.
+- **Behaviour:** waits for Enter, creates a staff invitation, and shows a toast that opens Team.
 - **Needs update:** [ ]
 - **Change:**
 
@@ -121,7 +161,7 @@ Every slash command in the search menu and how it behaves today. To request a ch
 
 ## /academy
 
-- **Who:** anyone with another academy to switch to.
+- **Who:** staff with another academy to switch to (not shown in the student portal).
 - **Arguments:** none; `/academy 2` switches straight to the second academy in the switcher.
 - **Behaviour:** opens the academy switcher. Its first ten academies show 1–9 and 0, and pressing the number switches at once.
 - **Needs update:** [ ]

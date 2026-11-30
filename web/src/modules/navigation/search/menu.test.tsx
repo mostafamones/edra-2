@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useImperativeHandle, type Ref } from "react";
-const mocks = vi.hoisted(() => ({ search: vi.fn(), push: vi.fn(), closeMobile: vi.fn(), auth: vi.fn(), index: vi.fn(), create: vi.fn(), move: vi.fn(), toast: vi.fn(), live: vi.fn(), team: vi.fn(), startConcern: vi.fn(), schedule: vi.fn(), role: vi.fn(), codeSettings: vi.fn(), codePreview: vi.fn(), codeGenerate: vi.fn() }));
+const mocks = vi.hoisted(() => ({ search: vi.fn(), push: vi.fn(), closeMobile: vi.fn(), auth: vi.fn(), index: vi.fn(), create: vi.fn(), move: vi.fn(), toast: vi.fn(), live: vi.fn(), team: vi.fn(), startConcern: vi.fn(), direct: vi.fn(), endSession: vi.fn(), checkIn: vi.fn(), invite: vi.fn(), schedule: vi.fn(), role: vi.fn(), codeSettings: vi.fn(), codePreview: vi.fn(), codeGenerate: vi.fn() }));
 vi.mock("@/lib/navigation", () => ({ usePathname: () => "/academy", useRouter: () => ({ push: mocks.push }) }));
 vi.mock("./actions", () => ({ searchAcademy: mocks.search }));
 vi.mock("@/modules/auth", () => ({ useAuth: mocks.auth, useAcademyScope: () => () => true }));
@@ -20,7 +20,10 @@ vi.mock("@/modules/groups", async (original) => ({
 vi.mock("@/modules/content", () => ({ useContentMenuCommands: () => [] }));
 vi.mock("@/modules/students/codes/queries", async (original) => ({ ...(await original<typeof import("@/modules/students/codes/queries")>()), fetchStudentCodeSettings: mocks.codeSettings }));
 vi.mock("@/modules/students/codes/actions", () => ({ previewStudentCodeGeneration: mocks.codePreview, generateStudentCodes: mocks.codeGenerate }));
-vi.mock("@/modules/staff/actions", async (original) => ({ ...(await original<typeof import("@/modules/staff/actions")>()), changeStaffMemberRole: mocks.role }));
+vi.mock("@/modules/staff/actions", async (original) => ({ ...(await original<typeof import("@/modules/staff/actions")>()), changeStaffMemberRole: mocks.role, createStaffInvitation: mocks.invite }));
+vi.mock("@/modules/concerns/actions", async (original) => ({ ...(await original<typeof import("@/modules/concerns/actions")>()), startDirectConcern: mocks.direct }));
+vi.mock("@/modules/sessions/actions", async (original) => ({ ...(await original<typeof import("@/modules/sessions/actions")>()), endSession: mocks.endSession }));
+vi.mock("@/modules/attendance/actions", async (original) => ({ ...(await original<typeof import("@/modules/attendance/actions")>()), recordCheckIn: mocks.checkIn }));
 vi.mock("@/modules/schedules/actions", () => ({ createSchedule: mocks.schedule }));
 vi.mock("@/components/ui/sidebar", () => ({ useSidebar: () => ({ setOpenMobile: mocks.closeMobile }) }));
 vi.mock("@/modules/sessions/queries", async (original) => ({ ...(await original<typeof import("@/modules/sessions/queries")>()), fetchLiveSessions: mocks.live }));
@@ -409,4 +412,50 @@ it("suspends an instructor the manager may manage", async () => {
   await openAndType("/suspend instructor");
   fireEvent.keyDown(screen.getByRole("combobox", { name: "Search Edra" }), { key: "Enter" });
   expect(await screen.findByRole("option", { name: /Amal Hany/ })).toBeTruthy();
+});
+it("/msg sends a direct message to staff without opening the concern modal", async () => {
+  mocks.direct.mockResolvedValue({ ok: true, concernId: "c1", academyId: "academy-id" });
+  await openAndType("/msg");
+  fireEvent.keyDown(screen.getByRole("combobox", { name: "Search Edra" }), { key: "Enter" });
+  fireEvent.click(await screen.findByRole("option", { name: /Amal Hany/ }));
+  const input = await screen.findByRole("combobox", { name: "Message" });
+  fireEvent.change(input, { target: { value: "See you at 4" } });
+  fireEvent.keyDown(input, { key: "Enter" });
+  fireEvent.click(await screen.findByRole("option", { name: /^Send message/ }));
+  await waitFor(() => expect(mocks.direct).toHaveBeenCalledWith(expect.objectContaining({ academyId: "academy-id", userId: "amal", body: "See you at 4", mentions: [] })));
+  expect(mocks.startConcern).not.toHaveBeenCalled();
+  await waitFor(() => expect(mocks.toast).toHaveBeenCalledWith("Message sent to Amal Hany.", undefined));
+});
+it("does not offer /academy in the student portal and offers student portal commands", async () => {
+  mocks.auth.mockReturnValue({ user: { id: "user" }, loading: false, activeAcademy: null });
+  render(<QueryClientProvider client={new QueryClient()}><SearchMenu platform="student" academies={[{ name: "A", slug: "a" }, { name: "B", slug: "b" }]} /></QueryClientProvider>);
+  fireEvent.click(screen.getByRole("button", { name: "Search and commands" }));
+  fireEvent.change(await screen.findByRole("combobox", { name: "Search Edra" }), { target: { value: "/" } });
+  expect(screen.queryByRole("option", { name: /\/academy/ })).toBeNull();
+  expect(await screen.findByRole("option", { name: /\/my-courses/ })).toBeTruthy();
+});
+it("/end ends a single live session after confirmation", async () => {
+  mocks.live.mockResolvedValue({ sessions: [{ id: "s1", scheduleTitle: "Physics", groupName: "Saturday A", levelName: null }], nextCursor: null });
+  mocks.endSession.mockResolvedValue({ ok: true, outcome: "ended" });
+  await openAndType("/end");
+  fireEvent.keyDown(screen.getByRole("combobox", { name: "Search Edra" }), { key: "Enter" });
+  fireEvent.click(await screen.findByRole("option", { name: /^End session/ }));
+  await waitFor(() => expect(mocks.endSession).toHaveBeenCalledWith({ academyId: "academy-id", sessionId: "s1" }));
+});
+it("/present checks a student into a live session", async () => {
+  mocks.live.mockResolvedValue({ sessions: [{ id: "s1", scheduleTitle: "Physics", groupName: "Saturday A", levelName: null }], nextCursor: null });
+  mocks.checkIn.mockResolvedValue({ ok: true, entry: { status: "present" } });
+  await openAndType("/present");
+  fireEvent.keyDown(screen.getByRole("combobox", { name: "Search Edra" }), { key: "Enter" });
+  fireEvent.click(await screen.findByRole("option", { name: /Nour Online/ }));
+  fireEvent.click(await screen.findByRole("option", { name: /^Check in/ }));
+  await waitFor(() => expect(mocks.checkIn).toHaveBeenCalledWith({ academyId: "academy-id", sessionId: "s1", annualStudentRecordId: "nour" }));
+});
+it("/invite invites a staff member by phone and role", async () => {
+  mocks.invite.mockResolvedValue({ ok: true, invitation: { id: "inv1" } });
+  await openAndType("/invite 01012345678");
+  fireEvent.keyDown(screen.getByRole("combobox", { name: "Search Edra" }), { key: "Enter" });
+  fireEvent.click(await screen.findByRole("option", { name: /Instructor/ }));
+  fireEvent.click(await screen.findByRole("option", { name: /^Send invite/ }));
+  await waitFor(() => expect(mocks.invite).toHaveBeenCalledWith({ academyId: "academy-id", phone: "+201012345678", role: "instructor" }));
 });

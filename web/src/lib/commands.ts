@@ -33,6 +33,8 @@ export type StructuredCommand = {
   id: string;
   /** What is typed after "/", e.g. "create student". */
   name: string;
+  /** Alternative slash names, e.g. ["msg", "dm"] for "message". */
+  aliases?: string[];
   title: string;
   keywords?: string;
   submitLabel: string;
@@ -90,12 +92,14 @@ export function rankChoices(choices: ArgChoice[], query: string) {
     .sort((a, b) => (b.score ?? 0) - (a.score ?? 0)).map(item => item.choice);
 }
 
-/** The command whose name the text starts with ("/student create …"), with the rest of the text. */
+/** The command whose name or alias the text starts with ("/student create …"), with the rest of the text. */
 export function matchCommand(text: string, commands: StructuredCommand[]) {
-  const body = text.replace(/^\//, "").trimStart().toLowerCase();
-  const command = [...commands].sort((a, b) => b.name.length - a.name.length)
-    .find(item => body === item.name || body.startsWith(`${item.name} `));
-  return command ? { command, rest: text.replace(/^\//, "").trimStart().slice(command.name.length).trim() } : null;
+  const raw = text.replace(/^\//, "").trimStart();
+  const body = raw.toLowerCase();
+  const candidates = commands.flatMap(command => [command.name, ...(command.aliases ?? [])].map(trigger => ({ command, trigger })));
+  const matched = candidates.sort((a, b) => b.trigger.length - a.trigger.length)
+    .find(item => body === item.trigger || body.startsWith(`${item.trigger} `));
+  return matched ? { command: matched.command, rest: raw.slice(matched.trigger.length).trim() } : null;
 }
 
 /** `name:"Ahmed Ali" phone:010…` → raw values by argument name; unknown names are ignored. */
