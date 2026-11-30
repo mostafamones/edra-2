@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { announcedResults, assessmentSnapshot, type StudentResult } from "./results";
+import { announcedResults, assessmentSnapshot, assessmentTrend, type StudentResult } from "./results";
 
 const result = (id: string, total = "8", maximum = "10", date = "2026-10-29T12:00:00Z"): StudentResult => ({
   id, title: id, kind: "assignment", publication: { total, max_score: maximum, published_at: date },
@@ -30,4 +30,15 @@ it("compares only the final two of the four newest compatible announced results"
   expect(snapshot.latest?.percent).toBe(50);
   expect(assessmentSnapshot([result("single", "0")], "assignment").previous).toBeUndefined();
   expect(assessmentSnapshot([], "assignment").latest).toBeUndefined();
+});
+
+it("computes average, delta, and below-50 count for one assessment type", () => {
+  const trend = assessmentTrend([
+    result("a1", "4", "10", "2026-10-01T12:00:00Z"),
+    result("a2", "8", "10", "2026-10-08T12:00:00Z"),
+    { ...result("q1", "10", "10", "2026-10-10T12:00:00Z"), kind: "quiz" },
+  ], "assignment");
+  expect(trend.average).toBe(60);
+  expect(trend.delta).toBe(40);
+  expect(trend.below).toBe(1);
 });
