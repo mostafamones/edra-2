@@ -134,11 +134,10 @@ describe("floating concern panel consumers", () => {
   it.each(["academy", "account", "preview"])("clears visible scope/cache and fences late detail activation on %s changes", async (transition) => {
     const mounted = mount();
     const late = deferred<{ data: ConcernDetail; error: null }>();
-    state.rpc.mockImplementationOnce(async () => ({ data: { concerns: 1, messages: 1, mentions: 0 }, error: null }));
     state.rpc.mockImplementation((name) => name === "concern_detail" ? late.promise : Promise.resolve({ data: { concerns: 0, messages: 0, mentions: 0 }, error: null }));
     let activation!: Promise<unknown>;
     act(() => { activation = mounted.getControl()!.openConcern({ academyId: "academy-a", concernId: "late" }); });
-    await screen.findByText("Opening concern…");
+    await screen.findByRole("status", { name: "Opening concern" });
     if (transition === "academy") state.academyId = "academy-b";
     if (transition === "account") state.userId = "user-b";
     if (transition === "preview") advanceBrowserScope();
@@ -291,7 +290,7 @@ describe("floating concern panel consumers", () => {
     expect(await screen.findByText("Hi Omar")).toBeTruthy();
     await screen.findByRole("button", { name: "People" });
     expect(screen.getByText("Hi Omar")).toBeTruthy();
-    expect(screen.queryByText("Opening concern…")).toBeNull();
+    expect(screen.queryByRole("status", { name: "Opening concern" })).toBeNull();
     expect(screen.getByRole("heading", { name: "Omar" })).toBeTruthy();
     expect(state.startDirectConcern.mock.calls[0][0]).toMatchObject({ academyId: "academy-a", userId: "user-b", body: "Hi Omar" });
     expect(state.createConcern).not.toHaveBeenCalled();
