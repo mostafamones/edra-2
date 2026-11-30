@@ -5,7 +5,6 @@ import { AlertCircleIcon, ArrowLeft01Icon, Cancel01Icon, Message01Icon, PlusSign
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Skeleton } from "@/components/ui/skeleton";
 import { FloatingSheet, FloatingSheetContent, FloatingSheetTitle } from "@/components/ui/floating-sheet";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { browserScopeGeneration } from "@/lib/browser-scope";
@@ -14,7 +13,7 @@ import { isAcademyManager } from "@/modules/academies";
 import type { ConcernTarget } from "../contracts";
 import type { ConcernDetail, ConcernInboxPage } from "../validation";
 import type { InfiniteData } from "@tanstack/react-query";
-import { concernKeys, forgetConcern, forgetConcernScope, isConcernDenied, loadConcernDetail, useConcernUnread, type ConcernEverywhere, type ConcernScope } from "../queries";
+import { concernKeys, forgetConcern, forgetConcernScope, isConcernDenied, loadConcernDetail, primeConcernThread, useConcernUnread, type ConcernEverywhere, type ConcernScope } from "../queries";
 import { useConcernInboxLive } from "../live";
 import { ConcernConversation, type ConcernJump } from "./conversation";
 import { CreateConcern, type ConcernPerson } from "./create";
@@ -23,6 +22,7 @@ import { ConcernIconButton } from "./icon-button";
 import { ConcernInbox } from "./inbox";
 import { useConcernFence } from "./use-fence";
 import { RecoverConcern } from "./recover";
+import { ConcernChatSkeleton } from "./skeleton";
 import { concernName, ConcernTitle } from "./title";
 
 export type OpenConcernResult = "opened" | "different_academy" | "unavailable" | "superseded";
@@ -130,6 +130,8 @@ function ScopedConcernPanel({ academyId, academyIds, userId, manager, owner, chi
     const slow = setTimeout(() => { if (current() && request === activation.current) { setSelected(null); setView("loading"); } }, SLOW_MS);
     try {
       const detail = await client.fetchQuery({ queryKey: concernKeys.detail(at, target.concernId), queryFn: () => loadConcernDetail(at, target.concernId), staleTime: 0, retry: false });
+      // Access confirmed: load the messages too, so the chat opens complete (it loads them itself if this fails).
+      if (!target.messageId) await primeConcernThread(client, at, target.concernId).catch(() => undefined);
       if (!current() || request !== activation.current) return "superseded";
       setSelected({ id: target.concernId, academyId: target.academyId, title: concernName(detail, userId), target: target.messageId ? { messageId: target.messageId, seq } : null }); setView("chat");
       return "opened";
@@ -177,13 +179,7 @@ function ScopedConcernPanel({ academyId, academyIds, userId, manager, owner, chi
           {unread.isError && <ConcernFeedback retry={() => void unread.refetch()}>Could not load unread count</ConcernFeedback>}
           <ConcernInbox scope={scope} all={all} active={open && view === "list"} onPerson={startDirect} onSelect={(hit) => { void activate({ academyId: hit.academyId, concernId: hit.concernId, ...(hit.messageId ? { messageId: hit.messageId } : {}) }, hit.seq); }} />
         </div>
-        {view === "loading" && <div role="status" aria-label="Opening concern" className={cn("flex min-h-0 flex-1 flex-col justify-end gap-3 px-3 pb-3", FORWARD)}>
-          {[["w-2/3", "w-1/3"], ["w-1/2"], ["w-3/5", "w-2/5"]].map((lines, index) => <div key={index} className="flex gap-3">
-            <Skeleton className="size-9 shrink-0 rounded-full" />
-            <div className="flex-1 space-y-2 py-1">{lines.map((width) => <Skeleton key={width} className={cn("h-3.5", width)} />)}</div>
-          </div>)}
-          <Skeleton className="h-11 rounded-xl" />
-        </div>}
+        {view === "loading" && <ConcernChatSkeleton className={FORWARD} />}
         {view === "error" && <ConcernFeedback>{failure}</ConcernFeedback>}
         {view === "error" && owner && deniedId && <RecoverConcern key={deniedId} scope={scope} initialId={deniedId} onRecovered={(id) => { void activate({ academyId, concernId: id }); }} />}
         {view === "recover" && owner && <div className={cn("flex min-h-0 flex-1 flex-col", FORWARD)}><RecoverConcern scope={scope} onRecovered={(id) => { void activate({ academyId, concernId: id }); }} /></div>}

@@ -23,6 +23,7 @@ import { ConcernLifecycleForm } from "./lifecycle";
 import { ConcernLinkList, ConcernLinkPicker } from "./links";
 import { ConcernPeople } from "./people";
 import { ConcernEmptyChat } from "./empty";
+import { ConcernChatSkeleton } from "./skeleton";
 import { concernName } from "./title";
 import { useConcernFence } from "./use-fence";
 import { useViewedConcernMessages } from "./use-viewed";
@@ -157,7 +158,7 @@ export function ConcernConversation({ scope, concernId, active, target, onDenied
   useViewedConcernMessages({ root: scroll, active: active && reading && !jumping && !jumpError && !!detail.data && !detail.isError,
     messageVersion: `${version}:${readRetry}`, onViewed: (seq) => { void commands.markRead(seq).then((result) => { if (isCurrent() && result) setReadError(!result.ok); }); } });
   if (denied) return <ConcernFeedback>Concern unavailable</ConcernFeedback>;
-  if (detail.isLoading || thread.isLoading) return <ConcernFeedback>Loading conversation…</ConcernFeedback>;
+  if (detail.isLoading || thread.isLoading) return <ConcernChatSkeleton />;
   if ((detail.isError && !detail.data) || !detail.data) return <ConcernFeedback retry={() => void detail.refetch()}>Could not load concern</ConcernFeedback>;
   if (thread.isError && !thread.data) return <ConcernFeedback retry={() => void thread.refetch()}>Could not load messages</ConcernFeedback>;
   const settled = detail.data.status === "settled";
