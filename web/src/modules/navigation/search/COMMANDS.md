@@ -81,7 +81,7 @@ Every slash command in the search menu and how it behaves today. To request a ch
 
 - **Who:** staff in an academy. Aliases: `/msg`, `/dm`.
 - **Arguments:** staff member, message (1 to 2,000 characters).
-- **Behaviour:** sends a direct message to that staff member without opening the concerns panel, creating or reusing the private chat across shared academies, then shows a toast.
+- **Behaviour:** sends a direct message to that staff member as soon as the message is entered (with no confirmation step and without opening the concerns panel), creating or reusing the private chat across shared academies, then shows a toast.
 - **Needs update:** [ ]
 - **Change:**
 

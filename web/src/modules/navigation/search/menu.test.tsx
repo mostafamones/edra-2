@@ -421,7 +421,6 @@ it("/msg sends a direct message to staff without opening the concern modal", asy
   const input = await screen.findByRole("combobox", { name: "Message" });
   fireEvent.change(input, { target: { value: "See you at 4" } });
   fireEvent.keyDown(input, { key: "Enter" });
-  fireEvent.click(await screen.findByRole("option", { name: /^Send message/ }));
   await waitFor(() => expect(mocks.direct).toHaveBeenCalledWith(expect.objectContaining({ academyId: "academy-id", userId: "amal", body: "See you at 4", mentions: [] })));
   expect(mocks.startConcern).not.toHaveBeenCalled();
   await waitFor(() => expect(mocks.toast).toHaveBeenCalledWith("Message sent to Amal Hany.", undefined));
