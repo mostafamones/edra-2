@@ -3,8 +3,8 @@ import { searchScore } from "./search";
 
 /** Structured commands for the search menu: named, typed arguments filled one after another. */
 export type ArgValues = Record<string, string>;
-/** `group` lists the choice under its own heading (at most a few per heading); ungrouped choices sit under the argument label. */
-export type ArgChoice = { value: string; label: string; detail?: string; keywords?: string; group?: string };
+/** `avatar` shows a person's picture (initials of `label` without one). `group` lists the choice under its own heading (at most a few per heading); ungrouped choices sit under the argument label. */
+export type ArgChoice = { value: string; label: string; detail?: string; keywords?: string; group?: string; avatar?: { src?: string } };
 
 export type CommandArg = {
   name: string;

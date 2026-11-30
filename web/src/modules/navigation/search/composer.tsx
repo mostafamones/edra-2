@@ -2,6 +2,7 @@ import { useImperativeHandle, useRef, useState, type KeyboardEvent, type Ref } f
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Tick02Icon } from "@hugeicons/core-free-icons";
 import { Button } from "@/components/ui/button";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Command, CommandGroup, CommandInput, CommandItem, CommandList, CommandShortcut } from "@/components/ui/command";
 import {
   applyArg, displayValue, isRequired, missingArgs, omit, rankChoices, settleValues, splitValues, visibleArgs,
@@ -170,11 +171,14 @@ export function CommandComposer({ command, initial, initialErrors = {}, onBack, 
   </Command>;
 }
 
+const initials = (name: string) => name.split(/\s+/).slice(0, 2).map(part => part[0]).join("").toUpperCase();
+
 /** One heading of choices; `picked` marks the chosen rows of a multiple choice. */
 function ChoiceGroup({ heading, items, picked, onChoose }: { heading: string; items: ArgChoice[]; picked: string[] | null; onChoose: (value: string) => void }) {
   return <CommandGroup heading={heading}>
     {items.map(choice => <CommandItem key={choice.value} value={`choice:${choice.value}`} onSelect={() => onChoose(choice.value)}
       aria-checked={picked ? picked.includes(choice.value) : undefined} className="min-h-10 cursor-pointer gap-3 px-3">
+      {choice.avatar && <Avatar size="sm" aria-hidden="true" className="after:border-0"><AvatarImage src={choice.avatar.src} alt="" /><AvatarFallback>{initials(choice.label)}</AvatarFallback></Avatar>}
       <span dir="auto" className="min-w-0 flex-1 truncate">{choice.label}</span>
       {choice.detail && <span dir="auto" className="shrink-0 truncate text-xs text-muted-foreground">{choice.detail}</span>}
       {picked?.includes(choice.value) && <HugeiconsIcon icon={Tick02Icon} strokeWidth={1.5} aria-label="Added" className="size-4 shrink-0" />}
