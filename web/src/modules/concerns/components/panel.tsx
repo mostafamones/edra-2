@@ -1,3 +1,4 @@
+import { cn } from "@/lib/utils";
 import { Activity, createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { AlertCircleIcon, ArrowLeft01Icon, Cancel01Icon, Message01Icon, PlusSignIcon, SquareUnlock02Icon } from "@hugeicons/core-free-icons";
@@ -141,10 +142,10 @@ function ScopedConcernPanel({ academyId, academyIds, userId, manager, owner, chi
         onOpenAutoFocus={(event) => { event.preventDefault(); const input = (view === "chat" ? content.current?.querySelector<HTMLElement>("[contenteditable=true]") : null) ?? content.current?.querySelector<HTMLElement>("input:not([disabled]),textarea:not([disabled])") ?? content.current?.querySelector<HTMLElement>("button"); input?.focus(); }}
         onCloseAutoFocus={(event) => { event.preventDefault(); launcher.current?.focus(); }}
         onEscapeKeyDown={(event) => { if (event.target instanceof Element && event.target.closest("[data-concern-title-edit]")) event.preventDefault(); }}>
-        <header className="flex shrink-0 items-center gap-2 px-4.5 py-3">
-          {view !== "list" && <ConcernIconButton label="Back to concerns" icon={ArrowLeft01Icon} onClick={back} className={"-ml-2.5"} />}
+        <header className="flex shrink-0 items-center gap-2 p-3">
+          {view !== "list" && <ConcernIconButton label="Back to concerns" icon={ArrowLeft01Icon} onClick={back} />}
           {view === "chat" && selected ? <ConcernTitle key={selected.id} scope={selectedScope} concernId={selected.id} fallback={selected.title} active={open} onDenied={denied} />
-            : <div className="flex min-w-0 flex-1 items-center gap-2">
+            : <div className={cn("flex min-w-0 flex-1 items-center gap-2", view === "list" && "ps-1")}>
               <FloatingSheetTitle className="min-w-0 truncate text-base font-semibold" title={title} dir="auto">{title}</FloatingSheetTitle>
               {view === "list" && <Badge variant="secondary" className="text-[11px]">BETA</Badge>}
             </div>}
