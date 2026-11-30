@@ -24,7 +24,7 @@ export function useConcernMenuCommands(academyId: string | undefined, userId: st
       args: [
         { name: "title", label: "Title", kind: "text", parse: raw => { const result = concernTitleSchema.safeParse(raw); return result.success ? { value: result.data } : { error: "Use 1 to 120 characters." }; } },
         { name: "people", label: "People", kind: "choice", multiple: true,
-          choices: () => others && [{ value: EVERYONE, label: "Everyone" }, ...others.map(member => ({ value: member.user_id, label: accountName(member.profiles) || "Staff" }))] },
+          choices: () => others && [{ value: EVERYONE, label: "Everyone" }, ...others.map(member => ({ value: member.user_id, label: accountName(member.profiles) || "Staff", avatar: { src: member.avatarUrl } }))] },
       ],
       run: async values => {
         const people = values.people.split(",");

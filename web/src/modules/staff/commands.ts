@@ -28,7 +28,7 @@ export function useStaffCommands(academy: AcademyEntry | null, userId: string | 
       id: "staff-role", name: "role", title: "Promote or demote staff", keywords: "role promote demote admin head instructor", submitLabel: "Change role",
       args: [
         { name: "member", label: "Member", kind: "choice", choices: () => members.data?.filter(item => roleChoices(academy.role, item.role, userId, item.user_id).length)
-          .map(item => ({ value: item.user_id, label: accountName(item.profiles) || "Unnamed", detail: ROLE_LABELS[item.role] })) },
+          .map(item => ({ value: item.user_id, label: accountName(item.profiles) || "Unnamed", detail: ROLE_LABELS[item.role], avatar: { src: item.avatarUrl } })) },
         { name: "role", label: "Role", kind: "choice", hidden: values => !values.member, choices: values => {
           const target = member(values.member);
           return target && roleChoices(academy.role, target.role, userId, target.user_id).map(role => ({ value: role, label: ROLE_LABELS[role] }));
@@ -45,7 +45,7 @@ export function useStaffCommands(academy: AcademyEntry | null, userId: string | 
     });
     commands.push({
       id: "staff-suspend", name: "suspend instructor", title: "Suspend instructor", keywords: "suspend block instructor staff teacher", submitLabel: "Suspend",
-      args: [{ name: "instructor", label: "Instructor", kind: "choice", choices: () => instructors?.map(member => ({ value: member.user_id, label: accountName(member.profiles) || "Unnamed", detail: member.profiles.phone ?? undefined })) }],
+      args: [{ name: "instructor", label: "Instructor", kind: "choice", choices: () => instructors?.map(member => ({ value: member.user_id, label: accountName(member.profiles) || "Unnamed", detail: member.profiles.phone ?? undefined, avatar: { src: member.avatarUrl } })) }],
       run: async values => {
         const targetAcademyId = academy.id;
         const result = await suspendStaffMember(targetAcademyId, values.instructor)
