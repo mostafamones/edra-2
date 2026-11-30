@@ -60,25 +60,25 @@ export function StaffPreview({ userId, name, avatarUrl, role, withAvatar = false
           </button>
         )}
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-64">
+      <PopoverContent align="start" className="w-72 p-2.5">
         <div className="flex items-center gap-3">
           <Avatar size="lg" aria-hidden="true">
             <AvatarImage src={avatarUrl} alt="" />
             <AvatarFallback>{initials(name)}</AvatarFallback>
           </Avatar>
-          <div className="flex min-w-0 flex-1 flex-col">
+          <div className="flex min-w-0 flex-1 flex-col -space-y-0.5">
             <span dir="auto" className="truncate font-semibold">{name}</span>
             {role && <span className="text-sm text-muted-foreground">{ROLE_LABELS[role]}</span>}
           </div>
           {canMessage && userId && directMessage && (
-            <TooltipProvider delayDuration={350}>
+            <TooltipProvider delayDuration={450}>
               <Tooltip>
                 <TooltipTrigger asChild>
                   <Button
                     type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    className="shrink-0 text-muted-foreground hover:text-foreground"
+                    variant="outline"
+                    size="icon"
+                    className="shrink-0"
                     aria-label={`Message ${name}`}
                     onClick={() => {
                       handleOpenChange(false);
