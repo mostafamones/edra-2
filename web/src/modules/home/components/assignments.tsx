@@ -1,3 +1,4 @@
+import { memo, useMemo } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { ArrowUpRight01Icon, AssignmentsIcon } from "@hugeicons/core-free-icons";
 import { HomeEmpty } from "./empty";
@@ -16,10 +17,10 @@ const config = { average: { label: "Average", color: "var(--chart-2)" } } satisf
 const barColor = (value: number) => (value < 50 ? "var(--destructive)" : "var(--color-average)");
 
 /** Average marked percentage of the latest marked assignments, oldest to newest. */
-export function AssignmentPerformance({ items, base }: { items: NonNullable<Overview["assignments"]>; base: string }) {
+export const AssignmentPerformance = memo(function AssignmentPerformance({ items, base }: { items: NonNullable<Overview["assignments"]>; base: string }) {
   const marked = items.reduce((total, item) => total + item.marked, 0);
   const overall = marked ? Math.round(items.reduce((total, item) => total + item.average * item.marked, 0) / marked) : null;
-  const series = items.map(item => ({ ...item, label: day.format(new Date(item.at)) }));
+  const series = useMemo(() => items.map(item => ({ ...item, label: day.format(new Date(item.at)) })), [items]);
   return <Card aria-labelledby="home-assignments" className="h-full min-w-0 gap-2 rounded-xl pt-4 pb-2 shadow-none">
     <div className="flex flex-wrap items-start justify-between gap-4 px-5">
       <div className="space-y-1">
@@ -47,4 +48,4 @@ export function AssignmentPerformance({ items, base }: { items: NonNullable<Over
       </BarChart>
     </ChartContainer> : <HomeEmpty icon={AssignmentsIcon} title="No marked assignments yet" className="flex-1" />}
   </Card>;
-}
+});
