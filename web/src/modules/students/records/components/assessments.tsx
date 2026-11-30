@@ -6,8 +6,14 @@ import { ArrowRight01Icon } from "@hugeicons/core-free-icons";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  FloatingSheet,
+  FloatingSheetContent,
+  FloatingSheetFooter,
+  FloatingSheetHeader,
+  FloatingSheetTitle,
+} from "@/components/ui/floating-sheet";
 import { QueryContent } from "@/components/shared/query-content";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Segmented } from "@/components/shared/segmented";
 import { formatAcademyLong } from "@/lib/academy-time";
 import { awaitingMarking, studentAssessmentOptions, type StudentAssessmentData } from "../overview";
@@ -32,7 +38,7 @@ const WORK_LABELS: Record<string, string> = {
   missing: "Missing",
 };
 
-/** Home-matched assessment trend card with type selector, pending marking queue, and paginated records. */
+/** Home-matched assessment trend card with type selector, pending marking queue, and floating history sheet. */
 export function StudentAssessments({
   academyId,
   recordId,
@@ -44,10 +50,10 @@ export function StudentAssessments({
   base: string;
   query: UseQueryResult<StudentAssessmentData, Error>;
 }) {
-  const [expanded, setExpanded] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [page, setPage] = useState(0);
   const [selectedKind, setSelectedKind] = useState<AssessmentKind | null>(null);
-  const laterPage = useQuery({ ...studentAssessmentOptions(academyId, recordId, page || 1), enabled: expanded && page > 0 });
+  const laterPage = useQuery({ ...studentAssessmentOptions(academyId, recordId, page || 1), enabled: historyOpen && page > 0 });
   const current = page > 0 ? laterPage : query;
   const items = query.data?.items ?? [];
   const defaultKind: AssessmentKind = TYPE_OPTIONS.find(option => announcedResults(items, option.value).length > 0)?.value
@@ -61,104 +67,112 @@ export function StudentAssessments({
 
   return (
     <Card id="student-assessments" className="scroll-mt-24 gap-4 rounded-xl py-5 shadow-none" aria-labelledby="student-assessments-title">
-      <Collapsible open={expanded} onOpenChange={value => { setExpanded(value); setPage(0); }}>
-        <div className="flex flex-wrap items-start justify-between gap-4 px-5 sm:px-6">
-          <div className="space-y-1">
-            <h2 id="student-assessments-title" className="text-sm text-muted-foreground">Assessments</h2>
-            {query.data && query.data.total > 0 && (
-              <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                <span className="font-heading text-4xl font-semibold tabular-nums tracking-tight">
-                  {trend.average === null ? "—" : `${trend.average}%`}
-                </span>
-                <span className="text-sm text-muted-foreground tabular-nums">
-                  {trend.points.length > 0
-                    ? `${trend.points.length} announced${trend.delta !== null ? ` · ${trend.delta > 0 ? "+" : ""}${trend.delta} pts latest` : ""}`
-                    : `${query.data.total} ${query.data.total === 1 ? "record" : "records"}`}
-                </span>
-              </p>
-            )}
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {multipleTypes && (
-              <Segmented
-                label="Assessment type"
-                value={kind}
-                options={availableTypes.map(option => ({ value: option.value, label: option.label }))}
-                onChange={setSelectedKind}
-              />
-            )}
-            {!!query.data?.total && (
-              <CollapsibleTrigger asChild>
-                <Button size="sm" variant="outline">{expanded ? "Hide records" : "View all records"}</Button>
-              </CollapsibleTrigger>
-            )}
-          </div>
+      <div className="flex flex-wrap items-start justify-between gap-4 px-5 sm:px-6">
+        <div className="space-y-1">
+          <h2 id="student-assessments-title" className="text-sm text-muted-foreground">Assessments</h2>
+          {query.data && query.data.total > 0 && (
+            <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <span className="font-heading text-4xl font-semibold tabular-nums tracking-tight">
+                {trend.average === null ? "—" : `${trend.average}%`}
+              </span>
+              <span className="text-sm text-muted-foreground tabular-nums">
+                {trend.points.length > 0
+                  ? `${trend.points.length} announced${trend.delta !== null ? ` · ${trend.delta > 0 ? "+" : ""}${trend.delta} pts latest` : ""}`
+                  : `${query.data.total} ${query.data.total === 1 ? "record" : "records"}`}
+              </span>
+            </p>
+          )}
         </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {multipleTypes && (
+            <Segmented
+              label="Assessment type"
+              value={kind}
+              options={availableTypes.map(option => ({ value: option.value, label: option.label }))}
+              onChange={setSelectedKind}
+            />
+          )}
+          {!!query.data?.total && (
+            <Button size="sm" variant="outline" onClick={() => setHistoryOpen(true)}>
+              View all records
+            </Button>
+          )}
+        </div>
+      </div>
 
-        <div className="px-5 pt-4 sm:px-6">
-          <QueryContent query={query} label="student assessments" isEmpty={data => !data.total} emptyTitle="No assessment records">
-            {data => (
-              <>
-                <ResultsChart items={data.items} kind={kind} base={base} sampled={data.total > data.items.length} />
-                {data.total > data.items.length && (
-                  <p className="mt-2 text-xs text-muted-foreground">
-                    Results from the {data.items.length} most recently created assessment records
-                  </p>
-                )}
-                {pending.length > 0 && (
-                  <ul className="mt-4 divide-y border-t">
-                    {pending.map(item => (
-                      <li key={`${item.kind}:${item.id}`} className="flex flex-wrap items-center gap-3 pt-3.5 not-last:pb-3.5">
-                        <div className="min-w-0 flex-1 space-y-0.5">
-                          <h3 dir="auto" className="break-words font-sans text-sm font-semibold">{item.title}</h3>
-                          <p className="text-xs text-muted-foreground">
-                            {item.kind === "assignment" ? "Assignment" : item.kind === "quiz" ? "Quiz" : "Exam"} · {WORK_LABELS[item.work!] ?? item.work}
-                          </p>
-                        </div>
-                        <Badge variant="secondary">{item.score === null ? "Awaiting marking" : "Marking incomplete"}</Badge>
-                        <Button asChild variant="ghost" size="sm">
-                          <Link aria-label={`Review work: ${item.title}`} href={`${base}/${PATHS[item.kind]}/${item.id}`}>
-                            Review work
-                            <HugeiconsIcon icon={ArrowRight01Icon} strokeWidth={1.5} aria-hidden="true" />
-                          </Link>
-                        </Button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </>
-            )}
-          </QueryContent>
+      <div className="px-5 sm:px-6">
+        <QueryContent query={query} label="student assessments" isEmpty={data => !data.total} emptyTitle="No assessment records">
+          {data => (
+            <>
+              <ResultsChart items={data.items} kind={kind} base={base} sampled={data.total > data.items.length} />
+              {data.total > data.items.length && (
+                <p className="mt-2 text-xs text-muted-foreground">
+                  Results from the {data.items.length} most recently created assessment records
+                </p>
+              )}
+              {pending.length > 0 && (
+                <ul className="mt-4 divide-y border-t">
+                  {pending.map(item => (
+                    <li key={`${item.kind}:${item.id}`} className="flex flex-wrap items-center gap-3 pt-3.5 not-last:pb-3.5">
+                      <div className="min-w-0 flex-1 space-y-0.5">
+                        <h3 dir="auto" className="break-words font-sans text-sm font-semibold">{item.title}</h3>
+                        <p className="text-xs text-muted-foreground">
+                          {item.kind === "assignment" ? "Assignment" : item.kind === "quiz" ? "Quiz" : "Exam"} · {WORK_LABELS[item.work!] ?? item.work}
+                        </p>
+                      </div>
+                      <Badge variant="secondary">{item.score === null ? "Awaiting marking" : "Marking incomplete"}</Badge>
+                      <Button asChild variant="ghost" size="sm">
+                        <Link aria-label={`Review work: ${item.title}`} href={`${base}/${PATHS[item.kind]}/${item.id}`}>
+                          Review work
+                          <HugeiconsIcon icon={ArrowRight01Icon} strokeWidth={1.5} aria-hidden="true" />
+                        </Link>
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </>
+          )}
+        </QueryContent>
+      </div>
 
-          <CollapsibleContent className="mt-4 border-t pt-4">
+      <FloatingSheet open={historyOpen} onOpenChange={open => { setHistoryOpen(open); if (!open) setPage(0); }}>
+        <FloatingSheetContent className="w-xl gap-0">
+          <FloatingSheetHeader className="shrink-0 border-b px-6 py-5 pr-16">
+            <FloatingSheetTitle className="flex items-center gap-2 text-lg font-semibold">
+              Assessment history
+              {query.data && <Badge variant="secondary" className="tabular-nums">{query.data.total}</Badge>}
+            </FloatingSheetTitle>
+          </FloatingSheetHeader>
+          <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
             <QueryContent query={current} label="assessment records" isEmpty={data => !data.total} emptyTitle="No assessment records">
               {data => (
-                <>
-                  <ul className="divide-y">
-                    {data.items.map(item => <AssessmentRecord key={`${item.kind}:${item.id}`} item={item} base={base} />)}
-                  </ul>
-                  {data.total > 24 && (
-                    <nav aria-label="Student assessment pages" className="mt-4 flex flex-wrap items-center justify-between gap-3">
-                      <span className="text-xs text-muted-foreground tabular-nums">{page * 24 + 1}–{Math.min((page + 1) * 24, data.total)} of {data.total}</span>
-                      <div className="flex gap-2">
-                        <Button size="sm" variant="outline" disabled={!page || current.isFetching} onClick={() => setPage(value => value - 1)}>Previous</Button>
-                        <Button size="sm" variant="outline" disabled={(page + 1) * 24 >= data.total || current.isFetching} onClick={() => setPage(value => value + 1)}>Next</Button>
-                      </div>
-                    </nav>
-                  )}
-                </>
+                <ul className="divide-y">
+                  {data.items.map(item => <AssessmentRecord key={`${item.kind}:${item.id}`} item={item} base={base} />)}
+                </ul>
               )}
             </QueryContent>
-          </CollapsibleContent>
-        </div>
-      </Collapsible>
+          </div>
+          {current.data && current.data.total > 24 && (
+            <FloatingSheetFooter className="shrink-0 flex-row items-center justify-between border-t px-6 py-3.5">
+              <span className="text-xs text-muted-foreground tabular-nums">
+                {page * 24 + 1}–{Math.min((page + 1) * 24, current.data.total)} of {current.data.total}
+              </span>
+              <nav aria-label="Student assessment pages" className="flex gap-2">
+                <Button size="sm" variant="outline" disabled={!page || current.isFetching} onClick={() => setPage(value => value - 1)}>Previous</Button>
+                <Button size="sm" variant="outline" disabled={(page + 1) * 24 >= current.data.total || current.isFetching} onClick={() => setPage(value => value + 1)}>Next</Button>
+              </nav>
+            </FloatingSheetFooter>
+          )}
+        </FloatingSheetContent>
+      </FloatingSheet>
     </Card>
   );
 }
 
 function AssessmentRecord({ item, base }: { item: StudentAssessmentData["items"][number]; base: string }) {
   return (
-    <li className="space-y-3 py-4 first:pt-0">
+    <li className="space-y-3 py-4 first:pt-0 last:pb-0">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0 space-y-1">
           <Link dir="auto" className="break-words rounded text-sm font-semibold hover:underline focus-visible:ring-2 focus-visible:ring-ring" href={`${base}/${PATHS[item.kind]}/${item.id}`}>

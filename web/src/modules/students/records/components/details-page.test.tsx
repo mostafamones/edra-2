@@ -254,6 +254,13 @@ describe("StudentDetailsPage", () => {
     expect(mocks.assessments).toHaveBeenCalledTimes(1);
     expect(mocks.attendance).toHaveBeenCalledTimes(1);
 
+    // Opening assessment history opens the floating sheet without refetching page 0.
+    fireEvent.click(screen.getByRole("button", { name: "View all records" }));
+    const historyDialog = await screen.findByRole("dialog");
+    expect(within(historyDialog).getByRole("heading", { name: /Assessment history/ })).toBeTruthy();
+    expect(within(historyDialog).getAllByText("Private marking").length).toBeGreaterThan(0);
+    expect(mocks.assessments).toHaveBeenCalledTimes(1);
+
     client.clear();
   });
 
