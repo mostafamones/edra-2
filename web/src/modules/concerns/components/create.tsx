@@ -132,7 +132,7 @@ export function CreateConcern({ scope, isCurrent, onCreated, onTitle, direct }: 
       <ConcernMessageInput id="concern-message" label="Message" autoFocus={step === "chat"} inputRef={input} value={body} onChange={setBody} disabled={locked} participants={participants}
         onMention={(participant) => setMentions((current) => [...current.filter((entry) => entry.userId !== participant.userId), participant])}
        >
-        <ConcernIconButton label="Send message" icon={ArrowUp02Icon} type="submit" variant={body.trim() && !locked ? "default" : "ghost"} className="rounded-full" disabled={!body.trim() || locked} />
+        <ConcernIconButton label="Send message" icon={ArrowUp02Icon} type="submit" variant={body.trim() && !locked ? "default" : "ghost"} className="rounded-md" disabled={!body.trim() || locked} />
       </ConcernMessageInput>
     </form>
   </div>;
