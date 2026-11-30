@@ -5,11 +5,11 @@ import { IconPlayerPlay } from "@/components/shared/icons";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { academyNow, audienceLabel, formatTime } from "@/modules/schedules";
+import { academyNow, formatTime } from "@/modules/schedules";
 import { useCanonicalHref } from "@/modules/navigation";
 import { fetchLiveSessions, fetchSessionHistory, historyQueryKey, liveSessionsQueryKey, type HistoryFilter } from "../queries";
 import { upcomingToday } from "../upcoming";
-import { academyDate, formatClock, sessionAudience } from "./format";
+import { academyDate, formatClock } from "./format";
 import { useScheduleOptions } from "./use-schedule-options";
 import { useStartSession } from "./use-start-session";
 
@@ -72,7 +72,6 @@ export function TodaySessions({ academyId, children }: { academyId: string; chil
                 className="truncate text-base font-semibold outline-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:ring-2 focus-visible:after:ring-ring/50">
                 {session.scheduleTitle}
               </Link>
-              <span dir="auto" className="truncate text-muted-foreground">{sessionAudience(session)}</span>
             </div>
             <div className="flex shrink-0 flex-col items-end gap-0.5 text-right">
               <span className="text-lg font-semibold tabular-nums">{session.rosterCount}</span>
@@ -90,7 +89,6 @@ export function TodaySessions({ academyId, children }: { academyId: string; chil
                 {formatTime(startsAt)} – {formatTime(endsAt)}{!schedule.mandatory && " · Optional"}
               </span>
               <span dir="auto" className="truncate text-base font-semibold">{schedule.title}</span>
-              {options.lookup && <span dir="auto" className="truncate text-muted-foreground">{audienceLabel(schedule, options.lookup)}</span>}
             </div>
             <Button size="sm" variant="secondary" className="shrink-0" disabled={pendingId !== null} onClick={() => void start(schedule.id)}>
               <IconPlayerPlay />{pendingId === schedule.id ? "Starting" : "Start"}
