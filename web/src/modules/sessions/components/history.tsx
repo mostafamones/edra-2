@@ -93,9 +93,8 @@ export function SessionHistory({ academy }: { academy: AcademyEntry }) {
   const staff = useMemo(() => new Map(members.data?.map((member) => [member.user_id, member])), [members.data]);
 
   return (
-      <section aria-labelledby="history-heading" className="flex flex-col gap-2.5">
+      <section aria-label="Session history" className="flex flex-col gap-2.5">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 id="history-heading" className="text-sm font-semibold">Session History</h2>
           <div className="flex flex-wrap items-center gap-2">
             <InputGroup className="sm:w-md">
             <InputGroupInput

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { IconHistory } from "@/components/shared/icons";
 
 import { Button } from "@/components/ui/button";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { FloatingSheet, FloatingSheetContent, FloatingSheetHeader, FloatingSheetTitle } from "@/components/ui/floating-sheet";
 import type { AcademyEntry } from "@/modules/academies";
 import { SessionHistory } from "./history";
 import { StartSessionButton } from "./start-button";
@@ -10,28 +10,28 @@ import { TodaySessions } from "./today";
 
 type Props = { academy: AcademyEntry; startOpen?: boolean; onStartClose?: () => void };
 
-/** Today's live and upcoming sessions with a card to start any other, and session history behind a toggle. */
+/** Today's live and upcoming sessions with a card to start any other, and session history in a floating sheet. */
 export function SessionsSection({ academy, startOpen, onStartClose }: Props) {
   const [showHistory, setShowHistory] = useState(false);
   return (
-    <Collapsible asChild open={showHistory} onOpenChange={setShowHistory}>
     <section aria-labelledby="sessions-heading" className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 id="sessions-heading" className="text-xl font-semibold tracking-tight">Sessions</h2>
-          <p className="text-sm text-muted-foreground">Today’s classes and attendance.</p>
-        </div>
-        <CollapsibleTrigger asChild>
-          <Button variant="outline"><IconHistory />{showHistory ? "Hide history" : "Show history"}</Button>
-        </CollapsibleTrigger>
+        <h2 id="sessions-heading" className="text-xl font-semibold tracking-tight">Sessions</h2>
+        <Button variant="outline" onClick={() => setShowHistory(true)}><IconHistory />History</Button>
       </div>
       <TodaySessions academyId={academy.id}>
         <StartSessionButton academyId={academy.id} defaultOpen={startOpen} onClose={onStartClose} />
       </TodaySessions>
-      <CollapsibleContent className="overflow-hidden data-[state=closed]:animate-collapsible-up data-[state=open]:animate-collapsible-down motion-reduce:animate-none">
-        <SessionHistory academy={academy} />
-      </CollapsibleContent>
+      <FloatingSheet open={showHistory} onOpenChange={setShowHistory}>
+        <FloatingSheetContent className="w-5xl max-w-[calc(100vw-2rem)] gap-0" aria-describedby={undefined}>
+          <FloatingSheetHeader className="shrink-0 border-b px-6 py-5 pr-16">
+            <FloatingSheetTitle className="text-xl">Session History</FloatingSheetTitle>
+          </FloatingSheetHeader>
+          <div className="min-h-0 flex-1 overflow-y-auto p-6">
+            <SessionHistory academy={academy} />
+          </div>
+        </FloatingSheetContent>
+      </FloatingSheet>
     </section>
-    </Collapsible>
   );
 }
