@@ -225,12 +225,14 @@ describe("StudentDetailsPage", () => {
     expect(screen.getByText("3 of 5")).toBeTruthy();
     expect(screen.getByText("5m")).toBeTruthy();
 
-    // Attendance renders only the session blocks (oldest to latest) with summary counts and no trend chart.
+    // Attendance renders only the recent mandatory session blocks (oldest to latest) with no chart, history, or evidence disclosures.
     const attendanceCard = document.getElementById("student-attendance")!;
     expect(within(attendanceCard).getByText("80%")).toBeTruthy();
     expect(within(attendanceCard).getByText("4 of 5 mandatory")).toBeTruthy();
     expect(attendanceCard.querySelector(".recharts-wrapper")).toBeNull();
-    const blockList = within(attendanceCard).getByRole("list", { name: "Mandatory sessions, oldest to latest" });
+    expect(within(attendanceCard).queryByRole("button", { name: "Session history" })).toBeNull();
+    expect(within(attendanceCard).queryByRole("button", { name: "View evidence" })).toBeNull();
+    const blockList = within(attendanceCard).getByRole("list", { name: "Recent mandatory sessions, oldest to latest" });
     const blockLinks = within(blockList).getAllByRole("link");
     expect(blockLinks.map(link => link.getAttribute("href"))).toEqual([
       "/alpha/attendance/s-5",
@@ -240,13 +242,11 @@ describe("StudentDetailsPage", () => {
       "/alpha/attendance/s-1",
     ]);
 
-    // Switching assessment type or opening attendance history does not trigger extra requests.
+    // Switching assessment type does not trigger extra requests.
     expect(mocks.assessments).toHaveBeenCalledTimes(1);
     expect(mocks.attendance).toHaveBeenCalledTimes(1);
     expect(mocks.learning).toHaveBeenCalledTimes(1);
 
-    fireEvent.click(within(attendanceCard).getByRole("button", { name: "Session history" }));
-    expect(within(attendanceCard).getByRole("button", { name: "Hide sessions" })).toBeTruthy();
     fireEvent.click(screen.getByRole("radio", { name: "Quizzes" }));
     expect(screen.getByText("No announced quizzes in these records")).toBeTruthy();
     expect(mocks.assessments).toHaveBeenCalledTimes(1);
@@ -255,7 +255,7 @@ describe("StudentDetailsPage", () => {
     client.clear();
   });
 
-  it("lets staff toggle between Last 20 and All attendance blocks when more than 20 mandatory sessions exist", async () => {
+  it("caps attendance blocks at the 20 most recent mandatory sessions and shows an empty state for optional-only rows", async () => {
     mocks.record.mockResolvedValue(baseStudent);
     mocks.attendance.mockResolvedValue(
       Array.from({ length: 25 }, (_, index) => ({
@@ -268,17 +268,15 @@ describe("StudentDetailsPage", () => {
     const { client } = renderPage();
 
     const attendanceCard = (await screen.findByRole("heading", { name: "Attendance" })).closest("#student-attendance") as HTMLElement;
-    const blockList = await within(attendanceCard).findByRole("list", { name: "Mandatory sessions, oldest to latest" });
+    const blockList = await within(attendanceCard).findByRole("list", { name: "Recent mandatory sessions, oldest to latest" });
     expect(within(blockList).getAllByRole("link")).toHaveLength(20);
-
-    fireEvent.click(within(attendanceCard).getByRole("radio", { name: "All (25)" }));
-    expect(within(blockList).getAllByRole("link")).toHaveLength(25);
+    expect(within(attendanceCard).queryByRole("radio", { name: "All (25)" })).toBeNull();
     expect(mocks.attendance).toHaveBeenCalledTimes(1);
 
     client.clear();
   });
 
-  it("shows empty mandatory state when only optional sessions exist while keeping session history accessible", async () => {
+  it("shows empty mandatory state when only optional sessions exist", async () => {
     mocks.record.mockResolvedValue(baseStudent);
     mocks.attendance.mockResolvedValue([
       { session_id: "opt-1", session_started_at: "2026-11-24T10:00:00Z", status: "present", mandatory: false },
@@ -287,8 +285,6 @@ describe("StudentDetailsPage", () => {
 
     const attendanceCard = (await screen.findByRole("heading", { name: "Attendance" })).closest("#student-attendance") as HTMLElement;
     expect(await within(attendanceCard).findByText("No finalized mandatory sessions")).toBeTruthy();
-    fireEvent.click(within(attendanceCard).getByRole("button", { name: "Session history" }));
-    expect(within(attendanceCard).getByText(/Optional/)).toBeTruthy();
 
     client.clear();
   });
