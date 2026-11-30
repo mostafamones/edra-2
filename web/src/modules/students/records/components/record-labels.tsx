@@ -20,11 +20,11 @@ export function StudentRecordLabels({ academy, recordId, labelIds }: Props) {
   const { applyToRecord, definitionChanges } = useStudentLabels(academy.id);
   const manager = canManageLabels(academy.role);
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="flex flex-wrap items-center gap-1.5">
       {catalog.isPending && labelIds.length > 0 ? <Skeleton className="h-5 w-16" /> : <LabelBadges labels={catalog.data?.filter((label) => labelIds.includes(label.id)) ?? []} />}
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button ref={trigger} variant="ghost" size="sm" className="h-7 text-muted-foreground">
+          <Button ref={trigger} variant="ghost" size="xs" className="h-5 rounded-sm px-1.5 text-muted-foreground">
             <HugeiconsIcon icon={LabelIcon} strokeWidth={1.5} aria-hidden="true" />Labels
           </Button>
         </DropdownMenuTrigger>

@@ -5,6 +5,7 @@ import { IdentityCardIcon, PencilEdit02Icon, UserBlock01Icon, UserCheck01Icon, V
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { LateSkeleton } from "@/components/shared/late-skeleton";
 import { useBreadcrumbTitle } from "@/components/shared/breadcrumb-title";
@@ -95,13 +96,13 @@ function Details({ academy, recordId, returnQuery }: { academy: AcademyEntry; re
         {student && (
           <>
             <header className="rise-in flex flex-wrap items-start justify-between gap-4">
-              <div className="flex min-w-0 items-start gap-3.5">
-                <Avatar className="size-12 shrink-0">
+              <div className="flex min-w-0 items-center gap-3.5">
+                <Avatar className="size-11 shrink-0">
                   <AvatarFallback className="font-heading text-sm font-semibold text-foreground">{initials(student.fullName)}</AvatarFallback>
                 </Avatar>
-                <div className="min-w-0 space-y-1">
+                <div className="min-w-0 space-y-0.5">
                   <div className="flex flex-wrap items-center gap-2">
-                    <h1 dir="auto" className="break-words font-heading text-2xl leading-tight font-semibold tracking-tight">{student.fullName}</h1>
+                    <h1 dir="auto" className="break-words font-heading text-2xl leading-none font-semibold tracking-tight">{student.fullName}</h1>
                     <AccountDot state={student.onlineAccount} manuallySuspended={student.manuallySuspended} />
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5">
@@ -110,6 +111,7 @@ function Details({ academy, recordId, returnQuery }: { academy: AcademyEntry; re
                     {codesEnabled && studentCode && (
                       <Badge variant="outline" dir="ltr" className="font-mono font-semibold">{studentCode}</Badge>
                     )}
+                    <Separator orientation="vertical" className="mx-0.5 h-3.5 self-auto" />
                     <StudentRecordLabels academy={academy} recordId={student.id} labelIds={student.labelIds} />
                   </div>
                   {(student.manuallySuspended || student.archivedAt || student.latestSuspensionChange) && (
@@ -132,7 +134,7 @@ function Details({ academy, recordId, returnQuery }: { academy: AcademyEntry; re
                 )}
                 <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
                   <HugeiconsIcon icon={student.archivedAt ? ViewIcon : PencilEdit02Icon} strokeWidth={1.5} data-icon="inline-start" aria-hidden="true" />
-                  {student.archivedAt ? "View archived record" : "Edit student"}
+                  {student.archivedAt ? "View" : "Edit"}
                 </Button>
               </div>
             </header>
@@ -216,8 +218,8 @@ function DetailsSkeleton() {
   return (
     <div className="flex flex-col gap-(--page-section-gap)" aria-hidden="true">
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="flex items-start gap-4">
-          <Skeleton className="size-12 rounded-full" />
+        <div className="flex items-center gap-3.5">
+          <Skeleton className="size-11 rounded-full" />
           <div className="space-y-2">
             <Skeleton className="h-7 w-48" />
             <Skeleton className="h-5 w-64" />
