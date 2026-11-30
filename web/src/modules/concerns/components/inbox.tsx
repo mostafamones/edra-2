@@ -131,7 +131,8 @@ export function ConcernInbox({ scope, all, active, onSelect, onPerson }: { scope
   const [status, setStatus] = useState<Exclude<ConcernStatusFilter, null>>("ongoing");
   const { academies } = useAuth();
   const [academy, setAcademy] = useState<string | null>(null);
-  const lists = academy ? { academyId: academy, userId: scope.userId } : all;
+  // A private chat belongs to the pair, not an academy, so Individuals always spans every academy.
+  const lists = academy && status !== "direct" ? { academyId: academy, userId: scope.userId } : all;
   const names = new Map(academies.map((entry) => [entry.id, entry.name]));
   const [input, setInput] = useState("");
   const searching = input.trim().length > 0;
@@ -156,11 +157,13 @@ export function ConcernInbox({ scope, all, active, onSelect, onPerson }: { scope
         <div role="group" aria-label="Show" className="contents">
           {FILTERS.map(([value, label]) => <Button key={value} type="button" size="xs" variant={status === value ? "default" : "outline"} className="rounded-full px-2.5" aria-pressed={status === value} onClick={() => setStatus(value)}>{label}</Button>)}
         </div>
+        {status !== "direct" && <>
         <Separator orientation="vertical" className="mx-1 h-4 data-vertical:self-center" />
         <div role="group" aria-label="Academies" className="contents">
           {academies.map((each) => <Button key={each.id} type="button" size="xs" variant={academy === each.id ? "default" : "outline"} className="rounded-full px-2.5"
             aria-pressed={academy === each.id} onClick={() => setAcademy((current) => current === each.id ? null : each.id)}>{each.name}</Button>)}
         </div>
+        </>}
       </div>}
     </div>
     <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain" aria-label={searching ? "Search results" : "Concerns"}>
@@ -179,7 +182,7 @@ export function ConcernInbox({ scope, all, active, onSelect, onPerson }: { scope
           : inbox.isError && !inbox.data ? <ConcernFeedback retry={() => void inbox.refetch()}>Could not load concerns</ConcernFeedback>
           : entries.length === 0 ? <ConcernFeedback>{EMPTY[status]}</ConcernFeedback>
           : <ul className="space-y-0.5 p-2">{entries.map((entry, index) => <Fragment key={entry.id}>
-            <li><Entry entry={entry} userId={scope.userId} urls={avatars.data ?? {}} academy={!academy && academies.length > 1 && !entry.pinned ? names.get(entry.academyId) : undefined}
+            <li><Entry entry={entry} userId={scope.userId} urls={avatars.data ?? {}} academy={!academy && academies.length > 1 && !entry.pinned && !entry.direct ? names.get(entry.academyId) : undefined}
               onSelect={() => onSelect({ academyId: entry.academyId, concernId: entry.id, messageId: null, seq: null })} /></li>
             {entry.pinned && index < entries.length - 1 && !entries[index + 1]?.pinned && <li role="none" className="px-3 py-1"><Separator className="bg-border/50" /></li>}
           </Fragment>)}</ul>}

@@ -36,7 +36,7 @@ function Face({ person, size }: { person: Person; size?: "sm" | "default" | "lg"
  * Pick a title and people first (or pass `direct` for a private chat); the chat is created atomically by
  * the first message sent from this draft, which shows at once like any other send.
  */
-export function CreateConcern({ scope, isCurrent, onCreated, onTitle, direct }: { scope: ConcernScope; isCurrent: () => boolean; onCreated: (id: string) => void; onTitle: (title: string | null) => void; direct?: Person }) {
+export function CreateConcern({ scope, isCurrent, onCreated, onTitle, direct }: { scope: ConcernScope; isCurrent: () => boolean; onCreated: (id: string, academyId?: string) => void; onTitle: (title: string | null) => void; direct?: Person }) {
   const isMounted = useConcernFence();
   const members = useQuery({ queryKey: staffQueryKeys.members(scope.userId, scope.academyId), queryFn: ({ signal }) => fetchTeamMembers(scope.academyId, signal), staleTime: 5 * 60_000 });
   const others: Person[] = (members.data ?? []).filter((member) => !member.suspended_at && member.user_id !== scope.userId)
@@ -67,7 +67,7 @@ export function CreateConcern({ scope, isCurrent, onCreated, onTitle, direct }: 
     inFlight.current = false;
     if (!isCurrent()) return;
     // A private chat that already existed holds the message under its own id.
-    if (result.ok) { if (isMounted()) onCreated(result.concernId); return; }
+    if (result.ok) { if (isMounted()) onCreated(result.concernId, result.academyId); return; }
     setPending(false); setFailure(result);
   }
 

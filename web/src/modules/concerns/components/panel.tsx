@@ -127,10 +127,10 @@ function ScopedConcernPanel({ academyId, academyIds, userId, manager, owner, chi
   const startDirect = useCallback((person: ConcernPerson) => {
     const pages = [[...concernKeys.scope(scope), "inbox"], [...concernKeys.everywhere(userId), "inbox"]]
       .flatMap((queryKey) => client.getQueriesData<InfiniteData<ConcernInboxPage>>({ queryKey })).flatMap(([, data]) => data?.pages ?? []);
-    const existing = pages.flatMap((page) => page.concerns).find((entry) => entry.direct && entry.academyId === academyId && entry.participants.some((participant) => participant.userId === person.userId));
-    if (existing) { void activate({ academyId, concernId: existing.id }); return; }
+    const existing = pages.flatMap((page) => page.concerns).find((entry) => entry.direct && entry.participants.some((participant) => participant.userId === person.userId));
+    if (existing) { void activate({ academyId: existing.academyId, concernId: existing.id }); return; }
     activation.current += 1; setDirect(person); setView("create");
-  }, [academyId, activate, client, scope, userId]);
+  }, [activate, client, scope, userId]);
   const context = useMemo(() => ({ openConcern: (target: ConcernTarget) => activate(target) }), [activate]);
   const back = () => { activation.current += 1; setView("list"); setFailure(null); setDeniedId(null); setDirect(null); };
   const title = view === "create" ? draftTitle ?? "New concern" : view === "recover" ? "Recover concern" : view === "chat" ? selected?.title ?? "Concern" : "Concerns";
@@ -162,7 +162,7 @@ function ScopedConcernPanel({ academyId, academyIds, userId, manager, owner, chi
         {view === "error" && owner && deniedId && <RecoverConcern key={deniedId} scope={scope} initialId={deniedId} onRecovered={(id) => { void activate({ academyId, concernId: id }); }} />}
         {view === "recover" && owner && <RecoverConcern scope={scope} onRecovered={(id) => { void activate({ academyId, concernId: id }); }} />}
         {view === "create" && (manager || direct) && <CreateConcern key={direct?.userId ?? "group"} scope={scope} isCurrent={current} onTitle={setDraftTitle} direct={direct ?? undefined}
-          onCreated={(id) => { setDirect(null); void activate({ academyId, concernId: id }, null, true); }} />}
+          onCreated={(id, at) => { setDirect(null); void activate({ academyId: at ?? academyId, concernId: id }, null, true); }} />}
         {selected && <div className={view === "chat" ? "flex min-h-0 flex-1 flex-col" : "hidden"}><ConcernConversation key={selected.id} scope={selectedScope} concernId={selected.id} active={open && view === "chat"} target={selected.target} onDenied={denied} toolbar={toolbar} /></div>}
       </FloatingSheetContent>
     </FloatingSheet>

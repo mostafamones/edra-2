@@ -12,7 +12,7 @@ import {
 import { z } from "zod";
 
 export type ConcernMessageResult = { ok: true; message: ConcernMessage } | ConcernFailure;
-export type CreateConcernResult = { ok: true; concernId: string; message: ConcernMessage } | ConcernFailure;
+export type CreateConcernResult = { ok: true; concernId: string; academyId?: string; message: ConcernMessage } | ConcernFailure;
 export type MarkReadResult = { ok: true; lastReadSeq: number; readAt: string | null } | ConcernFailure;
 
 export type ConcernStateResult = { ok: true; state: ConcernState } | ConcernFailure;
@@ -37,14 +37,14 @@ export async function createConcern(value: unknown, authority?: Authority): Prom
   }, true, authority);
 }
 
-/** Any staff member. The result names the chat that holds the message, which may be an existing one. */
+/** Any staff member. The result names the chat (and its academy) that holds the message, which may be an existing one from another shared academy. */
 export async function startDirectConcern(value: unknown, authority?: Authority): Promise<CreateConcernResult> {
   const parsed = startDirectInput.safeParse(value);
   if (!parsed.success) return concernFailure("validation");
   const v = parsed.data;
   return runConcernCommand((db) => db.rpc("start_direct_concern", {
     p_academy_id: v.academyId, p_concern_id: v.concernId, p_message_id: v.messageId, p_user_id: v.userId, p_body: v.body, p_mentions: v.mentions,
-  }), (data) => ({ ok: true as const, ...z.object({ concernId: z.string(), message: concernMessageSchema }).parse(data) }), true, authority);
+  }), (data) => ({ ok: true as const, ...z.object({ concernId: z.string(), academyId: z.string(), message: concernMessageSchema }).parse(data) }), true, authority);
 }
 
 /** Retry with the same `messageId`: the original message comes back, never a duplicate. */
