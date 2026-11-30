@@ -72,9 +72,23 @@ export function StudentAttendance({ query, base }: { query: UseQueryResult<Atten
                 {summary.rate === null ? "—" : `${Math.round(summary.rate)}%`}
               </span>
               <span className="text-sm text-muted-foreground tabular-nums">
-                {counted > 0
-                  ? `${attended} of ${counted} mandatory`
-                  : `${mandatory.length} finalized mandatory`}
+                <span>
+                  {counted > 0
+                    ? `${attended} of ${counted} mandatory`
+                    : `${mandatory.length} finalized mandatory`}
+                </span>
+                {shown.length > 0 && (
+                  <>
+                    {" · "}
+                    <time dateTime={shown[0].session_started_at}>{BLOCK_DATE.format(new Date(shown[0].session_started_at))}</time>
+                    {shown.length > 1 && (
+                      <>
+                        {" – "}
+                        <time dateTime={shown.at(-1)!.session_started_at}>{BLOCK_DATE.format(new Date(shown.at(-1)!.session_started_at))}</time>
+                      </>
+                    )}
+                  </>
+                )}
               </span>
             </p>
           )}
@@ -92,17 +106,7 @@ export function StudentAttendance({ query, base }: { query: UseQueryResult<Atten
       <div className="px-5 sm:px-6">
         <QueryContent query={query} label="attendance" isEmpty={data => !data.length} emptyTitle="No finalized attendance">
           {() => shown.length > 0 && summary ? (
-            <div className="space-y-2.5">
-              <p className="text-xs text-muted-foreground tabular-nums">
-                <time dateTime={shown[0].session_started_at}>{BLOCK_DATE.format(new Date(shown[0].session_started_at))}</time>
-                {shown.length > 1 && (
-                  <>
-                    {" – "}
-                    <time dateTime={shown.at(-1)!.session_started_at}>{BLOCK_DATE.format(new Date(shown.at(-1)!.session_started_at))}</time>
-                  </>
-                )}
-              </p>
-
+            <div className="space-y-3">
               <TooltipProvider delayDuration={150}>
                 <ol
                   style={{
