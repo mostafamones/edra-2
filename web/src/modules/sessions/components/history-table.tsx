@@ -1,10 +1,13 @@
 import { Fragment, useState } from "react";
+import { UnfoldLessIcon, UnfoldMoreIcon } from "@hugeicons/core-free-icons";
+import { HugeiconsIcon } from "@hugeicons/react";
 import Link from "@/components/shared/link";
 import { IconArchive, IconArchiveOff, IconChevronDown, IconClipboardList, IconDots } from "@/components/shared/icons";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useCanonicalHref } from "@/modules/navigation";
 import { StaffPreview, type TeamMember } from "@/modules/staff";
@@ -28,17 +31,16 @@ const COLUMNS = 5;
  * folds its sessions. The title link covers its row; the menu views attendance and, for managers,
  * archives or restores (the server re-checks role and year).
  */
-type Props = { sessions: PastSession[]; canManage: boolean; now: Date; staff: StaffLookup; folded: ReadonlySet<string>; onFoldedChange: (folded: ReadonlySet<string>) => void };
-
-export function HistoryTable({ sessions, canManage, now, staff, folded, onFoldedChange }: Props) {
+export function HistoryTable({ sessions, canManage, now, staff }: { sessions: PastSession[]; canManage: boolean; now: Date; staff: StaffLookup }) {
   const today = academyDate(now.toISOString());
   const yesterday = dayBefore(today);
   const heading = (date: string, iso: string) => (date === today ? "Today" : date === yesterday ? "Yesterday" : formatDay(iso));
-  const toggle = (date: string) => {
-    const next = new Set(folded);
+  const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
+  const toggle = (date: string) => setFolded((current) => {
+    const next = new Set(current);
     if (!next.delete(date)) next.add(date);
-    onFoldedChange(next);
-  };
+    return next;
+  });
 
   const days: { date: string; sessions: PastSession[] }[] = [];
   for (const session of sessions) {
@@ -46,6 +48,9 @@ export function HistoryTable({ sessions, canManage, now, staff, folded, onFolded
     if (days.at(-1)?.date === date) days.at(-1)!.sessions.push(session);
     else days.push({ date, sessions: [session] });
   }
+
+  const allFolded = days.every((day) => folded.has(day.date));
+  const foldLabel = allFolded ? "Expand all days" : "Collapse all days";
 
   return (
     <Table aria-label="Session history">
@@ -55,7 +60,17 @@ export function HistoryTable({ sessions, canManage, now, staff, folded, onFolded
           <TableHead>Time</TableHead>
           <TableHead className="hidden lg:table-cell">Started by</TableHead>
           <TableHead className="hidden text-right sm:table-cell">Students</TableHead>
-          <TableHead className="w-12"><span className="sr-only">Actions</span></TableHead>
+          <TableHead className="w-12 text-right">
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button variant="ghost" size="icon-sm" className="text-muted-foreground" aria-label={foldLabel}
+                  onClick={() => setFolded(allFolded ? new Set() : new Set(days.map((day) => day.date)))}>
+                  <HugeiconsIcon icon={allFolded ? UnfoldMoreIcon : UnfoldLessIcon} strokeWidth={1.5} />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>{foldLabel}</TooltipContent>
+            </Tooltip>
+          </TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { format } from "date-fns";
 import type { DateRange } from "react-day-picker";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { ArrowLeft01Icon, ArrowRight01Icon, UnfoldLessIcon, UnfoldMoreIcon } from "@hugeicons/core-free-icons";
+import { ArrowLeft01Icon, ArrowRight01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { IconAlertCircle, IconArchive, IconHistory, IconSearch, IconSearchOff } from "@/components/shared/icons";
 
@@ -14,7 +14,6 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/in
 import { Calendar } from "@/components/ui/calendar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { isAcademyManager, type AcademyEntry } from "@/modules/academies";
 import { useAuth } from "@/modules/auth";
 import { fetchTeamMembers, staffQueryKeys } from "@/modules/staff";
@@ -91,10 +90,6 @@ export function SessionHistory({ academy }: { academy: AcademyEntry }) {
     queryFn: ({ signal }) => fetchTeamMembers(academy.id, signal),
     enabled: !!user,
   });
-  const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
-  const days = new Set(pastSessions.map((session) => academyDate(session.startedAt)));
-  const allFolded = days.size > 0 && [...days].every((day) => folded.has(day));
-  const foldLabel = allFolded ? "Expand all days" : "Collapse all days";
   const staff = useMemo(() => new Map(members.data?.map((member) => [member.user_id, member])), [members.data]);
 
   return (
@@ -102,15 +97,6 @@ export function SessionHistory({ academy }: { academy: AcademyEntry }) {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 id="history-heading" className="text-sm font-semibold">Session History</h2>
           <div className="flex flex-wrap items-center gap-2">
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button variant="outline" size="icon" aria-label={foldLabel} disabled={days.size === 0}
-                  onClick={() => setFolded(allFolded ? new Set() : days)}>
-                  <HugeiconsIcon icon={allFolded ? UnfoldMoreIcon : UnfoldLessIcon} strokeWidth={1.5} />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>{foldLabel}</TooltipContent>
-            </Tooltip>
             <InputGroup className="sm:w-md">
             <InputGroupInput
               value={searchText}
@@ -205,7 +191,7 @@ export function SessionHistory({ academy }: { academy: AcademyEntry }) {
           )
         ) : (
           <div className="grid gap-2">
-            <HistoryTable sessions={pastSessions} canManage={isAcademyManager(academy.role)} now={now} staff={staff} folded={folded} onFoldedChange={setFolded} />
+            <HistoryTable sessions={pastSessions} canManage={isAcademyManager(academy.role)} now={now} staff={staff} />
             {history.hasNextPage && (
               <Button variant="ghost" size="sm" className="justify-self-center" onClick={() => void history.fetchNextPage()} disabled={history.isFetchingNextPage}>
                 {history.isFetchingNextPage ? "Loading…" : "Show more"}
