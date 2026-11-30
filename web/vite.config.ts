@@ -2,7 +2,7 @@ import { defineConfig, loadEnv, type Plugin } from "vite";
 import { readFile, readdir, rm } from "node:fs/promises";
 import { createServer } from "node:net";
 import { join } from "node:path";
-import { validDevelopmentTunnelHost } from "./src/lib/routing/development";
+import { validDevelopmentTunnelHost } from "./src/lib/routing/development.ts";
 
 const publicKeys = [
   "SUPABASE_URL", "SUPABASE_PUBLISHABLE_KEY", "EDRA_COOKIE_DOMAIN",
