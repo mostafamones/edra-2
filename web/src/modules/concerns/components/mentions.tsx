@@ -86,10 +86,12 @@ function messageExtensions({ latest, anchor, setSuggest, setActive, pick }: Hand
  * line, and typing `@` (or the @ button) opens the participant list at the caret. `children`
  * render inline beside the @ button (send, attach…). The value stays plain text.
  */
-export function ConcernMessageInput({ id, label: ariaLabel, value, onChange, participants, onMention, onBlur, disabled, inputRef, children, header, error, className, avatarUrls }: {
+export function ConcernMessageInput({ id, label: ariaLabel, value, onChange, participants, onMention, onBlur, disabled, inputRef, children, header, error, className, avatarUrls, autoFocus }: {
   id: string; label: string; value: string; onChange: (value: string) => void; participants: MentionChoice[];
   onMention: (choice: MentionChoice) => void; onBlur?: () => void; disabled?: boolean;
   inputRef?: RefObject<HTMLElement | null>; children?: ReactNode; header?: ReactNode; error?: string | null; className?: string; avatarUrls?: Record<string, string>;
+  /** Focuses the end of the text whenever this turns true, once the editor exists. */
+  autoFocus?: boolean;
 }) {
   const [suggest, setSuggest] = useState<Suggest | null>(null);
   const [active, setActive] = useState(0);
@@ -134,6 +136,7 @@ export function ConcernMessageInput({ id, label: ariaLabel, value, onChange, par
   if (grown && !value) setGrown(false);
   const wide = grown;
   useEffect(() => { if (inputRef && editor) inputRef.current = editor.view.dom; }, [editor, inputRef]);
+  useEffect(() => { if (autoFocus && editor) editor.commands.focus("end", { scrollIntoView: false }); }, [autoFocus, editor]);
 
   function startMention() {
     if (!editor) return;
@@ -146,7 +149,7 @@ export function ConcernMessageInput({ id, label: ariaLabel, value, onChange, par
   return <Popover open={!!suggest && !disabled} onOpenChange={(next) => { if (!next) setSuggest(null); }}>
     <PopoverAnchor virtualRef={anchor} />
     {header}
-    <InputGroup data-disabled={disabled || undefined} className={cn("h-auto has-[[data-slot=input-group-control]:focus-visible]:bg-muted", wide ? "rounded-2xl" : "items-stretch rounded-3xl", className)}>
+    <InputGroup data-disabled={disabled || undefined} className={cn("h-auto has-[[data-slot=input-group-control]:focus-visible]:bg-muted", wide ? "rounded-xl" : "items-stretch rounded-xl", className)}>
       {error && <p role="alert" className="sr-only">{error}</p>}
       {/* The error briefly takes the text's place; the parent clears it. */}
       <EditorContent editor={editor} data-error={error || undefined} className={cn("relative min-w-0", error && "[&>.ProseMirror]:opacity-0 before:pointer-events-none before:absolute before:inset-x-0 before:top-1/2 before:-translate-y-1/2 before:truncate before:px-3 before:text-sm before:text-destructive before:content-[attr(data-error)]", wide ? "w-full [&>.ProseMirror]:pb-0.5" : "flex flex-1 [&>.ProseMirror]:flex [&>.ProseMirror]:flex-col [&>.ProseMirror]:justify-center")} />
