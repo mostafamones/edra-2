@@ -1,5 +1,6 @@
 import Link from "@/components/shared/link";
-import { Bar, BarChart, CartesianGrid, Cell, LabelList, XAxis, YAxis } from "recharts";
+import { useId } from "react";
+import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from "recharts";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { ArrowUpRight01Icon, Task01Icon } from "@hugeicons/core-free-icons";
 import { ChartContainer, ChartTooltip } from "@/components/ui/chart";
@@ -11,9 +12,8 @@ import { assessmentTrend, type StudentResult } from "../results";
 const TYPES: Record<string, string> = { assignment: "Assignments", quiz: "Quizzes", exam: "Exams" };
 const PATHS: Record<string, string> = { assignment: "assignments", quiz: "quizzes", exam: "exams" };
 const DAY_LABEL = new Intl.DateTimeFormat("en", { month: "short", day: "numeric", timeZone: ACADEMY_TIME_ZONE });
-const barColor = (percent: number) => (percent < 50 ? "var(--destructive)" : "var(--chart-2)");
 
-/** Home-matched assessment trend bars paired with the named latest announced result. */
+/** Home-matched assessment area trend paired with the named latest announced result. */
 export function ResultsChart({
   items,
   kind,
@@ -25,11 +25,12 @@ export function ResultsChart({
   base: string;
   sampled?: boolean;
 }) {
+  const gradientId = `res${useId().replace(/:/g, "")}`;
   const { points, latest, previous } = assessmentTrend(items, kind);
   const series = points.map(point => ({
     ...point,
+    rounded: Math.round(point.percent),
     dateLabel: DAY_LABEL.format(new Date(point.at)),
-    shortTitle: point.title.length > 14 ? `${point.title.slice(0, 13)}…` : point.title,
   }));
 
   if (!latest) {
@@ -74,17 +75,23 @@ export function ResultsChart({
       </div>
 
       <ChartContainer
-        config={{ percent: { label: "Announced score", color: "var(--chart-2)" } }}
+        config={{ rounded: { label: "Announced score", color: "var(--chart-2)" } }}
         className="aspect-auto h-52 w-full"
         role="img"
         aria-label={`Recent announced ${kind} scores: ${points.map(point => `${point.title}, ${point.score}`).join("; ")}`}
       >
-        <BarChart data={series} accessibilityLayer barCategoryGap="14%" margin={{ left: 0, right: 12, top: 20, bottom: 0 }}>
+        <AreaChart data={series} accessibilityLayer margin={{ left: 0, right: 12, top: 12, bottom: 0 }}>
+          <defs>
+            <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="var(--color-rounded)" stopOpacity={0.28} />
+              <stop offset="100%" stopColor="var(--color-rounded)" stopOpacity={0.02} />
+            </linearGradient>
+          </defs>
           <CartesianGrid vertical={false} strokeDasharray="3 3" />
           <YAxis domain={[0, 100]} ticks={[0, 50, 100]} tickFormatter={value => `${value}%`} tickLine={false} axisLine={false} width={40} tick={{ fontSize: 11 }} />
           <XAxis dataKey="dateLabel" tickLine={false} axisLine={false} tickMargin={8} minTickGap={16} tick={{ fontSize: 11 }} />
           <ChartTooltip
-            cursor={{ fill: "var(--muted)", opacity: 0.45 }}
+            cursor={{ stroke: "var(--border)" }}
             content={({ active, payload }) => {
               const point = payload?.[0]?.payload as (typeof series)[number] | undefined;
               if (!active || !point) return null;
@@ -92,16 +99,37 @@ export function ResultsChart({
                 <div className="grid max-w-64 gap-0.5 rounded-lg border bg-background px-3 py-2 text-xs shadow-xl">
                   <span dir="auto" className="font-semibold">{point.title}</span>
                   <span className="text-muted-foreground">{formatAcademyLong(point.at)}</span>
-                  <span className="mt-0.5 font-medium tabular-nums">{point.score} · {Math.round(point.percent)}%</span>
+                  <span className="mt-0.5 font-medium tabular-nums">
+                    {point.score} · <span className={point.percent < 50 ? "text-destructive" : undefined}>{point.rounded}%</span>
+                  </span>
                 </div>
               );
             }}
           />
-          <Bar dataKey="percent" radius={[3, 3, 0, 0]} maxBarSize={42} isAnimationActive={false}>
-            {series.map(point => <Cell key={point.id} fill={barColor(point.percent)} />)}
-            <LabelList dataKey="percent" position="top" formatter={value => `${Math.round(Number(value))}%`} fill="var(--muted-foreground)" fontSize={11} />
-          </Bar>
-        </BarChart>
+          <Area
+            dataKey="rounded"
+            type="monotone"
+            stroke="var(--color-rounded)"
+            strokeWidth={1.75}
+            fill={`url(#${gradientId})`}
+            dot={({ cx, cy, payload }) => {
+              if (cx == null || cy == null) return <g />;
+              const below = (payload as (typeof series)[number]).percent < 50;
+              return (
+                <circle
+                  key={(payload as (typeof series)[number]).id}
+                  cx={cx}
+                  cy={cy}
+                  r={below ? 4 : 3}
+                  fill={below ? "var(--destructive)" : "var(--color-rounded)"}
+                  strokeWidth={0}
+                />
+              );
+            }}
+            activeDot={{ r: 5 }}
+            isAnimationActive={false}
+          />
+        </AreaChart>
       </ChartContainer>
     </div>
   );
