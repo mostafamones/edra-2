@@ -5,6 +5,7 @@ import { AlertCircleIcon, ArrowLeft01Icon, Cancel01Icon, Message01Icon, PlusSign
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
 import { FloatingSheet, FloatingSheetContent, FloatingSheetTitle } from "@/components/ui/floating-sheet";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { browserScopeGeneration } from "@/lib/browser-scope";
@@ -35,6 +36,7 @@ type LauncherContext = { open: boolean; setOpen: (value: boolean) => void; unrea
 const Launcher = createContext<LauncherContext | null>(null);
 
 // Views slide in from the side they are navigated toward; showing a hidden view restarts the animation.
+const SLOW_MS = 300;
 const FADE = "animate-in fade-in-0 duration-200 motion-reduce:animate-none";
 const FORWARD = "animate-in fade-in-0 slide-in-from-end-4 duration-200 ease-out motion-reduce:animate-none";
 const BACK = "animate-in fade-in-0 slide-in-from-start-4 duration-200 ease-out motion-reduce:animate-none";
@@ -85,6 +87,8 @@ function ScopedConcernPanel({ academyId, academyIds, userId, manager, owner, chi
   const [draftTitle, setDraftTitle] = useState<string | null>(null);
   // The chat a draft just turned into: it replaces the draft in place, without a transition.
   const [created, setCreated] = useState<string | null>(null);
+  // The chat being opened, named from the loaded inbox so its title is right before its detail arrives.
+  const [opening, setOpening] = useState<{ id: string; title: string } | null>(null);
   // The person a private chat is being started with; null for a new group concern.
   const [direct, setDirect] = useState<ConcernPerson | null>(null);
   // The concern an Owner was just denied, offered for explicit recovery.
@@ -108,6 +112,10 @@ function ScopedConcernPanel({ academyId, academyIds, userId, manager, owner, chi
     if (!current()) return;
     activation.current += 1; setDeniedId(selectedId.current); setSelected(null); setView("error"); setFailure("You no longer have access to this concern.");
   }, [current]);
+  /** Every chat in the loaded inbox pages, active academy and cross-academy alike. */
+  const inboxEntries = useCallback(() => [[...concernKeys.scope(scope), "inbox"], [...concernKeys.everywhere(userId), "inbox"]]
+    .flatMap((queryKey) => client.getQueriesData<InfiniteData<ConcernInboxPage>>({ queryKey }))
+    .flatMap(([, data]) => data?.pages ?? []).flatMap((page) => page.concerns), [client, scope, userId]);
   const activate = useCallback(async (target: ConcernTarget, seq?: number | null, primed = false): Promise<OpenConcernResult> => {
     if (!all.academyIds.includes(target.academyId)) return "different_academy";
     const request = ++activation.current;
@@ -115,7 +123,11 @@ function ScopedConcernPanel({ academyId, academyIds, userId, manager, owner, chi
     // Just created and preloaded: show it straight away, as if it had always been there.
     const ready = primed ? client.getQueryData<ConcernDetail>(concernKeys.detail(at, target.concernId)) : undefined;
     if (ready) { setOpen(true); setFailure(null); setDeniedId(null); setSelected({ id: target.concernId, academyId: target.academyId, title: concernName(ready, userId), target: null }); setView("chat"); return "opened"; }
-    setOpen(true); setSelected(null); setView("loading"); setFailure(null); setDeniedId(null);
+    setOpen(true); setFailure(null); setDeniedId(null);
+    const known = inboxEntries().find((entry) => entry.id === target.concernId);
+    setOpening({ id: target.concernId, title: known ? concernName(known, userId) : "Concern" });
+    // Stay on the current view while the detail loads; only a slow load shows the skeleton.
+    const slow = setTimeout(() => { if (current() && request === activation.current) { setSelected(null); setView("loading"); } }, SLOW_MS);
     try {
       const detail = await client.fetchQuery({ queryKey: concernKeys.detail(at, target.concernId), queryFn: () => loadConcernDetail(at, target.concernId), staleTime: 0, retry: false });
       if (!current() || request !== activation.current) return "superseded";
@@ -129,19 +141,17 @@ function ScopedConcernPanel({ academyId, academyIds, userId, manager, owner, chi
       if (isConcernDenied(error) && target.academyId === academyId) setDeniedId(target.concernId);
       setFailure(isConcernDenied(error) ? "You no longer have access to this concern." : "Could not open concern. Return to the list and try again."); setView("error");
       return "unavailable";
-    }
-  }, [academyId, all, client, current, setOpen, userId]);
+    } finally { clearTimeout(slow); }
+  }, [academyId, all, client, current, inboxEntries, setOpen, userId]);
   /** Opens the existing private chat with this person when one is loaded; otherwise a draft (the server still finds an unloaded one on send). */
   const startDirect = useCallback((person: ConcernPerson) => {
-    const pages = [[...concernKeys.scope(scope), "inbox"], [...concernKeys.everywhere(userId), "inbox"]]
-      .flatMap((queryKey) => client.getQueriesData<InfiniteData<ConcernInboxPage>>({ queryKey })).flatMap(([, data]) => data?.pages ?? []);
-    const existing = pages.flatMap((page) => page.concerns).find((entry) => entry.direct && entry.participants.some((participant) => participant.userId === person.userId));
+    const existing = inboxEntries().find((entry) => entry.direct && entry.participants.some((participant) => participant.userId === person.userId));
     if (existing) { void activate({ academyId: existing.academyId, concernId: existing.id }); return; }
     activation.current += 1; setDirect(person); setView("create");
-  }, [activate, client, scope, userId]);
+  }, [activate, inboxEntries]);
   const context = useMemo(() => ({ openConcern: (target: ConcernTarget) => activate(target) }), [activate]);
   const back = () => { activation.current += 1; setView("list"); setFailure(null); setDeniedId(null); setDirect(null); setCreated(null); };
-  const title = view === "create" ? draftTitle ?? "New concern" : view === "recover" ? "Recover concern" : view === "chat" ? selected?.title ?? "Concern" : "Concerns";
+  const title = view === "create" ? draftTitle ?? "New concern" : view === "recover" ? "Recover concern" : view === "chat" ? selected?.title ?? "Concern" : view === "loading" ? opening?.title ?? "Concern" : "Concerns";
   return <Context.Provider value={context}>{scopes.map((each) => <InboxLive key={each.academyId} scope={each} />)}<Launcher.Provider value={{ open, setOpen, unread, launcher }}>{children}</Launcher.Provider><TooltipProvider delayDuration={350}>
     {(open || everOpened) && <Activity mode={open ? "visible" : "hidden"}>
     <FloatingSheet open onOpenChange={setOpen}>
@@ -151,7 +161,7 @@ function ScopedConcernPanel({ academyId, academyIds, userId, manager, owner, chi
         onEscapeKeyDown={(event) => { if (event.target instanceof Element && event.target.closest("[data-concern-title-edit]")) event.preventDefault(); }}>
         <header className="flex shrink-0 items-center gap-2 p-3">
           {view !== "list" && <ConcernIconButton label="Back to concerns" icon={ArrowLeft01Icon} onClick={back} />}
-          <div key={view === "chat" && selected && selected.id !== created ? selected.id : view === "chat" ? "create" : view} className={cn("flex min-w-0 flex-1 items-center", FADE)}>
+          <div key={view === "chat" && selected && selected.id !== created ? selected.id : view === "chat" ? "create" : view === "loading" ? opening?.id : view} className={cn("flex min-w-0 flex-1 items-center", FADE)}>
             {view === "chat" && selected ? <ConcernTitle key={selected.id} scope={selectedScope} concernId={selected.id} fallback={selected.title} active={open} onDenied={denied} />
               : <div className={cn("flex min-w-0 flex-1 items-center gap-2", view === "list" && "ps-1")}>
                 <FloatingSheetTitle className="min-w-0 truncate text-base font-semibold" title={title} dir="auto">{title}</FloatingSheetTitle>
@@ -167,7 +177,13 @@ function ScopedConcernPanel({ academyId, academyIds, userId, manager, owner, chi
           {unread.isError && <ConcernFeedback retry={() => void unread.refetch()}>Could not load unread count</ConcernFeedback>}
           <ConcernInbox scope={scope} all={all} active={open && view === "list"} onPerson={startDirect} onSelect={(hit) => { void activate({ academyId: hit.academyId, concernId: hit.concernId, ...(hit.messageId ? { messageId: hit.messageId } : {}) }, hit.seq); }} />
         </div>
-        {view === "loading" && <ConcernFeedback>Opening concern…</ConcernFeedback>}
+        {view === "loading" && <div role="status" aria-label="Opening concern" className={cn("flex min-h-0 flex-1 flex-col justify-end gap-3 px-3 pb-3", FORWARD)}>
+          {[["w-2/3", "w-1/3"], ["w-1/2"], ["w-3/5", "w-2/5"]].map((lines, index) => <div key={index} className="flex gap-3">
+            <Skeleton className="size-9 shrink-0 rounded-full" />
+            <div className="flex-1 space-y-2 py-1">{lines.map((width) => <Skeleton key={width} className={cn("h-3.5", width)} />)}</div>
+          </div>)}
+          <Skeleton className="h-11 rounded-xl" />
+        </div>}
         {view === "error" && <ConcernFeedback>{failure}</ConcernFeedback>}
         {view === "error" && owner && deniedId && <RecoverConcern key={deniedId} scope={scope} initialId={deniedId} onRecovered={(id) => { void activate({ academyId, concernId: id }); }} />}
         {view === "recover" && owner && <div className={cn("flex min-h-0 flex-1 flex-col", FORWARD)}><RecoverConcern scope={scope} onRecovered={(id) => { void activate({ academyId, concernId: id }); }} /></div>}
