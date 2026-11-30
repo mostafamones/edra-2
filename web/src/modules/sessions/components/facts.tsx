@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { IconClockPlay, IconMapPin, IconUser, IconUsersGroup, type Icon } from "@/components/shared/icons";
 
 import { Card, CardAction, CardContent } from "@/components/ui/card";
+import { StaffPreview } from "@/modules/staff";
 import type { SessionDetail } from "../types";
 import { formatClock, formatMoment, sessionAudience, startedByLabel } from "./format";
 
@@ -39,7 +40,7 @@ export function SessionFacts({ session }: { session: SessionDetail }) {
         note={`${session.roster.length} ${session.roster.length === 1 ? "student" : "students"}`}
       />
       <Fact icon={IconMapPin} label="Location" value={session.location ?? "Not set"} />
-      <Fact icon={IconUser} label="Started by" value={startedByLabel(session.startedByName)} />
+      <Fact icon={IconUser} label="Started by" value={<StaffPreview userId={session.startedBy} name={startedByLabel(session.startedByName)} className="text-foreground" />} />
     </div>
   );
 }

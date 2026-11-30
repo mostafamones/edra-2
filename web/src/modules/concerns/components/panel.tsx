@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { FloatingSheet, FloatingSheetContent, FloatingSheetTitle } from "@/components/ui/floating-sheet";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { browserScopeGeneration } from "@/lib/browser-scope";
+import { DirectMessageContext } from "@/components/shared/direct-message";
 import { useAuth } from "@/modules/auth";
 import { isAcademyManager } from "@/modules/academies";
 import type { ConcernTarget } from "../contracts";
@@ -26,7 +27,7 @@ import { ConcernChatSkeleton } from "./skeleton";
 import { concernName, ConcernTitle } from "./title";
 
 export type OpenConcernResult = "opened" | "different_academy" | "unavailable" | "superseded";
-type PanelContext = { openConcern: (target: ConcernTarget) => Promise<OpenConcernResult> };
+type PanelContext = { openConcern: (target: ConcernTarget) => Promise<OpenConcernResult>; startDirect: (person: ConcernPerson) => void };
 const Context = createContext<PanelContext | null>(null);
 
 /** Notification adapters can route academies first, then call this access-rechecking entry point. */
@@ -149,12 +150,13 @@ function ScopedConcernPanel({ academyId, academyIds, userId, manager, owner, chi
   const startDirect = useCallback((person: ConcernPerson) => {
     const existing = inboxEntries().find((entry) => entry.direct && entry.participants.some((participant) => participant.userId === person.userId));
     if (existing) { void activate({ academyId: existing.academyId, concernId: existing.id }); return; }
-    activation.current += 1; setDirect(person); setView("create");
-  }, [activate, inboxEntries]);
-  const context = useMemo(() => ({ openConcern: (target: ConcernTarget) => activate(target) }), [activate]);
+    activation.current += 1; setOpen(true); setFailure(null); setDeniedId(null); setCreated(null); setDirect(person); setView("create");
+  }, [activate, inboxEntries, setOpen]);
+  const context = useMemo(() => ({ openConcern: (target: ConcernTarget) => activate(target), startDirect }), [activate, startDirect]);
+  const directMessage = useMemo(() => ({ userId, startDirect }), [userId, startDirect]);
   const back = () => { activation.current += 1; setView("list"); setFailure(null); setDeniedId(null); setDirect(null); setCreated(null); };
   const title = view === "create" ? draftTitle ?? "New concern" : view === "recover" ? "Recover concern" : view === "chat" ? selected?.title ?? "Concern" : view === "loading" ? opening?.title ?? "Concern" : "Concerns";
-  return <Context.Provider value={context}>{scopes.map((each) => <InboxLive key={each.academyId} scope={each} />)}<Launcher.Provider value={{ open, setOpen, unread, launcher }}>{children}</Launcher.Provider><TooltipProvider delayDuration={350}>
+  return <Context.Provider value={context}><DirectMessageContext.Provider value={directMessage}>{scopes.map((each) => <InboxLive key={each.academyId} scope={each} />)}<Launcher.Provider value={{ open, setOpen, unread, launcher }}>{children}</Launcher.Provider></DirectMessageContext.Provider><TooltipProvider delayDuration={350}>
     {(open || everOpened) && <Activity mode={open ? "visible" : "hidden"}>
     <FloatingSheet open onOpenChange={setOpen}>
       <FloatingSheetContent ref={content} data-concern-panel="" aria-modal aria-describedby={undefined} showCloseButton={false} className="w-xl max-w-[calc(100vw-2rem)] gap-0"
