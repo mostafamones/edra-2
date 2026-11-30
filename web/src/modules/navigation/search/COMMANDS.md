@@ -41,7 +41,7 @@ Every slash command in the search menu and how it behaves today. To request a ch
 
 - **Who:** managers create weekly or one-off schedules; instructors create one-offs only.
 - **Arguments:** name, kind (Weekly or One-off; skipped when only one is allowed), for (a group, a level, or a level's track), days (weekly; several), date (one-off; `5/12`, `2026-12-05`, `today`, `tomorrow`), start time, end time (`4`, `4:30`, `16:30`; 1–6 without am/pm read as afternoon), location (optional).
-- **Behaviour:** creates the schedule with attendance marked mandatory, every chosen day at the same time (one-off: one session), then shows a toast that opens Schedules. Different times per day, several one-off dates, or optional attendance still need the schedule page.
+- **Behaviour:** creates the schedule with attendance marked mandatory, every chosen day at the same time (one-off: one session), then shows a toast that opens Sessions. Different times per day, several one-off dates, or optional attendance still need the Sessions page.
 - **Needs update:** [ ]
 - **Change:**
 

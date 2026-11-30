@@ -144,7 +144,7 @@ function Menu({ platform, academies = [], slug, disabled, className }: Props & {
   const catalog = commandEntries(platform, slug, activeAcademy?.role ?? null)
     // Pages the palette now creates in place are not listed twice.
     .filter(item => !(structured.some(entry => entry.id === "student-create") && item.href.endsWith("/students/new"))
-      && !(structured.some(entry => entry.id === "schedule-create") && item.href.endsWith("/schedules/new")));
+      && !(structured.some(entry => entry.id === "schedule-create") && item.href.endsWith("/schedules?create=open")));
   // Starting a session keeps its own step flow; /start opens it.
   const linkCommands: StructuredCommand[] = [
     ...catalog.filter(item => item.command === "start-session")
