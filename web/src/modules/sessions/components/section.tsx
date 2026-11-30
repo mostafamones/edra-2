@@ -15,7 +15,10 @@ export function SessionsSection({ academy, startOpen, onStartClose }: Props) {
   return (
     <section aria-labelledby="sessions-heading" className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="sessions-heading" className="text-lg font-semibold tracking-tight">Sessions</h2>
+        <div>
+          <h2 id="sessions-heading" className="text-xl font-semibold tracking-tight">Sessions</h2>
+          <p className="text-sm text-muted-foreground">Today’s classes and attendance.</p>
+        </div>
         <Button variant="outline" aria-expanded={showHistory} onClick={() => setShowHistory(!showHistory)}>
           <IconHistory />{showHistory ? "Hide history" : "Show history"}
         </Button>
