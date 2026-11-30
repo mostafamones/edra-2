@@ -20,7 +20,10 @@ export function SchedulesToolbar({ filters, onFiltersChange, archived, onArchive
   const set = (change: Partial<ScheduleFilters>) => onFiltersChange({ ...filters, ...change });
   return (
     <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-      <h1 className="text-xl font-semibold tracking-tight">Schedules</h1>
+      <div>
+        <h1 className="text-xl font-semibold tracking-tight">Schedules</h1>
+        <p className="text-sm text-muted-foreground">When your classes meet.</p>
+      </div>
       <div className="flex gap-2 sm:ml-auto">
       <FilterPopover iconOnly fields={[
           {
