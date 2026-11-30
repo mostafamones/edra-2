@@ -13,6 +13,9 @@ import { academyDate, formatClock } from "./format";
 import { useScheduleOptions } from "./use-schedule-options";
 import { useStartSession } from "./use-start-session";
 
+// Cards enter one after another, 60ms apart.
+const stagger = (index: number) => ({ animationDelay: `${index * 60}ms` });
+
 /** Live sessions refresh on this interval so sessions started on other devices appear. */
 const LIVE_REFRESH_MS = 30_000;
 const UNFILTERED: HistoryFilter = { search: "", from: null, to: null, archive: "active" };
@@ -67,9 +70,9 @@ export function TodaySessions({ academyId, children }: { academyId: string; chil
   }, [options.schedules.data, live.data, history.data, liveSessions, now]);
 
   return (
-    <ul aria-label="Today’s sessions" className="grid gap-3 md:grid-cols-2 2xl:grid-cols-3">
-      {liveSessions.map((session) => (
-        <li key={session.id} className="grid">
+    <ul aria-label="Today’s sessions" className="grid gap-3 md:grid-cols-2 2xl:grid-cols-3 *:duration-300 *:ease-out *:animate-in *:fade-in *:slide-in-from-bottom-2 *:fill-mode-backwards motion-reduce:*:animate-none">
+      {liveSessions.map((session, index) => (
+        <li key={session.id} className="grid" style={stagger(index)}>
           <Card className="relative flex-row items-center gap-4 px-5 bg-primary/5 transition-colors hover:bg-primary/10">
             <div className="flex min-w-0 flex-1 flex-col gap-1">
               <span className="flex items-center gap-1.5 text-xs font-medium text-primary tabular-nums">
@@ -90,7 +93,7 @@ export function TodaySessions({ academyId, children }: { academyId: string; chil
         </li>
       ))}
       {upcoming.map(({ schedule, startsAt, endsAt }, index) => (
-        <li key={schedule.id} className="grid">
+        <li key={schedule.id} className="grid" style={stagger(liveSessions.length + index)}>
           <Card className="flex-row items-stretch gap-4 px-5">
             <div className="flex min-w-0 flex-1 flex-col gap-1">
               <span className="text-xs font-medium text-muted-foreground tabular-nums">
@@ -107,7 +110,7 @@ export function TodaySessions({ academyId, children }: { academyId: string; chil
           </Card>
         </li>
       ))}
-      {children && <li className="grid">{children}</li>}
+      {children && <li className="grid" style={stagger(liveSessions.length + upcoming.length)}>{children}</li>}
     </ul>
   );
 }
