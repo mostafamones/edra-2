@@ -26,7 +26,7 @@ export function useConcernMenuCommands(academyId: string | undefined, userId: st
       value: member.user_id, label: accountName(member.profiles) || "Staff", detail: ROLE_LABELS[member.role], avatar: { src: member.avatarUrl },
     }));
     const commands: StructuredCommand[] = [{
-      id: "message", name: "message", aliases: ["msg", "dm"], title: "Message a staff member", keywords: "dm direct message msg chat staff", submitLabel: "Send message",
+      id: "message", name: "message", aliases: ["msg", "dm"], title: "Message a staff member", keywords: "dm direct message msg chat staff", submitLabel: "Send message", instant: true,
       args: [
         { name: "person", label: "Staff member", kind: "choice", choices: peopleChoices },
         { name: "message", label: "Message", kind: "text", parse: raw => {
