@@ -2,10 +2,12 @@ import Link from "@/components/shared/link";
 import { useState } from "react";
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { ArrowRight01Icon, AssignmentsIcon, CheckListIcon, File01Icon } from "@hugeicons/core-free-icons";
+import { ArrowRight01Icon, AssignmentsIcon, CheckListIcon, File01Icon, Search01Icon } from "@hugeicons/core-free-icons";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Empty, EmptyContent, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
+import { Input } from "@/components/ui/input";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import {
   FloatingSheet,
@@ -54,6 +56,7 @@ export function StudentAssessments({
 }) {
   const [historyOpen, setHistoryOpen] = useState(false);
   const [page, setPage] = useState(0);
+  const [search, setSearch] = useState("");
   const [selectedKind, setSelectedKind] = useState<AssessmentKind | null>(null);
   const laterPage = useQuery({ ...studentAssessmentOptions(academyId, recordId, page || 1), enabled: historyOpen && page > 0 });
   const current = page > 0 ? laterPage : query;
@@ -138,7 +141,7 @@ export function StudentAssessments({
         </QueryContent>
       </div>
 
-      <FloatingSheet open={historyOpen} onOpenChange={open => { setHistoryOpen(open); if (!open) setPage(0); }}>
+      <FloatingSheet open={historyOpen} onOpenChange={open => { setHistoryOpen(open); if (!open) { setPage(0); setSearch(""); } }}>
         <FloatingSheetContent className="w-xl gap-0">
           <FloatingSheetHeader className="shrink-0 border-b px-6 py-5 pr-16">
             <FloatingSheetTitle className="flex items-center gap-2 text-lg font-semibold">
@@ -146,15 +149,38 @@ export function StudentAssessments({
               {query.data && <Badge variant="secondary" className="tabular-nums">{query.data.total}</Badge>}
             </FloatingSheetTitle>
           </FloatingSheetHeader>
+          {!!query.data?.total && (
+            <div className="shrink-0 border-b px-6 py-3">
+              <div className="relative">
+                <HugeiconsIcon icon={Search01Icon} size={16} strokeWidth={1.5} aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  aria-label={query.data.total > 24 ? "Search loaded assessment records" : "Search assessment records"}
+                  placeholder={query.data.total > 24 ? "Search loaded records" : "Search records"}
+                  className="pl-9"
+                  value={search}
+                  onChange={event => setSearch(event.target.value)}
+                />
+              </div>
+            </div>
+          )}
           <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
             <QueryContent query={current} label="assessment records" isEmpty={data => !data.total} emptyTitle="No assessment records">
-              {data => (
-                <TooltipProvider delayDuration={400}>
-                  <ul className="space-y-3">
-                    {data.items.map(item => <AssessmentRecord key={`${item.kind}:${item.id}`} item={item} base={base} />)}
-                  </ul>
-                </TooltipProvider>
-              )}
+              {data => {
+                const term = search.trim().toLocaleLowerCase();
+                const shown = term ? data.items.filter(item => item.title.toLocaleLowerCase().includes(term)) : data.items;
+                return shown.length ? (
+                  <TooltipProvider delayDuration={400}>
+                    <ul className="space-y-3">
+                      {shown.map(item => <AssessmentRecord key={`${item.kind}:${item.id}`} item={item} base={base} />)}
+                    </ul>
+                  </TooltipProvider>
+                ) : (
+                  <Empty className="min-h-40 rounded-lg border border-dashed py-8">
+                    <EmptyHeader><EmptyTitle className="text-sm font-medium">No matching records</EmptyTitle></EmptyHeader>
+                    <EmptyContent><Button variant="outline" size="sm" onClick={() => setSearch("")}>Clear search</Button></EmptyContent>
+                  </Empty>
+                );
+              }}
             </QueryContent>
           </div>
           {current.data && current.data.total > 24 && (
@@ -163,8 +189,8 @@ export function StudentAssessments({
                 {page * 24 + 1}–{Math.min((page + 1) * 24, current.data.total)} of {current.data.total}
               </span>
               <nav aria-label="Student assessment pages" className="flex gap-2">
-                <Button size="sm" variant="outline" disabled={!page || current.isFetching} onClick={() => setPage(value => value - 1)}>Previous</Button>
-                <Button size="sm" variant="outline" disabled={(page + 1) * 24 >= current.data.total || current.isFetching} onClick={() => setPage(value => value + 1)}>Next</Button>
+                <Button size="sm" variant="outline" disabled={!page || current.isFetching} onClick={() => { setPage(value => value - 1); setSearch(""); }}>Previous</Button>
+                <Button size="sm" variant="outline" disabled={(page + 1) * 24 >= current.data.total || current.isFetching} onClick={() => { setPage(value => value + 1); setSearch(""); }}>Next</Button>
               </nav>
             </FloatingSheetFooter>
           )}
