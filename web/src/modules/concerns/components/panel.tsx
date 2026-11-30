@@ -90,18 +90,9 @@ function ScopedConcernPanel({ academyId, academyIds, userId, manager, owner, chi
   const [open, setOpenState] = useState(false);
   const [everOpened, setEverOpened] = useState(false);
   const setOpen = useCallback((value: boolean) => { setEverOpened(true); setOpenState(value); }, []);
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key.toLowerCase() !== "c" || event.ctrlKey || event.metaKey || event.altKey || event.isComposing || event.defaultPrevented || event.repeat) return;
-      const target = event.target;
-      if (target instanceof Element && target.closest('input,textarea,select,[contenteditable]:not([contenteditable="false"]),[role="textbox"],[role="combobox"],[role="dialog"]:not([data-concern-panel])')) return;
-      event.preventDefault();
-      setOpen(!open);
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [open, setOpen]);
   const [view, setView] = useState<"list" | "create" | "recover" | "chat" | "loading" | "error">("list");
+  const [inboxVersion, setInboxVersion] = useState(0);
+  const [keyboard, setKeyboard] = useState<{ id: number; search: boolean } | null>(null);
   const [draftTitle, setDraftTitle] = useState<string | null>(null);
   const [draft, setDraft] = useState<{ value: ConcernDraft; id: number } | null>(null);
   // The chat a draft just turned into: it replaces the draft in place, without a transition.
@@ -119,12 +110,30 @@ function ScopedConcernPanel({ academyId, academyIds, userId, manager, owner, chi
   const launcher = useRef<HTMLButtonElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const [toolbar, setToolbar] = useState<HTMLSpanElement | null>(null);
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing || event.defaultPrevented || event.repeat) return;
+      const target = event.target;
+      if (target instanceof Element && target.closest('input,textarea,select,[contenteditable]:not([contenteditable="false"]),[role="textbox"],[role="combobox"],[role="dialog"]:not([data-concern-panel])')) return;
+      const search = event.key === "/" && open && target instanceof Node && content.current?.contains(target);
+      if (!search && event.key.toLowerCase() !== "c") return;
+      event.preventDefault();
+      if (!search && open) { setOpen(false); return; }
+      activation.current += 1;
+      setView("list");
+      if (!search) setInboxVersion(value => value + 1);
+      setKeyboard(previous => ({ id: (previous?.id ?? 0) + 1, search: !!search }));
+      setOpen(true);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [open, setOpen]);
   useEffect(() => () => { void forgetConcernScope(client, scope); }, [client, scope]);
   useLayoutEffect(() => {
     if (!open) return;
-    if (view === "list" || view === "create" || view === "recover") content.current?.querySelector<HTMLInputElement>("input")?.focus();
+    if ((view === "list" && !keyboard) || view === "create" || view === "recover") content.current?.querySelector<HTMLInputElement>("input")?.focus();
     else if (view === "loading") content.current?.querySelector<HTMLButtonElement>("header button")?.focus();
-  }, [open, view]);
+  }, [open, view, keyboard]);
   const selectedId = useRef<string | null>(null);
   useEffect(() => { selectedId.current = selected?.id ?? null; }, [selected]);
   const denied = useCallback(() => {
@@ -178,11 +187,11 @@ function ScopedConcernPanel({ academyId, academyIds, userId, manager, owner, chi
   const directMessage = useMemo(() => ({ userId, startDirect }), [userId, startDirect]);
   const back = () => { activation.current += 1; setView("list"); setFailure(null); setDeniedId(null); setDirect(null); setDraft(null); setCreated(null); };
   const title = view === "create" ? draftTitle ?? "New concern" : view === "recover" ? "Recover concern" : view === "chat" ? selected?.title ?? "Concern" : view === "loading" ? opening?.title ?? "Concern" : "Concerns";
-  return <Context.Provider value={context}><DirectMessageContext.Provider value={directMessage}>{scopes.map((each) => <InboxLive key={each.academyId} scope={each} />)}<Launcher.Provider value={{ open, setOpen, unread, launcher }}>{children}</Launcher.Provider><TooltipProvider delayDuration={350}>
+  return <Context.Provider value={context}><DirectMessageContext.Provider value={directMessage}>{scopes.map((each) => <InboxLive key={each.academyId} scope={each} />)}<Launcher.Provider value={{ open, setOpen: value => { setKeyboard(null); setOpen(value); }, unread, launcher }}>{children}</Launcher.Provider><TooltipProvider delayDuration={350}>
     {(open || everOpened) && <Activity mode={open ? "visible" : "hidden"}>
     <FloatingSheet open onOpenChange={setOpen}>
       <FloatingSheetContent ref={content} data-concern-panel="" aria-modal aria-describedby={undefined} showCloseButton={false} className="w-xl max-w-[calc(100vw-2rem)] gap-0"
-        onOpenAutoFocus={(event) => { event.preventDefault(); const input = (view === "chat" ? content.current?.querySelector<HTMLElement>("[contenteditable=true]") : null) ?? content.current?.querySelector<HTMLElement>("input:not([disabled]),textarea:not([disabled])") ?? content.current?.querySelector<HTMLElement>("button"); input?.focus(); }}
+        onOpenAutoFocus={(event) => { event.preventDefault(); if (view === "list" && keyboard) return; const input = (view === "chat" ? content.current?.querySelector<HTMLElement>("[contenteditable=true]") : null) ?? content.current?.querySelector<HTMLElement>("input:not([disabled]),textarea:not([disabled])") ?? content.current?.querySelector<HTMLElement>("button"); input?.focus(); }}
         onCloseAutoFocus={(event) => { event.preventDefault(); launcher.current?.focus(); }}
         onEscapeKeyDown={(event) => { if (event.target instanceof Element && event.target.closest("[data-concern-title-edit]")) event.preventDefault(); }}>
         <header className="flex shrink-0 items-center gap-2 p-3">
@@ -199,9 +208,9 @@ function ScopedConcernPanel({ academyId, academyIds, userId, manager, owner, chi
           <span ref={setToolbar} className={view === "chat" ? "flex shrink-0 items-center gap-1" : "hidden"} />
           <ConcernIconButton label="Close concerns" icon={Cancel01Icon} onClick={() => setOpen(false)} />
         </header>
-        <div className={view === "list" ? cn("flex min-h-0 flex-1 flex-col", BACK) : "hidden"}>
+        <div hidden={view !== "list"} className={view === "list" ? cn("flex min-h-0 flex-1 flex-col", BACK) : "hidden"}>
           {unread.isError && <ConcernFeedback retry={() => void unread.refetch()}>Could not load unread count</ConcernFeedback>}
-          <ConcernInbox scope={scope} all={all} active={open && view === "list"} onPerson={startDirect} onSelect={(hit) => { void activate({ academyId: hit.academyId, concernId: hit.concernId, ...(hit.messageId ? { messageId: hit.messageId } : {}) }, hit.seq); }} />
+          <ConcernInbox key={inboxVersion} keyboard={keyboard} scope={scope} all={all} active={open && view === "list"} onPerson={startDirect} onSelect={(hit) => { void activate({ academyId: hit.academyId, concernId: hit.concernId, ...(hit.messageId ? { messageId: hit.messageId } : {}) }, hit.seq); }} />
         </div>
         {view === "loading" && <ConcernChatSkeleton className={FORWARD} />}
         {view === "error" && <ConcernFeedback>{failure}</ConcernFeedback>}
