@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isNew, shortWhen } from "./inbox";
+import { Highlight, isNew, shortWhen, snippet } from "./inbox";
 import type { ConcernInboxEntry } from "../validation";
 
 describe("shortWhen", () => {
@@ -20,5 +20,19 @@ describe("isNew", () => {
     expect(isNew(entry({ createdAt: "2026-11-28T11:59:00Z" }), now)).toBe(false);
     expect(isNew(entry({ lastReadSeq: 0 }), now)).toBe(true);
     expect(isNew(entry({ pinned: true, lastReadSeq: 0, createdAt: "2026-11-28T14:00:00Z" }), now)).toBe(false);
+  });
+});
+
+describe("search previews", () => {
+  it("bolds every case-insensitive match, treating the query literally", () => {
+    const parts = Highlight({ text: "Saif said (a+b) to saif", needle: "saif" }) as unknown[];
+    expect(parts.filter((part) => typeof part !== "string")).toHaveLength(2);
+    expect((Highlight({ text: "x (a+b) y", needle: "(a+b)" }) as unknown[]).length).toBe(3);
+  });
+  it("starts a long body near its first match", () => {
+    expect(snippet("short match", "match")).toBe("short match");
+    const long = `${"word ".repeat(30)}needle here`;
+    expect(snippet(long, "needle")).toMatch(/^….*needle here$/);
+    expect(snippet(long, "needle").length).toBeLessThan(long.length);
   });
 });

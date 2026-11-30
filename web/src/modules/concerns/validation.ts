@@ -89,8 +89,9 @@ export type ConcernUnread = z.infer<typeof concernUnreadSchema>;
 
 /** A concern title match has no message fields. */
 export const concernSearchSchema = z.array(z.object({
-  concernId: z.string(), academyId: z.string(), title: z.string(), status, messageId: z.string().nullable(), seq: z.number().int().nullable(),
-  body: z.string().nullable(), authorName: z.string().nullable(), createdAt: timestamp, media: mediaSummary,
+  concernId: z.string(), academyId: z.string(), title: z.string(), status, direct: z.boolean().default(false), peerName: z.string().nullable().default(null),
+  messageId: z.string().nullable(), seq: z.number().int().nullable(),
+  body: z.string().nullable(), authorId: z.string().nullable().default(null), authorName: z.string().nullable(), createdAt: timestamp, media: mediaSummary,
 }));
 export type ConcernSearchHit = z.infer<typeof concernSearchSchema>[number];
 
