@@ -279,4 +279,24 @@ set local role authenticated;
 select pg_temp.expect_error(format('select public.create_concern(%s,%s,%s,''Retry'',''Retry'',''{}'')',
   pg_temp.q('academy'),pg_temp.q('thread'),pg_temp.q('m1')), 'forbidden');
 reset role;
+-- Direct chat names are searchable without requiring a matching message body.
+insert into cm_ids(name) values ('direct-search'), ('direct-search-message');
+update public.profiles set full_name='Keyboard remote peer', display_name='Keyboard colleague' where id=pg_temp.id('spare');
+select pg_temp.act('admin');
+set local role authenticated;
+select public.start_direct_concern(pg_temp.id('academy'),pg_temp.id('direct-search'),pg_temp.id('direct-search-message'),pg_temp.id('spare'),'A private hello');
+select pg_temp.check(exists (select 1 from jsonb_array_elements(public.search_concerns(null,'Keyboard colleague')) hit
+  where hit->>'concernId'=pg_temp.id('direct-search')::text and (hit->>'direct')::boolean
+    and hit->>'peerName'='Keyboard colleague' and hit->>'messageId' is null), 'direct chat searchable by peer display name');
+select pg_temp.check(jsonb_array_length(public.search_concerns(null,'Direct message'))=0, 'internal direct title is not searchable');
+select pg_temp.check(jsonb_array_length(public.search_concerns(null,'Keyboard%'))=0, 'direct name wildcard is literal');
+reset role;
+select pg_temp.act('outsider');
+set local role authenticated;
+select pg_temp.check(jsonb_array_length(public.search_concerns(null,'Keyboard colleague'))=0, 'other academy cannot discover direct names');
+reset role;
+select pg_temp.act('owner');
+set local role authenticated;
+select pg_temp.check(jsonb_array_length(public.search_concerns(null,'Keyboard colleague'))=0, 'nonparticipant owner cannot discover direct names');
+reset role;
 rollback;

@@ -1,4 +1,4 @@
-import { Fragment, useState } from "react";
+import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { CheckmarkCircle02Icon, Message01Icon, NotificationOff01Icon, Search01Icon } from "@hugeicons/core-free-icons";
@@ -107,7 +107,7 @@ type HitProps = { hit: ConcernSearchHit; needle: string; academy?: string; onSel
 function ChatHit({ hit, needle, academy, onSelect }: HitProps) {
   return <Button type="button" variant="ghost" className={cn(row, "py-2")} onClick={onSelect}>
     <span className="flex min-w-0 flex-1 items-baseline gap-2">
-      <span className="min-w-0 truncate text-sm font-medium" dir="auto"><Highlight text={hit.title} needle={needle} /></span>
+      <span className="min-w-0 truncate text-sm font-medium" dir="auto"><Highlight text={hit.direct ? hit.peerName ?? "Staff" : hit.title} needle={needle} /></span>
       {hit.status === "settled" && <Badge variant="outline" className="h-4 shrink-0 self-center px-1.5 text-[10px]">Settled</Badge>}
       {academy && <span className="ms-auto min-w-0 truncate text-xs text-muted-foreground" dir="auto">{academy}</span>}
     </span>
@@ -165,7 +165,14 @@ function Loading({ label }: { label: string }) {
  * Chats from every academy in `all`, optionally narrowed to one. `scope` is the active academy,
  * whose staff `onPerson` starts (or opens) a private chat with.
  */
-export function ConcernInbox({ scope, all, active, onSelect, onPerson }: { scope: ConcernScope; all: ConcernEverywhere; active: boolean; onSelect: (hit: Pick<ConcernSearchHit, "academyId" | "concernId" | "messageId" | "seq">) => void; onPerson: (person: ConcernPerson) => void }) {
+export function ConcernInbox({ scope, all, active, onSelect, onPerson, keyboard }: { keyboard?: { id: number; search: boolean } | null; scope: ConcernScope; all: ConcernEverywhere; active: boolean; onSelect: (hit: Pick<ConcernSearchHit, "academyId" | "concernId" | "messageId" | "seq">) => void; onPerson: (person: ConcernPerson) => void }) {
+  const root = useRef<HTMLDivElement>(null);
+  const searchInput = useRef<HTMLInputElement>(null);
+  const handled = useRef<number | null>(null);
+  const [cursor, setCursor] = useState(0);
+  const listId = useId();
+  const choice = (index: number, child: ReactNode) => <li role="option" aria-selected={cursor === index} id={`${listId}-${index}`} data-concern-choice={index}
+    className={cursor === index ? "[&>button]:bg-accent [&>button]:text-accent-foreground" : undefined}>{child}</li>;
   const [status, setStatus] = useState<Exclude<ConcernStatusFilter, null>>("ongoing");
   const { academies } = useAuth();
   const [academy, setAcademy] = useState<string | null>(null);
@@ -190,22 +197,61 @@ export function ConcernInbox({ scope, all, active, onSelect, onPerson }: { scope
   const members = useQuery({ queryKey: staffQueryKeys.members(scope.userId, scope.academyId), queryFn: ({ signal }) => fetchTeamMembers(scope.academyId, signal), enabled: active, staleTime: 5 * 60_000 });
   const team = (members.data ?? []).map((member) => ({ userId: member.user_id, name: accountName(member.profiles) }));
   const needle = input.trim().toLocaleLowerCase();
-  const chats = search.data?.filter((hit) => !hit.messageId) ?? [];
+  const chats = !search.isDebouncing && !search.isLoading && !search.isError ? search.data?.filter((hit) => !hit.messageId) ?? [] : [];
   const messages = search.data?.filter((hit) => hit.messageId) ?? [];
   const hitAcademy = (hit: ConcernSearchHit) => !academy && academies.length > 1 ? names.get(hit.academyId) : undefined;
   const people: ConcernPerson[] = (members.data ?? []).filter((member) => !member.suspended_at && member.user_id !== scope.userId)
     .map((member) => ({ userId: member.user_id, name: accountName(member.profiles), avatarUrl: member.avatarUrl }))
     .filter((person) => person.name?.toLocaleLowerCase().includes(needle)).slice(0, 5);
   const avatars = useQuery({ queryKey: [...concernKeys.inbox(lists, status), "avatars", paths], queryFn: () => resolveProfileAvatars(paths), enabled: active && paths.length > 0, staleTime: 45 * 60_000, gcTime: 50 * 60_000 });
-  return <div className="flex min-h-0 flex-1 flex-col">
+  const resultCount = searching ? people.length + (validSearch && !search.isDebouncing && !search.isLoading && !search.isError ? chats.length + messages.length : 0) : entries.length;
+  useEffect(() => {
+    if (!keyboard) { handled.current = null; return; }
+    if (!active || handled.current === keyboard.id) return;
+    if (keyboard.search) {
+      searchInput.current?.focus();
+      searchInput.current?.select();
+      handled.current = keyboard.id;
+      return;
+    }
+    // Wait for the first inbox page; pinned staff rooms need not be the latest chat.
+    if (searching || inbox.isLoading || mutuals.isLoading) return;
+    const latest = entries.reduce((best, entry, index) => !entries[best] || entry.updatedAt > entries[best].updatedAt ? index : best, 0);
+    const button = root.current?.querySelector<HTMLButtonElement>(`[data-concern-choice="${latest}"] > button`);
+    (button ?? searchInput.current)?.focus();
+    handled.current = keyboard.id;
+  }, [active, keyboard, searching, inbox.isLoading, mutuals.isLoading, entries]);
+  return <div ref={root} className="flex min-h-0 flex-1 flex-col" onFocusCapture={event => {
+    const item = (event.target as HTMLElement).closest<HTMLElement>("[data-concern-choice]");
+    if (item) setCursor(Number(item.dataset.concernChoice));
+    else if (event.target === searchInput.current) setCursor(0);
+  }} onKeyDown={event => {
+    if (event.defaultPrevented || event.nativeEvent.isComposing || event.ctrlKey || event.metaKey || event.altKey) return;
+    const inSearch = event.target === searchInput.current;
+    const item = (event.target as HTMLElement).closest("[data-concern-choice]");
+    if (!inSearch && !item) return;
+    if (event.key === "Enter" && inSearch && resultCount) {
+      event.preventDefault();
+      root.current?.querySelector<HTMLButtonElement>(`[data-concern-choice="${Math.min(cursor, resultCount - 1)}"] > button`)?.click();
+    }
+    if ((event.key === "ArrowDown" || event.key === "ArrowUp") && resultCount) {
+      event.preventDefault();
+      const next = Math.max(0, Math.min(resultCount - 1, cursor + (event.key === "ArrowDown" ? 1 : -1)));
+      setCursor(next);
+      const button = root.current?.querySelector<HTMLButtonElement>(`[data-concern-choice="${next}"] > button`);
+      button?.scrollIntoView({ block: "nearest" });
+      if (!inSearch) button?.focus();
+    }
+  }}>
+
     <div className="space-y-2 px-4 pb-2">
       <InputGroup className="w-full">
         <InputGroupAddon><HugeiconsIcon icon={Search01Icon} strokeWidth={1.5} aria-hidden="true" /></InputGroupAddon>
-        <InputGroupInput aria-label="Search people, concerns and messages" value={input} maxLength={100} onChange={(event) => setInput(event.target.value)} />
+        <InputGroupInput ref={searchInput} role="combobox" aria-autocomplete="list" aria-expanded={resultCount > 0} aria-controls={`${listId}-results`} aria-activedescendant={resultCount ? `${listId}-${Math.min(cursor, resultCount - 1)}` : undefined} aria-label="Search people, concerns and messages" value={input} maxLength={100} onChange={(event) => { setInput(event.target.value); setCursor(0); }} />
       </InputGroup>
       {!searching && <div className="flex flex-wrap items-center gap-1">
         <div role="group" aria-label="Show" className="contents">
-          {FILTERS.map(([value, label]) => <Button key={value} type="button" size="xs" variant={status === value ? "default" : "outline"} className="rounded-full px-2.5" aria-pressed={status === value} onClick={() => setStatus(value)}>{label}</Button>)}
+          {FILTERS.map(([value, label]) => <Button key={value} type="button" size="xs" variant={status === value ? "default" : "outline"} className="rounded-full px-2.5" aria-pressed={status === value} onClick={() => { setStatus(value); setCursor(0); }}>{label}</Button>)}
         </div>
         {academies.length > 1 && <>
         <Separator orientation="vertical" className="mx-1 h-4 data-vertical:self-center" />
@@ -216,16 +262,16 @@ export function ConcernInbox({ scope, all, active, onSelect, onPerson }: { scope
         </>}
       </div>}
     </div>
-    <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain" aria-label={searching ? "Search results" : "Concerns"}>
+    <div id={`${listId}-results`} role="listbox" className="min-h-0 flex-1 overflow-y-auto overscroll-contain" aria-label={searching ? "Search results" : "Concerns"}>
       {searching ? <>
-        {people.length > 0 && <Results label="People">{people.map((person) => <li key={person.userId}><Person person={person} onSelect={() => onPerson(person)} /></li>)}</Results>}
+        {validSearch && !search.isDebouncing && !search.isLoading && !search.isError && chats.length > 0 && <Results label="Concerns">{chats.map((hit, index) => <Fragment key={hit.concernId}>{choice(index, <ChatHit hit={hit} needle={needle} academy={hitAcademy(hit)} onSelect={() => onSelect(hit)} />)}</Fragment>)}</Results>}
+        {people.length > 0 && <Results label="People">{people.map((person, index) => <Fragment key={person.userId}>{choice(chats.length + index, <Person person={person} onSelect={() => onPerson(person)} />)}</Fragment>)}</Results>}
         {!validSearch && people.length > 0 ? null : !validSearch ? <ConcernFeedback>Enter at least two characters</ConcernFeedback>
           : search.isDebouncing || search.isLoading ? <Loading label="Searching…" />
           : search.isError ? <ConcernFeedback retry={() => void search.refetch()}>Could not search concerns</ConcernFeedback>
           : !search.data?.length ? (people.length ? null : <ConcernFeedback>No matching people, concerns or messages</ConcernFeedback>)
           : <div className="pb-2">
-            {chats.length > 0 && <Results label="Concerns">{chats.map((hit) => <li key={hit.concernId}><ChatHit hit={hit} needle={needle} academy={hitAcademy(hit)} onSelect={() => onSelect(hit)} /></li>)}</Results>}
-            {messages.length > 0 && <Results label="Messages">{messages.map((hit) => <li key={hit.messageId}><MessageHit hit={hit} needle={needle} userId={scope.userId} academy={hitAcademy(hit)} onSelect={() => onSelect(hit)} /></li>)}</Results>}
+            {messages.length > 0 && <Results label="Messages">{messages.map((hit, index) => <Fragment key={hit.messageId}>{choice(people.length + chats.length + index, <MessageHit hit={hit} needle={needle} userId={scope.userId} academy={hitAcademy(hit)} onSelect={() => onSelect(hit)} />)}</Fragment>)}</Results>}
           </div>}
       </> : <>
         {inbox.isLoading || mutuals.isLoading ? <Loading label="Loading concerns…" />
@@ -233,8 +279,8 @@ export function ConcernInbox({ scope, all, active, onSelect, onPerson }: { scope
           : inbox.isError && !inbox.data ? <ConcernFeedback retry={() => void inbox.refetch()}>Could not load concerns</ConcernFeedback>
           : entries.length === 0 ? <ConcernFeedback>{EMPTY[status]}</ConcernFeedback>
           : <ul className="space-y-0.5 p-2">{entries.map((entry, index) => <Fragment key={entry.id}>
-            <li><Entry entry={entry} userId={scope.userId} urls={avatars.data ?? {}} academy={mixed && !entry.pinned && !entry.direct ? names.get(entry.academyId) : undefined} team={team}
-              onSelect={() => onSelect({ academyId: entry.academyId, concernId: entry.id, messageId: null, seq: null })} /></li>
+            {choice(index, <Entry entry={entry} userId={scope.userId} urls={avatars.data ?? {}} academy={mixed && !entry.pinned && !entry.direct ? names.get(entry.academyId) : undefined} team={team}
+              onSelect={() => onSelect({ academyId: entry.academyId, concernId: entry.id, messageId: null, seq: null })} />)}
             {entry.pinned && index < entries.length - 1 && !entries[index + 1]?.pinned && <li role="none" className="px-3 py-1"><Separator className="bg-border/50" /></li>}
           </Fragment>)}</ul>}
         {inbox.isError && inbox.data && <ConcernFeedback retry={() => void inbox.refetch()}>Could not refresh concerns</ConcernFeedback>}
