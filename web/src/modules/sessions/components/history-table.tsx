@@ -56,11 +56,12 @@ export function HistoryTable({ sessions, canManage, now, staff }: { sessions: Pa
     <Table aria-label="Session history">
       <TableHeader>
         <TableRow className="hover:bg-transparent">
+          {/* No width: Class gets what the 20/20/15% columns and the actions button leave (over 30%). */}
           <TableHead className="pl-2.5">Class</TableHead>
-          <TableHead>Time</TableHead>
-          <TableHead className="hidden lg:table-cell">Started by</TableHead>
-          <TableHead className="hidden text-right sm:table-cell">Students</TableHead>
-          <TableHead className="w-12 text-right">
+          <TableHead className="w-[20%]">Time</TableHead>
+          <TableHead className="hidden w-[20%] lg:table-cell">Started by</TableHead>
+          <TableHead className="hidden w-[15%] text-right sm:table-cell">Students</TableHead>
+          <TableHead className="w-px text-right">
             <Tooltip>
               <TooltipTrigger asChild>
                 <Button variant="ghost" size="icon-sm" className="text-muted-foreground" aria-label={foldLabel}
@@ -78,7 +79,7 @@ export function HistoryTable({ sessions, canManage, now, staff }: { sessions: Pa
           const open = !folded.has(day.date);
           return (
             <Fragment key={day.date}>
-              <TableRow className={open ? "border-b-0" : undefined}>
+              <TableRow className="border-b-0">
                 {/* The row primitive tints cells on hover and while a control in it is expanded. */}
                 <TableCell colSpan={COLUMNS} className="bg-transparent! p-0">
                   <h3>
