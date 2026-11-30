@@ -2,10 +2,11 @@ import Link from "@/components/shared/link";
 import { useState } from "react";
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { ArrowRight01Icon } from "@hugeicons/core-free-icons";
+import { ArrowRight01Icon, AssignmentsIcon, CheckListIcon, File01Icon } from "@hugeicons/core-free-icons";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import {
   FloatingSheet,
   FloatingSheetContent,
@@ -15,12 +16,13 @@ import {
 } from "@/components/ui/floating-sheet";
 import { QueryContent } from "@/components/shared/query-content";
 import { Segmented } from "@/components/shared/segmented";
-import { formatAcademyLong } from "@/lib/academy-time";
 import { awaitingMarking, studentAssessmentOptions, type StudentAssessmentData } from "../overview";
 import { announcedResults, assessmentTrend } from "../results";
 import { ResultsChart } from "./results-chart";
 
 const PATHS = { assignment: "assignments", quiz: "quizzes", exam: "exams" } as const;
+const TYPE_ICONS = { assignment: AssignmentsIcon, quiz: CheckListIcon, exam: File01Icon } as const;
+const KIND_LABELS = { assignment: "Assignment", quiz: "Quiz", exam: "Exam" } as const;
 const TYPE_OPTIONS = [
   { value: "assignment", label: "Assignments" },
   { value: "quiz", label: "Quizzes" },
@@ -147,9 +149,11 @@ export function StudentAssessments({
           <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
             <QueryContent query={current} label="assessment records" isEmpty={data => !data.total} emptyTitle="No assessment records">
               {data => (
-                <ul className="space-y-3">
-                  {data.items.map(item => <AssessmentRecord key={`${item.kind}:${item.id}`} item={item} base={base} />)}
-                </ul>
+                <TooltipProvider delayDuration={400}>
+                  <ul className="space-y-3">
+                    {data.items.map(item => <AssessmentRecord key={`${item.kind}:${item.id}`} item={item} base={base} />)}
+                  </ul>
+                </TooltipProvider>
               )}
             </QueryContent>
           </div>
@@ -173,14 +177,22 @@ export function StudentAssessments({
 function AssessmentRecord({ item, base }: { item: StudentAssessmentData["items"][number]; base: string }) {
   return (
     <li className="space-y-3 rounded-xl border bg-muted/20 p-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0 space-y-1">
-          <Link dir="auto" className="break-words rounded text-sm font-semibold hover:underline focus-visible:ring-2 focus-visible:ring-ring" href={`${base}/${PATHS[item.kind]}/${item.id}`}>
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <span className="flex size-8 shrink-0 cursor-default items-center justify-center rounded-lg bg-muted text-muted-foreground">
+                <HugeiconsIcon icon={TYPE_ICONS[item.kind]} strokeWidth={1.5} className="size-4" aria-hidden="true" />
+                <span className="sr-only">{KIND_LABELS[item.kind]}</span>
+              </span>
+            </TooltipTrigger>
+            <TooltipContent>{KIND_LABELS[item.kind]}</TooltipContent>
+          </Tooltip>
+          <Link dir="auto" className="min-w-0 break-words rounded text-sm font-semibold hover:underline focus-visible:ring-2 focus-visible:ring-ring" href={`${base}/${PATHS[item.kind]}/${item.id}`}>
             {item.title}
           </Link>
-          <p className="text-xs capitalize text-muted-foreground">{item.kind}</p>
         </div>
-        <Badge variant="secondary">{item.work ? WORK_LABELS[item.work] ?? item.work.replaceAll("_", " ") : "No work recorded"}</Badge>
+        <Badge variant="secondary" className="shrink-0">{item.work ? WORK_LABELS[item.work] ?? item.work.replaceAll("_", " ") : "No work recorded"}</Badge>
       </div>
       <dl className="grid gap-3 text-sm sm:grid-cols-2">
         <div>
@@ -194,7 +206,6 @@ function AssessmentRecord({ item, base }: { item: StudentAssessmentData["items"]
           <dd className="mt-1 tabular-nums">
             {item.publication ? `${item.publication.total}${item.publication.max_score ? ` / ${item.publication.max_score}` : ""}` : "Not announced"}
           </dd>
-          {item.publication && <p className="mt-1 text-xs text-muted-foreground">{formatAcademyLong(item.publication.published_at)}</p>}
         </div>
       </dl>
       {item.publicationState === "pending_correction" && (
