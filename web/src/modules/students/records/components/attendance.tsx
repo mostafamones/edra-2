@@ -63,43 +63,42 @@ export function StudentAttendance({ query, base }: { query: UseQueryResult<Atten
 
   return (
     <Card id="student-attendance" className="scroll-mt-24 gap-3 rounded-xl py-5 shadow-none" aria-labelledby="student-attendance-title">
-      <div className="flex flex-wrap items-start justify-between gap-4 px-5 sm:px-6">
-        <div className="space-y-1">
+      <div className="space-y-1 px-5 sm:px-6">
+        <div className="flex items-center justify-between gap-4">
           <h2 id="student-attendance-title" className="text-sm text-muted-foreground">Attendance</h2>
-          {summary && rows && rows.length > 0 && (
+          {hasMore && (
+            <Segmented
+              label="Attendance sessions"
+              value={scope}
+              options={SCOPE_OPTIONS}
+              onChange={setScope}
+            />
+          )}
+        </div>
+        {summary && rows && rows.length > 0 && (
+          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
             <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
               <span className="font-heading text-4xl font-semibold tabular-nums tracking-tight">
                 {summary.rate === null ? "—" : `${Math.round(summary.rate)}%`}
               </span>
               <span className="text-sm text-muted-foreground tabular-nums">
-                <span>
-                  {counted > 0
-                    ? `${attended} of ${counted} mandatory`
-                    : `${mandatory.length} finalized mandatory`}
-                </span>
-                {shown.length > 0 && (
-                  <>
-                    {" · "}
-                    <time dateTime={shown[0].session_started_at}>{BLOCK_DATE.format(new Date(shown[0].session_started_at))}</time>
-                    {shown.length > 1 && (
-                      <>
-                        {" – "}
-                        <time dateTime={shown.at(-1)!.session_started_at}>{BLOCK_DATE.format(new Date(shown.at(-1)!.session_started_at))}</time>
-                      </>
-                    )}
-                  </>
-                )}
+                {counted > 0
+                  ? `${attended} of ${counted} mandatory`
+                  : `${mandatory.length} finalized mandatory`}
               </span>
             </p>
-          )}
-        </div>
-        {hasMore && (
-          <Segmented
-            label="Attendance sessions"
-            value={scope}
-            options={SCOPE_OPTIONS}
-            onChange={setScope}
-          />
+            {shown.length > 0 && (
+              <p className="text-xs text-muted-foreground tabular-nums">
+                <time dateTime={shown[0].session_started_at}>{BLOCK_DATE.format(new Date(shown[0].session_started_at))}</time>
+                {shown.length > 1 && (
+                  <>
+                    {" – "}
+                    <time dateTime={shown.at(-1)!.session_started_at}>{BLOCK_DATE.format(new Date(shown.at(-1)!.session_started_at))}</time>
+                  </>
+                )}
+              </p>
+            )}
+          </div>
         )}
       </div>
 
