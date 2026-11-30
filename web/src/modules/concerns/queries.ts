@@ -262,12 +262,17 @@ export function useConcernSearch(scope: ConcernListScope, input: string, enabled
 
 /** Loads a chat's detail and newest messages so the panel can show it without a loading step. */
 export async function primeConcern(queryClient: QueryClient, scope: ConcernScope, concernId: string) {
-  const thread = concernKeys.thread(scope, concernId);
   await Promise.all([
     queryClient.fetchQuery({ queryKey: concernKeys.detail(scope, concernId), queryFn: () => loadConcernDetail(scope, concernId), staleTime: 0, retry: false }),
-    queryClient.getQueryData(thread) ? syncConcernThread(queryClient, scope, concernId)
-      : queryClient.fetchQuery({ queryKey: thread, queryFn: () => loadConcernPage(scope, concernId), staleTime: Infinity, gcTime: THREAD_GC_MS, retry: false }),
+    primeConcernThread(queryClient, scope, concernId),
   ]);
+}
+
+/** Loads (or catches up) a chat's newest messages. */
+export async function primeConcernThread(queryClient: QueryClient, scope: ConcernScope, concernId: string) {
+  const thread = concernKeys.thread(scope, concernId);
+  await (queryClient.getQueryData(thread) ? syncConcernThread(queryClient, scope, concernId)
+    : queryClient.fetchQuery({ queryKey: thread, queryFn: () => loadConcernPage(scope, concernId), staleTime: Infinity, gcTime: THREAD_GC_MS, retry: false }));
 }
 
 /** Search jumps bridge every missing page before changing the visible window. Never advance the
