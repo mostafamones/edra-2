@@ -32,6 +32,7 @@ it("keeps student search navigation separate from staff commands", () => {
 it("ranks exact command matches above incidental keywords and tolerates a small typo", () => {
   const entries = commandEntries("staff", "academy", "admin");
   expect(filteredCommands(entries, "sessions")[0].title).toBe("Sessions");
+  expect(filteredCommands(entries, "schedules").some(item => item.group === "Pages" && item.title === "Sessions" && item.href.endsWith("/academy/schedules"))).toBe(true);
   expect(filteredCommands(entries, "start sesion")[0].command).toBe("start-session");
   expect(filteredCommands(entries, "بدء حصة")[0].command).toBe("start-session");
 });

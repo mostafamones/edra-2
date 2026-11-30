@@ -307,6 +307,10 @@ it("/create with a typed type skips straight to that command", async () => {
   await screen.findByRole("combobox", { name: "Name" });
   expect(screen.getByText("/create schedule")).toBeTruthy();
 });
+it("does not list Create a schedule twice when the palette command is available", async () => {
+  await openAndType("schedule");
+  expect(screen.getAllByRole("option", { name: /schedule/i }).map(item => item.textContent)).toEqual([expect.stringContaining("Create schedule")]);
+});
 it("creates a weekly schedule in the palette", async () => {
   mocks.schedule.mockResolvedValue({ ok: true });
   await openAndType('/create schedule name:Physics kind:Weekly for:"Saturday A" days:Saturday,Monday start:4 end:6');
