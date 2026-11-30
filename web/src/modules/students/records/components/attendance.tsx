@@ -1,5 +1,5 @@
 import Link from "@/components/shared/link";
-import type { CSSProperties } from "react";
+import { useState, type CSSProperties } from "react";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Calendar03Icon } from "@hugeicons/core-free-icons";
@@ -8,6 +8,7 @@ import { Card } from "@/components/ui/card";
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { QueryContent } from "@/components/shared/query-content";
+import { Segmented } from "@/components/shared/segmented";
 import {
   loadStudentAttendance,
   studentAttendanceSummary,
@@ -16,8 +17,13 @@ import {
 import { ACADEMY_TIME_ZONE, formatAcademyLong } from "@/lib/academy-time";
 
 type AttendanceData = Awaited<ReturnType<typeof loadStudentAttendance>>;
+type BlockScope = "recent" | "all";
 
 const RECENT_LIMIT = 20;
+const SCOPE_OPTIONS: { value: BlockScope; label: string }[] = [
+  { value: "recent", label: "Recent" },
+  { value: "all", label: "All" },
+];
 const BLOCK_DATE = new Intl.DateTimeFormat("en-GB", {
   timeZone: ACADEMY_TIME_ZONE,
   day: "numeric",
@@ -27,7 +33,7 @@ const BLOCK_DATE = new Intl.DateTimeFormat("en-GB", {
 
 const STATUS_BLOCKS: Record<AttendanceStatus, string> = {
   present: "bg-primary",
-  late: "bg-amber-500",
+  late: "bg-chart-2",
   absent: "bg-destructive",
   excused: "bg-sky-500",
   unknown: "bg-muted-foreground/30",
@@ -43,57 +49,70 @@ const STATUS_LABELS: Record<AttendanceStatus, string> = {
 
 const BREAKDOWN_STATUSES = ["present", "late", "absent", "excused"] as const;
 
-/** Mandatory attendance summary with recent session blocks and status breakdown. */
+/** Mandatory attendance summary with recent or full wrapped session blocks and status breakdown. */
 export function StudentAttendance({ query, base }: { query: UseQueryResult<AttendanceData, Error>; base: string }) {
+  const [scope, setScope] = useState<BlockScope>("recent");
+
   const rows = query.data;
   const summary = rows ? studentAttendanceSummary(rows) : null;
   const mandatory = rows?.filter(row => row.mandatory) ?? [];
-  const recent = mandatory.slice(0, RECENT_LIMIT).reverse();
+  const hasMore = mandatory.length > RECENT_LIMIT;
+  const shown = (hasMore && scope === "recent" ? mandatory.slice(0, RECENT_LIMIT) : mandatory).slice().reverse();
   const attended = summary ? summary.present + summary.late : 0;
   const counted = summary ? attended + summary.absent : 0;
 
   return (
-    <Card id="student-attendance" className="scroll-mt-24 gap-4 rounded-xl pb-5 shadow-none" aria-labelledby="student-attendance-title">
-      <div className="space-y-1 px-5 pt-5 sm:px-6">
-        <h2 id="student-attendance-title" className="text-sm text-muted-foreground">Attendance</h2>
-        {summary && rows && rows.length > 0 && (
-          <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <span className="font-heading text-4xl font-semibold tabular-nums tracking-tight">
-              {summary.rate === null ? "—" : `${Math.round(summary.rate)}%`}
-            </span>
-            <span className="text-sm text-muted-foreground tabular-nums">
-              {counted > 0
-                ? `${attended} of ${counted} mandatory`
-                : `${mandatory.length} finalized mandatory`}
-            </span>
-          </p>
+    <Card id="student-attendance" className="scroll-mt-24 gap-3 rounded-xl py-5 shadow-none" aria-labelledby="student-attendance-title">
+      <div className="flex flex-wrap items-start justify-between gap-4 px-5 sm:px-6">
+        <div className="space-y-1">
+          <h2 id="student-attendance-title" className="text-sm text-muted-foreground">Attendance</h2>
+          {summary && rows && rows.length > 0 && (
+            <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <span className="font-heading text-4xl font-semibold tabular-nums tracking-tight">
+                {summary.rate === null ? "—" : `${Math.round(summary.rate)}%`}
+              </span>
+              <span className="text-sm text-muted-foreground tabular-nums">
+                {counted > 0
+                  ? `${attended} of ${counted} mandatory`
+                  : `${mandatory.length} finalized mandatory`}
+              </span>
+            </p>
+          )}
+        </div>
+        {hasMore && (
+          <Segmented
+            label="Attendance sessions"
+            value={scope}
+            options={SCOPE_OPTIONS}
+            onChange={setScope}
+          />
         )}
       </div>
 
       <div className="px-5 sm:px-6">
         <QueryContent query={query} label="attendance" isEmpty={data => !data.length} emptyTitle="No finalized attendance">
-          {() => recent.length > 0 && summary ? (
-            <div className="space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-                <span>Recent mandatory sessions</span>
-                <span className="tabular-nums">
-                  <time dateTime={recent[0].session_started_at}>{BLOCK_DATE.format(new Date(recent[0].session_started_at))}</time>
-                  {recent.length > 1 && (
-                    <>
-                      {" – "}
-                      <time dateTime={recent.at(-1)!.session_started_at}>{BLOCK_DATE.format(new Date(recent.at(-1)!.session_started_at))}</time>
-                    </>
-                  )}
-                </span>
-              </div>
+          {() => shown.length > 0 && summary ? (
+            <div className="space-y-2.5">
+              <p className="text-xs text-muted-foreground tabular-nums">
+                <time dateTime={shown[0].session_started_at}>{BLOCK_DATE.format(new Date(shown[0].session_started_at))}</time>
+                {shown.length > 1 && (
+                  <>
+                    {" – "}
+                    <time dateTime={shown.at(-1)!.session_started_at}>{BLOCK_DATE.format(new Date(shown.at(-1)!.session_started_at))}</time>
+                  </>
+                )}
+              </p>
 
               <TooltipProvider delayDuration={150}>
                 <ol
-                  style={{ "--session-count": recent.length, "--mobile-columns": Math.min(10, recent.length) } as CSSProperties}
-                  className="grid grid-cols-[repeat(var(--mobile-columns),minmax(0,1fr))] gap-1.5 sm:grid-cols-[repeat(var(--session-count),minmax(0,1fr))]"
-                  aria-label="Recent mandatory sessions, oldest to latest"
+                  style={{
+                    "--session-count": Math.min(RECENT_LIMIT, shown.length),
+                    "--mobile-columns": Math.min(10, shown.length),
+                  } as CSSProperties}
+                  className="grid grid-cols-[repeat(var(--mobile-columns),minmax(0,1fr))] gap-1 sm:grid-cols-[repeat(var(--session-count),minmax(0,1fr))]"
+                  aria-label={scope === "all" && hasMore ? "All mandatory sessions, oldest to latest" : "Recent mandatory sessions, oldest to latest"}
                 >
-                  {recent.map(row => {
+                  {shown.map(row => {
                     const status = row.status as AttendanceStatus;
                     const label = STATUS_LABELS[status] ?? row.status;
                     return (

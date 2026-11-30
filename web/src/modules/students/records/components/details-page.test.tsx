@@ -232,6 +232,8 @@ describe("StudentDetailsPage", () => {
     expect(attendanceCard.querySelector(".recharts-wrapper")).toBeNull();
     expect(within(attendanceCard).queryByRole("button", { name: "Session history" })).toBeNull();
     expect(within(attendanceCard).queryByRole("button", { name: "View evidence" })).toBeNull();
+    expect(within(attendanceCard).queryByText("Recent mandatory sessions")).toBeNull();
+    expect(within(attendanceCard).queryByRole("radio", { name: "Recent" })).toBeNull();
     const blockList = within(attendanceCard).getByRole("list", { name: "Recent mandatory sessions, oldest to latest" });
     const blockLinks = within(blockList).getAllByRole("link");
     expect(blockLinks.map(link => link.getAttribute("href"))).toEqual([
@@ -255,7 +257,7 @@ describe("StudentDetailsPage", () => {
     client.clear();
   });
 
-  it("caps attendance blocks at the 20 most recent mandatory sessions and shows an empty state for optional-only rows", async () => {
+  it("switches between recent 20 and all wrapped mandatory attendance blocks without extra reads", async () => {
     mocks.record.mockResolvedValue(baseStudent);
     mocks.attendance.mockResolvedValue(
       Array.from({ length: 25 }, (_, index) => ({
@@ -268,9 +270,13 @@ describe("StudentDetailsPage", () => {
     const { client } = renderPage();
 
     const attendanceCard = (await screen.findByRole("heading", { name: "Attendance" })).closest("#student-attendance") as HTMLElement;
-    const blockList = await within(attendanceCard).findByRole("list", { name: "Recent mandatory sessions, oldest to latest" });
-    expect(within(blockList).getAllByRole("link")).toHaveLength(20);
-    expect(within(attendanceCard).queryByRole("radio", { name: "All (25)" })).toBeNull();
+    const recentList = await within(attendanceCard).findByRole("list", { name: "Recent mandatory sessions, oldest to latest" });
+    expect(within(recentList).getAllByRole("link")).toHaveLength(20);
+    expect(within(attendanceCard).queryByText("Recent mandatory sessions")).toBeNull();
+
+    fireEvent.click(within(attendanceCard).getByRole("radio", { name: "All" }));
+    const allList = await within(attendanceCard).findByRole("list", { name: "All mandatory sessions, oldest to latest" });
+    expect(within(allList).getAllByRole("link")).toHaveLength(25);
     expect(mocks.attendance).toHaveBeenCalledTimes(1);
 
     client.clear();
