@@ -572,6 +572,8 @@ describe("floating concern panel consumers", () => {
   it("links an academy record, keeps failures visible, and signals focus only while the open chat is visible and focused", async () => {
     mount();
     await openChat();
+    // Opening a chat focuses its text box; pick only after that, as a person would.
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText("Message")));
     const focus = () => state.rpc.mock.calls.filter(([name]) => name === "set_concern_focus").map(([, input]) => input.p_concern_id);
     await waitFor(() => expect(focus()).toEqual(["concern-1"]));
     const tab = state.rpc.mock.calls.find(([name]) => name === "set_concern_focus")![1].p_client_id;
