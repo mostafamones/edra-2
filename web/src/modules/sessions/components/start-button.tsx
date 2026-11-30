@@ -22,7 +22,7 @@ export function StartSessionButton({ academyId, defaultOpen = false, onClose }: 
   return (
     <>
       <button type="button" onClick={() => setOpen(true)}
-        className="flex min-h-36 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border p-4 text-sm font-medium text-muted-foreground opacity-70 outline-none transition hover:border-foreground/30 hover:text-foreground hover:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring/50">
+        className="flex min-h-24 items-center justify-center gap-2 rounded-xl border border-dashed border-border p-4 text-sm font-medium text-muted-foreground opacity-70 outline-none transition hover:border-foreground/30 hover:text-foreground hover:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring/50">
         <IconPlus aria-hidden="true" />Start different session
       </button>
       <StartSessionDialog academyId={academyId} open={open} liveBySchedule={liveBySchedule}
