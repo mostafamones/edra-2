@@ -101,7 +101,7 @@ export function ConcernComposer({ active, onSend, userId, participants, avatarUr
       onBlur={() => onTyping(false)}>
       {!editing && <ConcernIconButton label="Attach files" icon={Attachment01Icon} disabled={full} onClick={() => picker.current?.click()} />}
       {!editing && <ConcernIconButton label="Record voice note" icon={Mic01Icon} aria-pressed={recording} className="aria-pressed:bg-accent aria-pressed:text-foreground" disabled={full} onClick={() => { setProblem(null); setRecording((value) => !value); }} />}
-      <ConcernIconButton label={editing ? "Save edit" : "Send message"} icon={ArrowUp02Icon} type="submit" variant={sendable ? "default" : "ghost"} className="rounded-full" disabled={!sendable} />
+      <ConcernIconButton label={editing ? "Save edit" : "Send message"} icon={ArrowUp02Icon} type="submit" variant={sendable ? "default" : "ghost"} className="rounded-md" disabled={!sendable} />
     </ConcernMessageInput>
   </form>;
 }
