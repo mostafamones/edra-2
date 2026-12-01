@@ -1,19 +1,20 @@
 import { useEffect, useRef } from "react";
 
-/** Compress the whole recording into available bars, retaining the loudest peak in each interval. */
+/** Resample the whole take to exactly `bars` bars: averages when compressing, repeats samples when stretching. */
 export function voiceEnvelope(peaks: number[], bars: number) {
-  const count = Math.min(peaks.length, Math.max(1, bars));
+  if (!peaks.length) return [];
+  const count = Math.max(1, bars);
   return Array.from({ length: count }, (_, index) => {
     const from = Math.floor(index * peaks.length / count);
-    const to = Math.floor((index + 1) * peaks.length / count);
-    let peak = 0;
-    for (let at = from; at < to; at++) peak = Math.max(peak, peaks[at]);
-    return peak;
+    const to = Math.max(from + 1, Math.floor((index + 1) * peaks.length / count));
+    let sum = 0;
+    for (let at = from; at < to; at++) sum += peaks[at];
+    return sum / (to - from);
   });
 }
 
-/** Prints successive microphone intervals from left to right; pauses and review retain the take. */
-export function ConcernWaveform({ stream, paused, progress = 1 }: { stream: MediaStream | null; paused: boolean; progress?: number }) {
+/** Prints successive microphone intervals from left to right; pauses retain the take; `fit` resamples it to the full width. */
+export function ConcernWaveform({ stream, paused, fit = false, progress = 1 }: { stream: MediaStream | null; paused: boolean; fit?: boolean; progress?: number }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const peaks = useRef<number[]>([]);
   useEffect(() => {
@@ -47,7 +48,9 @@ export function ConcernWaveform({ stream, paused, progress = 1 }: { stream: Medi
       pen.setTransform(scale, 0, 0, scale, 0, 0);
       pen.clearRect(0, 0, width, height);
       pen.fillStyle = getComputedStyle(element).color;
-      const bars = voiceEnvelope(peaks.current, Math.floor(width / 4));
+      const slots = Math.floor(width / 4);
+      // While recording, newest bars scroll in at the right instead of re-compressing the whole take every sample.
+      const bars = fit ? voiceEnvelope(peaks.current, slots) : peaks.current.slice(-slots);
       bars.forEach((peak, index) => {
         const barHeight = Math.max(2, Math.min(1, Math.sqrt(peak) * 1.8) * (height - 4));
         pen.globalAlpha = (index + 0.5) / bars.length <= progress ? 1 : 0.3;
@@ -76,6 +79,6 @@ export function ConcernWaveform({ stream, paused, progress = 1 }: { stream: Medi
       source?.disconnect();
       if (context) void context.close().catch(() => {});
     };
-  }, [stream, paused, progress]);
-  return <canvas ref={canvas} className="h-7 min-w-0 flex-1 text-primary" aria-hidden="true" />;
+  }, [stream, paused, fit, progress]);
+  return <canvas ref={canvas} className="h-7 min-w-0 flex-1 text-foreground" aria-hidden="true" />;
 }

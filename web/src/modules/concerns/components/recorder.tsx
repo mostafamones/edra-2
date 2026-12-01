@@ -173,35 +173,36 @@ export function ConcernRecorder({ onSend, onClose, onError }: { onSend: (voice: 
   }
   const reviewing = state.status === "review";
   const canSend = reviewing || state.status === "recording" || state.status === "paused";
-  return <div className="flex min-h-11 w-full min-w-0 flex-wrap items-center gap-1.5 p-1.5" role="group" aria-label="Voice message">
-    <ConcernIconButton label="Discard voice note" icon={Delete02Icon} onClick={close} />
+  const muted = "text-muted-foreground";
+  return <div className="flex min-h-11 w-full min-w-0 flex-wrap items-center p-1.5" role="group" aria-label="Voice message">
+    <ConcernIconButton label="Discard voice note" icon={Delete02Icon} variant="destructive" onClick={close} />
+    <div className="flex min-w-12 flex-1 items-center gap-2 px-2" role="status" aria-label={state.status === "paused" ? "Recording paused" : state.status === "recording" ? "Recording" : reviewing ? "Voice note ready" : "Preparing voice note"}>
+      {!reviewing && <span className={`size-1.5 shrink-0 rounded-full bg-destructive ${state.status === "recording" ? "animate-pulse motion-reduce:animate-none" : ""}`} aria-hidden="true" />}
+      <span role="timer" aria-label="Recording time" className="shrink-0 text-xs tabular-nums text-muted-foreground">{formatDuration(reviewing ? position || state.review.seconds : elapsed)}</span>
+      <ConcernWaveform stream={stream} paused={state.status !== "recording"} fit={reviewing} progress={reviewing && state.review.seconds > 0 ? position / state.review.seconds : 1} />
+    </div>
     {reviewing && <>
       <audio ref={audio} src={state.review.url} preload="metadata" className="hidden"
         onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)}
         onTimeUpdate={event => setPosition(event.currentTarget.currentTime)}
         onEnded={() => { setPlaying(false); setPosition(0); }}
         onError={() => { setPlaying(false); setPlaybackFailed(true); }} />
-      <ConcernIconButton label={playing ? "Pause voice note" : "Play voice note"} icon={playing ? PauseIcon : PlayIcon} onClick={() => {
+      <ConcernIconButton label={playing ? "Pause voice note" : "Play voice note"} icon={playing ? PauseIcon : PlayIcon} className={muted} onClick={() => {
         setPlaybackFailed(false);
         if (playing) audio.current?.pause();
         else void audio.current?.play().catch(() => setPlaybackFailed(true));
       }} />
     </>}
-    <div className="flex min-w-12 flex-1 items-center gap-2" role="status" aria-label={state.status === "paused" ? "Recording paused" : state.status === "recording" ? "Recording" : reviewing ? "Voice note ready" : "Preparing voice note"}>
-      {!reviewing && <span className={`size-1.5 shrink-0 rounded-full bg-destructive ${state.status === "recording" ? "animate-pulse motion-reduce:animate-none" : ""}`} aria-hidden="true" />}
-      <ConcernWaveform stream={stream} paused={state.status !== "recording"} progress={reviewing && state.review.seconds > 0 ? position / state.review.seconds : 1} />
-    </div>
-    <span role="timer" aria-label="Recording time" className="shrink-0 text-xs tabular-nums text-muted-foreground">{formatDuration(reviewing ? position || state.review.seconds : elapsed)}</span>
     {(state.status === "recording" || state.status === "paused") && <>
-      <ConcernIconButton label={state.status === "paused" ? "Resume recording" : "Pause recording"} icon={state.status === "paused" ? PlayIcon : PauseIcon} onClick={() => {
+      <ConcernIconButton label={state.status === "paused" ? "Resume recording" : "Pause recording"} icon={state.status === "paused" ? PlayIcon : PauseIcon} className={muted} onClick={() => {
         const recorder = active.current.recorder;
         if (recorder?.state === "recording") { recorder.pause(); setState({ status: "paused" }); }
         else if (recorder?.state === "paused") { recorder.resume(); setState({ status: "recording" }); }
       }} />
-      <ConcernIconButton label="Stop recording" icon={StopIcon} onClick={stop} />
+      <ConcernIconButton label="Stop recording" icon={StopIcon} className={muted} onClick={stop} />
     </>}
     {state.status === "requesting" && <span className="sr-only">Waiting for microphone…</span>}
-    <ConcernIconButton label="Send voice note" icon={ArrowUp02Icon} variant={canSend ? "default" : "ghost"} className="rounded-md" disabled={!canSend} onClick={() => {
+    <ConcernIconButton label="Send voice note" icon={ArrowUp02Icon} className={muted} disabled={!canSend} onClick={() => {
       if (state.status === "review") deliver(state.review);
       else if (canSend && !sendRequested.current) { sendRequested.current = true; stop(); }
     }} />
