@@ -111,7 +111,7 @@ export function ConcernMessageItem({ message, outgoing, first = true, readSeq, a
   const initials = (message.authorName ?? "Staff").split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
   return <article data-concern-seq={outgoing ? undefined : message.seq} data-concern-read-seq={outgoing ? undefined : readSeq} data-concern-message={message.id} tabIndex={-1}
     className={cn("group/message relative flex min-w-0 flex-wrap gap-x-2 rounded-md px-1 py-0.5 hover:bg-muted/40 data-highlighted:animate-pulse data-highlighted:ring-2 data-highlighted:ring-primary/60 motion-reduce:data-highlighted:animate-none focus-visible:outline-2 focus-visible:outline-ring target:bg-muted", first && "mt-2.5", editing && "bg-muted", message.mentions.includes(userId) && "bg-primary/10 hover:bg-primary/15")}>
-    {message.replyTo && <button type="button" className="ms-16 flex py-1 min-w-0 basis-full items-center gap-1.5 text-start text-xs text-muted-foreground hover:text-foreground"
+    {message.replyTo && <button type="button" className="ms-16 mt-1.5 flex py-1 min-w-0 basis-full items-center gap-1.5 text-start text-xs text-muted-foreground hover:text-foreground"
       aria-label={`Go to replied message from ${message.replyTo.authorId === userId ? "You" : message.replyTo.authorName ?? "Staff"}`} onClick={() => showOriginal(message.replyTo!.id)}>
       <span aria-hidden="true" className="h-2.5 w-8 shrink-0 translate-y-1.5 self-center rounded-ss-md border-s-2 border-t-2" />
       <span className="shrink-0 font-semibold text-foreground" dir="auto">{message.replyTo.authorId === userId ? "You" : message.replyTo.authorName ?? "Staff"}</span>

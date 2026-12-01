@@ -272,7 +272,7 @@ lost scope, settlement or an unmounted conversation expire on the server.
 Notification contract for EDRA-296: `message_sent` events now record `attachments` (ids, in order)
 and `voice` (boolean) beside `seq`/`mentions`; no text, names or URLs. Build previews by reading the
 current message at delivery time: `body` when present, otherwise `concernMediaLabel(
-concernMediaSummary(message.attachments))` ("Voice note", "Attachment", "N attachments"). Deleted
+concernMediaSummary(message.attachments))` ("Voice note 0:42", "Attachment", "N attachments"). Deleted
 messages expose no attachments, so a late delivery cannot describe removed media. Event ids
 deduplicate delivery.
 
