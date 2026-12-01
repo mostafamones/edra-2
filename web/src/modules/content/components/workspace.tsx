@@ -5,7 +5,7 @@ import { useRouter } from "@/lib/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Add01Icon, AlertCircleIcon, Archive02Icon, ArrowDown01Icon, AssignmentsIcon, Books01Icon, Cancel01Icon, CheckListIcon, CheckmarkCircle02Icon, Copy01Icon, LockIcon, Note01Icon, PencilEdit01Icon, Search01Icon, ViewIcon } from "@hugeicons/core-free-icons";
+import { Add01Icon, AlertCircleIcon, Archive02Icon, ArrowDown01Icon, AssignmentsIcon, Books01Icon, Cancel01Icon, CheckmarkCircle02Icon, Copy01Icon, LockIcon, Note01Icon, PencilEdit01Icon, Search01Icon, ViewIcon } from "@hugeicons/core-free-icons";
 import { formatAcademyLong, formatAcademyRelative } from "@/lib/academy-time";
 import { cn } from "@/lib/utils";
 import { AcademyGate, useAcademyScope } from "@/modules/auth";
@@ -261,7 +261,6 @@ function WorkspaceContent({ academy, data }: { academy: AcademyEntry; data: Cont
 const MATERIALS = [
   { key: "videos", icon: KIND_ICONS.explanation, label: "Videos" },
   { key: "assignments", icon: AssignmentsIcon, label: "Assignments" },
-  { key: "quizzes", icon: CheckListIcon, label: "Quizzes" },
   { key: "exams", icon: Note01Icon, label: "Exams" },
   { key: "files", icon: KIND_ICONS.document, label: "Files" },
 ] as const;

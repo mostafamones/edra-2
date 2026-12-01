@@ -15,7 +15,8 @@ function parse(raw: string | null): Options {
       level: typeof value.level === "string" ? value.level : "all",
       track: typeof value.track === "string" ? value.track : "all",
       group: typeof value.group === "string" ? value.group : "all",
-      hidden: Array.isArray(value.hidden) ? value.hidden.filter((kind: unknown) => ["session", "assignment", "quiz", "exam"].includes(kind as string)) : [],
+      // A saved "quiz" choice predates the consolidation of quizzes into exams.
+      hidden: Array.isArray(value.hidden) ? [...new Set(value.hidden.map((kind: unknown) => kind === "quiz" ? "exam" : kind).filter((kind: unknown) => ["session", "assignment", "exam"].includes(kind as string)))] as string[] : [],
     };
   } catch { return defaults; }
 }

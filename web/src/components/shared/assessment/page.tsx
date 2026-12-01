@@ -12,7 +12,7 @@ export type FormStatus = { dirty: boolean; saving: boolean; uncertain?: boolean;
 type Handlers<E> = { onSaved: (entity: E) => void; onCancel: () => void; onStatusChange: (status: FormStatus) => void };
 
 type Props<E extends { id: string }> = {
-  /** "assignment", "quiz" or "exam". */
+  /** "assignment" or "exam". */
   noun: string;
   /** Route segment of the module, such as "assignments". */
   route: string;

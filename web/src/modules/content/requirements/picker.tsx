@@ -12,7 +12,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import type { ContentDocument } from "../types";
 
 type Requirement = NonNullable<ContentDocument["prerequisites"]>[number];
-type Unit = { id: string; title: string; assessments: { id: string; kind: "assignment" | "quiz"; title: string }[] | null };
+type Unit = { id: string; title: string; assessments: { id: string; kind: "assignment" | "exam"; title: string }[] | null };
 const normalize = (value: string) => value.normalize("NFKD").replace(/[\u064B-\u065F\u0670\u0640]/g, "").replace(/[أإآٱ]/g, "ا").replace(/ة/g, "ه").toLowerCase();
 
 export function PrerequisitePicker({ units, selected, onChange, disabled }: { units: Unit[]; selected: Requirement[]; onChange: (requirements: Requirement[]) => void; disabled: boolean }) {

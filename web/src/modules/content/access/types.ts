@@ -19,15 +19,15 @@ export type AccessRecord = AccessWorkspace["records"][number];
 export const historySchema = z.array(z.object({ id: z.guid(), kind: z.string(), issuedAt: z.string(), startsAt: z.string(), expiresAt: z.string(), previousExpiry: z.string().nullable(), actorId: z.guid(), revokedAt: z.string().nullable(), reason: z.string().nullable() }));
 export type AccessHistory = z.infer<typeof historySchema>;
 /** What a unit contains by kind, with the caller's completion (documents are not tracked). */
-export const unitContentsSchema = z.array(z.object({ kind: z.enum(["video", "document", "assignment", "quiz", "exam"]), total: z.number().int().nonnegative(), completed: z.number().int().nonnegative() }));
+export const unitContentsSchema = z.array(z.object({ kind: z.enum(["video", "document", "assignment", "exam"]), total: z.number().int().nonnegative(), completed: z.number().int().nonnegative() }));
 export const learningListSchema = z.object({ units: z.array(z.object({ id: z.guid(), title: z.string(), materialCount: z.number().int(), publishedAt: z.string(), access: accessSchema, progress: unitProgressSchema.optional(), contents: unitContentsSchema.default([]) })), hasMore: z.boolean() });
 export type LearningList = z.infer<typeof learningListSchema>;
 export const learningUnitSchema = z.object({
   id: z.guid(), title: z.string(), description: z.string(), accessDays: z.number().int().positive(), access: accessSchema, extensionAvailable: z.boolean(),
   couponType: z.string().nullable().optional(), prerequisitesMet: z.boolean().default(true),
   progress: unitProgressSchema.optional(),
-  prerequisites: z.array(z.object({ unitId: z.guid(), kind: z.enum(["access", "assignment", "quiz"]), assessmentId: z.guid().nullable(), unitTitle: z.string(), title: z.string(), submitted: z.boolean() })).default([]),
-  items: z.array(z.object({ id: z.guid(), kind: z.enum(["explanation", "document", "assessment", "answer"]), title: z.string(), available: z.boolean(), assessmentKind: z.enum(["assignment", "quiz", "exam"]).nullable(), assessmentId: z.guid().optional() })),
+  prerequisites: z.array(z.object({ unitId: z.guid(), kind: z.enum(["access", "assignment", "exam"]), assessmentId: z.guid().nullable(), unitTitle: z.string(), title: z.string(), submitted: z.boolean() })).default([]),
+  items: z.array(z.object({ id: z.guid(), kind: z.enum(["explanation", "document", "assessment", "answer"]), title: z.string(), available: z.boolean(), assessmentKind: z.preprocess((value: unknown) => value === "quiz" ? "exam" : value, z.enum(["assignment", "exam"]).nullable()), assessmentId: z.guid().optional() })),
 });
 export type LearningUnit = z.infer<typeof learningUnitSchema>;
 export const materialSchema = z.object({ kind: z.enum(["video", "document"]), playbackId: z.string().nullable(), storagePath: z.string().nullable(), expiresAt: z.string(), youtubeId: z.string().regex(/^[A-Za-z0-9_-]{11}$/).nullable().optional(), durationSeconds: z.number().positive().nullable().optional() });

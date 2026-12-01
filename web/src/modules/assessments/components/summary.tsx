@@ -13,7 +13,6 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { formatScore, sumScores } from "@/lib/score";
 import { loadMarks } from "@/modules/assignments";
 import { loadExamStudents } from "@/modules/exams";
-import { loadQuizStudents } from "@/modules/quizzes";
 import type { AssessmentDetails } from "../details";
 import { assessmentsRootKey } from "../queries";
 import type { AssessmentRow } from "../types";
@@ -30,7 +29,7 @@ async function loadScored(academyId: string, details: AssessmentDetails): Promis
     return students.filter((row) => row.total !== null)
       .map((row) => ({ id: row.recordId, name: row.fullName, code: row.studentCode, total: row.total!, complete: row.marking === "complete" }));
   }
-  const rows = details.type === "quiz" ? await loadQuizStudents(academyId, details.value.id) : await loadExamStudents(academyId, details.value.id);
+  const rows = await loadExamStudents(academyId, details.value.id);
   return rows.filter((row) => row.result !== null)
     .map((row) => ({ id: row.recordId, name: row.fullName, code: row.studentCode, total: row.result!.total, complete: row.result!.complete }));
 }

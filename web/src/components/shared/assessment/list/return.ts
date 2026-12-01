@@ -6,8 +6,9 @@ import { useAuth } from "@/modules/auth";
 
 /** The staff Assessments list remembers its last URL state per tab, so workspaces can return to it. */
 
-type AssessmentType = "assignment" | "quiz" | "exam";
-const ROUTE_TYPES: Record<string, AssessmentType> = { assignments: "assignment", quizzes: "quiz", exams: "exam" };
+type AssessmentType = "assignment" | "exam";
+// Legacy quiz routes lead to the exam list since quizzes were consolidated into exams.
+const ROUTE_TYPES: Record<string, AssessmentType> = { assignments: "assignment", quizzes: "exam", exams: "exam" };
 const key = (slug: string) => `edra:assessments-return:${slug}`;
 
 export function rememberAssessmentList(slug: string, query: string) {
@@ -32,14 +33,14 @@ export function assessmentListReturn(slug: string | undefined, route: string): s
   if (stored === null) return fallback;
   const query = new URLSearchParams(stored);
   const listed = query.get("type");
-  if (listed !== null && listed !== type) return fallback;
+  if (listed !== null && (listed === "quiz" ? "exam" : listed) !== type) return fallback;
   const text = query.toString();
   return text ? `/app/assessments?${text}` : "/app/assessments";
 }
 
 const subscribe = () => () => {};
 
-/** Public href of the Assessments list for a workspace or form of `route` ("assignments", "quizzes" or "exams"). */
+/** Public href of the Assessments list for a workspace or form of `route` ("assignments" or "exams"). */
 export function useAssessmentListReturn(route: string) {
   const slug = useAuth().activeAcademy?.slug;
   const path = useSyncExternalStore(subscribe, () => assessmentListReturn(slug, route), () => assessmentListReturn(undefined, route));

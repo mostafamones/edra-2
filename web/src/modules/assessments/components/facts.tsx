@@ -1,6 +1,6 @@
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
-  AssignmentsIcon, CheckListIcon, CheckmarkSquare02Icon, ComputerIcon, File01Icon, FileUploadIcon, Layers01Icon, LeftToRightListBulletIcon,
+  AssignmentsIcon, CheckmarkSquare02Icon, ComputerIcon, File01Icon, FileUploadIcon, Layers01Icon, LeftToRightListBulletIcon,
   LeftToRightListNumberIcon, ListViewIcon, PencilEdit01Icon, UserGroupIcon,
 } from "@hugeicons/core-free-icons";
 
@@ -9,13 +9,12 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { formatAcademyLong, formatAcademyRelative } from "@/lib/academy-time";
 import { PART_KIND_LABELS, STATE_BADGE, STATE_LABELS } from "@/modules/assignments";
 import { KIND_LABELS as EXAM_KIND_LABELS, PHASE_BADGE as EXAM_BADGE, PHASE_LABELS as EXAM_LABELS } from "@/modules/exams";
-import { KIND_LABELS as QUIZ_KIND_LABELS, PHASE_BADGE as QUIZ_BADGE, PHASE_LABELS as QUIZ_LABELS } from "@/modules/quizzes";
 import { TYPE_LABELS, type AssessmentListItem, type AssessmentType } from "../types";
 
 type Icon = typeof AssignmentsIcon;
 type Audience = "level" | "program" | "groups";
 
-export const TYPE_ICONS: Record<AssessmentType, Icon> = { assignment: AssignmentsIcon, quiz: CheckListIcon, exam: File01Icon };
+export const TYPE_ICONS: Record<AssessmentType, Icon> = { assignment: AssignmentsIcon, exam: File01Icon };
 const PROGRAM_WIDE = { label: "Program-wide", icon: Layers01Icon };
 /** A whole level and a level with its track are both program-wide. */
 export const AUDIENCE_KINDS: Record<Audience, { label: string; icon: Icon }> = {
@@ -34,7 +33,7 @@ export const PART_ICONS: Record<string, Icon> = {
 export function partKindLabel(type: AssessmentType, kind: string | null) {
   const key = kind ?? "legacy";
   return type === "assignment" ? PART_KIND_LABELS[key as keyof typeof PART_KIND_LABELS]
-    : (type === "quiz" ? QUIZ_KIND_LABELS : EXAM_KIND_LABELS)[key as keyof typeof QUIZ_KIND_LABELS];
+    : EXAM_KIND_LABELS[key as keyof typeof EXAM_KIND_LABELS];
 }
 
 /** Each part's kind label and icon, using the owning type's own names. */
@@ -113,19 +112,18 @@ export function MarkedCount({ item }: { item: AssessmentListItem }) {
   );
 }
 
-/** A status in its own type's words ("Active" for an assignment, "Finishing" for a quiz). */
+/** A status in its own type's words ("Active" for an assignment, "Finishing" for an exam). */
 export function statusLabel(type: AssessmentType, status: string): string {
-  const labels: Record<string, string> = type === "assignment" ? STATE_LABELS : type === "quiz" ? QUIZ_LABELS : EXAM_LABELS;
+  const labels: Record<string, string> = type === "assignment" ? STATE_LABELS : EXAM_LABELS;
   return labels[status] ?? status;
 }
 
-/** The type's own status badge: assignment state, or quiz/exam phase with pending closure processing. */
+/** The type's own status badge: assignment state, or exam phase with pending closure processing. */
 export function AssessmentStatus({ item }: { item: AssessmentListItem }) {
   if (item.type === "assignment") return <Badge variant={STATE_BADGE[item.status]}>{STATE_LABELS[item.status]}</Badge>;
-  const [labels, badges] = item.type === "quiz" ? [QUIZ_LABELS, QUIZ_BADGE] : [EXAM_LABELS, EXAM_BADGE];
   return (
     <span className="inline-flex flex-col items-start gap-0.5">
-      <Badge variant={badges[item.status]}>{labels[item.status]}</Badge>
+      <Badge variant={EXAM_BADGE[item.status]}>{EXAM_LABELS[item.status]}</Badge>
       {item.processingPending && <span className="text-xs text-muted-foreground">Processing closure</span>}
     </span>
   );
@@ -159,7 +157,7 @@ function DateLine({ short, details }: { short: string; details: [label: string, 
   );
 }
 
-/** Due date for assignments; for quizzes and exams, the next window event (opens, closes) or when it closed. */
+/** Due date for assignments; for exams, the next window event (opens, closes) or when it closed. */
 export function AssessmentDate({ item, now = new Date() }: { item: AssessmentListItem; now?: Date }) {
   if (item.type === "assignment") {
     if (!item.dueAt) return <Missing />;

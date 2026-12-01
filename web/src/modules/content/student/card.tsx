@@ -1,6 +1,6 @@
 import Link from "@/components/shared/link";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { AssignmentsIcon, Book02Icon, CheckmarkCircle02Icon, Clock01Icon, File02Icon, LockIcon, Note01Icon, PlayIcon, SparklesIcon, Task01Icon } from "@hugeicons/core-free-icons";
+import { AssignmentsIcon, Book02Icon, CheckmarkCircle02Icon, Clock01Icon, File02Icon, LockIcon, Note01Icon, PlayIcon, SparklesIcon } from "@hugeicons/core-free-icons";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -24,10 +24,9 @@ const KINDS: Record<Kind, { icon: typeof PlayIcon; label: string; one: string; m
   video: { icon: PlayIcon, label: "Videos", one: "video", many: "videos", tracked: true },
   document: { icon: File02Icon, label: "Files", one: "file", many: "files", tracked: false },
   assignment: { icon: AssignmentsIcon, label: "Assignments", one: "assignment", many: "assignments", tracked: true },
-  quiz: { icon: Task01Icon, label: "Quizzes", one: "quiz", many: "quizzes", tracked: true },
   exam: { icon: Note01Icon, label: "Exams", one: "exam", many: "exams", tracked: true },
 };
-const ORDER: Kind[] = ["video", "assignment", "quiz", "exam", "document"];
+const ORDER: Kind[] = ["video", "assignment", "exam", "document"];
 
 /** Stable cover tint per unit, so a course keeps its colour across pages. */
 function cover(id: string) {

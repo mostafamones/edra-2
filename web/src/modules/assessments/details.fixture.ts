@@ -1,6 +1,5 @@
 import type { Assignment } from "@/modules/assignments";
 import type { Exam } from "@/modules/exams";
-import type { Quiz } from "@/modules/quizzes";
 
 const common = {
   academyId: "academy-id", academicYearId: "year", title: "Assessment", instructions: "Keep instructions exactly.",
@@ -19,8 +18,8 @@ export const assignmentFixture = (overrides: Partial<Assignment> = {}): Assignme
   }], ...overrides,
 });
 
-export const quizFixture = (overrides: Partial<Quiz> = {}): Quiz => ({
-  ...common, id: "q1", title: "Weekly quiz", solutionNotes: "Keep solutions.", timeLimitMinutes: 20,
+export const examFixture = (overrides: Partial<Exam> = {}): Exam => ({
+  ...common, id: "e1", title: "Term exam", solutionNotes: "Keep solutions.", timeLimitMinutes: 60,
   opensAt: null, closesAt: null, actualClosesAt: null, effectiveMaxScore: "2.50", questionCount: 1, scoringRevision: 3,
   workStartedAt: null, structureLockedAt: null, closureSettledAt: null, processingPending: false, issues: [], phase: "ready",
   serverNow: "2026-10-29T10:00:00Z", fullyAutomatic: true,
@@ -31,4 +30,3 @@ export const quizFixture = (overrides: Partial<Quiz> = {}): Quiz => ({
   }], ...overrides,
 });
 
-export const examFixture = (overrides: Partial<Exam> = {}): Exam => ({ ...quizFixture(), id: "e1", title: "Term exam", timeLimitMinutes: 60, issues: [], ...overrides });

@@ -96,12 +96,13 @@ function LearningUnitContent({ academyId, academySlug, userId, initial }: Props)
       {unit.items.map(item => {
         const state = progress.get(item.id);
         const assignment = item.kind === "assessment" && item.assessmentKind === "assignment" && item.assessmentId;
+        const exam = item.kind === "assessment" && item.assessmentKind === "exam" && item.assessmentId;
         const available = item.available && (item.kind === "answer" || (item.kind === "assessment" ? assessmentAccess : unit.access.status === "active"));
         const selected = (current ?? next)?.id === item.id;
         const icon = !available ? SquareLock01Icon : state?.completed ? Tick02Icon : item.kind === "document" ? File01Icon : item.kind === "assessment" ? Task01Icon : PlayIcon;
         const title = <><span className={cn("flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted", selected && "bg-card", state?.completed && available && "text-primary")}><HugeiconsIcon icon={icon} strokeWidth={1.5} className="size-[18px]" aria-hidden="true" /></span>
           <span className="min-w-0 flex-1 space-y-0.5"><span className="block break-words text-sm font-semibold">{item.title}</span><span className="block text-xs text-muted-foreground">
-            {item.kind === "explanation" ? "Video" : item.kind === "assessment" && item.assessmentKind ? { assignment: "Assignment", quiz: "Quiz", exam: "Exam" }[item.assessmentKind] : KIND_LABELS[item.kind]}
+            {item.kind === "explanation" ? "Video" : item.kind === "assessment" && item.assessmentKind ? { assignment: "Assignment", exam: "Exam" }[item.assessmentKind] : KIND_LABELS[item.kind]}
             {item.kind === "explanation" && state?.durationSeconds ? ` · ${Math.ceil(state.durationSeconds / 60)} min` : ""}
           </span></span></>;
         const status = !available ? (item.kind === "assessment" && assessmentAccess ? "Unavailable" : "Locked") : state?.completed ? (item.kind === "explanation" ? "Watched" : "Submitted") : state?.watchedSeconds ? "In progress" : item.kind === "assessment" && state ? "Not submitted" : "";
@@ -114,6 +115,7 @@ function LearningUnitContent({ academyId, academySlug, userId, initial }: Props)
               {!available && state?.completed && <span className="shrink-0 text-xs text-muted-foreground">Completed</span>}
               {badge}
               {available && assignment ? <Button asChild size="sm" variant="ghost"><Link href={studentAcademyPath(academySlug, `assignments/${item.assessmentId}`)}>Open assignment</Link></Button>
+                : available && exam ? <Button asChild size="sm" variant="ghost"><Link href={studentAcademyPath(academySlug, `exams/${item.assessmentId}`)}>Open exam</Link></Button>
                 : available && <StudentMaterial key={`${item.id}:${unit.access.grantId}`} academyId={academyId} unitId={unit.id} itemId={item.id} title={item.title} expiresAt={item.kind === "answer" ? null : unit.access.expiresAt} />}
             </div>}
         </li>;

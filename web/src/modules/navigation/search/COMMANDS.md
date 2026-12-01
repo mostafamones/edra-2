@@ -145,7 +145,7 @@ Every slash command in the search menu and how it behaves today. To request a ch
 ## /mark
 
 - **Who:** staff in an academy.
-- **Arguments:** assessment (assignments, quizzes and exams, labelled by type).
+- **Arguments:** assessment (assignments and exams, labelled by type).
 - **Behaviour:** closes the menu and opens the assessment quick-edit sheet on its Mark tab, over the current page.
 - **Limits:** it only lists the newest 96 assessments in the open year. Navigating to another page closes the sheet.
 - **Needs update:** [ ]

@@ -61,7 +61,6 @@ export const STUDENT_SIDEBAR_ICONS: Record<string, SidebarIcon> = {
   "/learn/discover": Compass01Icon,
   "/learn/courses": Book02Icon,
   "/learn/assignments": AssignmentsIcon,
-  "/learn/quizzes": Task01Icon,
   "/learn/exams": Note01Icon,
   "/learn/results": ChartBarLineIcon,
   "/learn/attendance": TeachingIcon,

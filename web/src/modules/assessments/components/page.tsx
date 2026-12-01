@@ -32,7 +32,7 @@ import { AssessmentToolbar } from "./toolbar";
 import { AssessmentPagination } from "./pagination";
 import { QuickEditSheet } from "./quick-edit";
 
-/** `/app/assessments`: every assignment, quiz and exam in the academy, as a table or cards. */
+/** `/app/assessments`: every assignment and exam in the academy, as a table or cards. */
 export function AssessmentsPage() {
   // The gate re-mounts the content per academy; switching academies also drops the URL state.
   return (

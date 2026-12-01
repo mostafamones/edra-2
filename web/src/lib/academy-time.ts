@@ -1,6 +1,6 @@
 /**
  * Academy dates and times are entered and shown in the academy time zone (Africa/Cairo, which observes
- * daylight saving time) and stored as UTC instants. Assignments and quizzes share these helpers.
+ * daylight saving time) and stored as UTC instants. Assignments and exams share these helpers.
  */
 
 export const ACADEMY_TIME_ZONE = "Africa/Cairo";

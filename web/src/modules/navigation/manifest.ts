@@ -357,7 +357,6 @@ export const STAFF_CREATE_ITEMS: readonly NavItem[] = [
     icon: "schedules",
   },
   { label: "Assignment", href: "/app/assignments/new", icon: "assignments" },
-  { label: "Quiz", href: "/app/quizzes/new", icon: "quizzes" },
   { label: "Exam", href: "/app/exams/new", icon: "exams" },
 ];
 
@@ -410,20 +409,6 @@ export const STUDENT_GROUPS: readonly NavGroup[] = [
         icon: "assignments",
       },
       {
-        label: "Quizzes",
-        href: "/learn/quizzes",
-        icon: "quizzes",
-        preview: {
-          title: "Quizzes",
-          purpose: "See quiz windows and take each quiz once.",
-          sections: [
-            "Current quizzes, their windows, and any individual time limit.",
-            "Your single attempt, its submission time, and how it was submitted.",
-            "Announced results and feedback; solutions after the quiz closes.",
-          ],
-        },
-      },
-      {
         label: "Exams",
         href: "/learn/exams",
         icon: "exams",
@@ -441,7 +426,7 @@ export const STUDENT_GROUPS: readonly NavGroup[] = [
           title: "Results",
           purpose: "See published assessment outcomes and feedback.",
           sections: [
-            "Published assignment, quiz, and exam marks.",
+            "Published assignment and exam marks.",
             "Part scores, feedback, and result history.",
             "Corrections made after publication; staff drafts remain private.",
           ],

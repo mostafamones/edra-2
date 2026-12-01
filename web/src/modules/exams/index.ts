@@ -1,5 +1,5 @@
 export {
-  announceExamResults, archiveExistingExam, confirmPhysicalWork, correctExamKey, createNewExam, excludeExamQuestion, saveExam,
+  announceExamResults, archiveExistingExam, confirmPhysicalWork, correctExamKey, createNewExam, excludeExamQuestion, findRetiredQuizExam, saveExam,
   savePhysicalAnswers, saveExamMarks, setExamAvailability,
 } from "./actions";
 export { ExamMarking } from "./components/marking/sheet";

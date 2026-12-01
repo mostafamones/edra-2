@@ -1,12 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const save = vi.hoisted(() => ({ assignment: vi.fn(), quiz: vi.fn(), exam: vi.fn() }));
+const save = vi.hoisted(() => ({ assignment: vi.fn(), exam: vi.fn() }));
 vi.mock("@/modules/assignments", async () => ({ ...await import("../assignments/permissions"), saveAssignment: save.assignment }));
-vi.mock("@/modules/quizzes", async () => ({ ...await import("../quizzes/permissions"), saveQuiz: save.quiz }));
 vi.mock("@/modules/exams", async () => ({ ...await import("../exams/permissions"), saveExam: save.exam }));
 
 import { assignmentDetailsDraft, detailsPermissions, localDate, quickErrors, quickValues, savedInstant, saveDetails, timedDetailsDraft, type AssessmentDetails } from "./details";
-import { assignmentFixture, examFixture, quizFixture } from "./details.fixture";
+import { assignmentFixture, examFixture } from "./details.fixture";
 
 beforeEach(() => { vi.clearAllMocks(); });
 
@@ -25,9 +24,9 @@ describe("assessment quick edit", () => {
     expect(assignmentDetailsDraft(legacy, quickValues({ type: "assignment", value: legacy })).parts[0].maxScore).toBe("10.00");
   });
 
-  it.each(["quiz", "exam"] as const)("changes %s details without rewriting question content or removing excluded questions", (type) => {
-    const value = type === "quiz" ? quizFixture() : examFixture();
-    const values = quickValues({ type, value } as AssessmentDetails);
+  it("changes exam details without rewriting question content or removing excluded questions", () => {
+    const value = examFixture();
+    const values = quickValues({ type: "exam", value });
     values.timeLimit = "45";
     values.audience = "groups";
     values.groupIds = ["group-1"];
@@ -45,7 +44,7 @@ describe("assessment quick edit", () => {
   });
 
   it("validates only the exposed fields, accepting incomplete preparation and rejecting invalid names, audience, timer and dates", () => {
-    const record = { type: "quiz", value: quizFixture({ audience: null, ready: false, parts: [] }) } as const;
+    const record = { type: "exam", value: examFixture({ audience: null, ready: false, parts: [] }) } as const;
     expect(quickErrors(record, quickValues(record))).toEqual({});
     const values = { ...quickValues(record), title: " ", audience: "groups" as const, timeLimit: "2.5" };
     expect(quickErrors(record, values)).toMatchObject({ title: expect.any(String), groupIds: expect.any(String), timeLimit: expect.any(String) });
@@ -57,26 +56,26 @@ describe("assessment quick edit", () => {
     const assignment = { type: "assignment", value: assignmentFixture({ hasActivity: true }) } as const;
     expect(detailsPermissions("instructor", assignment).edit).toBe(false);
     expect(detailsPermissions("head_admin", assignment)).toMatchObject({ edit: true, audience: false, parts: true });
-    const quiz = { type: "quiz", value: quizFixture({ workStartedAt: "now", structureLockedAt: "now" }) } as const;
-    expect(detailsPermissions("instructor", quiz)).toMatchObject({ edit: true, audience: false, timer: false, parts: false, availability: false });
-    expect(detailsPermissions("owner", quiz).availability).toBe(true);
+    const exam = { type: "exam", value: examFixture({ workStartedAt: "now", structureLockedAt: "now" }) } as const;
+    expect(detailsPermissions("instructor", exam)).toMatchObject({ edit: true, audience: false, timer: false, parts: false, availability: false });
+    expect(detailsPermissions("owner", exam).availability).toBe(true);
     expect(detailsPermissions("owner", { type: "exam", value: examFixture({ yearOpen: false }) }).edit).toBe(false);
-    expect(detailsPermissions("owner", { type: "quiz", value: quizFixture({ archivedAt: "now" }) }).edit).toBe(false);
+    expect(detailsPermissions("owner", { type: "exam", value: examFixture({ archivedAt: "now" }) }).edit).toBe(false);
   });
 
-  it.each(["assignment", "quiz", "exam"] as const)("saves %s through its existing versioned server action", async (type) => {
-    const value = type === "assignment" ? assignmentFixture() : type === "quiz" ? quizFixture() : examFixture();
+  it.each(["assignment", "exam"] as const)("saves %s through its existing versioned server action", async (type) => {
+    const value = type === "assignment" ? assignmentFixture() : examFixture();
     const record = { type, value } as AssessmentDetails;
     save[type].mockResolvedValue({ ok: false, code: `${type}_conflict`, message: "Review latest." });
     await expect(saveDetails(record, quickValues(record))).resolves.toMatchObject({ ok: false, code: `${type}_conflict` });
     expect(save[type]).toHaveBeenCalledWith(expect.objectContaining({ academyId: "academy-id", [`${type}Id`]: value.id, expectedVersion: 7 }));
   });
 
-  it.each(["quiz", "exam"] as const)("sends %s dates and details together with the reviewed version", async (type) => {
-    const value = type === "quiz" ? quizFixture() : examFixture();
-    save[type].mockResolvedValue({ ok: true, [type]: { ...value, version: 9 } });
-    const record = type === "quiz" ? { type, value: quizFixture() } as const : { type, value: examFixture() } as const;
-    expect(await saveDetails(record, quickValues(record), { opensAt: null, closesAt: null })).toMatchObject({ ok: true, record: { type, value: { version: 9 } } });
-    expect(save[type]).toHaveBeenCalledWith(expect.objectContaining({ academyId: "academy-id", [`${type}Id`]: value.id, expectedVersion: 7, availability: { opensAt: null, closesAt: null } }));
+  it("sends exam dates and details together with the reviewed version", async () => {
+    const value = examFixture();
+    save.exam.mockResolvedValue({ ok: true, exam: { ...value, version: 9 } });
+    const record = { type: "exam", value } as const;
+    expect(await saveDetails(record, quickValues(record), { opensAt: null, closesAt: null })).toMatchObject({ ok: true, record: { type: "exam", value: { version: 9 } } });
+    expect(save.exam).toHaveBeenCalledWith(expect.objectContaining({ academyId: "academy-id", examId: value.id, expectedVersion: 7, availability: { opensAt: null, closesAt: null } }));
   });
 });

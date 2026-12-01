@@ -4,7 +4,6 @@ import { createClient } from "@/lib/supabase/client";
 import { ASSIGNMENT_STATES, PART_KINDS } from "@/modules/assignments";
 import { EXAM_PART_KINDS, EXAM_PHASES } from "@/modules/exams";
 import { labelSchema } from "@/modules/labels";
-import { QUIZ_PART_KINDS, QUIZ_PHASES } from "@/modules/quizzes";
 import { ALL, type AssessmentListParams } from "./params";
 import { ASSESSMENT_TYPES, type AssessmentPage } from "./types";
 
@@ -28,7 +27,6 @@ const pageSchema = z.object({
   total: z.number().int(),
   items: z.array(z.discriminatedUnion("type", [
     z.object({ ...common, type: z.literal("assignment"), status: z.enum(ASSIGNMENT_STATES), parts: parts(z.enum(PART_KINDS).nullable()) }),
-    z.object({ ...common, type: z.literal("quiz"), status: z.enum(QUIZ_PHASES), parts: parts(z.enum(QUIZ_PART_KINDS)) }),
     z.object({ ...common, type: z.literal("exam"), status: z.enum(EXAM_PHASES), parts: parts(z.enum(EXAM_PART_KINDS)) }),
   ])),
 });
@@ -46,14 +44,12 @@ export function toAssessmentPage(value: unknown): AssessmentPage {
       };
       return row.type === "assignment"
         ? { ...base, type: row.type, status: row.status, dueAt: row.due_at, parts: row.parts }
-        : row.type === "quiz"
-          ? { ...base, type: row.type, status: row.status, opensAt: row.opens_at, closesAt: row.closes_at, processingPending: row.processing_pending, parts: row.parts }
-          : { ...base, type: row.type, status: row.status, opensAt: row.opens_at, closesAt: row.closes_at, processingPending: row.processing_pending, parts: row.parts };
+        : { ...base, type: row.type, status: row.status, opensAt: row.opens_at, closesAt: row.closes_at, processingPending: row.processing_pending, parts: row.parts };
     }),
   };
 }
 
-/** One page of the academy's assignments, quizzes and exams in a single database order. */
+/** One page of the academy's assignments and exams in a single database order. */
 export async function loadAssessments(academyId: string, filters: ListFilters, page: number): Promise<AssessmentPage> {
   const { data, error } = await createClient().rpc("list_assessments", {
     p_academy_id: academyId,

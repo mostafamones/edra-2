@@ -1,9 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { QuizWorkspace } from "@/modules/quizzes/components/workspace/page";
 
-function Page() {
-  const { id } = Route.useParams();
-  return <QuizWorkspace id={id} />;
-}
+import { legacyQuizRedirect } from "@/routes/-functions/legacy-quiz";
 
-export const Route = createFileRoute("/app/$academySlug/quizzes/$id/")({ component: Page });
+// A converted quiz's workspace link opens its exam; unknown ids are not found.
+export const Route = createFileRoute("/app/$academySlug/quizzes/$id/")({
+  loader: async ({ params: { academySlug, id }, parentMatchPromise }) => legacyQuizRedirect((await parentMatchPromise).loaderData, academySlug, id, ""),
+});

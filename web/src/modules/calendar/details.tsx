@@ -13,7 +13,7 @@ import { ACADEMY_TIME_ZONE, canEditSchedule, nameOccurrence, schedulesRootKey } 
 import { dateLabel, type CalendarEvent } from "./events";
 
 const START_LEAD = 30;
-export const ACCENTS = { session: "bg-primary", assignment: "bg-amber-500", quiz: "bg-sky-500", exam: "bg-rose-500" } as const;
+export const ACCENTS = { session: "bg-primary", assignment: "bg-amber-500", exam: "bg-rose-500" } as const;
 
 /** Popover body for one calendar event: status, editable session name, details and the next action. */
 export function EventDetails({ event, today, now, past, format, academyId, role, pending, onStart }: {
@@ -23,7 +23,7 @@ export function EventDetails({ event, today, now, past, format, academyId, role,
   const href = useCanonicalHref();
   const clock = (value: number) => clockLabel(value, format);
   const fullTime = (value: string) => new Intl.DateTimeFormat("en-GB", { timeZone: ACADEMY_TIME_ZONE, day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: format === "12h" }).format(new Date(value)).replace(":00 ", " ").replace(/\b(am|pm)\b/, meridiem => meridiem.toUpperCase());
-  const route = event.kind === "assignment" ? "assignments" : event.kind === "quiz" ? "quizzes" : "exams";
+  const route = event.kind === "assignment" ? "assignments" : "exams";
   const status = event.live ? "Live" : event.kind === "session" ? event.recorded ? "Ended" : past ? "Not started" : "Planned"
     : event.deadline ? "Assignment due" : event.window ? `${event.kind} window` : event.kind;
   const day = `${dateLabel(event.day, { weekday: "long" })}, ${dateLabel(event.day, { day: "numeric", month: "short" })}`;

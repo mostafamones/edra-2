@@ -2,12 +2,10 @@ import { academyDateTime, academyInstant } from "@/lib/academy-time";
 import type { AcademyRole } from "@/modules/academies/roles";
 import { assignmentPermissions, assignmentsRootKey, loadAssignment, saveAssignment, type Assignment, type AssignmentDraft } from "@/modules/assignments";
 import { examPermissions, examsRootKey, loadExam, saveExam, type Exam, type ExamDraft } from "@/modules/exams";
-import { quizPermissions, quizzesRootKey, loadQuiz, saveQuiz, type Quiz, type QuizDraft } from "@/modules/quizzes";
 import type { AssessmentType } from "./types";
 
 export type AssessmentDetails =
   | { type: "assignment"; value: Assignment }
-  | { type: "quiz"; value: Quiz }
   | { type: "exam"; value: Exam };
 
 export type QuickValues = {
@@ -23,7 +21,7 @@ export type QuickValues = {
 
 /** The owning module's query root, refreshed after any change to its assessment. */
 export const typeRootKey = (academyId: string, type: AssessmentType) =>
-  type === "assignment" ? assignmentsRootKey(academyId) : type === "quiz" ? quizzesRootKey(academyId) : examsRootKey(academyId);
+  type === "assignment" ? assignmentsRootKey(academyId) : examsRootKey(academyId);
 
 export function localDate(iso: string | null): string {
   if (!iso) return "";
@@ -53,7 +51,7 @@ export function detailsPermissions(role: AcademyRole, record: AssessmentDetails)
     const permissions = assignmentPermissions(role, record.value);
     return { edit: permissions.edit, audience: permissions.editStructure, parts: permissions.edit, timer: false, availability: false, mark: permissions.mark };
   }
-  const permissions = record.type === "quiz" ? quizPermissions(role, record.value) : examPermissions(role, record.value);
+  const permissions = examPermissions(role, record.value);
   return { edit: permissions.edit, audience: permissions.editTarget, parts: permissions.editStructure, timer: permissions.editTarget, availability: permissions.availability, mark: permissions.mark && record.value.ready };
 }
 
@@ -76,7 +74,7 @@ export function quickErrors(record: AssessmentDetails, values: QuickValues): Rec
 }
 
 function audienceDraft(values: QuickValues) {
-  const audience: QuizDraft["audience"] = values.audience === "" ? null : values.audience === "groups" ? "groups" : values.trackId ? "program" : "level";
+  const audience: ExamDraft["audience"] = values.audience === "" ? null : values.audience === "groups" ? "groups" : values.trackId ? "program" : "level";
   return {
     audience,
     levelId: audience === "level" || audience === "program" ? values.levelId || null : null,
@@ -103,7 +101,7 @@ export function assignmentDetailsDraft(value: Assignment, values: QuickValues): 
   };
 }
 
-export function timedDetailsDraft(value: Quiz | Exam, values: QuickValues): QuizDraft & ExamDraft {
+export function timedDetailsDraft(value: Exam, values: QuickValues): ExamDraft {
   const titles = new Map(values.parts.map((part) => [part.id, part.title.trim()]));
   return {
     title: values.title.trim(), instructions: value.instructions, solutionNotes: value.solutionNotes, ...audienceDraft(values),
@@ -119,7 +117,7 @@ export function timedDetailsDraft(value: Quiz | Exam, values: QuickValues): Quiz
 }
 
 export async function loadDetails(academyId: string, type: AssessmentType, id: string): Promise<AssessmentDetails> {
-  const record = type === "assignment" ? await loadAssignment(academyId, id) : type === "quiz" ? await loadQuiz(academyId, id) : await loadExam(academyId, id);
+  const record = type === "assignment" ? await loadAssignment(academyId, id) : await loadExam(academyId, id);
   if (!record) throw new Error("This assessment is no longer available.");
   return { type, value: record } as AssessmentDetails;
 }
@@ -131,10 +129,6 @@ export async function saveDetails(record: AssessmentDetails, values: QuickValues
   if (record.type === "assignment") {
     const result = await saveAssignment({ academyId, assignmentId: id, expectedVersion, draft: assignmentDetailsDraft(record.value, values) });
     return result.ok ? { ok: true, record: { type: "assignment", value: result.assignment } } : result;
-  }
-  if (record.type === "quiz") {
-    const result = await saveQuiz({ academyId, quizId: id, expectedVersion, draft: timedDetailsDraft(record.value, values), ...(availability ? { availability } : {}) });
-    return result.ok ? { ok: true, record: { type: "quiz", value: result.quiz } } : result;
   }
   const result = await saveExam({ academyId, examId: id, expectedVersion, draft: timedDetailsDraft(record.value, values), ...(availability ? { availability } : {}) });
   return result.ok ? { ok: true, record: { type: "exam", value: result.exam } } : result;

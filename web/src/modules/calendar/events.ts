@@ -4,7 +4,7 @@ import type { LiveSession, PastSession } from "@/modules/sessions";
 
 export type CalendarEvent = {
   id: string; title: string; day: string; start: number; end: number; deadline: boolean;
-  kind: "session" | "assignment" | "quiz" | "exam"; audience: string; levelIds: string[];
+  kind: "session" | "assignment" | "exam"; audience: string; levelIds: string[];
   location?: string | null; scheduleId?: string; sessionId?: string; assessmentId?: string; openOnly?: boolean;
   trackIds?: string[]; groupIds?: string[]; window?: boolean; opensAt?: string; closesAt?: string | null;
   live?: boolean; recorded?: boolean; status?: string; expected?: number;

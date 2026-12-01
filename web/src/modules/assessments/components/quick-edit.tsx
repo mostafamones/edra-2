@@ -15,7 +15,6 @@ import type { AcademyEntry } from "@/modules/academies";
 import { AssignmentMarking } from "@/modules/assignments";
 import { ExamMarking } from "@/modules/exams";
 import { useCanonicalHref } from "@/modules/navigation";
-import { QuizMarking } from "@/modules/quizzes";
 import { detailsPermissions, loadDetails, type AssessmentDetails } from "../details";
 import { assessmentsRootKey } from "../queries";
 import { TYPE_LABELS, TYPE_ROUTES, type AssessmentRow } from "../types";
@@ -30,7 +29,7 @@ const TAB_LABELS: Record<SheetTab, string> = { edit: "Edit", summary: "Summary",
 /** The owning type's marking flow, inline under the sheet's guard. */
 function MarkTab({ academy, details, guard }: { academy: AcademyEntry; details: AssessmentDetails; guard: (action: () => void) => void }) {
   if (details.type === "assignment") return <AssignmentMarking assignment={details.value} embedded={guard} />;
-  return details.type === "quiz" ? <QuizMarking academy={academy} quiz={details.value} embedded={guard} /> : <ExamMarking academy={academy} exam={details.value} embedded={guard} />;
+  return <ExamMarking academy={academy} exam={details.value} embedded={guard} />;
 }
 
 export function QuickEditSheet(props: Props) {

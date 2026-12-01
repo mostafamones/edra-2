@@ -16,8 +16,8 @@ import { CreateAssessment } from "./create";
 import { AUDIENCE_KINDS, TYPE_ICONS } from "./facts";
 import { ViewOptions } from "./view-options";
 
-const TYPE_LABELS = { assignment: "Assignments", quiz: "Quizzes", exam: "Exams" } as const;
-const TYPES = ["assignment", "quiz", "exam"] as const;
+const TYPE_LABELS = { assignment: "Assignments", exam: "Exams" } as const;
+const TYPES = ["assignment", "exam"] as const;
 
 type Props = {
   params: AssessmentListParams;

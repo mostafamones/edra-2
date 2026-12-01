@@ -10,7 +10,7 @@ const input = z.object({
 });
 
 /**
- * Applies or removes one label on one assignment, quiz or exam: the desired state, so a retry repeats
+ * Applies or removes one label on one assignment or exam: the desired state, so a retry repeats
  * harmlessly and other labels are never replaced. Any active staff member, including on archived
  * assessments and in closed years; the assessment itself is not changed or versioned.
  */

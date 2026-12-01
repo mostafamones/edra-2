@@ -7,8 +7,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { formatAcademyLong } from "@/lib/academy-time";
 import { assessmentSnapshot, announcedResults, type StudentResult } from "../results";
 
-const types = { assignment: "Assignments", quiz: "Quizzes", exam: "Exams" };
-const paths: Record<string, string> = { assignment: "assignments", quiz: "quizzes", exam: "exams" };
+const types = { assignment: "Assignments", exam: "Exams" };
+const paths: Record<string, string> = { assignment: "assignments", exam: "exams" };
 
 export function ResultsChart({ items, base, sampled = false }: { items: StudentResult[]; base: string; sampled?: boolean }) {
   const [kind, setKind] = useState(() => Object.keys(types).find(type => announcedResults(items, type).length > 0) ?? "assignment");

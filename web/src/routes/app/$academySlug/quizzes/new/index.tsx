@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { NewQuizPage } from "@/modules/quizzes/components/editor/page";
+import { redirect } from "@/lib/navigation";
 
-function Page() { return <NewQuizPage />; }
+import { staffAcademyPath } from "@/lib/routing";
 
-export const Route = createFileRoute("/app/$academySlug/quizzes/new/")({ component: Page });
+// Quizzes were consolidated into exams; an older "new quiz" link creates an exam.
+export const Route = createFileRoute("/app/$academySlug/quizzes/new/")({ loader: async ({ params: { academySlug }, parentMatchPromise }) => (await parentMatchPromise).loaderData?.status === "ok" ? redirect(staffAcademyPath(academySlug, "/exams/new")) : undefined });

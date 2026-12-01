@@ -2,7 +2,7 @@ import { z } from "zod";
 import { createClient } from "@/lib/supabase/client";
 const score = z.union([z.string(),z.number()]).transform(String);
 const schema = z.object({total:z.number(),items:z.array(z.object({
-  id:z.string(),title:z.string(),kind:z.enum(["assignment","quiz","exam"]),work:z.string().nullable(),
+  id:z.string(),title:z.string(),kind:z.enum(["assignment","exam"]),work:z.string().nullable(),
   complete:z.boolean(),score:score.nullable(),maximum:score.nullable(),publicationState:z.string().nullable(),
   publication:z.object({total:score,max_score:score.optional(),published_at:z.string()}).nullable(),
 }))});

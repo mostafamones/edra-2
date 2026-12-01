@@ -7,7 +7,6 @@ import { westernDigits } from "@/lib/phone";
 import { listStudentRecords, readListParams, getMyStudentAcademy } from "@/modules/students/server";
 import { readLearningList, searchStaffContent } from "@/modules/content/server";
 import { listMyAssignments, searchStaffAssignments } from "@/modules/assignments/server";
-import { listQuizzes } from "@/modules/quizzes/server";
 import { listExams } from "@/modules/exams/server";
 import { listStartableSchedules } from "@/modules/schedules/server";
 import type { SearchRecord } from "@/lib/search";
@@ -60,11 +59,6 @@ export async function searchAcademy(value: unknown): Promise<SearchOutcome> {
         }),
         collect("Content units", () => searchStaffContent(academyId, yearId, query)),
         collect("Assignments", () => searchStaffAssignments(academyId, yearId, query)),
-        collect("Quizzes", async () => {
-          const result = await listQuizzes({ academyId, academicYearId: yearId, search: query, limit: 6 }, caller);
-          if (!result.ok) throw new Error("unavailable");
-          return result.data.quizzes.map(item => ({ id: item.id, title: item.title, detail: item.phase, path: `quizzes/${item.id}` }));
-        }),
         collect("Exams", async () => {
           const result = await listExams({ academyId, academicYearId: yearId, search: query, limit: 6 }, caller);
           if (!result.ok) throw new Error("unavailable");
@@ -84,7 +78,7 @@ export async function searchAcademy(value: unknown): Promise<SearchOutcome> {
         }),
       ]);
     }
-    const order = ["Students", "Schedules", "Content units", "Assignments", "Quizzes", "Exams"];
+    const order = ["Students", "Schedules", "Content units", "Assignments", "Exams"];
     groups.sort((a, b) => order.indexOf(a.label) - order.indexOf(b.label));
     return { ok: true, value: { userId: caller.userId, academyId, groups, unavailable } };
   } catch { return { ok: false, message: "Search is unavailable. Please retry." }; }

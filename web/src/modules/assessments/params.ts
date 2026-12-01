@@ -39,13 +39,18 @@ export type AssessmentListParams = {
 
 export const DEFAULT_PARAMS: AssessmentListParams = { type: ALL, search: "", audience: ALL, level: null, track: null, groupId: null, statuses: [...DEFAULT_STATUSES], labels: [], unlabeled: false, sort: "newest", group: "none", page: 0, pageSize: PAGE_SIZE };
 
+const fromNullable = (value: string | null) => value === null ? null : fromLegacy(value);
 const oneOf = <T extends string>(values: readonly T[], raw: string | null): T | null =>
   raw !== null && (values as readonly string[]).includes(raw) ? raw as T : null;
+
+/** Quizzes were consolidated into exams: old quiz choices in saved URLs read as their exam equivalents. */
+const LEGACY_TYPE = "quiz";
+const fromLegacy = (value: string) => value === LEGACY_TYPE ? "exam" : value.startsWith(`${LEGACY_TYPE}:`) ? `exam:${value.slice(LEGACY_TYPE.length + 1)}` : value;
 
 /** A comma list of known type:status keys, kept in canonical order; anything unknown means the default. */
 function readStatuses(raw: string | null): StatusKey[] {
   if (raw === null) return [...DEFAULT_STATUSES];
-  const chosen = new Set(raw === "" ? [] : raw.split(","));
+  const chosen = new Set(raw === "" ? [] : raw.split(",").map(fromLegacy));
   if ([...chosen].some((key) => !(STATUS_KEYS as readonly string[]).includes(key))) return [...DEFAULT_STATUSES];
   return STATUS_KEYS.filter((key) => chosen.has(key));
 }
@@ -66,7 +71,7 @@ export function readParams(query: URLSearchParams): AssessmentListParams {
   const search = query.get("q") ?? "";
   const size = Number(query.get("pageSize"));
   return {
-    type: oneOf([ALL, ...ASSESSMENT_TYPES], query.get("type")) ?? ALL,
+    type: oneOf([ALL, ...ASSESSMENT_TYPES], fromNullable(query.get("type"))) ?? ALL,
     search: search.length <= MAX_SEARCH ? search : "",
     audience: oneOf([ALL, ...AUDIENCES], query.get("audience")) ?? ALL,
     level: LEVEL.safeParse(query.get("level")).success ? query.get("level") : null,
