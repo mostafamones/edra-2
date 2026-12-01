@@ -202,7 +202,7 @@ export function ConcernRecorder({ onSend, onClose, onError }: { onSend: (voice: 
       <ConcernIconButton label="Stop recording" icon={StopIcon} className={muted} onClick={stop} />
     </>}
     {state.status === "requesting" && <span className="sr-only">Waiting for microphone…</span>}
-    <ConcernIconButton label="Send voice note" icon={ArrowUp02Icon} variant={canSend ? "default" : "ghost"} className={canSend ? "rounded-md" : muted} disabled={!canSend} onClick={() => {
+    <ConcernIconButton label="Send voice note" icon={ArrowUp02Icon} variant={canSend ? "default" : "ghost"} className={`ml-1.5 ${canSend ? "rounded-md" : muted}`} disabled={!canSend} onClick={() => {
       if (state.status === "review") deliver(state.review);
       else if (canSend && !sendRequested.current) { sendRequested.current = true; stop(); }
     }} />
