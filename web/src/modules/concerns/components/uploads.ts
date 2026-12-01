@@ -11,7 +11,7 @@ export type ConcernUpload = {
   /** `staged` is local only: nothing is uploaded until the message is sent. */
   status: "staged" | "uploading" | "verifying" | "ready" | "failed"; progress: number; error: string | null; reuseId: boolean;
   attachment: ConcernAttachment | null;
-  /** Local preview of an image, released with `releasePreviews` once the file is removed or sent. */
+  /** Local preview of an image or voice note, released with `releasePreviews` once the file is removed or sent. */
   previewUrl: string | null;
 };
 
@@ -28,7 +28,7 @@ export function stageUploads(files: { blob: Blob; name: string; kind: "file" | "
     id: newUuid(), kind: file.kind, name: file.name.trim().replace(/[/\\\p{Cc}]/gu, "_").slice(0, 255) || "file",
     bytes: file.blob.size, blob: file.blob, durationSeconds: file.durationSeconds ?? null,
     status: "staged", progress: 0, error: null, reuseId: true, attachment: null,
-    previewUrl: file.kind === "file" && file.blob.type.startsWith("image/") && typeof URL.createObjectURL === "function" ? URL.createObjectURL(file.blob) : null,
+    previewUrl: (file.kind === "voice" || file.blob.type.startsWith("image/")) && typeof URL.createObjectURL === "function" ? URL.createObjectURL(file.blob) : null,
   })) };
 }
 

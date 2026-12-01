@@ -1,3 +1,4 @@
+import { InputGroup } from "@/components/ui/input-group";
 import { newUuid } from "@/lib/uuid";
 import { useEffect, useRef, useState } from "react";
 import { ArrowUp02Icon, Attachment01Icon, Cancel01Icon, Mic01Icon } from "@hugeicons/core-free-icons";
@@ -59,18 +60,17 @@ export function ConcernComposer({ active, onSend, userId, participants, avatarUr
   const header = editing ? <div className="w-full px-2 pt-2"><div className="flex items-center gap-2 rounded-lg border-s-2 border-primary bg-foreground/5 py-1.5 ps-2.5 pe-1 text-xs">
     <span className="min-w-0 flex-1 font-medium">Editing message</span>
     <ConcernIconButton label="Cancel edit" icon={Cancel01Icon} className="size-6" disabled={saving} onClick={() => onEditingChange(null)} />
-  </div></div> : (reply || staged.length > 0 || recording) && <div className="w-full space-y-2 px-2 pt-2">
+  </div></div> : (reply || (!recording && staged.length > 0)) && <div className="w-full space-y-2 px-2 pt-2">
     {reply && <div className="flex items-center gap-2 rounded-lg border-s-2 border-primary bg-foreground/5 py-1.5 ps-2.5 pe-1 text-xs">
       <div className="min-w-0 flex-1"><span className="font-medium" dir="auto">Replying to {reply.authorId === userId ? "yourself" : reply.authorName ?? "Staff"}</span>
         <p className="text-muted-foreground"><QuotedText deleted={!!reply.deletedAt} body={reply.body} media={concernMediaSummary(reply.attachments)} attachments={reply.attachments} people={participants} /></p></div>
       <ConcernIconButton label="Cancel reply" icon={Cancel01Icon} className="size-6" onClick={() => onReplyChange(null)} />
     </div>}
-    <ConcernLocalFiles compact label="Attachments to send" files={staged} onRemove={(file) => { releasePreviews([file]); setStaged((current) => current.filter((item) => item !== file)); setProblem(null); }} />
-    {recording && <ConcernRecorder onError={(message) => { setProblem(message); setRecording(false); }} onClose={() => setRecording(false)} onAttach={(voice) => add([{ ...voice, kind: "voice" }])} />}
+    {!recording && <ConcernLocalFiles compact label="Attachments to send" files={staged} onRemove={(file) => { releasePreviews([file]); setStaged((current) => current.filter((item) => item !== file)); setProblem(null); }} />}
   </div>;
   return <form className="shrink-0 space-y-1.5 px-3 pt-2 pb-3" onSubmit={(event) => {
     event.preventDefault();
-    if (!sendable) return;
+    if (recording || !sendable) return;
     if (editing) {
       const message = editing;
       setSaving(true);
@@ -85,23 +85,31 @@ export function ConcernComposer({ active, onSend, userId, participants, avatarUr
     { reply, files: staged });
     setBody(""); setMentions([]); setProblem(null); onReplyChange(null); setStaged([]); onTyping(false); input.current?.focus();
   }}
-  onPaste={(event) => { if (event.clipboardData.files.length) { event.preventDefault(); add(files(event.clipboardData.files)); } }}
-  onDragOver={(event) => { if (!event.dataTransfer.types.includes("Files")) return; event.preventDefault(); setDragging(true); }}
+  onPaste={(event) => { if (!recording && event.clipboardData.files.length) { event.preventDefault(); add(files(event.clipboardData.files)); } }}
+  onDragOver={(event) => { if (recording || !event.dataTransfer.types.includes("Files")) return; event.preventDefault(); setDragging(true); }}
   onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false); }}
-  onDrop={(event) => { if (!event.dataTransfer.files.length) return; event.preventDefault(); setDragging(false); add(files(event.dataTransfer.files)); }}>
+  onDrop={(event) => { if (recording || !event.dataTransfer.files.length) return; event.preventDefault(); setDragging(false); add(files(event.dataTransfer.files)); }}>
     <input ref={picker} type="file" multiple hidden tabIndex={-1} aria-hidden="true" onChange={(event) => {
       const picked = event.currentTarget.files;
       if (picked?.length) add(files(picked));
       event.currentTarget.value = "";
     }} />
-    <ConcernMessageInput id="concern-message" label="Message" autoFocus={active} inputRef={input} value={body} participants={participants} avatarUrls={avatarUrls} header={header} error={problem}
+    {recording ? <>{header}<InputGroup className="h-auto min-w-0 rounded-xl">
+      <ConcernRecorder onError={message => { setProblem(message); setRecording(false); }} onClose={() => setRecording(false)} onSend={voice => {
+        const result = stageUploads([{ ...voice, kind: "voice" }], 0);
+        if ("error" in result) { setProblem(result.error); return false; }
+        onSend({ messageId: newUuid(), body: null, mentions: [], replyToId: reply?.id ?? null, attachmentIds: result.items.map(item => item.id) }, { reply, files: result.items });
+        setProblem(null); onReplyChange(null); onTyping(false);
+        return true;
+      }} />
+    </InputGroup>{problem && <p role="alert" className="px-2 text-xs text-destructive">{problem}</p>}</> : <ConcernMessageInput id="concern-message" label="Message" autoFocus={active} inputRef={input} value={body} participants={participants} avatarUrls={avatarUrls} header={header} error={problem}
       className={dragging ? "border-dashed border-primary bg-primary/5 has-[[data-slot=input-group-control]:focus-visible]:bg-primary/5" : undefined}
-      onChange={(text) => { setProblem(null); setBody(text); if (!editing) onTyping(text.trim().length > 0); }}
+      onChange={(text) => { if (text !== body) setProblem(null); setBody(text); if (!editing) onTyping(text.trim().length > 0); }}
       onMention={(participant) => setMentions((current) => [...current.filter((entry) => entry.userId !== participant.userId), participant])}
       onBlur={() => onTyping(false)}>
       {!editing && <ConcernIconButton label="Attach files" icon={Attachment01Icon} disabled={full} onClick={() => picker.current?.click()} />}
-      {!editing && <ConcernIconButton label="Record voice note" icon={Mic01Icon} aria-pressed={recording} className="aria-pressed:bg-accent aria-pressed:text-foreground" disabled={full} onClick={() => { setProblem(null); setRecording((value) => !value); }} />}
+      {!editing && <ConcernIconButton label="Record voice note" icon={Mic01Icon} aria-pressed={recording} className="aria-pressed:bg-accent aria-pressed:text-foreground" onClick={() => { setProblem(null); onTyping(false); setRecording(true); }} />}
       <ConcernIconButton label={editing ? "Save edit" : "Send message"} icon={ArrowUp02Icon} type="submit" variant={sendable ? "default" : "ghost"} className="rounded-md" disabled={!sendable} />
-    </ConcernMessageInput>
+    </ConcernMessageInput>}
   </form>;
 }

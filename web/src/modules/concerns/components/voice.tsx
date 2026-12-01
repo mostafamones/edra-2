@@ -11,7 +11,7 @@ const SPEEDS = [1, 1.5, 2] as const;
  * Voice-note playback with seeking and 1×/1.5×/2× speed. Recorder WebM often reports an infinite
  * duration, so the verified (or recorded) length is the fallback for the seek range.
  */
-export function ConcernVoicePlayer({ src, durationSeconds, downloadUrl }: { src: string; durationSeconds: number | null; downloadUrl?: string }) {
+export function ConcernVoicePlayer({ src, durationSeconds, downloadUrl, embedded = false }: { src: string; durationSeconds: number | null; downloadUrl?: string; embedded?: boolean }) {
   const audio = useRef<HTMLAudioElement>(null);
   const [playing, setPlaying] = useState(false);
   const [position, setPosition] = useState(0);
@@ -29,7 +29,7 @@ export function ConcernVoicePlayer({ src, durationSeconds, downloadUrl }: { src:
     if (audio.current) audio.current.playbackRate = next;
   };
   if (failed) return <p role="alert" className="text-sm text-muted-foreground">This voice note cannot play here.{downloadUrl && <> <a href={downloadUrl} className="underline underline-offset-2">Download</a></>}</p>;
-  return <div className="flex w-full max-w-80 items-center gap-2 rounded-lg border px-2 py-1">
+  return <div className={`flex w-full max-w-80 items-center gap-2 py-1 ${embedded ? "" : "rounded-lg border px-2"}`}>
     <audio ref={audio} src={src} preload="metadata" className="hidden"
       onLoadedMetadata={(event) => { const value = event.currentTarget.duration; if (Number.isFinite(value) && value > 0) setLength(value); event.currentTarget.playbackRate = speed; }}
       onTimeUpdate={(event) => setPosition(event.currentTarget.currentTime)}
