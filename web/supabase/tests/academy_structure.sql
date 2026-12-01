@@ -175,7 +175,8 @@ select pg_temp.check((select track_id=pg_temp.id('sci') from public.assignments 
 select pg_temp.check((select track_id is null and cohort_revision=1 and recipient_count=1 from public.assignments where id=pg_temp.id('assignment')),'active assignment broadens without recapturing required cohort');
 select pg_temp.check((select jsonb_agg(to_jsonb(m) order by annual_student_record_id) from public.assignment_cohort_members m where assignment_id in(pg_temp.id('assignment'),pg_temp.id('closed')))=current_setting('test.structure_cohort')::jsonb,'required cohort and closed cohort history unchanged');
 select pg_temp.check((select jsonb_agg(program_id order by id) from public.content_units where id in(pg_temp.id('u1'),pg_temp.id('u2')))=current_setting('test.structure_programs')::jsonb,'distinct content identities retained');
-select pg_temp.check((select track_id is null and audience='level' from public.exams where id=pg_temp.id('unit_exam')),'content-owned exam follows program broadening');
+-- Quizzes broadened with their unit; exams (which replaced them) keep their identity with a frozen roster.
+select pg_temp.check((select track_id=pg_temp.id('sci') and audience='program' and roster_frozen_at is not null from public.exams where id=pg_temp.id('unit_exam')),'content-owned exam keeps its audience with a frozen roster');
 select pg_temp.check(jsonb_build_object('session',(select to_jsonb(s) from public.sessions s where id=pg_temp.id('session')),
   'roster',(select jsonb_agg(to_jsonb(r) order by annual_student_record_id) from public.session_roster_entries r where session_id=pg_temp.id('session')))=current_setting('test.structure_history')::jsonb,'session/roster snapshots unchanged');
 select set_config('test.structure_late',id::text,true) from public.create_student_record(pg_temp.academy(),pg_temp.year(),'Later pupil','01069129023','01269129001','secondary-2',pg_temp.id('lit'),pg_temp.id('g1'),'in_person');
