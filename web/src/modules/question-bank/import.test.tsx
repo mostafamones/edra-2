@@ -433,3 +433,27 @@ it("saves confirmed topics and automatic source grouping, keeping one document i
   expect(second.questions[0].section).toEqual(first.questions[0].section);
   expect(second.questions[0].id).not.toBe(first.questions[0].id);
 });
+
+it("offers page-range presets on large books and steps through questions while tracking review progress", async () => {
+  vi.mocked(inspectPdf).mockResolvedValueOnce(60);
+  render(<QuestionBankPage />);
+  fireEvent.change(screen.getByLabelText("Question PDFs"), { target: { files: [new File(["pdf"], "Big book.pdf")] } });
+  fireEvent.click(await screen.findByRole("button", { name: "25–48" }));
+  expect(screen.getByLabelText<HTMLInputElement>("First page").value).toBe("25");
+  expect(screen.getByLabelText<HTMLInputElement>("Last page").value).toBe("48");
+
+  fireEvent.click(screen.getByRole("button", { name: "Try sample" }));
+  expect(screen.getByText(/0 of \d+ reviewed/)).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Mark reviewed" }));
+  expect(screen.getByText(/1 of \d+ reviewed/)).toBeTruthy();
+
+  const promptValue = () => screen.getByLabelText<HTMLTextAreaElement>("Prompt").value;
+  const firstPrompt = promptValue();
+  expect(screen.getByText(/^1\/\d+$/)).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Next question" }));
+  expect(screen.getByText(/^2\/\d+$/)).toBeTruthy();
+  expect(promptValue()).not.toBe(firstPrompt);
+  fireEvent.click(screen.getByRole("button", { name: "Previous question" }));
+  expect(screen.getByText(/^1\/\d+$/)).toBeTruthy();
+  expect(promptValue()).toBe(firstPrompt);
+});
