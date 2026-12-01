@@ -13,8 +13,21 @@ export function voiceEnvelope(peaks: number[], bars: number) {
   });
 }
 
+/** Root-mean-square level of each 80 ms window, the same measure the recorder prints live. */
+export function audioLevels(samples: Float32Array, rate: number) {
+  const window = Math.max(1, Math.round(rate * 0.08));
+  const levels: number[] = [];
+  for (let from = 0; from < samples.length; from += window) {
+    const to = Math.min(samples.length, from + window);
+    let energy = 0;
+    for (let at = from; at < to; at++) energy += samples[at] ** 2;
+    levels.push(Math.sqrt(energy / (to - from)));
+  }
+  return levels;
+}
+
 /** Prints successive microphone intervals from left to right; pauses retain the take; `fit` resamples it to the full width. */
-export function ConcernWaveform({ stream, paused, fit = false, progress = 1 }: { stream: MediaStream | null; paused: boolean; fit?: boolean; progress?: number }) {
+export function ConcernWaveform({ stream, paused, fit = false, progress = 1, levels }: { stream: MediaStream | null; paused: boolean; fit?: boolean; progress?: number; levels?: number[] }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const peaks = useRef<number[]>([]);
   useEffect(() => {
@@ -50,7 +63,8 @@ export function ConcernWaveform({ stream, paused, fit = false, progress = 1 }: {
       pen.fillStyle = getComputedStyle(element).color;
       const slots = Math.floor(width / 4);
       // While recording, newest bars scroll in at the right instead of re-compressing the whole take every sample.
-      const bars = fit ? voiceEnvelope(peaks.current, slots) : peaks.current.slice(-slots);
+      const source = levels ?? peaks.current;
+      const bars = fit ? voiceEnvelope(source, slots) : source.slice(-slots);
       bars.forEach((peak, index) => {
         const barHeight = Math.max(2, Math.min(1, Math.sqrt(peak) * 1.8) * (height - 4));
         pen.globalAlpha = (index + 0.5) / bars.length <= progress ? 1 : 0.3;
@@ -79,6 +93,6 @@ export function ConcernWaveform({ stream, paused, fit = false, progress = 1 }: {
       source?.disconnect();
       if (context) void context.close().catch(() => {});
     };
-  }, [stream, paused, fit, progress]);
+  }, [stream, paused, fit, progress, levels]);
   return <canvas ref={canvas} className="h-7 min-w-0 flex-1 text-foreground" aria-hidden="true" />;
 }
