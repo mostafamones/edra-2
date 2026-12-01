@@ -206,7 +206,7 @@ body [data-sonner-toast] {
    backwards (not both) so no transform/filter lingers to trap popovers or stacking. */
 /* No `to` frame: each element lands on its own resting styles (e.g. a muted past event's opacity-60). */
 @keyframes rise-in {
-  from { opacity: 0; translate: 0 12px; filter: blur(4px); }
+  from { opacity: 0; translate: 0 12px; }
 }
 .rise-in,
 .rise-children > * {
