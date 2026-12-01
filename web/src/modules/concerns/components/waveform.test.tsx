@@ -5,9 +5,9 @@ import { ConcernWaveform, voiceEnvelope } from "./waveform";
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
-it("retains peaks across the whole take when fitting a long recording into fewer bars", () => {
-  expect(voiceEnvelope([0.8, 0, 0.1, 0.2, 0, 1], 3)).toEqual([0.8, 0.2, 1]);
-  expect(voiceEnvelope([0.8, 0, 0.1], 12)).toEqual([0.8, 0, 0.1]);
+it("averages a long take into fewer bars and stretches a short one across them", () => {
+  expect(voiceEnvelope([0.8, 0, 0.1, 0.3, 0, 1], 3)).toEqual([0.4, 0.2, 0.5]);
+  expect(voiceEnvelope([0.8, 0, 0.1], 6)).toEqual([0.8, 0.8, 0, 0, 0.1, 0.1]);
   expect(voiceEnvelope([], 12)).toEqual([]);
 });
 
@@ -51,4 +51,7 @@ it("prints successive audio intervals and preserves their shape through pause, r
   fillRect.mockClear();
   view.rerender(<ConcernWaveform stream={null} paused progress={0.5} />);
   expect(fillRect.mock.calls.map(call => call[3])).toEqual([firstHeight, 2, 2]);
+  fillRect.mockClear();
+  view.rerender(<ConcernWaveform stream={null} paused fit progress={0.5} />);
+  expect(fillRect.mock.calls).toHaveLength(25);
 });
