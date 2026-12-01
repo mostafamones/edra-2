@@ -460,8 +460,8 @@ export function QuestionImportPage({ geminiAcademyId, bankScope }: { geminiAcade
         {libraryHref && <Button asChild size="sm" variant="ghost"><Link href={libraryHref}><HugeiconsIcon icon={ArrowLeft01Icon} strokeWidth={1.5} />Library</Link></Button>}
         {batch && report ? <>
           <h1 className="min-w-0 truncate font-heading text-lg font-semibold" dir="auto">{batch.document.name}</h1>
-          {batch.range && <Badge variant="outline">Pages {batch.range.first}–{batch.range.last}</Badge>}
-          {report.sections.length > 0 && <Badge variant="outline">{report.sections.length} sections</Badge>}
+          {batch.range && <Badge variant="secondary">Pages {batch.range.first}–{batch.range.last}</Badge>}
+          {report.sections.length > 0 && <Badge variant="secondary">{report.sections.length} sections</Badge>}
         </> : <h1 className="sr-only">Import PDF</h1>}
       </div>
       {batch && report && (
@@ -488,7 +488,7 @@ export function QuestionImportPage({ geminiAcademyId, bankScope }: { geminiAcade
       )}
     </header>
 
-    {status && <div className="flex items-center justify-between gap-3 rounded-xl border bg-muted/40 px-4 py-2.5">
+    {status && <div className="flex items-center justify-between gap-3 rounded-xl bg-muted/45 px-4 py-2.5">
       <p role="status" className="text-sm">{status}</p>
       {importState !== "idle" && <Button size="sm" variant="outline" disabled={importState === "stopping"} onClick={() => {
         importRun.current?.abort();
@@ -497,7 +497,7 @@ export function QuestionImportPage({ geminiAcademyId, bankScope }: { geminiAcade
       }}>Cancel import</Button>}
     </div>}
 
-    {saveNotice && <p role="status" className="flex flex-wrap items-center gap-x-2 rounded-xl border bg-card px-4 py-2.5 text-sm text-muted-foreground">{saveNotice}
+    {saveNotice && <p role="status" className="flex flex-wrap items-center gap-x-2 rounded-xl bg-muted/45 px-4 py-2.5 text-sm text-muted-foreground">{saveNotice}
       {libraryHref && <Link className="font-medium text-foreground underline-offset-4 hover:underline" href={libraryHref}>Open library</Link>}
     </p>}
 
@@ -510,7 +510,7 @@ export function QuestionImportPage({ geminiAcademyId, bankScope }: { geminiAcade
         </CollapsibleContent>
       </Collapsible>
 
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card px-4 py-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-muted/35 px-4 py-2.5 dark:bg-card">
         <div className="flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-2.5">
             <div aria-hidden="true" className="h-1.5 w-24 overflow-hidden rounded-full bg-muted">
@@ -544,9 +544,9 @@ export function QuestionImportPage({ geminiAcademyId, bankScope }: { geminiAcade
         </div>
       </div>
 
-      <div className="grid min-w-0 overflow-hidden rounded-xl border bg-card lg:grid-cols-2 lg:divide-x xl:h-[clamp(28rem,calc(100svh-14.5rem),54rem)] xl:grid-cols-[16.5rem_minmax(0,1fr)_minmax(0,1.05fr)]">
+      <div className="grid min-w-0 overflow-hidden rounded-xl bg-muted/35 dark:bg-card lg:grid-cols-2 lg:divide-x lg:divide-border/50 xl:h-[clamp(28rem,calc(100svh-14.5rem),54rem)] xl:grid-cols-[16.5rem_minmax(0,1fr)_minmax(0,1.05fr)]">
         {tab === "pages" ? (
-          <nav aria-label="Pages with issues" className="flex min-h-0 min-w-0 flex-col gap-2 border-b p-3 lg:col-span-2 xl:col-span-1 xl:border-b-0">
+          <nav aria-label="Pages with issues" className="flex min-h-0 min-w-0 flex-col gap-2 border-b border-border/50 p-3 lg:col-span-2 xl:col-span-1 xl:border-b-0">
             <Button size="sm" variant="outline" className="self-start" onClick={() => {
               setTab("questions"); select(included[0] ? { question: included[0].id } : undefined);
             }}>Back to questions</Button>
@@ -562,8 +562,8 @@ export function QuestionImportPage({ geminiAcademyId, bankScope }: { geminiAcade
             </div>
           </nav>
         ) : (
-          <nav aria-label="Review queue" className="flex min-h-0 min-w-0 flex-col border-b lg:col-span-2 xl:col-span-1 xl:border-b-0">
-            <div className="flex flex-wrap gap-1 border-b bg-muted/20 p-2">
+          <nav aria-label="Review queue" className="flex min-h-0 min-w-0 flex-col border-b border-border/50 lg:col-span-2 xl:col-span-1 xl:border-b-0">
+            <div className="flex flex-wrap gap-1 border-b border-border/50 bg-muted/30 p-2 dark:bg-muted/20">
               {([["questions", "All"], ["attention", `Check ${flagged}`], ["reviewed", `Reviewed ${reviewed.length}`], ...(excluded.size ? [["excluded", `Excluded ${excluded.size}`]] as const : [])] as const).map(([id, label]) => (
                 <Button key={id} size="xs" variant={tab === id && !filteredTopic ? "secondary" : "ghost"} aria-pressed={tab === id && !filteredTopic}
                   onClick={() => { setTab(id); setTopicFilter(undefined); if (id !== tab) select(); }}>
@@ -572,8 +572,8 @@ export function QuestionImportPage({ geminiAcademyId, bankScope }: { geminiAcade
               ))}
             </div>
             {tab === "questions" && filteredTopic && (
-              <div className="flex flex-wrap items-center justify-between gap-1 border-b bg-muted/10 px-2.5 py-1.5">
-                <Badge variant="outline" dir="auto" className="max-w-40 truncate">{filteredTopic.label ?? "Unassigned"}</Badge>
+              <div className="flex flex-wrap items-center justify-between gap-1 border-b border-border/50 bg-muted/20 px-2.5 py-1.5">
+                <Badge variant="secondary" dir="auto" className="max-w-40 truncate">{filteredTopic.label ?? "Unassigned"}</Badge>
                 <Button size="xs" variant="ghost" onClick={() => setTopicFilter(undefined)}>Clear topic</Button>
               </div>
             )}
@@ -612,15 +612,15 @@ export function QuestionImportPage({ geminiAcademyId, bankScope }: { geminiAcade
           </nav>
         )}
 
-        <section aria-label="Original document" className="flex min-h-0 min-w-0 flex-col border-b lg:border-b-0">
-          <div className="flex min-h-13 flex-wrap items-center gap-2 border-b px-4 py-2">
+        <section aria-label="Original document" className="flex min-h-0 min-w-0 flex-col border-b border-border/50 lg:border-b-0">
+          <div className="flex min-h-13 flex-wrap items-center gap-2 border-b border-border/50 px-4 py-2">
             <span className="mr-auto min-w-0 break-words text-sm font-semibold">{keyVisible ? shownSource?.name ?? "Answer key" : "Original document"}</span>
-            {shownPage && <Badge variant="outline" className="tabular-nums">Page {shownPage}</Badge>}
+            {shownPage && <Badge variant="secondary" className="tabular-nums">Page {shownPage}</Badge>}
             {!!region?.crop && !keyVisible && !issue && <Button variant="ghost" size="sm" onClick={() => setFullPage(v => !v)}>{fullPage ? "Show excerpt" : "Full page"}</Button>}
             {q && e && !excluded.has(q.id) && !keyVisible && page?.image && <CropDialog key={`${q.id}:${page.number}`} source={page.image} page={page.number} excerpt={region?.crop} disabled={!!status}
               onSave={visual => patch({ visuals: [...e.visuals, { ...visual, id: ++nextVisualId.current }] })} />}
           </div>
-          {regions.length > 1 && !keyVisible && <div className="flex flex-wrap gap-1 border-b px-3 py-2" aria-label="Question source pages">
+          {regions.length > 1 && !keyVisible && <div className="flex flex-wrap gap-1 border-b border-border/50 px-3 py-2" aria-label="Question source pages">
             {regions.map((item, index) => <Button key={item.page} size="sm" variant={index === sourceIndex ? "secondary" : "ghost"} aria-pressed={index === sourceIndex} onClick={() => { setSourceIndex(index); setFullPage(false); }}>{q && item.page < q.page ? "Previous page · " : "Page "}{item.page}</Button>)}
           </div>}
           <div key={`${keyVisible}:${shownPage}:${crop?.top ?? "full"}`} className="max-h-[60svh] min-h-0 flex-1 overflow-auto overscroll-contain bg-muted/40 p-3 xl:max-h-none"><SourcePreview page={page} crop={crop} /></div>
@@ -628,13 +628,13 @@ export function QuestionImportPage({ geminiAcademyId, bankScope }: { geminiAcade
 
         <section aria-label={tab === "pages" ? "Page issue details" : "Question review"} className="flex min-h-0 min-w-0 flex-col">
           {q && e ? <>
-            <div className="flex min-h-13 flex-wrap items-center justify-between gap-2 border-b px-4 py-2">
+            <div className="flex min-h-13 flex-wrap items-center justify-between gap-2 border-b border-border/50 px-4 py-2">
               <div className="flex items-center gap-2">
                 <h2 className="font-heading text-base font-semibold">Question {q.number}</h2>
                 <Badge variant={e.reviewed && !excluded.has(q.id) ? "default" : "secondary"}>
                   {excluded.has(q.id) ? "Excluded" : e.reviewed ? "Reviewed" : "Draft"}
                 </Badge>
-                {savedIds.has(q.id) && <Badge variant="outline">Saved</Badge>}
+                {savedIds.has(q.id) && <Badge variant="secondary">Saved</Badge>}
               </div>
               {visibleQuestions.length > 1 && qIndex >= 0 && (
                 <TooltipProvider delayDuration={400}>
@@ -677,9 +677,9 @@ export function QuestionImportPage({ geminiAcademyId, bankScope }: { geminiAcade
                 <h3 className="text-sm font-medium">Visual attachments</h3>
                 {e.visuals.map(visual => {
                   const original = batch.book.pages.find(p => p.number === visual.page)?.image;
-                  return <figure key={visual.id} className="overflow-hidden rounded-lg border">
-                    <div className="bg-muted/40 p-2"><AttachmentPreview image={visual.image} description={visual.description} /></div>
-                    <figcaption className="flex flex-wrap items-center gap-x-2 gap-y-1 border-t p-2">
+                  return <figure key={visual.id} className="overflow-hidden rounded-lg bg-muted/35 dark:bg-muted/25">
+                    <div className="p-2"><AttachmentPreview image={visual.image} description={visual.description} /></div>
+                    <figcaption className="flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-border/50 p-2">
                       <span className="mr-auto min-w-0 break-words text-sm" dir="auto">{visual.description} <span className="text-muted-foreground">· p. {visual.page}</span></span>
                       {!excluded.has(q.id) && <>
                         {original && <CropDialog source={original} page={visual.page} initial={visual} disabled={!!status}
@@ -695,7 +695,7 @@ export function QuestionImportPage({ geminiAcademyId, bankScope }: { geminiAcade
                 {e.choices.map((choice, index) => {
                   const confirmed = e.answer === choice.key;
                   return (
-                    <div key={index} className={cn("flex min-w-0 items-center gap-2 rounded-lg border p-2 transition-colors", confirmed && "border-primary/40 bg-primary/[0.04]")}>
+                    <div key={index} className={cn("flex min-w-0 items-center gap-2 rounded-lg bg-muted/35 p-2 transition-colors dark:bg-muted/25", confirmed && "bg-primary/10 ring-1 ring-primary/35")}>
                       <Badge className="w-7 shrink-0 justify-center" variant={confirmed ? "default" : "outline"}>{choice.key}</Badge>
                       <div className="min-w-0 flex-1">
                         <QuestionTextField id={`qb-choice-${index}`} label={`Choice ${choice.key}`} value={choice.text} error={choiceMathErrors[index]}
@@ -725,7 +725,7 @@ export function QuestionImportPage({ geminiAcademyId, bankScope }: { geminiAcade
               {!e.choices.length && <QuestionTextField id="qb-model-answer" label="Model answer" multiline value={e.modelAnswer} error={answerMathError} onChange={modelAnswer => patch({ modelAnswer })} />}
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t bg-muted/15 px-4 py-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/50 bg-muted/20 px-4 py-3">
               <Button variant="ghost" disabled={!!status} onClick={toggleExcluded}>{excluded.has(q.id) ? "Restore question" : "Exclude question"}</Button>
               {!excluded.has(q.id) && <Button disabled={!e.prompt.trim() || e.reviewed || invalidMath || !!status || (e.choices.length > 0 && (e.choices.length < 2 || new Set(e.choices.map(c => c.key)).size !== e.choices.length || e.choices.some(c => !c.text.trim())))} onClick={() => patch({ prompt: normalizePrompt(e.prompt, q.number), choices: e.choices.map(c => ({ ...c, text: normalizeMathSource(c.text) })), modelAnswer: normalizeMathSource(e.modelAnswer), answer: e.answer, answerSource: e.answerSource, reviewed: true })}><HugeiconsIcon icon={Tick02Icon} strokeWidth={1.5} />{e.reviewed ? "Reviewed" : "Mark reviewed"}</Button>}
             </div>

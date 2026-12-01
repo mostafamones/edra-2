@@ -188,10 +188,10 @@ export function DocumentsShelf({ query, onChoose, importAction }: {
             {matches.map(({ doc, sections }) => {
               const showAll = !!needle || expanded.has(doc.id) || sections.length <= SECTION_PREVIEW_LIMIT;
               const visibleSections = showAll ? sections : sections.slice(0, SECTION_PREVIEW_LIMIT);
-              return <li key={doc.id} className="flex flex-col gap-3 rounded-xl border bg-card p-4 transition-colors hover:border-foreground/20">
+              return <li key={doc.id} className="flex flex-col gap-3 rounded-xl bg-muted/35 p-4 transition-colors hover:bg-muted/50 dark:bg-card dark:hover:bg-card/85">
                 <button type="button" onClick={() => onChoose(doc)}
                   className="group flex w-full items-start gap-3 rounded-md text-start outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
-                  <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground transition-colors group-hover:text-foreground">
+                  <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-background/80 text-muted-foreground transition-colors group-hover:text-foreground dark:bg-muted/60">
                     <HugeiconsIcon icon={BookOpen01Icon} strokeWidth={1.5} className="size-4.5" />
                   </span>
                   <span className="min-w-0 flex-1">
@@ -199,12 +199,12 @@ export function DocumentsShelf({ query, onChoose, importAction }: {
                     <span className="mt-0.5 block text-xs text-muted-foreground tabular-nums">{plural(doc.count)}</span>
                   </span>
                 </button>
-                {sections.length > 0 && <div className="flex flex-col gap-1.5 border-t pt-3">
+                {sections.length > 0 && <div className="flex flex-col gap-1.5 border-t border-border/50 pt-3">
                   <ul aria-label={`${doc.name} sections`} className="grid gap-1.5 sm:grid-cols-2">
                     {visibleSections.map(section => (
                       <li key={section.id} className="min-w-0">
                         <button type="button" onClick={() => onChoose(section)}
-                          className="flex w-full items-center justify-between gap-2 rounded-lg bg-muted/40 px-2.5 py-1.5 text-start text-xs transition-colors outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50">
+                          className="flex w-full items-center justify-between gap-2 rounded-lg bg-background/75 px-2.5 py-1.5 text-start text-xs transition-colors outline-none hover:bg-background focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-muted/45 dark:hover:bg-muted">
                           <span dir="auto" className="min-w-0 flex-1 truncate font-medium text-foreground">{section.name}</span>
                           <span className="flex shrink-0 items-center gap-1.5 text-muted-foreground tabular-nums">
                             {section.firstPage && <span>p.{section.firstPage}</span>}
@@ -284,10 +284,10 @@ export function CollectionShelf({ scope, kind, query, onChoose }: {
         ) : (
           <ul aria-label={isTopic ? "Topics" : "Collections"} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {visible.map(collection => (
-              <li key={collection.id} className={cn("group flex items-center gap-2 rounded-xl border bg-card p-3.5 transition-colors hover:border-foreground/20 hover:bg-muted/20")}>
+              <li key={collection.id} className={cn("group flex items-center gap-2 rounded-xl bg-muted/35 p-3.5 transition-colors hover:bg-muted/55 dark:bg-card dark:hover:bg-card/85")}>
                 <button type="button" onClick={() => onChoose(collection)}
                   className="flex min-w-0 flex-1 items-center gap-3 rounded-md text-start outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
-                  <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground transition-colors group-hover:text-foreground">
+                  <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-background/80 text-muted-foreground transition-colors group-hover:text-foreground dark:bg-muted/60">
                     <HugeiconsIcon icon={Icon} strokeWidth={1.5} className="size-4.5" />
                   </span>
                   <span className="min-w-0 flex-1">

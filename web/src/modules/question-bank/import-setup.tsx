@@ -92,13 +92,13 @@ export function ImportSetup({
 
   return (
     <form
-      className={cn("overflow-hidden rounded-xl border bg-card", standalone && "mx-auto w-full max-w-3xl")}
+      className={cn("overflow-hidden rounded-xl bg-muted/35 dark:bg-card", standalone && "mx-auto w-full max-w-3xl")}
       onSubmit={event => {
         event.preventDefault();
         if (readyToImport && !status) onExtractLocal();
       }}
     >
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b px-5 py-3.5">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/50 px-5 py-3.5">
         <div className="flex items-center gap-2">
           <HugeiconsIcon icon={BookOpen01Icon} strokeWidth={1.5} className="size-4.5 text-muted-foreground" />
           <span className="font-heading text-sm font-semibold">{standalone ? "Import PDF" : "New import"}</span>
@@ -120,7 +120,7 @@ export function ImportSetup({
             if (!status) dropPdfs(event.dataTransfer.files);
           }}
           className={cn(
-            "rounded-xl border border-dashed bg-muted/20 p-4 transition-colors",
+            "rounded-xl border border-dashed border-border/80 bg-background/70 p-4 transition-colors dark:bg-muted/30",
             dragging && "border-primary bg-primary/[0.04]",
           )}
         >
@@ -204,7 +204,7 @@ export function ImportSetup({
         {inspected && "error" in inspected && <Alert variant="destructive"><AlertTitle>{inspected.error}</AlertTitle></Alert>}
 
         {totalPages > 0 && (
-          <fieldset className="space-y-2.5 rounded-lg border bg-muted/15 p-3.5" disabled={!!status}>
+          <fieldset className="space-y-2.5 rounded-lg bg-background/70 p-3.5 dark:bg-muted/30" disabled={!!status}>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <legend className="text-sm font-medium">Page range · {totalPages} pages</legend>
               {presets.length > 0 && (
@@ -237,7 +237,7 @@ export function ImportSetup({
         )}
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t bg-muted/20 px-5 py-3.5">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/50 bg-muted/40 px-5 py-3.5 dark:bg-muted/30">
         <span className="text-xs text-muted-foreground tabular-nums">
           {readyToImport ? `Pages ${range.first}–${range.last} · ${range.last - range.first + 1} ${range.last === range.first ? "page" : "pages"}` : "Select a PDF to begin"}
         </span>

@@ -261,7 +261,7 @@ export function QuestionLibraryPage({ scope }: { scope: BankScope }) {
   const questionsView = (
     <section aria-label="Questions" className="flex min-w-0 flex-col gap-4">
       {current && !browse.archived && (
-        <div className="flex flex-wrap items-center gap-2 rounded-xl border bg-muted/30 px-3 py-2 text-sm">
+        <div className="flex flex-wrap items-center gap-2 rounded-xl bg-muted/45 px-3 py-2 text-sm dark:bg-muted/35">
           <Button type="button" variant="ghost" size="xs" className="gap-1 text-muted-foreground" onClick={() => choose(null)}>
             <HugeiconsIcon icon={ArrowLeft01Icon} strokeWidth={1.5} className="size-3.5" />All questions
           </Button>

@@ -207,11 +207,11 @@ export function QuestionList({
             <MathText value={item.prompt} className="line-clamp-2 text-sm leading-6 text-foreground" />
             <span className="flex flex-wrap items-center gap-1.5">
               {source && <span dir="auto" className="text-xs text-muted-foreground tabular-nums">{source}</span>}
-              <Badge variant="outline" className="h-5 px-1.5 text-[11px] font-normal text-muted-foreground">{item.choice ? "MCQ" : "Written"}</Badge>
+              <span className="text-xs text-muted-foreground">{item.choice ? "MCQ" : "Written"}</span>
               {chips.slice(0, 3).map(name => (
                 <Badge key={name} variant="secondary" className="h-5 max-w-44 font-normal"><span dir="auto" className="truncate">{name}</span></Badge>
               ))}
-              {chips.length > 3 && <Badge variant="outline" className="h-5 font-normal">+{chips.length - 3}</Badge>}
+              {chips.length > 3 && <Badge variant="secondary" className="h-5 font-normal">+{chips.length - 3}</Badge>}
               {tags.length > 0 && <LabelOverflow labels={tags} className="min-w-16 flex-none basis-auto" />}
             </span>
           </span>
@@ -224,9 +224,9 @@ export function QuestionList({
     );
 
     const cardBody = (
-      <li className={cn("flex flex-col gap-3 rounded-xl border bg-card p-4 transition-colors hover:border-foreground/20",
-        isActive && "border-foreground/30 bg-muted/40",
-        isSelected && "border-primary/50 bg-primary/[0.03] ring-2 ring-primary/25")}>
+      <li className={cn("flex flex-col gap-3 rounded-xl bg-muted/35 p-4 transition-colors hover:bg-muted/55 dark:bg-card dark:hover:bg-card/85",
+        isActive && "bg-muted/65 dark:bg-muted/50",
+        isSelected && "bg-primary/[0.06] ring-2 ring-primary/30")}>
         <div className="flex items-center gap-2">
           {onSelect && (
             <Checkbox checked={isSelected}
@@ -234,9 +234,9 @@ export function QuestionList({
           )}
           {number && <span className="font-mono text-xs font-medium text-muted-foreground tabular-nums">#{number}</span>}
           {source && <span dir="auto" className="min-w-0 truncate text-xs text-muted-foreground tabular-nums">{source}</span>}
-          <Badge variant="outline" className="ms-auto h-5 shrink-0 px-1.5 text-[11px] font-normal text-muted-foreground">
+          <span className="ms-auto shrink-0 text-xs text-muted-foreground">
             {item.choice ? "MCQ" : "Written"}
-          </Badge>
+          </span>
           {renderIndicators(item)}
           {renderActionsMenu(item)}
         </div>
@@ -245,11 +245,11 @@ export function QuestionList({
           <MathText value={item.prompt} className="line-clamp-4 text-sm leading-relaxed text-foreground" />
         </button>
         {(chips.length > 0 || tags.length > 0) && (
-          <div className="flex flex-wrap items-center gap-1.5 border-t pt-2.5">
+          <div className="flex flex-wrap items-center gap-1.5 border-t border-border/50 pt-2.5">
             {chips.slice(0, 3).map(name => (
               <Badge key={name} variant="secondary" className="h-5 max-w-44 font-normal"><span dir="auto" className="truncate">{name}</span></Badge>
             ))}
-            {chips.length > 3 && <Badge variant="outline" className="h-5 font-normal">+{chips.length - 3}</Badge>}
+            {chips.length > 3 && <Badge variant="secondary" className="h-5 font-normal">+{chips.length - 3}</Badge>}
             {tags.length > 0 && <LabelOverflow labels={tags} className="min-w-16" />}
           </div>
         )}
@@ -290,18 +290,18 @@ export function QuestionList({
           {!grouped ? (
             layout === "cards"
               ? <ul aria-label="Questions" className="grid gap-3 md:grid-cols-2">{data.rows.map(row => renderRow(row, "all"))}</ul>
-              : <div className="overflow-hidden rounded-xl border bg-card"><ul aria-label="Questions" className="divide-y">{data.rows.map(row => renderRow(row, "all"))}</ul></div>
+              : <div className="overflow-hidden rounded-xl bg-muted/35 dark:bg-card"><ul aria-label="Questions" className="divide-y divide-border/50">{data.rows.map(row => renderRow(row, "all"))}</ul></div>
           ) : (
             <ul aria-label="Questions" className="space-y-4">
               {groups.map(group => {
                 const open = !collapsed.has(group.key);
                 const GroupIcon = group.icon;
                 return <Collapsible key={group.key} asChild open={open} onOpenChange={next => toggle(group.key, next)}>
-                  <li className={layout === "list" ? "overflow-hidden rounded-xl border bg-card" : "space-y-2.5"}>
+                  <li className={layout === "list" ? "overflow-hidden rounded-xl bg-muted/35 dark:bg-card" : "space-y-2.5"}>
                     <CollapsibleTrigger className={cn(
                       "flex w-full items-center gap-2.5 text-start text-sm font-medium outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/50",
                       layout === "list"
-                        ? "bg-muted/40 px-4 py-2.5 hover:bg-muted/70"
+                        ? "bg-muted/60 px-4 py-2.5 hover:bg-muted/85 dark:bg-muted/40 dark:hover:bg-muted/60"
                         : "rounded-lg px-2 py-1.5 hover:bg-muted/50",
                     )}>
                       <HugeiconsIcon icon={ArrowDown01Icon} strokeWidth={1.5} className={cn("size-4 shrink-0 text-muted-foreground transition-transform", !open && "-rotate-90")} />
@@ -311,7 +311,7 @@ export function QuestionList({
                       <Badge variant="secondary" className="ms-auto h-5 shrink-0 px-1.5 text-[11px] font-normal tabular-nums">{group.rows.length}</Badge>
                     </CollapsibleTrigger>
                     <CollapsibleContent asChild>
-                      <ul className={layout === "cards" ? "grid gap-3 md:grid-cols-2" : "divide-y border-t"} aria-label={group.title}>
+                      <ul className={layout === "cards" ? "grid gap-3 md:grid-cols-2" : "divide-y divide-border/50"} aria-label={group.title}>
                         {group.rows.map(row => renderRow(row, group.key))}
                       </ul>
                     </CollapsibleContent>
