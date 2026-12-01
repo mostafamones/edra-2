@@ -195,28 +195,30 @@ export function QuestionList({
     const isActive = item.id === activeId;
 
     const listBody = (
-      <li className={cn("flex items-start gap-3 px-4 py-3 transition-colors hover:bg-muted/40", isActive && "bg-muted/60", isSelected && "bg-primary/[0.04]")}>
+      <li className={cn("flex items-center gap-3 px-4 py-2.5 transition-colors hover:bg-muted/40", isActive && "bg-muted/60", isSelected && "bg-primary/[0.04]")}>
         {onSelect && (
-          <Checkbox checked={isSelected} className="mt-1"
+          <Checkbox checked={isSelected}
             aria-label={`Select ${number ? `question ${number}` : "question"}`} onCheckedChange={checked => onSelect(item.id, checked === true)} />
         )}
         <button type="button" aria-current={isActive ? "true" : undefined} onClick={() => onOpen(item)}
-          className="flex min-w-0 flex-1 items-start gap-3 rounded-md py-0.5 text-start outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
-          <span className="w-8 shrink-0 pt-0.5 font-mono text-xs font-medium text-muted-foreground tabular-nums">{number ?? "—"}</span>
-          <span className="min-w-0 flex-1 space-y-1.5">
+          className="flex min-w-0 flex-1 items-center gap-3 rounded-md py-0.5 text-start outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+          <span className="w-7 shrink-0 font-mono text-xs font-medium text-muted-foreground tabular-nums">{number ?? "—"}</span>
+          <span className="min-w-0 flex-1 space-y-1">
             <MathText value={item.prompt} className="line-clamp-2 text-sm leading-6 text-foreground" />
-            <span className="flex flex-wrap items-center gap-1.5">
-              {source && <span dir="auto" className="text-xs text-muted-foreground tabular-nums">{source}</span>}
-              <span className="text-xs text-muted-foreground">{item.choice ? "MCQ" : "Written"}</span>
-              {chips.slice(0, 3).map(name => (
-                <Badge key={name} variant="secondary" className="h-5 max-w-44 font-normal"><span dir="auto" className="truncate">{name}</span></Badge>
-              ))}
-              {chips.length > 3 && <Badge variant="secondary" className="h-5 font-normal">+{chips.length - 3}</Badge>}
-              {tags.length > 0 && <LabelOverflow labels={tags} className="min-w-16 flex-none basis-auto" />}
-            </span>
+            {(chips.length > 0 || tags.length > 0) && (
+              <span className="flex flex-wrap items-center gap-1.5">
+                {chips.slice(0, 3).map(name => (
+                  <Badge key={name} variant="secondary" className="h-5 max-w-44 font-normal"><span dir="auto" className="truncate">{name}</span></Badge>
+                ))}
+                {chips.length > 3 && <Badge variant="secondary" className="h-5 font-normal">+{chips.length - 3}</Badge>}
+                {tags.length > 0 && <LabelOverflow labels={tags} className="min-w-16 flex-none basis-auto" />}
+              </span>
+            )}
           </span>
         </button>
-        <div className="flex shrink-0 items-center gap-1 pt-0.5">
+        <div className="flex shrink-0 items-center gap-2">
+          {source && <span dir="auto" className="hidden max-w-36 truncate text-xs text-muted-foreground tabular-nums sm:inline">{source}</span>}
+          <span className="hidden text-xs text-muted-foreground sm:inline">{item.choice ? "MCQ" : "Written"}</span>
           {renderIndicators(item)}
           {renderActionsMenu(item)}
         </div>
