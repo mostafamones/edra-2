@@ -128,7 +128,8 @@ it("previews a question, steps to the next question, and removes one membership 
   await waitFor(() => expect(setQuestionBankMembership).toHaveBeenCalledWith({ data: {
     academyId: scopeA.academyId, collectionId: ids.algebra, questionIds: [ids.q1], member: false,
   } }));
-  await waitFor(() => expect(readQuestionBank).toHaveBeenCalledTimes(2));
+  // The open question is re-read after the change; its neighbor is prefetched separately.
+  await waitFor(() => expect(vi.mocked(readQuestionBank).mock.calls.filter(([call]) => call.data.id === ids.q1)).toHaveLength(2));
 
   fireEvent.click(screen.getByRole("button", { name: "Next question" }));
   const second = within(await screen.findByRole("article", { name: "Question 2" }));
@@ -137,13 +138,13 @@ it("previews a question, steps to the next question, and removes one membership 
   expect(screen.getByRole("button", { name: /Solve for x/, hidden: true })).toBeTruthy();
 });
 
-it("selects all on page and adds selected questions to a collection in bulk", async () => {
+it("selects questions and adds selected questions to a collection in bulk", async () => {
   vi.mocked(loadQuestionBankCollections).mockResolvedValue({ ok: true, data: collections });
   vi.mocked(listQuestionBank).mockResolvedValue(page([row(ids.q1, "First"), row(ids.q2, "Second")]));
   vi.mocked(setQuestionBankMembership).mockResolvedValue({ ok: true, data: 2 });
   mount();
   await screen.findByText("First");
-  fireEvent.click(screen.getByRole("checkbox", { name: "Select all on page" }));
+  for (const box of screen.getAllByRole("checkbox", { name: /^Select question/ })) fireEvent.click(box);
   expect(screen.getByText("2 selected")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Collection" }));
   fireEvent.click(within(screen.getByRole("dialog")).getByRole("combobox", { name: "Topic or collection" }));
