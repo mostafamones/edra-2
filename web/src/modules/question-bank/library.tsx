@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { HugeiconsIcon } from "@hugeicons/react";
@@ -263,6 +263,13 @@ export function QuestionLibraryPage({ scope }: { scope: BankScope }) {
   const activeIndex = active ? rows.findIndex(row => row.id === active.id) : -1;
   const prevRow = activeIndex > 0 ? rows[activeIndex - 1] : undefined;
   const nextRow = activeIndex >= 0 && activeIndex < rows.length - 1 ? rows[activeIndex + 1] : undefined;
+
+  // Warm the two questions on each side of the open one so stepping feels instant.
+  const neighborIds = activeIndex < 0 ? "" : rows.slice(Math.max(0, activeIndex - 2), activeIndex + 3)
+    .filter(row => row.id !== active?.id).map(row => row.id).join(",");
+  useEffect(() => {
+    for (const id of neighborIds ? neighborIds.split(",") : []) void client.prefetchQuery(bankDetailOptions(scope, id));
+  }, [neighborIds, client, scope]);
 
   const questionsView = (
     <section aria-label="Questions" className="flex min-w-0 flex-col gap-4">
