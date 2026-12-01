@@ -228,19 +228,6 @@ export function QuestionLibraryPage({ scope }: { scope: BankScope }) {
     return next;
   });
 
-  const selectPage = (pageIds: string[], on: boolean) => setSelected(previous => {
-    const next = new Set(previous);
-    if (on) {
-      for (const id of pageIds) {
-        if (next.size >= 100) break;
-        next.add(id);
-      }
-    } else {
-      for (const id of pageIds) next.delete(id);
-    }
-    return next;
-  });
-
   const renderMenu = (menu: "context" | "dropdown", row: BankSummary) => (
     <QuestionMenuItems
       menu={menu}
@@ -340,7 +327,6 @@ export function QuestionLibraryPage({ scope }: { scope: BankScope }) {
         menu={row => renderMenu("context", row)}
         rowMenu={row => renderMenu("dropdown", row)}
         onSelect={select}
-        onSelectPage={selectPage}
         onOpen={row => selected.size ? select(row.id, !selected.has(row.id)) : open(row)}
         emptyAction={<Button asChild size="sm"><Link href={importHref}>Import PDF</Link></Button>}
       />

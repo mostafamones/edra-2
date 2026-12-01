@@ -37,6 +37,5 @@ export function useBankBrowse(scope: BankScope) {
     goTo: (target: number) => setOffset(Math.max(0, Math.min(target, pageCount - 1)) * pageSize),
     previous: offset > 0 ? () => setOffset(Math.max(0, offset - pageSize)) : undefined,
     next: offset + pageSize < total ? () => setOffset(offset + pageSize) : undefined,
-    range: total ? `${offset + 1}–${Math.min(offset + pageSize, total)} of ${total}` : "",
   };
 }

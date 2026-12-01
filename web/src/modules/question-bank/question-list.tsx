@@ -136,7 +136,7 @@ function sourceCaption(item: BankSummary, groupBy: GroupBy) {
 
 /** Paginated question rows or cards with grouping, bulk page selection, and separated async states. */
 export function QuestionList({
-  browse, activeId, onOpen, selected, onSelect, onSelectPage, emptyAction, collections, labels, menu, rowMenu,
+  browse, activeId, onOpen, selected, onSelect, emptyAction, collections, labels, menu, rowMenu,
   layout = "list", groupBy = "page",
 }: {
   browse: Browse;
@@ -145,7 +145,6 @@ export function QuestionList({
   selected?: Set<string>;
   onSelect?: (id: string, on: boolean) => void;
   /** Enables a "Select page" checkbox bar when provided. */
-  onSelectPage?: (ids: string[], on: boolean) => void;
   emptyAction?: ReactNode;
   /** Shows each row's topics and collections by name. */
   collections?: BankCollection[];
@@ -274,33 +273,16 @@ export function QuestionList({
     emptyAction={browse.filtered ? <Button variant="outline" size="sm" onClick={browse.clear}>Clear filters</Button> : browse.archived ? undefined : emptyAction}>
     {data => {
       const groups = groupRows(data.rows, groupBy, collections);
-      const pageIds = data.rows.map(row => row.id);
-      const selectedOnPage = pageIds.filter(id => selected?.has(id)).length;
-      const allOnPage = pageIds.length > 0 && selectedOnPage === pageIds.length;
       const anyCollapsed = groups.some(group => collapsed.has(group.key));
       const grouped = groupBy !== "none";
 
       return <div className="flex min-h-0 flex-1 flex-col gap-3">
-        {(onSelectPage || (grouped && groups.length > 1) || browse.range) && (
-          <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-muted-foreground">
-            <div className="flex items-center gap-2.5">
-              {onSelectPage && (
-                <label className="flex cursor-pointer items-center gap-2 select-none">
-                  <Checkbox checked={allOnPage} aria-label="Select all on page"
-                    onCheckedChange={checked => onSelectPage(pageIds, checked === true)} />
-                  <span>{selectedOnPage > 0 ? `${selectedOnPage} of ${pageIds.length} on page` : "Select page"}</span>
-                </label>
-              )}
-            </div>
-            <div className="flex items-center gap-3">
-              {browse.range && <span role="status" className="tabular-nums">{browse.range}</span>}
-              {grouped && groups.length > 1 && (
-                <Button type="button" variant="ghost" size="xs" className="h-6 px-2 text-xs text-muted-foreground"
-                  onClick={() => setCollapsed(anyCollapsed ? new Set() : new Set(groups.map(g => g.key)))}>
-                  {anyCollapsed ? "Expand all" : "Collapse all"}
-                </Button>
-              )}
-            </div>
+        {grouped && groups.length > 1 && (
+          <div className="flex justify-end px-1">
+            <Button type="button" variant="ghost" size="xs" className="h-6 px-2 text-xs text-muted-foreground"
+              onClick={() => setCollapsed(anyCollapsed ? new Set() : new Set(groups.map(g => g.key)))}>
+              {anyCollapsed ? "Expand all" : "Collapse all"}
+            </Button>
           </div>
         )}
 
