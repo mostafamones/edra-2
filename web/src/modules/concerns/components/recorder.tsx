@@ -175,7 +175,7 @@ export function ConcernRecorder({ onSend, onClose, onError }: { onSend: (voice: 
   const canSend = reviewing || state.status === "recording" || state.status === "paused";
   const muted = "text-muted-foreground";
   return <div className="flex min-h-11 w-full min-w-0 flex-wrap items-center p-1.5" role="group" aria-label="Voice message">
-    <ConcernIconButton label="Discard voice note" icon={Delete02Icon} variant="destructive" onClick={close} />
+    <ConcernIconButton label="Discard voice note" icon={Delete02Icon} className="text-destructive hover:text-destructive" onClick={close} />
     <div className="flex min-w-12 flex-1 items-center gap-2 px-2" role="status" aria-label={state.status === "paused" ? "Recording paused" : state.status === "recording" ? "Recording" : reviewing ? "Voice note ready" : "Preparing voice note"}>
       {!reviewing && <span className={`size-1.5 shrink-0 rounded-full bg-destructive ${state.status === "recording" ? "animate-pulse motion-reduce:animate-none" : ""}`} aria-hidden="true" />}
       <span role="timer" aria-label="Recording time" className="shrink-0 text-xs tabular-nums text-muted-foreground">{formatDuration(reviewing ? position || state.review.seconds : elapsed)}</span>
@@ -202,7 +202,7 @@ export function ConcernRecorder({ onSend, onClose, onError }: { onSend: (voice: 
       <ConcernIconButton label="Stop recording" icon={StopIcon} className={muted} onClick={stop} />
     </>}
     {state.status === "requesting" && <span className="sr-only">Waiting for microphone…</span>}
-    <ConcernIconButton label="Send voice note" icon={ArrowUp02Icon} className={muted} disabled={!canSend} onClick={() => {
+    <ConcernIconButton label="Send voice note" icon={ArrowUp02Icon} variant={canSend ? "default" : "ghost"} className={canSend ? "rounded-md" : muted} disabled={!canSend} onClick={() => {
       if (state.status === "review") deliver(state.review);
       else if (canSend && !sendRequested.current) { sendRequested.current = true; stop(); }
     }} />
