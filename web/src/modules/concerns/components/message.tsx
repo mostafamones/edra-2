@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Loading03Icon, MoreHorizontalIcon, ReplyIcon, SmileIcon, Tick02Icon } from "@hugeicons/core-free-icons";
+import { Delete02Icon, Loading03Icon, MoreHorizontalIcon, PencilEdit02Icon, ReplyIcon, SmileIcon, Tick02Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -49,7 +49,7 @@ export function ConcernMessageItem({ message, outgoing, first = true, readSeq, a
   const [reactionOpen, setReactionOpen] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const busy = useRef(false);
-  const menuFocus = useRef<"edit" | null>(null);
+  const menuFocus = useRef<"reply" | null>(null);
   const own = message.authorId === userId;
   // Only deletion makes a placeholder: a live media-only message has no text.
   const deleted = message.deletedAt !== null;
@@ -156,15 +156,17 @@ export function ConcernMessageItem({ message, outgoing, first = true, readSeq, a
         <div className="flex flex-wrap gap-1">{["👍", "❤️", "✅", "👀", "🙏", "🎉"].map((value) => <Button key={value} type="button" variant="ghost" size="icon-sm" aria-label={`React ${value}`} onClick={() => react(value)}>{value}</Button>)}</div>
         <form className="flex gap-2" onSubmit={(event) => { event.preventDefault(); react(emoji); }}><Input aria-label="Emoji" value={emoji} maxLength={16} onChange={(event) => setEmoji(event.target.value)} /><Button type="submit" size="sm" disabled={!emoji}>Add</Button></form>
       </PopoverContent></Popover>
-      <ConcernIconButton label="Reply" icon={ReplyIcon} onClick={() => { onReply(message); document.getElementById("concern-message")?.focus(); }} />
+      {editable
+        ? <ConcernIconButton label="Edit" icon={PencilEdit02Icon} onClick={() => { onEdit(message); document.getElementById("concern-message")?.focus(); }} />
+        : <ConcernIconButton label="Reply" icon={ReplyIcon} onClick={() => { onReply(message); document.getElementById("concern-message")?.focus(); }} />}
       {own && <DropdownMenu><DropdownMenuTrigger asChild><ConcernIconButton label="Message actions" icon={MoreHorizontalIcon} /></DropdownMenuTrigger><DropdownMenuContent align="end" onCloseAutoFocus={(event) => {
         if (!menuFocus.current) return;
         event.preventDefault();
         document.getElementById("concern-message")?.focus();
         menuFocus.current = null;
       }}>
-        {editable && <DropdownMenuItem onSelect={() => { menuFocus.current = "edit"; onEdit(message); }}>Edit</DropdownMenuItem>}
-        {own && <DropdownMenuItem variant="destructive" onSelect={() => void run(() => commands.remove(message.id))}>Delete</DropdownMenuItem>}
+        {editable && <DropdownMenuItem onSelect={() => { menuFocus.current = "reply"; onReply(message); }}><HugeiconsIcon icon={ReplyIcon} strokeWidth={1.5} aria-hidden="true" />Reply</DropdownMenuItem>}
+        <DropdownMenuItem variant="destructive" onSelect={() => void run(() => commands.remove(message.id))}><HugeiconsIcon icon={Delete02Icon} strokeWidth={1.5} aria-hidden="true" />Delete</DropdownMenuItem>
       </DropdownMenuContent></DropdownMenu>}
     </div>}
     <div className={cn("w-4 shrink-0 self-end", centered && "flex h-5 items-center")}><ConcernReceipts participants={receipts} avatarUrls={avatarUrls} /></div>
