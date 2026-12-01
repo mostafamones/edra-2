@@ -212,6 +212,10 @@ it("switches layout and grouping locally without extra server reads, and confirm
   expect(screen.getByRole("button", { name: /Answered/ })).toBeTruthy();
   expect(vi.mocked(listQuestionBank).mock.calls.length).toBe(initialCalls);
 
+  fireEvent.click(screen.getByRole("checkbox", { name: "Select all in Needs answer" }));
+  expect(screen.getByText("1 selected")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Clear selection" }));
+
   fireEvent.click(screen.getByRole("button", { name: /Pick one/ }));
   fireEvent.click(await screen.findByRole("button", { name: "Choice b" }, { timeout: 2000 }));
   await waitFor(() => expect(updateQuestionBankQuestion).toHaveBeenCalledWith({ data: { academyId: scopeA.academyId, id: ids.q1,

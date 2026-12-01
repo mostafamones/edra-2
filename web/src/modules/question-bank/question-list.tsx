@@ -144,7 +144,6 @@ export function QuestionList({
   onOpen: (row: BankSummary) => void;
   selected?: Set<string>;
   onSelect?: (id: string, on: boolean) => void;
-  /** Enables a "Select page" checkbox bar when provided. */
   emptyAction?: ReactNode;
   /** Shows each row's topics and collections by name. */
   collections?: BankCollection[];
@@ -298,20 +297,31 @@ export function QuestionList({
               {groups.map(group => {
                 const open = !collapsed.has(group.key);
                 const GroupIcon = group.icon;
+                const groupIds = group.rows.map(r => r.id);
+                const allInGroup = groupIds.length > 0 && groupIds.every(id => selected?.has(id));
                 return <Collapsible key={group.key} asChild open={open} onOpenChange={next => toggle(group.key, next)}>
                   <li className={layout === "list" ? "overflow-hidden rounded-xl bg-muted/35 dark:bg-card" : "space-y-2.5"}>
-                    <CollapsibleTrigger className={cn(
-                      "flex w-full items-center gap-2.5 text-start text-sm font-medium outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/50",
+                    <div className={cn(
+                      "flex w-full items-center gap-3 text-sm font-medium transition-colors",
                       layout === "list"
                         ? "bg-muted/60 px-4 py-2.5 hover:bg-muted/85 dark:bg-muted/40 dark:hover:bg-muted/60"
                         : "rounded-lg px-2 py-1.5 hover:bg-muted/50",
                     )}>
-                      <HugeiconsIcon icon={ArrowDown01Icon} strokeWidth={1.5} className={cn("size-4 shrink-0 text-muted-foreground transition-transform", !open && "-rotate-90")} />
-                      {GroupIcon && <HugeiconsIcon icon={GroupIcon} strokeWidth={1.5} className="size-4 shrink-0 text-muted-foreground" />}
-                      <span dir="auto" className="min-w-0 truncate">{group.title}</span>{" "}
-                      {group.subtitle && <span className="hidden shrink-0 text-xs font-normal text-muted-foreground tabular-nums sm:inline">{group.subtitle}</span>}{" "}
-                      <Badge variant="secondary" className="ms-auto h-5 shrink-0 px-1.5 text-[11px] font-normal tabular-nums">{group.rows.length}</Badge>
-                    </CollapsibleTrigger>
+                      {onSelect && (
+                        <Checkbox checked={allInGroup} aria-label={`Select all in ${group.title}`}
+                          onCheckedChange={checked => {
+                            const on = checked === true;
+                            for (const id of groupIds) onSelect(id, on);
+                          }} />
+                      )}
+                      <CollapsibleTrigger className="flex min-w-0 flex-1 items-center gap-2 rounded-md text-start outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+                        {GroupIcon && <HugeiconsIcon icon={GroupIcon} strokeWidth={1.5} className="size-4 shrink-0 text-muted-foreground" />}
+                        <span dir="auto" className="min-w-0 truncate">{group.title}</span>{" "}
+                        <HugeiconsIcon icon={ArrowDown01Icon} strokeWidth={1.5} className={cn("size-4 shrink-0 text-muted-foreground transition-transform", !open && "-rotate-90")} />
+                        {group.subtitle && <span className="ms-auto hidden shrink-0 text-xs font-normal text-muted-foreground tabular-nums sm:inline">{group.subtitle}</span>}{" "}
+                        <Badge variant="secondary" className={cn("h-5 shrink-0 px-1.5 text-[11px] font-normal tabular-nums", !group.subtitle && "ms-auto")}>{group.rows.length}</Badge>
+                      </CollapsibleTrigger>
+                    </div>
                     <CollapsibleContent asChild>
                       <ul className={layout === "cards" ? "grid gap-3 md:grid-cols-2" : "divide-y divide-border/50"} aria-label={group.title}>
                         {group.rows.map(row => renderRow(row, group.key))}
