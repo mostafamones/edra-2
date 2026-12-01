@@ -4,23 +4,20 @@ import { toast } from "sonner";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
   Archive02Icon, ArchiveRestoreIcon, ArrowLeft01Icon, ArrowRight01Icon, Cancel01Icon,
-  Delete02Icon, FileUploadIcon, FolderAddIcon, FolderRemoveIcon, GridViewIcon,
-  LabelIcon, LeftToRightListBulletIcon, PencilEdit01Icon, ViewIcon,
+  Delete02Icon, FileUploadIcon, FolderAddIcon, FolderRemoveIcon, LabelIcon, PencilEdit01Icon, ViewIcon,
 } from "@hugeicons/core-free-icons";
-import { HeaderActions } from "@/components/shared/header-actions";
 import Link from "@/components/shared/link";
 import { QueryContent } from "@/components/shared/query-content";
-import { Segmented } from "@/components/shared/segmented";
 import { ActionBar, ActionBarSeparator } from "@/components/ui/action-bar";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { ButtonGroup } from "@/components/ui/button-group";
 import { ContextMenuItem, ContextMenuSeparator } from "@/components/ui/context-menu";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { FloatingSheet, FloatingSheetContent, FloatingSheetFooter, FloatingSheetHeader, FloatingSheetTitle } from "@/components/ui/floating-sheet";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { staffAcademyHref } from "@/lib/routing";
@@ -35,9 +32,9 @@ import { AddToCollection, useMembership } from "./membership";
 import { QuestionPreview } from "./preview";
 import { BankSearch, QuestionList, type GroupBy, type ViewLayout } from "./question-list";
 import { bankDetailOptions, bankKeys, collectionLabel, collectionsOptions, fileTitle, questionTitle, type BankScope } from "./queries";
+import { BankViewOptions, type GroupPreference } from "./view-options";
 
 type ShelfTab = "questions" | "documents" | "topics" | "collections" | "archived";
-type GroupPreference = "auto" | GroupBy;
 
 const plural = (count: number) => count === 1 ? "question" : `${count} questions`;
 // Open a dialog or popover only after the menu has closed, so its dismissal cannot close the next overlay.
@@ -287,7 +284,7 @@ export function QuestionLibraryPage({ scope }: { scope: BankScope }) {
         </div>
       )}
 
-      <div className="flex flex-col gap-2.5 md:flex-row md:items-center">
+      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
         <div className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:items-center">
           <div className="min-w-0 flex-1 sm:max-w-xs"><BankSearch browse={browse} id="qb-library-search" /></div>
           {!browse.archived && (
@@ -295,24 +292,14 @@ export function QuestionLibraryPage({ scope }: { scope: BankScope }) {
               activeId={browse.collectionId} disabled={collections.isPending && !collections.data} onChoose={choose} />
           )}
         </div>
-        <div className="flex flex-wrap items-center gap-2 md:ms-auto">
-          <Select value={groupPref} onValueChange={value => setGroupPref(value as GroupPreference)}>
-            <SelectTrigger size="sm" aria-label="Group by" className="h-9 w-auto min-w-36 gap-2">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent align="end">
-              <SelectItem value="auto">Group: Auto ({effectiveGroupBy === "page" ? "Page" : "Document"})</SelectItem>
-              <SelectItem value="document">Group: Document</SelectItem>
-              <SelectItem value="page">Group: Source page</SelectItem>
-              <SelectItem value="topic">Group: Topic</SelectItem>
-              <SelectItem value="status">Group: Answer status</SelectItem>
-              <SelectItem value="none">No grouping</SelectItem>
-            </SelectContent>
-          </Select>
-          <Segmented label="View" value={layout} className="h-9" hideSelectedHint onChange={setLayout} options={[
-            { value: "list", hint: "List view", label: <HugeiconsIcon icon={LeftToRightListBulletIcon} strokeWidth={1.5} className="size-4" aria-hidden="true" /> },
-            { value: "cards", hint: "Card view", label: <HugeiconsIcon icon={GridViewIcon} strokeWidth={1.5} className="size-4" aria-hidden="true" /> },
-          ]} />
+        <div className="flex flex-wrap items-center gap-2 sm:ms-auto">
+          <ButtonGroup>
+            <BankViewOptions layout={layout} onLayout={setLayout} groupPref={groupPref} effectiveGroupBy={effectiveGroupBy} onGroupPref={setGroupPref} />
+            <LabelManager academyId={scope.academyId} domain="questions" open={managing.open} opener={managing.opener}
+              onOpenChange={next => setManaging(currentState => next ? { open: next, opener: currentState.opener } : { ...currentState, open: false })}
+              onChanged={() => void client.invalidateQueries({ queryKey: bankKeys.root(scope) })} />
+          </ButtonGroup>
+          <Button asChild><Link href={importHref}><HugeiconsIcon icon={FileUploadIcon} strokeWidth={1.5} />Import PDF</Link></Button>
         </div>
       </div>
 
@@ -335,12 +322,6 @@ export function QuestionLibraryPage({ scope }: { scope: BankScope }) {
 
   return <main className="page-shell">
     <h1 className="sr-only">{heading}</h1>
-    <HeaderActions>
-      <LabelManager academyId={scope.academyId} domain="questions" open={managing.open} opener={managing.opener}
-        onOpenChange={next => setManaging(currentState => next ? { open: next, opener: currentState.opener } : { ...currentState, open: false })}
-        onChanged={() => void client.invalidateQueries({ queryKey: bankKeys.root(scope) })} />
-      <Button asChild size="sm"><Link href={importHref}><HugeiconsIcon icon={FileUploadIcon} strokeWidth={1.5} />Import PDF</Link></Button>
-    </HeaderActions>
 
     <Tabs value={tab} onValueChange={handleTabChange} className="gap-5">
       <TabsList variant="line" aria-label="Library sections" className="w-full justify-start overflow-x-auto border-b">
