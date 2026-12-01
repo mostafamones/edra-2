@@ -24,14 +24,17 @@ export function useBankBrowse(scope: BankScope) {
   if (settled !== query) { setSettled(query); setOffset(0); }
   const page = useQuery(bankPageOptions(scope, { collectionId, query, offset, archived }));
   const total = page.data?.total ?? 0;
+  const pageCount = Math.max(1, Math.ceil(total / pageSize));
+  const currentPage = Math.floor(offset / pageSize);
   return {
-    page, text, query, collectionId, archived, offset, total,
+    page, text, query, collectionId, archived, offset, total, pageCount, currentPage,
     filtered: !!query || !!collectionId,
     setText,
     setCollection: (id: string | null) => { setCollectionId(id); setArchivedState(false); setOffset(0); },
     /** The archive is its own scope, outside every collection. */
     setArchived: () => { setCollectionId(null); setArchivedState(true); setOffset(0); },
     clear: () => { setText(""); setCollectionId(null); setOffset(0); },
+    goTo: (target: number) => setOffset(Math.max(0, Math.min(target, pageCount - 1)) * pageSize),
     previous: offset > 0 ? () => setOffset(Math.max(0, offset - pageSize)) : undefined,
     next: offset + pageSize < total ? () => setOffset(offset + pageSize) : undefined,
     range: total ? `${offset + 1}–${Math.min(offset + pageSize, total)} of ${total}` : "",

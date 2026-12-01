@@ -28,17 +28,25 @@ Element.prototype.scrollIntoView ??= () => {};
 globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} };
 afterEach(() => { cleanup(); vi.resetAllMocks(); });
 
-const ids = { q1: "10000000-0000-4000-8000-000000000001", q2: "10000000-0000-4000-8000-000000000002", doc: "20000000-0000-4000-8000-000000000001",
-  section: "20000000-0000-4000-8000-000000000002", algebra: "20000000-0000-4000-8000-000000000003", review: "20000000-0000-4000-8000-000000000004" };
+const ids = {
+  q1: "10000000-0000-4000-8000-000000000001", q2: "10000000-0000-4000-8000-000000000002", doc: "20000000-0000-4000-8000-000000000001",
+  section: "20000000-0000-4000-8000-000000000002", algebra: "20000000-0000-4000-8000-000000000003", review: "20000000-0000-4000-8000-000000000004",
+};
 const scopeA = { academyId: "a0000000-0000-4000-8000-000000000001", academySlug: "science", accountId: "staff-a" };
-const collections: BankCollections = { total: 2, archived: 0, collections: [
-  { id: ids.algebra, kind: "topic", name: "Algebra", parentId: null, firstPage: null, count: 2 },
-  { id: ids.doc, kind: "source_document", name: "Unit 3 book", parentId: null, firstPage: null, count: 2 },
-  { id: ids.section, kind: "source_section", name: "Exercises", parentId: ids.doc, firstPage: 4, count: 1 },
-  { id: ids.review, kind: "custom", name: "Revision", parentId: null, firstPage: null, count: 1 },
-] };
-const row = (id: string, prompt: string) => ({ id, unitId: null, prompt, printedNumber: "1", file: "book.pdf", page: 4, choice: false, answered: true, figures: false, collections: [], labels: [] });
+const collections: BankCollections = {
+  total: 2, archived: 1, collections: [
+    { id: ids.algebra, kind: "topic", name: "Algebra", parentId: null, firstPage: null, count: 2 },
+    { id: ids.doc, kind: "source_document", name: "Unit 3 book", parentId: null, firstPage: null, count: 2 },
+    { id: ids.section, kind: "source_section", name: "Exercises", parentId: ids.doc, firstPage: 4, count: 1 },
+    { id: ids.review, kind: "custom", name: "Revision", parentId: null, firstPage: null, count: 1 },
+  ],
+};
+const row = (id: string, prompt: string) => ({
+  id, unitId: null, prompt, printedNumber: "1", file: "book.pdf", page: 4, choice: false, answered: true, figures: false, collections: [], labels: [],
+});
 const page = (rows: BankPage["rows"], total = rows.length): { ok: true; data: BankPage } => ({ ok: true, data: { total, rows } });
+
+const switchTab = (name: RegExp) => fireEvent.mouseDown(screen.getByRole("tab", { name }), { button: 0, ctrlKey: false });
 
 function mount(scope = scopeA, client = new QueryClient()) {
   const ui = (value: typeof scope) => <QueryClientProvider client={client}><TooltipProvider><QuestionLibraryPage key={JSON.stringify(value)} scope={value} /></TooltipProvider></QueryClientProvider>;
@@ -46,22 +54,42 @@ function mount(scope = scopeA, client = new QueryClient()) {
   return { client, rerender: (value: typeof scope) => view.rerender(ui(value)) };
 }
 
-it("searches and filters the whole library on the server, resetting pagination, and separates empty from no matches", async () => {
+it("browses documents and sections, jumps pages, searches on the server, and separates empty from no matches", async () => {
   vi.mocked(loadQuestionBankCollections).mockResolvedValue({ ok: true, data: collections });
   vi.mocked(listQuestionBank).mockImplementation(async ({ data }) => data.filters.query === "missing" ? page([])
-    : page([row(ids.q1, `Question at ${data.filters.offset}`)], 30));
+    : page([row(ids.q1, `Question at ${data.filters.offset}`)], 50));
   mount();
   await screen.findByText("Question at 0");
-  fireEvent.click(screen.getByRole("button", { name: "Next" }));
+
+  fireEvent.click(screen.getByRole("button", { name: "Page 2" }));
   await screen.findByText("Question at 24");
-  fireEvent.click(within(screen.getByRole("navigation", { name: "Collections" })).getByRole("button", { name: /Exercises · Page 4/ }));
+
+  switchTab(/^Documents/);
+  const docsList = await screen.findByRole("list", { name: "Source documents" });
+  fireEvent.click(within(docsList).getByRole("button", { name: /Exercises/ }));
   await waitFor(() => expect(vi.mocked(listQuestionBank).mock.lastCall![0]!.data.filters).toEqual({ collectionId: ids.section, query: "", offset: 0, archived: false }));
+  expect(screen.getByRole("button", { name: "Unit 3 book" })).toBeTruthy();
+
   fireEvent.change(screen.getByRole("searchbox", { name: "Search questions" }), { target: { value: "missing" } });
   expect(await screen.findByText("No matching questions")).toBeTruthy();
   expect(vi.mocked(listQuestionBank).mock.lastCall![0]!.data).toMatchObject({ academyId: scopeA.academyId, filters: { collectionId: ids.section, query: "missing", offset: 0, archived: false } });
   expect(screen.queryByRole("list", { name: "Questions" })).toBeNull();
+
   fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
   await screen.findByText("Question at 0");
+});
+
+it("filters collections quickly from the toolbar picker without leaving Questions", async () => {
+  vi.mocked(loadQuestionBankCollections).mockResolvedValue({ ok: true, data: collections });
+  vi.mocked(listQuestionBank).mockResolvedValue(page([row(ids.q1, "Algebra problem")]));
+  mount();
+  await screen.findByText("Algebra problem");
+
+  fireEvent.click(screen.getByRole("combobox", { name: "Filter by collection" }));
+  fireEvent.change(screen.getByPlaceholderText("Find topic, document, or collection…"), { target: { value: "Algeb" } });
+  fireEvent.click(await screen.findByRole("option", { name: /Algebra/ }));
+  await waitFor(() => expect(vi.mocked(listQuestionBank).mock.lastCall![0]!.data.filters).toEqual({ collectionId: ids.algebra, query: "", offset: 0, archived: false }));
+  expect(screen.getByRole("button", { name: "Rename Algebra" })).toBeTruthy();
 });
 
 it("shows an empty library separately from a failed read, and retries", async () => {
@@ -75,13 +103,18 @@ it("shows an empty library separately from a failed read, and retries", async ()
   expect(screen.getByRole("link", { name: "Import PDF" })).toBeTruthy();
 });
 
-it("previews a question in several collections and removes one membership without removing the question", async () => {
+it("previews a question, steps to the next question, and removes one membership without removing the question", async () => {
   vi.mocked(loadQuestionBankCollections).mockResolvedValue({ ok: true, data: collections });
-  vi.mocked(listQuestionBank).mockResolvedValue(page([row(ids.q1, "Solve for x")]));
-  vi.mocked(readQuestionBank).mockResolvedValue({ ok: true, data: { id: ids.q1, unitId: null, archived: false, collections: [ids.doc, ids.section, ids.algebra, ids.review], labels: [], payload: {
-    prompt: "Solve for x", choices: [], answer: null, modelAnswer: "x = 2", topic: null, section: "Exercises", printedNumber: "1",
-    source: { file: "book.pdf", page: 4, continuationPages: [5] }, visuals: [],
-  } } });
+  vi.mocked(listQuestionBank).mockResolvedValue(page([row(ids.q1, "Solve for x"), { ...row(ids.q2, "Solve for y"), printedNumber: "2" }]));
+  vi.mocked(readQuestionBank).mockImplementation(async ({ data }) => data.id === ids.q1
+    ? { ok: true, data: { id: ids.q1, unitId: null, archived: false, collections: [ids.doc, ids.section, ids.algebra, ids.review], labels: [], payload: {
+      prompt: "Solve for x", choices: [], answer: null, modelAnswer: "x = 2", topic: null, section: "Exercises", printedNumber: "1",
+      source: { file: "book.pdf", page: 4, continuationPages: [5] }, visuals: [],
+    } } }
+    : { ok: true, data: { id: ids.q2, unitId: null, archived: false, collections: [], labels: [], payload: {
+      prompt: "Solve for y", choices: [], answer: null, modelAnswer: "y = 5", topic: null, section: null, printedNumber: "2",
+      source: { file: "book.pdf", page: 4, continuationPages: [] }, visuals: [],
+    } } });
   vi.mocked(setQuestionBankMembership).mockResolvedValue({ ok: true, data: 1 });
   mount();
   fireEvent.click(await screen.findByRole("button", { name: /Solve for x/ }));
@@ -96,17 +129,21 @@ it("previews a question in several collections and removes one membership withou
     academyId: scopeA.academyId, collectionId: ids.algebra, questionIds: [ids.q1], member: false,
   } }));
   await waitFor(() => expect(readQuestionBank).toHaveBeenCalledTimes(2));
+
+  fireEvent.click(screen.getByRole("button", { name: "Next question" }));
+  const second = within(await screen.findByRole("article", { name: "Question 2" }));
+  expect(second.getByText("y = 5")).toBeTruthy();
   // The modal preview hides the list from assistive technology; the row must still exist.
   expect(screen.getByRole("button", { name: /Solve for x/, hidden: true })).toBeTruthy();
 });
 
-it("adds selected questions to a collection in bulk", async () => {
+it("selects all on page and adds selected questions to a collection in bulk", async () => {
   vi.mocked(loadQuestionBankCollections).mockResolvedValue({ ok: true, data: collections });
   vi.mocked(listQuestionBank).mockResolvedValue(page([row(ids.q1, "First"), row(ids.q2, "Second")]));
   vi.mocked(setQuestionBankMembership).mockResolvedValue({ ok: true, data: 2 });
   mount();
   await screen.findByText("First");
-  for (const box of screen.getAllByRole("checkbox", { name: "Select question 1" })) fireEvent.click(box);
+  fireEvent.click(screen.getByRole("checkbox", { name: "Select all on page" }));
   expect(screen.getByText("2 selected")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Collection" }));
   fireEvent.click(within(screen.getByRole("dialog")).getByRole("combobox", { name: "Topic or collection" }));
@@ -148,19 +185,32 @@ it("never shows a late response from the previous account or academy", async () 
     .every(query => JSON.stringify(query.state.data ?? "").includes("Academy A") === false)).toBe(true);
 });
 
-it("confirms an answer by clicking a choice, and lists source groups without file extensions", async () => {
+it("switches layout and grouping locally without extra server reads, and confirms an answer", async () => {
   vi.mocked(loadQuestionBankCollections).mockResolvedValue({ ok: true, data: collections });
-  vi.mocked(listQuestionBank).mockResolvedValue(page([{ ...row(ids.q1, "Pick one"), printedNumber: "First Question", choice: true, answered: false, collections: [ids.algebra] }]));
+  vi.mocked(listQuestionBank).mockResolvedValue(page([
+    { ...row(ids.q1, "Pick one"), printedNumber: "First Question", choice: true, answered: false, collections: [ids.algebra] },
+    { ...row(ids.q2, "Already solved"), printedNumber: "2", choice: true, answered: true, collections: [] },
+  ]));
   vi.mocked(readQuestionBank).mockResolvedValue({ ok: true, data: { id: ids.q1, unitId: null, archived: false, collections: [], labels: [], payload: {
     prompt: "Pick one", choices: [{ key: "a", text: "R" }, { key: "b", text: "{-4}" }], answer: null, topic: null, section: null, printedNumber: "First Question",
     source: { file: "book.pdf", page: 4, continuationPages: [] }, visuals: [],
   } } });
   vi.mocked(updateQuestionBankQuestion).mockResolvedValue({ ok: true, data: null });
   mount();
-  expect(await screen.findByRole("button", { name: /^book · Page 4/ })).toBeTruthy();
+
+  expect(await screen.findByRole("button", { name: /^book\b/ })).toBeTruthy();
   expect(screen.queryByText(/QFirst/)).toBeNull();
   expect(within(screen.getByRole("list", { name: "Questions" })).getByText("Algebra")).toBeTruthy();
   expect(screen.getByRole("img", { name: "No answer confirmed" })).toBeTruthy();
+  const initialCalls = vi.mocked(listQuestionBank).mock.calls.length;
+
+  fireEvent.click(screen.getByRole("radio", { name: "Card view" }));
+  fireEvent.click(screen.getByRole("combobox", { name: "Group by" }));
+  fireEvent.click(await screen.findByRole("option", { name: "Group: Answer status" }));
+  expect(screen.getByRole("button", { name: /Needs answer/ })).toBeTruthy();
+  expect(screen.getByRole("button", { name: /Answered/ })).toBeTruthy();
+  expect(vi.mocked(listQuestionBank).mock.calls.length).toBe(initialCalls);
+
   fireEvent.click(screen.getByRole("button", { name: /Pick one/ }));
   fireEvent.click(await screen.findByRole("button", { name: "Choice b" }, { timeout: 2000 }));
   await waitFor(() => expect(updateQuestionBankQuestion).toHaveBeenCalledWith({ data: { academyId: scopeA.academyId, id: ids.q1,
@@ -181,7 +231,7 @@ it("clears a confirmed answer from the preview", async () => {
   await waitFor(() => expect(vi.mocked(updateQuestionBankQuestion).mock.lastCall![0]!.data.changes.answer).toBeNull());
 });
 
-it("archives selected questions and deletes only after confirmation", async () => {
+it("archives selected questions, browses the Archived tab, and deletes only after confirmation", async () => {
   vi.mocked(loadQuestionBankCollections).mockResolvedValue({ ok: true, data: collections });
   vi.mocked(listQuestionBank).mockResolvedValue(page([row(ids.q1, "First"), row(ids.q2, "Second")]));
   vi.mocked(archiveQuestionBankQuestions).mockResolvedValue({ ok: true, data: 2 });
@@ -193,7 +243,10 @@ it("archives selected questions and deletes only after confirmation", async () =
   await waitFor(() => expect(archiveQuestionBankQuestions).toHaveBeenCalledWith({ data: { academyId: scopeA.academyId, questionIds: [ids.q1, ids.q2], archived: true } }));
   await waitFor(() => expect(screen.queryByText("2 selected")).toBeNull());
 
-  fireEvent.click(screen.getAllByRole("checkbox", { name: "Select question 1" })[0]!);
+  switchTab(/^Archived/);
+  await waitFor(() => expect(vi.mocked(listQuestionBank).mock.lastCall![0]!.data.filters.archived).toBe(true));
+
+  fireEvent.click((await screen.findAllByRole("checkbox", { name: "Select question 1" }))[0]!);
   fireEvent.click(screen.getByRole("button", { name: "Delete" }));
   expect(deleteQuestionBankQuestions).not.toHaveBeenCalled();
   fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Delete" }));
