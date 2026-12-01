@@ -23,6 +23,16 @@ import { browserScopeGeneration } from "@/lib/browser-scope";
 import { StaffPreview } from "@/modules/staff";
 
 type Commands = ReturnType<typeof useConcernCommands>;
+/** Scrolls to a loaded message and highlights it briefly. */
+function showOriginal(id: string) {
+  const node = [...document.querySelectorAll<HTMLElement>("[data-concern-message]")].find((item) => item.dataset.concernMessage === id);
+  if (!node) return;
+  node.scrollIntoView?.({ block: "center", behavior: "smooth" });
+  node.focus({ preventScroll: true });
+  node.dataset.highlighted = "";
+  window.setTimeout(() => { delete node.dataset.highlighted; }, 4000);
+}
+
 export function ConcernMessageItem({ message, outgoing, first = true, readSeq, academyId, userId, settled, commands, onReply, onEdit, editing = false, participants, receipts, avatarUrls, replyAttachments }: {
   message: ConcernMessage; first?: boolean; readSeq?: number;
   /** Set while this is a local, not yet confirmed send. */
@@ -86,7 +96,7 @@ export function ConcernMessageItem({ message, outgoing, first = true, readSeq, a
     <HugeiconsIcon icon={working ? Loading03Icon : Tick02Icon} strokeWidth={1.5} aria-hidden="true" className={cn("size-3.5", working && "animate-spin")} /></span> : null;
   const edited = message.editedAt && <span className="ms-1 text-[11px] text-muted-foreground">(edited)</span>;
   // Text only fades while its message waits on its own files to finish uploading.
-  const uploading = !!outgoing && !outgoing.failure && outgoing.files.some((file) => file.status === "uploading" || file.status === "verifying");
+  const uploading = !!outgoing && !outgoing.failure && outgoing.files.some((file) => file.kind !== "voice" && (file.status === "uploading" || file.status === "verifying"));
   // A one-line message centres its seen heads on that line; anything taller keeps them at the bottom.
   const text = useRef<HTMLDivElement>(null);
   const [oneLine, setOneLine] = useState(false);
@@ -100,7 +110,13 @@ export function ConcernMessageItem({ message, outgoing, first = true, readSeq, a
   const centered = oneLine && message.reactions.length === 0 && !outgoing?.failure && !error;
   const initials = (message.authorName ?? "Staff").split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
   return <article data-concern-seq={outgoing ? undefined : message.seq} data-concern-read-seq={outgoing ? undefined : readSeq} data-concern-message={message.id} tabIndex={-1}
-    className={cn("group/message relative flex min-w-0 gap-2 rounded-md px-1 py-0.5 hover:bg-muted/40 focus-visible:outline-2 focus-visible:outline-ring target:bg-muted", first && "mt-2.5", editing && "bg-muted", message.mentions.includes(userId) && "bg-primary/10 hover:bg-primary/15")}>
+    className={cn("group/message relative flex min-w-0 flex-wrap gap-x-2 rounded-md px-1 py-0.5 hover:bg-muted/40 data-highlighted:animate-pulse data-highlighted:ring-2 data-highlighted:ring-primary/60 motion-reduce:data-highlighted:animate-none focus-visible:outline-2 focus-visible:outline-ring target:bg-muted", first && "mt-2.5", editing && "bg-muted", message.mentions.includes(userId) && "bg-primary/10 hover:bg-primary/15")}>
+    {message.replyTo && <button type="button" className="ms-16 flex py-1 min-w-0 basis-full items-center gap-1.5 text-start text-xs text-muted-foreground hover:text-foreground"
+      aria-label={`Go to replied message from ${message.replyTo.authorId === userId ? "You" : message.replyTo.authorName ?? "Staff"}`} onClick={() => showOriginal(message.replyTo!.id)}>
+      <span aria-hidden="true" className="h-2.5 w-8 shrink-0 translate-y-1.5 self-center rounded-ss-md border-s-2 border-t-2" />
+      <span className="shrink-0 font-semibold text-foreground" dir="auto">{message.replyTo.authorId === userId ? "You" : message.replyTo.authorName ?? "Staff"}</span>
+      <span className="min-w-0 flex-1"><QuotedText single deleted={message.replyTo.deleted} body={message.replyTo.body} media={message.replyTo.media} attachments={replyAttachments} people={participants} /></span>
+    </button>}
     <div className={cn("flex w-11 shrink-0 justify-center", first && centered && "items-center")}>{first
       ? <Avatar aria-hidden="true" size="lg" className="after:border-0"><AvatarImage src={avatarUrls[author?.avatarPath ?? ""]} alt="" /><AvatarFallback className="text-xs">{initials}</AvatarFallback></Avatar>
       : <time dateTime={message.createdAt} title={new Date(message.createdAt).toLocaleString()} className="invisible flex h-5 items-center text-[10px] leading-none whitespace-nowrap tabular-nums text-muted-foreground group-hover/message:visible">{new Date(message.createdAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</time>}</div>
@@ -109,10 +125,11 @@ export function ConcernMessageItem({ message, outgoing, first = true, readSeq, a
         ? <span className="font-heading text-sm font-semibold break-words" dir="auto">{name}</span>
         : <StaffPreview userId={message.authorId} name={name} avatarUrl={avatarUrls[author?.avatarPath ?? ""]} className="font-heading text-sm font-semibold text-foreground" />}{time}</div>}
       <div ref={text} className={cn("min-w-0 text-sm transition-opacity", uploading && "opacity-70", deleted && "italic text-muted-foreground")}>
-        {message.replyTo && <blockquote className="mb-1 mt-0.5 rounded-md border-s-2 bg-muted/50 px-2 py-1 text-xs text-muted-foreground"><span className="block font-medium text-foreground" dir="auto">{message.replyTo.authorId === userId ? "You" : message.replyTo.authorName ?? "Staff"}</span><QuotedText deleted={message.replyTo.deleted} body={message.replyTo.body} media={message.replyTo.media} attachments={replyAttachments} people={participants} /></blockquote>}
         {deleted ? "Message deleted" : message.body !== null && <ConcernBody body={message.body} scope={{ academyId, userId }} mentions={mentioned} suffix={<>{edited}{status}</>} />}
-        {!deleted && (outgoing ? <ConcernLocalFiles label="Attachments" files={outgoing.files} /> : <ConcernAttachments attachments={message.attachments} academyId={academyId} concernId={message.concernId} onReply={settled ? undefined : () => onReply(message)} />)}
-        {!deleted && message.body === null && <>{edited}{status}</>}
+        {!deleted && <div className={cn(message.body === null && "flex items-center gap-1")}>
+          <div className="min-w-0">{outgoing ? <ConcernLocalFiles label="Attachments" files={outgoing.files} /> : <ConcernAttachments attachments={message.attachments} academyId={academyId} concernId={message.concernId} onReply={settled ? undefined : () => onReply(message)} />}</div>
+          {message.body === null && <>{edited}{status}</>}
+        </div>}
       </div>
       {!deleted && message.reactions.length > 0 && <div className="-mt-0.5 flex flex-wrap gap-1 pb-1">
         {message.reactions.map((reaction) => {

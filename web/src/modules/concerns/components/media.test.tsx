@@ -118,6 +118,8 @@ describe("concern media consumers", () => {
     expect(within(first).getByRole("img", { name: "board.png" }).getAttribute("src")).toBe("/api/concerns/academy-a/concern-1/img-1");
     expect(within(first).getByRole("link", { name: "Download page.html" }).getAttribute("href")).toBe("/api/concerns/academy-a/concern-1/zip-1?download=1");
     expect(within(document.querySelector('[data-concern-seq="2"]') as HTMLElement).getByText("4 attachments")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /^Go to replied message from/ }));
+    expect(first.dataset.highlighted).toBe("");
     expect(screen.queryByText("Message deleted")).toBeNull();
     expect(document.querySelector('[data-concern-seq="3"]')).toBeNull();
     expect((document.querySelector('[data-concern-seq="2"]') as HTMLElement).dataset.concernReadSeq).toBe("3");

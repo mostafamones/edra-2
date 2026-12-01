@@ -15,10 +15,11 @@ export function MediaMarker({ media, attachments }: { media: ConcernMediaSummary
 }
 
 /** Quoted message preview: its text, then the media marker whenever it carries media. */
-export function QuotedText({ deleted, body, media, attachments, people }: { deleted: boolean; body: string | null; media: ConcernMediaSummary; attachments?: ConcernAttachment[]; people: MentionPerson[] }) {
-  if (deleted) return <span className="line-clamp-2 break-words">Message deleted</span>;
+export function QuotedText({ deleted, body, media, attachments, people, single = false }: { deleted: boolean; body: string | null; media: ConcernMediaSummary; attachments?: ConcernAttachment[]; people: MentionPerson[]; single?: boolean }) {
+  const clamp = single ? "truncate" : "line-clamp-2 break-words";
+  if (deleted) return <span className={clamp}>Message deleted</span>;
   return <span className="flex min-w-0 items-center gap-1.5">
-    {body && <span className="line-clamp-2 min-w-0 break-words" dir="auto">{mentionText(body, people)}</span>}
+    {body && <span className={`min-w-0 ${clamp}`} dir="auto">{mentionText(body, people)}</span>}
     <MediaMarker media={media} attachments={attachments} />
   </span>;
 }
