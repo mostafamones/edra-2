@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import { ConcernWaveform, voiceEnvelope } from "./waveform";
+import { audioLevels, ConcernWaveform, voiceEnvelope } from "./waveform";
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
@@ -54,4 +54,8 @@ it("prints successive audio intervals and preserves their shape through pause, r
   fillRect.mockClear();
   view.rerender(<ConcernWaveform stream={null} paused fit progress={0.5} />);
   expect(fillRect.mock.calls).toHaveLength(25);
+});
+
+it("measures each 80 ms window of decoded audio", () => {
+  expect(audioLevels(new Float32Array([0.5, -0.5, 0, 0, 1]), 25)).toEqual([0.5, 0, 1]);
 });

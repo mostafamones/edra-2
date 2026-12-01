@@ -23,10 +23,9 @@ function LocalFile({ file, compact, onRemove }: { file: ConcernUpload; compact?:
   const busy = file.status === "uploading" || file.status === "verifying";
   const percent = `${Math.round(file.progress * 100)}%`;
   const remove = onRemove && <ConcernIconButton label="Remove attachment" icon={Cancel01Icon} onClick={onRemove} className={url ? "absolute end-1 top-1 size-6 bg-background/80" : undefined} />;
+  // A sending voice message shows the message's own spinner and tick, not upload progress.
   if (file.kind === "voice") return <div className="space-y-1">
-    {url && <ConcernVoicePlayer embedded src={url} durationSeconds={file.durationSeconds} />}
-    {file.status === "uploading" && <Progress value={file.progress * 100} className="h-1" aria-label="Sending voice note" />}
-    {file.status === "verifying" && <span role="status" className="text-xs text-muted-foreground">Sending…</span>}
+    {url && <ConcernVoicePlayer src={url} durationSeconds={file.durationSeconds} />}
     {file.status === "failed" && <span role="alert" className="text-xs text-destructive">{file.error}</span>}
   </div>;
   if (url) {
