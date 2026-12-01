@@ -13,6 +13,9 @@ import { ConcernVoicePlayer } from "./voice";
 /** A live message's media. URLs are same-origin and recheck access on every request. */
 export function ConcernAttachments({ attachments, academyId, concernId, onReply }: { attachments: ConcernAttachment[]; academyId: string; concernId: string; onReply?: () => void }) {
   if (!attachments.length) return null;
+  if (attachments.every(attachment => attachment.kind === "voice")) return <div role="group" aria-label="Voice message" className="space-y-2">
+    {attachments.map(attachment => <ConcernVoicePlayer key={attachment.id} src={concernMediaUrl(academyId, concernId, attachment.id)} durationSeconds={attachment.durationSeconds} downloadUrl={concernMediaUrl(academyId, concernId, attachment.id, true)} />)}
+  </div>;
   return <ul className="mt-2 space-y-2" aria-label="Attachments">
     {attachments.map((attachment) => <li key={attachment.id} className="min-w-0">
       <ConcernAttachmentItem attachment={attachment} url={concernMediaUrl(academyId, concernId, attachment.id)} download={concernMediaUrl(academyId, concernId, attachment.id, true)} onReply={onReply} />

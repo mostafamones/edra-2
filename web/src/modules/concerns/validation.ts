@@ -21,7 +21,7 @@ export const concernAttachmentSchema = z.object({
   kind: z.enum(["file", "voice"]), durationSeconds: z.number().positive().max(CONCERN_LIMITS.voiceSeconds).nullable(),
 });
 /** A live message's media, for previews of quotes, the inbox and search. Null when it has none or was deleted. */
-const mediaSummary = z.object({ count: z.number().int().min(1), voice: z.boolean() }).nullable().default(null);
+const mediaSummary = z.object({ count: z.number().int().min(1), voice: z.boolean(), seconds: z.number().positive().nullish() }).nullable().default(null);
 export type ConcernMediaSummary = z.infer<typeof mediaSummary>;
 
 export const concernMessageSchema = z.object({

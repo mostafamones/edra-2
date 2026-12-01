@@ -140,11 +140,11 @@ select pg_temp.expect_error(format('select public.discard_concern_attachment(%s,
   pg_temp.q('academy'),pg_temp.q('thread'),pg_temp.q('a1'),pg_temp.q('academy'),pg_temp.q('thread'),pg_temp.q('a1')), 'attachment_unavailable');
 select pg_temp.check(pg_temp.state('a1') = 'bound', 'discarding cannot remove sent media');
 -- Text with a file, replying to the media message; quote and inbox summarize the media.
-select pg_temp.check((select m->'replyTo'->'media' = '{"count":3,"voice":true}'::jsonb and m->'replyTo'->>'body' is null
+select pg_temp.check((select m->'replyTo'->'media' = '{"count":3,"voice":true,"seconds":12.5}'::jsonb and m->'replyTo'->>'body' is null
     and not (m->'replyTo'->>'deleted')::boolean
   from public.send_concern_message(pg_temp.id('academy'),pg_temp.id('thread'),pg_temp.id('m3'),'See file',pg_temp.id('m2'),'{}',array[pg_temp.id('a3')]) m),
   'quote summarizes live media');
-select pg_temp.check((select c->'last'->'media' = '{"count":1,"voice":false}'::jsonb from jsonb_array_elements(public.concern_inbox(pg_temp.id('academy'))->'concerns') c
+select pg_temp.check((select c->'last'->'media' = '{"count":1,"voice":false,"seconds":null}'::jsonb from jsonb_array_elements(public.concern_inbox(pg_temp.id('academy'))->'concerns') c
   where (c->>'id')::uuid = pg_temp.id('thread')), 'inbox last message media');
 select pg_temp.check(exists (select 1 from jsonb_array_elements(public.search_concerns(pg_temp.id('academy'),'a2.bin')) h
   where (h->>'messageId')::uuid = pg_temp.id('m2') and h->'media'->>'count' = '3'), 'search finds live attachment names');

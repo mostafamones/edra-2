@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { advanceBrowserScope } from "@/lib/browser-scope";
 import type { ConcernAttachment } from "../contracts";
 import type { ConcernDetail, ConcernMessage } from "../validation";
+import { messageText, typeMessage } from "./editor.testing";
 import { ConcernLauncher, ConcernPanelProvider } from "./panel";
 
 const state = vi.hoisted(() => ({
@@ -117,6 +118,8 @@ describe("concern media consumers", () => {
     expect(within(first).getByRole("img", { name: "board.png" }).getAttribute("src")).toBe("/api/concerns/academy-a/concern-1/img-1");
     expect(within(first).getByRole("link", { name: "Download page.html" }).getAttribute("href")).toBe("/api/concerns/academy-a/concern-1/zip-1?download=1");
     expect(within(document.querySelector('[data-concern-seq="2"]') as HTMLElement).getByText("4 attachments")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /^Go to replied message from/ }));
+    expect(first.dataset.highlighted).toBe("");
     expect(screen.queryByText("Message deleted")).toBeNull();
     expect(document.querySelector('[data-concern-seq="3"]')).toBeNull();
     expect((document.querySelector('[data-concern-seq="2"]') as HTMLElement).dataset.concernReadSeq).toBe("3");
@@ -302,10 +305,10 @@ describe("voice recorder", () => {
     const { stream } = microphone();
     getUserMedia.mockResolvedValueOnce(stream);
     fireEvent.click(screen.getByRole("button", { name: "Record voice note" }));
-    expect(await screen.findByRole("button", { name: "Preview recording" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Stop recording" })).toBeTruthy();
   });
 
-  it("reviews before attaching, releases the microphone and uploads the take as a voice note", async () => {
+  it("reviews inside the composer and sends the take as its own message", async () => {
     vi.stubGlobal("MediaRecorder", FakeRecorder);
     const { track, stream } = microphone();
     Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: { getUserMedia: vi.fn().mockResolvedValue(stream) } });
@@ -318,16 +321,47 @@ describe("voice recorder", () => {
     expect(track.stop).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Resume recording" }));
     fireEvent.click(screen.getByRole("button", { name: "Pause recording" }));
-    fireEvent.click(screen.getByRole("button", { name: "Preview recording" }));
+    fireEvent.click(screen.getByRole("button", { name: "Stop recording" }));
     expect(track.stop).toHaveBeenCalled();
     expect(await screen.findByRole("button", { name: "Play voice note" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Attach" }));
-    expect(await screen.findByRole("list", { name: "Attachments to send" })).toBeTruthy();
-    expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:take");
+    expect(screen.queryByRole("button", { name: "Attach" })).toBeNull();
+    expect(screen.queryByRole("list", { name: "Attachments to send" })).toBeNull();
+    expect(screen.getByRole("group", { name: "Voice message" }).closest('[data-slot="input-group"]')).toBeTruthy();
+    expect(screen.getByRole("timer").textContent).not.toContain("/");
     expect(state.start).not.toHaveBeenCalled();
     state.send.mockImplementation(async (input) => ({ ok: true, message: message(2, { id: input.messageId, body: null, attachments: [{ ...voice, id: input.attachmentIds[0] }] }) }));
-    fireEvent.click(screen.getByRole("button", { name: "Send message" }));
+    fireEvent.click(screen.getByRole("button", { name: "Send voice note" }));
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:take");
     await waitFor(() => expect(state.start).toHaveBeenCalledWith(expect.objectContaining({ kind: "voice", name: expect.stringMatching(/^Voice note .*\.webm$/) })));
+    await waitFor(() => expect(state.send).toHaveBeenCalledWith(expect.objectContaining({ body: null, mentions: [], attachmentIds: [expect.any(String)] })));
+  });
+
+  it("sends directly while recording and restores a typed draft after discard", async () => {
+    vi.stubGlobal("MediaRecorder", FakeRecorder);
+    const { track, stream } = microphone();
+    Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: { getUserMedia: vi.fn().mockResolvedValue(stream) } });
+    URL.createObjectURL = vi.fn(() => "blob:take"); URL.revokeObjectURL = vi.fn();
+    state.finish.mockImplementation(async ({ attachmentId }) => ({ ok: true, attachment: { ...voice, id: attachmentId } }));
+    state.send.mockImplementation(async input => ({ ok: true, message: message(2, { id: input.messageId, body: null, attachments: [{ ...voice, id: input.attachmentIds[0] }] }) }));
+    await openChat();
+    typeMessage(screen.getByLabelText("Message"), "Keep my draft");
+    choose(new File(["draft"], "draft.txt"));
+    fireEvent.click(screen.getByRole("button", { name: "Record voice note" }));
+    await screen.findByRole("button", { name: "Pause recording" });
+    expect(screen.queryByLabelText("Message")).toBeNull();
+    expect(screen.queryByRole("list", { name: "Attachments to send" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Discard voice note" }));
+    expect(messageText(await screen.findByLabelText("Message"))).toBe("Keep my draft");
+    expect(screen.getByRole("list", { name: "Attachments to send" })).toBeTruthy();
+    expect(state.send).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Record voice note" }));
+    await screen.findByRole("button", { name: "Pause recording" });
+    fireEvent.click(screen.getByRole("button", { name: "Send voice note" }));
+    expect(track.stop).toHaveBeenCalled();
+    await waitFor(() => expect(state.send).toHaveBeenCalledWith(expect.objectContaining({ body: null, attachmentIds: [expect.any(String)] })));
+    expect(state.start).toHaveBeenCalledTimes(1);
+    expect(messageText(await screen.findByLabelText("Message"))).toBe("Keep my draft");
+    expect(screen.getByRole("list", { name: "Attachments to send" })).toBeTruthy();
   });
 
   it("releases a microphone granted after the recorder was canceled", async () => {
@@ -338,9 +372,9 @@ describe("voice recorder", () => {
     await openChat();
     fireEvent.click(screen.getByRole("button", { name: "Record voice note" }));
     expect(await screen.findByText("Waiting for microphone…")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Cancel voice note" }));
+    fireEvent.click(screen.getByRole("button", { name: "Discard voice note" }));
     await act(async () => granted.resolve(stream));
     expect(track.stop).toHaveBeenCalled();
-    expect(screen.queryByRole("button", { name: "Preview recording" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Stop recording" })).toBeNull();
   });
 });

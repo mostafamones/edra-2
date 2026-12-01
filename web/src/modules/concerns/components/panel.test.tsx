@@ -113,6 +113,52 @@ async function menu(seq = 1) {
 }
 
 describe("floating concern panel consumers", () => {
+  it("opens with C on the latest chat, navigates rows, and toggles closed", async () => {
+    const original = state.rpc.getMockImplementation()!;
+    state.rpc.mockImplementation(async (name, input) => {
+      const result = await original(name, input);
+      return name === "concern_inbox" ? { ...result, data: { ...result.data, concerns: [
+        { ...result.data.concerns[0], id: "staff-room", title: "Staff room", pinned: true, updatedAt: "2025-01-01T00:00:00Z" },
+        ...result.data.concerns,
+      ] } } : result;
+    });
+    mount();
+    fireEvent.keyDown(window, { key: "c" });
+    const latest = await screen.findByRole("button", { name: /Attendance follow-up/ });
+    await waitFor(() => expect(document.activeElement).toBe(latest));
+    fireEvent.keyDown(latest, { key: "ArrowUp" });
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: /Staff room/ }));
+    fireEvent.keyDown(document.activeElement!, { key: "ArrowDown" });
+    expect(document.activeElement).toBe(latest);
+    fireEvent.keyDown(latest, { key: "c" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    fireEvent.keyDown(window, { key: "c" });
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: /Attendance follow-up/ })));
+  });
+
+  it("focuses search with slash and opens direct chat results with arrows and Enter", async () => {
+    const original = state.rpc.getMockImplementation()!;
+    state.rpc.mockImplementation(async (name, input) => name === "search_concerns" ? { data: [
+      { concernId: "direct-1", academyId: "academy-a", title: "Direct message", direct: true, peerName: "Remote colleague", status: "ongoing", messageId: null, seq: null, body: null, authorName: null, media: null, createdAt: stamp },
+      { concernId: "direct-2", academyId: "academy-a", title: "Direct message", direct: true, peerName: "Remote teammate", status: "ongoing", messageId: null, seq: null, body: null, authorName: null, media: null, createdAt: stamp },
+    ], error: null } : original(name, input));
+    mount();
+    fireEvent.keyDown(window, { key: "c" });
+    const latest = await screen.findByRole("button", { name: /Attendance follow-up/ });
+    await waitFor(() => expect(document.activeElement).toBe(latest));
+    fireEvent.keyDown(latest, { key: "/" });
+    const input = screen.getByLabelText("Search people, concerns and messages");
+    await waitFor(() => expect(document.activeElement).toBe(input));
+    fireEvent.change(input, { target: { value: "Remote" } });
+    const top = await screen.findByRole("button", { name: /Remote colleague/ });
+    expect(input.getAttribute("aria-activedescendant")).toBe(top.parentElement!.id);
+    fireEvent.keyDown(input, { key: "ArrowDown" });
+    expect(input.getAttribute("aria-activedescendant")).toBe(screen.getByRole("button", { name: /Remote teammate/ }).parentElement!.id);
+    expect(document.activeElement).toBe(input);
+    fireEvent.keyDown(input, { key: "Enter" });
+    await waitFor(() => expect(state.rpc).toHaveBeenCalledWith("concern_detail", expect.objectContaining({ p_concern_id: "direct-2" })));
+  });
+
   it("loads server unread totals collapsed, opens, and persists chat/draft across academy page navigation and close", async () => {
     mount();
     await screen.findByLabelText("91 unread messages");
@@ -202,7 +248,7 @@ describe("floating concern panel consumers", () => {
 
   it("offers author editing, preserves failed input, marks edits and clears deleted text/quotes", async () => {
     mount(); await openChat();
-    await menu(); fireEvent.click(await screen.findByRole("menuitem", { name: "Edit" }));
+    fireEvent.click(within(document.querySelector('[data-concern-seq="1"]') as HTMLElement).getByRole("button", { name: "Edit" }));
     state.editConcernMessage.mockResolvedValueOnce({ ok: false, code: "edit_expired", message: "Messages can only be edited within five minutes of sending." });
     typeMessage(screen.getByLabelText("Message"), "Corrected");
     fireEvent.click(screen.getByRole("button", { name: "Save edit" }));
@@ -385,7 +431,7 @@ describe("floating concern panel consumers", () => {
 
   it("preserves replies, selects a participant mention and toggles reactions through real commands/cache", async () => {
     mount(); await openChat();
-    fireEvent.click(within(document.querySelector('[data-concern-seq="1"]') as HTMLElement).getByRole("button", { name: "Reply" }));
+    await menu(); fireEvent.click(await screen.findByRole("menuitem", { name: "Reply" }));
     expect(screen.getByText("Replying to yourself")).toBeTruthy();
     await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText("Message")));
     fireEvent.click(screen.getByRole("button", { name: "Mention participant" }));
