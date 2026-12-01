@@ -2,6 +2,17 @@
 -- validation and academy authority. All fixtures roll back.
 begin;
 
+-- Quizzes are retired (20261201130000_quiz_retirement.sql): every quiz table rejects writes. This
+-- legacy suite keeps covering the retained quiz engine and its history-preserving reads by lifting
+-- that fence inside its own rolled-back transaction only; production paths stay fenced, and
+-- quiz_retirement.sql asserts the fence itself.
+do $lift$ declare t record; begin
+  for t in select tgrelid::regclass as rel, tgname from pg_trigger
+    where tgfoid = 'edra_private.reject_quiz_write'::regproc and not tgisinternal loop
+    execute format('alter table %s disable trigger %I', t.rel, t.tgname);
+  end loop;
+end $lift$;
+
 create function public.edra_test_start_fixture_year() returns trigger language plpgsql as $fixture$
 begin
   new.student_learning_started_at := coalesce(new.student_learning_started_at, now());

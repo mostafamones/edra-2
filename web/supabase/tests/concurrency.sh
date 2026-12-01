@@ -572,6 +572,15 @@ expect_ok 36b "the finalization waiting on the check-in failed"
 psqlx -tA -c "select status || ':' || coalesce(published_status::text, '-') from public.attendance_records where session_id = '$S36' and annual_student_record_id = '$R14'" | grep -qx late:late \
   || fail "finalization did not publish the atomic Late check-in"
 
+# Quizzes are retired (20261201130000_quiz_retirement.sql) and every quiz table rejects writes. The
+# legacy quiz races below keep covering the retained engine on this disposable database by lifting
+# that fence; scenario R1 then races the fence itself against concurrent quiz work and creation.
+quiz_fence() { # $1 enable | disable
+  echo "do \$fence\$ declare t record; begin for t in select tgrelid::regclass as rel, tgname from pg_trigger
+    where tgfoid = 'edra_private.reject_quiz_write'::regproc and not tgisinternal loop
+    execute format('alter table %s $1 trigger %I', t.rel, t.tgname); end loop; end \$fence\$;"
+}
+psqlx >/dev/null -c "$(quiz_fence disable)"
 # Quiz student phones use a separate range from the import fixtures above.
 # 22-25. Quiz races. Per-student commands take the quiz key-share lock and the student's work row;
 #     quiz-wide commands (corrections, closure settlement) take the quiz exclusively.
@@ -1654,6 +1663,29 @@ wait
 expect_ok cn18a "the removal holding the concern failed"; expect_ok cn18b "the send behind a removal failed"
 psqlx -tA -c "select count(*) from public.notifications where message_id = '$NC_M3'" | grep -qx 0 || fail "a participant removed concurrently was notified"
 grep -qi deadlock "$OUT"/cn1[78]* && fail "a concern notification race deadlocked"
+
+# R1. Retirement: installing the quiz fence holds every quiz table; a concurrent quiz start and a
+#     concurrent quiz creation wait for it, then are refused. No attempt or quiz row is written.
+QUIZ_R="$(uuid)"
+QUIZ_NEW="$(uuid)"
+psqlx >/dev/null <<SQL
+begin; $as_admin
+select public.create_quiz('$ACADEMY','$YEAR','$QUIZ_R','{"title":"Retirement race","audience":"level","level_id":"secondary-1","parts":[{"title":"P","kind":"question_sheet","questions":[{"prompt":"Q","max_score":"1","choices":[{"label":"A","is_correct":true},{"label":"B"}]}]}]}');
+select public.configure_quiz_availability('$ACADEMY','$QUIZ_R',1,now() - interval '1 minute',now() + interval '1 hour');
+commit;
+SQL
+hold r1a r1b "$(quiz_fence enable)"
+start r1b "select edra_private.start_quiz_attempt_for('$QUIZ_R','$QR1');"
+start r1c "$as_admin select public.create_quiz('$ACADEMY','$YEAR','$QUIZ_NEW','{\"title\":\"Late quiz\",\"audience\":\"level\",\"level_id\":\"secondary-1\",\"parts\":[]}');"
+wait
+expect_ok r1a "installing the quiz fence failed"
+expect_rejected r1b "a quiz attempt started across the retirement fence" quiz_retired
+expect_rejected r1c "a quiz was created across the retirement fence" quiz_retired
+psqlx -tA -c "select (select count(*) from public.quiz_attempts where quiz_id = '$QUIZ_R') + (select count(*) from public.quizzes where id = '$QUIZ_NEW')" \
+  | grep -qx 0 || fail "quiz work or a quiz row was written across the retirement fence"
+grep -qi deadlock "$OUT"/r1* && fail "the retirement fence deadlocked with quiz work"
+# Scenario 26 still settles the legacy race quiz.
+psqlx >/dev/null -c "$(quiz_fence disable)"
 
 # 26. Year closure holds the year row and, through its triggers, the quiz and exam rows; a concurrent worker
 #     settlement and a staff command both queue behind it (year share lock first, then the quiz) and

@@ -49,14 +49,17 @@ begin
       and a.privilege_type = want.priv);
   if missing is not null then raise exception 'default privileges differ from the cloud baseline: %', missing; end if;
 
-  -- Both deadline workers must be registered exactly as their migrations define them.
+  -- The exam deadline worker must be registered exactly as its migration defines it. The quiz
+  -- worker is unscheduled by 20261201130000_quiz_retirement.sql.
   select string_agg(want.name, ', ') into missing
-  from (values ('edra-quiz-deadlines', 'select edra_private.run_quiz_deadlines(50)'),
-    ('edra-exam-deadlines', 'select edra_private.run_exam_deadlines(50)')) want(name, command)
+  from (values ('edra-exam-deadlines', 'select edra_private.run_exam_deadlines(50)')) want(name, command)
   where not exists (
     select 1 from cron.job j
     where j.jobname = want.name and j.schedule = '30 seconds' and j.command = want.command and j.active);
   if missing is not null then raise exception 'cron jobs missing or changed: %', missing; end if;
+  if exists (select 1 from cron.job where jobname = 'edra-quiz-deadlines') then
+    raise exception 'the retired quiz deadline worker is still scheduled';
+  end if;
 end
 $check$;
 

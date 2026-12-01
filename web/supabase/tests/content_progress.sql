@@ -144,26 +144,26 @@ do $$ declare u public.content_units; replacement uuid:=gen_random_uuid(); begin
 end $$;
 -- Official attached assessment work contributes; drafts do not.
 select pg_temp.lact('owner');
-do $$ declare u public.content_units; assignment_key uuid; quiz_key uuid; begin
+do $$ declare u public.content_units; assignment_key uuid; exam_key uuid; begin
  select * into u from public.content_units where id=pg_temp.lid('unit');
  assignment_key:=public.create_content_assessment(u.academy_id,u.id,u.version,'assignment','Progress homework');
- quiz_key:=public.create_content_assessment(u.academy_id,u.id,u.version+1,'quiz','Progress quiz');
+ exam_key:=public.create_content_assessment(u.academy_id,u.id,u.version+1,'exam','Progress exam');
  perform public.change_content_unit(u.academy_id,u.id,u.version+2,'publish');
  perform pg_temp.lact('student');
  perform pg_temp.lcheck(public.get_my_content_unit(u.academy_id,u.id)->'progress'->>'total'='3','two assessments plus explanation; no document');
  perform pg_temp.lact('owner');
- insert into public.quiz_work(quiz_id,annual_student_record_id,academy_id,academic_year_id)
- values(quiz_key,pg_temp.lid('record-student'),u.academy_id,pg_temp.lid('year'));
+ insert into public.exam_work(exam_id,annual_student_record_id,academy_id,academic_year_id)
+ values(exam_key,pg_temp.lid('record-student'),u.academy_id,pg_temp.lid('year'));
  perform pg_temp.lact('student');
- perform pg_temp.lcheck(public.get_my_content_unit(u.academy_id,u.id)->'progress'->>'completed'='0','draft quiz work is incomplete');
+ perform pg_temp.lcheck(public.get_my_content_unit(u.academy_id,u.id)->'progress'->>'completed'='0','draft exam work is incomplete');
  perform pg_temp.lact('owner');
  insert into public.assignment_recipients(assignment_id,annual_student_record_id,academy_id,academic_year_id,work_status,received_at,work_recorded_at,work_recorded_by)
  values(assignment_key,pg_temp.lid('record-student'),u.academy_id,pg_temp.lid('year'),'late',now(),now(),pg_temp.lid('owner'))
  on conflict(assignment_id,annual_student_record_id) do update set work_status='late',received_at=now(),work_recorded_at=now(),work_recorded_by=pg_temp.lid('owner');
- insert into public.quiz_submissions(academy_id,academic_year_id,quiz_id,annual_student_record_id,source,reason,submitted_at,processed_at,scoring_revision,confirmed_by)
- values(u.academy_id,pg_temp.lid('year'),quiz_key,pg_temp.lid('record-student'),'physical','physical',now(),now(),1,pg_temp.lid('owner'));
+ insert into public.exam_submissions(academy_id,academic_year_id,exam_id,annual_student_record_id,source,reason,submitted_at,processed_at,scoring_revision,confirmed_by)
+ values(u.academy_id,pg_temp.lid('year'),exam_key,pg_temp.lid('record-student'),'physical','physical',now(),now(),1,pg_temp.lid('owner'));
  perform pg_temp.lact('student');
- perform pg_temp.lcheck(public.get_my_content_unit(u.academy_id,u.id)->'progress'->>'completed'='2','official assignment and quiz submissions complete');
+ perform pg_temp.lcheck(public.get_my_content_unit(u.academy_id,u.id)->'progress'->>'completed'='2','official assignment and exam submissions complete');
 end $$;
 -- Immutable expired grant fixture on another unit: preserved history does not authorize playback.
 insert into public.content_access_accounts(academy_id,academic_year_id,annual_record_id,unit_id)
