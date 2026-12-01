@@ -493,4 +493,16 @@ begin
  return result||jsonb_build_object('units',items);
 end $$;
 
+-- Legacy staff quiz URLs: the exam a converted quiz of this academy became, for active members only.
+-- Unknown, unconverted or other-academy ids resolve to null (the normal not-found behavior).
+create function public.resolve_retired_quiz(p_academy_id uuid, p_quiz_id uuid)
+returns uuid
+language sql stable security definer set search_path = '' as $$
+  select c.exam_id from edra_private.quiz_exam_conversions c
+  where auth.uid() is not null and p_academy_id is not null and public.is_academy_member(p_academy_id)
+    and c.quiz_id = p_quiz_id and c.academy_id = p_academy_id;
+$$;
+revoke all on function public.resolve_retired_quiz(uuid, uuid) from public, anon;
+grant execute on function public.resolve_retired_quiz(uuid, uuid) to authenticated;
+
 commit;

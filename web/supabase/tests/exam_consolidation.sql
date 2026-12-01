@@ -171,12 +171,12 @@ select pg_temp.act('s1');
 do $$ declare unit jsonb := public.get_my_content_unit(pg_temp.id('academy'), pg_temp.id('unit')); begin
   perform pg_temp.check(unit->'progress'->>'completed' = '0', 'a started attempt is not completion');
 end $$;
-select pg_temp.check(not edra_private.content_requirements_met(pg_temp.id('next'), pg_temp.id('rec-s1')), 'prerequisite unmet before submission');
 select pg_temp.act('s2');
 select pg_temp.expect_error(format('select public.start_my_exam(%L, %L)', pg_temp.id('academy'), pg_temp.id('ux')), 'content_unavailable');
 reset role;
 
 -- Accepted online submission: completion and the prerequisite; answer still waits for closure.
+select pg_temp.check(not edra_private.content_requirements_met(pg_temp.id('next'), pg_temp.id('rec-s1')), 'prerequisite unmet before submission');
 select edra_private.submit_exam_attempt_for(pg_temp.id('ux'), pg_temp.id('rec-s1'), gen_random_uuid());
 select pg_temp.check(edra_private.content_requirements_met(pg_temp.id('next'), pg_temp.id('rec-s1')), 'accepted exam submission meets the prerequisite');
 select pg_temp.check(not edra_private.content_requirements_met(pg_temp.id('next'), pg_temp.id('rec-s2')), 'other student still unmet');

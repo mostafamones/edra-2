@@ -9827,6 +9827,10 @@ export type Database = {
         Args: { p_academy_id: string; p_assignment_id: string; p_code: string }
         Returns: Json
       }
+      resolve_retired_quiz: {
+        Args: { p_academy_id: string; p_quiz_id: string }
+        Returns: string
+      }
       resolve_student_import_row: {
         Args: {
           p_academic_year_id: string
