@@ -23,7 +23,7 @@ By the end of this milestone, Edra will give academy staff, students, and parent
 
 Staff will be able to organize the academy, run live sessions and record attendance, build and release content units, mark work and announce results, and manage students’ learning access.
 
-Students will be able to navigate their academies and courses, work through released content units — watching explanation videos, solving assignments and quizzes, and viewing answer videos — and follow their results, attendance and progress.
+Students will be able to navigate their academies and courses, work through released content units — watching explanation videos, solving assignments and exams, and viewing answer videos — and follow their results, attendance and progress.
 
 Parents will be able to follow their child’s attendance and progress through reports and academy messages.
 
@@ -32,7 +32,7 @@ Parents will be able to follow their child’s attendance and progress through r
 These are the properties that make Edra what it is. Scope and completion criteria serve them.
 
 1. **One academic record for in-person and online learning.** A student can attend in person before having an online account. Attendance, marks and results from the classroom and from online learning belong to the same record.
-2. **Content units are the core of online learning.** A content unit holds the explanation videos, assignments, quizzes, homework and quiz answer videos, and the student’s progress through them. Releasing a content unit is what makes its learning available to students.
+2. **Content units are the core of online learning.** A content unit holds the explanation videos, assignments, exams, homework and exam answer videos, and the student’s progress through them. Releasing a content unit is what makes its learning available to students.
 3. **Finalized attendance is the official record.** It drives reports, explanation access and parent communication.
 4. **Announced results are the official marks.** Marks become visible and count toward performance only when announced, and corrections preserve the earlier record.
 5. **Learning access is controlled.** Students reach content through earned access, coupons or staff grants, and protected video playback.
@@ -67,14 +67,14 @@ Public booking permits guest returning registration without connecting an accoun
 
 ### 4. Content units and online learning
 
-- Building content units from explanation videos, assignments, quizzes, homework answer videos and quiz answer videos.
+- Building content units from explanation videos, assignments, exams, homework answer videos and exam answer videos.
 - Releasing content units to their intended students and archiving them.
 - Students navigating academies and courses to reach released content units.
-- Students watching videos, solving assignments and quizzes, and resuming where they left off.
+- Students watching videos, solving assignments and exams, and resuming where they left off.
 - Each student’s progress through a content unit.
 - Protected video playback under the academy’s viewing rules.
 
-Attached assignments, quizzes and exams reach online students through their content unit. An exam may follow a revision unit or be available independently under its own assessment rules.
+Attached assignments and exams reach online students through their content unit. An exam may follow a revision unit or be available independently under its own assessment rules.
 
 ### 5. Standalone assignments
 
@@ -84,7 +84,7 @@ Attached assignments, quizzes and exams reach online students through their cont
 ### 6. Marking and results
 
 - Manual and automatic marking, including physical answer sheets.
-- Exams and quizzes with exactly one online attempt and no ordinary retakes.
+- Exams with exactly one online attempt and no ordinary retakes.
 - Announcing results to individual students or a selected group.
 - Correcting announced results while preserving the earlier record.
 
@@ -110,7 +110,7 @@ The web MVP is complete when the following experiences work together:
 1. An Owner sets up an academy, invites staff, and each role reaches only the academy data and actions it is permitted.
 2. Staff create, enroll or import students and place them in groups. A student joins through the student invite link, and onboarding links their account to their academy record automatically.
 3. Staff run a session and finalize attendance. Explanation access, reports and parent messages follow the finalized record.
-4. Staff build a content unit with its explanation videos, assignments, quizzes and answer videos, and release it to its students.
+4. Staff build a content unit with its explanation videos, assignments, exams and answer videos, and release it to its students.
 5. Staff keep standalone assignments for independent use or until a content unit is ready, and attach them later without losing recorded work.
 6. Staff mark in-person and online work and announce results.
 7. A student navigates their academies and courses, works through released content units, submits work, and follows their results, attendance and progress.

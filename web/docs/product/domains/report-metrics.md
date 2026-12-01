@@ -16,7 +16,7 @@ Replacement attendance shows recovery of missed material without removing the or
 
 ## Assessment performance
 
-Show each announced result with its score, maximum and percentage. Group summaries by assignments, quizzes and exams rather than combining everything into one unexplained average.
+Show each announced result with its score, maximum and percentage. Group summaries by assignments and exams rather than combining everything into one unexplained average.
 
 Missing or unmarked work does not count as zero. A recorded zero does. Exact aggregate weighting and treatment of incomplete or invalidated attempts remain decisions for the assessment/reporting rules.
 

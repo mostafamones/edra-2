@@ -44,6 +44,8 @@ Neither staff nor student extensions reopen assessments or extend their submissi
 
 ## Answer materials
 
+The confirmed 2026-12-01 [exam consolidation](assessments.md#exam-consolidation--confirmed-2026-12-01) retires quizzes as a separate type. Earlier quiz references in this section describe the solution rules inherited by exams, not an additional assessment product. Attached exam participation accepts current or expired, unrevoked explanation entitlement; solution access follows earned-work qualification and answer revocation independently of playable explanation expiry.
+
 Answer-video access is separate from explanation access. Attendance, coupons and explanation extensions do not unlock solutions.
 
 For assignments, an accepted final online submission unlocks the associated answer videos without waiting for marking. Physical work unlocks them when the student's complete result is announced. All answer videos associated with that assignment unlock together.
@@ -88,7 +90,7 @@ Printing is an authorized read of existing coupons. It does not generate, consum
 
 ## Unit prerequisites
 
-An instructor can require that a student previously unlocked a selected unit, and can additionally select specific assignments/quizzes from it. Every selected assessment must have an official submission and also requires previous activation of its source unit; submissions alone cannot bypass that activation. Expired source access counts, while revoked access does not qualify. A unit-only requirement needs no assessment. Draft answers and a score threshold do not satisfy submission requirements. Follow the existing unit ownership and manager-publication workflow: saving working requirements does not change published requirements.
+An instructor can require that a student previously unlocked a selected unit, and can additionally select specific assignments/exams from it. Every selected assessment must have an official submission and also requires previous activation of its source unit; submissions alone cannot bypass that activation. Expired source access counts, while revoked access does not qualify. A unit-only requirement needs no assessment. Draft answers and a score threshold do not satisfy submission requirements. Follow the existing unit ownership and manager-publication workflow: saving working requirements does not change published requirements.
 
 Show only chosen prerequisite units in settings, with their unlock and selected-assessment badges. Add/Edit opens a searchable picker grouped by unit; assessment choices stay collapsed until their unit is opened or an assessment search matches. Units without assessments remain selectable for prior activation. Removing a unit removes its associated assessment requirements. Keep the existing same-academy/year/grade/track eligibility and cycle checks.
 

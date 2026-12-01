@@ -1,5 +1,7 @@
 # Edra — content units and learning releases
 
+Assessment terminology updated 2026-12-01: [exam consolidation](assessments.md#exam-consolidation--confirmed-2026-12-01) retires quizzes. Units attach assignments or exams; exams use the same attempt rules whether attached or standalone. Existing published history is preserved.
+
 Approved by the owner, 2026-10-11. Detailed workflow decisions remain in the separate planning review notes.
 
 ## Content units
@@ -48,7 +50,7 @@ Answer material belongs to the assessment it explains. A release’s explanation
 
 Current delivery scope confirmed by the owner, 2026-10-21: students enter their connected academy and see published content units matching their current academic year, level and optional track directly. There is no separate student program/course enrollment step in this slice. Program-versus-course redesign and optional academic terms are deferred; existing year/level/track scope remains in use. Eligible released units are shown with their access state, including when locked; draft working changes are not exposed. Units are ordered newest published first. An academy with no eligible published units shows an empty state.
 
-Within a unit, students watch available explanation videos, open resources, complete assignments and quizzes, and view answer material when eligible. They can follow their progress and resume video playback where they left off.
+Within a unit, students watch available explanation videos, open resources, complete assignments and exams, and view answer material when eligible. They can follow their progress and resume video playback where they left off.
 
 Unit progress and announced assessment performance describe different parts of the student’s learning. Watching a lesson does not create an assessment result.
 

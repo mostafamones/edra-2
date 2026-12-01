@@ -22,7 +22,7 @@ These are intended product permissions. Current source enforces the Owner, Head 
 | Publish changes; archive/restore content (restores as draft) | Yes | Yes | Yes | No |
 | Correct shared answer keys/exclude questions after work begins | Yes | Yes | Yes | No |
 | Assignment submission availability/archive | Yes | Yes | Yes | No |
-| Quiz/exam availability windows/archive | Yes | Yes | Yes | No |
+| Exam availability windows/archive | Yes | Yes | Yes | No |
 | Inspect learning access; issue unit-default grants and additional-time extensions | Yes | Yes | Yes | Yes |
 | Generate/distribute unit-access codes; inspect redemption | Yes | Yes | Yes | Yes |
 | Inspect, copy, export and print existing academy coupon batches | Yes | Yes | Yes | Yes |
