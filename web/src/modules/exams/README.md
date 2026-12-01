@@ -173,4 +173,3 @@ Preflight: `scripts/quiz-retirement/preflight.sql` (read-only counts and classif
 - progress, prerequisites, answer material and conversion (timer rule, rerun, work abort, attachments, drafts, unchanged revisions).
 
 Concurrency scenario R1 races the fence against concurrent quiz start and creation. Legacy quiz suites lift the fence inside their own rolled-back transaction. Release status and evidence: [exam consolidation release](../../../docs/technical/exam-consolidation.md).
-

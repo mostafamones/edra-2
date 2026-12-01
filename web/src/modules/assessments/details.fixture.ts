@@ -29,4 +29,3 @@ export const examFixture = (overrides: Partial<Exam> = {}): Exam => ({
     questions: [{ id: "question-1", position: 1, number: 1, prompt: "Keep the question.", modelAnswer: "Keep model answer.", maxScore: "2.50", excluded: true, excludedAt: "2026-10-02T10:00:00Z", choices }],
   }], ...overrides,
 });
-
