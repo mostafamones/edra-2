@@ -248,7 +248,7 @@ describe("floating concern panel consumers", () => {
 
   it("offers author editing, preserves failed input, marks edits and clears deleted text/quotes", async () => {
     mount(); await openChat();
-    await menu(); fireEvent.click(await screen.findByRole("menuitem", { name: "Edit" }));
+    fireEvent.click(within(document.querySelector('[data-concern-seq="1"]') as HTMLElement).getByRole("button", { name: "Edit" }));
     state.editConcernMessage.mockResolvedValueOnce({ ok: false, code: "edit_expired", message: "Messages can only be edited within five minutes of sending." });
     typeMessage(screen.getByLabelText("Message"), "Corrected");
     fireEvent.click(screen.getByRole("button", { name: "Save edit" }));
@@ -431,7 +431,7 @@ describe("floating concern panel consumers", () => {
 
   it("preserves replies, selects a participant mention and toggles reactions through real commands/cache", async () => {
     mount(); await openChat();
-    fireEvent.click(within(document.querySelector('[data-concern-seq="1"]') as HTMLElement).getByRole("button", { name: "Reply" }));
+    await menu(); fireEvent.click(await screen.findByRole("menuitem", { name: "Reply" }));
     expect(screen.getByText("Replying to yourself")).toBeTruthy();
     await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText("Message")));
     fireEvent.click(screen.getByRole("button", { name: "Mention participant" }));
