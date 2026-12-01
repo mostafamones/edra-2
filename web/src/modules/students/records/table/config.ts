@@ -49,10 +49,10 @@ export const DEFAULT_VISIBILITY: Record<DataColumnId, boolean> = {
   studentPhone: true,
   parentPhone: true,
   level: true,
-  track: true,
+  track: false,
   group: true,
-  participationType: true,
-  status: true,
+  participationType: false,
+  status: false,
   createdAt: false,
 };
 

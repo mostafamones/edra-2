@@ -3,6 +3,8 @@ import { usePortalPath, useCanonicalHref } from "../use-routing";
 import Link from "@/components/shared/link";
 import { usePathname } from "@/lib/navigation";
 import { Fragment } from "react";
+import { HugeiconsIcon } from "@hugeicons/react";
+import { Home01Icon } from "@hugeicons/core-free-icons";
 
 import {
   Breadcrumb,
@@ -59,7 +61,11 @@ export function PortalHeader({ portal, academies = [] }: { portal: "staff" | "st
           {pathname !== homeHref ? (
             <>
               <BreadcrumbItem>
-                <BreadcrumbLink asChild><Link href={href(homeHref)}>{homeLabel}</Link></BreadcrumbLink>
+                <BreadcrumbLink asChild>
+                  <Link href={href(homeHref)} aria-label={homeLabel}>
+                    <HugeiconsIcon icon={Home01Icon} strokeWidth={1.5} className="size-4" aria-hidden="true" />
+                  </Link>
+                </BreadcrumbLink>
               </BreadcrumbItem>
               <BreadcrumbSeparator />
             </>
