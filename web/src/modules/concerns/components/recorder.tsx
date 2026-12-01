@@ -1,11 +1,9 @@
-import { useEffect, useEffectEvent, useRef, useState } from "react";
-import { Cancel01Icon, Delete02Icon, Mic01Icon, PauseIcon, PlayIcon, StopIcon, Tick02Icon } from "@hugeicons/core-free-icons";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { Button } from "@/components/ui/button";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
+import { ArrowUp02Icon, Delete02Icon, PauseIcon, PlayIcon, StopIcon } from "@hugeicons/core-free-icons";
 import { CONCERN_LIMITS } from "../contracts";
 import { formatDuration } from "../media";
 import { ConcernIconButton } from "./icon-button";
-import { ConcernVoicePlayer } from "./voice";
+import { ConcernWaveform } from "./waveform";
 
 /**
  * Recorder formats the server can measure, in preference order: Opus in WebM (Chromium, Edge,
@@ -42,17 +40,25 @@ function releaseRecording(active: { current: Active }) {
 }
 
 type Review = { blob: Blob; url: string; seconds: number; type: string };
-type State = { status: "idle" | "requesting" | "recording" | "paused" } | { status: "review"; review: Review } | { status: "error"; message: string };
+type State = { status: "idle" | "requesting" | "recording" | "paused" | "stopping" } | { status: "review"; review: Review } | { status: "error"; message: string };
 
 /**
- * Records one voice note (up to five minutes), then offers review, playback, discard or attach.
+ * Records a voice message inline, with pause, stop, review, and direct sending.
  * Closing, collapsing the panel or leaving the concern stops the microphone and discards the take.
  */
-export function ConcernRecorder({ onAttach, onClose, onError }: { onAttach: (voice: { blob: Blob; name: string; durationSeconds: number }) => void; onClose: () => void; onError: (message: string) => void }) {
+export function ConcernRecorder({ onSend, onClose, onError }: { onSend: (voice: { blob: Blob; name: string; durationSeconds: number }) => boolean; onClose: () => void; onError: (message: string) => void }) {
   const [state, setState] = useState<State>({ status: "idle" });
   const [stream, setStream] = useState<MediaStream | null>(null);
   const [elapsed, setElapsed] = useState(0);
   const session = useRef(0);
+  const sendRequested = useRef(false);
+  const delivered = useRef(false);
+  const callbacks = useRef({ onSend, onClose });
+  useLayoutEffect(() => { callbacks.current = { onSend, onClose }; }, [onSend, onClose]);
+  const audio = useRef<HTMLAudioElement>(null);
+  const [playing, setPlaying] = useState(false);
+  const [position, setPosition] = useState(0);
+  const [playbackFailed, setPlaybackFailed] = useState(false);
   const active = useRef<Active>({ recorder: null, stream: null, timer: null, url: null });
 
   const release = () => releaseRecording(active);
@@ -87,6 +93,7 @@ export function ConcernRecorder({ onAttach, onClose, onError }: { onAttach: (voi
     if (!type) { setState({ status: "error", message: "Voice notes are not supported in this browser." }); return; }
     const token = ++session.current;
     release();
+    sendRequested.current = false; delivered.current = false;
     setState({ status: "requesting" }); setElapsed(0);
     let stream: MediaStream;
     try {
@@ -127,9 +134,12 @@ export function ConcernRecorder({ onAttach, onClose, onError }: { onAttach: (voi
       if (current.timer !== null) window.clearInterval(current.timer);
       current.stream?.getTracks().forEach((track) => track.stop());
       if (blob.size === 0) { active.current = { recorder: null, stream: null, timer: null, url: null }; setState({ status: "error", message: "Nothing was recorded. Try again." }); return; }
+      setStream(null);
       const url = URL.createObjectURL(blob);
       active.current = { recorder: null, stream: null, timer: null, url };
-      setState({ status: "review", review: { blob, url, seconds, type: recorded } });
+      const review = { blob, url, seconds, type: recorded };
+      setState({ status: "review", review });
+      if (sendRequested.current) { sendRequested.current = false; deliver(review); }
     };
     const timer = window.setInterval(() => {
       const seconds = duration();
@@ -143,74 +153,58 @@ export function ConcernRecorder({ onAttach, onClose, onError }: { onAttach: (voi
     setState({ status: "recording" });
   }
 
-  const stop = () => { if (active.current.recorder && active.current.recorder.state !== "inactive") active.current.recorder.stop(); };
+  const stop = () => {
+    if (active.current.recorder && active.current.recorder.state !== "inactive") {
+      setState({ status: "stopping" });
+      active.current.recorder.stop();
+    }
+  };
   const discard = () => { session.current += 1; release(); setState({ status: "idle" }); };
-  const close = () => { discard(); onClose(); };
+  const close = () => { discard(); callbacks.current.onClose(); };
 
   if (state.status === "error") return null;
 
-  return <div className="space-y-2 rounded-lg border p-2" role="group" aria-label="Voice note">
-    {state.status === "review" ? <>
-      <ConcernVoicePlayer src={state.review.url} durationSeconds={state.review.seconds} />
-      <div className="flex flex-wrap items-center gap-2">
-        <Button type="button" size="sm" onClick={() => {
-          const { blob, seconds, type } = state.review;
-          onAttach({ blob, name: `Voice note ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }).replace(/[^\w ]/g, "-")}.${EXTENSIONS[type] ?? "webm"}`, durationSeconds: seconds });
-          close();
-        }}><HugeIcon icon={Tick02Icon} />Attach</Button>
-        <Button type="button" size="sm" variant="outline" onClick={discard}><HugeIcon icon={Delete02Icon} />Discard</Button>
-      </div>
-    </> : <div className="flex items-center gap-2">
-      {(state.status === "recording" || state.status === "paused")
-        ? <><span className="size-2 shrink-0 animate-pulse rounded-full bg-destructive" aria-hidden="true" />
-          <span role="timer" aria-label="Recording time" className="text-sm tabular-nums">{formatDuration(elapsed)} / {formatDuration(STOP_AT_SECONDS)}</span>
-          <RecordingWaveform stream={stream} paused={state.status === "paused"} />
-          <ConcernIconButton label={state.status === "paused" ? "Resume recording" : "Pause recording"} icon={state.status === "paused" ? PlayIcon : PauseIcon} onClick={() => {
-            const recorder = active.current.recorder;
-            if (recorder?.state === "recording") { recorder.pause(); setState({ status: "paused" }); }
-            else if (recorder?.state === "paused") { recorder.resume(); setState({ status: "recording" }); }
-          }} />
-          <ConcernIconButton label="Preview recording" icon={StopIcon} onClick={stop} /></>
-        : <><Button type="button" size="sm" variant="outline" disabled={state.status === "requesting"} onClick={() => void start()}>
-          <HugeIcon icon={Mic01Icon} />{state.status === "requesting" ? "Waiting for microphone…" : "Record"}</Button><div className="flex-1" /></>}
-      <ConcernIconButton label="Cancel voice note" icon={Cancel01Icon} onClick={close} />
-    </div>}
+  function deliver(review: Review) {
+    if (delivered.current) return;
+    delivered.current = true;
+    const { blob, seconds, type } = review;
+    if (callbacks.current.onSend({ blob, name: `Voice note ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }).replace(/[^\w ]/g, "-")}.${EXTENSIONS[type] ?? "webm"}`, durationSeconds: seconds })) close();
+    else delivered.current = false;
+  }
+  const reviewing = state.status === "review";
+  const canSend = reviewing || state.status === "recording" || state.status === "paused";
+  return <div className="flex min-h-11 w-full min-w-0 flex-wrap items-center gap-1.5 p-1.5" role="group" aria-label="Voice message">
+    <ConcernIconButton label="Discard voice note" icon={Delete02Icon} onClick={close} />
+    {reviewing && <>
+      <audio ref={audio} src={state.review.url} preload="metadata" className="hidden"
+        onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)}
+        onTimeUpdate={event => setPosition(event.currentTarget.currentTime)}
+        onEnded={() => { setPlaying(false); setPosition(0); }}
+        onError={() => { setPlaying(false); setPlaybackFailed(true); }} />
+      <ConcernIconButton label={playing ? "Pause voice note" : "Play voice note"} icon={playing ? PauseIcon : PlayIcon} onClick={() => {
+        setPlaybackFailed(false);
+        if (playing) audio.current?.pause();
+        else void audio.current?.play().catch(() => setPlaybackFailed(true));
+      }} />
+    </>}
+    <div className="flex min-w-12 flex-1 items-center gap-2" role="status" aria-label={state.status === "paused" ? "Recording paused" : state.status === "recording" ? "Recording" : reviewing ? "Voice note ready" : "Preparing voice note"}>
+      {!reviewing && <span className={`size-1.5 shrink-0 rounded-full bg-destructive ${state.status === "recording" ? "animate-pulse motion-reduce:animate-none" : ""}`} aria-hidden="true" />}
+      <ConcernWaveform stream={stream} paused={state.status !== "recording"} progress={reviewing && state.review.seconds > 0 ? position / state.review.seconds : 1} />
+    </div>
+    <span role="timer" aria-label="Recording time" className="shrink-0 text-xs tabular-nums text-muted-foreground">{formatDuration(reviewing ? position || state.review.seconds : elapsed)}</span>
+    {(state.status === "recording" || state.status === "paused") && <>
+      <ConcernIconButton label={state.status === "paused" ? "Resume recording" : "Pause recording"} icon={state.status === "paused" ? PlayIcon : PauseIcon} onClick={() => {
+        const recorder = active.current.recorder;
+        if (recorder?.state === "recording") { recorder.pause(); setState({ status: "paused" }); }
+        else if (recorder?.state === "paused") { recorder.resume(); setState({ status: "recording" }); }
+      }} />
+      <ConcernIconButton label="Stop recording" icon={StopIcon} onClick={stop} />
+    </>}
+    {state.status === "requesting" && <span className="sr-only">Waiting for microphone…</span>}
+    <ConcernIconButton label="Send voice note" icon={ArrowUp02Icon} variant={canSend ? "default" : "ghost"} className="rounded-md" disabled={!canSend} onClick={() => {
+      if (state.status === "review") deliver(state.review);
+      else if (canSend && !sendRequested.current) { sendRequested.current = true; stop(); }
+    }} />
+    {playbackFailed && <span role="alert" className="w-full px-2 text-xs text-destructive">Could not play this voice note. Try again.</span>}
   </div>;
-}
-
-function HugeIcon({ icon }: { icon: Parameters<typeof HugeiconsIcon>[0]["icon"] }) {
-  return <HugeiconsIcon icon={icon} strokeWidth={1.5} aria-hidden="true" />;
-}
-
-/** Live microphone amplitude; the paused take retains its last waveform. */
-function RecordingWaveform({ stream, paused }: { stream: MediaStream | null; paused: boolean }) {
-  const canvas = useRef<HTMLCanvasElement>(null);
-  useEffect(() => {
-    if (!stream || paused || typeof AudioContext === "undefined") return;
-    const context = new AudioContext();
-    const analyser = context.createAnalyser();
-    analyser.fftSize = 256;
-    const source = context.createMediaStreamSource(stream);
-    source.connect(analyser);
-    const samples = new Uint8Array(analyser.fftSize);
-    let frame = 0;
-    const draw = () => {
-      const element = canvas.current;
-      const pen = element?.getContext("2d");
-      if (element && pen) {
-        analyser.getByteTimeDomainData(samples);
-        pen.clearRect(0, 0, element.width, element.height);
-        pen.fillStyle = getComputedStyle(element).color;
-        for (let index = 0; index < 48; index++) {
-          const amplitude = Math.abs(samples[Math.floor(index * samples.length / 48)] - 128) / 128;
-          const height = Math.max(3, amplitude * 36);
-          pen.fillRect(index * 5, (40 - height) / 2, 2, height);
-        }
-      }
-      frame = requestAnimationFrame(draw);
-    };
-    draw();
-    return () => { cancelAnimationFrame(frame); source.disconnect(); void context.close(); };
-  }, [stream, paused]);
-  return <canvas ref={canvas} width={240} height={40} className="h-10 min-w-0 flex-1 text-primary" aria-hidden="true" />;
 }
