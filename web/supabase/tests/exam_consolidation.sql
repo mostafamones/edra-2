@@ -142,8 +142,14 @@ select pg_temp.check((select count(*) from public.exam_attempts where exam_id = 
 -- ---------------------------------------------------------------------------------------------
 -- With an active grant: discovery, start, unit item availability; another student stays denied.
 
-select pg_temp.act('owner');
-select public.issue_content_access(pg_temp.id('academy'), pg_temp.id('unit'), pg_temp.id('rec-s1'), gen_random_uuid());
+-- A grant that started an hour ago (issued grants start at command time, after this transaction's now()).
+insert into cx_ids(name) values ('first-grant');
+insert into public.content_access_accounts(academy_id, academic_year_id, annual_record_id, unit_id)
+  values (pg_temp.id('academy'), pg_temp.id('year'), pg_temp.id('rec-s1'), pg_temp.id('unit'));
+insert into public.content_access_grants(id, academy_id, academic_year_id, annual_record_id, unit_id, kind, actor_id, issued_at, starts_at, expires_at, duration_seconds)
+  values (pg_temp.id('first-grant'), pg_temp.id('academy'), pg_temp.id('year'), pg_temp.id('rec-s1'), pg_temp.id('unit'), 'staff', pg_temp.id('owner'),
+    now() - interval '1 hour', now() - interval '1 hour', now() + interval '7 days', 7 * 86400 + 3600);
+update public.content_access_accounts set current_grant_id = pg_temp.id('first-grant') where unit_id = pg_temp.id('unit') and annual_record_id = pg_temp.id('rec-s1');
 set local role authenticated;
 select pg_temp.act('s1');
 select pg_temp.check(pg_temp.id('ux') = any(select (i->>'exam_id')::uuid from jsonb_array_elements(public.list_my_exams(pg_temp.id('academy'), 25, 0)->'items') i),
@@ -190,7 +196,6 @@ select pg_temp.act('s2');
 select pg_temp.expect_error(format('select public.authorize_content_material(%L, %L, %L)', pg_temp.id('academy'), pg_temp.id('unit'), pg_temp.id('answer-item')), '');
 reset role;
 
-insert into cx_ids(name, id) select 'first-grant', current_grant_id from public.content_access_accounts where unit_id = pg_temp.id('unit') and annual_record_id = pg_temp.id('rec-s1');
 insert into public.content_access_grants(id, academy_id, academic_year_id, annual_record_id, unit_id, kind, actor_id, issued_at, starts_at, expires_at, duration_seconds)
 values (gen_random_uuid(), pg_temp.id('academy'), pg_temp.id('year'), pg_temp.id('rec-s1'), pg_temp.id('unit'), 'staff', pg_temp.id('owner'),
   now() - interval '2 days', now() - interval '2 days', now() - interval '1 day', 86400)

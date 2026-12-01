@@ -171,22 +171,26 @@ create or replace function edra_private.exam_content_access(p_exam_id uuid, p_re
 returns boolean
 language plpgsql stable security definer set search_path = '' as $$
 declare
-  unit_id uuid;
+  target_unit uuid;
   program public.content_programs%rowtype;
   r public.annual_student_records%rowtype;
   profile public.academy_student_profiles%rowtype;
 begin
   if p_record_id is null or not exists (select 1 from public.exams z where z.id = p_exam_id) then return false; end if;
   if not edra_private.exam_attached(p_exam_id) then return true; end if;
-  unit_id := edra_private.exam_unit(p_exam_id);
-  if unit_id is null then return false; end if;
-  select p.* into program from public.content_programs p join public.content_units u on u.program_id = p.id where u.id = unit_id;
+  target_unit := edra_private.exam_unit(p_exam_id);
+  if target_unit is null then return false; end if;
+  select p.* into program from public.content_programs p join public.content_units u on u.program_id = p.id where u.id = target_unit;
   select x.* into r from public.annual_student_records x where x.id = p_record_id;
   if not found or r.academic_year_id <> program.academic_year_id or r.level_id <> program.level_id
     or (program.track_id is not null and r.track_id is distinct from program.track_id) then return false; end if;
   select x.* into profile from public.academy_student_profiles x where x.id = r.academy_student_profile_id;
   if not found or profile.user_id is null or edra_private.student_access_suspended(r, profile) then return false; end if;
-  return edra_private.content_previously_unlocked(unit_id, p_record_id);
+  -- The current grant only (no fallback), started by database clock time, active or expired, unrevoked.
+  return exists (select 1 from public.content_access_accounts a
+    join public.content_access_grants g on g.id = a.current_grant_id and g.unit_id = a.unit_id and g.annual_record_id = a.annual_record_id
+    where a.unit_id = target_unit and a.annual_record_id = p_record_id and g.starts_at <= clock_timestamp()
+      and not exists (select 1 from public.content_access_revocations x where x.grant_id = g.id));
 end;
 $$;
 
