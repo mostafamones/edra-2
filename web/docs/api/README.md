@@ -3,7 +3,7 @@
 - [Edra MCP for ChatGPT](chatgpt-mcp.md).
 - [Sessions and attendance OpenAPI](sessions-attendance.openapi.yaml).
 - [Assignments OpenAPI](assignments.openapi.yaml).
-- [Quizzes OpenAPI](quizzes.openapi.yaml).
+- [Quizzes OpenAPI](quizzes.openapi.yaml) (retired endpoints).
 - [Exams OpenAPI](exams.openapi.yaml).
 - [Concerns OpenAPI](concerns.openapi.yaml).
 
@@ -19,7 +19,7 @@ Assignment source uses active/closed/archived and ready, with no assignment Publ
 
 Current role enforcement uses owner/head_admin/admin/instructor; Head Admin has the Owner/Admin authority of these endpoints. Every request requires an active membership: a suspended or removed staff member is denied in that academy (403/404) with an otherwise valid token, and `/api/v1/academies` omits suspended memberships. Task 4 adds stable required-cohort provenance and live optional eligibility; `recipient_count` remains the captured required count, with separate current required and eligible counts. Optional and ended non-submission is excluded from `not_received`. Controlled exclusions/key corrections belong to Task 3. Read [product assessments](../product/domains/assessments.md) for intended behavior and [module integration](../../src/modules/assignments/README.md) for current source limits.
 
-Quizzes v1 is staff reads only (list, detail with key, students with work and result state). Staff quiz commands are cookie web actions. The student quiz database wrappers resolve connected ordinary-session accounts but still deny through `content_unavailable` pending content integration, and have no HTTP route; see [quiz module integration](../../src/modules/quizzes/README.md).
+Quizzes v1 is retired: quizzes were consolidated into exams. Its three staff reads return `410 ENDPOINT_RETIRED` to authenticated staff (other callers keep the usual authentication errors) and never return exam data under the quiz contract. Migrate to the Exams v1 reads; a converted quiz keeps its id as the exam id. No mobile or other supported consumer used these endpoints; see the [exams module](../../src/modules/exams/README.md#exam-consolidation).
 
 Exams v1 is staff reads only (list, detail with key, students with work, departures and result state). Staff exam commands are cookie web actions. The student exam database wrappers resolve connected ordinary-session accounts; a bounded cookie-only `POST /api/student/exams/{examId}/departure` supports teardown delivery through the same fenced service (see Exams OpenAPI); standalone exams need no released content, and attached exams are denied pending the content integration. The student web app (EDRA-232) uses cookie server functions over `list_my_exams`, `get_my_exam_overview` and `start_my_exam`; there is no student bearer API. Student state returns question material only during the student's active attempt or after solution qualification, and official results are total-only. Source contracts do not prove deployment; connected verification evidence and remaining release gates are in the [student exam release record](../technical/student-exam-release.md). File/photo evidence and solution videos are deferred; see [exam module integration](../../src/modules/exams/README.md).
 

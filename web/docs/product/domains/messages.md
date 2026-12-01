@@ -41,6 +41,6 @@ Settle templates, language, consent, retry limits and uncertain-delivery handlin
 
 Decide when queued messages select recipients and how a verified contact correction affects unsent messages. Preserve the recipient of every attempted delivery. Intentional delivery to a corrected phone needs a recorded policy.
 
-Quiz/exam messages follow their final announcement rules. General academy/student announcements need separate scope review; this draft does not define arbitrary broadcasts.
+Exam messages follow their final announcement rules. General academy/student announcements need separate scope review; this draft does not define arbitrary broadcasts.
 
 Evidence: existing communication scope, NTF invariants, permission matrix and Linear EDRA-172/175/179. Attendance and assignment READMEs state their effect outboxes have no consumers yet; working delivery is not verified. No provider setup, runtime or cloud checks.

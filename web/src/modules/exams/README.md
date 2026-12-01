@@ -147,7 +147,7 @@ Pending gate: verify student exam loader and component exports after the route/d
 
 ## Exam consolidation
 
-Product rules: [Exam consolidation](../../../docs/product/domains/assessments.md#exam-consolidation). Quiz is retired as a separate type; this module is the single exam flow for standalone and unit-attached exams.
+Product rules: [Exam consolidation](../../../docs/product/domains/assessments.md#exam-consolidation--confirmed-2026-12-01). Quiz is retired as a separate type; this module is the single exam flow for standalone and unit-attached exams.
 
 ### Schema
 
