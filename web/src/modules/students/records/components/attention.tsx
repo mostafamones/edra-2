@@ -179,7 +179,8 @@ export function StudentAttention({
           <Skeleton className="h-10 w-full rounded-lg" />
         </div>
       ) : shown.length > 0 ? (
-        <ul className="min-h-0 divide-y overflow-y-auto">
+        // A short right rail (sized by the left column, see details-page) shows about two rows and scrolls the rest, so the snapshot stays readable.
+        <ul className="min-h-0 divide-y overflow-y-auto [@container(max-height:44rem)]:max-h-[8.5rem]">
           {shown.map(item => (
             <li key={item.key}>
               {item.href ? (

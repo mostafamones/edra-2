@@ -215,8 +215,8 @@ function Details({ academy, recordId, returnQuery }: { academy: AcademyEntry; re
                 {physical && <StudentAttendance query={attendance} base={base} />}
                 <StudentAssessments base={base} query={assessments} onViewAll={() => openProgress("assessments")} />
               </div>
-              {/* contain-size: the rail takes the left column's height instead of setting it, so both bottoms line up. */}
-              <div className="rise-in [--rise:7] flex min-w-0 flex-col gap-4 xl:min-h-[34rem] xl:[contain:size]">
+              {/* A size container: the rail takes the left column's height instead of setting it, so both bottoms line up, and Needs attention can query that height. */}
+              <div className="rise-in [--rise:7] flex min-w-0 flex-col gap-4 xl:min-h-[34rem] xl:[container-type:size]">
                 <StudentAttention
                   student={student}
                   physical={Boolean(physical)}
