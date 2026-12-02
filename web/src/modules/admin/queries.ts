@@ -37,10 +37,10 @@ export const adminLiveUsersOptions = (userId: string, academyId: string | null) 
   queryFn: () => getAdminLiveUsersFn({ data: { academyId } }),
 });
 
-export const adminOverviewOptions = (userId: string, academyId: string | null, days: 7 | 30 | 90) => queryOptions({
-  queryKey: [...adminRootKey(userId), "overview", academyId ?? "all", days] as const,
+export const adminOverviewOptions = (userId: string, academyId: string | null) => queryOptions({
+  queryKey: [...adminRootKey(userId), "overview", academyId ?? "all"] as const,
   staleTime: 30_000,
-  queryFn: () => getAdminOverviewFn({ data: { academyId, days } }),
+  queryFn: () => getAdminOverviewFn({ data: { academyId } }),
 });
 
 export const adminApiHealthOptions = (userId: string, input: ApiHealthQueryInput) => queryOptions({

@@ -9,10 +9,7 @@ export const getAdminLiveUsersFn = createServerFn({ method: "GET" })
   .handler(async ({ data }) => (await import("./reads.server")).readAdminLiveUsers(data));
 
 export const getAdminOverviewFn = createServerFn({ method: "GET" })
-  .validator(z.object({
-    academyId: z.guid().nullable().default(null),
-    days: z.union([z.literal(7), z.literal(30), z.literal(90)]).default(30),
-  }))
+  .validator(z.object({ academyId: z.guid().nullable().default(null) }))
   .handler(async ({ data }) => (await import("./reads.server")).readAdminOverview(data));
 
 export const getAdminApiHealthFn = createServerFn({ method: "GET" })

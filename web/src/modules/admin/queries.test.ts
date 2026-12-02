@@ -18,8 +18,8 @@ const ACADEMY_ID = "33333333-3333-4333-8333-333333333333";
 
 describe("admin query caching", () => {
   it("scopes all query keys to the verified user ID", () => {
-    expect(adminOverviewOptions(USER_A, null, 30).queryKey).not.toEqual(
-      adminOverviewOptions(USER_B, null, 30).queryKey,
+    expect(adminOverviewOptions(USER_A, null).queryKey).not.toEqual(
+      adminOverviewOptions(USER_B, null).queryKey,
     );
     expect(adminCustomersOptions(USER_A, { search: "", status: "all", plan: "all", limit: 25, offset: 0 }).queryKey).toContain(USER_A);
     expect(adminCustomerDetailOptions(USER_A, ACADEMY_ID, null).queryKey[1]).toBe(USER_A);
@@ -35,11 +35,11 @@ describe("admin query caching", () => {
 
   it("keeps live-users key independent of historical range and refreshes every 30s", () => {
     const liveKey = adminLiveUsersOptions(USER_A, ACADEMY_ID);
-    const overview7 = adminOverviewOptions(USER_A, ACADEMY_ID, 7);
-    const overview90 = adminOverviewOptions(USER_A, ACADEMY_ID, 90);
+    const overview = adminOverviewOptions(USER_A, ACADEMY_ID);
     expect(liveKey.refetchInterval).toBe(30_000);
-    expect(liveKey.queryKey).not.toEqual(overview7.queryKey);
-    expect(overview7.queryKey).not.toEqual(overview90.queryKey);
+    expect(liveKey.queryKey).not.toEqual(overview.queryKey);
+    // One fetch serves every range; only the academy changes the key.
+    expect(overview.queryKey).not.toEqual(adminOverviewOptions(USER_A, null).queryKey);
   });
 
   it("clears cached admin payloads on logout, identity change, or denial", () => {

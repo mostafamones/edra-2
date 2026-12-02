@@ -160,6 +160,20 @@ function makeOverview(overrides?: Partial<AdminOverview>): AdminOverview {
     attention: [
       { kind: "missing_billing_quantity", academyId: ACADEMY_ID, academyName: "Noor Academy", detail: "Per-student plan requires confirmed quantity" },
     ],
+    series: {
+      asOf: "2026-12-02T15:00:00.000Z",
+      today: "2026-12-02",
+      // One session a day and one an hour, so each range's total equals its length.
+      daily: Array.from({ length: 180 }, (_, index) => ({
+        date: new Date(Date.UTC(2026, 11, 2 - 179 + index)).toISOString().slice(0, 10),
+        accounts: 0, academies: 0, studentRecords: 0, sessions: 1, assessments: 0, hoursWatched: 0,
+      })),
+      hourly: Array.from({ length: 48 }, (_, index) => ({
+        hour: new Date(Date.UTC(2026, 11, 2, 15) - (47 - index) * 3_600_000).toISOString(),
+        accounts: 0, academies: 0, studentRecords: 0, sessions: 1, assessments: 0,
+      })),
+      activeAccounts: { d1: 3, d7: 9, d30: 27, d90: 60, total: 140 },
+    },
     ...overrides,
   };
 }
@@ -382,8 +396,23 @@ describe("Admin UI components", () => {
 
     expect(await screen.findByText("Platform overview")).toBeTruthy();
     expect(await screen.findByText("Unavailable")).toBeTruthy();
-    expect(screen.getByText("Not started")).toBeTruthy();
+    expect(screen.getByText(/^Starts /)).toBeTruthy();
     expect(screen.getByText("Noor Academy")).toBeTruthy();
+  });
+
+  it("switches the overview range from the one fetch without requesting again", async () => {
+    renderWithShell(<AdminOverviewView />);
+    expect(await screen.findByText("Active accounts · 30d")).toBeTruthy();
+    expect(screen.getAllByText("30").length).toBeGreaterThan(0);
+
+    fireEvent.click(screen.getByRole("radio", { name: "7d" }));
+    expect(await screen.findByText("Active accounts · 7d")).toBeTruthy();
+    expect(screen.getAllByText("7").length).toBeGreaterThan(0);
+
+    fireEvent.click(screen.getByRole("radio", { name: "24h" }));
+    expect(await screen.findByText("Active accounts · 24h")).toBeTruthy();
+    expect(screen.getAllByText("24").length).toBeGreaterThan(0);
+    expect(mocks.getAdminOverviewFn).toHaveBeenCalledTimes(1);
   });
 
   it("handles API Health sampled warning, sorting, and empty-table full replacement", async () => {
