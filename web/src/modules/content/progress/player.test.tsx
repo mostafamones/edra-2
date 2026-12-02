@@ -74,7 +74,7 @@ it("shows failed saves and retries with the unacknowledged coverage", async () =
   fireEvent.click(screen.getByText("onPause"));
   await screen.findByText("Connection lost"); fireEvent.click(screen.getByText("Retry save"));
   await waitFor(() => expect(mocks.save).toHaveBeenCalledTimes(2));
-  expect(mocks.save.mock.calls[1][0]).toMatchObject({ sequence: 2, ranges: [[40, 41]] });
+  expect(mocks.save.mock.calls[1][0]).toMatchObject({ sequence: 2, ranges: [[40, 41]], playedSeconds: 1 });
 });
 it("does not render a player when progress initialization loses access", async () => {
   mocks.start.mockResolvedValue({ ok: false, message: "Active unit access is required." });

@@ -4,6 +4,7 @@ import { redirect } from "@/lib/navigation";
 import type { Authority } from "../../lib/supabase/authority";
 import { createClient } from "../../lib/supabase/server";
 import { validAcademySlug } from "../../lib/routing";
+import { setTelemetryAcademyId } from "../../lib/server/request";
 import type { AcademyEntry } from "./queries";
 import { isAcademyRole } from "./roles";
 
@@ -39,7 +40,9 @@ export async function listStaffAcademies(authority?: Authority | null): Promise<
 /** Unknown and inaccessible slugs both return null, without an alternative academy. */
 export async function resolveStaffAcademy(slug: string): Promise<AcademyEntry | null> {
   if (!validAcademySlug(slug)) return null;
-  return (await listStaffAcademies()).find(academy => academy.slug === slug) ?? null;
+  const academy = (await listStaffAcademies()).find(academy => academy.slug === slug) ?? null;
+  if (academy) setTelemetryAcademyId(academy.id);
+  return academy;
 }
 
 /** The signed-in account's own suspended memberships; nothing about coworkers is disclosed. */

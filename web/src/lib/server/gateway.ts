@@ -1,7 +1,10 @@
 import { classifyHost, describeRoute, platformOrigin, PUBLIC_PATH_HEADER, ROUTE_HEADER } from '../routing'
+import { verifyCloudflareAccessRequest } from '../cloudflare/access.server'
+import { classifyTelemetryTarget, emitApiTelemetry, telemetryEnvironment } from '../telemetry/api-health.server'
 import { updateSession } from '../supabase/middleware'
 import { searchRecord, stringifySearch } from '../../routes/-functions/search'
-import { collectResponseCookies, runWithRequestContext } from './request'
+import { afterResponse } from './after-response'
+import { collectResponseCookies, getTelemetryContext, runWithRequestContext } from './request'
 
 const readMethods = new Set(['GET', 'HEAD'])
 const infrastructure = /^(?:\/api|\/_serverFn|\/_build)(?:\/|$)|^\/(?:favicon\.ico|robots\.txt|sitemap\.xml|notifications-sw\.js|(?:next|vercel|file|globe|window)\.svg)$/
@@ -34,6 +37,20 @@ export async function gateway(request: Request, downstream: (request: Request) =
   try { decodeURIComponent(url.pathname) } catch { return new Response('Bad Request', { status: 400 }) }
   const canonicalPath = url.pathname.replace(/\/{2,}/g, '/').replace(/(?<=.)\/$/, '')
   if (canonicalPath !== url.pathname) { url.pathname = canonicalPath; return Response.redirect(url, 308) }
+  if (platform === 'admin') {
+    const access = await verifyCloudflareAccessRequest(request)
+    if (!access.ok) {
+      return new Response(access.reason === 'misconfigured' ? 'Admin access gate unavailable' : 'Forbidden', {
+        status: access.status,
+        headers: { 'cache-control': 'private, no-store' },
+      })
+    }
+    if (/^\/(?:app|learn|onboarding|invite|pricing|auth\/signup|auth\/chatgpt)(?:\/|$)/.test(url.pathname)) {
+      return new Response(null, { status: 404, headers: { 'cache-control': 'private, no-store' } })
+    }
+  } else if ((platform === 'marketing' || platform === 'student') && /^\/admin(?:\/|$)/.test(url.pathname)) {
+    return new Response(null, { status: 404, headers: { 'cache-control': 'private, no-store' } })
+  }
   const isMcp = /^\/api\/mcp(?:\/(?:authorize|token|revoke))?$/.test(url.pathname)
     || /^\/\.well-known\/(?:oauth-authorization-server|oauth-protected-resource(?:\/api\/mcp)?)$/.test(url.pathname)
   const publicPath = url.pathname + url.search
@@ -42,8 +59,22 @@ export async function gateway(request: Request, downstream: (request: Request) =
   if (legacyPlatform && platform !== legacyPlatform && !readMethods.has(request.method)) return new Response('Use the canonical platform URL', { status: 409 })
   // Machine requests never use browser cookies. Only the explicit consent POST needs a web session.
   if (isMcp && url.pathname !== '/api/mcp/authorize') {
+    const startedAt = performance.now()
     const { handleMcp } = await import('../mcp/handler.server')
-    return handleMcp(new Request(url, request))
+    const res = await handleMcp(new Request(url, request))
+    const target = classifyTelemetryTarget(url.pathname)
+    if (target) {
+      afterResponse(() => emitApiTelemetry({
+        environment: telemetryEnvironment(),
+        trafficType: target.trafficType,
+        routeGroup: target.routeGroup,
+        method: request.method,
+        status: res.status,
+        durationMs: Math.max(0, Math.round(performance.now() - startedAt)),
+        academyId: null,
+      }))
+    }
+    return res
   }
   const session = await updateSession(request, descriptor)
   if (url.pathname === '/auth/chatgpt') {
@@ -87,9 +118,23 @@ export async function gateway(request: Request, downstream: (request: Request) =
     forwarded = new Request(url, { method: request.method, headers, body, duplex: 'half' } as RequestInit)
   } else forwarded = new Request(url, new Request(request, { headers }))
   return runWithRequestContext(forwarded, async () => {
+    const startedAt = performance.now()
     let response: Response
     try { response = isMcp ? await (await import('../mcp/handler.server')).handleMcp(forwarded) : await downstream(forwarded) } catch (error) { if (!exceeded) console.error(error); response = new Response(exceeded ? 'Payload Too Large' : 'Internal Server Error', { status: exceeded ? 413 : 500 }) }
     if (exceeded && response.status !== 413) response = new Response('Payload Too Large', { status: 413 })
+    const telemetry = getTelemetryContext()
+    const target = classifyTelemetryTarget(url.pathname, telemetry.routeGroup)
+    if (target) {
+      afterResponse(() => emitApiTelemetry({
+        environment: telemetryEnvironment(),
+        trafficType: target.trafficType,
+        routeGroup: target.routeGroup,
+        method: request.method,
+        status: response.status,
+        durationMs: Math.max(0, Math.round(performance.now() - startedAt)),
+        academyId: telemetry.academyId,
+      }))
+    }
     return merge(response, session.responseHeaders, collectResponseCookies())
   })
 }

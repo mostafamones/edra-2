@@ -3,6 +3,7 @@ import "@tanstack/react-start/server-only";
 import { z } from "zod";
 
 import { isAcademyRole, type AcademyRole } from "@/modules/academies/roles";
+import { setTelemetryAcademyId } from "@/lib/server/request";
 import { cookieAuthority, type Authority } from "./authority";
 
 /** A verified caller with an active staff membership in one academy. */
@@ -23,5 +24,6 @@ export async function academyMember(academyId: string, authority?: Authority | n
   const { data, error } = await caller.db.from("academy_memberships").select("role")
     .eq("academy_id", academyId).eq("user_id", caller.userId).is("suspended_at", null).maybeSingle();
   if (error || !data || !isAcademyRole(data.role)) return null;
+  setTelemetryAcademyId(academyId);
   return { db: caller.db, userId: caller.userId, role: data.role };
 }

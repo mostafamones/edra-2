@@ -59,7 +59,7 @@ function TrackedVideo({ session, ...props }: Props & { session: ProgressSession 
       writes.saving = true;
       try {
         const saved = unwrapContent(await saveVideoProgress({ academyId: props.academyId, unitId: props.unitId,
-          sessionId: session.sessionId, sequence: ++writes.sequence, position: tracker.position, ranges: batch }));
+          sessionId: session.sessionId, sequence: ++writes.sequence, position: tracker.position, ranges: batch, playedSeconds: tracker.playedSeconds }));
         if (mounted) setError("");
         if (completed.current !== saved.completed || !active.current || Date.now() - lastNotified >= 15000) {
           completed.current = saved.completed;

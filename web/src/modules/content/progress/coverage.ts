@@ -17,8 +17,10 @@ export function mergeWatched(ranges: WatchedRange[]): WatchedRange[] {
 export class PlaybackCoverage {
   private previous: { position: number; time: number } | null = null;
   private ranges: WatchedRange[] = [];
+  private played = 0;
   position = 0;
   constructor(private readonly duration: number, position = 0) { this.position = Math.min(position, duration); }
+  get playedSeconds() { return this.played; }
   reset() { this.previous = null; }
   sample(position: number, time: number, playing: boolean, rate: number) {
     if (!Number.isFinite(position)) return;
@@ -30,6 +32,8 @@ export class PlaybackCoverage {
       // The small tolerance accommodates media-clock rounding, not a seek.
       if (elapsed > 0 && elapsed <= 3 && delta > 0 && delta <= elapsed * Math.max(0.25, rate) + 0.35) {
         this.ranges = mergeWatched([...this.ranges, [previous.position, position]]);
+        // Cumulative wall-clock playback seconds (includes replays, excludes pauses/seeks/stalls).
+        this.played = Math.min(43200, Math.round((this.played + elapsed) * 100) / 100);
       }
     }
     this.previous = playing ? { position, time } : null;

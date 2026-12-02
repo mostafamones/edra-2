@@ -13,5 +13,6 @@ export const progressSessionSchema = z.object({ sessionId: z.guid(), durationSec
 export type ProgressSession = z.infer<typeof progressSessionSchema>;
 export const checkpointSchema = unitInput.extend({ sessionId: z.guid(), sequence: z.number().int().positive().max(2147483647),
   position: z.number().finite().min(0).max(43200), ranges: z.array(z.tuple([z.number().finite().min(0), z.number().finite().max(43200)])).max(100),
+  playedSeconds: z.number().finite().min(0).max(43200).optional().default(0),
 });
-export const savedProgressSchema = z.object({ positionSeconds: z.number().nonnegative(), watchedSeconds: z.number().nonnegative(), durationSeconds: z.number().positive(), completed: z.boolean() });
+export const savedProgressSchema = z.object({ positionSeconds: z.number().nonnegative(), watchedSeconds: z.number().nonnegative(), durationSeconds: z.number().positive(), completed: z.boolean(), playedSeconds: z.number().nonnegative().optional() });
