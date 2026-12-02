@@ -135,7 +135,21 @@ export const adminOverviewSeriesSchema = z.object({
 });
 export type AdminOverviewSeries = z.infer<typeof adminOverviewSeriesSchema>;
 
-export type AdminOverview = z.infer<typeof adminOverviewSchema> & { series: AdminOverviewSeries };
+const windowCounts = z.object({ d1: z.number().nonnegative(), d7: z.number().nonnegative(), d30: z.number().nonnegative(), d90: z.number().nonnegative() });
+
+export const adminAcademyActivitySchema = z.array(z.object({
+  academyId: z.guid(),
+  name: z.string(),
+  students: z.number().int().nonnegative(),
+  staff: z.number().int().nonnegative(),
+  sessions: windowCounts,
+  hours: windowCounts,
+  lastSessionAt: z.string().nullable(),
+}));
+export type AdminAcademyActivity = z.infer<typeof adminAcademyActivitySchema>;
+
+/** `academyActivity` is null when the overview is filtered to one academy. */
+export type AdminOverview = z.infer<typeof adminOverviewSchema> & { series: AdminOverviewSeries; academyActivity: AdminAcademyActivity | null };
 
 export const customerStatusSchema = z.enum(["prospect", "trial", "active", "paused", "churned"]);
 export type CustomerStatus = z.infer<typeof customerStatusSchema>;

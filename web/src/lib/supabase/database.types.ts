@@ -8384,6 +8384,7 @@ export type Database = {
         Args: { p_academy_id?: string; p_days?: number }
         Returns: Json
       }
+      admin_academy_activity: { Args: never; Returns: Json }
       admin_overview_series: { Args: { p_academy_id?: string }; Returns: Json }
       admin_record_billing_charge: {
         Args: {

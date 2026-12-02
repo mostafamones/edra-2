@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -174,6 +174,15 @@ function makeOverview(overrides?: Partial<AdminOverview>): AdminOverview {
       })),
       activeAccounts: { d1: 3, d7: 9, d30: 27, d90: 60, total: 140 },
     },
+    academyActivity: [{
+      academyId: ACADEMY_ID,
+      name: "Noor Academy",
+      students: 120,
+      staff: 6,
+      sessions: { d1: 2, d7: 11, d30: 40, d90: 95 },
+      hours: { d1: 1.5, d7: 12.25, d30: 48, d90: 110.5 },
+      lastSessionAt: "2026-12-02T10:00:00Z",
+    }],
     ...overrides,
   };
 }
@@ -396,22 +405,23 @@ describe("Admin UI components", () => {
 
     expect(await screen.findByText("Platform overview")).toBeTruthy();
     expect(await screen.findByText("Unavailable")).toBeTruthy();
-    expect(screen.getByText(/^Starts /)).toBeTruthy();
-    expect(screen.getByText("Noor Academy")).toBeTruthy();
+    expect(screen.getAllByText(/^(Tracking )?[Ss]tarts /).length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Noor Academy").length).toBeGreaterThan(0);
   });
 
   it("switches the overview range from the one fetch without requesting again", async () => {
     renderWithShell(<AdminOverviewView />);
-    expect(await screen.findByText("27")).toBeTruthy();
-    expect(screen.getAllByText("30").length).toBeGreaterThan(0);
+    const sessionsFor = async () => {
+      const table = await screen.findByRole("table", { name: "Most active academies" });
+      return within(table).getAllByRole("cell")[1].textContent;
+    };
+    expect(await sessionsFor()).toBe("40");
 
     fireEvent.click(screen.getByRole("radio", { name: "7d" }));
-    expect(await screen.findByText("9")).toBeTruthy();
-    expect(screen.getAllByText("7").length).toBeGreaterThan(0);
+    expect(await sessionsFor()).toBe("11");
 
     fireEvent.click(screen.getByRole("radio", { name: "24h" }));
-    expect(await screen.findByText("3")).toBeTruthy();
-    expect(screen.getAllByText("24").length).toBeGreaterThan(0);
+    expect(await sessionsFor()).toBe("2");
     expect(mocks.getAdminOverviewFn).toHaveBeenCalledTimes(1);
   });
 

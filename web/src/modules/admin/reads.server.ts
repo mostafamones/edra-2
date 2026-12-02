@@ -10,6 +10,7 @@ import {
   adminLiveUsersSchema,
   adminOverviewSchema,
   adminOverviewSeriesSchema,
+  adminAcademyActivitySchema,
   type AdminAccessContext,
   type AdminApiHealthData,
 } from "./types";
@@ -70,12 +71,13 @@ export async function readAdminOverview(value: unknown) {
   const { db } = await requireAdminRead();
 
   // One 90-day read plus the series; the browser derives every range from it without refetching.
-  const [rpcRes, seriesRes, apiHealth] = await Promise.all([
+  const [rpcRes, seriesRes, activityRes, apiHealth] = await Promise.all([
     db.rpc("admin_overview", {
       p_academy_id: input.academyId ?? undefined,
       p_days: 90,
     }),
     db.rpc("admin_overview_series", { p_academy_id: input.academyId ?? undefined }),
+    input.academyId ? null : db.rpc("admin_academy_activity"),
     queryCloudflareApiHealth({
       days: 7,
       academyScope: input.academyId ?? "all",
@@ -85,11 +87,13 @@ export async function readAdminOverview(value: unknown) {
     }).catch(() => null),
   ]);
 
-  const failed = rpcRes.error ?? seriesRes.error;
+  const failed = rpcRes.error ?? seriesRes.error ?? activityRes?.error;
   if (failed) {
     throw new Error(failed.message.includes("not_found") ? "Academy not found." : "Couldn’t load platform overview.");
   }
-  const overview = { ...adminOverviewSchema.parse(rpcRes.data), series: adminOverviewSeriesSchema.parse(seriesRes.data) };
+  const overview = { ...adminOverviewSchema.parse(rpcRes.data), series: adminOverviewSeriesSchema.parse(seriesRes.data),
+    academyActivity: activityRes ? adminAcademyActivitySchema.parse(activityRes.data) : null,
+  };
 
   // Surface a 5xx server error spike in Overview attention when Cloudflare telemetry detects one.
   if (apiHealth && (apiHealth.state === "ok" || apiHealth.state === "partial")) {
