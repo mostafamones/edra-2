@@ -8320,6 +8320,85 @@ export type Database = {
         }
         Returns: Json
       }
+      admin_access_context: { Args: Record<PropertyKey, never>; Returns: Json }
+      admin_add_customer_note: {
+        Args: {
+          p_academy_id: string
+          p_body: string
+          p_due_at?: string
+          p_kind: string
+        }
+        Returns: Json
+      }
+      admin_complete_customer_follow_up: {
+        Args: { p_academy_id: string; p_note_id: string }
+        Returns: Json
+      }
+      admin_confirm_billing_quantity: {
+        Args: {
+          p_academy_id: string
+          p_effective_date: string
+          p_note?: string
+          p_quantity: number
+        }
+        Returns: Json
+      }
+      admin_get_customer: {
+        Args: { p_academy_id: string; p_as_of_date?: string }
+        Returns: Json
+      }
+      admin_grant_platform_access: {
+        Args: {
+          p_can_edit_customers_billing: boolean
+          p_can_manage_access: boolean
+          p_role: string
+          p_target_user_id: string
+        }
+        Returns: Json
+      }
+      admin_list_access: { Args: Record<PropertyKey, never>; Returns: Json }
+      admin_list_customers: {
+        Args: {
+          p_limit?: number
+          p_offset?: number
+          p_plan?: string
+          p_search?: string
+          p_status?: string
+        }
+        Returns: Json
+      }
+      admin_live_users: { Args: { p_academy_id?: string }; Returns: Json }
+      admin_overview: {
+        Args: { p_academy_id?: string; p_days?: number }
+        Returns: Json
+      }
+      admin_record_billing_term: {
+        Args: {
+          p_academy_id: string
+          p_amount_minor: number
+          p_currency: string
+          p_effective_date: string
+          p_note?: string
+          p_plan_kind: string
+        }
+        Returns: Json
+      }
+      admin_revoke_platform_access: {
+        Args: { p_target_user_id: string }
+        Returns: Json
+      }
+      admin_update_customer: {
+        Args: {
+          p_academy_id: string
+          p_contact_email?: string
+          p_contact_name?: string
+          p_contact_phone?: string
+          p_follow_up_at?: string
+          p_follow_up_note?: string
+          p_status: string
+        }
+        Returns: Json
+      }
       allocate_student_code: {
         Args: { p_academy_id: string; p_level_id: string }
         Returns: string
@@ -9939,6 +10018,10 @@ export type Database = {
         Args: { p_ordinal: number; p_session_id: string }
         Returns: string
       }
+      record_web_presence: {
+        Args: { p_academy_id?: string; p_surface: string }
+        Returns: Json
+      }
       register_content_asset: {
         Args: {
           p_academy_id: string
@@ -10220,6 +10303,7 @@ export type Database = {
       save_my_content_progress: {
         Args: {
           p_academy_id: string
+          p_played_seconds?: number
           p_position: number
           p_ranges: Json
           p_sequence: number
