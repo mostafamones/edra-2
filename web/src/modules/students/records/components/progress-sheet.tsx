@@ -35,6 +35,7 @@ import { StudentAttention } from "./attention";
 
 export type ProgressTab = "overview" | "assessments" | "units";
 
+const TABS: ProgressTab[] = ["overview", "assessments", "units"];
 const TAB_LABELS: Record<ProgressTab, string> = { overview: "Overview", assessments: "Assessments", units: "Units" };
 
 const PAGE = 24;
@@ -79,7 +80,10 @@ export function StudentProgressSheet({
   const attendance = useQuery({ ...studentAttendanceOptions(academyId, student?.academicYearId ?? "", recordId), enabled: active && physical, refetchOnMount });
   const assessments = useQuery({ ...studentAssessmentOptions(academyId, recordId), enabled: active && Boolean(student), refetchOnMount });
   const recordHref = `${base}/students/${recordId}`;
-  const changeTab = (value: ProgressTab) => { onTabChange(value); reset(); };
+  // Tabs slide in from the side they sit on relative to the previous tab.
+  const [fromRight, setFromRight] = useState(true);
+  const changeTab = (value: ProgressTab) => { setFromRight(TABS.indexOf(value) > TABS.indexOf(tab)); onTabChange(value); reset(); };
+  const slide = fromRight ? "data-[state=active]:slide-in-from-right-8" : "data-[state=active]:slide-in-from-left-8";
   const assessmentPage = useQuery({ ...studentAssessmentOptions(academyId, recordId, page || 1), enabled: open && tab === "assessments" && page > 0 });
   const learningPage = useQuery({ ...studentLearningOptions(academyId, recordId, page || 1, student ? studentPlacement(student) : ""), enabled: open && tab === "units" && page > 0 });
   const total = tab === "overview" ? undefined : tab === "assessments" ? assessments.data?.total : learning.data?.total;
@@ -96,7 +100,7 @@ export function StudentProgressSheet({
           <FloatingSheetHeader className="shrink-0 flex-row items-center justify-between gap-3 border-b px-6 pt-3 pb-0">
             <FloatingSheetTitle className="sr-only">Student progress</FloatingSheetTitle>
             <TabsList variant="line" className="h-auto gap-5 p-0">
-              {(["overview", "assessments", "units"] as const).map(value => {
+              {TABS.map(value => {
                 const count = value === "overview" ? undefined : (value === "assessments" ? assessments : learning).data?.total;
                 return (
                   <TabsTrigger key={value} value={value} className="h-auto flex-none gap-2 rounded-none px-0 pt-1 pb-3 text-base font-semibold group-data-horizontal/tabs:after:bottom-[-1px]">
@@ -127,7 +131,7 @@ export function StudentProgressSheet({
             </div>
           )}
           {/* The sheet shares the cards' background, so outline them. */}
-          <TabsContent value="overview" className="min-h-0 flex-1 space-y-4 [&_[data-slot=card]]:ring-1 overflow-y-auto px-6 pt-4 pb-5 duration-200 ease-out data-[state=active]:animate-in data-[state=active]:fade-in-0">
+          <TabsContent value="overview" className={`min-h-0 flex-1 space-y-4 [&_[data-slot=card]]:ring-1 overflow-y-auto px-6 pt-4 pb-5 duration-200 ease-out data-[state=active]:animate-in data-[state=active]:fade-in-0 ${slide}`}>
             <QueryContent query={record} label="student" isEmpty={() => false} emptyTitle="No student" loading={<OverviewSkeleton />}>
               {student => (
                 <>
@@ -138,7 +142,7 @@ export function StudentProgressSheet({
               )}
             </QueryContent>
           </TabsContent>
-          <TabsContent value="assessments" className="min-h-0 flex-1 overflow-y-auto px-6 pt-3 pb-5 duration-200 ease-out data-[state=active]:animate-in data-[state=active]:fade-in-0 data-[state=active]:slide-in-from-left-8">
+          <TabsContent value="assessments" className={`min-h-0 flex-1 overflow-y-auto px-6 pt-3 pb-5 duration-200 ease-out data-[state=active]:animate-in data-[state=active]:fade-in-0 ${slide}`}>
               <QueryContent query={page > 0 ? assessmentPage : assessments} label="assessment records" isEmpty={data => !data.total} emptyTitle="No assessment records">
                 {data => {
                   const shown = term ? data.items.filter(item => item.title.toLocaleLowerCase().includes(term)) : data.items;
@@ -152,7 +156,7 @@ export function StudentProgressSheet({
                 }}
               </QueryContent>
           </TabsContent>
-          <TabsContent value="units" className="min-h-0 flex-1 overflow-y-auto px-6 pt-3 pb-5 duration-200 ease-out data-[state=active]:animate-in data-[state=active]:fade-in-0 data-[state=active]:slide-in-from-right-8">
+          <TabsContent value="units" className={`min-h-0 flex-1 overflow-y-auto px-6 pt-3 pb-5 duration-200 ease-out data-[state=active]:animate-in data-[state=active]:fade-in-0 ${slide}`}>
               <QueryContent query={page > 0 ? learningPage : learning} label="student units" isEmpty={data => !data.total} emptyTitle="No published units for this placement">
                 {data => {
                   const count = (value: Status) => (value === "all" ? data.units.length : data.units.filter(unit => unit.access.status === value).length);
@@ -204,7 +208,7 @@ function StudentMiniCard({ academy, student, recordHref }: { academy: AcademyEnt
         <div className="flex min-w-0 items-center gap-2">
           <h3 dir="auto" className="min-w-0 truncate font-heading text-lg leading-tight font-semibold">{student.fullName}</h3>
           {student.standing && <StandingBadge standing={student.standing} />}
-          {!student.labelIds.length && <StudentRecordLabels academy={academy} recordId={student.id} labelIds={[]} iconOnly />}
+          <StudentRecordLabels academy={academy} recordId={student.id} labelIds={student.labelIds} compact />
         </div>
         {recordHref && (
           <Button asChild variant="outline" size="sm" className="shrink-0">
@@ -215,7 +219,6 @@ function StudentMiniCard({ academy, student, recordHref }: { academy: AcademyEnt
           </Button>
         )}
       </div>
-      {student.labelIds.length > 0 && <StudentRecordLabels academy={academy} recordId={student.id} labelIds={student.labelIds} />}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
         <a dir="ltr" href={`tel:${student.studentPhone}`} className="inline-flex items-center gap-1.5 rounded tabular-nums hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label={`Call student: ${formatPhone(student.studentPhone)}`}>
           <HugeiconsIcon icon={Call02Icon} size={16} strokeWidth={1.5} aria-hidden="true" />
