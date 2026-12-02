@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
   AlertCircleIcon,
+  ArrowLeft01Icon,
   Building03Icon,
   ChartHistogramIcon,
   Home01Icon,
@@ -35,6 +36,7 @@ import {
 } from "@/components/ui/sidebar";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { usePathname } from "@/lib/navigation";
+import { platformOrigin } from "@/lib/routing";
 import { useAuth } from "@/modules/auth";
 import { adminAccessOptions, clearAdminQueryCache } from "../queries";
 import type { AuthorizedAdmin } from "../types";
@@ -75,6 +77,14 @@ function isNavActive(pathname: string, href: string): boolean {
 }
 
 export function AdminAccessDeniedView({ reason, onSignOut }: { reason: string; onSignOut?: () => void }) {
+  function goBack() {
+    if (window.history.length > 1) {
+      window.history.back();
+    } else {
+      window.location.replace(platformOrigin("marketing"));
+    }
+  }
+
   return (
     <div className="flex min-h-svh items-center justify-center bg-muted/30 p-6">
       <Card className="w-full max-w-md space-y-4 rounded-xl p-6 shadow-none">
@@ -87,7 +97,11 @@ export function AdminAccessDeniedView({ reason, onSignOut }: { reason: string; o
             <p className="text-sm text-muted-foreground">{reason}</p>
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2 border-t pt-4">
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <Button type="button" variant="outline" size="sm" className="gap-1.5" onClick={goBack}>
+            <HugeiconsIcon icon={ArrowLeft01Icon} size={16} strokeWidth={1.5} aria-hidden="true" />
+            Back
+          </Button>
           <form method="POST" action="/auth/signout" onSubmit={onSignOut}>
             <Button type="submit" variant="outline" size="sm" className="gap-1.5">
               <HugeiconsIcon icon={Logout01Icon} size={16} strokeWidth={1.5} aria-hidden="true" />

@@ -76,6 +76,7 @@ vi.mock("./actions", () => ({
 }));
 
 import {
+  AdminAccessDeniedView,
   AdminAccessView,
   AdminApiHealthView,
   AdminCustomerDetailView,
@@ -311,6 +312,22 @@ afterEach(() => {
 });
 
 describe("Admin UI components", () => {
+  it("goes back from the denial screen without submitting the sign-out form", () => {
+    const historyLength = vi.spyOn(window.history, "length", "get").mockReturnValue(2);
+    const back = vi.spyOn(window.history, "back").mockImplementation(() => {});
+    const signOut = vi.fn();
+    try {
+      render(<AdminAccessDeniedView reason="Platform access is required." onSignOut={signOut} />);
+      fireEvent.click(screen.getByRole("button", { name: "Back" }));
+      expect(back).toHaveBeenCalledOnce();
+      expect(signOut).not.toHaveBeenCalled();
+      expect(screen.getByRole("button", { name: "Sign out" }).closest("form")?.getAttribute("action")).toBe("/auth/signout");
+    } finally {
+      historyLength.mockRestore();
+      back.mockRestore();
+    }
+  });
+
   it("renders Overview metrics, hours watched coverage/not-started distinction, and independent live errors", async () => {
     mocks.getAdminLiveUsersFn.mockRejectedValueOnce(new Error("RPC timeout"));
     mocks.getAdminOverviewFn.mockResolvedValueOnce(makeOverview({
