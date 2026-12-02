@@ -29,6 +29,7 @@ import {
   completeCustomerFollowUp,
   confirmBillingQuantity,
   recordBillingTerm,
+  recordBillingCharge,
   updateCustomerDetails,
 } from "../actions";
 import { adminCustomerDetailOptions, adminRootKey, clearAdminQueryCache, isAdminDeniedError } from "../queries";
@@ -39,8 +40,10 @@ import {
   formatCairoDate,
   formatCairoDateTime,
   formatMoneyMinor,
+  formatPlanRate,
   type AdminCustomerDetail,
   type BillingEstimate,
+  type BillingChargeKind,
   type CustomerStatus,
   type PlanKind,
 } from "../types";
@@ -66,6 +69,7 @@ function majorStringToMinor(raw: string, currency: string): number | null {
 }
 
 function EstimateCard({ title, estimate }: { title: string; estimate: BillingEstimate }) {
+  const term = estimate.term;
   return (
     <Card className="flex flex-col gap-2 rounded-xl p-5 shadow-none">
       <div className="flex items-center justify-between gap-2">
@@ -83,7 +87,7 @@ function EstimateCard({ title, estimate }: { title: string; estimate: BillingEst
           {estimate.term && (
             <div className="space-y-0.5 text-xs text-muted-foreground tabular-nums">
               <span className="block">
-                {PLAN_KIND_LABELS[estimate.term.planKind]} ({formatMoneyMinor(estimate.term.amountMinor, estimate.term.currency)}) · since {formatCairoDate(estimate.term.effectiveDate)}
+                {PLAN_KIND_LABELS[estimate.term.planKind]} ({formatPlanRate(estimate.term)}) · since {formatCairoDate(estimate.term.effectiveDate)}
               </span>
               {estimate.quantity && (
                 <span className="block">
@@ -104,8 +108,19 @@ function EstimateCard({ title, estimate }: { title: string; estimate: BillingEst
               ? `Per-student plan active since ${estimate.term ? formatCairoDate(estimate.term.effectiveDate) : "—"} — confirm billing quantity to estimate`
               : "No commercial plan active on this date"}
           </span>
+          {term?.planKind === "combined_monthly" && (
+            <span className="block text-xs">
+              Flat monthly fee: {formatMoneyMinor(term.amountMinor, term.currency)}
+            </span>
+          )}
         </div>
       )}
+      {term?.monthlyFees?.map((fee, index) => (
+        <div key={index} className="flex justify-between gap-2 text-xs">
+          <span className="min-w-0 break-words">{fee.label}</span>
+          <span className="shrink-0 tabular-nums">{formatMoneyMinor(fee.amountMinor, term.currency)}/month</span>
+        </div>
+      ))}
     </Card>
   );
 }
@@ -199,7 +214,7 @@ export function AdminCustomerDetailView({ academyId }: { academyId: string }) {
                       {formatMoneyMinor(data.historicalEstimate.monthlyMinor, data.historicalEstimate.currency)}
                     </span>
                     <span className="block text-xs text-muted-foreground tabular-nums">
-                      {data.historicalEstimate.term && `${PLAN_KIND_LABELS[data.historicalEstimate.term.planKind]} (${formatMoneyMinor(data.historicalEstimate.term.amountMinor, data.historicalEstimate.term.currency)})`}
+                      {data.historicalEstimate.term && `${PLAN_KIND_LABELS[data.historicalEstimate.term.planKind]} (${formatPlanRate(data.historicalEstimate.term)})`}
                       {data.historicalEstimate.quantity && ` × ${data.historicalEstimate.quantity.quantity.toLocaleString()} qty`}
                     </span>
                   </div>
@@ -300,7 +315,12 @@ export function AdminCustomerDetailView({ academyId }: { academyId: string }) {
                           <TableCell className="tabular-nums">{formatCairoDate(term.effectiveDate)}</TableCell>
                           <TableCell>{PLAN_KIND_LABELS[term.planKind]}</TableCell>
                           <TableCell className="text-right tabular-nums">
-                            {formatMoneyMinor(term.amountMinor, term.currency)}
+                            {formatPlanRate(term)}
+                            {term.monthlyFees?.map((fee, index) => (
+                              <span key={index} className="block text-xs text-muted-foreground">
+                                {fee.label}: {formatMoneyMinor(fee.amountMinor, term.currency)}/month
+                              </span>
+                            ))}
                           </TableCell>
                           <TableCell className="text-xs text-muted-foreground">{term.createdByName ?? "—"}</TableCell>
                         </TableRow>
@@ -346,6 +366,8 @@ export function AdminCustomerDetailView({ academyId }: { academyId: string }) {
                 )}
               </Card>
             </div>
+
+            <ChargesSection data={data} canEdit={canEdit} onSaved={refresh} />
 
             <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
               <NotesSection data={data} canEdit={canEdit} onSaved={refresh} />
@@ -640,18 +662,46 @@ function EditCustomerDialog({ data, onSaved }: { data: AdminCustomerDetail; onSa
 
 function RecordPlanDialog({ data, onSaved }: { data: AdminCustomerDetail; onSaved: () => Promise<void> }) {
   const [open, setOpen] = useState(false);
+  const term = data.currentEstimate.term;
   const [planKind, setPlanKind] = useState<PlanKind>("flat_monthly");
-  const [currency, setCurrency] = useState<string>(data.currentEstimate.term?.currency ?? "EGP");
+  const [currency, setCurrency] = useState("EGP");
   const [amountMajor, setAmountMajor] = useState("");
+  const [studentRate, setStudentRate] = useState("");
+  const [monthlyFees, setMonthlyFees] = useState<{ label: string; amount: string }[]>([]);
   const [effectiveDate, setEffectiveDate] = useState(data.todayCairo);
   const [note, setNote] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  function changeOpen(next: boolean) {
+    if (next) {
+      const nextCurrency = term?.currency ?? "EGP";
+      const factor = minorFactor(nextCurrency);
+      setCurrency(nextCurrency);
+      setPlanKind(term?.planKind ?? "flat_monthly");
+      setAmountMajor(term ? String(term.amountMinor / factor) : "");
+      setStudentRate(term?.studentRateMinor == null ? "" : String(term.studentRateMinor / factor));
+      setMonthlyFees(term?.monthlyFees?.map((fee) => ({
+        label: fee.label,
+        amount: String(fee.amountMinor / factor),
+      })) ?? []);
+      setEffectiveDate(data.todayCairo);
+      setNote("");
+      setError(null);
+    }
+    setOpen(next);
+  }
+
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     const amountMinor = majorStringToMinor(amountMajor, currency);
-    if (amountMinor === null) {
+    const studentRateMinor = planKind === "combined_monthly" ? majorStringToMinor(studentRate, currency) : null;
+    const fees = monthlyFees.map(({ label, amount }) => ({
+      label: label.trim(),
+      amountMinor: majorStringToMinor(amount, currency),
+    }));
+    if (amountMinor === null || (planKind === "combined_monthly" && studentRateMinor === null)
+      || fees.some((fee) => !fee.label || fee.amountMinor === null)) {
       setError("Enter a valid non-negative monetary amount.");
       return;
     }
@@ -662,6 +712,8 @@ function RecordPlanDialog({ data, onSaved }: { data: AdminCustomerDetail; onSave
       planKind,
       currency,
       amountMinor,
+      studentRateMinor,
+      monthlyFees: fees,
       effectiveDate,
       note: note.trim() || null,
     });
@@ -677,14 +729,14 @@ function RecordPlanDialog({ data, onSaved }: { data: AdminCustomerDetail; onSave
   }
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={changeOpen}>
       <DialogTrigger asChild>
         <Button type="button" variant="outline" size="sm" className="gap-1.5">
           <HugeiconsIcon icon={Add01Icon} size={15} strokeWidth={1.5} aria-hidden="true" />
           Set plan
         </Button>
       </DialogTrigger>
-      <DialogContent>
+      <DialogContent className="max-h-[90svh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Record commercial plan version</DialogTitle>
         </DialogHeader>
@@ -696,6 +748,7 @@ function RecordPlanDialog({ data, onSaved }: { data: AdminCustomerDetail; onSave
               <SelectContent>
                 <SelectItem value="flat_monthly">Flat monthly</SelectItem>
                 <SelectItem value="per_student_monthly">Per student / month</SelectItem>
+                <SelectItem value="combined_monthly">Flat + per student</SelectItem>
               </SelectContent>
             </Select>
           </div>
@@ -712,7 +765,7 @@ function RecordPlanDialog({ data, onSaved }: { data: AdminCustomerDetail; onSave
               </Select>
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="plan-amount">Monthly rate ({currency})</Label>
+              <Label htmlFor="plan-amount">{planKind === "per_student_monthly" ? "Monthly rate per student" : "Flat monthly fee"} ({currency})</Label>
               <Input
                 id="plan-amount"
                 inputMode="decimal"
@@ -723,6 +776,40 @@ function RecordPlanDialog({ data, onSaved }: { data: AdminCustomerDetail; onSave
               />
             </div>
           </div>
+          {planKind === "combined_monthly" && (
+            <div className="space-y-1.5">
+              <Label htmlFor="plan-student-rate">Monthly rate per student ({currency})</Label>
+              <Input id="plan-student-rate" inputMode="decimal" value={studentRate}
+                onChange={(event) => setStudentRate(event.target.value)} required />
+            </div>
+          )}
+          <fieldset className="space-y-2">
+            <legend className="text-sm font-medium">Monthly fees</legend>
+            {monthlyFees.map((fee, index) => (
+              <div key={index} className="grid grid-cols-[minmax(0,1fr)_minmax(0,0.75fr)_auto] items-end gap-2">
+                <div className="space-y-1.5">
+                  <Label htmlFor={`plan-fee-label-${index}`}>Fee name</Label>
+                  <Input id={`plan-fee-label-${index}`} value={fee.label} maxLength={100} required
+                    onChange={(event) => setMonthlyFees(monthlyFees.map((item, i) =>
+                      i === index ? { ...item, label: event.target.value } : item))} />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor={`plan-fee-amount-${index}`}>Amount ({currency})</Label>
+                  <Input id={`plan-fee-amount-${index}`} inputMode="decimal" value={fee.amount} required
+                    onChange={(event) => setMonthlyFees(monthlyFees.map((item, i) =>
+                      i === index ? { ...item, amount: event.target.value } : item))} />
+                </div>
+                <Button type="button" variant="ghost" size="sm" aria-label={`Remove monthly fee ${index + 1}`}
+                  onClick={() => setMonthlyFees(monthlyFees.filter((_, i) => i !== index))}>
+                  Remove
+                </Button>
+              </div>
+            ))}
+            <Button type="button" variant="outline" size="sm" disabled={monthlyFees.length >= 20}
+              onClick={() => setMonthlyFees([...monthlyFees, { label: "", amount: "" }])}>
+              Add monthly fee
+            </Button>
+          </fieldset>
           <div className="space-y-1.5">
             <Label htmlFor="plan-effective">Effective date (Cairo)</Label>
             <Input
@@ -839,6 +926,140 @@ function ConfirmQuantityDialog({ data, onSaved }: { data: AdminCustomerDetail; o
               Confirm quantity
             </Button>
           </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function ChargesSection({ data, canEdit, onSaved }: {
+  data: AdminCustomerDetail;
+  canEdit: boolean;
+  onSaved: () => Promise<void>;
+}) {
+  const charges = data.charges ?? [];
+  return (
+    <Card className="overflow-hidden rounded-xl p-0 shadow-none">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b px-5 py-4">
+        <h2 className="text-sm font-semibold">One-time charges</h2>
+        {canEdit && <RecordChargeDialog key={data.academy.id} data={data} onSaved={onSaved} />}
+      </div>
+      {charges.length === 0 ? (
+        <Empty className="border-none py-10">
+          <EmptyHeader><EmptyTitle>No one-time charges recorded</EmptyTitle></EmptyHeader>
+        </Empty>
+      ) : (
+        <Table>
+          <TableHeader><TableRow>
+            <TableHead>Effective</TableHead>
+            <TableHead>Type</TableHead>
+            <TableHead>Name</TableHead>
+            <TableHead className="text-right">Amount</TableHead>
+            <TableHead>Recorded by</TableHead>
+          </TableRow></TableHeader>
+          <TableBody>
+            {charges.map((charge) => (
+              <TableRow key={charge.id}>
+                <TableCell className="whitespace-nowrap tabular-nums">{formatCairoDate(charge.effectiveDate)}</TableCell>
+                <TableCell>{charge.kind === "order" ? "Order" : "Fee"}</TableCell>
+                <TableCell>{charge.label}</TableCell>
+                <TableCell className="text-right tabular-nums">{formatMoneyMinor(charge.amountMinor, charge.currency)}</TableCell>
+                <TableCell>{charge.actorName ?? "—"}</TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      )}
+    </Card>
+  );
+}
+
+function RecordChargeDialog({ data, onSaved }: { data: AdminCustomerDetail; onSaved: () => Promise<void> }) {
+  const [open, setOpen] = useState(false);
+  const [kind, setKind] = useState<BillingChargeKind>("fee");
+  const [label, setLabel] = useState("");
+  const [currency, setCurrency] = useState(data.currentEstimate.currency ?? "EGP");
+  const [amount, setAmount] = useState("");
+  const [effectiveDate, setEffectiveDate] = useState(data.todayCairo);
+  const [requestId, setRequestId] = useState<string>();
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    const amountMinor = majorStringToMinor(amount, currency);
+    if (!amountMinor || !label.trim()) {
+      setError("Enter a name and a positive amount.");
+      return;
+    }
+    setSaving(true);
+    setError(null);
+    const chargeRequestId = requestId ?? crypto.randomUUID();
+    setRequestId(chargeRequestId);
+    try {
+      const result = await recordBillingCharge({
+        academyId: data.academy.id, kind, label, currency, amountMinor, effectiveDate, requestId: chargeRequestId,
+      });
+      if (!result.ok) {
+        setRequestId(undefined);
+        setError(result.message);
+        return;
+      }
+      setRequestId(undefined);
+      setLabel("");
+      setAmount("");
+      setOpen(false);
+      await onSaved();
+    } catch {
+      setError("Unable to confirm the charge. Retry with the same details.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button type="button" variant="outline" size="sm">Add charge</Button>
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader><DialogTitle>Record one-time charge</DialogTitle></DialogHeader>
+        <form className="space-y-3" onSubmit={submit}>
+          <div className="space-y-1.5">
+            <Label htmlFor="charge-kind">Type</Label>
+            <Select value={kind} onValueChange={(value) => setKind(value as BillingChargeKind)}>
+              <SelectTrigger id="charge-kind"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="fee">Fee</SelectItem>
+                <SelectItem value="order">Order</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="charge-name">Name</Label>
+            <Input id="charge-name" value={label} onChange={(e) => setLabel(e.target.value)} maxLength={100} required />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="charge-currency">Currency</Label>
+              <Select value={currency} onValueChange={setCurrency}>
+                <SelectTrigger id="charge-currency"><SelectValue /></SelectTrigger>
+                <SelectContent>{CURRENCY_OPTIONS.map((code) => (
+                  <SelectItem key={code} value={code}>{code}</SelectItem>
+                ))}</SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="charge-amount">Amount ({currency})</Label>
+              <Input id="charge-amount" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} required />
+            </div>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="charge-date">Effective date (Cairo)</Label>
+            <Input id="charge-date" type="date" value={effectiveDate} onChange={(e) => setEffectiveDate(e.target.value)} required />
+          </div>
+          {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
+          <DialogFooter><Button type="submit" disabled={saving}>Save charge</Button></DialogFooter>
         </form>
       </DialogContent>
     </Dialog>

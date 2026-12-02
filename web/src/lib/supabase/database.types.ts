@@ -8372,15 +8372,38 @@ export type Database = {
         Args: { p_academy_id?: string; p_days?: number }
         Returns: Json
       }
-      admin_record_billing_term: {
+      admin_record_billing_charge: {
         Args: {
           p_academy_id: string
           p_amount_minor: number
           p_currency: string
           p_effective_date: string
-          p_note?: string
-          p_plan_kind: string
+          p_kind: string
+          p_label: string
+          p_request_id: string
         }
+        Returns: Json
+      }
+      admin_record_billing_term: {
+        Args:
+          | {
+              p_academy_id: string
+              p_amount_minor: number
+              p_currency: string
+              p_effective_date: string
+              p_note?: string
+              p_plan_kind: string
+            }
+          | {
+              p_academy_id: string
+              p_amount_minor: number
+              p_currency: string
+              p_effective_date: string
+              p_monthly_fees: Json
+              p_note: string | null
+              p_plan_kind: string
+              p_student_rate_minor: number | null
+            }
         Returns: Json
       }
       admin_revoke_platform_access: {

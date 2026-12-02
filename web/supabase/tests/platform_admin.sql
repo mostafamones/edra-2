@@ -289,6 +289,36 @@ select pg_temp.pcheck((public.admin_get_customer(pg_temp.pid('real_a'))#>>'{curr
 select pg_temp.pcheck(jsonb_array_length(public.admin_list_customers()->'currencyTotals') = 2, 'currency totals grouped separately for EGP and USD');
 select pg_temp.pcheck(jsonb_array_length(public.admin_get_customer(pg_temp.pid('real_a'))->'history') >= 4, 'dated commercial history recorded');
 
+-- Combined terms retain the earlier flat plan and leave one-time charges out of monthly estimates.
+select public.admin_record_billing_term(
+  pg_temp.pid('real_a'), 'combined_monthly', 'EGP', 500000,
+  (now() at time zone 'Africa/Cairo')::date, null, 2500,
+  '[{"label":"Support","amountMinor":10000}]'::jsonb
+);
+select public.admin_record_billing_charge(
+  pg_temp.pid('real_a'), 'order', 'Equipment', 'USD', 20000, (now() at time zone 'Africa/Cairo')::date, pg_temp.pid('real_a')
+);
+select public.admin_record_billing_charge(
+  pg_temp.pid('real_a'), 'order', 'Equipment', 'USD', 20000, (now() at time zone 'Africa/Cairo')::date, pg_temp.pid('real_a')
+);
+select pg_temp.pcheck(
+  (public.admin_get_customer(pg_temp.pid('real_a'))#>>'{currentEstimate,monthlyMinor}')::bigint = 810000,
+  'combined estimate adds flat fee, per-student charges and monthly extras only'
+);
+select pg_temp.pcheck(
+  public.admin_get_customer(pg_temp.pid('real_a'))#>>'{charges,0,kind}' = 'order'
+    and jsonb_array_length(public.admin_get_customer(pg_temp.pid('real_a'))->'charges') = 1,
+  'order is recorded as a separate charge'
+);
+select pg_temp.pcheck(
+  (public.admin_list_customers(p_plan => 'combined_monthly')->>'total')::int = 1,
+  'combined plan is filterable'
+);
+select pg_temp.pact('academy_owner');
+select pg_temp.pexpect_error(
+  format('select public.admin_record_billing_charge(%L, %L, %L, %L, 100, current_date, gen_random_uuid())',
+    pg_temp.pid('real_a'), 'fee', 'Unpermitted charge', 'EGP'), 'forbidden'
+);
 reset role;
 rollback;
 select 'Platform admin assertions passed' as result;

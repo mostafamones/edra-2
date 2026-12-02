@@ -117,8 +117,15 @@ export type AdminOverview = z.infer<typeof adminOverviewSchema>;
 export const customerStatusSchema = z.enum(["prospect", "trial", "active", "paused", "churned"]);
 export type CustomerStatus = z.infer<typeof customerStatusSchema>;
 
-export const planKindSchema = z.enum(["flat_monthly", "per_student_monthly"]);
+export const planKindSchema = z.enum(["flat_monthly", "per_student_monthly", "combined_monthly"]);
 export type PlanKind = z.infer<typeof planKindSchema>;
+
+export const monthlyFeeSchema = z.object({
+  label: z.string().trim().min(1).max(100),
+  amountMinor: z.number().int().min(0).max(2_000_000_000),
+});
+export const billingChargeKindSchema = z.enum(["fee", "order"]);
+export type BillingChargeKind = z.infer<typeof billingChargeKindSchema>;
 
 export const billingEstimateSchema = z.object({
   asOfDate: z.string(),
@@ -131,6 +138,8 @@ export const billingEstimateSchema = z.object({
     planKind: planKindSchema,
     currency: z.string(),
     amountMinor: z.number().int().nonnegative(),
+    studentRateMinor: z.number().int().nonnegative().nullish(),
+    monthlyFees: z.array(monthlyFeeSchema).optional(),
     effectiveDate: z.string(),
   }).nullable(),
   quantity: z.object({
@@ -207,12 +216,24 @@ export const adminCustomerDetailSchema = z.object({
     planKind: planKindSchema,
     currency: z.string(),
     amountMinor: z.number().int().nonnegative(),
+    studentRateMinor: z.number().int().nonnegative().nullish(),
+    monthlyFees: z.array(monthlyFeeSchema).optional(),
     effectiveDate: z.string(),
     note: z.string().nullable(),
     createdBy: z.guid().nullable(),
     createdByName: z.string().nullable(),
     createdAt: z.string(),
   })),
+  charges: z.array(z.object({
+    id: z.number(),
+    kind: billingChargeKindSchema,
+    label: z.string(),
+    currency: z.string(),
+    amountMinor: z.number().int().positive(),
+    effectiveDate: z.string(),
+    recordedAt: z.string(),
+    actorName: z.string().nullable(),
+  })).optional(),
   quantities: z.array(z.object({
     id: z.guid(),
     quantity: z.number().int().nonnegative(),
@@ -296,7 +317,16 @@ export const CUSTOMER_STATUS_LABELS: Record<CustomerStatus, string> = {
 export const PLAN_KIND_LABELS: Record<PlanKind, string> = {
   flat_monthly: "Flat monthly",
   per_student_monthly: "Per student / month",
+  combined_monthly: "Flat + per student",
 };
+
+export function formatPlanRate(term: NonNullable<BillingEstimate["term"]>) {
+  const amount = formatMoneyMinor(term.amountMinor, term.currency);
+  if (term.planKind === "combined_monthly" && term.studentRateMinor != null) {
+    return `${amount} + ${formatMoneyMinor(term.studentRateMinor, term.currency)}/student`;
+  }
+  return amount;
+}
 
 export const CURRENCY_OPTIONS = ["EGP", "USD", "SAR", "AED", "EUR"] as const;
 

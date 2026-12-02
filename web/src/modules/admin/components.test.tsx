@@ -20,6 +20,7 @@ const mocks = vi.hoisted(() => ({
   addCustomerNote: vi.fn(),
   completeCustomerFollowUp: vi.fn(),
   recordBillingTerm: vi.fn(),
+  recordBillingCharge: vi.fn(),
   confirmBillingQuantity: vi.fn(),
   grantPlatformAccess: vi.fn(),
   revokePlatformAccess: vi.fn(),
@@ -70,6 +71,7 @@ vi.mock("./actions", () => ({
   addCustomerNote: (...args: unknown[]) => mocks.addCustomerNote(...args),
   completeCustomerFollowUp: (...args: unknown[]) => mocks.completeCustomerFollowUp(...args),
   recordBillingTerm: (...args: unknown[]) => mocks.recordBillingTerm(...args),
+  recordBillingCharge: (...args: unknown[]) => mocks.recordBillingCharge(...args),
   confirmBillingQuantity: (...args: unknown[]) => mocks.confirmBillingQuantity(...args),
   grantPlatformAccess: (...args: unknown[]) => mocks.grantPlatformAccess(...args),
   revokePlatformAccess: (...args: unknown[]) => mocks.revokePlatformAccess(...args),
@@ -391,10 +393,12 @@ describe("Admin UI components", () => {
     expect(screen.getByText("Read-only access")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /edit customer/i })).toBeNull();
     expect(screen.queryByRole("button", { name: /confirm quantity/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Add charge" })).toBeNull();
 
     cleanup();
     renderWithShell(<AdminCustomerDetailView academyId={ACADEMY_ID} />, FULL_ADMIN);
     expect(await screen.findByRole("button", { name: /confirm quantity/i })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Add charge" })).toBeTruthy();
   });
 
   it("gates Access management actions by canManageAccess and clears cache on live revocation", async () => {

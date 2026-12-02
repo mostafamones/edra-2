@@ -2,7 +2,7 @@ import "@tanstack/react-start/server-only";
 import { z } from "zod";
 import { setTelemetryRouteGroup } from "@/lib/server/request";
 import { adminErrorCodeFromDb, isAdminAuthError, requireAdminAccessManager, requireAdminBillingEdit } from "./auth.server";
-import { customerStatusSchema, planKindSchema, adminRoleSchema, type AdminActionResult } from "./types";
+import { customerStatusSchema, planKindSchema, adminRoleSchema, monthlyFeeSchema, billingChargeKindSchema, type AdminActionResult } from "./types";
 
 const updateCustomerSchema = z.object({
   academyId: z.guid(),
@@ -29,10 +29,22 @@ const completeFollowUpSchema = z.object({
 const recordTermSchema = z.object({
   academyId: z.guid(),
   planKind: planKindSchema,
+  studentRateMinor: z.number().int().min(0).max(2_000_000_000).nullable().default(null),
+  monthlyFees: z.array(monthlyFeeSchema).max(20).default([]),
   currency: z.string().trim().regex(/^[A-Za-z]{3}$/),
   amountMinor: z.number().int().min(0).max(2_000_000_000),
   effectiveDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   note: z.string().max(500).nullable().optional(),
+});
+
+const recordChargeSchema = z.object({
+  academyId: z.guid(),
+  kind: billingChargeKindSchema,
+  label: z.string().trim().min(1).max(100),
+  currency: z.string().trim().regex(/^[A-Za-z]{3}$/),
+  amountMinor: z.number().int().min(1).max(2_000_000_000),
+  effectiveDate: z.iso.date(),
+  requestId: z.guid(),
 });
 
 const confirmQuantitySchema = z.object({
@@ -138,10 +150,31 @@ export async function recordBillingTerm(value: unknown): Promise<AdminActionResu
       p_currency: input.currency.toUpperCase(),
       p_amount_minor: input.amountMinor,
       p_effective_date: input.effectiveDate,
-      p_note: input.note ?? undefined,
+      p_note: input.note ?? null,
+      p_student_rate_minor: input.studentRateMinor,
+      p_monthly_fees: input.monthlyFees,
     });
     if (error) throw new Error(error.message);
     return z.object({ id: z.guid() }).parse(data);
+  });
+}
+
+export async function recordBillingCharge(value: unknown): Promise<AdminActionResult<{ id: number }>> {
+  setTelemetryRouteGroup("admin.billing.charge");
+  return runAction(async () => {
+    const input = recordChargeSchema.parse(value);
+    const { db } = await requireAdminBillingEdit();
+    const { data, error } = await db.rpc("admin_record_billing_charge", {
+      p_academy_id: input.academyId,
+      p_kind: input.kind,
+      p_label: input.label,
+      p_currency: input.currency.toUpperCase(),
+      p_amount_minor: input.amountMinor,
+      p_effective_date: input.effectiveDate,
+      p_request_id: input.requestId,
+    });
+    if (error) throw new Error(error.message);
+    return z.object({ id: z.number() }).parse(data);
   });
 }
 

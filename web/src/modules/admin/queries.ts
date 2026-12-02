@@ -53,7 +53,7 @@ export const adminCustomersOptions = (
   filters: {
     search: string;
     status: "all" | "prospect" | "trial" | "active" | "paused" | "churned";
-    plan: "all" | "flat_monthly" | "per_student_monthly" | "none" | "missing_quantity";
+    plan: "all" | "flat_monthly" | "per_student_monthly" | "combined_monthly" | "none" | "missing_quantity";
     limit: number;
     offset: number;
   },

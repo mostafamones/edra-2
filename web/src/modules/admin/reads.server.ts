@@ -33,7 +33,7 @@ const apiHealthInputSchema = z.object({
 const customerListInputSchema = z.object({
   search: z.string().max(200).default(""),
   status: z.enum(["all", "prospect", "trial", "active", "paused", "churned"]).default("all"),
-  plan: z.enum(["all", "flat_monthly", "per_student_monthly", "none", "missing_quantity"]).default("all"),
+  plan: z.enum(["all", "flat_monthly", "per_student_monthly", "combined_monthly", "none", "missing_quantity"]).default("all"),
   limit: z.number().int().min(1).max(100).default(25),
   offset: z.number().int().min(0).default(0),
 });

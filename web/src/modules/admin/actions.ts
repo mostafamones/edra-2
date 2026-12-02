@@ -6,6 +6,7 @@ import {
   addCustomerNote as addCustomerNoteServer,
   completeCustomerFollowUp as completeCustomerFollowUpServer,
   recordBillingTerm as recordBillingTermServer,
+  recordBillingCharge as recordBillingChargeServer,
   confirmBillingQuantity as confirmBillingQuantityServer,
   grantPlatformAccess as grantPlatformAccessServer,
   revokePlatformAccess as revokePlatformAccessServer,
@@ -41,6 +42,14 @@ const recordBillingTermFn = createServerFn({ method: "POST", strict: false })
 
 export async function recordBillingTerm(...args: Parameters<typeof recordBillingTermServer>): Promise<Awaited<ReturnType<typeof recordBillingTermServer>>> {
   return recordBillingTermFn({ data: { args } }) as Promise<Awaited<ReturnType<typeof recordBillingTermServer>>>;
+}
+
+const recordBillingChargeFn = createServerFn({ method: "POST", strict: false })
+  .validator(z.object({ args: z.tuple([z.unknown()]) }))
+  .handler(({ data }) => recordBillingChargeServer(...(data.args as Parameters<typeof recordBillingChargeServer>)));
+
+export async function recordBillingCharge(...args: Parameters<typeof recordBillingChargeServer>): Promise<Awaited<ReturnType<typeof recordBillingChargeServer>>> {
+  return recordBillingChargeFn({ data: { args } }) as Promise<Awaited<ReturnType<typeof recordBillingChargeServer>>>;
 }
 
 const confirmBillingQuantityFn = createServerFn({ method: "POST", strict: false })

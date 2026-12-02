@@ -24,12 +24,13 @@ import {
   PLAN_KIND_LABELS,
   formatCairoDate,
   formatMoneyMinor,
+  formatPlanRate,
   type BillingEstimate,
 } from "../types";
 import { AdminAccessDeniedView, useAdminAccess } from "./shell";
 
 type StatusFilter = "all" | "prospect" | "trial" | "active" | "paused" | "churned";
-type PlanFilter = "all" | "flat_monthly" | "per_student_monthly" | "none" | "missing_quantity";
+type PlanFilter = "all" | "flat_monthly" | "per_student_monthly" | "combined_monthly" | "none" | "missing_quantity";
 
 const PAGE_LIMIT = 25;
 
@@ -158,6 +159,7 @@ export function AdminCustomersView() {
             <SelectItem value="all">All plans</SelectItem>
             <SelectItem value="flat_monthly">Flat monthly</SelectItem>
             <SelectItem value="per_student_monthly">Per student / month</SelectItem>
+            <SelectItem value="combined_monthly">Flat + per student</SelectItem>
             <SelectItem value="missing_quantity">Missing quantity</SelectItem>
             <SelectItem value="none">No plan</SelectItem>
           </SelectContent>
@@ -256,7 +258,7 @@ export function AdminCustomersView() {
                           <TableCell className="text-sm">
                             {item.estimate.term ? (
                               <span>
-                                {PLAN_KIND_LABELS[item.estimate.term.planKind]} ({formatMoneyMinor(item.estimate.term.amountMinor, item.estimate.term.currency)})
+                                {PLAN_KIND_LABELS[item.estimate.term.planKind]} ({formatPlanRate(item.estimate.term)})
                               </span>
                             ) : (
                               <span className="text-muted-foreground">—</span>
