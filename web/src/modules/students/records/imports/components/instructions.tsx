@@ -41,7 +41,7 @@ export function ImportInstructions({ format, reference }: { format: ImportFormat
           <IconDownload />{downloading ? "Preparing…" : `${FORMAT_NAMES[format]} template`}
         </Button>
         <CollapsibleTrigger asChild>
-          <Button variant="ghost" size="sm">
+          <Button variant="ghost" size="sm" className="text-muted-foreground">
             File guidelines<IconChevronDown className={open ? "rotate-180 transition-transform" : "transition-transform"} />
           </Button>
         </CollapsibleTrigger>
