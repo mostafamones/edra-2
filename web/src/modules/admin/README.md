@@ -1,0 +1,34 @@
+# Edra Admin
+
+Platform analytics, API health telemetry, and customer/commercial management served exclusively on the fourth platform origin (`admin.edra.localhost` on development ports 3000–3004; explicit `VITE_EDRA_ADMIN_ORIGIN` / `EDRA_ADMIN_ORIGIN` HTTPS origin in hosted deployments).
+
+## Security and access boundary
+
+- **Origin and edge gate**: The Worker gateway (`src/lib/server/gateway.ts`), SSR loader (`loadAdminShellServer`), and every admin RPC guard (`requireAdminRead`, `requireAdminBillingEdit`, `requireAdminAccessManager`) require `classifyHost(host) === "admin"` and verify Cloudflare Access JWTs (`CF_ACCESS_TEAM_DOMAIN` + `CF_ACCESS_AUD` in hosted deployments) before checking Supabase session cookies and `edra_auth.session_allowed()`.
+- **Origin enforcement on writes**: Customer, billing, and access mutations require an exact `Origin` match against `platformOrigin("admin")` and reject `sec-fetch-site: cross-site`.
+- **Server-managed registry**: Authorization is stored exclusively in `edra_private.platform_admins`, keyed to verified Supabase user IDs with base read roles (`developer`, `product_manager`) and separate boolean permissions for `can_edit_customers_billing` and `can_manage_access`. Academy memberships and Developer mode confer zero platform permissions.
+- **No caching across identities**: Server responses carry `private, no-store`, browser TanStack Query keys are scoped by verified `userId` (`adminRootKey(userId)`), and `AdminShell` + `AuthProvider` clear admin query state on sign-out, identity change, or live revocation.
+- **Audit trail**: Access grants/updates/revocations write to `edra_private.platform_access_events`; customer and billing mutations write to `edra_private.platform_commercial_events` (actor, target, timestamp, changed fields).
+
+## Platform metric definitions (Africa/Cairo)
+
+Known synthetic accounts and academies (`edra_private.dev_runs` / `edra_private.dev_accounts`) are excluded across all Overview and customer counts.
+
+- **Concurrent live users**: Distinct signed-in nonsynthetic web accounts with foreground activity in the last 120 seconds (`edra_private.web_presence`), fed by throttled heartbeats (`POST /api/presence/heartbeat`) from staff and student web portals and deduplicated across tabs and devices. Refreshes independently of historical `7d / 30d / 90d` filters.
+- **Accounts**: Distinct non-deleted nonsynthetic `auth.users` globally; when filtered to an academy, counts distinct verified student links (`student_records.linked_user_id` where not archived) plus nonsuspended `academy_memberships` accounts.
+- **Student records**: Nonarchived `student_records` inside open (`closed_at is null`) academic years, including unlinked students.
+- **Staff**: Globally deduplicated nonsuspended `academy_memberships` (`suspended_at is null`); when scoped to an academy, breaks down counts by `owner`, `head_admin`, `admin`, and `instructor`.
+- **Academies**: Current nonsynthetic academies plus period creation counts.
+- **Sessions**: Nonarchived `teaching_sessions` started in the reporting window (`started_at`), split between `live` (`ended_at is null`) and `ended`.
+- **Assessments**: Total exams (`public.exams`, counting retired/converted quizzes once through `exams`) and assignments (`public.assignments`), distinguishing draft (`preparing` / unready) and published/active counts.
+- **Hours watched**: Bounded, retry-safe `played_seconds` deltas (`edra_private.content_playback_daily` recorded by `save_my_content_progress`) including replays and excluding pauses, seeks, and stalls, aggregated by academy and Cairo date. Reports tracking start date (`edra_private.platform_tracking_metadata`), verified Mux/YouTube coverage, and explicit `not_started` / `partial` / `active` states (distinct from `0` and without fabricating prior hours from unique-range video progress).
+
+## API health telemetry
+
+- **Single request-boundary instrumentation**: `src/lib/server/gateway.ts` calls `emitApiTelemetry` asynchronously after response without delaying or failing the original response, recording only normalized `routeGroup`, `method`, numeric `status`, server `durationMs`, `trafficType` (`public_api` | `server_fn`), server-resolved `academyId` (or unattributed), and `environment` to Cloudflare Workers Analytics Engine (`EDRA_ANALYTICS`). Zero request/response bodies, query strings, headers, cookies, or tokens are emitted.
+- **Query & operational context**: `src/lib/cloudflare/analytics.server.ts` queries the Analytics Engine SQL API with sampling correction (`_sample_interval > 1`) across the 90-day retention window and reads Worker-wide Cloudflare GraphQL telemetry alongside explicit `unconfigured`, `unavailable`, `partial`, and `sampled` states.
+
+## Customers and estimated monthly billing
+
+- **Commercial workspace**: `edra_private.academy_customers`, `academy_customer_notes`, `academy_billing_terms`, `academy_billing_quantities`, and `platform_commercial_events` operate independently of academy memberships and academic lifecycles. Self-serve academy creation remains unchanged.
+- **Billing rules**: Two monthly plans (`flat_monthly` and `per_student_monthly` multiplied by manually confirmed `quantity`) stored in integer minor units with explicit currency and Cairo `effective_date`. **Estimated monthly billing** is marked `unavailable` with reason `missing_confirmed_quantity` when `per_student_monthly` has no confirmed quantity on or before the lookup date, and historical estimates can be queried as of any Cairo date. Currency totals are grouped separately without automatic invoicing or collection.
