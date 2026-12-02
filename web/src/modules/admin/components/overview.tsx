@@ -42,7 +42,6 @@ const RANGE_OPTIONS: { value: Range; label: string }[] = [
   { value: "90d", label: "90d" },
 ];
 const RANGE_DAYS = { "7d": 7, "30d": 30, "90d": 90 } as const;
-const PRIOR_LABEL: Record<Range, string> = { "24h": "vs prior 24h", "7d": "vs prior 7 days", "30d": "vs prior 30 days", "90d": "vs prior 90 days" };
 const ACTIVE_KEY = { "24h": "d1", "7d": "d7", "30d": "d30", "90d": "d90" } as const;
 
 const TREND_OPTIONS: { value: TrendMetric; label: string }[] = [
@@ -235,7 +234,7 @@ function OverviewStats({ data, range, current, previous, live }: {
       spark: null,
     },
     {
-      label: `Active accounts · ${range}`,
+      label: "Active accounts",
       value: data.series.activeAccounts[ACTIVE_KEY[range]].toLocaleString(),
       change: `of ${data.series.activeAccounts.total.toLocaleString()} accounts`,
       tone: "flat",
@@ -247,17 +246,17 @@ function OverviewStats({ data, range, current, previous, live }: {
       change: `${signed(newAcademies)} new`,
       tone: toneOf(newAcademies),
       spark: current.map((point) => point.academies),
-      versus: `in ${range}`,
+      versus: "",
     },
     {
-      label: `Sessions · ${range}`,
+      label: "Sessions",
       value: sessions.toLocaleString(),
       change: signed(sessionsDelta),
       tone: toneOf(sessionsDelta),
       spark: current.map((point) => point.sessions),
     },
     {
-      label: range === "24h" ? "Hours watched · today" : `Hours watched · ${range}`,
+      label: "Hours watched",
       value: notStarted ? "—" : `${watched.toFixed(1)}h`,
       change: notStarted ? `Starts ${formatCairoDate(trackingStart)}` : priorTracked ? signed(watchedDelta, "h") : null,
       tone: notStarted ? "flat" : toneOf(watchedDelta),
@@ -276,7 +275,7 @@ function OverviewStats({ data, range, current, previous, live }: {
             <span className="relative block font-heading text-3xl font-semibold tabular-nums tracking-tight">{stat.value}</span>
             <span className={`relative block h-4 text-xs font-medium tabular-nums ${TONES[stat.tone]}`}>
               {stat.change}
-              {stat.change && stat.spark && <span className="font-normal text-muted-foreground"> {stat.versus ?? PRIOR_LABEL[range]}</span>}
+              {stat.change && stat.spark && stat.versus !== "" && <span className="font-normal text-muted-foreground"> {stat.versus ?? "vs prior period"}</span>}
             </span>
           </div>
         </Card>
@@ -316,13 +315,13 @@ function OverviewTrendCard({
     >
       <div className="flex flex-col gap-4 pb-4">
         <div className="space-y-0.5 px-4 pt-4">
-          <span className="block text-sm text-muted-foreground">{meta.label} · {range}</span>
+          <span className="block text-sm text-muted-foreground">{meta.label}</span>
           <p className="flex items-baseline gap-2 font-heading text-2xl font-semibold tabular-nums tracking-tight">
             {notStarted || hourly ? "—" : format(sum)}
             {!notStarted && !hourly && (
               <span className={`text-xs font-medium ${TONES[toneOf(delta)]}`}>
                 {metric === "hoursWatched" ? signed(hours(delta), "h") : signed(delta)}
-                <span className="font-normal text-muted-foreground"> {PRIOR_LABEL[range]}</span>
+                <span className="font-normal text-muted-foreground"> vs prior period</span>
               </span>
             )}
           </p>

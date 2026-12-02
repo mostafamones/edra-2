@@ -402,15 +402,15 @@ describe("Admin UI components", () => {
 
   it("switches the overview range from the one fetch without requesting again", async () => {
     renderWithShell(<AdminOverviewView />);
-    expect(await screen.findByText("Active accounts · 30d")).toBeTruthy();
+    expect(await screen.findByText("27")).toBeTruthy();
     expect(screen.getAllByText("30").length).toBeGreaterThan(0);
 
     fireEvent.click(screen.getByRole("radio", { name: "7d" }));
-    expect(await screen.findByText("Active accounts · 7d")).toBeTruthy();
+    expect(await screen.findByText("9")).toBeTruthy();
     expect(screen.getAllByText("7").length).toBeGreaterThan(0);
 
     fireEvent.click(screen.getByRole("radio", { name: "24h" }));
-    expect(await screen.findByText("Active accounts · 24h")).toBeTruthy();
+    expect(await screen.findByText("3")).toBeTruthy();
     expect(screen.getAllByText("24").length).toBeGreaterThan(0);
     expect(mocks.getAdminOverviewFn).toHaveBeenCalledTimes(1);
   });
