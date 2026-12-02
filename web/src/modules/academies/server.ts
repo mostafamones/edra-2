@@ -27,7 +27,8 @@ export async function listStaffAcademies(authority?: Authority | null): Promise<
   }
   const { data, error } = await client.from("academy_memberships")
     .select("academy_id, role, academies!inner(name, slug, icon)")
-    .eq("user_id", userId).is("suspended_at", null).order("academy_id");
+    // The internal Edra Team academy is reached only from the admin workspace's concerns.
+    .eq("user_id", userId).is("suspended_at", null).eq("academies.platform_team", false).order("academy_id");
   // The database refuses ended sessions; the browser cookie must be cleared through sign-out.
   if (!authority && error?.code === "EDRA_SESSION_INACTIVE") redirect("/auth/session-ended");
   if (error) throw error;

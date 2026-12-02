@@ -197,11 +197,14 @@ export function AuthProvider({ children, initialPlatform }: { children: React.Re
   const academiesQuery = useQuery({
     queryKey: academyQueryKeys.forUser(user?.id ?? ""),
     queryFn: () => listUserAcademies(user!.id),
-    enabled: Boolean(user) && !ended && initialPlatform !== "admin",
+    enabled: Boolean(user) && !ended,
   });
-  const academies = user ? academiesQuery.data ?? [] : [];
-  const activeAcademy =
-    academies.find((academy) => academy.id === preferredAcademyId) ?? academies[0] ?? null;
+  // The internal Edra Team academy exists only for admin concerns; staff and student surfaces never list it.
+  const admin = initialPlatform === "admin";
+  const academies = user ? (academiesQuery.data ?? []).filter((academy) => admin || !academy.platformTeam) : [];
+  const activeAcademy = admin
+    ? academies.find((academy) => academy.platformTeam) ?? academies[0] ?? null
+    : academies.find((academy) => academy.id === preferredAcademyId) ?? academies[0] ?? null;
 
   const setActiveAcademy = (academy: AcademyEntry) => {
     if (!academies.some((entry) => entry.id === academy.id)) return;

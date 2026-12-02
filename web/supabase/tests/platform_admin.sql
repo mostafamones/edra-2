@@ -345,5 +345,26 @@ select pg_temp.pexpect_error(
   'rate_limited'
 );
 reset role;
+
+-- Internal Edra Team: active admins are Admin members of one hidden academy and its staff room.
+insert into pg_temp.pa_ids(name, id) select 'team', id from public.academies where platform_team;
+select pg_temp.pcheck((select count(*) from public.academies where platform_team) = 1, 'one platform team academy');
+select pg_temp.pcheck(exists (select 1 from public.academy_memberships m where m.academy_id = pg_temp.pid('team')
+  and m.user_id = pg_temp.pid('pm_billing') and m.role = 'admin' and m.suspended_at is null), 'admins join the platform team');
+select pg_temp.pcheck(exists (select 1 from public.concern_participants p join public.concerns c on c.id = p.concern_id
+  where c.academy_id = pg_temp.pid('team') and c.staff_room and p.user_id = pg_temp.pid('pm_billing')), 'admins join the team staff room');
+update edra_private.platform_admins set revoked_at = now(), revoked_by = pg_temp.pid('access_admin')
+  where user_id = pg_temp.pid('dev_readonly') and revoked_at is null;
+select pg_temp.pcheck(exists (select 1 from public.academy_memberships m where m.academy_id = pg_temp.pid('team')
+  and m.user_id = pg_temp.pid('dev_readonly') and m.suspended_at is not null), 'revocation suspends team membership');
+
+set local role authenticated;
+select pg_temp.pact('pm_billing');
+select pg_temp.pcheck(not (public.admin_list_customers(p_limit => 100)->'items') @> jsonb_build_array(jsonb_build_object('academyId', pg_temp.pid('team'))),
+  'platform team is not a customer');
+select pg_temp.pexpect_error(format('select public.admin_get_customer(%L)', pg_temp.pid('team')), 'not_found');
+select pg_temp.pact('academy_owner');
+select pg_temp.pexpect_error(format('update public.academies set platform_team = true where id = %L', pg_temp.pid('real_a')), 'not_permitted');
+reset role;
 rollback;
 select 'Platform admin assertions passed' as result;

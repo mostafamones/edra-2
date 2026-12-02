@@ -5,7 +5,7 @@ vi.mock("../../lib/supabase/server", () => ({ createClient: async () => ({
   auth: { getUser: async () => ({ data: { user: state.user }, error: null }) },
   from: () => ({ select: () => ({ eq: (name: string, value: string) => {
     state.filters.push([name, value]);
-    return { is: (column: string, value: null) => { state.filters.push([column, value]); return { order: async () => ({ data: state.rows, error: null }) }; } };
+    return { is: (column: string, value: null) => { state.filters.push([column, value]); return { eq: (team: string, flag: boolean) => { state.filters.push([team, flag]); return { order: async () => ({ data: state.rows, error: null }) }; } }; } };
   } }) }),
 }) }));
 import { resolveStaffAcademy } from "./server";
@@ -19,7 +19,7 @@ describe("URL academy authorization", () => {
   it("returns null for an inaccessible slug without selecting another membership", async () => {
     state.rows = [{ academy_id: "a", role: "owner", academies: { name: "A", slug: "magd", icon: "school" } }];
     expect(await resolveStaffAcademy("private")).toBeNull();
-    expect(state.filters).toEqual([["user_id", "user"], ["suspended_at", null]]);
+    expect(state.filters).toEqual([["user_id", "user"], ["suspended_at", null], ["academies.platform_team", false]]);
     expect(await resolveStaffAcademy("magd")).toMatchObject({ id: "a", slug: "magd", role: "owner" });
   });
   it("resolves a Head Admin membership", async () => {
