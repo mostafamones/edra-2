@@ -10,9 +10,9 @@ export const SORT_FIELDS = [
 export type SortField = (typeof SORT_FIELDS)[number];
 export type SortDescriptor = { id: SortField; desc: boolean };
 
-export const PAGE_SIZES = [10, 20, 50, 100] as const;
+export const PAGE_SIZES = [15, 30, 50, 100] as const;
 export type PageSize = (typeof PAGE_SIZES)[number];
-export const DEFAULT_PAGE_SIZE: PageSize = 10;
+export const DEFAULT_PAGE_SIZE: PageSize = 15;
 export const MAX_SORTS = 3;
 export const MAX_SEARCH_LENGTH = 100;
 export const MAX_LABEL_FILTERS = 100;

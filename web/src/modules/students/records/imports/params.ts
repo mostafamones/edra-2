@@ -8,7 +8,7 @@ export type ImportRowParams = {
   pageSize: PageSize;
 };
 
-export const DEFAULT_ROW_PARAMS: ImportRowParams = { status: null, search: "", pageIndex: 0, pageSize: 20 };
+export const DEFAULT_ROW_PARAMS: ImportRowParams = { status: null, search: "", pageIndex: 0, pageSize: 30 };
 
 const FILTERS: readonly string[] = [...IMPORT_STATUSES, ...IMPORT_OUTCOMES, "entries"];
 export const isRowFilter = (value: unknown): value is NonNullable<ImportRowParams["status"]> => FILTERS.includes(value as string);
