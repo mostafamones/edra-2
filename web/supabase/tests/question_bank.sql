@@ -164,11 +164,15 @@ begin
   -- Labels: the questions catalog applies to saved questions; another catalog's label is rejected; retries change nothing.
   perform public.create_label(c.academy,pg_temp.id('hard'),'Hard','red','questions');
   if public.set_question_bank_label(c.academy,array[pg_temp.id('q2'),pg_temp.id('q2')],pg_temp.id('hard'),true) <> 1
-    or public.set_question_bank_label(c.academy,array[pg_temp.id('q2')],pg_temp.id('hard'),true) <> 0
-    or public.get_question_bank_question(c.academy,pg_temp.id('q2'))->'labels' <> jsonb_build_array(pg_temp.id('hard'))
-    or not exists(select 1 from jsonb_array_elements(public.list_question_bank_questions(c.academy,null,'',0,24)->'rows') r
+    then raise exception 'Question label was not applied once'; end if;
+  if public.set_question_bank_label(c.academy,array[pg_temp.id('q2')],pg_temp.id('hard'),true) <> 0
+    then raise exception 'Question label retry changed the association'; end if;
+  if public.get_question_bank_question(c.academy,pg_temp.id('q2'))->'labels' is distinct from jsonb_build_array(pg_temp.id('hard'))
+    then raise exception 'Question detail did not return the label'; end if;
+  listed := public.list_question_bank_questions(c.academy,null,'',0,24);
+  if not exists(select 1 from jsonb_array_elements(listed->'rows') r
       where r->>'id'=pg_temp.id('q2')::text and r->'labels' = jsonb_build_array(pg_temp.id('hard')))
-    then raise exception 'Question label not applied or listed'; end if;
+    then raise exception 'Question list did not return the label'; end if;
   rejected := false;
   begin perform public.set_question_bank_label(c.academy,array[pg_temp.id('q2')],
     (select id from public.labels where academy_id=c.academy and domain='assessments' limit 1),true);
@@ -188,7 +192,8 @@ begin
   perform public.set_question_bank_archived(c.academy,array[pg_temp.id('q2')],false);
   if (public.list_question_bank_questions(c.academy,topic_id,'',0,24)->>'total')::int <> 1 then raise exception 'Restore failed'; end if;
   if public.delete_question_bank_questions(c.academy,array[pg_temp.id('q2')]) <> 1
-    or exists(select 1 from public.question_bank_questions where id=pg_temp.id('q2'))
+    then raise exception 'Delete did not remove one question'; end if;
+  if exists(select 1 from public.question_bank_questions where id=pg_temp.id('q2'))
     or exists(select 1 from public.question_bank_memberships where question_id=pg_temp.id('q2'))
     or exists(select 1 from public.question_bank_question_labels where question_id=pg_temp.id('q2')) then raise exception 'Delete failed'; end if;
 end $$;
