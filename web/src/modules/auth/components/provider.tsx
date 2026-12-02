@@ -19,6 +19,7 @@ import { SessionRecovery } from "./session-recovery";
 import { SESSION_RECOVERY_EVENT, type SessionEndReason } from "../session-recovery";
 
 type AuthContextValue = {
+  platform: Platform | null;
   user: User | null;
   session: Session | null;
   loading: boolean;
@@ -196,7 +197,7 @@ export function AuthProvider({ children, initialPlatform }: { children: React.Re
   const academiesQuery = useQuery({
     queryKey: academyQueryKeys.forUser(user?.id ?? ""),
     queryFn: () => listUserAcademies(user!.id),
-    enabled: Boolean(user) && !ended,
+    enabled: Boolean(user) && !ended && initialPlatform !== "admin",
   });
   const academies = user ? academiesQuery.data ?? [] : [];
   const activeAcademy =
@@ -216,14 +217,16 @@ export function AuthProvider({ children, initialPlatform }: { children: React.Re
   };
 
   const academiesLoading = Boolean(user && academiesQuery.isPending);
+  const isAdminRoute = pathname === "/admin" || pathname.startsWith("/admin/") || (initialPlatform === "admin" && !/^(?:\/auth)(?:\/|$)/.test(pathname));
   const isAppRoute = pathname === "/app" || pathname.startsWith("/app/") || (initialPlatform === "staff" && !/^(?:\/auth|\/onboarding|\/invite)(?:\/|$)/.test(pathname));
   // Academy membership is authorized by the server per URL; only the session gates rendering here.
   const loadError = authError;
-  const protectedSurface = isAppRoute || (initialPlatform === "student" && !/^(?:\/auth|\/invite)(?:\/|$)/.test(pathname));
-  const waiting = (loading && isAppRoute) || (scopeChanging && protectedSurface);
+  const protectedSurface = isAppRoute || isAdminRoute || (initialPlatform === "student" && !/^(?:\/auth|\/invite)(?:\/|$)/.test(pathname));
+  const waiting = (loading && (isAppRoute || isAdminRoute)) || (scopeChanging && protectedSurface);
 
   return (
     <AuthContext.Provider value={{
+      platform: initialPlatform ?? null,
       user,
       session,
       loading,

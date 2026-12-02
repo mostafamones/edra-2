@@ -22,7 +22,8 @@ export async function POST(request: Request) {
     await forgetPushSubscriptions(supabase);
     await supabase.auth.signOut({ scope: "global" });
   }
-  const platform = (await headers()).get(ROUTE_HEADER) === "student" ? "student" : "staff";
+  const routeHeader = (await headers()).get(ROUTE_HEADER)
+  const platform = routeHeader === "student" ? "student" : routeHeader === "admin" ? "admin" : "staff";
   const login = new URL("/auth/login", platformOrigin(platform));
   if (next) login.searchParams.set("next", safeNextPath(next, "/", platform));
   const response = new Response(null, { status: 303, headers: { location: login.toString() } });

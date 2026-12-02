@@ -21,10 +21,11 @@ import { AuthSubmitButton } from "../submit-button";
 
 type SignInFields = z.input<typeof signInSchema>;
 
-export function LoginForm({ nextPath = "/", passwordReset = false, phoneVerified = false }: {
+export function LoginForm({ nextPath = "/", passwordReset = false, phoneVerified = false, hideSignup = false }: {
   nextPath?: string;
   passwordReset?: boolean;
   phoneVerified?: boolean;
+  hideSignup?: boolean;
 }) {
   const router = useRouter();
   const authDraft = useAuthDraft();
@@ -122,21 +123,23 @@ export function LoginForm({ nextPath = "/", passwordReset = false, phoneVerified
       </div>
       <AuthFormMessage message={formError} />
       <AuthSubmitButton pending={form.formState.isSubmitting}>Sign in</AuthSubmitButton>
-      <p className="text-center text-sm text-muted-foreground">
-        New to Edra?{" "}
-        <Link
-          className="font-medium text-foreground underline-offset-4 hover:underline"
-          href={`/auth/signup?next=${encodeURIComponent(nextPath)}`}
-          onClick={() =>
-            authDraft.updateDraft({
-              phone: form.getValues("phone"),
-              password: form.getValues("password"),
-            })
-          }
-        >
-          Create an account
-        </Link>
-      </p>
+      {!hideSignup && (
+        <p className="text-center text-sm text-muted-foreground">
+          New to Edra?{" "}
+          <Link
+            className="font-medium text-foreground underline-offset-4 hover:underline"
+            href={`/auth/signup?next=${encodeURIComponent(nextPath)}`}
+            onClick={() =>
+              authDraft.updateDraft({
+                phone: form.getValues("phone"),
+                password: form.getValues("password"),
+              })
+            }
+          >
+            Create an account
+          </Link>
+        </p>
+      )}
     </form>
   );
 }

@@ -6,4 +6,5 @@ export const publicEnv = {
   marketingOrigin: import.meta.env.VITE_EDRA_MARKETING_ORIGIN,
   appOrigin: import.meta.env.VITE_EDRA_APP_ORIGIN,
   learnOrigin: import.meta.env.VITE_EDRA_LEARN_ORIGIN,
+  adminOrigin: import.meta.env.VITE_EDRA_ADMIN_ORIGIN,
 };

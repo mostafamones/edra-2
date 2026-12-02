@@ -53,11 +53,13 @@ test("hidden-document animation skips do not interrupt the page", async ({ page 
   expect(errors).toEqual([]);
 });
 
-test("signed-out staff and student paths preserve their return destination", async ({ page }) => {
+test("signed-out staff, student, and admin paths preserve their return destination", async ({ page }) => {
   for (const { origin, path } of [
     { origin: "http://app.edra.localhost:3100", path: "/" },
     { origin: "http://app.edra.localhost:3100", path: "/smoke-academy/attendance?status=active" },
     { origin: "http://learn.edra.localhost:3100", path: "/" },
+    { origin: "http://admin.edra.localhost:3100", path: "/" },
+    { origin: "http://admin.edra.localhost:3100", path: "/customers" },
   ]) {
     await test.step(`${origin}${path}`, async () => {
       await page.goto(origin + path);
@@ -70,6 +72,13 @@ test("signed-out staff and student paths preserve their return destination", asy
   }
 });
 
+test("admin host stays isolated from marketing and student portals", async ({ page }) => {
+  const wrongHost = await page.goto("http://edra.localhost:3100/admin");
+  expect(wrongHost?.status()).toBe(404);
+  const wrongPortal = await page.goto("http://admin.edra.localhost:3100/app");
+  expect(wrongPortal?.status()).toBe(404);
+});
+
 test("missing marketing page renders the framework 404", async ({ page }) => {
   const response = await page.goto("http://edra.localhost:3100/__playwright_missing_page__");
   expect(response?.status()).toBe(404);
@@ -79,7 +88,7 @@ test("missing marketing page renders the framework 404", async ({ page }) => {
 
 // Secure-context APIs are the reason local development uses the edra.localhost family.
 test("local platform hosts provide secure contexts and share parent-domain cookies", async ({ page, context }) => {
-  for (const host of ["edra.localhost", "app.edra.localhost", "learn.edra.localhost"]) {
+  for (const host of ["edra.localhost", "app.edra.localhost", "learn.edra.localhost", "admin.edra.localhost"]) {
     await page.goto(`http://${host}:3100/auth/login`);
     expect(await page.evaluate(() => window.isSecureContext)).toBe(true);
   }

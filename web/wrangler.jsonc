@@ -6,6 +6,7 @@
   "main": "src/server.ts",
   "assets": { "directory": "./dist/client" },
   "durable_objects": { "bindings": [{ "name": "EDRA_MCP_GRANTS", "class_name": "McpGrantStore" }] },
+  "analytics_engine_datasets": [{ "binding": "EDRA_ANALYTICS", "dataset": "edra_api_health" }],
   "migrations": [{ "tag": "mcp-grants-v1", "new_sqlite_classes": ["McpGrantStore"] }],
   "observability": { "enabled": true },
   // src/server.ts scheduled handler: concern media purge (*/15) and notification push dispatch (every minute).

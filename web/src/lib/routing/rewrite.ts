@@ -33,6 +33,8 @@ export const routerRewrite = {
     } else if (host === 'student') {
       if (path === '/learn/academy' || path.startsWith('/learn/academy/')) result.pathname = path.slice(14) || '/'
       else if (path === '/learn' || path.startsWith('/learn/')) result.pathname = path.slice(6) || '/'
+    } else if (host === 'admin') {
+      if (path === '/admin' || path.startsWith('/admin/')) result.pathname = path.slice(6) || '/'
     }
     return result
   },

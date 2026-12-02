@@ -1,7 +1,7 @@
 import { publicEnv } from "@/lib/env/public";
 import { validDevelopmentTunnelHost } from "./development";
 /** Public URLs are independent of the internal route namespaces. */
-export type Platform = "marketing" | "staff" | "student";
+export type Platform = "marketing" | "staff" | "student" | "admin";
 export type RouteDescriptor = { platform: Platform; scope: "global" | "academy"; academySlug?: string; path: string; canonical: string; internalPath: string; legacy?: boolean };
 export const STUDENT_GLOBAL_PATHS = ["profile", "calendar", "content", "discover", "courses", "assignments", "quizzes", "exams", "attendance", "results"] as const;
 export const RESERVED_NAMESPACES = ["app", "learn", "auth", "onboarding", "api", "invite", "account", ...STUDENT_GLOBAL_PATHS] as const;
@@ -18,6 +18,8 @@ function origin(value: string | undefined, fallback: string) {
   if (process.env.NODE_ENV === "production" && url.protocol !== 'https:') throw new Error("Production origins require HTTPS.");
   return url.origin;
 }
+const PLATFORMS = ["marketing", "staff", "student", "admin"] as const;
+const DEV_HOSTS = ["edra.localhost", "app.edra.localhost", "learn.edra.localhost", "admin.edra.localhost"] as const;
 /** VITE values are explicit browser configuration; EDRA_* overrides are server-only. */
 export function platformOrigins() {
   const browser = typeof window !== "undefined";
@@ -25,14 +27,15 @@ export function platformOrigins() {
     marketing: { server: !browser ? process.env.EDRA_MARKETING_ORIGIN : undefined, public: publicEnv.marketingOrigin, fallback: "http://edra.localhost:3000" },
     staff: { server: !browser ? process.env.EDRA_APP_ORIGIN : undefined, public: publicEnv.appOrigin, fallback: "http://app.edra.localhost:3000" },
     student: { server: !browser ? process.env.EDRA_LEARN_ORIGIN : undefined, public: publicEnv.learnOrigin, fallback: "http://learn.edra.localhost:3000" },
+    admin: { server: !browser ? process.env.EDRA_ADMIN_ORIGIN : undefined, public: publicEnv.adminOrigin, fallback: "http://admin.edra.localhost:3000" },
   };
   const result = {} as Record<Platform, string>;
-  for (const platform of ["marketing", "staff", "student"] as const) {
+  for (const platform of PLATFORMS) {
     const value = values[platform];
     result[platform] = origin(value.server || value.public, value.fallback);
     if (value.server && value.public && origin(value.public, value.fallback) !== result[platform]) throw new Error("Server and browser platform origins must match.");
   }
-  if (new Set(Object.values(result)).size !== 3) throw new Error("Platform origins must be distinct.");
+  if (new Set(Object.values(result)).size !== PLATFORMS.length) throw new Error("Platform origins must be distinct.");
   return result;
 }
 export function platformOrigin(platform: Platform) { return platformOrigins()[platform]; }
@@ -43,11 +46,11 @@ function developmentTunnelHost() {
 }
 export function classifyHost(host: string): Platform | null {
   const origins = platformOrigins();
-  for (const platform of ["marketing", "staff", "student"] as const) {
+  for (const platform of PLATFORMS) {
     const configured = new URL(origins[platform]);
     if (host.toLowerCase() === configured.host.toLowerCase()) return platform;
     if (process.env.NODE_ENV !== "production" && configured.protocol === "http:"
-      && ["edra.localhost", "app.edra.localhost", "learn.edra.localhost"].includes(configured.hostname)
+      && (DEV_HOSTS as readonly string[]).includes(configured.hostname)
       && /^300[0-4]$/.test(configured.port)
       && /^300[0-4]$/.test(host.split(":")[1] ?? "")
       && host.toLowerCase() === `${configured.hostname}:${host.split(":")[1]}`) return platform;
@@ -74,8 +77,9 @@ export function studentListPath(section: string, slug?: string, query: Record<st
   return `/${section}${params.size ? `?${params}` : ""}`;
 }
 export function studentAcademyHref(slug: string, path = "") { return platformOrigin("student") + staffAcademyPath(slug, path); }
+export function adminHref(path = "/") { return platformOrigin("admin") + (path.startsWith("/") ? path : `/${path}`); }
 export function staffEntryHref() { return platformOrigin("staff") + "/"; }
-export function authHref(path = "login", platform: "staff" | "student" = "staff", next?: string) { return `${platformOrigin(platform)}/auth/${path}${next ? `?next=${encodeURIComponent(next)}` : ""}`; }
+export function authHref(path = "login", platform: "staff" | "student" | "admin" = "staff", next?: string) { return `${platformOrigin(platform)}/auth/${path}${next ? `?next=${encodeURIComponent(next)}` : ""}`; }
 export function onboardingHref(path = "", platform: "staff" | "student" = "staff") { return `${platformOrigin(platform)}/onboarding${suffix(path)}`; }
 export function staffInviteHref(token: string) { return `${platformOrigin("staff")}/invite/staff/${encodeURIComponent(token)}`; }
 export function studentInviteHref(token: string) { return `${platformOrigin("student")}/invite/student/${encodeURIComponent(token)}`; }
@@ -83,6 +87,7 @@ export function studentInviteHref(token: string) { return `${platformOrigin("stu
 export function studentBookingHref(token: string, path: "" | "/join" = "") { return `${platformOrigin("student")}/invite/booking/${encodeURIComponent(token)}${path}`; }
 /** Manifest identifiers remain internal, while rendered hrefs are canonical. */
 export function publicHref(internal: string, slug?: string) {
+  if (internal === "/admin" || internal.startsWith("/admin/")) return platformOrigin("admin") + (internal.slice(6) || "/");
   if (internal === "/app/manage/account" && !slug) return platformOrigin("staff") + "/account";
   if (internal === "/app" || internal.startsWith("/app/")) return slug ? staffAcademyHref(slug, internal.slice(4)) : staffEntryHref();
   if (internal === "/learn" || internal.startsWith("/learn/")) return studentHref(internal.slice(6) || "/");
@@ -112,9 +117,12 @@ export function describeRoute(platform: Platform, path: string): RouteDescriptor
     if (!legacy && first && !STUDENT_GLOBAL_PATHS.includes(first as typeof STUDENT_GLOBAL_PATHS[number])) academySlug = first;
     internalPath = legacy ? pathname : academySlug ? `/learn/academy${pathname}` : `/learn${pathname === "/" ? "" : pathname}`;
   }
+  if (!common && platform === "admin") {
+    internalPath = pathname === "/" ? "/admin" : `/admin${pathname}`;
+  }
   return { platform, scope: academySlug ? "academy" : "global", academySlug, path, canonical: platformOrigin(platform) + path, internalPath, legacy };
 }
-export type ReturnDestination = { platform: "staff" | "student"; path: string };
+export type ReturnDestination = { platform: "staff" | "student" | "admin"; path: string };
 export function safeRelativePath(value: unknown): string | null {
   if (typeof value !== "string" || value.length > 1200 || !value.startsWith("/") || value.startsWith("//")) return null;
   try {
@@ -128,7 +136,7 @@ export function safeRelativePath(value: unknown): string | null {
     return url.pathname + url.search;
   } catch { return null; }
 }
-export function validateReturnDestination(value: unknown, platform: "staff" | "student" = "staff"): ReturnDestination | null {
+export function validateReturnDestination(value: unknown, platform: "staff" | "student" | "admin" = "staff"): ReturnDestination | null {
   if (typeof value !== "string") return null;
   if (value.startsWith("/")) {
     const path = safeRelativePath(value);
@@ -137,7 +145,8 @@ export function validateReturnDestination(value: unknown, platform: "staff" | "s
   try {
     const url = new URL(value);
     if (url.username || url.password) return null;
-    const target = (["staff", "student"] as const).find(p => platformOrigin(p) === url.origin || (process.env.NODE_ENV !== "production" && url.protocol === "http:" && ["app.edra.localhost", "learn.edra.localhost"].includes(url.hostname) && /^300[0-4]$/.test(url.port) && classifyHost(url.host) === p));
+    const allowed: readonly ("staff" | "student" | "admin")[] = platform === "admin" ? ["admin"] : ["staff", "student"];
+    const target = allowed.find(p => platformOrigin(p) === url.origin || (process.env.NODE_ENV !== "production" && url.protocol === "http:" && ["app.edra.localhost", "learn.edra.localhost", "admin.edra.localhost"].includes(url.hostname) && /^300[0-4]$/.test(url.port) && classifyHost(url.host) === p));
     const path = safeRelativePath(url.pathname + url.search + url.hash);
     return target && path ? { platform: target, path } : null;
   } catch { return null; }
