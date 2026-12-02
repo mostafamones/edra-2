@@ -31,7 +31,7 @@ Staff can archive questions (singly or in bulk) and restore them. Archived quest
 
 Keep saved question content, confirmed answers, optional written model answers, visuals, source page references and optional Library unit links available. The content Library and its units remain distinct from the question-bank library and collections.
 
-The existing exam/quiz **Add from Question Bank** flow continues to add an editable copy under the assessment editor's existing rules. Collection changes do not rewrite questions already copied into assessments.
+The existing exam **Add from Question Bank** flow continues to add an editable copy under the assessment editor's existing rules. Collection changes do not rewrite questions already copied into assessments.
 
 Import remains an explicit extraction, review and save workflow. Automatic source collections are created when questions are saved, rather than treating extraction as a database save. Existing extraction limits, answer review, provider consent, development-only Gemini availability and save safety remain in force.
 
