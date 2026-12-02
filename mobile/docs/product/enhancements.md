@@ -36,9 +36,9 @@ The companion will bring together content units, sessions, assessments and stude
 
 ### 2. Content units and assessments
 
-- Preparing and editing content units with explanation videos, assignments, quizzes and answer material.
+- Preparing and editing content units with explanation videos, assignments, exams and answer material.
 - Releasing content units to their intended students and archiving them.
-- Creating and managing assignments, quizzes and exams, including standalone assignments.
+- Creating and managing assignments and exams, including standalone assignments.
 - Reviewing submitted work, marking assessments and announcing results.
 - Reviewing and correcting official results under the assessment rules.
 

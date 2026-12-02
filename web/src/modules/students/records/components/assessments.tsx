@@ -12,7 +12,7 @@ import { formatAcademyLong } from "@/lib/academy-time";
 import { awaitingMarking, studentAssessmentOptions, type StudentAssessmentData } from "../overview";
 import { ResultsChart } from "./results-chart";
 
-const paths = { assignment: "assignments", quiz: "quizzes", exam: "exams" };
+const paths = { assignment: "assignments", exam: "exams" };
 const workLabels: Record<string, string> = { expected: "Awaiting submission", not_received: "Not submitted", submitted: "Submitted", late: "Submitted late", in_progress: "In progress", excused: "Excused", missing: "Missing" };
 
 export function StudentAssessments({ academyId, recordId, base }: { academyId: string; recordId: string; base: string }) {
@@ -31,7 +31,7 @@ export function StudentAssessments({ academyId, recordId, base }: { academyId: s
         {data => <>
           <ResultsChart items={data.items} base={base} sampled={data.total > data.items.length} />
           {data.total > data.items.length && <p className="mt-2 text-xs text-muted-foreground">Results from the {data.items.length} most recently created assessment records</p>}
-          {pending.length > 0 && <ul className="mt-4 divide-y border-t">{pending.map(item => <li key={item.kind + ":" + item.id} className="flex flex-wrap items-center gap-3 pt-4 not-last:pb-4"><div className="min-w-0 flex-1 space-y-1"><h3 dir="auto" className="break-words font-sans text-sm font-semibold">{item.title}</h3><p className="text-xs text-muted-foreground">{item.kind === "assignment" ? "Assignment" : item.kind === "quiz" ? "Quiz" : "Exam"} · {workLabels[item.work!] ?? item.work}</p></div><Badge variant="secondary">{item.score === null ? "Awaiting marking" : "Marking incomplete"}</Badge><Button asChild variant="ghost" size="sm"><Link aria-label={"Review work: " + item.title} href={base + "/" + paths[item.kind] + "/" + item.id}>Review work</Link></Button></li>)}</ul>}
+          {pending.length > 0 && <ul className="mt-4 divide-y border-t">{pending.map(item => <li key={item.kind + ":" + item.id} className="flex flex-wrap items-center gap-3 pt-4 not-last:pb-4"><div className="min-w-0 flex-1 space-y-1"><h3 dir="auto" className="break-words font-sans text-sm font-semibold">{item.title}</h3><p className="text-xs text-muted-foreground">{item.kind === "assignment" ? "Assignment" : "Exam"} · {workLabels[item.work!] ?? item.work}</p></div><Badge variant="secondary">{item.score === null ? "Awaiting marking" : "Marking incomplete"}</Badge><Button asChild variant="ghost" size="sm"><Link aria-label={"Review work: " + item.title} href={base + "/" + paths[item.kind] + "/" + item.id}>Review work</Link></Button></li>)}</ul>}
         </>}
       </QueryContent>
       <CollapsibleContent className="mt-4 border-t pt-4">

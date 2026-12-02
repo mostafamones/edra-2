@@ -35,7 +35,7 @@ function Items({ row, actions, menu, openerRef, openingRef }: Props & {
   const archived = item.status === "archived";
   const open = (tab: SheetTab) => { openingRef.current = true; onEdit(row, openerRef.current, tab); };
   const change = (action: LifecycleAction) => { openingRef.current = true; onLifecycle?.(row, action, openerRef.current); };
-  // Assignments close from Active; quizzes and exams only while their window is open.
+  // Assignments close from Active; exams only while their window is open.
   const closable = item.status === (item.type === "assignment" ? "active" : "open");
   return (
     <>

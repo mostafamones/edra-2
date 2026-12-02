@@ -24,8 +24,8 @@ describe("calendar projection", () => {
     const [event] = calendarEvents({ ...input, schedules: [], assessments: [assessment] });
     expect(event).toMatchObject({ day: "2026-10-30", deadline: true, start: 30 });
   });
-  it("splits a cross-midnight quiz and omits unpublished preparation", () => {
-    const assessment = { id: "q", title: "Quiz", type: "quiz", status: "scheduled", opensAt: "2026-10-30T21:30:00Z", closesAt: "2026-10-30T23:30:00Z", groupIds: [], levelId: "l", trackId: null } as unknown as Extract<AssessmentListItem, { type: "quiz" }>;
+  it("splits a cross-midnight exam and omits unpublished preparation", () => {
+    const assessment = { id: "q", title: "Exam", type: "exam", status: "scheduled", opensAt: "2026-10-30T21:30:00Z", closesAt: "2026-10-30T23:30:00Z", groupIds: [], levelId: "l", trackId: null } as unknown as Extract<AssessmentListItem, { type: "exam" }>;
     expect(calendarEvents({ ...input, schedules: [], assessments: [assessment] })).toMatchObject([{ day: "2026-10-30", start: 1410, end: 1440 }, { day: "2026-10-31", start: 0, end: 90 }]);
     expect(calendarEvents({ ...input, schedules: [], assessments: [{ ...assessment, status: "preparing" }] })).toEqual([]);
   });

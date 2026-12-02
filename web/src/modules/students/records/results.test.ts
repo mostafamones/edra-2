@@ -8,7 +8,7 @@ const result = (id: string, total = "8", maximum = "10", date = "2026-10-29T12:0
 it("charts announced zero but excludes private, missing and incompatible results", () => {
   const points = announcedResults([
     result("zero", "0"), { ...result("private"), publication: null },
-    { ...result("quiz"), kind: "quiz" }, result("missing", ""),
+    { ...result("exam"), kind: "exam" }, result("missing", ""),
     result("invalid maximum", "8", "0"), result("invalid date", "8", "10", "invalid"),
   ], "assignment");
   expect(points.map(point => [point.id, point.percent])).toEqual([["zero", 0]]);

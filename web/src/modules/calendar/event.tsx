@@ -10,7 +10,6 @@ import type { CalendarEvent } from "./events";
 const TONES = {
   session: "border-l-primary bg-primary/10 text-foreground",
   assignment: "border-l-amber-500 bg-amber-500/15 text-foreground",
-  quiz: "border-l-sky-500 bg-sky-500/15 text-foreground",
   exam: "border-l-rose-500 bg-rose-500/15 text-foreground",
 } as const;
 

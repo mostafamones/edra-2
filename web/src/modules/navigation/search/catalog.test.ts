@@ -11,7 +11,7 @@ it("uses real creation forms and matches commands as well as pages", () => {
   const matches = filteredCommands(commandEntries("staff", "academy", "admin"), "assignment");
   expect(matches.some(item => item.group === "Actions" && item.href.endsWith("/academy/assignments/new"))).toBe(true);
   expect(matches.some(item => item.group === "Pages" && item.href.endsWith("/academy/assessments"))).toBe(true);
-  for (const [query, path] of [["quiz", "/academy/quizzes/new"], ["exam", "/academy/exams/new"]]) {
+  for (const [query, path] of [["exam", "/academy/exams/new"]]) {
     const found = filteredCommands(commandEntries("staff", "academy", "instructor"), query);
     expect(found.some(item => item.group === "Actions" && item.href.endsWith(path))).toBe(true);
     expect(found.some(item => item.group === "Pages" && item.href.endsWith("/academy/assessments"))).toBe(true);

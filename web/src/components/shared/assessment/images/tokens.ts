@@ -1,5 +1,5 @@
 /**
- * Images pasted into question text and choices, in assignments, quizzes and exams. A field stores each image inline as the token
+ * Images pasted into question text and choices, in assignments and exams. A field stores each image inline as the token
  * `{{image:<id>}}`; the file lives in the private `assignment-images` bucket at `<academyId>/<id>`.
  * The database checks the references and the per-question cap (migrations 20261007140000 and
  * 20261017120000).

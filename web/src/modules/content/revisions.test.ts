@@ -12,8 +12,8 @@ it("summarises the first publication", () => {
 
 it("builds a headline, one line per change and itemised details", () => {
   const next: ContentDocument = { ...base, title: "Lesson 1", accessDays: 14, couponTypeId: "00000000-0000-4000-8000-000000000001",
-    items: [{ ...sheet, title: "Worksheet" }, { id: "c", kind: "assessment", title: "Quiz", assessmentId: "q", assessmentKind: "quiz" }, video],
-    prerequisites: [{ unitId: "u", kind: "quiz", assessmentId: "q0" }] };
+    items: [{ ...sheet, title: "Worksheet" }, { id: "c", kind: "assessment", title: "Quiz", assessmentId: "q", assessmentKind: "exam" }, video],
+    prerequisites: [{ unitId: "u", kind: "exam", assessmentId: "q0" }] };
   expect(revisionChanges(base, next)).toEqual({
     headline: "Added an assessment, renamed the unit and more",
     fields: ["Title", "Material", "Access", "Coupon", "Requirements"],

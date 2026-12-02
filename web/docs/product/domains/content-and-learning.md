@@ -6,7 +6,7 @@ Approved by the owner, 2026-10-11. Detailed workflow decisions remain in the sep
 
 ## Content units
 
-A content unit organizes a portion of learning material. It brings together explanation videos, assignments, quizzes, homework and quiz answer videos, and supporting resources such as PDFs.
+A content unit organizes a portion of learning material. It brings together explanation videos, assignments, exams, homework and exam answer videos, and supporting resources such as PDFs.
 
 Content units belong to a program in an academy. Staff can prepare material before it is ready for students. Reuse across programs or academic years is an explicit copy operation, not automatic carry-over or shared editing of the same unit.
 
@@ -30,7 +30,7 @@ Owners, Head Admins and Admins release content, manage its published audience an
 
 Ownership and review updated by the owner, 2026-10-21: instructors may edit their own units, including units that have already been published. Their edits remain in the working draft until a manager explicitly publishes them; the existing published snapshot stays visible to students. Instructors may continue editing while review is pending and submit their changes for manager review. Managers may edit academy units, leave feedback, request changes and publish. Instructors cannot edit another instructor's units or publish changes. These content-unit permissions do not change assessment preparation, marking or announcement permissions. This replaces the earlier restriction to never-published instructor drafts; implementation must enforce the updated rule on the server and in the database.
 
-Materials can be arranged in a teaching order within the unit. Adding an assignment or quiz makes it part of the unit’s learning experience; assessment rules still govern submissions, marking and results.
+Materials can be arranged in a teaching order within the unit. Adding an assignment or exam makes it part of the unit’s learning experience; assessment rules still govern submissions, marking and results.
 
 Confirmed by the owner, 2026-10-16: the unit editor supports adding explanation videos, attaching assessments and their answer videos, and attaching documents and supporting resources. Staff can both select an existing assessment and create a new assessment from the unit editor. Both paths follow the same assessment ownership, audience, attachment and history rules.
 
@@ -38,13 +38,13 @@ Confirmed by the owner, 2026-10-16: the unit editor supports adding explanation 
 
 Assignments may be created independently and attached to new or existing content later. Attaching them preserves work and marks already recorded. Once an already attached assessment has work in progress or recorded work, its attachment cannot be removed or moved to another unit. First attachment of a standalone assignment with existing work remains allowed.
 
-Assignments, quizzes and exams can be attached to content units, with at most one content-unit attachment per assessment in its academy and academic year. Assessments may remain unattached. Exams can also be fully standalone and available to students through their own assessment flow. An exam following a revision unit is an example of optional attachment.
+Assignments and exams can be attached to content units, with at most one content-unit attachment per assessment in its academy and academic year. Assessments may remain unattached. Exams can also be fully standalone and available to students through their own assessment flow. An exam following a revision unit is an example of optional attachment.
 
 Students reach attached online assessments through the released unit, subject to their assessment availability rules. Assignment visibility does not require a separate assignment-release action. Results are announced separately and become part of the student’s performance.
 
 An attached assessment and its annual content release must share academy and academic year. The release's audience must cover the entire configured assessment audience; attachment cannot broaden assessment eligibility. Standalone exams remain available through their own assessment flow.
 
-Answer material belongs to the assessment it explains. A release’s explanation access does not by itself unlock homework or quiz answer videos.
+Answer material belongs to the assessment it explains. A release’s explanation access does not by itself unlock homework or exam answer videos. Exam answer material follows exam solution qualification and requires an unrevoked unit grant; expiry alone does not remove it.
 
 ## Student experience
 
@@ -113,3 +113,5 @@ Optional cross-program reuse confirmed by the owner, 2026-10-16: instructors and
 Whole-unit copying confirmed by the owner, 2026-10-16: copy all of the unit's learning material as a starting point, including explanation videos, documents, attached assessments and their answer videos. Copied assessments are fresh assessment definitions with their questions and settings, not another attachment to the source assessment; student answers, marks, results, progress and access are not copied. Clear copied assessment dates, including deadlines and opening/closing dates, so staff set new ones. Copied assessments target the whole destination program by default, using its grade and optional track; source group selections are not carried over. An instructor can edit their copied draft before submitting it for manager review, and managers can edit it before publication. The normal draft/review/publication and assessment compatibility rules apply. Copying does not authorize retaining an incompatible source audience or academic year.
 
 Closing a year ends its learning access and preserves its academic history. Student and parent visibility of historical results is governed by the reporting rules.
+
+Copying or reusing a unit creates independent exams (fresh identities, no availability dates, the destination program audience) and keeps answer material linked to its copied exam; student work, results, access and progress are never copied. A unit completes an exam item only with the accepted official exam submission; drafts, started attempts and page views do not count.

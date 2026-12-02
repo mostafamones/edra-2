@@ -2,7 +2,7 @@ import { usePortalPath, useCanonicalHref } from "../use-routing";
 
 import Link from "@/components/shared/link";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { AssignmentsIcon, Book02Icon, Calendar03Icon, ChartBarLineIcon, CheckListIcon, Compass01Icon, Home07Icon, Logout01Icon, Menu01Icon, Note01Icon, Task01Icon, TeachingIcon, UserIcon } from "@hugeicons/core-free-icons";
+import { AssignmentsIcon, Book02Icon, Calendar03Icon, ChartBarLineIcon, CheckListIcon, Compass01Icon, Home07Icon, Logout01Icon, Menu01Icon, Note01Icon, TeachingIcon, UserIcon } from "@hugeicons/core-free-icons";
 
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetClose, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
@@ -23,7 +23,7 @@ function BottomLink({ href, label, icon, active }: { href: string; label: string
 export function StudentMobileNav() {
   const href = useCanonicalHref();
   const pathname = usePortalPath("student");
-  const workActive = ["/learn/assignments", "/learn/quizzes", "/learn/exams"].includes(pathname);
+  const workActive = ["/learn/assignments", "/learn/exams"].includes(pathname);
   const moreActive = ["/learn/discover", "/learn/attendance", "/learn/results", "/learn/profile"].includes(pathname);
 
   return (
@@ -42,7 +42,6 @@ export function StudentMobileNav() {
             <SheetHeader><SheetTitle>My work</SheetTitle></SheetHeader>
             <div className="flex flex-col gap-1 px-4">
               <SheetClose asChild><Link href={href("/learn/assignments")} className="flex items-center gap-3 rounded-md px-3 py-3 text-sm hover:bg-accent"><HugeiconsIcon icon={AssignmentsIcon} strokeWidth={1.5} className="size-4" aria-hidden="true" />Assignments</Link></SheetClose>
-              <SheetClose asChild><Link href={href("/learn/quizzes")} className="flex items-center gap-3 rounded-md px-3 py-3 text-sm hover:bg-accent"><HugeiconsIcon icon={Task01Icon} strokeWidth={1.5} className="size-4" aria-hidden="true" />Quizzes</Link></SheetClose>
               <SheetClose asChild><Link href={href("/learn/exams")} className="flex items-center gap-3 rounded-md px-3 py-3 text-sm hover:bg-accent"><HugeiconsIcon icon={Note01Icon} strokeWidth={1.5} className="size-4" aria-hidden="true" />Exams</Link></SheetClose>
             </div>
           </SheetContent>

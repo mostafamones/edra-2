@@ -2,12 +2,12 @@ import { describe, expect, it } from "vitest";
 import type { ContentItem } from "../types";
 import { dropOptions, linkMaterial, materialTree, moveMaterial, placeMaterial, removeMaterial, unlinkMaterial } from "./tree";
 
-const quiz: ContentItem = { id: "q", kind: "assessment", title: "Quiz", assessmentKind: "quiz", assessmentId: "quiz-1" };
+const quiz: ContentItem = { id: "q", kind: "assessment", title: "Quiz", assessmentKind: "exam", assessmentId: "quiz-1" };
 const homework: ContentItem = { id: "h", kind: "assessment", title: "Homework", assessmentKind: "assignment", assessmentId: "hw-1" };
 const video: ContentItem = { id: "v", kind: "explanation", title: "Intro", assetId: "a-v" };
 const other: ContentItem = { id: "o", kind: "explanation", title: "Part two", assetId: "a-o" };
 const sheet: ContentItem = { id: "s", kind: "document", title: "Sheet", assetId: "a-s" };
-const answer: ContentItem = { id: "x", kind: "answer", title: "Solution", assetId: "a-x", assessmentKind: "quiz", assessmentId: "quiz-1" };
+const answer: ContentItem = { id: "x", kind: "answer", title: "Solution", assetId: "a-x", assessmentKind: "exam", assessmentId: "quiz-1" };
 const notes: ContentItem = { id: "n", kind: "document", title: "Notes", assetId: "a-n", attached: true };
 const isDocument = (item: ContentItem) => item.kind === "document" || item.assetId === "a-s" || item.assetId === "a-n";
 const ids = (items: ContentItem[]) => items.map(i => i.id);
@@ -33,14 +33,14 @@ describe("material tree", () => {
   it("links material as the last child, converting its kind", () => {
     const answered = linkMaterial([sheet, quiz, answer, video], sheet, quiz, isDocument);
     expect(ids(answered)).toEqual(["q", "x", "s", "v"]);
-    expect(answered[2]).toEqual({ ...sheet, kind: "answer", assessmentKind: "quiz", assessmentId: "quiz-1" });
+    expect(answered[2]).toEqual({ ...sheet, kind: "answer", assessmentKind: "exam", assessmentId: "quiz-1" });
     const attached = linkMaterial([video, quiz, answer, sheet], sheet, video, isDocument);
     expect(ids(attached)).toEqual(["v", "s", "q", "x"]);
     expect(attached[1]).toEqual({ ...sheet, attached: true });
     // An answer document moved onto a video becomes an attached document.
-    expect(linkMaterial([video, quiz, { ...sheet, kind: "answer", assessmentKind: "quiz", assessmentId: "quiz-1" }], { ...sheet, kind: "answer", assessmentKind: "quiz", assessmentId: "quiz-1" }, video, isDocument)[1]).toEqual({ ...sheet, attached: true });
+    expect(linkMaterial([video, quiz, { ...sheet, kind: "answer", assessmentKind: "exam", assessmentId: "quiz-1" }], { ...sheet, kind: "answer", assessmentKind: "exam", assessmentId: "quiz-1" }, video, isDocument)[1]).toEqual({ ...sheet, attached: true });
     // A video becoming an answer leaves its attached documents behind as standalone documents.
-    expect(linkMaterial([video, notes, quiz], video, quiz, isDocument)).toEqual([{ id: "n", kind: "document", title: "Notes", assetId: "a-n" }, quiz, { ...video, kind: "answer", assessmentKind: "quiz", assessmentId: "quiz-1" }]);
+    expect(linkMaterial([video, notes, quiz], video, quiz, isDocument)).toEqual([{ id: "n", kind: "document", title: "Notes", assetId: "a-n" }, quiz, { ...video, kind: "answer", assessmentKind: "exam", assessmentId: "quiz-1" }]);
     expect(linkMaterial([video, quiz], video, other, isDocument)).toEqual([video, quiz]);
   });
   it("detaches a child dropped among top-level material, restoring its kind", () => {

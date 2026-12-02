@@ -21,7 +21,7 @@ export type FormContext = {
 
 type Props = {
   academyId: string;
-  /** "assignment", "quiz" or "exam". */
+  /** "assignment" or "exam". */
   noun: string;
   /** The year of the entity being edited; a new entity uses the active year. */
   entityYearId?: string;

@@ -12,6 +12,7 @@ import {
   confirmPhysicalWork as confirmPhysicalWorkServer,
   saveExamMarks as saveExamMarksServer,
   announceExamResults as announceExamResultsServer,
+  findRetiredQuizExam as findRetiredQuizExamServer,
 } from "./actions.server";
 
 const createNewExamFn = createServerFn({ method: "POST", strict: false })
@@ -92,4 +93,12 @@ const announceExamResultsFn = createServerFn({ method: "POST", strict: false })
 
 export async function announceExamResults(value: Parameters<typeof announceExamResultsServer>[0]): ReturnType<typeof announceExamResultsServer> {
   return announceExamResultsFn({ data: { value } }) as ReturnType<typeof announceExamResultsServer>;
+}
+
+const findRetiredQuizExamFn = createServerFn({ method: "POST", strict: false })
+  .validator(z.object({ value: z.unknown() }))
+  .handler(({ data }) => findRetiredQuizExamServer(data.value as Parameters<typeof findRetiredQuizExamServer>[0]));
+
+export async function findRetiredQuizExam(value: Parameters<typeof findRetiredQuizExamServer>[0]): ReturnType<typeof findRetiredQuizExamServer> {
+  return findRetiredQuizExamFn({ data: { value } }) as ReturnType<typeof findRetiredQuizExamServer>;
 }

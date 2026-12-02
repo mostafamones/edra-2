@@ -61,7 +61,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { HEADER_ACTIONS_ID } from "@/components/shared/header-actions";
 import { AssessmentsPage } from "./page";
 import type { AssessmentDetails, DetailsResult, QuickValues } from "../details";
-import { assignmentFixture, examFixture, quizFixture } from "../details.fixture";
+import { assignmentFixture, examFixture } from "../details.fixture";
 
 const row = (type: string, id: string, title: string, status: string, extra: Record<string, unknown> = {}) => ({
   type, id, title, status, academic_year_id: "year", audience: "level", level_id: "preparatory-3", track_id: null, group_ids: [],
@@ -76,8 +76,9 @@ const ITEMS = [
     parts: [{ title: "Choices", kind: "question_sheet" }, { title: "Essay", kind: "written_work" }] }),
   row("assignment", "a1", "Unit homework", "active", { due_at: "2026-10-02T08:00:00Z", parts: [{ title: "Homework", kind: "file_upload" }],
     labels: [{ id: REVISION, name: "Revision", color: "teal" }, { id: WEEK, name: "Week 3", color: "red" }] }),
-  row("quiz", "q1", "Weekly quiz", "preparing", { audience: null }),
+  row("exam", "e2", "Weekly check", "preparing", { audience: null }),
 ];
+const WEEKLY = { id: "e2", title: "Weekly check", timeLimitMinutes: 20 };
 const listCalls = () => mocks.rpc.mock.calls.filter(([name]) => name === "list_assessments");
 
 function show() {
@@ -109,7 +110,7 @@ beforeEach(() => {
   mocks.rpc.mockResolvedValue({ data: { total: 3, items: ITEMS, server_now: "now" }, error: null });
   mocks.catalog = CATALOG;
   mocks.setLabel.mockResolvedValue({ ok: true, labelIds: [] });
-  mocks.details.mockImplementation(async (_academy: string, type: string) => ({ type, value: type === "assignment" ? assignmentFixture() : type === "quiz" ? quizFixture() : examFixture() }));
+  mocks.details.mockImplementation(async (_academy: string, type: string, id: string) => ({ type, value: type === "assignment" ? assignmentFixture() : examFixture(id === "e2" ? WEEKLY : {}) }));
   mocks.saveDetails.mockImplementation(async (record: AssessmentDetails, values: QuickValues, availability?: { opensAt: string | null; closesAt: string | null }) => ({ ok: true, record: { ...record, value: { ...record.value, ...availability, title: values.title, version: record.value.version + 1 } } }));
 });
 afterEach(() => { cleanup(); localStorage.clear(); sessionStorage.clear(); vi.unstubAllGlobals(); });
@@ -127,7 +128,7 @@ describe("staff Assessments page", () => {
   });
 
   it("changes page size while keeping filters and returning to the first page", async () => {
-    mocks.query = "type=quiz&q=unit&pageSize=48&page=2";
+    mocks.query = "type=exam&q=unit&pageSize=48&page=2";
     mocks.rpc.mockResolvedValue({ data: { total: 100, items: ITEMS, server_now: "now" }, error: null });
     show();
     await screen.findByRole("table");
@@ -135,7 +136,7 @@ describe("staff Assessments page", () => {
     const select = screen.getByRole("combobox", { name: "Per page" });
     fireEvent.keyDown(select, { key: "ArrowDown" });
     fireEvent.click(await screen.findByRole("option", { name: "12" }));
-    expect(mocks.replace).toHaveBeenLastCalledWith("/science/assessments?type=quiz&q=unit&pageSize=12", { scroll: false });
+    expect(mocks.replace).toHaveBeenLastCalledWith("/science/assessments?type=exam&q=unit&pageSize=12", { scroll: false });
   });
 
   it.each(["table", "cards"])("opens quick edit from a %s context menu without exposing the full editor", async (view) => {
@@ -205,9 +206,9 @@ describe("staff Assessments page", () => {
     expect(within(sheet).queryByRole("tab", { name: "Mark" })).toBeNull();
   });
 
-  it("offers no Mark shortcut on a quiz still being prepared", async () => {
+  it("offers no Mark shortcut on an exam still being prepared", async () => {
     show();
-    fireEvent.contextMenu((await screen.findByRole("link", { name: "Weekly quiz" })).closest("tr")!, { button: 2 });
+    fireEvent.contextMenu((await screen.findByRole("link", { name: "Weekly check" })).closest("tr")!, { button: 2 });
     await screen.findByRole("menuitem", { name: "Summary" });
     expect(screen.queryByRole("menuitem", { name: "Mark" })).toBeNull();
   });
@@ -271,16 +272,15 @@ describe("staff Assessments page", () => {
     expect(await within(sheet).findByRole("textbox", { name: "Name" })).toBeTruthy();
   });
 
-  it.each(["quiz", "exam"] as const)("steps the %s timer by 30 minutes, by 5 with Shift, and still saves a typed value", async (type) => {
+  it.each(["Weekly check", "Term exam"] as const)("steps the %s timer by 30 minutes, by 5 with Shift, and still saves a typed value", async (title) => {
     show();
-    const title = type === "quiz" ? "Weekly quiz" : "Term exam";
     fireEvent.contextMenu((await screen.findByRole("link", { name: title })).closest("tr")!, { button: 2 });
     fireEvent.click(await screen.findByRole("menuitem", { name: "Edit" }));
-    const sheet = await screen.findByRole("dialog", { name: `Edit ${type}` });
+    const sheet = await screen.findByRole("dialog", { name: "Edit exam" });
     const input = await within(sheet).findByRole("spinbutton", { name: "Timer" }) as HTMLInputElement;
     const more = within(sheet).getByRole("button", { name: "Increase timer" });
     const less = within(sheet).getByRole("button", { name: "Decrease timer" });
-    const initial = type === "quiz" ? 20 : 60;
+    const initial = title === "Weekly check" ? 20 : 60;
     expect(input.type).toBe("text");
     expect(within(input.closest('[data-slot="input-group"]') as HTMLElement).getByText("minutes")).toBeTruthy();
     fireEvent.click(more);
@@ -306,7 +306,7 @@ describe("staff Assessments page", () => {
     expect(less.hasAttribute("disabled")).toBe(true);
     fireEvent.change(input, { target: { value: "125" } });
     fireEvent.click(within(sheet).getByRole("button", { name: "Save" }));
-    await waitFor(() => expect(mocks.saveDetails).toHaveBeenCalledWith(expect.objectContaining({ type }), expect.objectContaining({ timeLimit: "125" }), undefined));
+    await waitFor(() => expect(mocks.saveDetails).toHaveBeenCalledWith(expect.objectContaining({ type: "exam" }), expect.objectContaining({ timeLimit: "125" }), undefined));
   });
 
   it("saves details and calendar dates together from one Save action", async () => {
@@ -332,11 +332,11 @@ describe("staff Assessments page", () => {
 
   it("respects locked audience, timer and parts, and instructor availability permissions", async () => {
     mocks.role = "instructor";
-    mocks.details.mockResolvedValue({ type: "quiz", value: quizFixture({ workStartedAt: "now", structureLockedAt: "now" }) });
+    mocks.details.mockResolvedValue({ type: "exam", value: examFixture({ ...WEEKLY, workStartedAt: "now", structureLockedAt: "now" }) });
     show();
-    fireEvent.contextMenu((await screen.findByRole("link", { name: "Weekly quiz" })).closest("tr")!, { button: 2 });
+    fireEvent.contextMenu((await screen.findByRole("link", { name: "Weekly check" })).closest("tr")!, { button: 2 });
     fireEvent.click(await screen.findByRole("menuitem", { name: "Edit" }));
-    const sheet = await screen.findByRole("dialog", { name: "Edit quiz" });
+    const sheet = await screen.findByRole("dialog", { name: "Edit exam" });
     await within(sheet).findByRole("textbox", { name: "Name" });
     expect(within(sheet).getByRole("spinbutton", { name: "Timer" }).hasAttribute("disabled")).toBe(true);
     expect(within(sheet).getByRole("button", { name: "Increase timer" }).hasAttribute("disabled")).toBe(true);
@@ -407,7 +407,7 @@ describe("staff Assessments page", () => {
     expect(tableLinks).toEqual([
       ["Term exam", "http://app.edra.localhost:3000/science/exams/e1"],
       ["Unit homework", "http://app.edra.localhost:3000/science/assignments/a1"],
-      ["Weekly quiz", "http://app.edra.localhost:3000/science/quizzes/q1"],
+      ["Weekly check", "http://app.edra.localhost:3000/science/exams/e2"],
     ]);
     expect(within(table).getByText("2 parts")).toBeTruthy();
     expect(within(table).queryByText("10.5")).toBeNull();
@@ -428,7 +428,7 @@ describe("staff Assessments page", () => {
   it("keeps each type's own status and date labels", async () => {
     show();
     const table = await screen.findByRole("table");
-    const [exam, assignment, quiz] = within(table).getAllByRole("row").slice(1);
+    const [exam, assignment, weekly] = within(table).getAllByRole("row").slice(1);
     expect(exam.textContent).toContain("Open");
     expect(exam.textContent).toMatch(/Opens .*Closes /);
     // A short label, with the full dates for hover and screen readers.
@@ -437,17 +437,17 @@ describe("staff Assessments page", () => {
     expect(date.textContent).toContain("Opens Thu, 1 Oct 2026 at 11:00 am, Closes Thu, 1 Oct 2026 at 12:00 pm");
     expect(assignment.textContent).toContain("Active");
     expect(assignment.textContent).toContain("Due ");
-    expect(quiz.textContent).toContain("Preparing");
-    expect(quiz.textContent).toContain("No audience yet");
+    expect(weekly.textContent).toContain("Preparing");
+    expect(weekly.textContent).toContain("No audience yet");
   });
 
   it("puts the audience under the title with its kind, and shows marked of audience", async () => {
     show();
     const table = await screen.findByRole("table");
-    const [exam, , quiz] = within(table).getAllByRole("row").slice(1);
+    const [exam, , weekly] = within(table).getAllByRole("row").slice(1);
     const title = within(exam).getAllByRole("cell")[0];
     expect(title.textContent).toBe("Term examProgram-wide:Audience level");
-    expect(within(quiz).getAllByRole("cell")[0].textContent).toBe("Weekly quizNo audience yet");
+    expect(within(weekly).getAllByRole("cell")[0].textContent).toBe("Weekly checkNo audience yet");
     expect(within(exam).getAllByRole("cell")[1].textContent).toBe("Exam");
     expect(within(exam).getAllByRole("cell")[5].textContent).toBe("4 / 12");
     expect(within(table).getAllByRole("row").slice(1).every((row) => row.classList.contains("h-16"))).toBe(true);
@@ -472,19 +472,20 @@ describe("staff Assessments page", () => {
     expect(screen.getByText("Page 2 of 3")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Next page" }));
     expect(mocks.replace).toHaveBeenLastCalledWith("/science/assessments?q=unit&audience=program&page=3", { scroll: false });
-    fireEvent.click(within(screen.getByRole("banner")).getByRole("radio", { name: "Quizzes" }));
-    expect(mocks.replace).toHaveBeenLastCalledWith("/science/assessments?type=quiz&q=unit&audience=program", { scroll: false });
+    fireEvent.click(within(screen.getByRole("banner")).getByRole("radio", { name: "Exams" }));
+    expect(mocks.replace).toHaveBeenLastCalledWith("/science/assessments?type=exam&q=unit&audience=program", { scroll: false });
   });
 
   it("spells out only the selected type, leaving the others as named icons", async () => {
-    mocks.query = "type=quiz";
+    mocks.query = "type=exam";
     mocks.rpc.mockResolvedValue({ data: { total: 3, items: ITEMS, server_now: "now" }, error: null });
     show();
     await screen.findByRole("table");
     const types = within(screen.getByRole("banner"));
     expect(types.getByRole("radio", { name: "All" }).textContent).toBe("All");
-    expect(types.getByRole("radio", { name: "Quizzes" }).querySelector(".grid-cols-\\[1fr\\]")).toBeTruthy();
-    expect(types.getByRole("radio", { name: "Exams" }).querySelector(".grid-cols-\\[0fr\\]")).toBeTruthy();
+    expect(types.getByRole("radio", { name: "Exams" }).querySelector(".grid-cols-\\[1fr\\]")).toBeTruthy();
+    expect(types.getByRole("radio", { name: "Assignments" }).querySelector(".grid-cols-\\[0fr\\]")).toBeTruthy();
+    expect(types.queryByRole("radio", { name: "Quizzes" })).toBeNull();
   });
 
   it("replaces the whole table with an empty state and keeps the toolbar", async () => {
@@ -515,7 +516,7 @@ describe("staff Assessments page", () => {
     expect(screen.queryByText("No assessments yet")).toBeNull();
     // A row with a status from the wrong type also fails the whole page.
     cleanup();
-    mocks.rpc.mockResolvedValue({ data: { total: 2, items: [ITEMS[0], row("quiz", "q9", "Bad", "active")], server_now: "now" }, error: null });
+    mocks.rpc.mockResolvedValue({ data: { total: 2, items: [ITEMS[0], row("exam", "e9", "Bad", "active")], server_now: "now" }, error: null });
     show();
     expect(await screen.findByText("Couldn’t load assessments")).toBeTruthy();
     expect(screen.queryByText("Term exam")).toBeNull();
@@ -529,7 +530,6 @@ describe("staff Assessments page", () => {
     const menu = await screen.findByRole("menu");
     expect(within(menu).getAllByRole("menuitem").map((item) => [item.textContent, item.getAttribute("href")])).toEqual([
       ["Assignment", "http://app.edra.localhost:3000/science/assignments/new"],
-      ["Quiz", "http://app.edra.localhost:3000/science/quizzes/new"],
       ["Exam", "http://app.edra.localhost:3000/science/exams/new"],
     ]);
   });
@@ -537,7 +537,7 @@ describe("staff Assessments page", () => {
   it("groups by type or by status word across types, with headings in both views", async () => {
     mocks.query = "group=status";
     mocks.rpc.mockResolvedValue({ data: { total: 4, server_now: "now", items: [
-      ITEMS[2], ITEMS[1], row("assignment", "a2", "Closed homework", "closed"), row("quiz", "q2", "Closed quiz", "closed"),
+      ITEMS[2], ITEMS[1], row("assignment", "a2", "Closed homework", "closed"), row("exam", "e3", "Closed exam", "closed"),
     ] }, error: null });
     show();
     const table = await screen.findByRole("table");
@@ -550,22 +550,22 @@ describe("staff Assessments page", () => {
     mocks.query = "group=type";
     mocks.rpc.mockResolvedValue({ data: { total: 3, server_now: "now", items: [ITEMS[1], ITEMS[2], ITEMS[0]] }, error: null });
     show();
-    expect((await screen.findAllByRole("heading", { level: 2 })).map((h) => h.textContent)).toEqual(["Assignments", "Quizzes", "Exams"]);
+    expect((await screen.findAllByRole("heading", { level: 2 })).map((h) => h.textContent)).toEqual(["Assignments", "Exams"]);
   });
 
   it("toggles each type's statuses and changes grouping and order from View options", async () => {
-    mocks.query = "type=quiz";
+    mocks.query = "type=exam";
     show();
     await screen.findByRole("table");
     fireEvent.click(screen.getByRole("button", { name: /^View options/ }));
     // Only the selected type's statuses are offered.
-    expect(await screen.findByRole("group", { name: "Quizzes" })).toBeTruthy();
+    expect(await screen.findByRole("group", { name: "Exams" })).toBeTruthy();
     expect(screen.queryByRole("group", { name: "Assignments" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Archived", pressed: false }));
-    expect(mocks.replace).toHaveBeenLastCalledWith(expect.stringContaining("quiz%3Aarchived"), { scroll: false });
+    expect(mocks.replace).toHaveBeenLastCalledWith(expect.stringContaining("exam%3Aarchived"), { scroll: false });
     fireEvent.click(screen.getByRole("button", { name: "Open", pressed: true }));
     const url = new URL(`http://x${mocks.replace.mock.lastCall![0]}`);
-    expect(url.searchParams.get("statuses")?.split(",")).not.toContain("quiz:open");
+    expect(url.searchParams.get("statuses")?.split(",")).not.toContain("exam:open");
   });
 
   it("collapses a group in either view and keeps it collapsed when switching views", async () => {
@@ -597,25 +597,25 @@ describe("staff Assessments page", () => {
     expect(hidden.some((key) => key.endsWith(":closed"))).toBe(false);
     // Per type: one section per type, each with its own Closed.
     fireEvent.click(screen.getByRole("radio", { name: "Per type" }));
-    expect(screen.getAllByRole("button", { name: "Closed" })).toHaveLength(3);
+    expect(screen.getAllByRole("button", { name: "Closed" })).toHaveLength(2);
     expect(screen.getByRole("group", { name: "Exams" })).toBeTruthy();
     cleanup();
-    mocks.query = "group=status&statuses=assignment%3Aactive%2Cquiz%3Aclosed";
+    mocks.query = "group=status&statuses=assignment%3Aactive%2Cexam%3Aclosed";
     show();
     await screen.findByRole("table");
     fireEvent.click(screen.getByRole("button", { name: /^View options/ }));
     expect((await screen.findByRole("radio", { name: "All types" })).getAttribute("aria-checked")).toBe("true");
     expect(screen.getByRole("radio", { name: "Per type" }).hasAttribute("disabled") || screen.getByRole("radiogroup", { name: "Status toggles" }).hasAttribute("data-disabled")).toBe(true);
-    // Only the quiz's Closed is shown, so the combined toggle is mixed; clicking shows Closed for every type.
+    // Only the exam's Closed is shown, so the combined toggle is mixed; clicking shows Closed for every type.
     const mixed = screen.getByRole("button", { name: "Closed" });
     expect(mixed.getAttribute("aria-pressed")).toBe("mixed");
     fireEvent.click(mixed, { detail: 1 });
     expect(mocks.replace).toHaveBeenLastCalledWith(
-      "/science/assessments?statuses=assignment%3Aactive%2Cassignment%3Aclosed%2Cquiz%3Aclosed%2Cexam%3Aclosed&group=status", { scroll: false });
+      "/science/assessments?statuses=assignment%3Aactive%2Cassignment%3Aclosed%2Cexam%3Aclosed&group=status", { scroll: false });
   });
 
   it("isolates a status on double-click and restores the earlier selection on the next click", async () => {
-    mocks.query = "type=quiz";
+    mocks.query = "type=exam";
     show();
     await screen.findByRole("table");
     fireEvent.click(screen.getByRole("button", { name: /^View options/ }));
@@ -625,11 +625,11 @@ describe("staff Assessments page", () => {
     fireEvent.click(open, { detail: 1 });
     fireEvent.click(open, { detail: 2 });
     fireEvent.doubleClick(open);
-    expect(mocks.replace).toHaveBeenLastCalledWith("/science/assessments?type=quiz&statuses=quiz%3Aopen", { scroll: false });
+    expect(mocks.replace).toHaveBeenLastCalledWith("/science/assessments?type=exam&statuses=exam%3Aopen", { scroll: false });
     // The double-click's first click toggled Open off; isolation restores what was shown before that click.
-    mocks.query = "type=quiz&statuses=quiz%3Aopen";
+    mocks.query = "type=exam&statuses=exam%3Aopen";
     fireEvent.click(screen.getByRole("button", { name: "Ready" }), { detail: 1 });
-    expect(mocks.replace).toHaveBeenLastCalledWith("/science/assessments?type=quiz", { scroll: false });
+    expect(mocks.replace).toHaveBeenLastCalledWith("/science/assessments?type=exam", { scroll: false });
   });
 
   it("shows Level always, Track for program-wide levels with tracks and Group for group-wide, and sends them", async () => {
@@ -678,10 +678,10 @@ describe("staff Assessments page", () => {
   });
 
   it("remembers the list state for workspace back links", async () => {
-    mocks.query = "type=quiz&page=2";
+    mocks.query = "type=exam&page=2";
     show();
     await screen.findByRole("table");
-    expect(sessionStorage.getItem("edra:assessments-return:science")).toBe("type=quiz&page=2");
+    expect(sessionStorage.getItem("edra:assessments-return:science")).toBe("type=exam&page=2");
   });
 });
 
@@ -748,19 +748,19 @@ describe("assessment labels", () => {
     await waitFor(() => expect(listCalls().length).toBeGreaterThan(1));
     cleanup();
     show();
-    await openLabels("Weekly quiz");
+    await openLabels("Weekly check");
     fireEvent.click(await screen.findByRole("menuitemcheckbox", { name: "Week 3" }));
-    await waitFor(() => expect(mocks.setLabel).toHaveBeenLastCalledWith(expect.objectContaining({ type: "quiz", assessmentId: "q1", labelId: WEEK, applied: true })));
+    await waitFor(() => expect(mocks.setLabel).toHaveBeenLastCalledWith(expect.objectContaining({ type: "exam", assessmentId: "e2", labelId: WEEK, applied: true })));
   });
 
   it("offers the same labels from the Actions button, returning focus there after managing them", async () => {
     show();
     await screen.findByRole("table");
-    const trigger = screen.getByRole("button", { name: "Actions for Weekly quiz" });
+    const trigger = screen.getByRole("button", { name: "Actions for Weekly check" });
     fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false, pointerType: "mouse" });
     fireEvent.click(await screen.findByRole("menuitem", { name: "Labels" }));
     fireEvent.click(await screen.findByRole("menuitemcheckbox", { name: "Week 3" }));
-    await waitFor(() => expect(mocks.setLabel).toHaveBeenLastCalledWith(expect.objectContaining({ type: "quiz", assessmentId: "q1", labelId: WEEK, applied: true })));
+    await waitFor(() => expect(mocks.setLabel).toHaveBeenLastCalledWith(expect.objectContaining({ type: "exam", assessmentId: "e2", labelId: WEEK, applied: true })));
     fireEvent.click(screen.getByRole("menuitem", { name: "Manage labels" }));
     const editor = await screen.findByRole("dialog", { name: "Labels" });
     await waitFor(() => expect(document.activeElement).toBe(within(editor).getByRole("textbox", { name: "New label name" })));
@@ -850,7 +850,7 @@ describe("assessment labels", () => {
     let answer!: (value: unknown) => void;
     mocks.setLabel.mockReturnValueOnce(new Promise((resolve) => { answer = resolve; }));
     show();
-    await openLabels("Weekly quiz");
+    await openLabels("Weekly check");
     fireEvent.click(await screen.findByRole("menuitemcheckbox", { name: "Week 3" }));
     await waitFor(() => expect(screen.getByRole("menuitemcheckbox", { name: "Week 3" }).getAttribute("aria-checked")).toBe("true"));
     answer({ ok: false, code: "forbidden", message: "Not allowed." });

@@ -14,7 +14,7 @@ import { WorkspaceMissing } from "./missing";
 
 type Props<E extends { title: string }> = {
   id: string;
-  /** "assignment", "quiz" or "exam". */
+  /** "assignment" or "exam". */
   noun: string;
   /** Route segment of the module, such as "assignments". */
   route: string;

@@ -14,7 +14,7 @@ describe("Assessments list URL state", () => {
   });
 
   it("round-trips every value", () => {
-    const params = { type: "quiz", search: "unit 3", audience: "groups", level: "preparatory-3", track: null, groupId: "8f1a2b3c-4d5e-4f60-8a7b-9c0d1e2f3a4b", statuses: ["assignment:archived", "quiz:open"], labels: [L1, L2], unlabeled: false, sort: "title", group: "status", page: 2, pageSize: 48 } as const;
+    const params = { type: "exam", search: "unit 3", audience: "groups", level: "preparatory-3", track: null, groupId: "8f1a2b3c-4d5e-4f60-8a7b-9c0d1e2f3a4b", statuses: ["assignment:archived", "exam:open"], labels: [L1, L2], unlabeled: false, sort: "title", group: "status", page: 2, pageSize: 48 } as const;
     expect(read(writeParams({ ...params, statuses: [...params.statuses], labels: [...params.labels] }).toString())).toEqual(params);
     // The list always shows the active year; a year in the URL is ignored.
     expect(read("year=all")).toEqual(DEFAULT_PARAMS);
@@ -23,9 +23,16 @@ describe("Assessments list URL state", () => {
   it("hides only archived statuses by default and keeps an explicit selection, including none, in canonical order", () => {
     expect(DEFAULT_PARAMS.statuses).toEqual(STATUS_KEYS.filter((key) => !key.endsWith(":archived")));
     expect(writeParams(DEFAULT_PARAMS).has("statuses")).toBe(false);
-    expect(read("statuses=quiz:open,assignment:active,quiz:open").statuses).toEqual(["assignment:active", "quiz:open"]);
+    expect(read("statuses=exam:open,assignment:active,exam:open").statuses).toEqual(["assignment:active", "exam:open"]);
     expect(read("statuses=").statuses).toEqual([]);
     expect(writeParams({ ...DEFAULT_PARAMS, statuses: [] }).toString()).toBe("statuses=");
+  });
+
+  it("reads saved quiz choices as their exam equivalents, deduplicating mixed selections", () => {
+    expect(read("type=quiz").type).toBe("exam");
+    expect(read("statuses=quiz:open,exam:open,quiz:archived,assignment:active").statuses).toEqual(["assignment:active", "exam:open", "exam:archived"]);
+    expect(read("statuses=quiz:open").statuses).toEqual(["exam:open"]);
+    expect(writeParams(read("type=quiz&statuses=quiz:open")).toString()).toBe("type=exam&statuses=exam%3Aopen");
   });
 
   it("keeps labels sorted and unique, with Unlabeled as its own exclusive value", () => {

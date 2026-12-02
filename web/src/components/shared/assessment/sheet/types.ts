@@ -4,7 +4,7 @@ import type { PartSummary } from "../parts-list";
 import { sumScores } from "@/lib/score";
 
 /**
- * The form shape quizzes and exams share: parts of a Question Sheet (choices, one correct answer, scored
+ * The exam form shape: parts of a Question Sheet (choices, one correct answer, scored
  * automatically) or Written Work (marked by hand). Each module's own form types satisfy these.
  */
 export type SheetKind = "question_sheet" | "written_work";

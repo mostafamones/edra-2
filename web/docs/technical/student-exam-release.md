@@ -140,4 +140,4 @@ The standalone logic, authority and disclosure rules pass in CI and in a connect
 2. Deploy that head to an HTTPS environment with `SUPABASE_SERVICE_ROLE_KEY` set server-side, then rerun the connected journey there. No hosted artifact exists yet.
 3. Test Firefox, Safari and real Android/iOS hardware, including OS-level Escape, app switch and minimize. Only Chromium was available.
 
-EDRA-83 keeps its content-attached integration and deferred media (answer uploads, solution videos) as explicit remainder; this record does not deliver them.
+EDRA-83 keeps its content-attached integration and deferred media (answer uploads, solution videos) as explicit remainder; this record does not deliver them. Unit-attached exams and unit answer materials are delivered by [exam consolidation](exam-consolidation.md).

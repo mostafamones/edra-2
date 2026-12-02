@@ -14,7 +14,7 @@ const letter = (index: number) => String.fromCharCode(65 + index);
 const blank = (kind: KindSpec) => (kind.choices ? Array.from({ length: 4 }, (_, index) => ({ label: letter(index), isCorrect: false })) : []);
 
 /**
- * The part editor's configuration for quizzes and exams: a Question Sheet (choices, one correct answer)
+ * The part editor's configuration for exams: a Question Sheet (choices, one correct answer)
  * and Written Work (marked by hand), questions one at a time, shown read-only once the structure locks.
  */
 export function sheetParts({ kindLabels, kindHints, maxQuestions, maxChoices }: Options): PartsConfig {

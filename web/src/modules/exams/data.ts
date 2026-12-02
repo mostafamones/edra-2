@@ -365,3 +365,17 @@ export async function examAcademy(examId: string, authority?: Authority | null):
   if (error) throw error;
   return data?.academy_id ?? null;
 }
+
+/**
+ * Legacy staff quiz URLs: the exam a converted quiz of this academy became. Null for unknown,
+ * unconverted or other-academy ids and for non-members, which the route shows as not found.
+ */
+export async function resolveRetiredQuiz(input: { academyId: string; quizId: string }, authority?: Authority | null): Promise<string | null> {
+  const parsed = z.object({ academyId: z.guid(), quizId: z.guid() }).safeParse(input);
+  if (!parsed.success) return null;
+  const caller = await academyMember(parsed.data.academyId, authority);
+  if (!caller) return null;
+  const { data, error } = await caller.db.rpc("resolve_retired_quiz", { p_academy_id: parsed.data.academyId, p_quiz_id: parsed.data.quizId });
+  if (error) throw new Error("Couldn’t open this assessment. Try again.");
+  return typeof data === "string" ? data : null;
+}

@@ -5,7 +5,7 @@ import { contentCaller, contentResult } from "../data";
 import { learningError } from "../access/types";
 
 const optionsSchema = z.object({ types: z.array(z.object({ id: z.guid(), name: z.string() })), units: z.array(z.object({
-  id: z.guid(), title: z.string(), assessments: z.array(z.object({ id: z.guid(), kind: z.enum(["assignment", "quiz"]), title: z.string() })).nullable(),
+  id: z.guid(), title: z.string(), assessments: z.array(z.object({ id: z.guid(), kind: z.enum(["assignment", "exam"]), title: z.string() })).nullable(),
 })) });
 
 export async function loadRequirementOptions(value: unknown) {

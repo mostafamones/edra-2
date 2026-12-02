@@ -12,7 +12,7 @@ import { KindIcon } from "./kind-icon";
 
 const STATUS_LABELS: Record<string, string> = { uploading: "Uploading", processing: "Processing", ready: "Ready", failed: "Failed" };
 const STATUS_TONES: Record<string, string> = { uploading: "bg-sky-500", processing: "bg-amber-500 animate-pulse", failed: "bg-destructive" };
-const ASSESSMENT_LABELS = { assignment: "Assignment", quiz: "Quiz", exam: "Exam" };
+const ASSESSMENT_LABELS = { assignment: "Assignment", exam: "Exam" };
 // Each child hangs off a rounded └; the rail continues past every child but the last. The line colour is solid
 // (dark mode's border token is translucent), so where the rail and an elbow overlap they don't darken.
 const LINE = "border-border dark:border-muted";
@@ -69,7 +69,7 @@ export function MaterialRow({ academyId, item, asset, disabled, framed, child, c
     <div className="flex items-center gap-3 py-2 ps-2 pe-3"><span className="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary"><HugeiconsIcon icon={Add01Icon} strokeWidth={1.5} className="size-4" /></span><span className="text-sm text-primary">{item.kind === "assessment" ? "Add as answer" : "Attach document"}</span></div>
   </li>].filter(Boolean);
   const action = item.kind === "assessment"
-    ? <Button asChild variant="ghost" size="sm" className={ACTION}><Link target="_blank" rel="noopener noreferrer" href={href(`/app/${item.assessmentKind === "quiz" ? "quizzes" : item.assessmentKind === "exam" ? "exams" : "assignments"}/${item.assessmentId}`)}><HugeiconsIcon icon={LinkSquare02Icon} strokeWidth={1.5} aria-hidden="true" />Open</Link></Button>
+    ? <Button asChild variant="ghost" size="sm" className={ACTION}><Link target="_blank" rel="noopener noreferrer" href={href(`/app/${item.assessmentKind === "exam" ? "exams" : "assignments"}/${item.assessmentId}`)}><HugeiconsIcon icon={LinkSquare02Icon} strokeWidth={1.5} aria-hidden="true" />Open</Link></Button>
     : asset?.status === "ready" ? <MaterialPreview academyId={academyId} assetId={asset.id} title={item.title} document={asset.kind === "document"} />
     : asset?.kind === "video" ? <Button variant="ghost" size="sm" className={ACTION} onClick={() => void onRefresh()}><HugeiconsIcon icon={RefreshIcon} strokeWidth={1.5} aria-hidden="true" />Refresh</Button> : null;
   return <li className={child ? BRANCH : undefined}>

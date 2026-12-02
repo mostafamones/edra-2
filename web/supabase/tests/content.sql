@@ -86,22 +86,26 @@ do $$ declare c record; u public.content_units; doc jsonb; p public.content_prog
   perform public.change_content_unit(c.academy,c.unit_id,8,'archive');
   perform public.change_content_unit(c.academy,c.unit_id,9,'restore');
   if not exists(select 1 from public.content_units where id=c.unit_id and state='draft' and published_revision=1) then raise exception 'Restore did not preserve history and return draft'; end if;
-  -- Fresh quizzes/exams and answer videos also copy together, preserving their relationships.
-  perform public.create_content_assessment(c.academy,c.unit_id,10,'quiz','Practice quiz');
-  perform public.create_content_assessment(c.academy,c.unit_id,11,'exam','Practice exam');
+  -- Fresh exams and answer videos also copy together, preserving their relationships. Quizzes are retired.
+  perform pg_temp.expect_content_error(format('select public.create_content_assessment(%L,%L,10,''quiz'',''Practice quiz'')',c.academy,c.unit_id),'quiz_retired');
+  perform public.create_content_assessment(c.academy,c.unit_id,10,'exam','Practice exam');
   select * into u from public.content_units where id=c.unit_id;
-  select assessment_id into copied_assessment from public.content_assessments where unit_id=c.unit_id and kind='quiz';
-  doc:=u.draft||jsonb_build_object('items',(u.draft->'items')||jsonb_build_array(jsonb_build_object('id',gen_random_uuid(),'kind','answer','title','Quiz solution','assetId',c.asset_id,'assessmentKind','quiz','assessmentId',copied_assessment)));
-  perform public.save_content_unit(c.academy,c.unit_id,12,doc);
-  perform public.change_content_unit(c.academy,c.unit_id,13,'publish');
+  select assessment_id into copied_assessment from public.content_assessments where unit_id=c.unit_id and kind='exam';
+  doc:=u.draft||jsonb_build_object('items',(u.draft->'items')||jsonb_build_array(jsonb_build_object('id',gen_random_uuid(),'kind','answer','title','Exam solution','assetId',c.asset_id,'assessmentKind','exam','assessmentId',copied_assessment)));
+  perform public.save_content_unit(c.academy,c.unit_id,11,doc);
+  perform public.change_content_unit(c.academy,c.unit_id,12,'publish');
   perform public.copy_content_unit(c.academy,c.unit_id,c.year_id,'secondary-1',null,gen_random_uuid());
-  if not exists(select 1 from public.content_units x where x.source_unit_id=c.unit_id and x.id<>c.copy_id and (select count(*) from public.content_assessments l where l.unit_id=x.id)=3) then raise exception 'Whole-unit copy lost assessment types'; end if;
+  if not exists(select 1 from public.content_units x where x.source_unit_id=c.unit_id and x.id<>c.copy_id and (select count(*) from public.content_assessments l where l.unit_id=x.id)=2) then raise exception 'Whole-unit copy lost assessment types'; end if;
+  if exists(select 1 from public.content_units x join public.content_assessments l on l.unit_id=x.id join public.exams e on e.id=l.assessment_id
+    where x.source_unit_id=c.unit_id and x.id<>c.copy_id and (e.opens_at is not null or e.id=copied_assessment)) then raise exception 'Copied exam kept identity or availability'; end if;
   perform public.copy_content_material(c.academy,c.unit_id,(doc->'items'->-1->>'id')::uuid,c.copy_id,2);
-  if not exists(select 1 from public.content_assessments where unit_id=c.copy_id and kind='quiz' and assessment_id<>copied_assessment) then raise exception 'Answer-video reuse lost fresh assessment'; end if;
+  if not exists(select 1 from public.content_assessments where unit_id=c.copy_id and kind='exam' and assessment_id<>copied_assessment) then raise exception 'Answer-video reuse lost fresh assessment'; end if;
+  if not exists(select 1 from public.content_units x, jsonb_array_elements(x.draft->'items') a, jsonb_array_elements(x.draft->'items') e
+    where x.id=c.copy_id and a->>'kind'='answer' and e->>'kind'='assessment' and a->>'assessmentKind'='exam' and a->>'assessmentId'=e->>'assessmentId') then raise exception 'Answer video lost its copied exam'; end if;
   -- Even after working-draft removal, published history pins the original video.
-  perform public.save_content_unit(c.academy,c.unit_id,14,doc||jsonb_build_object('items',(select coalesce(jsonb_agg(i),'[]'::jsonb) from jsonb_array_elements(doc->'items') i where not(i ? 'assetId'))));
+  perform public.save_content_unit(c.academy,c.unit_id,13,doc||jsonb_build_object('items',(select coalesce(jsonb_agg(i),'[]'::jsonb) from jsonb_array_elements(doc->'items') i where not(i ? 'assetId'))));
   perform pg_temp.expect_content_error(format('select public.request_content_video_deletion(%L,%L)',c.academy,c.asset_id),'asset_in_use');
-  perform public.save_content_unit(c.academy,c.unit_id,15,doc);
+  perform public.save_content_unit(c.academy,c.unit_id,14,doc);
 end $$;
 select set_config('request.jwt.claim.sub',actor::text,true) from content_test_context;
 do $$ declare c record; doc jsonb; live_doc jsonb; v integer; upload_id uuid:=gen_random_uuid(); invalid_days jsonb; begin
@@ -194,7 +198,7 @@ do $$ declare c record; unit_id uuid:=gen_random_uuid(); document_id uuid:=gen_r
   perform public.register_content_asset(c.academy,unit_id,video_id,'video','Lesson.mp4','video/mp4');
   video:=jsonb_build_object('id',gen_random_uuid(),'kind','explanation','title','Lesson','assetId',video_id);
   notes:=jsonb_build_object('id',gen_random_uuid(),'kind','document','title','Notes','assetId',notes_id,'attached',true);
-  perform public.create_content_assessment(c.academy,unit_id,1,'quiz','Answer document quiz');
+  perform public.create_content_assessment(c.academy,unit_id,1,'exam','Answer document exam');
   select * into u from public.content_units where id=unit_id;
   select i into strict quiz from jsonb_array_elements(u.draft->'items') i where i->>'kind'='assessment';
   perform pg_temp.expect_content_error(format('select public.save_content_unit(%L,%L,%s,%L)',c.academy,unit_id,u.version,
@@ -204,7 +208,7 @@ do $$ declare c record; unit_id uuid:=gen_random_uuid(); document_id uuid:=gen_r
   perform pg_temp.expect_content_error(format('select public.save_content_unit(%L,%L,%s,%L)',c.academy,unit_id,u.version,
     (u.draft||jsonb_build_object('items',(u.draft->'items')||jsonb_build_array(video,notes||'{"attached":false}')))::text),'validation');
   perform public.save_content_unit(c.academy,unit_id,u.version,u.draft||jsonb_build_object('items',(u.draft->'items')||jsonb_build_array(
-    jsonb_build_object('id',gen_random_uuid(),'kind','answer','title','Solutions','assetId',document_id,'assessmentKind','quiz','assessmentId',quiz->>'assessmentId'),
+    jsonb_build_object('id',gen_random_uuid(),'kind','answer','title','Solutions','assetId',document_id,'assessmentKind','exam','assessmentId',quiz->>'assessmentId'),
     video,notes)));
 end $$;
 reset role;

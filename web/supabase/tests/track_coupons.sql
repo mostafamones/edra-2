@@ -73,7 +73,7 @@ end $$;
 -- Build real content-linked assessments through the authoring API.
 insert into learning_ids(name) values('regular'),('revision'),('track-type'),('foreign-type'),('batch-regular'),('batch-revision'),('batch-track');
 insert into learning_ids(name,id) select 'assignment',public.create_content_assessment(pg_temp.lid('academy'),pg_temp.lid('unit'),3,'assignment','Required homework');
-insert into learning_ids(name,id) select 'quiz',public.create_content_assessment(pg_temp.lid('academy'),pg_temp.lid('unit'),4,'quiz','Required quiz');
+insert into learning_ids(name,id) select 'exam',public.create_content_assessment(pg_temp.lid('academy'),pg_temp.lid('unit'),4,'exam','Required exam');
 select public.change_content_unit(pg_temp.lid('academy'),pg_temp.lid('unit'),5,'publish');
 select public.create_academy_coupon_type(pg_temp.lid('academy'),pg_temp.lid('year'),'Standard','STD',pg_temp.lid('regular'));
 select public.create_academy_coupon_type(pg_temp.lid('academy'),pg_temp.lid('year'),'Revision','REV',pg_temp.lid('revision'));
@@ -96,7 +96,7 @@ select pg_temp.publish_policy('third-unit',jsonb_build_object('couponTypeId',pg_
 select public.issue_content_access(pg_temp.lid('academy'),pg_temp.lid('second-unit'),pg_temp.lid('record-second'),gen_random_uuid());
 select pg_temp.publish_policy('second-unit',jsonb_build_object('prerequisites',jsonb_build_array(
  jsonb_build_object('unitId',pg_temp.lid('unit'),'kind','assignment','assessmentId',pg_temp.lid('assignment')),
- jsonb_build_object('unitId',pg_temp.lid('unit'),'kind','quiz','assessmentId',pg_temp.lid('quiz')))));
+ jsonb_build_object('unitId',pg_temp.lid('unit'),'kind','exam','assessmentId',pg_temp.lid('exam')))));
 
 set local role authenticated;
 select pg_temp.lact('student');
@@ -136,15 +136,18 @@ select pg_temp.lcheck((select v.document->>'couponTypeId'=pg_temp.lid('regular')
 select pg_temp.lerror(format('select pg_temp.publish_policy(%L,%L::jsonb)','track-unit',jsonb_build_object('couponTypeId',pg_temp.lid('foreign-type'))),'coupon_type_mismatch');
 select pg_temp.lerror(format('select pg_temp.publish_policy(%L,%L::jsonb)','track-unit',jsonb_build_object('prerequisites',jsonb_build_array(jsonb_build_object('unitId',pg_temp.lid('unit'),'kind','access')))),'invalid_prerequisite');
 select pg_temp.lerror(format('select pg_temp.publish_policy(%L,%L::jsonb)','third-unit',jsonb_build_object('prerequisites',jsonb_build_array(jsonb_build_object('unitId',gen_random_uuid(),'kind','assignment','assessmentId',pg_temp.lid('assignment'))))),'invalid_prerequisite');
--- A saved/draft quiz work row is not an official submission.
-insert into public.quiz_work(quiz_id,annual_student_record_id,academy_id,academic_year_id)
- values(pg_temp.lid('quiz'),pg_temp.lid('record-student'),pg_temp.lid('academy'),pg_temp.lid('year'));
+-- Quiz requirements are retired; an exam requirement must be listed by the source unit's published revision.
+select pg_temp.lerror(format('select pg_temp.publish_policy(%L,%L::jsonb)','third-unit',jsonb_build_object('prerequisites',jsonb_build_array(jsonb_build_object('unitId',pg_temp.lid('unit'),'kind','quiz','assessmentId',pg_temp.lid('exam'))))),'validation');
+select pg_temp.lerror(format('select pg_temp.publish_policy(%L,%L::jsonb)','third-unit',jsonb_build_object('prerequisites',jsonb_build_array(jsonb_build_object('unitId',pg_temp.lid('unit'),'kind','exam','assessmentId',pg_temp.lid('assignment'))))),'invalid_prerequisite');
+-- A saved/draft exam work row is not an official submission.
+insert into public.exam_work(exam_id,annual_student_record_id,academy_id,academic_year_id)
+ values(pg_temp.lid('exam'),pg_temp.lid('record-student'),pg_temp.lid('academy'),pg_temp.lid('year'));
 insert into public.assignment_recipients(assignment_id,annual_student_record_id,academy_id,academic_year_id,work_status,received_at,work_recorded_at,work_recorded_by)
  values(pg_temp.lid('assignment'),pg_temp.lid('record-student'),pg_temp.lid('academy'),pg_temp.lid('year'),'late',now(),now(),pg_temp.lid('owner'))
  on conflict(assignment_id,annual_student_record_id) do update set work_status='late',received_at=now(),work_recorded_at=now(),work_recorded_by=pg_temp.lid('owner');
-select pg_temp.lcheck(not edra_private.content_requirements_met(pg_temp.lid('second-unit'),pg_temp.lid('record-student')),'assignment alone and draft quiz insufficient');
-insert into public.quiz_submissions(academy_id,academic_year_id,quiz_id,annual_student_record_id,source,reason,submitted_at,processed_at,scoring_revision,confirmed_by)
- values(pg_temp.lid('academy'),pg_temp.lid('year'),pg_temp.lid('quiz'),pg_temp.lid('record-student'),'physical','physical',now(),now(),1,pg_temp.lid('owner'));
+select pg_temp.lcheck(not edra_private.content_requirements_met(pg_temp.lid('second-unit'),pg_temp.lid('record-student')),'assignment alone and draft exam insufficient');
+insert into public.exam_submissions(academy_id,academic_year_id,exam_id,annual_student_record_id,source,reason,submitted_at,processed_at,scoring_revision,confirmed_by)
+ values(pg_temp.lid('academy'),pg_temp.lid('year'),pg_temp.lid('exam'),pg_temp.lid('record-student'),'physical','physical',now(),now(),1,pg_temp.lid('owner'));
 select pg_temp.lcheck(not edra_private.content_requirements_met(pg_temp.lid('second-unit'),pg_temp.lid('record-student')),'official submissions without activation do not unlock the next unit');
 set local role authenticated;
 select pg_temp.lerror(format('select public.get_my_content_unit(%L,%L)',pg_temp.lid('academy'),pg_temp.lid('second-unit')),'student_unavailable');

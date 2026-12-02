@@ -29,15 +29,15 @@ describe("content trust boundaries", () => {
   it("marks an assessment answered once any answer sits under it, and counts attached documents as files", () => {
     const items = [
       { kind: "explanation", title: "Intro" }, { kind: "document", title: "Notes", attached: true },
-      { kind: "assessment", title: "Quiz A", assessmentKind: "quiz", assessmentId: "a" }, { kind: "assessment", title: "Quiz B", assessmentKind: "quiz", assessmentId: "b" },
-      { kind: "answer", title: "Answer", assessmentKind: "quiz", assessmentId: "a" },
+      { kind: "assessment", title: "Exam A", assessmentKind: "exam", assessmentId: "a" }, { kind: "assessment", title: "Exam B", assessmentKind: "exam", assessmentId: "b" },
+      { kind: "answer", title: "Answer", assessmentKind: "exam", assessmentId: "a" },
     ] as ContentItem[];
-    expect(materialSummary(items)).toEqual({ videos: [{ title: "Intro" }], assignments: [], quizzes: [{ title: "Quiz A", answered: true }, { title: "Quiz B", answered: false }], exams: [], files: [{ title: "Notes" }] });
+    expect(materialSummary(items)).toEqual({ videos: [{ title: "Intro" }], assignments: [], exams: [{ title: "Exam A", answered: true }, { title: "Exam B", answered: false }], files: [{ title: "Notes" }] });
   });
   it("names prerequisites from the source unit, surviving removed assessments and units", () => {
-    const units = [{ id: "u", draft: { title: "Algebra", description: "", accessDays: 7, items: [{ id: "i", kind: "assessment", title: "Quiz A", assessmentKind: "quiz", assessmentId: "a" }] as ContentItem[] } }];
+    const units = [{ id: "u", draft: { title: "Algebra", description: "", accessDays: 7, items: [{ id: "i", kind: "assessment", title: "Exam A", assessmentKind: "exam", assessmentId: "a" }] as ContentItem[] } }];
     expect(prerequisiteName({ unitId: "u", kind: "access" }, units)).toBe("Algebra");
-    expect(prerequisiteName({ unitId: "u", kind: "quiz", assessmentId: "a" }, units)).toBe("Quiz A · Algebra");
+    expect(prerequisiteName({ unitId: "u", kind: "exam", assessmentId: "a" }, units)).toBe("Exam A · Algebra");
     expect(prerequisiteName({ unitId: "u", kind: "assignment", assessmentId: "gone" }, units)).toBe("Assignment · Algebra");
     expect(prerequisiteName({ unitId: "gone", kind: "access" }, units)).toBe("Unavailable unit");
   });
@@ -45,7 +45,11 @@ describe("content trust boundaries", () => {
     const base = { title: "Lesson", description: "", items: [] };
     const unitId = crypto.randomUUID();
     expect(documentSchema.safeParse({ ...base, prerequisites: [{ unitId, kind: "access" }] }).success).toBe(true);
-    expect(documentSchema.safeParse({ ...base, prerequisites: [{ unitId, kind: "quiz" }] }).success).toBe(false);
+    expect(documentSchema.safeParse({ ...base, prerequisites: [{ unitId, kind: "exam" }] }).success).toBe(false);
+    // Stored quiz references (converted to exams with the same id) read as exams.
+    const legacy = documentSchema.parse({ ...base, items: [{ id: unitId, kind: "assessment", title: "Old", assessmentKind: "quiz", assessmentId: unitId }],
+      prerequisites: [{ unitId, kind: "quiz", assessmentId: unitId }] });
+    expect([legacy.items[0].assessmentKind, legacy.prerequisites?.[0].kind]).toEqual(["exam", "exam"]);
     expect(documentSchema.safeParse({ ...base, prerequisites: [{ unitId, kind: "access", assessmentId: crypto.randomUUID() }] }).success).toBe(false);
   });
   it("recovers registered uploads after unsaved material is lost without importing another unit's files", () => {

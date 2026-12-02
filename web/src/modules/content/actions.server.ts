@@ -91,7 +91,7 @@ export async function assessmentOptions(academyId: string, unitId: string) {
   for (let offset = 0; ; offset += 100) {
     const { data, error } = await db.rpc("content_assessment_options", { p_academy_id: academyId, p_unit_id: unitId, p_offset: offset, p_limit: 100 });
     contentError(error);
-    const rows = z.array(z.object({ id: z.guid(), title: z.string(), kind: z.enum(["assignment", "quiz", "exam"]) })).parse(data);
+    const rows = z.array(z.object({ id: z.guid(), title: z.string(), kind: z.enum(["assignment", "exam"]) })).parse(data);
     all.push(...rows);
     if (rows.length < 100) return all;
   }
@@ -106,7 +106,7 @@ export async function reuseMaterial(value: unknown) {
 }
 export async function createAttachedAssessment(value: unknown) {
   return contentResult(async () => {
-  const input = z.object({ academyId: z.guid(), unitId: z.guid(), version: z.number().int().positive(), kind: z.enum(["assignment", "quiz", "exam"]), title: z.string().trim().min(1).max(200) }).parse(value);
+  const input = z.object({ academyId: z.guid(), unitId: z.guid(), version: z.number().int().positive(), kind: z.enum(["assignment", "exam"]), title: z.string().trim().min(1).max(200) }).parse(value);
   const { db } = await contentCaller(input.academyId);
   const { data, error } = await db.rpc("create_content_assessment", { p_academy_id: input.academyId, p_unit_id: input.unitId, p_version: input.version, p_kind: input.kind, p_title: input.title }); contentError(error); return data!;
   });

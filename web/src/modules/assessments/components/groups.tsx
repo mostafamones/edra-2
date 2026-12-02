@@ -27,7 +27,7 @@ export function groupRows(rows: AssessmentRow[], group: AssessmentListParams["gr
   return [...groups.values()];
 }
 
-/** "Quizzes", or a status word shared by every type in the group ("Closed"). */
+/** "Exams", or a status word shared by every type in the group ("Closed"). */
 export function GroupHeading({ group }: { group: RowGroup }) {
   if (!group.type) return null;
   return (

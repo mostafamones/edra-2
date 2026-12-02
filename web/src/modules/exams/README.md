@@ -1,8 +1,8 @@
 # Exams integration
 
-Current staff implementation of EDRA-78. Intended behavior is in [product assessments](../../../docs/product/domains/assessments.md) (**Quizzes and exams**, **Marking and announcement**, **Corrections and history**, **Exam staff delivery boundary — EDRA-78**); [OpenAPI](../../../docs/api/exams.openapi.yaml) describes the bearer reads and the not-yet-operational student contract (EDRA-83 handoff).
+Current staff implementation of EDRA-78. Intended behavior is in [product assessments](../../../docs/product/domains/assessments.md) (**Exam consolidation**, **Quizzes and exams**, **Marking and announcement**, **Corrections and history**, **Exam staff delivery boundary — EDRA-78**); [OpenAPI](../../../docs/api/exams.openapi.yaml) describes the bearer reads and the not-yet-operational student contract (EDRA-83 handoff).
 
-Exams are their own domain. They follow the final quiz rules (including the 20261014 quiz refinements) but share no rows, functions or history with quizzes, and nothing here imports quiz internals.
+Exams are the canonical timed assessment domain: quizzes were consolidated into exams (see **Exam consolidation** below). Exam rows, functions and history are separate from the retained, fenced quiz tables.
 
 ## Schema and migrations
 
@@ -41,7 +41,7 @@ Exact decimal helpers live in `src/lib/score.ts` and academy-time helpers in `sr
 ## Integration dependencies (not implemented here)
 
 - **Student accounts:** `edra_private.exam_caller_record` resolves the caller through `edra_private.student_caller_record` (EDRA-80): the account's connected, non-archived, not independently suspended annual record in the exam's academy and open year, from an ordinary (not recovery/revoked) session. Unconnected or suspended callers fail with `student_link_unavailable`. Never replace it with a caller-supplied record id or phone match.
-- **Content attachment:** attachments live in `public.content_assessments` (`kind = 'exam'`). Since EDRA-232, `edra_private.exam_content_access` denies attached exams on every student entry path (`content_unavailable`) and discovery excludes them; standalone exams need no release. Authorizing attached exams against their release belongs to the content integration.
+- **Content attachment:** attachments live in `public.content_assessments` (`kind = 'exam'`). Attached exams are authorized by `edra_private.exam_content_access` (see **Exam consolidation**); standalone exams need no release.
 - **EDRA-83 release dependencies:** EDRA-233 supplies the gated answering surface below; EDRA-234 supplies fullscreen capability/acquisition and departure detection; EDRA-235 adds the read-only post-qualification review and text/image solutions described below. Student teardown has a bounded cookie-only departure POST; no student bearer API exists.
 - **Media (deferred by the owner):** written answers are text and physical written work is marked by hand. Document/photo evidence, answer-document assets, file storage and solution videos are not implemented; solution release covers the key, model answers and solution notes.
 - **Effects consumers:** parent notifications, reports and playback grants read `exam_result_effects` in their own modules.
@@ -144,3 +144,32 @@ Current status (EDRA-236): `20261020132535_student_exam_review.sql` is now recor
 Two client fixes came out of it. The tab records which account owns its sessionStorage editor tokens (`edra:exam-editor-account`), so a reload by the same account keeps them for recovery; sign-out or another account still clears them. `onExamAccountChange` listeners receive the new account, and the review ignores its own account, so it no longer clears itself when the AuthProvider resolves after a full page load. Hosted HTTPS deployment, non-Chromium browsers and real mobile hardware remain release gates; EDRA-83 is not complete.
 
 Pending gate: verify student exam loader and component exports after the route/domain migration.
+
+## Exam consolidation
+
+Product rules: [Exam consolidation](../../../docs/product/domains/assessments.md#exam-consolidation--confirmed-2026-12-01). Quiz is retired as a separate type; this module is the single exam flow for standalone and unit-attached exams.
+
+### Schema
+
+- `20261201120000_exam_consolidation_compat.sql` (additive):
+  - `edra_private.quiz_exam_conversions`: durable quiz → exam mapping. The exam keeps the quiz id. Rows record the configured and applied timer and the cleared schedule.
+  - `edra_private.convert_unused_quizzes()`: transactional and rerunnable. It locks the quiz tables, and refuses (`quiz_work_present`) when any quiz work or history exists, or on id collisions (`conversion_collision`). It copies academy/year, authorship, audience and groups, structure, keys, model answers, scoring and labels. A missing timer becomes 20 minutes. Availability is cleared, never inferred. Working attachments and drafts move to the exam, and the superseded quiz is archived. Revisions and publication candidates are never rewritten; `edra_private.exam_reference(kind, id)` resolves a stored quiz reference through the mapping, and an unmapped one resolves to null (fail closed).
+  - `public.resolve_retired_quiz(academy, quiz)`: member-only lookup for legacy staff URLs.
+  - Attached exams. `exam_content_access` now requires, for an attached exam: the published unit whose published revision lists it (`edra_private.exam_unit`), the record's placement in the unit program, no suspension, and the record's current unit grant (started by database clock, active or expired, unrevoked; no fallback to an older grant). `my_exam_discoverable` and `start_my_exam_for` (under the exam row lock) use it. Every student read and command — discovery, overview, start/enter, editor claim/renew/release, fenced read, save, submit, departure, question and review images, legacy wrappers — already routes through it, so there is no attached-exam bypass. Timer, window and departure settlement (worker and settlement functions) needs no access, so losing access never blocks settlement or erases saved work.
+  - Unit integration. Prerequisites accept `exam` (quiz is rejected for new saves) and count the accepted exam submission plus source-unit activation (`edra_private.content_requirement_submitted`). Progress and course contents count exams. Student unit items expose `assessmentKind: exam`, the exam id and availability. Unit answer materials linked to an exam require `edra_private.exam_answer_qualified`: exam solution qualification plus an unrevoked unit grant.
+- `20261201130000_quiz_retirement.sql` (cutover): runs the conversion, then fences all 20 quiz tables with row-level `quiz_retired` triggers. `content_assessments.kind` allows assignment/exam only. Content create/attach/copy/picker drop quiz. `edra-quiz-deadlines` is unscheduled. Tables, enums, functions, run logs and the mapping are retained; physical removal needs a separately approved destructive migration.
+
+### Web
+
+The quizzes module is removed. Staff `/app/quizzes` and `/app/quizzes/new` redirect to the exam list and new-exam page. `/app/quizzes/<id>` and `/edit` resolve through `findRetiredQuizExam`; anything else is not found. The staff bearer quiz reads return `410 ENDPOINT_RETIRED` (`docs/api/quizzes.openapi.yaml`). Student units link attached exams to `/<slug>/exams/<id>`.
+
+### Verification
+
+Preflight: `scripts/quiz-retirement/preflight.sql` (read-only counts and classification). SQL: `supabase/tests/exam_consolidation.sql` covers:
+
+- the fence and the unscheduled worker;
+- attached vs standalone discovery and participation;
+- no, active, expired and revoked (no fallback) grants, and other students;
+- progress, prerequisites, answer material and conversion (timer rule, rerun, work abort, attachments, drafts, unchanged revisions).
+
+Concurrency scenario R1 races the fence against concurrent quiz start and creation. Legacy quiz suites lift the fence inside their own rolled-back transaction. Release status and evidence: [exam consolidation release](../../../docs/technical/exam-consolidation.md).

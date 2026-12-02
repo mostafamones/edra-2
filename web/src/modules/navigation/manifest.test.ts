@@ -52,8 +52,9 @@ describe("portal navigation manifest", () => {
     for (const href of ["/app/assignments", "/app/quizzes", "/app/exams"]) expect(findStaffItem(href)).toBeUndefined();
     expect(ASSESSMENT_PATHS).toEqual(["/app/assessments", "/app/assignments", "/app/quizzes", "/app/exams"]);
     expect(STAFF_CREATE_ITEMS.filter((item) => ["assignments", "quizzes", "exams"].includes(item.icon)).map((item) => item.href))
-      .toEqual(["/app/assignments/new", "/app/quizzes/new", "/app/exams/new"]);
-    for (const href of ["/learn/assignments", "/learn/quizzes", "/learn/exams"]) expect(findStudentItem(href)).toBeDefined();
+      .toEqual(["/app/assignments/new", "/app/exams/new"]);
+    for (const href of ["/learn/assignments", "/learn/exams"]) expect(findStudentItem(href)).toBeDefined();
+    expect(findStudentItem("/learn/quizzes")).toBeUndefined();
   });
 
   it("lists every settings entry once, resolvable and with the agreed visibility", () => {

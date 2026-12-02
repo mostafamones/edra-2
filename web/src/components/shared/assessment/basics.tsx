@@ -21,7 +21,7 @@ export function SectionDivider({ label }: { label: string }) {
 }
 
 type Props = {
-  /** Prefix of the field ids, such as "quiz". */
+  /** Prefix of the field ids, such as "exam". */
   idPrefix: string;
   titlePlaceholder: string;
   /** Sits beside the title, such as a due date. */

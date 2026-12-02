@@ -21,7 +21,7 @@ export type AudienceValues = {
 };
 
 type Props = {
-  /** Prefix of the field ids, such as "quiz". */
+  /** Prefix of the field ids, such as "exam". */
   idPrefix: string;
   groups: Group[];
   levels: Level[];

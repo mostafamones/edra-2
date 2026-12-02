@@ -1,9 +1,12 @@
 import { z } from "zod";
 
+/** Quizzes were converted to exams with the same IDs; an older stored quiz reference reads as that exam. */
+const fromQuiz = (value: unknown) => value === "quiz" ? "exam" : value;
+
 export const itemSchema = z.object({
   id: z.guid(), kind: z.enum(["explanation", "document", "assessment", "answer"]),
   title: z.string().trim().min(1).max(250), assetId: z.guid().optional(),
-  assessmentKind: z.enum(["assignment", "quiz", "exam"]).optional(), assessmentId: z.guid().optional(),
+  assessmentKind: z.preprocess(fromQuiz, z.enum(["assignment", "exam"]).optional()), assessmentId: z.guid().optional(),
   // An attached document belongs to the nearest explanation video stored before it.
   attached: z.literal(true).optional(),
 }).strict().superRefine((item, ctx) => {
@@ -13,7 +16,7 @@ export const itemSchema = z.object({
     ctx.addIssue({ code: "custom", message: "Choose an assessment.", path: ["assessmentId"] });
 });
 export const accessDaysSchema = z.number().int().min(1, "Enter at least one day.").max(2147483647, "Enter fewer days.");
-export const prerequisiteSchema = z.object({ unitId: z.guid(), kind: z.enum(["access", "assignment", "quiz"]), assessmentId: z.guid().optional() }).strict().superRefine((value, ctx) => {
+export const prerequisiteSchema = z.object({ unitId: z.guid(), kind: z.preprocess(fromQuiz, z.enum(["access", "assignment", "exam"])), assessmentId: z.guid().optional() }).strict().superRefine((value, ctx) => {
   if ((value.kind === "access") !== (value.assessmentId === undefined)) ctx.addIssue({ code: "custom", message: "Choose a valid prerequisite.", path: ["assessmentId"] });
 });
 export const documentSchema = z.object({ title: z.string().trim().min(1, "Enter a title.").max(200), description: z.string().max(10000), accessDays: accessDaysSchema.default(7), items: z.array(itemSchema).max(200), couponTypeId: z.guid().nullable().optional(), prerequisites: z.array(prerequisiteSchema).max(100).optional() }).strict().superRefine((document, ctx) => {
@@ -36,7 +39,7 @@ export function materialSummary(items: ContentItem[]) {
   const assessments = (kind: ContentItem["assessmentKind"]) => items.filter(item => item.kind === "assessment" && item.assessmentKind === kind).map(item => ({ title: item.title, answered: answered.has(item.assessmentId) }));
   const titles = (kind: ContentItem["kind"]) => items.filter(item => item.kind === kind).map(item => ({ title: item.title }));
   return {
-    videos: titles("explanation"), assignments: assessments("assignment"), quizzes: assessments("quiz"), exams: assessments("exam"), files: titles("document"),
+    videos: titles("explanation"), assignments: assessments("assignment"), exams: assessments("exam"), files: titles("document"),
   };
 }
 /** A prerequisite's assessment comes from the source unit's working draft; removed ones fall back to their kind. */
@@ -45,7 +48,7 @@ export function prerequisiteName(prerequisite: NonNullable<ContentDocument["prer
   const title = unit?.draft.title ?? "Unavailable unit";
   if (prerequisite.kind === "access") return title;
   const assessment = unit?.draft.items.find(item => item.kind === "assessment" && item.assessmentId === prerequisite.assessmentId);
-  return `${assessment?.title ?? (prerequisite.kind === "quiz" ? "Quiz" : "Assignment")} · ${title}`;
+  return `${assessment?.title ?? (prerequisite.kind === "exam" ? "Exam" : "Assignment")} · ${title}`;
 }
 export type ProgramScope ={ yearId: string; levelId: string; trackId: string | null };
 export type ContentUnit = { id: string; academy_id: string; program_id: string; created_by: string; updated_at: string; version: number; state: "draft" | "review" | "published" | "archived"; published_revision: number; published_version: number; review_requested_at: string | null; draft: ContentDocument };

@@ -1,9 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { EditQuizPage } from "@/modules/quizzes/components/editor/page";
 
-function Page() {
-  const { id } = Route.useParams();
-  return <EditQuizPage id={id} />;
-}
+import { legacyQuizRedirect } from "@/routes/-functions/legacy-quiz";
 
-export const Route = createFileRoute("/app/$academySlug/quizzes/$id/edit/")({ component: Page });
+// A converted quiz's edit link opens its exam editor; unknown ids are not found.
+export const Route = createFileRoute("/app/$academySlug/quizzes/$id/edit/")({
+  loader: async ({ params: { academySlug, id }, parentMatchPromise }) => legacyQuizRedirect((await parentMatchPromise).loaderData, academySlug, id, "/edit"),
+});

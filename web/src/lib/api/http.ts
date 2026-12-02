@@ -10,6 +10,7 @@ export type ApiErrorCode =
   | "AMBIGUOUS_AUTHENTICATION"
   | "FORBIDDEN"
   | "NOT_FOUND"
+  | "ENDPOINT_RETIRED"
   | "STUDENT_NOT_FOUND"
   | "ATTENDANCE_CONFLICT"
   | "ATTENDANCE_REVIEW_STALE"
@@ -59,6 +60,7 @@ const STATUS: Record<ApiErrorCode, number> = {
   AMBIGUOUS_AUTHENTICATION: 400,
   FORBIDDEN: 403,
   NOT_FOUND: 404,
+  ENDPOINT_RETIRED: 410,
   STUDENT_NOT_FOUND: 404,
   ATTENDANCE_CONFLICT: 409,
   ATTENDANCE_REVIEW_STALE: 409,
@@ -109,6 +111,7 @@ const MESSAGES: Record<ApiErrorCode, string> = {
   AMBIGUOUS_AUTHENTICATION: "Send either a bearer token or a browser session, not both.",
   FORBIDDEN: "You are not a staff member of this academy.",
   NOT_FOUND: "Not found.",
+  ENDPOINT_RETIRED: "This endpoint is retired. Quizzes are now exams: use the /api/v1/academies/{academyId}/exams and /api/v1/exams/{examId} endpoints.",
   STUDENT_NOT_FOUND: "No student with this identifier exists for this session's academy and year.",
   ATTENDANCE_CONFLICT: "Someone else changed this attendance first. Review the current values and try again.",
   ATTENDANCE_REVIEW_STALE: "Attendance changed after you reviewed it. Nothing was saved; review the latest values (details.revision) and try again.",

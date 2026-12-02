@@ -26,7 +26,7 @@ export type SaveResult<E> = { ok: true; entity: E } | { ok: false; message: stri
 type Props<V extends FieldValues & { parts: unknown[] }, D, E extends { id: string }> = {
   /** The parent re-mounts the form when the academy changes. */
   academy: AcademyEntry;
-  /** "assignment", "quiz" or "exam". */
+  /** "assignment" or "exam". */
   noun: string;
   /** Route segment of the module, such as "assignments". */
   route: string;

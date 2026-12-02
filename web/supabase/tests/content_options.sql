@@ -37,7 +37,7 @@ returns uuid language plpgsql as $$
 declare c record; unit_id uuid:=gen_random_uuid(); k text; v integer:=1; fresh uuid; begin
   select * into c from option_context;
   perform public.create_content_unit(c.academy,c.year_id,p_level,p_track,unit_id,p_label);
-  foreach k in array array['assignment','quiz','exam'] loop
+  foreach k in array array['assignment','exam'] loop
     fresh:=public.create_content_assessment(c.academy,unit_id,v,k,p_label||' '||k);
     insert into option_candidates values(fresh,k,p_label); v:=v+1;
   end loop;
@@ -66,7 +66,7 @@ select set_config('request.jwt.claim.sub',outsider::text,true) from option_conte
 do $$ declare c record; foreign_unit uuid:=gen_random_uuid(); k text; v integer:=1; fresh uuid; begin
   select * into c from option_context;
   perform public.create_content_unit(c.other_academy,c.other_year,'secondary-3',null,foreign_unit,'Foreign');
-  foreach k in array array['assignment','quiz','exam'] loop
+  foreach k in array array['assignment','exam'] loop
     fresh:=public.create_content_assessment(c.other_academy,foreign_unit,v,k,'Foreign '||k);
     insert into option_candidates values(fresh,k,'foreign'); v:=v+1;
   end loop;
@@ -79,7 +79,7 @@ do $$ declare c record; ga uuid:=gen_random_uuid(); gb uuid:=gen_random_uuid(); 
   insert into public.groups(id,academy_id,academic_year_id,level_id,track_id,name) values
     (ga,c.academy,c.year_id,'secondary-3',c.track_a,'Group A'),(gb,c.academy,c.year_id,'secondary-3',c.track_b,'Group B');
   for r in select * from option_candidates where label in ('group-fit','group-mixed','archived') loop
-    table_name:=case r.kind when 'assignment' then 'assignments' when 'quiz' then 'quizzes' else 'exams' end;
+    table_name:=case r.kind when 'assignment' then 'assignments' else 'exams' end;
     if r.label='archived' then
       execute format('update public.%I set archived_at=now(),archived_by=$2%s where id=$1',table_name,case when r.kind='assignment' then ',state=''archived''' else '' end) using r.id,c.actor;
     else
@@ -96,10 +96,10 @@ select set_config('request.jwt.claim.sub',actor::text,true) from option_context;
 do $$ declare c record; n integer; doc jsonb; begin
   select * into c from option_context;
   select count(*) into n from public.content_assessment_options(c.academy,c.target);
-  if n<>6 then raise exception 'Expected 6 compatible options, got %',n; end if;
+  if n<>4 then raise exception 'Expected 4 compatible options, got %',n; end if;
   if exists(select 1 from public.content_assessment_options(c.academy,c.target) o join option_candidates a using(id) where a.label not in ('compatible','group-fit')) then raise exception 'Incompatible candidate shown'; end if;
   select count(*) into n from public.content_assessment_options(c.academy,c.wide);
-  if n<>15 then raise exception 'Whole-grade program omitted covered track/group audiences: %',n; end if;
+  if n<>10 then raise exception 'Whole-grade program omitted covered track/group audiences: %',n; end if;
   if (select count(*) from public.content_assessment_options(c.academy,c.target,2,2))<>2 then raise exception 'Picker pagination failed'; end if;
   if exists(select id from public.content_assessment_options(c.academy,c.target,0,2) intersect select id from public.content_assessment_options(c.academy,c.target,2,2)) then raise exception 'Picker pages overlap'; end if;
   select jsonb_build_object('title','Target','description','','items',jsonb_agg(jsonb_build_object('id',gen_random_uuid(),'kind','assessment','title',o.title,'assessmentKind',o.kind,'assessmentId',o.id))) into doc from public.content_assessment_options(c.academy,c.target) o;

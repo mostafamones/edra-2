@@ -26,7 +26,6 @@ const HOUR = 72;
 const SHOWN = [
   { kind: "session", label: "Sessions" },
   { kind: "assignment", label: "Assignment dues" },
-  { kind: "quiz", label: "Quizzes" },
   { kind: "exam", label: "Exams" },
 ] as const;
 // Share of the visible grid above the now line when a week opens.

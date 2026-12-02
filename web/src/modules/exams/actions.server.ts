@@ -2,7 +2,7 @@ import "@tanstack/react-start/server-only";
 
 import {
   announceResults, archiveExam, configureAvailability, confirmPhysical, correctKey, createExam, excludeQuestion, saveMarks,
-  savePhysicalDraft, updateExam,
+  savePhysicalDraft, updateExam, resolveRetiredQuiz,
 } from "./data";
 import { failure } from "./errors";
 import type { AnnounceResult, ExamDraft, ExamResult, StudentWorkResult } from "./types";
@@ -66,4 +66,9 @@ export async function announceExamResults(
   value: { academyId: string; examId: string; expectedScoringRevision: number; key: string; items: { recordId: string; expectedVersion: number }[] },
 ): Promise<AnnounceResult> {
   return invalid(value) ? failure("validation") : announceResults(value);
+}
+
+/** The exam a converted quiz became, for legacy staff quiz URLs; null means not found. */
+export async function findRetiredQuizExam(value: { academyId: string; quizId: string }): Promise<string | null> {
+  return invalid(value) ? null : resolveRetiredQuiz(value);
 }
