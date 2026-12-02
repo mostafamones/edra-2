@@ -25,15 +25,8 @@ export const studentAssessmentOptions = (academyId: string, recordId: string, pa
   staleTime: 0,
 });
 export const unitCompleted = (unit: StudentUnit) => unit.progress.total > 0 && unit.progress.completed === unit.progress.total;
-export const expiredUnfinishedUnit = (units: StudentUnit[]) => units.find(unit => unit.access.status === "expired" && unit.progress.total > unit.progress.completed);
 export const expiredUnfinishedUnits = (units: StudentUnit[]) => units.filter(unit => unit.access.status === "expired" && unit.progress.total > unit.progress.completed);
 
-/** Prioritize only the loaded page. Never imply a complete-history ranking. */
-export function learningPreview(units: StudentUnit[]) {
-  const rank = (unit: StudentUnit) => unit.access.status === "expired" ? 0 : unit.access.status === "active" ? 1 : 2;
-  const unfinished = units.filter(unit => !unitCompleted(unit)).sort((a, b) => rank(a) - rank(b)).slice(0, 2);
-  return { unfinished, completed: units.filter(unitCompleted).slice(0, 3 - unfinished.length) };
-}
 export const awaitingMarking = (items: StudentAssessmentData["items"]) => items.filter(item => !item.complete && (item.work === "submitted" || item.work === "late"));
 export const pendingCorrections = (items: StudentAssessmentData["items"]) => items.filter(item => item.publicationState === "pending_correction");
 export const missingAssessments = (items: StudentAssessmentData["items"]) => items.filter(item => item.work === "not_received" || item.work === "missing");

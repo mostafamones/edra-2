@@ -39,8 +39,8 @@ type Item = {
 };
 
 const LIMIT = 6;
-const PATHS = { assignment: "assignments", quiz: "quizzes", exam: "exams" } as const;
-const KIND_LABELS = { assignment: "Assignment", quiz: "Quiz", exam: "Exam" } as const;
+const PATHS = { assignment: "assignments", exam: "exams" } as const;
+const KIND_LABELS = { assignment: "Assignment", exam: "Exam" } as const;
 
 /** Observed blockers and pending staff work for this student, modeled on HomeAlerts. */
 export function StudentAttention({
@@ -154,7 +154,7 @@ export function StudentAttention({
   const shown = items.slice(0, LIMIT);
 
   return (
-    <Card aria-labelledby="student-attention-heading" className="min-w-0 gap-0 rounded-xl py-0 shadow-none">
+    <Card aria-labelledby="student-attention-heading" className="min-w-0 shrink-0 gap-0 rounded-xl py-0 shadow-none xl:max-h-[22rem]">
       <div className="flex items-center justify-between gap-2 border-b px-5 py-4">
         <h2 id="student-attention-heading" className="font-heading text-base font-semibold">Needs attention</h2>
         {items.length > 0 && <Badge variant="secondary" className="tabular-nums">{items.length}</Badge>}
@@ -179,7 +179,7 @@ export function StudentAttention({
           <Skeleton className="h-10 w-full rounded-lg" />
         </div>
       ) : shown.length > 0 ? (
-        <ul className="divide-y">
+        <ul className="min-h-0 divide-y overflow-y-auto">
           {shown.map(item => (
             <li key={item.key}>
               {item.href ? (

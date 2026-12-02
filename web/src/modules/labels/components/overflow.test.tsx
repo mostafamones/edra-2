@@ -44,3 +44,17 @@ it("measures labels that arrive after the first render", () => {
   act(() => notify());
   expect(screen.getByText("+2")).toBeTruthy();
 });
+
+it("keeps a trailing control after the badges and counts its width", () => {
+  let notify = () => {};
+  vi.stubGlobal("ResizeObserver", class { constructor(callback: () => void) { notify = callback; } observe() {} unobserve() {} disconnect() {} });
+  // Each badge row and the control measure 50px: 50 + 50 + 4 overflows 100.
+  vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(() => 50);
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(() => 100);
+  const { rerender } = render(<TooltipProvider><LabelOverflow labels={labels} trailing={<button>Labels</button>} /></TooltipProvider>);
+  act(() => notify());
+  expect(screen.getByText("+2")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Labels" })).toBeTruthy();
+  rerender(<TooltipProvider><LabelOverflow labels={[]} trailing={<button>Labels</button>} /></TooltipProvider>);
+  expect(screen.getByRole("button", { name: "Labels" })).toBeTruthy();
+});

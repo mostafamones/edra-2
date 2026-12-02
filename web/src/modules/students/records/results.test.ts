@@ -36,7 +36,7 @@ it("computes average, delta, and below-50 count for one assessment type", () => 
   const trend = assessmentTrend([
     result("a1", "4", "10", "2026-10-01T12:00:00Z"),
     result("a2", "8", "10", "2026-10-08T12:00:00Z"),
-    { ...result("q1", "10", "10", "2026-10-10T12:00:00Z"), kind: "quiz" },
+    { ...result("e1", "10", "10", "2026-10-10T12:00:00Z"), kind: "exam" },
   ], "assignment");
   expect(trend.average).toBe(60);
   expect(trend.delta).toBe(40);

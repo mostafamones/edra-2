@@ -9,8 +9,8 @@ import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empt
 import { ACADEMY_TIME_ZONE, formatAcademyLong } from "@/lib/academy-time";
 import { assessmentTrend, type StudentResult } from "../results";
 
-const TYPES: Record<string, string> = { assignment: "Assignments", quiz: "Quizzes", exam: "Exams" };
-const PATHS: Record<string, string> = { assignment: "assignments", quiz: "quizzes", exam: "exams" };
+const TYPES: Record<string, string> = { assignment: "Assignments", exam: "Exams" };
+const PATHS: Record<string, string> = { assignment: "assignments", exam: "exams" };
 const DAY_LABEL = new Intl.DateTimeFormat("en", { month: "short", day: "numeric", timeZone: ACADEMY_TIME_ZONE });
 
 /** Home-matched assessment area trend paired with the named latest announced result. */
@@ -45,7 +45,7 @@ export function ResultsChart({
   }
 
   return (
-    <div className="space-y-4">
+    <div className="flex flex-1 flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-muted/40 px-4 py-3">
         <div className="min-w-0 space-y-0.5">
           <p className="text-xs text-muted-foreground">
@@ -76,7 +76,7 @@ export function ResultsChart({
 
       <ChartContainer
         config={{ rounded: { label: "Announced score", color: "var(--chart-2)" } }}
-        className="aspect-auto h-52 w-full"
+        className="aspect-auto h-52 max-h-96 w-full xl:h-auto xl:min-h-52 xl:flex-1"
         role="img"
         aria-label={`Recent announced ${kind} scores: ${points.map(point => `${point.title}, ${point.score}`).join("; ")}`}
       >

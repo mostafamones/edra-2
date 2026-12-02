@@ -1,13 +1,12 @@
 import type { ReactNode } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Call02Icon, Mortarboard01Icon, UserAccountIcon, UserGroupIcon } from "@hugeicons/core-free-icons";
-import { Card } from "@/components/ui/card";
 import type { StudentRecord } from "../types";
 import { formatPhone } from "../validation";
 
 function Fact({ icon, label, children }: { icon: typeof Call02Icon; label: string; children: ReactNode }) {
   return (
-    <div className="flex items-start gap-3 px-4 py-3.5 sm:px-5">
+    <div className="flex min-w-0 items-start gap-3">
       <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground">
         <HugeiconsIcon icon={icon} size={18} strokeWidth={1.5} aria-hidden="true" />
       </span>
@@ -19,14 +18,13 @@ function Fact({ icon, label, children }: { icon: typeof Call02Icon; label: strin
   );
 }
 
-/** Compact single-bar identity facts matching Home's crisp 1px-divided cards. */
+/** Identity facts laid out inside the student overview card. */
 export function StudentFacts({ student, grade, track, group }: { student: StudentRecord; grade: string; track?: string; group?: string }) {
   return (
-    <Card className="rise-in [--rise:1] gap-0 overflow-hidden rounded-xl py-0 shadow-none">
-      <div className="grid grid-cols-1 divide-y sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4 lg:divide-x">
+    <div className="grid grid-cols-1 gap-x-5 gap-y-4 sm:grid-cols-2">
         <Fact icon={Mortarboard01Icon} label="Placement">
           <span dir="auto">{grade}</span>
-          {track && <span dir="auto" className="mt-0.5 block text-xs font-normal text-muted-foreground">{track}</span>}
+          {track && <span className="font-normal text-muted-foreground"> · <span dir="auto">{track}</span></span>}
         </Fact>
         {student.participationType === "in_person" ? (
           <Fact icon={UserGroupIcon} label="Group">
@@ -47,7 +45,6 @@ export function StudentFacts({ student, grade, track, group }: { student: Studen
             {formatPhone(student.parentPhone)}
           </a>
         </Fact>
-      </div>
-    </Card>
+    </div>
   );
 }

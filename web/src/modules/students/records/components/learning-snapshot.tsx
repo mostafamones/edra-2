@@ -29,30 +29,30 @@ export function StudentLearningSnapshot({
   codesEnabled,
   studentCode,
   onManageCode,
+  onViewUnits,
 }: {
   student: StudentRecord;
   learning: UseQueryResult<StudentLearningData, Error>;
   codesEnabled: boolean;
   studentCode?: string | null;
   onManageCode?: () => void;
+  onViewUnits: () => void;
 }) {
   const snapshot = learning.data ? learningSnapshot(learning.data) : null;
   const accessTotal = snapshot ? snapshot.loaded : 0;
 
   return (
-    <Card aria-labelledby="student-snapshot-heading" className="min-w-0 flex-1 gap-0 rounded-xl py-0 shadow-none">
+    <Card aria-labelledby="student-snapshot-heading" className="min-h-0 min-w-0 flex-1 gap-0 rounded-xl py-0 shadow-none">
       <div className="flex items-center justify-between gap-2 border-b px-5 py-4">
         <h2 id="student-snapshot-heading" className="font-heading text-base font-semibold">Learning snapshot</h2>
-        <Button asChild variant="outline" size="sm">
-          <a href="#student-learning">
-            Units
-            <HugeiconsIcon icon={ArrowRight01Icon} strokeWidth={1.5} aria-hidden="true" />
-          </a>
+        <Button variant="outline" size="sm" onClick={onViewUnits}>
+          Units
+          <HugeiconsIcon icon={ArrowRight01Icon} strokeWidth={1.5} aria-hidden="true" />
         </Button>
       </div>
 
-      <div className="flex flex-1 flex-col justify-between">
-        <div className="space-y-4 p-5">
+      <div className="flex min-h-0 flex-1 flex-col justify-between">
+        <div className="min-h-0 space-y-4 overflow-y-auto p-5">
           <QueryContent
             query={learning}
             label="learning snapshot"

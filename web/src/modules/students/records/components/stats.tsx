@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useId, type ReactNode } from "react";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { Area, AreaChart, YAxis } from "recharts";
 import { HugeiconsIcon } from "@hugeicons/react";
@@ -26,7 +26,8 @@ type Stat = {
   delta?: string | null;
   tone: "up" | "down" | "flat";
   spark: (number | null)[] | null;
-  href: string;
+  /** A section anchor, or `null` when the card opens the progress sheet instead. */
+  href: string | null;
   pending?: boolean;
 };
 
@@ -37,7 +38,7 @@ const tones = {
 };
 const tone = (delta: number): Stat["tone"] => (delta > 0 ? "up" : delta < 0 ? "down" : "flat");
 const signed = (delta: number) => `${delta > 0 ? "+" : ""}${delta}`;
-const KIND_LABELS: Record<string, string> = { assignment: "Assignments", quiz: "Quizzes", exam: "Exams" };
+const KIND_LABELS: Record<string, string> = { assignment: "Assignments", exam: "Exams" };
 
 /** Home-matched headline KPI strip with faint full-bleed trend sparklines. */
 export function StudentStats({
@@ -45,11 +46,13 @@ export function StudentStats({
   attendance,
   learning,
   assessments,
+  onViewUnits,
 }: {
   physical: boolean;
   attendance: UseQueryResult<StudentAttendanceRow[], Error>;
   learning: UseQueryResult<StudentLearningData, Error>;
   assessments: UseQueryResult<StudentAssessmentData, Error>;
+  onViewUnits: () => void;
 }) {
   const stats: Stat[] = [];
 
@@ -83,7 +86,7 @@ export function StudentStats({
 
   // Pick the most recently announced assessment type so incompatible types are never averaged together.
   const assessmentItems = assessments.data?.items ?? [];
-  const latestByKind = (["assignment", "quiz", "exam"] as const)
+  const latestByKind = (["assignment", "exam"] as const)
     .map(kind => ({ kind, trend: assessmentTrend(assessmentItems, kind) }))
     .filter(entry => entry.trend.latest !== undefined)
     .sort((a, b) => (b.trend.latest?.timestamp ?? 0) - (a.trend.latest?.timestamp ?? 0));
@@ -127,7 +130,7 @@ export function StudentStats({
         : null,
     tone: "flat",
     spark: snapshot ? snapshot.unitSeries : null,
-    href: "#student-learning",
+    href: null,
     pending: learning.isPending && !learning.isError,
   });
 
@@ -149,26 +152,26 @@ export function StudentStats({
           : null,
     tone: expiredUnfinished > 0 ? "down" : "flat",
     spark: snapshot ? snapshot.unitSeries : null,
-    href: "#student-learning",
+    href: null,
     pending: learning.isPending && !learning.isError,
   });
 
-  const cols = stats.length === 3 ? "sm:grid-cols-3" : "sm:grid-cols-2 xl:grid-cols-4";
-
   return (
-    <div className={`grid grid-cols-1 gap-3 ${cols}`}>
+    <div className="grid auto-rows-fr grid-cols-1 gap-3 sm:grid-cols-2">
       {stats.map((stat, index) => (
-        <Card key={stat.label} className="rise-in gap-0 rounded-xl p-0 shadow-none" style={rise(index + 2)}>
+        // With an odd count (online students) the assessments card leads and spans the full row.
+        <Card key={stat.label} className={`rise-in gap-0 rounded-xl p-0 shadow-none ${stats.length % 2 && index === 0 ? "sm:col-span-2" : ""}`} style={rise(index + 2)}>
           {stat.pending ? (
-            <div className="flex flex-col gap-2 p-5" aria-hidden="true">
+            <div className="flex flex-col gap-2 px-5 pt-4 pb-5" aria-hidden="true">
               <Skeleton className="h-4 w-24" />
               <Skeleton className="h-9 w-20" />
               <Skeleton className="h-4 w-32" />
             </div>
           ) : (
-            <a
+            <StatLink
               href={stat.href}
-              className="group relative isolate flex flex-col gap-1.5 overflow-hidden rounded-xl p-5 outline-none transition-colors hover:bg-muted/30 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+              onClick={onViewUnits}
+              className="group relative isolate flex flex-1 flex-col gap-1.5 text-left overflow-hidden rounded-xl px-5 pt-4 pb-5 outline-none transition-colors hover:bg-muted/30 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
             >
               {stat.spark && <Spark values={stat.spark} />}
               <span className="relative flex items-center justify-between gap-2 text-sm text-muted-foreground">
@@ -180,12 +183,17 @@ export function StudentStats({
                 {stat.delta}
                 {stat.sub && <span className="font-normal text-muted-foreground">{stat.delta ? ` ${stat.sub}` : stat.sub}</span>}
               </span>
-            </a>
+            </StatLink>
           )}
         </Card>
       ))}
     </div>
   );
+}
+
+/** An anchor to a page section, or a button that opens the progress sheet when there is no section to scroll to. */
+function StatLink({ href, onClick, ...props }: { href: string | null; onClick: () => void; className: string; children: ReactNode }) {
+  return href ? <a href={href} {...props} /> : <button type="button" onClick={onClick} {...props} />;
 }
 
 /** Faint full-bleed trend behind KPI figures, matching HomeStats. */

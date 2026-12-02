@@ -5,6 +5,6 @@ import { StudentDetailsPage } from "@/modules/students/records/components/detail
 function Page() {
   const { studentId } = Route.useParams();
   const values = useSearchParams().getAll("from");
-  return <StudentDetailsPage recordId={studentId} returnQuery={values.length === 1 ? values[0] : ""} />;
+  return <StudentDetailsPage key={studentId} recordId={studentId} returnQuery={values.length === 1 ? values[0] : ""} />;
 }
 export const Route = createFileRoute("/app/$academySlug/students/$studentId/")({ component: Page });

@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { AcademyEntry } from "@/modules/academies";
-import { canManageLabels, LabelBadges, LabelManager, LabelsMenuItems, useLabels } from "@/modules/labels";
+import { canManageLabels, LabelManager, LabelOverflow, LabelsMenuItems, useLabels } from "@/modules/labels";
 import { useStudentLabels } from "../use-labels";
 
 type Props = { academy: AcademyEntry; recordId: string; labelIds: string[] };
@@ -19,22 +19,29 @@ export function StudentRecordLabels({ academy, recordId, labelIds }: Props) {
   const catalog = useLabels(academy.id, "students");
   const { applyToRecord, definitionChanges } = useStudentLabels(academy.id);
   const manager = canManageLabels(academy.role);
+  const menu = (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button ref={trigger} variant="ghost" size="xs" className="h-5 shrink-0 rounded-sm px-1.5 text-muted-foreground">
+          <HugeiconsIcon icon={LabelIcon} strokeWidth={1.5} aria-hidden="true" />Labels
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="max-h-80 max-w-64 min-w-44 overflow-y-auto">
+        <LabelsMenuItems menu="dropdown" academyId={academy.id} domain="students" applied={labelIds}
+          onApply={(labelId, applied) => void applyToRecord(recordId, labelId, applied)}
+          // Open after the menu has closed, so its dismissal cannot close the editor.
+          onManage={manager ? () => requestAnimationFrame(() => { setOpener(trigger.current); setManaging(true); }) : undefined} />
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
   return (
-    <div className="flex flex-wrap items-center gap-1.5">
-      {catalog.isPending && labelIds.length > 0 ? <Skeleton className="h-5 w-16" /> : <LabelBadges labels={catalog.data?.filter((label) => labelIds.includes(label.id)) ?? []} />}
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button ref={trigger} variant="ghost" size="xs" className="h-5 rounded-sm px-1.5 text-muted-foreground">
-            <HugeiconsIcon icon={LabelIcon} strokeWidth={1.5} aria-hidden="true" />Labels
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="start" className="max-h-80 max-w-64 min-w-44 overflow-y-auto">
-          <LabelsMenuItems menu="dropdown" academyId={academy.id} domain="students" applied={labelIds}
-            onApply={(labelId, applied) => void applyToRecord(recordId, labelId, applied)}
-            // Open after the menu has closed, so its dismissal cannot close the editor.
-            onManage={manager ? () => requestAnimationFrame(() => { setOpener(trigger.current); setManaging(true); }) : undefined} />
-        </DropdownMenuContent>
-      </DropdownMenu>
+    <div className="flex min-w-0 flex-1 items-center gap-1.5">
+      {catalog.isPending && labelIds.length > 0 ? (
+        <>
+          <Skeleton className="h-5 w-16" />
+          {menu}
+        </>
+      ) : <LabelOverflow labels={catalog.data?.filter((label) => labelIds.includes(label.id)) ?? []} trailing={menu} />}
       {manager && <LabelManager hideTrigger academyId={academy.id} domain="students" open={managing} opener={opener} onOpenChange={setManaging} {...definitionChanges} />}
     </div>
   );

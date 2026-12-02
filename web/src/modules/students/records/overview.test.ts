@@ -5,9 +5,7 @@ vi.mock("@/modules/assessments", () => ({ loadStudentAssessments: vi.fn() }));
 import {
   attendanceWindowRate,
   awaitingMarking,
-  expiredUnfinishedUnit,
   expiredUnfinishedUnits,
-  learningPreview,
   learningSnapshot,
   missingAssessments,
   pendingCorrections,
@@ -24,17 +22,7 @@ const unit = (id: string, status: StudentUnit["access"]["status"], completed = 0
 it("keeps completion independent of access, without completing an empty unit", () => {
   expect(unitCompleted(unit("empty", "active", 0, 0))).toBe(false);
   expect(unitCompleted(unit("finished", "revoked", 5))).toBe(true);
-  expect(expiredUnfinishedUnit([unit("empty", "expired", 0, 0), unit("done", "expired", 5), unit("partial", "expired", 2)])?.id).toBe("partial");
   expect(expiredUnfinishedUnits([unit("done", "expired", 5), unit("a", "expired", 2), unit("b", "expired", 1)]).map(u => u.id)).toEqual(["a", "b"]);
-});
-
-it("prioritizes unfinished expired work within the supplied page and preserves source order", () => {
-  const units = [unit("locked", "locked"), unit("complete", "active", 5), unit("active", "active", 2), unit("expired", "expired", 1)];
-  const before = units.map(item => item.id);
-  const preview = learningPreview(units);
-  expect(preview.unfinished.map(item => item.id)).toEqual(["expired", "active"]);
-  expect(preview.completed.map(item => item.id)).toEqual(["complete"]);
-  expect(units.map(item => item.id)).toEqual(before);
 });
 
 it("flags only actually submitted work with incomplete marking, pending corrections, and missing work", () => {

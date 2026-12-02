@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -39,6 +40,7 @@ vi.mock("@/modules/groups", () => ({
 vi.mock("@/modules/labels", () => ({
   canManageLabels: () => true,
   LabelBadges: () => null,
+  LabelOverflow: () => null,
   LabelManager: () => null,
   LabelsMenuItems: () => null,
   useLabels: mocks.labels,
@@ -102,6 +104,7 @@ const baseStudent: StudentRecord = {
   suspensionRevision: 0,
   latestSuspensionChange: null,
   labelIds: [],
+  standing: null,
 };
 
 beforeAll(() => {
@@ -176,9 +179,9 @@ beforeEach(() => {
         publication: null,
       },
       {
-        id: "qz-1",
-        title: "Quiz 1",
-        kind: "quiz",
+        id: "ex-1",
+        title: "Exam 1",
+        kind: "exam",
         work: "not_received",
         complete: false,
         score: null,
@@ -192,24 +195,32 @@ beforeEach(() => {
 
 afterEach(cleanup);
 
-function renderPage() {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+function renderPage(client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
   const result = render(
     <QueryClientProvider client={client}>
-      <StudentDetailsPage recordId="rec-1" />
+      <TooltipProvider><StudentDetailsPage recordId="rec-1" /></TooltipProvider>
     </QueryClientProvider>,
   );
   return { client, ...result };
 }
 
 describe("StudentDetailsPage", () => {
+  it("titles the breadcrumb with the name the student list already fetched while the record loads", async () => {
+    mocks.record.mockReturnValue(new Promise(() => {}));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    client.setQueryData(["students", "acad-1", "list", {}], { rows: [{ id: "rec-1", fullName: "Listed Name" }] });
+    renderPage(client);
+    const { useBreadcrumbTitle } = await import("@/components/shared/breadcrumb-title");
+    expect(vi.mocked(useBreadcrumbTitle).mock.lastCall?.[0]).toBe("Listed Name");
+  });
+
   it("renders Home-style stats, trend charts, needs attention, and snapshot using a single shared query per domain", async () => {
     mocks.record.mockResolvedValue(baseStudent);
     const { client } = renderPage();
 
     expect(await screen.findByRole("heading", { name: "Ali Hassan" })).toBeTruthy();
     expect((await screen.findAllByText("S-042")).length).toBeGreaterThan(0);
-    expect(screen.getByRole("button", { name: "Suspend" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "More actions" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Edit" })).toBeTruthy();
     expect(await screen.findByText("Secondary 2")).toBeTruthy();
     expect(await screen.findByText("Group A")).toBeTruthy();
@@ -218,7 +229,7 @@ describe("StudentDetailsPage", () => {
     expect((await screen.findAllByText("Absent in 1 of the last 5 finalized mandatory sessions")).length).toBeGreaterThan(0);
     expect(screen.getByText("Expired · 2 items unfinished")).toBeTruthy();
     expect(screen.getByText("Assignment · Awaiting marking")).toBeTruthy();
-    expect(screen.getByText("Quiz · Not submitted")).toBeTruthy();
+    expect(screen.getByText("Exam · Not submitted")).toBeTruthy();
 
     // Learning snapshot shows item counts and video watch time.
     expect(screen.getByText("Learning snapshot")).toBeTruthy();
@@ -249,25 +260,47 @@ describe("StudentDetailsPage", () => {
     expect(mocks.attendance).toHaveBeenCalledTimes(1);
     expect(mocks.learning).toHaveBeenCalledTimes(1);
 
-    fireEvent.click(screen.getByRole("radio", { name: "Quizzes" }));
-    expect(screen.getByText("No announced quizzes in these records")).toBeTruthy();
+    fireEvent.click(screen.getByRole("radio", { name: "Exams" }));
+    expect(screen.getByText("No announced exams in these records")).toBeTruthy();
     expect(mocks.assessments).toHaveBeenCalledTimes(1);
     expect(mocks.attendance).toHaveBeenCalledTimes(1);
 
     // Opening assessment history opens the floating sheet and filters locally without refetching page 0.
-    fireEvent.click(screen.getByRole("button", { name: "View all records" }));
+    fireEvent.click(screen.getByRole("button", { name: "View all" }));
     const historyDialog = await screen.findByRole("dialog");
-    expect(within(historyDialog).getByRole("heading", { name: /Assessment history/ })).toBeTruthy();
+    expect(within(historyDialog).getByRole("tab", { name: /Assessments/, selected: true })).toBeTruthy();
     expect(within(historyDialog).getAllByText("Private marking").length).toBeGreaterThan(0);
     const searchInput = within(historyDialog).getByRole("textbox", { name: "Search assessment records" });
-    fireEvent.change(searchInput, { target: { value: "Quiz 1" } });
-    expect(within(historyDialog).getByRole("link", { name: "Quiz 1" })).toBeTruthy();
+    fireEvent.change(searchInput, { target: { value: "Exam 1" } });
+    expect(within(historyDialog).getByRole("link", { name: "Exam 1" })).toBeTruthy();
     expect(within(historyDialog).queryByRole("link", { name: "Homework 1" })).toBeNull();
     fireEvent.change(searchInput, { target: { value: "Nonexistent" } });
     expect(within(historyDialog).getByText("No matching records")).toBeTruthy();
     fireEvent.click(within(historyDialog).getByRole("button", { name: "Clear search" }));
     expect(within(historyDialog).getByRole("link", { name: "Homework 1" })).toBeTruthy();
     expect(mocks.assessments).toHaveBeenCalledTimes(1);
+
+    client.clear();
+  });
+
+  it("opens unit progress in the progress sheet from the snapshot and switches tabs, without refetching", async () => {
+    mocks.record.mockResolvedValue(baseStudent);
+    const { client } = renderPage();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Units" }));
+    const sheet = await screen.findByRole("dialog");
+    expect(within(sheet).getByText("Trigonometry")).toBeTruthy();
+    expect(within(sheet).getByText("Algebra Basics")).toBeTruthy();
+    expect(within(sheet).getByRole("tab", { name: /Units/, selected: true })).toBeTruthy();
+    fireEvent.click(within(sheet).getByRole("button", { name: /Expired/ }));
+    expect(within(sheet).getByText("Trigonometry")).toBeTruthy();
+    expect(within(sheet).queryByText("Algebra Basics")).toBeNull();
+    expect(mocks.learning).toHaveBeenCalledTimes(1);
+
+    // The same sheet switches back to assessment history.
+    fireEvent.mouseDown(within(sheet).getByRole("tab", { name: /Assessments/ }));
+    expect(within(sheet).getByRole("tab", { name: /Assessments/, selected: true })).toBeTruthy();
+    expect(within(sheet).getAllByText("Private marking").length).toBeGreaterThan(0);
 
     client.clear();
   });
