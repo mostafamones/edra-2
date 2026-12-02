@@ -5355,7 +5355,9 @@ export type Database = {
           kind: string
           last_page?: number | null
           name: string
+          name_key?: string | null
           parent_id?: string | null
+          parent_kind?: string | null
         }
         Update: {
           academy_id?: string
@@ -5366,7 +5368,9 @@ export type Database = {
           kind?: string
           last_page?: number | null
           name?: string
+          name_key?: string | null
           parent_id?: string | null
+          parent_kind?: string | null
         }
         Relationships: [
           {
@@ -5449,14 +5453,14 @@ export type Database = {
         Insert: {
           academy_id: string
           created_at?: string
-          domain?: never
+          domain?: string
           label_id: string
           question_id: string
         }
         Update: {
           academy_id?: string
           created_at?: string
-          domain?: never
+          domain?: string
           label_id?: string
           question_id?: string
         }
@@ -5497,6 +5501,7 @@ export type Database = {
           id: string
           payload: Json
           program_id?: string | null
+          search_text?: string | null
           unit_id?: string | null
         }
         Update: {
@@ -5507,6 +5512,7 @@ export type Database = {
           id?: string
           payload?: Json
           program_id?: string | null
+          search_text?: string | null
           unit_id?: string | null
         }
         Relationships: [
@@ -9194,6 +9200,10 @@ export type Database = {
         Returns: Json
       }
       delete_my_account: { Args: never; Returns: undefined }
+      delete_question_bank_questions: {
+        Args: { p_academy_id: string; p_question_ids: string[] }
+        Returns: number
+      }
       delete_session: {
         Args: { p_academy_id: string; p_session_id: string }
         Returns: undefined
@@ -9509,10 +9519,6 @@ export type Database = {
           track_id: string
         }[]
       }
-      delete_question_bank_questions: {
-        Args: { p_academy_id: string; p_question_ids: string[] }
-        Returns: number
-      }
       get_question_bank_collections: {
         Args: { p_academy_id: string }
         Returns: Json
@@ -9728,10 +9734,6 @@ export type Database = {
           p_to: string
         }
         Returns: Json
-      }
-      update_question_bank_question: {
-        Args: { p_academy_id: string; p_changes: Json; p_id: string }
-        Returns: undefined
       }
       list_question_bank_questions: {
         Args: {
@@ -10439,10 +10441,6 @@ export type Database = {
         }
         Returns: number
       }
-      set_question_bank_archived: {
-        Args: { p_academy_id: string; p_archived: boolean; p_question_ids: string[] }
-        Returns: number
-      }
       save_question_bank_questions: {
         Args: { p_academy_id: string; p_program_id?: string; p_questions: Json }
         Returns: number
@@ -10628,6 +10626,14 @@ export type Database = {
       set_my_avatar: {
         Args: { p_expected: string; p_path: string }
         Returns: Json
+      }
+      set_question_bank_archived: {
+        Args: {
+          p_academy_id: string
+          p_archived: boolean
+          p_question_ids: string[]
+        }
+        Returns: number
       }
       set_question_bank_label: {
         Args: {
@@ -11026,6 +11032,10 @@ export type Database = {
           p_name: string
         }
         Returns: Json
+      }
+      update_question_bank_question: {
+        Args: { p_academy_id: string; p_changes: Json; p_id: string }
+        Returns: undefined
       }
       update_quiz: {
         Args: {
