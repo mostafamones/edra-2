@@ -1,4 +1,5 @@
 import Link from "@/components/shared/link";
+import { useId } from "react";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
@@ -51,6 +52,8 @@ export function StudentAttention({
   assessments,
   base,
   onRestoreAccess,
+  onOpen,
+  full = false,
 }: {
   student: StudentRecord;
   physical: boolean;
@@ -59,7 +62,12 @@ export function StudentAttention({
   assessments: UseQueryResult<StudentAssessmentData, Error>;
   base: string;
   onRestoreAccess?: () => void;
+  /** Makes the whole header open the student overview sheet. */
+  onOpen?: () => void;
+  /** The sheet's complete, uncapped list. */
+  full?: boolean;
 }) {
+  const headingId = useId();
   const anyPending =
     (physical && attendance.isPending && !attendance.isError) ||
     (learning.isPending && !learning.isError) ||
@@ -151,13 +159,23 @@ export function StudentAttention({
     }
   }
 
-  const shown = items.slice(0, LIMIT);
+  const shown = full ? items : items.slice(0, LIMIT);
 
   return (
-    <Card aria-labelledby="student-attention-heading" className="min-w-0 shrink-0 gap-0 rounded-xl py-0 shadow-none xl:max-h-[22rem]">
-      <div className="flex items-center justify-between gap-2 border-b px-5 py-4">
-        <h2 id="student-attention-heading" className="font-heading text-base font-semibold">Needs attention</h2>
-        {items.length > 0 && <Badge variant="secondary" className="tabular-nums">{items.length}</Badge>}
+    <Card aria-labelledby={headingId} className={`min-w-0 shrink-0 gap-0 rounded-xl py-0 shadow-none ${full ? "" : "xl:max-h-[22rem]"}`}>
+      <div className={`group relative flex items-center justify-between gap-2 border-b px-5 py-4 ${onOpen ? "transition-colors hover:bg-muted/40" : ""}`}>
+        <h2 id={headingId} className="font-heading text-base font-semibold">
+          {/* The button's overlay makes the whole header clickable while the heading keeps its role. */}
+          {onOpen ? (
+            <button type="button" onClick={onOpen} className="rounded outline-none after:absolute after:inset-0 after:rounded-t-xl focus-visible:after:ring-2 focus-visible:after:ring-ring">
+              Needs attention
+            </button>
+          ) : "Needs attention"}
+        </h2>
+        <span className="flex items-center gap-2">
+          {items.length > 0 && <Badge variant="secondary" className="tabular-nums">{items.length}</Badge>}
+          {onOpen && <HugeiconsIcon icon={ArrowRight01Icon} strokeWidth={1.5} className="size-4 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" aria-hidden="true" />}
+        </span>
       </div>
 
       {errors.length > 0 && (
@@ -180,7 +198,7 @@ export function StudentAttention({
         </div>
       ) : shown.length > 0 ? (
         // A short right rail (sized by the left column, see details-page) shows about two rows and scrolls the rest, so the snapshot stays readable.
-        <ul className="min-h-0 divide-y overflow-y-auto [@container(max-height:44rem)]:max-h-[8.5rem]">
+        <ul className={`min-h-0 divide-y ${full ? "" : "overflow-y-auto [@container(max-height:44rem)]:max-h-[8.5rem]"}`}>
           {shown.map(item => (
             <li key={item.key}>
               {item.href ? (

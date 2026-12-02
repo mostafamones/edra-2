@@ -1,8 +1,8 @@
 import Link from "@/components/shared/link";
 import { useState } from "react";
-import { useQuery, type UseQueryResult } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Cancel01Icon, Search01Icon } from "@hugeicons/core-free-icons";
+import { ArrowRight01Icon, Cancel01Icon, Search01Icon } from "@hugeicons/core-free-icons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyContent, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
@@ -18,50 +18,64 @@ import {
 } from "@/components/ui/floating-sheet";
 import { QueryContent } from "@/components/shared/query-content";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { studentAssessmentOptions, studentLearningOptions, type StudentAssessmentData, type StudentLearningData } from "../overview";
+import { Skeleton } from "@/components/ui/skeleton";
+import { fetchStudentRecord, studentRecordQueryKey } from "../queries";
+import { studentAssessmentOptions, studentAttendanceOptions, studentLearningOptions, studentPlacement, type StudentAssessmentData } from "../overview";
 import { KIND_LABELS, PATHS, TYPE_ICONS, WORK_LABELS } from "./assessments";
 import { StudentUnitItem } from "./unit";
+import { StudentStats } from "./stats";
+import { StudentAttention } from "./attention";
 
-export type ProgressTab = "assessments" | "units";
+export type ProgressTab = "overview" | "assessments" | "units";
 
-const TAB_LABELS: Record<ProgressTab, string> = { assessments: "Assessments", units: "Units" };
+const TAB_LABELS: Record<ProgressTab, string> = { overview: "Overview", assessments: "Assessments", units: "Units" };
 
 const PAGE = 24;
 const STATUSES = { all: "All", active: "Available", expired: "Expired", locked: "Locked", revoked: "Revoked" } as const;
 type Status = keyof typeof STATUSES;
 
-/** A student's full assessment records and unit progress in one floating sheet, with line tabs as its title like the assessment quick edit sheet. */
+/** A student's overview, full assessment records and unit progress in one floating sheet, with line tabs as its title like the assessment quick edit sheet. Loads its own data (sharing the record page's cache), so it can open from anywhere. */
 export function StudentProgressSheet({
   academyId,
   recordId,
   base,
-  placement,
-  assessments,
-  learning,
   tab,
   onTabChange,
   open,
   onOpenChange,
+  onRestoreAccess,
+  recordLink = false,
 }: {
   academyId: string;
   recordId: string;
   base: string;
-  placement: string;
-  assessments: UseQueryResult<StudentAssessmentData, Error>;
-  learning: UseQueryResult<StudentLearningData, Error>;
   tab: ProgressTab;
   onTabChange: (tab: ProgressTab) => void;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  onRestoreAccess?: () => void;
+  /** Shows the student's name linking to their record, for sheets opened away from it. */
+  recordLink?: boolean;
 }) {
   const [page, setPage] = useState(0);
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<Status>("all");
   const reset = () => { setPage(0); setSearch(""); setStatus("all"); };
+  // On the record page its own queries keep this data fresh: stay subscribed without refetching, so opening the sheet costs no request.
+  const refetchOnMount = recordLink;
+  const active = open || !recordLink;
+  const record = useQuery({ queryKey: studentRecordQueryKey(academyId, recordId), queryFn: ({ signal }) => fetchStudentRecord(academyId, recordId, signal), enabled: active, refetchOnMount });
+  const student = record.data;
+  const physical = student?.participationType === "in_person";
+  const learning = useQuery({ ...studentLearningOptions(academyId, recordId, 0, student ? studentPlacement(student) : ""), enabled: active && Boolean(student), refetchOnMount });
+  const attendance = useQuery({ ...studentAttendanceOptions(academyId, student?.academicYearId ?? "", recordId), enabled: active && physical, refetchOnMount });
+  const assessments = useQuery({ ...studentAssessmentOptions(academyId, recordId), enabled: active && Boolean(student), refetchOnMount });
+  const recordHref = `${base}/students/${recordId}`;
+  const changeTab = (value: ProgressTab) => { onTabChange(value); reset(); };
   const assessmentPage = useQuery({ ...studentAssessmentOptions(academyId, recordId, page || 1), enabled: open && tab === "assessments" && page > 0 });
-  const learningPage = useQuery({ ...studentLearningOptions(academyId, recordId, page || 1, placement), enabled: open && tab === "units" && page > 0 });
-  const total = tab === "assessments" ? assessments.data?.total : learning.data?.total;
-  const currentTotal = (tab === "assessments" ? (page > 0 ? assessmentPage : assessments) : (page > 0 ? learningPage : learning)).data?.total ?? 0;
+  const learningPage = useQuery({ ...studentLearningOptions(academyId, recordId, page || 1, student ? studentPlacement(student) : ""), enabled: open && tab === "units" && page > 0 });
+  const total = tab === "overview" ? undefined : tab === "assessments" ? assessments.data?.total : learning.data?.total;
+  const currentTotal = tab === "overview" ? 0 : (tab === "assessments" ? (page > 0 ? assessmentPage : assessments) : (page > 0 ? learningPage : learning)).data?.total ?? 0;
   const fetching = tab === "assessments" ? assessmentPage.isFetching : learningPage.isFetching;
   const term = search.trim().toLocaleLowerCase();
   const noun = tab === "assessments" ? "records" : "units";
@@ -69,13 +83,13 @@ export function StudentProgressSheet({
   return (
     <FloatingSheet open={open} onOpenChange={next => { onOpenChange(next); if (!next) reset(); }}>
       <FloatingSheetContent className="w-xl gap-0" showCloseButton={false} aria-describedby={undefined}>
-        <Tabs value={tab} onValueChange={value => { onTabChange(value as ProgressTab); reset(); }} className="min-h-0 flex-1 gap-0">
+        <Tabs value={tab} onValueChange={value => changeTab(value as ProgressTab)} className="min-h-0 flex-1 gap-0">
           {/* The tabs are the visible title; the dialog keeps a name for assistive technology. */}
           <FloatingSheetHeader className="shrink-0 flex-row items-center justify-between gap-3 border-b px-6 pt-3 pb-0">
             <FloatingSheetTitle className="sr-only">Student progress</FloatingSheetTitle>
             <TabsList variant="line" className="h-auto gap-5 p-0">
-              {(["assessments", "units"] as const).map(value => {
-                const count = (value === "assessments" ? assessments : learning).data?.total;
+              {(["overview", "assessments", "units"] as const).map(value => {
+                const count = value === "overview" ? undefined : (value === "assessments" ? assessments : learning).data?.total;
                 return (
                   <TabsTrigger key={value} value={value} className="h-auto flex-none gap-2 rounded-none px-0 pt-1 pb-3 text-base font-semibold group-data-horizontal/tabs:after:bottom-[-1px]">
                     {TAB_LABELS[value]}
@@ -104,6 +118,27 @@ export function StudentProgressSheet({
               </div>
             </div>
           )}
+          <TabsContent value="overview" className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 pt-4 pb-5 duration-200 ease-out data-[state=active]:animate-in data-[state=active]:fade-in-0">
+            <QueryContent query={record} label="student" isEmpty={() => false} emptyTitle="No student" loading={<OverviewSkeleton />}>
+              {student => (
+                <>
+                  {recordLink && (
+                    <div className="flex items-center justify-between gap-3">
+                      <h3 dir="auto" className="min-w-0 truncate font-heading text-lg font-semibold">{student.fullName}</h3>
+                      <Button asChild variant="outline" size="sm">
+                        <Link href={recordHref}>
+                          Open record
+                          <HugeiconsIcon icon={ArrowRight01Icon} strokeWidth={1.5} data-icon="inline-end" aria-hidden="true" />
+                        </Link>
+                      </Button>
+                    </div>
+                  )}
+                  <StudentStats physical={physical} attendance={attendance} learning={learning} assessments={assessments} onOpen={changeTab} recordHref={recordHref} />
+                  <StudentAttention student={student} physical={physical} attendance={attendance} learning={learning} assessments={assessments} base={base} onRestoreAccess={onRestoreAccess} full />
+                </>
+              )}
+            </QueryContent>
+          </TabsContent>
           <TabsContent value="assessments" className="min-h-0 flex-1 overflow-y-auto px-6 pt-3 pb-5 duration-200 ease-out data-[state=active]:animate-in data-[state=active]:fade-in-0 data-[state=active]:slide-in-from-left-8">
               <QueryContent query={page > 0 ? assessmentPage : assessments} label="assessment records" isEmpty={data => !data.total} emptyTitle="No assessment records">
                 {data => {
@@ -157,6 +192,17 @@ export function StudentProgressSheet({
         </Tabs>
       </FloatingSheetContent>
     </FloatingSheet>
+  );
+}
+
+function OverviewSkeleton() {
+  return (
+    <div className="space-y-4" aria-hidden="true">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        {[0, 1, 2, 3].map(index => <Skeleton key={index} className="h-28 rounded-xl" />)}
+      </div>
+      <Skeleton className="h-48 rounded-xl" />
+    </div>
   );
 }
 

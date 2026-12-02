@@ -1,4 +1,5 @@
 import { useId, type ReactNode } from "react";
+import Link from "@/components/shared/link";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { Area, AreaChart, YAxis } from "recharts";
 import { HugeiconsIcon } from "@hugeicons/react";
@@ -26,8 +27,9 @@ type Stat = {
   delta?: string | null;
   tone: "up" | "down" | "flat";
   spark: (number | null)[] | null;
-  /** A section anchor, or `null` when the card opens the progress sheet instead. */
+  /** A section anchor, or `null` when the card opens `tab` in the progress sheet instead. */
   href: string | null;
+  tab?: "assessments" | "units";
   pending?: boolean;
 };
 
@@ -46,13 +48,16 @@ export function StudentStats({
   attendance,
   learning,
   assessments,
-  onViewUnits,
+  onOpen,
+  recordHref,
 }: {
   physical: boolean;
   attendance: UseQueryResult<StudentAttendanceRow[], Error>;
   learning: UseQueryResult<StudentLearningData, Error>;
   assessments: UseQueryResult<StudentAssessmentData, Error>;
-  onViewUnits: () => void;
+  onOpen: (tab: "assessments" | "units") => void;
+  /** Set inside the progress sheet: attendance links to the record page and assessments opens its tab. */
+  recordHref?: string;
 }) {
   const stats: Stat[] = [];
 
@@ -79,7 +84,7 @@ export function StudentStats({
             : "No finalized sessions",
       tone: delta !== null ? tone(delta) : "flat",
       spark: weeks.length ? weeks.slice(-12).map(w => w.rate) : null,
-      href: "#student-attendance",
+      href: `${recordHref ?? ""}#student-attendance`,
       pending: attendance.isPending && !attendance.isError,
     });
   }
@@ -110,7 +115,8 @@ export function StudentStats({
       ? tone(primaryAssessment.trend.delta)
       : "flat",
     spark: primaryAssessment ? primaryAssessment.trend.points.map(point => Math.round(point.percent)) : null,
-    href: "#student-assessments",
+    href: recordHref ? null : "#student-assessments",
+    tab: "assessments",
     pending: assessments.isPending && !assessments.isError,
   });
 
@@ -131,6 +137,7 @@ export function StudentStats({
     tone: "flat",
     spark: snapshot ? snapshot.unitSeries : null,
     href: null,
+    tab: "units",
     pending: learning.isPending && !learning.isError,
   });
 
@@ -153,6 +160,7 @@ export function StudentStats({
     tone: expiredUnfinished > 0 ? "down" : "flat",
     spark: snapshot ? snapshot.unitSeries : null,
     href: null,
+    tab: "units",
     pending: learning.isPending && !learning.isError,
   });
 
@@ -170,7 +178,7 @@ export function StudentStats({
           ) : (
             <StatLink
               href={stat.href}
-              onClick={onViewUnits}
+              onClick={() => onOpen(stat.tab!)}
               className="group relative isolate flex flex-1 flex-col gap-1.5 text-left overflow-hidden rounded-xl px-5 pt-4 pb-5 outline-none transition-colors hover:bg-muted/30 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
             >
               {stat.spark && <Spark values={stat.spark} />}
@@ -191,9 +199,10 @@ export function StudentStats({
   );
 }
 
-/** An anchor to a page section, or a button that opens the progress sheet when there is no section to scroll to. */
+/** An anchor to a page section or the record page, or a button that opens the progress sheet when there is no section to go to. */
 function StatLink({ href, onClick, ...props }: { href: string | null; onClick: () => void; className: string; children: ReactNode }) {
-  return href ? <a href={href} {...props} /> : <button type="button" onClick={onClick} {...props} />;
+  if (!href) return <button type="button" onClick={onClick} {...props} />;
+  return href.startsWith("#") ? <a href={href} {...props} /> : <Link href={href} {...props} />;
 }
 
 /** Faint full-bleed trend behind KPI figures, matching HomeStats. */

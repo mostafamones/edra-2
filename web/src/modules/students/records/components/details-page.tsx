@@ -22,7 +22,7 @@ import { useStudentCodeSettings } from "../../codes/use-settings";
 import { StudentCodeDialog } from "../../codes/components/dialog";
 import { fetchStudentRecord, studentRecordQueryKey, studentsRootKey, StudentRequestError } from "../queries";
 import type { StudentListResult } from "../types";
-import { studentAssessmentOptions, studentAttendanceOptions, studentLearningOptions } from "../overview";
+import { studentAssessmentOptions, studentAttendanceOptions, studentLearningOptions, studentPlacement } from "../overview";
 import { PARTICIPATION_LABELS } from "../validation";
 import { canArchiveStudentRecords, canManageStudentSuspension } from "../permissions";
 import { useStudentSuspension, type SuspensionRequest } from "../use-suspension";
@@ -66,7 +66,7 @@ function Details({ academy, recordId, returnQuery }: { academy: AcademyEntry; re
   const hasGroup = physical && Boolean(student?.primaryGroupId);
   const groups = useQuery({ queryKey: groupListQueryKey(academy.id, false), queryFn: () => loadGroups(academy.id), enabled: hasGroup });
   const archivedGroups = useQuery({ queryKey: groupListQueryKey(academy.id, true), queryFn: () => loadGroups(academy.id, { archived: true }), enabled: hasGroup });
-  const placement = student ? [student.academicYearId, student.levelId, student.trackId ?? "", student.participationType, student.archivedAt ?? "", student.onlineAccount].join(":") : "";
+  const placement = student ? studentPlacement(student) : "";
   const learning = useQuery({ ...studentLearningOptions(academy.id, recordId, 0, placement), enabled: Boolean(student) });
   const attendance = useQuery({ ...studentAttendanceOptions(academy.id, student?.academicYearId ?? "", recordId), enabled: physical });
   const assessments = useQuery({ ...studentAssessmentOptions(academy.id, recordId), enabled: Boolean(student) });
@@ -190,7 +190,7 @@ function Details({ academy, recordId, returnQuery }: { academy: AcademyEntry; re
                   Enrolled {ENROLLED_DATE.format(new Date(student.createdAt))}
                 </p>
               </Card>
-              <StudentStats physical={Boolean(physical)} attendance={attendance} learning={learning} assessments={assessments} onViewUnits={() => openProgress("units")} />
+              <StudentStats physical={Boolean(physical)} attendance={attendance} learning={learning} assessments={assessments} onOpen={openProgress} />
             </div>
 
             {(structure.isError || groups.isError || archivedGroups.isError) && (
@@ -225,6 +225,7 @@ function Details({ academy, recordId, returnQuery }: { academy: AcademyEntry; re
                   assessments={assessments}
                   base={base}
                   onRestoreAccess={openSuspension && student.manuallySuspended ? () => openSuspension(false) : undefined}
+                  onOpen={() => openProgress("overview")}
                 />
                 <StudentLearningSnapshot
                   student={student}
@@ -242,13 +243,11 @@ function Details({ academy, recordId, returnQuery }: { academy: AcademyEntry; re
               academyId={academy.id}
               recordId={student.id}
               base={base}
-              placement={placement}
-              assessments={assessments}
-              learning={learning}
               tab={progressTab}
               onTabChange={setProgressTab}
               open={progressOpen}
               onOpenChange={setProgressOpen}
+              onRestoreAccess={openSuspension && student.manuallySuspended ? () => { setProgressOpen(false); openSuspension(false); } : undefined}
             />
             <StudentEditSheet academy={academy} recordId={editing ? recordId : null} onClose={() => setEditing(false)} />
             <StudentCodeDialog

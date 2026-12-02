@@ -3,12 +3,16 @@ import { loadStaffStudentLearning } from "@/modules/content";
 import { loadStudentAttendance } from "@/modules/attendance";
 import { loadStudentAssessments } from "@/modules/assessments";
 import { academyDateTime } from "@/lib/academy-time";
+import type { StudentRecord } from "./types";
 
 export type StudentLearningData = Awaited<ReturnType<typeof loadStaffStudentLearning>>;
 export type StudentUnit = StudentLearningData["units"][number];
 export type StudentAssessmentData = Awaited<ReturnType<typeof loadStudentAssessments>>;
 export type StudentAttendanceData = Awaited<ReturnType<typeof loadStudentAttendance>>;
 export type StudentAttendanceRow = StudentAttendanceData[number];
+
+/** Part of the learning cache key, so a placement change never shows the old placement's units. */
+export const studentPlacement = (student: StudentRecord) => [student.academicYearId, student.levelId, student.trackId ?? "", student.participationType, student.archivedAt ?? "", student.onlineAccount].join(":");
 
 export const studentLearningOptions = (academyId: string, recordId: string, page = 0, placement = "") => queryOptions({
   queryKey: ["learning", academyId, "staff-student", recordId, page, placement],

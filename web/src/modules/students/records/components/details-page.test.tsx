@@ -283,6 +283,26 @@ describe("StudentDetailsPage", () => {
     client.clear();
   });
 
+  it("opens the overview tab from the Needs attention header, with stats and the full list, without refetching", async () => {
+    mocks.record.mockResolvedValue(baseStudent);
+    const { client } = renderPage();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Needs attention" }));
+    const sheet = await screen.findByRole("dialog");
+    expect(within(sheet).getByRole("tab", { name: "Overview", selected: true })).toBeTruthy();
+    expect(within(sheet).getByText("Units completed")).toBeTruthy();
+    expect(within(sheet).getByRole("heading", { name: "Needs attention" })).toBeTruthy();
+    expect(within(sheet).queryByText(/^Showing \d+ of/)).toBeNull();
+    // Inside the sheet the units stat switches tabs instead of leaving it.
+    fireEvent.click(within(sheet).getByRole("button", { name: /Units completed/ }));
+    expect(within(sheet).getByRole("tab", { name: /Units/, selected: true })).toBeTruthy();
+    expect(mocks.record).toHaveBeenCalledTimes(1);
+    expect(mocks.assessments).toHaveBeenCalledTimes(1);
+    expect(mocks.learning).toHaveBeenCalledTimes(1);
+
+    client.clear();
+  });
+
   it("opens unit progress in the progress sheet from the snapshot and switches tabs, without refetching", async () => {
     mocks.record.mockResolvedValue(baseStudent);
     const { client } = renderPage();

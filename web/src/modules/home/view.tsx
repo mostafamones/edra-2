@@ -19,8 +19,8 @@ const today = new Intl.DateTimeFormat("en-GB", { timeZone: ACADEMY_TIME_ZONE, we
 type Read<T> = ComponentProps<typeof QueryContent<T>>["query"];
 
 /** Staff dashboard; the only full-width page. Live sessions fail independently of the overview. */
-export function HomeView({ name, actions, concerns, academyName, base, live, overview }: {
-  name?: string | null; actions?: ReactNode; concerns?: ReactNode; academyName: string; base: string; live: Read<LiveSession[]>; overview: Read<Overview>;
+export function HomeView({ name, actions, concerns, academyName, base, live, overview, onOpenStudent }: {
+  name?: string | null; actions?: ReactNode; concerns?: ReactNode; academyName: string; base: string; live: Read<LiveSession[]>; overview: Read<Overview>; onOpenStudent?: (id: string) => void;
 }) {
   return <main className="page-shell max-w-none py-[var(--page-padding-x)]" aria-label={academyName}>
     <header className="rise-in flex flex-wrap items-end justify-between gap-4">
@@ -55,7 +55,7 @@ export function HomeView({ name, actions, concerns, academyName, base, live, ove
               <div className="rise-in [--rise:6] flex min-w-0 flex-col gap-4">
                 {/* When the two charts need more height than the side cards, Alerts stretches to fill the gap. */}
                 {alerts && <HomeAlerts data={data} live={live.data ?? null} base={base} limit={data.watch ? 8 - watchRows : undefined} className={dense ? "xl:flex-1" : ""} />}
-                {data.watch && <StudentsToWatch students={data.watch} base={base} rows={watchRows} />}
+                {data.watch && <StudentsToWatch students={data.watch} base={base} rows={watchRows} onOpen={onOpenStudent} />}
               </div>
             </div>
             {/* auto-fit lets either card take the full row when the other is not reported */}

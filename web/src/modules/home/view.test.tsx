@@ -77,6 +77,16 @@ it("separates falling trends from generally low averages and allows overlap", ()
   expect(screen.getByText("30%")).toBeTruthy();
   expect(screen.queryByText("+5 pts")).toBeNull(); // Low average shows only the average
 });
+it("previews a watched student in place on a plain click, keeping the record link for modified clicks", () => {
+  const onOpen = vi.fn();
+  render(<StudentsToWatch base="/a" onOpen={onOpen} students={[{ ...dashboard.watch![0], id: "fall", name: "Falling student", score: 80, change: -2, trend: [] }]} />);
+  const link = screen.getByRole("link", { name: /Falling student/ });
+  expect(link.getAttribute("href")).toBe("/a/students/fall");
+  fireEvent.click(link);
+  expect(onOpen).toHaveBeenCalledWith("fall");
+  fireEvent.click(link, { ctrlKey: true });
+  expect(onOpen).toHaveBeenCalledTimes(1);
+});
 it("keeps both tabs available with distinct empty states", () => {
   render(<StudentsToWatch base="/a" students={[]} />);
   expect(screen.getByText("No falling trends")).toBeTruthy();
