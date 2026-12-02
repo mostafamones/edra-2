@@ -15,7 +15,7 @@ export function commandEntries(platform: "staff" | "student", slug: string | und
       return {
         title: item.label, href: publicHref(target, slug), group: "Pages", icon: STAFF_SIDEBAR_ICONS[target] ?? item.icon,
         ...(item.href === "/app/schedules" ? { keywords: "schedules attendance classes" } : {}),
-        ...(item.href === "/app/assessments" ? { keywords: "assignments quizzes exams homework" } : {}),
+        ...(item.href === "/app/assessments" ? { keywords: "assignments exams homework" } : {}),
       };
     }) : []),
     { title: STAFF_ACCOUNT.label, href: publicHref(STAFF_ACCOUNT.href, slug), group: "Pages", icon: STAFF_SIDEBAR_ICONS[STAFF_ACCOUNT.href] ?? STAFF_ACCOUNT.icon },

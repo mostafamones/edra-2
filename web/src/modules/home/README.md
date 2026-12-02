@@ -4,7 +4,7 @@ The daily overview prioritizes actionable work, today's teaching and active enro
 
 ## Scope and definitions
 
-- Needs attention: ended, unarchived sessions with attendance draft revision newer than the official revision; units explicitly submitted for review (manager roles only); submitted online assignments with at least one part missing a mark. Assignment items count students with submitted work, not missing submissions. Quiz/exam and physical marking are not included in this first queue. The UI names online assignment submissions explicitly.
+- Needs attention: ended, unarchived sessions with attendance draft revision newer than the official revision; units explicitly submitted for review (manager roles only); submitted online assignments with at least one part missing a mark. Assignment items count students with submitted work, not missing submissions. Exam and physical marking are not included in this first queue. The UI names online assignment submissions explicitly.
 - The queue shows the oldest eight tasks; the count covers all matching tasks. Each row opens its actual session, unit or assignment. No action is performed by opening Home.
 - Students: unarchived annual records in the open year, grouped by grade and participation type. These are enrolled records, not linked-account counts. Online means `online_only`; grade and participation summaries link to the existing student filters.
 - Today: a site-header ticker (calendar module `TodayEvents`) rotating today's calendar sessions; each opens the calendar event popover. The overview's `today` list is no longer displayed.

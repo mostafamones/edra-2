@@ -70,7 +70,7 @@ Live runs on the owner's scanned practice pages returned all seventeen and thirt
 
 ## Use saved questions in an assessment
 
-In an editable exam or quiz part, academy managers can choose **Add from Question Bank**, open a saved question, and add an editable copy to the part. Use a Question Sheet for choice questions and Written Work for written questions. The copy starts at one mark and retains any confirmed key, written model answer and figures; a missing key stays unset. The assessment’s existing editor and save rules apply. Assignment authoring does not offer this action.
+In an editable exam part, academy managers can choose **Add from Question Bank**, open a saved question, and add an editable copy to the part. Use a Question Sheet for choice questions and Written Work for written questions. The copy starts at one mark and retains any confirmed key, written model answer and figures; a missing key stays unset. The assessment’s existing editor and save rules apply. Assignment authoring does not offer this action.
 
 ## Review topics
 

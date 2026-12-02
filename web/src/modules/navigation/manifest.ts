@@ -14,7 +14,7 @@ export const NAV_ICONS = {
   review: SearchCheck,
   content: Library,
   assignments: FilePenLine,
-  quizzes: ListChecks,
+  questionBank: ListChecks,
   exams: FileText,
   marking: ClipboardCheck,
   results: BarChart3,
@@ -194,7 +194,7 @@ export const STAFF_GROUPS: readonly NavGroup[] = [
       {
         label: "Question bank",
         href: "/app/question-bank",
-        icon: "quizzes",
+        icon: "questionBank",
         roles: MANAGERS,
       },
       {

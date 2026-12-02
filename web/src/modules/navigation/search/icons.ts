@@ -6,7 +6,7 @@ const icons = {
   overview: Home01Icon, calendar: Calendar03Icon, schedules: Calendar03Icon, sessions: PlayIcon,
   attendance: CheckListIcon, students: UserGroupIcon, groups: UserGroupIcon, bookings: Calendar03Icon,
   review: Search01Icon, content: FolderLibraryIcon, assignments: FileEditIcon,
-  quizzes: CheckListIcon, exams: File01Icon, marking: CheckListIcon, results: ChartHistogramIcon,
+  questionBank: CheckListIcon, exams: File01Icon, marking: CheckListIcon, results: ChartHistogramIcon,
   communications: Message01Icon, access: Ticket01Icon, settings: Settings01Icon, academy: Building03Icon,
   structure: School01Icon, studentCodes: Ticket01Icon, studentEnrollment: UserAdd01Icon, team: UserGroupIcon,
   notifications: Notification03Icon, integrations: Settings01Icon, account: UserCircleIcon, ownership: Crown02Icon, membership: IdentityCardIcon, learning: BookOpen01Icon,

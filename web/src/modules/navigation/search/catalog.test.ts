@@ -11,10 +11,6 @@ it("uses real creation forms and matches commands as well as pages", () => {
   const matches = filteredCommands(commandEntries("staff", "academy", "admin"), "assignment");
   expect(matches.some(item => item.group === "Actions" && item.href.endsWith("/academy/assignments/new"))).toBe(true);
   expect(matches.some(item => item.group === "Pages" && item.href.endsWith("/academy/assessments"))).toBe(true);
-  // "quiz" still finds the Assessments page by keyword, but no longer offers a quiz creation form.
-  const quiz = filteredCommands(commandEntries("staff", "academy", "instructor"), "quiz");
-  expect(quiz.some(item => item.href.includes("/quizzes"))).toBe(false);
-  expect(quiz.some(item => item.group === "Pages" && item.href.endsWith("/academy/assessments"))).toBe(true);
   for (const [query, path] of [["exam", "/academy/exams/new"]]) {
     const found = filteredCommands(commandEntries("staff", "academy", "instructor"), query);
     expect(found.some(item => item.group === "Actions" && item.href.endsWith(path))).toBe(true);

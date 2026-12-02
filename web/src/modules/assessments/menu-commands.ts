@@ -21,7 +21,7 @@ export function useMarkMenuCommands(academy: AcademyEntry | null, enabled: boole
     if (!academy) return [];
     const items = list.data?.items;
     return [{
-      id: "mark", name: "mark", title: "Mark an assignment or exam", keywords: "mark grade score assignment exam quiz", submitLabel: "Open marking", instant: true,
+      id: "mark", name: "mark", title: "Mark an assignment or exam", keywords: "mark grade score assignment exam", submitLabel: "Open marking", instant: true,
       args: [{ name: "assessment", label: "Assessment", kind: "choice", choices: () => items?.map(item => ({ value: `${item.type}:${item.id}`, label: item.title, detail: TYPE_LABELS[item.type] })) }],
       run: async values => {
         const item = items?.find(entry => `${entry.type}:${entry.id}` === values.assessment);

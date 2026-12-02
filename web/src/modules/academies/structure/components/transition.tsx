@@ -20,7 +20,7 @@ const consequences = {
 };
 const labels: Record<string, string> = {
   students: "Current students", groups: "Current groups", schedules: "Schedules", assignments: "Assignments", exams: "Exams", contentPrograms: "Content programs",
-  liveSessions: "Live sessions", runningAttempts: "Running attempts", unattachedQuizzes: "Unattached quizzes requiring review", sharedAssessments: "Open assessments shared across levels",
+  liveSessions: "Live sessions", runningAttempts: "Running attempts", unattachedQuizzes: "Unattached assessments requiring review", sharedAssessments: "Open assessments shared across levels",
   sessions: "Session history", archivedStudents: "Archived and previous-year students", closedAssignments: "Closed assignment history",
 };
 
