@@ -204,6 +204,7 @@ function StudentMiniCard({ academy, student, recordHref }: { academy: AcademyEnt
         <div className="flex min-w-0 items-center gap-2">
           <h3 dir="auto" className="min-w-0 truncate font-heading text-lg leading-tight font-semibold">{student.fullName}</h3>
           {student.standing && <StandingBadge standing={student.standing} />}
+          {!student.labelIds.length && <StudentRecordLabels academy={academy} recordId={student.id} labelIds={[]} iconOnly />}
         </div>
         {recordHref && (
           <Button asChild variant="outline" size="sm" className="shrink-0">
@@ -214,7 +215,7 @@ function StudentMiniCard({ academy, student, recordHref }: { academy: AcademyEnt
           </Button>
         )}
       </div>
-      <StudentRecordLabels academy={academy} recordId={student.id} labelIds={student.labelIds} />
+      {student.labelIds.length > 0 && <StudentRecordLabels academy={academy} recordId={student.id} labelIds={student.labelIds} />}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
         <a dir="ltr" href={`tel:${student.studentPhone}`} className="inline-flex items-center gap-1.5 rounded tabular-nums hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label={`Call student: ${formatPhone(student.studentPhone)}`}>
           <HugeiconsIcon icon={Call02Icon} size={16} strokeWidth={1.5} aria-hidden="true" />
