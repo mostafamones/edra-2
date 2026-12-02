@@ -240,7 +240,7 @@ function Details({ academy, recordId, returnQuery }: { academy: AcademyEntry; re
 
 
             <StudentProgressSheet
-              academyId={academy.id}
+              academy={academy}
               recordId={student.id}
               base={base}
               tab={progressTab}

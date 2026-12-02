@@ -29,6 +29,6 @@ function HomeContent({ academy }: { academy: AcademyEntry }) {
   return <>
     <HeaderActions><TodayEvents academy={academy} /></HeaderActions>
     <HomeView name={account.name} actions={<QuickActions />} concerns={user && <HomeConcerns scope={{ academyId: academy.id, userId: user.id }} />} academyName={academy.name} base={href("/app")} live={{ ...live, data: live.data?.pages.flatMap(page => page.sessions) }} overview={overview} onOpenStudent={id => { setWatched(id); setTab("overview"); setOpen(true); }} />
-    {watched && <StudentProgressSheet academyId={academy.id} recordId={watched} base={href("/app")} tab={tab} onTabChange={setTab} open={open} onOpenChange={setOpen} recordLink />}
+    {watched && <StudentProgressSheet academy={academy} recordId={watched} base={href("/app")} tab={tab} onTabChange={setTab} open={open} onOpenChange={setOpen} recordLink />}
   </>;
 }
