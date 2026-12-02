@@ -118,7 +118,8 @@ export function StudentProgressSheet({
               </div>
             </div>
           )}
-          <TabsContent value="overview" className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 pt-4 pb-5 duration-200 ease-out data-[state=active]:animate-in data-[state=active]:fade-in-0">
+          {/* The sheet shares the cards' background, so outline them. */}
+          <TabsContent value="overview" className="min-h-0 flex-1 space-y-4 [&_[data-slot=card]]:ring-1 overflow-y-auto px-6 pt-4 pb-5 duration-200 ease-out data-[state=active]:animate-in data-[state=active]:fade-in-0">
             <QueryContent query={record} label="student" isEmpty={() => false} emptyTitle="No student" loading={<OverviewSkeleton />}>
               {student => (
                 <>
