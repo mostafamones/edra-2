@@ -8,6 +8,7 @@ import type { AuthorizedAdmin, AdminApiHealthData, AdminCustomerDetail, AdminCus
 
 const mocks = vi.hoisted(() => ({
   pathname: "/",
+  academies: [] as { id: string; platformTeam?: boolean }[],
   authUser: { id: "11111111-1111-4111-8111-111111111111" } as { id: string } | null,
   getAdminAccessStatusFn: vi.fn(),
   getAdminLiveUsersFn: vi.fn(),
@@ -41,7 +42,14 @@ vi.mock("@/components/shared/header-actions", () => ({
   HeaderActions: ({ children }: { children: ReactNode }) => <div data-testid="header-actions">{children}</div>,
 }));
 vi.mock("@/modules/auth", () => ({
-  useAuth: () => ({ user: mocks.authUser, loading: false }),
+  useAuth: () => ({ user: mocks.authUser, loading: false, academies: mocks.academies }),
+}));
+vi.mock("@/modules/account", () => ({
+  useAccountProfile: () => ({ name: "Dev Admin", avatarUrl: undefined }),
+}));
+vi.mock("@/modules/concerns", () => ({
+  ConcernPanelProvider: ({ children }: { children: ReactNode }) => children,
+  ConcernLauncher: () => <button type="button">Open concerns</button>,
 }));
 vi.mock("@/components/ui/chart", () => ({
   ChartContainer: ({ children, role, "aria-label": ariaLabel }: { children: ReactNode; role?: string; "aria-label"?: string }) => (
@@ -288,6 +296,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   globalThis.ResizeObserver = FakeResizeObserver as unknown as typeof ResizeObserver;
   mocks.pathname = "/";
+  mocks.academies = [];
   mocks.authUser = { id: ADMIN_USER };
   mocks.getAdminAccessStatusFn.mockResolvedValue(FULL_ADMIN);
   mocks.getAdminLiveUsersFn.mockResolvedValue({ total: 14, staff: 3, student: 11, windowSeconds: 120, asOf: "2026-12-02T15:00:00Z" } satisfies AdminLiveUsers);
@@ -321,7 +330,7 @@ it("links to the reports inbox and replaces its table when there are no reports"
   mocks.getAdminReportsFn.mockResolvedValue({ status: "ok", rows: [] });
   renderWithShell(<AdminReportsView />);
 
-  expect(screen.getByRole("link", { name: "Reports" }).getAttribute("href")).toBe("/reports");
+  expect(screen.getAllByRole("link", { name: "Reports" }).find((link) => link.hasAttribute("href"))?.getAttribute("href")).toBe("/reports");
   await screen.findByText("No reports");
   expect(screen.queryByRole("table", { name: "Issue reports" })).toBeNull();
 });
@@ -460,5 +469,17 @@ describe("Admin UI components", () => {
       </QueryClientProvider>,
     );
     expect(screen.getByText("Platform access denied")).toBeTruthy();
+  });
+
+  it("offers Back to staff only with a real academy membership, not the internal Edra Team", async () => {
+    mocks.academies = [{ id: "team", platformTeam: true }];
+    renderWithShell(<AdminAccessView />);
+    expect(screen.getByRole("button", { name: "Open concerns" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Back to staff" })).toBeNull();
+
+    cleanup();
+    mocks.academies = [{ id: "team", platformTeam: true }, { id: "real", platformTeam: false }];
+    renderWithShell(<AdminAccessView />);
+    expect(screen.getByRole("link", { name: "Back to staff" })).toBeTruthy();
   });
 });

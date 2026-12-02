@@ -19,7 +19,7 @@ export function AdminReportsView() {
   }
 
   const rows = query.isError ? undefined : query.data?.rows;
-  return <div className="flex min-w-0 flex-col gap-4 p-4 sm:p-6">
+  return <div className="page-shell max-w-none py-[var(--page-padding-x)]">
     <QueryContent query={{ ...query, data: rows }} label="reports" emptyTitle="No reports" isEmpty={rows => rows.length === 0}>
       {rows => <Table aria-label="Issue reports">
         <TableHeader>

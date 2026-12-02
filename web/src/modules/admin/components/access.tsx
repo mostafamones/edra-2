@@ -7,11 +7,11 @@ import {
   UserAdd01Icon,
   UserBlock01Icon,
 } from "@hugeicons/core-free-icons";
+import { HeaderActions } from "@/components/shared/header-actions";
 import { QueryContent } from "@/components/shared/query-content";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Input } from "@/components/ui/input";
@@ -22,6 +22,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { grantPlatformAccess, revokePlatformAccess } from "../actions";
 import { adminAccessRegistryOptions, adminRootKey, clearAdminQueryCache, isAdminDeniedError } from "../queries";
 import { formatCairoDateTime, type AdminRole } from "../types";
+import { AdminSection } from "./section";
 import { AdminAccessDeniedView, useAdminAccess } from "./shell";
 
 const ROLE_LABELS: Record<AdminRole, string> = {
@@ -56,16 +57,11 @@ export function AdminAccessView() {
   }
 
   return (
-    <div className="page-shell max-w-none space-y-5 py-[var(--page-padding-x)]">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <h1 className="font-heading text-2xl font-semibold tracking-tight">Platform access</h1>
-          {!access.canManageAccess && (
-            <Badge variant="outline" className="text-xs font-normal">Read-only access</Badge>
-          )}
-        </div>
-        {access.canManageAccess && <GrantAccessDialog onSaved={refresh} />}
-      </div>
+    <div className="page-shell max-w-none py-[var(--page-padding-x)]">
+      <h1 className="sr-only">Platform access</h1>
+      <HeaderActions>
+        {access.canManageAccess ? <GrantAccessDialog onSaved={refresh} /> : <Badge variant="outline" className="text-xs font-normal">Read-only access</Badge>}
+      </HeaderActions>
 
       {actionError && (
         <Alert variant="destructive">
@@ -80,11 +76,8 @@ export function AdminAccessView() {
         emptyTitle="No access entries"
       >
         {(data) => (
-          <div className="space-y-5">
-            <Card className="overflow-hidden rounded-xl p-0 shadow-none">
-              <div className="border-b px-5 py-4">
-                <h2 className="text-sm font-semibold">Platform registry</h2>
-              </div>
+          <div className="flex flex-col gap-6">
+            <AdminSection title="Platform registry" bare>
               {data.admins.length === 0 ? (
                 <Empty className="border-none py-12">
                   <EmptyHeader>
@@ -154,12 +147,9 @@ export function AdminAccessView() {
                   </TableBody>
                 </Table>
               )}
-            </Card>
+            </AdminSection>
 
-            <Card className="overflow-hidden rounded-xl p-0 shadow-none">
-              <div className="border-b px-5 py-4">
-                <h2 className="text-sm font-semibold">Access audit trail</h2>
-              </div>
+            <AdminSection title="Access audit trail" bare>
               {data.events.length === 0 ? (
                 <Empty className="border-none py-10">
                   <EmptyHeader>
@@ -200,7 +190,7 @@ export function AdminAccessView() {
                   </TableBody>
                 </Table>
               )}
-            </Card>
+            </AdminSection>
           </div>
         )}
       </QueryContent>

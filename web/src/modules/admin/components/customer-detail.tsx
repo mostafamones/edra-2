@@ -3,20 +3,18 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
   Add01Icon,
-  ArrowLeft02Icon,
   Calendar03Icon,
   CheckmarkCircle02Icon,
   Edit01Icon,
-  HistoryIcon,
   Loading03Icon,
   Tick02Icon,
 } from "@hugeicons/core-free-icons";
-import Link from "@/components/shared/link";
+import { BreadcrumbTitle } from "@/components/shared/breadcrumb-title";
 import { QueryContent } from "@/components/shared/query-content";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Input } from "@/components/ui/input";
@@ -47,6 +45,7 @@ import {
   type CustomerStatus,
   type PlanKind,
 } from "../types";
+import { AdminSection, STAT_GRID, STAT_TILE } from "./section";
 import { AdminAccessDeniedView, useAdminAccess } from "./shell";
 
 function minorFactor(currency: string): number {
@@ -71,7 +70,7 @@ function majorStringToMinor(raw: string, currency: string): number | null {
 function EstimateCard({ title, estimate }: { title: string; estimate: BillingEstimate }) {
   const term = estimate.term;
   return (
-    <Card className="flex flex-col gap-2 rounded-xl p-5 shadow-none">
+    <div className={STAT_TILE}>
       <div className="flex items-center justify-between gap-2">
         <span className="text-sm text-muted-foreground">{title}</span>
         <Badge variant="outline" className="text-xs font-normal tabular-nums">
@@ -81,7 +80,7 @@ function EstimateCard({ title, estimate }: { title: string; estimate: BillingEst
 
       {estimate.status === "available" && estimate.currency && estimate.monthlyMinor !== null ? (
         <>
-          <span className="font-heading text-3xl font-semibold tabular-nums tracking-tight">
+          <span className="font-heading text-2xl font-semibold tabular-nums tracking-tight">
             {formatMoneyMinor(estimate.monthlyMinor, estimate.currency)}
           </span>
           {estimate.term && (
@@ -121,7 +120,7 @@ function EstimateCard({ title, estimate }: { title: string; estimate: BillingEst
           <span className="shrink-0 tabular-nums">{formatMoneyMinor(fee.amountMinor, term.currency)}/month</span>
         </div>
       ))}
-    </Card>
+    </div>
   );
 }
 
@@ -144,21 +143,7 @@ export function AdminCustomerDetailView({ academyId }: { academyId: string }) {
   }
 
   return (
-    <div className="page-shell max-w-none space-y-5 py-[var(--page-padding-x)]">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <Button asChild variant="ghost" size="sm" className="gap-1.5">
-            <Link href="/customers">
-              <HugeiconsIcon icon={ArrowLeft02Icon} size={16} strokeWidth={1.5} aria-hidden="true" />
-              Customers
-            </Link>
-          </Button>
-        </div>
-        {!canEdit && (
-          <Badge variant="outline" className="text-xs font-normal">Read-only access</Badge>
-        )}
-      </div>
-
+    <div className="page-shell max-w-none py-[var(--page-padding-x)]">
       <QueryContent
         query={detailQuery}
         label="customer record"
@@ -166,12 +151,14 @@ export function AdminCustomerDetailView({ academyId }: { academyId: string }) {
         emptyTitle="Customer not found"
       >
         {(data) => (
-          <div className="space-y-5">
+          <div className="flex flex-col gap-6">
+            <BreadcrumbTitle title={data.academy.name} />
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h1 className="font-heading text-2xl font-semibold tracking-tight">{data.academy.name}</h1>
+                  <h1 className="font-heading text-xl font-semibold tracking-tight">{data.academy.name}</h1>
                   <Badge variant="secondary">{CUSTOMER_STATUS_LABELS[data.customer.status]}</Badge>
+                  {!canEdit && <Badge variant="outline" className="text-xs font-normal">Read-only access</Badge>}
                 </div>
                 <p className="text-xs text-muted-foreground tabular-nums">
                   /{data.academy.slug}
@@ -189,13 +176,14 @@ export function AdminCustomerDetailView({ academyId }: { academyId: string }) {
               )}
             </div>
 
-            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-              <EstimateCard title="Current estimated monthly billing" estimate={data.currentEstimate} />
-              <Card className="flex flex-col gap-3 rounded-xl p-5 shadow-none">
+            <AdminSection title="Estimated monthly billing">
+            <div className={`${STAT_GRID} lg:grid-cols-2`}>
+              <EstimateCard title="Current" estimate={data.currentEstimate} />
+              <div className={STAT_TILE}>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <Label htmlFor="billing-as-of" className="flex items-center gap-1.5 text-sm font-normal text-muted-foreground">
                     <HugeiconsIcon icon={Calendar03Icon} size={15} strokeWidth={1.5} aria-hidden="true" />
-                    <span>Historical estimate as of Cairo date</span>
+                    <span>As of Cairo date</span>
                   </Label>
                   <Input
                     id="billing-as-of"
@@ -228,12 +216,13 @@ export function AdminCustomerDetailView({ academyId }: { academyId: string }) {
                     </span>
                   </div>
                 )}
-              </Card>
+              </div>
             </div>
+            </AdminSection>
 
-            <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-              <Card className="space-y-3 rounded-xl p-5 shadow-none">
-                <h2 className="font-heading text-sm font-semibold">Business contact</h2>
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+              <AdminSection title="Business contact">
+                <div className="space-y-3 p-4">
                 <dl className="grid grid-cols-2 gap-y-2 text-sm">
                   <dt className="text-muted-foreground">Contact</dt>
                   <dd className="text-right font-medium">{data.customer.businessContactName || "—"}</dd>
@@ -251,11 +240,11 @@ export function AdminCustomerDetailView({ academyId }: { academyId: string }) {
                     {data.customer.followUpNote}
                   </div>
                 )}
-              </Card>
+                </div>
+              </AdminSection>
 
-              <Card className="space-y-3 rounded-xl p-5 shadow-none lg:col-span-2">
-                <h2 className="font-heading text-sm font-semibold">Academy usage summary</h2>
-                <div className="grid grid-cols-2 gap-4 sm:grid-cols-4 tabular-nums">
+              <AdminSection title="Usage" className="lg:col-span-2">
+                <div className="grid grid-cols-2 gap-4 p-4 sm:grid-cols-4 tabular-nums">
                   <div>
                     <span className="block text-xs text-muted-foreground">Student records</span>
                     <span className="text-xl font-semibold">{data.usage.activeStudents.toLocaleString()}</span>
@@ -285,16 +274,13 @@ export function AdminCustomerDetailView({ academyId }: { academyId: string }) {
                     <span className="text-xl font-semibold">{data.usage.hoursWatched30d.toFixed(1)}h</span>
                   </div>
                 </div>
-              </Card>
+              </AdminSection>
             </div>
 
-            <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-              <Card className="overflow-hidden rounded-xl p-0 shadow-none">
-                <div className="border-b px-5 py-4">
-                  <h2 className="text-sm font-semibold">Commercial plan versions</h2>
-                </div>
+            <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+              <AdminSection title="Plan versions" bare>
                 {data.terms.length === 0 ? (
-                  <Empty className="border-none py-10">
+                  <Empty className="py-10">
                     <EmptyHeader>
                       <EmptyTitle>No plan versions recorded</EmptyTitle>
                     </EmptyHeader>
@@ -328,14 +314,11 @@ export function AdminCustomerDetailView({ academyId }: { academyId: string }) {
                     </TableBody>
                   </Table>
                 )}
-              </Card>
+              </AdminSection>
 
-              <Card className="overflow-hidden rounded-xl p-0 shadow-none">
-                <div className="border-b px-5 py-4">
-                  <h2 className="text-sm font-semibold">Confirmed billing quantities</h2>
-                </div>
+              <AdminSection title="Confirmed quantities" bare>
                 {data.quantities.length === 0 ? (
-                  <Empty className="border-none py-10">
+                  <Empty className="py-10">
                     <EmptyHeader>
                       <EmptyTitle>No confirmed quantities recorded</EmptyTitle>
                     </EmptyHeader>
@@ -364,21 +347,17 @@ export function AdminCustomerDetailView({ academyId }: { academyId: string }) {
                     </TableBody>
                   </Table>
                 )}
-              </Card>
+              </AdminSection>
             </div>
 
             <ChargesSection data={data} canEdit={canEdit} onSaved={refresh} />
 
-            <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+            <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
               <NotesSection data={data} canEdit={canEdit} onSaved={refresh} />
 
-              <Card className="overflow-hidden rounded-xl p-0 shadow-none">
-                <div className="flex items-center gap-2 border-b px-5 py-4">
-                  <HugeiconsIcon icon={HistoryIcon} size={16} strokeWidth={1.5} aria-hidden="true" />
-                  <h2 className="text-sm font-semibold">Commercial change history</h2>
-                </div>
+              <AdminSection title="Change history" bare>
                 {data.history.length === 0 ? (
-                  <Empty className="border-none py-10">
+                  <Empty className="py-10">
                     <EmptyHeader>
                       <EmptyTitle>No commercial changes recorded</EmptyTitle>
                     </EmptyHeader>
@@ -409,7 +388,7 @@ export function AdminCustomerDetailView({ academyId }: { academyId: string }) {
                     </TableBody>
                   </Table>
                 )}
-              </Card>
+              </AdminSection>
             </div>
           </div>
         )}
@@ -465,8 +444,8 @@ function NotesSection({
   }
 
   return (
-    <Card className="space-y-4 rounded-xl p-5 shadow-none">
-      <h2 className="text-sm font-semibold">Internal notes &amp; follow-ups</h2>
+    <AdminSection title="Notes & follow-ups">
+      <div className="space-y-4 p-4">
 
       {canEdit && (
         <form onSubmit={submitNote} className="space-y-3 border-b pb-4">
@@ -557,7 +536,8 @@ function NotesSection({
           ))}
         </ul>
       )}
-    </Card>
+      </div>
+    </AdminSection>
   );
 }
 

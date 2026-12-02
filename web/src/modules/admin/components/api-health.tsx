@@ -16,7 +16,6 @@ import { Segmented } from "@/components/shared/segmented";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, type ChartConfig } from "@/components/ui/chart";
 import { Empty, EmptyContent, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -25,6 +24,7 @@ import { ACADEMY_TIME_ZONE } from "@/lib/academy-time";
 import type { ApiHealthRouteRow } from "@/lib/cloudflare/analytics.server";
 import { adminApiHealthOptions, clearAdminQueryCache, isAdminDeniedError } from "../queries";
 import { formatCairoDate } from "../types";
+import { AdminSection, STAT_GRID, STAT_TILE } from "./section";
 import { AdminAccessDeniedView, useAdminAccess } from "./shell";
 
 type RangeDays = "7" | "30" | "90";
@@ -121,7 +121,7 @@ export function AdminApiHealthView() {
   }
 
   return (
-    <div className="page-shell max-w-none space-y-5 py-[var(--page-padding-x)]">
+    <div className="page-shell max-w-none py-[var(--page-padding-x)]">
       <HeaderActions>
         <Segmented
           label="API health range"
@@ -131,13 +131,11 @@ export function AdminApiHealthView() {
         />
       </HeaderActions>
 
+      <h1 className="sr-only">API Health</h1>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="font-heading text-2xl font-semibold tracking-tight">API Health</h1>
-            <Badge variant="outline" className="text-xs font-normal">Africa/Cairo</Badge>
-            <Badge variant="outline" className="text-xs font-normal">90-day retention</Badge>
-          </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge variant="outline" className="text-xs font-normal">Africa/Cairo</Badge>
+          <Badge variant="outline" className="text-xs font-normal">90-day retention</Badge>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -207,7 +205,7 @@ export function AdminApiHealthView() {
         emptyTitle="No API health data"
       >
         {(health) => (
-          <div className="space-y-4">
+          <div className="flex flex-col gap-6">
             {(health.state !== "ok" || health.sampled || health.truncatedByRetention) && (
               <Alert variant={health.state === "unavailable" ? "destructive" : "default"}>
                 <HugeiconsIcon icon={Alert02Icon} size={16} strokeWidth={1.5} aria-hidden="true" />
@@ -226,10 +224,11 @@ export function AdminApiHealthView() {
               </Alert>
             )}
 
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-              <Card className="flex flex-col gap-1.5 rounded-xl p-5 shadow-none">
+            <AdminSection title="Summary">
+            <div className={`${STAT_GRID} md:grid-cols-3`}>
+              <div className={STAT_TILE}>
                 <span className="text-sm text-muted-foreground">Request count · {days}d</span>
-                <span className="font-heading text-3xl font-semibold tabular-nums tracking-tight">
+                <span className="font-heading text-2xl font-semibold tabular-nums tracking-tight">
                   {health.state === "unconfigured" || health.state === "unavailable"
                     ? "—"
                     : health.headline.requestCount.toLocaleString()}
@@ -239,11 +238,11 @@ export function AdminApiHealthView() {
                   {health.headline.unattributedRequests.toLocaleString()} unattributed
                   {health.previousHeadline && ` · prior: ${health.previousHeadline.requestCount.toLocaleString()}`}
                 </span>
-              </Card>
+              </div>
 
-              <Card className="flex flex-col gap-1.5 rounded-xl p-5 shadow-none">
+              <div className={STAT_TILE}>
                 <span className="text-sm text-muted-foreground">Error rate (4xx + 5xx)</span>
-                <span className="font-heading text-3xl font-semibold tabular-nums tracking-tight">
+                <span className="font-heading text-2xl font-semibold tabular-nums tracking-tight">
                   {health.state === "unconfigured" || health.state === "unavailable"
                     ? "—"
                     : formatPct(health.headline.errorRate)}
@@ -252,11 +251,11 @@ export function AdminApiHealthView() {
                   {health.headline.errors4xx.toLocaleString()} 4xx · {health.headline.errors5xx.toLocaleString()} 5xx
                   {health.previousHeadline && ` · prior: ${formatPct(health.previousHeadline.errorRate)}`}
                 </span>
-              </Card>
+              </div>
 
-              <Card className="flex flex-col gap-1.5 rounded-xl p-5 shadow-none">
+              <div className={STAT_TILE}>
                 <span className="text-sm text-muted-foreground">p95 response time</span>
-                <span className="font-heading text-3xl font-semibold tabular-nums tracking-tight">
+                <span className="font-heading text-2xl font-semibold tabular-nums tracking-tight">
                   {health.state === "unconfigured" || health.state === "unavailable"
                     ? "—"
                     : formatMs(health.headline.p95Ms)}
@@ -265,14 +264,13 @@ export function AdminApiHealthView() {
                   p50: {formatMs(health.headline.p50Ms)}
                   {health.previousHeadline && ` · prior p95: ${formatMs(health.previousHeadline.p95Ms)}`}
                 </span>
-              </Card>
+              </div>
             </div>
+            </AdminSection>
 
-            <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-              <Card className="min-w-0 gap-4 rounded-xl pb-4 shadow-none">
-                <div className="px-6 pt-5">
-                  <h2 className="text-sm font-medium">Requests &amp; errors over time</h2>
-                </div>
+            <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+              <AdminSection title="Requests & errors over time">
+                <div className="py-4">
                 {health.series.length === 0 ? (
                   <div className="flex h-60 items-center justify-center text-sm text-muted-foreground">
                     No series points in selected window
@@ -307,12 +305,11 @@ export function AdminApiHealthView() {
                     </AreaChart>
                   </ChartContainer>
                 )}
-              </Card>
-
-              <Card className="min-w-0 gap-4 rounded-xl pb-4 shadow-none">
-                <div className="px-6 pt-5">
-                  <h2 className="text-sm font-medium">Server response latency over time</h2>
                 </div>
+              </AdminSection>
+
+              <AdminSection title="Server response latency over time">
+                <div className="py-4">
                 {health.series.length === 0 ? (
                   <div className="flex h-60 items-center justify-center text-sm text-muted-foreground">
                     No latency samples in selected window
@@ -345,18 +342,19 @@ export function AdminApiHealthView() {
                     </AreaChart>
                   </ChartContainer>
                 )}
-              </Card>
+                </div>
+              </AdminSection>
             </div>
 
-            <Card className="rounded-xl p-5 shadow-none">
-              <div className="flex flex-wrap items-center justify-between gap-2 pb-3">
-                <h2 className="text-sm font-semibold">Cloudflare Worker operational context</h2>
-                <Badge variant={health.workerContext.state === "ok" ? "secondary" : "outline"} className="text-xs font-normal">
+            <AdminSection
+              title="Cloudflare Worker"
+              action={<Badge variant={health.workerContext.state === "ok" ? "secondary" : "outline"} className="text-xs font-normal">
                   {health.workerContext.state === "ok"
                     ? health.workerContext.sampled ? "Sampled" : "Worker-wide"
                     : health.workerContext.state}
-                </Badge>
-              </div>
+                </Badge>}
+            >
+              <div className="p-4">
               {health.workerContext.state !== "ok" ? (
                 <p className="text-sm text-muted-foreground">
                   {health.workerContext.note ?? "Worker-wide Cloudflare metrics unavailable."}
@@ -393,15 +391,16 @@ export function AdminApiHealthView() {
                   </div>
                 </div>
               )}
-            </Card>
-
-            <Card className="overflow-hidden rounded-xl p-0 shadow-none">
-              <div className="flex items-center justify-between border-b px-5 py-4">
-                <h2 className="text-sm font-semibold">Route groups</h2>
-                <span className="text-xs text-muted-foreground tabular-nums">
-                  {sortedRoutes.length} {sortedRoutes.length === 1 ? "route group" : "route groups"}
-                </span>
               </div>
+            </AdminSection>
+
+            <AdminSection
+              title="Route groups"
+              bare
+              action={<span className="text-xs text-muted-foreground tabular-nums">
+                {sortedRoutes.length} {sortedRoutes.length === 1 ? "route group" : "route groups"}
+              </span>}
+            >
 
               {sortedRoutes.length === 0 ? (
                 <Empty className="border-none py-12">
@@ -477,7 +476,7 @@ export function AdminApiHealthView() {
                   </div>
                 </>
               )}
-            </Card>
+            </AdminSection>
           </div>
         )}
       </QueryContent>

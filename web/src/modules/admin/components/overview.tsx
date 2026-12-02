@@ -18,7 +18,6 @@ import { Segmented } from "@/components/shared/segmented";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { ChartContainer, ChartTooltip, type ChartConfig } from "@/components/ui/chart";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -32,6 +31,7 @@ import {
   isAdminDeniedError,
 } from "../queries";
 import { formatCairoDate, type AdminOverview } from "../types";
+import { AdminSection, STAT_GRID, STAT_TILE } from "./section";
 import { AdminAccessDeniedView, useAdminAccess } from "./shell";
 
 type RangeDays = "7" | "30" | "90";
@@ -151,7 +151,7 @@ export function AdminOverviewView() {
   }
 
   return (
-    <div className="page-shell max-w-none space-y-5 py-[var(--page-padding-x)]">
+    <div className="page-shell max-w-none py-[var(--page-padding-x)]">
       <HeaderActions>
         <div className="flex flex-wrap items-center gap-2">
           <Select
@@ -179,26 +179,7 @@ export function AdminOverviewView() {
         </div>
       </HeaderActions>
 
-      <div className="rise-in flex flex-wrap items-end justify-between gap-3">
-        <div className="space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="font-heading text-2xl font-semibold tracking-tight">
-              {selectedAcademyName ?? "Platform overview"}
-            </h1>
-            <Badge variant="outline" className="text-xs font-normal">Africa/Cairo</Badge>
-            {overviewQuery.isFetching && !overviewQuery.isPending && (
-              <Badge variant="secondary" className="text-xs font-normal">Refreshing</Badge>
-            )}
-          </div>
-          {data && (
-            <p className="text-xs text-muted-foreground tabular-nums">
-              {formatCairoDate(data.periodStartDate)} – {formatCairoDate(data.periodEndDate)}
-              {" · "}
-              Prior: {formatCairoDate(data.previousStartDate)} – {formatCairoDate(data.previousEndDate)}
-            </p>
-          )}
-        </div>
-      </div>
+      <h1 className="sr-only">{selectedAcademyName ?? "Platform overview"}</h1>
 
       <QueryContent
         query={overviewQuery}
@@ -207,7 +188,21 @@ export function AdminOverviewView() {
         emptyTitle="No platform metrics"
       >
         {(loaded) => (
-          <div className="space-y-4">
+          <div className="flex flex-col gap-6">
+            <AdminSection
+              title={selectedAcademyName ?? "Platform"}
+              action={
+                <span className="flex flex-wrap items-center justify-end gap-2 text-xs text-muted-foreground tabular-nums">
+                  {overviewQuery.isFetching && !overviewQuery.isPending && <Badge variant="secondary" className="text-xs font-normal">Refreshing</Badge>}
+                  <span>
+                    {formatCairoDate(loaded.periodStartDate)} – {formatCairoDate(loaded.periodEndDate)}
+                    <span className="hidden sm:inline"> · Prior {formatCairoDate(loaded.previousStartDate)} – {formatCairoDate(loaded.previousEndDate)}</span>
+                  </span>
+                  <Badge variant="outline" className="text-xs font-normal">Africa/Cairo</Badge>
+                </span>
+              }
+            >
+            <div className="flex flex-col gap-px bg-border/60">
             <OverviewTopCards
               data={loaded}
               academyId={academyId}
@@ -221,8 +216,10 @@ export function AdminOverviewView() {
             />
 
             <OverviewSecondaryCards data={loaded} academyId={academyId} />
+            </div>
+            </AdminSection>
 
-            <div className="grid gap-4 xl:grid-cols-3">
+            <div className="grid gap-6 xl:grid-cols-3">
               <div className="xl:col-span-2">
                 <OverviewTrendCard
                   data={loaded}
@@ -266,8 +263,8 @@ function OverviewTopCards({
   const academiesDelta = data.academies.periodNew - data.academies.previousNew;
 
   return (
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-      <Card className="rise-in relative isolate flex flex-col gap-1.5 overflow-hidden rounded-xl p-5 shadow-none" style={rise(1)}>
+    <div className={`${STAT_GRID} sm:grid-cols-2 xl:grid-cols-4`}>
+      <div className={`rise-in ${STAT_TILE}`} style={rise(1)}>
         <div className="flex items-center justify-between gap-2 text-sm text-muted-foreground">
           <span className="flex items-center gap-1.5">
             <HugeiconsIcon icon={LiveStreaming02Icon} size={16} strokeWidth={1.5} className="text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
@@ -296,10 +293,10 @@ function OverviewTopCards({
             <span className="block text-xs text-muted-foreground">Could not read live presence</span>
           </div>
         ) : liveQuery.isPending ? (
-          <span className="font-heading text-3xl font-semibold tabular-nums tracking-tight text-muted-foreground">—</span>
+          <span className="font-heading text-2xl font-semibold tabular-nums tracking-tight text-muted-foreground">—</span>
         ) : (
           <>
-            <span className="font-heading text-3xl font-semibold tabular-nums tracking-tight">
+            <span className="font-heading text-2xl font-semibold tabular-nums tracking-tight">
               {liveQuery.data?.total ?? 0}
             </span>
             <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground tabular-nums">
@@ -312,9 +309,9 @@ function OverviewTopCards({
             </div>
           </>
         )}
-      </Card>
+      </div>
 
-      <Card className="rise-in relative isolate flex flex-col gap-1.5 overflow-hidden rounded-xl p-5 shadow-none" style={rise(2)}>
+      <div className={`rise-in ${STAT_TILE}`} style={rise(2)}>
         <Sparkline values={data.dailyTrend.map((d) => d.accounts)} />
         <div className="relative flex items-center justify-between gap-2 text-sm text-muted-foreground">
           <span>Accounts · Current</span>
@@ -322,7 +319,7 @@ function OverviewTopCards({
             {academyId ? "Academy" : "Global"}
           </Badge>
         </div>
-        <span className="relative font-heading text-3xl font-semibold tabular-nums tracking-tight">
+        <span className="relative font-heading text-2xl font-semibold tabular-nums tracking-tight">
           {data.accounts.currentTotal.toLocaleString()}
         </span>
         <div className="relative flex flex-wrap items-center gap-x-2 text-xs tabular-nums">
@@ -335,15 +332,15 @@ function OverviewTopCards({
             </span>
           )}
         </div>
-      </Card>
+      </div>
 
-      <Card className="rise-in relative isolate flex flex-col gap-1.5 overflow-hidden rounded-xl p-5 shadow-none" style={rise(3)}>
+      <div className={`rise-in ${STAT_TILE}`} style={rise(3)}>
         <Sparkline values={data.dailyTrend.map((d) => d.studentRecords)} />
         <div className="relative flex items-center justify-between gap-2 text-sm text-muted-foreground">
           <span>Student records · Current</span>
           <Badge variant="outline" className="text-[10px] font-normal">Open years</Badge>
         </div>
-        <span className="relative font-heading text-3xl font-semibold tabular-nums tracking-tight">
+        <span className="relative font-heading text-2xl font-semibold tabular-nums tracking-tight">
           {data.studentRecords.currentTotal.toLocaleString()}
         </span>
         <span className={`relative text-xs font-medium tabular-nums ${TONES[toneOf(studentsDelta)]}`}>
@@ -352,15 +349,15 @@ function OverviewTopCards({
             ({signed(studentsDelta)} vs {data.studentRecords.previousNew} prior)
           </span>
         </span>
-      </Card>
+      </div>
 
-      <Card className="rise-in relative isolate flex flex-col gap-1.5 overflow-hidden rounded-xl p-5 shadow-none" style={rise(4)}>
+      <div className={`rise-in ${STAT_TILE}`} style={rise(4)}>
         <Sparkline values={data.dailyTrend.map((d) => d.academies)} />
         <div className="relative flex items-center justify-between gap-2 text-sm text-muted-foreground">
           <span>Staff &amp; academies · Current</span>
         </div>
         <div className="relative flex items-baseline gap-3">
-          <span className="font-heading text-3xl font-semibold tabular-nums tracking-tight">
+          <span className="font-heading text-2xl font-semibold tabular-nums tracking-tight">
             {data.staff.currentTotal.toLocaleString()}
           </span>
           <span className="text-xs text-muted-foreground tabular-nums">
@@ -380,7 +377,7 @@ function OverviewTopCards({
             <span className="font-normal text-muted-foreground">({signed(academiesDelta)} vs prior)</span>
           </span>
         )}
-      </Card>
+      </div>
     </div>
   );
 }
@@ -401,14 +398,14 @@ function OverviewSecondaryCards({
   const trackedAssets = coverage.trackedMuxAssets + coverage.trackedYoutubeAssets;
 
   return (
-    <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-      <Card className="rise-in relative isolate flex flex-col gap-2 overflow-hidden rounded-xl p-5 shadow-none" style={rise(5)}>
+    <div className={`${STAT_GRID} md:grid-cols-3`}>
+      <div className={`rise-in ${STAT_TILE}`} style={rise(5)}>
         <Sparkline values={data.dailyTrend.map((d) => d.sessions)} />
         <div className="relative flex items-center justify-between gap-2 text-sm text-muted-foreground">
           <span>Sessions · {data.rangeDays}d</span>
           <Badge variant="outline" className="text-[10px] font-normal">Started in period</Badge>
         </div>
-        <span className="relative font-heading text-3xl font-semibold tabular-nums tracking-tight">
+        <span className="relative font-heading text-2xl font-semibold tabular-nums tracking-tight">
           {data.sessions.periodTotal.toLocaleString()}
         </span>
         <div className="relative flex flex-wrap items-center justify-between gap-2 text-xs tabular-nums">
@@ -419,16 +416,16 @@ function OverviewSecondaryCards({
             {signed(sessionsDelta)} vs {data.sessions.previousTotal} prior
           </span>
         </div>
-      </Card>
+      </div>
 
-      <Card className="rise-in flex flex-col gap-2 rounded-xl p-5 shadow-none" style={rise(6)}>
+      <div className={`rise-in ${STAT_TILE}`} style={rise(6)}>
         <div className="flex items-center justify-between gap-2 text-sm text-muted-foreground">
           <span>Assessments · Current</span>
           <span className={`text-xs font-medium tabular-nums ${TONES[toneOf(assessmentsDelta)]}`}>
             +{data.assessments.periodNew} in {data.rangeDays}d
           </span>
         </div>
-        <span className="font-heading text-3xl font-semibold tabular-nums tracking-tight">
+        <span className="font-heading text-2xl font-semibold tabular-nums tracking-tight">
           {data.assessments.total.toLocaleString()}
         </span>
         <div className="grid grid-cols-2 gap-2 text-xs tabular-nums text-muted-foreground">
@@ -441,9 +438,9 @@ function OverviewSecondaryCards({
             {data.assessments.assignments.draft} draft · {data.assessments.assignments.published} published
           </div>
         </div>
-      </Card>
+      </div>
 
-      <Card className="rise-in relative isolate flex flex-col gap-2 overflow-hidden rounded-xl p-5 shadow-none" style={rise(7)}>
+      <div className={`rise-in ${STAT_TILE}`} style={rise(7)}>
         {data.hoursWatched.trackingStatus !== "not_started" && (
           <Sparkline values={data.dailyTrend.map((d) => d.hoursWatched)} />
         )}
@@ -475,7 +472,7 @@ function OverviewSecondaryCards({
           </div>
         ) : (
           <>
-            <span className="relative font-heading text-3xl font-semibold tabular-nums tracking-tight">
+            <span className="relative font-heading text-2xl font-semibold tabular-nums tracking-tight">
               {data.hoursWatched.periodHours.toFixed(1)}h
             </span>
             <div className="relative space-y-0.5 text-xs tabular-nums">
@@ -503,7 +500,7 @@ function OverviewSecondaryCards({
             </div>
           </>
         )}
-      </Card>
+      </div>
     </div>
   );
 }
@@ -532,20 +529,16 @@ function OverviewTrendCard({
   const notStarted = metric === "hoursWatched" && data.hoursWatched.trackingStatus === "not_started";
 
   return (
-    <Card className="h-full min-w-0 gap-4 rounded-xl pb-4 shadow-none">
-      <div className="flex flex-wrap items-start justify-between gap-3 px-6 pt-5">
-        <div className="space-y-1">
-          <h2 className="text-sm text-muted-foreground">{meta.label} · Daily Cairo trend</h2>
-          <p className="font-heading text-3xl font-semibold tabular-nums tracking-tight">
-            {notStarted ? "—" : metric === "hoursWatched" ? `${total.toFixed(1)}h` : total.toLocaleString()}
-          </p>
-        </div>
-        <Segmented
-          label="Trend series"
-          value={metric}
-          options={TREND_OPTIONS}
-          onChange={onMetricChange}
-        />
+    <AdminSection
+      title="Daily trend"
+      action={<Segmented label="Trend series" value={metric} options={TREND_OPTIONS} onChange={onMetricChange} />}
+    >
+      <div className="flex flex-col gap-4 pb-4">
+      <div className="space-y-0.5 px-4 pt-4">
+        <span className="block text-sm text-muted-foreground">{meta.label}</span>
+        <p className="font-heading text-2xl font-semibold tabular-nums tracking-tight">
+          {notStarted ? "—" : metric === "hoursWatched" ? `${total.toFixed(1)}h` : total.toLocaleString()}
+        </p>
       </div>
 
       {notStarted ? (
@@ -556,7 +549,7 @@ function OverviewTrendCard({
       ) : (
         <ChartContainer
           config={chartConfig}
-          className="aspect-auto h-72 w-full px-3"
+          className="aspect-auto h-64 w-full px-3"
           role="img"
           aria-label={`${meta.label} daily trend in Africa/Cairo`}
         >
@@ -599,7 +592,8 @@ function OverviewTrendCard({
           </AreaChart>
         </ChartContainer>
       )}
-    </Card>
+      </div>
+    </AdminSection>
   );
 }
 
@@ -624,13 +618,10 @@ function OverviewAttentionCard({
   }, [apiSpike, data.attention]);
 
   return (
-    <Card className="h-full min-w-0 gap-0 rounded-xl py-0 shadow-none">
-      <div className="flex items-center justify-between gap-2 border-b px-5 py-4">
-        <h2 className="font-heading text-sm font-semibold">Needs attention</h2>
-        {items.length > 0 && (
-          <Badge variant="secondary" className="tabular-nums">{items.length}</Badge>
-        )}
-      </div>
+    <AdminSection
+      title="Needs attention"
+      action={items.length > 0 ? <Badge variant="secondary" className="tabular-nums">{items.length}</Badge> : undefined}
+    >
 
       {items.length === 0 ? (
         <div className="flex flex-col items-center justify-center gap-2 px-5 py-10 text-center text-sm text-muted-foreground">
@@ -638,7 +629,7 @@ function OverviewAttentionCard({
           <span>No open billing or error alerts</span>
         </div>
       ) : (
-        <ul className="divide-y">
+        <ul className="divide-y divide-border/60">
           {items.map((item, idx) => {
             const href = item.kind === "api_error_spike"
               ? "/api-health"
@@ -652,7 +643,7 @@ function OverviewAttentionCard({
                 : "API errors elevated";
             return (
               <li key={`${item.kind}-${item.academyId ?? idx}`}>
-                <Link href={href} className="flex items-center gap-3 px-5 py-3 transition-colors hover:bg-muted/40">
+                <Link href={href} className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/40">
                   <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-amber-500/10 text-amber-700 dark:text-amber-300">
                     <HugeiconsIcon icon={Alert02Icon} size={16} strokeWidth={1.5} aria-hidden="true" />
                   </span>
@@ -669,7 +660,7 @@ function OverviewAttentionCard({
       )}
 
       {data.hoursWatched.trackingStatus !== "active" && (
-        <div className="mt-auto border-t px-5 py-3">
+        <div className="border-t border-border/60 px-4 py-3">
           <Alert className="border-none bg-transparent p-0">
             <AlertTitle className="text-xs font-medium">Hours watched coverage</AlertTitle>
             <AlertDescription className="text-xs text-muted-foreground">
@@ -678,6 +669,6 @@ function OverviewAttentionCard({
           </Alert>
         </div>
       )}
-    </Card>
+    </AdminSection>
   );
 }

@@ -13,7 +13,6 @@ import Link from "@/components/shared/link";
 import { QueryContent } from "@/components/shared/query-content";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { Empty, EmptyContent, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -27,6 +26,7 @@ import {
   formatPlanRate,
   type BillingEstimate,
 } from "../types";
+import { AdminSection, STAT_GRID, STAT_TILE } from "./section";
 import { AdminAccessDeniedView, useAdminAccess } from "./shell";
 
 type StatusFilter = "all" | "prospect" | "trial" | "active" | "paused" | "churned";
@@ -93,25 +93,18 @@ export function AdminCustomersView() {
   }
 
   return (
-    <div className="page-shell max-w-none space-y-5 py-[var(--page-padding-x)]">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <h1 className="font-heading text-2xl font-semibold tracking-tight">Customers</h1>
-          {data && (
-            <Badge variant="outline" className="text-xs font-normal tabular-nums">
-              As of {formatCairoDate(data.asOfDate)}
-            </Badge>
-          )}
-        </div>
-      </div>
+    <div className="page-shell max-w-none py-[var(--page-padding-x)]">
+      <h1 className="sr-only">Customers</h1>
 
       {data && data.currencyTotals.length > 0 && (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <AdminSection
+          title="Estimated monthly billing"
+          action={<Badge variant="outline" className="text-xs font-normal tabular-nums">As of {formatCairoDate(data.asOfDate)}</Badge>}
+        >
+        <div className={`${STAT_GRID} sm:grid-cols-2 lg:grid-cols-4`}>
           {data.currencyTotals.map((group) => (
-            <Card key={group.currency} className="flex flex-col gap-1 rounded-xl p-4 shadow-none">
-              <span className="text-xs text-muted-foreground">
-                Estimated monthly billing ({group.currency})
-              </span>
+            <div key={group.currency} className={STAT_TILE}>
+              <span className="text-xs text-muted-foreground">{group.currency}</span>
               <span className="font-heading text-2xl font-semibold tabular-nums tracking-tight">
                 {formatMoneyMinor(group.totalMonthlyMinor, group.currency)}
               </span>
@@ -119,9 +112,10 @@ export function AdminCustomersView() {
                 {group.estimatedAcademyCount} {group.estimatedAcademyCount === 1 ? "academy" : "academies"}
                 {group.missingQuantityCount > 0 && ` · ${group.missingQuantityCount} missing quantity`}
               </span>
-            </Card>
+            </div>
           ))}
         </div>
+        </AdminSection>
       )}
 
       <div className="flex flex-wrap items-center gap-2">
@@ -180,9 +174,9 @@ export function AdminCustomersView() {
         emptyTitle="No academies"
       >
         {(loaded) => (
-          <Card className="overflow-hidden rounded-xl p-0 shadow-none">
+          <div className="min-w-0">
             {loaded.items.length === 0 ? (
-              <Empty className="border-none py-14">
+              <Empty className="py-14">
                 <EmptyHeader>
                   <EmptyMedia variant="icon">
                     <HugeiconsIcon
@@ -209,7 +203,7 @@ export function AdminCustomersView() {
                     <Link
                       key={item.academyId}
                       href={`/customers/${item.academyId}`}
-                      className="block space-y-2 p-4 transition-colors hover:bg-muted/30"
+                      className="block space-y-2 py-4 transition-colors hover:bg-muted/30"
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div>
@@ -283,7 +277,7 @@ export function AdminCustomersView() {
                 </div>
 
                 {loaded.total > PAGE_LIMIT && (
-                  <div className="flex items-center justify-between border-t px-4 py-3 text-xs text-muted-foreground tabular-nums">
+                  <div className="flex items-center justify-between border-t py-3 text-xs text-muted-foreground tabular-nums">
                     <span>
                       Page {currentPage} of {pageCount} ({loaded.total} total)
                     </span>
@@ -313,7 +307,7 @@ export function AdminCustomersView() {
                 )}
               </>
             )}
-          </Card>
+          </div>
         )}
       </QueryContent>
     </div>
