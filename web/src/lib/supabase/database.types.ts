@@ -2459,6 +2459,48 @@ export type Database = {
           },
         ]
       }
+      concern_links: {
+        Row: {
+          academy_id: string
+          concern_id: string
+          created_at: string
+          created_by: string
+          entity_id: string
+          kind: string
+        }
+        Insert: {
+          academy_id: string
+          concern_id: string
+          created_at?: string
+          created_by: string
+          entity_id: string
+          kind: string
+        }
+        Update: {
+          academy_id?: string
+          concern_id?: string
+          created_at?: string
+          created_by?: string
+          entity_id?: string
+          kind?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "concern_links_academy_id_concern_id_fkey"
+            columns: ["academy_id", "concern_id"]
+            isOneToOne: false
+            referencedRelation: "concerns"
+            referencedColumns: ["academy_id", "id"]
+          },
+          {
+            foreignKeyName: "concern_links_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       concern_messages: {
         Row: {
           academy_id: string
@@ -2638,11 +2680,11 @@ export type Database = {
           academy_id: string
           created_at: string
           created_by: string
+          direct_key: string | null
           id: string
           outcome: string | null
           settled_at: string | null
           settled_by: string | null
-          direct_key: string | null
           staff_room: boolean
           status: string
           title: string
@@ -2653,11 +2695,11 @@ export type Database = {
           academy_id: string
           created_at?: string
           created_by: string
+          direct_key?: string | null
           id: string
           outcome?: string | null
           settled_at?: string | null
           settled_by?: string | null
-          direct_key?: string | null
           staff_room?: boolean
           status?: string
           title: string
@@ -2668,11 +2710,11 @@ export type Database = {
           academy_id?: string
           created_at?: string
           created_by?: string
+          direct_key?: string | null
           id?: string
           outcome?: string | null
           settled_at?: string | null
           settled_by?: string | null
-          direct_key?: string | null
           staff_room?: boolean
           status?: string
           title?: string
@@ -2927,7 +2969,7 @@ export type Database = {
           kind: string
           mime_type: string
           name: string
-          placeholder: boolean
+          placeholder?: boolean
           playback_id?: string | null
           provider_asset_id?: string | null
           provider_upload_id?: string | null
@@ -5084,6 +5126,138 @@ export type Database = {
           },
         ]
       }
+      notification_deliveries: {
+        Row: {
+          attempts: number
+          expires_at: string
+          finished_at: string | null
+          id: string
+          last_status: number | null
+          lease_until: string | null
+          next_attempt_at: string
+          notification_id: string
+          state: string
+          subscription_id: string
+        }
+        Insert: {
+          attempts?: number
+          expires_at?: string
+          finished_at?: string | null
+          id?: string
+          last_status?: number | null
+          lease_until?: string | null
+          next_attempt_at?: string
+          notification_id: string
+          state?: string
+          subscription_id: string
+        }
+        Update: {
+          attempts?: number
+          expires_at?: string
+          finished_at?: string | null
+          id?: string
+          last_status?: number | null
+          lease_until?: string | null
+          next_attempt_at?: string
+          notification_id?: string
+          state?: string
+          subscription_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notification_deliveries_notification_id_fkey"
+            columns: ["notification_id"]
+            isOneToOne: false
+            referencedRelation: "notifications"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notification_deliveries_subscription_id_fkey"
+            columns: ["subscription_id"]
+            isOneToOne: false
+            referencedRelation: "push_subscriptions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      notifications: {
+        Row: {
+          academy_id: string
+          actor_id: string
+          concern_id: string
+          created_at: string
+          event_id: string
+          id: string
+          kind: string
+          message_id: string | null
+          read_at: string | null
+          recipient_id: string
+          seq: number | null
+        }
+        Insert: {
+          academy_id: string
+          actor_id: string
+          concern_id: string
+          created_at?: string
+          event_id: string
+          id?: string
+          kind: string
+          message_id?: string | null
+          read_at?: string | null
+          recipient_id: string
+          seq?: number | null
+        }
+        Update: {
+          academy_id?: string
+          actor_id?: string
+          concern_id?: string
+          created_at?: string
+          event_id?: string
+          id?: string
+          kind?: string
+          message_id?: string | null
+          read_at?: string | null
+          recipient_id?: string
+          seq?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notifications_academy_id_concern_id_fkey"
+            columns: ["academy_id", "concern_id"]
+            isOneToOne: false
+            referencedRelation: "concerns"
+            referencedColumns: ["academy_id", "id"]
+          },
+          {
+            foreignKeyName: "notifications_academy_id_fkey"
+            columns: ["academy_id"]
+            isOneToOne: false
+            referencedRelation: "academies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notifications_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notifications_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "concern_events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notifications_recipient_id_fkey"
+            columns: ["recipient_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           avatar_path: string | null
@@ -5116,6 +5290,47 @@ export type Database = {
           updated_at?: string
         }
         Relationships: []
+      }
+      push_subscriptions: {
+        Row: {
+          auth: string
+          created_at: string
+          endpoint: string
+          id: string
+          last_success_at: string | null
+          p256dh: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          auth: string
+          created_at?: string
+          endpoint: string
+          id?: string
+          last_success_at?: string | null
+          p256dh: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          auth?: string
+          created_at?: string
+          endpoint?: string
+          id?: string
+          last_success_at?: string | null
+          p256dh?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "push_subscriptions_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       question_bank_questions: {
         Row: {
@@ -6324,7 +6539,7 @@ export type Database = {
         }
         Relationships: [
           {
-            foreignKeyName: "schedule_occurrence_names_academy_id_academic_year_id_schedule_id_fkey"
+            foreignKeyName: "schedule_occurrence_names_academy_id_academic_year_id_sche_fkey"
             columns: ["academy_id", "academic_year_id", "schedule_id"]
             isOneToOne: false
             referencedRelation: "schedules"
@@ -8233,11 +8448,11 @@ export type Database = {
         Args: { p_topic: string }
         Returns: boolean
       }
+      can_join_concern_channel: { Args: { p_topic: string }; Returns: boolean }
       can_name_schedule_occurrence: {
         Args: { target_academy_id: string; target_schedule_id: string }
         Returns: boolean
       }
-      can_join_concern_channel: { Args: { p_topic: string }; Returns: boolean }
       can_read_avatar_object: { Args: { p_name: string }; Returns: boolean }
       cancel_account_password_challenge: {
         Args: { p_challenge_id: string; p_user_id: string }
@@ -8393,6 +8608,10 @@ export type Database = {
         Args: { p_academy_id: string; p_exam_id: string; p_token: string }
         Returns: Json
       }
+      claim_notification_deliveries: {
+        Args: { p_limit?: number }
+        Returns: Json
+      }
       complete_concern_media_purge: {
         Args: { p_ids: string[] }
         Returns: undefined
@@ -8403,6 +8622,15 @@ export type Database = {
       }
       complete_content_video_deletion: {
         Args: { p_academy_id: string; p_asset_id: string; p_token: string }
+        Returns: undefined
+      }
+      complete_notification_delivery: {
+        Args: {
+          p_delivery_id: string
+          p_outcome: string
+          p_retry_after?: number
+          p_status?: number
+        }
         Returns: undefined
       }
       complete_student_booking_entry: {
@@ -8437,14 +8665,6 @@ export type Database = {
         Args: { p_academy_id: string; p_concern_id: string }
         Returns: boolean
       }
-      concern_link_candidates: {
-        Args: { p_academy_id: string; p_concern_id: string; p_kind: string; p_query: string }
-        Returns: Json
-      }
-      concern_links: {
-        Args: { p_academy_id: string; p_concern_id: string }
-        Returns: Json
-      }
       concern_history: {
         Args: { p_academy_id: string; p_concern_id: string }
         Returns: Json
@@ -8457,6 +8677,19 @@ export type Database = {
           p_limit?: number
           p_status?: string
         }
+        Returns: Json
+      }
+      concern_link_candidates: {
+        Args: {
+          p_academy_id: string
+          p_concern_id: string
+          p_kind: string
+          p_query: string
+        }
+        Returns: Json
+      }
+      concern_links: {
+        Args: { p_academy_id: string; p_concern_id: string }
         Returns: Json
       }
       concern_message_changes: {
@@ -8807,10 +9040,6 @@ export type Database = {
         Args: { p_academy_id: string; p_session_id: string }
         Returns: undefined
       }
-      dev_account: {
-        Args: { p_logical_id: string; p_run_id: string }
-        Returns: Json
-      }
       dev_academy_command_begin: {
         Args: {
           p_command_id: string
@@ -8821,6 +9050,10 @@ export type Database = {
           p_target_logical_id: string
           p_target_run_id: string
         }
+        Returns: Json
+      }
+      dev_account: {
+        Args: { p_logical_id: string; p_run_id: string }
         Returns: Json
       }
       dev_command_begin: {
@@ -8957,6 +9190,7 @@ export type Database = {
         Args: { p_academy_id: string; p_session_id: string }
         Returns: undefined
       }
+      forget_push_subscriptions: { Args: never; Returns: undefined }
       generate_academy_default_coupons: {
         Args: {
           p_academy_id: string
@@ -9190,6 +9424,15 @@ export type Database = {
           p_record_id: string
           p_request_id: string
           p_unit_id: string
+        }
+        Returns: Json
+      }
+      link_concern_entity: {
+        Args: {
+          p_academy_id: string
+          p_concern_id: string
+          p_entity_id: string
+          p_kind: string
         }
         Returns: Json
       }
@@ -9472,6 +9715,10 @@ export type Database = {
         Args: { p_academy_id: string; p_concern_id: string; p_seq: number }
         Returns: Json
       }
+      mark_notifications_read: {
+        Args: { p_academy_id: string; p_ids?: string[] }
+        Returns: Json
+      }
       mark_unrecorded_absent: {
         Args: {
           p_academy_id: string
@@ -9496,6 +9743,16 @@ export type Database = {
         Args: { p_user_id: string }
         Returns: undefined
       }
+      notification_inbox: {
+        Args: {
+          p_academy_id: string
+          p_before?: string
+          p_before_id?: string
+          p_limit?: number
+        }
+        Returns: Json
+      }
+      notification_unread: { Args: { p_academy_id: string }; Returns: Json }
       offering_startable_schedules: {
         Args: { p_academy_id: string }
         Returns: {
@@ -9626,6 +9883,10 @@ export type Database = {
         }
         Returns: number
       }
+      push_subscription_state: {
+        Args: { p_auth: string; p_endpoint: string }
+        Returns: Json
+      }
       record_assignment_work: {
         Args: {
           p_academy_id: string
@@ -9699,9 +9960,28 @@ export type Database = {
         }
         Returns: string
       }
+      register_push_subscription: {
+        Args: { p_auth: string; p_endpoint: string; p_p256dh: string }
+        Returns: Json
+      }
+      register_youtube_lesson: {
+        Args: {
+          p_academy_id: string
+          p_asset_id: string
+          p_duration?: number
+          p_title: string
+          p_unit_id: string
+          p_youtube_id: string
+        }
+        Returns: string
+      }
       release_my_exam_editor: {
         Args: { p_academy_id: string; p_exam_id: string; p_token: string }
         Returns: Json
+      }
+      release_push_subscription: {
+        Args: { p_auth: string; p_endpoint: string }
+        Returns: undefined
       }
       remember_attendance_request: {
         Args: {
@@ -9712,10 +9992,6 @@ export type Database = {
           p_session: Database["public"]["Tables"]["sessions"]["Row"]
         }
         Returns: Json
-      }
-      register_youtube_lesson: {
-        Args: { p_academy_id: string; p_unit_id: string; p_asset_id: string; p_youtube_id: string; p_title: string; p_duration?: number }
-        Returns: string
       }
       remove_concern_participant: {
         Args: {
@@ -9738,6 +10014,15 @@ export type Database = {
         }
         Returns: number
       }
+      rename_concern: {
+        Args: {
+          p_academy_id: string
+          p_concern_id: string
+          p_request_id: string
+          p_title: string
+        }
+        Returns: Json
+      }
       rename_content_coupon_type: {
         Args: {
           p_academy_id: string
@@ -9749,19 +10034,6 @@ export type Database = {
       }
       renew_my_exam_editor: {
         Args: { p_academy_id: string; p_exam_id: string; p_token: string }
-        Returns: Json
-      }
-      link_concern_entity: {
-        Args: { p_academy_id: string; p_concern_id: string; p_entity_id: string; p_kind: string }
-        Returns: Json
-      }
-      rename_concern: {
-        Args: {
-          p_academy_id: string
-          p_concern_id: string
-          p_request_id: string
-          p_title: string
-        }
         Returns: Json
       }
       reopen_concern: {
@@ -10115,6 +10387,18 @@ export type Database = {
         }
         Returns: Json
       }
+      set_concern_focus: {
+        Args: {
+          p_academy_id: string
+          p_client_id: string
+          p_concern_id: string
+        }
+        Returns: undefined
+      }
+      set_concern_muted: {
+        Args: { p_academy_id: string; p_concern_id: string; p_muted: boolean }
+        Returns: Json
+      }
       set_concern_reaction: {
         Args: {
           p_academy_id: string
@@ -10282,7 +10566,6 @@ export type Database = {
         }
         Returns: Json
       }
-      start_exam_attempt: { Args: { p_exam_id: string }; Returns: Json }
       start_direct_concern: {
         Args: {
           p_academy_id: string
@@ -10294,6 +10577,7 @@ export type Database = {
         }
         Returns: Json
       }
+      start_exam_attempt: { Args: { p_exam_id: string }; Returns: Json }
       start_my_content_progress: {
         Args: { p_academy_id: string; p_item_id: string; p_unit_id: string }
         Returns: Json
@@ -10483,7 +10767,12 @@ export type Database = {
         Returns: Json
       }
       unlink_concern_entity: {
-        Args: { p_academy_id: string; p_concern_id: string; p_entity_id: string; p_kind: string }
+        Args: {
+          p_academy_id: string
+          p_concern_id: string
+          p_entity_id: string
+          p_kind: string
+        }
         Returns: Json
       }
       unretire_student_code: {
@@ -10608,18 +10897,6 @@ export type Database = {
         }
         Returns: undefined
       }
-      // Provisional (EDRA-296, migration 20261105062945): replace with the next CI database-types artifact.
-      notification_inbox: { Args: { p_academy_id: string; p_before?: string; p_before_id?: string; p_limit?: number }; Returns: Json }
-      notification_unread: { Args: { p_academy_id: string }; Returns: Json }
-      mark_notifications_read: { Args: { p_academy_id: string; p_ids?: string[] }; Returns: Json }
-      set_concern_muted: { Args: { p_academy_id: string; p_concern_id: string; p_muted: boolean }; Returns: Json }
-      set_concern_focus: { Args: { p_academy_id: string; p_concern_id: string; p_client_id: string }; Returns: undefined }
-      register_push_subscription: { Args: { p_auth: string; p_endpoint: string; p_p256dh: string }; Returns: Json }
-      push_subscription_state: { Args: { p_auth: string; p_endpoint: string }; Returns: Json }
-      release_push_subscription: { Args: { p_auth: string; p_endpoint: string }; Returns: undefined }
-      forget_push_subscriptions: { Args: never; Returns: undefined }
-      claim_notification_deliveries: { Args: { p_limit?: number }; Returns: Json }
-      complete_notification_delivery: { Args: { p_delivery_id: string; p_outcome: string; p_retry_after?: number; p_status?: number }; Returns: undefined }
     }
     Enums: {
       academy_role: "owner" | "head_admin" | "admin" | "instructor"
