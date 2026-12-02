@@ -2,15 +2,16 @@ import { useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
+  ArrowDown01Icon,
   Loading03Icon,
   LockKeyholeIcon,
   UserAdd01Icon,
   UserBlock01Icon,
 } from "@hugeicons/core-free-icons";
-import { HeaderActions } from "@/components/shared/header-actions";
 import { QueryContent } from "@/components/shared/query-content";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
@@ -34,6 +35,7 @@ export function AdminAccessView() {
   const access = useAdminAccess();
   const queryClient = useQueryClient();
   const [actionError, setActionError] = useState<string | null>(null);
+  const [auditOpen, setAuditOpen] = useState(false);
 
   const registryQuery = useQuery(adminAccessRegistryOptions(access.userId));
 
@@ -59,10 +61,6 @@ export function AdminAccessView() {
   return (
     <div className="page-shell max-w-none py-[var(--page-padding-x)]">
       <h1 className="sr-only">Platform access</h1>
-      <HeaderActions>
-        {access.canManageAccess ? <GrantAccessDialog onSaved={refresh} /> : <Badge variant="outline" className="text-xs font-normal">Read-only access</Badge>}
-      </HeaderActions>
-
       {actionError && (
         <Alert variant="destructive">
           <AlertDescription>{actionError}</AlertDescription>
@@ -77,7 +75,11 @@ export function AdminAccessView() {
       >
         {(data) => (
           <div className="flex flex-col gap-6">
-            <AdminSection title="Platform registry" bare>
+            <AdminSection
+              title="Platform registry"
+              bare
+              action={access.canManageAccess ? <GrantAccessDialog onSaved={refresh} /> : <Badge variant="outline" className="text-xs font-normal">Read-only access</Badge>}
+            >
               {data.admins.length === 0 ? (
                 <Empty className="border-none py-12">
                   <EmptyHeader>
@@ -149,7 +151,19 @@ export function AdminAccessView() {
               )}
             </AdminSection>
 
-            <AdminSection title="Access audit trail" bare>
+            <Collapsible open={auditOpen} onOpenChange={setAuditOpen}>
+            <AdminSection
+              title="Access audit trail"
+              bare
+              action={
+                <CollapsibleTrigger asChild>
+                  <Button type="button" variant="ghost" size="icon-sm" aria-label={auditOpen ? "Hide audit trail" : "Show audit trail"}>
+                    <HugeiconsIcon icon={ArrowDown01Icon} size={16} strokeWidth={1.5} className={`transition-transform duration-200 ${auditOpen ? "rotate-180" : ""}`} aria-hidden="true" />
+                  </Button>
+                </CollapsibleTrigger>
+              }
+            >
+              <CollapsibleContent className="overflow-hidden data-[state=closed]:animate-collapsible-up data-[state=open]:animate-collapsible-down">
               {data.events.length === 0 ? (
                 <Empty className="border-none py-10">
                   <EmptyHeader>
@@ -190,7 +204,9 @@ export function AdminAccessView() {
                   </TableBody>
                 </Table>
               )}
+              </CollapsibleContent>
             </AdminSection>
+            </Collapsible>
           </div>
         )}
       </QueryContent>
