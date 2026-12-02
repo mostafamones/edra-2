@@ -215,7 +215,7 @@ declare
 begin
   page_desc := public.list_student_records(
     pg_temp.id('academy'), pg_temp.id('year'), null, 'active', null, null, null, null,
-    '[{"id":"standing","desc":true}]'::jsonb, 0, 20
+    '[{"id":"standing","desc":true}]'::jsonb, 0, 15
   );
   if page_desc -> 'rows' -> 0 -> 'standing' ->> 'tier' <> 'A+' then
     raise exception 'Standing desc sort failed: %', page_desc -> 'rows' -> 0;
@@ -226,7 +226,7 @@ begin
 
   page_asc := public.list_student_records(
     pg_temp.id('academy'), pg_temp.id('year'), null, 'active', null, null, null, null,
-    '[{"id":"standing","desc":false}]'::jsonb, 0, 20
+    '[{"id":"standing","desc":false}]'::jsonb, 0, 30
   );
   if (page_asc -> 'rows' -> 0 -> 'standing' ->> 'score')::numeric <> 75 then
     raise exception 'Standing asc sort failed: %', page_asc -> 'rows' -> 0;

@@ -368,7 +368,7 @@ function StudentsContent({ academy }: { academy: AcademyEntry }) {
               onSortsChange={onSortsChange}
               loading={!list}
               fetching={listQuery.isFetching && Boolean(list)}
-              skeletonRows={Math.min(params.pageSize, 10)}
+              skeletonRows={Math.min(params.pageSize, DEFAULT_PAGE_SIZE)}
               isSelected={isSelected}
               rowActions={rowActions}
               rowHref={rowHref}
