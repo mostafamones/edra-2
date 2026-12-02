@@ -1,3 +1,4 @@
+import { AlertRetry } from "@/components/shared/alert-retry";
 import { studentsRootKey } from "../../records/queries";
 
 import { useState } from "react";
@@ -209,7 +210,7 @@ function DialogBody({ academy, target, onClose, onBusyChange }: BodyProps) {
         <AlertTitle>Couldn’t load this student’s code</AlertTitle>
         <AlertDescription>
           Check your connection and try again.
-          <Button type="button" variant="outline" size="sm" className="mt-2" onClick={() => void query.refetch()}>Try again</Button>
+          <AlertRetry onClick={() => void query.refetch()} label="Try again" source="students/codes/components/dialog" />
         </AlertDescription>
       </Alert>
     );

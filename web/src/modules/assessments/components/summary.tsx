@@ -1,3 +1,4 @@
+import { AlertRetry } from "@/components/shared/alert-retry";
 import { useQuery } from "@tanstack/react-query";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { cn } from "cn";
@@ -53,7 +54,7 @@ export function AssessmentSummary({ academyId, row: { item }, details, onViewStu
   if (query.isError) return (
     <div role="alert" className="space-y-3 px-6 py-4">
       <p>Couldn’t load assessment scores.</p>
-      <Button variant="outline" size="sm" disabled={query.isFetching} onClick={() => void query.refetch()}>Retry scores</Button>
+      <AlertRetry disabled={query.isFetching} onClick={() => void query.refetch()} label="Retry scores" source="assessments/components/summary" />
     </div>
   );
   const loading = query.isPending;

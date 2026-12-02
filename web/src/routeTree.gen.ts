@@ -20,6 +20,7 @@ import { Route as AdminIndexRouteImport } from './routes/admin/index'
 import { Route as AdminSplatRouteImport } from './routes/admin/$'
 import { Route as AdminAccessRouteImport } from './routes/admin/access'
 import { Route as AdminApiHealthRouteImport } from './routes/admin/api-health'
+import { Route as AdminReportsRouteImport } from './routes/admin/reports'
 import { Route as ApiSessionsRouteImport } from './routes/api/sessions'
 import { Route as ApiStudentsRouteImport } from './routes/api/students'
 import { Route as AppIndexRouteImport } from './routes/app/index'
@@ -223,6 +224,11 @@ const AdminAccessRoute = AdminAccessRouteImport.update({
 const AdminApiHealthRoute = AdminApiHealthRouteImport.update({
   id: '/api-health',
   path: '/api-health',
+  getParentRoute: () => AdminRouteRoute,
+} as any)
+const AdminReportsRoute = AdminReportsRouteImport.update({
+  id: '/reports',
+  path: '/reports',
   getParentRoute: () => AdminRouteRoute,
 } as any)
 const ApiSessionsRoute = ApiSessionsRouteImport.update({
@@ -1088,6 +1094,7 @@ export interface FileRoutesByFullPath {
   '/admin/$': typeof AdminSplatRoute
   '/admin/access': typeof AdminAccessRoute
   '/admin/api-health': typeof AdminApiHealthRoute
+  '/admin/reports': typeof AdminReportsRoute
   '/api/sessions': typeof ApiSessionsRouteWithChildren
   '/api/students': typeof ApiStudentsRouteWithChildren
   '/auth/chatgpt': typeof AuthChatgptRoute
@@ -1246,6 +1253,7 @@ export interface FileRoutesByTo {
   '/admin/$': typeof AdminSplatRoute
   '/admin/access': typeof AdminAccessRoute
   '/admin/api-health': typeof AdminApiHealthRoute
+  '/admin/reports': typeof AdminReportsRoute
   '/api/sessions': typeof ApiSessionsRouteWithChildren
   '/api/students': typeof ApiStudentsRouteWithChildren
   '/auth/chatgpt': typeof AuthChatgptRoute
@@ -1409,6 +1417,7 @@ export interface FileRoutesById {
   '/admin/$': typeof AdminSplatRoute
   '/admin/access': typeof AdminAccessRoute
   '/admin/api-health': typeof AdminApiHealthRoute
+  '/admin/reports': typeof AdminReportsRoute
   '/api/sessions': typeof ApiSessionsRouteWithChildren
   '/api/students': typeof ApiStudentsRouteWithChildren
   '/auth/chatgpt': typeof AuthChatgptRoute
@@ -1573,6 +1582,7 @@ export interface FileRouteTypes {
     | '/admin/$'
     | '/admin/access'
     | '/admin/api-health'
+    | '/admin/reports'
     | '/api/sessions'
     | '/api/students'
     | '/auth/chatgpt'
@@ -1731,6 +1741,7 @@ export interface FileRouteTypes {
     | '/admin/$'
     | '/admin/access'
     | '/admin/api-health'
+    | '/admin/reports'
     | '/api/sessions'
     | '/api/students'
     | '/auth/chatgpt'
@@ -1893,6 +1904,7 @@ export interface FileRouteTypes {
     | '/admin/$'
     | '/admin/access'
     | '/admin/api-health'
+    | '/admin/reports'
     | '/api/sessions'
     | '/api/students'
     | '/auth/chatgpt'
@@ -2159,6 +2171,13 @@ declare module '@tanstack/react-router' {
       path: '/api-health'
       fullPath: '/admin/api-health'
       preLoaderRoute: typeof AdminApiHealthRouteImport
+      parentRoute: typeof AdminRouteRoute
+    }
+    '/admin/reports': {
+      id: '/admin/reports'
+      path: '/reports'
+      fullPath: '/admin/reports'
+      preLoaderRoute: typeof AdminReportsRouteImport
       parentRoute: typeof AdminRouteRoute
     }
     '/api/sessions': {
@@ -3211,6 +3230,7 @@ interface AdminRouteRouteChildren {
   AdminSplatRoute: typeof AdminSplatRoute
   AdminAccessRoute: typeof AdminAccessRoute
   AdminApiHealthRoute: typeof AdminApiHealthRoute
+  AdminReportsRoute: typeof AdminReportsRoute
   AdminIndexRoute: typeof AdminIndexRoute
   AdminCustomersAcademyIdRoute: typeof AdminCustomersAcademyIdRoute
   AdminCustomersIndexRoute: typeof AdminCustomersIndexRoute
@@ -3220,6 +3240,7 @@ const AdminRouteRouteChildren: AdminRouteRouteChildren = {
   AdminSplatRoute: AdminSplatRoute,
   AdminAccessRoute: AdminAccessRoute,
   AdminApiHealthRoute: AdminApiHealthRoute,
+  AdminReportsRoute: AdminReportsRoute,
   AdminIndexRoute: AdminIndexRoute,
   AdminCustomersAcademyIdRoute: AdminCustomersAcademyIdRoute,
   AdminCustomersIndexRoute: AdminCustomersIndexRoute,

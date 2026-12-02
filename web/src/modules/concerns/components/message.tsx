@@ -1,3 +1,4 @@
+import { AlertRetry } from "@/components/shared/alert-retry";
 import { useEffect, useRef, useState } from "react";
 import { Delete02Icon, Loading03Icon, MoreHorizontalIcon, PencilEdit02Icon, ReplyIcon, SmileIcon, Tick02Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
@@ -146,7 +147,7 @@ export function ConcernMessageItem({ message, outgoing, first = true, readSeq, a
       </div>}
       {outgoing?.failure && <div role="alert" className="flex flex-wrap items-center gap-1 px-1 text-xs text-destructive">
         <span>{outgoing.failure.message}</span>
-        <Button type="button" size="xs" variant="ghost" onClick={outgoing.onRetry}>Retry send</Button>
+        <AlertRetry onClick={outgoing.onRetry} label="Retry send" source="concerns/components/message" />
         {outgoing.failure.code !== "unavailable" && <Button type="button" size="xs" variant="ghost" onClick={outgoing.onDiscard}>Discard</Button>}
       </div>}
       {error && <p role="alert" className="px-1 text-sm text-destructive">{error}</p>}

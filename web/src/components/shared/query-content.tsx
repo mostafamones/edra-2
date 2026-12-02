@@ -1,10 +1,10 @@
+import { AlertRetry } from "@/components/shared/alert-retry";
 
 import type { ReactNode } from "react";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { AlertCircleIcon } from "@hugeicons/core-free-icons";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
 import { Empty, EmptyContent, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -25,7 +25,7 @@ export function QueryContent<T>({ query, label, isEmpty, emptyTitle, emptyAction
       <AlertTitle>{hasData ? `Couldn’t refresh ${label}` : `Couldn’t load ${label}`}</AlertTitle>
       <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
         <span className="min-w-0 break-words">{query.error.message}</span>
-        <Button variant="outline" size="sm" disabled={query.isFetching} onClick={() => void query.refetch()}>{query.isFetching ? "Retrying…" : "Retry"}</Button>
+        <AlertRetry disabled={query.isFetching} onClick={() => void query.refetch()} source="query-content" />
       </AlertDescription>
     </Alert>}
     {!hasData ? (!query.error && <div role="status" aria-label={`Loading ${label}`}>

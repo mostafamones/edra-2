@@ -1,7 +1,7 @@
-import { IconAlertCircle, IconRefresh } from "@/components/shared/icons";
+import { IconAlertCircle } from "@/components/shared/icons";
 
 import { Alert, AlertTitle } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
+import { AlertRetry } from "@/components/shared/alert-retry";
 import { Skeleton } from "@/components/ui/skeleton";
 
 /** Route loading state for the student exam pages. */
@@ -23,10 +23,8 @@ export function StudentExamsError({ retry }: { retry: () => void }) {
       <Alert variant="destructive">
         <IconAlertCircle aria-hidden="true" />
         <AlertTitle>Could not load exams. Check your connection and try again.</AlertTitle>
+        <AlertRetry onClick={retry} label="Try again" source="exams/student/components/fallback" />
       </Alert>
-      <Button variant="outline" className="self-start" onClick={() => retry()}>
-        <IconRefresh aria-hidden="true" />Try again
-      </Button>
     </main>
   );
 }

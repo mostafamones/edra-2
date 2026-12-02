@@ -1,3 +1,4 @@
+import { AlertRetry } from "@/components/shared/alert-retry";
 import { useEffect, useState } from "react";
 import { keepPreviousData, queryOptions, useIsFetching, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -47,7 +48,7 @@ export function UnitAccessPanel({ academyId, unitId, userId, search, onClearSear
   const query = useQuery({ ...accessOptions(academyId, unitId, userId, search, recordPage), refetchOnWindowFocus: true, placeholderData: keepPreviousData });
   async function refresh() { await Promise.all(accessKeys(userId, academyId, unitId).map(queryKey => cache.invalidateQueries({ queryKey }))); }
   if (query.isPending) return <Skeleton role="status" aria-label="Loading access" className="h-56 rounded-xl" />;
-  if (query.isError) return <Alert variant="destructive"><HugeiconsIcon icon={AlertCircleIcon} strokeWidth={1.5} /><AlertTitle>Couldn’t load student access</AlertTitle><AlertDescription className="flex flex-wrap items-center gap-3">{query.error.message}<Button variant="outline" size="sm" onClick={() => query.refetch()}>Retry access</Button></AlertDescription></Alert>;
+  if (query.isError) return <Alert variant="destructive"><HugeiconsIcon icon={AlertCircleIcon} strokeWidth={1.5} /><AlertTitle>Couldn’t load student access</AlertTitle><AlertDescription className="flex flex-wrap items-center gap-3">{query.error.message}<AlertRetry onClick={() => query.refetch()} label="Retry access" source="content/access/manager" /></AlertDescription></Alert>;
   const workspace = query.data;
   return <section aria-label="Student access" className="space-y-3">
         {!workspace.records.length ? (search ? <Empty className="min-h-48 rounded-lg border py-14"><EmptyHeader className="gap-1"><EmptyMedia variant="icon"><HugeiconsIcon icon={SearchRemoveIcon} strokeWidth={1.5} aria-hidden="true" /></EmptyMedia><EmptyTitle>No matching students</EmptyTitle><EmptyDescription>Try a different search.</EmptyDescription></EmptyHeader><EmptyContent><Button variant="outline" size="sm" onClick={onClearSearch}>Clear search</Button></EmptyContent></Empty>

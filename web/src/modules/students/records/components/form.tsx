@@ -1,3 +1,4 @@
+import { AlertRetry } from "@/components/shared/alert-retry";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { AlertCircleIcon, Rotate01Icon } from "@hugeicons/core-free-icons";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
@@ -59,10 +60,7 @@ export function StudentRecordForm(props: Props) {
           <AlertTitle>Couldn’t load the student form</AlertTitle>
           <AlertDescription className="flex flex-col items-start gap-3">
             <span>The academic year, levels, or groups failed to load.</span>
-            <Button variant="outline" size="sm" disabled={retrying}
-              onClick={() => { for (const query of queries) if (query.isError) void query.refetch(); }}>
-              {retrying ? "Retrying…" : "Try again"}
-            </Button>
+            <AlertRetry disabled={retrying} onClick={() => { for (const query of queries) if (query.isError) void query.refetch(); }} label="Try again" source="students/records/components/form" />
           </AlertDescription>
         </Alert>
       </div>

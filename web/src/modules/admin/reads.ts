@@ -44,3 +44,10 @@ export const getAdminCustomerDetailFn = createServerFn({ method: "GET" })
 
 export const getAdminAccessRegistryFn = createServerFn({ method: "GET" })
   .handler(async () => (await import("./reads.server")).readAdminAccessRegistry());
+
+export const getAdminReportsFn = createServerFn({ method: "GET" })
+  .validator(z.object({
+    offset: z.number().int().nonnegative(),
+    limit: z.number().int().min(1).max(101),
+  }))
+  .handler(async ({ data }) => (await import("./reads.server")).readAdminReports(data));

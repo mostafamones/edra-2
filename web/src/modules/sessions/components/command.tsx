@@ -1,3 +1,4 @@
+import { AlertRetry } from "@/components/shared/alert-retry";
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { HugeiconsIcon } from "@hugeicons/react";
@@ -115,7 +116,7 @@ export function StartSessionCommand({ academyId, onBack, onComplete, onBusyChang
         {(filter.grade || filter.track || filter.group) && <Button type="button" size="sm" variant="ghost" className="h-7 px-2 text-xs text-muted-foreground" onClick={clear}>Clear filters</Button>}
       </div>}
       <CommandList className="max-h-[42dvh]">
-        {status ? <div className="flex min-h-32 items-center justify-center gap-3 px-4 py-6 text-sm text-muted-foreground" role={failed ? "alert" : "status"}>{status}{failed && <Button variant="outline" size="sm" onClick={retry}>Retry</Button>}</div> : <>
+        {status ? <div className="flex min-h-32 items-center justify-center gap-3 px-4 py-6 text-sm text-muted-foreground" role={failed ? "alert" : "status"}>{status}{failed && <AlertRetry onClick={retry} source="sessions/components/command/options" />}</div> : <>
           {sections.filter(section => section.schedules.length).map(section => <CommandGroup key={section.label} heading={section.label}>
             {section.schedules.map(schedule => {
               const time = times.get(schedule.id), running = !!live.data?.has(schedule.id);
@@ -132,6 +133,6 @@ export function StartSessionCommand({ academyId, onBack, onComplete, onBusyChang
       </CommandList>
       <div className="flex items-center justify-between border-t px-3 py-2 text-xs text-muted-foreground"><span><Kbd>Tab</Kbd> Filters</span><span><Kbd>↵</Kbd> Review</span><span><Kbd>Esc</Kbd> Back</span></div>
     </Command>}
-    {live.isError && <div role="alert" className="flex items-center justify-between gap-2 px-4 pb-3 text-xs text-destructive"><span>Live session status unavailable</span><Button size="sm" variant="ghost" onClick={() => void live.refetch()}>Retry</Button></div>}
+    {live.isError && <div role="alert" className="flex items-center justify-between gap-2 px-4 pb-3 text-xs text-destructive"><span>Live session status unavailable</span><AlertRetry onClick={() => void live.refetch()} source="sessions/components/command" /></div>}
   </div>;
 }

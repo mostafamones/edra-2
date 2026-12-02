@@ -1,3 +1,4 @@
+import { AlertRetry } from "@/components/shared/alert-retry";
 import { useEffect, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import {
@@ -229,9 +230,7 @@ export function ImportRowsSection({ academyId, sessionId, mode, rowWord, onRemov
           <AlertTitle>{page ? "Couldn’t refresh the rows" : "Couldn’t load the rows"}</AlertTitle>
           <AlertDescription className="flex flex-wrap items-center gap-3">
             Check your connection and try again.
-            <Button variant="outline" size="sm" onClick={() => void query.refetch()} disabled={query.isFetching}>
-              {query.isFetching ? "Retrying…" : "Retry"}
-            </Button>
+            <AlertRetry onClick={() => void query.refetch()} disabled={query.isFetching} source="students/records/imports/components/rows-section" />
           </AlertDescription>
         </Alert>
       )}

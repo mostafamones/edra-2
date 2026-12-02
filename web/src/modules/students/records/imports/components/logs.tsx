@@ -1,3 +1,4 @@
+import { AlertRetry } from "@/components/shared/alert-retry";
 import { useCanonicalHref } from "@/modules/navigation";
 
 import { useState } from "react";
@@ -33,7 +34,7 @@ function Logs({ academyId }: { academyId: string }) {
     <div className="flex flex-wrap items-center justify-between gap-3">
       <h1 className="text-2xl font-bold tracking-tight">Import logs</h1>
     </div>
-    {query.isError && <div role="alert" className="flex items-center gap-3 text-sm">Couldn’t load import logs.<Button variant="outline" size="sm" onClick={() => void query.refetch()}>Retry</Button></div>}
+    {query.isError && <div role="alert" className="flex items-center gap-3 text-sm">Couldn’t load import logs.<AlertRetry onClick={() => void query.refetch()} source="students/records/imports/components/logs" /></div>}
     {!data && query.isPending ? <Skeleton className="h-72 w-full" /> : data?.logs.length === 0 ? (
       <Empty className="min-h-64 rounded-xl border border-dashed border-border bg-card/20 py-20">
         <EmptyHeader className="gap-1">

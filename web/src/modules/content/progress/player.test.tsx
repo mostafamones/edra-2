@@ -72,7 +72,7 @@ it("shows failed saves and retries with the unacknowledged coverage", async () =
   await open(); fireEvent.click(screen.getByText("onPlaying"));
   mocks.clock = 1000; mocks.media.currentTime = 41; fireEvent.click(screen.getByText("onTimeUpdate"));
   fireEvent.click(screen.getByText("onPause"));
-  await screen.findByText("Connection lost"); fireEvent.click(screen.getByText("Retry save"));
+  await screen.findByText("Connection lost"); fireEvent.click(screen.getByRole("button", { name: "Retry save" }));
   await waitFor(() => expect(mocks.save).toHaveBeenCalledTimes(2));
   expect(mocks.save.mock.calls[1][0]).toMatchObject({ sequence: 2, ranges: [[40, 41]], playedSeconds: 1 });
 });

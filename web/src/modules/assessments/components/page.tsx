@@ -1,3 +1,4 @@
+import { AlertRetry } from "@/components/shared/alert-retry";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -164,8 +165,7 @@ function ListContent({ academy }: { academy: AcademyEntry }) {
           <AlertTitle>{data ? "Couldn’t refresh assessments" : "Couldn’t load assessments"}</AlertTitle>
           <AlertDescription className="flex flex-wrap items-center gap-3">
             {data ? "Showing the last loaded assessments." : "Check your connection and try again."}
-            <Button variant="outline" size="sm" disabled={listQuery.isFetching || yearsQuery.isFetching}
-              onClick={() => { if (yearsQuery.isError) void yearsQuery.refetch(); else void listQuery.refetch(); }}>Retry</Button>
+            <AlertRetry disabled={listQuery.isFetching || yearsQuery.isFetching} onClick={() => { if (yearsQuery.isError) void yearsQuery.refetch(); else void listQuery.refetch(); }} source="assessments/components/page" />
           </AlertDescription>
         </Alert>
       )}

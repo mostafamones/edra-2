@@ -1,3 +1,4 @@
+import { AlertRetry } from "@/components/shared/alert-retry";
 import { useState } from "react";
 import Link from "@/components/shared/link";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
@@ -32,7 +33,7 @@ export function BookingRegistrationsList({ academy }: { academy: AcademyEntry })
         <HugeiconsIcon icon={AlertCircleIcon} strokeWidth={1.5} aria-hidden="true" />
         <AlertTitle>Couldn’t load registrations</AlertTitle>
         <AlertDescription>
-          <Button type="button" variant="outline" size="sm" className="mt-2" onClick={() => void query.refetch()}>Try again</Button>
+          <AlertRetry onClick={() => void query.refetch()} label="Try again" source="students/booking/components/registrations" />
         </AlertDescription>
       </Alert>
     );

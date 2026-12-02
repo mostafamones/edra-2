@@ -1,3 +1,4 @@
+import { AlertRetry } from "@/components/shared/alert-retry";
 
 import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -5,7 +6,6 @@ import { IconAlertCircle } from "@/components/shared/icons";
 
 import { useBreadcrumbTitle } from "@/components/shared/breadcrumb-title";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { AcademyEntry } from "@/modules/academies";
 import { AcademyGate } from "@/modules/auth";
@@ -57,7 +57,7 @@ function Content<E extends { title: string }>({ academy, id, noun, route, queryK
           <AlertTitle>{query.data ? `Couldn’t refresh this ${noun}` : `Couldn’t load this ${noun}`}</AlertTitle>
           <AlertDescription className="flex flex-wrap items-center gap-3">
             {query.data ? "Showing the last loaded details." : "Check your connection and try again."}
-            <Button variant="outline" size="sm" onClick={() => void query.refetch()} disabled={query.isFetching}>Retry</Button>
+            <AlertRetry onClick={() => void query.refetch()} disabled={query.isFetching} source="assessment/workspace/page" />
           </AlertDescription>
         </Alert>
       )}

@@ -1,3 +1,4 @@
+import { AlertRetry } from "@/components/shared/alert-retry";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -196,7 +197,7 @@ export function ConcernConversation({ scope, concernId, active, target, onDenied
     {settled && detail.data.outcome && <div className="shrink-0 border-b bg-muted/40 px-4 py-3"><h3 className="mb-1 text-xs font-medium">Outcome</h3><p className="max-h-32 overflow-y-auto whitespace-pre-wrap break-words text-sm" dir="auto">{detail.data.outcome}</p>
       {detail.data.settledAt && <p className="mt-1 text-xs text-muted-foreground" dir="auto">{detail.data.settledByName ?? "Staff"} · <time dateTime={detail.data.settledAt}>{new Date(detail.data.settledAt).toLocaleString()}</time></p>}</div>}
     {detail.isError && detail.data && <ConcernFeedback retry={() => void detail.refetch()}>Could not refresh concern</ConcernFeedback>}
-    {jumpError && <div role="alert" className="px-4 py-2 text-sm"><p>{jumpError}</p><Button size="sm" variant="outline" onClick={() => setJumpRetry((value) => value + 1)}>Retry jump</Button></div>}
+    {jumpError && <div role="alert" className="px-4 py-2 text-sm"><p>{jumpError}</p><AlertRetry onClick={() => setJumpRetry((value) => value + 1)} label="Retry jump" source="concerns/components/conversation/jump" /></div>}
     {jumping && <p role="status" className="px-4 py-2 text-sm">Opening message…</p>}
     {section === "people" && <ConcernPeople scope={scope} detail={detail.data} lifecycle={lifecycle} />}
     <div ref={scroll} hidden={!reading} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2" aria-label="Messages" tabIndex={0} onScroll={(event) => { const element = event.currentTarget; pinned.current = element.scrollHeight - element.scrollTop - element.clientHeight < 48; previous.current.height = element.scrollHeight; }}>
@@ -211,7 +212,7 @@ export function ConcernConversation({ scope, concernId, active, target, onDenied
           outgoing={pending && { failure: pending.failure, onRetry: () => void deliver(pending), files: pending.files, onDiscard: () => discard(pending) }} />; })}
       </div>
     </div>
-    {readError && reading && <div role="alert" className="flex items-center gap-2 px-4 text-xs"><span>Could not update read receipt</span><Button size="sm" variant="ghost" onClick={() => setReadRetry((value) => value + 1)}>Retry receipt</Button></div>}
+    {readError && reading && <div role="alert" className="flex items-center gap-2 px-4 text-xs"><span>Could not update read receipt</span><AlertRetry onClick={() => setReadRetry((value) => value + 1)} label="Retry receipt" source="concerns/components/conversation/read-receipt" /></div>}
     {decision && <ConcernLifecycleForm key={decision} mode={decision} detail={detail.data} lifecycle={lifecycle} onClose={() => setDeciding(null)} />}
     {reading && !decision && !settled && !detail.isError && <ConcernComposer active={active && !target} userId={scope.userId} participants={participants} avatarUrls={avatars.data} reply={reply} onReplyChange={(message) => setReplyId(message?.id ?? null)} onTyping={setTyping}
       editing={editing} onEditingChange={(message) => setEditId(message?.id ?? null)} onSave={(message, input) => commands.edit(message.id, input)}

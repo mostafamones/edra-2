@@ -1,8 +1,8 @@
+import { AlertRetry } from "@/components/shared/alert-retry";
 import { newUuid } from "@/lib/uuid";
 import { useEffect, useRef, useState } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { RefreshIcon, Upload04Icon } from "@hugeicons/core-free-icons";
-import { Button } from "@/components/ui/button";
+import { Upload04Icon } from "@hugeicons/core-free-icons";
 import { Progress } from "@/components/ui/progress";
 import { createClient } from "@/lib/supabase/client";
 import { beginUpload, finishDocument } from "../media-actions";
@@ -83,6 +83,6 @@ export function MaterialUploader({ upload, disabled }: { upload: MaterialUpload;
       <span className="text-sm font-medium">{dragging ? "Drop to upload" : "Upload a video or document"}</span>
       <input aria-label="Upload video or document" type="file" className="sr-only" disabled={disabled} accept={["video/*", ...DOCUMENT_TYPES].join(",")} onChange={event => { pick(event.target.files?.[0]); event.target.value = ""; }} />
     </label>}
-    {error && <div role="alert" className="flex flex-wrap items-center gap-2 px-2"><p className="text-sm text-destructive">{error}</p>{pending && <Button variant="ghost" size="sm" disabled={disabled} onClick={upload.retry}><HugeiconsIcon icon={RefreshIcon} strokeWidth={1.5} aria-hidden="true" />Retry</Button>}</div>}
+    {error && <div role="alert" className="flex flex-wrap items-center gap-2 px-2"><p className="text-sm text-destructive">{error}</p>{pending && <AlertRetry disabled={disabled} onClick={upload.retry} source="content/components/uploader" />}</div>}
   </div>;
 }

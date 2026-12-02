@@ -1,9 +1,9 @@
+import { AlertRetry } from "@/components/shared/alert-retry";
 import { useEffect, useEffectEvent, useRef, useTransition } from "react";
 import { useRouter } from "@/lib/navigation";
-import { IconAlertCircle, IconLoader2, IconRefresh } from "@/components/shared/icons";
+import { IconAlertCircle } from "@/components/shared/icons";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
 
 const POLL_MS = 30_000;
 const FOCUS_MS = 10_000;
@@ -74,9 +74,7 @@ export function StudentExamRefresh({ poll, refreshAt, serverNow, failure }: Prop
       <IconAlertCircle aria-hidden="true" />
       <AlertTitle>{failure}</AlertTitle>
       <AlertDescription>
-        <Button type="button" size="sm" variant="outline" disabled={pending} onClick={refresh}>
-          {pending ? <IconLoader2 className="animate-spin" aria-hidden="true" /> : <IconRefresh aria-hidden="true" />}Retry
-        </Button>
+        <AlertRetry disabled={pending} onClick={refresh} source="exams/student/components/refresh" />
       </AlertDescription>
     </Alert>
   );

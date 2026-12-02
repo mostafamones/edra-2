@@ -1,3 +1,4 @@
+import { AlertRetry } from "@/components/shared/alert-retry";
 import { useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { HugeiconsIcon } from "@hugeicons/react";
@@ -6,7 +7,6 @@ import { AlertCircleIcon } from "@hugeicons/core-free-icons";
 import { ComingSoon } from "@/components/shared/coming-soon";
 import { SettingsGroup } from "@/components/shared/settings-group";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useHash } from "@/lib/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -58,7 +58,7 @@ export function AccountSettings({ staff = false }: { staff?: boolean }) {
             <HugeiconsIcon icon={AlertCircleIcon} strokeWidth={1.5} aria-hidden="true" />
             <AlertDescription className="flex flex-wrap items-center gap-3">
               {error ? "Couldn’t load your profile." : "Couldn’t load your phone numbers."}
-              <Button size="sm" variant="outline" onClick={retry}>Try again</Button>
+              <AlertRetry onClick={retry} label="Try again" source="account/components/settings" />
             </AlertDescription>
           </Alert>
         ) : !ready || !user || !profile || !contacts.data ? (

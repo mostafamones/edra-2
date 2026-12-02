@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   getAdminAccessStatusFn: vi.fn(),
   getAdminLiveUsersFn: vi.fn(),
   getAdminOverviewFn: vi.fn(),
+  getAdminReportsFn: vi.fn(),
   getAdminApiHealthFn: vi.fn(),
   getAdminCustomersFn: vi.fn(),
   getAdminCustomerDetailFn: vi.fn(),
@@ -61,6 +62,7 @@ vi.mock("./reads", () => ({
   getAdminAccessStatusFn: (...args: unknown[]) => mocks.getAdminAccessStatusFn(...args),
   getAdminLiveUsersFn: (...args: unknown[]) => mocks.getAdminLiveUsersFn(...args),
   getAdminOverviewFn: (...args: unknown[]) => mocks.getAdminOverviewFn(...args),
+  getAdminReportsFn: (...args: unknown[]) => mocks.getAdminReportsFn(...args),
   getAdminApiHealthFn: (...args: unknown[]) => mocks.getAdminApiHealthFn(...args),
   getAdminCustomersFn: (...args: unknown[]) => mocks.getAdminCustomersFn(...args),
   getAdminCustomerDetailFn: (...args: unknown[]) => mocks.getAdminCustomerDetailFn(...args),
@@ -84,6 +86,7 @@ import {
   AdminCustomerDetailView,
   AdminCustomersView,
   AdminOverviewView,
+  AdminReportsView,
   AdminShell,
 } from "./index";
 
@@ -311,6 +314,29 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+});
+
+it("links to the reports inbox and replaces its table when there are no reports", async () => {
+  mocks.pathname = "/reports";
+  mocks.getAdminReportsFn.mockResolvedValue({ status: "ok", rows: [] });
+  renderWithShell(<AdminReportsView />);
+
+  expect(screen.getByRole("link", { name: "Reports" }).getAttribute("href")).toBe("/reports");
+  await screen.findByText("No reports");
+  expect(screen.queryByRole("table", { name: "Issue reports" })).toBeNull();
+});
+
+it("shows submitted report metadata to a platform admin", async () => {
+  mocks.getAdminReportsFn.mockResolvedValue({ status: "ok", rows: [{
+    id: "33333333-3333-4333-8333-333333333333",
+    route: "/app/students",
+    source: "students/list",
+    created_at: "2026-12-02T15:00:00Z",
+  }] });
+  renderWithShell(<AdminReportsView />, READ_ONLY_ADMIN);
+
+  await screen.findByRole("table", { name: "Issue reports" });
+  expect(screen.getByRole("cell", { name: "students/list" })).toBeTruthy();
 });
 
 describe("Admin UI components", () => {

@@ -1,3 +1,4 @@
+import { AlertRetry } from "@/components/shared/alert-retry";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Alert, AlertTitle } from "@/components/ui/alert";
@@ -88,7 +89,7 @@ function AssignmentForm({ academyId, accountId, groups, disabled, saving, onSave
       </Select>
     </Field>
     {catalog.isPending && <p role="status" className="text-sm text-muted-foreground">Loading Library units…</p>}
-    {catalog.isError && <Alert><AlertTitle>{catalog.error.message}</AlertTitle><Button size="sm" variant="outline" onClick={() => void catalog.refetch()}>Reload units</Button></Alert>}
+    {catalog.isError && <Alert><AlertTitle>{catalog.error.message}</AlertTitle><AlertRetry onClick={() => void catalog.refetch()} label="Reload units" source="question-bank/assign-units" /></Alert>}
     {program && !program.units.length && <p role="status" className="text-sm text-muted-foreground">No units in this program</p>}
     <ul className="max-h-[48svh] divide-y overflow-y-auto rounded-lg border">
       {groups.map((group, index) => {

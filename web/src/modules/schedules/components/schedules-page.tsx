@@ -1,3 +1,4 @@
+import { AlertRetry } from "@/components/shared/alert-retry";
 
 import { useEffect, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -140,7 +141,7 @@ function SchedulesContent({ academy, header, bottom }: { academy: AcademyEntry }
           <AlertTitle>{data ? "Couldn’t refresh schedules" : "Couldn’t load schedules"}</AlertTitle>
           <AlertDescription className="flex flex-wrap items-center gap-3">
             {data ? "Showing the last loaded schedules." : "Check your connection and try again."}
-            <Button variant="outline" size="sm" onClick={retry} disabled={retrying}>{retrying ? "Retrying…" : "Retry"}</Button>
+            <AlertRetry onClick={retry} disabled={retrying} source="schedules/components/schedules-page" />
           </AlertDescription>
         </Alert>
       )}

@@ -1,3 +1,4 @@
+import { AlertRetry } from "@/components/shared/alert-retry";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -50,7 +51,7 @@ function Details({ academy, recordId, returnQuery }: { academy: AcademyEntry; re
 
   return <article className="page-shell" aria-label="Student record">
     {record.isPending && <p role="status">Loading student…</p>}
-    {record.isError && <div role="alert" className="space-y-3"><p>{record.error instanceof StudentRequestError && record.error.status === 404 ? "Student not found" : "Couldn’t refresh student"}</p><Button variant="outline" onClick={() => void record.refetch()}>Retry</Button></div>}
+    {record.isError && <div role="alert" className="space-y-3"><p>{record.error instanceof StudentRequestError && record.error.status === 404 ? "Student not found" : "Couldn’t refresh student"}</p><AlertRetry onClick={() => void record.refetch()} source="students/records/components/details-page/record" /></div>}
     {student && <>
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div className="min-w-0 space-y-2">
@@ -65,7 +66,7 @@ function Details({ academy, recordId, returnQuery }: { academy: AcademyEntry; re
         <Button variant="secondary" onClick={() => setEditing(true)}>{student.archivedAt ? "View archived record" : "Edit student"}</Button>
       </header>
       <StudentFacts student={student} grade={structure.data?.levelNames[student.levelId] ?? (structure.isPending ? "Loading grade…" : "Grade unavailable")} track={student.trackId ? track?.name ?? "Track unavailable" : undefined} group={student.primaryGroupId ? group?.name ?? (groups.isPending || archivedGroups.isPending ? "Loading group…" : "Group unavailable") : "No group assigned"} />
-      {(structure.isError || groups.isError || archivedGroups.isError) && <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-destructive">Couldn’t load placement labels.<Button variant="outline" size="sm" onClick={() => { if (structure.isError) void structure.refetch(); if (groups.isError) void groups.refetch(); if (archivedGroups.isError) void archivedGroups.refetch(); }}>Retry</Button></div>}
+      {(structure.isError || groups.isError || archivedGroups.isError) && <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-destructive">Couldn’t load placement labels.<AlertRetry onClick={() => { if (structure.isError) void structure.refetch(); if (groups.isError) void groups.refetch(); if (archivedGroups.isError) void archivedGroups.refetch(); }} source="students/records/components/details-page/placement-labels" /></div>}
       {physical && <StudentAttendance query={attendance} base={base} />}
       <StudentLearning key={placement} academyId={academy.id} recordId={student.id} placement={placement} query={learning} base={base} />
       <StudentAssessments academyId={academy.id} recordId={student.id} base={base} />

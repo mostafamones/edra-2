@@ -1,3 +1,4 @@
+import { AlertRetry } from "@/components/shared/alert-retry";
 import { useEffect, useMemo, useState } from "react";
 import { format } from "date-fns";
 import type { DateRange } from "react-day-picker";
@@ -146,9 +147,7 @@ export function SessionHistory({ academy }: { academy: AcademyEntry }) {
             <AlertTitle>Couldn’t load history</AlertTitle>
             <AlertDescription className="flex flex-wrap items-center gap-3">
               Check your connection and try again.
-              <Button variant="outline" size="sm" onClick={() => void history.refetch()} disabled={history.isFetching}>
-                {history.isFetching ? "Retrying…" : "Retry"}
-              </Button>
+              <AlertRetry onClick={() => void history.refetch()} disabled={history.isFetching} source="sessions/components/history" />
             </AlertDescription>
           </Alert>
         )}

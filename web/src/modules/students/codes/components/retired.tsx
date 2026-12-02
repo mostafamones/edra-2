@@ -1,3 +1,4 @@
+import { AlertRetry } from "@/components/shared/alert-retry";
 import { useEffect, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { IconAlertCircle, IconArchive, IconSearch, IconSearchOff } from "@/components/shared/icons";
@@ -55,7 +56,7 @@ export function RetiredStudentCodes({ academyId, levelNames }: Props) {
         <AlertTitle>Couldn’t load retired codes</AlertTitle>
         <AlertDescription>
           Check your connection and try again.
-          <Button type="button" variant="outline" size="sm" className="mt-2" onClick={() => void query.refetch()}>Try again</Button>
+          <AlertRetry onClick={() => void query.refetch()} label="Try again" source="students/codes/components/retired" />
         </AlertDescription>
       </Alert>
     );

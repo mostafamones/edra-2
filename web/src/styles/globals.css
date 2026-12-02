@@ -226,3 +226,43 @@ body [data-sonner-toast] {
   /* No animationend fires without the animation, so drop the fading skeleton outright. */
   .cover-fade { display: none; }
 }
+
+/* Edra alert layout, composed on the shadcn slots. */
+[data-slot="alert"] {
+  border-width: 0;
+  row-gap: 0;
+  overflow-wrap: anywhere;
+}
+
+:is([data-slot="alert"], [role="alert"]):has([data-alert-retry]) {
+  position: relative;
+  min-block-size: 2.5rem;
+  border-width: 0;
+  padding-inline-end: 5.5rem;
+}
+
+[data-alert-retry] {
+  display: inline-flex;
+  position: absolute;
+  inset-inline-end: 0.75rem;
+  top: 50%;
+  translate: 0 -50%;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+[data-slot="alert-action"] {
+  top: 50%;
+  right: auto;
+  inset-inline-end: 0.75rem;
+  translate: 0 -50%;
+}
+
+[data-slot="alert"]:has([data-slot="alert-action"] [data-alert-retry]) {
+  padding-inline-end: 10rem;
+}
+
+[data-slot="alert-action"] [data-alert-retry] {
+  position: static;
+  translate: none;
+}

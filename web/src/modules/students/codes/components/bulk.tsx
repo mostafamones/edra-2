@@ -1,3 +1,4 @@
+import { AlertRetry } from "@/components/shared/alert-retry";
 import { studentsRootKey } from "../../records/queries";
 
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -205,7 +206,7 @@ export function BulkStudentCodes({ academyId, enabled, settingsVersion, levels }
         <AlertDescription>
           {failure.code === "year_unavailable" ? "Codes can only be generated in an open academic year." : failure.message}
           {failure.code !== "year_unavailable" && (
-            <Button type="button" variant="outline" size="sm" className="mt-2" onClick={() => void previewQuery.refetch()}>Try again</Button>
+            <AlertRetry onClick={() => void previewQuery.refetch()} label="Try again" source="students/codes/components/bulk" />
           )}
         </AlertDescription>
       </Alert>

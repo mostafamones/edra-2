@@ -1,3 +1,4 @@
+import { AlertRetry } from "@/components/shared/alert-retry";
 import { useCallback, useState, type ReactNode } from "react";
 import { UnsavedBar } from "@/components/shared/unsaved-bar";
 import { motion, useReducedMotion } from "framer-motion";
@@ -82,7 +83,7 @@ export function BookingSettingsPanel({ academy }: { academy: AcademyEntry }) {
         <HugeiconsIcon icon={AlertCircleIcon} strokeWidth={1.5} aria-hidden="true" />
         <AlertTitle>Couldn’t load booking settings</AlertTitle>
         <AlertDescription>
-          <Button type="button" variant="outline" size="sm" className="mt-2" onClick={() => void query.refetch()}>Try again</Button>
+          <AlertRetry onClick={() => void query.refetch()} label="Try again" source="students/booking/components/settings" />
         </AlertDescription>
       </Alert>
     );

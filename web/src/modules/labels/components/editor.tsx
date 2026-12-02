@@ -1,3 +1,4 @@
+import { AlertRetry } from "@/components/shared/alert-retry";
 import { useRef, useState, type KeyboardEvent, type RefObject } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { HugeiconsIcon } from "@hugeicons/react";
@@ -121,7 +122,7 @@ export function LabelEditor({ academyId, domain, onChanged, onLabelChange }: Pro
       ) : labels.isError ? (
         <div role="alert" className="flex items-center justify-between gap-2 text-sm">
           Couldn’t load labels.
-          <Button size="sm" variant="outline" disabled={labels.isFetching} onClick={() => void labels.refetch()}>Retry</Button>
+          <AlertRetry disabled={labels.isFetching} onClick={() => void labels.refetch()} source="labels/components/editor" />
         </div>
       ) : labels.data.length === 0 ? (
         <p className="text-sm text-muted-foreground">No labels yet</p>

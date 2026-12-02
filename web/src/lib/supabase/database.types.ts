@@ -8330,6 +8330,15 @@ export type Database = {
         }
         Returns: Json
       }
+      admin_alert_reports: {
+        Args: { p_limit: number; p_offset: number }
+        Returns: {
+          created_at: string
+          id: string
+          route: string
+          source: string
+        }[]
+      }
       admin_complete_customer_follow_up: {
         Args: { p_academy_id: string; p_note_id: string }
         Returns: Json
@@ -10040,6 +10049,10 @@ export type Database = {
       refresh_student_import: {
         Args: { p_ordinal: number; p_session_id: string }
         Returns: string
+      }
+      record_alert_report: {
+        Args: { p_id: string; p_route: string; p_source: string }
+        Returns: undefined
       }
       record_web_presence: {
         Args: { p_academy_id?: string; p_surface: string }

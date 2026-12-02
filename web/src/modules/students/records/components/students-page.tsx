@@ -1,3 +1,4 @@
+import { AlertRetry } from "@/components/shared/alert-retry";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Add01Icon, AlertCircleIcon, Archive02Icon, SearchRemoveIcon, UserGroupIcon } from "@hugeicons/core-free-icons";
 import { useCanonicalHref } from "@/modules/navigation";
@@ -324,9 +325,7 @@ function StudentsContent({ academy }: { academy: AcademyEntry }) {
             <AlertTitle>{list ? "Couldn’t refresh students" : "Couldn’t load students"}</AlertTitle>
             <AlertDescription className="flex flex-wrap items-center gap-3">
               {list ? "Showing the last loaded results." : "Check your connection and try again."}
-              <Button variant="outline" size="sm" onClick={() => void listQuery.refetch()} disabled={listQuery.isFetching}>
-                {listQuery.isFetching ? "Retrying…" : "Retry"}
-              </Button>
+              <AlertRetry onClick={() => void listQuery.refetch()} disabled={listQuery.isFetching} source="students/records/components/students-page/list" />
             </AlertDescription>
           </Alert>
         )}
@@ -336,9 +335,7 @@ function StudentsContent({ academy }: { academy: AcademyEntry }) {
             <HugeiconsIcon icon={AlertCircleIcon} strokeWidth={1.5} />
             <AlertTitle>Couldn’t load labels</AlertTitle>
             <AlertDescription>
-              <Button variant="outline" size="sm" onClick={() => void catalogQuery.refetch()} disabled={catalogQuery.isFetching}>
-                {catalogQuery.isFetching ? "Retrying…" : "Retry"}
-              </Button>
+              <AlertRetry onClick={() => void catalogQuery.refetch()} disabled={catalogQuery.isFetching} source="students/records/components/students-page/catalog" />
             </AlertDescription>
           </Alert>
         )}

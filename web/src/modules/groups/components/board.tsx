@@ -1,3 +1,4 @@
+import { AlertRetry } from "@/components/shared/alert-retry";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Add01Icon, AlertCircleIcon, SearchRemoveIcon, UserGroupIcon } from "@hugeicons/core-free-icons";
 import { useState, type ReactNode } from "react";
@@ -143,7 +144,7 @@ export function GroupsBoard({ academy, compact = false, title, selectedId, onOpe
           <AlertTitle>Could not load groups</AlertTitle>
           <AlertDescription className="flex flex-wrap items-center gap-3">
             Check your connection and try again.
-            <Button variant="outline" size="sm" onClick={refetch}>Retry</Button>
+            <AlertRetry onClick={refetch} source="groups/components/board" />
           </AlertDescription>
         </Alert>
       )}

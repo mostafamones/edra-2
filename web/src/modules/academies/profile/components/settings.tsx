@@ -1,3 +1,4 @@
+import { AlertRetry } from "@/components/shared/alert-retry";
 import { useState, type ComponentType, type ReactNode } from "react";
 import { UnsavedBar } from "@/components/shared/unsaved-bar";
 import { RadioGroup as RadioGroupPrimitive } from "radix-ui";
@@ -50,7 +51,7 @@ export function AcademyProfileSettings({ profile }: { profile: AcademyProfile | 
       <IconAlertCircle aria-hidden="true" />
       <AlertDescription className="flex flex-wrap items-center gap-3">
         Couldn’t load the academy profile.
-        <Button size="sm" variant="outline" onClick={() => router.refresh()}>Try again</Button>
+        <AlertRetry onClick={() => router.refresh()} label="Try again" source="academies/profile/components/settings" />
       </AlertDescription>
     </Alert>
   );

@@ -1,10 +1,10 @@
+import { AlertRetry } from "@/components/shared/alert-retry";
 
 import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { IconAlertCircle } from "@/components/shared/icons";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { AcademyEntry } from "@/modules/academies";
 
@@ -42,7 +42,7 @@ export function AssessmentEditGate<E>({ noun, queryKey, load, notFound, blocked,
           <AlertTitle>Couldn’t load this {noun}</AlertTitle>
           <AlertDescription className="flex flex-wrap items-center gap-3">
             Check your connection and try again.
-            <Button variant="outline" size="sm" onClick={() => void query.refetch()} disabled={query.isFetching}>Retry</Button>
+            <AlertRetry onClick={() => void query.refetch()} disabled={query.isFetching} source="assessment/edit" />
           </AlertDescription>
         </Alert>
       </main>

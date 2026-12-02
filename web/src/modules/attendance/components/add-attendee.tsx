@@ -1,3 +1,4 @@
+import { AlertRetry } from "@/components/shared/alert-retry";
 import { useDeferredValue, useState } from "react";
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { IconSearch, IconUserPlus } from "@/components/shared/icons";
@@ -112,7 +113,7 @@ export function AddAttendeeDialog({ sheet, onClose }: Props) {
           ) : results.isError && candidates.length === 0 ? (
             <div role="alert" className="flex flex-col items-start gap-2 text-sm text-destructive">
               {results.error.message}
-              <Button size="sm" variant="outline" onClick={() => void results.refetch()}>Retry</Button>
+              <AlertRetry onClick={() => void results.refetch()} source="attendance/components/add-attendee" />
             </div>
           ) : candidates.length === 0 ? (
             <Empty className="p-6">

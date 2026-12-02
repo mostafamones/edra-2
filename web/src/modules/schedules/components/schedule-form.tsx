@@ -1,3 +1,4 @@
+import { AlertRetry } from "@/components/shared/alert-retry";
 import { useEffect, useMemo, useState } from "react";
 import { FormProvider, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -68,10 +69,7 @@ export function ScheduleForm(props: Props) {
           <AlertTitle>Couldn’t load the schedule form</AlertTitle>
           <AlertDescription className="flex flex-col items-start gap-3">
             <span>The academic year, levels, or groups failed to load.</span>
-            <Button variant="outline" size="sm" disabled={retrying}
-              onClick={() => { for (const query of queries) if (query.isError) void query.refetch(); }}>
-              {retrying ? "Retrying…" : "Try again"}
-            </Button>
+            <AlertRetry disabled={retrying} onClick={() => { for (const query of queries) if (query.isError) void query.refetch(); }} label="Try again" source="schedules/components/schedule-form" />
           </AlertDescription>
         </Alert>
       </div>

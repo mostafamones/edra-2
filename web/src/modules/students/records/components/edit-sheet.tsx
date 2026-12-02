@@ -1,3 +1,4 @@
+import { AlertRetry } from "@/components/shared/alert-retry";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { AlertCircleIcon, IdentityCardIcon, RestoreBinIcon } from "@hugeicons/core-free-icons";
 import { useCallback, useState } from "react";
@@ -161,9 +162,7 @@ function SheetBody({ academy, recordId, onSaved, onCancel, onStatusChange, onBus
                 {query.error instanceof StudentRequestError && query.error.status === 404
                   ? "This student record no longer exists in this academy."
                   : "Check your connection and try again."}
-                <Button variant="outline" size="sm" onClick={() => void query.refetch()} disabled={query.isFetching}>
-                  {query.isFetching ? "Retrying…" : "Try again"}
-                </Button>
+                <AlertRetry onClick={() => void query.refetch()} disabled={query.isFetching} label="Try again" source="students/records/components/edit-sheet" />
               </AlertDescription>
             </Alert>
           </div>

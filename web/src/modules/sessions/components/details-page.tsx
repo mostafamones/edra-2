@@ -1,3 +1,4 @@
+import { AlertRetry } from "@/components/shared/alert-retry";
 import { useState, type ReactNode } from "react";
 import Link from "@/components/shared/link";
 import { useQuery } from "@tanstack/react-query";
@@ -67,9 +68,7 @@ function DetailsContent({ academy, sessionId, attendance, content }: { academy: 
           <AlertTitle>{query.data ? "Couldn’t refresh this session" : "Couldn’t load this session"}</AlertTitle>
           <AlertDescription className="flex flex-wrap items-center gap-3">
             {query.data ? "Showing the last loaded details." : "Check your connection and try again."}
-            <Button variant="outline" size="sm" onClick={() => void query.refetch()} disabled={query.isFetching}>
-              {query.isFetching ? "Retrying…" : "Retry"}
-            </Button>
+            <AlertRetry onClick={() => void query.refetch()} disabled={query.isFetching} source="sessions/components/details-page" />
           </AlertDescription>
         </Alert>
       )}

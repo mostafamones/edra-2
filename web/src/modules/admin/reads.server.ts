@@ -2,7 +2,7 @@ import "@tanstack/react-start/server-only";
 import { z } from "zod";
 import { queryCloudflareApiHealth } from "@/lib/cloudflare/analytics.server";
 import { setTelemetryRouteGroup } from "@/lib/server/request";
-import { requireAdminRead } from "./auth.server";
+import { isAdminAuthError, requireAdminRead } from "./auth.server";
 import {
   adminAccessListSchema,
   adminCustomerDetailSchema,
@@ -158,4 +158,20 @@ export async function readAdminAccessRegistry() {
   const { data, error } = await db.rpc("admin_list_access");
   if (error) throw new Error("Couldn’t load platform access registry.");
   return adminAccessListSchema.parse(data);
+}
+
+export async function readAdminReports({ offset, limit }: { offset: number; limit: number }) {
+  setTelemetryRouteGroup("admin.reports");
+  try {
+    const { db } = await requireAdminRead();
+    const { data, error } = await db.rpc("admin_alert_reports", { p_limit: limit, p_offset: offset });
+    if (error?.message === "forbidden") return { status: "denied" as const };
+    if (error) throw new Error("Couldn’t load reports.");
+    return { status: "ok" as const, rows: data };
+  } catch (error) {
+    if (isAdminAuthError(error) && (error.code === "forbidden" || error.code === "unauthenticated")) {
+      return { status: "denied" as const };
+    }
+    throw error;
+  }
 }

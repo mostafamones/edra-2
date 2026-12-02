@@ -7,6 +7,7 @@ import {
   ArrowLeft01Icon,
   Building03Icon,
   ChartHistogramIcon,
+  Flag02Icon,
   Home01Icon,
   LockKeyholeIcon,
   Logout01Icon,
@@ -54,6 +55,7 @@ export function useAdminAccess(): AuthorizedAdmin {
 const NAV_ITEMS = [
   { href: "/", label: "Overview", icon: Home01Icon },
   { href: "/api-health", label: "API Health", icon: ChartHistogramIcon },
+  { href: "/reports", label: "Reports", icon: Flag02Icon },
   { href: "/customers", label: "Customers", icon: Building03Icon },
   { href: "/access", label: "Access", icon: LockKeyholeIcon },
 ] as const;
@@ -65,6 +67,7 @@ const ROLE_LABELS = {
 
 function currentNavTitle(pathname: string): string {
   if (pathname === "/api-health") return "API Health";
+  if (pathname === "/reports") return "Reports";
   if (pathname === "/customers") return "Customers";
   if (pathname.startsWith("/customers/")) return "Customer Record";
   if (pathname === "/access") return "Access";

@@ -1,3 +1,4 @@
+import { AlertRetry } from "@/components/shared/alert-retry";
 
 import { useMemo, useState, type ReactNode } from "react";
 import { toast } from "sonner";
@@ -121,7 +122,7 @@ export function StudentsTable<R extends StudentRow>(props: Props<R>) {
         <AlertTitle>Couldn’t load the students</AlertTitle>
         <AlertDescription className="flex flex-wrap items-center gap-3">
           Check your connection and try again.
-          <Button variant="outline" size="sm" onClick={() => void query.refetch()} disabled={query.isFetching}>Retry</Button>
+          <AlertRetry onClick={() => void query.refetch()} disabled={query.isFetching} source="assessment/workspace/students" />
         </AlertDescription>
       </Alert>
     );

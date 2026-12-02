@@ -8,6 +8,7 @@ import {
   getAdminCustomersFn,
   getAdminLiveUsersFn,
   getAdminOverviewFn,
+  getAdminReportsFn,
 } from "./reads";
 
 export const adminRootKey = (userId: string) => ["admin", userId] as const;
@@ -73,4 +74,9 @@ export const adminAccessRegistryOptions = (userId: string) => queryOptions({
   queryKey: [...adminRootKey(userId), "access-registry"] as const,
   staleTime: 15_000,
   queryFn: () => getAdminAccessRegistryFn(),
+});
+
+export const adminReportsOptions = (userId: string, offset: number, limit: number) => queryOptions({
+  queryKey: [...adminRootKey(userId), "reports", offset, limit] as const,
+  queryFn: () => getAdminReportsFn({ data: { offset, limit } }),
 });

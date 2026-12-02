@@ -1,3 +1,4 @@
+import { AlertRetry } from "@/components/shared/alert-retry";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { AlertCircleIcon, Rotate01Icon } from "@hugeicons/core-free-icons";
 import { useState } from "react";
@@ -191,7 +192,7 @@ function Body({ academyId, academicYearId, records, groups, onClose, onDone, onR
                 <AlertTitle>Couldn’t load the selected students</AlertTitle>
                 <AlertDescription className="flex flex-wrap items-center gap-3">
                   {preview.error.message}
-                  <Button variant="outline" size="sm" onClick={() => void preview.refetch()} disabled={preview.isFetching}>Retry</Button>
+                  <AlertRetry onClick={() => void preview.refetch()} disabled={preview.isFetching} source="students/records/components/group-dialog" />
                 </AlertDescription>
               </Alert>
             )}

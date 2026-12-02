@@ -1,3 +1,4 @@
+import { AlertRetry } from "@/components/shared/alert-retry";
 import { newUuid } from "@/lib/uuid";
 import { useCallback, useRef, useState } from "react";
 import Link from "@/components/shared/link";
@@ -59,7 +60,7 @@ export function ContentWorkspacePage() {
 function Workspace({ academy }: { academy: AcademyEntry }) {
   const query = useQuery({ queryKey: ["content", academy.id, "workspace"], queryFn: () => loadWorkspace(academy.id) });
   if (query.isPending) return <main role="status" aria-label="Loading content" className="page-shell"><Skeleton className="h-8 w-48" /><Skeleton className="h-9 w-full" /><div className={GRID}>{[0, 1, 2].map(k => <Skeleton key={k} className="h-40 rounded-lg" />)}</div></main>;
-  if (query.isError) return <main className="page-shell"><Alert variant="destructive"><HugeiconsIcon icon={AlertCircleIcon} strokeWidth={1.5} aria-hidden="true" /><AlertTitle>Couldn’t load content</AlertTitle><AlertDescription className="flex flex-wrap items-center gap-3">{query.error.message}<Button variant="outline" size="sm" disabled={query.isFetching} onClick={() => void query.refetch()}>{query.isFetching ? "Retrying…" : "Retry"}</Button></AlertDescription></Alert></main>;
+  if (query.isError) return <main className="page-shell"><Alert variant="destructive"><HugeiconsIcon icon={AlertCircleIcon} strokeWidth={1.5} aria-hidden="true" /><AlertTitle>Couldn’t load content</AlertTitle><AlertDescription className="flex flex-wrap items-center gap-3">{query.error.message}<AlertRetry disabled={query.isFetching} onClick={() => void query.refetch()} source="content/components/workspace" /></AlertDescription></Alert></main>;
   return <WorkspaceContent academy={academy} data={query.data} />;
 }
 const keyFor = (level: string, track: string | null) => `${level}/${track ?? "all"}`;

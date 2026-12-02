@@ -319,6 +319,31 @@ select pg_temp.pexpect_error(
   format('select public.admin_record_billing_charge(%L, %L, %L, %L, 100, current_date, gen_random_uuid())',
     pg_temp.pid('real_a'), 'fee', 'Unpermitted charge', 'EGP'), 'forbidden'
 );
+-- Signed-in accounts can report, but only platform admins can read.
+select pg_temp.pcheck(not has_function_privilege('anon', 'public.record_alert_report(uuid,text,text)', 'EXECUTE'), 'anonymous reports blocked');
+select pg_temp.pcheck(not has_table_privilege('authenticated', 'edra_private.alert_reports', 'SELECT'), 'report rows are private');
+select pg_temp.pact('academy_owner');
+select public.record_alert_report(pg_temp.pid('real_a'), '/app/$academySlug/students', 'students/list');
+select public.record_alert_report(pg_temp.pid('real_a'), '/app/$academySlug/students', 'students/list');
+select pg_temp.pexpect_error('select * from public.admin_alert_reports(25, 0)', 'forbidden');
+select pg_temp.pexpect_error(
+  $$select public.record_alert_report(gen_random_uuid(), '/app/students?search=private', 'students/list')$$,
+  '%alert_reports_route_check%'
+);
+select pg_temp.pact('student_only');
+select public.record_alert_report(pg_temp.pid('real_b'), '/student/$academySlug/units', 'learning/units');
+select pg_temp.pexpect_error('select * from public.admin_alert_reports(25, 0)', 'forbidden');
+select pg_temp.pact('pm_billing');
+select pg_temp.pcheck((select count(*) from public.admin_alert_reports(25, 0)) = 2, 'platform admin can read both reports without retry duplicates');
+select pg_temp.pcheck((select count(*) from public.admin_alert_reports(1, 1)) = 1, 'admin reports support pagination');
+select pg_temp.pact('academy_owner');
+select public.record_alert_report(gen_random_uuid(), '/app/$academySlug/students', 'students/list')
+from generate_series(1, 9);
+select public.record_alert_report(pg_temp.pid('real_a'), '/app/$academySlug/students', 'students/list');
+select pg_temp.pexpect_error(
+  $$select public.record_alert_report(gen_random_uuid(), '/app/$academySlug/students', 'students/list')$$,
+  'rate_limited'
+);
 reset role;
 rollback;
 select 'Platform admin assertions passed' as result;
