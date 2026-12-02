@@ -14,6 +14,7 @@ export {
   processStudentImportBatch, setStudentImportRowExcluded, stageStudentImportRows, startStudentImport,
 } from "./records/imports/actions";
 export { studentsRootKey } from "./records/queries";
+export type { StandingTier, StandingTrend, StudentStanding } from "./records/standing";
 export type { GroupChangePreview, StudentListResult, StudentRecord, StudentRecordRow } from "./records/types";
 export type {
   ImportFormat, ImportIssue, ImportRow, ImportSession, ImportSummary,

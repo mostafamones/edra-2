@@ -10,7 +10,7 @@ const record = (archivedAt: string | null = null, manuallySuspended = false): St
   id: "r1", academyStudentProfileId: "p1", fullName: "Amal", studentPhone: "+201012345678", parentPhone: "+201112223333",
   levelId: "preparatory-3", levelName: "Third Preparatory", trackId: null, trackName: null, primaryGroupId: null, groupName: null,
   participationType: "in_person", archivedAt, createdAt: "2030-09-01T00:00:00Z", updatedAt: "2030-09-01T00:00:00Z", version: 1,
-  onlineAccount: "not_connected", manuallySuspended, suspensionRevision: 0, accountName: null, labelIds: [],
+  onlineAccount: "not_connected", manuallySuspended, suspensionRevision: 0, accountName: null, labelIds: [], standing: null,
 });
 
 const actions = (change: Partial<RowActions> = {}): RowActions => ({

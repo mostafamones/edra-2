@@ -15,7 +15,7 @@ const row = (change: Partial<StudentRecordRow> = {}): StudentRecordRow => ({
   id: "r1", academyStudentProfileId: "p1", fullName: "Amal", studentPhone: "+201012345678", parentPhone: "+201112223333",
   levelId: "preparatory-3", levelName: "Third Preparatory", trackId: null, trackName: null, primaryGroupId: null, groupName: null,
   participationType: "in_person", archivedAt: null, createdAt: "2030-09-01T00:00:00Z", updatedAt: "2030-09-01T00:00:00Z", version: 1,
-  onlineAccount: "not_connected", manuallySuspended: false, suspensionRevision: 0, accountName: null, labelIds: [], ...change,
+  onlineAccount: "not_connected", manuallySuspended: false, suspensionRevision: 0, accountName: null, labelIds: [], standing: null, ...change,
 });
 
 const actions = { academyId: "a1", canManage: true, onApplyLabel: vi.fn(), onOpen: vi.fn(), onArchive: vi.fn(), onSuspension: vi.fn() };
@@ -81,5 +81,21 @@ describe("student table rows", () => {
     expect(within(screen.getByText("Amal").closest("td") as HTMLElement).getAllByText("Scholarship").length).toBeGreaterThan(0);
     expect(screen.queryByText("Other")).toBeNull();
     expect(screen.queryByRole("columnheader", { name: /labels/i })).toBeNull();
+  });
+
+  it("shows the Standing column with the student badge and opens the row when clicked", () => {
+    render(<Harness record={row({
+      standing: { tier: "B", previousTier: "C", trend: "up", score: 78, previousScore: 70, resultCount: 2 },
+    })} />);
+    expect(screen.getByRole("columnheader", { name: /standing/i })).toBeTruthy();
+    const badge = screen.getByText("B Student");
+    expect(screen.getByRole("img", { name: "B Student, rising from C Student" })).toBeTruthy();
+    fireEvent.click(badge);
+    expect(push).toHaveBeenCalledWith("/app/students/r1");
+  });
+
+  it("shows a muted dash in the Standing column when a student has no announced results", () => {
+    render(<Harness record={row({ standing: null })} />);
+    expect(screen.getByLabelText("No announced results").textContent).toBe("—");
   });
 });

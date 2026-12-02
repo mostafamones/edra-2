@@ -16,6 +16,7 @@ const row = {
   id: RECORD, academy_student_profile_id: "p", full_name: "Name", student_phone: "+201012345678", parent_phone: "+201112223333",
   level_id: "l", level_name: "L", track_id: null, track_name: null, primary_group_id: null, group_name: null, participation_type: "in_person",
   archived_at: null, created_at: "x", updated_at: "x", version: 3, online_account: "not_connected", manually_suspended: true, suspension_revision: 4, account_name: null, label_ids: [LABEL],
+  standing: { tier: "B", previous_tier: "C", trend: "up", score: 78, previous_score: 70, result_count: 2 },
 };
 
 /** A query builder resolving to `result` however it is chained. */
@@ -38,10 +39,16 @@ describe("student record reads", () => {
     mocks.member.mockResolvedValue({ db: { rpc, from }, userId: "u", role: "instructor" });
     const result = await listStudentRecords(ACADEMY, { ...DEFAULT_LIST_PARAMS, labels: [LABEL], pageIndex: 2 });
     expect(rpc).toHaveBeenCalledWith("list_student_records", expect.objectContaining({ p_label_ids: [LABEL], p_unlabeled: false, p_page_index: 2 }));
-    expect(result).toMatchObject({ ok: true, data: { total: 41, yearTotal: 300, rows: [{ id: RECORD, labelIds: [LABEL], manuallySuspended: true, suspensionRevision: 4 }] } });
-    expect(rpc).toHaveBeenCalledWith("list_student_records", expect.objectContaining({ p_access: null }));
-    await listStudentRecords(ACADEMY, { ...DEFAULT_LIST_PARAMS, access: "has_access" });
-    expect(rpc).toHaveBeenLastCalledWith("list_student_records", expect.objectContaining({ p_access: "has_access" }));
+    expect(result).toMatchObject({ ok: true, data: {
+      total: 41, yearTotal: 300,
+      rows: [{
+        id: RECORD, labelIds: [LABEL], manuallySuspended: true, suspensionRevision: 4,
+        standing: { tier: "B", previousTier: "C", trend: "up", score: 78, previousScore: 70, resultCount: 2 },
+      }],
+    } });
+    expect(rpc).toHaveBeenCalledWith("list_student_records", expect.objectContaining({ p_access: null, p_standing: null }));
+    await listStudentRecords(ACADEMY, { ...DEFAULT_LIST_PARAMS, access: "has_access", standing: "B" });
+    expect(rpc).toHaveBeenLastCalledWith("list_student_records", expect.objectContaining({ p_access: "has_access", p_standing: "B" }));
     await listStudentRecords(ACADEMY, { ...DEFAULT_LIST_PARAMS, unlabeled: true });
     expect(rpc).toHaveBeenLastCalledWith("list_student_records", expect.objectContaining({ p_label_ids: [], p_unlabeled: true }));
   });
@@ -57,14 +64,21 @@ describe("student record reads", () => {
       return builder;
     });
     const latest = { action: "suspended", reason: "Unpaid", created_at: "2030-02-01T00:00:00Z", actor_name: "Admin" };
-    const rpc = vi.fn().mockResolvedValue({ data: { connected: false, suspended: true, suspended_at: "x", archived: true, revision: 2, latest }, error: null });
+    const standing = { tier: "A+", previous_tier: null, trend: "steady", score: 96, previous_score: null, result_count: 1 };
+    const rpc = vi.fn((fn: string) => Promise.resolve(
+      fn === "get_student_standing"
+        ? { data: standing, error: null }
+        : { data: { connected: false, suspended: true, suspended_at: "x", archived: true, revision: 2, latest }, error: null },
+    ));
     mocks.member.mockResolvedValue({ db: { from, rpc }, userId: "u", role: "instructor" });
     const result = await getStudentRecord(ACADEMY, RECORD);
     expect(result).toMatchObject({ ok: true, data: {
       labelIds: [LABEL], version: 3, onlineAccount: "not_connected", manuallySuspended: true, suspensionRevision: 2,
       latestSuspensionChange: { action: "suspended", reason: "Unpaid", at: "2030-02-01T00:00:00Z", actorName: "Admin" },
+      standing: { tier: "A+", previousTier: null, trend: "steady", score: 96, previousScore: null, resultCount: 1 },
     } });
     expect(rpc).toHaveBeenCalledWith("get_student_access_suspension", { p_academy_id: ACADEMY, p_record_id: RECORD });
+    expect(rpc).toHaveBeenCalledWith("get_student_standing", { p_academy_id: ACADEMY, p_record_id: RECORD });
     expect(eq.mock.calls).toEqual([["academy_id", ACADEMY], ["annual_student_record_id", RECORD]]);
   });
 

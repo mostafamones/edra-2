@@ -17,6 +17,7 @@ export const COLUMN_LABELS: Record<DataColumnId, string> = {
   track: "Track",
   group: "Group",
   participationType: "Participation",
+  standing: "Standing",
   status: "Status",
   createdAt: "Created",
 };
@@ -34,6 +35,7 @@ export const COLUMN_WIDTHS: Record<DataColumnId, { size: number; minSize: number
   track: { size: 180, minSize: MIN_COLUMN_WIDTH, maxSize: MAX_COLUMN_WIDTH },
   group: { size: 200, minSize: MIN_COLUMN_WIDTH, maxSize: MAX_COLUMN_WIDTH },
   participationType: { size: 160, minSize: MIN_COLUMN_WIDTH, maxSize: MAX_COLUMN_WIDTH },
+  standing: { size: 150, minSize: 120, maxSize: MAX_COLUMN_WIDTH },
   status: { size: 120, minSize: MIN_COLUMN_WIDTH, maxSize: MAX_COLUMN_WIDTH },
   createdAt: { size: 180, minSize: MIN_COLUMN_WIDTH, maxSize: MAX_COLUMN_WIDTH },
 };
@@ -52,6 +54,7 @@ export const DEFAULT_VISIBILITY: Record<DataColumnId, boolean> = {
   track: false,
   group: true,
   participationType: false,
+  standing: true,
   status: false,
   createdAt: false,
 };

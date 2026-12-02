@@ -9,12 +9,23 @@ import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "
 import type { Group, Level, Track } from "@/modules/groups";
 import { LabelFilter, type Label } from "@/modules/labels";
 import {
-  ACCESS_FILTERS, DEFAULT_LIST_PARAMS, MAX_SEARCH_LENGTH, NONE, type AccessFilter, type StatusFilter, type StudentListParams,
+  ACCESS_FILTERS, DEFAULT_LIST_PARAMS, MAX_SEARCH_LENGTH, NONE, STANDING_FILTERS,
+  type AccessFilter, type StandingFilter, type StatusFilter, type StudentListParams,
 } from "../../list-params";
+import { standingLabel } from "../../standing";
 import { isParticipationType, PARTICIPATION_LABELS, PARTICIPATION_TYPES } from "../../validation";
 
 const ALL = "all";
 const ACCESS_LABELS: Record<AccessFilter, string> = { suspended: "Suspended", has_access: "Has Access" };
+const STANDING_LABELS: Record<StandingFilter, string> = {
+  "A+": standingLabel("A+"),
+  A: standingLabel("A"),
+  B: standingLabel("B"),
+  C: standingLabel("C"),
+  D: standingLabel("D"),
+  F: standingLabel("F"),
+  in_progress: "In progress",
+};
 const SEARCH_DELAY = 300;
 
 type Props = {
@@ -121,6 +132,11 @@ export function StudentsToolbar({ params, onSearch, codesEnabled, onFiltersChang
       onChange: (value) => onFiltersChange({ participationType: isParticipationType(value) ? value : null }),
     },
     {
+      id: "standing", label: "Standing", value: params.standing ?? ALL, defaultValue: ALL,
+      options: [{ value: ALL, label: "All standings" }, ...STANDING_FILTERS.map((standing) => ({ value: standing, label: STANDING_LABELS[standing] }))],
+      onChange: (value) => onFiltersChange({ standing: (STANDING_FILTERS as readonly string[]).includes(value) ? value as StandingFilter : null }),
+    },
+    {
       id: "access", label: "Online access", value: params.access ?? ALL, defaultValue: ALL,
       options: [{ value: ALL, label: "All" }, ...ACCESS_FILTERS.map((access) => ({ value: access, label: ACCESS_LABELS[access] }))],
       onChange: (value) => onFiltersChange({ access: (ACCESS_FILTERS as readonly string[]).includes(value) ? value as AccessFilter : null }),
@@ -152,6 +168,10 @@ export function StudentsToolbar({ params, onSearch, codesEnabled, onFiltersChang
     active.push({ key: "type", label: PARTICIPATION_LABELS[params.participationType], clear: () => onFiltersChange({ participationType: null }) });
   }
 
+  if (params.standing) {
+    active.push({ key: "standing", label: STANDING_LABELS[params.standing], clear: () => onFiltersChange({ standing: null }) });
+  }
+
   if (params.access) {
     active.push({ key: "access", label: `Online access: ${ACCESS_LABELS[params.access]}`, clear: () => onFiltersChange({ access: null }) });
   }
@@ -165,7 +185,7 @@ export function StudentsToolbar({ params, onSearch, codesEnabled, onFiltersChang
 
   function clearAll() {
     onFiltersChange({
-      status: DEFAULT_LIST_PARAMS.status, levelId: null, track: null, group: null, participationType: null, labels: [], unlabeled: false, access: null,
+      status: DEFAULT_LIST_PARAMS.status, levelId: null, track: null, group: null, participationType: null, labels: [], unlabeled: false, access: null, standing: null,
     });
   }
 

@@ -40,7 +40,7 @@ export function pageSelectionState(selection: Selection, rows: StudentRecordRow[
 
 /** What a selection belongs to: changing any of it clears the selection, so hidden records are never acted on. Paging and sorting keep it. */
 export const selectionScope = (params: StudentListParams, userId: string | undefined, academicYearId: string | null | undefined) => JSON.stringify([
-  userId, academicYearId, params.search, params.status, params.levelId, params.track, params.group, params.participationType, params.labels, params.unlabeled, params.access,
+  userId, academicYearId, params.search, params.status, params.levelId, params.track, params.group, params.participationType, params.labels, params.unlabeled, params.access, params.standing,
 ]);
 
 /** Refreshes versions and statuses for selected rows that were just reloaded. */

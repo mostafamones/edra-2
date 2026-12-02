@@ -9394,6 +9394,10 @@ export type Database = {
         Args: { p_academy_id: string }
         Returns: Json
       }
+      get_student_standing: {
+        Args: { p_academy_id: string; p_record_id: string }
+        Returns: Json
+      }
       get_student_code_state: {
         Args: { p_academy_id: string; p_record_id: string }
         Returns: Json
@@ -9621,6 +9625,7 @@ export type Database = {
           p_participation_type: string
           p_search: string
           p_sorts: Json
+          p_standing?: string
           p_status: string
           p_track: string
           p_unlabeled?: boolean
