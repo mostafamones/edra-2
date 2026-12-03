@@ -52,7 +52,7 @@ export function SheetTable({ total, rows, editable, pending, selected, onSelect,
   const ids = rows.map((row) => row.annualStudentRecordId);
   const selectedHere = ids.filter((id) => selected.has(id)).length;
   return (
-    <div className="overflow-x-auto px-4 pb-4">
+    <div className="overflow-x-auto pb-4">
       <Table>
         <TableHeader>
           <TableRow>
@@ -70,7 +70,7 @@ export function SheetTable({ total, rows, editable, pending, selected, onSelect,
             <TableHead className="w-90 pr-4">Finalized</TableHead>
           </TableRow>
         </TableHeader>
-        <TableBody>
+        <TableBody className="[&>tr:last-child]:after:hidden">
           {rows.map((entry) => (
             <TableRow key={entry.annualStudentRecordId} data-state={selected.has(entry.annualStudentRecordId) ? "selected" : undefined}>
               {editable && (
