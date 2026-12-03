@@ -53,8 +53,8 @@ begin
     or not has_function_privilege('authenticated', 'public.preview_student_access_suspension(uuid,uuid[])', 'execute')
     or has_function_privilege('anon', 'public.get_student_access_suspension(uuid,uuid)', 'execute')
     or not has_function_privilege('authenticated', 'public.get_student_access_suspension(uuid,uuid)', 'execute')
-    or has_function_privilege('anon', 'public.list_student_records(uuid,uuid,text,text,text,text,text,text,jsonb,integer,integer,uuid[],boolean,text)', 'execute')
-    or not has_function_privilege('authenticated', 'public.list_student_records(uuid,uuid,text,text,text,text,text,text,jsonb,integer,integer,uuid[],boolean,text)', 'execute')
+    or has_function_privilege('anon', 'public.list_student_records(uuid,uuid,text,text,text,text,text,text,jsonb,integer,integer,uuid[],boolean,text,text)', 'execute')
+    or not has_function_privilege('authenticated', 'public.list_student_records(uuid,uuid,text,text,text,text,text,text,jsonb,integer,integer,uuid[],boolean,text,text)', 'execute')
     or has_function_privilege('authenticated', 'edra_private.require_student_manager(uuid)', 'execute')
     or (select count(*) from pg_proc where proname = 'list_student_records' and pronamespace = 'public'::regnamespace) <> 1 then
     raise exception 'Suspension check failed: grants';
