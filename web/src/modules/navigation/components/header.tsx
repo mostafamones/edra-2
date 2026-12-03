@@ -55,7 +55,7 @@ export function PortalHeader({ portal, academies = [] }: { portal: "staff" | "st
           {portal === "student" ? studentCrumbs.map((crumb, index) => (
             <Fragment key={`${index}-${crumb.label}`}>
               {index > 0 && <BreadcrumbSeparator />}
-              <BreadcrumbItem className="min-w-0">{crumb.href ? <BreadcrumbLink asChild><Link className="truncate" href={crumb.href}>{crumb.label}</Link></BreadcrumbLink> : <BreadcrumbPage className="truncate font-semibold">{crumb.label}</BreadcrumbPage>}</BreadcrumbItem>
+              <BreadcrumbItem className="min-w-0">{crumb.href ? <BreadcrumbLink asChild><Link className="truncate" href={crumb.href} aria-label={index === 0 ? crumb.label : undefined}>{index === 0 ? <HugeiconsIcon icon={Home07Icon} strokeWidth={1.5} className="size-4" aria-hidden="true" /> : crumb.label}</Link></BreadcrumbLink> : <BreadcrumbPage className="truncate font-semibold">{crumb.label}</BreadcrumbPage>}</BreadcrumbItem>
             </Fragment>
           )) : <>
           {pathname !== homeHref ? (
