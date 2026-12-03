@@ -15,11 +15,9 @@ import {
 import { formatCairoDate } from "../types";
 import { OverviewAcademies } from "./overview/academies";
 import { OverviewActivity } from "./overview/activity";
-import { OverviewApi } from "./overview/api";
 import { OverviewAttention } from "./overview/attention";
 import { RANGE_OPTIONS, windows, type Range } from "./overview/model";
 import { OverviewStats } from "./overview/stats";
-import { OverviewTotals } from "./overview/totals";
 import { AdminSection } from "./section";
 import { AdminAccessDeniedView, useAdminAccess } from "./shell";
 
@@ -103,22 +101,17 @@ export function AdminOverviewView() {
                 <OverviewStats data={loaded} range={range} current={current} previous={previous} live={liveQuery} />
               </AdminSection>
 
-              <div className="grid gap-6 xl:grid-cols-3">
-                <OverviewActivity data={loaded} range={range} current={current} previous={previous} className="xl:col-span-2" />
-                <div className="flex min-w-0 flex-col gap-6">
-                  <OverviewAttention
-                    data={loaded}
-                    apiSpike={apiSpikeQuery.data && apiSpikeQuery.data.state !== "unconfigured" && apiSpikeQuery.data.state !== "unavailable"
-                      ? apiSpikeQuery.data.headline
-                      : null}
-                  />
-                  <OverviewApi health={apiSpikeQuery.data} />
-                </div>
-              </div>
+              <OverviewActivity data={loaded} range={range} current={current} previous={previous} />
 
               <div className="grid gap-6 xl:grid-cols-3">
                 {loaded.academyActivity && <OverviewAcademies academies={loaded.academyActivity} range={range} className="xl:col-span-2" />}
-                <OverviewTotals data={loaded} />
+                <OverviewAttention
+                  data={loaded}
+                  apiSpike={apiSpikeQuery.data && apiSpikeQuery.data.state !== "unconfigured" && apiSpikeQuery.data.state !== "unavailable"
+                    ? apiSpikeQuery.data.headline
+                    : null}
+                  className={loaded.academyActivity ? undefined : "xl:col-span-3"}
+                />
               </div>
             </div>
           );

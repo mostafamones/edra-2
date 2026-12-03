@@ -1,7 +1,7 @@
 import { Spark } from "@/components/shared/spark";
 import { Card } from "@/components/ui/card";
 import { rise } from "@/lib/rise";
-import { formatCairoDate, type AdminLiveUsers, type AdminOverview } from "../../types";
+import { formatCairoDate, formatMoneyMinor, type AdminLiveUsers, type AdminOverview } from "../../types";
 import { hours, signed, toneOf, total, TONES, WINDOW_KEY, type Point, type Range } from "./model";
 
 type Stat = { label: string; value: string; change: string | null; tone: keyof typeof TONES; spark: number[] | null; versus?: string };
@@ -14,8 +14,9 @@ export function OverviewStats({ data, range, current, previous, live }: {
   previous: Point[];
   live: { data: AdminLiveUsers | undefined; isPending: boolean; error: unknown };
 }) {
-  const sessions = total(current, "sessions");
-  const sessionsDelta = sessions - total(previous, "sessions");
+  // MRR is summed per currency; the card shows the currency most academies pay in.
+  const [mrr, ...otherCurrencies] = data.series.mrr;
+  const mrrDelta = mrr ? mrr.now - mrr[WINDOW_KEY[range]] : 0;
   const newAcademies = total(current, "academies");
   const trackingStart = data.hoursWatched.trackingStartDateCairo;
   // Hours come from daily rows; the 24h view reads today against yesterday.
@@ -51,11 +52,13 @@ export function OverviewStats({ data, range, current, previous, live }: {
       versus: "",
     },
     {
-      label: "Sessions",
-      value: sessions.toLocaleString(),
-      change: signed(sessionsDelta),
-      tone: toneOf(sessionsDelta),
-      spark: current.map((point) => point.sessions),
+      label: "MRR",
+      value: mrr ? formatMoneyMinor(mrr.now, mrr.currency) : "—",
+      change: !mrr ? "No billing plans" : otherCurrencies.length > 0
+        ? `+ ${otherCurrencies.map((row) => formatMoneyMinor(row.now, row.currency)).join(" · ")}`
+        : `${mrrDelta > 0 ? "+" : mrrDelta < 0 ? "−" : "+"}${formatMoneyMinor(Math.abs(mrrDelta), mrr.currency)}`,
+      tone: mrr && otherCurrencies.length === 0 ? toneOf(mrrDelta) : "flat",
+      spark: null,
     },
     {
       label: "Hours watched",

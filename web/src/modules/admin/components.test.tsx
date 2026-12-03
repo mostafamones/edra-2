@@ -173,6 +173,7 @@ function makeOverview(overrides?: Partial<AdminOverview>): AdminOverview {
         accounts: 0, academies: 0, studentRecords: 0, sessions: 1, assessments: 0,
       })),
       activeAccounts: { d1: 3, d7: 9, d30: 27, d90: 60, total: 140 },
+      mrr: [{ currency: "EGP", now: 1_250_000, d1: 1_250_000, d7: 1_000_000, d30: 1_000_000, d90: 500_000, academies: 3 }],
     },
     academyActivity: [{
       academyId: ACADEMY_ID,
@@ -416,12 +417,15 @@ describe("Admin UI components", () => {
       return within(table).getAllByRole("cell")[1].textContent;
     };
     expect(await sessionsFor()).toBe("40");
+    expect(screen.getByText("EGP 12,500.00")).toBeTruthy();
+    expect(screen.getByText("+EGP 2,500.00")).toBeTruthy();
 
     fireEvent.click(screen.getByRole("radio", { name: "7d" }));
     expect(await sessionsFor()).toBe("11");
 
     fireEvent.click(screen.getByRole("radio", { name: "24h" }));
     expect(await sessionsFor()).toBe("2");
+    expect(screen.getByText("+EGP 0.00")).toBeTruthy();
     expect(mocks.getAdminOverviewFn).toHaveBeenCalledTimes(1);
   });
 

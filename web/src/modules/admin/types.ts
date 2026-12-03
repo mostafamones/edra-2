@@ -132,6 +132,15 @@ export const adminOverviewSeriesSchema = z.object({
     d90: z.number().int().nonnegative(),
     total: z.number().int().nonnegative(),
   }),
+  mrr: z.array(z.object({
+    currency: z.string(),
+    now: z.number().int().nonnegative(),
+    d1: z.number().int().nonnegative(),
+    d7: z.number().int().nonnegative(),
+    d30: z.number().int().nonnegative(),
+    d90: z.number().int().nonnegative(),
+    academies: z.number().int().nonnegative(),
+  })),
 });
 export type AdminOverviewSeries = z.infer<typeof adminOverviewSeriesSchema>;
 

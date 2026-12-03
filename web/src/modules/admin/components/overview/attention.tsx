@@ -10,9 +10,11 @@ import { AdminSection } from "../section";
 export function OverviewAttention({
   data,
   apiSpike,
+  className,
 }: {
   data: AdminOverview;
   apiSpike: { requestCount: number; errorRate: number; errors5xx: number } | null;
+  className?: string;
 }) {
   const items = useMemo(() => {
     const list = [...data.attention];
@@ -30,6 +32,7 @@ export function OverviewAttention({
   return (
     <AdminSection
       title="Needs attention"
+      className={className}
       action={items.length > 0 ? <Badge variant="secondary" className="tabular-nums">{items.length}</Badge> : undefined}
     >
 
