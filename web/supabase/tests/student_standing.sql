@@ -227,8 +227,9 @@ begin
   if page_desc -> 'rows' -> 0 -> 'standing' ->> 'tier' <> 'A+' then
     raise exception 'Standing desc sort failed: %', page_desc -> 'rows' -> 0;
   end if;
-  if page_desc -> 'rows' -> 6 -> 'standing' is not null then
-    raise exception 'Standing desc sort did not put null last';
+  -- In-progress (no score) and no-standing rows tie on score, so their order between them follows the random ids.
+  if page_desc -> 'rows' -> 5 -> 'standing' ->> 'score' is not null or page_desc -> 'rows' -> 6 -> 'standing' ->> 'score' is not null then
+    raise exception 'Standing desc sort did not put unscored rows last';
   end if;
 
   page_asc := public.list_student_records(
@@ -238,8 +239,9 @@ begin
   if (page_asc -> 'rows' -> 0 -> 'standing' ->> 'score')::numeric <> 75 then
     raise exception 'Standing asc sort failed: %', page_asc -> 'rows' -> 0;
   end if;
-  if page_asc -> 'rows' -> 6 -> 'standing' is not null then
-    raise exception 'Standing asc sort did not put null last';
+  -- In-progress (no score) and no-standing rows tie on score, so their order between them follows the random ids.
+  if page_asc -> 'rows' -> 5 -> 'standing' ->> 'score' is not null or page_asc -> 'rows' -> 6 -> 'standing' ->> 'score' is not null then
+    raise exception 'Standing asc sort did not put unscored rows last';
   end if;
 
   page_b := public.list_student_records(
