@@ -1,4 +1,4 @@
-import { staffAcademyPath } from "@/lib/routing";
+import { studentListPath } from "@/lib/routing";
 
 import { useEffect, useState, type ReactNode } from "react";
 import { useRouter } from "@/lib/navigation";
@@ -57,7 +57,8 @@ export function StudentJoin({ state: initialState }: { state: StudentJoinState }
   const fullGroups = program?.groups.filter((group) => group.full) ?? [];
 
   function enterAcademy(slug: string) {
-    router.replace(staffAcademyPath(slug), { transitionTypes: ["academy-join"] });
+    // Home filtered to the joined academy.
+    router.replace(studentListPath("", slug), { transitionTypes: ["academy-join"] });
   }
 
   async function openAcademy(slug: string) {

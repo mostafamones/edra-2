@@ -1,19 +1,26 @@
 import "@tanstack/react-start/server-only";
 
 import { studentAssignmentStatus } from "@/modules/assignments/student/components/status";
-import { listMyStudentAcademies } from "@/modules/students/server";
-import { readMyAssignments, readMyExams, readMyUnits, readNow, type AcademyItems, type Scope } from "./data";
+import { listMyStudentAcademies, type StudentAcademyLink } from "@/modules/students/server";
+import { academyDateTime, academyInstant } from "@/lib/academy-time";
+import { studentAcademyPath } from "@/lib/routing";
+import { shiftDay, weekDays } from "@/modules/calendar/events";
+import { sortEvents, studentCalendarEvents } from "./calendar";
+import { eachAcademy, readMyAssignments, readMyExams, readMyUnits, readNow, type AcademyItems, type Scope } from "./data";
+import { readMyAssessmentDates, readMyAttendance, readMyClasses, readMyResults } from "./records";
 import { unitStarted, type UnitStatus } from "./started";
 
 const LIMIT = 5;
+// Only what the header filter renders reaches the browser.
+const slim = (academies: StudentAcademyLink[]) => academies.map(({ slug, name, access }) => ({ slug, name, access }));
 
 function flatten<T>(groups: AcademyItems<T>[]) {
   return groups.flatMap(({ academy, items }) => (items ?? []).map((item) => ({ item, academy: { name: academy.name, slug: academy.slug } })));
 }
 
 /** Home across all academies. Filtering and the five-row cut happen here so only rendered fields reach the browser. */
-export async function loadLearningHome() {
-  const [units, assignments, exams] = await Promise.all([readMyUnits(undefined), readMyAssignments(undefined), readMyExams(undefined)]);
+export async function loadLearningHome(scope?: Scope) {
+  const [units, assignments, exams, academies] = await Promise.all([readMyUnits(scope), readMyAssignments(scope), readMyExams(scope), listMyStudentAcademies()]);
   const resume = flatten(units).filter(({ item }) => unitStarted(item) && item.progress!.completed < item.progress!.total).slice(0, LIMIT)
     .map(({ item, academy }) => ({ id: item.id, title: item.title, academy, completed: item.progress!.completed, total: item.progress!.total }));
   const due = flatten(assignments).filter(({ item }) => !item.receipt && !item.result && !item.blockedReason)
@@ -22,7 +29,8 @@ export async function loadLearningHome() {
     .map(({ item, academy }) => ({ id: item.id, title: item.title, academy, dueAt: item.dueAt, status: studentAssignmentStatus(item) }));
   const upcoming = flatten(exams).filter(({ item }) => ["start", "resume", "not_yet_open"].includes(item.action)).slice(0, LIMIT)
     .map(({ item, academy }) => ({ examId: item.examId, title: item.title, academy, action: item.action, opensAt: item.action === "not_yet_open" ? item.opensAt : null }));
-  return { resume, due, upcoming };
+  const failed = [units, assignments, exams].flat().filter((group) => group.items === null).map((group) => group.academy.name);
+  return { scope, academies: slim(academies), resume, due, upcoming, failed: [...new Set(failed)] };
 }
 export type LearningHomeData = Awaited<ReturnType<typeof loadLearningHome>>;
 
@@ -56,3 +64,48 @@ export async function loadLearningExams(args: { scope?: Scope }) {
   };
 }
 export type LearningExamsData = Awaited<ReturnType<typeof loadLearningExams>>;
+
+
+/** One Sunday-first Cairo week of classes, deadlines and exam windows; each academy and each source can fail alone. */
+export async function loadLearningCalendar(args: { scope?: Scope; week?: string }) {
+  const today = academyDateTime(new Date().toISOString()).date;
+  const anchor = args.week && /^\d{4}-\d{2}-\d{2}$/.test(args.week) && academyInstant(args.week, "12:00") ? args.week : today;
+  const days = weekDays(anchor);
+  // Midday bounds a day either side survive daylight-saving midnights; events are cut to the week's dates.
+  const from = academyInstant(shiftDay(days[0], -1), "12:00")!, to = academyInstant(shiftDay(days[6], 1), "12:00")!;
+  const slug = args.scope?.slug;
+  const [classes, dates, academies] = await Promise.all([
+    eachAcademy(slug, (academy) => readMyClasses(academy.id, days[0], days[6])),
+    eachAcademy(slug, (academy) => readMyAssessmentDates(academy.id, from, to)),
+    listMyStudentAcademies(),
+  ]);
+  const events = sortEvents(classes.flatMap(({ academy, data }) => studentCalendarEvents(days, { name: academy.name, slug: academy.slug }, data,
+    dates.find((entry) => entry.academy.id === academy.id)?.data ?? null)));
+  const failures = [
+    ...classes.filter((entry) => entry.failed).map((entry) => `${entry.academy.name} classes`),
+    ...dates.filter((entry) => entry.failed).map((entry) => `${entry.academy.name} assignments and exams`),
+  ];
+  return { scope: args.scope, days, today, academies: slim(academies), events, failures };
+}
+export type LearningCalendarData = Awaited<ReturnType<typeof loadLearningCalendar>>;
+
+/** Latest announced results; an item links to its assessment only while the student can open it. */
+export async function loadLearningResults(args: { scope?: Scope }) {
+  const [reads, academies] = await Promise.all([eachAcademy(args.scope?.slug, (academy) => readMyResults(academy.id)), listMyStudentAcademies()]);
+  return {
+    ...args, academies,
+    groups: reads.map(({ academy, data, failed }) => ({ academy, hasMore: false, items: failed ? null : (data ?? []).map((item) => ({
+      ...item, href: academy.access === "active" ? studentAcademyPath(academy.slug, `${item.kind}s/${item.id}`) : null,
+    })) })),
+  };
+}
+export type LearningResultsData = Awaited<ReturnType<typeof loadLearningResults>>;
+
+/** Online-only academies are left out; null when no academy has an in-person record. */
+export async function loadLearningAttendance(args: { scope?: Scope }) {
+  const inPerson = (academy: StudentAcademyLink) => academy.participationType === "in_person";
+  const [reads, academies] = await Promise.all([eachAcademy(args.scope?.slug, (academy) => readMyAttendance(academy.id), inPerson), listMyStudentAcademies()]);
+  if (!academies.some(inPerson)) return null;
+  return { ...args, academies: academies.filter(inPerson), groups: reads.map(({ academy, data, failed }) => ({ academy, hasMore: false, items: failed ? null : data ?? [] })) };
+}
+export type LearningAttendanceData = NonNullable<Awaited<ReturnType<typeof loadLearningAttendance>>>;

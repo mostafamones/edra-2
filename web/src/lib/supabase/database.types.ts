@@ -9394,10 +9394,6 @@ export type Database = {
         Args: { p_academy_id: string }
         Returns: Json
       }
-      get_student_standing: {
-        Args: { p_academy_id: string; p_record_id: string }
-        Returns: Json
-      }
       get_student_code_state: {
         Args: { p_academy_id: string; p_record_id: string }
         Returns: Json
@@ -9408,6 +9404,10 @@ export type Database = {
       }
       get_student_enrollment_settings: {
         Args: { p_academy_id: string }
+        Returns: Json
+      }
+      get_student_standing: {
+        Args: { p_academy_id: string; p_record_id: string }
         Returns: Json
       }
       get_year_learning: { Args: { p_academy_id: string }; Returns: Json }
@@ -9509,6 +9509,10 @@ export type Database = {
         }
         Returns: Json
       }
+      list_my_assessment_dates: {
+        Args: { p_academy_id: string; p_from: string; p_to: string }
+        Returns: Json
+      }
       list_my_assignments: {
         Args: {
           p_academy_id: string
@@ -9516,6 +9520,11 @@ export type Database = {
           p_search?: string
           p_unit_id?: string
         }
+        Returns: Json
+      }
+      list_my_attendance: { Args: { p_academy_id: string }; Returns: Json }
+      list_my_classes: {
+        Args: { p_academy_id: string; p_from: string; p_to: string }
         Returns: Json
       }
       list_my_content_units: {
@@ -9549,6 +9558,7 @@ export type Database = {
         Args: { p_academy_id: string; p_limit?: number; p_offset?: number }
         Returns: Json
       }
+      list_my_results: { Args: { p_academy_id: string }; Returns: Json }
       list_my_student_academies: { Args: never; Returns: Json }
       list_past_sessions: {
         Args: {

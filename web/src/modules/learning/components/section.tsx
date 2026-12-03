@@ -1,5 +1,6 @@
 import Link from "@/components/shared/link";
 import type { ReactNode } from "react";
+import { cn } from "@/lib/utils";
 
 import { Alert, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -58,13 +59,14 @@ export function AcademySections<T>({ title, section, empty, groups, scope, acade
   );
 }
 
-/** One linked row; the whole card is the link target. */
-export function ItemRow({ href, title, meta, badge }: { href: string; title: string; meta?: ReactNode; badge?: ReactNode }) {
+/** One row; with `href` the whole card is the link target. */
+export function ItemRow({ href, title, meta, badge, children }: { href?: string | null; title: string; meta?: ReactNode; badge?: ReactNode; children?: ReactNode }) {
   return (
-    <li className="relative flex items-center justify-between gap-4 rounded-xl border bg-card px-4 py-3 transition-colors hover:bg-muted/40 focus-within:ring-2 focus-within:ring-ring">
+    <li className={cn("relative flex items-center justify-between gap-4 rounded-xl border bg-card px-4 py-3", href && "transition-colors hover:bg-muted/40 focus-within:ring-2 focus-within:ring-ring")}>
       <div className="flex min-w-0 flex-col gap-1">
-        <Link href={href} className="truncate font-medium outline-none after:absolute after:inset-0">{title}</Link>
+        {href ? <Link href={href} className="truncate font-medium outline-none after:absolute after:inset-0">{title}</Link> : <span className="truncate font-medium">{title}</span>}
         {meta && <div className="flex flex-wrap gap-x-3 text-sm text-muted-foreground">{meta}</div>}
+        {children}
       </div>
       {badge}
     </li>

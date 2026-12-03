@@ -8,11 +8,12 @@ import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { COURSE_ROWS, CourseCard } from "@/modules/content/student-cards";
 import { useState } from "react";
-import { usePathname, useRouter } from "@/lib/navigation";
 
+import type { StudentAcademyAccess } from "@/modules/students";
 import type { readMyUnits, Scope } from "../data";
 import { Pager } from "./pager";
 import { UNIT_STATUSES, unitStatus, type UnitStatus } from "../started";
+import { AcademyFilter } from "./academy-filter";
 import { ViewSettings } from "./view-settings";
 
 
@@ -20,12 +21,10 @@ import { ViewSettings } from "./view-settings";
 const HELD = ["active", "expired"];
 
 export function UnitsList({ started, search: initialSearch, scope, initialView, initialStatuses, initialGroup, groups, now, academies }: {
-  started: boolean; search: string; scope?: Scope; initialView: "grid" | "list"; initialStatuses: UnitStatus[]; initialGroup: "none" | "academy" | "status"; groups: Awaited<ReturnType<typeof readMyUnits>>; now: number; academies?: { slug: string; name: string }[];
+  started: boolean; search: string; scope?: Scope; initialView: "grid" | "list"; initialStatuses: UnitStatus[]; initialGroup: "none" | "academy" | "status"; groups: Awaited<ReturnType<typeof readMyUnits>>; now: number; academies?: { slug: string; name: string; access?: StudentAcademyAccess }[];
 }) {
   const [view, setView] = useState(initialView);
   const [search, setSearch] = useState(initialSearch);
-  const router = useRouter();
-  const pathname = usePathname();
   const picked = scope?.slug;
   const [statuses, setStatuses] = useState(initialStatuses);
   const [group, setGroup] = useState(initialGroup);
@@ -47,12 +46,6 @@ export function UnitsList({ started, search: initialSearch, scope, initialView, 
   // Settings survive the search, paging, and each other.
   const settings = { ...(layout === "list" && { view: "list" }), ...(picked && { academy: picked }), ...(group !== "none" && { group }), ...(statusFiltered && { status: statuses.join(",") || "none" }) };
   const query = { ...(search && { q: search }), ...settings };
-  // Picking an academy reloads the list scoped to it, so its pages are complete.
-  const pick = (academy: string | undefined) => {
-    const next: Record<string, string> = { ...query, ...(academy && { academy }) };
-    if (!academy) delete next.academy;
-    router.push(Object.keys(next).length ? `${pathname}?${new URLSearchParams(next)}` : pathname);
-  };
   const sections = group === "none" ? [{ title: "", items: courses }] : group === "status"
     ? UNIT_STATUSES.map((status) => ({ title: status[0].toUpperCase() + status.slice(1), items: courses.filter(({ unit }) => unitStatus(unit, now) === status) })).filter((section) => section.items.length)
     : Array.from(new Map(courses.map(({ academy }) => [academy.id, academy.name])).entries()).map(([id, name]) => ({ title: name, items: courses.filter(({ academy }) => academy.id === id) }));
@@ -61,8 +54,10 @@ export function UnitsList({ started, search: initialSearch, scope, initialView, 
     <main className="page-shell">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+        {/* Picking an academy reloads the list scoped to it, so its pages are complete; local view settings carry over. */}
+        {academies && <AcademyFilter academies={academies} value={picked} query={query} />}
         <div className="flex w-full gap-2 sm:w-auto">
-          <ViewSettings layout={started ? layout : undefined} academies={academies} academy={picked} statuses={statuses} group={group} onLayoutChange={setView} onAcademyChange={pick} onStatusesChange={setStatuses} onGroupChange={setGroup} />
+          <ViewSettings layout={started ? layout : undefined} statuses={statuses} group={group} onLayoutChange={setView} onStatusesChange={setStatuses} onGroupChange={setGroup} />
           <div className="min-w-0 flex-1 sm:w-80">
             <InputGroup>
               <InputGroupAddon><HugeiconsIcon icon={Search01Icon} strokeWidth={1.5} aria-hidden="true" /></InputGroupAddon>

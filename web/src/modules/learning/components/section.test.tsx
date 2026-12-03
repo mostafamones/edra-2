@@ -10,7 +10,7 @@ it("keeps academy and course filters on both pagination links", () => {
   const section = AcademySections({
     title: "Assignments", section: "assignments", empty: "No assignments", academies: [],
     scope: { slug: "academy-one", page: 2 }, query: { unit: "course-one" },
-    groups: [{ academy: { id: "one", slug: "academy-one", name: "Academy One" }, items: [], hasMore: true }],
+    groups: [{ academy: { id: "one", slug: "academy-one", name: "Academy One", access: "active", participationType: "in_person" }, items: [], hasMore: true }],
     children: () => null,
   });
   const html = renderToStaticMarkup(section);

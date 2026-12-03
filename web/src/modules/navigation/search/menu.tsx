@@ -23,7 +23,7 @@ import { StartSessionCommand, useSessionMenuCommands } from "@/modules/sessions"
 import { useStaffCommands } from "@/modules/staff";
 import { toDomesticPhone, useStudentCodeCommands, useStudentCommands, useStudentInviteCommands, useStudentSearchIndex, type StudentIndexRow } from "@/modules/students";
 import { validAcademySlug, publicHref } from "@/lib/routing";
-import { allStudentItems } from "../manifest";
+import { allStudentItems, attendsInPerson } from "../manifest";
 import { academySwitchHref } from "../switch-destination";
 import { accountEntries, commandEntries, filteredCommands, type CommandEntry } from "./catalog";
 import { searchAcademy } from "./actions";
@@ -35,7 +35,7 @@ import { StudentActions } from "./record-actions";
 import { commandShortcut, slashOpensSearch } from "./types";
 import { commandIcon } from "./icons";
 
-type Props = { platform: "staff" | "student"; academies?: { name: string; slug: string }[]; className?: string };
+type Props = { platform: "staff" | "student"; academies?: { name: string; slug: string; participationType?: string | null }[]; className?: string };
 export function SearchMenu(props: Props) {
   const { user, activeAcademy, loading } = useAuth();
   const pathname = usePathname();
@@ -150,7 +150,8 @@ function Menu({ platform, academies = [], slug, disabled, className }: Props & {
   // Only the active academy's functions are listed; other academies are reached through Switch academy.
   const otherAcademies = platform === "staff" ? staffAcademies.filter(a => a.id !== activeAcademy?.id) : academies.filter(a => a.slug !== slug);
   const structuredEntries: CommandEntry[] = structured.map(item => ({ title: item.title, href: `#command:${item.id}`, group: "Actions", keywords: `${item.name} ${item.keywords ?? ""}`, command: "structured" }));
-  const catalog = commandEntries(platform, slug, activeAcademy?.role ?? null)
+  const inPerson = attendsInPerson(academies);
+  const catalog = commandEntries(platform, slug, activeAcademy?.role ?? null, inPerson)
     // Pages the palette now creates in place are not listed twice.
     .filter(item => !(structured.some(entry => entry.id === "student-create") && item.href.endsWith("/students/new"))
       && !(structured.some(entry => entry.id === "schedule-create") && item.href.endsWith("/schedules?create=open")));
@@ -159,7 +160,7 @@ function Menu({ platform, academies = [], slug, disabled, className }: Props & {
     ...catalog.filter(item => item.command === "start-session")
       .map(item => ({ id: `link:${item.href}`, name: "start", title: item.title, submitLabel: item.title, args: [], run: async () => ({ ok: true as const }), open: () => chooseCommand(item) })),
     ...(platform === "staff" && otherAcademies.length ? [{ id: "academy", name: "academy", title: "Switch academy", keywords: "switch change academy", submitLabel: "Switch", args: [], run: async () => ({ ok: true as const }), open: () => setMode({ kind: "switch-academy" }) }] : []),
-    ...(platform === "student" ? allStudentItems().filter(item => ["/learn/calendar", "/learn/discover", "/learn/courses", "/learn/attendance", "/learn/results"].includes(item.href)).map(item => ({
+    ...(platform === "student" ? allStudentItems(inPerson).filter(item => item.href !== "/learn").map(item => ({
       id: `student-nav:${item.href}`, name: item.label.toLowerCase().replace(/\s+/g, "-"), title: `Open ${item.label}`, submitLabel: `Open ${item.label}`, args: [],
       run: async () => ({ ok: true as const }), open: () => choose(publicHref(item.href)),
     })) : []),

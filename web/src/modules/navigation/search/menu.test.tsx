@@ -442,6 +442,7 @@ it("does not offer /academy in the student portal and offers student portal comm
   fireEvent.change(await screen.findByRole("combobox", { name: "Search Edra" }), { target: { value: "/" } });
   expect(screen.queryByRole("option", { name: /\/academy/ })).toBeNull();
   expect(await screen.findByRole("option", { name: /\/my-courses/ })).toBeTruthy();
+  expect(screen.queryByRole("option", { name: /\/attendance/ })).toBeNull();
 });
 it("/end ends a single live session after confirmation", async () => {
   mocks.live.mockResolvedValue({ sessions: [{ id: "s1", scheduleTitle: "Physics", groupName: "Saturday A", levelName: null }], nextCursor: null });
