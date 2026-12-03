@@ -1,13 +1,20 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, expect, it, vi } from "vitest";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { unitListParams } from "../params";
 import { UnitsList } from "./units-list";
 
+beforeAll(() => {
+  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
+});
+
 vi.mock("@/lib/navigation", () => ({ usePathname: () => "/courses", useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("@/modules/content/student-cards", () => ({
-  COURSE_ROWS: "",
-  CourseCard: ({ unit }: { unit: { title: string } }) => <span>{unit.title}</span>,
+  COURSE_ROWS: "rows",
+  CourseCard: ({ unit, layout }: { unit: { title: string }; layout?: "grid" | "list" }) => (
+    <span data-layout={layout}>{unit.title}</span>
+  ),
 }));
 
 type Groups = React.ComponentProps<typeof UnitsList>["groups"];
@@ -22,9 +29,13 @@ const groups = [{
   ].map(unit => ({ materialCount: 2, publishedAt: "2026-11-03T12:00:00Z", contents: [], fields: {}, ...unit })) as NonNullable<Groups[number]["items"]>,
 }];
 
-function open(started: boolean, query = {}) {
+function open(started: boolean, query = {}, customGroups: Groups = groups) {
   const { search, view, statuses, group } = unitListParams(query);
-  render(<UnitsList started={started} search={search} initialView={view} initialStatuses={statuses} initialGroup={group} groups={groups} now={now} />);
+  render(
+    <TooltipProvider>
+      <UnitsList started={started} search={search} initialView={view} initialStatuses={statuses} initialGroup={group} groups={customGroups} now={now} />
+    </TooltipProvider>,
+  );
 }
 
 afterEach(cleanup);
@@ -56,6 +67,19 @@ it("groups a selected academy's courses by a unit field in its option order, wit
   const subject = "11111111-1111-4111-8111-111111111111", algebra = "22222222-2222-4222-8222-222222222222", calculus = "33333333-3333-4333-8333-333333333333";
   const items = groups[0].items!.map((unit, index) => ({ ...unit, fields: (index === 0 ? { [subject]: calculus } : index === 1 ? { [subject]: algebra } : {}) as Record<string, string> }));
   const fields = [{ id: subject, name: "Subject", options: [{ id: algebra, name: "Algebra" }, { id: calculus, name: "Calculus" }] }];
-  render(<UnitsList started={false} search="" scope={{ slug: "academy", page: 1 }} initialView="grid" initialStatuses={["active", "expired", "completed", "locked"] as never} initialGroup={subject} groups={[{ ...groups[0], items, fields }]} now={now} />);
+  render(<TooltipProvider><UnitsList started={false} search="" scope={{ slug: "academy", page: 1 }} initialView="grid" initialStatuses={["active", "expired", "completed", "locked"] as never} initialGroup={subject} groups={[{ ...groups[0], items, fields }]} now={now} /></TooltipProvider>);
   expect(screen.getAllByRole("heading", { level: 2 }).map(heading => heading.textContent)).toEqual(["Algebra", "Calculus", "Unassigned"]);
+});
+
+it("switches between grid and list layout locally in My courses", () => {
+  open(true);
+  expect(screen.getByText("Previously started").getAttribute("data-layout")).toBe("grid");
+  fireEvent.click(screen.getByRole("radio", { name: "List view" }));
+  expect(screen.getByText("Previously started").getAttribute("data-layout")).toBe("list");
+});
+
+it("shows the failed academy alert without claiming zero courses when all academies fail", () => {
+  open(true, {}, [{ academy: groups[0].academy, hasMore: false, items: null }]);
+  expect(screen.getByText("Could not load Academy.")).toBeTruthy();
+  expect(screen.queryByText("No courses to show")).toBeNull();
 });
