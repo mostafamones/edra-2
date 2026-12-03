@@ -42,7 +42,7 @@ export type StructuredCommand = {
   run: (values: ArgValues) => Promise<CommandOutcome>;
   /** Opens its own flow instead of filling arguments (e.g. start a session). */
   open?: () => void;
-  /** Runs as soon as its last argument is filled, with no confirm step. For commands that only open something. */
+  /** Runs once its last argument is filled, or on selection if it has no arguments. */
   instant?: boolean;
   /** Shown above the confirm row once every argument is filled, e.g. what publishing would release. */
   preview?: (values: ArgValues) => ReactNode;

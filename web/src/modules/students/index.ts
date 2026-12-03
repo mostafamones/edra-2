@@ -39,6 +39,7 @@ export {
 } from "./enrollment/actions";
 export type { EnrollmentProgram, EnrollmentSettings, StudentAcademy, StudentJoinState } from "./enrollment/types";
 export { StudentEnrollmentPage } from "./enrollment/components/page";
+export { useStudentInviteCommands } from "./enrollment/commands";
 export { StudentAcademyHome } from "./enrollment/components/academy-home";
 export { openStudentInviteLink } from "./enrollment/actions";
 export { parseStudentInviteLink } from "./enrollment/link";
