@@ -14,6 +14,7 @@ type Props = {
   command: StructuredCommand;
   initial: ArgValues;
   initialErrors?: Record<string, string>;
+  initialFailure?: string;
   onBack: () => void;
   onBusyChange: (busy: boolean) => void;
   onDone: (outcome: Extract<CommandOutcome, { ok: true }>) => void;
@@ -25,7 +26,7 @@ type Props = {
  * Typed arguments use the input alone. Enter and Tab both commit (Tab skips an empty optional argument);
  * Shift+Tab and Backspace on an empty input reopen the previous one, and before the first they cancel.
  */
-export function CommandComposer({ command, initial, initialErrors = {}, onBack, onBusyChange, onDone, ref }: Props) {
+export function CommandComposer({ command, initial, initialErrors = {}, initialFailure, onBack, onBusyChange, onDone, ref }: Props) {
   const [values, setValues] = useState(() => settleValues(command, initial));
   const [skipped, setSkipped] = useState<Set<string>>(() => new Set());
   const [errors, setErrors] = useState(initialErrors);
@@ -40,7 +41,7 @@ export function CommandComposer({ command, initial, initialErrors = {}, onBack, 
   });
   const [highlight, setHighlight] = useState("");
   const [running, setRunning] = useState(false);
-  const [failure, setFailure] = useState<string | null>(null);
+  const [failure, setFailure] = useState(initialFailure ?? null);
   const inputRef = useRef<HTMLInputElement>(null);
   useImperativeHandle(ref, () => ({ back: onBack }));
 

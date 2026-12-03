@@ -119,9 +119,9 @@ Every slash command in the search menu and how it behaves today. To request a ch
 
 ## /invite
 
-- **Who:** staff who can invite team members.
-- **Arguments:** phone, role.
-- **Behaviour:** waits for Enter, creates a staff invitation, and shows a toast that opens Team.
+- **Who:** academy staff can copy the student link. Owners, Head Admins and Admins can invite instructors.
+- **Arguments:** `students` or `instructor`. Instructor invitations also require a phone number.
+- **Behaviour:** `/invite students` copies the active student invite link if one is available. `/invite instructor` asks for confirmation, creates the instructor invitation, and shows a toast that opens Team.
 - **Needs update:** [ ]
 - **Change:**
 
