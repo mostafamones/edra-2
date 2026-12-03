@@ -100,7 +100,7 @@ Attached assignments and exams reach online students through their content unit.
 - Staff overview and calendar of teaching activity and pending work.
 - Student and academy attendance and performance summaries.
 - Parent report links that staff create, preview, replace and revoke.
-- Parent reports covering finalized attendance, announced results and visible notes.
+- Parent reports covering finalized attendance, replacement recovery, announced results and published unit completion. Parent-visible notes are deferred from the first parent release.
 - Academic notifications to parents through WhatsApp.
 
 ## Completion criteria

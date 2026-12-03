@@ -68,6 +68,8 @@ A student may attend another session to cover material missed in their expected 
 
 Finalized replacement attendance resolves only the missed material actually covered. It qualifies for the corresponding explanation access and produces the applicable parent update.
 
+Staff record the relationship through the attendance workflow: the original absence, the replacement session and the missed material actually covered there. The record is official only when the student's replacement attendance is finalized as Present or Late and the original absence is finalized. A generic check-in or optional attendance entry does not imply recovery. Covered material must have been taught in both sessions, so the replacement's own finalized attendance already provides its explanation access. Recovery is shown separately and leaves the mandatory attendance rate unchanged.
+
 The original absence and both attendance events remain in history. “Attended through replacement” is the status of the resolved missed material, rather than a replacement for the original session's absence mark.
 
 ## Permissions and history

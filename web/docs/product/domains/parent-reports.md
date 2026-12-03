@@ -1,27 +1,34 @@
 # Edra — parent reports
 
-Pre-approved working draft, 2026-10-11. The owner will re-review it with the master thread before implementation planning. Recommendations and open decisions are not final implementation requirements.
+Approved by the owner for the first parent release, 2026-12-04. Calculations are in [report metrics](report-metrics.md); WhatsApp updates are in [parent messages](messages.md). Notes are deferred from this release.
 
-Parent reports give families a clear view of a student's participation and academic performance within an academy and academic year. They bring together finalized attendance, replacement attendance, announced assessment results and notes shared with parents.
+Parent reports give families a clear view of a student's participation and academic performance within one academy and academic year. Parents open a mobile-first web report from a private link. There are no parent accounts and no native parent app in this release.
 
-Reports show the student's attendance history and assessment performance, with summaries and graphs that make progress understandable. Assignments and exams contribute according to their approved result and reporting rules. Draft marks and unfinished attempts are not presented as official results.
+## Report content
 
-Replacement attendance shows how missed material was recovered while retaining the original absence. Corrections update the official view after attendance is finalized again or revised results are announced; saving private edits does not change the parent's report.
+The report opens with the student's name, academy, academic year and **Latest activity**: recently finalized attendance, finalized recovery of missed material, and announced results or corrections. Rows are ordered by their official event timestamps and show the session date or assessment title with the outcome.
 
-### Report links and permissions
+Year-to-date figures follow: the mandatory attendance rate, exam average, assignment average and completed published units out of eligible published units. Online-only records omit attendance. The report shows recent weekly attendance, and parents can open older attendance history through an explicit action.
 
-A parent accesses the report through a secret link without creating an Edra account. Each link grants access to one student's report for one academy and academic year. A parent with several children may hold separate links for each child; one link does not expose siblings or other academy records.
+Separate exam and assignment trends show individual dates, scores, maxima and percentages. Learning shows completion separately from access, as a concise summary with a breakdown on demand.
 
-Owners, Head Admins and Admins generate, copy, regenerate and revoke report links. Regeneration immediately invalidates the previous link. All staff, including Instructors, can preview the report through their authorized staff access; Instructors cannot reveal or manage the secret link.
+Only official information is shown: finalized attendance, announced results and published unit completion. Draft attendance, private marks, unfinished attempts, staff-only information and message-provider diagnostics are excluded.
 
-Student online suspension does not disable the parent's report. Parent-link revocation is a separate action. Historical academic records remain preserved independently of whether a link remains available.
+Replacement attendance shows how missed material was recovered while retaining the original absence and the mandatory attendance rate. Corrections update the report after attendance is finalized again or a revised result is announced; private edits do not change it.
 
-Reports contain only official academic information and notes explicitly shared with parents. Staff-only notes, student-only notes, private marking and message-provider diagnostics are excluded.
+## Layout
 
-## Recommendation and open decisions
+One column on phones; trend sections may share a row where space permits. The report reuses Edra typography, chart, disclosure and empty-state primitives. Chart values are also available as text, and chart interaction works with touch and keyboard. Older history stays behind an explicit action. The page has no horizontal overflow and no staff workspace links.
 
-Keep a focused report with attendance, announced assessment results and parent-visible notes, accessed through one child/year link. Metrics and closed-year availability are reviewed separately in report-metrics.md.
+## Report links and permissions
 
-Decide whether archiving a student disables their report link or leaves it available for historical reference. Student suspension already preserves parent reporting; archival must not silently be treated as the same action.
+Each secret link is bound to one academy, student and annual record, resolved again on every report or history request. A parent with several children holds separate links; one link never exposes siblings, other years or other academy records. Opening an old link never switches the report to a new annual record.
 
-Evidence: existing parent glossary/scope, PAR invariants, permission matrix and Linear EDRA-167. No runtime or cloud verification.
+Owners, Head Admins and Admins create, copy, replace and revoke links from staff student details. Instructors preview the report through authorized staff access and cannot reveal or manage the link. Preview and public access use the same presentation with separate server authorization. The current link is recoverable only through authorized server actions.
+
+- Replacing or revoking a link invalidates it immediately for subsequent requests. Replaced and revoked links stay invalid.
+- Archiving the student or closing the academic year blocks access while retaining the record and link. Restoring the student into an open year reactivates the current unrevoked link.
+- Student online suspension leaves the report available.
+- Invalid or disabled links show one generic unavailable state.
+
+Report responses are private, non-cacheable and non-indexable. Link secrets stay out of logs, analytics, referrers and persistent client caches.

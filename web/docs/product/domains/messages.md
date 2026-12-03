@@ -1,46 +1,39 @@
 # Edra — parent messages
 
-Pre-approved working draft, 2026-10-11. The owner will re-review it with the master thread before implementation planning. Recommendations and open decisions are not final implementation requirements.
+Approved by the owner for the first parent release, 2026-12-04. Session-archival rules confirmed 2026-10-13 still apply. Note messages are deferred with notes.
 
-Edra proactively communicates important academic events to the primary parent contact on the student's annual record. The parent report provides the continuing academic view; messages bring relevant changes to the parent's attention.
+Edra sends academic WhatsApp updates to the opted-in primary parent contact on the student's annual record. The [parent report](parent-reports.md) provides the continuing academic view; messages bring official changes to the parent's attention.
 
-The initial communication flows cover:
+## Events
 
 - Finalized absence for an expected student in a mandatory session.
-- Finalized replacement attendance resolving missed material.
-- Announced assessment results and announced corrections.
-- Shared parent-visible notes and their corrections.
+- Finalized replacement recovery of missed material.
+- Announced exam and assignment results.
+- Announced score corrections, retaining the previously announced and newly announced marks.
+- Finalized corrections to absences already reported.
 
-Draft attendance, private marks and unshared notes do not send messages. Optional-session nonattendance does not generate a mandatory-absence message. Assessment messages follow the announced result rather than every individual saved mark.
+Each message identifies the academy, student and official event. Message content is preserved for the event rather than rebuilt later. Draft attendance, private marks, private changes and unchanged publications create no message. Optional-session nonattendance creates no absence message.
 
-Confirmed session-archival rule, 2026-10-13: stop pending unprocessed parent-message effects from an archived session, preserving sent messages and delivery history. Requests already sent to a provider retain their actual or uncertain outcome; archival cannot recall them. Restoration does not resend previous messages or create another attendance announcement. This rule does not settle the remaining provider/retry/contact policies below.
+## Provider and sender
 
-### Message content and recipients
+Messages use approved templates through the Meta WhatsApp Cloud API from an Edra-owned sender. Authentication messaging remains a separate workflow. Provider credentials stay server-side and webhooks are verified. Approved template IDs, supported languages and retry limits are confirmed before production delivery is enabled; the configured sender is first verified against authorized test recipients.
 
-Messages identify the relevant academy, student and academic event. Result corrections retain the previously announced and newly announced marks so the parent can understand the change. Message content is preserved for the event rather than rebuilt later from academic data that may have changed again.
+## Recipients and consent
 
-Delivery records retain the contact used for each attempt. Updating a parent phone does not rewrite previous messages or delivery history. If a record lacks a usable recipient, staff see the delivery problem; Edra does not invent a recipient or prevent valid academic finalization. This exception does not relax the required contact validation for new student records.
+Only the opted-in primary parent contact receives messages. Staff record the opt-in for the record's current parent phone. Consent and the authorized contact are rechecked before each send.
 
-### Delivery and staff visibility
+When the parent number changes, pending messages for the old number stop. The new number receives only events that occur after its opt-in. Every attempt preserves its actual recipient and outcome; updating a phone does not rewrite history. A missing opt-in never blocks academic finalization.
 
-Proactive parent delivery uses WhatsApp through the configured academy communication setup. The provider, sender ownership, templates and recipient/consent policy are confirmed before production integration. Authentication messages remain a separate workflow.
+## Delivery
 
-Finalization, result announcement and note sharing establish the official academic state and record the communication event. External delivery proceeds independently. A provider failure does not undo official attendance, results or shared notes.
+Finalization and announcement establish the official state and record the event. Delivery is independent: provider unavailability never undoes or delays official attendance or results. Message identity and event content are durable; enqueue, send coordination and webhook processing are deduplicated. Retries keep the message's identity.
 
-Staff can see whether delivery is pending, successful, failed or uncertain. Owners, Head Admins and Admins can inspect permitted diagnostics and retry eligible failed deliveries. Instructors see the basic delivery outcome without provider credentials or diagnostic details.
+Uncertain delivery is reconciled before any retry; an unresolved attempt stays uncertain rather than being treated as unsent.
 
-Retries preserve the message's identity rather than creating another academic announcement. Uncertain delivery is reconciled before a resend where possible; it is not treated as proof that the parent received nothing. Unchanged academic finalization or announcement does not create duplicate messages.
+Archiving a session stops its pending messages; messages already sent keep their history. Restoring the session does not replay stopped messages. Development academies never send external messages.
 
-Delivery history supports staff operations. It is not a separate parent-facing inbox. Arbitrary broadcasts and SMS fallback are outside this MVP communication scope.
+## Staff visibility
 
-## Recommendation and open decisions
+Parent notifications holds the academy configuration. Message log shows delivery status. Owners, Head Admins and Admins inspect permitted diagnostics and retry eligible failures. Instructors see the basic delivery status only.
 
-Keep proactive WhatsApp delivery tied to official academic events. Confirm provider and sender ownership before integration; the older direct Meta recommendation is not a final provider choice.
-
-Settle templates, language, consent, retry limits and uncertain-delivery handling (EDRA-172). Define absence corrections and note withdrawals separately from score-correction messages.
-
-Decide when queued messages select recipients and how a verified contact correction affects unsent messages. Preserve the recipient of every attempted delivery. Intentional delivery to a corrected phone needs a recorded policy.
-
-Exam messages follow their final announcement rules. General academy/student announcements need separate scope review; this draft does not define arbitrary broadcasts.
-
-Evidence: existing communication scope, NTF invariants, permission matrix and Linear EDRA-172/175/179. Attendance and assignment READMEs state their effect outboxes have no consumers yet; working delivery is not verified. No provider setup, runtime or cloud checks.
+Arbitrary broadcasts, SMS fallback and a parent-facing inbox are outside this release.
