@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import Link from "@/components/shared/link";
-import { IconPlayerPlay } from "@/components/shared/icons";
+import { IconChevronRight, IconPlayerPlay } from "@/components/shared/icons";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -73,42 +73,33 @@ export function TodaySessions({ academyId, children }: { academyId: string; chil
     <ul aria-label="Today’s sessions" className="grid gap-3 md:grid-cols-2 2xl:grid-cols-3 *:duration-300 *:ease-out *:animate-in *:fade-in *:slide-in-from-bottom-2 *:fill-mode-backwards motion-reduce:*:animate-none">
       {liveSessions.map((session, index) => (
         <li key={session.id} className="grid" style={stagger(index)}>
-          <Card className="relative flex-row items-center gap-4 px-5">
-            <div className="flex min-w-0 flex-1 flex-col gap-1">
-              <span className="flex items-center gap-1.5 text-xs font-medium text-primary tabular-nums">
-                <span aria-hidden="true" className="size-1.5 rounded-full bg-primary motion-safe:animate-pulse" />
-                Live · {Math.max(0, Math.floor((now.getTime() - new Date(session.startedAt).getTime()) / 60_000))} min
-              </span>
-              <Link href={href(`/app/attendance/${session.id}`)} dir="auto"
-                className="truncate text-base font-semibold outline-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:ring-2 focus-visible:after:ring-ring/50">
-                {session.scheduleTitle}
-              </Link>
-            </div>
-            <div className="flex shrink-0 flex-col items-end gap-1 text-right">
-              <span className="text-xs text-muted-foreground tabular-nums">Closes {formatClock(session.autoEndAt)}</span>
-              <span className="flex items-baseline gap-1.5">
-                <span className="text-xs text-muted-foreground">{session.mandatory ? "expected" : "eligible"}</span>
-                <span className="text-base font-semibold tabular-nums">{session.rosterCount}</span>
-              </span>
-            </div>
+          {/* Two rows shared by both columns, so the meta lines and the title/button pairs line up. */}
+          <Card className="relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-5">
+            <span className="flex items-center gap-1.5 text-xs font-medium text-primary tabular-nums">
+              <span aria-hidden="true" className="size-1.5 rounded-full bg-primary motion-safe:animate-pulse" />
+              Live · {Math.max(0, Math.floor((now.getTime() - new Date(session.startedAt).getTime()) / 60_000))} min
+            </span>
+            <span className="justify-self-end pr-1 text-xs text-muted-foreground tabular-nums">Closes {formatClock(session.autoEndAt)}</span>
+            <Link href={href(`/app/attendance/${session.id}`)} dir="auto"
+              className="truncate text-base font-semibold outline-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:ring-2 focus-visible:after:ring-ring/50">
+              {session.scheduleTitle}
+            </Link>
+            {/* Visual only: the title link already covers the card, so this adds no second tab stop. */}
+            <Button size="sm" className="justify-self-end" asChild><span aria-hidden="true">View<IconChevronRight /></span></Button>
           </Card>
         </li>
       ))}
       {upcoming.map(({ schedule, startsAt, endsAt }, index) => (
         <li key={schedule.id} className="grid" style={stagger(liveSessions.length + index)}>
-          <Card className="flex-row items-stretch gap-4 px-5">
-            <div className="flex min-w-0 flex-1 flex-col gap-1">
-              <span className="text-xs font-medium text-muted-foreground tabular-nums">
-                {formatTime(startsAt)} – {formatTime(endsAt)}{!schedule.mandatory && " · Optional"}
-              </span>
-              <span dir="auto" className="truncate text-base font-semibold">{schedule.title}</span>
-            </div>
-            <div className="flex shrink-0 flex-col items-end justify-end gap-1">
-              {index === 0 && <span className="text-xs text-muted-foreground tabular-nums">{startsIn(startsAt, academyNow(now))}</span>}
-              <Button size="sm" variant="secondary" disabled={pendingId !== null} onClick={() => void start(schedule.id)}>
-                <IconPlayerPlay />{pendingId === schedule.id ? "Starting" : "Start"}
-              </Button>
-            </div>
+          <Card className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-5">
+            <span className="text-xs font-medium text-muted-foreground tabular-nums">
+              {formatTime(startsAt)} – {formatTime(endsAt)}{!schedule.mandatory && " · Optional"}
+            </span>
+            <span className="justify-self-end pr-1 text-xs text-muted-foreground tabular-nums">{index === 0 && startsIn(startsAt, academyNow(now))}</span>
+            <span dir="auto" className="truncate text-base font-semibold">{schedule.title}</span>
+            <Button size="sm" variant="secondary" className="justify-self-end" disabled={pendingId !== null} onClick={() => void start(schedule.id)}>
+              <IconPlayerPlay />{pendingId === schedule.id ? "Starting" : "Start"}
+            </Button>
           </Card>
         </li>
       ))}
