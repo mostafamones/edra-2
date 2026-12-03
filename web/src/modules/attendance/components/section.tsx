@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  IconAlertCircle, IconChecklist, IconSearch, IconUserPlus, IconUsers, IconUserX, IconWifiOff, IconX,
+  IconAlertCircle, IconChecklist, IconSearch, IconUsers, IconUserX, IconWifiOff, IconX,
 } from "@/components/shared/icons";
 
 import { cn } from "@/lib/utils";
@@ -24,7 +24,6 @@ import { AttendanceRequestError, attendanceQueryKey, fetchAttendance } from "../
 import { MAX_SELECTED_CHANGES } from "../limits";
 import type { AttendanceSheet, AttendanceStatus, PublicationState } from "../types";
 import { AbsenceDialog } from "./absence-dialog";
-import { AddAttendeeDialog } from "./add-attendee";
 import { CheckIn } from "./check-in";
 import { formatClock, formatMoment, INPUT_STATUSES, STATUS_DOTS, STATUS_LABELS, statusName } from "./labels";
 import { AttendanceOverview } from "./overview";
@@ -164,7 +163,6 @@ function Sheet({ sheet, syncedAt, channelStatus, peers }: { sheet: AttendanceShe
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [publishing, setPublishing] = useState(false);
   const [markingAbsent, setMarkingAbsent] = useState(false);
-  const [addingAttendee, setAddingAttendee] = useState(false);
   const editable = sheet.permittedActions.edit;
   const live = session.state === "live";
 
@@ -216,14 +214,9 @@ function Sheet({ sheet, syncedAt, channelStatus, peers }: { sheet: AttendanceShe
                   : "Drafts stay private until you finalize them."}
               </TooltipContent>
             </Tooltip>
+            <SyncStatus status={channelStatus} syncedAt={syncedAt} peers={peers} />
           </CardTitle>
           <CardAction className="flex flex-wrap items-center justify-end gap-2">
-            <SyncStatus status={channelStatus} syncedAt={syncedAt} peers={peers} />
-            {editable && (
-              <Button variant="outline" onClick={() => setAddingAttendee(true)}>
-                <IconUserPlus />Add attendee
-              </Button>
-            )}
             {sheet.permittedActions.publish && (
               <Button onClick={() => setPublishing(true)} disabled={!canPublish}>
                 <IconChecklist />{sheet.publicationCount > 0 ? "Finalize corrections" : "Finalize attendance"}
@@ -328,7 +321,6 @@ function Sheet({ sheet, syncedAt, channelStatus, peers }: { sheet: AttendanceShe
       {publishing && <PublishDialog sheet={sheet} onClose={() => setPublishing(false)} />}
 
       {markingAbsent && <AbsenceDialog sheet={sheet} unrecorded={unrecorded.length} onClose={() => setMarkingAbsent(false)} />}
-      {addingAttendee && <AddAttendeeDialog sheet={sheet} onClose={() => setAddingAttendee(false)} />}
     </>
   );
 }
