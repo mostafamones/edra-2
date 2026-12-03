@@ -106,10 +106,10 @@ export function PublishDialog({ sheet, untracked, onClose }: Props) {
         </DialogHeader>
 
         <div className="flex flex-col gap-3">
-          <ul aria-label="Status counts" className="flex flex-wrap gap-2 text-sm">
+          <ul aria-label="Status counts" className="grid grid-cols-5 divide-x rounded-lg border text-sm">
             {INPUT_STATUSES.map((status) => (
-              <li key={status} className="flex min-w-20 flex-col gap-0.5 rounded-lg border px-3 py-2">
-                <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <li key={status} className="flex min-w-0 flex-col gap-0.5 px-3 py-2">
+                <span className="flex items-center gap-1.5 truncate text-xs text-muted-foreground">
                   <span className={cn("size-1.5 shrink-0 rounded-full", STATUS_DOTS[status])} aria-hidden="true" />{statusName(status)}
                 </span>
                 <span className="font-semibold tabular-nums">{counts[status]}</span>
