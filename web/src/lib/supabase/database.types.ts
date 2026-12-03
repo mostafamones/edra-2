@@ -10556,6 +10556,10 @@ export type Database = {
         Args: { p_academy_id: string; p_offset?: number; p_record_id: string }
         Returns: Json
       }
+      staff_unit_learning: {
+        Args: { p_academy_id: string; p_unit_id: string }
+        Returns: Json
+      }
       stage_student_import_rows: {
         Args: { p_rows: Json; p_session_id: string }
         Returns: number

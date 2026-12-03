@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { AlertCircleIcon, Archive02Icon, Cancel01Icon, CloudSavingDone01Icon } from "@hugeicons/core-free-icons";
 import { useAcademyScope } from "@/modules/auth";
+import { useCanonicalHref } from "@/modules/navigation";
 import { DiscardDialog } from "@/components/shared/assessment/discard";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -15,23 +16,24 @@ import { sameDocument } from "../revisions";
 import { canEditUnit, documentSchema, unwrapContent, type ContentDocument, type ContentUnit } from "../types";
 import { UnitHistoryList } from "./history";
 import { MaterialReadOnly } from "./list";
-import { UnitOverview } from "./overview";
+import { UnitDetailsCard } from "./unit-card";
 import type { UnitSheetTab } from "./menu";
 import { UnitSettings } from "./settings";
 import { runUnitAction, UNIT_ACTIONS, unitAction, type UnitAction } from "./unit-action";
 
-const TABS: { value: UnitSheetTab; label: string }[] = [{ value: "overview", label: "Overview" }, { value: "edit", label: "Edit" }, { value: "history", label: "History" }, { value: "content", label: "Content" }];
+const TABS: { value: UnitSheetTab; label: string }[] = [{ value: "overview", label: "Overview" }, { value: "edit", label: "Edit" }, { value: "history", label: "History" }];
 // Typing in a text field is saved once the field loses focus, as in the editor.
 const TYPING = "input:not([type=file]):not([type=checkbox]):not([type=radio]), textarea";
 // A tab enters from the side it sits on, relative to the one being left.
 const ENTER = "duration-200 ease-out data-[state=active]:animate-in data-[state=active]:fade-in-0";
 
-/** A unit's overview, settings, history and read-only material, opened over the current page. Without `onArchive` there is no Archive action. */
+/** A unit's overview with its read-only material, settings and history, opened over the current page. Without `onArchive` there is no Archive action. */
 export function UnitSheet({ academyId, unitId, tab: initialTab, opener, onClose, onArchive }: {
   academyId: string; unitId: string; tab: UnitSheetTab; opener: HTMLElement | null; onClose: () => void; onArchive?: (unit: ContentUnit) => void;
 }) {
   const cache = useQueryClient();
   const isCurrent = useAcademyScope();
+  const href = useCanonicalHref();
   const unitKey = ["content", academyId, "unit", unitId];
   const query = useQuery({ queryKey: unitKey, queryFn: () => loadUnit(academyId, unitId), refetchOnWindowFocus: false });
   const data = query.data;
@@ -126,8 +128,14 @@ export function UnitSheet({ academyId, unitId, tab: initialTab, opener, onClose,
             ? <div className="flex flex-col items-start gap-3 p-6"><p role="alert">Couldn’t load this unit.</p><Button variant="outline" onClick={() => void query.refetch()}>Retry</Button></div>
             : <div role="status" aria-label="Loading unit" className="space-y-4 p-6"><Skeleton className="h-10" /><Skeleton className="h-32" /></div>)
             : <>
-              <TabsContent value="overview" className={`flex min-h-0 flex-col gap-4 overflow-y-auto p-6 ${slide} ${ENTER}`}>
-                <UnitOverview detail={data} document={document} />
+              {/* The sheet shares the cards' background, so outline them. */}
+              <TabsContent value="overview" className={`flex min-h-0 flex-col gap-4 overflow-y-auto p-6 [&_[data-slot=card]]:ring-1 ${slide} ${ENTER}`}>
+                {failure}
+                <UnitDetailsCard academyId={academyId} unit={data.unit} document={document} programLabel={data.programLabel} labelIds={data.labelIds} href={href(`/app/content/${unitId}`)} />
+                <section aria-labelledby="unit-material" className="flex flex-col gap-2">
+                  <h4 id="unit-material" className="text-sm font-semibold">Material</h4>
+                  <MaterialReadOnly academyId={academyId} items={document.items} assets={data.assets} onRefreshed={() => cache.invalidateQueries({ queryKey: unitKey })} onError={setError} />
+                </section>
               </TabsContent>
               {/* Stays mounted so its state survives switching tabs. */}
               <TabsContent value="edit" forceMount onBlur={() => setFocusTick(focusTick + 1)} className={`flex min-h-0 flex-col gap-4 overflow-y-auto p-6 data-[state=inactive]:hidden ${slide} ${ENTER}`}>
@@ -141,10 +149,6 @@ export function UnitSheet({ academyId, unitId, tab: initialTab, opener, onClose,
                 {failure}
                 <UnitHistoryList academyId={academyId} unitId={unitId} userId={data.userId} live={data.unit.state !== "archived"} disabled={busy || saving || dirty}
                   action={unitAction(data.unit, { editable, manager: canManage, changed: unpublished })} onAction={action => void perform(action)} />
-              </TabsContent>
-              <TabsContent value="content" className={`flex min-h-0 flex-col gap-4 overflow-y-auto p-6 ${slide} ${ENTER}`}>
-                {failure}
-                <MaterialReadOnly academyId={academyId} items={document.items} assets={data.assets} onRefreshed={() => cache.invalidateQueries({ queryKey: unitKey })} onError={setError} />
               </TabsContent>
             </>}
         </Tabs>

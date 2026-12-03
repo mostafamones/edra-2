@@ -62,13 +62,14 @@ export async function readContentUnit(academyId: string, unitId: string) {
   if (!unit) throw new Error("Unit not found.");
   const document = documentSchema.parse(unit.draft);
   const referencedAssets = [...new Set(document.items.flatMap(item => item.assetId ? [item.assetId] : []))];
-  const [program, assets, feedback, revisions] = await Promise.all([
+  const [program, assets, feedback, revisions, labels] = await Promise.all([
     db.from("content_programs").select("*,academic_years(start_year,closed_at)").eq("id", unit.program_id).single(),
     fetchAllPages((from, to) => db.from("content_assets").select("*").eq("academy_id", academyId)
       .or(`unit_id.eq.${unitId}${referencedAssets.length ? `,id.in.(${referencedAssets.join(",")})` : ""}`).order("created_at").order("id").range(from, to)),
     db.from("content_feedback").select("*").eq("academy_id", academyId).eq("unit_id", unitId).order("created_at"), db.from("content_revisions").select("revision,document,published_at").eq("academy_id", academyId).eq("unit_id", unitId).order("revision", { ascending: false }),
+    db.from("content_unit_labels").select("label_id").eq("academy_id", academyId).eq("unit_id", unitId),
   ]);
-  for (const response of [program, feedback, revisions]) contentError(response.error);
+  for (const response of [program, feedback, revisions, labels]) contentError(response.error);
   const [level, track, historicalLabels] = await Promise.all([
     db.from("global_levels").select("name").eq("id", program.data!.level_id).single(),
     program.data!.track_id ? db.from("academy_tracks").select("name").eq("id", program.data!.track_id).maybeSingle() : Promise.resolve({ data: null, error: null }),
@@ -77,7 +78,7 @@ export async function readContentUnit(academyId: string, unitId: string) {
   contentError(level.error); contentError(track.error);
   const trackName = historicalLabels.find(label => label.track_id === program.data!.track_id && label.academic_year_id === program.data!.academic_year_id)?.name ?? track.data?.name;
   const programLabel = `${level.data?.name ?? program.data!.level_id}${trackName ? ` · ${trackName}` : " · All tracks"}`;
-  return { unit: { ...unit, draft: document } as ContentUnit, program: program.data!, programLabel, assets, feedback: feedback.data ?? [], revisions: revisions.data ?? [], userId, manager };
+  return { unit: { ...unit, draft: document } as ContentUnit, program: program.data!, programLabel, assets, feedback: feedback.data ?? [], revisions: revisions.data ?? [], labelIds: (labels.data ?? []).map(label => label.label_id), userId, manager };
 }
 export type ContentDetail = Awaited<ReturnType<typeof readContentUnit>>;
 
