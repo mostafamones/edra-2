@@ -206,6 +206,8 @@ export const adminCustomerListSchema = z.object({
     totalMonthlyMinor: z.number().int().nonnegative(),
     estimatedAcademyCount: z.number().int().nonnegative(),
     missingQuantityCount: z.number().int().nonnegative(),
+    billedStudentCount: z.number().int().nonnegative(),
+    billedStudentMonthlyMinor: z.number().int().nonnegative(),
   })),
   items: z.array(z.object({
     academyId: z.guid(),

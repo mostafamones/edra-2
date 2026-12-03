@@ -287,6 +287,9 @@ select pg_temp.pcheck((select count(*) from jsonb_array_elements(public.admin_ov
 select public.admin_confirm_billing_quantity(pg_temp.pid('real_a'), 120, (now() at time zone 'Africa/Cairo')::date, 'Confirmed count');
 select pg_temp.pcheck((public.admin_get_customer(pg_temp.pid('real_a'))#>>'{currentEstimate,monthlyMinor}')::bigint = 300000, 'per-student estimate = 2500 * 120');
 select pg_temp.pcheck(jsonb_array_length(public.admin_list_customers()->'currencyTotals') = 2, 'currency totals grouped separately for EGP and USD');
+select pg_temp.pcheck((select (x->>'billedStudentCount')::int from jsonb_array_elements(public.admin_list_customers()->'currencyTotals') x where x->>'currency' = 'EGP') = 120, 'billed students sum confirmed per-student quantity');
+select pg_temp.pcheck((select (x->>'billedStudentMonthlyMinor')::bigint from jsonb_array_elements(public.admin_list_customers()->'currencyTotals') x where x->>'currency' = 'EGP') = 300000, 'billed student revenue sums per-student estimates');
+select pg_temp.pcheck((select (x->>'billedStudentCount')::int from jsonb_array_elements(public.admin_list_customers()->'currencyTotals') x where x->>'currency' = 'USD') = 0, 'flat plans bill no students');
 select pg_temp.pcheck(jsonb_array_length(public.admin_get_customer(pg_temp.pid('real_a'))->'history') >= 4, 'dated commercial history recorded');
 
 -- Combined terms retain the earlier flat plan and leave one-time charges out of monthly estimates.

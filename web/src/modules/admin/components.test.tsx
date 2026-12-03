@@ -236,7 +236,7 @@ function makeCustomersList(overrides?: Partial<AdminCustomerList>): AdminCustome
   return {
     total: 1,
     asOfDate: "2026-12-02",
-    currencyTotals: [{ currency: "EGP", totalMonthlyMinor: 400000, estimatedAcademyCount: 1, missingQuantityCount: 1 }],
+    currencyTotals: [{ currency: "EGP", totalMonthlyMinor: 400000, estimatedAcademyCount: 1, missingQuantityCount: 1, billedStudentCount: 160, billedStudentMonthlyMinor: 400000 }],
     items: [
       {
         academyId: ACADEMY_ID,
@@ -453,6 +453,8 @@ describe("Admin UI components", () => {
     renderWithShell(<AdminCustomersView />, READ_ONLY_ADMIN);
     expect((await screen.findAllByText("Unavailable · Missing quantity")).length).toBeGreaterThan(0);
     expect(screen.getByText(/EGP\s*4,000\.00/)).toBeTruthy();
+    expect(screen.getByText("160")).toBeTruthy();
+    expect(screen.getByText(/EGP\s*25\.00 avg \/ student/)).toBeTruthy();
 
     mocks.getAdminCustomersFn.mockResolvedValueOnce({ total: 0, asOfDate: "2026-12-02", currencyTotals: [], items: [] });
     cleanup();

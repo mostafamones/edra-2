@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { rise } from "@/lib/rise";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
   Building03Icon,
@@ -13,6 +14,7 @@ import Link from "@/components/shared/link";
 import { QueryContent } from "@/components/shared/query-content";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { Empty, EmptyContent, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -24,9 +26,9 @@ import {
   formatCairoDate,
   formatMoneyMinor,
   formatPlanRate,
+  type AdminCustomerList,
   type BillingEstimate,
 } from "../types";
-import { AdminSection, STAT_GRID, STAT_TILE } from "./section";
 import { AdminAccessDeniedView, useAdminAccess } from "./shell";
 
 type StatusFilter = "all" | "prospect" | "trial" | "active" | "paused" | "churned";
@@ -46,6 +48,49 @@ function renderEstimateSummary(estimate: BillingEstimate) {
     return <Badge variant="destructive" className="text-[11px] font-normal">Unavailable · Missing quantity</Badge>;
   }
   return <span className="text-xs text-muted-foreground">No active plan</span>;
+}
+
+/** MRR, paying academies and billed students, drawn like the overview stat cards. */
+function BillingStats({ totals }: { totals: AdminCustomerList["currencyTotals"] }) {
+  // Headline the currency most academies pay in; other currencies trail as a small line.
+  const [main, ...others] = [...totals].sort((a, b) => b.estimatedAcademyCount - a.estimatedAcademyCount);
+  const academies = totals.reduce((sum, row) => sum + row.estimatedAcademyCount, 0);
+  const missing = totals.reduce((sum, row) => sum + row.missingQuantityCount, 0);
+  // Only students Edra bills academies for; students paying Edra directly will be counted separately.
+  const students = totals.reduce((sum, row) => sum + row.billedStudentCount, 0);
+  const stats = [
+    {
+      label: "MRR",
+      value: formatMoneyMinor(main.totalMonthlyMinor, main.currency),
+      detail: others.length > 0 ? `+ ${others.map((row) => formatMoneyMinor(row.totalMonthlyMinor, row.currency)).join(" · ")}` : null,
+    },
+    {
+      label: "Paying academies",
+      value: academies.toLocaleString(),
+      detail: missing > 0 ? `${missing} missing quantity` : null,
+    },
+    {
+      label: "Paying students",
+      value: students.toLocaleString(),
+      detail: main.billedStudentCount > 0
+        ? `${formatMoneyMinor(Math.round(main.billedStudentMonthlyMinor / main.billedStudentCount), main.currency)} avg / student`
+        : null,
+    },
+  ];
+
+  return (
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      {stats.map((stat, index) => (
+        <Card key={stat.label} className="rise-in gap-0 rounded-xl p-0 shadow-none" style={rise(index + 1)}>
+          <div className="flex flex-col gap-1.5 p-5">
+            <span className="text-sm text-muted-foreground">{stat.label}</span>
+            <span className="font-heading text-3xl font-semibold tabular-nums tracking-tight">{stat.value}</span>
+            <span className="block h-4 text-xs text-muted-foreground tabular-nums">{stat.detail}</span>
+          </div>
+        </Card>
+      ))}
+    </div>
+  );
 }
 
 export function AdminCustomersView() {
@@ -96,27 +141,7 @@ export function AdminCustomersView() {
     <div className="page-shell max-w-none py-[var(--page-padding-x)]">
       <h1 className="sr-only">Customers</h1>
 
-      {data && data.currencyTotals.length > 0 && (
-        <AdminSection
-          title="Estimated monthly billing"
-          action={<Badge variant="outline" className="text-xs font-normal tabular-nums">As of {formatCairoDate(data.asOfDate)}</Badge>}
-        >
-        <div className={`${STAT_GRID} sm:grid-cols-2 lg:grid-cols-4`}>
-          {data.currencyTotals.map((group) => (
-            <div key={group.currency} className={STAT_TILE}>
-              <span className="text-xs text-muted-foreground">{group.currency}</span>
-              <span className="font-heading text-2xl font-semibold tabular-nums tracking-tight">
-                {formatMoneyMinor(group.totalMonthlyMinor, group.currency)}
-              </span>
-              <span className="text-xs text-muted-foreground tabular-nums">
-                {group.estimatedAcademyCount} {group.estimatedAcademyCount === 1 ? "academy" : "academies"}
-                {group.missingQuantityCount > 0 && ` · ${group.missingQuantityCount} missing quantity`}
-              </span>
-            </div>
-          ))}
-        </div>
-        </AdminSection>
-      )}
+      {data && data.currencyTotals.length > 0 && <BillingStats totals={data.currencyTotals} />}
 
       <div className="flex flex-wrap items-center gap-2">
         <InputGroup className="h-9 w-full sm:w-72">
