@@ -83,16 +83,16 @@ insert into ids(name, id) values
   ('r_aplus', current_setting('test.r_aplus')::uuid);
 
 -- Author assignments (including one excused and one archived), and two exams.
-insert into public.assignments(id, academy_id, academic_year_id, title, audience, level_id, max_score, part_count, created_by, updated_by, archived_at, archived_by) values
-  (pg_temp.id('a1'), pg_temp.id('academy'), pg_temp.id('year'), 'Assignment 1', 'level', 'preparatory-3', 100, 1, pg_temp.id('owner'), pg_temp.id('owner'), null, null),
-  (pg_temp.id('a2'), pg_temp.id('academy'), pg_temp.id('year'), 'Assignment 2', 'level', 'preparatory-3', 100, 1, pg_temp.id('owner'), pg_temp.id('owner'), null, null),
-  (pg_temp.id('a3'), pg_temp.id('academy'), pg_temp.id('year'), 'Assignment 3', 'level', 'preparatory-3', 100, 1, pg_temp.id('owner'), pg_temp.id('owner'), null, null),
-  (pg_temp.id('a4'), pg_temp.id('academy'), pg_temp.id('year'), 'Assignment 4', 'level', 'preparatory-3', 100, 1, pg_temp.id('owner'), pg_temp.id('owner'), null, null),
-  (pg_temp.id('a5'), pg_temp.id('academy'), pg_temp.id('year'), 'Assignment 5', 'level', 'preparatory-3', 100, 1, pg_temp.id('owner'), pg_temp.id('owner'), null, null),
-  (pg_temp.id('a6'), pg_temp.id('academy'), pg_temp.id('year'), 'Assignment 6', 'level', 'preparatory-3', 100, 1, pg_temp.id('owner'), pg_temp.id('owner'), null, null),
-  (pg_temp.id('a7'), pg_temp.id('academy'), pg_temp.id('year'), 'Assignment 7', 'level', 'preparatory-3', 100, 1, pg_temp.id('owner'), pg_temp.id('owner'), null, null),
-  (pg_temp.id('a_excused'), pg_temp.id('academy'), pg_temp.id('year'), 'Assignment Excused', 'level', 'preparatory-3', 100, 1, pg_temp.id('owner'), pg_temp.id('owner'), null, null),
-  (pg_temp.id('a_arch'), pg_temp.id('academy'), pg_temp.id('year'), 'Assignment Archived', 'level', 'preparatory-3', 100, 1, pg_temp.id('owner'), pg_temp.id('owner'), now(), pg_temp.id('owner'));
+insert into public.assignments(id, academy_id, academic_year_id, title, audience, level_id, max_score, part_count, created_by, updated_by, state, archived_at, archived_by) values
+  (pg_temp.id('a1'), pg_temp.id('academy'), pg_temp.id('year'), 'Assignment 1', 'level', 'preparatory-3', 100, 1, pg_temp.id('owner'), pg_temp.id('owner'), 'active', null, null),
+  (pg_temp.id('a2'), pg_temp.id('academy'), pg_temp.id('year'), 'Assignment 2', 'level', 'preparatory-3', 100, 1, pg_temp.id('owner'), pg_temp.id('owner'), 'active', null, null),
+  (pg_temp.id('a3'), pg_temp.id('academy'), pg_temp.id('year'), 'Assignment 3', 'level', 'preparatory-3', 100, 1, pg_temp.id('owner'), pg_temp.id('owner'), 'active', null, null),
+  (pg_temp.id('a4'), pg_temp.id('academy'), pg_temp.id('year'), 'Assignment 4', 'level', 'preparatory-3', 100, 1, pg_temp.id('owner'), pg_temp.id('owner'), 'active', null, null),
+  (pg_temp.id('a5'), pg_temp.id('academy'), pg_temp.id('year'), 'Assignment 5', 'level', 'preparatory-3', 100, 1, pg_temp.id('owner'), pg_temp.id('owner'), 'active', null, null),
+  (pg_temp.id('a6'), pg_temp.id('academy'), pg_temp.id('year'), 'Assignment 6', 'level', 'preparatory-3', 100, 1, pg_temp.id('owner'), pg_temp.id('owner'), 'active', null, null),
+  (pg_temp.id('a7'), pg_temp.id('academy'), pg_temp.id('year'), 'Assignment 7', 'level', 'preparatory-3', 100, 1, pg_temp.id('owner'), pg_temp.id('owner'), 'active', null, null),
+  (pg_temp.id('a_excused'), pg_temp.id('academy'), pg_temp.id('year'), 'Assignment Excused', 'level', 'preparatory-3', 100, 1, pg_temp.id('owner'), pg_temp.id('owner'), 'active', null, null),
+  (pg_temp.id('a_arch'), pg_temp.id('academy'), pg_temp.id('year'), 'Assignment Archived', 'level', 'preparatory-3', 100, 1, pg_temp.id('owner'), pg_temp.id('owner'), 'archived', now(), pg_temp.id('owner'));
 
 insert into public.exams(id, academy_id, academic_year_id, title, audience, level_id, time_limit_minutes, max_score, question_count, created_by, updated_by) values
   (pg_temp.id('e1'), pg_temp.id('academy'), pg_temp.id('year'), 'Exam 1', 'level', 'preparatory-3', 60, 50, 10, pg_temp.id('owner'), pg_temp.id('owner')),
