@@ -34,7 +34,7 @@ export async function getStudentJoinState(): Promise<StudentJoinState> {
   return error ? { kind: "error" } : parseStudentJoinState(data);
 }
 
-const academyLinkSchema = studentAcademySchema.shape.academy.pick({ id: true, name: true, slug: true }).extend({ access: studentAcademySchema.shape.access });
+const academyLinkSchema = studentAcademySchema.shape.academy.pick({ id: true, name: true, slug: true }).extend({ access: studentAcademySchema.shape.access, participationType: z.enum(["in_person", "online_only"]).nullable() });
 /** A connected academy and whether the student's current year allows online learning there. */
 export type StudentAcademyLink = z.infer<typeof academyLinkSchema>;
 

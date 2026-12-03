@@ -20,12 +20,12 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 
-import { STUDENT_GROUPS } from "../manifest";
+import { STUDENT_GROUPS, attendsInPerson, studentItemShown } from "../manifest";
 import { STUDENT_SIDEBAR_ICONS } from "../sidebar-icons";
 import { PortalFooter } from "./portal-footer";
 
 /** Academies the student is connected to, for Search. */
-export type StudentSidebarAcademy = { name: string; slug: string };
+export type StudentSidebarAcademy = { name: string; slug: string; participationType?: string | null };
 
 /** One flat list on desktop and in the phone menu; a selected academy filter carries across destinations. */
 export function StudentSidebar({ academies = [] }: { academies?: StudentSidebarAcademy[] }) {
@@ -33,6 +33,7 @@ export function StudentSidebar({ academies = [] }: { academies?: StudentSidebarA
   const studentPath = usePortalPath("student");
   const academy = useSearchParams().get("academy");
   const { setOpenMobile } = useSidebar();
+  const inPerson = attendsInPerson(academies);
   const closeMobile = () => setOpenMobile(false);
   const isActive = (item: string) => studentPath === item || (item !== "/learn" && studentPath.startsWith(`${item}/`));
   const filtered = (item: string) => academy && academies.some((entry) => entry.slug === academy) ? `${href(item)}?${new URLSearchParams({ academy })}` : href(item);
@@ -60,7 +61,7 @@ export function StudentSidebar({ academies = [] }: { academies?: StudentSidebarA
           <SidebarGroup key={group.label}>
             <SidebarGroupContent>
               <SidebarMenu>
-                {group.items.map((item) => (
+                {group.items.filter((item) => studentItemShown(item, inPerson)).map((item) => (
                   <SidebarMenuItem key={item.href}>
                     <SidebarMenuButton asChild tooltip={item.label} className="text-sidebar-foreground/75" isActive={isActive(item.href)}>
                       <Link href={filtered(item.href)} onClick={closeMobile} aria-current={isActive(item.href) ? "page" : undefined}>

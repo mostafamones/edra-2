@@ -60,4 +60,4 @@ export function studentCalendar(query: Query) {
   return loadLearningCalendar({ scope: scopeParam(query), week: typeof query.week === "string" ? query.week : undefined });
 }
 export function studentResults(query: Query) { return loadLearningResults({ scope: scopeParam(query) }); }
-export function studentAttendance(query: Query) { return loadLearningAttendance({ scope: scopeParam(query) }); }
+export async function studentAttendance(query: Query) { return await loadLearningAttendance({ scope: scopeParam(query) }) ?? notFound(); }

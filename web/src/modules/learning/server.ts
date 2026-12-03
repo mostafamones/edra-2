@@ -101,8 +101,11 @@ export async function loadLearningResults(args: { scope?: Scope }) {
 }
 export type LearningResultsData = Awaited<ReturnType<typeof loadLearningResults>>;
 
+/** Online-only academies are left out; null when no academy has an in-person record. */
 export async function loadLearningAttendance(args: { scope?: Scope }) {
-  const [reads, academies] = await Promise.all([eachAcademy(args.scope?.slug, (academy) => readMyAttendance(academy.id)), listMyStudentAcademies()]);
-  return { ...args, academies, groups: reads.map(({ academy, data, failed }) => ({ academy, hasMore: false, items: failed ? null : data ?? [] })) };
+  const inPerson = (academy: StudentAcademyLink) => academy.participationType === "in_person";
+  const [reads, academies] = await Promise.all([eachAcademy(args.scope?.slug, (academy) => readMyAttendance(academy.id), inPerson), listMyStudentAcademies()]);
+  if (!academies.some(inPerson)) return null;
+  return { ...args, academies: academies.filter(inPerson), groups: reads.map(({ academy, data, failed }) => ({ academy, hasMore: false, items: failed ? null : data ?? [] })) };
 }
-export type LearningAttendanceData = Awaited<ReturnType<typeof loadLearningAttendance>>;
+export type LearningAttendanceData = NonNullable<Awaited<ReturnType<typeof loadLearningAttendance>>>;

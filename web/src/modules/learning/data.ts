@@ -52,8 +52,8 @@ export async function readNow() {
 export type AcademyRead<T> = { academy: StudentAcademyLink; data: T | null; failed: boolean };
 
 /** Reads each connected academy, or the one named, independently so one failure leaves the others usable. */
-export async function eachAcademy<T>(slug: string | undefined, read: (academy: StudentAcademyLink) => Promise<T>): Promise<AcademyRead<T>[]> {
-  const academies = (await listMyStudentAcademies()).filter((academy) => !slug || academy.slug === slug);
+export async function eachAcademy<T>(slug: string | undefined, read: (academy: StudentAcademyLink) => Promise<T>, include: (academy: StudentAcademyLink) => boolean = () => true): Promise<AcademyRead<T>[]> {
+  const academies = (await listMyStudentAcademies()).filter((academy) => (!slug || academy.slug === slug) && include(academy));
   return Promise.all(academies.map(async (academy) => {
     try {
       return { academy, data: await read(academy), failed: false };

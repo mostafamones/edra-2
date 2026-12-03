@@ -404,8 +404,17 @@ export function allStaffItems(): NavItem[] {
   ];
 }
 
-export function allStudentItems(): NavItem[] {
-  return [...STUDENT_GROUPS.flatMap((group) => group.items), STUDENT_PROFILE];
+/** Attendance is shown only to students with a current in-person record in some academy. */
+export function attendsInPerson(academies: readonly { participationType?: string | null }[]): boolean {
+  return academies.some((academy) => academy.participationType === "in_person");
+}
+
+export function studentItemShown(item: NavItem, inPerson: boolean): boolean {
+  return inPerson || item.href !== "/learn/attendance";
+}
+
+export function allStudentItems(inPerson = true): NavItem[] {
+  return [...STUDENT_GROUPS.flatMap((group) => group.items), STUDENT_PROFILE].filter((item) => studentItemShown(item, inPerson));
 }
 
 export function findStaffItem(href: string): NavItem | undefined {

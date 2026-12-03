@@ -108,6 +108,7 @@ reset role;
 select pg_temp.act('student2');
 set local role authenticated;
 select pg_temp.check(jsonb_array_length(pg_temp.classes('academy')->'planned') = 0, 'online-only has no planned classes');
+select pg_temp.check(public.list_my_student_academies()->0->>'participationType' = 'online_only', 'academy list reports online-only participation');
 select pg_temp.expect_error($s$ select pg_temp.classes('other') $s$, 'student_unavailable');
 reset role;
 select pg_temp.act('student3');
