@@ -6,16 +6,13 @@ import { Segmented } from "@/components/shared/segmented";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
-  adminApiHealthOptions,
   adminLiveUsersOptions,
   adminOverviewOptions,
   clearAdminQueryCache,
   isAdminDeniedError,
 } from "../queries";
 import { formatCairoDate } from "../types";
-import { OverviewAcademies } from "./overview/academies";
 import { OverviewActivity } from "./overview/activity";
-import { OverviewAttention } from "./overview/attention";
 import { RANGE_OPTIONS, windows, type Range } from "./overview/model";
 import { OverviewStats } from "./overview/stats";
 import { AdminSection } from "./section";
@@ -29,13 +26,6 @@ export function AdminOverviewView() {
 
   const overviewQuery = useQuery(adminOverviewOptions(access.userId, academyId));
   const liveQuery = useQuery(adminLiveUsersOptions(access.userId, academyId));
-  const apiSpikeQuery = useQuery(adminApiHealthOptions(access.userId, {
-    days: 7,
-    academyScope: academyId ?? "all",
-    environment: "all",
-    trafficType: "all",
-    routeGroup: "all",
-  }));
 
   const data = overviewQuery.data;
   const selectedAcademyName = useMemo(() => {
@@ -52,7 +42,7 @@ export function AdminOverviewView() {
   }
 
   return (
-    <div className="page-shell max-w-none py-[var(--page-padding-x)]">
+    <div className="page-shell flex max-w-none flex-1 flex-col py-[var(--page-padding-x)]">
       <HeaderActions>
         <div className="flex flex-wrap items-center gap-2">
           <Select
@@ -86,7 +76,7 @@ export function AdminOverviewView() {
         {(loaded) => {
           const { current, previous } = windows(loaded.series, range);
           return (
-            <div className="flex flex-col gap-6">
+            <div className="flex flex-1 flex-col gap-6">
               <AdminSection
                 title={selectedAcademyName ?? "Platform"}
                 bare
@@ -98,21 +88,10 @@ export function AdminOverviewView() {
                   </span>
                 }
               >
-                <OverviewStats data={loaded} range={range} current={current} previous={previous} live={liveQuery} />
+                <OverviewStats data={loaded} range={range} current={current} live={liveQuery} />
               </AdminSection>
 
-              <OverviewActivity data={loaded} range={range} current={current} previous={previous} />
-
-              <div className="grid gap-6 xl:grid-cols-3">
-                {loaded.academyActivity && <OverviewAcademies academies={loaded.academyActivity} range={range} className="xl:col-span-2" />}
-                <OverviewAttention
-                  data={loaded}
-                  apiSpike={apiSpikeQuery.data && apiSpikeQuery.data.state !== "unconfigured" && apiSpikeQuery.data.state !== "unavailable"
-                    ? apiSpikeQuery.data.headline
-                    : null}
-                  className={loaded.academyActivity ? undefined : "xl:col-span-3"}
-                />
-              </div>
+              <OverviewActivity data={loaded} range={range} current={current} previous={previous} className="flex-1" />
             </div>
           );
         }}

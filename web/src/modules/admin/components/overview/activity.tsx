@@ -3,7 +3,6 @@ import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from "recharts";
 import { ChartContainer, ChartTooltip } from "@/components/ui/chart";
 import { cn } from "@/lib/utils";
 import { formatCairoDate, type AdminOverview } from "../../types";
-import { AdminSection } from "../section";
 import { hours, signed, toneOf, total, TONES, type Metric, type Point, type Range } from "./model";
 
 const METRICS: { key: Metric; label: string }[] = [
@@ -39,7 +38,9 @@ export function OverviewActivity({ data, range, current, previous, className }: 
   }));
 
   return (
-    <AdminSection title="Activity" className={className}>
+    <section className={cn("flex min-h-[28rem] min-w-0 flex-col gap-2", className)}>
+      <h2 className="sr-only">Activity</h2>
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-lg bg-card">
       <div role="tablist" aria-label="Activity metric" className="grid grid-cols-2 border-b border-border/60 sm:grid-cols-3 lg:grid-cols-5">
         {METRICS.map(({ key, label: tabLabel }) => {
           const sum = total(current, key);
@@ -54,7 +55,7 @@ export function OverviewActivity({ data, range, current, previous, className }: 
               onClick={() => setSelected(key)}
               className={cn(
                 "relative flex flex-col gap-0.5 px-4 py-3 text-left transition-colors hover:bg-muted/40",
-                "after:absolute after:inset-x-4 after:bottom-0 after:h-0.5 after:rounded-full",
+                "after:absolute after:inset-x-0 after:bottom-0 after:h-0.5",
                 selected === key ? "after:bg-primary" : "after:bg-transparent",
               )}
             >
@@ -72,11 +73,11 @@ export function OverviewActivity({ data, range, current, previous, className }: 
         })}
       </div>
       {message ? (
-        <p className="flex h-80 items-center justify-center px-4 text-center text-sm text-muted-foreground">{message}</p>
+        <p className="flex flex-1 items-center justify-center px-4 text-center text-sm text-muted-foreground">{message}</p>
       ) : (
         <ChartContainer
           config={{ value: { label, color: "var(--chart-1)" }, prior: { label: "Prior period", color: "var(--muted-foreground)" } }}
-          className="aspect-auto h-80 w-full px-2 pt-4 pb-2"
+          className="aspect-auto min-h-0 w-full flex-1 px-2 pt-4 pb-2"
           role="img"
           aria-label={`${label} against the prior period`}
         >
@@ -109,6 +110,7 @@ export function OverviewActivity({ data, range, current, previous, className }: 
           </AreaChart>
         </ChartContainer>
       )}
-    </AdminSection>
+      </div>
+    </section>
   );
 }

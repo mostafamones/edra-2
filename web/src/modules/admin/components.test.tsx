@@ -175,15 +175,6 @@ function makeOverview(overrides?: Partial<AdminOverview>): AdminOverview {
       activeAccounts: { d1: 3, d7: 9, d30: 27, d90: 60, total: 140 },
       mrr: [{ currency: "EGP", now: 1_250_000, d1: 1_250_000, d7: 1_000_000, d30: 1_000_000, d90: 500_000, academies: 3 }],
     },
-    academyActivity: [{
-      academyId: ACADEMY_ID,
-      name: "Noor Academy",
-      students: 120,
-      staff: 6,
-      sessions: { d1: 2, d7: 11, d30: 40, d90: 95 },
-      hours: { d1: 1.5, d7: 12.25, d30: 48, d90: 110.5 },
-      lastSessionAt: "2026-12-02T10:00:00Z",
-    }],
     ...overrides,
   };
 }
@@ -406,25 +397,23 @@ describe("Admin UI components", () => {
 
     expect(await screen.findByText("Platform overview")).toBeTruthy();
     expect(await screen.findByText("Unavailable")).toBeTruthy();
-    expect(screen.getAllByText(/^(Tracking )?[Ss]tarts /).length).toBeGreaterThan(0);
-    expect(screen.getAllByText("Noor Academy").length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole("tab", { name: /Hours watched/ }));
+    expect(screen.getByText(/^Tracking starts /)).toBeTruthy();
   });
 
   it("switches the overview range from the one fetch without requesting again", async () => {
     renderWithShell(<AdminOverviewView />);
-    const sessionsFor = async () => {
-      const table = await screen.findByRole("table", { name: "Most active academies" });
-      return within(table).getAllByRole("cell")[1].textContent;
-    };
-    expect(await sessionsFor()).toBe("40");
+    // The fixture has one session per day and per hour, so the Sessions tab total is the window length.
+    const sessionsTab = async () => screen.findByRole("tab", { name: /Sessions/ });
+    expect(within(await sessionsTab()).getByText("30")).toBeTruthy();
     expect(screen.getByText("EGP 12,500.00")).toBeTruthy();
     expect(screen.getByText("+EGP 2,500.00")).toBeTruthy();
 
     fireEvent.click(screen.getByRole("radio", { name: "7d" }));
-    expect(await sessionsFor()).toBe("11");
+    expect(within(await sessionsTab()).getByText("7")).toBeTruthy();
 
     fireEvent.click(screen.getByRole("radio", { name: "24h" }));
-    expect(await sessionsFor()).toBe("2");
+    expect(within(await sessionsTab()).getByText("24")).toBeTruthy();
     expect(screen.getByText("+EGP 0.00")).toBeTruthy();
     expect(mocks.getAdminOverviewFn).toHaveBeenCalledTimes(1);
   });
