@@ -1,13 +1,20 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, expect, it, vi } from "vitest";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { unitListParams } from "../params";
 import { UnitsList } from "./units-list";
 
+beforeAll(() => {
+  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
+});
+
 vi.mock("@/lib/navigation", () => ({ usePathname: () => "/courses", useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("@/modules/content/student-cards", () => ({
-  COURSE_ROWS: "",
-  CourseCard: ({ unit }: { unit: { title: string } }) => <span>{unit.title}</span>,
+  COURSE_ROWS: "rows",
+  CourseCard: ({ unit, layout }: { unit: { title: string }; layout?: "grid" | "list" }) => (
+    <span data-layout={layout}>{unit.title}</span>
+  ),
 }));
 
 type Groups = React.ComponentProps<typeof UnitsList>["groups"];
@@ -22,9 +29,13 @@ const groups = [{
   ].map(unit => ({ materialCount: 2, publishedAt: "2026-11-03T12:00:00Z", contents: [], ...unit })) as NonNullable<Groups[number]["items"]>,
 }];
 
-function open(started: boolean, query = {}) {
+function open(started: boolean, query = {}, customGroups: Groups = groups) {
   const { search, view, statuses, group } = unitListParams(query);
-  render(<UnitsList started={started} search={search} initialView={view} initialStatuses={statuses} initialGroup={group} groups={groups} now={now} />);
+  render(
+    <TooltipProvider>
+      <UnitsList started={started} search={search} initialView={view} initialStatuses={statuses} initialGroup={group} groups={customGroups} now={now} />
+    </TooltipProvider>,
+  );
 }
 
 afterEach(cleanup);
@@ -50,4 +61,17 @@ it("honors explicit status filters and lets the student recover from an empty fi
   fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
   expect(screen.getByText("Previously started")).toBeTruthy();
   expect(screen.getByText("Completed with access")).toBeTruthy();
+});
+
+it("switches between grid and list layout locally in My courses", () => {
+  open(true);
+  expect(screen.getByText("Previously started").getAttribute("data-layout")).toBe("grid");
+  fireEvent.click(screen.getByRole("radio", { name: "List view" }));
+  expect(screen.getByText("Previously started").getAttribute("data-layout")).toBe("list");
+});
+
+it("shows the failed academy alert without claiming zero courses when all academies fail", () => {
+  open(true, {}, [{ academy: groups[0].academy, hasMore: false, items: null }]);
+  expect(screen.getByText("Could not load Academy.")).toBeTruthy();
+  expect(screen.queryByText("No courses to show")).toBeNull();
 });
