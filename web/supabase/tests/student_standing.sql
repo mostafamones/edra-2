@@ -35,7 +35,7 @@ end $$;
 
 create temporary table ids(name text primary key, id uuid not null default gen_random_uuid());
 insert into ids(name) values ('owner'),('instructor'),('outsider'),('academy'),('other'),
-  ('a1'),('a2'),('a3'),('a4'),('a5'),('a6'),('a7'),('a_excused'),('a_arch'),('e1'),('e2');
+  ('a1'),('a2'),('a3'),('a4'),('a5'),('a6'),('a7'),('a_excused'),('a_arch'),('e1'),('e2'),('s_up_fast'),('s_down_fast'),('s_up');
 grant select on pg_temp.ids to authenticated;
 create function pg_temp.id(label text) returns uuid language sql as $$ select id from pg_temp.ids where name = label $$;
 create function pg_temp.act(label text) returns void language sql as $$ select set_config('request.jwt.claim.sub', coalesce(pg_temp.id(label)::text, ''), true) $$;
@@ -155,10 +155,17 @@ insert into public.assignment_result_publications(academy_id, academic_year_id, 
   (pg_temp.id('academy'), pg_temp.id('year'), pg_temp.id('a4'), pg_temp.id('r_aplus'), 1, 96, 100, 'submitted', '[]'::jsonb, '', 'h9d', pg_temp.id('owner'), now() - interval '2 days');
 
 -- Exam publications for r_up (18 / 20 = 90%), r_up_fast (50 / 50 = 100%) & r_down_fast (20 / 50 = 40%).
-insert into public.exam_work(exam_id, annual_student_record_id, academy_id, academic_year_id, accepted_source, accepted_submission_id, published_revision) values
-  (pg_temp.id('e1'), pg_temp.id('r_up_fast'), pg_temp.id('academy'), pg_temp.id('year'), 'physical', gen_random_uuid(), 1),
-  (pg_temp.id('e1'), pg_temp.id('r_down_fast'), pg_temp.id('academy'), pg_temp.id('year'), 'physical', gen_random_uuid(), 1),
-  (pg_temp.id('e2'), pg_temp.id('r_up'), pg_temp.id('academy'), pg_temp.id('year'), 'physical', gen_random_uuid(), 1);
+-- Work rows first, then the physical submissions they accept, then the acceptance and published revision.
+insert into public.exam_work(exam_id, annual_student_record_id, academy_id, academic_year_id) values
+  (pg_temp.id('e1'), pg_temp.id('r_up_fast'), pg_temp.id('academy'), pg_temp.id('year')),
+  (pg_temp.id('e1'), pg_temp.id('r_down_fast'), pg_temp.id('academy'), pg_temp.id('year')),
+  (pg_temp.id('e2'), pg_temp.id('r_up'), pg_temp.id('academy'), pg_temp.id('year'));
+insert into public.exam_submissions(id, academy_id, academic_year_id, exam_id, annual_student_record_id, source, reason, submitted_at, processed_at, scoring_revision, confirmed_by) values
+  (pg_temp.id('s_up_fast'), pg_temp.id('academy'), pg_temp.id('year'), pg_temp.id('e1'), pg_temp.id('r_up_fast'), 'physical', 'physical', now() - interval '1 day', now() - interval '1 day', 1, pg_temp.id('owner')),
+  (pg_temp.id('s_down_fast'), pg_temp.id('academy'), pg_temp.id('year'), pg_temp.id('e1'), pg_temp.id('r_down_fast'), 'physical', 'physical', now() - interval '1 day', now() - interval '1 day', 1, pg_temp.id('owner')),
+  (pg_temp.id('s_up'), pg_temp.id('academy'), pg_temp.id('year'), pg_temp.id('e2'), pg_temp.id('r_up'), 'physical', 'physical', now() - interval '1 day', now() - interval '1 day', 1, pg_temp.id('owner'));
+update public.exam_work w set accepted_source = 'physical', accepted_submission_id = s.id, published_revision = 1
+  from public.exam_submissions s where s.exam_id = w.exam_id and s.annual_student_record_id = w.annual_student_record_id;
 insert into public.exam_result_publications(academy_id, academic_year_id, exam_id, annual_student_record_id, revision, total, max_score, scoring_revision, items, feedback, content_hash, automatic, published_by, published_at) values
   (pg_temp.id('academy'), pg_temp.id('year'), pg_temp.id('e1'), pg_temp.id('r_up_fast'), 1, 50, 50, 1, '[]'::jsonb, '', 'eh1', false, pg_temp.id('owner'), now() - interval '1 day'),
   (pg_temp.id('academy'), pg_temp.id('year'), pg_temp.id('e1'), pg_temp.id('r_down_fast'), 1, 20, 50, 1, '[]'::jsonb, '', 'eh2', false, pg_temp.id('owner'), now() - interval '1 day'),
