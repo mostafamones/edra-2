@@ -1,4 +1,5 @@
-import { IconFilterOff, IconUsers } from "@/components/shared/icons";
+import { useState } from "react";
+import { IconChevronLeft, IconChevronRight, IconFilterOff, IconUsers } from "@/components/shared/icons";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -24,7 +25,10 @@ type Props = {
 };
 
 /** The roster with each student's draft input and official value. Empty states replace the table. */
+const PAGE_SIZE = 15;
+
 export function SheetTable({ total, rows, editable, pending, selected, onSelect, onStatus, onClearFilters }: Props) {
+  const [page, setPage] = useState(0);
   if (total === 0) {
     return (
       <Empty className="min-h-48 py-14">
@@ -49,10 +53,15 @@ export function SheetTable({ total, rows, editable, pending, selected, onSelect,
     );
   }
 
-  const ids = rows.map((row) => row.annualStudentRecordId);
+  const pages = Math.ceil(rows.length / PAGE_SIZE);
+  // Clamp so a narrower search or filter never leaves an empty page.
+  const current = Math.min(page, pages - 1);
+  const shown = rows.slice(current * PAGE_SIZE, (current + 1) * PAGE_SIZE);
+  const ids = shown.map((row) => row.annualStudentRecordId);
   const selectedHere = ids.filter((id) => selected.has(id)).length;
   return (
-    <div className="overflow-x-auto px-4 pb-4">
+    <>
+    <div className="overflow-x-auto px-4">
       <Table>
         <TableHeader>
           <TableRow>
@@ -71,7 +80,7 @@ export function SheetTable({ total, rows, editable, pending, selected, onSelect,
           </TableRow>
         </TableHeader>
         <TableBody className="[&>tr:last-child]:after:hidden">
-          {rows.map((entry) => (
+          {shown.map((entry) => (
             <TableRow key={entry.annualStudentRecordId} data-state={selected.has(entry.annualStudentRecordId) ? "selected" : undefined}>
               {editable && (
                 <TableCell className="pl-4">
@@ -122,5 +131,17 @@ export function SheetTable({ total, rows, editable, pending, selected, onSelect,
         </TableBody>
       </Table>
     </div>
+    {pages > 1 && (
+      <nav aria-label="Roster pages" className="flex items-center justify-between gap-3 border-t px-4 py-3 text-sm">
+        <span className="tabular-nums text-muted-foreground" aria-live="polite">
+          Showing {current * PAGE_SIZE + 1}–{current * PAGE_SIZE + shown.length} of {rows.length}
+        </span>
+        <div className="flex items-center gap-1">
+          <Button variant="outline" size="icon-sm" aria-label="Previous page" disabled={current === 0} onClick={() => setPage(current - 1)}><IconChevronLeft /></Button>
+          <Button variant="outline" size="icon-sm" aria-label="Next page" disabled={current >= pages - 1} onClick={() => setPage(current + 1)}><IconChevronRight /></Button>
+        </div>
+      </nav>
+    )}
+    </>
   );
 }
