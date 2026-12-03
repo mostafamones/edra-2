@@ -15,19 +15,20 @@ import { sameDocument } from "../revisions";
 import { canEditUnit, documentSchema, unwrapContent, type ContentDocument, type ContentUnit } from "../types";
 import { UnitHistoryList } from "./history";
 import { MaterialReadOnly } from "./list";
+import { UnitOverview } from "./overview";
 import type { UnitSheetTab } from "./menu";
 import { UnitSettings } from "./settings";
 import { runUnitAction, UNIT_ACTIONS, unitAction, type UnitAction } from "./unit-action";
 
-const TABS: { value: UnitSheetTab; label: string }[] = [{ value: "edit", label: "Edit" }, { value: "history", label: "History" }, { value: "content", label: "Content" }];
+const TABS: { value: UnitSheetTab; label: string }[] = [{ value: "overview", label: "Overview" }, { value: "edit", label: "Edit" }, { value: "history", label: "History" }, { value: "content", label: "Content" }];
 // Typing in a text field is saved once the field loses focus, as in the editor.
 const TYPING = "input:not([type=file]):not([type=checkbox]):not([type=radio]), textarea";
 // A tab enters from the side it sits on, relative to the one being left.
 const ENTER = "duration-200 ease-out data-[state=active]:animate-in data-[state=active]:fade-in-0";
 
-/** A unit's settings, history and read-only material, opened from the library without leaving it. */
+/** A unit's overview, settings, history and read-only material, opened over the current page. Without `onArchive` there is no Archive action. */
 export function UnitSheet({ academyId, unitId, tab: initialTab, opener, onClose, onArchive }: {
-  academyId: string; unitId: string; tab: UnitSheetTab; opener: HTMLElement | null; onClose: () => void; onArchive: (unit: ContentUnit) => void;
+  academyId: string; unitId: string; tab: UnitSheetTab; opener: HTMLElement | null; onClose: () => void; onArchive?: (unit: ContentUnit) => void;
 }) {
   const cache = useQueryClient();
   const isCurrent = useAcademyScope();
@@ -125,12 +126,15 @@ export function UnitSheet({ academyId, unitId, tab: initialTab, opener, onClose,
             ? <div className="flex flex-col items-start gap-3 p-6"><p role="alert">Couldn’t load this unit.</p><Button variant="outline" onClick={() => void query.refetch()}>Retry</Button></div>
             : <div role="status" aria-label="Loading unit" className="space-y-4 p-6"><Skeleton className="h-10" /><Skeleton className="h-32" /></div>)
             : <>
+              <TabsContent value="overview" className={`flex min-h-0 flex-col gap-4 overflow-y-auto p-6 ${slide} ${ENTER}`}>
+                <UnitOverview detail={data} document={document} />
+              </TabsContent>
               {/* Stays mounted so its state survives switching tabs. */}
               <TabsContent value="edit" forceMount onBlur={() => setFocusTick(focusTick + 1)} className={`flex min-h-0 flex-col gap-4 overflow-y-auto p-6 data-[state=inactive]:hidden ${slide} ${ENTER}`}>
                 {closed && <Alert><HugeiconsIcon icon={AlertCircleIcon} strokeWidth={1.5} /><AlertTitle>This academic year is closed. The unit is read-only.</AlertTitle></Alert>}
                 {failure}
                 <UnitSettings academyId={academyId} unitId={unitId} userId={data.userId} document={document} disabled={!editable} onChange={setDocument}>
-                  {data.manager && !closed && data.unit.state !== "archived" && <Button variant="outline" className="mt-auto self-end text-destructive hover:text-destructive" disabled={saving || dirty} onClick={() => onArchive(data.unit)}><HugeiconsIcon icon={Archive02Icon} strokeWidth={1.5} aria-hidden="true" />Archive unit</Button>}
+                  {onArchive && data.manager && !closed && data.unit.state !== "archived" && <Button variant="outline" className="mt-auto self-end text-destructive hover:text-destructive" disabled={saving || dirty} onClick={() => onArchive(data.unit)}><HugeiconsIcon icon={Archive02Icon} strokeWidth={1.5} aria-hidden="true" />Archive unit</Button>}
                 </UnitSettings>
               </TabsContent>
               <TabsContent value="history" className={`flex min-h-0 flex-col gap-4 overflow-y-auto p-6 ${slide} ${ENTER}`}>

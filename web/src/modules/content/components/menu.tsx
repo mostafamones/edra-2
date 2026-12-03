@@ -11,7 +11,7 @@ import { LabelsSubmenu } from "@/modules/labels";
 import { canEditUnit, type ContentUnit } from "../types";
 import { UNIT_ACTIONS, unitAction, type UnitAction } from "./unit-action";
 
-export type UnitSheetTab = "edit" | "history" | "content";
+export type UnitSheetTab = "overview" | "edit" | "history" | "content";
 
 /** What a card's menus can do. `writable` means the unit's year is open; `manager` is display-only, the database decides. `onManageLabels` is set only for label managers. */
 export type UnitMenuActions = {
