@@ -4,10 +4,18 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useImperativeHandle, type Ref } from "react";
 const mocks = vi.hoisted(() => ({ search: vi.fn(), push: vi.fn(), closeMobile: vi.fn(), auth: vi.fn(), index: vi.fn(), create: vi.fn(), move: vi.fn(), toast: vi.fn(), live: vi.fn(), team: vi.fn(), startConcern: vi.fn(), direct: vi.fn(), endSession: vi.fn(), checkIn: vi.fn(), invite: vi.fn(), schedule: vi.fn(), role: vi.fn(), codeSettings: vi.fn(), codePreview: vi.fn(), codeGenerate: vi.fn() }));
+const enrollment = vi.hoisted(() => ({ settings: vi.fn(), clipboard: vi.fn(), inScope: vi.fn() }));
 vi.mock("@/lib/navigation", () => ({ usePathname: () => "/academy", useRouter: () => ({ push: mocks.push }) }));
 vi.mock("./actions", () => ({ searchAcademy: mocks.search }));
-vi.mock("@/modules/auth", () => ({ useAuth: mocks.auth, useAcademyScope: () => () => true }));
+vi.mock("@/modules/auth", () => ({ useAuth: mocks.auth, useAcademyScope: () => enrollment.inScope }));
 vi.mock("sonner", () => ({ toast: { success: mocks.toast, error: vi.fn() } }));
+vi.mock("@/modules/students/enrollment/actions", async original => ({
+  ...(await original<typeof import("@/modules/students/enrollment/actions")>()),
+  getStudentEnrollmentSettings: enrollment.settings,
+}));
+vi.mock("@/lib/clipboard", () => ({
+  copyText: async (link: string | Promise<string>) => enrollment.clipboard(await link),
+}));
 vi.mock("@/modules/students/records/actions", () => ({
   readStudentSearchIndex: mocks.index, createStudentRecord: mocks.create, setStudentRecordsGroup: mocks.move,
   updateStudentRecord: vi.fn(), setStudentRecordsArchived: vi.fn(), previewStudentGroupChange: vi.fn(),
@@ -39,6 +47,7 @@ import { SearchMenu } from "./menu";
 const nour = { id: "nour", name: "Nour Online", phone: "+201012345678", parentPhone: "+201112345678", levelId: "sec-1", trackId: null, groupId: null, placement: "Secondary 1", archived: false, version: 3 };
 beforeEach(() => {
   vi.clearAllMocks();
+  enrollment.inScope.mockReturnValue(true);
   mocks.auth.mockReturnValue({ user: { id: "user" }, loading: false, activeAcademy: { id: "academy-id", name: "Academy", slug: "academy", role: "admin" } });
   mocks.index.mockResolvedValue({ ok: true, data: { academicYearId: "year", total: 1, nextPage: null, rows: [nour] } });
   mocks.live.mockResolvedValue({ sessions: [], nextCursor: null });
@@ -451,11 +460,57 @@ it("/present checks a student into a live session", async () => {
   fireEvent.click(await screen.findByRole("option", { name: /^Check in/ }));
   await waitFor(() => expect(mocks.checkIn).toHaveBeenCalledWith({ academyId: "academy-id", sessionId: "s1", annualStudentRecordId: "nour", idempotencyKey: expect.any(String) }));
 });
-it("/invite invites a staff member by phone and role", async () => {
+it("/invite instructor invites by phone after confirmation", async () => {
   mocks.invite.mockResolvedValue({ ok: true, invitation: { id: "inv1" } });
-  await openAndType("/invite 01012345678");
+  await openAndType("/invite instructor 01012345678");
   fireEvent.keyDown(screen.getByRole("combobox", { name: "Search Edra" }), { key: "Enter" });
-  fireEvent.click(await screen.findByRole("option", { name: /Instructor/ }));
+  expect(mocks.invite).not.toHaveBeenCalled();
   fireEvent.click(await screen.findByRole("option", { name: /^Send invite/ }));
   await waitFor(() => expect(mocks.invite).toHaveBeenCalledWith({ academyId: "academy-id", phone: "+201012345678", role: "instructor" }));
+});
+
+it.each(["/invite", "/invite students"])("%s copies the current student invite link", async command => {
+  const link = "https://learn.example.test/invite/student/token";
+  enrollment.settings.mockResolvedValue({ ok: true, settings: { enrollmentOpen: false, link } });
+  await openAndType(command);
+  fireEvent.keyDown(screen.getByRole("combobox", { name: "Search Edra" }), { key: "Enter" });
+  if (command === "/invite") {
+    expect(await screen.findByRole("option", { name: /^instructor/ })).toBeTruthy();
+    expect(enrollment.settings).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("option", { name: /^students/ }));
+  }
+  await waitFor(() => expect(mocks.toast).toHaveBeenCalledWith("Student invite link copied.", undefined));
+  expect(enrollment.settings).toHaveBeenCalledExactlyOnceWith("academy-id");
+  expect(enrollment.clipboard).toHaveBeenCalledExactlyOnceWith(link);
+  expect(mocks.invite).not.toHaveBeenCalled();
+  expect(mocks.push).not.toHaveBeenCalled();
+});
+
+it("offers instructors the student link and leaves the clipboard alone when there is no link", async () => {
+  mocks.auth.mockReturnValue({ user: { id: "user" }, loading: false, activeAcademy: { id: "academy-id", name: "Academy", slug: "academy", role: "instructor" } });
+  enrollment.settings.mockResolvedValue({ ok: true, settings: { link: null } });
+  await openAndType("/invite");
+  fireEvent.keyDown(screen.getByRole("combobox", { name: "Search Edra" }), { key: "Enter" });
+  expect(await screen.findByRole("option", { name: /^students/ })).toBeTruthy();
+  expect(screen.queryByRole("option", { name: /^instructor/ })).toBeNull();
+  fireEvent.click(screen.getByRole("option", { name: /^students/ }));
+  expect((await screen.findByRole("alert")).textContent).toBe("No student invite link is available.");
+  expect(enrollment.clipboard).not.toHaveBeenCalled();
+});
+
+it("does not copy or report an invite link returned after the academy changes", async () => {
+  let finishRead!: (result: unknown) => void;
+  enrollment.settings.mockReturnValue(new Promise(resolve => { finishRead = resolve; }));
+  await openAndType("/invite students");
+  const input = screen.getByRole("combobox", { name: "Search Edra" });
+  fireEvent.keyDown(input, { key: "Enter" });
+  expect(await screen.findByRole("status", { name: "Working" })).toBeTruthy();
+  fireEvent.keyDown(input, { key: "Enter" });
+  expect(enrollment.settings).toHaveBeenCalledTimes(1);
+  enrollment.inScope.mockReturnValue(false);
+  finishRead({ ok: true, settings: { link: "https://learn.example.test/invite/student/token" } });
+  await waitFor(() => expect(screen.queryByRole("status", { name: "Working" })).toBeNull());
+  expect(enrollment.clipboard).not.toHaveBeenCalled();
+  expect(mocks.toast).not.toHaveBeenCalled();
+  expect(screen.queryByRole("alert")).toBeNull();
 });

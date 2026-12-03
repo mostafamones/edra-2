@@ -7,7 +7,7 @@ import type { AcademyEntry } from "@/modules/academies";
 import { accountName } from "@/modules/account/browser";
 import { changeStaffMemberRole, createStaffInvitation, restoreStaffMember, suspendStaffMember } from "./actions";
 import { ROLE_LABELS } from "./format";
-import { canManageMember, invitableRoles, roleChoices, type InvitableRole } from "./permissions";
+import { canManageMember, roleChoices, type InvitableRole } from "./permissions";
 import { fetchTeamMembers, staffQueryKeys } from "./queries";
 
 /** Staff commands for the search menu. Choices follow the team page's authority rules; the server checks again. */
@@ -25,20 +25,18 @@ export function useStaffCommands(academy: AcademyEntry | null, userId: string | 
     const name = (id: string) => accountName(members.data?.find(member => member.user_id === id)?.profiles) || "The instructor";
     const member = (id: string | undefined) => members.data?.find(item => item.user_id === id);
     const commands: StructuredCommand[] = [];
-    const invitable = invitableRoles(academy.role);
-    if (invitable.length) commands.push({
-      id: "staff-invite", name: "invite", title: "Invite staff member", keywords: "invite add staff instructor admin phone", submitLabel: "Send invite",
+    commands.push({
+      id: "staff-invite", name: "invite instructor", title: "Invite an instructor", keywords: "invite add staff teacher phone", submitLabel: "Send invite",
       args: [
         { name: "phone", label: "Phone", kind: "phone", parse: raw => { const result = phoneSchema.safeParse(raw); return result.success ? { value: result.data } : { error: result.error.issues[0]?.message ?? "Enter a valid Egyptian mobile number" }; } },
-        { name: "role", label: "Role", kind: "choice", choices: () => invitable.map(role => ({ value: role, label: ROLE_LABELS[role] })) },
       ],
       run: async values => {
-        const targetAcademyId = academy.id, role = values.role as InvitableRole;
-        const result = await createStaffInvitation({ academyId: targetAcademyId, phone: values.phone, role })
+        const targetAcademyId = academy.id;
+        const result = await createStaffInvitation({ academyId: targetAcademyId, phone: values.phone, role: "instructor" })
           .catch(() => ({ ok: false as const, message: "Could not create the invitation. Check your connection and try again." }));
         await queryClient.invalidateQueries({ queryKey: staffQueryKeys.invitations(userId, targetAcademyId) });
         if (!result.ok) return { ok: false, message: result.message };
-        return { ok: true, message: `Invited ${values.phone} as ${ROLE_LABELS[role]}.`, href: `/${academy.slug}/manage/team` };
+        return { ok: true, message: `Invited ${values.phone} as Instructor.`, href: `/${academy.slug}/manage/team` };
       },
     });
     // Promoting and demoting is for Owners and Head Admins only, among the roles their authority covers.
