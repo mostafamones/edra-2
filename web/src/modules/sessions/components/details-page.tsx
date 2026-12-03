@@ -17,6 +17,7 @@ import type { SessionDetail } from "../types";
 import { ArchiveSessionDialog } from "./archive-dialog";
 import { EndSessionDialog } from "./end-dialog";
 import { SessionFacts } from "./facts";
+import { SessionName, useSessionName } from "./name";
 import { formatClock, formatDayMonth, formatMoment, startedByLabel } from "./format";
 
 /** Refreshes so a session ended on another device stops looking live here. */
@@ -35,7 +36,8 @@ function DetailsContent({ academy, sessionId, attendance, content }: { academy: 
     refetchInterval: (current) => current.state.data?.state === "live" ? DETAIL_REFRESH_MS : false,
     retry: (count, error) => !(error instanceof SessionRequestError && [400, 403, 404].includes(error.status)) && count < 2,
   });
-  useBreadcrumbTitle(query.data ? `${formatDayMonth(query.data.startedAt)} - ${query.data.scheduleTitle}` : "Session", { label: "Sessions", href: href("/app/schedules") });
+  const { title } = useSessionName(academy, query.data);
+  useBreadcrumbTitle(query.data ? `${formatDayMonth(query.data.startedAt)} - ${title}` : "Session", { label: "Sessions", href: href("/app/schedules") });
 
   const missing = query.error instanceof SessionRequestError && [400, 404].includes(query.error.status);
 
@@ -74,7 +76,7 @@ function DetailsContent({ academy, sessionId, attendance, content }: { academy: 
         </Alert>
       )}
 
-      {query.data && <Details academyId={academy.id} session={query.data} />}
+      {query.data && <Details academy={academy} session={query.data} />}
       {query.data && content}
       {query.data && attendance}
     </main>
@@ -98,7 +100,8 @@ function ArchivedNotice({ session }: { session: SessionDetail }) {
   );
 }
 
-function Details({ academyId, session }: { academyId: string; session: SessionDetail }) {
+function Details({ academy, session }: { academy: AcademyEntry; session: SessionDetail }) {
+  const academyId = academy.id;
   const [ending, setEnding] = useState(false);
   const [changing, setChanging] = useState(false);
   const live = session.state === "live";
@@ -110,7 +113,7 @@ function Details({ academyId, session }: { academyId: string; session: SessionDe
     <>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex flex-col gap-1.5">
-          <h1 className="text-2xl font-bold tracking-tight">{session.scheduleTitle}</h1>
+          <SessionName academy={academy} session={session} />
           <div className="flex flex-wrap items-center gap-2">
             {live ? <Badge>Live</Badge> : <Badge variant="destructive">Ended</Badge>}
             {archived && <Badge variant="outline"><IconArchive aria-hidden="true" />Archived</Badge>}

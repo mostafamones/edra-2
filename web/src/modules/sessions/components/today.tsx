@@ -10,6 +10,7 @@ import { useCanonicalHref } from "@/modules/navigation";
 import { fetchLiveSessions, fetchSessionHistory, historyQueryKey, liveSessionsQueryKey, type HistoryFilter } from "../queries";
 import { upcomingToday } from "../upcoming";
 import { academyDate, formatClock } from "./format";
+import { occurrenceName, ScheduleHint } from "./name";
 import { useScheduleOptions } from "./use-schedule-options";
 import { useStartSession } from "./use-start-session";
 
@@ -58,16 +59,17 @@ export function TodaySessions({ academyId, children }: { academyId: string; chil
     getNextPageParam: (page) => page.nextCursor,
   });
   const options = useScheduleOptions(academyId);
+  const names = options.schedules.data?.names;
+  const today = academyDate(now.toISOString());
   const liveSessions = useMemo(() => live.data?.pages.flatMap((page) => page.sessions) ?? [], [live.data]);
   const upcoming = useMemo(() => {
     const data = options.schedules.data;
     if (!data || !live.data || !history.data) return [];
-    const today = academyDate(now.toISOString());
     // shortcut: reads only the loaded newest-first page, so a day with more sessions than one page may miss its earliest ones.
     const done = history.data.pages.flatMap((page) => page.sessions).filter((session) => academyDate(session.startedAt) === today);
     const taken = new Set([...liveSessions, ...done].map((session) => session.scheduleId));
     return upcomingToday(data.schedules, data.slots, data.sessions, academyNow(now), taken);
-  }, [options.schedules.data, live.data, history.data, liveSessions, now]);
+  }, [options.schedules.data, live.data, history.data, liveSessions, now, today]);
 
   return (
     <ul aria-label="Today’s sessions" className="grid gap-3 md:grid-cols-2 2xl:grid-cols-3 *:duration-300 *:ease-out *:animate-in *:fade-in *:slide-in-from-bottom-2 *:fill-mode-backwards motion-reduce:*:animate-none">
@@ -80,10 +82,13 @@ export function TodaySessions({ academyId, children }: { academyId: string; chil
               Live · {Math.max(0, Math.floor((now.getTime() - new Date(session.startedAt).getTime()) / 60_000))} min
             </span>
             <span className="justify-self-end pr-1 text-xs text-muted-foreground tabular-nums">Closes {formatClock(session.autoEndAt)}</span>
-            <Link href={href(`/app/attendance/${session.id}`)} dir="auto"
-              className="truncate text-base font-semibold outline-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:ring-2 focus-visible:after:ring-ring/50">
-              {session.scheduleTitle}
-            </Link>
+            <span className="flex min-w-0 items-baseline gap-2">
+              <Link href={href(`/app/attendance/${session.id}`)} dir="auto"
+                className="truncate text-base font-semibold outline-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:ring-2 focus-visible:after:ring-ring/50">
+                {occurrenceName(names, session.scheduleId, academyDate(session.startedAt)) ?? session.scheduleTitle}
+              </Link>
+              <ScheduleHint title={session.scheduleTitle} name={occurrenceName(names, session.scheduleId, academyDate(session.startedAt))} />
+            </span>
             {/* Visual only: the title link already covers the card, so this adds no second tab stop. */}
             <Button size="sm" className="justify-self-end" asChild><span aria-hidden="true">View<IconChevronRight /></span></Button>
           </Card>
@@ -96,7 +101,10 @@ export function TodaySessions({ academyId, children }: { academyId: string; chil
               {formatTime(startsAt)} – {formatTime(endsAt)}{!schedule.mandatory && " · Optional"}
             </span>
             <span className="justify-self-end pr-1 text-xs text-muted-foreground tabular-nums">{index === 0 && startsIn(startsAt, academyNow(now))}</span>
-            <span dir="auto" className="truncate text-base font-semibold">{schedule.title}</span>
+            <span className="flex min-w-0 items-baseline gap-2">
+              <span dir="auto" className="truncate text-base font-semibold">{occurrenceName(names, schedule.id, today) ?? schedule.title}</span>
+              <ScheduleHint title={schedule.title} name={occurrenceName(names, schedule.id, today)} />
+            </span>
             <Button size="sm" variant="secondary" className="justify-self-end" disabled={pendingId !== null} onClick={() => void start(schedule.id)}>
               <IconPlayerPlay />{pendingId === schedule.id ? "Starting" : "Start"}
             </Button>
