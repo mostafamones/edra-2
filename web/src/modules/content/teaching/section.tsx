@@ -32,7 +32,7 @@ function TaughtContent({ userId, academyId, sessionId }: { userId: string; acade
   const query = useQuery({ queryKey: taughtQueryKey(userId, academyId, sessionId), queryFn: async () => unwrapContent(await loadTaught({ academyId, sessionId })), refetchInterval: 30_000, refetchOnWindowFocus: true, retry: false });
   const href = useCanonicalHref();
   const sheet = query.data, latest = sheet?.history[0];
-  return <section aria-labelledby="taught-content-heading"><Card className="gap-0 bg-card/20 py-0 shadow-none">
+  return <section aria-labelledby="taught-content-heading"><Card className="gap-0 bg-transparent py-0 shadow-none ring-1">
     <CardHeader className="flex items-center border-b py-4">
       <CardTitle className="flex flex-1 items-center gap-2.5">
         <h2 id="taught-content-heading" className="text-lg font-bold tracking-tight">Taught units</h2>
