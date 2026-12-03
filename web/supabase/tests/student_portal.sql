@@ -78,7 +78,7 @@ reset role;
 select pg_temp.act('owner-b');
 set local role authenticated;
 select set_config('test.rb', id::text, true) from public.create_student_record(pg_temp.id('other'),pg_temp.id('other-year'),'Amal','01012360009','01112223333','preparatory-3',null,pg_temp.id('group-b'),'in_person');
-select set_config('test.weekly-b', public.create_schedule(pg_temp.id('other'),pg_temp.id('other-year'),'Other weekly','recurring','group',pg_temp.id('group-b'),null,null,true,'Hall',
+select set_config('test.weekly_b', public.create_schedule(pg_temp.id('other'),pg_temp.id('other-year'),'Other weekly','recurring','group',pg_temp.id('group-b'),null,null,true,'Hall',
   (select jsonb_agg(jsonb_build_object('weekday',d,'startsAt','10:00','endsAt','11:00')) from generate_series(1,7) d),'[]')::text, true);
 reset role;
 insert into ids(name,id) values ('r1',current_setting('test.r1')::uuid),('r2',current_setting('test.r2')::uuid),('r3',current_setting('test.r3')::uuid),('rb',current_setting('test.rb')::uuid);

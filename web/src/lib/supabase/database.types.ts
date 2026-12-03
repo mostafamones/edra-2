@@ -9394,10 +9394,6 @@ export type Database = {
         Args: { p_academy_id: string }
         Returns: Json
       }
-      get_student_standing: {
-        Args: { p_academy_id: string; p_record_id: string }
-        Returns: Json
-      }
       get_student_code_state: {
         Args: { p_academy_id: string; p_record_id: string }
         Returns: Json
@@ -9408,6 +9404,10 @@ export type Database = {
       }
       get_student_enrollment_settings: {
         Args: { p_academy_id: string }
+        Returns: Json
+      }
+      get_student_standing: {
+        Args: { p_academy_id: string; p_record_id: string }
         Returns: Json
       }
       get_year_learning: { Args: { p_academy_id: string }; Returns: Json }
