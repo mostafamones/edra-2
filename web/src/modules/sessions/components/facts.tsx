@@ -5,11 +5,11 @@ import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { StaffPreview } from "@/modules/staff";
 import type { SessionDetail } from "../types";
-import { formatClock, formatMoment, sessionAudience, startedByLabel } from "./format";
+import { formatClock, formatMoment, startedByLabel } from "./format";
 
 function Fact({ icon: Icon, label, value, note }: { icon: Icon; label: string; value: ReactNode; note?: ReactNode }) {
   return (
-    <div className="flex gap-3 py-2.5">
+    <div className="flex gap-3 px-4 py-2.5">
       <Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
       <div className="flex min-w-0 flex-col gap-0.5">
         <dt className="text-xs text-muted-foreground">{label}</dt>
@@ -35,12 +35,14 @@ export function SessionFacts({ session }: { session: SessionDetail }) {
         <Button variant="outline"><IconListDetails />Details</Button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-80 p-0">
-        <dl className="divide-y px-4 py-1">
+        <dl className="divide-y">
           <Fact icon={IconClockPlay} label="Started" value={formatMoment(session.startedAt)} note={closing} />
           <Fact
             icon={IconUsersGroup}
             label="Audience"
-            value={sessionAudience(session)}
+            value={session.audience === "group"
+              ? session.groupName ?? "Group"
+              : [session.levelName ?? session.levelId, session.audience === "program" ? session.trackName : null].filter(Boolean).join(" · ")}
             note={`${session.roster.length} ${session.roster.length === 1 ? "student" : "students"}`}
           />
           <Fact icon={IconMapPin} label="Location" value={session.location ?? "Not set"} />
