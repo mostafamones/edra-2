@@ -55,7 +55,17 @@ These are the properties that make Edra what it is. Scope and completion criteri
 
 Student onboarding connects accounts automatically; staff do not link them. New students gain online academy access through the student invite. Signed-in returning students can use the academy's public booking link to continue through returning onboarding and receive access without another invite. Signed-in students with eligible current-year records can use the booking link for verified existing-record connection too. A matching phone number alone does not grant academy access.
 
-Public booking permits guest returning registration without connecting an account. Connected students can see the academy and their registration before learning starts. Owners, Head Admins and Admins explicitly start student learning for the academy's single open year; normal content access and suspension rules still apply afterward.
+Public booking permits guest returning registration without connecting an account. Connected students can see their academy and registration status in the portal before learning starts. Owners, Head Admins and Admins explicitly start student learning for the academy's single open year; normal content access and suspension rules still apply afterward.
+
+#### Student portal navigation
+
+The student web portal serves all of a student's connected academies. Students select an academy through the portal's academy filter. Home is the landing page after joining. Show registration or access status in context when it affects what the student can do. The portal has no dedicated academy participation page. Unit, assignment, and exam detail routes stay with the academy that owns the item.
+
+The sidebar uses one flat list with separate Assignments and Exams links. Connected academies are available through the filter. Calendar, Results, and Attendance each appear in student navigation as their working pages become available.
+
+The student Calendar shows eligible classes, assignment deadlines, and exam availability windows. It draws from the student's connected academies and applies the relevant class and assessment visibility rules.
+
+The first Results and Attendance pages show the student's own announced results and finalized attendance from each connected academy's current academic year. Official current-year records remain readable during academy online-access suspension. Protected learning continues to follow the existing suspension rules. Closed-year records are outside the first student Records release.
 
 ### 3. Live teaching and attendance
 

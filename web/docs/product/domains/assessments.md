@@ -171,7 +171,7 @@ Confirmed during owner shaping, 2026-10-22, with conflict and photo-format decis
 
 ### Discovery and authority
 
-Each connected academy's student area has an Assignments page and assignment detail pages. List standalone assignments and assignments attached to a published content unit the student's placement matches; attached assignments are also reachable from that unit. Unpublished unit attachments are not exposed, and a working attachment does not change a standalone assignment's access. Listing or opening an assignment does not create a draft, select the online work source or start any timer, and exposes metadata and action state only.
+The student portal has a shared Assignments list that can be filtered to one connected academy. Assignment detail pages stay under their academy. List standalone assignments and assignments attached to a published content unit the student's placement matches; attached assignments are also reachable from that unit. Unpublished unit attachments are not exposed, and a working attachment does not change a standalone assignment's access. Listing or opening an assignment does not create a draft, select the online work source or start any timer, and exposes metadata and action state only.
 
 Saving or submitting attached work requires a current or expired, unrevoked explanation grant for that unit; current playable explanation access is not required. A revoked current grant does not fall back to an older grant. Standalone assignments have no unit-access requirement. Ordinary session authority, linked unsuspended annual participation, the open academic year, the assignment's current audience, readiness, closure and source/result locks are enforced at the trusted boundary. Optional late eligibility and placement exits follow the rules above. In-person students submit online only when the academy's manager setting enables it (off by default); their participation type is unchanged.
 
@@ -235,11 +235,11 @@ Superseded by **Exam consolidation — confirmed 2026-12-01**. Do not implement 
 
 ## Student web exam flow — EDRA-83
 
-Confirmed during owner shaping: deliver standalone exams first, independently of content-unit delivery. Content-attached exam access remains a separate coordinated integration. These are approved product requirements, not a statement of implementation or deployment.
+EDRA-83 originally delivered standalone exams first. The exam consolidation section above now governs unit-attached exam access. Both use the student exam flow below.
 
 ### Discovery and entry
 
-Each connected academy's student area has an Exams page. Show available and upcoming exams matching the student's audience, plus exams the student previously participated in; hide closed exams they never participated in. This discovery rule does not bypass identity, suspension or other access authority. Upcoming exams expose overview and timing information, never question material.
+The student portal has a shared Exams list that can be filtered to one connected academy. Exam detail pages stay under their academy. Show available and upcoming exams matching the student's audience, plus exams the student previously participated in; hide closed exams they never participated in. This discovery rule does not bypass identity, suspension or other access authority. Upcoming exams expose overview and timing information, never question material.
 
 The exam overview shows instructions, duration and availability. One explicit Start exam action requests fullscreen and starts the server-timed attempt only after fullscreen succeeds; no additional start-confirmation dialog is required. Opening the overview never starts the timer. An unfinished attempt offers Resume exam, preserving the original deadline and departure count.
 

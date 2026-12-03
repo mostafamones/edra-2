@@ -108,6 +108,8 @@ Archiving annual participation also adds online-access suspension caused by arch
 
 Suspension prevents protected learning access and coupon redemption. Restoring access does not restart grant periods or reset coupon and extension usage; the student's grants retain their original timing.
 
+Students can still read their own official current-year Results and Attendance during an academy suspension, including suspension caused by archived participation. See [student portal navigation](../goals.md#student-portal-navigation). This read access follows the student Records policy and leaves learning and assessment permissions in force.
+
 ### Student suspension management — EDRA-277
 
 Confirmed with the owner, 2026-11-03. This defines the management delivery; the existing enforcement baseline is EDRA-155.
