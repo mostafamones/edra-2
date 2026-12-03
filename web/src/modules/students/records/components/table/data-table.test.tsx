@@ -9,7 +9,8 @@ import { buildColumns } from "./columns";
 import { StudentsDataTable } from "./data-table";
 
 const push = vi.hoisted(() => vi.fn());
-vi.mock("@/lib/navigation", () => ({ useRouter: () => ({ push }) }));
+// The row menu's Open record link needs no router here.
+vi.mock("@/components/shared/link", () => ({ default: (props: React.ComponentProps<"a">) => <a {...props} /> }));
 
 const row = (change: Partial<StudentRecordRow> = {}): StudentRecordRow => ({
   id: "r1", academyStudentProfileId: "p1", fullName: "Amal", studentPhone: "+201012345678", parentPhone: "+201112223333",
@@ -18,7 +19,7 @@ const row = (change: Partial<StudentRecordRow> = {}): StudentRecordRow => ({
   onlineAccount: "not_connected", manuallySuspended: false, suspensionRevision: 0, accountName: null, labelIds: [], standing: null, ...change,
 });
 
-const actions = { academyId: "a1", canManage: true, onApplyLabel: vi.fn(), onOpen: vi.fn(), onArchive: vi.fn(), onSuspension: vi.fn() };
+const actions = { academyId: "a1", canManage: true, onApplyLabel: vi.fn(), onOpen: vi.fn(), onSheet: vi.fn(), recordHref: () => "", onArchive: vi.fn(), onSuspension: vi.fn() };
 const rowHref = (record: StudentRecordRow) => `/app/students/${record.id}`;
 
 function Harness({ record }: { record: StudentRecordRow }) {
@@ -31,7 +32,7 @@ function Harness({ record }: { record: StudentRecordRow }) {
   return (
     <TooltipProvider>
       <StudentsDataTable table={table} sorts={[]} onSortsChange={vi.fn()} loading={false} fetching={false} skeletonRows={1} empty={null}
-        isSelected={() => false} rowActions={actions} rowHref={rowHref} />
+        isSelected={() => false} rowActions={actions} rowHref={rowHref} onOpen={(record) => push(rowHref(record))} />
     </TooltipProvider>
   );
 }

@@ -11,7 +11,7 @@ import { LabelsSubmenu } from "@/modules/labels";
 import { canEditUnit, type ContentUnit } from "../types";
 import { UNIT_ACTIONS, unitAction, type UnitAction } from "./unit-action";
 
-export type UnitSheetTab = "edit" | "history" | "content";
+export type UnitSheetTab = "overview" | "edit" | "history";
 
 /** What a card's menus can do. `writable` means the unit's year is open; `manager` is display-only, the database decides. `onManageLabels` is set only for label managers. */
 export type UnitMenuActions = {
@@ -45,9 +45,9 @@ function Items({ unit, href, actions, menu, openerRef, openingRef }: Props & {
   const lifecycle = writable && manager;
   return (
     <>
-      <Item asChild><Link href={href}><HugeiconsIcon icon={LinkSquare02Icon} strokeWidth={1.5} />Open editor</Link></Item>
-      <Item onSelect={() => sheet("content")}><HugeiconsIcon icon={ViewIcon} strokeWidth={1.5} />Preview content</Item>
+      <Item onSelect={() => sheet("overview")}><HugeiconsIcon icon={ViewIcon} strokeWidth={1.5} />Overview</Item>
       <Item onSelect={() => sheet("history")}><HugeiconsIcon icon={Clock01Icon} strokeWidth={1.5} />Version history</Item>
+      <Item asChild><Link href={href}><HugeiconsIcon icon={LinkSquare02Icon} strokeWidth={1.5} />Open editor</Link></Item>
       <Separator />
       <Item onSelect={() => sheet("edit")}><HugeiconsIcon icon={PencilEdit01Icon} strokeWidth={1.5} />Edit details</Item>
       {/* Labels are organizational metadata: available on archived and closed-year units too. */}

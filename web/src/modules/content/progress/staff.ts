@@ -9,6 +9,14 @@ export async function loadStaffStudentLearning(academyId:string,recordId:string,
   return schema.parse(data);
 }
 
+const unitSchema = z.object({ unlocked: z.number(), completed: z.number(), averageCompleted: z.number().nullable(), total: z.number() });
+/** Progress across every student unlocked for a unit, against its live publication. */
+export async function loadStaffUnitLearning(academyId: string, unitId: string, signal: AbortSignal) {
+  const { data, error } = await createClient().rpc("staff_unit_learning", { p_academy_id: academyId, p_unit_id: unitId }).abortSignal(signal);
+  if (error) throw new Error("Couldn’t load unit progress. Try again.");
+  return unitSchema.parse(data);
+}
+
 /** Labels for an expanded staff progress row, from the published snapshot, never the draft.
  * Both reads retain the existing staff RLS and academy boundary. No media URLs are loaded.
  */

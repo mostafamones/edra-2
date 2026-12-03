@@ -14,7 +14,7 @@ const record = (archivedAt: string | null = null, manuallySuspended = false): St
 });
 
 const actions = (change: Partial<RowActions> = {}): RowActions => ({
-  academyId: "a1", canManage: true, onApplyLabel: vi.fn(), onOpen: vi.fn(), onArchive: vi.fn(), onSuspension: vi.fn(), onCode: vi.fn(), ...change,
+  academyId: "a1", canManage: true, onApplyLabel: vi.fn(), onOpen: vi.fn(), onSheet: vi.fn(), recordHref: () => "/app/students/r1", onArchive: vi.fn(), onSuspension: vi.fn(), onCode: vi.fn(), ...change,
 });
 
 function show(row: StudentRecordRow, rowActions: RowActions, selected = false) {
@@ -38,7 +38,7 @@ describe("student row menus", () => {
     show(record(), actions());
     fireEvent.contextMenu(screen.getByTestId("row"));
     const context = items(await screen.findByRole("menu"));
-    expect(context).toEqual(["Edit", "Student code", "Labels", "Suspend access", "Archive"]);
+    expect(context).toEqual(["Overview", "Assessments", "Units", "Open record", "Edit", "Student code", "Labels", "Suspend access", "Archive"]);
     fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
     fireEvent.pointerDown(screen.getByRole("button", { name: "Actions for Amal" }), { button: 0, ctrlKey: false, pointerType: "mouse" });
     expect(items(await screen.findByRole("menu"))).toEqual(context);
@@ -56,11 +56,11 @@ describe("student row menus", () => {
   it("offer View, Labels and Restore on an archived record, and nothing managerial to other staff", async () => {
     show(record("2030-10-01T00:00:00Z"), actions());
     fireEvent.contextMenu(screen.getByTestId("row"));
-    expect(items(await screen.findByRole("menu"))).toEqual(["View", "Labels", "Suspend access", "Restore"]);
+    expect(items(await screen.findByRole("menu"))).toEqual(["Overview", "Assessments", "Units", "Open record", "View", "Labels", "Suspend access", "Restore"]);
     cleanup();
     show(record(), actions({ canManage: false, onCode: undefined }));
     fireEvent.contextMenu(screen.getByTestId("row"));
-    expect(items(await screen.findByRole("menu"))).toEqual(["Edit", "Labels"]);
+    expect(items(await screen.findByRole("menu"))).toEqual(["Overview", "Assessments", "Units", "Open record", "Edit", "Labels"]);
   });
 
   it("offers restoring manual suspension from both menus, including unconnected and archived records", async () => {
@@ -78,7 +78,7 @@ describe("student row menus", () => {
   it("gives Instructors no suspension action", async () => {
     show(record(null, true), actions({ canManage: false, onCode: undefined }));
     fireEvent.contextMenu(screen.getByTestId("row"));
-    expect(items(await screen.findByRole("menu"))).toEqual(["Edit", "Labels"]);
+    expect(items(await screen.findByRole("menu"))).toEqual(["Overview", "Assessments", "Units", "Open record", "Edit", "Labels"]);
   });
 
   it("keeps the row's selected state and makes it reachable by keyboard", () => {

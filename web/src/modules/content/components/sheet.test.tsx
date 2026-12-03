@@ -12,6 +12,7 @@ vi.mock("../media-actions", () => ({ refreshVideo: vi.fn() }));
 vi.mock("@/modules/auth/components/provider", () => ({ useAuth: () => ({ activeAcademy: { id: "academy" }, user: { id: "author" } }) }));
 vi.mock("@/modules/navigation", () => ({ useCanonicalHref: () => (href: string) => href }));
 vi.mock("./preview", () => ({ MaterialPreview: () => <button>Preview</button>, ACTION: "" }));
+vi.mock("../progress/staff", () => ({ loadStaffUnitLearning: vi.fn() }));
 vi.mock("../requirements/editor", () => ({ UnitRequirements: () => null }));
 
 import { UnitSheet } from "./sheet";
@@ -21,7 +22,7 @@ function detail(overrides: Partial<ContentDetail> = {}): ContentDetail {
   return {
     unit: { id: "unit", created_by: "author", version: 5, state: "draft", published_revision: 0, draft: { title: "Revision", description: "", accessDays: 7, items: [item] } },
     program: { academic_years: { start_year: 2026, closed_at: null } }, programLabel: "First Secondary",
-    assets: [{ id: item.assetId, kind: "video", status: "ready" }], feedback: [], revisions: [], userId: "author", manager: false, ...overrides,
+    assets: [{ id: item.assetId, kind: "video", status: "ready" }], feedback: [], revisions: [], labelIds: [], userId: "author", manager: false, ...overrides,
   } as unknown as ContentDetail;
 }
 const onClose = vi.fn(), onArchive = vi.fn();
@@ -75,7 +76,7 @@ it("hands archiving to the library for a manager", async () => {
 });
 
 it("shows material without any way to edit it", async () => {
-  open(detail(), "content");
+  open(detail(), "overview");
   const title = await screen.findByLabelText("Material title") as HTMLInputElement;
   expect(title.value).toBe("Lesson one");
   expect(title.disabled).toBe(true);
@@ -113,10 +114,10 @@ it("offers publishing edits from History once the unit is published", async () =
 });
 
 it("slides a tab in from the side it sits on", async () => {
-  open(detail(), "history");
-  await screen.findByRole("tabpanel", { name: "History" });
-  fireEvent.mouseDown(screen.getByRole("tab", { name: "Content" }));
-  expect(screen.getByRole("tabpanel", { name: "Content" }).className).toContain("slide-in-from-right-8");
-  fireEvent.mouseDown(screen.getByRole("tab", { name: "Edit" }));
-  expect(screen.getByRole("tabpanel", { name: "Edit" }).className).toContain("slide-in-from-left-8");
+  open(detail(), "edit");
+  await screen.findByRole("tabpanel", { name: "Edit" });
+  fireEvent.mouseDown(screen.getByRole("tab", { name: "History" }));
+  expect(screen.getByRole("tabpanel", { name: "History" }).className).toContain("slide-in-from-right-8");
+  fireEvent.mouseDown(screen.getByRole("tab", { name: "Overview" }));
+  expect(screen.getByRole("tabpanel", { name: "Overview" }).className).toContain("slide-in-from-left-8");
 });

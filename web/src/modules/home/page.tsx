@@ -7,7 +7,7 @@ import { AcademyGate, useAuth } from "@/modules/auth";
 import { HomeConcerns } from "./components/concerns";
 import { HeaderActions } from "@/components/shared/header-actions";
 import { TodayEvents } from "@/modules/calendar";
-import { StudentProgressSheet, type ProgressTab } from "@/modules/students";
+import { StudentSheet, type ProgressTab } from "@/modules/students";
 import { homeLiveOptions } from "./queries";
 import { homeOverviewOptions } from "./overview";
 import { HomeView } from "./view";
@@ -29,6 +29,6 @@ function HomeContent({ academy }: { academy: AcademyEntry }) {
   return <>
     <HeaderActions><TodayEvents academy={academy} /></HeaderActions>
     <HomeView name={account.name} actions={<QuickActions />} concerns={user && <HomeConcerns scope={{ academyId: academy.id, userId: user.id }} />} academyName={academy.name} base={href("/app")} live={{ ...live, data: live.data?.pages.flatMap(page => page.sessions) }} overview={overview} onOpenStudent={id => { setWatched(id); setTab("overview"); setOpen(true); }} />
-    {watched && <StudentProgressSheet academy={academy} recordId={watched} base={href("/app")} tab={tab} onTabChange={setTab} open={open} onOpenChange={setOpen} recordLink />}
+    {watched && <StudentSheet academy={academy} recordId={watched} base={href("/app")} tab={tab} onTabChange={setTab} open={open} onOpenChange={setOpen} recordLink />}
   </>;
 }

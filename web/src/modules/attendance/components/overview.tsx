@@ -11,7 +11,6 @@ export function AttendanceOverview({ counts, action }: { counts: AttendanceSheet
   const recorded = counts.total - counts.unknown;
   const attended = counts.present + counts.late;
   const percent = (value: number) => counts.total ? Math.round((value / counts.total) * 100) : 0;
-  const summary = RECORDED.map((status) => `${counts[status]} ${statusName(status).toLowerCase()}`).join(", ");
 
   return (
     <div className="flex flex-col gap-3">
@@ -32,15 +31,24 @@ export function AttendanceOverview({ counts, action }: { counts: AttendanceSheet
         </div>
         {action}
       </div>
-      <div
-        role="img"
-        aria-label={`${recorded} of ${counts.total} recorded: ${summary}.`}
-        className="flex h-2 w-full gap-0.5 overflow-hidden rounded-full bg-muted"
-      >
-        {RECORDED.map((status) => counts[status] > 0 && (
-          <span key={status} className={cn("h-full transition-[width] duration-500", STATUS_DOTS[status])} style={{ width: `${(counts[status] / counts.total) * 100}%` }} />
-        ))}
-      </div>
+      <StatusBar counts={counts} />
+    </div>
+  );
+}
+
+/** The roster split by recorded status; the untracked remainder stays empty. */
+export function StatusBar({ counts }: { counts: AttendanceSheet["counts"] }) {
+  const recorded = counts.total - counts.unknown;
+  const summary = RECORDED.map((status) => `${counts[status]} ${statusName(status).toLowerCase()}`).join(", ");
+  return (
+    <div
+      role="img"
+      aria-label={`${recorded} of ${counts.total} recorded: ${summary}.`}
+      className="flex h-2 w-full gap-0.5 overflow-hidden rounded-full bg-muted"
+    >
+      {RECORDED.map((status) => counts[status] > 0 && (
+        <span key={status} className={cn("h-full transition-[width] duration-500", STATUS_DOTS[status])} style={{ width: `${(counts[status] / counts.total) * 100}%` }} />
+      ))}
     </div>
   );
 }

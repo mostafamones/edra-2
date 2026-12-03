@@ -40,6 +40,7 @@ import { AcademySwitcher } from "./academy-switcher";
 import { QuickCreate } from "./quick-create";
 import { PortalFooter } from "./portal-footer";
 import { useBookingRegistrationStatus } from "@/modules/students";
+import { LiveSessionCard } from "@/modules/sessions";
 import { useManagementReturn } from "../use-management-return";
 
 function pageFor(href: string): NavItem {
@@ -196,7 +197,7 @@ export function StaffSidebar() {
           <WorkspaceNavigation pathname={pathname} role={role} closeMobile={closeMobile} />
         )}
       </SidebarContent>
-      <SidebarFooter>{management ? <BackFooter closeMobile={closeMobile} returnTo={returnTo} /> : <PortalFooter />}</SidebarFooter>
+      <SidebarFooter>{management ? <BackFooter closeMobile={closeMobile} returnTo={returnTo} /> : <>{activeAcademy && <LiveSessionCard academyId={activeAcademy.id} />}<PortalFooter /></>}</SidebarFooter>
     </Sidebar>
   );
 }

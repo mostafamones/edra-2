@@ -1,23 +1,23 @@
 import { useEffect, useRef, useState } from "react";
-import Link from "@/components/shared/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { IconBooks, IconCheck, IconEdit, IconLoader2, IconRefresh, IconX } from "@/components/shared/icons";
+import { IconArrowRight, IconBooks, IconCheck, IconEdit, IconLoader2, IconLock, IconPlus, IconRefresh, IconX } from "@/components/shared/icons";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardAction, CardHeader, CardTitle } from "@/components/ui/card";
+import { Popover, PopoverContent, PopoverHeader, PopoverTitle, PopoverTrigger } from "@/components/ui/popover";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
-import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
+import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AcademyGate, useAuth, useAcademyScope } from "@/modules/auth";
 import { attendanceRootKey } from "@/modules/attendance";
-import { useCanonicalHref } from "@/modules/navigation";
 import { newUuid } from "@/lib/uuid";
 import { unwrapContent } from "../types";
+import { UnitSheet } from "../components/sheet";
 import { loadTaught, loadTaughtOptions, saveTaught } from "./actions";
 import { LOCK_LABELS, selection, sameSelection, taughtQueryKey, type TaughtItem, type TaughtSheet } from "./types";
 
@@ -28,22 +28,32 @@ export function ContentTaughtSection({ sessionId }: { sessionId: string }) {
 
 function TaughtContent({ userId, academyId, sessionId }: { userId: string; academyId: string; sessionId: string }) {
   const [editing, setEditing] = useState(false);
+  const [open, setOpen] = useState<string | null>(null);
+  const [viewing, setViewing] = useState<{ unitId: string; opener: HTMLElement | null } | null>(null);
   const query = useQuery({ queryKey: taughtQueryKey(userId, academyId, sessionId), queryFn: async () => unwrapContent(await loadTaught({ academyId, sessionId })), refetchInterval: 30_000, refetchOnWindowFocus: true, retry: false });
-  const href = useCanonicalHref();
-  return <section aria-labelledby="taught-content-heading"><Card>
-    <CardHeader className="items-center"><CardTitle id="taught-content-heading" className="flex items-center gap-2"><IconBooks className="size-5" />Taught units</CardTitle>
-      <CardAction>{query.data && !query.data.lockReason && <Button size="sm" variant="outline" onClick={() => setEditing(true)} disabled={query.isError}><IconEdit />Edit units</Button>}</CardAction>
+  const sheet = query.data;
+  return <section aria-labelledby="taught-content-heading"><Card className="gap-0 bg-transparent py-0 shadow-none ring-1">
+    <CardHeader className="flex items-center border-b py-4">
+      <div className="flex flex-1 items-center gap-2.5">
+        <CardTitle><h2 id="taught-content-heading" className="text-lg font-bold tracking-tight">Taught units</h2></CardTitle>
+        {sheet && sheet.items.length > 0 && <Badge variant="secondary" className="tabular-nums">{sheet.items.length}</Badge>}
+        {sheet?.lockReason && <Badge variant="outline"><IconLock aria-hidden="true" />{LOCK_LABELS[sheet.lockReason]}</Badge>}
+      </div>
+      <CardAction>{sheet && !sheet.lockReason && <Button size="sm" variant="outline" onClick={() => setEditing(true)} disabled={query.isError}>{sheet.items.length ? <><IconEdit />Edit units</> : <><IconPlus />Add units</>}</Button>}</CardAction>
     </CardHeader>
-    <CardContent className="space-y-4">
-      {query.isPending && <Skeleton className="h-16" aria-label="Loading taught units" />}
-      {query.isError && <Alert variant="destructive"><AlertTitle>Couldn’t load taught units</AlertTitle><AlertDescription>{query.error.message}<Button variant="outline" size="sm" onClick={() => query.refetch()}>Retry</Button></AlertDescription></Alert>}
-      {query.data && <>
-        {query.data.lockReason && <Badge variant="secondary">{LOCK_LABELS[query.data.lockReason]}</Badge>}
-        {query.data.items.length ? <ul className="divide-y">{query.data.items.map(item => <li key={item.unitId} className="flex items-center gap-3 py-2"><Link className="min-w-0 flex-1 break-words underline-offset-4 hover:underline" href={href(`/app/content/${item.unitId}`)}>{item.title}</Link><Badge variant="outline">Version {item.revision}</Badge></li>)}</ul> : <Empty className="border"><EmptyHeader><EmptyMedia variant="icon"><IconBooks /></EmptyMedia><EmptyTitle>No taught units recorded</EmptyTitle></EmptyHeader></Empty>}
-        {query.data.history.length > 0 && <details className="text-sm"><summary className="cursor-pointer font-medium">Recent changes</summary><ol className="mt-3 space-y-3">{query.data.history.map(event => <li key={event.revision}><p>{event.savedBy || "Staff member"} · {new Date(event.savedAt).toLocaleString()}</p><p className="text-muted-foreground">{event.titles.length ? event.titles.join(" · ") : "All units removed"}</p></li>)}</ol></details>}
-      </>}
-    </CardContent>
-  </Card>{editing && query.data && <EditTaught userId={userId} academyId={academyId} sessionId={sessionId} sheet={query.data} onClose={() => setEditing(false)} />}</section>;
+    {query.isPending && <div className="p-4"><Skeleton className="h-10" aria-label="Loading taught units" /></div>}
+    {query.isError && <div className="p-4"><Alert variant="destructive"><AlertTitle>Couldn’t load taught units</AlertTitle><AlertDescription>{query.error.message}<Button variant="outline" size="sm" onClick={() => query.refetch()}>Retry</Button></AlertDescription></Alert></div>}
+    {sheet && (sheet.items.length
+      ? <ul aria-label="Taught units" className="flex flex-wrap gap-2 p-4">{sheet.items.map(item => <li key={item.unitId}><Popover open={open === item.unitId} onOpenChange={next => setOpen(next ? item.unitId : null)}>
+          <PopoverTrigger asChild><Badge asChild variant="secondary" className="h-7 max-w-64 cursor-pointer px-2.5 text-sm hover:bg-secondary/80"><button type="button" data-unit={item.unitId}><span dir="auto" className="truncate">{item.title}</span></button></Badge></PopoverTrigger>
+          <PopoverContent align="start" className="w-72">
+            <PopoverHeader><PopoverTitle dir="auto" className="flex flex-wrap items-center gap-2 break-words">{item.title}<Badge variant="secondary" className="tabular-nums">v{item.revision}</Badge></PopoverTitle></PopoverHeader>
+            <Button size="sm" variant="outline" onClick={() => { setOpen(null); setViewing({ unitId: item.unitId, opener: document.querySelector<HTMLElement>(`[data-unit="${item.unitId}"]`) }); }}>View unit<IconArrowRight /></Button>
+          </PopoverContent>
+        </Popover></li>)}</ul>
+      : <p className="flex items-center gap-2 px-4 py-4 text-sm text-muted-foreground"><IconBooks className="size-4" aria-hidden="true" />No taught units recorded</p>)}
+  </Card>{viewing && <UnitSheet academyId={academyId} unitId={viewing.unitId} tab="overview" opener={viewing.opener} onClose={() => setViewing(null)} />}
+  {editing && sheet && <EditTaught userId={userId} academyId={academyId} sessionId={sessionId} sheet={sheet} onClose={() => setEditing(false)} />}</section>;
 }
 
 function EditTaught({ userId, academyId, sessionId, sheet, onClose }: { userId: string; academyId: string; sessionId: string; sheet: TaughtSheet; onClose: () => void }) {

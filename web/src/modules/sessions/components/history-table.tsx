@@ -14,6 +14,7 @@ import { StaffPreview, type TeamMember } from "@/modules/staff";
 import type { PastSession } from "../types";
 import { ArchiveSessionDialog } from "./archive-dialog";
 import { academyDate, formatClock, formatDay, sessionAudience, startedByLabel } from "./format";
+import { occurrenceName, ScheduleHint, useOccurrenceNames } from "./name";
 
 /** The "YYYY-MM-DD" before a calendar date. */
 function dayBefore(date: string) {
@@ -104,6 +105,7 @@ export function HistoryTable({ sessions, canManage, now, staff }: { sessions: Pa
 /** Keeps its archive dialog mounted so an unanswered request reuses its retry key when reopened. */
 function HistoryRow({ session, canManage, staff }: { session: PastSession; canManage: boolean; staff: StaffLookup }) {
   const starter = staff.get(session.startedBy);
+  const names = useOccurrenceNames(session.academyId);
   const href = useCanonicalHref();
   const [changing, setChanging] = useState(false);
   const archived = session.sessionArchivedAt !== null;
@@ -119,8 +121,9 @@ function HistoryRow({ session, canManage, staff }: { session: PastSession; canMa
             dir="auto"
             className="min-w-0 truncate font-medium outline-none after:absolute after:inset-0 after:rounded-lg focus-visible:after:ring-2 focus-visible:after:ring-ring/50"
           >
-            {session.scheduleTitle}
+            {occurrenceName(names, session.scheduleId, academyDate(session.startedAt)) ?? session.scheduleTitle}
           </Link>
+          <ScheduleHint title={session.scheduleTitle} name={occurrenceName(names, session.scheduleId, academyDate(session.startedAt))} />
           {session.endReason === "auto" && <Badge variant="secondary" className="text-[11px]">Auto-closed</Badge>}
           {archived && <Badge variant="outline" className="text-[11px]"><IconArchive aria-hidden="true" />Archived · not counted</Badge>}
         </div>

@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  IconAlertCircle, IconChecklist, IconSearch, IconUserPlus, IconUsers, IconUserX, IconWifiOff, IconX,
+  IconAlertCircle, IconChecklist, IconSearch, IconUsers, IconUserX, IconWifiOff, IconX,
 } from "@/components/shared/icons";
 
 import { cn } from "@/lib/utils";
@@ -15,7 +15,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Toggle } from "@/components/ui/toggle";
+import { ToggleBadge } from "@/components/shared/toggle-badge";
 import type { AcademyEntry } from "@/modules/academies";
 import { useAccountProfile } from "@/modules/account";
 import { AcademyGate, useAuth } from "@/modules/auth";
@@ -24,7 +24,6 @@ import { AttendanceRequestError, attendanceQueryKey, fetchAttendance } from "../
 import { MAX_SELECTED_CHANGES } from "../limits";
 import type { AttendanceSheet, AttendanceStatus, PublicationState } from "../types";
 import { AbsenceDialog } from "./absence-dialog";
-import { AddAttendeeDialog } from "./add-attendee";
 import { CheckIn } from "./check-in";
 import { formatClock, formatMoment, INPUT_STATUSES, STATUS_DOTS, STATUS_LABELS, statusName } from "./labels";
 import { AttendanceOverview } from "./overview";
@@ -113,11 +112,11 @@ function FilterChip({ label, count, dot, pressed, onPressedChange }: {
   label: string; count: number; dot?: string; pressed: boolean; onPressedChange: (pressed: boolean) => void;
 }) {
   return (
-    <Toggle size="sm" variant="outline" pressed={pressed} onPressedChange={onPressedChange} className="gap-1.5 rounded-full px-3 aria-pressed:border-foreground/25">
-      {dot && <span className={cn("size-2 rounded-full", dot)} aria-hidden="true" />}
+    <ToggleBadge pressed={pressed} onPressedChange={onPressedChange} className="h-7 px-2.5">
+      {dot && <span className={cn("size-1.5 rounded-full", dot)} aria-hidden="true" />}
       {label}
-      <span className="text-muted-foreground tabular-nums">{count}</span>
-    </Toggle>
+      <span className="tabular-nums opacity-70">{count}</span>
+    </ToggleBadge>
   );
 }
 
@@ -164,7 +163,6 @@ function Sheet({ sheet, syncedAt, channelStatus, peers }: { sheet: AttendanceShe
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [publishing, setPublishing] = useState(false);
   const [markingAbsent, setMarkingAbsent] = useState(false);
-  const [addingAttendee, setAddingAttendee] = useState(false);
   const editable = sheet.permittedActions.edit;
   const live = session.state === "live";
 
@@ -202,10 +200,10 @@ function Sheet({ sheet, syncedAt, channelStatus, peers }: { sheet: AttendanceShe
 
   return (
     <>
-      <Card className="gap-0 bg-card/20 py-0 shadow-none">
+      <Card className="gap-0 bg-transparent py-0 shadow-none ring-1">
         <CardHeader className="border-b py-4 items-center flex">
-          <CardTitle className="flex flex-1 items-center gap-2.5">
-            <h2 id="attendance-heading" className="text-lg font-bold tracking-tight">Attendance</h2>
+          <div className="flex flex-1 flex-wrap items-center gap-2.5">
+            <CardTitle><h2 id="attendance-heading" className="text-lg font-bold tracking-tight">Attendance</h2></CardTitle>
             <Tooltip>
               <TooltipTrigger asChild>
                 <Badge variant={sheet.publication === "published" ? "outline" : "secondary"}>{PUBLICATION_LABELS[sheet.publication]}</Badge>
@@ -216,14 +214,9 @@ function Sheet({ sheet, syncedAt, channelStatus, peers }: { sheet: AttendanceShe
                   : "Drafts stay private until you finalize them."}
               </TooltipContent>
             </Tooltip>
-          </CardTitle>
-          <CardAction className="flex flex-wrap items-center justify-end gap-2">
             <SyncStatus status={channelStatus} syncedAt={syncedAt} peers={peers} />
-            {editable && (
-              <Button variant="outline" onClick={() => setAddingAttendee(true)}>
-                <IconUserPlus />Add attendee
-              </Button>
-            )}
+          </div>
+          <CardAction className="flex flex-wrap items-center justify-end gap-2">
             {sheet.permittedActions.publish && (
               <Button onClick={() => setPublishing(true)} disabled={!canPublish}>
                 <IconChecklist />{sheet.publicationCount > 0 ? "Finalize corrections" : "Finalize attendance"}
@@ -247,7 +240,7 @@ function Sheet({ sheet, syncedAt, channelStatus, peers }: { sheet: AttendanceShe
         )}
 
         {sheet.entries.length > 0 && (
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t px-4 py-3">
             <div role="group" aria-label="Filter by status" className="flex flex-wrap items-center gap-1.5">
               <FilterChip label="All" count={sheet.counts.total} pressed={filter === "all"} onPressedChange={() => setFilter("all")} />
               {INPUT_STATUSES.map((status) => (
@@ -272,9 +265,14 @@ function Sheet({ sheet, syncedAt, channelStatus, peers }: { sheet: AttendanceShe
             </div>
             <div className="flex flex-wrap items-center gap-2">
               {editable && session.mandatory && unrecorded.length > 0 && (
-                <Button variant="outline" size="sm" className="text-destructive" onClick={() => setMarkingAbsent(true)} disabled={edits.bulkBusy}>
-                  <IconUserX />Mark {unrecorded.length} untracked absent
-                </Button>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button variant="outline" className="text-destructive" onClick={() => setMarkingAbsent(true)} disabled={edits.bulkBusy}>
+                      <IconUserX />Mark {unrecorded.length} absent
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent>Mark untracked students absent</TooltipContent>
+                </Tooltip>
               )}
 
               <InputGroup className="w-full sm:w-64">
@@ -325,10 +323,9 @@ function Sheet({ sheet, syncedAt, channelStatus, peers }: { sheet: AttendanceShe
         />
       </Card>
 
-      {publishing && <PublishDialog sheet={sheet} onClose={() => setPublishing(false)} />}
+      {publishing && <PublishDialog sheet={sheet} untracked={editable && session.mandatory ? unrecorded.length : 0} onClose={() => setPublishing(false)} />}
 
       {markingAbsent && <AbsenceDialog sheet={sheet} unrecorded={unrecorded.length} onClose={() => setMarkingAbsent(false)} />}
-      {addingAttendee && <AddAttendeeDialog sheet={sheet} onClose={() => setAddingAttendee(false)} />}
     </>
   );
 }

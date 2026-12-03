@@ -46,6 +46,7 @@ import { StudentCodeDialog, type CodeTarget } from "../../codes/components/dialo
 import { fetchStudentCodes, studentCodeQueryKeys } from "../../codes/queries";
 import { useStudentCodeSettings } from "../../codes/use-settings";
 import { StudentEditSheet } from "./edit-sheet";
+import { StudentSheet, type ProgressTab } from "./student-sheet";
 import { useViewAsStudent } from "@/modules/development";
 import { GroupChangeDialog } from "./group-dialog";
 import { AddStudentMenu } from "./add-menu";
@@ -87,6 +88,11 @@ function StudentsContent({ academy }: { academy: AcademyEntry }) {
   const { preferences, hydrated, update: updatePreferences } = useTablePreferences(user?.id, academyId);
   const [params, updateParams] = useListParams(preferences.pageSize ?? DEFAULT_PAGE_SIZE);
   const [editingId, setEditingId] = useState<string | null>(null);
+  // The id outlives `open` so the sheet keeps its content while it animates closed.
+  const [watched, setWatched] = useState<string | null>(null);
+  const [watchOpen, setWatchOpen] = useState(false);
+  const [watchTab, setWatchTab] = useState<ProgressTab>("overview");
+  const openStudent = useCallback((row: StudentRecordRow) => { setWatched(row.id); setWatchTab("overview"); setWatchOpen(true); }, []);
   const searchParams = useSearchParams();
   const linkedRecord = searchParams.get("record");
   useEffect(() => {
@@ -175,6 +181,8 @@ function StudentsContent({ academy }: { academy: AcademyEntry }) {
     onApplyLabel: (row, labelId, applied) => void applyToRecord(row.id, labelId, applied),
     onManageLabels: labelManager ? openLabelManager : undefined,
     onOpen: (row) => setEditingId(row.id),
+    onSheet: (row, tab) => { setWatched(row.id); setWatchTab(tab); setWatchOpen(true); },
+    recordHref: (row) => href(`/app/students/${row.id}?from=${encodeURIComponent(searchParams.toString())}`),
     onArchive: (row, archive) => setArchiveRequest({ archive, records: [{ id: row.id, version: row.version }], name: row.fullName }),
     onSuspension: (row, suspend) => setSuspensionRequest({
       suspend, name: row.fullName,
@@ -182,7 +190,7 @@ function StudentsContent({ academy }: { academy: AcademyEntry }) {
     }),
     onCode: codesEnabled ? (row) => setCodeTarget({ id: row.id, fullName: row.fullName, levelId: row.levelId }) : undefined,
     viewAsStudent: (row) => viewAsStudent(row.id),
-  }), [academyId, applyToRecord, canManage, codesEnabled, labelManager, openLabelManager, viewAsStudent]);
+  }), [academyId, applyToRecord, canManage, codesEnabled, href, labelManager, openLabelManager, searchParams, viewAsStudent]);
   const columns = useMemo(() => buildColumns({
     ...rowActions,
     canSelect,
@@ -194,10 +202,7 @@ function StudentsContent({ academy }: { academy: AcademyEntry }) {
     onTogglePage: (selected) => setSelection((current) => togglePage(current, rows, selected)),
     codes,
   }), [canSelect, catalog, catalogQuery.isError, codes, isSelected, pageSelection, rowActions, rows]);
-  const rowHref = useCallback(
-    (row: StudentRecordRow) => href(`/app/students/${row.id}?from=${encodeURIComponent(searchParams.toString())}`),
-    [href, searchParams],
-  );
+  const rowHref = rowActions.recordHref;
 
   const columnOrder = useMemo(
     () => [...(canSelect ? [SELECT_COLUMN] : []), ...preferences.order, ACTIONS_COLUMN],
@@ -372,6 +377,7 @@ function StudentsContent({ academy }: { academy: AcademyEntry }) {
               isSelected={isSelected}
               rowActions={rowActions}
               rowHref={rowHref}
+              onOpen={openStudent}
               empty={filtering ? (
                 <Empty className="min-h-48 rounded-lg border py-14">
                   <EmptyHeader className="gap-1">
@@ -438,6 +444,7 @@ function StudentsContent({ academy }: { academy: AcademyEntry }) {
 
         <StudentCodeDialog academy={academy} target={codeTarget} onClose={() => setCodeTarget(null)} />
         <StudentEditSheet academy={academy} recordId={editingId} onClose={() => setEditingId(null)} />
+        {watched && <StudentSheet academy={academy} recordId={watched} base={href("/app")} tab={watchTab} onTabChange={setWatchTab} open={watchOpen} onOpenChange={setWatchOpen} recordLink />}
         {canChangeStudentGroups(academy.role) && (
           <GroupChangeDialog
             academyId={academyId}

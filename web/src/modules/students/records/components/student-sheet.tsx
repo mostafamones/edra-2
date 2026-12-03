@@ -2,7 +2,7 @@ import Link from "@/components/shared/link";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { ArrowRight01Icon, Call02Icon, Cancel01Icon, Mortarboard01Icon, Search01Icon } from "@hugeicons/core-free-icons";
+import { Cancel01Icon, Search01Icon } from "@hugeicons/core-free-icons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyContent, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
@@ -19,14 +19,10 @@ import {
 import { QueryContent } from "@/components/shared/query-content";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Card } from "@/components/ui/card";
 import { rise } from "@/lib/rise";
 import type { AcademyEntry } from "@/modules/academies";
 import { loadStructure, structureQueryKey } from "@/modules/groups";
-import { formatPhone } from "../validation";
-import type { StudentRecord } from "../types";
-import { StandingBadge } from "./standing-badge";
-import { StudentRecordLabels } from "./record-labels";
+import { StudentCard } from "./student-card";
 import { fetchStudentRecord, studentRecordQueryKey } from "../queries";
 import { studentAssessmentOptions, studentAttendanceOptions, studentLearningOptions, studentPlacement, type StudentAssessmentData } from "../overview";
 import { KIND_LABELS, PATHS, TYPE_ICONS, WORK_LABELS } from "./assessments";
@@ -44,7 +40,7 @@ const STATUSES = { all: "All", active: "Available", expired: "Expired", locked: 
 type Status = keyof typeof STATUSES;
 
 /** A student's overview, full assessment records and unit progress in one floating sheet, with line tabs as its title like the assessment quick edit sheet. Loads its own data (sharing the record page's cache), so it can open from anywhere. */
-export function StudentProgressSheet({
+export function StudentSheet({
   academy,
   recordId,
   base,
@@ -139,7 +135,7 @@ export function StudentProgressSheet({
             <QueryContent query={record} label="student" isEmpty={() => false} emptyTitle="No student" loading={<OverviewSkeleton />}>
               {student => !overviewReady ? <OverviewSkeleton /> : (
                 <>
-                  <StudentMiniCard academy={academy} student={student} level={structure.data?.levelNames[student.levelId] ?? "Level unavailable"} recordHref={recordLink ? recordHref : undefined} />
+                  <StudentCard className="rise-in" style={rise(1)} academy={academy} student={student} level={structure.data?.levelNames[student.levelId] ?? "Level unavailable"} recordHref={recordLink ? recordHref : undefined} />
                   <StudentStats physical={physical} attendance={attendance} learning={learning} assessments={assessments} onOpen={changeTab} recordHref={recordHref} />
                   <div className="rise-in" style={rise(6)}>
                   <StudentAttention student={student} physical={physical} attendance={attendance} learning={learning} assessments={assessments} base={base} onRestoreAccess={onRestoreAccess} full />
@@ -201,39 +197,6 @@ export function StudentProgressSheet({
         </Tabs>
       </FloatingSheetContent>
     </FloatingSheet>
-  );
-}
-
-/** Who the overview is about: name, standing, labels, student phone and level. */
-function StudentMiniCard({ academy, student, level, recordHref }: { academy: AcademyEntry; student: StudentRecord; level: string; recordHref?: string }) {
-  return (
-    <Card className="rise-in gap-2.5 rounded-xl p-4 shadow-none" style={rise(1)}>
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-2">
-          <h3 dir="auto" className="min-w-0 truncate font-heading text-lg leading-tight font-semibold">{student.fullName}</h3>
-          {student.standing && <StandingBadge standing={student.standing} />}
-          <StudentRecordLabels academy={academy} recordId={student.id} labelIds={student.labelIds} compact />
-        </div>
-        {recordHref && (
-          <Button asChild variant="outline" size="sm" className="shrink-0">
-            <Link href={recordHref}>
-              Open record
-              <HugeiconsIcon icon={ArrowRight01Icon} strokeWidth={1.5} data-icon="inline-end" aria-hidden="true" />
-            </Link>
-          </Button>
-        )}
-      </div>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
-        <a dir="ltr" href={`tel:${student.studentPhone}`} className="inline-flex items-center gap-1.5 rounded tabular-nums hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label={`Call student: ${formatPhone(student.studentPhone)}`}>
-          <HugeiconsIcon icon={Call02Icon} size={16} strokeWidth={1.5} aria-hidden="true" />
-          {formatPhone(student.studentPhone)}
-        </a>
-        <span className="inline-flex items-center gap-1.5">
-          <HugeiconsIcon icon={Mortarboard01Icon} size={16} strokeWidth={1.5} aria-hidden="true" />
-          <span dir="auto">{level}</span>
-        </span>
-      </div>
-    </Card>
   );
 }
 
