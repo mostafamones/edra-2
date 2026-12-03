@@ -73,7 +73,7 @@ export function TodaySessions({ academyId, children }: { academyId: string; chil
     <ul aria-label="Today’s sessions" className="grid gap-3 md:grid-cols-2 2xl:grid-cols-3 *:duration-300 *:ease-out *:animate-in *:fade-in *:slide-in-from-bottom-2 *:fill-mode-backwards motion-reduce:*:animate-none">
       {liveSessions.map((session, index) => (
         <li key={session.id} className="grid" style={stagger(index)}>
-          <Card className="relative flex-row items-center gap-4 px-5 bg-primary/5 transition-colors hover:bg-primary/10">
+          <Card className="relative flex-row items-center gap-4 px-5">
             <div className="flex min-w-0 flex-1 flex-col gap-1">
               <span className="flex items-center gap-1.5 text-xs font-medium text-primary tabular-nums">
                 <span aria-hidden="true" className="size-1.5 rounded-full bg-primary motion-safe:animate-pulse" />
@@ -84,10 +84,12 @@ export function TodaySessions({ academyId, children }: { academyId: string; chil
                 {session.scheduleTitle}
               </Link>
             </div>
-            <div className="flex shrink-0 flex-col items-end gap-0.5 text-right">
-              <span className="text-lg font-semibold tabular-nums">{session.rosterCount}</span>
-              <span className="text-xs text-muted-foreground">{session.mandatory ? "expected" : "eligible"}</span>
+            <div className="flex shrink-0 flex-col items-end gap-1 text-right">
               <span className="text-xs text-muted-foreground tabular-nums">Closes {formatClock(session.autoEndAt)}</span>
+              <span className="flex items-baseline gap-1.5">
+                <span className="text-xs text-muted-foreground">{session.mandatory ? "expected" : "eligible"}</span>
+                <span className="text-base font-semibold tabular-nums">{session.rosterCount}</span>
+              </span>
             </div>
           </Card>
         </li>
