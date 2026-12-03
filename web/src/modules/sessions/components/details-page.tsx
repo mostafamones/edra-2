@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import Link from "@/components/shared/link";
 import { useQuery } from "@tanstack/react-query";
 import { IconAlertCircle, IconArchive, IconArchiveOff, IconArrowLeft, IconPlayerStop, IconQuestionMark } from "@/components/shared/icons";
@@ -103,6 +103,9 @@ function Details({ academyId, session }: { academyId: string; session: SessionDe
   const [changing, setChanging] = useState(false);
   const live = session.state === "live";
   const archived = session.sessionArchivedAt !== null;
+  const canArchive = session.permittedActions.archive;
+  const modifier = useModifierHeld();
+  const endAndArchive = live && canArchive && modifier;
   return (
     <>
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -121,10 +124,16 @@ function Details({ academyId, session }: { academyId: string; session: SessionDe
         <div className="flex flex-wrap items-center gap-2">
           <SessionFacts session={session} />
           {live && (
-            <Button variant="outline" className="text-destructive" onClick={() => setEnding(true)}><IconPlayerStop />End session</Button>
+            <Button
+              variant="outline"
+              className="text-destructive"
+              onClick={(event) => (canArchive && (event.metaKey || event.ctrlKey) ? setChanging : setEnding)(true)}
+            >
+              {endAndArchive ? <><IconArchive />End and archive</> : <><IconPlayerStop />End session</>}
+            </Button>
           )}
-          {session.permittedActions.archive && (
-            <Button variant="outline" onClick={() => setChanging(true)}><IconArchive />{live ? "End and archive" : "Archive"}</Button>
+          {!live && session.permittedActions.archive && (
+            <Button variant="outline" onClick={() => setChanging(true)}><IconArchive />Archive</Button>
           )}
           {session.permittedActions.restore && (
             <Button variant="outline" onClick={() => setChanging(true)}><IconArchiveOff />Restore</Button>
@@ -153,4 +162,22 @@ function Details({ academyId, session }: { academyId: string; session: SessionDe
       )}
     </>
   );
+}
+
+/** Whether Cmd (or Ctrl) is held, so the live End button can offer End and archive. */
+function useModifierHeld() {
+  const [held, setHeld] = useState(false);
+  useEffect(() => {
+    const update = (event: KeyboardEvent) => setHeld(event.metaKey || event.ctrlKey);
+    const release = () => setHeld(false);
+    window.addEventListener("keydown", update);
+    window.addEventListener("keyup", update);
+    window.addEventListener("blur", release);
+    return () => {
+      window.removeEventListener("keydown", update);
+      window.removeEventListener("keyup", update);
+      window.removeEventListener("blur", release);
+    };
+  }, []);
+  return held;
 }
