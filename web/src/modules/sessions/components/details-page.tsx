@@ -17,7 +17,7 @@ import type { SessionDetail } from "../types";
 import { ArchiveSessionDialog } from "./archive-dialog";
 import { EndSessionDialog } from "./end-dialog";
 import { SessionFacts } from "./facts";
-import { formatDayMonth, formatMoment, startedByLabel } from "./format";
+import { formatClock, formatDayMonth, formatMoment, startedByLabel } from "./format";
 
 /** Refreshes so a session ended on another device stops looking live here. */
 const DETAIL_REFRESH_MS = 30_000;
@@ -35,7 +35,7 @@ function DetailsContent({ academy, sessionId, attendance, content }: { academy: 
     refetchInterval: (current) => current.state.data?.state === "live" ? DETAIL_REFRESH_MS : false,
     retry: (count, error) => !(error instanceof SessionRequestError && [400, 403, 404].includes(error.status)) && count < 2,
   });
-  useBreadcrumbTitle(query.data ? `${formatDayMonth(query.data.startedAt)} - ${query.data.scheduleTitle}` : "Session");
+  useBreadcrumbTitle(query.data ? `${formatDayMonth(query.data.startedAt)} - ${query.data.scheduleTitle}` : "Session", { label: "Sessions", href: href("/app/schedules") });
 
   const missing = query.error instanceof SessionRequestError && [400, 404].includes(query.error.status);
 
@@ -98,22 +98,6 @@ function ArchivedNotice({ session }: { session: SessionDetail }) {
   );
 }
 
-/** The session's archive and restore history, oldest first. */
-function ArchiveHistory({ session }: { session: SessionDetail }) {
-  if (session.archiveEvents.length === 0) return null;
-  return (
-    <div className="text-xs text-muted-foreground">
-      <span className="font-medium">Archive history: </span>
-      {session.archiveEvents.map((event, index) => (
-        <span key={`${event.occurredAt}-${index}`}>
-          {index > 0 && " · "}
-          {event.action === "archived" ? (event.endedLive ? "Ended and archived" : "Archived") : "Restored"} by {startedByLabel(event.actorName)}, {formatMoment(event.occurredAt)}
-        </span>
-      ))}
-    </div>
-  );
-}
-
 function Details({ academyId, session }: { academyId: string; session: SessionDetail }) {
   const [ending, setEnding] = useState(false);
   const [changing, setChanging] = useState(false);
@@ -129,9 +113,13 @@ function Details({ academyId, session }: { academyId: string; session: SessionDe
             {archived && <Badge variant="outline"><IconArchive aria-hidden="true" />Archived</Badge>}
             <Badge variant="secondary">{session.mandatory ? "Mandatory" : "Optional"}</Badge>
             <Badge variant="secondary">{session.scheduleKind === "one_off" ? "One-off" : "Weekly"}</Badge>
+            <span className="text-sm text-muted-foreground tabular-nums">
+              {live ? `Closes ${formatClock(session.autoEndAt)}` : session.endedAt ? `Ended ${formatClock(session.endedAt)}` : null}
+            </span>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <SessionFacts session={session} />
           {live && (
             <Button variant="outline" className="text-destructive" onClick={() => setEnding(true)}><IconPlayerStop />End session</Button>
           )}
@@ -146,8 +134,6 @@ function Details({ academyId, session }: { academyId: string; session: SessionDe
 
       {archived && <ArchivedNotice session={session} />}
 
-      <SessionFacts session={session} />
-      <ArchiveHistory session={session} />
 
       <EndSessionDialog
         academyId={academyId}
