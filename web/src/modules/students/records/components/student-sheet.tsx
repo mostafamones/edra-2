@@ -220,7 +220,7 @@ function StudentMiniCard({ academy, student, level, recordHref }: { academy: Aca
         {recordHref && (
           <Button asChild variant="outline" size="xs" className="shrink-0">
             <Link href={recordHref}>
-              Open record
+              Record
               <HugeiconsIcon icon={ArrowRight01Icon} strokeWidth={1.5} data-icon="inline-end" aria-hidden="true" />
             </Link>
           </Button>
