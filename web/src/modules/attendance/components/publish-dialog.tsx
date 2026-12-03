@@ -2,7 +2,7 @@ import { newUuid } from "@/lib/uuid";
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { IconCheck, IconChecklist, IconLoader2, IconUserX } from "@/components/shared/icons";
+import { IconCheck, IconUserX } from "@/components/shared/icons";
 
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -143,7 +143,7 @@ export function PublishDialog({ sheet, untracked, onClose }: Props) {
           </div>
         )}
 
-        <ContentTaughtReview academyId={academyId} sessionId={sheet.session.id} />
+        <ContentTaughtReview academyId={academyId} sessionId={sheet.session.id} correction={correction} />
 
         {changedSinceReview && (
           <p role="status" className="text-sm text-muted-foreground">
@@ -157,15 +157,7 @@ export function PublishDialog({ sheet, untracked, onClose }: Props) {
           {changedSinceReview ? (
             <Button onClick={reviewLatest} disabled={busy}>I’ve reviewed the latest</Button>
           ) : (
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button onClick={() => void finalize()} disabled={busy}>
-                  {busy ? <IconLoader2 className="animate-spin" /> : <IconChecklist />}
-                  {busy ? "Finalizing…" : "Finalize"}
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>{correction ? "Finalized values stay official until you finalize again" : "Finalizing locks the taught unit list"}</TooltipContent>
-            </Tooltip>
+            <Button onClick={() => void finalize()} disabled={busy}>{busy ? "Finalizing…" : "Finalize"}</Button>
           )}
         </DialogFooter>
       </DialogContent>
