@@ -44,7 +44,7 @@ const STATUSES = { all: "All", active: "Available", expired: "Expired", locked: 
 type Status = keyof typeof STATUSES;
 
 /** A student's overview, full assessment records and unit progress in one floating sheet, with line tabs as its title like the assessment quick edit sheet. Loads its own data (sharing the record page's cache), so it can open from anywhere. */
-export function StudentProgressSheet({
+export function StudentSheet({
   academy,
   recordId,
   base,
@@ -211,11 +211,14 @@ function StudentMiniCard({ academy, student, level, recordHref }: { academy: Aca
       <div className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2">
           <h3 dir="auto" className="min-w-0 truncate font-heading text-lg leading-tight font-semibold">{student.fullName}</h3>
-          {student.standing && <StandingBadge standing={student.standing} />}
-          <StudentRecordLabels academy={academy} recordId={student.id} labelIds={student.labelIds} compact />
+          {/* Standing and labels sit together at the labels button's height. */}
+          <div className="flex shrink-0 items-center gap-1">
+            {student.standing && <StandingBadge standing={student.standing} className="h-6" />}
+            <StudentRecordLabels academy={academy} recordId={student.id} labelIds={student.labelIds} compact />
+          </div>
         </div>
         {recordHref && (
-          <Button asChild variant="outline" size="sm" className="shrink-0">
+          <Button asChild variant="outline" size="xs" className="shrink-0">
             <Link href={recordHref}>
               Open record
               <HugeiconsIcon icon={ArrowRight01Icon} strokeWidth={1.5} data-icon="inline-end" aria-hidden="true" />

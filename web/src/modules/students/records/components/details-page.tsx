@@ -34,7 +34,7 @@ import { StudentRecordLabels } from "./record-labels";
 import { StudentEditSheet } from "./edit-sheet";
 import { StandingBadge } from "./standing-badge";
 import { StudentAttendance } from "./attendance";
-import { StudentProgressSheet, type ProgressTab } from "./progress-sheet";
+import { StudentSheet, type ProgressTab } from "./student-sheet";
 import { StudentAssessments } from "./assessments";
 import { SuspensionDialog } from "./suspension-dialog";
 import { ArchiveDialog, type ArchiveRequest } from "./archive-dialog";
@@ -239,7 +239,7 @@ function Details({ academy, recordId, returnQuery }: { academy: AcademyEntry; re
             </div>
 
 
-            <StudentProgressSheet
+            <StudentSheet
               academy={academy}
               recordId={student.id}
               base={base}

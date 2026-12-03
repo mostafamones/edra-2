@@ -9,7 +9,6 @@ import { buildColumns } from "./columns";
 import { StudentsDataTable } from "./data-table";
 
 const push = vi.hoisted(() => vi.fn());
-vi.mock("@/lib/navigation", () => ({ useRouter: () => ({ push }) }));
 
 const row = (change: Partial<StudentRecordRow> = {}): StudentRecordRow => ({
   id: "r1", academyStudentProfileId: "p1", fullName: "Amal", studentPhone: "+201012345678", parentPhone: "+201112223333",
@@ -31,7 +30,7 @@ function Harness({ record }: { record: StudentRecordRow }) {
   return (
     <TooltipProvider>
       <StudentsDataTable table={table} sorts={[]} onSortsChange={vi.fn()} loading={false} fetching={false} skeletonRows={1} empty={null}
-        isSelected={() => false} rowActions={actions} rowHref={rowHref} />
+        isSelected={() => false} rowActions={actions} rowHref={rowHref} onOpen={(record) => push(rowHref(record))} />
     </TooltipProvider>
   );
 }
