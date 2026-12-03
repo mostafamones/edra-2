@@ -1,3 +1,4 @@
+import { AlertRetry } from "@/components/shared/alert-retry";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { IconAlertCircle } from "@/components/shared/icons";
@@ -123,10 +124,8 @@ export function CheckIn({ academyId, sessionId, entries, showCodes }: { academyI
         <AlertTitle>{command.fullName} may not be checked in</AlertTitle>
         <AlertDescription>{command.message}</AlertDescription>
         <AlertAction className="flex gap-1.5">
-          <Button size="sm" variant="outline" disabled={busy || waiting} onClick={() => void send(command)}>
-            {busy ? "Retrying…" : "Retry"}
-          </Button>
           <Button size="sm" variant="ghost" disabled={busy} onClick={() => setUncertain(null)}>Dismiss</Button>
+          <AlertRetry disabled={busy || waiting} onClick={() => void send(command)} source="attendance/components/check-in" />
         </AlertAction>
       </Alert>
     )}

@@ -5,6 +5,7 @@ import { ScopedAcademyProvider } from "@/modules/auth/components/provider";
 import { SuspendedAccess } from "@/modules/auth/components/suspended-access";
 import { PortalHeader } from "@/modules/navigation/components/header";
 import { StaffSidebar } from "@/modules/navigation/components/staff-sidebar";
+import { usePresenceHeartbeat } from "@/modules/navigation/use-presence-heartbeat";
 import { ConcernPanelProvider } from "@/modules/concerns";
 import { NotificationCenter } from "@/modules/notifications";
 import { loadStaffAcademy } from "@/routes/-functions/staff";
@@ -15,6 +16,7 @@ function AcademyLayout() {
   const { academy, defaultOpen } = result;
   return (
     <ScopedAcademyProvider academy={academy}>
+      <StaffPresence academyId={academy.id} />
       <ConcernPanelProvider>
       <SidebarProvider defaultOpen={defaultOpen} className="h-svh min-h-0 overflow-hidden"
         style={{ "--sidebar-width": "calc(var(--spacing) * 68)", "--header-height": "calc(var(--spacing) * 16)" } as React.CSSProperties}>
@@ -31,5 +33,9 @@ function AcademyLayout() {
       </ConcernPanelProvider>
     </ScopedAcademyProvider>
   );
+}
+function StaffPresence({ academyId }: { academyId: string }) {
+  usePresenceHeartbeat("staff", academyId);
+  return null;
 }
 export const Route = createFileRoute("/app/$academySlug")({ loader: ({ params }) => loadStaffAcademy({ data: params.academySlug }), shouldReload: ({ cause }) => cause !== "stay", component: AcademyLayout });

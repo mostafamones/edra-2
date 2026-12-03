@@ -1,5 +1,6 @@
 import "@tanstack/react-start/server-only";
 import { z } from "zod";
+import { setTelemetryAcademyId, setTelemetryRouteGroup } from "@/lib/server/request";
 import { cookieAuthority } from "@/lib/supabase/authority";
 import { contentCaller } from "../data";
 import { historySchema, learningError, learningListSchema, learningUnitSchema, unitInput, workspaceSchema } from "./types";
@@ -10,17 +11,21 @@ export async function learningCaller() {
   return caller;
 }
 export async function readLearningList(value: unknown) {
+  setTelemetryRouteGroup("learning.units");
   const input = z.object({ academyId: z.guid(), page: z.number().int().min(0).max(4166).default(0), search: z.string().max(100).default("") }).parse(value);
   const caller = await learningCaller();
   const { data, error } = await caller.db.rpc("list_my_content_units", { p_academy_id: input.academyId, p_offset: input.page * 24, p_limit: 24, p_search: input.search });
   learningError(error);
+  setTelemetryAcademyId(input.academyId);
   return { page: learningListSchema.parse(data), userId: caller.userId };
 }
 export async function readLearningUnit(value: unknown) {
+  setTelemetryRouteGroup("learning.unit");
   const input = unitInput.parse(value);
   const caller = await learningCaller();
   const { data, error } = await caller.db.rpc("get_my_content_unit", { p_academy_id: input.academyId, p_unit_id: input.unitId });
   learningError(error);
+  setTelemetryAcademyId(input.academyId);
   return { unit: learningUnitSchema.parse(data), userId: caller.userId };
 }
 export async function readAccessWorkspace(value: unknown) {

@@ -1,6 +1,7 @@
 import "@tanstack/react-start/server-only";
 import { z } from "zod";
 import { platformOrigin } from "@/lib/routing";
+import { setTelemetryAcademyId } from "@/lib/server/request";
 import { recordMyExamDeparture } from "../data";
 
 const input = z.object({ academyId: z.guid(), token: z.string().regex(/^[0-9a-f]{64}$/), generation: z.number().int().positive().max(2147483647),
@@ -29,6 +30,7 @@ export async function departurePost(request: Request, examId: string) {
     const parsed = input.safeParse(JSON.parse(new TextDecoder().decode(bytes)));
     if (!parsed.success) return reply({ ok: false }, 400);
     const result = await recordMyExamDeparture({ ...parsed.data, examId });
+    if (result.ok) setTelemetryAcademyId(parsed.data.academyId);
     // Teardown carries receipts only, never state, questions, answers, or results.
     return result.ok ? reply({ ok: true, kind: result.kind, departure: "departure" in result ? result.departure : null }, 200)
       : reply({ ok: false, code: result.code }, result.code === "forbidden" ? 403 : 400);

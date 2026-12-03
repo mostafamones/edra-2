@@ -1,3 +1,4 @@
+import { AlertRetry } from "@/components/shared/alert-retry";
 import { useLayoutEffect, useRef, useState, useTransition } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { IconLoader2 } from "@/components/shared/icons";
@@ -71,7 +72,7 @@ export function OfferingTransition({ slug, academyId, accountId, change, onClose
         <AlertDialogDescription>{consequences[change.operation]}</AlertDialogDescription>
       </AlertDialogHeader>
       {query.isPending && <p role="status"><IconLoader2 className="inline animate-spin" aria-hidden="true" /> Loading impact</p>}
-      {query.isError && <Alert variant="destructive"><AlertDescription>Couldn’t load the impact. <Button variant="outline" size="sm" onClick={() => void query.refetch()}>Retry</Button></AlertDescription></Alert>}
+      {query.isError && <Alert variant="destructive"><AlertDescription>Couldn’t load the impact. <AlertRetry onClick={() => void query.refetch()} source="academies/structure/components/transition" /></AlertDescription></Alert>}
       {preview && <div className="max-h-80 space-y-4 overflow-y-auto text-sm">
         <ImpactCounts title="Changes" counts={preview.changes} />
         <ImpactCounts title="Preserved history" counts={preview.preserved} />

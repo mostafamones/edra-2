@@ -12,10 +12,10 @@ export function authCookieOptions(): CookieOptionsWithName {
     throw new Error("Configure an owned parent domain for shared authentication cookies.");
   }
   const origins = platformOrigins();
-  for (const platform of ["staff", "student"] as const) {
+  for (const platform of ["staff", "student", "admin"] as const) {
     const hostname = new URL(origins[platform]).hostname;
     if (hostname !== domain && !hostname.endsWith(`.${domain}`)) {
-      throw new Error("Authentication cookie domain must contain both configured platform hosts.");
+      throw new Error("Authentication cookie domain must contain all configured platform hosts.");
     }
   }
   return { name: AUTH_COOKIE_NAME, domain, path: "/", sameSite: "lax", secure: process.env.NODE_ENV === "production" };

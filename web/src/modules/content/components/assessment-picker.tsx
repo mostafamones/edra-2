@@ -1,3 +1,4 @@
+import { AlertRetry } from "@/components/shared/alert-retry";
 import { newUuid } from "@/lib/uuid";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -37,7 +38,7 @@ export function AssessmentPicker({ academyId, unitId, items, version, dirty, dis
       <Button variant="ghost" size="icon" aria-label="Refresh assessments" disabled={disabled || options.isFetching} onClick={() => options.refetch()}><HugeiconsIcon icon={RefreshIcon} /></Button>
       <Button disabled={disabled || !chosen} onClick={() => { if (chosen) onAdd({ id: newUuid(), kind: "assessment", title: chosen.title, assessmentKind: chosen.kind, assessmentId: chosen.id }); setSelected(""); }}>Attach</Button>
     </div>
-    {options.isError && <p role="alert" className="text-sm text-destructive">Could not load assessments. <button className="underline" onClick={() => options.refetch()}>Retry</button></p>}
+    {options.isError && <p role="alert" className="flex items-center text-sm text-destructive">Could not load assessments.<AlertRetry onClick={() => void options.refetch()} disabled={options.isFetching} source="content/components/assessment-picker" /></p>}
     <DropdownMenu><DropdownMenuTrigger asChild><Button variant="outline" size="sm" disabled={disabled || dirty}><HugeiconsIcon icon={Add01Icon} aria-hidden="true" />Create new<HugeiconsIcon icon={ArrowDown01Icon} aria-hidden="true" /></Button></DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-fit">{(["assignment", "exam"] as const).map(k => <DropdownMenuItem key={k} onSelect={() => { setKind(k); setTitle(""); setError(""); }}>{LABELS[k]}</DropdownMenuItem>)}</DropdownMenuContent>
     </DropdownMenu>

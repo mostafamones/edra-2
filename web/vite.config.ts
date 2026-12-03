@@ -6,7 +6,7 @@ import { validDevelopmentTunnelHost } from "./src/lib/routing/development.ts";
 
 const publicKeys = [
   "SUPABASE_URL", "SUPABASE_PUBLISHABLE_KEY", "EDRA_COOKIE_DOMAIN",
-  "EDRA_MARKETING_ORIGIN", "EDRA_APP_ORIGIN", "EDRA_LEARN_ORIGIN",
+  "EDRA_MARKETING_ORIGIN", "EDRA_APP_ORIGIN", "EDRA_LEARN_ORIGIN", "EDRA_ADMIN_ORIGIN",
 ] as const;
 
 export default defineConfig(async ({ mode, command }) => {
@@ -29,10 +29,10 @@ export default defineConfig(async ({ mode, command }) => {
       if (available) { devPort = candidate; break; }
       if (candidate === 3004 || explicit) throw new Error("Development port unavailable (3000–3004).");
     }
-    for (const key of ["EDRA_MARKETING_ORIGIN", "EDRA_APP_ORIGIN", "EDRA_LEARN_ORIGIN"]) {
-      const host = key === "EDRA_APP_ORIGIN" ? "app.edra.localhost" : key === "EDRA_LEARN_ORIGIN" ? "learn.edra.localhost" : "edra.localhost";
+    for (const key of ["EDRA_MARKETING_ORIGIN", "EDRA_APP_ORIGIN", "EDRA_LEARN_ORIGIN", "EDRA_ADMIN_ORIGIN"]) {
+      const host = key === "EDRA_APP_ORIGIN" ? "app.edra.localhost" : key === "EDRA_LEARN_ORIGIN" ? "learn.edra.localhost" : key === "EDRA_ADMIN_ORIGIN" ? "admin.edra.localhost" : "edra.localhost";
       const url = new URL(env[`VITE_${key}`] || `http://${host}:3000`);
-      if (url.protocol === "http:" && ["edra.localhost", "app.edra.localhost", "learn.edra.localhost"].includes(url.hostname)) {
+      if (url.protocol === "http:" && ["edra.localhost", "app.edra.localhost", "learn.edra.localhost", "admin.edra.localhost"].includes(url.hostname)) {
         url.port = String(devPort);
         env[`VITE_${key}`] = url.origin;
       }
@@ -43,7 +43,7 @@ export default defineConfig(async ({ mode, command }) => {
     JSON.stringify(env[`VITE_${key}`] ?? env[`NEXT_PUBLIC_${key}`] ?? ""),
   ]));
   if (command === "serve" && mode === "development") {
-    for (const key of ["EDRA_MARKETING_ORIGIN", "EDRA_APP_ORIGIN", "EDRA_LEARN_ORIGIN"]) {
+    for (const key of ["EDRA_MARKETING_ORIGIN", "EDRA_APP_ORIGIN", "EDRA_LEARN_ORIGIN", "EDRA_ADMIN_ORIGIN"]) {
       define[`process.env.${key}`] = JSON.stringify(env[`VITE_${key}`]);
     }
   }
@@ -52,7 +52,7 @@ export default defineConfig(async ({ mode, command }) => {
     // Academy slugs may be "assets". Keep framework assets in an invalid slug namespace.
     build: { assetsDir: "_build/assets" },
     resolve: { tsconfigPaths: true },
-    server: { host: "127.0.0.1", port: devPort, strictPort: true, allowedHosts: ["edra.localhost", "app.edra.localhost", "learn.edra.localhost", ...(tunnel ? [tunnel.split(":")[0]] : [])] },
+    server: { host: "127.0.0.1", port: devPort, strictPort: true, allowedHosts: ["edra.localhost", "app.edra.localhost", "learn.edra.localhost", "admin.edra.localhost", ...(tunnel ? [tunnel.split(":")[0]] : [])] },
     plugins: [
       cloudflare({ viteEnvironment: { name: "ssr" } }),
       tanstackStart({ srcDirectory: "src", router: { routeFileIgnorePattern: "\\.test\\.[^.]+$" }, importProtection: { behavior: "error" } }),

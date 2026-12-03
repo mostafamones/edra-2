@@ -16,8 +16,8 @@ await new Promise((resolve, reject) => portCheck.close((error) => error ? reject
 // Privileged fixture settings are used only by Node setup/assertion helpers.
 const allowedEnv = new Set([
   "PATH", "HOME", "TMPDIR", "CI", "GITHUB_ACTIONS", "NODE_ENV",
-  "EDRA_MARKETING_ORIGIN", "EDRA_APP_ORIGIN", "EDRA_LEARN_ORIGIN", "EDRA_DEV_TUNNEL_HOST",
-  "VITE_EDRA_MARKETING_ORIGIN", "VITE_EDRA_APP_ORIGIN", "VITE_EDRA_LEARN_ORIGIN",
+  "EDRA_MARKETING_ORIGIN", "EDRA_APP_ORIGIN", "EDRA_LEARN_ORIGIN", "EDRA_ADMIN_ORIGIN", "EDRA_DEV_TUNNEL_HOST",
+  "VITE_EDRA_MARKETING_ORIGIN", "VITE_EDRA_APP_ORIGIN", "VITE_EDRA_LEARN_ORIGIN", "VITE_EDRA_ADMIN_ORIGIN",
   "VITE_EDRA_COOKIE_DOMAIN", "VITE_SUPABASE_URL", "VITE_SUPABASE_PUBLISHABLE_KEY",
 ]);
 const serverEnv = Object.fromEntries(Object.entries(process.env).filter(([key]) => allowedEnv.has(key)));

@@ -3,13 +3,14 @@ vi.mock('@/lib/env/public', () => ({ publicEnv: {
   get marketingOrigin() { return process.env.VITE_EDRA_MARKETING_ORIGIN },
   get appOrigin() { return process.env.VITE_EDRA_APP_ORIGIN },
   get learnOrigin() { return process.env.VITE_EDRA_LEARN_ORIGIN },
+  get adminOrigin() { return process.env.VITE_EDRA_ADMIN_ORIGIN },
 } }));
-import { classifyHost, describeRoute, internalStaffPath, internalStudentPath, platformOrigins, publicHref, safeRelativePath, staffAcademyHref, validateReturnDestination } from "./index";
+import { adminHref, classifyHost, describeRoute, internalStaffPath, internalStudentPath, platformOrigins, publicHref, safeRelativePath, staffAcademyHref, validateReturnDestination } from "./index";
 
 afterEach(() => vi.unstubAllEnvs());
 function local() {
   vi.stubEnv("NODE_ENV", "development");
-  for (const key of ["EDRA_DEV_TUNNEL_HOST", "EDRA_APP_ORIGIN", "EDRA_LEARN_ORIGIN", "EDRA_MARKETING_ORIGIN", "VITE_EDRA_APP_ORIGIN", "VITE_EDRA_LEARN_ORIGIN", "VITE_EDRA_MARKETING_ORIGIN"]) vi.stubEnv(key, "");
+  for (const key of ["EDRA_DEV_TUNNEL_HOST", "EDRA_APP_ORIGIN", "EDRA_LEARN_ORIGIN", "EDRA_MARKETING_ORIGIN", "EDRA_ADMIN_ORIGIN", "VITE_EDRA_APP_ORIGIN", "VITE_EDRA_LEARN_ORIGIN", "VITE_EDRA_MARKETING_ORIGIN", "VITE_EDRA_ADMIN_ORIGIN"]) vi.stubEnv(key, "");
 }
 describe("trusted platform routes", () => {
   it("classifies exact hosts including ports without substring or suffix trust", () => {
@@ -17,14 +18,17 @@ describe("trusted platform routes", () => {
     expect(classifyHost("app.edra.localhost:3000")).toBe("staff");
     expect(classifyHost("learn.edra.localhost:3000")).toBe("student");
     expect(classifyHost("edra.localhost:3000")).toBe("marketing");
-    for (const host of ["app.edra.localhost.attacker:3000", "app.edra.localhost:4000", "evil-app.edra.localhost:3000", "preview.vercel.app", "app.edra.localhost:3000@evil.test"]) expect(classifyHost(host)).toBeNull();
+    expect(classifyHost("admin.edra.localhost:3000")).toBe("admin");
+    for (const host of ["app.edra.localhost.attacker:3000", "admin.edra.localhost.attacker:3000", "app.edra.localhost:4000", "evil-app.edra.localhost:3000", "preview.vercel.app", "app.edra.localhost:3000@evil.test"]) expect(classifyHost(host)).toBeNull();
   });
   it.each([3000, 3001, 3002, 3003, 3004])("accepts local platform origins on port %s", port => {
     local();
     expect(classifyHost(`edra.localhost:${port}`)).toBe("marketing");
     expect(classifyHost(`app.edra.localhost:${port}`)).toBe("staff");
     expect(classifyHost(`learn.edra.localhost:${port}`)).toBe("student");
+    expect(classifyHost(`admin.edra.localhost:${port}`)).toBe("admin");
     expect(validateReturnDestination(`http://learn.edra.localhost:${port}/profile`)).toEqual({ platform: "student", path: "/profile" });
+    expect(validateReturnDestination(`http://admin.edra.localhost:${port}/customers`, "admin")).toEqual({ platform: "admin", path: "/customers" });
     expect(classifyHost(`app.edra.localhost.evil:${port}`)).toBeNull();
   });
   it("rejects ports outside the development range", () => {
@@ -54,15 +58,21 @@ describe("trusted platform routes", () => {
     vi.stubEnv("EDRA_MARKETING_ORIGIN", "https://edra.example"); vi.stubEnv("VITE_EDRA_MARKETING_ORIGIN", "https://edra.example");
     vi.stubEnv("EDRA_APP_ORIGIN", "https://app.edra.example"); vi.stubEnv("VITE_EDRA_APP_ORIGIN", "https://app.edra.example");
     vi.stubEnv("EDRA_LEARN_ORIGIN", "https://learn.edra.example"); vi.stubEnv("VITE_EDRA_LEARN_ORIGIN", "https://learn.edra.example");
+    vi.stubEnv("EDRA_ADMIN_ORIGIN", "https://admin.edra.example"); vi.stubEnv("VITE_EDRA_ADMIN_ORIGIN", "https://admin.edra.example");
     vi.stubEnv("EDRA_DEV_TUNNEL_HOST", "tunnel.example.net:3000");
     expect(classifyHost("app.edra.example")).toBe("staff");
+    expect(classifyHost("admin.edra.example")).toBe("admin");
     expect(classifyHost("tunnel.example.net:3000")).toBeNull();
   });
-  it("routes roots, staff academy links, globals and unavailable scoped learning separately", () => {
+  it("routes roots, staff academy links, globals, admin and unavailable scoped learning separately", () => {
     local();
     expect(describeRoute("staff", "/").internalPath).toBe("/app");
     expect(describeRoute("student", "/").internalPath).toBe("/learn");
     expect(describeRoute("marketing", "/").internalPath).toBe("/");
+    expect(describeRoute("admin", "/").internalPath).toBe("/admin");
+    expect(describeRoute("admin", "/customers/123?tab=billing").internalPath).toBe("/admin/customers/123");
+    expect(adminHref("/api-health")).toBe("http://admin.edra.localhost:3000/api-health");
+    expect(publicHref("/admin/customers")).toBe("http://admin.edra.localhost:3000/customers");
     expect(describeRoute("staff", "/magd/students?name=a%20b")).toMatchObject({ academySlug: "magd", scope: "academy", internalPath: "/app/magd/students", canonical: "http://app.edra.localhost:3000/magd/students?name=a%20b" });
     expect(describeRoute("staff", "/account")).toMatchObject({ scope: "global", internalPath: "/account" });
     expect(describeRoute("student", "/profile")).toMatchObject({ scope: "global", internalPath: "/learn/profile" });

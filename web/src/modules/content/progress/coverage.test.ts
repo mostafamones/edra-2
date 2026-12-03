@@ -39,4 +39,16 @@ describe("unique watched timeline", () => {
     expect(tracker.position).toBe(100);
     tracker.sample(NaN, 0, true, 1); expect(tracker.position).toBe(100);
   });
+  it("counts cumulative playback seconds including replays while excluding pauses, seeks, and stalls", () => {
+    const tracker = new PlaybackCoverage(100);
+    tracker.sample(10, 0, true, 1);
+    tracker.sample(11.5, 1500, true, 1); // +1.5s
+    tracker.sample(11.5, 3500, false, 1); // paused: +0s
+    tracker.reset();
+    tracker.sample(10, 4000, true, 1); // replay same range
+    tracker.sample(11, 5000, true, 1); // +1.0s
+    tracker.sample(80, 5200, true, 1); // seek jump: +0s
+    expect(tracker.playedSeconds).toBe(2.5);
+    expect(tracker.take()).toEqual([[10, 11.5]]);
+  });
 });

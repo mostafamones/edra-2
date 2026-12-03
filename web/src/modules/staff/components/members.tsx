@@ -1,3 +1,4 @@
+import { AlertRetry } from "@/components/shared/alert-retry";
 import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { HugeiconsIcon } from "@hugeicons/react";
@@ -149,7 +150,7 @@ function Panel<T>({ query, label, skeleton, empty, children }: {
           <AlertTitle>Couldn’t load {label}</AlertTitle>
           <AlertDescription className="flex flex-wrap items-center gap-3">
             Check your connection and try again.
-            <Button variant="outline" size="sm" disabled={query.isFetching} onClick={() => void query.refetch()}>{query.isFetching ? "Retrying…" : "Retry"}</Button>
+            <AlertRetry disabled={query.isFetching} onClick={() => void query.refetch()} source="staff/components/members" />
           </AlertDescription>
         </Alert>
       )}

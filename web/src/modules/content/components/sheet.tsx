@@ -1,3 +1,4 @@
+import { AlertRetry } from "@/components/shared/alert-retry";
 import { useEffect, useEffectEvent, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -122,7 +123,7 @@ export function UnitSheet({ academyId, unitId, tab: initialTab, opener, onClose,
             </div>
           </FloatingSheetHeader>
           {!data || !document ? (query.isError
-            ? <div className="flex flex-col items-start gap-3 p-6"><p role="alert">Couldn’t load this unit.</p><Button variant="outline" onClick={() => void query.refetch()}>Retry</Button></div>
+            ? <div role="alert" className="p-6"><p>Couldn’t load this unit.</p><AlertRetry onClick={() => void query.refetch()} disabled={query.isFetching} source="content/components/sheet" /></div>
             : <div role="status" aria-label="Loading unit" className="space-y-4 p-6"><Skeleton className="h-10" /><Skeleton className="h-32" /></div>)
             : <>
               {/* Stays mounted so its state survives switching tabs. */}

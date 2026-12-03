@@ -1,3 +1,4 @@
+import { AlertRetry } from "@/components/shared/alert-retry";
 import { useCanonicalHref } from "@/modules/navigation";
 
 import { Suspense, useEffect, useState, type ReactNode } from "react";
@@ -93,7 +94,7 @@ function ImportContent({ academy }: { academy: AcademyEntry }) {
           <AlertTitle>Couldn’t load the academy’s levels and groups</AlertTitle>
           <AlertDescription className="flex flex-wrap items-center gap-3">
             Check your connection and try again.
-            <Button variant="outline" size="sm" onClick={data.retry} disabled={data.retrying}>{data.retrying ? "Retrying…" : "Retry"}</Button>
+            <AlertRetry onClick={data.retry} disabled={data.retrying} source="students/records/imports/components/page/list-structure" />
           </AlertDescription>
         </Alert>
       ) : data.loading || !data.structure || !data.groups ? (
@@ -169,7 +170,7 @@ function SessionView({ academy, sessionId, data, onStartOver, onOpenSession }: S
           {missing ? "It doesn’t exist in this academy." : "Check your connection and try again."}
           {missing
             ? <Button variant="outline" size="sm" onClick={onStartOver}>Start a new import</Button>
-            : <Button variant="outline" size="sm" onClick={() => void query.refetch()} disabled={query.isFetching}>Retry</Button>}
+            : <AlertRetry onClick={() => void query.refetch()} disabled={query.isFetching} source="students/records/imports/components/page/import-details" />}
         </AlertDescription>
       </Alert>
     );
@@ -190,7 +191,7 @@ function SessionView({ academy, sessionId, data, onStartOver, onOpenSession }: S
     );
   }
   if (data.loading) return <Skeleton className="h-64 w-full rounded-lg" />;
-  if (data.error) return <Alert variant="destructive"><AlertTitle>Couldn’t load the academy’s structure</AlertTitle><AlertDescription><Button variant="outline" size="sm" onClick={data.retry} disabled={data.retrying}>Retry</Button></AlertDescription></Alert>;
+  if (data.error) return <Alert variant="destructive"><AlertTitle>Couldn’t load the academy’s structure</AlertTitle><AlertDescription><AlertRetry onClick={data.retry} disabled={data.retrying} source="students/records/imports/components/page/detail-structure" /></AlertDescription></Alert>;
   if ((!data.year || summary.academicYearId !== data.year.id) && (summary.state === "staging" || summary.state === "reviewing")) {
     return (
       <Alert variant="destructive">

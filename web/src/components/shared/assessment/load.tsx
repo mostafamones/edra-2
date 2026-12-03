@@ -1,10 +1,10 @@
+import { AlertRetry } from "@/components/shared/alert-retry";
 
 import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { IconAlertCircle } from "@/components/shared/icons";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   academicYearQueryKey, groupListQueryKey, loadActiveYear, loadGroups, loadStructure, structureQueryKey,
@@ -42,10 +42,7 @@ export function AssessmentFormLoader({ academyId, noun, entityYearId, children }
         <AlertTitle>Couldn’t load the {noun} form</AlertTitle>
         <AlertDescription className="flex flex-col items-start gap-3">
           <span>The academic year, levels, or groups failed to load.</span>
-          <Button variant="outline" size="sm" disabled={queries.some((query) => query.isFetching)}
-            onClick={() => { for (const query of queries) if (query.isError) void query.refetch(); }}>
-            Try again
-          </Button>
+          <AlertRetry disabled={queries.some((query) => query.isFetching)} onClick={() => { for (const query of queries) if (query.isError) void query.refetch(); }} label="Try again" source="assessment/load" />
         </AlertDescription>
       </Alert>
     );

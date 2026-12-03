@@ -1,3 +1,4 @@
+import { AlertRetry } from "@/components/shared/alert-retry";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { IconAlertCircle, IconCheck, IconCopy, IconRefresh } from "@/components/shared/icons";
@@ -78,7 +79,7 @@ function StudentEnrollment({ academy }: { academy: AcademyEntry }) {
           <AlertTitle>Couldn’t load the invite link</AlertTitle>
           <AlertDescription>
             Check your connection and try again.
-            <Button type="button" variant="outline" size="sm" className="mt-2" onClick={() => void query.refetch()}>Try again</Button>
+            <AlertRetry onClick={() => void query.refetch()} label="Try again" source="students/enrollment/components/page" />
           </AlertDescription>
         </Alert>
       )}

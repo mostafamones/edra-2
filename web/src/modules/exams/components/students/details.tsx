@@ -1,8 +1,8 @@
+import { AlertRetry } from "@/components/shared/alert-retry";
 import { useQuery } from "@tanstack/react-query";
 import { IconAlertCircle } from "@/components/shared/icons";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { AcademyEntry } from "@/modules/academies";
@@ -35,7 +35,7 @@ export function StudentDetails({ academy, exam, recordId, name, onClose }: Props
               <IconAlertCircle />
               <AlertTitle>Couldn’t load this student’s work</AlertTitle>
               <AlertDescription className="flex flex-wrap items-center gap-3">
-                Check your connection and try again.<Button size="sm" variant="outline" onClick={() => void query.refetch()}>Retry</Button>
+                Check your connection and try again.<AlertRetry onClick={() => void query.refetch()} source="exams/components/students/details" />
               </AlertDescription>
             </Alert>
           )}

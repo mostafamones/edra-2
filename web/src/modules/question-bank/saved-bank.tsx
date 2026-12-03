@@ -1,3 +1,4 @@
+import { AlertRetry } from "@/components/shared/alert-retry";
 import { useState, type ReactNode } from "react";
 import { MathText } from "@/components/shared/math-text";
 import { useQuery } from "@tanstack/react-query";
@@ -54,7 +55,7 @@ function SavedQuestions({ scope, onPick, close }: { scope: BankScope; onPick?: (
       {active.topic && <Badge variant="secondary" dir="auto">{active.topic}</Badge>}
     </div>
     {detail.isPending && <p role="status" className="text-sm text-muted-foreground">Loading question…</p>}
-    {detail.isError && <Alert variant="destructive"><AlertTitle>{detail.error.message}</AlertTitle><Button size="sm" variant="outline" onClick={() => void detail.refetch()}>Retry</Button></Alert>}
+    {detail.isError && <Alert variant="destructive"><AlertTitle>{detail.error.message}</AlertTitle><AlertRetry onClick={() => void detail.refetch()} source="question-bank/saved-bank/entry" /></Alert>}
     {detail.data && <div className="space-y-3">
       <p className="text-xs text-muted-foreground break-words">{detail.data.source.file} · Page {detail.data.source.page} · Question {detail.data.printedNumber}</p>
       <MathText value={detail.data.prompt} className="block" />
@@ -76,7 +77,7 @@ function SavedQuestions({ scope, onPick, close }: { scope: BankScope; onPick?: (
     </div>}
   </>;
   if (page.isPending) return <p role="status" className="text-sm text-muted-foreground">Loading saved questions…</p>;
-  if (page.isError) return <Alert variant="destructive"><AlertTitle>{page.error.message}</AlertTitle><Button size="sm" variant="outline" onClick={() => void page.refetch()}>Retry</Button></Alert>;
+  if (page.isError) return <Alert variant="destructive"><AlertTitle>{page.error.message}</AlertTitle><AlertRetry onClick={() => void page.refetch()} source="question-bank/saved-bank/catalog" /></Alert>;
   return <>
     {!page.data.rows.length ? <Empty><EmptyHeader><EmptyTitle>No saved questions</EmptyTitle></EmptyHeader></Empty> :
       <ul className="max-h-[60svh] divide-y overflow-y-auto rounded-lg border">

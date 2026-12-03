@@ -2,6 +2,7 @@ import worker from "./index.mjs";
 export { McpGrantStore } from "./index.mjs";
 
 const origins = ["https://edra.test", "https://app.edra.test", "https://learn.edra.test"];
+const adminOrigin = "https://admin.edra.test";
 function assert(ok, message) { if (!ok) throw new Error(message); }
 async function request(url, env, ctx, headers = {}) { return worker.fetch(new Request(url, { headers: { host: new URL(url).host, ...headers } }), env, ctx); }
 export default {
@@ -109,6 +110,26 @@ export default {
       const html = await send(url, "GET");
       assert(html.status === 200 && (html.headers.get("content-type") ?? "").includes("text/html") && (await html.text()).includes("<html"), `SSR must render ${url} (got ${html.status})`);
       assert(/private/.test(html.headers.get("cache-control") ?? "") && /no-store/.test(html.headers.get("cache-control") ?? ""), `SSR ${url} must be private, no-store`);
+    }
+    // Admin host: requires valid Cloudflare Access assertion in production and rejects cross-portal paths.
+    assert((await send(`${adminOrigin}/`, "GET")).status === 403, "Admin host must reject missing Cloudflare Access assertion");
+    assert((await send(`${adminOrigin}/`, "GET", { "cf-access-jwt-assertion": "invalid.token.sig" })).status === 403, "Admin host must reject forged Cloudflare Access assertion");
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = async (input, init) => {
+      if (String(input) === "https://edra-test.cloudflareaccess.com/cdn-cgi/access/certs") {
+        return new Response(env.TEST_CF_JWKS, { status: 200, headers: { "content-type": "application/json" } });
+      }
+      return realFetch(input, init);
+    };
+    try {
+      const cfHeaders = { "cf-access-jwt-assertion": env.TEST_CF_ASSERTION };
+      const adminAnon = await send(`${adminOrigin}/`, "GET", cfHeaders);
+      assert(adminAnon.status === 307 && new URL(adminAnon.headers.get("location")).origin === adminOrigin && new URL(adminAnon.headers.get("location")).pathname === "/auth/login", "Signed-out admin page must redirect to admin login");
+      assert((await send(`${adminOrigin}/auth/login`, "GET", cfHeaders)).status === 200, "Admin login must render with valid Cloudflare Access assertion");
+      assert((await send(`${adminOrigin}/app/something`, "GET", cfHeaders)).status === 404, "Admin host must block staff paths");
+      assert((await send(`${origins[0]}/admin`, "GET")).status === 404, "Marketing host must block /admin");
+    } finally {
+      globalThis.fetch = realFetch;
     }
   },
 };

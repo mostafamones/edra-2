@@ -1,3 +1,4 @@
+import { AlertRetry } from "@/components/shared/alert-retry";
 import { useCallback, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -94,9 +95,7 @@ function SheetContent({ academy, sessionId }: { academy: AcademyEntry; sessionId
           <AlertTitle>{query.data ? "Couldn’t refresh attendance" : "Couldn’t load attendance"}</AlertTitle>
           <AlertDescription className="flex flex-wrap items-center gap-3">
             {query.data ? "Showing the last loaded values. Saving still checks the latest values." : "Check your connection and try again."}
-            <Button variant="outline" size="sm" onClick={() => void query.refetch()} disabled={query.isFetching}>
-              {query.isFetching ? "Retrying…" : "Retry"}
-            </Button>
+            <AlertRetry onClick={() => void query.refetch()} disabled={query.isFetching} source="attendance/components/section" />
           </AlertDescription>
         </Alert>
       )}

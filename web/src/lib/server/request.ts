@@ -3,12 +3,24 @@ import { AsyncLocalStorage } from 'node:async_hooks'
 import { parseCookieHeader, serializeCookieHeader, type CookieOptions } from '@supabase/ssr'
 
 type CookieInput = { name: string; value: string } & CookieOptions
-type Context = { request: Request; jar: Map<string, string>; mutations: string[]; cache: Map<unknown, unknown> }
+type TelemetryContext = { academyId: string | null; routeGroup: string | null }
+type Context = { request: Request; jar: Map<string, string>; mutations: string[]; cache: Map<unknown, unknown>; telemetry: TelemetryContext }
 const storage = new AsyncLocalStorage<Context>()
 function context() { const value = storage.getStore(); if (!value) throw new Error('Request context is unavailable'); return value }
 export function runWithRequestContext<T>(request: Request, fn: () => T): T {
   const jar = new Map(parseCookieHeader(request.headers.get('cookie') ?? '').map(({ name, value }) => [name, value ?? '']))
-  return storage.run({ request, jar, mutations: [], cache: new Map() }, fn)
+  return storage.run({ request, jar, mutations: [], cache: new Map(), telemetry: { academyId: null, routeGroup: null } }, fn)
+}
+export function setTelemetryAcademyId(academyId: string | null) {
+  const ctx = storage.getStore()
+  if (ctx && academyId) ctx.telemetry.academyId = academyId
+}
+export function setTelemetryRouteGroup(routeGroup: string) {
+  const ctx = storage.getStore()
+  if (ctx && routeGroup) ctx.telemetry.routeGroup = routeGroup
+}
+export function getTelemetryContext(): TelemetryContext {
+  return storage.getStore()?.telemetry ?? { academyId: null, routeGroup: null }
 }
 export function getRequest() { return context().request }
 export async function headers() { return context().request.headers }

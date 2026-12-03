@@ -1,7 +1,7 @@
+import { AlertRetry } from "@/components/shared/alert-retry";
 import { useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { SettingsRow } from "@/components/shared/settings-row";
-import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { saveTimeFormat } from "../preference-actions";
 import { timeFormatKey, useTimeFormat } from "../preferences";
@@ -27,6 +27,6 @@ export function DisplaySettings() {
         <SelectContent><SelectItem value="12h">12-hour (AM/PM)</SelectItem><SelectItem value="24h">24-hour</SelectItem></SelectContent>
       </Select>
     </SettingsRow>
-    {(error || preference.isError) && <div role="alert" className="flex flex-wrap items-center gap-2 px-6 pb-4 text-sm text-destructive">{error ?? "Couldn’t load your time format."}{preference.isError && <Button size="sm" variant="outline" onClick={() => void preference.refetch()}>Retry</Button>}</div>}
+    {(error || preference.isError) && <div role="alert" className="flex flex-wrap items-center gap-2 px-6 pb-4 text-sm text-destructive">{error ?? "Couldn’t load your time format."}{preference.isError && <AlertRetry onClick={() => void preference.refetch()} source="account/components/display" />}</div>}
   </div>;
 }

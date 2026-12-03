@@ -31,7 +31,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 function Root() {
   const initialPlatform = Route.useLoaderData();
   const { queryClient } = Route.useRouteContext();
-  return <ThemeProvider><QueryClientProvider client={queryClient}><TooltipProvider><AuthProvider initialPlatform={initialPlatform}><DeveloperPreviewFrame><PortalTransition><Outlet /></PortalTransition></DeveloperPreviewFrame></AuthProvider><Toaster /><FailureStatusChip /></TooltipProvider></QueryClientProvider></ThemeProvider>;
+  const content = <PortalTransition><Outlet /></PortalTransition>;
+  return <ThemeProvider><QueryClientProvider client={queryClient}><TooltipProvider><AuthProvider initialPlatform={initialPlatform}>{initialPlatform === "admin" ? content : <DeveloperPreviewFrame>{content}</DeveloperPreviewFrame>}</AuthProvider><Toaster />{initialPlatform !== "admin" && <FailureStatusChip />}</TooltipProvider></QueryClientProvider></ThemeProvider>;
 }
 function Document({ children }: { children: React.ReactNode }) { return <html lang="en" suppressHydrationWarning className="h-full antialiased"><head><HeadContent /></head><body suppressHydrationWarning className="flex min-h-full flex-col">{children}<Scripts /></body></html>; }
 // A root-level not-found can replace Root, so it carries the theme itself; next-themes ignores a nested provider.

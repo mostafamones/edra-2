@@ -7,6 +7,8 @@ import { cn } from "@/lib/utils";
 import { newUuid } from "@/lib/uuid";
 import { studentAcademyPath, studentListPath } from "@/lib/routing";
 import { useAuth } from "@/modules/auth";
+import { AlertRetry } from "@/components/shared/alert-retry";
+import { Alert, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Field, FieldLabel } from "@/components/ui/field";
@@ -78,7 +80,12 @@ function LearningUnitContent({ academyId, academySlug, userId, initial }: Props)
     finally { setBusy(false); }
   }
   if (loading || user?.id !== userId) return <main className="page-shell"><p role="status">{loading ? "Loading…" : "Reload to continue with your current account."}</p>{!loading && <Button onClick={() => window.location.reload()}>Reload</Button>}</main>;
-  if (query.isError) return <main className="page-shell"><p role="alert">{query.error.message}</p><Button variant="outline" onClick={() => query.refetch()}>Retry</Button></main>;
+  if (query.isError) return <main className="page-shell">
+    <Alert variant="destructive">
+      <AlertTitle>{query.error.message}</AlertTitle>
+      <AlertRetry onClick={() => void query.refetch()} source="content/student/unit" />
+    </Alert>
+  </main>;
   const missing = unit.prerequisitesMet ? undefined : unit.prerequisites.find(requirement => !requirement.submitted);
   const prerequisiteHref = (id: string) => studentAcademyPath(academySlug, `units/${id}`);
   const back = held ? "My courses" : "Discover";

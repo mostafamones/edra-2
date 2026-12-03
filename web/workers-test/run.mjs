@@ -3,11 +3,19 @@ import { mkdtemp, readdir, rm, writeFile, mkdir, copyFile, readFile } from "node
 import { tmpdir } from "node:os";
 import { resolve, relative, join, extname } from "node:path";
 
+import { generateKeyPairSync, createSign } from "node:crypto";
 const root = process.cwd();
 const runWorkerd = (args, options) => process.platform === "win32"
   ? spawnSync(process.execPath, [resolve("node_modules/workerd/bin/workerd"), ...args], options)
   : spawnSync(resolve("node_modules/.bin/workerd"), args, options);
-const fake = { VITE_SUPABASE_URL: "https://supabase.invalid", VITE_SUPABASE_PUBLISHABLE_KEY: "fixture", VITE_EDRA_MARKETING_ORIGIN: "https://edra.test", VITE_EDRA_APP_ORIGIN: "https://app.edra.test", VITE_EDRA_LEARN_ORIGIN: "https://learn.edra.test", VITE_EDRA_COOKIE_DOMAIN: "edra.test" };
+const fake = { VITE_SUPABASE_URL: "https://supabase.invalid", VITE_SUPABASE_PUBLISHABLE_KEY: "fixture", VITE_EDRA_MARKETING_ORIGIN: "https://edra.test", VITE_EDRA_APP_ORIGIN: "https://app.edra.test", VITE_EDRA_LEARN_ORIGIN: "https://learn.edra.test", VITE_EDRA_ADMIN_ORIGIN: "https://admin.edra.test", VITE_EDRA_COOKIE_DOMAIN: "edra.test" };
+const { publicKey, privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+const publicJwk = { ...publicKey.export({ format: "jwk" }), kid: "test-key", alg: "RS256", use: "sig" };
+const b64u = (v) => Buffer.from(JSON.stringify(v)).toString("base64url");
+const now = Math.floor(Date.now() / 1000);
+const cfHeader = b64u({ alg: "RS256", typ: "JWT", kid: "test-key" });
+const cfPayload = b64u({ iss: "https://edra-test.cloudflareaccess.com", aud: ["test-aud"], sub: "cf-user-1", email: "dev@edra.test", iat: now - 10, exp: now + 300 });
+const cfToken = `${cfHeader}.${cfPayload}.${createSign("RSA-SHA256").update(`${cfHeader}.${cfPayload}`).sign(privateKey, "base64url")}`;
 const built = process.argv.slice(2);
 if (built.length && (built.length !== 1 || built[0] !== "--built")) throw new Error("Usage: node workers-test/run.mjs [--built]");
 if (!built.length) {
@@ -73,7 +81,7 @@ try {
   if (!workerEntry) throw new Error("Missing Worker entry dist/server/index.mjs or dist/server/index.js");
   const runtime = await readFile(resolve(root, "workers-test/runtime.mjs"), "utf8");
   await writeFile(join(temp, "test.mjs"), runtime.replaceAll("./index.mjs", `./${workerEntry}`));
-  const bindings = Object.entries({ ...fake, TEST_RPC_IDS: JSON.stringify(ids), EDRA_MCP_CLIENT_ID: "https://chatgpt.com/oauth/client.json", EDRA_MCP_REDIRECT_URI: "https://chatgpt.com/connector_platform_oauth_redirect", EDRA_MCP_GRANT_KEY: "11".repeat(32) }).map(([name, value]) => `(name = ${JSON.stringify(name)}, text = ${JSON.stringify(value)})`).join(", ");
+  const bindings = Object.entries({ ...fake, TEST_RPC_IDS: JSON.stringify(ids), TEST_CF_JWKS: JSON.stringify({ keys: [publicJwk] }), TEST_CF_ASSERTION: cfToken, CF_ACCESS_TEAM_DOMAIN: "https://edra-test.cloudflareaccess.com", CF_ACCESS_AUD: "test-aud", EDRA_MCP_CLIENT_ID: "https://chatgpt.com/oauth/client.json", EDRA_MCP_REDIRECT_URI: "https://chatgpt.com/connector_platform_oauth_redirect", EDRA_MCP_GRANT_KEY: "11".repeat(32) }).map(([name, value]) => `(name = ${JSON.stringify(name)}, text = ${JSON.stringify(value)})`).join(", ");
   const config = `using Workerd = import "/workerd/workerd.capnp";\nconst config :Workerd.Config = (services = [(name = "test", worker = (compatibilityDate = "2026-10-30", compatibilityFlags = ["nodejs_compat"], globalOutbound = "blocked", durableObjectStorage = (inMemory = void), durableObjectNamespaces = [(className = "McpGrantStore", uniqueKey = "edra-mcp-tests", enableSql = true)], bindings = [${bindings}, (name = "EDRA_MCP_GRANTS", durableObjectNamespace = "McpGrantStore")], modules = [(name = "test.mjs", esModule = embed ${JSON.stringify("test.mjs")}), ${entries.join(", ")}])) , (name = "blocked", network = (allow = []))]);\n`;
   const path = join(temp, "config.capnp");
   await writeFile(path, config);

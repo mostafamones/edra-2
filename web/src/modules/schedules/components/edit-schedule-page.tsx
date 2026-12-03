@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { IconAlertCircle as AlertCircle } from "@/components/shared/icons";
 import { z } from "zod";
 
+import { AlertRetry } from "@/components/shared/alert-retry";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -50,9 +51,7 @@ function EditScheduleContent({ academy, id }: { academy: AcademyEntry; id: strin
     return (
       <Notice title="Couldn’t load the schedule">
         <span>Check your connection and try again.</span>
-        <Button variant="outline" size="sm" onClick={() => query.refetch()} disabled={query.isFetching}>
-          {query.isFetching ? "Retrying…" : "Try again"}
-        </Button>
+        <AlertRetry onClick={() => void query.refetch()} disabled={query.isFetching} label="Try again" source="schedules/components/edit-schedule-page" />
       </Notice>
     );
   }

@@ -4,6 +4,7 @@ import { redirect } from "@/lib/navigation";
 import type { Authority } from "../../lib/supabase/authority";
 import { createClient } from "../../lib/supabase/server";
 import { validAcademySlug } from "../../lib/routing";
+import { setTelemetryAcademyId } from "../../lib/server/request";
 import type { AcademyEntry } from "./queries";
 import { isAcademyRole } from "./roles";
 
@@ -26,7 +27,8 @@ export async function listStaffAcademies(authority?: Authority | null): Promise<
   }
   const { data, error } = await client.from("academy_memberships")
     .select("academy_id, role, academies!inner(name, slug, icon)")
-    .eq("user_id", userId).is("suspended_at", null).order("academy_id");
+    // The internal Edra Team academy is reached only from the admin workspace's concerns.
+    .eq("user_id", userId).is("suspended_at", null).eq("academies.platform_team", false).order("academy_id");
   // The database refuses ended sessions; the browser cookie must be cleared through sign-out.
   if (!authority && error?.code === "EDRA_SESSION_INACTIVE") redirect("/auth/session-ended");
   if (error) throw error;
@@ -39,7 +41,9 @@ export async function listStaffAcademies(authority?: Authority | null): Promise<
 /** Unknown and inaccessible slugs both return null, without an alternative academy. */
 export async function resolveStaffAcademy(slug: string): Promise<AcademyEntry | null> {
   if (!validAcademySlug(slug)) return null;
-  return (await listStaffAcademies()).find(academy => academy.slug === slug) ?? null;
+  const academy = (await listStaffAcademies()).find(academy => academy.slug === slug) ?? null;
+  if (academy) setTelemetryAcademyId(academy.id);
+  return academy;
 }
 
 /** The signed-in account's own suspended memberships; nothing about coworkers is disclosed. */

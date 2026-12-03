@@ -1,3 +1,4 @@
+import { AlertRetry } from "@/components/shared/alert-retry";
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { FormProvider, useForm, useWatch, type FieldErrors, type FieldValues, type Resolver } from "react-hook-form";
@@ -266,7 +267,7 @@ export function AssessmentFormShell<V extends FieldValues & { parts: unknown[] }
             <AlertTitle>{formError.title}</AlertTitle>
             <AlertDescription className="flex flex-col items-start gap-2">
               <span>{formError.message}</span>
-              {uncertain && <Button type="button" variant="outline" size="sm" disabled={saving} onClick={() => void persist()}>Retry original save</Button>}
+              {uncertain && <AlertRetry disabled={saving} onClick={() => void persist()} label="Retry original save" source="assessment/shell" />}
               {formError.conflict && entity && (
                 <span>Your edits are still here. <a className="underline" href={href(`/app/${route}/${entity.id}`)} target="_blank" rel="noreferrer">Open the latest version</a> in a new tab to compare, then reload this page to start from it.</span>
               )}

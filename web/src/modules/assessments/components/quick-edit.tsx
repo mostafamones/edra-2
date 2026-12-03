@@ -1,3 +1,4 @@
+import { AlertRetry } from "@/components/shared/alert-retry";
 import { useEffect, useState, type MouseEvent } from "react";
 import { useRouter } from "@/lib/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -120,7 +121,7 @@ function Content({ academy, row, tab: initialTab, opener, onClose, guard }: Prop
             {details.isPending || details.isError ? (
               <>
                 {details.isPending ? <div role="status" aria-label="Loading assessment details" className="space-y-4 p-4"><Skeleton className="h-10" /><Skeleton className="h-32" /></div>
-                  : <div className="flex flex-col gap-3 p-4"><p role="alert">Couldn’t load assessment details.</p><Button variant="outline" onClick={() => void details.refetch()}>Retry</Button></div>}
+                  : <div role="alert" className="p-4"><p>Couldn’t load assessment details.</p><AlertRetry onClick={() => void details.refetch()} disabled={details.isFetching} source="assessments/components/quick-edit" /></div>}
                 <div className="mt-auto flex justify-end px-6 py-4"><Button variant="outline" onClick={() => leave()}>Cancel</Button></div>
               </>
             ) : (

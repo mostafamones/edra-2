@@ -1,3 +1,4 @@
+import { AlertRetry } from "@/components/shared/alert-retry";
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { useRouter } from "@/lib/navigation";
 import { IconAlertCircle, IconChevronLeft, IconChevronRight, IconCircleCheck, IconCloudOff, IconDeviceFloppy, IconLoader2 } from "@/components/shared/icons";
@@ -259,7 +260,7 @@ export function StudentAssignmentEditor({ academyId, assignmentId, userId, dueAt
       <Alert variant={phase === "failed" ? "destructive" : "default"}>
         <IconAlertCircle aria-hidden="true" />
         <AlertTitle>{problem ?? blockedMessage("unavailable")}</AlertTitle>
-        {phase === "failed" && <AlertDescription><Button variant="outline" onClick={() => retryClaim(false)}>Try again</Button></AlertDescription>}
+        {phase === "failed" && <AlertDescription><AlertRetry onClick={() => retryClaim(false)} label="Try again" source="assignments/student/components/editor" /></AlertDescription>}
       </Alert>
     );
   }

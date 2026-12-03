@@ -1,8 +1,8 @@
+import { AlertRetry } from "@/components/shared/alert-retry";
 import { useEffect, useRef, useState } from "react";
 import MuxPlayer from "@mux/mux-player-react";
 import type MuxPlayerElement from "@mux/mux-player";
 import { useQueryClient } from "@tanstack/react-query";
-import { Button } from "@/components/ui/button";
 import { unwrapContent } from "../types";
 import { saveVideoProgress, startVideoProgress } from "./actions";
 import { YoutubePlayer } from "../youtube-player";
@@ -26,7 +26,7 @@ export function LearningVideo(props: Props) {
     return () => { active = false; };
   }, [props.academyId, props.unitId, props.itemId, attempt, cache]);
   if (props.youtubeId && session?.durationSeconds === null) return <YoutubePlayer id={props.youtubeId} title={props.title} />;
-  if (!session || session.durationSeconds === null) return error ? <div role="alert"><p>{error}</p><Button variant="outline" onClick={() => { setError(""); setAttempt(n => n + 1); }}>Retry</Button></div> : <p role="status">Loading video…</p>;
+  if (!session || session.durationSeconds === null) return error ? <div role="alert"><p>{error}</p><AlertRetry onClick={() => { setError(""); setAttempt(n => n + 1); }} source="content/progress/player/load" /></div> : <p role="status">Loading video…</p>;
   return <TrackedVideo key={session.sessionId} {...props} session={{ ...session, durationSeconds: session.durationSeconds }} />;
 }
 
@@ -59,7 +59,7 @@ function TrackedVideo({ session, ...props }: Props & { session: ProgressSession 
       writes.saving = true;
       try {
         const saved = unwrapContent(await saveVideoProgress({ academyId: props.academyId, unitId: props.unitId,
-          sessionId: session.sessionId, sequence: ++writes.sequence, position: tracker.position, ranges: batch }));
+          sessionId: session.sessionId, sequence: ++writes.sequence, position: tracker.position, ranges: batch, playedSeconds: tracker.playedSeconds }));
         if (mounted) setError("");
         if (completed.current !== saved.completed || !active.current || Date.now() - lastNotified >= 15000) {
           completed.current = saved.completed;
@@ -100,6 +100,6 @@ function TrackedVideo({ session, ...props }: Props & { session: ProgressSession 
     onWaiting={() => { sample(); active.current = false; coverage.current.reset(); }}
     onPause={() => { sample(); active.current = false; coverage.current.reset(); void flushRef.current(); }}
     onEnded={() => { sample(); active.current = false; coverage.current.reset(); void flushRef.current(); }} />}
-    {error && <div role="alert" className="flex items-center gap-2 text-sm text-destructive"><p>{error}</p><Button variant="outline" size="sm" onClick={() => void flushRef.current()}>Retry save</Button></div>}
+    {error && <div role="alert" className="flex items-center gap-2 text-sm text-destructive"><p>{error}</p><AlertRetry onClick={() => void flushRef.current()} label="Retry save" source="content/progress/player/save-progress" /></div>}
   </>;
 }

@@ -1,3 +1,4 @@
+import { AlertRetry } from "@/components/shared/alert-retry";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { IconAlertCircle, IconChevronDown, IconDots, IconLoader2, IconPlus } from "@/components/shared/icons";
@@ -58,8 +59,7 @@ function StructureView({ slug, accountId, academyId, initial }: {
   return <section className="min-w-0">
     <div className="flex w-full flex-col gap-8">
       {query.isError && <Alert variant="destructive"><IconAlertCircle aria-hidden="true" /><AlertDescription>
-        Couldn’t load the academic structure. <Button variant="outline" size="sm" disabled={query.isFetching}
-          onClick={() => void query.refetch()}>Retry</Button>
+        Couldn’t load the academic structure. <AlertRetry disabled={query.isFetching} onClick={() => void query.refetch()} source="academies/structure/components/page" />
       </AlertDescription></Alert>}
       {!structure && query.isPending && <StructureLoading />}
       {structure && stages.map(stage => <div key={stage.title} className="flex flex-col gap-2">

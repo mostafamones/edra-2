@@ -19,6 +19,7 @@ import { SessionRecovery } from "./session-recovery";
 import { SESSION_RECOVERY_EVENT, type SessionEndReason } from "../session-recovery";
 
 type AuthContextValue = {
+  platform: Platform | null;
   user: User | null;
   session: Session | null;
   loading: boolean;
@@ -198,9 +199,12 @@ export function AuthProvider({ children, initialPlatform }: { children: React.Re
     queryFn: () => listUserAcademies(user!.id),
     enabled: Boolean(user) && !ended,
   });
-  const academies = user ? academiesQuery.data ?? [] : [];
-  const activeAcademy =
-    academies.find((academy) => academy.id === preferredAcademyId) ?? academies[0] ?? null;
+  // The internal Edra Team academy exists only for admin concerns; staff and student surfaces never list it.
+  const admin = initialPlatform === "admin";
+  const academies = user ? (academiesQuery.data ?? []).filter((academy) => admin || !academy.platformTeam) : [];
+  const activeAcademy = admin
+    ? academies.find((academy) => academy.platformTeam) ?? academies[0] ?? null
+    : academies.find((academy) => academy.id === preferredAcademyId) ?? academies[0] ?? null;
 
   const setActiveAcademy = (academy: AcademyEntry) => {
     if (!academies.some((entry) => entry.id === academy.id)) return;
@@ -216,14 +220,16 @@ export function AuthProvider({ children, initialPlatform }: { children: React.Re
   };
 
   const academiesLoading = Boolean(user && academiesQuery.isPending);
+  const isAdminRoute = pathname === "/admin" || pathname.startsWith("/admin/") || (initialPlatform === "admin" && !/^(?:\/auth)(?:\/|$)/.test(pathname));
   const isAppRoute = pathname === "/app" || pathname.startsWith("/app/") || (initialPlatform === "staff" && !/^(?:\/auth|\/onboarding|\/invite)(?:\/|$)/.test(pathname));
   // Academy membership is authorized by the server per URL; only the session gates rendering here.
   const loadError = authError;
-  const protectedSurface = isAppRoute || (initialPlatform === "student" && !/^(?:\/auth|\/invite)(?:\/|$)/.test(pathname));
-  const waiting = (loading && isAppRoute) || (scopeChanging && protectedSurface);
+  const protectedSurface = isAppRoute || isAdminRoute || (initialPlatform === "student" && !/^(?:\/auth|\/invite)(?:\/|$)/.test(pathname));
+  const waiting = (loading && (isAppRoute || isAdminRoute)) || (scopeChanging && protectedSurface);
 
   return (
     <AuthContext.Provider value={{
+      platform: initialPlatform ?? null,
       user,
       session,
       loading,

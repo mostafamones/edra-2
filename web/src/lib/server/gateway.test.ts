@@ -72,10 +72,19 @@ describe('gateway', () => {
       return new Response()
     })
     expect(refresh.mock.calls[0][1]).toMatchObject({ platform: 'staff', scope: 'academy', academySlug: 'magd' })
-    for (const [host, root] of [['edra.localhost:3000', '/'], ['app.edra.localhost:3000', '/app'], ['learn.edra.localhost:3000', '/learn']]) {
+    for (const [host, root] of [['edra.localhost:3000', '/'], ['app.edra.localhost:3000', '/app'], ['learn.edra.localhost:3000', '/learn'], ['admin.edra.localhost:3000', '/admin']]) {
       const url = await (await gateway(request(host, '/'), pass)).text()
       expect(routerRewrite.input({ url: new URL(url) }).pathname).toBe(root)
     }
+  })
+  it('isolates admin routes from non-admin hosts and blocks non-admin namespaces on admin host', async () => {
+    expect((await gateway(request('edra.localhost:3000', '/admin'), pass)).status).toBe(404)
+    expect((await gateway(request('learn.edra.localhost:3000', '/admin/customers'), pass)).status).toBe(404)
+    expect((await gateway(request('admin.edra.localhost:3000', '/app/slug'), pass)).status).toBe(404)
+    expect((await gateway(request('admin.edra.localhost:3000', '/learn'), pass)).status).toBe(404)
+    expect((await gateway(request('admin.edra.localhost:3000', '/onboarding'), pass)).status).toBe(404)
+    expect((await gateway(request('admin.edra.localhost:3000', '/auth/signup'), pass)).status).toBe(404)
+    expect((await gateway(request('admin.edra.localhost:3000', '/customers?q=1'), pass)).headers.get('x-platform')).toBe('admin')
   })
   it('redirects a legacy path to the exact owning-platform URL', async () => {
     expect((await gateway(request('edra.localhost:3000', '/app/students?search=test'), pass)).headers.get('location')).toBe('http://app.edra.localhost:3000/app/students?search=test')

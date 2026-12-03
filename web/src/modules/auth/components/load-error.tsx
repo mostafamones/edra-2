@@ -1,7 +1,7 @@
+import { AlertRetry } from "@/components/shared/alert-retry";
 import { IconAlertTriangle } from "@/components/shared/icons";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
 
 export function AuthLoadError({ message, onRetry, retrying }: { message: string; onRetry: () => void; retrying: boolean }) {
   return (
@@ -11,9 +11,7 @@ export function AuthLoadError({ message, onRetry, retrying }: { message: string;
         <AlertTitle>We couldn’t load your account</AlertTitle>
         <AlertDescription className="flex flex-col items-start gap-3">
           <span>{message}</span>
-          <Button variant="outline" size="sm" onClick={onRetry} disabled={retrying}>
-            {retrying ? "Retrying…" : "Try again"}
-          </Button>
+          <AlertRetry onClick={onRetry} disabled={retrying} label="Try again" source="auth/components/load-error" />
         </AlertDescription>
       </Alert>
     </main>

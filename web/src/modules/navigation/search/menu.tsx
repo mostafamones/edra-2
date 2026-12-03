@@ -1,3 +1,4 @@
+import { AlertRetry } from "@/components/shared/alert-retry";
 import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "@/lib/navigation";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
@@ -345,7 +346,7 @@ function Menu({ platform, academies = [], slug, disabled, className }: Props & {
             {!slash && !slashCommands.length && <p role="status" className="px-4 py-6 text-center text-sm text-muted-foreground">No commands</p>}
           </CommandGroup> : <>
           {searching && !groups.length && !local.length && <p role="status" className="px-3 py-2 text-sm text-muted-foreground">Searching…</p>}
-          {current && text.length >= 2 && records.isError && <div role="alert" className="flex items-center justify-between gap-2 px-3 py-2 text-sm"><span>{records.error.message}</span><Button variant="ghost" size="sm" onClick={() => void records.refetch()}>Retry</Button></div>}
+          {current && text.length >= 2 && records.isError && <div role="alert" className="flex items-center justify-between gap-2 px-3 py-2 text-sm"><span>{records.error.message}</span><AlertRetry onClick={() => void records.refetch()} source="navigation/search/menu/records" /></div>}
           {recent.length > 0 && <CommandGroup heading="Recent">{recent.map(item => <CommandItem key={item.href} value={`recent:${item.href}`} onSelect={() => choose(item.href, item)} className="min-h-10 cursor-pointer gap-3 px-3">
             <span dir="auto" className="min-w-0 flex-1 truncate">{item.title}</span>{item.detail && <span dir="auto" className="max-w-[45%] shrink-0 truncate text-xs text-muted-foreground">{item.detail}</span>}
           </CommandItem>)}</CommandGroup>}
@@ -363,7 +364,7 @@ function Menu({ platform, academies = [], slug, disabled, className }: Props & {
             <div className="min-w-0 flex-1"><p dir="auto" className="truncate font-medium">{record.title}</p><p dir="auto" className="truncate text-xs text-muted-foreground">{record.detail}</p></div>
           </CommandItem>)}</CommandGroup>)}
           {!searching && !groups.length && !local.length && !commands.length && !recent.length && !records.isError && !records.data?.unavailable.length && !(phoneFree || checkingPhone) && <p role="status" className="px-4 py-8 text-center text-sm text-muted-foreground">No results</p>}
-          {current && text.length >= 2 && !!records.data?.unavailable.length && <div role="alert" className="flex items-center justify-between gap-2 px-3 py-2 text-sm"><span>{records.data.unavailable.join(", ")} unavailable</span><Button variant="ghost" size="sm" onClick={() => void records.refetch()}>Retry</Button></div>}
+          {current && text.length >= 2 && !!records.data?.unavailable.length && <div role="alert" className="flex items-center justify-between gap-2 px-3 py-2 text-sm"><span>{records.data.unavailable.join(", ")} unavailable</span><AlertRetry onClick={() => void records.refetch()} source="navigation/search/menu/partial-results" /></div>}
           {staffAcademy && index.failed && text.length >= 2 && <p role="status" className="px-3 py-2 text-xs text-muted-foreground">Showing server results only</p>}
           </>}
         </CommandList>

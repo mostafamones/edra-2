@@ -7,7 +7,13 @@ import { describeRoute } from '../routing'
 beforeEach(() => { state.getClaims.mockReset(); state.getClaims.mockResolvedValue({ data: { claims: null } }) })
 describe('session refresh', () => {
   it('keeps marketing and authentication routes public', async () => { expect((await updateSession(new Request('https://edra.test/'))).redirect).toBeUndefined(); expect((await updateSession(new Request('https://edra.test/auth/signup'))).redirect).toBeUndefined() })
-  it.each(['/app?tab=home', '/learn/calendar?week=next'])('redirects anonymous protected route %s with destination', async path => { const res = await updateSession(new Request(`https://edra.test${path}`)); expect(res.redirect?.status).toBe(307); expect(res.redirect?.headers.get('location')).toBe(`https://edra.test/auth/login?next=${encodeURIComponent(path)}`) })
+  it.each(['/app?tab=home', '/learn/calendar?week=next', '/admin/customers?q=1'])('redirects anonymous protected route %s with destination', async path => { const res = await updateSession(new Request(`https://edra.test${path}`)); expect(res.redirect?.status).toBe(307); expect(res.redirect?.headers.get('location')).toBe(`https://edra.test/auth/login?next=${encodeURIComponent(path)}`) })
+  it('redirects anonymous admin host requests to the admin login origin', async () => {
+    const res = await updateSession(new Request('http://admin.edra.localhost:3000/customers?q=1'), describeRoute('admin', '/customers?q=1'))
+    expect(res.redirect?.status).toBe(307)
+    expect(res.redirect?.headers.get('location')).toBe('http://admin.edra.localhost:3000/auth/login?next=%2Fcustomers%3Fq%3D1')
+    expect(res.responseHeaders.get('cache-control')).toBe('private, no-store')
+  })
   it('uses configured origin and retires both legacy scopes', async () => {
     const res = await updateSession(new Request('https://internal.invalid/magd/students?tab=all', { headers: { cookie: 'sb-project-auth-token.0=stale' } }), describeRoute('staff', '/magd/students?tab=all'))
     expect(res.redirect?.headers.get('location')).toBe('http://app.edra.localhost:3000/auth/login?next=%2Fmagd%2Fstudents%3Ftab%3Dall'); expect(res.responseHeaders.getSetCookie()).toHaveLength(2); expect(res.responseHeaders.getSetCookie().some(cookie => cookie.includes('Domain=edra.localhost'))).toBe(true); expect(res.responseHeaders.get('cache-control')).toBe('private, no-store')

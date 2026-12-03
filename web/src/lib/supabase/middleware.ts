@@ -22,10 +22,10 @@ export async function updateSession(request: Request, descriptor?: RouteDescript
   const { data } = await supabase.auth.getClaims()
   const user = data?.claims && !isPhoneCodeSession(data.claims) ? data.claims : null
   const url = new URL(request.url); const pathname = url.pathname
-  const platform = descriptor?.platform === 'student' ? 'student' : 'staff'
+  const platform = descriptor?.platform === 'student' ? 'student' : descriptor?.platform === 'admin' ? 'admin' : 'staff'
   // The push service worker script must never redirect to sign-in (a redirected script fails registration/update).
   const commonPublic = /^(?:\/auth|\/invite|\/api|\/_serverFn|\/_build)(?:\/|$)|^\/notifications-sw\.js$/.test(pathname)
-  const protectedRoute = (!commonPublic && descriptor && descriptor.platform !== 'marketing') || /^(?:\/app|\/learn|\/onboarding)(?:\/|$)/.test(pathname)
+  const protectedRoute = (!commonPublic && descriptor && descriptor.platform !== 'marketing') || /^(?:\/app|\/learn|\/onboarding|\/admin)(?:\/|$)/.test(pathname)
   responseHeaders.set('cache-control', 'private, no-store')
   for (const name of jar.keys()) if (isLegacyAuthCookie(name)) {
     responseHeaders.append('set-cookie', serializeCookieHeader(name, '', { path: '/', maxAge: 0 }))

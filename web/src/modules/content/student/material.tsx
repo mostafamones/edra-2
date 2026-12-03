@@ -1,6 +1,7 @@
+import { AlertRetry } from "@/components/shared/alert-retry";
 import { useCallback, useEffect, useState } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { LinkSquare02Icon, PlayIcon, RefreshIcon } from "@hugeicons/core-free-icons";
+import { LinkSquare02Icon, PlayIcon } from "@hugeicons/core-free-icons";
 import { LearningVideo } from "../progress/player";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -49,7 +50,7 @@ export function StudentMaterialViewer({ academyId, unitId, itemId, title, expire
     }, delay);
     return () => { stopped = true; clearTimeout(timer); };
   }, [material, expiresAt, load]);
-  if (error) return <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-destructive"><p>{error}</p><Button variant="outline" onClick={() => { setError(""); setAttempt(n => n + 1); }}><HugeiconsIcon icon={RefreshIcon} strokeWidth={1.5} />Retry access</Button></div>;
+  if (error) return <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-destructive"><p>{error}</p><AlertRetry onClick={() => { setError(""); setAttempt(n => n + 1); }} label="Retry access" source="content/student/material" /></div>;
   if (!material) return <p role="status" className="p-4 text-sm text-muted-foreground">Opening…</p>;
   if (material.kind === "placeholder") return <PlaceholderVideo title={title} />;
   if (material.kind === "youtube") return <LearningVideo academyId={academyId} unitId={unitId} itemId={itemId} title={title} youtubeId={material.youtubeId} />;

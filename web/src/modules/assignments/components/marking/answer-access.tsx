@@ -1,3 +1,4 @@
+import { AlertRetry } from "@/components/shared/alert-retry";
 import { useLayoutEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -38,7 +39,7 @@ export function AnswerAccess({ assignment, recordId, manager }: { assignment: As
   const [requestId, setRequestId] = useState(newUuid);
   const data = query.data;
   if (query.isPending) return <p role="status" className="text-sm text-muted-foreground">Loading answer access…</p>;
-  if (query.isError) return <div role="alert" className="flex items-center justify-between gap-2 rounded-md border p-3 text-sm"><span>Could not load answer access.</span><Button variant="outline" size="sm" onClick={() => void query.refetch()}>Retry answer access</Button></div>;
+  if (query.isError) return <div role="alert" className="flex items-center justify-between gap-2 rounded-md border p-3 text-sm"><span>Could not load answer access.</span><AlertRetry onClick={() => void query.refetch()} label="Retry answer access" source="assignments/components/marking/answer-access" /></div>;
   if (!data?.hasAnswerVideos || (!data.qualifyingWork && data.history.length === 0)) return null;
   const action = data.revoked ? "restore" : "revoke";
 

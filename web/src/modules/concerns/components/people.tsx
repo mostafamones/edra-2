@@ -1,3 +1,4 @@
+import { AlertRetry } from "@/components/shared/alert-retry";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { UserAdd01Icon, UserRemove01Icon } from "@hugeicons/core-free-icons";
@@ -45,7 +46,7 @@ export function ConcernPeople({ scope, detail, lifecycle }: {
     </div>}
     {attempt.pending && <p role="status" className="px-4 text-xs text-muted-foreground">Updating participants…</p>}
     {attempt.failure && <div role="alert" className="flex flex-wrap items-center gap-2 px-4 py-2 text-sm text-destructive">
-      <span>{attempt.failure.message}</span>{attempt.uncertain && <Button type="button" size="sm" variant="outline" onClick={attempt.retry}>Retry</Button>}
+      <span>{attempt.failure.message}</span>{attempt.uncertain && <AlertRetry onClick={attempt.retry} source="concerns/components/people" />}
     </div>}
     <ul aria-label="Participants">{detail.participants.map((participant) => <li key={participant.userId} className="flex items-center gap-2 border-b px-4 py-2 text-sm">
       <span className="min-w-0 flex-1 break-words" dir="auto">{participant.name ?? "Staff"}{participant.userId === scope.userId ? " (you)" : ""}</span>
