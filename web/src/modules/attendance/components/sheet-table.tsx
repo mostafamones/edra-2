@@ -61,7 +61,7 @@ export function SheetTable({ total, rows, editable, pending, selected, onSelect,
   const selectedHere = ids.filter((id) => selected.has(id)).length;
   return (
     <>
-    <div className="overflow-x-auto px-4">
+    <div className="overflow-x-auto px-4 pb-3">
       <Table>
         <TableHeader>
           <TableRow>
