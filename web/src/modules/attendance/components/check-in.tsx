@@ -145,7 +145,7 @@ export function CheckIn({ academyId, sessionId, entries, showCodes }: { academyI
         isItemEqualToValue={(a: SheetEntry, b: SheetEntry) => a.annualStudentRecordId === b.annualStudentRecordId}
         autoHighlight
       >
-        <ComboboxInput placeholder="Check in a student" aria-label={showCodes ? "Check in a student by name or code" : "Check in a student by name"} autoComplete="off" showTrigger={false} className="w-sm bg-transparent border-border has-[[data-slot=input-group-control]:focus-visible]:bg-transparent" disabled={busy || command !== null} />
+        <ComboboxInput placeholder="Check in a student" aria-label={showCodes ? "Check in a student by name or code" : "Check in a student by name"} autoComplete="off" showTrigger={false} className="w-sm" disabled={busy || command !== null} />
         <ComboboxContent>
           <ComboboxEmpty>No student matches.</ComboboxEmpty>
           <ComboboxList>
@@ -163,7 +163,7 @@ export function CheckIn({ academyId, sessionId, entries, showCodes }: { academyI
           </ComboboxList>
         </ComboboxContent>
       </Combobox>
-      <InputGroup className="w-auto bg-transparent border-border has-[[data-slot=input-group-control]:focus-visible]:bg-transparent" title="Check-ins later than this after the session started are marked Late. 0 never marks Late.">
+      <InputGroup className="w-auto" title="Check-ins later than this after the session started are marked Late. 0 never marks Late.">
         <InputGroupAddon><InputGroupText>Late after</InputGroupText></InputGroupAddon>
         <InputGroupInput
           value={lateAfter}
