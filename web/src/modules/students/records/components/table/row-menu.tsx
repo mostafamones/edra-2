@@ -1,13 +1,15 @@
 import { useRef, type ReactElement, type RefObject } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Archive02Icon, IdentityCardIcon, MoreHorizontalIcon, PencilEdit02Icon, RestoreBinIcon, UserBlock01Icon, UserCheck01Icon, UserIdVerificationIcon, ViewIcon } from "@hugeicons/core-free-icons";
+import { Archive02Icon, BookOpen01Icon, DashboardSquare01Icon, IdentityCardIcon, LinkSquare02Icon, MoreHorizontalIcon, PencilEdit02Icon, RestoreBinIcon, Task01Icon, UserBlock01Icon, UserCheck01Icon, UserIdVerificationIcon, ViewIcon } from "@hugeicons/core-free-icons";
 
+import Link from "@/components/shared/link";
 import { Button } from "@/components/ui/button";
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { LabelsSubmenu } from "@/modules/labels";
 import type { StudentRecordRow } from "../../types";
+import type { ProgressTab } from "../student-sheet";
 
 /** What a row's menus can do. */
 export type RowActions = {
@@ -18,6 +20,10 @@ export type RowActions = {
   /** Opens the label editor beside `opener`; set only for label managers. */
   onManageLabels?: (opener: HTMLElement | null) => void;
   onOpen: (row: StudentRecordRow) => void;
+  /** Opens the student sheet on `tab`. */
+  onSheet: (row: StudentRecordRow, tab: ProgressTab) => void;
+  /** The student's record page. */
+  recordHref: (row: StudentRecordRow) => string;
   onArchive: (row: StudentRecordRow, archive: boolean) => void;
   /** Opens the suspension confirmation; managers only, including archived and closed-year records. */
   onSuspension: (row: StudentRecordRow, suspend: boolean) => void;
@@ -40,6 +46,11 @@ function Items({ row, actions, menu, openerRef, openingRef }: Props & {
   const view = archived ? undefined : actions.viewAsStudent?.(row);
   return (
     <>
+      <Item onSelect={() => actions.onSheet(row, "overview")}><HugeiconsIcon icon={DashboardSquare01Icon} strokeWidth={1.5} />Overview</Item>
+      <Item onSelect={() => actions.onSheet(row, "assessments")}><HugeiconsIcon icon={Task01Icon} strokeWidth={1.5} />Assessments</Item>
+      <Item onSelect={() => actions.onSheet(row, "units")}><HugeiconsIcon icon={BookOpen01Icon} strokeWidth={1.5} />Units</Item>
+      <Item asChild><Link href={actions.recordHref(row)}><HugeiconsIcon icon={LinkSquare02Icon} strokeWidth={1.5} />Open record</Link></Item>
+      <Separator />
       <Item onSelect={() => actions.onOpen(row)}>
         {archived
           ? <><HugeiconsIcon icon={ViewIcon} strokeWidth={1.5} />View</>

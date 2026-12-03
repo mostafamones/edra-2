@@ -181,6 +181,8 @@ function StudentsContent({ academy }: { academy: AcademyEntry }) {
     onApplyLabel: (row, labelId, applied) => void applyToRecord(row.id, labelId, applied),
     onManageLabels: labelManager ? openLabelManager : undefined,
     onOpen: (row) => setEditingId(row.id),
+    onSheet: (row, tab) => { setWatched(row.id); setWatchTab(tab); setWatchOpen(true); },
+    recordHref: (row) => href(`/app/students/${row.id}?from=${encodeURIComponent(searchParams.toString())}`),
     onArchive: (row, archive) => setArchiveRequest({ archive, records: [{ id: row.id, version: row.version }], name: row.fullName }),
     onSuspension: (row, suspend) => setSuspensionRequest({
       suspend, name: row.fullName,
@@ -188,7 +190,7 @@ function StudentsContent({ academy }: { academy: AcademyEntry }) {
     }),
     onCode: codesEnabled ? (row) => setCodeTarget({ id: row.id, fullName: row.fullName, levelId: row.levelId }) : undefined,
     viewAsStudent: (row) => viewAsStudent(row.id),
-  }), [academyId, applyToRecord, canManage, codesEnabled, labelManager, openLabelManager, viewAsStudent]);
+  }), [academyId, applyToRecord, canManage, codesEnabled, href, labelManager, openLabelManager, searchParams, viewAsStudent]);
   const columns = useMemo(() => buildColumns({
     ...rowActions,
     canSelect,
@@ -200,10 +202,7 @@ function StudentsContent({ academy }: { academy: AcademyEntry }) {
     onTogglePage: (selected) => setSelection((current) => togglePage(current, rows, selected)),
     codes,
   }), [canSelect, catalog, catalogQuery.isError, codes, isSelected, pageSelection, rowActions, rows]);
-  const rowHref = useCallback(
-    (row: StudentRecordRow) => href(`/app/students/${row.id}?from=${encodeURIComponent(searchParams.toString())}`),
-    [href, searchParams],
-  );
+  const rowHref = rowActions.recordHref;
 
   const columnOrder = useMemo(
     () => [...(canSelect ? [SELECT_COLUMN] : []), ...preferences.order, ACTIONS_COLUMN],
