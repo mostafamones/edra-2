@@ -25,3 +25,16 @@ export function assessmentSnapshot(items: StudentResult[], kind: string) {
   const points = announcedResults(items, kind).slice(-4);
   return { points, latest: points.at(-1), previous: points.at(-2) };
 }
+
+/** Announced trend stats for a single compatible assessment type (up to 8 announced results). */
+export function assessmentTrend(items: StudentResult[], kind: string) {
+  const points = announcedResults(items, kind);
+  const latest = points.at(-1);
+  const previous = points.at(-2);
+  const average = points.length
+    ? Math.round(points.reduce((sum, point) => sum + point.percent, 0) / points.length)
+    : null;
+  const delta = latest && previous ? Math.round(latest.percent) - Math.round(previous.percent) : null;
+  const below = points.filter(point => point.percent < 50).length;
+  return { points, latest, previous, average, delta, below };
+}

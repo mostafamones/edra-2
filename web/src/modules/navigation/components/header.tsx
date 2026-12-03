@@ -4,7 +4,7 @@ import Link from "@/components/shared/link";
 import { usePathname } from "@/lib/navigation";
 import { Fragment } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Home01Icon } from "@hugeicons/core-free-icons";
+import { Home07Icon } from "@hugeicons/core-free-icons";
 
 import {
   Breadcrumb,
@@ -63,7 +63,7 @@ export function PortalHeader({ portal, academies = [] }: { portal: "staff" | "st
               <BreadcrumbItem>
                 <BreadcrumbLink asChild>
                   <Link href={href(homeHref)} aria-label={homeLabel}>
-                    <HugeiconsIcon icon={Home01Icon} strokeWidth={1.5} className="size-4" aria-hidden="true" />
+                    <HugeiconsIcon icon={Home07Icon} strokeWidth={1.5} className="size-4" aria-hidden="true" />
                   </Link>
                 </BreadcrumbLink>
               </BreadcrumbItem>

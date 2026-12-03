@@ -15,6 +15,7 @@ import {
 import { AccountDot } from "./account-dot";
 import { CellText } from "./cell-text";
 import { StudentRowActions, type RowActions } from "./row-menu";
+import { StandingBadge } from "../standing-badge";
 
 export type ColumnOptions = RowActions & {
   /** Staff who may apply labels get the selection column. */
@@ -134,6 +135,9 @@ export function buildColumns(options: ColumnOptions): ColumnDef<StudentRecordRow
     data("participationType", ({ row }) => (
       <CellText text={PARTICIPATION_LABELS[row.original.participationType]}>{PARTICIPATION_LABELS[row.original.participationType]}</CellText>
     )),
+    data("standing", ({ row }) => (row.original.standing
+      ? <StandingBadge standing={row.original.standing} />
+      : muted("—", "No announced results"))),
     data("status", ({ row }) => (row.original.archivedAt
       ? <Badge variant="secondary">Archived</Badge>
       : <Badge variant="outline" className="border-primary/30 text-primary">Active</Badge>)),

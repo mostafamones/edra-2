@@ -5,6 +5,7 @@ import type { Db } from "@/lib/supabase/authority";
 import { academyMember } from "@/lib/supabase/membership";
 import type { StaffRole } from "./permissions";
 import type { StudentListParams } from "./list-params";
+import { rawStandingSchema, toStudentStanding } from "./standing";
 import { onlineAccountState } from "./validation";
 import type {
   GroupChangePreview, GroupChangeRow, RecordVersion, StudentListResult, StudentRecord, StudentRecordRow,
@@ -57,6 +58,7 @@ const listRowSchema = z.object({
   suspension_revision: z.number().int().nonnegative(),
   account_name: z.string().nullable(),
   label_ids: z.array(z.string()),
+  standing: rawStandingSchema.nullable().optional().default(null),
 });
 const listResponseSchema = z.object({ rows: z.array(listRowSchema), total: z.number().int().nonnegative() });
 
@@ -82,6 +84,7 @@ const toRow = (row: z.infer<typeof listRowSchema>): StudentRecordRow => ({
   suspensionRevision: row.suspension_revision,
   accountName: row.account_name,
   labelIds: row.label_ids,
+  standing: row.standing ? toStudentStanding(row.standing) : null,
 });
 
 /** One page of the academy's records for its open academic year. */
@@ -108,6 +111,7 @@ export async function listStudentRecords(academyId: string, params: StudentListP
       p_label_ids: params.labels,
       p_unlabeled: params.unlabeled,
       p_access: params.access,
+      p_standing: params.standing,
     };
     // The generator types RPC arguments as non-null; the function treats NULL filters as "any".
     const [{ data, error }, year] = await Promise.all([
@@ -151,13 +155,24 @@ export async function getStudentRecord(academyId: string, recordId: string): Pro
   if (error) return { ok: false, status: 500 };
   if (!data) return { ok: false, status: 404 };
   // Required: a failed or missing suspension read must never look unsuspended.
-  const { data: access, error: accessError } = await actor.db.rpc("get_student_access_suspension", { p_academy_id: academyId, p_record_id: recordId });
+  const [
+    { data: access, error: accessError },
+    { data: labels, error: labelsError },
+    { data: standingData, error: standingError },
+  ] = await Promise.all([
+    actor.db.rpc("get_student_access_suspension", { p_academy_id: academyId, p_record_id: recordId }),
+    actor.db.from("annual_student_record_labels")
+      .select("label_id").eq("academy_id", academyId).eq("annual_student_record_id", recordId),
+    actor.db.rpc("get_student_standing", { p_academy_id: academyId, p_record_id: recordId }),
+  ]);
   if (accessError) return { ok: false, status: 500 };
   const suspension = suspensionStateSchema.safeParse(access);
   if (!suspension.success) return { ok: false, status: 500 };
-  const { data: labels, error: labelsError } = await actor.db.from("annual_student_record_labels")
-    .select("label_id").eq("academy_id", academyId).eq("annual_student_record_id", recordId);
   if (labelsError) return { ok: false, status: 500 };
+  const parsedStanding = !standingError && standingData !== null && standingData !== undefined
+    ? rawStandingSchema.safeParse(standingData)
+    : null;
+  const standing = parsedStanding?.success ? toStudentStanding(parsedStanding.data) : null;
   const { connected, suspended, revision, latest } = suspension.data;
   return {
     ok: true,
@@ -182,6 +197,7 @@ export async function getStudentRecord(academyId: string, recordId: string): Pro
       updatedAt: data.updated_at,
       version: data.version,
       labelIds: (labels ?? []).map((label) => label.label_id),
+      standing,
     },
   };
 }

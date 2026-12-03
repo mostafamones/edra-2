@@ -19,7 +19,8 @@ const low = (student: NonNullable<Overview["watch"]>[number]) => student.score <
 export const watchLength = (students: NonNullable<Overview["watch"]>) => Math.max(students.filter(falling).length, students.filter(low).length);
 
 /** Students with low or declining combined performance. */
-export function StudentsToWatch({ students, base, rows = 6 }: { students: NonNullable<Overview["watch"]>; base: string; rows?: number }) {
+/** `onOpen` previews a student in place; modified clicks still follow the record link. */
+export function StudentsToWatch({ students, base, rows = 6, onOpen }: { students: NonNullable<Overview["watch"]>; base: string; rows?: number; onOpen?: (id: string) => void }) {
   const gradientId = `watch${useId().replace(/:/g, "")}`;
   const [tab, setTab] = useState<"falling" | "low">("falling");
   const groups = [
@@ -32,7 +33,7 @@ export function StudentsToWatch({ students, base, rows = 6 }: { students: NonNul
     {/* Fixed to `rows` 60px rows plus dividers so switching tabs or short lists never resize the row beside it. */}
     <div style={{ height: rows * 61 - 1 }}>
     {group.students.length ? <ul className="divide-y">{group.students.map(student => <li key={student.id}>
-      <Link href={`${base}/students/${student.id}`} className={`flex items-center gap-3 px-5 py-3 transition-colors hover:bg-muted/40 ${focus}`}>
+      <Link href={`${base}/students/${student.id}`} onClick={event => { if (onOpen && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey && event.button === 0) { event.preventDefault(); onOpen(student.id); } }} className={`flex items-center gap-3 px-5 py-3 transition-colors hover:bg-muted/40 ${focus}`}>
         <Avatar className="size-8"><AvatarFallback className="text-xs text-foreground">{initials(student.name)}</AvatarFallback></Avatar>
         <span className="min-w-0 flex-1"><span dir="auto" className="block truncate text-sm font-medium">{student.name}</span><span dir="auto" className="block truncate text-xs text-muted-foreground">{student.level}</span></span>
         <span className="w-20 shrink-0" role="img" aria-label={`Weekly combined performance: ${student.trend.map(point => point.score === null ? "no data" : `${point.score}%`).join(", ")}`}>

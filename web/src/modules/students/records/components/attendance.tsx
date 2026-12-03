@@ -3,41 +3,171 @@ import { useState, type CSSProperties } from "react";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Calendar03Icon } from "@hugeicons/core-free-icons";
+import { cn } from "@/lib/utils";
 import { Card } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
+import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { QueryContent } from "@/components/shared/query-content";
-import { attendanceInsights, loadStudentAttendance, studentAttendanceSummary } from "@/modules/attendance";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { formatAcademyLong } from "@/lib/academy-time";
+import { Segmented } from "@/components/shared/segmented";
+import {
+  loadStudentAttendance,
+  studentAttendanceSummary,
+  type AttendanceStatus,
+} from "@/modules/attendance";
+import { ACADEMY_TIME_ZONE, formatAcademyLong } from "@/lib/academy-time";
 
-const colors: Record<string, string> = { present: "bg-primary", late: "bg-chart-3", absent: "bg-destructive", excused: "bg-chart-2", unknown: "bg-muted" };
 type AttendanceData = Awaited<ReturnType<typeof loadStudentAttendance>>;
+type BlockScope = "recent" | "all";
 
+const RECENT_LIMIT = 20;
+const SCOPE_OPTIONS: { value: BlockScope; label: string }[] = [
+  { value: "recent", label: "Recent" },
+  { value: "all", label: "All" },
+];
+const BLOCK_DATE = new Intl.DateTimeFormat("en-GB", {
+  timeZone: ACADEMY_TIME_ZONE,
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+});
+
+const STATUS_BLOCKS: Record<AttendanceStatus, string> = {
+  present: "bg-primary",
+  late: "bg-chart-2",
+  absent: "bg-destructive",
+  excused: "bg-sky-500",
+  unknown: "bg-muted-foreground/30",
+};
+
+const STATUS_LABELS: Record<AttendanceStatus, string> = {
+  present: "Present",
+  late: "Late",
+  absent: "Absent",
+  excused: "Excused",
+  unknown: "Unknown",
+};
+
+const BREAKDOWN_STATUSES = ["present", "late", "absent", "excused"] as const;
+
+/** Mandatory attendance summary with recent or full wrapped session blocks and status breakdown. */
 export function StudentAttendance({ query, base }: { query: UseQueryResult<AttendanceData, Error>; base: string }) {
-  const [history, setHistory] = useState(false);
-  const summary = query.data ? studentAttendanceSummary(query.data) : null;
-  const recent = query.data?.filter(row => row.mandatory).slice(0, 20).reverse() ?? [];
-  const insights = !query.error && query.data ? attendanceInsights(query.data) : [];
-  return <Card id="student-attendance" className="scroll-mt-24 gap-0 py-0 shadow-none" aria-labelledby="student-attendance-title">
-    <Collapsible open={history} onOpenChange={setHistory}>
-      <div className="flex flex-wrap items-center gap-2 border-b p-4 sm:px-5"><HugeiconsIcon icon={Calendar03Icon} size={18} strokeWidth={1.5} aria-hidden="true" /><h2 id="student-attendance-title" className="flex-1 text-base font-semibold">Attendance</h2>{!!query.data?.length && <CollapsibleTrigger asChild><Button variant="ghost" size="sm">{history ? "Hide sessions" : "Session history"}</Button></CollapsibleTrigger>}</div>
-      <div className="p-4 sm:p-5">
-      <QueryContent query={query} label="attendance" isEmpty={data => !data.length} emptyTitle="No finalized attendance">
-        {rows => <>
-          {summary && <div className="flex flex-col items-stretch gap-6 sm:flex-row sm:items-center">
-            <div className="shrink-0 space-y-1"><p className="font-heading text-2xl font-semibold tabular-nums">{summary.rate === null ? "—" : Math.round(summary.rate) + "%"}</p><p className="text-xs text-muted-foreground">Mandatory attendance</p></div>
-            <div className="min-w-0 flex-1 space-y-2">
-              {recent.length > 0 && <ol style={{ "--session-count": recent.length, "--mobile-columns": Math.min(10, recent.length) } as CSSProperties} className="grid grid-cols-[repeat(var(--mobile-columns),minmax(0,1fr))] gap-1 sm:grid-cols-[repeat(var(--session-count),minmax(0,1fr))]" aria-label="Recent mandatory sessions, oldest to latest">{recent.map(row => <li key={row.session_id}><Link href={base + "/attendance/" + row.session_id} title={formatAcademyLong(row.session_started_at) + ": " + row.status} aria-label={formatAcademyLong(row.session_started_at) + ": " + row.status} className={"block h-6 rounded-md ring-offset-background transition-opacity hover:opacity-70 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 " + colors[row.status]} /></li>)}</ol>}
-              {recent.length > 0 && <div className="flex justify-between gap-2 text-xs text-muted-foreground"><time dateTime={recent[0].session_started_at}>{formatAcademyLong(recent[0].session_started_at)}</time><time dateTime={recent.at(-1)!.session_started_at}>{formatAcademyLong(recent.at(-1)!.session_started_at)}</time></div>}
-              <dl className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">{[["Present", summary.present], ["Late", summary.late], ["Absent", summary.absent], ["Excused", summary.excused]].map(([label, count]) => <div key={label} className="flex items-center gap-1"><dt className="order-2">{String(label).toLowerCase()}</dt><dd className="order-1 tabular-nums">{count}</dd></div>)}</dl>
-              {summary.unknown > 0 && <p className="text-xs text-muted-foreground">{summary.unknown} finalized Unknown · excluded from the rate</p>}
-            </div>
-          </div>}
-          {insights.slice(0, 1).map(insight => <Collapsible key={insight.title} className="mt-4 border-t pt-3"><div className="flex flex-wrap items-center justify-between gap-2"><p className="text-xs text-muted-foreground">{insight.title}</p><CollapsibleTrigger asChild><Button variant="ghost" size="sm">View evidence</Button></CollapsibleTrigger></div><CollapsibleContent><ul className="divide-y">{insight.evidence.map(row => <li key={row.session_id}><Link href={base + "/attendance/" + row.session_id} className="flex flex-wrap justify-between gap-2 rounded py-2 text-xs hover:underline focus-visible:ring-2 focus-visible:ring-ring"><time dateTime={row.session_started_at}>{formatAcademyLong(row.session_started_at)}</time><span className="capitalize">{row.status}</span></Link></li>)}</ul></CollapsibleContent></Collapsible>)}
-          <CollapsibleContent className="mt-4"><ul className="divide-y">{rows.slice(0, 20).map(row => <li key={row.session_id}><Link href={base + "/attendance/" + row.session_id} className="flex flex-wrap justify-between gap-2 rounded py-2 text-sm hover:underline focus-visible:ring-2 focus-visible:ring-ring">{formatAcademyLong(row.session_started_at)}<span className="capitalize">{row.status}{!row.mandatory && " · Optional"}</span></Link></li>)}</ul>{rows.length > 20 && <p className="text-xs text-muted-foreground">Showing 20 of {rows.length} finalized sessions</p>}</CollapsibleContent>
-        </>}
-      </QueryContent>
+  const [scope, setScope] = useState<BlockScope>("recent");
+
+  const rows = query.data;
+  const summary = rows ? studentAttendanceSummary(rows) : null;
+  const mandatory = rows?.filter(row => row.mandatory) ?? [];
+  const hasMore = mandatory.length > RECENT_LIMIT;
+  const shown = (hasMore && scope === "recent" ? mandatory.slice(0, RECENT_LIMIT) : mandatory).slice().reverse();
+  const attended = summary ? summary.present + summary.late : 0;
+  const counted = summary ? attended + summary.absent : 0;
+
+  return (
+    <Card id="student-attendance" className="scroll-mt-24 gap-3 rounded-xl py-5 shadow-none" aria-labelledby="student-attendance-title">
+      <div className="space-y-1 px-5 sm:px-6">
+        <div className="flex items-center justify-between gap-4">
+          <h2 id="student-attendance-title" className="text-sm text-muted-foreground">Attendance</h2>
+          {hasMore && (
+            <Segmented
+              label="Attendance sessions"
+              value={scope}
+              options={SCOPE_OPTIONS}
+              onChange={setScope}
+            />
+          )}
+        </div>
+        {summary && rows && rows.length > 0 && (
+          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+            <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <span className="font-heading text-4xl font-semibold tabular-nums tracking-tight">
+                {summary.rate === null ? "—" : `${Math.round(summary.rate)}%`}
+              </span>
+              <span className="text-sm text-muted-foreground tabular-nums">
+                {counted > 0
+                  ? `${attended} of ${counted} mandatory`
+                  : `${mandatory.length} finalized mandatory`}
+              </span>
+            </p>
+            {shown.length > 0 && (
+              <p className="text-xs text-muted-foreground tabular-nums">
+                <time dateTime={shown[0].session_started_at}>{BLOCK_DATE.format(new Date(shown[0].session_started_at))}</time>
+                {shown.length > 1 && (
+                  <>
+                    {" – "}
+                    <time dateTime={shown.at(-1)!.session_started_at}>{BLOCK_DATE.format(new Date(shown.at(-1)!.session_started_at))}</time>
+                  </>
+                )}
+              </p>
+            )}
+          </div>
+        )}
       </div>
-    </Collapsible>
-  </Card>;
+
+      <div className="px-5 sm:px-6">
+        <QueryContent query={query} label="attendance" isEmpty={data => !data.length} emptyTitle="No finalized attendance">
+          {() => shown.length > 0 && summary ? (
+            <div className="space-y-3">
+              <TooltipProvider delayDuration={150}>
+                <ol
+                  style={{
+                    "--session-count": Math.min(RECENT_LIMIT, shown.length),
+                    "--mobile-columns": Math.min(10, shown.length),
+                  } as CSSProperties}
+                  className="grid grid-cols-[repeat(var(--mobile-columns),minmax(0,1fr))] gap-1 sm:grid-cols-[repeat(var(--session-count),minmax(0,1fr))]"
+                  aria-label={scope === "all" && hasMore ? "All mandatory sessions, oldest to latest" : "Recent mandatory sessions, oldest to latest"}
+                >
+                  {shown.map(row => {
+                    const status = row.status as AttendanceStatus;
+                    const label = STATUS_LABELS[status] ?? row.status;
+                    return (
+                      <li key={row.session_id}>
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <Link
+                              href={`${base}/attendance/${row.session_id}`}
+                              aria-label={`${formatAcademyLong(row.session_started_at)}: ${label}`}
+                              className={cn(
+                                "block h-5 rounded-md transition-opacity duration-150 hover:opacity-75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+                                STATUS_BLOCKS[status] ?? STATUS_BLOCKS.unknown,
+                              )}
+                            />
+                          </TooltipTrigger>
+                          <TooltipContent side="top" sideOffset={6} className="flex-col items-start gap-0.5 px-3 py-2">
+                            <span className="flex items-center gap-1.5 font-medium">
+                              <span className={cn("size-2 rounded-full", STATUS_BLOCKS[status] ?? STATUS_BLOCKS.unknown)} aria-hidden="true" />
+                              {label}
+                            </span>
+                            <span className="text-[11px] opacity-80">{formatAcademyLong(row.session_started_at)}</span>
+                          </TooltipContent>
+                        </Tooltip>
+                      </li>
+                    );
+                  })}
+                </ol>
+              </TooltipProvider>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5 text-xs text-muted-foreground">
+                <dl className="flex flex-wrap items-center gap-x-5 gap-y-1.5">
+                  {BREAKDOWN_STATUSES.map(status => (
+                    <div key={status} className="flex items-center gap-1.5">
+                      <span className={cn("order-1 size-2 shrink-0 rounded-full", STATUS_BLOCKS[status])} aria-hidden="true" />
+                      <dt className="order-3">{STATUS_LABELS[status].toLowerCase()}</dt>
+                      <dd className="order-2 font-medium text-foreground tabular-nums">{summary[status]}</dd>
+                    </div>
+                  ))}
+                </dl>
+                {summary.unknown > 0 && <span>{summary.unknown} unknown · excluded from rate</span>}
+              </div>
+            </div>
+          ) : (
+            <Empty className="min-h-28 rounded-lg border border-dashed py-6">
+              <EmptyHeader className="gap-1">
+                <EmptyMedia variant="icon"><HugeiconsIcon icon={Calendar03Icon} strokeWidth={1.5} aria-hidden="true" /></EmptyMedia>
+                <EmptyTitle className="text-sm font-medium">No finalized mandatory sessions</EmptyTitle>
+              </EmptyHeader>
+            </Empty>
+          )}
+        </QueryContent>
+      </div>
+    </Card>
+  );
 }

@@ -108,6 +108,7 @@ function StudentsContent({ academy }: { academy: AcademyEntry }) {
     queryKey: studentListQueryKey(academyId, params),
     queryFn: ({ signal }) => fetchStudentList(academyId, params, signal),
     placeholderData: keepPreviousData,
+    staleTime: 0,
     // Wait for stored preferences so the first request already uses the saved page size.
     enabled: hydrated,
   });
@@ -367,7 +368,7 @@ function StudentsContent({ academy }: { academy: AcademyEntry }) {
               onSortsChange={onSortsChange}
               loading={!list}
               fetching={listQuery.isFetching && Boolean(list)}
-              skeletonRows={Math.min(params.pageSize, 10)}
+              skeletonRows={Math.min(params.pageSize, DEFAULT_PAGE_SIZE)}
               isSelected={isSelected}
               rowActions={rowActions}
               rowHref={rowHref}

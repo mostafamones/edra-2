@@ -1,6 +1,7 @@
 import { HugeiconsIcon } from "@hugeicons/react";
 import { ArrowLeft01Icon, ArrowLeftDoubleIcon, ArrowRight01Icon, ArrowRightDoubleIcon } from "@hugeicons/core-free-icons";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { PAGE_SIZES, type PageSize } from "../../list-params";
 
@@ -38,7 +39,23 @@ export function StudentsPagination({ pageIndex, pageSize, total, onPageChange, o
             </SelectContent>
           </Select>
         </div>
-        <span className="tabular-nums text-muted-foreground">Page {number.format(pageIndex + 1)} of {number.format(pageCount)}</span>
+        <span className="flex items-center gap-2 tabular-nums text-muted-foreground">
+          Page
+          {/* Keyed by page so it resets after any navigation; commits on Enter or blur, and snaps back when the value is invalid. */}
+          <Input key={pageIndex} aria-label="Page" inputMode="numeric" defaultValue={pageIndex + 1} disabled={disabled}
+            className="h-8 w-14 text-center tabular-nums"
+            onFocus={(event) => event.currentTarget.select()}
+            onKeyDown={(event) => { if (event.key === "Enter") event.currentTarget.blur(); }}
+            onBlur={(event) => {
+              const page = Number(event.currentTarget.value);
+              if (Number.isInteger(page) && page >= 1) {
+                const next = Math.min(page, pageCount) - 1;
+                if (next !== pageIndex) return onPageChange(next);
+              }
+              event.currentTarget.value = String(pageIndex + 1);
+            }} />
+          of {number.format(pageCount)}
+        </span>
         <div className="flex items-center gap-1">
           <Button variant="outline" size="icon-sm" onClick={() => onPageChange(0)} disabled={disabled || atStart} aria-label="First page"><HugeiconsIcon icon={ArrowLeftDoubleIcon} /></Button>
           <Button variant="outline" size="icon-sm" onClick={() => onPageChange(pageIndex - 1)} disabled={disabled || atStart} aria-label="Previous page"><HugeiconsIcon icon={ArrowLeft01Icon} /></Button>

@@ -7,7 +7,6 @@ import { IconAlertCircle as AlertCircle, IconFileUpload as FileUp, IconHistory a
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Field, FieldLabel } from "@/components/ui/field";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useQuery } from "@tanstack/react-query";
 import { clearPendingImportFile, matchesFormat, setPendingImportFile } from "../handoff";
@@ -30,7 +29,7 @@ type Props = {
 export function ImportDialog({ academyId, format, onFormatChange, onClose }: Props) {
   return (
     <Dialog open={format !== null} onOpenChange={(open) => { if (!open) onClose(); }}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-3xl">
         {format && <DialogBody academyId={academyId} format={format} onFormatChange={onFormatChange} />}
       </DialogContent>
     </Dialog>
@@ -51,7 +50,7 @@ function DialogBody({ academyId, format, onFormatChange }: { academyId: string; 
   function choose(file: File | undefined) {
     if (!file) return;
     if (!matchesFormat(file, format)) {
-      setError(`Choose a .${format} file, or switch the format above.`);
+      setError(`Choose a .${format} file, or switch the format.`);
       return;
     }
     if (file.size > IMPORT_LIMITS.fileBytes) {
@@ -75,8 +74,16 @@ function DialogBody({ academyId, format, onFormatChange }: { academyId: string; 
 
   return (
     <>
-      <DialogHeader>
+      <DialogHeader className="flex-row items-center justify-between gap-3 pr-10">
         <DialogTitle>Import students</DialogTitle>
+        <Select value={format} onValueChange={(next) => { if (isImportFormat(next)) { setError(""); onFormatChange(next); } }}>
+          <SelectTrigger id="import-format" size="sm" className="w-36" aria-label="Format"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            {(Object.keys(FORMAT_LABELS) as ImportFormat[]).map((value) => (
+              <SelectItem key={value} value={value}>{FORMAT_LABELS[value]}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
         <DialogDescription className="sr-only">
           Upload a file to review your students before importing.
         </DialogDescription>
@@ -94,17 +101,6 @@ function DialogBody({ academyId, format, onFormatChange }: { academyId: string; 
       )}
 
       <div className="flex flex-col gap-4">
-        <Field orientation="horizontal" className="gap-3">
-          <FieldLabel htmlFor="import-format">Format</FieldLabel>
-          <Select value={format} onValueChange={(next) => { if (isImportFormat(next)) { setError(""); onFormatChange(next); } }}>
-            <SelectTrigger id="import-format" className="w-44"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              {(Object.keys(FORMAT_LABELS) as ImportFormat[]).map((value) => (
-                <SelectItem key={value} value={value}>{FORMAT_LABELS[value]}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </Field>
         <input
           ref={inputRef}
           id="import-file"
@@ -118,7 +114,7 @@ function DialogBody({ academyId, format, onFormatChange }: { academyId: string; 
         <Button
           type="button"
           variant="outline"
-          className={`h-auto min-h-52 w-full flex-col gap-3 rounded-xl border-dashed bg-transparent px-6 py-8 shadow-none whitespace-normal hover:bg-transparent dark:bg-transparent dark:hover:bg-transparent ${dragging ? "border-primary text-primary" : ""}`}
+          className={`h-auto min-h-52 w-full flex-col gap-3 rounded-xl border-2 border-dashed bg-card px-6 py-8 shadow-xs whitespace-normal hover:bg-muted/40 dark:bg-card dark:hover:bg-muted/40 ${dragging ? "border-primary text-primary" : ""}`}
           aria-label={`Upload ${FORMAT_LABELS[format]} file`}
           aria-describedby="import-file-limits"
           onClick={() => inputRef.current?.click()}

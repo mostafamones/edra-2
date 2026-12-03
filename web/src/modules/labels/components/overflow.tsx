@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
 import { Badge } from "@/components/ui/badge";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -7,9 +7,10 @@ import type { Label } from "../types";
 import { LabelBadge, LabelBadges } from "./badge";
 
 /** A card's labels on one line; when they don't fit, the first stays whole and the rest collapse into a +N with their badges in a tooltip. */
-export function LabelOverflow({ labels, className }: { labels: readonly Label[]; className?: string }) {
+export function LabelOverflow({ labels, className, trailing }: { labels: readonly Label[]; className?: string; trailing?: ReactNode }) {
   const root = useRef<HTMLDivElement>(null);
   const full = useRef<HTMLDivElement>(null);
+  const tail = useRef<HTMLDivElement>(null);
   const [overflowing, setOverflowing] = useState(false);
   // Labels can arrive after the first render, and nothing is mounted to measure until they do.
   const hasLabels = labels.length > 0;
@@ -18,15 +19,17 @@ export function LabelOverflow({ labels, className }: { labels: readonly Label[];
   useLayoutEffect(() => {
     if (!root.current || !full.current) return;
     const [available, needed] = [root.current, full.current];
-    const measure = () => setOverflowing(needed.offsetWidth > available.clientWidth);
+    // A trailing control sits right after the badges, so it shares their width (plus the 4px gap).
+    const measure = () => setOverflowing(needed.offsetWidth + (tail.current ? tail.current.offsetWidth + 4 : 0) > available.clientWidth);
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(available);
     observer.observe(needed);
+    if (tail.current) observer.observe(tail.current);
     return () => observer.disconnect();
   }, [hasLabels]);
 
-  if (!hasLabels) return null;
+  if (!hasLabels) return trailing ?? null;
   const [first, ...rest] = labels;
   return (
     <div ref={root} className={cn("relative min-w-0 flex-1 basis-0", className)}>
@@ -34,8 +37,9 @@ export function LabelOverflow({ labels, className }: { labels: readonly Label[];
       <div aria-hidden="true" className="invisible absolute h-0 w-0 overflow-hidden">
         <div ref={full} className="flex w-max gap-1">{labels.map((label) => <LabelBadge key={label.id} label={label} />)}</div>
       </div>
+      <div className="flex items-center gap-1">
       {overflowing && rest.length > 0 ? (
-        <div className="flex items-center gap-1">
+        <>
           <div className="flex min-w-0"><LabelBadge label={first} /></div>
           <Tooltip delayDuration={500}>
             {/* Above the stretched link so it can be hovered. */}
@@ -50,10 +54,12 @@ export function LabelOverflow({ labels, className }: { labels: readonly Label[];
               <LabelBadges labels={rest} className="flex-col flex-nowrap items-start" />
             </TooltipContent>
           </Tooltip>
-        </div>
+        </>
       ) : (
         <LabelBadges labels={labels} className="flex-nowrap" />
       )}
+      {trailing && <div ref={tail} className="shrink-0">{trailing}</div>}
+      </div>
     </div>
   );
 }

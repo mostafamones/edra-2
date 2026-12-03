@@ -12,7 +12,7 @@ export function ImportPreviewTable({ rows, onRemove, disabled, actions }: { rows
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState(new Set<number>());
   const [page, setPage] = useState(0);
-  const [size, setSize] = useState<PageSize>(20);
+  const [size, setSize] = useState<PageSize>(30);
   const term = search.trim().toLocaleLowerCase();
   const matches = rows.filter((row) => !term || String(row.sourceRow) === term || Object.values(row.source).some((cell) => typeof cell === "string" && cell.toLocaleLowerCase().includes(term)));
   const currentPage = Math.min(page, Math.max(0, Math.ceil(matches.length / size) - 1));

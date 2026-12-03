@@ -1,3 +1,4 @@
+import type { StudentStanding } from "./standing";
 import type { ParticipationType } from "./validation";
 
 /** One annual student record as listed in the staff table, with its placement labels. */
@@ -28,6 +29,8 @@ export type StudentRecordRow = {
   accountName: string | null;
   /** The annual record's staff-only labels, resolved from the academy's students catalog for display. */
   labelIds: string[];
+  /** Academic standing tier and recent trend from official announced assessment results; null when none exist. */
+  standing: StudentStanding | null;
 };
 
 export type OnlineAccount = "not_connected" | "connected" | "suspended";
