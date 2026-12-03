@@ -7,7 +7,7 @@ import { loadTaught } from "./actions";
 import { taughtQueryKey } from "./types";
 
 /** The existing attendance revision check rejects a review made stale by a content save. */
-export function ContentTaughtReview({ academyId, sessionId, correction }: { academyId: string; sessionId: string; correction: boolean }) {
+export function ContentTaughtReview({ academyId, sessionId }: { academyId: string; sessionId: string }) {
   const { user } = useAuth();
   const query = useQuery({ queryKey: taughtQueryKey(user?.id ?? "", academyId, sessionId), queryFn: async () => unwrapContent(await loadTaught({ academyId, sessionId })), enabled: !!user, refetchOnMount: "always", refetchInterval: 5000, retry: false });
   if (query.isPending) return <p role="status" className="text-sm">Loading taught units…</p>;
@@ -16,6 +16,5 @@ export function ContentTaughtReview({ academyId, sessionId, correction }: { acad
     {query.data.items.length
       ? <ul className="flex flex-wrap gap-1.5">{query.data.items.map(item => <li key={item.unitId}><Badge variant="secondary" className="h-7 max-w-64 gap-1.5 px-2.5 text-sm"><span dir="auto" className="truncate">{item.title}</span><span className="text-xs tabular-nums text-muted-foreground">v{item.revision}</span></Badge></li>)}</ul>
       : <p className="text-muted-foreground">None recorded</p>}
-    {!correction && <p role="status" className="text-xs text-muted-foreground">Finalizing locks this unit list.</p>}
   </div>;
 }

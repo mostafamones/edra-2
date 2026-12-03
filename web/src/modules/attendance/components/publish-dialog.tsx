@@ -2,10 +2,11 @@ import { newUuid } from "@/lib/uuid";
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { IconChecklist, IconLoader2, IconUserX } from "@/components/shared/icons";
+import { IconCheck, IconChecklist, IconLoader2, IconUserX } from "@/components/shared/icons";
 
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { useAcademyScope } from "@/modules/auth";
 import { ContentTaughtReview, taughtRootKey } from "@/modules/content";
@@ -13,7 +14,7 @@ import { markRemainingAbsent, publishReviewedAttendance } from "../actions";
 import { attendanceQueryKey } from "../queries";
 import type { AttendanceSheet } from "../types";
 import { INPUT_STATUSES, STATUS_DOTS, statusName } from "./labels";
-import { AttendanceOverview } from "./overview";
+import { StatusBar } from "./overview";
 
 type Props = {
   sheet: AttendanceSheet;
@@ -27,13 +28,15 @@ const RETRYABLE = new Set(["unavailable", "throttled"]);
 /**
  * Reviews and finalizes the attendance revision shown when the dialog opened. Mount it only while
  * open. If anyone saves in the meantime, finalizing that review is rejected as stale and the dialog
- * asks for a fresh review of the latest values. Marking the untracked absent from here counts as
- * reviewed, because it is checked against the same revision.
+ * asks for a fresh review of the latest values. Choosing to mark the untracked absent only takes
+ * effect on Finalize: it saves against the reviewed revision first, then finalizes the revision it
+ * produced, so our own change never asks for a second review.
  */
 export function PublishDialog({ sheet, untracked, onClose }: Props) {
   const queryClient = useQueryClient();
   const isCurrentAcademy = useAcademyScope();
-  const [busy, setBusy] = useState<"publish" | "absent" | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [markUntracked, setMarkUntracked] = useState(false);
   const [error, setError] = useState("");
   const [reviewed, setReviewed] = useState(sheet.revision);
   const [key, setKey] = useState(() => newUuid());
@@ -43,17 +46,35 @@ export function PublishDialog({ sheet, untracked, onClose }: Props) {
   const academyId = sheet.session.academyId;
   const correction = sheet.publicationCount > 0;
   const changes = sheet.entries.filter((entry) => entry.correctionPending).length;
+  const marking = markUntracked && untracked > 0;
+  // Preview the counts as they will be finalized.
+  const counts = marking
+    ? { ...sheet.counts, absent: sheet.counts.absent + untracked, unknown: sheet.counts.unknown - untracked }
+    : sheet.counts;
 
-  async function publish() {
+  async function finalize() {
     if (busy) return;
-    setError(""); setBusy("publish");
+    setError(""); setBusy(true);
     try {
+      let revision = reviewed;
+      if (marking) {
+        const marked = await markRemainingAbsent({ academyId, sessionId: sheet.session.id, expectedRevision: reviewed, idempotencyKey: absentKey });
+        if (!isCurrentAcademy(academyId)) return;
+        if (!marked.ok) {
+          setError(marked.message);
+          // A definitive rejection ends this command; an uncertain one keeps it for Retry.
+          if (!RETRYABLE.has(marked.code)) setAbsentKey(newUuid());
+          return;
+        }
+        if (marked.outcome === "stale") { setStale(true); return; }
+        // Saved: the review now covers the revision our own change produced.
+        revision = marked.revision;
+        setReviewed(revision); setMarkUntracked(false); setAbsentKey(newUuid());
+      }
       // One key per reviewed revision, reused if the same review is retried.
       const result = await publishReviewedAttendance({
-        academyId, sessionId: sheet.session.id, expectedRevision: reviewed, idempotencyKey: key,
+        academyId, sessionId: sheet.session.id, expectedRevision: revision, idempotencyKey: key,
       });
-      await queryClient.invalidateQueries({ queryKey: attendanceQueryKey(academyId, sheet.session.id) });
-      await queryClient.invalidateQueries({ queryKey: taughtRootKey(academyId, sheet.session.id) });
       if (!isCurrentAcademy(academyId)) return;
       if (!result.ok) { setError(result.message); return; }
       toast.success(result.outcome === "published"
@@ -63,31 +84,9 @@ export function PublishDialog({ sheet, untracked, onClose }: Props) {
     } catch {
       if (isCurrentAcademy(academyId)) setError("Could not finalize. Check your connection and try again.");
     } finally {
-      setBusy(null);
-    }
-  }
-
-  async function markAbsent() {
-    if (busy) return;
-    setError(""); setBusy("absent");
-    try {
-      const result = await markRemainingAbsent({ academyId, sessionId: sheet.session.id, expectedRevision: reviewed, idempotencyKey: absentKey });
+      setBusy(false);
       await queryClient.invalidateQueries({ queryKey: attendanceQueryKey(academyId, sheet.session.id) });
-      if (!isCurrentAcademy(academyId)) return;
-      if (!result.ok) {
-        setError(result.message);
-        // A definitive rejection ends this command; an uncertain one keeps it for Retry.
-        if (!RETRYABLE.has(result.code)) setAbsentKey(newUuid());
-        return;
-      }
-      if (result.outcome === "stale") { setStale(true); return; }
-      // Our own change moved the sheet forward; the new revision is what this review now covers.
-      setReviewed(result.revision); setKey(newUuid()); setAbsentKey(newUuid());
-      toast.success(`${result.changed} ${result.changed === 1 ? "student" : "students"} marked absent.`);
-    } catch {
-      if (isCurrentAcademy(academyId)) setError("Could not save. Check your connection and try again.");
-    } finally {
-      setBusy(null);
+      await queryClient.invalidateQueries({ queryKey: taughtRootKey(academyId, sheet.session.id) });
     }
   }
 
@@ -106,18 +105,19 @@ export function PublishDialog({ sheet, untracked, onClose }: Props) {
           <DialogTitle>{correction ? "Finalize corrections" : "Finalize attendance"}</DialogTitle>
         </DialogHeader>
 
-        <AttendanceOverview counts={sheet.counts} />
-
-        <ul aria-label="Status counts" className="grid grid-cols-5 divide-x rounded-lg border text-sm">
-          {INPUT_STATUSES.map((status) => (
-            <li key={status} className="flex min-w-0 flex-col gap-0.5 px-3 py-2">
-              <span className="flex items-center gap-1.5 truncate text-xs text-muted-foreground">
-                <span className={cn("size-1.5 shrink-0 rounded-full", STATUS_DOTS[status])} aria-hidden="true" />{statusName(status)}
-              </span>
-              <span className="font-semibold tabular-nums">{sheet.counts[status]}</span>
-            </li>
-          ))}
-        </ul>
+        <div className="flex flex-col gap-3">
+          <ul aria-label="Status counts" className="flex flex-wrap gap-2 text-sm">
+            {INPUT_STATUSES.map((status) => (
+              <li key={status} className="flex min-w-20 flex-col gap-0.5 rounded-lg border px-3 py-2">
+                <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                  <span className={cn("size-1.5 shrink-0 rounded-full", STATUS_DOTS[status])} aria-hidden="true" />{statusName(status)}
+                </span>
+                <span className="font-semibold tabular-nums">{counts[status]}</span>
+              </li>
+            ))}
+          </ul>
+          <StatusBar counts={counts} />
+        </div>
 
         {correction && (
           <p className="text-sm text-muted-foreground">
@@ -130,13 +130,20 @@ export function PublishDialog({ sheet, untracked, onClose }: Props) {
             <span className="text-sm">
               <span className="font-semibold tabular-nums">{untracked}</span> untracked {untracked === 1 ? "student" : "students"}
             </span>
-            <Button size="sm" variant="outline" className="text-destructive hover:text-destructive" disabled={busy !== null || changedSinceReview} onClick={() => void markAbsent()}>
-              {busy === "absent" ? <IconLoader2 className="animate-spin" /> : <IconUserX />}Mark absent
-            </Button>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button size="sm" variant={markUntracked ? "secondary" : "outline"} aria-pressed={markUntracked}
+                  className={cn(!markUntracked && "text-destructive hover:text-destructive")} disabled={busy || changedSinceReview}
+                  onClick={() => setMarkUntracked(!markUntracked)}>
+                  {markUntracked ? <IconCheck /> : <IconUserX />}{markUntracked ? "Marked absent" : "Mark absent"}
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>{markUntracked ? "Saved when you finalize. Click to undo." : "Mark them absent when you finalize"}</TooltipContent>
+            </Tooltip>
           </div>
         )}
 
-        <ContentTaughtReview academyId={academyId} sessionId={sheet.session.id} correction={correction} />
+        <ContentTaughtReview academyId={academyId} sessionId={sheet.session.id} />
 
         {changedSinceReview && (
           <p role="status" className="text-sm text-muted-foreground">
@@ -146,14 +153,19 @@ export function PublishDialog({ sheet, untracked, onClose }: Props) {
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
 
         <DialogFooter>
-          <Button variant="outline" disabled={busy !== null} onClick={onClose}>Cancel</Button>
+          <Button variant="outline" disabled={busy} onClick={onClose}>Cancel</Button>
           {changedSinceReview ? (
-            <Button onClick={reviewLatest} disabled={busy !== null}>I’ve reviewed the latest</Button>
+            <Button onClick={reviewLatest} disabled={busy}>I’ve reviewed the latest</Button>
           ) : (
-            <Button onClick={() => void publish()} disabled={busy !== null}>
-              {busy === "publish" ? <IconLoader2 className="animate-spin" /> : <IconChecklist />}
-              {busy === "publish" ? "Finalizing…" : "Finalize"}
-            </Button>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button onClick={() => void finalize()} disabled={busy}>
+                  {busy ? <IconLoader2 className="animate-spin" /> : <IconChecklist />}
+                  {busy ? "Finalizing…" : "Finalize"}
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>{correction ? "Finalized values stay official until you finalize again" : "Finalizing locks the taught unit list"}</TooltipContent>
+            </Tooltip>
           )}
         </DialogFooter>
       </DialogContent>
