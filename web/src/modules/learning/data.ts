@@ -5,6 +5,7 @@ import { readLearningList } from "@/modules/content/server";
 import { listMyExams, STUDENT_EXAM_PAGE_SIZE } from "@/modules/exams/server";
 import { listMyStudentAcademies, type StudentAcademyLink } from "@/modules/students/server";
 import type { Scope } from "./params";
+import { StudentUnavailable } from "./records";
 
 export type { Scope } from "./params";
 
@@ -42,8 +43,24 @@ export function readMyExams(scope: Scope) {
   });
 }
 
-/** `?page=` as a page number; anything else is the first page. */
 /** The read time, taken with the data so every card on a page counts down from one clock. */
 export async function readNow() {
   return Date.now();
+}
+
+/** One academy's read: `data` is null when the student has no usable record there; `failed` marks any other error. */
+export type AcademyRead<T> = { academy: StudentAcademyLink; data: T | null; failed: boolean };
+
+/** Reads each connected academy, or the one named, independently so one failure leaves the others usable. */
+export async function eachAcademy<T>(slug: string | undefined, read: (academy: StudentAcademyLink) => Promise<T>): Promise<AcademyRead<T>[]> {
+  const academies = (await listMyStudentAcademies()).filter((academy) => !slug || academy.slug === slug);
+  return Promise.all(academies.map(async (academy) => {
+    try {
+      return { academy, data: await read(academy), failed: false };
+    } catch (error) {
+      if (error instanceof StudentUnavailable) return { academy, data: null, failed: false };
+      console.error(error);
+      return { academy, data: null, failed: true };
+    }
+  }));
 }

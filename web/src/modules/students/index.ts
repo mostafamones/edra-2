@@ -40,10 +40,9 @@ export {
   clearStudentInvite, completeStudentInvite, getStudentEnrollmentSettings, previewStudentInvite, setStudentInvite,
   updateStudentEnrollmentSettings,
 } from "./enrollment/actions";
-export type { EnrollmentProgram, EnrollmentSettings, StudentAcademy, StudentJoinState } from "./enrollment/types";
+export type { EnrollmentProgram, EnrollmentSettings, StudentAcademy, StudentAcademyAccess, StudentJoinState } from "./enrollment/types";
 export { StudentEnrollmentPage } from "./enrollment/components/page";
 export { useStudentInviteCommands } from "./enrollment/commands";
-export { StudentAcademyHome } from "./enrollment/components/academy-home";
 export { openStudentInviteLink } from "./enrollment/actions";
 export { parseStudentInviteLink } from "./enrollment/link";
 export {

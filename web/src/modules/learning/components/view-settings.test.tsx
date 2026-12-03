@@ -17,7 +17,7 @@ afterEach(cleanup);
 it("isolates a status on double click and restores the prior selection on one click", () => {
   function Example() {
     const [statuses, setStatuses] = useState<UnitStatus[]>(["active", "expired"]);
-    return <ViewSettings statuses={statuses} group="none" onStatusesChange={setStatuses} onLayoutChange={() => {}} onAcademyChange={() => {}} onGroupChange={() => {}} />;
+    return <ViewSettings statuses={statuses} group="none" onStatusesChange={setStatuses} onLayoutChange={() => {}} onGroupChange={() => {}} />;
   }
   render(<Example />);
   const completed = screen.getByRole("button", { name: "completed" });

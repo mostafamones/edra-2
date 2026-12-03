@@ -1,25 +1,36 @@
 import Link from "@/components/shared/link";
 import type { ReactNode } from "react";
 
+import { Alert, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
+import { Empty, EmptyContent, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { formatAcademyDateTime } from "@/lib/academy-time";
-import { studentAcademyPath, studentListPath } from "@/lib/routing";
+import { onboardingHref, studentAcademyPath, studentListPath } from "@/lib/routing";
 import { Badge } from "@/components/ui/badge";
 import { StudentExamStatus } from "@/modules/exams/student/components/status";
 
 import type { LearningHomeData } from "../server";
+import { AcademyFilter } from "./academy-filter";
 import { ItemRow } from "./section";
 
-/** Home across all academies: courses to continue, work to do and exams open or coming up. */
-export function LearningHome({ data: { resume, due, upcoming } }: { data: LearningHomeData }) {
-  const more = (section: string) => studentListPath(section);
+/** Home across all academies, or the one in `?academy=`: courses to continue, work to do and exams open or coming up. */
+export function LearningHome({ data: { scope, academies, resume, due, upcoming, failed } }: { data: LearningHomeData }) {
+  const more = (section: string) => studentListPath(section, scope?.slug);
   const empty = !resume.length && !due.length && !upcoming.length;
 
   return (
     <main className="page-shell">
-      <h1 className="text-2xl font-semibold tracking-tight">Home</h1>
-      {empty ? (
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <h1 className="text-2xl font-semibold tracking-tight">Home</h1>
+        <AcademyFilter academies={academies} value={scope?.slug} />
+      </div>
+      {failed.length > 0 && <Alert><AlertTitle>Could not load {failed.join(", ")}.</AlertTitle></Alert>}
+      {!academies.length ? (
+        <Empty className="rounded-xl border border-dashed py-16">
+          <EmptyHeader><EmptyTitle>Join an academy</EmptyTitle></EmptyHeader>
+          <EmptyContent><Button asChild><Link href={onboardingHref("student", "student")}>Join with an invite link</Link></Button></EmptyContent>
+        </Empty>
+      ) : empty ? (
         <Empty className="rounded-xl border border-dashed py-16"><EmptyHeader><EmptyTitle>Nothing to do right now</EmptyTitle></EmptyHeader></Empty>
       ) : (
         <>

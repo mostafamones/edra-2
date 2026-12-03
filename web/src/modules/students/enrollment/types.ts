@@ -97,3 +97,4 @@ export const studentAcademySchema = z.object({
 });
 
 export type StudentAcademy = z.infer<typeof studentAcademySchema>;
+export type StudentAcademyAccess = StudentAcademy["access"];

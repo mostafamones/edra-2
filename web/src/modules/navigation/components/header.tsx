@@ -43,10 +43,10 @@ export function PortalHeader({ portal, academies = [] }: { portal: "staff" | "st
 
   return (
     <header className="sticky top-0 z-20 flex h-[var(--header-height,4rem)] shrink-0 items-center gap-2 border-b border-border bg-background px-4">
-      <SidebarTrigger className={portal === "student" ? "hidden md:inline-flex" : undefined} />
+      <SidebarTrigger />
       <Separator
         orientation="vertical"
-        className={`h-6 rounded-full mr-2 ${portal === "student" ? "hidden md:block" : ""}`}
+        className="h-6 rounded-full mr-2"
         style={{ alignSelf: "center" }}
       />
       {/* Staff Home has no trail, so search takes its place; the sidebar hides its copy there to keep one shortcut owner. */}

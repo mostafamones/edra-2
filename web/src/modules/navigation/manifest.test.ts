@@ -4,6 +4,7 @@ import {
   ASSESSMENT_PATHS,
   STAFF_CREATE_ITEMS,
   STAFF_MANAGEMENT_NAV,
+  STUDENT_GROUPS,
   allStaffItems,
   allStudentItems,
   canViewStaffItem,
@@ -55,6 +56,12 @@ describe("portal navigation manifest", () => {
       .toEqual(["/app/assignments/new", "/app/exams/new"]);
     for (const href of ["/learn/assignments", "/learn/exams"]) expect(findStudentItem(href)).toBeDefined();
     expect(findStudentItem("/learn/quizzes")).toBeUndefined();
+  });
+
+  it("gives students one flat list of working pages, Account staying in the footer", () => {
+    expect(STUDENT_GROUPS.length).toBe(1);
+    expect(STUDENT_GROUPS[0].items.map((item) => item.label)).toEqual(["Home", "Calendar", "My courses", "Discover", "Assignments", "Exams", "Results", "Attendance"]);
+    expect(STUDENT_GROUPS[0].items.some((item) => item.preview || item.placeholder)).toBe(false);
   });
 
   it("lists every settings entry once, resolvable and with the agreed visibility", () => {

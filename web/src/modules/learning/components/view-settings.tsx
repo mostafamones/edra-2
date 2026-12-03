@@ -10,19 +10,14 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Separator } from "@/components/ui/separator";
 import { UNIT_STATUSES, type UnitStatus } from "../started";
 
-const ALL = "all";
-
 /**
  * Course list view settings, applied to the data already loaded on the page.
  */
-export function ViewSettings({ layout, academies, academy, statuses, group, onLayoutChange, onAcademyChange, onStatusesChange, onGroupChange }: {
+export function ViewSettings({ layout, statuses, group, onLayoutChange, onStatusesChange, onGroupChange }: {
   layout?: "grid" | "list";
-  academies?: { slug: string; name: string }[];
-  academy?: string;
   statuses: UnitStatus[];
   group: "none" | "academy" | "status";
   onLayoutChange: (value: "grid" | "list") => void;
-  onAcademyChange: (value: string | undefined) => void;
   onStatusesChange: (value: UnitStatus[]) => void;
   onGroupChange: (value: "none" | "academy" | "status") => void;
 }) {
@@ -54,18 +49,6 @@ export function ViewSettings({ layout, academies, academy, statuses, group, onLa
               </Button>
             ))}
           </div>
-        )}
-        {academies && academies.length > 1 && (
-          <Field orientation="horizontal" className="grid grid-cols-[4rem_minmax(0,1fr)] items-center gap-2">
-            <FieldLabel htmlFor="view-academy" className="text-xs text-muted-foreground">Academy</FieldLabel>
-            <Select value={academy ?? ALL} onValueChange={(value) => onAcademyChange(value === ALL ? undefined : value)}>
-              <SelectTrigger id="view-academy" className="h-8 w-full min-w-0 border-transparent bg-muted/60 shadow-none hover:bg-muted dark:bg-muted/40 dark:hover:bg-muted"><SelectValue className="block! min-w-0 flex-1 truncate text-left" /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value={ALL}>All academies</SelectItem>
-                {academies.map((item) => <SelectItem key={item.slug} value={item.slug}>{item.name}</SelectItem>)}
-              </SelectContent>
-            </Select>
-          </Field>
         )}
         <Field orientation="horizontal" className="grid grid-cols-[4rem_minmax(0,1fr)] items-center gap-2">
           <FieldLabel htmlFor="view-group" className="text-xs text-muted-foreground">Group by</FieldLabel>

@@ -1,5 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { StudentAcademyHome } from "@/modules/students";
+import { redirect } from "@/lib/navigation";
+import { studentListPath } from "@/lib/routing";
 import { loadStudentAcademy } from "@/routes/-functions/student";
-export const Route = createFileRoute("/learn/academy/$academySlug/")({ loader: ({ params }) => loadStudentAcademy({ data: params.academySlug }), component: Page });
-function Page() { return <StudentAcademyHome academy={Route.useLoaderData()} />; }
+
+// The academy page is retired: a connected academy opens Home filtered to it; others are not found.
+export const Route = createFileRoute("/learn/academy/$academySlug/")({
+  loader: async ({ params }) => { await loadStudentAcademy({ data: params.academySlug }); redirect(studentListPath("", params.academySlug)); },
+});

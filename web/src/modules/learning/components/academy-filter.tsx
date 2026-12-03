@@ -1,28 +1,55 @@
 import { usePathname, useRouter, useSearchParams } from "@/lib/navigation";
 
+import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import type { StudentAcademyAccess } from "@/modules/students";
 
 const ALL = "all";
+const ACCESS: Record<Exclude<StudentAcademyAccess, "active">, string> = {
+  not_started: "Learning hasn’t started",
+  no_current_year: "Not joined this year",
+  suspended: "Online access suspended",
+};
+// Item-specific values that belong to one academy's view.
+const RESET = ["academy", "page", "unit"];
 
-/** Narrows a list page to one academy through `?academy=`; changing it restarts paging and drops the course filter. */
-export function AcademyFilter({ academies, value }: { academies: { slug: string; name: string }[]; value?: string }) {
+type Academy = { slug: string; name: string; access?: StudentAcademyAccess };
+
+/**
+ * The page header's academy filter (`?academy=`) and the state of the shown academies when it limits what the student can do.
+ * Changing it restarts paging and drops item filters; `query` replaces the URL's other values when the page keeps them locally.
+ */
+export function AcademyFilter({ academies, value, query }: { academies: Academy[]; value?: string; query?: Record<string, string> }) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  if (academies.length < 2) return null;
   const select = (next: string) => {
-    const params = new URLSearchParams(searchParams);
-    for (const key of ["academy", "page", "unit"]) params.delete(key);
+    const params = new URLSearchParams(query ?? searchParams);
+    for (const key of RESET) params.delete(key);
     if (next !== ALL) params.set("academy", next);
     router.push(params.size ? `${pathname}?${params}` : pathname);
   };
+  const shown = value ? academies.filter((academy) => academy.slug === value) : academies;
+  const limited = shown.filter((academy) => academy.access && academy.access !== "active");
+  if (academies.length < 2 && !limited.length) return null;
   return (
-    <Select value={value ?? ALL} onValueChange={select}>
-      <SelectTrigger aria-label="Academy" className="w-full sm:w-56"><SelectValue /></SelectTrigger>
-      <SelectContent>
-        <SelectItem value={ALL}>All academies</SelectItem>
-        {academies.map((academy) => <SelectItem key={academy.slug} value={academy.slug}>{academy.name}</SelectItem>)}
-      </SelectContent>
-    </Select>
+    <div className="flex w-full flex-col gap-2 sm:w-auto sm:items-end">
+      {academies.length > 1 && (
+        <Select value={value ?? ALL} onValueChange={select}>
+          <SelectTrigger aria-label="Academy" className="w-full sm:w-56"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value={ALL}>All academies</SelectItem>
+            {academies.map((academy) => <SelectItem key={academy.slug} value={academy.slug}>{academy.name}</SelectItem>)}
+          </SelectContent>
+        </Select>
+      )}
+      {limited.length > 0 && (
+        <ul aria-label="Academy status" className="flex flex-wrap gap-1.5 sm:justify-end">
+          {limited.map((academy) => (
+            <li key={academy.slug}><Badge variant="outline">{!value && academies.length > 1 ? `${academy.name}: ` : ""}{ACCESS[academy.access as keyof typeof ACCESS]}</Badge></li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }

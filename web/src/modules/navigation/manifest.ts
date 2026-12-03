@@ -360,92 +360,19 @@ export const STAFF_CREATE_ITEMS: readonly NavItem[] = [
   { label: "Exam", href: "/app/exams/new", icon: "exams" },
 ];
 
+/** One flat student list shared by the sidebar, the phone menu and Search. */
 export const STUDENT_GROUPS: readonly NavGroup[] = [
   {
     label: "",
     items: [
-      {
-        label: "Home",
-        href: "/learn",
-        icon: "overview",
-      },
-      {
-        label: "Calendar",
-        href: "/learn/calendar",
-        icon: "calendar",
-        preview: {
-          title: "Calendar",
-          purpose: "A seven-day view of classes the student can attend.",
-          sections: [
-            "Scheduled sessions on a weekly event grid with date navigation.",
-            "Class time, group, location, and session status.",
-            "A compact agenda presentation for a phone.",
-          ],
-        },
-      },
-    ],
-  },
-  {
-    label: "Learning",
-    items: [
-      {
-        label: "Discover",
-        href: "/learn/discover",
-        icon: "content",
-      },
-      {
-        label: "My courses",
-        href: "/learn/courses",
-        icon: "learning",
-      },
-    ],
-  },
-  {
-    label: "My work",
-    items: [
-      {
-        label: "Assignments",
-        href: "/learn/assignments",
-        icon: "assignments",
-      },
-      {
-        label: "Exams",
-        href: "/learn/exams",
-        icon: "exams",
-      },
-    ],
-  },
-  {
-    label: "Records",
-    items: [
-      {
-        label: "Results",
-        href: "/learn/results",
-        icon: "results",
-        preview: {
-          title: "Results",
-          purpose: "See published assessment outcomes and feedback.",
-          sections: [
-            "Published assignment and exam marks.",
-            "Part scores, feedback, and result history.",
-            "Corrections made after publication; staff drafts remain private.",
-          ],
-        },
-      },
-      {
-        label: "Attendance",
-        href: "/learn/attendance",
-        icon: "attendance",
-        preview: {
-          title: "Attendance",
-          purpose: "Review personal class attendance without losing the original history.",
-          sections: [
-            "Attendance status for dated sessions.",
-            "Original absences and any later replacement attendance.",
-            "Whether a replacement resolved the missed content access.",
-          ],
-        },
-      },
+      { label: "Home", href: "/learn", icon: "overview" },
+      { label: "Calendar", href: "/learn/calendar", icon: "calendar" },
+      { label: "My courses", href: "/learn/courses", icon: "learning" },
+      { label: "Discover", href: "/learn/discover", icon: "content" },
+      { label: "Assignments", href: "/learn/assignments", icon: "assignments" },
+      { label: "Exams", href: "/learn/exams", icon: "exams" },
+      { label: "Results", href: "/learn/results", icon: "results" },
+      { label: "Attendance", href: "/learn/attendance", icon: "attendance" },
     ],
   },
 ];

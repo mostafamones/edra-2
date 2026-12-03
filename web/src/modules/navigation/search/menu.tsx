@@ -159,7 +159,7 @@ function Menu({ platform, academies = [], slug, disabled, className }: Props & {
     ...catalog.filter(item => item.command === "start-session")
       .map(item => ({ id: `link:${item.href}`, name: "start", title: item.title, submitLabel: item.title, args: [], run: async () => ({ ok: true as const }), open: () => chooseCommand(item) })),
     ...(platform === "staff" && otherAcademies.length ? [{ id: "academy", name: "academy", title: "Switch academy", keywords: "switch change academy", submitLabel: "Switch", args: [], run: async () => ({ ok: true as const }), open: () => setMode({ kind: "switch-academy" }) }] : []),
-    ...(platform === "student" ? allStudentItems().filter(item => ["/learn/calendar", "/learn/discover", "/learn/courses", "/learn/attendance", "/learn/results"].includes(item.href)).map(item => ({
+    ...(platform === "student" ? allStudentItems().filter(item => item.href !== "/learn").map(item => ({
       id: `student-nav:${item.href}`, name: item.label.toLowerCase().replace(/\s+/g, "-"), title: `Open ${item.label}`, submitLabel: `Open ${item.label}`, args: [],
       run: async () => ({ ok: true as const }), open: () => choose(publicHref(item.href)),
     })) : []),

@@ -108,8 +108,8 @@ export function calendarEvents(input: {
 }
 
 /** Interval partitioning keeps concurrent events side-by-side, never hidden behind one another. */
-export function layoutEvents(events: CalendarEvent[]) {
-  const result: { event: CalendarEvent; lane: number; lanes: number }[] = [];
+export function layoutEvents<T extends Pick<CalendarEvent, "id" | "start" | "end">>(events: T[]) {
+  const result: { event: T; lane: number; lanes: number }[] = [];
   let cluster: typeof result = [], ends: number[] = [], boundary = -1;
   const finish = () => { cluster.forEach(item => { item.lanes = ends.length; result.push(item); }); cluster = []; ends = []; };
   for (const event of [...events].sort((a, b) => a.start - b.start || a.id.localeCompare(b.id))) {

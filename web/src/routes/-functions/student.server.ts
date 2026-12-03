@@ -9,7 +9,7 @@ import { getStudentProfile, listMyStudentAcademies, getMyStudentAcademy } from "
 import { readLearningUnit } from "@/modules/content/server";
 import { loadStudentAssignment } from "@/modules/assignments/server";
 import { loadStudentExamOverview } from "@/modules/exams/server";
-import { loadLearningHome, loadLearningUnits, loadLearningAssignments, loadLearningExams } from "@/modules/learning/server";
+import { loadLearningHome, loadLearningUnits, loadLearningAssignments, loadLearningExams, loadLearningCalendar, loadLearningResults, loadLearningAttendance } from "@/modules/learning/server";
 import { scopeParam, unitListParams } from "@/modules/learning";
 
 export async function studentLayout(path: string) {
@@ -47,7 +47,7 @@ export async function studentUnit({ academySlug, unitId }: { academySlug: string
   return { academyId: connected.academy.id, academySlug, ...await readLearningUnit({ academyId: connected.academy.id, unitId }) };
 }
 type Query = Record<string, string | string[]>;
-export const studentHome = () => loadLearningHome();
+export const studentHome = (query: Query) => loadLearningHome(scopeParam(query));
 export function studentAssignments(query: Query) {
   const unit = typeof query.unit === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(query.unit) ? query.unit : undefined;
   return loadLearningAssignments({ scope: scopeParam(query), unit });
@@ -56,3 +56,8 @@ export function studentExams(query: Query) { return loadLearningExams({ scope: s
 export function studentUnits({ query, started }: { query: Query; started: boolean }) {
   return loadLearningUnits({ started, ...unitListParams(query), scope: scopeParam(query) });
 }
+export function studentCalendar(query: Query) {
+  return loadLearningCalendar({ scope: scopeParam(query), week: typeof query.week === "string" ? query.week : undefined });
+}
+export function studentResults(query: Query) { return loadLearningResults({ scope: scopeParam(query) }); }
+export function studentAttendance(query: Query) { return loadLearningAttendance({ scope: scopeParam(query) }); }
