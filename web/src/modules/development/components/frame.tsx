@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowLeft01Icon, Loading03Icon, Logout01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 
@@ -18,6 +18,19 @@ export function DeveloperPreviewFrame({ children }: { children: ReactNode }) {
   const bar = useRef<HTMLDivElement>(null);
   const preview = status.data?.available && status.data.active ? status.data : null;
   const active = Boolean(preview);
+  const [hidden, setHidden] = useState(false);
+
+  useEffect(() => {
+    if (!active) return;
+    const toggle = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key === ".") {
+        event.preventDefault();
+        setHidden((value) => !value);
+      }
+    };
+    window.addEventListener("keydown", toggle);
+    return () => window.removeEventListener("keydown", toggle);
+  }, [active]);
 
   useEffect(() => onIdentityChange(() => window.location.reload()), []);
   useEffect(() => {
@@ -46,13 +59,13 @@ export function DeveloperPreviewFrame({ children }: { children: ReactNode }) {
     <>
       {preview && (
         <>
-          <div ref={bar} role="region" aria-label="Developer preview" className="sticky top-1 z-50 mx-1 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-t-xl border-b bg-background px-3 min-h-12 py-1 text-sm sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
+          <div ref={bar} role="region" aria-label="Developer preview" className={`${hidden ? "hidden" : "grid"} sticky top-1 z-50 mx-1 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-t-xl border-b bg-background px-3 min-h-12 py-1 text-sm sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]`}>
             <Select value={preview.run.id} disabled={pending} onOpenChange={(open) => { if (open) void status.refetch(); }}
               onValueChange={(value) => {
                 if (value !== preview.run.id) void run("switch", { runId: preview.run.id, targetRunId: value,
                   logicalId: "account:staff:owner", expectedRevision: preview.revision, returnTo: null });
               }}>
-              <SelectTrigger size="sm" aria-label="Preview academy" className="w-auto max-w-full"><SelectValue /></SelectTrigger>
+              <SelectTrigger size="sm" aria-label="Preview academy" className="w-auto max-w-full justify-self-start"><SelectValue /></SelectTrigger>
               <SelectContent>{(preview.academies ?? [preview.run]).map(academy =>
                 <SelectItem key={academy.id} value={academy.id}>{academy.academySlug}</SelectItem>)}</SelectContent>
             </Select>
@@ -102,6 +115,7 @@ export function DeveloperPreviewFrame({ children }: { children: ReactNode }) {
               </Button>
             </div>
           </div>
+          {hidden && <button type="button" aria-label="Show developer preview" onClick={() => setHidden(false)} className="fixed inset-x-0 top-0 z-50 h-2 cursor-pointer" />}
           <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-50 rounded-md border-2 border-primary" />
           <style>{`[data-slot=sidebar-container]{top:var(--edra-preview-bar,0px);height:calc(100svh - var(--edra-preview-bar,0px))}[data-slot=sidebar-wrapper]{height:calc(100svh - var(--edra-preview-bar,0px));min-height:0}`}</style>
         </>
