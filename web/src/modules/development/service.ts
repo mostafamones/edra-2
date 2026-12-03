@@ -100,7 +100,7 @@ async function revokeSession(config: DevelopmentConfig, pair: Pair, scope: "loca
   // An unrefreshable session has already ended.
   if (!data.session) return;
   const retry = await admin.auth.admin.signOut(data.session.access_token, scope);
-  if (retry.error) throw new Error("Issued session could not be revoked.");
+  if (retry.error) throw new Error("Issued session could not be revoked.", { cause: retry.error });
 }
 
 /** Revokes this control's issued sessions except the kept ones; failures stay retryable. */

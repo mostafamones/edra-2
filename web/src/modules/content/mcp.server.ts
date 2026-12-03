@@ -9,14 +9,14 @@ export async function listMcpLessons({ db }: Authority, academyId: string, { cur
   if (cursor) query = query.gt("id", cursor);
   if (search) query = query.ilike("draft->>title", literalSearch(search));
   const { data, error } = await query;
-  if (error) throw new Error("Unable to list lessons.");
+  if (error) throw new Error("Unable to list lessons.", { cause: error });
   return { lessons: data.slice(0, 20), nextCursor: data.length > 20 ? data[19].id : null };
 }
 
 async function read({ db }: Authority, academyId: string, id: string) {
   const { data, error } = await db.from("content_units").select("id,version,state,draft")
     .eq("academy_id", academyId).eq("id", id).maybeSingle();
-  if (error) throw new Error("Unable to read lesson.");
+  if (error) throw new Error("Unable to read lesson.", { cause: error });
   if (!data) throw new Error("Lesson unavailable in this academy.");
   return data;
 }

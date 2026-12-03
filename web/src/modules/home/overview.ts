@@ -28,7 +28,7 @@ export const homeOverviewOptions = (academyId: string) => queryOptions({
   refetchInterval: 60_000,
   queryFn: async ({ signal }) => {
     const { data, error } = await createClient().rpc("staff_home", { p_academy_id: academyId }).abortSignal(signal);
-    if (error) throw new Error("Couldn’t refresh the academy overview. Try again.");
+    if (error) throw new Error("Couldn’t refresh the academy overview. Try again.", { cause: error });
     return overviewSchema.parse(data);
   },
 });

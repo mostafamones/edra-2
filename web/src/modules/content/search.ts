@@ -11,7 +11,7 @@ export async function searchStaffContent(academyId: string, yearId: string, sear
     .select("id,state,draft,content_programs!inner(academic_year_id,level_id)")
     .eq("academy_id", academyId).eq("content_programs.academic_year_id", yearId).neq("state", "archived")
     .ilike("draft->>title", literalSearch(search)).order("updated_at", { ascending: false }).order("id").limit(6);
-  if (error) throw new Error("Content search is unavailable.");
+  if (error) throw new Error("Content search is unavailable.", { cause: error });
   return (data ?? []).map(unit => ({ id: unit.id, title: (unit.draft as { title: string }).title,
     detail: `${STATE_LABELS[unit.state as ContentUnit["state"]]} · ${GLOBAL_LEVELS.find(level => level.id === unit.content_programs.level_id)?.label ?? "Content unit"}`, path: `content/${unit.id}` }));
 }

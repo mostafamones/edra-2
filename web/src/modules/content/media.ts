@@ -14,7 +14,7 @@ export function mediaAdmin() {
 /** The caller verifies the raw provider signature before invoking this service. */
 export async function synchronizeProviderUpload(uploadId: string) {
   const { data, error } = await mediaAdmin().from("content_assets").select("id,provider_upload_id").eq("provider_upload_id", uploadId).is("deletion_token", null).maybeSingle();
-  if (error) throw new Error("Could not read video processing status.");
+  if (error) throw new Error("Could not read video processing status.", { cause: error });
   if (data) await synchronizeVideo(data.id, uploadId);
 }
 export async function synchronizeVideo(localAssetId: string, uploadId: string) {
@@ -29,6 +29,6 @@ export async function synchronizeVideo(localAssetId: string, uploadId: string) {
   const { error } = await mediaAdmin().from("content_assets").update({ status, provider_asset_id: providerAsset?.id ?? null, playback_id: signed?.id ?? null,
     ...(typeof duration === "number" && Number.isFinite(duration) && duration > 0 && duration <= 43200 ? { duration_seconds: duration } : {}) })
     .eq("id", localAssetId).eq("provider_upload_id", uploadId).neq("status", "ready").is("deletion_token", null);
-  if (error) throw new Error("Could not save video processing status.");
+  if (error) throw new Error("Could not save video processing status.", { cause: error });
   return status;
 }

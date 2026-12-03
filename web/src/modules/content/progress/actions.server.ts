@@ -24,7 +24,7 @@ export async function startVideoProgress(value: unknown) {
       const duration = z.number().finite().positive().max(43200).parse(asset.duration);
       const { error } = await mediaAdmin().from("content_assets").update({ duration_seconds: duration })
         .eq("id", session.assetId).eq("provider_asset_id", session.providerAssetId).is("duration_seconds", null);
-      if (error) throw new Error("Could not prepare playback progress. Please retry.");
+      if (error) throw new Error("Could not prepare playback progress. Please retry.", { cause: error });
       session.durationSeconds = duration;
     }
     return progressSessionSchema.parse(session);

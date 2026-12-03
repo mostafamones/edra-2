@@ -376,6 +376,6 @@ export async function resolveRetiredQuiz(input: { academyId: string; quizId: str
   const caller = await academyMember(parsed.data.academyId, authority);
   if (!caller) return null;
   const { data, error } = await caller.db.rpc("resolve_retired_quiz", { p_academy_id: parsed.data.academyId, p_quiz_id: parsed.data.quizId });
-  if (error) throw new Error("Couldn’t open this assessment. Try again.");
+  if (error) throw new Error("Couldn’t open this assessment. Try again.", { cause: error });
   return typeof data === "string" ? data : null;
 }

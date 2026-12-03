@@ -18,6 +18,6 @@ export async function loadStaffUnitMaterials(academyId: string, unitId: string, 
   const unit = await db.from("content_units").select("published_revision").eq("academy_id", academyId).eq("id", unitId).abortSignal(signal).single();
   if (unit.error || !unit.data?.published_revision) throw new Error("Published materials are unavailable. Refresh and try again.");
   const revision = await db.from("content_revisions").select("document").eq("academy_id", academyId).eq("unit_id", unitId).eq("revision", unit.data.published_revision).abortSignal(signal).single();
-  if (revision.error) throw new Error("Couldn’t load published materials. Try again.");
+  if (revision.error) throw new Error("Couldn’t load published materials. Try again.", { cause: revision.error });
   return z.object({ items: z.array(z.object({ id: z.guid(), title: z.string(), kind: z.enum(["explanation", "document", "assessment", "answer"]) })) }).parse(revision.data.document).items;
 }
