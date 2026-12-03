@@ -100,7 +100,9 @@ export function PublishDialog({ sheet, untracked, onClose }: Props) {
 
   return (
     <Dialog open onOpenChange={(next) => { if (!next && !busy) onClose(); }}>
-      <DialogContent className="gap-5 sm:max-w-lg" showCloseButton={!busy} aria-describedby={undefined}>
+      <DialogContent className="gap-5 sm:max-w-lg" showCloseButton={!busy} aria-describedby={undefined}
+        // Focus the dialog itself, not its first button, so no tooltip opens on arrival.
+        onOpenAutoFocus={(event) => { event.preventDefault(); (event.currentTarget as HTMLElement).focus(); }}>
         <DialogHeader>
           <DialogTitle>{correction ? "Finalize corrections" : "Finalize attendance"}</DialogTitle>
         </DialogHeader>
@@ -130,7 +132,7 @@ export function PublishDialog({ sheet, untracked, onClose }: Props) {
             <span className="text-sm">
               <span className="font-semibold tabular-nums">{untracked}</span> untracked {untracked === 1 ? "student" : "students"}
             </span>
-            <Tooltip>
+            <Tooltip delayDuration={500}>
               <TooltipTrigger asChild>
                 <Button size="sm" variant={markUntracked ? "secondary" : "outline"} aria-pressed={markUntracked}
                   className={cn(!markUntracked && "text-destructive hover:text-destructive")} disabled={busy || changedSinceReview}

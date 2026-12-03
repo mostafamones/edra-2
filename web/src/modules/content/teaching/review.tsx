@@ -15,7 +15,7 @@ export function ContentTaughtReview({ academyId, sessionId, correction }: { acad
   if (query.isPending) return <p role="status" className="text-sm">Loading taught units…</p>;
   if (query.isError) return <div role="alert" className="text-sm text-destructive">Couldn’t refresh taught units. <Button size="sm" variant="outline" onClick={() => query.refetch()}>Retry</Button></div>;
   return <div className="flex flex-col gap-2 text-sm"><div className="flex items-center gap-1"><h3 className="text-xs text-muted-foreground">Taught units</h3>
-      {!correction && <Tooltip><TooltipTrigger asChild><button type="button" aria-label="Finalizing locks this unit list" className="rounded-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"><IconInfoCircle className="size-3.5" aria-hidden="true" /></button></TooltipTrigger><TooltipContent>Finalizing locks this unit list</TooltipContent></Tooltip>}
+      {!correction && <Tooltip delayDuration={500}><TooltipTrigger asChild><button type="button" aria-label="Finalizing locks this unit list" className="rounded-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"><IconInfoCircle className="size-3.5" aria-hidden="true" /></button></TooltipTrigger><TooltipContent>Finalizing locks this unit list</TooltipContent></Tooltip>}
     </div>
     {query.data.items.length
       ? <ul className="flex flex-wrap gap-1.5">{query.data.items.map(item => <li key={item.unitId}><Badge variant="secondary" className="h-7 max-w-64 gap-1.5 px-2.5 text-sm"><span dir="auto" className="truncate">{item.title}</span><span className="text-xs tabular-nums text-muted-foreground">v{item.revision}</span></Badge></li>)}</ul>
