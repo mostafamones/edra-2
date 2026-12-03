@@ -20,6 +20,7 @@ import { QueryContent } from "@/components/shared/query-content";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Card } from "@/components/ui/card";
+import { rise } from "@/lib/rise";
 import type { AcademyEntry } from "@/modules/academies";
 import { loadStructure, structureQueryKey } from "@/modules/groups";
 import { formatPhone } from "../validation";
@@ -79,6 +80,9 @@ export function StudentProgressSheet({
   const learning = useQuery({ ...studentLearningOptions(academyId, recordId, 0, student ? studentPlacement(student) : ""), enabled: active && Boolean(student), refetchOnMount });
   const attendance = useQuery({ ...studentAttendanceOptions(academyId, student?.academicYearId ?? "", recordId), enabled: active && physical, refetchOnMount });
   const assessments = useQuery({ ...studentAssessmentOptions(academyId, recordId), enabled: active && Boolean(student), refetchOnMount });
+  const structure = useQuery({ queryKey: structureQueryKey(academyId), queryFn: () => loadStructure(academyId), enabled: active, refetchOnMount });
+  // Hold the overview until every section has its first data, so the cards rise in together instead of landing one by one.
+  const overviewReady = Boolean(student) && !learning.isPending && !assessments.isPending && !(physical && attendance.isPending) && !structure.isPending;
   const recordHref = `${base}/students/${recordId}`;
   // Tabs slide in from the side they sit on relative to the previous tab.
   const [fromRight, setFromRight] = useState(true);
@@ -133,11 +137,13 @@ export function StudentProgressSheet({
           {/* The sheet shares the cards' background, so outline them. */}
           <TabsContent value="overview" className={`min-h-0 flex-1 space-y-4 [&_[data-slot=card]]:ring-1 overflow-y-auto px-6 pt-4 pb-5 duration-200 ease-out data-[state=active]:animate-in data-[state=active]:fade-in-0 ${slide}`}>
             <QueryContent query={record} label="student" isEmpty={() => false} emptyTitle="No student" loading={<OverviewSkeleton />}>
-              {student => (
+              {student => !overviewReady ? <OverviewSkeleton /> : (
                 <>
-                  <StudentMiniCard academy={academy} student={student} recordHref={recordLink ? recordHref : undefined} />
+                  <StudentMiniCard academy={academy} student={student} level={structure.data?.levelNames[student.levelId] ?? "Level unavailable"} recordHref={recordLink ? recordHref : undefined} />
                   <StudentStats physical={physical} attendance={attendance} learning={learning} assessments={assessments} onOpen={changeTab} recordHref={recordHref} />
+                  <div className="rise-in" style={rise(6)}>
                   <StudentAttention student={student} physical={physical} attendance={attendance} learning={learning} assessments={assessments} base={base} onRestoreAccess={onRestoreAccess} full />
+                  </div>
                 </>
               )}
             </QueryContent>
@@ -199,11 +205,9 @@ export function StudentProgressSheet({
 }
 
 /** Who the overview is about: name, standing, labels, student phone and level. */
-function StudentMiniCard({ academy, student, recordHref }: { academy: AcademyEntry; student: StudentRecord; recordHref?: string }) {
-  const structure = useQuery({ queryKey: structureQueryKey(academy.id), queryFn: () => loadStructure(academy.id) });
-  const level = structure.data?.levelNames[student.levelId] ?? (structure.isPending ? null : "Level unavailable");
+function StudentMiniCard({ academy, student, level, recordHref }: { academy: AcademyEntry; student: StudentRecord; level: string; recordHref?: string }) {
   return (
-    <Card className="gap-2.5 rounded-xl p-4 shadow-none">
+    <Card className="rise-in gap-2.5 rounded-xl p-4 shadow-none" style={rise(1)}>
       <div className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2">
           <h3 dir="auto" className="min-w-0 truncate font-heading text-lg leading-tight font-semibold">{student.fullName}</h3>
@@ -226,7 +230,7 @@ function StudentMiniCard({ academy, student, recordHref }: { academy: AcademyEnt
         </a>
         <span className="inline-flex items-center gap-1.5">
           <HugeiconsIcon icon={Mortarboard01Icon} size={16} strokeWidth={1.5} aria-hidden="true" />
-          {level === null ? <Skeleton className="h-4 w-20" /> : <span dir="auto">{level}</span>}
+          <span dir="auto">{level}</span>
         </span>
       </div>
     </Card>
