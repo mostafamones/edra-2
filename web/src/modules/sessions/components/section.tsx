@@ -19,7 +19,7 @@ export function SessionsSection({ academy, startOpen, onStartClose }: Props) {
         <h2 id="sessions-heading" className="text-xl font-semibold tracking-tight">Sessions</h2>
         <Button variant="outline" onClick={() => setShowHistory(true)}><IconHistory />History</Button>
       </div>
-      <TodaySessions academyId={academy.id}>
+      <TodaySessions academy={academy}>
         <StartSessionButton academyId={academy.id} defaultOpen={startOpen} onClose={onStartClose} />
       </TodaySessions>
       <FloatingSheet open={showHistory} onOpenChange={setShowHistory}>

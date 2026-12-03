@@ -65,7 +65,8 @@ export function SessionName({ academy, session }: { academy: AcademyEntry; sessi
   );
 }
 
-function NameInput({ academyId, session, saved, onDone }: { academyId: string; session: SessionRef; saved: string; onDone: () => void }) {
+/** Inline rename field: Enter or blur saves, Escape cancels, empty clears. `className` sets its type size. */
+export function NameInput({ academyId, session, saved, onDone, className = "text-2xl font-bold tracking-tight md:text-2xl" }: { academyId: string; session: SessionRef; saved: string; onDone: () => void; className?: string }) {
   const queryClient = useQueryClient();
   const [value, setValue] = useState(saved || session.scheduleTitle);
   const [error, setError] = useState("");
@@ -92,7 +93,7 @@ function NameInput({ academyId, session, saved, onDone }: { academyId: string; s
     <div className="flex flex-col gap-1">
       <Input variant="line" autoFocus aria-label="Session name" aria-invalid={!!error || undefined} maxLength={120}
         value={value} placeholder={session.scheduleTitle} disabled={saving}
-        className="-mx-1 h-auto text-2xl font-bold tracking-tight md:text-2xl"
+        className={`-mx-1 h-auto ${className}`}
         onFocus={(event) => event.target.select()}
         onChange={(event) => setValue(event.target.value)}
         onBlur={() => void save()}

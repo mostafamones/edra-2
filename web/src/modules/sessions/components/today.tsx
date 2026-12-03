@@ -1,16 +1,20 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import Link from "@/components/shared/link";
-import { IconChevronRight, IconPlayerPlay } from "@/components/shared/icons";
+import { IconChevronRight, IconEye, IconPencil, IconPlayerPlay, IconPlayerStop } from "@/components/shared/icons";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from "@/components/ui/context-menu";
+import type { AcademyEntry } from "@/modules/academies";
 import { academyNow, formatTime } from "@/modules/schedules";
 import { useCanonicalHref } from "@/modules/navigation";
 import { fetchLiveSessions, fetchSessionHistory, historyQueryKey, liveSessionsQueryKey, type HistoryFilter } from "../queries";
 import { upcomingToday } from "../upcoming";
 import { academyDate, formatClock } from "./format";
-import { occurrenceName, ScheduleHint } from "./name";
+import type { LiveSession } from "../types";
+import { EndSessionDialog } from "./end-dialog";
+import { NameInput, occurrenceName, ScheduleHint, useSessionName } from "./name";
 import { useScheduleOptions } from "./use-schedule-options";
 import { useStartSession } from "./use-start-session";
 
@@ -40,9 +44,9 @@ export function startsIn(startsAt: string, wall: string) {
 }
 
 /** Live sessions, then today's classes still to start, as cards; `children` closes the grid (Start different session). */
-export function TodaySessions({ academyId, children }: { academyId: string; children?: ReactNode }) {
+export function TodaySessions({ academy, children }: { academy: AcademyEntry; children?: ReactNode }) {
+  const academyId = academy.id;
   const now = useMinuteClock();
-  const href = useCanonicalHref();
   const { start, pendingId } = useStartSession(academyId);
   const live = useInfiniteQuery({
     queryKey: liveSessionsQueryKey(academyId),
@@ -75,23 +79,7 @@ export function TodaySessions({ academyId, children }: { academyId: string; chil
     <ul aria-label="Today’s sessions" className="grid gap-3 md:grid-cols-2 2xl:grid-cols-3 *:duration-300 *:ease-out *:animate-in *:fade-in *:slide-in-from-bottom-2 *:fill-mode-backwards motion-reduce:*:animate-none">
       {liveSessions.map((session, index) => (
         <li key={session.id} className="grid" style={stagger(index)}>
-          {/* Two rows shared by both columns, so the meta lines and the title/button pairs line up. */}
-          <Card className="relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-5">
-            <span className="flex items-center gap-1.5 text-xs font-medium text-primary tabular-nums">
-              <span aria-hidden="true" className="size-1.5 rounded-full bg-primary motion-safe:animate-pulse" />
-              Live · {Math.max(0, Math.floor((now.getTime() - new Date(session.startedAt).getTime()) / 60_000))} min
-            </span>
-            <span className="justify-self-end pr-1 text-xs text-muted-foreground tabular-nums">Closes {formatClock(session.autoEndAt)}</span>
-            <span className="flex min-w-0 items-baseline gap-2">
-              <Link href={href(`/app/attendance/${session.id}`)} dir="auto"
-                className="truncate text-base font-semibold outline-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:ring-2 focus-visible:after:ring-ring/50">
-                {occurrenceName(names, session.scheduleId, academyDate(session.startedAt)) ?? session.scheduleTitle}
-              </Link>
-              <ScheduleHint title={session.scheduleTitle} name={occurrenceName(names, session.scheduleId, academyDate(session.startedAt))} />
-            </span>
-            {/* Visual only: the title link already covers the card, so this adds no second tab stop. */}
-            <Button size="sm" className="justify-self-end" asChild><span aria-hidden="true">View<IconChevronRight /></span></Button>
-          </Card>
+          <LiveSessionCard academy={academy} session={session} now={now} />
         </li>
       ))}
       {upcoming.map(({ schedule, startsAt, endsAt }, index) => (
@@ -113,5 +101,54 @@ export function TodaySessions({ academyId, children }: { academyId: string; chil
       ))}
       {children && <li className="grid" style={stagger(liveSessions.length + upcoming.length)}>{children}</li>}
     </ul>
+  );
+}
+
+/** A live session card; right-click (or the Menu key, or a long press) opens View attendance, Rename and End session. */
+function LiveSessionCard({ academy, session, now }: { academy: AcademyEntry; session: LiveSession; now: Date }) {
+  const href = useCanonicalHref();
+  const { title, canName } = useSessionName(academy, session);
+  const [renaming, setRenaming] = useState(false);
+  const [ending, setEnding] = useState(false);
+  // Keeps the menu from returning focus to the card, which would blur (and close) the rename field or race the dialog.
+  const opening = useRef(false);
+  const open = (action: () => void) => { opening.current = true; requestAnimationFrame(action); };
+  const shown = title ?? session.scheduleTitle;
+  return (
+    <>
+      <ContextMenu>
+        <ContextMenuTrigger asChild>
+          {/* Two rows shared by both columns, so the meta lines and the title/button pairs line up. */}
+          <Card className="relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-5">
+            <span className="flex items-center gap-1.5 text-xs font-medium text-primary tabular-nums">
+              <span aria-hidden="true" className="size-1.5 rounded-full bg-primary motion-safe:animate-pulse" />
+              Live · {Math.max(0, Math.floor((now.getTime() - new Date(session.startedAt).getTime()) / 60_000))} min
+            </span>
+            <span className="justify-self-end pr-1 text-xs text-muted-foreground tabular-nums">Closes {formatClock(session.autoEndAt)}</span>
+            {renaming ? (
+              <NameInput academyId={academy.id} session={session} saved={shown === session.scheduleTitle ? "" : shown}
+                onDone={() => setRenaming(false)} className="text-base font-semibold md:text-base" />
+            ) : (
+              <span className="flex min-w-0 items-baseline gap-2">
+                <Link href={href(`/app/attendance/${session.id}`)} dir="auto"
+                  className="truncate text-base font-semibold outline-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:ring-2 focus-visible:after:ring-ring/50">
+                  {shown}
+                </Link>
+                <ScheduleHint title={session.scheduleTitle} name={title} />
+              </span>
+            )}
+            {/* Visual only: the title link already covers the card, so this adds no second tab stop. */}
+            <Button size="sm" className="justify-self-end" asChild><span aria-hidden="true">View<IconChevronRight /></span></Button>
+          </Card>
+        </ContextMenuTrigger>
+        <ContextMenuContent onCloseAutoFocus={(event) => { if (opening.current) { event.preventDefault(); opening.current = false; } }}>
+          <ContextMenuItem asChild><Link href={href(`/app/attendance/${session.id}`)}><IconEye />View attendance</Link></ContextMenuItem>
+          {canName && <ContextMenuItem onSelect={() => open(() => setRenaming(true))}><IconPencil />Rename</ContextMenuItem>}
+          <ContextMenuSeparator />
+          <ContextMenuItem variant="destructive" onSelect={() => open(() => setEnding(true))}><IconPlayerStop />End session</ContextMenuItem>
+        </ContextMenuContent>
+      </ContextMenu>
+      <EndSessionDialog academyId={academy.id} sessionId={session.id} title={shown} open={ending} onClose={() => setEnding(false)} />
+    </>
   );
 }
