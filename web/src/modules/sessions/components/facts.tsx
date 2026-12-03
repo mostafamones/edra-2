@@ -11,7 +11,7 @@ function Fact({ icon: Icon, label, value, note }: { icon: Icon; label: string; v
   return (
     <div className="flex gap-3 px-4 py-2.5">
       <Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-      <div className="flex min-w-0 flex-col gap-0.5">
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <dt className="text-xs text-muted-foreground">{label}</dt>
         <dd className="text-sm font-medium break-words">{value}</dd>
         {note ? <dd className="text-xs text-muted-foreground">{note}</dd> : null}
@@ -35,7 +35,7 @@ export function SessionFacts({ session }: { session: SessionDetail }) {
         <Button variant="outline"><IconListDetails />Details</Button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-80 p-0">
-        <dl className="divide-y">
+        <dl className="divide-y pt-1">
           <Fact icon={IconClockPlay} label="Started" value={formatMoment(session.startedAt)} note={closing} />
           <Fact
             icon={IconUsersGroup}
