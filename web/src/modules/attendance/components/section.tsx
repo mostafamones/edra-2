@@ -15,7 +15,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Toggle } from "@/components/ui/toggle";
+import { ToggleBadge } from "@/components/shared/toggle-badge";
 import type { AcademyEntry } from "@/modules/academies";
 import { useAccountProfile } from "@/modules/account";
 import { AcademyGate, useAuth } from "@/modules/auth";
@@ -112,11 +112,11 @@ function FilterChip({ label, count, dot, pressed, onPressedChange }: {
   label: string; count: number; dot?: string; pressed: boolean; onPressedChange: (pressed: boolean) => void;
 }) {
   return (
-    <Toggle size="sm" variant="outline" pressed={pressed} onPressedChange={onPressedChange} className="gap-1.5 rounded-full px-3 aria-pressed:border-foreground/25">
-      {dot && <span className={cn("size-2 rounded-full", dot)} aria-hidden="true" />}
+    <ToggleBadge pressed={pressed} onPressedChange={onPressedChange} className="h-7 px-2.5">
+      {dot && <span className={cn("size-1.5 rounded-full", dot)} aria-hidden="true" />}
       {label}
-      <span className="text-muted-foreground tabular-nums">{count}</span>
-    </Toggle>
+      <span className="tabular-nums opacity-70">{count}</span>
+    </ToggleBadge>
   );
 }
 
@@ -202,8 +202,8 @@ function Sheet({ sheet, syncedAt, channelStatus, peers }: { sheet: AttendanceShe
     <>
       <Card className="gap-0 bg-transparent py-0 shadow-none ring-1">
         <CardHeader className="border-b py-4 items-center flex">
-          <CardTitle className="flex flex-1 items-center gap-2.5">
-            <h2 id="attendance-heading" className="text-lg font-bold tracking-tight">Attendance</h2>
+          <div className="flex flex-1 flex-wrap items-center gap-2.5">
+            <CardTitle><h2 id="attendance-heading" className="text-lg font-bold tracking-tight">Attendance</h2></CardTitle>
             <Tooltip>
               <TooltipTrigger asChild>
                 <Badge variant={sheet.publication === "published" ? "outline" : "secondary"}>{PUBLICATION_LABELS[sheet.publication]}</Badge>
@@ -215,7 +215,7 @@ function Sheet({ sheet, syncedAt, channelStatus, peers }: { sheet: AttendanceShe
               </TooltipContent>
             </Tooltip>
             <SyncStatus status={channelStatus} syncedAt={syncedAt} peers={peers} />
-          </CardTitle>
+          </div>
           <CardAction className="flex flex-wrap items-center justify-end gap-2">
             {sheet.permittedActions.publish && (
               <Button onClick={() => setPublishing(true)} disabled={!canPublish}>
@@ -265,9 +265,14 @@ function Sheet({ sheet, syncedAt, channelStatus, peers }: { sheet: AttendanceShe
             </div>
             <div className="flex flex-wrap items-center gap-2">
               {editable && session.mandatory && unrecorded.length > 0 && (
-                <Button variant="outline" size="sm" className="text-destructive" onClick={() => setMarkingAbsent(true)} disabled={edits.bulkBusy}>
-                  <IconUserX />Mark {unrecorded.length} untracked absent
-                </Button>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button variant="outline" className="text-destructive" onClick={() => setMarkingAbsent(true)} disabled={edits.bulkBusy}>
+                      <IconUserX />Mark {unrecorded.length} absent
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent>Mark untracked students absent</TooltipContent>
+                </Tooltip>
               )}
 
               <InputGroup className="w-full sm:w-64">
@@ -318,7 +323,7 @@ function Sheet({ sheet, syncedAt, channelStatus, peers }: { sheet: AttendanceShe
         />
       </Card>
 
-      {publishing && <PublishDialog sheet={sheet} onClose={() => setPublishing(false)} />}
+      {publishing && <PublishDialog sheet={sheet} untracked={editable && session.mandatory ? unrecorded.length : 0} onClose={() => setPublishing(false)} />}
 
       {markingAbsent && <AbsenceDialog sheet={sheet} unrecorded={unrecorded.length} onClose={() => setMarkingAbsent(false)} />}
     </>
