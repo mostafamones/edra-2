@@ -3,6 +3,7 @@ import { isNotFound, isRedirect } from '@tanstack/react-router'
 import { runBrowserAction } from './lib/browser-actions'
 import { requiresDocumentNavigation } from './lib/document-navigation'
 import { browserScopeGeneration } from './lib/browser-scope'
+import { rememberFunctionError } from './modules/reports/last-error'
 
 /** The server-function transport otherwise serializes provider error details. */
 export async function redactFunctionError<T>(next: () => Promise<T>): Promise<T> {
@@ -10,7 +11,13 @@ export async function redactFunctionError<T>(next: () => Promise<T>): Promise<T>
     if (isRedirect(error) || isNotFound(error)) throw error
     if (process.env.NODE_ENV !== 'production') throw error
     console.error(error)
-    throw new Error('Internal Server Error')
+    // Only sealed ciphertext leaves the server; an issue report sends it back for admins.
+    let reportDetail: string | undefined
+    try {
+      const { describeError, sealErrorDetail } = await import('./modules/reports/detail.server')
+      reportDetail = sealErrorDetail(describeError(error))
+    } catch { /* Best-effort: the caller still receives the redacted error. */ }
+    throw Object.assign(new Error('Internal Server Error'), reportDetail ? { reportDetail } : {})
   }
 }
 /** Loaders own GET redirects. Action calls navigate, then reject so callers release pending state. */
@@ -41,6 +48,10 @@ export async function navigateFunctionRedirect<T>(next: () => Promise<T>, method
 export function runClientFunction<T>(next: () => Promise<T>, method: 'GET' | 'POST'): Promise<T> {
   const generation = browserScopeGeneration()
   return navigateFunctionRedirect(() => method === 'POST' ? runBrowserAction(next) : next(), method, () => generation === browserScopeGeneration())
+    .catch((error: unknown) => {
+      if (!isRedirect(error) && !isNotFound(error)) rememberFunctionError(error)
+      throw error
+    })
 }
 const functionMiddleware = createMiddleware({ type: 'function' })
   .client(ctx => runClientFunction(() => ctx.next(), ctx.method))

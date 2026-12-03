@@ -14,7 +14,7 @@ afterEach(() => {
   reportAlert.mockReset();
 });
 
-it("keeps retry and reporting separate and sends only template metadata", async () => {
+it("keeps retry and reporting separate and sends the route template, not the URL", async () => {
   reportAlert.mockResolvedValue("saved");
   const retry = vi.fn();
   render(<AlertRetry onClick={retry} source="students/list" />);
@@ -32,6 +32,10 @@ it("keeps retry and reporting separate and sends only template metadata", async 
     id: expect.any(String),
     route: "/app/$academySlug/students",
     source: "students/list",
+    message: undefined,
+    clientError: undefined,
+    sealedError: undefined,
+    online: true,
   } }]]);
   expect(retry).toHaveBeenCalledTimes(1);
 });
@@ -44,4 +48,18 @@ it("reuses the report ID after a failed submission", async () => {
   await screen.findByRole("button", { name: "Report sent" });
   expect(reportAlert).toHaveBeenCalledTimes(2);
   expect(reportAlert.mock.calls[0]).toEqual(reportAlert.mock.calls[1]);
+});
+
+it("attaches the alert text and the failure that raised it", async () => {
+  const { rememberFunctionError } = await import("@/modules/reports/last-error");
+  rememberFunctionError(Object.assign(new Error("Internal Server Error"), { reportDetail: "e1.sealed" }));
+  reportAlert.mockResolvedValue("saved");
+  render(<div role="alert">Couldn’t load students<AlertRetry onClick={vi.fn()} source="students/list" /></div>);
+  fireEvent.click(screen.getByRole("button", { name: "Report issue" }));
+  await screen.findByRole("button", { name: "Report sent" });
+  expect(reportAlert.mock.calls[0][0].data).toMatchObject({
+    message: "Couldn’t load students",
+    clientError: "Internal Server Error",
+    sealedError: "e1.sealed",
+  });
 });

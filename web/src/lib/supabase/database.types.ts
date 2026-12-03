@@ -8336,9 +8336,13 @@ export type Database = {
       admin_alert_reports: {
         Args: { p_limit: number; p_offset: number }
         Returns: {
+          client_error: string
           created_at: string
           id: string
+          message: string
+          online: boolean
           route: string
+          server_error: string
           source: string
         }[]
       }
@@ -10056,7 +10060,15 @@ export type Database = {
         Returns: string
       }
       record_alert_report: {
-        Args: { p_id: string; p_route: string; p_source: string }
+        Args: {
+          p_client_error?: string
+          p_id: string
+          p_message?: string
+          p_online?: boolean
+          p_route: string
+          p_server_error?: string
+          p_source: string
+        }
         Returns: undefined
       }
       record_web_presence: {

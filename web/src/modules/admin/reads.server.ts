@@ -113,7 +113,7 @@ export async function readAdminCustomers(value: unknown) {
     p_limit: input.limit,
     p_offset: input.offset,
   });
-  if (error) throw new Error("Couldn’t load customers.");
+  if (error) throw new Error("Couldn’t load customers.", { cause: error });
   return adminCustomerListSchema.parse(data);
 }
 
@@ -135,7 +135,7 @@ export async function readAdminAccessRegistry() {
   setTelemetryRouteGroup("admin.access.list");
   const { db } = await requireAdminRead();
   const { data, error } = await db.rpc("admin_list_access");
-  if (error) throw new Error("Couldn’t load platform access registry.");
+  if (error) throw new Error("Couldn’t load platform access registry.", { cause: error });
   return adminAccessListSchema.parse(data);
 }
 
@@ -145,7 +145,7 @@ export async function readAdminReports({ offset, limit }: { offset: number; limi
     const { db } = await requireAdminRead();
     const { data, error } = await db.rpc("admin_alert_reports", { p_limit: limit, p_offset: offset });
     if (error?.message === "forbidden") return { status: "denied" as const };
-    if (error) throw new Error("Couldn’t load reports.");
+    if (error) throw new Error("Couldn’t load reports.", { cause: error });
     return { status: "ok" as const, rows: data };
   } catch (error) {
     if (isAdminAuthError(error) && (error.code === "forbidden" || error.code === "unauthenticated")) {
