@@ -52,7 +52,7 @@ export function SheetTable({ total, rows, editable, pending, selected, onSelect,
   const ids = rows.map((row) => row.annualStudentRecordId);
   const selectedHere = ids.filter((id) => selected.has(id)).length;
   return (
-    <div className="overflow-x-auto">
+    <div className="overflow-x-auto px-4 pb-4">
       <Table>
         <TableHeader>
           <TableRow>

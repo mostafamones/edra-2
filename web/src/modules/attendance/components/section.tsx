@@ -247,7 +247,7 @@ function Sheet({ sheet, syncedAt, channelStatus, peers }: { sheet: AttendanceShe
         )}
 
         {sheet.entries.length > 0 && (
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3">
+          <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
             <div role="group" aria-label="Filter by status" className="flex flex-wrap items-center gap-1.5">
               <FilterChip label="All" count={sheet.counts.total} pressed={filter === "all"} onPressedChange={() => setFilter("all")} />
               {INPUT_STATUSES.map((status) => (
