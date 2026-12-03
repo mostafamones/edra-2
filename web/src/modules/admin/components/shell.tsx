@@ -9,7 +9,7 @@ import {
   Building03Icon,
   ChartHistogramIcon,
   Flag02Icon,
-  Home01Icon,
+  Home07Icon,
   LockKeyholeIcon,
   Logout01Icon,
   UserSettings01Icon,
@@ -58,7 +58,7 @@ export function useAdminAccess(): AuthorizedAdmin {
 }
 
 const NAV_ITEMS = [
-  { href: "/", label: "Overview", icon: Home01Icon },
+  { href: "/", label: "Overview", icon: Home07Icon },
   { href: "/api-health", label: "API Health", icon: ChartHistogramIcon },
   { href: "/reports", label: "Reports", icon: Flag02Icon },
   { href: "/customers", label: "Customers", icon: Building03Icon },
@@ -205,7 +205,7 @@ function AdminHeader({ pathname }: { pathname: string }) {
               <BreadcrumbItem>
                 <BreadcrumbLink asChild>
                   <Link href="/" aria-label="Overview">
-                    <HugeiconsIcon icon={Home01Icon} strokeWidth={1.5} className="size-4" aria-hidden="true" />
+                    <HugeiconsIcon icon={Home07Icon} strokeWidth={1.5} className="size-4" aria-hidden="true" />
                   </Link>
                 </BreadcrumbLink>
               </BreadcrumbItem>
