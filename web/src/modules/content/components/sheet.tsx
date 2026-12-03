@@ -5,6 +5,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { AlertCircleIcon, Archive02Icon, Cancel01Icon, CloudSavingDone01Icon } from "@hugeicons/core-free-icons";
 import { useAcademyScope } from "@/modules/auth";
 import { useCanonicalHref } from "@/modules/navigation";
+import { rise } from "@/lib/rise";
 import { DiscardDialog } from "@/components/shared/assessment/discard";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -17,6 +18,7 @@ import { canEditUnit, documentSchema, unwrapContent, type ContentDocument, type 
 import { UnitHistoryList } from "./history";
 import { MaterialReadOnly } from "./list";
 import { UnitDetailsCard } from "./unit-card";
+import { UnitStats } from "./unit-stats";
 import type { UnitSheetTab } from "./menu";
 import { UnitSettings } from "./settings";
 import { runUnitAction, UNIT_ACTIONS, unitAction, type UnitAction } from "./unit-action";
@@ -131,7 +133,8 @@ export function UnitSheet({ academyId, unitId, tab: initialTab, opener, onClose,
               {/* The sheet shares the cards' background, so outline them. */}
               <TabsContent value="overview" className={`flex min-h-0 flex-col gap-4 overflow-y-auto p-6 [&_[data-slot=card]]:ring-1 ${slide} ${ENTER}`}>
                 {failure}
-                <UnitDetailsCard academyId={academyId} unit={data.unit} document={document} programLabel={data.programLabel} labelIds={data.labelIds} href={href(`/app/content/${unitId}`)} />
+                <UnitDetailsCard academyId={academyId} unit={data.unit} document={document} programLabel={data.programLabel} labelIds={data.labelIds} href={href(`/app/content/${unitId}`)} className="rise-in" style={rise(1)} />
+                {data.unit.published_revision > 0 && <UnitStats academyId={academyId} unitId={unitId} />}
                 <section aria-labelledby="unit-material" className="flex flex-col gap-2">
                   <h4 id="unit-material" className="text-sm font-semibold">Material</h4>
                   <MaterialReadOnly academyId={academyId} items={document.items} assets={data.assets} onRefreshed={() => cache.invalidateQueries({ queryKey: unitKey })} onError={setError} />
