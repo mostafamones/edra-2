@@ -2,6 +2,8 @@
 
 Pre-approved working draft, 2026-10-11. The owner will re-review it with the master thread before implementation planning. Recommendations and open decisions are not final implementation requirements.
 
+The owner deferred notes from the first family release on 2026-12-04. The report and WhatsApp release have no dependency on note authoring, sharing or notifications.
+
 Staff use notes to record observations, feedback and information relevant to a student or their academic activity. A note has one subject: an annual student record, a session, a submission or a result. Its subject provides context; visibility determines who can read it.
 
 Each note has one explicit visibility:

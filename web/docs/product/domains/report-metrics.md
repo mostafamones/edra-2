@@ -1,10 +1,10 @@
 # Edra — report metrics and history
 
-Working reference, 2026-10-11, updated 2026-10-29. The attendance formula below is now confirmed for the staff student details page. Assessment aggregation and closed-year report-link policies retain their draft status and are not implementation requirements.
+Working reference, 2026-10-11. On 2026-12-04 the owner confirmed year-to-date attendance, separate exam and assignment averages with equal weight for each announced result, published unit completion, recent trends and individual results for the first parent report. Links are disabled for archived student records and closed years.
 
 ## Attendance
 
-Confirmed by the owner, 2026-10-29: calculate mandatory attendance on the staff student details page as:
+Calculate mandatory attendance on staff student details and in the parent report using the same formula:
 
 **(Present + Late) ÷ (Present + Late + Absent)**
 
@@ -16,20 +16,18 @@ Replacement attendance shows recovery of missed material without removing the or
 
 ## Assessment performance
 
-Show each announced result with its score, maximum and percentage. Group summaries by assignments and exams rather than combining everything into one unexplained average.
+Show each announced result with its score, maximum and percentage. Calculate separate year-to-date averages for assignments and exams. Average the individual announced percentages with equal weight within each type and round for display only. Use the latest official version of each result once. Recent trends and individual results use the same announced versions.
 
-Missing or unmarked work does not count as zero. A recorded zero does. Exact aggregate weighting and treatment of incomplete or invalidated attempts remain decisions for the assessment/reporting rules.
+Missing, unfinished or unmarked work is excluded from the average. A recorded and announced zero counts. An empty series has no average. Assessment publication rules determine whether a result is official.
 
-Graphs should use the same approved calculations as the displayed summaries. Their exact measures and time grouping need confirmation before implementation.
+## Learning completion
+
+Show published unit completion using the existing tracked-video coverage and assessment-submission rules. Documents and answer videos do not count toward completion. Keep completion separate from access status. Use the complete eligible scope for any displayed count and label what that count covers.
 
 ## Historical reports
 
-I recommend keeping closed-year reports readable through their own revocable links. New-year reports use separate links; closing a year does not redirect an old link to a new annual record.
+Closing an academic year or archiving a student record disables its parent report link. A new year has a separate annual record and its own link. The original link stays bound to the original annual record.
 
-Academic history remains preserved even when a parent link is revoked. Student archival and parent-link availability need an explicit policy.
+Academic history remains preserved independently of link availability.
 
-## Decisions to review
-
-The attendance formula is approved for staff student details. Review the closed-year report-link recommendation and settle assessment weighting and graph definitions before implementing those reporting features.
-
-Evidence: approved attendance meanings and Linear EDRA-166/170. Linear explicitly leaves metrics and closed-year availability open. No runtime or cloud verification.
+Evidence: approved attendance meanings, the 2026-12-04 owner decision and earlier Linear references EDRA-166/170. No runtime or cloud verification.
