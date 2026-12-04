@@ -37,7 +37,7 @@ export type ReportActivity = z.infer<typeof latest>;
 
 export const parentReportSchema = z.object({
   student: z.object({ name: z.string(), participation: z.enum(["in_person", "online_only"]) }),
-  academy: z.object({ name: z.string() }),
+  academy: z.object({ name: z.string(), icon: z.string() }),
   year: z.object({ startYear: z.number(), closed: z.boolean() }),
   latest: z.array(latest),
   attendance: z.object({

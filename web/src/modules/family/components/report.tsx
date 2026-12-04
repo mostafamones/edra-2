@@ -13,6 +13,7 @@ import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empt
 import { Progress } from "@/components/ui/progress";
 import { ACADEMY_TIME_ZONE } from "@/lib/academy-time";
 import { cn } from "@/lib/utils";
+import { AcademyIcon } from "@/modules/navigation";
 
 import { percent, resultSummary, score } from "../metrics";
 import type { ParentReport, ReportActivity, ReportAttendanceRow, ReportAttendanceStatus, ReportPage, ReportResult } from "../types";
@@ -43,17 +44,12 @@ export function ParentReportView({ report, loadOlder }: { report: ParentReport; 
     <main className="mx-auto flex w-full max-w-4xl min-w-0 flex-col gap-5 px-4 pt-8 pb-12 sm:px-6 sm:pt-12">
       <header className="flex min-w-0 flex-col gap-3">
         <div className="flex min-w-0 items-center gap-2.5">
-          <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary font-heading text-sm font-semibold text-primary-foreground">
-            {report.academy.name.trim().charAt(0).toUpperCase()}
+          <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+            <AcademyIcon icon={report.academy.icon} />
           </span>
-          <div className="min-w-0 leading-tight">
-            <p dir="auto" className="truncate text-sm font-medium">{report.academy.name}</p>
-            <p className="text-xs text-muted-foreground">
-              Academic year {report.year.startYear}–{String(report.year.startYear + 1).slice(-2)}{report.year.closed && " · Closed"}
-            </p>
-          </div>
+          <p dir="auto" className="min-w-0 truncate text-sm font-medium">{report.academy.name}</p>
         </div>
-        <h1 dir="auto" className="break-words font-heading text-3xl leading-tight font-semibold tracking-tight sm:text-4xl">{report.student.name}</h1>
+        <h1 dir="auto" title={report.student.name} className="truncate font-heading text-2xl leading-tight font-semibold tracking-tight sm:text-4xl">{report.student.name}</h1>
       </header>
 
       <Section title="Latest activity">

@@ -1,6 +1,6 @@
 # Family: parent reports and WhatsApp updates
 
-Product authority: [parent reports](../../../docs/product/domains/parent-reports.md), [report metrics](../../../docs/product/domains/report-metrics.md), [parent messages](../../../docs/product/domains/messages.md). Schema: `supabase/migrations/20261204110000_parent_reports.sql`, `20261204120000_parent_messages.sql`; replacement attendance (`20261204100000_attendance_replacements.sql`) belongs to the attendance module.
+Product authority: [parent reports](../../../docs/product/domains/parent-reports.md), [report metrics](../../../docs/product/domains/report-metrics.md), [parent messages](../../../docs/product/domains/messages.md). Schema: `supabase/migrations/20261204110000_parent_reports.sql` (academy icon added in `20261204140000`), `20261204120000_parent_messages.sql`; replacement attendance (`20261204100000_attendance_replacements.sql`) belongs to the attendance module.
 
 ## Report
 
