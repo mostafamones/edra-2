@@ -1,13 +1,12 @@
 import { useCallback, useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { IconAlertCircle, IconChevronLeft, IconChevronRight, IconFlag, IconFlagFilled, IconInfoCircle, IconLoader2, IconSend } from "@/components/shared/icons";
+import { IconAlertCircle, IconChevronLeft, IconChevronRight, IconFlag, IconFlagFilled, IconInfoCircle, IconListNumbers, IconLoader2, IconSend } from "@/components/shared/icons";
 
 import { ImageSourceProvider } from "@/components/shared/assessment/images/context";
 import { Alert, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
-import { SidebarTrigger } from "@/components/shared/sidebar-trigger";
+import { SidebarInset, SidebarProvider, useSidebar } from "@/components/ui/sidebar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Toggle } from "@/components/ui/toggle";
 import { newUuid } from "@/lib/uuid";
@@ -21,6 +20,7 @@ import { studentImageSource } from "../answering/images";
 import { indexedDbJournal } from "../answering/journal";
 import { clearRecoveryToken, storeRecoveryToken } from "../answering/ownership";
 import { StudentExamQuestionView } from "./question";
+import { StudentExamSaveStatus } from "./save-status";
 import { StudentExamSidebar } from "./sidebar";
 import { StudentExamSubmitDialog } from "./submission";
 import { StudentExamTimer } from "./timer";
@@ -50,6 +50,13 @@ function AnsweringSession({ academyId, examId, attempt, editor, onFinished, onLi
   const [confirming, setConfirming] = useState(false);
   const [flags, setFlags] = useState(() => readFlags(attempt.id));
   const finished = useEffectEvent(onFinished);
+  // A question picked from the map takes focus, so keyboard and screen-reader users land on it.
+  const focusQuestion = useRef(false);
+  useEffect(() => {
+    if (!focusQuestion.current || !state.currentId) return;
+    focusQuestion.current = false;
+    document.getElementById(`question-${state.currentId}`)?.focus();
+  }, [state.currentId]);
   const lifecycle = useEffectEvent((value: ExamAnsweringLifecycle | null) => onLifecycle?.(value));
 
   useEffect(() => {
@@ -122,6 +129,9 @@ function AnsweringSession({ academyId, examId, attempt, editor, onFinished, onLi
     return next;
   });
 
+  const last = index >= 0 && index === eligible.length - 1;
+  const submitIcon = state.phase === "submitting" ? <IconLoader2 className="animate-spin" /> : <IconSend />;
+
   if (state.phase === "finished") return <Centered><p role="status">Returning to exam overview…</p></Centered>;
   if (state.phase === "loading") return <Centered><div role="status" aria-label="Loading exam" className="w-full max-w-xl space-y-4"><Skeleton className="h-8 w-48" /><Skeleton className="h-64 w-full" /></div></Centered>;
   if (state.phase === "blocked") return <Centered><Alert role="alert" className="max-w-xl"><IconAlertCircle /><AlertTitle>{state.block?.message}</AlertTitle></Alert></Centered>;
@@ -131,28 +141,24 @@ function AnsweringSession({ academyId, examId, attempt, editor, onFinished, onLi
       <ImageSourceProvider source={source}>
         {/* h-auto!: the dev preview frame sizes every sidebar wrapper around its bar, which the exam covers. */}
         <SidebarProvider className="h-auto! min-h-0 flex-1 overflow-hidden">
-          <StudentExamSidebar state={state} remaining={remaining} questions={eligible} unanswered={unanswered} flagged={flags} conflicts={conflicts}
+          <StudentExamSidebar state={state} questions={eligible} unanswered={unanswered} flagged={flags} conflicts={conflicts}
             answered={(id) => isAnswered(current(state.drafts, id))} disabled={!controller.editable} submitting={state.phase === "submitting"}
-            onSelect={(id) => controller.goTo(id)} onSubmit={() => setConfirming(true)} action={sidebarAction} />
+            onSelect={(id) => { focusQuestion.current = true; controller.goTo(id); }} onSubmit={() => setConfirming(true)} action={sidebarAction} />
           <SidebarInset className="min-h-0 overflow-y-auto">
-            <header className="sticky top-0 z-20 flex h-16 shrink-0 items-center gap-2 border-b bg-background px-4">
-              <SidebarTrigger aria-label="Questions" className="md:hidden" />
+            <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center gap-2 border-b bg-background px-4">
+              <QuestionsTrigger />
               <div className="flex min-w-0 flex-1 flex-col">
-                <span className="text-sm font-semibold">{question ? `Question ${question.number} of ${eligible.length}` : "Review"}</span>
-                {question && state.partInstructions[question.partId]?.title && <span className="truncate text-xs text-muted-foreground">{state.partInstructions[question.partId].title}</span>}
+                <span className="truncate text-sm font-semibold">{state.title}</span>
+                <StudentExamSaveStatus state={state} />
               </div>
-              <StudentExamTimer remaining={remaining} className="md:hidden" />
+              <StudentExamTimer remaining={remaining} className="text-base [&_svg]:size-5" />
               {state.instructions && (
                 <Popover>
-                  <PopoverTrigger asChild><Button variant="outline" size="sm"><IconInfoCircle />Instructions</Button></PopoverTrigger>
-                  <PopoverContent align="end" className="w-96 max-w-[calc(100vw-2rem)] text-sm whitespace-pre-wrap">{state.instructions}</PopoverContent>
+                  <PopoverTrigger asChild>
+                    <Button variant="outline" size="sm" aria-label="Instructions"><IconInfoCircle aria-hidden="true" /><span className="hidden sm:inline">Instructions</span></Button>
+                  </PopoverTrigger>
+                  <PopoverContent align="end" className="max-h-[60svh] w-96 max-w-[calc(100vw-2rem)] overflow-y-auto text-sm break-words whitespace-pre-wrap">{state.instructions}</PopoverContent>
                 </Popover>
-              )}
-              {question && (
-                <Toggle variant="outline" size="sm" pressed={flags.has(question.id)} onPressedChange={() => toggleFlag(question.id)}
-                  aria-label={`Flag question ${question.number}`} className="aria-pressed:text-amber-600 dark:aria-pressed:text-amber-400">
-                  {flags.has(question.id) ? <IconFlagFilled /> : <IconFlag />}{flags.has(question.id) ? "Flagged" : "Flag"}
-                </Toggle>
               )}
             </header>
             <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-5 py-8 md:px-10">
@@ -162,16 +168,22 @@ function AnsweringSession({ academyId, examId, attempt, editor, onFinished, onLi
               <div inert={state.editBlock !== null} className="flex flex-col gap-8">
                 {question ? <StudentExamQuestionView key={`${question.id}:${state.editBlock !== null}`} question={question} part={state.partInstructions[question.partId]}
                   value={current(state.drafts, question.id)} conflict={state.drafts.conflicts[question.id]} editable={controller.editable}
+                  progress={`${eligible.length - unanswered} of ${eligible.length} answered`}
+                  flag={(
+                    <Toggle variant="outline" size="sm" pressed={flags.has(question.id)} onPressedChange={() => toggleFlag(question.id)}
+                      aria-label={`Flag question ${question.number}`} className="shrink-0 aria-pressed:text-amber-600 dark:aria-pressed:text-amber-400">
+                      {flags.has(question.id) ? <IconFlagFilled /> : <IconFlag />}{flags.has(question.id) ? "Flagged" : "Flag"}
+                    </Toggle>
+                  )}
                   onChange={(value) => controller.setAnswer(question.id, value)} onResolve={(choice) => controller.resolveConflict(question.id, choice)} />
                   : <p role="status">Choose a question or submit your exam.</p>}
               </div>
             </div>
-            <footer className="sticky bottom-0 z-20 mt-auto flex shrink-0 items-center justify-between gap-3 bg-background px-4 py-3">
+            <footer className="sticky bottom-0 z-20 mt-auto flex shrink-0 items-center justify-between gap-2 border-t bg-background px-4 py-3">
               <Button variant="outline" disabled={!controller.editable || (index <= 0 && state.currentId !== null) || eligible.length === 0} onClick={() => state.currentId === null ? controller.goTo(eligible[eligible.length - 1].id) : controller.step(-1)}><IconChevronLeft />Previous</Button>
-              {index >= 0 && index === eligible.length - 1
-                ? <Button disabled={!controller.editable} onClick={() => setConfirming(true)}>
-                  {state.phase === "submitting" ? <IconLoader2 className="animate-spin" /> : <IconSend />}Submit exam
-                </Button>
+              {!last && <Button variant="secondary" className="md:hidden" disabled={!controller.editable} onClick={() => setConfirming(true)}>{submitIcon}Submit exam</Button>}
+              {last
+                ? <Button disabled={!controller.editable} onClick={() => setConfirming(true)}>{submitIcon}Submit exam</Button>
                 : <Button variant="outline" disabled={!controller.editable || index < 0} onClick={() => controller.step(1)}>Next<IconChevronRight /></Button>}
             </footer>
           </SidebarInset>
@@ -181,6 +193,12 @@ function AnsweringSession({ academyId, examId, attempt, editor, onFinished, onLi
       </ImageSourceProvider>
     </QueryClientProvider>
   );
+}
+
+/** Narrow screens: opens the same question map in a sheet. */
+function QuestionsTrigger() {
+  const { toggleSidebar } = useSidebar();
+  return <Button variant="outline" size="sm" className="md:hidden" onClick={toggleSidebar}><IconListNumbers aria-hidden="true" />Questions</Button>;
 }
 
 function Centered({ children }: { children: React.ReactNode }) {
