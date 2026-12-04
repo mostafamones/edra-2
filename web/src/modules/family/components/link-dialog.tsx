@@ -16,7 +16,7 @@ import type { FamilyResult } from "../types";
 const unwrap = <T,>(result: FamilyResult<T>) => { if (!result.ok) throw new Error(result.message); return result.data; };
 
 /** The staff preview opens the exact parent page in a new tab, authorized by staff membership. */
-export const parentReportPreviewHref = (academyId: string, recordId: string) => `/invite/report/preview/${academyId}/${recordId}`;
+export const parentReportPreviewHref = (academyId: string, recordId: string) => `/report/preview/${academyId}/${recordId}`;
 
 /** Managers: the student's always-present report link, with copy, preview and replace. */
 export function ParentReportDialog({ academyId, recordId, open, onOpenChange }: {

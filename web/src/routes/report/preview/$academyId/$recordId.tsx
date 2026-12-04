@@ -7,7 +7,7 @@ function Page() {
 }
 
 // Outside the staff shell so staff see exactly the parent's page; the server function checks staff membership.
-export const Route = createFileRoute("/invite/report/preview/$academyId/$recordId")({
+export const Route = createFileRoute("/report/preview/$academyId/$recordId")({
   head: () => ({ meta: [{ title: "Report preview · Edra" }, { name: "robots", content: "noindex, nofollow" }] }),
   component: Page,
 });

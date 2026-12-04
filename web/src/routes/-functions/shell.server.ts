@@ -58,6 +58,6 @@ export async function booking(token: string) {
 }
 /** The browser keeps the fragment (the report secret) across this redirect. */
 export async function parentReportShell() {
-  if ((await headers()).get("host")?.toLowerCase() !== new URL(platformOrigin("student")).host.toLowerCase()) throw redirect(`${platformOrigin("student")}/invite/report`);
+  if ((await headers()).get("host")?.toLowerCase() !== new URL(platformOrigin("student")).host.toLowerCase()) throw redirect(`${platformOrigin("student")}/report`);
   return null;
 }
