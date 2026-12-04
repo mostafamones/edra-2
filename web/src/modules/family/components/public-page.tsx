@@ -53,7 +53,7 @@ function ReportScreen({ queryKey, ready, load, loadOlder }: {
   const report = useQuery({ queryKey, queryFn: load, enabled: ready, staleTime: 60_000, gcTime: 0, retry: false });
   const failed = report.isError || (report.data && !report.data.ok && report.data.reason === "error");
   return (
-    <div className="min-h-svh bg-muted/40">
+    <div className="min-h-svh bg-background">
       {!ready || report.isPending ? <ReportSkeleton />
         : report.data?.ok ? <ParentReportView report={report.data.report} loadOlder={loadOlder} />
         : (
