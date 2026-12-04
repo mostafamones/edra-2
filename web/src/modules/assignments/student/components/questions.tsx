@@ -15,10 +15,10 @@ export function assignmentSteps(parts: EditorPart[]): Step[] {
     : part.questions.map((question) => ({ part, question })));
 }
 
-type Props = { steps: Step[]; current: number; doc: EditorDocument; answers: Answers; conflicts: Answers; onSelect: (index: number) => void; status?: React.ReactNode; className?: string };
+type Props = { steps: Step[]; current: number; doc: EditorDocument; answers: Answers; conflicts: Answers; onSelect: (index: number) => void; status?: React.ReactNode; header?: React.ReactNode; className?: string };
 
 /** The question map, grouped by part: current, answered, unanswered and conflicting at a glance. */
-export function StudentAssignmentQuestions({ steps, current, doc, answers, conflicts, onSelect, status, className }: Props) {
+export function StudentAssignmentQuestions({ steps, current, doc, answers, conflicts, onSelect, status, header, className }: Props) {
   const done = (step: Step) => step.question
     ? Boolean(answers[step.question.id])
     : doc.files.some((file) => file.partId === step.part.id && file.state === "complete");
@@ -26,6 +26,7 @@ export function StudentAssignmentQuestions({ steps, current, doc, answers, confl
   const answered = steps.filter((step) => step.question && done(step)).length;
   return (
     <Card className={cn("h-full gap-0 rounded-b-none border border-b-0 bg-transparent py-0 shadow-none", className)}>
+      {header && <div className="border-b p-4">{header}</div>}
       <nav aria-label="Questions" className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
         {total > 0 && <p className="text-sm"><span className="font-medium">Answered</span> <span className="text-muted-foreground tabular-nums">{answered} / {total}</span></p>}
         {doc.parts.map((part, partIndex) => {
