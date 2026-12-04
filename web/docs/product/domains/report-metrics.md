@@ -10,7 +10,7 @@ Mandatory attendance rate:
 
 Use finalized, counted attendance only. Archived sessions are excluded; restoration makes their finalized attendance count again. Excused, Unknown and optional-session attendance stay outside the rate. An empty denominator has no rate rather than zero percent. Online-only records omit attendance.
 
-The parent report shows recent weekly attendance and lets parents open older attendance history.
+The parent report shows recent classes as status blocks and lets parents open, and hide again, older attendance history.
 
 Replacement attendance shows recovery of missed material without removing the original absence or changing the attendance rate.
 

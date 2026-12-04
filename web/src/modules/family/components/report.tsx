@@ -1,5 +1,5 @@
-import { useState, type ReactNode } from "react";
-import { Area, AreaChart, Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
+import { useState, type CSSProperties, type ReactNode } from "react";
+import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from "recharts";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
   ArrowDown01Icon, ArrowDownRight01Icon, ArrowReloadHorizontalIcon, ArrowUpRight01Icon, BookOpen01Icon, Calendar03Icon,
@@ -7,10 +7,11 @@ import {
 } from "@hugeicons/core-free-icons";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
+import { ChartContainer, ChartTooltip } from "@/components/ui/chart";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Progress } from "@/components/ui/progress";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { ACADEMY_TIME_ZONE } from "@/lib/academy-time";
 import { cn } from "@/lib/utils";
 import { AcademyIcon } from "@/modules/navigation";
@@ -22,7 +23,6 @@ const DATE = new Intl.DateTimeFormat("en-GB", { timeZone: ACADEMY_TIME_ZONE, wee
 const SHORT = new Intl.DateTimeFormat("en-GB", { timeZone: ACADEMY_TIME_ZONE, day: "numeric", month: "short" });
 const formatDate = (iso: string) => DATE.format(new Date(iso));
 // Week starts are Cairo calendar dates; format them at midday UTC so they never shift a day.
-const weekLabel = (date: string) => SHORT.format(new Date(`${date}T12:00:00Z`));
 
 type Icon = typeof Clock01Icon;
 const STATUS: Record<ReportAttendanceStatus, { label: string; icon: Icon; tile: string; text: string; dot: string }> = {
@@ -192,58 +192,67 @@ function Disclosure({ label, children }: { label: string; children: ReactNode })
   );
 }
 
+const RECENT = 5;
+const BLOCKS = 20;
+
 function AttendanceSection({ attendance, loadOlder }: { attendance: NonNullable<ParentReport["attendance"]>; loadOlder: (page: { before: string; beforeId: string }) => Promise<ReportPage> }) {
   const [rows, setRows] = useState<ReportAttendanceRow[]>(attendance.history);
-  const [state, setState] = useState<"idle" | "loading" | "error" | "done">(attendance.history.length < 5 ? "done" : "idle");
+  const [visible, setVisible] = useState(RECENT);
+  const [state, setState] = useState<"idle" | "loading" | "error" | "done">(attendance.history.length < BLOCKS ? "done" : "idle");
   const older = async () => {
+    const next = visible + BLOCKS;
     const last = rows.at(-1);
-    if (!last) return;
-    setState("loading");
-    const page = await loadOlder({ before: last.startedAt, beforeId: last.sessionId }).catch(() => ({ ok: false as const, reason: "error" as const }));
-    if (!page.ok) { setState("error"); return; }
-    setRows(current => [...current, ...page.items]);
-    setState(page.items.length < 20 ? "done" : "idle");
+    if (rows.length < next && state !== "done" && last) {
+      setState("loading");
+      const page = await loadOlder({ before: last.startedAt, beforeId: last.sessionId }).catch(() => ({ ok: false as const, reason: "error" as const }));
+      if (!page.ok) { setState("error"); return; }
+      setRows(current => [...current, ...page.items]);
+      setState(page.items.length < 20 ? "done" : "idle");
+    }
+    setVisible(next);
   };
-  const weeks = attendance.weeks.map(week => ({ ...week, label: weekLabel(week.weekStart) }));
+  const blocks = attendance.history.filter(row => row.mandatory).reverse();
   const tally = [["Present", attendance.present], ["Late", attendance.late], ["Absent", attendance.absent], ["Excused", attendance.excused],
     ...(attendance.recoveries ? [["Made up", attendance.recoveries] as const] : [])] as const;
   return (
-    <Section title="Attendance" aside={<span className="text-sm text-muted-foreground">Last 8 weeks</span>}>
+    <Section title="Attendance">
+      {blocks.length > 0 && (
+        <TooltipProvider delayDuration={150}>
+          <ol
+            style={{ "--count": blocks.length, "--mobile": Math.min(10, blocks.length) } as CSSProperties}
+            className="grid grid-cols-[repeat(var(--mobile),minmax(0,1fr))] gap-1 sm:grid-cols-[repeat(var(--count),minmax(0,1fr))]"
+            aria-label="Recent mandatory classes, oldest to latest"
+          >
+            {blocks.map(row => (
+              <li key={row.sessionId}>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <span
+                      tabIndex={0}
+                      aria-label={`${formatDate(row.startedAt)}: ${STATUS[row.status].label}`}
+                      className={cn("block h-5 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background", STATUS[row.status].dot)}
+                    />
+                  </TooltipTrigger>
+                  <TooltipContent side="top" sideOffset={6} className="flex-col items-start gap-0.5 px-3 py-2">
+                    <span className="font-medium">{STATUS[row.status].label}{row.recovered ? " · Made up" : ""}</span>
+                    <span className="text-[11px] opacity-80">{formatDate(row.startedAt)}</span>
+                  </TooltipContent>
+                </Tooltip>
+              </li>
+            ))}
+          </ol>
+        </TooltipProvider>
+      )}
       <dl className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
         {tally.map(([label, value]) => (
           <div key={label} className="flex items-baseline gap-1.5"><dt className="text-muted-foreground">{label}</dt><dd className="font-semibold tabular-nums">{value}</dd></div>
         ))}
       </dl>
-      <ChartContainer
-        config={{ attended: { label: "Attended", color: "var(--primary)" }, absent: { label: "Absent", color: "var(--destructive)" } }}
-        className="aspect-auto h-36 w-full"
-        role="img"
-        aria-label={`Mandatory classes by week: ${weeks.map(week => `week of ${week.label}, ${week.attended} attended, ${week.absent} absent`).join("; ")}`}
-      >
-        <BarChart data={weeks} accessibilityLayer barCategoryGap="28%" margin={{ left: 0, right: 0, top: 4, bottom: 0 }}>
-          <CartesianGrid vertical={false} strokeDasharray="3 3" />
-          <YAxis allowDecimals={false} tickLine={false} axisLine={false} width={20} tick={{ fontSize: 11 }} />
-          <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={8} minTickGap={4} tick={{ fontSize: 11 }} />
-          <ChartTooltip cursor={{ fill: "var(--muted)" }} content={<ChartTooltipContent />} />
-          <Bar dataKey="attended" stackId="week" fill="var(--color-attended)" radius={[0, 0, 4, 4]} isAnimationActive={false} />
-          <Bar dataKey="absent" stackId="week" fill="var(--color-absent)" radius={[4, 4, 0, 0]} isAnimationActive={false} />
-        </BarChart>
-      </ChartContainer>
-      <Disclosure label="Weekly numbers">
-        <ul className="divide-y divide-border/60 text-sm">
-          {weeks.map(week => (
-            <li key={week.weekStart} className="flex justify-between gap-3 py-2">
-              <span>Week of {week.label}</span>
-              <span className="tabular-nums text-muted-foreground">{week.attended} attended · {week.absent} absent</span>
-            </li>
-          ))}
-        </ul>
-      </Disclosure>
       <div className="flex flex-col gap-1">
         <h3 className="text-sm font-medium">Recent classes</h3>
         {rows.length ? (
           <ul className="divide-y divide-border/60">
-            {rows.map(row => (
+            {rows.slice(0, visible).map(row => (
               <li key={row.sessionId} className="flex min-w-0 items-center gap-3 py-2.5">
                 <span aria-hidden="true" className={cn("size-2 shrink-0 rounded-full", STATUS[row.status].dot)} />
                 <div className="min-w-0 flex-1">
@@ -255,12 +264,15 @@ function AttendanceSection({ attendance, loadOlder }: { attendance: NonNullable<
             ))}
           </ul>
         ) : <Nothing icon={Calendar03Icon} title="No classes yet" />}
-        {state !== "done" && (
-          <div className="flex flex-wrap items-center gap-3 pt-2">
-            <Button variant="outline" size="sm" disabled={state === "loading"} onClick={() => void older()}>
-              {state === "loading" && <HugeiconsIcon icon={Loading03Icon} strokeWidth={1.5} data-icon="inline-start" className="animate-spin" aria-hidden="true" />}
-              Show older classes
-            </Button>
+        {(rows.length > visible || state !== "done" || visible > RECENT) && (
+          <div className="flex flex-wrap items-center gap-2 pt-2">
+            {(rows.length > visible || state !== "done") && (
+              <Button variant="outline" size="sm" disabled={state === "loading"} onClick={() => void older()}>
+                {state === "loading" && <HugeiconsIcon icon={Loading03Icon} strokeWidth={1.5} data-icon="inline-start" className="animate-spin" aria-hidden="true" />}
+                Show older classes
+              </Button>
+            )}
+            {visible > RECENT && <Button variant="ghost" size="sm" onClick={() => setVisible(RECENT)}>Hide older classes</Button>}
             {state === "error" && <p role="alert" className="text-sm text-destructive">Couldn’t load older classes.</p>}
           </div>
         )}

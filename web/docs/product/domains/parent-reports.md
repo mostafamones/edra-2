@@ -8,7 +8,7 @@ Parent reports give families a clear view of a student's participation and acade
 
 The report opens with the academy's icon and name, the student's name on one line, and **Latest activity**: recently finalized attendance, finalized recovery of missed material, and announced results or corrections. Rows are ordered by their official event timestamps and show the session date or assessment title with the outcome.
 
-Year-to-date figures follow: the mandatory attendance rate, exam average, assignment average and completed published units out of eligible published units. Online-only records omit attendance. The report shows recent weekly attendance, and parents can open older attendance history through an explicit action.
+Year-to-date figures follow: the mandatory attendance rate, exam average, assignment average and completed published units out of eligible published units. Online-only records omit attendance. The report shows the 20 most recent mandatory classes as status blocks and the 5 most recent classes as a list; parents can open older attendance history through an explicit action and hide it again.
 
 Separate exam and assignment trends show individual dates, scores, maxima and percentages. Learning shows completion separately from access, as a concise summary with a breakdown on demand.
 
