@@ -277,5 +277,19 @@ insert into public.quiz_work(quiz_id, annual_student_record_id, academy_id, acad
 select pg_temp.expect_error('select edra_private.convert_unused_quizzes()', 'quiz_work_present');
 select pg_temp.check(not exists (select 1 from public.exams where id = pg_temp.id('q-work')), 'aborted conversion wrote nothing');
 
+alter table public.quiz_labels enable trigger quiz_labels_retired;
+select pg_temp.expect_error(format('delete from public.quiz_labels where label_id = %L', :'label_id'), 'quiz_retired');
+set local role authenticated;
+select pg_temp.act('owner');
+select pg_temp.check(public.delete_label(pg_temp.id('academy'), :'label_id', false) = '{"status":"confirm","uses":1}'::jsonb,
+  'a converted quiz label is counted once, on its exam');
+select pg_temp.check(public.delete_label(pg_temp.id('academy'), :'label_id', true) = '{"status":"deleted","uses":1}'::jsonb,
+  'confirmed deletion cascades despite the retired association');
+reset role;
+select pg_temp.check(not exists (select 1 from public.exam_labels where label_id = :'label_id')
+  and not exists (select 1 from public.quiz_labels where label_id = :'label_id')
+  and exists (select 1 from public.quizzes where id = pg_temp.id('q-none') and archived_at is not null),
+  'deletion removes both links and preserves the archived quiz');
+
 rollback;
 select 'Exam consolidation checks passed' as result;
