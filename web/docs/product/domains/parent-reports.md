@@ -31,4 +31,4 @@ Every student whose report can open always has a link; it is generated automatic
 - Student online suspension leaves the report available.
 - Invalid or disabled links show one generic unavailable state.
 
-Report responses are private, non-cacheable and non-indexable. Link secrets stay out of logs, analytics, referrers and persistent client caches.
+Links are short: the root Edra address followed by /report/ and a 12-character code (owner decision, 2026-12-05). Report responses are private, non-cacheable and non-indexable. The short link redirects to the report with the code moved out of the path; beyond that first request, link secrets stay out of logs, analytics, referrers and persistent client caches.

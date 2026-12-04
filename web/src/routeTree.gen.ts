@@ -32,6 +32,7 @@ import { Route as LearnIndexRouteImport } from './routes/learn/index'
 import { Route as LearnSplatRouteImport } from './routes/learn/$'
 import { Route as OnboardingIndexRouteImport } from './routes/onboarding/index'
 import { Route as ReportIndexRouteImport } from './routes/report/index'
+import { Route as ReportTokenRouteImport } from './routes/report/$token'
 import { Route as ApiDevelopmentEnterRouteImport } from './routes/api/development/enter'
 import { Route as ApiDevelopmentExitRouteImport } from './routes/api/development/exit'
 import { Route as ApiDevelopmentFailuresRouteImport } from './routes/api/development/failures'
@@ -283,6 +284,11 @@ const OnboardingIndexRoute = OnboardingIndexRouteImport.update({
 const ReportIndexRoute = ReportIndexRouteImport.update({
   id: '/report/',
   path: '/report/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ReportTokenRoute = ReportTokenRouteImport.update({
+  id: '/report/$token',
+  path: '/report/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiDevelopmentEnterRoute = ApiDevelopmentEnterRouteImport.update({
@@ -1099,6 +1105,7 @@ export interface FileRoutesByFullPath {
   '/auth/signup': typeof AuthSignupRoute
   '/auth/verify': typeof AuthVerifyRoute
   '/learn/$': typeof LearnSplatRoute
+  '/report/$token': typeof ReportTokenRoute
   '/account/': typeof AccountIndexRoute
   '/app/': typeof AppIndexRoute
   '/learn/': typeof LearnIndexRoute
@@ -1258,6 +1265,7 @@ export interface FileRoutesByTo {
   '/auth/signup': typeof AuthSignupRoute
   '/auth/verify': typeof AuthVerifyRoute
   '/learn/$': typeof LearnSplatRoute
+  '/report/$token': typeof ReportTokenRoute
   '/account': typeof AccountIndexRoute
   '/app': typeof AppIndexRoute
   '/learn': typeof LearnIndexRoute
@@ -1421,6 +1429,7 @@ export interface FileRoutesById {
   '/auth/signup': typeof AuthSignupRoute
   '/auth/verify': typeof AuthVerifyRoute
   '/learn/$': typeof LearnSplatRoute
+  '/report/$token': typeof ReportTokenRoute
   '/account/': typeof AccountIndexRoute
   '/app/': typeof AppIndexRoute
   '/learn/': typeof LearnIndexRoute
@@ -1585,6 +1594,7 @@ export interface FileRouteTypes {
     | '/auth/signup'
     | '/auth/verify'
     | '/learn/$'
+    | '/report/$token'
     | '/account/'
     | '/app/'
     | '/learn/'
@@ -1744,6 +1754,7 @@ export interface FileRouteTypes {
     | '/auth/signup'
     | '/auth/verify'
     | '/learn/$'
+    | '/report/$token'
     | '/account'
     | '/app'
     | '/learn'
@@ -1906,6 +1917,7 @@ export interface FileRouteTypes {
     | '/auth/signup'
     | '/auth/verify'
     | '/learn/$'
+    | '/report/$token'
     | '/account/'
     | '/app/'
     | '/learn/'
@@ -2058,6 +2070,7 @@ export interface RootRouteChildren {
   PricingRoute: typeof PricingRoute
   ApiSessionsRoute: typeof ApiSessionsRouteWithChildren
   ApiStudentsRoute: typeof ApiStudentsRouteWithChildren
+  ReportTokenRoute: typeof ReportTokenRoute
   AccountIndexRoute: typeof AccountIndexRoute
   OnboardingIndexRoute: typeof OnboardingIndexRoute
   ReportIndexRoute: typeof ReportIndexRoute
@@ -2249,6 +2262,13 @@ declare module '@tanstack/react-router' {
       path: '/report'
       fullPath: '/report/'
       preLoaderRoute: typeof ReportIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/report/$token': {
+      id: '/report/$token'
+      path: '/report/$token'
+      fullPath: '/report/$token'
+      preLoaderRoute: typeof ReportTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/development/enter': {
@@ -3799,6 +3819,7 @@ const rootRouteChildren: RootRouteChildren = {
   PricingRoute: PricingRoute,
   ApiSessionsRoute: ApiSessionsRouteWithChildren,
   ApiStudentsRoute: ApiStudentsRouteWithChildren,
+  ReportTokenRoute: ReportTokenRoute,
   AccountIndexRoute: AccountIndexRoute,
   OnboardingIndexRoute: OnboardingIndexRoute,
   ReportIndexRoute: ReportIndexRoute,

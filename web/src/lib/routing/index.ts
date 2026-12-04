@@ -81,8 +81,8 @@ export function staffInviteHref(token: string) { return `${platformOrigin("staff
 export function studentInviteHref(token: string) { return `${platformOrigin("student")}/invite/student/${encodeURIComponent(token)}`; }
 /** The public booking form; `/join` hands a signed-in student to academy onboarding. */
 export function studentBookingHref(token: string, path: "" | "/join" = "") { return `${platformOrigin("student")}/invite/booking/${encodeURIComponent(token)}${path}`; }
-/** A parent report link. The secret rides in the fragment, so it never reaches request logs or referrers. */
-export function parentReportHref(token: string) { return `${platformOrigin("student")}/report#${token}`; }
+/** A short parent report link on the root host; it redirects to the student host with the secret in the fragment. */
+export function parentReportHref(token: string) { return `${platformOrigin("marketing")}/report/${token}`; }
 /** Manifest identifiers remain internal, while rendered hrefs are canonical. */
 export function publicHref(internal: string, slug?: string) {
   if (internal === "/app/manage/account" && !slug) return platformOrigin("staff") + "/account";

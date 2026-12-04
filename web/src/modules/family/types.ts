@@ -72,4 +72,4 @@ export type ReportLinkState = { link: { url: string; createdAt: string } | null;
 export type FamilyFailure = { ok: false; code: string; message: string };
 export type FamilyResult<T> = { ok: true; data: T } | FamilyFailure;
 
-export const isReportToken = (value: unknown): value is string => typeof value === "string" && /^[A-Za-z0-9_-]{43}$/.test(value);
+export const isReportToken = (value: unknown): value is string => typeof value === "string" && /^(?:[A-Za-z0-9]{12}|[A-Za-z0-9_-]{43})$/.test(value);

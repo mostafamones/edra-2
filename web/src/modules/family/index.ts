@@ -3,3 +3,4 @@ export { ParentReportDialog, parentReportPreviewHref } from "./components/link-d
 export { ParentNotificationSettings } from "./components/settings";
 export { ParentMessageLog } from "./components/message-log";
 export { parentReportKeys } from "./queries";
+export { isReportToken } from "./types";
