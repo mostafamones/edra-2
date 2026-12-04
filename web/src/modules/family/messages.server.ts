@@ -12,7 +12,7 @@ const fail = (code: string, message: string) => ({ ok: false as const, code, mes
 const forbidden = () => fail("forbidden", "You do not have permission to do this.");
 const unavailable = () => fail("unavailable", "Couldn’t reach Edra. Check your connection and try again.");
 
-const settingsSchema = z.object({ enabled: z.boolean(), canManage: z.boolean(), development: z.boolean() });
+const settingsSchema = z.object({ development: z.boolean() });
 export type MessageSettings = z.infer<typeof settingsSchema> & { delivery: "live" | "test" | "off" };
 
 // Delivery readiness only; credentials and template ids never leave the server.
@@ -25,18 +25,6 @@ export async function getMessageSettings(academyId: unknown): Promise<FamilyResu
   const { data, error } = await actor.db.rpc("get_parent_message_settings", { p_academy_id: academyId });
   const parsed = settingsSchema.safeParse(data);
   return error || !parsed.success ? unavailable() : { ok: true, data: { ...parsed.data, delivery: delivery() } };
-}
-
-const settingsInput = z.object({ academyId: z.guid(), enabled: z.boolean() });
-export async function saveMessageSettings(value: unknown): Promise<FamilyResult<MessageSettings>> {
-  const input = settingsInput.safeParse(value);
-  if (!input.success) return fail("validation", "Check the request and try again.");
-  const actor = await academyMember(input.data.academyId);
-  if (!actor) return forbidden();
-  const { data, error } = await actor.db.rpc("set_parent_message_settings", { p_academy_id: input.data.academyId, p_enabled: input.data.enabled });
-  if (error) return error.message === "forbidden" ? forbidden() : unavailable();
-  const parsed = settingsSchema.safeParse(data);
-  return parsed.success ? { ok: true, data: { ...parsed.data, delivery: delivery() } } : unavailable();
 }
 
 const status = z.enum(["queued", "sending", "accepted", "sent", "delivered", "read", "failed", "uncertain", "stopped"]);

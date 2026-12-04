@@ -2,10 +2,9 @@ import { useState, type ReactNode } from "react";
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
-  ArrowDown01Icon, ArrowDownRight01Icon, ArrowUpRight01Icon, BookOpen01Icon, Calendar03Icon, CheckmarkCircle02Icon,
-  Clock01Icon, Loading03Icon, Task01Icon,
+  ArrowDown01Icon, ArrowDownRight01Icon, ArrowReloadHorizontalIcon, ArrowUpRight01Icon, BookOpen01Icon, Calendar03Icon,
+  Cancel01Icon, CheckmarkCircle02Icon, Clock01Icon, Loading03Icon, Task01Icon, Tick02Icon,
 } from "@hugeicons/core-free-icons";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
@@ -13,6 +12,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Progress } from "@/components/ui/progress";
 import { ACADEMY_TIME_ZONE } from "@/lib/academy-time";
+import { cn } from "@/lib/utils";
 
 import { percent, resultSummary, score } from "../metrics";
 import type { ParentReport, ReportActivity, ReportAttendanceRow, ReportAttendanceStatus, ReportPage, ReportResult } from "../types";
@@ -20,83 +20,115 @@ import type { ParentReport, ReportActivity, ReportAttendanceRow, ReportAttendanc
 const DATE = new Intl.DateTimeFormat("en-GB", { timeZone: ACADEMY_TIME_ZONE, weekday: "short", day: "numeric", month: "short" });
 const SHORT = new Intl.DateTimeFormat("en-GB", { timeZone: ACADEMY_TIME_ZONE, day: "numeric", month: "short" });
 const formatDate = (iso: string) => DATE.format(new Date(iso));
-// Week starts are Cairo calendar dates; format them as dates, not instants.
+// Week starts are Cairo calendar dates; format them at midday UTC so they never shift a day.
 const weekLabel = (date: string) => SHORT.format(new Date(`${date}T12:00:00Z`));
 
-const STATUS: Record<ReportAttendanceStatus, { label: string; variant: "secondary" | "destructive" | "outline" }> = {
-  present: { label: "Present", variant: "secondary" },
-  late: { label: "Late", variant: "secondary" },
-  absent: { label: "Absent", variant: "destructive" },
-  excused: { label: "Excused", variant: "outline" },
+type Icon = typeof Clock01Icon;
+const STATUS: Record<ReportAttendanceStatus, { label: string; icon: Icon; tile: string; text: string; dot: string }> = {
+  present: { label: "Present", icon: CheckmarkCircle02Icon, tile: "bg-primary/10 text-primary", text: "text-foreground", dot: "bg-primary" },
+  late: { label: "Late", icon: Clock01Icon, tile: "bg-amber-500/10 text-amber-600 dark:text-amber-400", text: "text-amber-700 dark:text-amber-400", dot: "bg-amber-500" },
+  absent: { label: "Absent", icon: Cancel01Icon, tile: "bg-destructive/10 text-destructive", text: "text-destructive", dot: "bg-destructive" },
+  excused: { label: "Excused", icon: Calendar03Icon, tile: "bg-sky-500/10 text-sky-600 dark:text-sky-400", text: "text-muted-foreground", dot: "bg-sky-500" },
 };
 const TYPE_LABEL: Record<ReportResult["type"], string> = { exam: "Exam", assignment: "Assignment" };
-const ACCESS_LABEL = { locked: "Locked", active: "Open", expired: "Expired", revoked: "Revoked" } as const;
+const ACCESS_LABEL = { locked: "Not unlocked", active: "Open", expired: "Access expired", revoked: "Access removed" } as const;
 
-/** The parent report presentation, shared by the public link and the staff preview. No staff links. */
+/** The parent report, shared verbatim by the private link and the staff preview. No staff links. */
 export function ParentReportView({ report, loadOlder }: { report: ParentReport; loadOlder: (page: { before: string; beforeId: string }) => Promise<ReportPage> }) {
   const exams = resultSummary(report.results, "exam");
   const assignments = resultSummary(report.results, "assignment");
-  const year = `${report.year.startYear}–${report.year.startYear + 1}`;
+  const attendance = report.attendance;
+  const counted = attendance ? attendance.present + attendance.late + attendance.absent : 0;
   return (
-    <div className="mx-auto flex w-full max-w-5xl min-w-0 flex-col gap-4 px-4 py-6 sm:px-6 sm:py-8">
-      <header className="min-w-0 space-y-1">
-        <p dir="auto" className="break-words text-sm text-muted-foreground">{report.academy.name}</p>
-        <h1 dir="auto" className="break-words font-heading text-2xl leading-tight font-semibold tracking-tight sm:text-3xl">{report.student.name}</h1>
-        <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-          Academic year {year}
-          {report.year.closed && <Badge variant="outline">Closed</Badge>}
-        </p>
+    <main className="mx-auto flex w-full max-w-4xl min-w-0 flex-col gap-5 px-4 pt-8 pb-12 sm:px-6 sm:pt-12">
+      <header className="flex min-w-0 flex-col gap-3">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary font-heading text-sm font-semibold text-primary-foreground">
+            {report.academy.name.trim().charAt(0).toUpperCase()}
+          </span>
+          <div className="min-w-0 leading-tight">
+            <p dir="auto" className="truncate text-sm font-medium">{report.academy.name}</p>
+            <p className="text-xs text-muted-foreground">
+              Academic year {report.year.startYear}–{String(report.year.startYear + 1).slice(-2)}{report.year.closed && " · Closed"}
+            </p>
+          </div>
+        </div>
+        <h1 dir="auto" className="break-words font-heading text-3xl leading-tight font-semibold tracking-tight sm:text-4xl">{report.student.name}</h1>
       </header>
 
       <Section title="Latest activity">
         {report.latest.length
-          ? <ul className="divide-y">{report.latest.map(item => <ActivityRow key={`${item.kind}:${item.id}`} item={item} />)}</ul>
-          : <Nothing icon={Clock01Icon} title="No activity yet" />}
+          ? <ul className="-my-1 divide-y divide-border/60">{report.latest.map(item => <ActivityRow key={`${item.kind}:${item.id}`} item={item} />)}</ul>
+          : <Nothing icon={Clock01Icon} title="Nothing yet this year" />}
       </Section>
 
-      <section aria-label="This year" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {report.attendance && <Stat label="Attendance" value={percent(report.attendance.rate)} />}
-        <Stat label="Exam average" value={percent(exams.average)} />
-        <Stat label="Assignment average" value={percent(assignments.average)} />
-        <Stat label="Units completed" value={`${report.learning.completed} of ${report.learning.total}`} />
+      <section aria-label="This year" className={cn("grid grid-cols-2 gap-3", attendance ? "lg:grid-cols-4" : "lg:grid-cols-3")}>
+        {attendance && (
+          <Stat label="Attendance" value={percent(attendance.rate)}
+            detail={counted ? `${attendance.present + attendance.late} of ${counted} sessions` : "No sessions yet"}>
+            {counted > 0 && <StatusBar present={attendance.present} late={attendance.late} absent={attendance.absent} />}
+          </Stat>
+        )}
+        <Stat label="Exams" value={percent(exams.average)} detail={exams.count ? `Average of ${exams.count}` : "None announced"} />
+        <Stat label="Assignments" value={percent(assignments.average)} detail={assignments.count ? `Average of ${assignments.count}` : "None announced"} />
+        <Stat label="Units completed" value={`${report.learning.completed}`} suffix={`/ ${report.learning.total}`} detail={report.learning.total ? "Published units" : "None published"}>
+          {report.learning.total > 0 && <Progress value={(report.learning.completed / report.learning.total) * 100} className="h-1.5" aria-label={`${report.learning.completed} of ${report.learning.total} units completed`} />}
+        </Stat>
       </section>
 
-      {report.attendance && <AttendanceSection attendance={report.attendance} loadOlder={loadOlder} />}
+      {attendance && <AttendanceSection attendance={attendance} loadOlder={loadOlder} />}
 
-      <div className="grid min-w-0 gap-4 md:grid-cols-2">
+      <div className="grid min-w-0 gap-5 md:grid-cols-2">
         <TrendSection title="Exams" summary={exams} />
         <TrendSection title="Assignments" summary={assignments} />
       </div>
 
       <LearningSection learning={report.learning} />
-    </div>
+    </main>
   );
 }
 
-function Section({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
+function Section({ title, aside, children }: { title: string; aside?: ReactNode; children: ReactNode }) {
   return (
-    <Card className="min-w-0 gap-4 rounded-xl p-4 shadow-none sm:p-5">
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="font-heading text-base font-semibold">{title}</h2>
-        {action}
+    <Card className="min-w-0 gap-4 rounded-2xl p-5 shadow-none sm:p-6">
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 className="font-heading text-lg font-semibold tracking-tight">{title}</h2>
+        {aside}
       </div>
       {children}
     </Card>
   );
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
+function Stat({ label, value, suffix, detail, children }: { label: string; value: string; suffix?: string; detail: string; children?: ReactNode }) {
   return (
-    <Card className="min-w-0 gap-1 rounded-xl px-4 py-3 shadow-none">
+    <Card className="min-w-0 gap-2 rounded-2xl p-4 shadow-none sm:p-5">
       <p className="text-sm text-muted-foreground">{label}</p>
-      <p className="font-heading text-2xl font-semibold tabular-nums">{value}</p>
+      <p className="font-heading text-3xl leading-none font-semibold tabular-nums">
+        {value}{suffix && <span className="text-base font-normal text-muted-foreground"> {suffix}</span>}
+      </p>
+      <div className="mt-auto flex flex-col gap-2 pt-1">
+        {children}
+        <p className="truncate text-xs text-muted-foreground">{detail}</p>
+      </div>
     </Card>
   );
 }
 
-function Nothing({ icon, title }: { icon: typeof Clock01Icon; title: string }) {
+function StatusBar({ present, late, absent }: { present: number; late: number; absent: number }) {
+  const total = present + late + absent;
   return (
-    <Empty className="rounded-lg border border-dashed py-8">
+    <div role="img" aria-label={`${present} present, ${late} late, ${absent} absent`} className="flex h-1.5 w-full gap-0.5 overflow-hidden rounded-full bg-muted">
+      {([["present", present], ["late", late], ["absent", absent]] as const).map(([status, count]) => count > 0 && (
+        <span key={status} className={cn("h-full", STATUS[status].dot)} style={{ width: `${(count / total) * 100}%` }} />
+      ))}
+    </div>
+  );
+}
+
+function Nothing({ icon, title }: { icon: Icon; title: string }) {
+  return (
+    <Empty className="rounded-xl border border-dashed py-8">
       <EmptyHeader className="gap-1">
         <EmptyMedia variant="icon"><HugeiconsIcon icon={icon} strokeWidth={1.5} aria-hidden="true" /></EmptyMedia>
         <EmptyTitle className="text-sm font-medium">{title}</EmptyTitle>
@@ -105,51 +137,61 @@ function Nothing({ icon, title }: { icon: typeof Clock01Icon; title: string }) {
   );
 }
 
-function Row({ title, meta, outcome }: { title: string; meta: string; outcome: ReactNode }) {
+function Row({ icon, tile, title, meta, outcome }: { icon: Icon; tile: string; title: string; meta: string; outcome: ReactNode }) {
   return (
-    <li className="flex min-w-0 items-center justify-between gap-3 py-2.5">
-      <div className="min-w-0">
-        <p dir="auto" className="break-words text-sm font-medium">{title}</p>
-        <p className="text-xs text-muted-foreground">{meta}</p>
+    <li className="flex min-w-0 items-center gap-3 py-3">
+      <span aria-hidden="true" className={cn("flex size-9 shrink-0 items-center justify-center rounded-xl", tile)}>
+        <HugeiconsIcon icon={icon} strokeWidth={1.5} className="size-[18px]" />
+      </span>
+      <div className="min-w-0 flex-1">
+        <p dir="auto" className="truncate text-sm font-medium">{title}</p>
+        <p className="truncate text-xs text-muted-foreground">{meta}</p>
       </div>
       <div className="shrink-0 text-right">{outcome}</div>
     </li>
   );
 }
 
-function ResultOutcome({ result }: { result: ReportResult }) {
+function Score({ result }: { result: ReportResult }) {
   return (
-    <span className="flex flex-col items-end gap-0.5">
-      <span className="text-sm font-semibold tabular-nums">{score(result.score)}/{score(result.maxScore)}</span>
-      <span className="text-xs text-muted-foreground tabular-nums">{percent(result.percent)}</span>
+    <span className="flex flex-col items-end leading-tight">
+      <span className="text-sm font-semibold tabular-nums">{score(result.score)}<span className="font-normal text-muted-foreground">/{score(result.maxScore)}</span></span>
+      <span className={cn("text-xs tabular-nums", result.percent < 50 ? "text-destructive" : "text-muted-foreground")}>{percent(result.percent)}</span>
     </span>
   );
 }
 
+const Status = ({ status }: { status: ReportAttendanceStatus }) => <span className={cn("text-sm font-medium", STATUS[status].text)}>{STATUS[status].label}</span>;
+
 function ActivityRow({ item }: { item: ReportActivity }) {
   if (item.kind === "attendance") {
-    return <Row title={item.title} meta={`${formatDate(item.date)}${item.mandatory ? "" : " · Optional"}`} outcome={<Badge variant={STATUS[item.status].variant}>{STATUS[item.status].label}</Badge>} />;
+    const status = STATUS[item.status];
+    return <Row icon={status.icon} tile={status.tile} title={item.title} meta={`Class · ${formatDate(item.date)}${item.mandatory ? "" : " · Optional"}`} outcome={<Status status={item.status} />} />;
   }
   if (item.kind === "recovery") {
-    return <Row title={item.title} meta={`Missed ${formatDate(item.date)} · ${item.units} ${item.units === 1 ? "unit" : "units"} recovered`} outcome={<Badge variant="secondary">Recovered</Badge>} />;
+    return (
+      <Row icon={ArrowReloadHorizontalIcon} tile="bg-primary/10 text-primary" title={item.title}
+        meta={`Missed ${formatDate(item.date)} · ${item.units} ${item.units === 1 ? "unit" : "units"} made up`}
+        outcome={<span className="text-sm font-medium text-primary">Made up</span>} />
+    );
   }
   const meta = item.corrected
     ? `${TYPE_LABEL[item.type]} · Corrected${item.previousScore === null ? "" : ` from ${score(item.previousScore)}`} · ${formatDate(item.updatedAt)}`
     : `${TYPE_LABEL[item.type]} · ${formatDate(item.announcedAt)}`;
-  return <Row title={item.title} meta={meta} outcome={<ResultOutcome result={item} />} />;
+  return <Row icon={Task01Icon} tile="bg-muted text-foreground" title={item.title} meta={meta} outcome={<Score result={item} />} />;
 }
 
-function ValuesToggle({ label, children }: { label: string; children: ReactNode }) {
+function Disclosure({ label, children }: { label: string; children: ReactNode }) {
   const [open, setOpen] = useState(false);
   return (
-    <Collapsible open={open} onOpenChange={setOpen}>
+    <Collapsible open={open} onOpenChange={setOpen} className="-mx-2">
       <CollapsibleTrigger asChild>
-        <Button variant="ghost" size="sm" className="-ml-2">
-          <HugeiconsIcon icon={ArrowDown01Icon} strokeWidth={1.5} data-icon="inline-start" className={open ? "rotate-180" : undefined} aria-hidden="true" />
+        <Button variant="ghost" size="sm" className="text-muted-foreground">
           {label}
+          <HugeiconsIcon icon={ArrowDown01Icon} strokeWidth={1.5} data-icon="inline-end" className={cn("transition-transform", open && "rotate-180")} aria-hidden="true" />
         </Button>
       </CollapsibleTrigger>
-      <CollapsibleContent>{children}</CollapsibleContent>
+      <CollapsibleContent className="px-2 pt-1">{children}</CollapsibleContent>
     </Collapsible>
   );
 }
@@ -167,61 +209,63 @@ function AttendanceSection({ attendance, loadOlder }: { attendance: NonNullable<
     setState(page.items.length < 20 ? "done" : "idle");
   };
   const weeks = attendance.weeks.map(week => ({ ...week, label: weekLabel(week.weekStart) }));
-  const counts = [
-    ["Present", attendance.present], ["Late", attendance.late], ["Absent", attendance.absent], ["Excused", attendance.excused],
-    ...(attendance.recoveries ? [["Recovered", attendance.recoveries] as const] : []),
-  ] as const;
+  const tally = [["Present", attendance.present], ["Late", attendance.late], ["Absent", attendance.absent], ["Excused", attendance.excused],
+    ...(attendance.recoveries ? [["Made up", attendance.recoveries] as const] : [])] as const;
   return (
-    <Section title="Attendance">
-      <p className="text-sm text-muted-foreground">
-        {counts.map(([label, value], index) => <span key={label}>{index > 0 && " · "}{label} <span className="font-medium text-foreground tabular-nums">{value}</span></span>)}
-      </p>
+    <Section title="Attendance" aside={<span className="text-sm text-muted-foreground">Last 8 weeks</span>}>
+      <dl className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
+        {tally.map(([label, value]) => (
+          <div key={label} className="flex items-baseline gap-1.5"><dt className="text-muted-foreground">{label}</dt><dd className="font-semibold tabular-nums">{value}</dd></div>
+        ))}
+      </dl>
       <ChartContainer
-        config={{ attended: { label: "Attended", color: "var(--chart-2)" }, absent: { label: "Absent", color: "var(--destructive)" } }}
-        className="aspect-auto h-40 w-full"
+        config={{ attended: { label: "Attended", color: "var(--primary)" }, absent: { label: "Absent", color: "var(--destructive)" } }}
+        className="aspect-auto h-36 w-full"
         role="img"
-        aria-label={`Mandatory sessions by week: ${weeks.map(week => `week of ${week.label}, ${week.attended} attended, ${week.absent} absent`).join("; ")}`}
+        aria-label={`Mandatory classes by week: ${weeks.map(week => `week of ${week.label}, ${week.attended} attended, ${week.absent} absent`).join("; ")}`}
       >
-        <BarChart data={weeks} accessibilityLayer margin={{ left: 0, right: 4, top: 8, bottom: 0 }}>
+        <BarChart data={weeks} accessibilityLayer barCategoryGap="28%" margin={{ left: 0, right: 0, top: 4, bottom: 0 }}>
           <CartesianGrid vertical={false} strokeDasharray="3 3" />
-          <YAxis allowDecimals={false} tickLine={false} axisLine={false} width={24} tick={{ fontSize: 11 }} />
-          <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={8} minTickGap={8} tick={{ fontSize: 11 }} />
-          <ChartTooltip content={<ChartTooltipContent />} />
-          <Bar dataKey="attended" stackId="week" fill="var(--color-attended)" isAnimationActive={false} />
-          <Bar dataKey="absent" stackId="week" fill="var(--color-absent)" radius={[3, 3, 0, 0]} isAnimationActive={false} />
+          <YAxis allowDecimals={false} tickLine={false} axisLine={false} width={20} tick={{ fontSize: 11 }} />
+          <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={8} minTickGap={4} tick={{ fontSize: 11 }} />
+          <ChartTooltip cursor={{ fill: "var(--muted)" }} content={<ChartTooltipContent />} />
+          <Bar dataKey="attended" stackId="week" fill="var(--color-attended)" radius={[0, 0, 4, 4]} isAnimationActive={false} />
+          <Bar dataKey="absent" stackId="week" fill="var(--color-absent)" radius={[4, 4, 0, 0]} isAnimationActive={false} />
         </BarChart>
       </ChartContainer>
-      <ValuesToggle label="Weekly values">
-        <ul className="divide-y text-sm">
+      <Disclosure label="Weekly numbers">
+        <ul className="divide-y divide-border/60 text-sm">
           {weeks.map(week => (
-            <li key={week.weekStart} className="flex justify-between gap-3 py-1.5">
+            <li key={week.weekStart} className="flex justify-between gap-3 py-2">
               <span>Week of {week.label}</span>
               <span className="tabular-nums text-muted-foreground">{week.attended} attended · {week.absent} absent</span>
             </li>
           ))}
         </ul>
-      </ValuesToggle>
-      <div className="space-y-1">
-        <h3 className="text-sm font-medium">Sessions</h3>
+      </Disclosure>
+      <div className="flex flex-col gap-1">
+        <h3 className="text-sm font-medium">Recent classes</h3>
         {rows.length ? (
-          <ul className="divide-y">
+          <ul className="divide-y divide-border/60">
             {rows.map(row => (
-              <Row
-                key={row.sessionId}
-                title={row.title}
-                meta={`${formatDate(row.startedAt)}${row.mandatory ? "" : " · Optional"}${row.recovered ? " · Recovered" : ""}`}
-                outcome={<Badge variant={STATUS[row.status].variant}>{STATUS[row.status].label}</Badge>}
-              />
+              <li key={row.sessionId} className="flex min-w-0 items-center gap-3 py-2.5">
+                <span aria-hidden="true" className={cn("size-2 shrink-0 rounded-full", STATUS[row.status].dot)} />
+                <div className="min-w-0 flex-1">
+                  <p dir="auto" className="truncate text-sm">{row.title}</p>
+                  <p className="text-xs text-muted-foreground">{formatDate(row.startedAt)}{row.mandatory ? "" : " · Optional"}{row.recovered ? " · Made up" : ""}</p>
+                </div>
+                <Status status={row.status} />
+              </li>
             ))}
           </ul>
-        ) : <Nothing icon={Calendar03Icon} title="No finalized attendance yet" />}
+        ) : <Nothing icon={Calendar03Icon} title="No classes yet" />}
         {state !== "done" && (
-          <div className="flex flex-wrap items-center gap-3 pt-1">
+          <div className="flex flex-wrap items-center gap-3 pt-2">
             <Button variant="outline" size="sm" disabled={state === "loading"} onClick={() => void older()}>
               {state === "loading" && <HugeiconsIcon icon={Loading03Icon} strokeWidth={1.5} data-icon="inline-start" className="animate-spin" aria-hidden="true" />}
-              Older attendance
+              Show older classes
             </Button>
-            {state === "error" && <p role="alert" className="text-sm text-destructive">Couldn’t load older attendance.</p>}
+            {state === "error" && <p role="alert" className="text-sm text-destructive">Couldn’t load older classes.</p>}
           </div>
         )}
       </div>
@@ -232,30 +276,33 @@ function AttendanceSection({ attendance, loadOlder }: { attendance: NonNullable<
 function TrendSection({ title, summary }: { title: string; summary: ReturnType<typeof resultSummary> }) {
   const latest = summary.latest;
   const points = summary.trend.map(item => ({ ...item, rounded: Math.round(item.percent), label: SHORT.format(new Date(item.announcedAt)) }));
+  const change = summary.change === null ? 0 : Math.round(summary.change);
   return (
-    <Section title={title} action={latest && <span className="text-sm text-muted-foreground">Average <span className="font-medium text-foreground tabular-nums">{percent(summary.average)}</span></span>}>
+    <Section title={title} aside={latest && <span className="text-sm text-muted-foreground">Average <span className="font-semibold text-foreground tabular-nums">{percent(summary.average)}</span></span>}>
       {latest ? (
         <>
-          <div className="flex min-w-0 items-center justify-between gap-3 rounded-lg bg-muted/40 px-3 py-2.5">
+          <div className="flex min-w-0 items-end justify-between gap-3">
             <div className="min-w-0">
               <p className="text-xs text-muted-foreground">Latest · {formatDate(latest.announcedAt)}</p>
-              <p dir="auto" className="break-words text-sm font-medium">{latest.title}</p>
+              <p dir="auto" className="truncate text-sm font-medium">{latest.title}</p>
             </div>
-            <div className="flex shrink-0 items-center gap-2">
-              <span className="text-sm font-semibold tabular-nums">{score(latest.score)}/{score(latest.maxScore)}</span>
-              <Badge variant="secondary" className="tabular-nums">{percent(latest.percent)}</Badge>
-              {summary.change !== null && Math.round(summary.change) !== 0 && (
-                <span className="flex items-center text-xs text-muted-foreground tabular-nums" aria-label={`${summary.change > 0 ? "Up" : "Down"} ${Math.abs(Math.round(summary.change))} points from the previous result`}>
-                  <HugeiconsIcon icon={summary.change > 0 ? ArrowUpRight01Icon : ArrowDownRight01Icon} strokeWidth={1.5} className="size-3.5" aria-hidden="true" />
-                  {Math.abs(Math.round(summary.change))}
+            <div className="flex shrink-0 items-baseline gap-2">
+              <span className="font-heading text-2xl font-semibold tabular-nums">{score(latest.score)}<span className="text-sm font-normal text-muted-foreground">/{score(latest.maxScore)}</span></span>
+              {change !== 0 && (
+                <span
+                  className={cn("flex items-center text-xs font-medium tabular-nums", change > 0 ? "text-primary" : "text-destructive")}
+                  aria-label={`${change > 0 ? "Up" : "Down"} ${Math.abs(change)} points from the previous ${TYPE_LABEL[latest.type].toLowerCase()}`}
+                >
+                  <HugeiconsIcon icon={change > 0 ? ArrowUpRight01Icon : ArrowDownRight01Icon} strokeWidth={1.5} className="size-3.5" aria-hidden="true" />
+                  {Math.abs(change)}
                 </span>
               )}
             </div>
           </div>
           {points.length > 1 && (
             <ChartContainer
-              config={{ rounded: { label: "Score", color: "var(--chart-2)" } }}
-              className="aspect-auto h-36 w-full"
+              config={{ rounded: { label: "Score", color: "var(--primary)" } }}
+              className="aspect-auto h-32 w-full"
               role="img"
               aria-label={`Recent ${title.toLowerCase()}: ${points.map(point => `${point.title}, ${score(point.score)} of ${score(point.maxScore)}`).join("; ")}`}
             >
@@ -264,6 +311,7 @@ function TrendSection({ title, summary }: { title: string; summary: ReturnType<t
                 <YAxis domain={[0, 100]} ticks={[0, 50, 100]} tickFormatter={value => `${value}%`} tickLine={false} axisLine={false} width={36} tick={{ fontSize: 11 }} />
                 <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={8} minTickGap={12} tick={{ fontSize: 11 }} />
                 <ChartTooltip
+                  cursor={{ stroke: "var(--border)" }}
                   content={({ active, payload }) => {
                     const point = payload?.[0]?.payload as (typeof points)[number] | undefined;
                     if (!active || !point) return null;
@@ -276,49 +324,56 @@ function TrendSection({ title, summary }: { title: string; summary: ReturnType<t
                     );
                   }}
                 />
-                <Area dataKey="rounded" type="monotone" stroke="var(--color-rounded)" fill="var(--color-rounded)" fillOpacity={0.12} strokeWidth={1.75} dot={{ r: 3 }} activeDot={{ r: 5 }} isAnimationActive={false} />
+                <Area dataKey="rounded" type="monotone" stroke="var(--color-rounded)" fill="var(--color-rounded)" fillOpacity={0.1} strokeWidth={2} dot={{ r: 3, strokeWidth: 0, fill: "var(--color-rounded)" }} activeDot={{ r: 5 }} isAnimationActive={false} />
               </AreaChart>
             </ChartContainer>
           )}
-          <ValuesToggle label="Recent scores">
-            <ul className="divide-y">
+          <Disclosure label="Recent scores">
+            <ul className="divide-y divide-border/60">
               {[...summary.trend].reverse().map(item => (
-                <Row key={item.id} title={item.title} meta={`${formatDate(item.announcedAt)}${item.corrected ? " · Corrected" : ""}`} outcome={<ResultOutcome result={item} />} />
+                <li key={item.id} className="flex min-w-0 items-center justify-between gap-3 py-2.5">
+                  <div className="min-w-0">
+                    <p dir="auto" className="truncate text-sm">{item.title}</p>
+                    <p className="text-xs text-muted-foreground">{formatDate(item.announcedAt)}{item.corrected ? " · Corrected" : ""}</p>
+                  </div>
+                  <Score result={item} />
+                </li>
               ))}
             </ul>
-          </ValuesToggle>
+          </Disclosure>
         </>
-      ) : <Nothing icon={Task01Icon} title={`No announced ${title.toLowerCase()} yet`} />}
+      ) : <Nothing icon={Task01Icon} title={`No ${title.toLowerCase()} announced yet`} />}
     </Section>
   );
 }
 
 function LearningSection({ learning }: { learning: ParentReport["learning"] }) {
   return (
-    <Section title="Learning">
+    <Section title="Learning" aside={learning.total > 0 && <span className="text-sm text-muted-foreground"><span className="font-semibold text-foreground tabular-nums">{learning.completed}</span> of {learning.total} units completed</span>}>
       {learning.total ? (
         <>
-          <div className="space-y-2">
-            <p className="text-sm"><span className="font-semibold tabular-nums">{learning.completed} of {learning.total}</span> units completed</p>
-            <Progress value={(learning.completed / learning.total) * 100} aria-label={`${learning.completed} of ${learning.total} units completed`} />
-          </div>
-          <ValuesToggle label="Units">
-            <ul className="divide-y">
+          <Progress value={(learning.completed / learning.total) * 100} className="h-2" aria-label={`${learning.completed} of ${learning.total} units completed`} />
+          <Disclosure label="Unit breakdown">
+            <ul className="divide-y divide-border/60">
               {learning.units.map(unit => {
                 const done = unit.totalItems > 0 && unit.completedItems === unit.totalItems;
                 return (
-                  <Row
-                    key={unit.id}
-                    title={unit.title ?? "Untitled unit"}
-                    meta={`${unit.completedItems} of ${unit.totalItems} items · Access ${ACCESS_LABEL[unit.access].toLowerCase()}`}
-                    outcome={done
-                      ? <span className="flex items-center gap-1 text-xs font-medium"><HugeiconsIcon icon={CheckmarkCircle02Icon} strokeWidth={1.5} className="size-4" aria-hidden="true" />Completed</span>
-                      : <span className="text-xs text-muted-foreground">In progress</span>}
-                  />
+                  <li key={unit.id} className="flex min-w-0 items-center gap-3 py-3">
+                    <div className="min-w-0 flex-1 space-y-1.5">
+                      <div className="flex min-w-0 items-center justify-between gap-3">
+                        <p dir="auto" className="truncate text-sm font-medium">{unit.title ?? "Untitled unit"}</p>
+                        {done
+                          ? <span className="flex shrink-0 items-center gap-1 text-xs font-medium text-primary"><HugeiconsIcon icon={Tick02Icon} strokeWidth={1.5} className="size-3.5" aria-hidden="true" />Completed</span>
+                          : <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{unit.completedItems} of {unit.totalItems}</span>}
+                      </div>
+                      <Progress value={unit.totalItems ? (unit.completedItems / unit.totalItems) * 100 : 0} className="h-1" aria-hidden="true" />
+                      <p className="text-xs text-muted-foreground">{ACCESS_LABEL[unit.access]}</p>
+                    </div>
+                  </li>
                 );
               })}
             </ul>
-          </ValuesToggle>
+          </Disclosure>
         </>
       ) : <Nothing icon={BookOpen01Icon} title="No published units yet" />}
     </Section>

@@ -40,7 +40,8 @@ import { SuspensionDialog } from "./suspension-dialog";
 import { ArchiveDialog, type ArchiveRequest } from "./archive-dialog";
 import { SuspensionStatus } from "./suspension-status";
 import { AccountDot } from "./table/account-dot";
-import { ParentReportSheet } from "@/modules/family";
+import { ParentReportDialog, parentReportPreviewHref } from "@/modules/family";
+import { isAcademyManager } from "@/modules/academies/roles";
 
 const ENROLLED_DATE = new Intl.DateTimeFormat("en-GB", { timeZone: ACADEMY_TIME_ZONE, day: "numeric", month: "short", year: "numeric" });
 
@@ -150,10 +151,19 @@ function Details({ academy, recordId, returnQuery }: { academy: AcademyEntry; re
                             <TooltipContent>More actions</TooltipContent>
                           </Tooltip>
                           <DropdownMenuContent align="end" className="w-52">
-                            <DropdownMenuItem onSelect={() => setReportOpen(true)}>
-                              <HugeiconsIcon icon={File01Icon} strokeWidth={1.5} />
-                              Parent report
-                            </DropdownMenuItem>
+                            {isAcademyManager(academy.role) ? (
+                              <DropdownMenuItem onSelect={() => setReportOpen(true)}>
+                                <HugeiconsIcon icon={File01Icon} strokeWidth={1.5} />
+                                Parent report
+                              </DropdownMenuItem>
+                            ) : (
+                              <DropdownMenuItem asChild>
+                                <a href={parentReportPreviewHref(academy.id, student.id)} target="_blank" rel="noopener noreferrer">
+                                  <HugeiconsIcon icon={File01Icon} strokeWidth={1.5} />
+                                  Preview parent report
+                                </a>
+                              </DropdownMenuItem>
+                            )}
                             {openSuspension && (
                               <DropdownMenuItem onSelect={() => openSuspension(!student.manuallySuspended)}>
                                 <HugeiconsIcon icon={student.manuallySuspended ? UserCheck01Icon : UserBlock01Icon} strokeWidth={1.5} />
@@ -253,7 +263,7 @@ function Details({ academy, recordId, returnQuery }: { academy: AcademyEntry; re
               onOpenChange={setProgressOpen}
               onRestoreAccess={openSuspension && student.manuallySuspended ? () => { setProgressOpen(false); openSuspension(false); } : undefined}
             />
-            <ParentReportSheet academy={academy} recordId={student.id} previewHref={href(`/app/students/${student.id}/report`)} open={reportOpen} onOpenChange={setReportOpen} />
+            <ParentReportDialog academyId={academy.id} recordId={student.id} open={reportOpen} onOpenChange={setReportOpen} />
             <StudentEditSheet academy={academy} recordId={editing ? recordId : null} onClose={() => setEditing(false)} />
             <StudentCodeDialog
               academy={academy}

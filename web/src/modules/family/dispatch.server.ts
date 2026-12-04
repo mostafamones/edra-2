@@ -11,7 +11,7 @@ import { templateParameters, type MessageContent, type MessageKind } from "./tem
 
 /**
  * Trusted parent-message dispatch. The database leases due messages and rechecks settings,
- * consent, contact, archival and development restrictions; this sends and reports outcomes.
+ * the current parent phone, archival and development restrictions; this sends and reports outcomes.
  * Nothing is logged: messages contain student information and phone numbers.
  */
 function serviceDb() {

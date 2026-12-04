@@ -9369,10 +9369,6 @@ export type Database = {
           track_id: string
         }[]
       }
-      get_parent_message_consent: {
-        Args: { p_academy_id: string; p_record_id: string }
-        Returns: Json
-      }
       get_parent_message_settings: { Args: { p_academy_id: string }; Returns: Json }
       get_parent_report: { Args: { p_token: string }; Returns: Json }
       get_parent_report_attendance: {
@@ -10516,14 +10512,6 @@ export type Database = {
       }
       set_my_avatar: {
         Args: { p_expected: string; p_path: string }
-        Returns: Json
-      }
-      set_parent_message_consent: {
-        Args: { p_academy_id: string; p_opted_in: boolean; p_record_id: string }
-        Returns: Json
-      }
-      set_parent_message_settings: {
-        Args: { p_academy_id: string; p_enabled: boolean }
         Returns: Json
       }
       set_student_access_suspension: {

@@ -6,8 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Empty, EmptyContent, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
 
-import { fetchParentReport, fetchParentReportPage } from "../actions";
-import { isReportToken } from "../types";
+import { fetchParentReport, fetchParentReportPage, fetchStaffParentReport, fetchStaffParentReportPage } from "../actions";
+import { isReportToken, type PublicReport, type ReportPage } from "../types";
 import { ParentReportView } from "./report";
 
 /**
@@ -22,40 +22,64 @@ export function PublicParentReportPage() {
     window.addEventListener("hashchange", read);
     return () => window.removeEventListener("hashchange", read);
   }, []);
-  const report = useQuery({
-    queryKey: ["parent-report", token],
-    queryFn: () => fetchParentReport(token!),
-    enabled: Boolean(token),
-    staleTime: 60_000,
-    gcTime: 0,
-    retry: false,
-  });
-
-  if (token === undefined || (token && report.isPending)) return <ReportSkeleton />;
-  if (report.data?.ok) return <ParentReportView report={report.data.report} loadOlder={page => fetchParentReportPage(token!, page)} />;
-  const failed = report.isError || report.data?.reason === "error";
   return (
-    <main className="mx-auto flex min-h-svh max-w-md items-center px-4">
-      <Empty>
-        <EmptyHeader>
-          <EmptyMedia variant="icon"><HugeiconsIcon icon={LinkSquare02Icon} strokeWidth={1.5} aria-hidden="true" /></EmptyMedia>
-          <EmptyTitle>{failed ? "Couldn’t load this report" : "This report isn’t available"}</EmptyTitle>
-        </EmptyHeader>
-        {failed && <EmptyContent><Button variant="outline" onClick={() => void report.refetch()}>Retry</Button></EmptyContent>}
-      </Empty>
-    </main>
+    <ReportScreen
+      queryKey={["parent-report", token]}
+      ready={token !== undefined}
+      load={() => token ? fetchParentReport(token) : Promise.resolve({ ok: false, reason: "unavailable" })}
+      loadOlder={page => fetchParentReportPage(token!, page)}
+    />
+  );
+}
+
+/** The staff preview: the same page the parent sees, authorized by staff membership instead of the link. */
+export function ParentReportPreviewPage({ academyId, recordId }: { academyId: string; recordId: string }) {
+  return (
+    <ReportScreen
+      queryKey={["parent-report-preview", academyId, recordId]}
+      ready
+      load={async () => {
+        const result = await fetchStaffParentReport(academyId, recordId);
+        return result.ok ? { ok: true, report: result.data } : { ok: false, reason: result.code === "unavailable" ? "error" : "unavailable" };
+      }}
+      loadOlder={page => fetchStaffParentReportPage(academyId, recordId, page)}
+    />
+  );
+}
+
+function ReportScreen({ queryKey, ready, load, loadOlder }: {
+  queryKey: unknown[]; ready: boolean; load: () => Promise<PublicReport>; loadOlder: (page: { before: string; beforeId: string }) => Promise<ReportPage>;
+}) {
+  const report = useQuery({ queryKey, queryFn: load, enabled: ready, staleTime: 60_000, gcTime: 0, retry: false });
+  const failed = report.isError || (report.data && !report.data.ok && report.data.reason === "error");
+  return (
+    <div className="min-h-svh bg-muted/40">
+      {!ready || report.isPending ? <ReportSkeleton />
+        : report.data?.ok ? <ParentReportView report={report.data.report} loadOlder={loadOlder} />
+        : (
+          <main className="mx-auto flex min-h-svh max-w-md items-center px-4">
+            <Empty>
+              <EmptyHeader>
+                <EmptyMedia variant="icon"><HugeiconsIcon icon={LinkSquare02Icon} strokeWidth={1.5} aria-hidden="true" /></EmptyMedia>
+                <EmptyTitle>{failed ? "Couldn’t load this report" : "This report isn’t available"}</EmptyTitle>
+              </EmptyHeader>
+              {failed && <EmptyContent><Button variant="outline" onClick={() => void report.refetch()}>Retry</Button></EmptyContent>}
+            </Empty>
+          </main>
+        )}
+    </div>
   );
 }
 
 function ReportSkeleton() {
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 px-4 py-6 sm:px-6 sm:py-8" aria-busy="true">
+    <div className="mx-auto flex w-full max-w-4xl flex-col gap-5 px-4 pt-8 pb-12 sm:px-6 sm:pt-12" aria-busy="true">
       <span role="status" className="sr-only">Loading report…</span>
-      <Skeleton className="h-4 w-32" />
-      <Skeleton className="h-8 w-56" />
-      <Skeleton className="h-48 w-full rounded-xl" />
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{[0, 1, 2, 3].map(index => <Skeleton key={index} className="h-20 rounded-xl" />)}</div>
-      <Skeleton className="h-64 w-full rounded-xl" />
+      <div className="flex items-center gap-2.5"><Skeleton className="size-8 rounded-lg" /><Skeleton className="h-4 w-40" /></div>
+      <Skeleton className="h-9 w-64" />
+      <Skeleton className="h-56 w-full rounded-2xl" />
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{[0, 1, 2, 3].map(index => <Skeleton key={index} className="h-28 rounded-2xl" />)}</div>
+      <Skeleton className="h-72 w-full rounded-2xl" />
     </div>
   );
 }

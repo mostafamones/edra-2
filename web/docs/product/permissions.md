@@ -29,7 +29,7 @@ These are intended product permissions. Current source enforces the Owner, Head 
 | Revoke learning access/unused codes | Yes | Yes | Yes | No |
 | Suspend/restore student academy online access, individual/bulk, including unconnected, archived and closed-year records | Yes | Yes | Yes | No |
 | Inspect student suspension state and latest change, including staff-only reason | Yes | Yes | Yes | Yes |
-| Manage parent report links | Yes | Yes | Yes | Preview only; no secret access |
+| Copy/replace parent report links | Yes | Yes | Yes | Preview only; no secret access |
 | Notes | Manage | Manage | Manage | Create; manage own notes under sharing rules |
 | Create concern threads | Yes | Yes | Yes | No |
 | Explicitly recover access to any concern | Yes | No | No | No |

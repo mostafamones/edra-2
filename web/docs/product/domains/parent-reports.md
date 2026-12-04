@@ -24,9 +24,9 @@ One column on phones; trend sections may share a row where space permits. The re
 
 Each secret link is bound to one academy, student and annual record, resolved again on every report or history request. A parent with several children holds separate links; one link never exposes siblings, other years or other academy records. Opening an old link never switches the report to a new annual record.
 
-Owners, Head Admins and Admins create, copy, replace and revoke links from staff student details. Instructors preview the report through authorized staff access and cannot reveal or manage the link. Preview and public access use the same presentation with separate server authorization. The current link is recoverable only through authorized server actions.
+Every student whose report can open always has a link; it is generated automatically (owner decision, 2026-12-04). Owners, Head Admins and Admins copy and replace it from a small dialog on staff student details. Instructors cannot reveal or manage the link. Every staff role can preview: the preview opens the exact page the parent sees, in a new tab, with separate server authorization. The current link is recoverable only through authorized server actions.
 
-- Replacing or revoking a link invalidates it immediately for subsequent requests. Replaced and revoked links stay invalid.
+- Replacing a link invalidates it immediately for subsequent requests and generates a new one. Replaced links stay invalid.
 - Archiving the student or closing the academic year blocks access while retaining the record and link. Restoring the student into an open year reactivates the current unrevoked link.
 - Student online suspension leaves the report available.
 - Invalid or disabled links show one generic unavailable state.

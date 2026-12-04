@@ -161,17 +161,19 @@ select pg_temp.expect_error($s$ select public.get_staff_parent_report(pg_temp.id
 select pg_temp.expect_error($s$ select public.get_staff_parent_report(pg_temp.id('other'),pg_temp.id('r1')) $s$, 'not_found');
 select pg_temp.expect_error($s$ select public.change_parent_report_link(pg_temp.id('other'),pg_temp.id('r1'),'create') $s$, 'not_found');
 select pg_temp.expect_error($s$ select public.get_parent_report_link(pg_temp.id('academy'),pg_temp.id('r1')) $s$, 'forbidden');
-select set_config('test.tb', public.change_parent_report_link(pg_temp.id('other'),pg_temp.id('rb'),'create')#>>'{link,token}', true);
+select set_config('test.tb', public.get_parent_report_link(pg_temp.id('other'),pg_temp.id('rb'))#>>'{link,token}', true);
 reset role;
 
 select pg_temp.act('admin');
 set local role authenticated;
 select pg_temp.expect_error($s$ select public.change_parent_report_link(pg_temp.id('academy'),pg_temp.id('r1'),'rename') $s$, 'validation');
-select pg_temp.check(public.get_parent_report_link(pg_temp.id('academy'),pg_temp.id('r1'))->'link' = 'null'::jsonb, 'no link yet');
-select set_config('test.t1', public.change_parent_report_link(pg_temp.id('academy'),pg_temp.id('r1'),'create')#>>'{link,token}', true);
+select pg_temp.check((select count(*) from public.parent_report_links where annual_student_record_id = pg_temp.id('r1')) = 0, 'no link before first read');
+-- Every record that can open a report always has a link: reading it creates it once.
+select set_config('test.t1', public.get_parent_report_link(pg_temp.id('academy'),pg_temp.id('r1'))#>>'{link,token}', true);
+select pg_temp.check(current_setting('test.t1') <> '', 'link generated on read');
+select pg_temp.check(public.get_parent_report_link(pg_temp.id('academy'),pg_temp.id('r1'))#>>'{link,token}' = current_setting('test.t1'), 'managers recover the same link');
 select pg_temp.check(public.change_parent_report_link(pg_temp.id('academy'),pg_temp.id('r1'),'create')#>>'{link,token}' = current_setting('test.t1'), 'create is retry-safe');
-select pg_temp.check(public.get_parent_report_link(pg_temp.id('academy'),pg_temp.id('r1'))#>>'{link,token}' = current_setting('test.t1'), 'managers recover the current link');
-select set_config('test.t2', public.change_parent_report_link(pg_temp.id('academy'),pg_temp.id('r2'),'create')#>>'{link,token}', true);
+select set_config('test.t2', public.get_parent_report_link(pg_temp.id('academy'),pg_temp.id('r2'))#>>'{link,token}', true);
 reset role;
 
 -- Replacement attendance.
@@ -241,7 +243,8 @@ select pg_temp.check(public.get_parent_report(current_setting('test.t1')) is nul
 select pg_temp.check(public.get_parent_report_attendance(current_setting('test.t1'), now(), gen_random_uuid()) is null, 'archived blocks history');
 select pg_temp.act('owner');
 set local role authenticated;
-select pg_temp.check((public.get_parent_report_link(pg_temp.id('academy'),pg_temp.id('r1'))->>'available')::boolean = false, 'link retained but unavailable');
+select pg_temp.check((public.get_parent_report_link(pg_temp.id('academy'),pg_temp.id('r1'))->>'available')::boolean = false
+  and public.get_parent_report_link(pg_temp.id('academy'),pg_temp.id('r1'))#>>'{link,token}' = current_setting('test.t1'), 'link retained but unavailable');
 select pg_temp.expect_error($s$ select public.change_parent_report_link(pg_temp.id('academy'),pg_temp.id('r1'),'replace') $s$, 'archived_record');
 select pg_temp.check(public.get_staff_parent_report(pg_temp.id('academy'),pg_temp.id('r1')) is not null, 'staff still preview archived records');
 reset role;
@@ -259,7 +262,8 @@ select pg_temp.check(public.get_parent_report(current_setting('test.t1b')) is no
 select pg_temp.act('owner');
 set local role authenticated;
 select pg_temp.check(public.change_parent_report_link(pg_temp.id('academy'),pg_temp.id('r1'),'revoke')->'link' = 'null'::jsonb, 'revoked');
-select set_config('test.t1c', public.change_parent_report_link(pg_temp.id('academy'),pg_temp.id('r1'),'create')#>>'{link,token}', true);
+select set_config('test.t1c', public.get_parent_report_link(pg_temp.id('academy'),pg_temp.id('r1'))#>>'{link,token}', true);
+select pg_temp.check(current_setting('test.t1c') not in (current_setting('test.t1'), current_setting('test.t1b')), 'a revoked link is regenerated as a new one');
 reset role;
 select pg_temp.check(public.get_parent_report(current_setting('test.t1b')) is null and public.get_parent_report(current_setting('test.t1')) is null, 'closed links stay invalid');
 select pg_temp.expect_error($s$ update public.parent_report_links set closed_at = null, closed_by = null, closed_reason = null where token = current_setting('test.t1') $s$, 'validation');
@@ -281,6 +285,7 @@ select pg_temp.act('owner');
 set local role authenticated;
 select pg_temp.check((public.get_staff_parent_report(pg_temp.id('academy'),pg_temp.id('r1'))->'year'->>'closed')::boolean, 'closed-year preview');
 select pg_temp.expect_error($s$ select public.change_parent_report_link(pg_temp.id('academy'),pg_temp.id('r3'),'create') $s$, 'year_unavailable');
+select pg_temp.check(public.get_parent_report_link(pg_temp.id('academy'),pg_temp.id('r3'))->'link' = 'null'::jsonb, 'closed years generate no link');
 reset role;
 select pg_temp.check(public.get_parent_report(current_setting('test.tb')) is not null, 'other academy unaffected');
 

@@ -8,8 +8,8 @@ import { academyMember } from "@/lib/supabase/membership";
 
 import { isAcademyManager as canManageReportLinks } from "@/modules/academies/roles";
 import {
-  attendancePageSchema, consentSchema, isReportToken, linkStateSchema, parentReportSchema,
-  type FamilyFailure, type FamilyResult, type ParentConsent, type ParentReport, type PublicReport, type ReportLinkState, type ReportPage,
+  attendancePageSchema, isReportToken, linkStateSchema, parentReportSchema,
+  type FamilyFailure, type FamilyResult, type ParentReport, type PublicReport, type ReportLinkState, type ReportPage,
 } from "./types";
 
 const MESSAGES: Record<string, string> = {
@@ -71,7 +71,8 @@ export async function getStaffParentReportAttendance(value: unknown, page: unkno
   return parsed.success ? { ok: true, items: parsed.data.items } : { ok: false, reason: "unavailable" };
 }
 
-// Link management: Owners, Head Admins and Admins. The URL is built here so the client never assembles secrets.
+// Link management: Owners, Head Admins and Admins. Every record that can open a report always has a link;
+// the URL is built here so the client never assembles secrets.
 const toLinkState = (data: unknown): ReportLinkState => {
   const state = linkStateSchema.parse(data);
   return { available: state.available, link: state.link && { url: parentReportHref(state.link.token), createdAt: state.link.createdAt } };
@@ -98,30 +99,4 @@ export async function changeReportLink(value: unknown): Promise<FamilyResult<Rep
   });
   if (error) return fromDatabase(error);
   try { return { ok: true, data: toLinkState(data) }; } catch { return fail("unavailable"); }
-}
-
-// WhatsApp opt-in for the record's current parent phone: staff who can edit contacts.
-export async function getParentConsent(value: unknown): Promise<FamilyResult<ParentConsent>> {
-  const input = staffInput.safeParse(value);
-  if (!input.success) return fail("validation");
-  const actor = await academyMember(input.data.academyId);
-  if (!actor) return fail("forbidden");
-  const { data, error } = await actor.db.rpc("get_parent_message_consent", { p_academy_id: input.data.academyId, p_record_id: input.data.recordId });
-  if (error) return fromDatabase(error);
-  const parsed = consentSchema.safeParse(data);
-  return parsed.success ? { ok: true, data: parsed.data } : fail("unavailable");
-}
-
-const consentInput = staffInput.extend({ optedIn: z.boolean() });
-export async function setParentConsent(value: unknown): Promise<FamilyResult<ParentConsent>> {
-  const input = consentInput.safeParse(value);
-  if (!input.success) return fail("validation");
-  const actor = await academyMember(input.data.academyId);
-  if (!actor) return fail("forbidden");
-  const { data, error } = await actor.db.rpc("set_parent_message_consent", {
-    p_academy_id: input.data.academyId, p_record_id: input.data.recordId, p_opted_in: input.data.optedIn,
-  });
-  if (error) return fromDatabase(error);
-  const parsed = consentSchema.safeParse(data);
-  return parsed.success ? { ok: true, data: parsed.data } : fail("unavailable");
 }

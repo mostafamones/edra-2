@@ -2,7 +2,7 @@
 
 Approved by the owner for the first parent release, 2026-12-04. Session-archival rules confirmed 2026-10-13 still apply. Note messages are deferred with notes.
 
-Edra sends academic WhatsApp updates to the opted-in primary parent contact on the student's annual record. The [parent report](parent-reports.md) provides the continuing academic view; messages bring official changes to the parent's attention.
+Edra sends academic WhatsApp updates to the primary parent contact on the student's annual record. Updates are always on (owner decision, 2026-12-04): there is no opt-in step and no switch to turn them off. The [parent report](parent-reports.md) provides the continuing academic view; messages bring official changes to the parent's attention.
 
 ## Events
 
@@ -18,11 +18,11 @@ Each message identifies the academy, student and official event. Message content
 
 Messages use approved templates through the Meta WhatsApp Cloud API from an Edra-owned sender. Authentication messaging remains a separate workflow. Provider credentials stay server-side and webhooks are verified. Approved template IDs, supported languages and retry limits are confirmed before production delivery is enabled; the configured sender is first verified against authorized test recipients.
 
-## Recipients and consent
+## Recipients
 
-Only the opted-in primary parent contact receives messages. Staff record the opt-in for the record's current parent phone. Consent and the authorized contact are rechecked before each send.
+The record's current primary parent phone receives messages. The contact is rechecked before each send.
 
-When the parent number changes, pending messages for the old number stop. The new number receives only events that occur after its opt-in. Every attempt preserves its actual recipient and outcome; updating a phone does not rewrite history. A missing opt-in never blocks academic finalization.
+When the parent number changes, pending messages for the old number stop; later events go to the new number. Every attempt preserves its actual recipient and outcome; updating a phone does not rewrite history.
 
 ## Delivery
 
@@ -34,6 +34,6 @@ Archiving a session stops its pending messages; messages already sent keep their
 
 ## Staff visibility
 
-Parent notifications holds the academy configuration. Message log shows delivery status. Owners, Head Admins and Admins inspect permitted diagnostics and retry eligible failures. Instructors see the basic delivery status only.
+Parent notifications shows that updates are on and whether delivery is configured. Message log shows delivery status. Owners, Head Admins and Admins inspect permitted diagnostics and retry eligible failures. Instructors see the basic delivery status only.
 
 Arbitrary broadcasts, SMS fallback and a parent-facing inbox are outside this release.

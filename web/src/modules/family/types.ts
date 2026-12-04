@@ -69,9 +69,6 @@ export const linkStateSchema = z.object({
 });
 export type ReportLinkState = { link: { url: string; createdAt: string } | null; available: boolean };
 
-export const consentSchema = z.object({ phone: z.string(), optedIn: z.boolean(), optedInAt: z.string().nullable() });
-export type ParentConsent = z.infer<typeof consentSchema>;
-
 export type FamilyFailure = { ok: false; code: string; message: string };
 export type FamilyResult<T> = { ok: true; data: T } | FamilyFailure;
 

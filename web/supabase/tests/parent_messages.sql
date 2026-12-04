@@ -1,7 +1,7 @@
--- Parent WhatsApp messages: grants; academy setting and opt-in permissions; enqueue from official
+-- Parent WhatsApp messages: grants; updates always on for the current parent phone; enqueue from official
 -- effects only (absence, absence correction, recovery, results, score corrections) with frozen
--- content and duplicate suppression; no message without opt-in, for private or unchanged results, or
--- in development academies; number change, withdrawn consent and session archival stop pending
+-- content and duplicate suppression; no message for private or unchanged results, or in development
+-- academies; number change and session archival stop pending
 -- messages and restoration does not replay them; leased dispatch with test-recipient restriction;
 -- accepted, failed, retried and uncertain attempts; lease expiry; webhook deduplication and ordering;
 -- manager diagnostics and retries versus instructor status. Only the disposable GitHub Actions database.
@@ -34,7 +34,8 @@ do $$ begin
     or not has_function_privilege('service_role', 'public.claim_parent_messages(integer,text[])', 'execute')
     or not has_function_privilege('service_role', 'public.record_parent_message_status(text,text,uuid,text,text,text)', 'execute')
     or has_function_privilege('anon', 'public.list_parent_messages(uuid,uuid,timestamptz,uuid,integer)', 'execute')
-    or not has_function_privilege('authenticated', 'public.set_parent_message_consent(uuid,uuid,boolean)', 'execute')
+    or to_regprocedure('public.set_parent_message_consent(uuid,uuid,boolean)') is not null
+    or to_regprocedure('public.set_parent_message_settings(uuid,boolean)') is not null
     or has_function_privilege('authenticated', 'edra_private.enqueue_parent_message(uuid,public.parent_message_kind,text,uuid,timestamptz,jsonb)', 'execute')
     or has_function_privilege('service_role', 'edra_private.enqueue_parent_message(uuid,public.parent_message_kind,text,uuid,timestamptz,jsonb)', 'execute')
     or has_table_privilege('authenticated', 'public.parent_messages', 'select')
@@ -92,34 +93,22 @@ declare schedule uuid; sid uuid; year uuid := case academy when 'academy' then p
   return sid;
 end $$;
 
--- Settings: managers only; disabled academies enqueue nothing.
-select pg_temp.act('instructor');
-set local role authenticated;
-select pg_temp.check(not (public.get_parent_message_settings(pg_temp.id('academy'))->>'enabled')::boolean, 'disabled by default');
-select pg_temp.expect_error($s$ select public.set_parent_message_settings(pg_temp.id('academy'), true) $s$, 'forbidden');
--- Any staff member records the parent's opt-in for the current parent phone.
-select pg_temp.check((public.set_parent_message_consent(pg_temp.id('academy'),pg_temp.id('r1'),true)->>'optedIn')::boolean, 'opted in');
-select pg_temp.check(public.get_parent_message_consent(pg_temp.id('academy'),pg_temp.id('r1'))->>'phone' = '+201188170001', 'current parent phone');
-select pg_temp.session('academy', 's0', '{"r1":"absent"}');
-reset role;
-select pg_temp.check(pg_temp.messages('r1') = 0, 'nothing while disabled');
-
+-- Updates are always on: no opt-in or academy switch.
 select pg_temp.act('owner');
 set local role authenticated;
-select public.set_parent_message_settings(pg_temp.id('academy'), true);
 select pg_temp.session('academy', 's1', '{"r1":"absent","r2":"absent"}');
 reset role;
 select pg_temp.act('owner-b');
 set local role authenticated;
 select pg_temp.expect_error($s$ select public.list_parent_messages(pg_temp.id('academy'),null,null,null,25) $s$, 'forbidden');
-select pg_temp.expect_error($s$ select public.set_parent_message_consent(pg_temp.id('academy'),pg_temp.id('r1'),false) $s$, 'forbidden');
+select pg_temp.expect_error($s$ select public.get_parent_message_settings(pg_temp.id('academy')) $s$, 'forbidden');
 select pg_temp.expect_error($s$ select public.retry_parent_message(pg_temp.id('academy'),gen_random_uuid()) $s$, 'forbidden');
 reset role;
 
 do $$ declare m public.parent_messages := pg_temp.message('r1','absence'); begin
   perform pg_temp.check(m.status = 'queued' and m.recipient_phone = '+201188170001' and m.session_id = pg_temp.id('s1'), 'absence queued');
   perform pg_temp.check(m.content->>'academy' = 'Message fixture' and m.content->>'student' = 'Message r1' and m.content->>'title' = 's1', 'event identity frozen');
-  perform pg_temp.check(pg_temp.messages('r2') = 0, 'no opt-in, no message');
+  perform pg_temp.check((pg_temp.message('r2','absence')).recipient_phone = '+201188170002', 'every student''s current parent phone');
   perform pg_temp.check((select processed_at is not null from public.attendance_effects where id = substr(m.source_key, 19)::uuid), 'effect claimed');
   -- Replaying the same official event never enqueues twice.
   perform edra_private.enqueue_parent_message(pg_temp.id('r1'),'absence',m.source_key,m.session_id,now(),'{"title":"again"}');
@@ -170,7 +159,7 @@ select public.restore_session(pg_temp.id('academy'),pg_temp.id('s3'),(select met
 reset role;
 select pg_temp.check((select status = 'stopped' and status_reason = 'session_archived' from public.parent_messages where session_id = pg_temp.id('s3')), 'archived event stays stopped');
 
--- A number change stops pending messages for the old number; the new number needs its own opt-in.
+-- A number change stops pending messages for the old number; later events go to the new number.
 select pg_temp.act('owner');
 set local role authenticated;
 select pg_temp.session('academy', 's4', '{"r1":"absent"}');
@@ -179,24 +168,10 @@ update public.annual_student_records set parent_phone = '+201188170009' where id
 select pg_temp.check((select status = 'stopped' and status_reason = 'number_changed' from public.parent_messages where session_id = pg_temp.id('s4')), 'old number stopped');
 select pg_temp.act('owner');
 set local role authenticated;
-select pg_temp.check(not (public.get_parent_message_consent(pg_temp.id('academy'),pg_temp.id('r1'))->>'optedIn')::boolean, 'consent does not follow the number');
 select pg_temp.session('academy', 's5', '{"r1":"absent"}');
-select pg_temp.check(not exists (select 1 from public.parent_messages where session_id = pg_temp.id('s5')), 'no opt-in for the new number');
-select public.set_parent_message_consent(pg_temp.id('academy'),pg_temp.id('r1'),true);
 select pg_temp.session('academy', 's6', '{"r1":"absent"}');
 reset role;
-select pg_temp.check((select recipient_phone = '+201188170009' from public.parent_messages where session_id = pg_temp.id('s6')), 'only new events go to the new number');
-
--- Recheck before sending: a withdrawn opt-in stops queued messages.
-select pg_temp.act('instructor');
-set local role authenticated;
-select public.set_parent_message_consent(pg_temp.id('academy'),pg_temp.id('r1'),false);
-reset role;
-select pg_temp.check((select status = 'stopped' and status_reason = 'consent_withdrawn' from public.parent_messages where session_id = pg_temp.id('s6')), 'withdrawal stops pending');
-select pg_temp.act('owner');
-set local role authenticated;
-select public.set_parent_message_consent(pg_temp.id('academy'),pg_temp.id('r1'),true);
-reset role;
+select pg_temp.check((select recipient_phone = '+201188170009' from public.parent_messages where session_id = pg_temp.id('s5')), 'new events go to the new number');
 
 -- Results: a first announcement, a score correction with both marks, unchanged and missing work without messages.
 insert into public.assignments(id,academy_id,academic_year_id,title,audience,level_id,max_score,part_count,created_by,updated_by,state)
@@ -301,24 +276,11 @@ reset role;
 select pg_temp.check((pg_temp.message('r1','result_correction')).status = 'uncertain'
   and (select outcome = 'uncertain' from public.parent_message_attempts where message_id = (pg_temp.message('r1','result_correction')).id), 'lease expiry is uncertain');
 
--- Disabling the academy stops queued messages at dispatch.
-select pg_temp.act('owner');
-set local role authenticated;
-select pg_temp.session('academy', 's8', '{"r1":"absent"}');
-select public.set_parent_message_settings(pg_temp.id('academy'), false);
-reset role;
-set local role service_role;
-select pg_temp.check(public.claim_parent_messages(10, array['+201188170009']) = '[]'::jsonb, 'disabled sends nothing');
-reset role;
-select pg_temp.check((select status = 'stopped' and status_reason = 'disabled' from public.parent_messages where session_id = pg_temp.id('s8')), 'disabled stops');
-
--- Development academies never message parents, even when enabled and opted in.
+-- Development academies never message parents.
 insert into edra_private.dev_runs(id,project_ref,recipe_version,seed,reference_date,student_count,scenario_hash,developer_id,academy_id,state,ready_at)
   values(pg_temp.id('run'),repeat('a',20),'test','test',current_date,20,repeat('a',64),pg_temp.id('owner-b'),pg_temp.id('other'),'ready',now());
 select pg_temp.act('owner-b');
 set local role authenticated;
-select public.set_parent_message_settings(pg_temp.id('other'), true);
-select public.set_parent_message_consent(pg_temp.id('other'),pg_temp.id('rb'),true);
 select pg_temp.check((public.get_parent_message_settings(pg_temp.id('other'))->>'development')::boolean, 'development academy flagged');
 select pg_temp.session('other', 'sb', '{"rb":"absent"}');
 reset role;

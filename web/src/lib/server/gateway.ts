@@ -51,7 +51,7 @@ export async function gateway(request: Request, downstream: (request: Request) =
     session.responseHeaders.set('content-security-policy', "frame-ancestors 'none'; form-action 'self' https://chatgpt.com; base-uri 'none'")
     session.responseHeaders.set('referrer-policy', 'no-referrer')
   }
-  if (url.pathname === '/invite/report') {
+  if (url.pathname === '/invite/report' || url.pathname.startsWith('/invite/report/')) {
     session.responseHeaders.set('referrer-policy', 'no-referrer')
     session.responseHeaders.set('x-robots-tag', 'noindex, nofollow')
   }
