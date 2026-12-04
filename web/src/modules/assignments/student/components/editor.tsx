@@ -3,8 +3,10 @@ import { useRouter } from "@/lib/navigation";
 import { IconAlertCircle, IconChevronLeft, IconChevronRight, IconCircleCheck, IconCloudOff, IconDeviceFloppy, IconLoader2 } from "@/components/shared/icons";
 
 import { ImageSourceProvider, type ImageSource } from "@/components/shared/assessment/images/context";
+import { HeaderActions } from "@/components/shared/header-actions";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { newUuid } from "@/lib/uuid";
 import { cn } from "@/lib/utils";
 
@@ -50,6 +52,7 @@ export function StudentAssignmentEditor({ academyId, assignmentId, userId, dueAt
   const [notice, setNotice] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [stepIndex, setStepIndex] = useState(0);
+  const [forward, setForward] = useState(true);
   const [uploading, setUploading] = useState(0);
   const [attempt, setAttempt] = useState(0);
   const token = useRef<string | null>(null);
@@ -270,18 +273,21 @@ export function StudentAssignmentEditor({ academyId, assignmentId, userId, dueAt
   // An excluded question can shrink the list after a reload.
   const index = Math.min(stepIndex, steps.length - 1);
   const { part, question } = steps[index];
+  const go = (next: number) => { setForward(next >= index); setStepIndex(next); };
   // Pending choices stay listed until acknowledged, including those of an uncertain save.
   const unsaved = Object.keys(pending).length > 0;
   return (
     <ImageSourceProvider source={images}>
-      <div className="grid items-start gap-6 md:grid-cols-[14rem_minmax(0,1fr)]">
+      <HeaderActions>
+        <StudentAssignmentSubmit doc={doc} answers={answers} dueAt={dueAt} conflicts={Object.keys(conflicts).length}
+          busy={unsaved || saveState === "saving" || uploading > 0} onSubmit={submit} />
+      </HeaderActions>
+      <div className="grid items-start gap-6 md:grid-cols-[16rem_minmax(0,1fr)]">
         <aside className="md:sticky md:top-4">
-          <StudentAssignmentQuestions steps={steps} current={index} doc={doc} answers={answers} conflicts={conflicts} onSelect={setStepIndex} />
+          <StudentAssignmentQuestions steps={steps} current={index} doc={doc} answers={answers} conflicts={conflicts} onSelect={go}
+            status={<SaveStatus unsaved={unsaved} state={saveState} online={online} kept={kept} />} />
         </aside>
         <div className="flex min-w-0 flex-col gap-6">
-          <div className="flex justify-end">
-            <SaveStatus unsaved={unsaved} state={saveState} online={online} kept={kept} />
-          </div>
           {Object.keys(conflicts).length > 0 && (
             <Alert>
               <IconAlertCircle aria-hidden="true" />
@@ -296,18 +302,17 @@ export function StudentAssignmentEditor({ academyId, assignmentId, userId, dueAt
               <AlertDescription><Button variant="outline" size="sm" onClick={() => setNotice(null)}>Dismiss</Button></AlertDescription>
             </Alert>
           )}
-          {part.kind === "file_upload" ? (
-            <StudentAssignmentWrittenWork part={part} doc={doc} editor={base} inOrder={inOrder} alive={alive} onDocument={applyDoc} onUploading={(delta) => setUploading((count) => count + delta)} onFailure={fail} />
-          ) : (
-            <StudentAssignmentPart part={{ ...part, questions: question ? [question] : [] }} answers={answers} conflicts={conflicts} onChoose={choose} onResolve={resolve} />
-          )}
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
-            <div className="flex gap-2">
-              <Button type="button" variant="outline" disabled={index === 0} onClick={() => setStepIndex(index - 1)}><IconChevronLeft aria-hidden="true" />Previous</Button>
-              <Button type="button" variant="outline" disabled={index >= steps.length - 1} onClick={() => setStepIndex(index + 1)}>Next<IconChevronRight aria-hidden="true" /></Button>
-            </div>
-            <StudentAssignmentSubmit doc={doc} answers={answers} dueAt={dueAt} conflicts={Object.keys(conflicts).length}
-              busy={unsaved || saveState === "saving" || uploading > 0} onSubmit={submit} />
+          {/* Keyed per step so each move replays the slide from the side being navigated toward. */}
+          <Card key={question?.id ?? part.id} className={cn("px-5 duration-200 ease-out animate-in fade-in-0 motion-reduce:animate-none", forward ? "slide-in-from-end-4" : "slide-in-from-start-4")}>
+            {part.kind === "file_upload" ? (
+              <StudentAssignmentWrittenWork part={part} doc={doc} editor={base} inOrder={inOrder} alive={alive} onDocument={applyDoc} onUploading={(delta) => setUploading((count) => count + delta)} onFailure={fail} />
+            ) : (
+              <StudentAssignmentPart part={{ ...part, questions: question ? [question] : [] }} answers={answers} conflicts={conflicts} onChoose={choose} onResolve={resolve} />
+            )}
+          </Card>
+          <div className="flex items-center justify-between gap-2">
+            <Button type="button" variant="outline" disabled={index === 0} onClick={() => go(index - 1)}><IconChevronLeft aria-hidden="true" />Previous</Button>
+            <Button type="button" variant="outline" disabled={index >= steps.length - 1} onClick={() => go(index + 1)}>Next<IconChevronRight aria-hidden="true" /></Button>
           </div>
         </div>
       </div>

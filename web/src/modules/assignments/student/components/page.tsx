@@ -22,7 +22,7 @@ const time = (value: string) => <time dateTime={value}>{formatAcademyDateTime(va
  */
 export function StudentAssignmentPage({ academy, data }: { academy: StudentAssignmentAcademy; data: StudentAssignmentData }) {
   return (
-    <main className="page-shell max-w-5xl">
+    <main className="page-shell max-w-none">
       {data.kind === "notice" ? (
         <Alert><IconAlertCircle aria-hidden="true" /><AlertTitle>{data.message}</AlertTitle></Alert>
       ) : (() => {
