@@ -13,6 +13,7 @@ import { blockedMessage } from "../errors";
 import { clearLocalDraft, conflictsAgainst, editorToken, loadLocalDraft, reconcile, storeLocalDraft, type PendingOperation } from "../local";
 import type { Answers, EditorDocument, StudentAssignmentErrorCode, StudentAssignmentFailure } from "../types";
 import { StudentAssignmentPart } from "./part";
+import { assignmentSteps, StudentAssignmentQuestions } from "./questions";
 import { StudentAssignmentSubmit } from "./submit";
 import { StudentAssignmentWrittenWork } from "./written";
 
@@ -48,7 +49,7 @@ export function StudentAssignmentEditor({ academyId, assignmentId, userId, dueAt
   const [online, setOnline] = useState(true);
   const [notice, setNotice] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
-  const [partIndex, setPartIndex] = useState(0);
+  const [stepIndex, setStepIndex] = useState(0);
   const [uploading, setUploading] = useState(0);
   const [attempt, setAttempt] = useState(0);
   const token = useRef<string | null>(null);
@@ -265,51 +266,49 @@ export function StudentAssignmentEditor({ academyId, assignmentId, userId, dueAt
   }
 
   const answers = { ...doc.answers, ...pending };
-  const part = doc.parts[Math.min(partIndex, doc.parts.length - 1)];
+  const steps = assignmentSteps(doc.parts);
+  // An excluded question can shrink the list after a reload.
+  const index = Math.min(stepIndex, steps.length - 1);
+  const { part, question } = steps[index];
   // Pending choices stay listed until acknowledged, including those of an uncertain save.
   const unsaved = Object.keys(pending).length > 0;
   return (
     <ImageSourceProvider source={images}>
-      <div className="flex flex-col gap-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <nav aria-label="Parts" className="flex flex-wrap gap-2">
-            {doc.parts.map((entry, index) => (
-              <Button key={entry.id} type="button" size="sm" variant={entry.id === part.id ? "default" : "outline"}
-                aria-current={entry.id === part.id ? "step" : undefined} onClick={() => setPartIndex(index)}>
-                {entry.title || `Part ${index + 1}`}
-                {entry.questions.some((question) => question.id in conflicts) && <span className="sr-only">, has answers to resolve</span>}
-                {entry.questions.some((question) => question.id in conflicts) && <IconAlertCircle aria-hidden="true" className="text-amber-600" />}
-              </Button>
-            ))}
-          </nav>
-          <SaveStatus unsaved={unsaved} state={saveState} online={online} kept={kept} />
-        </div>
-        {Object.keys(conflicts).length > 0 && (
-          <Alert>
-            <IconAlertCircle aria-hidden="true" />
-            <AlertTitle>Some answers on this device differ from your saved work</AlertTitle>
-            <AlertDescription>Choose which answer to keep for each marked question.</AlertDescription>
-          </Alert>
-        )}
-        {notice && (
-          <Alert>
-            <IconAlertCircle aria-hidden="true" />
-            <AlertTitle>{notice}</AlertTitle>
-            <AlertDescription><Button variant="outline" size="sm" onClick={() => setNotice(null)}>Dismiss</Button></AlertDescription>
-          </Alert>
-        )}
-        {part.kind === "file_upload" ? (
-          <StudentAssignmentWrittenWork part={part} doc={doc} editor={base} inOrder={inOrder} alive={alive} onDocument={applyDoc} onUploading={(delta) => setUploading((count) => count + delta)} onFailure={fail} />
-        ) : (
-          <StudentAssignmentPart part={part} answers={answers} conflicts={conflicts} onChoose={choose} onResolve={resolve} />
-        )}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
-          <div className="flex gap-2">
-            <Button type="button" variant="outline" disabled={partIndex === 0} onClick={() => setPartIndex(partIndex - 1)}><IconChevronLeft aria-hidden="true" />Previous part</Button>
-            <Button type="button" variant="outline" disabled={partIndex >= doc.parts.length - 1} onClick={() => setPartIndex(partIndex + 1)}>Next part<IconChevronRight aria-hidden="true" /></Button>
+      <div className="grid items-start gap-6 md:grid-cols-[14rem_minmax(0,1fr)]">
+        <aside className="md:sticky md:top-4">
+          <StudentAssignmentQuestions steps={steps} current={index} doc={doc} answers={answers} conflicts={conflicts} onSelect={setStepIndex} />
+        </aside>
+        <div className="flex min-w-0 flex-col gap-6">
+          <div className="flex justify-end">
+            <SaveStatus unsaved={unsaved} state={saveState} online={online} kept={kept} />
           </div>
-          <StudentAssignmentSubmit doc={doc} answers={answers} dueAt={dueAt} conflicts={Object.keys(conflicts).length}
-            busy={unsaved || saveState === "saving" || uploading > 0} onSubmit={submit} />
+          {Object.keys(conflicts).length > 0 && (
+            <Alert>
+              <IconAlertCircle aria-hidden="true" />
+              <AlertTitle>Some answers on this device differ from your saved work</AlertTitle>
+              <AlertDescription>Choose which answer to keep for each marked question.</AlertDescription>
+            </Alert>
+          )}
+          {notice && (
+            <Alert>
+              <IconAlertCircle aria-hidden="true" />
+              <AlertTitle>{notice}</AlertTitle>
+              <AlertDescription><Button variant="outline" size="sm" onClick={() => setNotice(null)}>Dismiss</Button></AlertDescription>
+            </Alert>
+          )}
+          {part.kind === "file_upload" ? (
+            <StudentAssignmentWrittenWork part={part} doc={doc} editor={base} inOrder={inOrder} alive={alive} onDocument={applyDoc} onUploading={(delta) => setUploading((count) => count + delta)} onFailure={fail} />
+          ) : (
+            <StudentAssignmentPart part={{ ...part, questions: question ? [question] : [] }} answers={answers} conflicts={conflicts} onChoose={choose} onResolve={resolve} />
+          )}
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
+            <div className="flex gap-2">
+              <Button type="button" variant="outline" disabled={index === 0} onClick={() => setStepIndex(index - 1)}><IconChevronLeft aria-hidden="true" />Previous</Button>
+              <Button type="button" variant="outline" disabled={index >= steps.length - 1} onClick={() => setStepIndex(index + 1)}>Next<IconChevronRight aria-hidden="true" /></Button>
+            </div>
+            <StudentAssignmentSubmit doc={doc} answers={answers} dueAt={dueAt} conflicts={Object.keys(conflicts).length}
+              busy={unsaved || saveState === "saving" || uploading > 0} onSubmit={submit} />
+          </div>
         </div>
       </div>
     </ImageSourceProvider>

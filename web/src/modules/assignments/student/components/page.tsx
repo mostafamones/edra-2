@@ -1,13 +1,11 @@
 import Link from "@/components/shared/link";
-import { IconAlertCircle, IconArrowLeft } from "@/components/shared/icons";
+import { IconAlertCircle } from "@/components/shared/icons";
 
 import { Alert, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatAcademyDateTime } from "@/lib/academy-time";
 import { studentAcademyPath } from "@/lib/routing";
-import { useStudentListReturn } from "@/components/shared/student-list-return";
 import { StudentMaterial } from "@/modules/content";
 import { BreadcrumbTitle } from "@/components/shared/breadcrumb-title";
 
@@ -23,12 +21,8 @@ const time = (value: string) => <time dateTime={value}>{formatAcademyDateTime(va
  * editor while online work is allowed. Opening the page never creates a draft or selects a source.
  */
 export function StudentAssignmentPage({ academy, data }: { academy: StudentAssignmentAcademy; data: StudentAssignmentData }) {
-  const back = useStudentListReturn("assignments", academy.slug);
   return (
-    <main className="page-shell max-w-4xl">
-      <Button variant="ghost" size="sm" className="-ml-2 self-start" asChild>
-        <Link href={back}><IconArrowLeft aria-hidden="true" />Assignments</Link>
-      </Button>
+    <main className="page-shell max-w-5xl">
       {data.kind === "notice" ? (
         <Alert><IconAlertCircle aria-hidden="true" /><AlertTitle>{data.message}</AlertTitle></Alert>
       ) : (() => {
@@ -40,13 +34,9 @@ export function StudentAssignmentPage({ academy, data }: { academy: StudentAssig
             <div className="flex flex-col gap-2">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <h1 className="min-w-0 text-2xl font-semibold tracking-tight break-words">{assignment.title}</h1>
-                <Badge variant={assignment.status.tone} className="shrink-0">{assignment.status.label}</Badge>
+                {assignment.status.label !== "Not started" && <Badge variant={assignment.status.tone} className="shrink-0">{assignment.status.label}</Badge>}
               </div>
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
-                {assignment.dueAt && <span className="font-medium text-foreground">Due {time(assignment.dueAt)}</span>}
-                <Badge variant="outline">{assignment.required ? "Required" : "Optional"}</Badge>
-                {unit && <Link className="underline-offset-4 hover:underline" href={studentAcademyPath(academy.slug, `units/${unit.id}`)}>{unit.title}</Link>}
-              </div>
+              {unit && <Link className="self-start text-sm text-muted-foreground underline-offset-4 hover:underline" href={studentAcademyPath(academy.slug, `units/${unit.id}`)}>{unit.title}</Link>}
             </div>
             {assignment.instructions && (
               <section aria-labelledby="assignment-instructions" className="flex flex-col gap-2">
