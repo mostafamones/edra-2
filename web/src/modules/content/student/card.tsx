@@ -73,7 +73,7 @@ export function CourseCard({ unit, slug, academyName, now, layout = "grid" }: { 
 
   if (layout === "list") {
     return (
-      <Card size="sm" className="relative col-span-full grid grid-cols-subgrid items-center gap-x-3.5 gap-y-0 rounded-xl bg-muted/50 px-4 py-3 shadow-none transition-colors hover:bg-muted/80 has-[a:focus-visible]:ring-3 has-[a:focus-visible]:ring-ring/50">
+      <Card size="sm" className="relative col-span-full grid grid-cols-subgrid items-center gap-x-3.5 gap-y-0 rounded-xl bg-muted/50 px-4 py-3 shadow-none transition-colors hover:bg-muted/70 has-[a:focus-visible]:ring-3 has-[a:focus-visible]:ring-ring/50">
         <CourseTile shown={shown} />
         <div className="flex min-w-0 flex-col gap-1">
           <div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -108,7 +108,7 @@ export function CourseCard({ unit, slug, academyName, now, layout = "grid" }: { 
   }
 
   return (
-    <Card size="sm" className="relative h-full gap-0 rounded-xl bg-muted/50 py-0 shadow-none transition-colors hover:bg-muted/80 has-[a:focus-visible]:ring-3 has-[a:focus-visible]:ring-ring/50">
+    <Card size="sm" className="relative h-full gap-0 rounded-xl bg-muted/50 py-0 shadow-none transition-colors hover:bg-muted/70 has-[a:focus-visible]:ring-3 has-[a:focus-visible]:ring-ring/50">
       <div className="flex items-start gap-3 p-4 pb-3">
         <CourseTile shown={shown} />
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -172,7 +172,7 @@ function CourseTile({ shown }: { shown: Shown }) {
   return (
     <span className={cn(
       "flex size-10 shrink-0 items-center justify-center rounded-lg",
-      !shown.locked && shown.done ? "bg-primary/10 text-primary dark:bg-primary/20" : "bg-background text-muted-foreground",
+      !shown.locked && shown.done ? "bg-primary/10 text-primary dark:bg-primary/20" : "text-muted-foreground",
     )}>
       <HugeiconsIcon icon={icon} strokeWidth={1.5} className="size-5" aria-hidden="true" />
     </span>
