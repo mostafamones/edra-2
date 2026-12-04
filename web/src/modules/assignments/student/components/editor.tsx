@@ -19,7 +19,9 @@ import { assignmentSteps, StudentAssignmentQuestions } from "./questions";
 import { StudentAssignmentSubmit } from "./submit";
 import { StudentAssignmentWrittenWork } from "./written";
 
-type Props = { academyId: string; assignmentId: string; userId: string; dueAt: string | null };
+type Props = { academyId: string; assignmentId: string; userId: string; dueAt: string | null;
+  /** The assignment header, shown beside the question map so the map can start at the top of the page. */
+  intro?: React.ReactNode };
 type Phase = "claiming" | "busy" | "editing" | "stale" | "blocked" | "failed";
 type SaveState = "idle" | "saving" | "retrying" | "failed";
 
@@ -40,7 +42,7 @@ function answerable(conflicts: Answers, doc: EditorDocument): Answers {
  * autosaves choices (kept on this device until acknowledged), uploads Written Work and submits once.
  * Another tab or device stays read-blocked until the student explicitly moves editing to it.
  */
-export function StudentAssignmentEditor({ academyId, assignmentId, userId, dueAt }: Props) {
+export function StudentAssignmentEditor({ academyId, assignmentId, userId, dueAt, intro }: Props) {
   const router = useRouter();
   const [phase, setPhase] = useState<Phase>("claiming");
   const [doc, setDoc] = useState<EditorDocument | null>(null);
@@ -245,26 +247,26 @@ export function StudentAssignmentEditor({ academyId, assignmentId, userId, dueAt
     return result.message;
   }, [base, fail, forget, inOrder, persist, reload, router]);
 
-  if (phase === "claiming") return <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground"><IconLoader2 className="size-4 animate-spin" aria-hidden="true" />Opening your work…</p>;
+  if (phase === "claiming") return <>{intro}<p role="status" className="flex items-center gap-2 text-sm text-muted-foreground"><IconLoader2 className="size-4 animate-spin" aria-hidden="true" />Opening your work…</p></>;
   if (phase === "busy" || phase === "stale") {
     return (
-      <Alert>
+      <>{intro}<Alert>
         <IconAlertCircle aria-hidden="true" />
         <AlertTitle>{phase === "busy" ? "This assignment is open on another device or tab" : "Editing moved to another device or tab"}</AlertTitle>
         <AlertDescription className="flex flex-col items-start gap-3">
           {phase === "stale" && Object.keys(pending).length > 0 && <span>Answers not yet saved here are kept on this device. If you continue here, you can choose which to keep.</span>}
           <Button onClick={() => retryClaim(true)}>Continue on this device</Button>
         </AlertDescription>
-      </Alert>
+      </Alert></>
     );
   }
   if (phase === "blocked" || phase === "failed" || !doc) {
     return (
-      <Alert variant={phase === "failed" ? "destructive" : "default"}>
+      <>{intro}<Alert variant={phase === "failed" ? "destructive" : "default"}>
         <IconAlertCircle aria-hidden="true" />
         <AlertTitle>{problem ?? blockedMessage("unavailable")}</AlertTitle>
         {phase === "failed" && <AlertDescription><Button variant="outline" onClick={() => retryClaim(false)}>Try again</Button></AlertDescription>}
-      </Alert>
+      </Alert></>
     );
   }
 
@@ -283,11 +285,14 @@ export function StudentAssignmentEditor({ academyId, assignmentId, userId, dueAt
           busy={unsaved || saveState === "saving" || uploading > 0} onSubmit={submit} />
       </HeaderActions>
       <div className="grid items-start gap-6 md:grid-cols-[16rem_minmax(0,1fr)]">
-        <aside className="md:sticky md:top-4">
+        {/* Starts at the page top and sticks there, running to the bottom edge of the screen past the page's bottom padding. */}
+        <aside className="md:sticky md:top-[calc(var(--header-height,4rem)+var(--page-padding-y))] md:-mb-(--page-padding-y) md:h-[calc(100svh-var(--header-height,4rem)-var(--page-padding-y))]">
           <StudentAssignmentQuestions steps={steps} current={index} doc={doc} answers={answers} conflicts={conflicts} onSelect={go}
-            status={<SaveStatus unsaved={unsaved} state={saveState} online={online} kept={kept} />} />
+            className="max-md:rounded-b-xl max-md:border-b"
+            status={<SaveStatus key={String(unsaved)} unsaved={unsaved} state={saveState} online={online} kept={kept} />} />
         </aside>
         <div className="flex min-w-0 flex-col gap-6">
+          {intro}
           {Object.keys(conflicts).length > 0 && (
             <Alert>
               <IconAlertCircle aria-hidden="true" />
@@ -303,7 +308,7 @@ export function StudentAssignmentEditor({ academyId, assignmentId, userId, dueAt
             </Alert>
           )}
           {/* Keyed per step so each move replays the slide from the side being navigated toward. */}
-          <Card key={question?.id ?? part.id} className={cn("px-5 duration-200 ease-out animate-in fade-in-0 motion-reduce:animate-none", forward ? "slide-in-from-end-4" : "slide-in-from-start-4")}>
+          <Card key={question?.id ?? part.id} className={cn("border bg-transparent px-5 shadow-none duration-200 ease-out animate-in fade-in-0 motion-reduce:animate-none", forward ? "slide-in-from-end-4" : "slide-in-from-start-4")}>
             {part.kind === "file_upload" ? (
               <StudentAssignmentWrittenWork part={part} doc={doc} editor={base} inOrder={inOrder} alive={alive} onDocument={applyDoc} onUploading={(delta) => setUploading((count) => count + delta)} onFailure={fail} />
             ) : (
@@ -320,14 +325,23 @@ export function StudentAssignmentEditor({ academyId, assignmentId, userId, dueAt
   );
 }
 
+/** Keyed on `unsaved` by the caller so the buffer restarts with each new change. */
 function SaveStatus({ unsaved, state, online, kept }: { unsaved: boolean; state: SaveState; online: boolean; kept: boolean }) {
-  const status = !unsaved ? { icon: IconCircleCheck, text: "All answers saved", warn: false, spin: false }
+  // Quick saves keep showing "saved"; a subtle spinner appears only once saving takes a moment.
+  const [waited, setWaited] = useState(false);
+  useEffect(() => {
+    if (!unsaved) return;
+    const timer = setTimeout(() => setWaited(true), 1200);
+    return () => clearTimeout(timer);
+  }, [unsaved]);
+  // Only a lost connection (offline, or the server unreachable and retrying) mentions this device.
+  const offline = !online || state === "retrying";
+  const status = !unsaved || (!waited && !offline && state !== "failed") ? { icon: IconCircleCheck, text: "All answers saved", warn: false, spin: false }
     : state === "failed" ? { icon: IconCloudOff, text: "Not saved", warn: true, spin: false }
-    : !online || state === "retrying" ? (kept ? { icon: IconDeviceFloppy, text: "Offline · Kept on this device", warn: true, spin: false } : { icon: IconCloudOff, text: "Offline · Not saved", warn: true, spin: false })
-    : state === "saving" ? { icon: IconLoader2, text: "Saving…", warn: false, spin: true }
-    : { icon: IconDeviceFloppy, text: kept ? "Pending · Kept on this device" : "Pending", warn: false, spin: false };
+    : offline ? (kept ? { icon: IconDeviceFloppy, text: "Offline · Kept on this device", warn: true, spin: false } : { icon: IconCloudOff, text: "Offline · Not saved", warn: true, spin: false })
+    : { icon: IconLoader2, text: "Saving…", warn: false, spin: true };
   return (
-    <span role="status" aria-live="polite" className={cn("inline-flex items-center gap-1.5 text-sm", status.warn ? "text-amber-700 dark:text-amber-400" : "text-muted-foreground")}>
+    <span role="status" aria-live="polite" className={cn("inline-flex items-center gap-1.5 text-xs", status.warn ? "text-amber-700 dark:text-amber-400" : "text-muted-foreground")}>
       <status.icon className={cn("size-4", status.spin && "animate-spin")} aria-hidden="true" />{status.text}
     </span>
   );

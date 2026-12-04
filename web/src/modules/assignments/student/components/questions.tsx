@@ -15,19 +15,18 @@ export function assignmentSteps(parts: EditorPart[]): Step[] {
     : part.questions.map((question) => ({ part, question })));
 }
 
-type Props = { steps: Step[]; current: number; doc: EditorDocument; answers: Answers; conflicts: Answers; onSelect: (index: number) => void; status?: React.ReactNode };
+type Props = { steps: Step[]; current: number; doc: EditorDocument; answers: Answers; conflicts: Answers; onSelect: (index: number) => void; status?: React.ReactNode; className?: string };
 
 /** The question map, grouped by part: current, answered, unanswered and conflicting at a glance. */
-export function StudentAssignmentQuestions({ steps, current, doc, answers, conflicts, onSelect, status }: Props) {
+export function StudentAssignmentQuestions({ steps, current, doc, answers, conflicts, onSelect, status, className }: Props) {
   const done = (step: Step) => step.question
     ? Boolean(answers[step.question.id])
     : doc.files.some((file) => file.partId === step.part.id && file.state === "complete");
   const total = steps.filter((step) => step.question).length;
   const answered = steps.filter((step) => step.question && done(step)).length;
   return (
-    <Card className="gap-4 border px-4 shadow-none">
-      {status}
-      <nav aria-label="Questions" className="flex flex-col gap-4">
+    <Card className={cn("h-full gap-0 rounded-b-none border border-b-0 bg-transparent py-0 shadow-none", className)}>
+      <nav aria-label="Questions" className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
         {total > 0 && <p className="text-sm"><span className="font-medium">Answered</span> <span className="text-muted-foreground tabular-nums">{answered} / {total}</span></p>}
         {doc.parts.map((part, partIndex) => {
           const entries = steps.map((step, index) => ({ step, index })).filter(({ step }) => step.part.id === part.id);
@@ -35,7 +34,7 @@ export function StudentAssignmentQuestions({ steps, current, doc, answers, confl
           return (
             <div key={part.id} className="flex flex-col gap-2">
               <h3 className="truncate text-xs font-medium text-muted-foreground">{part.title || `Part ${partIndex + 1}`}</h3>
-              <ol className={cn("grid gap-2", entries[0].step.question ? "grid-cols-5" : "grid-cols-1")}>
+              <ol className={cn("grid gap-1.5", entries[0].step.question ? "grid-cols-[repeat(auto-fill,minmax(2.25rem,1fr))]" : "grid-cols-1")}>
                 {entries.map(({ step, index }) => {
                   const active = index === current;
                   const finished = done(step);
@@ -44,9 +43,9 @@ export function StudentAssignmentQuestions({ steps, current, doc, answers, confl
                   const name = step.question ? `Question ${step.question.number}` : step.part.title || "Written work";
                   return (
                     <li key={step.question?.id ?? step.part.id}>
-                      <Button type="button" size="sm" variant={active ? "default" : finished ? "secondary" : "outline"}
+                      <Button type="button" variant={active ? "default" : finished ? "secondary" : "outline"}
                         aria-current={active ? "step" : undefined} aria-label={`${name}, ${state}`}
-                        className={cn("relative w-full tabular-nums", !finished && !active && "border-dashed", conflict && "ring-2 ring-amber-500")}
+                        className={cn("relative w-full tabular-nums", step.question && "aspect-square h-auto", !finished && !active && "border-dashed", conflict && "ring-2 ring-amber-500")}
                         onClick={() => onSelect(index)}>
                         {step.question ? step.question.number : <><IconFileUpload aria-hidden="true" />Files</>}
                         {conflict && <IconAlertTriangle className="absolute -top-1 -left-1 size-3.5! rounded-full bg-background text-amber-600 dark:text-amber-400" aria-hidden="true" />}
@@ -59,6 +58,7 @@ export function StudentAssignmentQuestions({ steps, current, doc, answers, confl
           );
         })}
       </nav>
+      {status && <div className="border-t px-4 py-3">{status}</div>}
     </Card>
   );
 }
