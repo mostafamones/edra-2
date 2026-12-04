@@ -99,6 +99,12 @@ The job needs no cloud credentials or concurrency group, since each runner has i
 
 The database job exports `database-types` from its disposable schema before running suites; retrieve that artifact to update `src/lib/supabase/database.types.ts` when the schema changes. Do not seek a separate cloud test connection for generation. CI evidence does not establish hosted production deployment or provider integration readiness.
 
+### November 2026 migration baseline
+
+The [November 2026 migration baseline](../supabase/migrations/20261130235959_migration_baseline.sql) contains the timestamped migrations through November 30, 2026. Search the baseline for an original filename cited in a module README, or recover the individual files from Git at `f4a6a28a07ee71e0ebe5c1a0536641050aae85a4`.
+
+Before deploying migrations from a checkout with the baseline to an existing Supabase database, compare the target's migration history with the original cutoff files. If any cutoff migration is pending, finish it from the pre-squash checkout and verify that every original version is recorded. Save a backup of the migration history, then replace the exact cutoff entries with baseline version `20261130235959` in one transaction. Keep December and later entries and verify the resulting history and migration dry run before resuming pushes. Fresh databases apply the baseline normally.
+
 ### Authenticated attendance integration
 
 `CI / attendance-e2e` is an independent, failing-on-assertion job on every PR and push to `main`. It uses Ubuntu, Node 22, Chromium, PostgreSQL client and Supabase CLI **2.117.0**. It has a 35-minute job budget, a bounded 15-minute stack startup and a twelve-minute browser suite. It has no cancel-in-progress group. Configuring it as a required branch-protection check remains an owner settings action; the workflow cannot enforce that setting.
