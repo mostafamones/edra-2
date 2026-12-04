@@ -75,7 +75,7 @@ export function CourseCard({ unit, slug, academyName, now, layout = "grid" }: { 
     return (
       <Card size="sm" className="relative col-span-full grid grid-cols-subgrid items-center gap-x-3.5 gap-y-0 rounded-xl bg-muted/50 px-4 py-3 shadow-none transition-colors hover:bg-muted/70 has-[a:focus-visible]:ring-3 has-[a:focus-visible]:ring-ring/50">
         <CourseTile shown={shown} />
-        <div className="flex min-w-0 flex-col gap-1">
+        <div className="flex min-w-0 flex-col gap-0.5">
           <div className="flex min-w-0 flex-wrap items-center gap-2">
             <Link href={shown.href} dir="auto" className="min-w-0 truncate font-heading text-sm font-semibold leading-snug text-foreground outline-none after:absolute after:inset-0 after:rounded-xl sm:text-base">
               {unit.title}
@@ -117,17 +117,17 @@ export function CourseCard({ unit, slug, academyName, now, layout = "grid" }: { 
           </h3>
           <p dir="auto" className="truncate text-xs text-muted-foreground">{academyName}</p>
         </div>
+        <div className="relative z-10 flex shrink-0 flex-wrap items-center justify-end gap-1.5">
+          <StatusBadges shown={shown} />
+        </div>
       </div>
 
       <div className="mt-auto flex flex-col gap-3 px-4 pb-3.5">
-        {(shown.locked || shown.fresh || shown.done || shown.left) && (
-          <div className="relative z-10 flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <StatusBadges shown={shown} />
-            </div>
-            {shown.left ? <Expiry shown={shown} /> : shown.status === "locked" ? (
+        {(shown.left || shown.status === "locked") && (
+          <div className="relative z-10 flex flex-wrap items-center gap-2">
+            {shown.left ? <Expiry shown={shown} /> : (
               <span className="text-xs text-muted-foreground">Added <time dateTime={unit.publishedAt}>{added.format(new Date(unit.publishedAt))}</time></span>
-            ) : null}
+            )}
           </div>
         )}
 
@@ -172,7 +172,7 @@ function CourseTile({ shown }: { shown: Shown }) {
   return (
     <span className={cn(
       "flex size-10 shrink-0 items-center justify-center rounded-lg",
-      !shown.locked && shown.done ? "bg-primary/10 text-primary dark:bg-primary/20" : "text-muted-foreground",
+      !shown.locked && shown.done ? "bg-primary/10 text-primary dark:bg-primary/20" : "bg-foreground/5 text-muted-foreground",
     )}>
       <HugeiconsIcon icon={icon} strokeWidth={1.5} className="size-5" aria-hidden="true" />
     </span>
