@@ -1,6 +1,6 @@
 import { useRouter } from "@/lib/navigation";
-import { useEffect, useRef, useState } from "react";
-import { IconAlertCircle, IconLoader2, IconPlayerPlay } from "@/components/shared/icons";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { IconAlertCircle, IconAlertTriangle, IconArrowsMaximize, IconLoader2, IconPlayerPlay } from "@/components/shared/icons";
 
 import { useAuth } from "@/modules/auth";
 import { Alert, AlertTitle } from "@/components/ui/alert";
@@ -13,6 +13,9 @@ import { recoverDeparture } from "../answering/recovery";
 import { studentFailure } from "../errors";
 import { examEntryIntegration } from "../integration";
 import type { StudentExamEntry as Entry } from "../types";
+
+const noSubscription = () => () => {};
+const UNSUPPORTED = "This browser can’t open the exam in fullscreen. Use a different browser to continue.";
 
 /** Fullscreen first, then atomic start/claim. The Web Lock prevents copied sessionStorage reuse. */
 export function StudentExamEntry({ academyId, examId, resume }: { academyId: string; examId: string; resume: boolean }) {
@@ -27,6 +30,8 @@ export function StudentExamEntry({ academyId, examId, resume }: { academyId: str
   const monitor = useRef<ExamDepartureMonitor | null>(null);
   const lifetime = useRef({ epoch: 0 });
   const integration = examEntryIntegration;
+  // A browser fact the server render can't know: assumed supported there, read on hydration.
+  const unsupported = useSyncExternalStore(noSubscription, () => !!integration && !integration.fullscreenSupported(), () => false);
 
   useEffect(() => {
     mounted.current = true;
@@ -65,10 +70,7 @@ export function StudentExamEntry({ academyId, examId, resume }: { academyId: str
   async function enter() {
     if (!integration || entering.current || loading || !user) return;
     setError(null);
-    if (!integration.fullscreenSupported()) {
-      setError("This browser can’t open the exam in fullscreen. Use a different browser to continue.");
-      return;
-    }
+    if (!integration.fullscreenSupported()) return;
     // Keep acquisition inside the click's user activation, before the first awaited operation.
     const fullscreen = integration.enterFullscreen();
     entering.current = true;
@@ -141,13 +143,18 @@ export function StudentExamEntry({ academyId, examId, resume }: { academyId: str
     }
   }
 
+  const problem = error ?? (unsupported ? UNSUPPORTED : null);
   return (
-    <div className="flex flex-col gap-3">
-      <Button size="lg" className="self-start" disabled={!integration || pending || loading || !user} onClick={enter}>
+    <div className="flex flex-col gap-3 border-t pt-5">
+      <ul aria-label="Exam rules" className="flex flex-col gap-2 text-sm">
+        <li className="flex gap-2"><IconArrowsMaximize className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />The exam opens in fullscreen and the timer keeps running until you submit.</li>
+        <li className="flex gap-2"><IconAlertTriangle className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />Leaving fullscreen, switching to another tab or app, or reloading counts as leaving the exam. You get two warnings; the third time submits your saved answers.</li>
+      </ul>
+      <Button size="lg" className="self-start" disabled={!integration || pending || loading || !user || unsupported} onClick={enter}>
         {pending ? <IconLoader2 className="animate-spin" aria-hidden="true" /> : <IconPlayerPlay aria-hidden="true" />}
         {resume ? "Resume exam" : "Start exam"}
       </Button>
-      {error && <Alert variant="destructive" role="alert"><IconAlertCircle aria-hidden="true" /><AlertTitle>{error}</AlertTitle></Alert>}
+      {problem && <Alert variant="destructive" role="alert"><IconAlertCircle aria-hidden="true" /><AlertTitle>{problem}</AlertTitle></Alert>}
     </div>
   );
 }
