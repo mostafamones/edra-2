@@ -29,6 +29,7 @@ import { formatClock, formatMoment, INPUT_STATUSES, STATUS_DOTS, STATUS_LABELS, 
 import { AttendanceOverview } from "./overview";
 import { SheetNotice } from "./notice";
 import { PublishDialog } from "./publish-dialog";
+import { ReplacementSection } from "./replacements";
 import { SheetTable } from "./sheet-table";
 import { useAttendanceChannel, type ChannelStatus } from "./use-channel";
 import { useAttendanceEdits } from "./use-edits";
@@ -322,6 +323,8 @@ function Sheet({ sheet, syncedAt, channelStatus, peers }: { sheet: AttendanceShe
           onClearFilters={() => { setSearch(""); setFilter("all"); }}
         />
       </Card>
+
+      <ReplacementSection sheet={sheet} />
 
       {publishing && <PublishDialog sheet={sheet} untracked={editable && session.mandatory ? unrecorded.length : 0} onClose={() => setPublishing(false)} />}
 
