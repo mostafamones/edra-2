@@ -43,7 +43,7 @@ export function StudentAssignmentPart({ part, answers, conflicts, onChoose, onRe
           const heading = `question-${question.id}`;
           const value = answers[question.id] ?? null;
           return (
-            <li key={question.id} className="flex flex-col gap-3 rounded-lg border p-4">
+            <li key={question.id} className="flex flex-col gap-3">
               <h3 id={heading} className="font-medium">Question {question.number}</h3>
               {question.prompt && <div className="whitespace-pre-wrap leading-7"><RichText value={question.prompt} /></div>}
               {question.id in conflicts && (
