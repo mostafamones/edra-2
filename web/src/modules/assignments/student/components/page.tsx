@@ -28,9 +28,8 @@ export function StudentAssignmentPage({ academy, data }: { academy: StudentAssig
       ) : (() => {
         const assignment = data.assignment;
         const unit = assignment.unit;
-        return (
+        const intro = (
           <>
-            <BreadcrumbTitle title={assignment.title} />
             <div className="flex flex-col gap-2">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <h1 className="min-w-0 text-2xl font-semibold tracking-tight break-words">{assignment.title}</h1>
@@ -45,7 +44,7 @@ export function StudentAssignmentPage({ academy, data }: { academy: StudentAssig
               </section>
             )}
             {assignment.receipt && (
-              <Card>
+              <Card className="border bg-transparent shadow-none">
                 <CardHeader><CardTitle>Submission</CardTitle></CardHeader>
                 <CardContent className="flex flex-col gap-3 text-sm">
                   {assignment.result
@@ -60,7 +59,7 @@ export function StudentAssignmentPage({ academy, data }: { academy: StudentAssig
               </Card>
             )}
             {!assignment.receipt && assignment.result && (
-              <Card>
+              <Card className="border bg-transparent shadow-none">
                 <CardHeader><CardTitle>Result</CardTitle></CardHeader>
                 <CardContent className="flex flex-col gap-2 text-sm">
                   <p className="text-2xl font-semibold tabular-nums">{assignment.result.total} / {assignment.result.maxScore}</p>
@@ -69,7 +68,7 @@ export function StudentAssignmentPage({ academy, data }: { academy: StudentAssig
               </Card>
             )}
             {unit && assignment.answerVideos.length > 0 && (
-              <Card>
+              <Card className="border bg-transparent shadow-none">
                 <CardHeader><CardTitle>Answer videos</CardTitle></CardHeader>
                 <CardContent>
                   <ul className="flex flex-col gap-2">
@@ -83,11 +82,19 @@ export function StudentAssignmentPage({ academy, data }: { academy: StudentAssig
                 </CardContent>
               </Card>
             )}
+          </>
+        );
+        return (
+          <>
+            <BreadcrumbTitle title={assignment.title} />
             {data.userId ? (
-              <StudentAssignmentEditor key={JSON.stringify([academy.id, assignment.id, data.userId])} academyId={academy.id} assignmentId={assignment.id} userId={data.userId} dueAt={assignment.dueAt} />
-            ) : assignment.blockedReason ? (
-              <Alert><IconAlertCircle aria-hidden="true" /><AlertTitle>{blockedMessage(assignment.blockedReason)}</AlertTitle></Alert>
-            ) : null}
+              <StudentAssignmentEditor key={JSON.stringify([academy.id, assignment.id, data.userId])} academyId={academy.id} assignmentId={assignment.id} userId={data.userId} dueAt={assignment.dueAt} intro={intro} />
+            ) : (
+              <>
+                {intro}
+                {assignment.blockedReason && <Alert><IconAlertCircle aria-hidden="true" /><AlertTitle>{blockedMessage(assignment.blockedReason)}</AlertTitle></Alert>}
+              </>
+            )}
           </>
         );
       })()}
