@@ -32,14 +32,14 @@ it("orders document calls while uploads overlap and preserves finished files on 
   await waitFor(() => expect(api.upload).toHaveBeenCalledTimes(2));
   await act(async () => uploads[0].resolve(true));
   await waitFor(() => expect(api.finish).toHaveBeenCalledTimes(1));
-  fireEvent.click(screen.getByRole("button", { name: /Next part/ }));
+  fireEvent.click(screen.getByRole("button", { name: /^Next/ }));
   fireEvent.click(screen.getByRole("button", { name: "Choose" }));
   await new Promise((resolve) => setTimeout(resolve, 700));
   expect(api.save).not.toHaveBeenCalled();
   await act(async () => finish.resolve({ ok: true, data: { ...doc, files: [{ id: "one", partId: "file", name: "one.pdf", size: 1, mime: "application/pdf", state: "complete" }] } }));
   await waitFor(() => expect(api.save).toHaveBeenCalledTimes(1));
   await act(async () => save.resolve({ ok: true, data: { version: 2 } }));
-  fireEvent.click(screen.getByRole("button", { name: /Previous part/ }));
+  fireEvent.click(screen.getByRole("button", { name: /^Previous/ }));
   expect(screen.getByText("one.pdf")).toBeTruthy();
 });
 
