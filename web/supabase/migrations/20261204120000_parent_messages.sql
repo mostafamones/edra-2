@@ -451,12 +451,12 @@ begin
             'requestedAt', a.requested_at, 'completedAt', a.completed_at, 'outcome', a.outcome,
             'errorCode', a.error_code, 'errorDetail', a.error_detail) order by a.attempt), '[]'::jsonb)
           from public.parent_message_attempts a where a.message_id = m.id)) else '{}'::jsonb end
-      order by m.created_at desc, m.id desc), '[]'::jsonb)
+      order by m.created_at desc, m.id desc)
     from (select * from public.parent_messages x
       where x.academy_id = p_academy_id and (p_record_id is null or x.annual_student_record_id = p_record_id)
         and (p_before is null or (x.created_at, x.id) < (p_before, p_before_id))
       order by x.created_at desc, x.id desc limit p_limit) m
-    join public.annual_student_records r on r.id = m.annual_student_record_id));
+    join public.annual_student_records r on r.id = m.annual_student_record_id), '[]'::jsonb));
 end $$;
 
 create function public.retry_parent_message(p_academy_id uuid, p_message_id uuid) returns boolean
