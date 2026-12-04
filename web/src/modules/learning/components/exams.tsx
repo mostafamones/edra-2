@@ -1,4 +1,5 @@
 import { StudentExamStatus } from "@/modules/exams/student/components/status";
+import { formatDuration } from "@/modules/exams/student/components/time";
 import { formatAcademyDateTime } from "@/lib/academy-time";
 import { studentAcademyPath } from "@/lib/routing";
 
@@ -12,9 +13,9 @@ export function LearningExams({ data: { scope, groups, academies } }: { data: Le
       {(exam, slug) => (
         <ItemRow key={exam.examId} href={studentAcademyPath(slug, `exams/${exam.examId}`)} title={exam.title} badge={<StudentExamStatus action={exam.action} />}
           meta={<>
+            {exam.timeLimitMinutes && <span>{formatDuration(exam.timeLimitMinutes)}</span>}
             {exam.opensAt && <span>Opens <time dateTime={exam.opensAt}>{formatAcademyDateTime(exam.opensAt)}</time></span>}
             {exam.closesAt && <span>Closes <time dateTime={exam.closesAt}>{formatAcademyDateTime(exam.closesAt)}</time></span>}
-            {exam.timeLimitMinutes && <span>{exam.timeLimitMinutes} min</span>}
           </>} />
       )}
     </AcademySections>
