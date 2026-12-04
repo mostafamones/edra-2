@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { GridViewIcon, ListViewIcon, Settings02Icon } from "@hugeicons/core-free-icons";
+import { Cancel01Icon, GridViewIcon, ListViewIcon, PreferenceHorizontalIcon } from "@hugeicons/core-free-icons";
 
 import { ToggleBadge, ToggleBadgeGroup } from "@/components/shared/toggle-badge";
 import { Button } from "@/components/ui/button";
@@ -8,21 +8,26 @@ import { Field, FieldLabel } from "@/components/ui/field";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { UNIT_STATUSES, type UnitStatus } from "../started";
 
+const SELECT = "h-8 w-full min-w-0 border-transparent bg-muted/60 shadow-none hover:bg-muted dark:bg-muted/40 dark:hover:bg-muted";
+
 /**
- * Course list view settings, applied to the data already loaded on the page.
+ * Course list view options, applied to the data already loaded on the page.
  */
-export function ViewSettings({ layout, statuses, group, onLayoutChange, onStatusesChange, onGroupChange }: {
+export function ViewSettings({ layout, statuses, group, onLayoutChange, onStatusesChange, onGroupChange, onReset }: {
   layout?: "grid" | "list";
   statuses: UnitStatus[];
   group: "none" | "academy" | "status";
-  onLayoutChange: (value: "grid" | "list") => void;
+  onLayoutChange?: (value: "grid" | "list") => void;
   onStatusesChange: (value: UnitStatus[]) => void;
   onGroupChange: (value: "none" | "academy" | "status") => void;
+  onReset?: () => void;
 }) {
   const [isolated, setIsolated] = useState<UnitStatus[] | null>(null);
   const beforeClick = useRef<UnitStatus[]>(statuses);
+  const changed = group !== "none" || statuses.length !== UNIT_STATUSES.length;
   const toggle = (status: UnitStatus) => {
     if (isolated) {
       onStatusesChange(isolated);
@@ -31,29 +36,58 @@ export function ViewSettings({ layout, statuses, group, onLayoutChange, onStatus
     }
     onStatusesChange(statuses.includes(status) ? statuses.filter((item) => item !== status) : UNIT_STATUSES.filter((item) => statuses.includes(item) || item === status));
   };
+  const reset = () => {
+    setIsolated(null);
+    if (onReset) {
+      onReset();
+    } else {
+      onGroupChange("none");
+      onStatusesChange([...UNIT_STATUSES]);
+    }
+  };
 
   return (
     <Popover>
-      <PopoverTrigger asChild>
-        <Button variant="outline" size="icon" aria-label="Course view settings"><HugeiconsIcon icon={Settings02Icon} strokeWidth={1.5} aria-hidden="true" /></Button>
-      </PopoverTrigger>
-      <PopoverContent align="start" className="w-56 max-w-[calc(100vw-2rem)] gap-2 p-3">
-        <p className="font-heading mb-1 text-sm font-semibold">View settings</p>
-        {layout && (
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <PopoverTrigger asChild>
+            <Button variant="outline" size="icon" className="relative" aria-label={changed ? "View options, changed" : "Course view settings"}>
+              <HugeiconsIcon icon={PreferenceHorizontalIcon} strokeWidth={1.5} aria-hidden="true" />
+              {changed && <span aria-hidden="true" className="absolute -top-1 -right-1 z-1 size-2.5 rounded-full bg-primary" />}
+            </Button>
+          </PopoverTrigger>
+        </TooltipTrigger>
+        <TooltipContent>View options</TooltipContent>
+      </Tooltip>
+      <PopoverContent align="end" className="w-72 max-w-[calc(100vw-2rem)] gap-3">
+        <div className="mb-1 flex min-h-7 items-center justify-between">
+          <p className="font-heading text-sm font-semibold">View options</p>
+          {changed && (
+            <Button variant="ghost" size="sm" className="-mr-2 h-7 text-muted-foreground"
+              onClick={(event) => {
+                // Keep focus inside the popover once the Reset button disappears.
+                event.currentTarget.closest<HTMLElement>("[data-slot=popover-content]")?.focus();
+                reset();
+              }}>
+              <HugeiconsIcon icon={Cancel01Icon} strokeWidth={1.5} aria-hidden="true" />Reset
+            </Button>
+          )}
+        </div>
+        {layout && onLayoutChange && (
           <div role="group" aria-label="Layout" className="grid grid-cols-2 gap-2">
             {([["grid", GridViewIcon, "Grid"], ["list", ListViewIcon, "List"]] as const).map(([value, icon, label]) => (
-              <Button key={value} variant={layout === value ? "secondary" : "outline"} aria-pressed={layout === value} className="aspect-square h-auto flex-col gap-1.5"
+              <Button key={value} variant={layout === value ? "secondary" : "outline"} size="sm" aria-pressed={layout === value} className="gap-1.5"
                 onClick={() => onLayoutChange(value)}>
-                <HugeiconsIcon icon={icon} strokeWidth={1.5} className="size-6" aria-hidden="true" />
+                <HugeiconsIcon icon={icon} strokeWidth={1.5} className="size-4" aria-hidden="true" />
                 {label}
               </Button>
             ))}
           </div>
         )}
-        <Field orientation="horizontal" className="grid grid-cols-[4rem_minmax(0,1fr)] items-center gap-2">
+        <Field orientation="horizontal" className="grid grid-cols-[5rem_minmax(0,1fr)] items-center gap-3">
           <FieldLabel htmlFor="view-group" className="text-xs text-muted-foreground">Group by</FieldLabel>
           <Select value={group} onValueChange={(value) => onGroupChange(value as "none" | "academy" | "status")}>
-            <SelectTrigger id="view-group" className="h-8 w-full min-w-0 border-transparent bg-muted/60 shadow-none hover:bg-muted dark:bg-muted/40 dark:hover:bg-muted"><SelectValue /></SelectTrigger>
+            <SelectTrigger id="view-group" className={SELECT}><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="none">None</SelectItem>
               <SelectItem value="academy">Academy</SelectItem>
