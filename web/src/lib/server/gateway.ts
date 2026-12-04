@@ -18,7 +18,7 @@ function merge(response: Response, session: Headers, mutations: string[]) {
   const unique = new Map<string, string>()
   for (const cookie of cookies) unique.set(cookieKey(cookie), cookie)
   for (const cookie of unique.values()) headers.append('set-cookie', cookie)
-  for (const name of ['cache-control', 'pragma', 'expires', 'content-security-policy', 'referrer-policy']) {
+  for (const name of ['cache-control', 'pragma', 'expires', 'content-security-policy', 'referrer-policy', 'x-robots-tag']) {
     const value = session.get(name)
     if (value && (name !== 'cache-control' || !/(?:^|,)\s*no-store\s*(?:,|$)/i.test(headers.get(name) ?? ''))) headers.set(name, value)
   }
@@ -50,6 +50,10 @@ export async function gateway(request: Request, downstream: (request: Request) =
     if (platform !== 'staff') return new Response(null, { status: 404 })
     session.responseHeaders.set('content-security-policy', "frame-ancestors 'none'; form-action 'self' https://chatgpt.com; base-uri 'none'")
     session.responseHeaders.set('referrer-policy', 'no-referrer')
+  }
+  if (url.pathname === '/invite/report') {
+    session.responseHeaders.set('referrer-policy', 'no-referrer')
+    session.responseHeaders.set('x-robots-tag', 'noindex, nofollow')
   }
   if (legacyPlatform && platform !== legacyPlatform) return merge(Response.redirect(new URL(publicPath, platformOrigin(legacyPlatform)), 307), session.responseHeaders, [])
   if (session.redirect) return merge(session.redirect, session.responseHeaders, [])

@@ -56,3 +56,8 @@ export async function booking(token: string) {
   const form = await getStudentBookingForm(token);
   return { form, prefill: entry.kind === "form" ? entry.prefill : null, signInHref: entry.kind === "unauthenticated" ? studentBookingHref(token, "/join") : null };
 }
+/** The browser keeps the fragment (the report secret) across this redirect. */
+export async function parentReportShell() {
+  if ((await headers()).get("host")?.toLowerCase() !== new URL(platformOrigin("student")).host.toLowerCase()) throw redirect(`${platformOrigin("student")}/invite/report`);
+  return null;
+}
