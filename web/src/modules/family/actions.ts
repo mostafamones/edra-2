@@ -37,3 +37,19 @@ export const fetchParentConsent = (academyId: string, recordId: string) => loadC
 export const updateParentConsent = (academyId: string, recordId: string, optedIn: boolean) =>
   saveConsent({ data: { args: [{ academyId, recordId, optedIn }] } }) as Result<"setParentConsent">;
 
+const loadSettings = createServerFn({ method: "POST" }).validator(call)
+  .handler(async ({ data }) => (await import("./messages.server")).getMessageSettings(data.args[0]));
+const saveSettings = createServerFn({ method: "POST" }).validator(call)
+  .handler(async ({ data }) => (await import("./messages.server")).saveMessageSettings(data.args[0]));
+const loadMessages = createServerFn({ method: "POST" }).validator(call)
+  .handler(async ({ data }) => (await import("./messages.server")).listMessages(data.args[0]));
+const retry = createServerFn({ method: "POST" }).validator(call)
+  .handler(async ({ data }) => (await import("./messages.server")).retryMessage(data.args[0]));
+
+type Messages = typeof import("./messages.server");
+type MessageResult<K extends keyof Messages> = Promise<Awaited<ReturnType<Messages[K]>>>;
+export const fetchMessageSettings = (academyId: string) => loadSettings({ data: { args: [academyId] } }) as MessageResult<"getMessageSettings">;
+export const updateMessageSettings = (academyId: string, enabled: boolean) => saveSettings({ data: { args: [{ academyId, enabled }] } }) as MessageResult<"saveMessageSettings">;
+export const fetchMessages = (academyId: string, cursor: { before: string; beforeId: string } | null) =>
+  loadMessages({ data: { args: [{ academyId, cursor }] } }) as MessageResult<"listMessages">;
+export const retryParentMessage = (academyId: string, messageId: string) => retry({ data: { args: [{ academyId, messageId }] } }) as MessageResult<"retryMessage">;
