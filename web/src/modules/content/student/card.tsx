@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { TapTooltip } from "@/components/shared/tap-tooltip";
 import { studentAcademyPath, studentListPath } from "@/lib/routing";
 import { cn } from "@/lib/utils";
 
@@ -197,21 +198,18 @@ function Expiry({ shown }: { shown: Shown }) {
   if (!shown.left || !shown.expiresAt) return null;
   const when = learningDate(shown.expiresAt);
   return (
-    <Tooltip delayDuration={400}>
-      <TooltipTrigger asChild>
-        {shown.left.urgent ? (
-          <Badge variant="destructive" tabIndex={0} aria-label={`Expires on: ${when}`} className="tabular-nums">
-            <HugeiconsIcon icon={Clock01Icon} strokeWidth={1.5} aria-hidden="true" />{shown.left.label} left
-          </Badge>
-        ) : (
-          <span tabIndex={0} aria-label={`Expires on: ${when}`} className="inline-flex cursor-default items-center gap-1 rounded-sm text-xs tabular-nums text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring">
-            <HugeiconsIcon icon={Clock01Icon} strokeWidth={1.5} className="size-3.5" aria-hidden="true" />
-            {shown.left.label} left
-          </span>
-        )}
-      </TooltipTrigger>
-      <TooltipContent>Expires on: {when}</TooltipContent>
-    </Tooltip>
+    <TapTooltip content={<>Expires on: {when}</>}>
+      {shown.left.urgent ? (
+        <Badge variant="destructive" tabIndex={0} aria-label={`Expires on: ${when}`} className="tabular-nums">
+          <HugeiconsIcon icon={Clock01Icon} strokeWidth={1.5} aria-hidden="true" />{shown.left.label} left
+        </Badge>
+      ) : (
+        <span tabIndex={0} aria-label={`Expires on: ${when}`} className="inline-flex cursor-default items-center gap-1 rounded-sm text-xs tabular-nums text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          <HugeiconsIcon icon={Clock01Icon} strokeWidth={1.5} className="size-3.5" aria-hidden="true" />
+          {shown.left.label} left
+        </span>
+      )}
+    </TapTooltip>
   );
 }
 
@@ -234,20 +232,19 @@ function ProgressBar({ shown }: { shown: Shown }) {
 
 function ProgressDetails({ shown, children }: { shown: Shown; children: React.ReactNode }) {
   return (
-    <Tooltip delayDuration={400}>
-      <TooltipTrigger asChild>
-        <div tabIndex={0} aria-label={`Course completion: ${shown.completed} of ${shown.total}. ${shown.contents.map((entry) => `${KINDS[entry.kind].label}: ${KINDS[entry.kind].tracked ? `${entry.completed} of ` : ""}${entry.total}`).join(", ")}`} className="flex flex-col gap-1.5 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring">
-          {children}
-        </div>
-      </TooltipTrigger>
-      <TooltipContent sideOffset={6} className="flex flex-wrap gap-1.5">
-        {shown.contents.map((entry) => (
-          <span key={entry.kind} className="whitespace-nowrap rounded border border-background/20 px-1.5 py-0.5 tabular-nums">
-            {KINDS[entry.kind].label} {KINDS[entry.kind].tracked ? `${entry.completed}/${entry.total}` : entry.total}
-          </span>
-        ))}
-      </TooltipContent>
-    </Tooltip>
+    <TapTooltip
+      sideOffset={6}
+      className="flex flex-wrap gap-1.5"
+      content={shown.contents.map((entry) => (
+        <span key={entry.kind} className="whitespace-nowrap rounded border border-background/20 px-1.5 py-0.5 tabular-nums">
+          {KINDS[entry.kind].label} {KINDS[entry.kind].tracked ? `${entry.completed}/${entry.total}` : entry.total}
+        </span>
+      ))}
+    >
+      <div tabIndex={0} aria-label={`Course completion: ${shown.completed} of ${shown.total}. ${shown.contents.map((entry) => `${KINDS[entry.kind].label}: ${KINDS[entry.kind].tracked ? `${entry.completed} of ` : ""}${entry.total}`).join(", ")}`} className="flex flex-col gap-1.5 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        {children}
+      </div>
+    </TapTooltip>
   );
 }
 
@@ -262,15 +259,12 @@ function Contents({ shown }: { shown: Shown }) {
     const label = tracked ? `${entry.completed} of ${entry.total} ${noun} completed` : `${entry.total} ${noun}`;
     return (
       <li key={entry.kind}>
-        <Tooltip delayDuration={400}>
-          <TooltipTrigger asChild>
-            <span tabIndex={0} aria-label={label} className={cn("inline-flex cursor-default items-center gap-1 rounded-sm tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-ring", complete && "font-medium text-primary")}>
-              <HugeiconsIcon icon={kind.icon} strokeWidth={1.5} className="size-3.5" aria-hidden="true" />
-              {count}
-            </span>
-          </TooltipTrigger>
-          <TooltipContent>{label}</TooltipContent>
-        </Tooltip>
+        <TapTooltip content={label}>
+          <span tabIndex={0} aria-label={label} className={cn("inline-flex cursor-default items-center gap-1 rounded-sm tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-ring", complete && "font-medium text-primary")}>
+            <HugeiconsIcon icon={kind.icon} strokeWidth={1.5} className="size-3.5" aria-hidden="true" />
+            {count}
+          </span>
+        </TapTooltip>
       </li>
     );
   });
