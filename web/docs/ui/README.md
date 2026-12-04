@@ -1,16 +1,12 @@
 # Implementing Edra UI
 
-Use this guide before implementing a web feature. It records existing owner rules, inspected reusable patterns, and a proposed acceptance contract. It does not approve a new visual identity, change product permissions, or override `AGENTS.md`.
-
-Status: updated 2026-10-29 against the local checkout. The [audit](audit.md) records historical findings. [Owner reference calibration](references.md#owner-calibration-what-good-feels-like) now identifies the specific screens and interaction qualities to carry forward; this does not approve every implementation detail or screenshot baseline.
-
-The owner subsequently authorized implementation: [the first pilot](pilot.md) is now implemented locally, with a [live component preview](../../ui-preview/README.md), shared read-state composition and executable interaction/accessibility checks. Visual references still need owner review.
+Use this guide before implementing a web feature. Follow `AGENTS.md` and the assigned product contract. The [current composition map](patterns.md#composition-map) reflects the public homepage and Pricing, staff Home, Calendar, management pages, Concerns and content library as of `287f5824`. Use the [owner-calibrated references](references.md#owner-calibration-what-good-feels-like) for experience and density, and compare the current implementation for the relevant page family.
 
 ## Start here
 
-Repository skills are available in `.agents/skills/` for Codex and `.claude/skills/` for Claude: `edra-ui` routes to Edra's source references; `frontend-design` supplies external design critique. Read [record design](record-design.md) for admin detail pages. Existing owner rules take precedence over broad external styling suggestions.
+Use `edra-ui` in `.agents/skills/` or `.claude/skills/` as the entry point. Apply `frontend-design` as a critique of hierarchy, content and interaction within Edra's existing design system. Follow the public marketing references for public pages and the relevant app shell for signed-in workflows. Read [record design](record-design.md) for staff detail pages.
 
-Updated 2026-10-29: use [design decisions](decisions.md) to choose the surface and information hierarchy, [annotated references](references.md) to borrow from Mones's flows, and [review](review.md) to evaluate the result. [External research](research.md) explains the reasoning. For a new composition, compare two approaches briefly and state why the chosen one fits the task. Small changes within a proven family only need their relevant difference.
+Use [design decisions](decisions.md) to choose the surface, [annotated references](references.md) for owner-calibrated examples, and [review](review.md) to evaluate the result. For a new composition, compare two approaches briefly and state why the chosen one fits the task. Small changes within a proven family only need their relevant difference.
 
 Read only the applicable family and examples after this entry point. The owner runs the app/preview from VS Code: agents must not start or restart servers, including indirectly through tests. Use the running instance; CI may manage its disposable servers. Record visual review as pending when unavailable.
 
@@ -31,14 +27,6 @@ Use [finished interaction references](quality.md) to carry forward the decisions
 - Server-side authorization and tenant boundaries remain mandatory, regardless of what a cached screen displays.
 - Domain UI belongs in its module; shared compositions belong in `src/components/shared/`. Reuse the public module API rather than importing another module's internals.
 
-## How this becomes enforceable
+## Historical references
 
-Written rules cannot guarantee first-pass usability. The practical target is fewer invented decisions: named compositions, explicit states, request-count tests, and reviewed visual examples. A feature should not be called complete solely because its happy path works.
-
-The broader patterns remain an incremental adoption proposal; they do not claim that every existing screen already complies. [The pilot](pilot.md) records exactly which application and CI changes have now been implemented.
-
-`web/AGENTS.md` now contains the discovery sentence proposed here and subsequently authorized for implementation:
-
-> Before implementing web UI, read `docs/ui/README.md`, the applicable pattern and data/cache guidance, and record the feature's acceptance states and verification evidence.
-
-The [documentation index](../README.md) links this guide now. The earlier [design-system proposal](../design-system-proposal.md) retains external research and options; this guide supersedes its initial inventory, not its unresolved approvals.
+The [audit](audit.md) and [first pilot](pilot.md) document earlier iterations. Use the [component preview](../../ui-preview/README.md) for synthetic fixtures and the owner's running app for the full shell and visual comparison. A merged screen supplies implementation evidence. Owner review establishes a visual baseline.

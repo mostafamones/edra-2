@@ -29,6 +29,15 @@ Run repository-required lint/build and relevant tests for implementation without
 4. Compare the rendered candidate with its reference using the owner's instance. Inspect both themes, 360/1440 px samples, long mixed-language text, keyboard, open overlays, zoom/reflow and reduced motion as relevant. Check the real shell before claiming header/focus behavior.
 5. Report mocked/live boundaries, commands/results and untested limits. Green tests do not override a failed task or visual review.
 
+Use the applicable journey as a starting point for changed surfaces.
+
+| Surface | Review in the running app |
+| --- | --- |
+| Public home and Pricing | Follow the primary action signed out and signed in. Open and dismiss desktop navigation, mobile navigation and FAQ with keyboard and touch. Check the companion switcher and reduced motion. |
+| Staff Home | Review sparse and dense layouts, a failed live read and an unavailable metric. Follow an allowed action or record link. Check that chart range and watch tabs use the loaded overview. |
+| Calendar | Compare desktop views and the mobile agenda with the same events. Check fast and slow reads, retained preferences after remount, account/academy isolation and past-event appearance after motion. |
+| Management and Concerns | Check the real sidebar selection, page heading, role-specific actions and return focus. Open a concern from Home or another entry point and verify continuity within the academy and cleanup on a scope switch. |
+
 ## Grow coverage deliberately
 
 Add fixtures for changed real compositions/states. Extend the existing CI job rather than adding a parallel test stack. Use deterministic data/time and stable browser/OS/fonts for screenshot assertions. Obtain explicit review of initial baselines; never regenerate them merely to make failures pass. Failure screenshots are diagnostics.

@@ -8,14 +8,19 @@ All paths below are relative to `web/src/`.
 
 | Feature family | Start from | Reuse boundary |
 | --- | --- | --- |
+| Public marketing | [`modules/marketing/home.tsx`](../../src/modules/marketing/home.tsx), [`pricing.tsx`](../../src/modules/marketing/pricing.tsx), [`nav.tsx`](../../src/modules/marketing/nav.tsx), [`footer.tsx`](../../src/modules/marketing/footer.tsx) | Share the public navigation, footer and auth-aware CTA. Use real product imagery and a short, intentional section sequence. |
+| Staff Home | [`modules/home/page.tsx`](../../src/modules/home/page.tsx), [`view.tsx`](../../src/modules/home/view.tsx), [Home README](../../src/modules/home/README.md) | Use the full-width dashboard for academy work. Preserve role-aware quick actions, the header's Today ticker, useful chart context and real record destinations. |
+| Staff Calendar | [`modules/calendar/page.tsx`](../../src/modules/calendar/page.tsx), [`details.tsx`](../../src/modules/calendar/details.tsx), [Calendar README](../../src/modules/calendar/README.md) | Share the same event projection across desktop Month/Week/Agenda and the mobile daily agenda. Reuse event popovers and canonical actions. |
+| Concerns and contextual messaging | [`modules/concerns/components/panel.tsx`](../../src/modules/concerns/components/panel.tsx), [`modules/home/components/concerns.tsx`](../../src/modules/home/components/concerns.tsx) | Open the existing panel from a record or dashboard entry. Keep conversation context within the same academy and clear it at academy, account or preview boundaries. |
 | Staff list | `modules/assessments/components/page.tsx`, `modules/content/coupons/page.tsx`, `components/shared/filter-popover.tsx` | Choose the appropriate paginated list, controls and table/empty replacement; assessment-specific grouping and permissions remain in its module |
 | Color labels | `modules/labels`, `lib/palette.ts` | Reuse the module's label catalog and named shared palette; preserve written labels and selection state |
 | Student courses | `modules/learning/components/units-list.tsx`, `view-settings.tsx`, `modules/content/student-cards.tsx` | Reuse course presentation and local view settings; do not treat a loaded page as a complete catalog |
 | Student grouped lists | `modules/learning/components/section.tsx` | Preserve each academy's result/error independently; one failed academy must not hide successful ones |
-| Settings | `components/shared/settings-group.tsx`, `settings-row.tsx` | Reuse group/row composition; optional description props do not authorize helper text; test narrow controls before adopting |
+| Settings and management | [`routes/-components/settings-page.tsx`](../../src/routes/-components/settings-page.tsx), [`modules/navigation/manifest.ts`](../../src/modules/navigation/manifest.ts), `components/shared/settings-group.tsx`, `settings-row.tsx` | Give each management destination its own sidebar entry and accessible page heading. Group related controls on that page and reuse the narrow settings shell. |
 | Simple form | `components/shared/app-input.tsx`, existing `ui/field` primitives | Reuse label/error semantics; legacy icons in wrappers need separate migration, not duplication |
 | Assessment authoring/marking | `components/shared/assessment/README.md` | Use shell, workspace, parts and marking contracts; modules supply validation, commands and domain differences |
 | Content editing | `modules/content/components/editor.tsx`, `modules/content/panels.ts` | Reuse saved-versus-local state and shared panel queries; do not turn assessment authoring into a content-editor fork |
+| Staff content library | [`modules/content/components/list.tsx`](../../src/modules/content/components/list.tsx), [Content README](../../src/modules/content/README.md#library-sheet) | Open the full editor from a card and use the contextual sheet for quick Edit, History or Content. Keep review, publication and preview behavior in the owning module. |
 | Search/short command | `modules/navigation/search/menu.tsx`, `modules/sessions/components/command.tsx` | Searchable choices → review → deliberate action; reuse the real command primitive |
 | Academic audience | `components/shared/level-track.tsx`, `modules/sessions/components/audience-filter.tsx` | Reuse dependent selection behavior appropriate to the domain; filters are not enrollment authority |
 
@@ -28,6 +33,19 @@ All paths below are relative to `web/src/`.
 - Preserve the nearest reviewed family's heading/density and card structure. Current screens disagree on heading weight and nested maximum widths; those details are not yet a universal standard.
 - Keep the primary task visible. Put infrequent row actions in the existing menu/sheet pattern, and destructive actions behind the domain's existing confirmation. Do not introduce an extra confirmation for every ordinary save.
 - At narrow widths, allow labels and action rows to wrap and inputs to shrink. Long Arabic/English names and codes must remain identifiable; don't rely exclusively on hover to reveal essential values. Do not put nested interactive buttons inside a whole-row link.
+
+## Current surface details
+
+- **Public home and Pricing.** The landing page leads with a real Students screenshot, then the instructor companion showcase, FAQ and final CTA. Use shared marketing navigation and footer, with shadcn navigation on desktop and an accessible sheet on mobile. Keep links actionable and preserve the signed-out signup/sign-in and signed-in app destinations on both routes. Pricing currently presents early access. Plans and prices need an approved product decision. Keep public visuals within the existing Edra type and tokens.
+- **Staff Home.** Let actionable sections earn their space. Omit Alerts on a successful read with no work and let other content reflow. Keep failed live reads visible independently of the overview. Watch tabs and chart period controls use already loaded data. Treat missing measurements as unknown and link actionable rows to real, permitted workflows. The Home grid, full-width layout and row allocation belong to this dashboard.
+- **Calendar.** Use Cairo dates and times across views and preserve the distinction between planned, recorded and past events. Use the shared event popover for details and available commands. Persist view preferences per account and academy, keep those preferences out of query identity when the read is unchanged, and use the mobile agenda at narrow widths.
+- **Management and Concerns.** Use the navigation manifest and canonical destinations for management. Follow the same shell for Profile, Structure, Enrollment, Membership and Ownership. Keep permissions and destructive confirmation in their owning workflows. Reuse the Concerns panel and its scoped inbox for related entry points. Preview rows are bounded excerpts and the panel rechecks access when opened.
+
+## Loading and motion
+
+- Use [`LateSkeleton`](../../src/components/shared/late-skeleton.tsx) for Home/Calendar-style delayed loading. Its default is 400 ms. Match the loaded layout at each breakpoint, put the skeleton and loaded content in the same `relative` container, and keep essential headings, controls and accessible loading status available independently. Keep the decorative skeleton hidden from assistive tech. Use `QueryContent` for the actual read state and suppress its duplicate loader when composing both.
+- Use `rise-in`, `rise-children` and [`rise()`](../../src/lib/rise.ts) where an existing entrance sequence fits. Sequence meaningful regions. Preserve each element's resting opacity, filter and stacking behavior, including past Calendar events and popovers. Keep already rendered content stable during background refresh and verify fast load, slow load, error and repeat navigation.
+- Preserve reduced-motion behavior. Public scroll reveals can reuse [`Reveal`](../../src/modules/marketing/reveal.tsx) for below-the-fold content. Keep initial content visible in server HTML and ensure interaction, focus and access work independently of animation.
 
 ## Lists and selectors
 

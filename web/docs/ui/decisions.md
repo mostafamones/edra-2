@@ -12,6 +12,7 @@ Before coding a new page, compare two plausible compositions in a few lines. Cho
 
 | User need | Default | Avoid |
 | --- | --- | --- |
+| Understand Edra before signing in | Public navigation, real product imagery and a clear next step | App-shell chrome or fabricated screenshots, features and offers |
 | Compare many records by shared facts | Existing staff table/list family with aligned fields | Cards that hide the facts needed for comparison |
 | Recognize learning content visually | Existing student course cards/list preference | Forcing staff density or treating a loaded page as the catalog |
 | Inspect or change a few properties while preserving place | Existing floating sheet and quick-edit family | Duplicating the complete authoring workspace |
@@ -58,15 +59,11 @@ At narrow widths prioritize the same task; do not simply shrink the desktop layo
 | “Fetch again to be safe” | Name freshness/authority needs, reuse the owning query contract, test the extra read if necessary |
 | “Cache everything for speed” | Protect tenant/identity boundaries and authority; preserve domain freshness exceptions |
 
-## Home as a calibration example
+## Staff Home as a calibration example
 
-The local Home pilot is an engineering example, not a visual gold standard. Its shortcut cards and session history do not by themselves establish an admin's priorities. Before iterating, identify the approved daily tasks and reliable data sources, then justify the information order. A proposed “needs attention” queue is not authorization to implement new workflows or new aggregate reads. This distinction prevents agents from treating their own latest output as an approved reference.
-
-The next local iteration prioritizes live work, places roster expectations beside its audience/location, and reduces navigation to compact secondary links. With no live work, recent sessions lead instead. This state-dependent hierarchy came from inspecting the actual empty academy: reviewing only a populated fixture concealed an unnecessarily dominant empty column. Include realistic absence of activity when deciding the layout, not only when checking error/empty messages.
+Start with the [current dashboard](patterns.md#current-surface-details). The header carries today's context and permitted quick actions. The overview groups actionable work and supporting evidence. An empty alert queue frees space, and the layout adapts when attendance and performance are both available. To judge the hierarchy, compare a busy academy, a successful empty queue, missing chart inputs and a failed read. Keep the metric definitions and work destinations in the Home module.
 
 ## Owner-calibrated selection shortcuts
-
-Home's later operational iteration replaces session history and duplicate navigation with a scoped attention queue, today's plan and enrollment distribution. Counts come from explicit aggregate queries; each actionable statistic opens the corresponding filtered list. Treat this as a candidate under review, not an approved visual baseline. Select information by the admin decision it supports before borrowing a list's visual treatment.
 
 For a dense operational page, inspect Schedules/Attendance. For grouped editable preferences, inspect Account settings. For membership actions, inspect Team. For object authoring, inspect the refined content editor. For student discovery, inspect CourseCard. These choices come from the owner's feedback in [references](references.md), not from a generic preference for cards or tables.
 
