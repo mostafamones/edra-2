@@ -23,9 +23,11 @@ type Props = {
   conflicts: Answers;
   onChoose: (questionId: string, choiceId: string | null) => void;
   onResolve: (questionId: string, keep: "saved" | "mine") => void;
+  /** The assignment's status, beside the question number. */
+  badge?: React.ReactNode;
 };
 
-export function StudentAssignmentPart({ part, answers, conflicts, onChoose, onResolve }: Props) {
+export function StudentAssignmentPart({ part, answers, conflicts, onChoose, onResolve, badge }: Props) {
   const sheet = part.kind === "answer_sheet";
   return (
     <section aria-label={part.title} className="flex flex-col gap-6">
@@ -36,7 +38,10 @@ export function StudentAssignmentPart({ part, answers, conflicts, onChoose, onRe
           const value = answers[question.id] ?? null;
           return (
             <li key={question.id} className="flex flex-col gap-4">
-              <h3 id={heading} className="text-sm font-medium text-muted-foreground">Question {question.number}</h3>
+              <div className="flex items-center justify-between gap-3">
+                <h3 id={heading} className="text-sm font-medium text-muted-foreground">Question {question.number}</h3>
+                {badge}
+              </div>
               {question.prompt && <div className="whitespace-pre-wrap text-lg leading-8 font-medium break-words"><RichText value={question.prompt} /></div>}
               {question.id in conflicts && (
                 <Alert>

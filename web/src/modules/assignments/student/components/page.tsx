@@ -28,15 +28,15 @@ export function StudentAssignmentPage({ academy, data }: { academy: StudentAssig
       ) : (() => {
         const assignment = data.assignment;
         const unit = assignment.unit;
+        const heading = (
+          <div className="flex min-w-0 flex-col gap-1">
+            <h1 className="text-2xl font-semibold tracking-tight break-words in-data-[slot=card]:text-base">{assignment.title}</h1>
+            {unit && <Link className="self-start text-sm text-muted-foreground underline-offset-4 hover:underline" href={studentAcademyPath(academy.slug, `units/${unit.id}`)}>{unit.title}</Link>}
+          </div>
+        );
+        const badge = assignment.status.label !== "Not started" ? <Badge variant={assignment.status.tone} className="shrink-0">{assignment.status.label}</Badge> : null;
         const intro = (
           <>
-            <div className="flex flex-col gap-2">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <h1 className="min-w-0 text-2xl font-semibold tracking-tight break-words">{assignment.title}</h1>
-                {assignment.status.label !== "Not started" && <Badge variant={assignment.status.tone} className="shrink-0">{assignment.status.label}</Badge>}
-              </div>
-              {unit && <Link className="self-start text-sm text-muted-foreground underline-offset-4 hover:underline" href={studentAcademyPath(academy.slug, `units/${unit.id}`)}>{unit.title}</Link>}
-            </div>
             {assignment.instructions && (
               <section aria-labelledby="assignment-instructions" className="flex flex-col gap-2">
                 <h2 id="assignment-instructions" className="font-heading text-lg font-medium">Instructions</h2>
@@ -88,9 +88,10 @@ export function StudentAssignmentPage({ academy, data }: { academy: StudentAssig
           <>
             <BreadcrumbTitle title={assignment.title} />
             {data.userId ? (
-              <StudentAssignmentEditor key={JSON.stringify([academy.id, assignment.id, data.userId])} academyId={academy.id} assignmentId={assignment.id} userId={data.userId} dueAt={assignment.dueAt} intro={intro} />
+              <StudentAssignmentEditor key={JSON.stringify([academy.id, assignment.id, data.userId])} academyId={academy.id} assignmentId={assignment.id} userId={data.userId} dueAt={assignment.dueAt} heading={heading} badge={badge} intro={intro} />
             ) : (
               <>
+                <div className="flex flex-wrap items-start justify-between gap-3">{heading}{badge}</div>
                 {intro}
                 {assignment.blockedReason && <Alert><IconAlertCircle aria-hidden="true" /><AlertTitle>{blockedMessage(assignment.blockedReason)}</AlertTitle></Alert>}
               </>
