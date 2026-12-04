@@ -36,6 +36,9 @@ Use the applicable journey as a starting point for changed surfaces.
 | Public home and Pricing | Follow the primary action signed out and signed in. Open and dismiss desktop navigation, mobile navigation and FAQ with keyboard and touch. Check the companion switcher and reduced motion. |
 | Staff Home | Review sparse and dense layouts, a failed live read and an unavailable metric. Follow an allowed action or record link. Check that chart range and watch tabs use the loaded overview. |
 | Calendar | Compare desktop views and the mobile agenda with the same events. Check fast and slow reads, retained preferences after remount, account/academy isolation and past-event appearance after motion. |
+| Schedules, Sessions and Attendance | Open a planned item in context, follow the current live session, and page session history. Check a renamed session in Calendar. Page a long roster and verify the preview, cancel and finalization paths with untracked students. |
+| Student and unit sheets | Open a sheet from the list and a related screen, select a tab directly, reach Record or Open editor, and return to the same context. Check sparse and populated progress and a denied action. |
+| Question Bank | Browse or label a question, check the collection context, then walk the real import review, including a failed item and the return to the library. |
 | Management and Concerns | Check the real sidebar selection, page heading, role-specific actions and return focus. Open a concern from Home or another entry point and verify continuity within the academy and cleanup on a scope switch. |
 
 ## Grow coverage deliberately

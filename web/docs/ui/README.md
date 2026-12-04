@@ -1,6 +1,6 @@
 # Implementing Edra UI
 
-Use this guide before implementing a web feature. Follow `AGENTS.md` and the assigned product contract. The [current composition map](patterns.md#composition-map) reflects the public homepage and Pricing, staff Home, Calendar, management pages, Concerns and content library as of `287f5824`. Use the [owner-calibrated references](references.md#owner-calibration-what-good-feels-like) for experience and density, and compare the current implementation for the relevant page family.
+Use this guide before implementing a web feature. Follow `AGENTS.md` and the assigned product contract. The [current composition map](patterns.md#composition-map) reflects GitHub main at `084c1f4`, including the public homepage, staff Home, Calendar, Schedules, Sessions, Attendance, contextual record sheets and Question Bank. Use the [owner-calibrated references](references.md#owner-calibration-what-good-feels-like) for experience and density, and inspect the current implementation for the relevant page family.
 
 ## Start here
 
