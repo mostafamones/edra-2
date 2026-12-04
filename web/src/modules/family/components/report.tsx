@@ -16,7 +16,7 @@ import { ACADEMY_TIME_ZONE } from "@/lib/academy-time";
 import { cn } from "@/lib/utils";
 import { AcademyIcon } from "@/modules/navigation";
 
-import { percent, resultSummary, score } from "../metrics";
+import { latestRecap, percent, resultSummary, sameDay, score } from "../metrics";
 import type { ParentReport, ReportActivity, ReportAttendanceRow, ReportAttendanceStatus, ReportPage, ReportResult } from "../types";
 
 const DATE = new Intl.DateTimeFormat("en-GB", { timeZone: ACADEMY_TIME_ZONE, weekday: "short", day: "numeric", month: "short" });
@@ -40,6 +40,7 @@ export function ParentReportView({ report, loadOlder }: { report: ParentReport; 
   const assignments = resultSummary(report.results, "assignment");
   const attendance = report.attendance;
   const counted = attendance ? attendance.present + attendance.late + attendance.absent : 0;
+  const recap = latestRecap(report.latest);
   return (
     <main className="mx-auto flex w-full max-w-4xl min-w-0 flex-col gap-5 px-4 pt-8 pb-12 sm:px-6 sm:pt-12">
       <header className="flex min-w-0 flex-col gap-3">
@@ -52,10 +53,16 @@ export function ParentReportView({ report, loadOlder }: { report: ParentReport; 
         <h1 dir="auto" title={report.student.name} className="truncate font-heading text-2xl leading-tight font-semibold tracking-tight sm:text-4xl">{report.student.name}</h1>
       </header>
 
+      {recap.day && (
+        <Section title={sameDay(recap.day, new Date().toISOString()) ? "Today" : "Latest update"} aside={<span className="text-sm text-muted-foreground">{formatDate(recap.day)}</span>}>
+          <ul className="-my-1 divide-y divide-border/60">{recap.recap.map(item => <ActivityRow key={`${item.kind}:${item.id}`} item={item} />)}</ul>
+        </Section>
+      )}
+
       <Section title="Latest activity">
-        {report.latest.length
-          ? <ul className="-my-1 divide-y divide-border/60">{report.latest.map(item => <ActivityRow key={`${item.kind}:${item.id}`} item={item} />)}</ul>
-          : <Nothing icon={Clock01Icon} title="Nothing yet this year" />}
+        {recap.earlier.length
+          ? <ul className="-my-1 divide-y divide-border/60">{recap.earlier.map(item => <ActivityRow key={`${item.kind}:${item.id}`} item={item} />)}</ul>
+          : <Nothing icon={Clock01Icon} title={recap.day ? "Nothing earlier" : "Nothing yet this year"} />}
       </Section>
 
       <section aria-label="This year" className={cn("grid grid-cols-2 gap-3", attendance ? "lg:grid-cols-4" : "lg:grid-cols-3")}>

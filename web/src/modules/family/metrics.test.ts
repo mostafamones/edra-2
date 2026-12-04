@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { percent, resultSummary, score } from "./metrics";
-import type { ReportResult } from "./types";
+import { latestRecap, percent, resultSummary, score } from "./metrics";
+import type { ReportActivity, ReportResult } from "./types";
 
 const result = (id: string, type: ReportResult["type"], total: number, max: number, day: number, corrected = false): ReportResult => ({
   type, id, title: id, score: total, maxScore: max, percent: (total / max) * 100,
@@ -44,5 +44,19 @@ describe("formatting", () => {
     expect(score(17.5)).toBe("17.5");
     expect(score(18)).toBe("18");
     expect(score(17.25)).toBe("17.25");
+  });
+});
+
+describe("latestRecap", () => {
+  const at = (id: string, when: string): ReportActivity => ({ kind: "attendance", at: when, id, title: id, date: when, status: "present", mandatory: true });
+  it("groups the newest Cairo day and keeps the rest", () => {
+    // 22:30Z on the 3rd is already the 4th in Cairo (UTC+2).
+    const items = [at("a", "2026-12-04T15:00:00Z"), at("b", "2026-12-03T22:30:00Z"), at("c", "2026-12-03T20:00:00Z")];
+    const { recap, earlier } = latestRecap(items);
+    expect(recap.map(item => item.id)).toEqual(["a", "b"]);
+    expect(earlier.map(item => item.id)).toEqual(["c"]);
+  });
+  it("is empty without activity", () => {
+    expect(latestRecap([])).toEqual({ day: null, recap: [], earlier: [] });
   });
 });

@@ -1,4 +1,5 @@
-import type { ReportResult } from "./types";
+import { ACADEMY_TIME_ZONE } from "@/lib/academy-time";
+import type { ReportActivity, ReportResult } from "./types";
 
 export const TREND_SIZE = 8;
 
@@ -20,3 +21,13 @@ export function resultSummary(results: ReportResult[], type: ReportResult["type"
 /** Display-only rounding. */
 export const percent = (value: number | null) => value === null ? "—" : `${Math.round(value)}%`;
 export const score = (value: number) => Number.isInteger(value) ? String(value) : value.toFixed(2).replace(/0$/, "");
+
+const DAY = new Intl.DateTimeFormat("en-CA", { timeZone: ACADEMY_TIME_ZONE, year: "numeric", month: "2-digit", day: "2-digit" });
+
+/** Splits Latest activity (newest first) into the most recent academy day's recap and the earlier items. */
+export const sameDay = (a: string, b: string) => DAY.format(new Date(a)) === DAY.format(new Date(b));
+
+export function latestRecap(latest: ReportActivity[]) {
+  const recap = latest.filter(item => sameDay(item.at, latest[0].at));
+  return { day: latest[0]?.at ?? null, recap, earlier: latest.slice(recap.length) };
+}
