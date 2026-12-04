@@ -19,20 +19,33 @@ type Props = {
   editable: boolean;
   onChange: (value: Answer) => void;
   onResolve: (choice: "mine" | "saved") => void;
+  /** Answerable completion, shown apart from the original question number. */
+  progress?: string;
+  /** The current question's Flag control, beside its heading. */
+  flag?: React.ReactNode;
 };
 
 const letter = (index: number) => String.fromCharCode(65 + index);
 
 /** One question: authored text and images, then choices (Question Sheet) or a text answer (Written Work). */
-export function StudentExamQuestionView({ question, part, value, conflict, editable, onChange, onResolve }: Props) {
+export function StudentExamQuestionView({ question, part, value, conflict, editable, onChange, onResolve, progress, flag }: Props) {
   const heading = `question-${question.id}`;
   return (
     <section aria-labelledby={heading} className="flex flex-col gap-5">
-      {part?.instructions && <p className="whitespace-pre-wrap text-sm text-muted-foreground">{part.instructions}</p>}
-      <div className="flex flex-col gap-2">
-        <h2 id={heading} className="sr-only">Question {question.number}</h2>
-        {question.prompt && <div className="whitespace-pre-wrap leading-7"><RichText value={question.prompt} /></div>}
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex min-w-0 flex-col gap-0.5">
+          {/* The authored number: excluded questions are skipped, never renumbered. Focused when picked from the map. */}
+          <h2 id={heading} tabIndex={-1} className="text-xl font-semibold tracking-tight outline-none">Question {question.number}</h2>
+          <p className="text-sm text-muted-foreground">
+            {part?.title && <span className="break-words">{part.title}</span>}
+            {part?.title && progress && <span aria-hidden="true"> · </span>}
+            {progress && <span className="tabular-nums">{progress}</span>}
+          </p>
+        </div>
+        {flag}
       </div>
+      {part?.instructions && <p className="whitespace-pre-wrap text-sm break-words text-muted-foreground">{part.instructions}</p>}
+      {question.prompt && <div className="whitespace-pre-wrap leading-7 break-words"><RichText value={question.prompt} /></div>}
       <Separator />
       {conflict && <Conflict question={question} saved={conflict} disabled={!editable} onResolve={onResolve} />}
       {question.kind === "question_sheet" ? (

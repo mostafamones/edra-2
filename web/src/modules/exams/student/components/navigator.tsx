@@ -1,4 +1,4 @@
-import { IconFlagFilled } from "@/components/shared/icons";
+import { IconAlertTriangle, IconFlagFilled } from "@/components/shared/icons";
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -33,6 +33,7 @@ export function StudentExamNavigator({ questions, currentId, answered, conflicts
                 className={cn("relative w-full tabular-nums", !done && !current && "border-dashed", conflicts.has(question.id) && "ring-2 ring-amber-500")}
                 onClick={() => onSelect(question.id)}>
                 {question.number}
+                {conflicts.has(question.id) && <IconAlertTriangle className="absolute -top-1 -left-1 size-3.5! rounded-full bg-background text-amber-600 dark:text-amber-400" aria-hidden="true" />}
                 {flag && <IconFlagFilled className="absolute -top-1 -right-1 size-3.5! text-amber-500" aria-hidden="true" />}
               </Button>
             </li>
