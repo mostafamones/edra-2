@@ -56,7 +56,6 @@ export function UnitsList({ started, search: initialSearch, scope, initialView, 
   const failed = groups.filter((entry) => entry.items === null);
   const allFailed = groups.length > 0 && failed.length === groups.length;
   const more = groups.filter((entry) => entry.hasMore);
-  const title = started ? "My courses" : "Discover";
   const layout = started ? view : "grid";
   // Settings survive the search, paging, and each other.
   const settings = { ...(layout === "list" && { view: "list" }), ...(picked && { academy: picked }), ...(group !== "none" && { group }), ...(statusFiltered && { status: statuses.join(",") || "none" }), ...(fieldFiltered && { fields: formatFields(filters) }) };
@@ -85,7 +84,7 @@ export function UnitsList({ started, search: initialSearch, scope, initialView, 
   return (
     <main className="page-shell">
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+        {!started && <h1 className="text-2xl font-semibold tracking-tight">Discover</h1>}
         {/* Picking an academy reloads the list scoped to it, so its pages are complete; local view settings carry over. */}
         {academies && <AcademyFilter academies={academies} value={picked} query={query} />}
       </div>
