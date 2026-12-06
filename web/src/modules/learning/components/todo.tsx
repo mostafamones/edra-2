@@ -1,7 +1,7 @@
 import Link from "@/components/shared/link";
 import type { ReactNode } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { AssignmentsIcon, CheckmarkCircle02Icon, Note01Icon } from "@hugeicons/core-free-icons";
+import { ArrowRight01Icon, AssignmentsIcon, CheckmarkCircle02Icon, Note01Icon } from "@hugeicons/core-free-icons";
 
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
@@ -12,13 +12,19 @@ import { StudentExamStatus } from "@/modules/exams/student/components/status";
 import type { LearningHomeData } from "../server";
 
 /** Work still to do, in the staff record's Needs attention frame: assignments due first, then open and coming exams. */
-export function TodoCard({ due, upcoming }: { due: LearningHomeData["due"]; upcoming: LearningHomeData["upcoming"] }) {
+export function TodoCard({ due, upcoming, onOpen }: { due: LearningHomeData["due"]; upcoming: LearningHomeData["upcoming"]; onOpen: () => void }) {
   const count = due.length + upcoming.length;
   return (
     <Card aria-labelledby="todo-heading" className="min-w-0 shrink-0 gap-0 rounded-xl py-0 xl:max-h-[22rem]">
-      <div className="flex items-center justify-between gap-2 border-b px-5 py-4">
-        <h2 id="todo-heading" className="font-heading text-base font-semibold">To do</h2>
-        {count > 0 && <Badge variant="secondary" className="tabular-nums">{count}</Badge>}
+      <div className="group relative flex items-center justify-between gap-2 border-b px-5 py-4 transition-colors hover:bg-muted/40">
+        <h2 id="todo-heading" className="font-heading text-base font-semibold">
+          {/* As in Needs attention: the button's overlay makes the whole header open the sheet while the heading keeps its role. */}
+          <button type="button" onClick={onOpen} className="rounded outline-none after:absolute after:inset-0 after:rounded-t-xl focus-visible:after:ring-2 focus-visible:after:ring-ring">To do</button>
+        </h2>
+        <span className="flex items-center gap-2">
+          {count > 0 && <Badge variant="secondary" className="tabular-nums">{count}</Badge>}
+          <HugeiconsIcon icon={ArrowRight01Icon} strokeWidth={1.5} className="size-4 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" aria-hidden="true" />
+        </span>
       </div>
       {count ? (
         // Sized by the left column like Needs attention: about two rows show and the rest scroll.

@@ -23,6 +23,7 @@ vi.mock("./academy-filter", () => ({
     </div>
   ),
 }));
+vi.mock("@/modules/account", () => ({ useAccountProfile: () => ({ name: "Ana Student" }) }));
 vi.mock("@/modules/exams/student/components/status", () => ({ StudentExamStatus: () => <span>Exam status</span> }));
 
 import { LearningHome } from "./home";
@@ -101,4 +102,23 @@ it("shows empty lines when there is nothing to do or continue", () => {
   show(data({ due: [], courses: [], results: [] }));
   expect(screen.getByText("Nothing to do right now")).toBeTruthy();
   expect(screen.getByText("No courses in progress")).toBeTruthy();
+});
+
+it("welcomes the student with quick actions and opens the To do tab", () => {
+  nav.search = "academy=room";
+  show();
+  expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Welcome back, Ana");
+  const actions = screen.getByRole("navigation", { name: "Quick actions" });
+  expect(within(actions).getByRole("link", { name: "Watch next" }).getAttribute("href")).toContain("units/c1");
+  expect(within(actions).getByRole("link", { name: "Open calendar" }).getAttribute("href")).toBe("/calendar?academy=room");
+  fireEvent.click(within(actions).getByRole("button", { name: "View to do" }));
+  const dialog = screen.getByRole("dialog");
+  expect(within(dialog).getByRole("tab", { name: /To do/ }).getAttribute("aria-selected")).toBe("true");
+  expect(within(dialog).getByText("Room homework")).toBeTruthy();
+  expect(within(dialog).queryByText("Web homework")).toBeNull();
+});
+
+it("leaves out Watch next with no course in progress", () => {
+  show(data({ courses: [] }));
+  expect(screen.queryByRole("link", { name: "Watch next" })).toBeNull();
 });

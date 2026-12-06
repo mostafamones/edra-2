@@ -1,7 +1,7 @@
 import Link from "@/components/shared/link";
 import { useEffect, useMemo, useState } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { ArrowRight01Icon } from "@hugeicons/core-free-icons";
+import { ArrowRight01Icon, Calendar03Icon, CheckListIcon, PlayIcon } from "@hugeicons/core-free-icons";
 
 import { Alert, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -13,7 +13,9 @@ import { ResultsCard } from "@/components/shared/student-overview/results-card";
 import { TrendCards, signed, trendTone, type TrendStat } from "@/components/shared/student-overview/trend-cards";
 import { assessmentTrend, attendanceWindowRate, weeklyAttendanceTrend } from "@/components/shared/student-overview/trends";
 import { usePathname, useRouter, useSearchParams } from "@/lib/navigation";
+import { ACADEMY_TIME_ZONE } from "@/lib/academy-time";
 import { onboardingHref, studentAcademyPath, studentListPath } from "@/lib/routing";
+import { useAccountProfile } from "@/modules/account";
 import { studentAttendanceSummary } from "@/modules/attendance";
 
 import type { LearningHomeData } from "../server";
@@ -23,6 +25,7 @@ import { RecordsSheet, type RecordsTab } from "./records";
 import { TodoCard } from "./todo";
 
 const KIND_LABELS: Record<string, string> = { assignment: "Assignments", exam: "Exams" };
+const TODAY = new Intl.DateTimeFormat("en-GB", { timeZone: ACADEMY_TIME_ZONE, weekday: "long", day: "numeric", month: "long" });
 
 /**
  * The student's overview, laid out like the staff student record without its identity card. Every academy is loaded
@@ -30,6 +33,7 @@ const KIND_LABELS: Record<string, string> = { assignment: "Assignments", exam: "
  */
 export function LearningHome({ data }: { data: LearningHomeData }) {
   const router = useRouter();
+  const { name } = useAccountProfile();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const known = (slug: string | null | undefined) => (slug && data.academies.some((academy) => academy.slug === slug) ? slug : undefined);
@@ -52,7 +56,7 @@ export function LearningHome({ data }: { data: LearningHomeData }) {
     router.replace(params.size ? `${pathname}?${params}` : pathname, { scroll: false });
   }, [unknown, searchParams, pathname, router]);
 
-  const [sheet, setSheet] = useState<{ open: boolean; tab: RecordsTab }>({ open: false, tab: "results" });
+  const [sheet, setSheet] = useState<{ open: boolean; tab: RecordsTab }>({ open: false, tab: "todo" });
   const open = (tab: RecordsTab) => setSheet({ open: true, tab });
   const view = useMemo(() => narrow(data, slug), [data, slug]);
 
@@ -70,6 +74,25 @@ export function LearningHome({ data }: { data: LearningHomeData }) {
   return (
     <main className="page-shell max-w-none py-[var(--page-padding-x)]" aria-label="Home">
       <HeaderActions><AcademyFilter academies={data.academies} value={slug} onChange={choose} /></HeaderActions>
+      <header className="rise-in flex flex-wrap items-end justify-between gap-4">
+        <div className="space-y-1">
+          <p className="text-sm text-muted-foreground">{TODAY.format(new Date())}</p>
+          <h1 dir="auto" className="font-heading text-2xl font-semibold tracking-tight">Welcome back{name ? `, ${name.split(/\s+/)[0]}` : ""}</h1>
+        </div>
+        <nav aria-label="Quick actions" className="flex flex-wrap gap-2">
+          {view.inProgress[0] && (
+            <Button asChild size="sm">
+              <Link href={studentAcademyPath(view.inProgress[0].academy.slug, `units/${view.inProgress[0].id}`)}><HugeiconsIcon icon={PlayIcon} strokeWidth={1.5} aria-hidden="true" />Watch next</Link>
+            </Button>
+          )}
+          <Button size="sm" variant={view.inProgress[0] ? "outline" : "default"} onClick={() => open("todo")}>
+            <HugeiconsIcon icon={CheckListIcon} strokeWidth={1.5} aria-hidden="true" />View to do
+          </Button>
+          <Button asChild size="sm" variant="outline">
+            <Link href={studentListPath("calendar", slug)}><HugeiconsIcon icon={Calendar03Icon} strokeWidth={1.5} aria-hidden="true" />Open calendar</Link>
+          </Button>
+        </nav>
+      </header>
       {view.failed.length > 0 && <Alert><AlertTitle>Could not load {view.failed.join(", ")}.</AlertTitle></Alert>}
       <TrendCards row stats={trendStats(view, open, studentListPath("courses", slug))} />
       <div className="grid gap-4 xl:grid-cols-3">
@@ -103,11 +126,11 @@ export function LearningHome({ data }: { data: LearningHomeData }) {
         </div>
         {/* A size container like the staff record: the rail takes the left column's height, and To do scrolls inside it. */}
         <div className="rise-in [--rise:7] flex min-w-0 flex-col gap-4 xl:min-h-[34rem] xl:[container-type:size]">
-          <TodoCard due={view.due} upcoming={view.upcoming} />
+          <TodoCard due={view.due} upcoming={view.upcoming} onOpen={() => open("todo")} />
           <ContinueCard courses={view.inProgress} href={studentListPath("courses", slug)} />
         </div>
       </div>
-      <RecordsSheet results={view.resultGroups} attendance={view.attendanceGroups} tab={sheet.tab} open={sheet.open}
+      <RecordsSheet todo={{ due: view.due, upcoming: view.upcoming }} results={view.resultGroups} attendance={view.attendanceGroups} tab={sheet.tab} open={sheet.open}
         onTabChange={(tab) => setSheet({ open: true, tab })} onOpenChange={(next) => setSheet((value) => ({ ...value, open: next }))} />
     </main>
   );
