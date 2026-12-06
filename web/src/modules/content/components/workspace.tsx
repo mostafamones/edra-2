@@ -33,7 +33,7 @@ import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { changeUnit, createUnit, copyUnit, loadWorkspace, saveUnit } from "../actions";
 import { setUnitLabel } from "../labels";
-import { DEFAULT_UNIT_VIEW, STATE_LABELS, UNIT_STATUSES, arrangeUnits, isUnitInReview, matchesLabels, matchesStatuses, materialSummary, prerequisiteName, unwrapContent, type ContentUnit, type UnitView } from "../types";
+import { DEFAULT_UNIT_VIEW, canEditUnit, STATE_LABELS, UNIT_STATUSES, arrangeUnits, isUnitInReview, matchesLabels, matchesStatuses, materialSummary, prerequisiteName, unwrapContent, type ContentUnit, type UnitView } from "../types";
 import type { ContentWorkspace } from "../data";
 import { UnitFacts, type UnitFact } from "./facts";
 import { KIND_ICONS } from "./kind-icon";
@@ -331,7 +331,9 @@ function UnitCard({ unit, program, href, actions, units, labels, types, fields, 
     </div>
     {/* A fixed-height line, bottom-aligned across the grid, so the first type, field or label doesn't resize the card. */}
     <div className="mt-auto mb-3 flex min-h-5 flex-wrap items-center gap-1.5 px-4">
-      <UnitClassBadges value={unit.draft} types={types} fields={fields} />
+      {/* Above the stretched link so Add field can be clicked. */}
+      <UnitClassBadges value={unit.draft} types={types} fields={fields} className="relative z-10"
+        onField={actions.writable && unit.state !== "archived" && canEditUnit(unit, actions.userId, actions.manager) ? fieldId => actions.onClassify(unit, { fieldId }) : undefined} />
       {schedule?.state === "pending" && <Badge variant="outline">Scheduled {formatAcademyRelative(schedule.scheduledFor)}</Badge>}
       {schedule?.state === "stopped" && <Badge variant="destructive">Publication stopped</Badge>}
       {labels.length > 0 && (unit.draft.typeId || unit.draft.fieldId || schedule?.state === "pending" || schedule?.state === "stopped") && <Separator orientation="vertical" className="h-3 data-vertical:self-auto" />}

@@ -21,8 +21,8 @@ const MATERIALS = [
 ] as const;
 
 /** A unit in one compact card, like the student card: status, type, fields, labels, description, course and material. */
-export function UnitDetailsCard({ academyId, unit, document = unit.draft, programLabel, labelIds, href, className, ...props }: {
-  academyId: string; unit: ContentUnit; document?: ContentDocument; programLabel: string; labelIds: string[]; href?: string;
+export function UnitDetailsCard({ academyId, unit, document = unit.draft, programLabel, labelIds, href, onField, className, ...props }: {
+  academyId: string; unit: ContentUnit; document?: ContentDocument; programLabel: string; labelIds: string[]; href?: string; onField?: (fieldId: string) => void;
 } & Omit<ComponentProps<typeof Card>, "children">) {
   const summary = materialSummary(document.items);
   const prerequisites = document.prerequisites?.length ?? 0;
@@ -37,7 +37,7 @@ export function UnitDetailsCard({ academyId, unit, document = unit.draft, progra
         {/* Version, type, fields and labels sit together at the labels button's height. */}
         <div className="flex shrink-0 items-center gap-1 *:data-[slot=badge]:h-6">
           {unit.published_revision > 0 && <Badge variant="secondary" className="tabular-nums">v{unit.published_revision}</Badge>}
-          <UnitClassBadges value={document} types={types} fields={fields} />
+          <UnitClassBadges value={document} types={types} fields={fields} onField={onField} />
           <UnitLabels academyId={academyId} unitId={unit.id} labelIds={labelIds} />
         </div>
       </div>
