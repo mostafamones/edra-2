@@ -16,7 +16,7 @@ Program scope clarified by the owner, 2026-10-18: the academic year, one grade (
 
 ### Unit types and fields
 
-Each academy defines two flat lists: unit types, such as **Revision**, and unit fields, such as **Algebra**, **Calculus** or **Solid Geometry**. Both are shared across the academy's programs and academic years. A unit may have one type and one field, either, or neither. These are example names an academy can configure. [Staff labels](labels.md) remain available for free-form tagging.
+Each academy defines two flat lists: unit types, such as **Revision**, and unit fields, such as **Algebra**, **Calculus** or **Solid Geometry**. Both are shared across the academy's programs and academic years. A unit may have one type and one field, either, or neither. These are example names an academy can configure. Every academy starts with two types, **Revision** and **Prerequisites**, which managers can rename or retire; units start without a type. [Staff labels](labels.md) remain available for free-form tagging.
 
 Owners, Head Admins and Admins manage types and fields. Staff set a unit's type and field from the unit's action menu, under the normal unit draft-editing permissions; archived units keep theirs until restored. Staff Content uses the working values: unit cards show the type and field, with the unit's status as a small colored square beside its name. Student Discover and My courses use the values from the current published release, and student course cards show the type and field beside the academy.
 

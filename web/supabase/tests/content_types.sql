@@ -1,4 +1,4 @@
--- Academy unit types: grants and RLS, manager-only catalog commands, trimmed unique names, retries,
+-- Academy unit types: default types for new academies, grants and RLS, manager-only catalog commands, trimmed unique names, retries,
 -- retirement, the unit's type validated at the database boundary (academy ownership, retired types),
 -- copies, and the published type on the student list. Disposable GitHub Actions database only; all fixtures roll back.
 begin;
@@ -47,7 +47,8 @@ do $$ begin
   if has_function_privilege('anon','public.save_content_type(uuid,uuid,text)','execute')
     or has_function_privilege('anon','public.retire_content_type(uuid,uuid)','execute')
     or not has_function_privilege('authenticated','public.save_content_type(uuid,uuid,text)','execute')
-    or has_function_privilege('authenticated','edra_private.content_unit_type()','execute') then raise exception 'Unit types assertion: function grants'; end if;
+    or has_function_privilege('authenticated','edra_private.content_unit_type()','execute')
+    or has_function_privilege('authenticated','edra_private.add_default_content_types(uuid)','execute') then raise exception 'Unit types assertion: function grants'; end if;
 end $$;
 
 insert into auth.users(id) select id from type_ids where name in ('owner','admin','instructor','student','outsider');
@@ -79,27 +80,32 @@ do $$ declare label text; asset_id uuid; begin
   end loop;
 end $$;
 
+-- New academies start with the default types; managers can still add, rename and retire them.
+select pg_temp.tcheck((select array_agg(name order by name)=array['Prerequisites','Revision'] and bool_and(retired_at is null and created_by is null) from public.content_types where academy_id=pg_temp.tid('academy')),'new academies start with Revision and Prerequisites');
+select edra_private.add_default_content_types(pg_temp.tid('academy'));
+select pg_temp.tcheck((select count(*)=2 from public.content_types where academy_id=pg_temp.tid('academy')),'adding the defaults again changes nothing');
+
 -- Only managers change the catalog; staff of the academy read it.
 set local role authenticated;
 select pg_temp.tact('instructor');
-select pg_temp.terror(format('select public.save_content_type(%L,%L,%L)',pg_temp.tid('academy'),pg_temp.tid('revision'),'Revision'),'forbidden');
+select pg_temp.terror(format('select public.save_content_type(%L,%L,%L)',pg_temp.tid('academy'),pg_temp.tid('revision'),'Recap'),'forbidden');
 select pg_temp.tact('student');
-select pg_temp.terror(format('select public.save_content_type(%L,%L,%L)',pg_temp.tid('academy'),pg_temp.tid('revision'),'Revision'),'forbidden');
+select pg_temp.terror(format('select public.save_content_type(%L,%L,%L)',pg_temp.tid('academy'),pg_temp.tid('revision'),'Recap'),'forbidden');
 select pg_temp.tact('owner');
-select public.save_content_type(pg_temp.tid('academy'),pg_temp.tid('revision'),'  Revision ');
-select public.save_content_type(pg_temp.tid('academy'),pg_temp.tid('revision'),'Revision');
+select public.save_content_type(pg_temp.tid('academy'),pg_temp.tid('revision'),'  Recap ');
+select public.save_content_type(pg_temp.tid('academy'),pg_temp.tid('revision'),'Recap');
 select pg_temp.tact('admin');
 select public.save_content_type(pg_temp.tid('academy'),pg_temp.tid('lesson'),'Lesson');
-select pg_temp.terror(format('select public.save_content_type(%L,gen_random_uuid(),%L)',pg_temp.tid('academy'),'REVISION'),'field_name_taken');
+select pg_temp.terror(format('select public.save_content_type(%L,gen_random_uuid(),%L)',pg_temp.tid('academy'),'RECAP'),'field_name_taken');
 select pg_temp.terror(format('select public.save_content_type(%L,gen_random_uuid(),%L)',pg_temp.tid('academy'),'  '),'validation');
 select pg_temp.tact('instructor');
 select pg_temp.terror(format('select public.retire_content_type(%L,%L)',pg_temp.tid('academy'),pg_temp.tid('lesson')),'forbidden');
-select pg_temp.tcheck((select count(*)=2 from public.content_types where academy_id=pg_temp.tid('academy')),'instructors read the catalog');
-select pg_temp.tcheck((select name='Revision' from public.content_types where id=pg_temp.tid('revision')),'names are trimmed and a retry changes nothing');
+select pg_temp.tcheck((select count(*)=4 from public.content_types where academy_id=pg_temp.tid('academy')),'instructors read the catalog');
+select pg_temp.tcheck((select name='Recap' from public.content_types where id=pg_temp.tid('revision')),'names are trimmed and a retry changes nothing');
 select pg_temp.tact('student');
 select pg_temp.tcheck(not exists(select 1 from public.content_types),'students cannot read the catalog');
 select pg_temp.tact('outsider');
-select public.save_content_type(pg_temp.tid('other-academy'),pg_temp.tid('foreign'),'Revision');
+select public.save_content_type(pg_temp.tid('other-academy'),pg_temp.tid('foreign'),'Recap');
 select pg_temp.tcheck(not exists(select 1 from public.content_types where academy_id=pg_temp.tid('academy')),'other academies cannot read the catalog');
 select pg_temp.terror(format('select public.save_content_type(%L,%L,%L)',pg_temp.tid('other-academy'),pg_temp.tid('revision'),'Taken'),'not_found');
 
@@ -119,7 +125,7 @@ select pg_temp.tcheck((select bool_and(u->'type'='null'::jsonb) from jsonb_array
 select pg_temp.tact('owner');
 select public.change_content_unit(pg_temp.tid('academy'),pg_temp.tid('calc'),(select version from public.content_units where id=pg_temp.tid('calc')),'publish');
 select pg_temp.tact('student');
-select pg_temp.tcheck((select u->'type'=jsonb_build_object('id',pg_temp.tid('revision'),'name','Revision') from jsonb_array_elements(public.list_my_content_units(pg_temp.tid('academy'))->'units') u where u->>'title'='Lesson calc'),'the published type is named on the student list');
+select pg_temp.tcheck((select u->'type'=jsonb_build_object('id',pg_temp.tid('revision'),'name','Recap') from jsonb_array_elements(public.list_my_content_units(pg_temp.tid('academy'))->'units') u where u->>'title'='Lesson calc'),'the published type is named on the student list');
 
 -- Retirement keeps an existing type readable; new choices need an active type; any type can be cleared.
 select pg_temp.tact('owner');
@@ -128,9 +134,9 @@ select public.retire_content_type(pg_temp.tid('academy'),pg_temp.tid('revision')
 select pg_temp.save('calc',to_jsonb(pg_temp.tid('revision')));
 select pg_temp.terror(format('select pg_temp.save(%L,%L::jsonb)','plain',to_jsonb(pg_temp.tid('revision'))),'unit_type_retired');
 select pg_temp.terror(format('select public.save_content_type(%L,%L,%L)',pg_temp.tid('academy'),pg_temp.tid('revision'),'Renamed'),'field_retired');
-select public.save_content_type(pg_temp.tid('academy'),gen_random_uuid(),'Revision');
+select public.save_content_type(pg_temp.tid('academy'),gen_random_uuid(),'Recap');
 select pg_temp.tact('student');
-select pg_temp.tcheck((select u->'type'->>'name'='Revision' from jsonb_array_elements(public.list_my_content_units(pg_temp.tid('academy'))->'units') u where u->>'title'='Lesson calc'),'a retired type still names published units');
+select pg_temp.tcheck((select u->'type'->>'name'='Recap' from jsonb_array_elements(public.list_my_content_units(pg_temp.tid('academy'))->'units') u where u->>'title'='Lesson calc'),'a retired type still names published units');
 
 -- Copies start without a type; clearing removes the key.
 select pg_temp.tact('owner');
