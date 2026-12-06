@@ -4,10 +4,13 @@ import { ArrowLeft01Icon, ArrowRight01Icon, Calendar02Icon, Calendar03Icon, Left
 import { cn } from "cn";
 import { rise } from "@/lib/rise";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { ToggleBadge, ToggleBadgeGroup } from "@/components/shared/toggle-badge";
 import { HeaderActions } from "@/components/shared/header-actions";
 import { Segmented } from "@/components/shared/segmented";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { dateLabel, layoutEvents, weekDays } from "./events";
+import { type CalendarEvent, dateLabel, layoutEvents, weekDays } from "./events";
+import type { useCalendar } from "./use-calendar";
 import type { FaceVariant } from "./face";
 
 export const HOUR = 72;
@@ -117,4 +120,31 @@ export function CalendarViews<T extends Item>({ view, selected, today, now, rang
       {!events.some(event => days.includes(event.day)) && <p className="pt-4 text-center text-sm text-muted-foreground">{empty}</p>}
     </div>}
   </>;
+}
+
+/** The view options shared by every calendar: which kinds show, and the 24-hour clock. */
+export function viewSections({ hidden, setHidden, options, setHour24 }: ReturnType<typeof useCalendar>, shown: readonly { kind: CalendarEvent["kind"]; label: string }[]) {
+  return [{ id: "show", active: hidden.size > 0, onReset: () => setHidden(new Set()),
+    content: <ToggleBadgeGroup legend="Show">{shown.map(item => <ToggleBadge key={item.kind} pressed={!hidden.has(item.kind)} onPressedChange={on => setHidden(current => { const next = new Set(current); if (on) next.delete(item.kind); else next.add(item.kind); return next; })}>{item.label}</ToggleBadge>)}</ToggleBadgeGroup> },
+  { id: "time", active: options.hour24, onReset: () => setHour24(false), content: <ToggleBadgeGroup legend="Time"><ToggleBadge pressed={options.hour24} onPressedChange={setHour24}>24-hour</ToggleBadge></ToggleBadgeGroup> }];
+}
+
+/** Placeholder shaped like the view it stands in for (day row included), at the same viewport-bound height. */
+export function CalendarSkeleton({ view }: { view: string }) {
+  const frame = "hidden h-[calc(100svh-15rem)] min-h-96 flex-col overflow-hidden rounded-xl border border-border/60 md:flex";
+  const cols = "grid-cols-[4.5rem_repeat(7,minmax(0,1fr))]";
+  return <div aria-hidden="true">
+    <Skeleton className="rise-in h-96 w-full md:hidden" style={rise(1)} />
+    {view === "month" ? <div className={`rise-in ${frame} min-h-[30rem]`} style={rise(1)}>
+      <div className="grid grid-cols-7 border-b border-border/40 bg-muted/20">{Array.from({ length: 7 }, (_, index) => <div key={index} className="px-2 py-2.5"><Skeleton className="h-3.5 w-8" /></div>)}</div>
+      <div className="grid min-h-0 flex-1 grid-cols-7 grid-rows-6 gap-px bg-border/40">{Array.from({ length: 42 }, (_, index) =>
+        <div key={index} className="rise-children flex flex-col gap-1.5 bg-background p-1.5" style={rise(1.5 + (Math.floor(index / 7) + index % 7) * 0.35)}><Skeleton className="size-6 rounded-full" />{index % 3 !== 1 && <Skeleton className="h-4 w-4/5" />}{index % 4 === 0 && <Skeleton className="h-4 w-3/5" />}</div>)}</div>
+    </div> : view === "week" ? <div className={`rise-in ${frame}`} style={rise(1)}>
+      <div className={`grid ${cols} border-b border-border/40 bg-muted/20`}><div />{Array.from({ length: 7 }, (_, index) =>
+        <div key={index} className="flex items-center justify-center gap-2 border-l border-border/40 px-2 py-3"><Skeleton className="h-3.5 w-8" /><Skeleton className="size-8 rounded-full" /></div>)}</div>
+      <div className={`grid min-h-0 flex-1 ${cols}`}><div className="flex flex-col gap-14 p-2 pt-3">{Array.from({ length: 5 }, (_, index) => <Skeleton key={index} className="h-3 w-8" />)}</div>{Array.from({ length: 7 }, (_, index) =>
+        <div key={index} className="flex flex-col gap-3 border-l border-border/40 p-2">{index % 2 === 0 && <Skeleton className="h-24 w-full" />}<Skeleton className="h-16 w-full" />{index % 3 === 0 && <Skeleton className="h-20 w-full" />}</div>)}</div>
+    </div> : <div className={`rise-in ${frame} divide-y divide-border/40`} style={rise(1)}>{Array.from({ length: 7 }, (_, index) =>
+      <div key={index} className="grid flex-1 grid-cols-[7rem_minmax(0,1fr)] gap-4 px-4 py-3"><Skeleton className="size-9 rounded-full" /><div className="flex flex-col gap-2">{index % 2 === 0 && <Skeleton className="h-10 w-full" />}<Skeleton className="h-10 w-full" /></div></div>)}</div>}
+  </div>;
 }
