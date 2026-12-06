@@ -6,7 +6,6 @@ import { AlertCircleIcon, Archive02Icon, ArchiveRestoreIcon, CloudSavingDone01Ic
 import { AcademyGate, useAcademyScope } from "@/modules/auth";
 import type { AcademyEntry } from "@/modules/academies";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { Toggle } from "@/components/ui/toggle";
 import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -16,7 +15,8 @@ import { useBreadcrumbTitle } from "@/components/shared/breadcrumb-title";
 import { HeaderActions } from "@/components/shared/header-actions";
 import { SidebarIcon } from "@/components/shared/sidebar-icon";
 import { QueryContent } from "@/components/shared/query-content";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
+import { Segmented } from "@/components/shared/segmented";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { changeUnit, loadUnit, publishUnitEdits, saveUnit, saveUnitVersion } from "../actions";
 import { unitAction } from "./unit-action";
@@ -195,12 +195,9 @@ function UnitEditor({ academy, data }: { academy: AcademyEntry; data: ContentDet
       onField={editable && unit.state !== "archived" ? fieldId => setDocument(current => ({ ...current, fieldId })) : undefined} />
     {closed && <Alert><HugeiconsIcon icon={AlertCircleIcon} strokeWidth={1.5} /><AlertTitle>This academic year is closed. The unit is read-only.</AlertTitle></Alert>}
     {error && <Alert variant="destructive" role="alert"><HugeiconsIcon icon={AlertCircleIcon} strokeWidth={1.5} /><AlertTitle>Couldn’t complete the action</AlertTitle><AlertDescription>{error}</AlertDescription></Alert>}
-    <Card className="gap-0 border bg-transparent p-4 shadow-none ring-0">
     <Tabs value={tab} onValueChange={setTab} className="gap-4">
-      <TabsList className="w-full">
-        <TabsTrigger value="material">Material<Count value={document.items.length} /></TabsTrigger>
-        {unit.published_revision > 0 && <TabsTrigger value="students">Students</TabsTrigger>}
-      </TabsList>
+      <Segmented label="Unit view" value={tab} onChange={setTab} fill className="h-9"
+        options={[{ value: "material", label: <span className="flex items-center gap-1.5">Material<Count value={document.items.length} /></span> }, ...(unit.published_revision > 0 ? [{ value: "students", label: "Students" }] : [])]} />
       {tab === "students" && <AccessSearch academyId={academy.id} unitId={unit.id} userId={data.userId} draft={accessDraft} onDraft={setAccessDraft} onSearch={setAccessSearch} />}
       <TabsContent value="material" forceMount className={panel}>
         <MaterialList academyId={academy.id} unitId={unit.id} version={saved.version} items={document.items} assets={assets} editable={editable} disabled={disabled} dirty={dirty} upload={upload}
@@ -208,7 +205,6 @@ function UnitEditor({ academy, data }: { academy: AcademyEntry; data: ContentDet
       </TabsContent>
       {unit.published_revision > 0 && <TabsContent value="students" forceMount className={panel}><UnitAccessPanel academyId={academy.id} unitId={unit.id} userId={data.userId} search={accessSearch} onClearSearch={() => { setAccessDraft(""); setAccessSearch(""); }} /></TabsContent>}
     </Tabs>
-    </Card>
     <AlertDialog open={archiving} onOpenChange={setArchiving}><AlertDialogContent><AlertDialogHeader><AlertDialogTitle>Archive this unit?</AlertDialogTitle><AlertDialogDescription>It leaves active student learning. Material and history are preserved, and restoring returns it as a draft.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction variant="destructive" onClick={() => perform("archive")}>Archive unit</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
   </main>
     {settingsOpen && <OverlayPanel aria-label="Settings" className="w-96 max-w-full">
