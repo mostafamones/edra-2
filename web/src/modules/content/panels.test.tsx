@@ -6,13 +6,14 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 
 const api = vi.hoisted(() => ({ loadUnitPanels: vi.fn(), reuseMaterial: vi.fn(), createAttachedAssessment: vi.fn() }));
 vi.mock("./actions", () => api);
+vi.mock("./field-actions", () => ({ useUnitTypes: () => ({ data: [] }), useUnitFields: () => ({ data: [] }) }));
 vi.mock("@/lib/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("@/modules/navigation", () => ({ useCanonicalHref: () => (path: string) => path }));
 
 import { publicationRefresh, unitPanelOptions } from "./panels";
 import { AssessmentPicker } from "./components/assessment-picker";
 import { ReuseMaterial } from "./components/reuse";
-import { VersionHistory } from "./components/history";
+import { UnitHistoryList } from "./components/history";
 
 const result = () => ({
   history: { ok: true as const, value: { drafts: [], revisions: [] } },
@@ -31,7 +32,7 @@ afterEach(cleanup);
 
 function mount(client: QueryClient) {
   render(<QueryClientProvider client={client}><TooltipProvider>
-    <VersionHistory academyId="academy" unitId="unit" userId="author" live disabled={false} action={null} onAction={() => {}} />
+    <UnitHistoryList academyId="academy" unitId="unit" userId="author" live disabled={false} action={null} onAction={() => {}} />
     <ReuseMaterial academyId="academy" unitId="unit" version={1} disabled={false} onChange={async () => {}} />
     <AssessmentPicker academyId="academy" unitId="unit" version={1} items={[]} dirty={false} disabled={false} onAdd={() => {}} onCreated={async () => {}} />
   </TooltipProvider></QueryClientProvider>);
@@ -42,7 +43,6 @@ it("opens history and assessment options from the background cache without anoth
   await client.prefetchQuery(unitPanelOptions("academy", "unit"));
   mount(client);
   expect((screen.getByRole("combobox", { name: "Assessment" }) as HTMLButtonElement).disabled).toBe(false);
-  fireEvent.click(screen.getByRole("button", { name: "History" }));
   expect(await screen.findByText("No history yet.")).toBeTruthy();
   expect(screen.queryByRole("status", { name: "Loading history" })).toBeNull();
   expect(api.loadUnitPanels).toHaveBeenCalledTimes(1);
@@ -78,7 +78,6 @@ it("keeps assessments usable if history fails and retries the failed panel", asy
   await client.prefetchQuery(unitPanelOptions("academy", "unit"));
   mount(client);
   expect((screen.getByRole("combobox", { name: "Assessment" }) as HTMLButtonElement).disabled).toBe(false);
-  fireEvent.click(screen.getByRole("button", { name: "History" }));
   await screen.findByText("Could not load history.");
   api.loadUnitPanels.mockResolvedValue(result());
   fireEvent.click(screen.getByRole("button", { name: "Retry" }));

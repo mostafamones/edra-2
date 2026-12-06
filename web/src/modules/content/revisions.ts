@@ -21,7 +21,7 @@ export function sameDocument(a: unknown, b: unknown) {
 }
 
 /** What changed from the previous document to the next one. An empty `headline` means nothing changed. */
-export function revisionChanges(previous: ContentDocument | null, next: ContentDocument): ChangeSummary {
+export function revisionChanges(previous: ContentDocument | null, next: ContentDocument, names: ReadonlyMap<string, string> = new Map()): ChangeSummary {
   if (!previous) return { headline: `Published with ${plural(next.items.length, "material")}`, fields: next.items.length ? ["Material"] : [], lines: [], details: next.items.map(item => `${KIND_LABELS[item.kind]} “${item.title}”`) };
   const before = new Map(previous.items.map(item => [item.id, item]));
   const after = new Map(next.items.map(item => [item.id, item]));
@@ -32,6 +32,9 @@ export function revisionChanges(previous: ContentDocument | null, next: ContentD
   const reordered = kept(previous.items, after) !== kept(next.items, before);
   const title = previous.title !== next.title, description = previous.description !== next.description;
   const access = previous.accessDays !== next.accessDays;
+  const type = (previous.typeId ?? null) !== (next.typeId ?? null), field = (previous.fieldId ?? null) !== (next.fieldId ?? null);
+  // Removed catalog entries no longer have a name to show.
+  const named = (id: string | undefined) => id ? `“${names.get(id) ?? "Unavailable"}”` : "none";
   const oldCoupon = previous.couponTypeId ?? null, newCoupon = next.couponTypeId ?? null;
   const coupon = oldCoupon === newCoupon ? null : !newCoupon ? "removed" : oldCoupon ? "changed" : "required";
   const key = (r: NonNullable<ContentDocument["prerequisites"]>[number]) => `${r.unitId}:${r.kind}:${r.assessmentId}`;
@@ -44,6 +47,8 @@ export function revisionChanges(previous: ContentDocument | null, next: ContentD
     removed.length && `Removed ${countItems(removed)}`,
     title && "Renamed the unit",
     renamed.length && `Renamed ${countItems(renamed.map(r => r.item))}`,
+    type && (next.typeId ? `Set the type to ${named(next.typeId)}` : "Removed the type"),
+    field && (next.fieldId ? `Set the field to ${named(next.fieldId)}` : "Removed the field"),
     access && `Changed access to ${plural(next.accessDays, "day")}`,
     coupon && { required: "Required a coupon", removed: "Removed the coupon", changed: "Changed the coupon type" }[coupon],
     (requiredAdded || requiredRemoved) && "Updated required submissions",
@@ -55,12 +60,14 @@ export function revisionChanges(previous: ContentDocument | null, next: ContentD
 
   const fields = [
     title && "Title", description && "Description", (added.length || removed.length || renamed.length || reordered) && "Material",
-    access && "Access", coupon && "Coupon", (requiredAdded || requiredRemoved) && "Requirements",
+    type && "Type", field && "Field", access && "Access", coupon && "Coupon", (requiredAdded || requiredRemoved) && "Requirements",
   ].filter((field): field is string => Boolean(field));
   const lines = [
     title && `Title “${previous.title}” → “${next.title}”`,
     description && "Description updated",
     reordered && "Reordered",
+    type && `Type ${named(previous.typeId)} → ${named(next.typeId)}`,
+    field && `Field ${named(previous.fieldId)} → ${named(next.fieldId)}`,
     access && `Access ${previous.accessDays} → ${plural(next.accessDays, "day")}`,
     coupon && `Coupon ${coupon}`,
     requiredAdded && `+${plural(requiredAdded, "required submission")}`,
@@ -84,7 +91,7 @@ export type HistoryEntry<B> = { key: string; kind: "published" | "draft"; at: st
  * sent for review is one event: the people who saved the drafts created it. Saves newer than the latest publication form a leading draft entry,
  * left out when they end where the publication is (edits that were undone). A draft kept as a version starts its own entry the same way.
  */
-export function historyEntries<B extends Author>(drafts: (Event<B> & { kind: "created" | "saved" | "version" })[], revisions: (Event<B> & { revision: number; savedAt?: string })[]): HistoryEntry<B>[] {
+export function historyEntries<B extends Author>(drafts: (Event<B> & { kind: "created" | "saved" | "version" })[], revisions: (Event<B> & { revision: number; savedAt?: string })[], names?: ReadonlyMap<string, string>): HistoryEntry<B>[] {
   // A save-and-publish stores its draft and publication in one transaction; the publication sorts first.
   // A scheduled publication sits on the version it published, so saves made after that version stay the working draft.
   const place = (event: { at: string; savedAt?: string }) => event.savedAt ?? event.at;
@@ -106,13 +113,13 @@ export function historyEntries<B extends Author>(drafts: (Event<B> & { kind: "cr
     // A document, or its predecessor, that no longer parses cannot be compared.
     if (current && previous !== undefined) {
       if (previous) {
-        summary = revisionChanges(previous, current);
+        summary = revisionChanges(previous, current, names);
         if (!summary.headline) summary = only(newest.kind === "published" ? before?.origin === "version" ? "Published the saved draft" : "Republished without changes" : "No changes since the last version");
-      } else if (newest.kind === "published") summary = revisionChanges(null, current);
+      } else if (newest.kind === "published") summary = revisionChanges(null, current, names);
       else if (saves.at(-1)?.origin === "created") {
         // The creation snapshot is the starting point of a draft that has never been published.
         const created = parse(saves.at(-1)!.document);
-        const changes = created && saves.length > 1 ? revisionChanges(created, current) : only("");
+        const changes = created && saves.length > 1 ? revisionChanges(created, current, names) : only("");
         summary = created ? { ...changes, headline: (newest.origin === "version" && changes.headline) || "Created the unit" } : null;
       } else summary = only("Updated the draft");
     }
