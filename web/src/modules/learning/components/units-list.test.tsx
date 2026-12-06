@@ -26,7 +26,7 @@ const groups = [{
     { id: "expired", title: "Previously started", access: { status: "expired", expiresAt: "2026-11-05T12:00:00Z", grantId: "grant-1" }, progress: { total: 2, completed: 1, items: [{ itemId: "video", completed: true }] } },
     { id: "completed", title: "Completed with access", access: { status: "active", expiresAt: "2026-11-08T12:00:00Z", grantId: "grant-2" }, progress: { total: 1, completed: 1, items: [{ itemId: "video", completed: true }] } },
     { id: "locked", title: "Available to unlock", access: { status: "locked", expiresAt: null, grantId: null } },
-  ].map(unit => ({ materialCount: 2, publishedAt: "2026-11-03T12:00:00Z", contents: [], fields: {}, type: null, ...unit })) as NonNullable<Groups[number]["items"]>,
+  ].map(unit => ({ materialCount: 2, publishedAt: "2026-11-03T12:00:00Z", contents: [], field: null, type: null, ...unit })) as NonNullable<Groups[number]["items"]>,
 }];
 
 function open(started: boolean, query = {}, customGroups: Groups = groups) {
@@ -63,11 +63,10 @@ it("honors explicit status filters and lets the student recover from an empty fi
   expect(screen.getByText("Completed with access")).toBeTruthy();
 });
 
-it("groups a selected academy's courses by a unit field in its option order, with Unassigned last", () => {
-  const subject = "11111111-1111-4111-8111-111111111111", algebra = "22222222-2222-4222-8222-222222222222", calculus = "33333333-3333-4333-8333-333333333333";
-  const items = groups[0].items!.map((unit, index) => ({ ...unit, fields: (index === 0 ? { [subject]: calculus } : index === 1 ? { [subject]: algebra } : {}) as Record<string, string> }));
-  const fields = [{ id: subject, name: "Subject", options: [{ id: algebra, name: "Algebra" }, { id: calculus, name: "Calculus" }] }];
-  render(<TooltipProvider><UnitsList started={false} search="" scope={{ slug: "academy", page: 1 }} initialView="grid" initialStatuses={["active", "expired", "completed", "locked"] as never} initialGroup={subject} groups={[{ ...groups[0], items, fields }]} now={now} /></TooltipProvider>);
+it("groups a selected academy's courses by unit field in name order, with Unassigned last", () => {
+  const algebra = { id: "22222222-2222-4222-8222-222222222222", name: "Algebra" }, calculus = { id: "33333333-3333-4333-8333-333333333333", name: "Calculus" };
+  const items = groups[0].items!.map((unit, index) => ({ ...unit, field: index === 0 ? calculus : index === 1 ? algebra : null }));
+  render(<TooltipProvider><UnitsList started={false} search="" scope={{ slug: "academy", page: 1 }} initialView="grid" initialStatuses={["active", "expired", "completed", "locked"] as never} initialGroup="field" groups={[{ ...groups[0], items, fields: [algebra, calculus] }]} now={now} /></TooltipProvider>);
   expect(screen.getAllByRole("heading", { level: 2 }).map(heading => heading.textContent)).toEqual(["Algebra", "Calculus", "Unassigned"]);
 });
 

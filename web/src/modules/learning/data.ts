@@ -24,10 +24,10 @@ async function perAcademy<T>(scope: Scope, read: (academyId: string, page: numbe
 }
 
 /** Unit field filters and grouping apply to one selected academy only; the all-academies view ignores them. */
-export function readMyUnits(scope: Scope, search = "", { started = false, fields = {}, group }: { started?: boolean; fields?: FieldFilters; group?: string } = {}) {
+export function readMyUnits(scope: Scope, search = "", { started = false, fields = [], group }: { started?: boolean; fields?: FieldFilters; group?: string } = {}) {
   return perAcademy(scope, async (academyId, page) => {
     const result = await readLearningList({ academyId, search, page: page - 1, scope: started ? "courses" : "discover",
-      ...(scope && { fields, group: group && isFieldGroup(group) ? group : null }) });
+      ...(scope && { fields, groupByField: !!group && isFieldGroup(group) }) });
     return { items: result.page.units, hasMore: result.page.hasMore, fields: result.page.fields };
   });
 }

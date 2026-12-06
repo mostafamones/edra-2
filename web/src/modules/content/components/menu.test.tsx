@@ -9,7 +9,7 @@ vi.mock("../actions", () => ({}));
 vi.mock("@/modules/labels", () => ({ LabelsSubmenu: () => null }));
 vi.mock("../field-actions", () => ({
   useUnitTypes: () => ({ data: [{ id: "revision", name: "Revision", retired: false }] }),
-  useUnitFields: () => ({ data: [{ id: "subject", name: "Subject", retired: false, options: [{ id: "calculus", name: "Calculus", retired: false }] }, { id: "empty", name: "Empty", retired: false, options: [] }] }),
+  useUnitFields: () => ({ data: [{ id: "calculus", name: "Calculus", retired: false }] }),
 }));
 vi.mock("@/components/shared/link", () => ({ default: ({ children }: { children: ReactNode }) => <a>{children}</a> }));
 import { UnitActions, type UnitMenuActions } from "./menu";
@@ -39,9 +39,7 @@ it("offers managers Schedule instead of Save version, and instructors neither", 
 it("sets type and fields from submenus on editable units only", async () => {
   open(false);
   expect(await screen.findByRole("menuitem", { name: "Type" })).toBeTruthy();
-  expect(screen.getByRole("menuitem", { name: "Subject" })).toBeTruthy();
-  // A field with no options to choose has no submenu.
-  expect(screen.queryByRole("menuitem", { name: "Empty" })).toBeNull();
+  expect(screen.getByRole("menuitem", { name: "Field" })).toBeTruthy();
   cleanup();
   open(true, { ...unit, state: "archived" } as ContentUnit);
   await screen.findByRole("menuitem", { name: "Edit details" });

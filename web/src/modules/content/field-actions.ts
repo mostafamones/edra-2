@@ -19,8 +19,8 @@ const retireFn = createServerFn({ method: "POST", strict: false })
   .handler(({ data }) => retireUnitFieldServer(data.args[0]));
 
 export const loadUnitFields = (academyId: string) => loadFn({ data: { academyId } }) as Promise<UnitField[]>;
-export const saveUnitField = (value: { academyId: string; fieldId: string; optionId?: string; name: string }) => saveFn({ data: { args: [value] } }) as ReturnType<typeof saveUnitFieldServer>;
-export const retireUnitField = (value: { academyId: string; fieldId: string; optionId?: string }) => retireFn({ data: { args: [value] } }) as ReturnType<typeof retireUnitFieldServer>;
+export const saveUnitField = (value: { academyId: string; fieldId: string; name: string }) => saveFn({ data: { args: [value] } }) as ReturnType<typeof saveUnitFieldServer>;
+export const retireUnitField = (value: { academyId: string; fieldId: string }) => retireFn({ data: { args: [value] } }) as ReturnType<typeof retireUnitFieldServer>;
 
 /** Under the content root, so existing content invalidation refreshes it too. */
 export const unitFieldsKey = (academyId: string) => ["content", academyId, "fields"];
