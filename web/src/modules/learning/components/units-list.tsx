@@ -82,7 +82,7 @@ export function UnitsList({ started, search: initialSearch, scope, initialView, 
   const filtering = Boolean(search.trim()) || statusFiltered || fieldFiltered;
 
   return (
-    <main className="page-shell">
+    <main className={started ? "page-shell max-w-none" : "page-shell"}>
       <div className="flex flex-wrap items-end justify-between gap-4">
         {!started && <h1 className="text-2xl font-semibold tracking-tight">Discover</h1>}
         {/* Picking an academy reloads the list scoped to it, so its pages are complete; local view settings carry over. */}
