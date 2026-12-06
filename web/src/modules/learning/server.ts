@@ -21,17 +21,29 @@ function flatten<T>(groups: AcademyItems<T>[]) {
 
 /** Home across all academies. Filtering and the five-row cut happen here so only rendered fields reach the browser. */
 export async function loadLearningHome(scope?: Scope) {
-  const [units, assignments, exams, academies] = await Promise.all([readMyUnits(scope), readMyAssignments(scope), readMyExams(scope), listMyStudentAcademies()]);
-  const resume = flatten(units).filter(({ item }) => unitStarted(item) && item.progress!.completed < item.progress!.total).slice(0, LIMIT)
+  const [units, assignments, exams, academies, results, attendance] = await Promise.all([
+    readMyUnits(scope), readMyAssignments(scope), readMyExams(scope), listMyStudentAcademies(), loadLearningResults({ scope }), loadLearningAttendance({ scope }),
+  ]);
+  const started = flatten(units).filter(({ item }) => unitStarted(item) && item.progress!.completed < item.progress!.total);
+  const open = flatten(assignments).filter(({ item }) => !item.receipt && !item.result && !item.blockedReason);
+  const coming = flatten(exams).filter(({ item }) => ["start", "resume", "not_yet_open"].includes(item.action));
+  const resume = started.slice(0, LIMIT)
     .map(({ item, academy }) => ({ id: item.id, title: item.title, academy, completed: item.progress!.completed, total: item.progress!.total }));
-  const due = flatten(assignments).filter(({ item }) => !item.receipt && !item.result && !item.blockedReason)
-    // Dated work first, soonest due on top.
-    .sort((a, b) => (a.item.dueAt ?? "~").localeCompare(b.item.dueAt ?? "~")).slice(0, LIMIT)
+  // Dated work first, soonest due on top.
+  const due = open.sort((a, b) => (a.item.dueAt ?? "~").localeCompare(b.item.dueAt ?? "~")).slice(0, LIMIT)
     .map(({ item, academy }) => ({ id: item.id, title: item.title, academy, dueAt: item.dueAt, status: studentAssignmentStatus(item) }));
-  const upcoming = flatten(exams).filter(({ item }) => ["start", "resume", "not_yet_open"].includes(item.action)).slice(0, LIMIT)
+  const upcoming = coming.slice(0, LIMIT)
     .map(({ item, academy }) => ({ examId: item.examId, title: item.title, academy, action: item.action, opensAt: item.action === "not_yet_open" ? item.opensAt : null }));
   const failed = [units, assignments, exams].flat().filter((group) => group.items === null).map((group) => group.academy.name);
-  return { scope, academies: slim(academies), resume, due, upcoming, failed: [...new Set(failed)] };
+  // Counts are of the first page per academy, like the lists they summarise.
+  const counts = { resume: started.length, due: open.length, upcoming: coming.length };
+  const slimGroups = <T>(groups: AcademyItems<T>[]) => groups.map(({ academy, items }) => ({ academy: { id: academy.id, name: academy.name }, items }));
+  return {
+    scope, academies: slim(academies), resume, due, upcoming, counts, failed: [...new Set(failed)],
+    results: slimGroups(results.groups),
+    // null when no academy has an in-person record.
+    attendance: attendance && slimGroups(attendance.groups),
+  };
 }
 export type LearningHomeData = Awaited<ReturnType<typeof loadLearningHome>>;
 
@@ -100,7 +112,6 @@ export async function loadLearningResults(args: { scope?: Scope }) {
     })) })),
   };
 }
-export type LearningResultsData = Awaited<ReturnType<typeof loadLearningResults>>;
 
 /** Online-only academies are left out; null when no academy has an in-person record. */
 export async function loadLearningAttendance(args: { scope?: Scope }) {
@@ -109,4 +120,3 @@ export async function loadLearningAttendance(args: { scope?: Scope }) {
   if (!academies.some(inPerson)) return null;
   return { ...args, academies: academies.filter(inPerson), groups: reads.map(({ academy, data, failed }) => ({ academy, hasMore: false, items: failed ? null : data ?? [] })) };
 }
-export type LearningAttendanceData = NonNullable<Awaited<ReturnType<typeof loadLearningAttendance>>>;

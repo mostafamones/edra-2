@@ -17,8 +17,6 @@ export const loadStudentExams = createServerFn({ method: "GET" }).validator(quer
 export const loadStudentUnits = createServerFn({ method: "GET" }).validator(z.object({ query, started: z.boolean() })).handler(async ({ data }) => (await import("./student.server")).studentUnits(data));
 
 export const loadStudentCalendar = createServerFn({ method: "GET" }).validator(query).handler(async ({ data }) => (await import("./student.server")).studentCalendar(data));
-export const loadStudentResults = createServerFn({ method: "GET" }).validator(query).handler(async ({ data }) => (await import("./student.server")).studentResults(data));
-export const loadStudentAttendance = createServerFn({ method: "GET" }).validator(query).handler(async ({ data }) => (await import("./student.server")).studentAttendance(data));
 
 export function academyListRedirect(section: "assignments" | "courses" | "discover" | "exams", slug: string, search: string) {
   const query = Object.fromEntries(Object.entries(searchRecord(search)).filter((entry): entry is [string, string] => typeof entry[1] === "string" && entry[0] !== "academy"));

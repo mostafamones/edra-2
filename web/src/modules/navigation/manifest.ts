@@ -371,8 +371,6 @@ export const STUDENT_GROUPS: readonly NavGroup[] = [
       { label: "Discover", href: "/learn/discover", icon: "content" },
       { label: "Assignments", href: "/learn/assignments", icon: "assignments" },
       { label: "Exams", href: "/learn/exams", icon: "exams" },
-      { label: "Results", href: "/learn/results", icon: "results" },
-      { label: "Attendance", href: "/learn/attendance", icon: "attendance" },
     ],
   },
 ];
@@ -404,17 +402,8 @@ export function allStaffItems(): NavItem[] {
   ];
 }
 
-/** Attendance is shown only to students with a current in-person record in some academy. */
-export function attendsInPerson(academies: readonly { participationType?: string | null }[]): boolean {
-  return academies.some((academy) => academy.participationType === "in_person");
-}
-
-export function studentItemShown(item: NavItem, inPerson: boolean): boolean {
-  return inPerson || item.href !== "/learn/attendance";
-}
-
-export function allStudentItems(inPerson = true): NavItem[] {
-  return [...STUDENT_GROUPS.flatMap((group) => group.items), STUDENT_PROFILE].filter((item) => studentItemShown(item, inPerson));
+export function allStudentItems(): NavItem[] {
+  return [...STUDENT_GROUPS.flatMap((group) => group.items), STUDENT_PROFILE];
 }
 
 export function findStaffItem(href: string): NavItem | undefined {

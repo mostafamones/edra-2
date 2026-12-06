@@ -5,7 +5,6 @@ import {
   Book02Icon,
   Building03Icon,
   Calendar03Icon,
-  ChartBarLineIcon,
   ChartHistogramIcon,
   CheckListIcon,
   Compass01Icon,
@@ -62,7 +61,5 @@ export const STUDENT_SIDEBAR_ICONS: Record<string, SidebarIcon> = {
   "/learn/courses": Book02Icon,
   "/learn/assignments": AssignmentsIcon,
   "/learn/exams": Note01Icon,
-  "/learn/results": ChartBarLineIcon,
-  "/learn/attendance": TeachingIcon,
   "/learn/profile": UserCircleIcon,
 };
