@@ -7,7 +7,6 @@ import { AcademyGate, useAcademyScope } from "@/modules/auth";
 import type { AcademyEntry } from "@/modules/academies";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Separator } from "@/components/ui/separator";
 import { Toggle } from "@/components/ui/toggle";
 import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -196,7 +195,6 @@ function UnitEditor({ academy, data }: { academy: AcademyEntry; data: ContentDet
       onField={editable && unit.state !== "archived" ? fieldId => setDocument(current => ({ ...current, fieldId })) : undefined} />
     {closed && <Alert><HugeiconsIcon icon={AlertCircleIcon} strokeWidth={1.5} /><AlertTitle>This academic year is closed. The unit is read-only.</AlertTitle></Alert>}
     {error && <Alert variant="destructive" role="alert"><HugeiconsIcon icon={AlertCircleIcon} strokeWidth={1.5} /><AlertTitle>Couldn’t complete the action</AlertTitle><AlertDescription>{error}</AlertDescription></Alert>}
-    <Separator />
     <Card className="gap-0 border bg-transparent p-4 shadow-none ring-0">
     <Tabs value={tab} onValueChange={setTab} className="gap-4">
       <TabsList className="w-full">
