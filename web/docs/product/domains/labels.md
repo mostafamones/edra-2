@@ -8,6 +8,8 @@ Labels are a shared academy feature intended for use across multiple modules. Ea
 
 The first delivery integrates labels with assessments: assignments and exams share the assessment catalog, and each assessment may have multiple labels. Content units are the second integration (owner request, 2026-10-31): units have their own catalog, and each unit may have multiple labels, shown on its library card, applied from its menus and filtered from the library's view options. Student records are the third integration, with annual associations as defined below. Saved question-bank questions are the fourth integration (owner request, 2026-11-27): they have their own catalog, starting empty, and labels are applied individually or in bulk from the question library. The question bank stays manager-only, so only managers apply question labels. Other record types remain later deliveries. The [assessment integration](assessments.md#labels) defines the initial UI and assessment-specific behavior.
 
+[Unit fields](content-and-learning.md#unit-fields) provide structured classification for staff and students. The staff-only visibility and metadata-editing rules on this page apply to labels.
+
 ## Student records
 
 Confirmed by the owner, 2026-10-31, for the student-label delivery (EDRA-270): label assignments belong to each annual student record, not the persistent academy student identity. Assignments do not carry across academic years. The student label catalog is separate from the assessment and content catalogs and remains academy-wide across years. It starts with three editable labels: Scholarship, Top student and Needs follow-up (owner request, 2026-11-01). The shared staff visibility, application and management permissions below apply.
