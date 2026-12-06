@@ -12,8 +12,8 @@ import { setUnitLabel } from "../labels";
 
 const withLabel = (labelIds: string[], labelId: string, on: boolean) => [...labelIds.filter(id => id !== labelId), ...(on ? [labelId] : [])];
 
-/** A unit's labels as the student card shows them: an outline button with the count, listing the labels in its tooltip and changing them from its menu. */
-export function UnitLabels({ academyId, unitId, labelIds }: { academyId: string; unitId: string; labelIds: string[] }) {
+/** A unit's labels as the student card shows them: an outline button with the count, listing the labels in its tooltip and changing them from its menu. `expanded` shows every label beside an icon-only button instead. */
+export function UnitLabels({ academyId, unitId, labelIds, expanded }: { academyId: string; unitId: string; labelIds: string[]; expanded?: boolean }) {
   const cache = useQueryClient();
   const applied = useLabels(academyId, "content").data?.filter(label => labelIds.includes(label.id)) ?? [];
   // Labels being written: one label never has two writes racing each other.
@@ -45,17 +45,18 @@ export function UnitLabels({ academyId, unitId, labelIds }: { academyId: string;
       if (sending.current.size === 0) void cache.invalidateQueries({ queryKey: ["content", academyId] });
     }
   }
-  return <DropdownMenu>
+  const counted = !expanded && labelIds.length > 0;
+  return <>{expanded && <LabelBadges labels={applied} className="contents" />}<DropdownMenu>
     <Tooltip delayDuration={500}>
       <TooltipTrigger asChild>
         <DropdownMenuTrigger asChild>
-          <Button variant="outline" size={labelIds.length ? "xs" : "icon-xs"} className="shrink-0 tabular-nums" aria-label={applied.length ? `Labels: ${applied.map(label => label.name).join(", ")}` : "Labels"}>
+          <Button variant="outline" size={counted ? "xs" : "icon-xs"} className="shrink-0 tabular-nums" aria-label={applied.length ? `Labels: ${applied.map(label => label.name).join(", ")}` : "Labels"}>
             <HugeiconsIcon icon={LabelIcon} strokeWidth={1.5} aria-hidden="true" />
-            {labelIds.length > 0 && labelIds.length}
+            {counted && labelIds.length}
           </Button>
         </DropdownMenuTrigger>
       </TooltipTrigger>
-      {applied.length ? (
+      {applied.length && !expanded ? (
         // The popover surface, as in LabelOverflow, so the badges keep their colors.
         <TooltipContent className="max-w-none bg-popover px-1.5 text-popover-foreground shadow-md ring-1 ring-foreground/10 [&_svg]:bg-popover [&_svg]:fill-popover">
           <LabelBadges labels={applied} className="flex-col flex-nowrap items-start" />
@@ -65,5 +66,5 @@ export function UnitLabels({ academyId, unitId, labelIds }: { academyId: string;
     <DropdownMenuContent align="start" className="max-h-80 max-w-64 min-w-44 overflow-y-auto">
       <LabelsMenuItems menu="dropdown" academyId={academyId} domain="content" applied={labelIds} onApply={(labelId, on) => void apply(labelId, on)} />
     </DropdownMenuContent>
-  </DropdownMenu>;
+  </DropdownMenu></>;
 }
