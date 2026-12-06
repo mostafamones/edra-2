@@ -65,9 +65,24 @@ function Workspace({ academy }: { academy: AcademyEntry }) {
   const query = useQuery({ queryKey: ["content", academy.id, "workspace"], queryFn: () => loadWorkspace(academy.id) });
   // Cards show fields, types and labels, so wait for them too instead of filling the badges in afterwards.
   const catalogs = [useUnitFields(academy.id), useUnitTypes(academy.id), useLabels(academy.id, "content")];
-  if (query.isPending || catalogs.some(catalog => catalog.isPending)) return <main role="status" aria-label="Loading content" className="page-shell"><Skeleton className="h-8 w-48" /><Skeleton className="h-9 w-full" /><div className={GRID}>{[0, 1, 2].map(k => <Skeleton key={k} className="h-40 rounded-lg" />)}</div></main>;
+  if (query.isPending || catalogs.some(catalog => catalog.isPending)) return <WorkspaceSkeleton />;
   if (query.isError) return <main className="page-shell"><Alert variant="destructive"><HugeiconsIcon icon={AlertCircleIcon} strokeWidth={1.5} aria-hidden="true" /><AlertTitle>Couldn’t load content</AlertTitle><AlertDescription className="flex flex-wrap items-center gap-3">{query.error.message}<Button variant="outline" size="sm" disabled={query.isFetching} onClick={() => void query.refetch()}>{query.isFetching ? "Retrying…" : "Retry"}</Button></AlertDescription></Alert></main>;
   return <WorkspaceContent academy={academy} data={query.data} />;
+}
+/** The library's layout while it loads: status tabs, toolbar and a few unit cards. */
+function WorkspaceSkeleton() {
+  return <main role="status" aria-label="Loading content" className="page-shell min-w-0">
+    <HeaderActions><Skeleton className="h-9 w-52 rounded-lg" /></HeaderActions>
+    <div className="flex flex-col gap-2 sm:grid sm:grid-cols-2 sm:items-center sm:gap-3 xl:grid-cols-3">
+      <Skeleton className="h-9 w-full" />
+      <div className="flex items-center justify-between gap-2 sm:justify-end xl:col-span-2"><Skeleton className="size-9" /><Skeleton className="h-9 w-20" /></div>
+    </div>
+    <ul className={GRID}>{[0, 1, 2, 3, 4, 5].map(k => <li key={k} className="flex h-44 flex-col rounded-lg bg-card">
+      <div className="flex flex-col gap-2 p-4"><div className="flex items-center gap-2"><Skeleton className="size-2.5 rounded-xs" /><Skeleton className="h-5 w-2/3" /></div><Skeleton className="h-3 w-1/3" /><Skeleton className="mt-1 h-4 w-5/6" /></div>
+      <div className="mt-auto mb-3 flex gap-1.5 px-4"><Skeleton className="h-5 w-16 rounded-full" /><Skeleton className="h-5 w-14 rounded-full" /></div>
+      <div className="flex h-10 items-center justify-between border-t border-border/70 px-4"><Skeleton className="h-3.5 w-24" /><Skeleton className="h-3.5 w-8" /></div>
+    </li>)}</ul>
+  </main>;
 }
 const keyFor = (level: string, track: string | null) => `${level}/${track ?? "all"}`;
 function WorkspaceContent({ academy, data }: { academy: AcademyEntry; data: ContentWorkspace }) {
@@ -242,7 +257,7 @@ function WorkspaceContent({ academy, data }: { academy: AcademyEntry; data: Cont
     } catch (e) { setError(e instanceof Error ? e.message : "Could not create the unit. Retry with the same action."); setBusy(false); }
   }
   const cards = (list: ContentUnit[]) => <ul className={cn(GRID, "*:duration-300 *:ease-out *:animate-in *:fade-in *:slide-in-from-bottom-2 *:fill-mode-backwards motion-reduce:*:animate-none")}>{list.map((u, index) => <UnitMenu key={u.id} unit={u} href={href(`/app/content/${u.id}`)} actions={menuActions}><li style={{ animationDelay: `${Math.min(index, 12) * 35}ms` }} className="min-w-0 rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/50"><UnitCard schedule={data.schedules[u.id]} unit={u} program={describe(u)} href={href(`/app/content/${u.id}`)} actions={menuActions} units={data.units} labels={catalog.filter(label => data.labelIds[u.id]?.includes(label.id))} types={typeCatalog} fields={fieldCatalog} /></li></UnitMenu>)}</ul>;
-  return <main className="page-shell min-w-0">
+  return <main className="page-shell min-w-0 duration-300 ease-out animate-in fade-in motion-reduce:animate-none">
     {year?.closed_at && <Alert><HugeiconsIcon icon={AlertCircleIcon} strokeWidth={1.5} aria-hidden="true" /><AlertTitle>{yearLabel} is closed</AlertTitle><AlertDescription>Its units are read-only.</AlertDescription></Alert>}
     <HeaderActions>
       <div className="max-w-[calc(100vw-10rem)] overflow-x-auto">

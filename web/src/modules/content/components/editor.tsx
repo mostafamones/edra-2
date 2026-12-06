@@ -43,13 +43,15 @@ function Editor({ academy, unitId }: { academy: AcademyEntry; unitId: string }) 
   // The details card shows fields, types and labels, so wait for them too instead of filling the badges in afterwards.
   const catalogs = [useUnitFields(academy.id), useUnitTypes(academy.id), useLabels(academy.id, "content")];
   if (query.isPending || catalogs.some(catalog => catalog.isPending)) return <main role="status" aria-label="Loading unit" className="page-shell min-w-0">
-    <div className="min-w-0 space-y-1.5"><Skeleton className="h-5 w-16 rounded-sm" /><Skeleton className="h-8 w-56" /><Skeleton className="h-5 w-44" /></div>
-    <div className="flex flex-col gap-6">
-      <div className="flex h-9 items-center gap-2 border-b px-2"><Skeleton className="h-5 w-20" /></div>
-      <div className="flex flex-col gap-2">
-        <div className="flex items-center gap-3 rounded-lg bg-card px-3 py-3"><Skeleton className="size-10 shrink-0 rounded-lg" /><div className="min-w-0 flex-1 space-y-1.5"><Skeleton className="h-4 w-48 max-w-full" /><Skeleton className="h-3.5 w-28 max-w-full" /></div><Skeleton className="h-8 w-20 shrink-0 rounded-md" /></div>
-        <div className="grid items-start gap-2 sm:grid-cols-2">{[0, 1].map(i => <div key={i} className="flex items-center gap-3 rounded-lg bg-card px-3 py-3"><Skeleton className="size-10 shrink-0 rounded-lg" /><Skeleton className="h-4 w-36" /></div>)}</div>
-      </div>
+    <HeaderActions><div className="flex items-center gap-2"><Skeleton className="h-9 w-32" /><Skeleton className="size-9" /></div></HeaderActions>
+    {/* The details card: title and badges, then the program and material counts. */}
+    <div className="flex flex-col gap-2.5 rounded-xl bg-card p-4">
+      <div className="flex items-center gap-2"><Skeleton className="size-2.5 rounded-xs" /><Skeleton className="h-6 w-56 max-w-1/2" /><Skeleton className="h-6 w-10 rounded-full" /><Skeleton className="h-6 w-16 rounded-full" /><Skeleton className="h-6 w-16" /></div>
+      <div className="flex gap-4"><Skeleton className="h-5 w-36" /><Skeleton className="h-5 w-10" /><Skeleton className="h-5 w-10" /></div>
+    </div>
+    <div className="flex flex-col gap-4">
+      <Skeleton className="h-9 w-full rounded-lg" />
+      <div className="flex flex-col gap-2">{[0, 1, 2].map(i => <div key={i} className="flex items-center gap-3 rounded-lg bg-card px-3 py-3"><Skeleton className="size-10 shrink-0 rounded-lg" /><div className="min-w-0 flex-1 space-y-1.5"><Skeleton className="h-4 w-48 max-w-full" /><Skeleton className="h-3.5 w-28 max-w-full" /></div></div>)}</div>
     </div>
   </main>;
   return <div className="flex min-w-0 flex-1 flex-col gap-4">
@@ -190,7 +192,7 @@ function UnitEditor({ academy, data }: { academy: AcademyEntry; data: ContentDet
   // Panels stay mounted so in-flight uploads and field state survive switching tabs.
   const panel = "data-[state=inactive]:hidden";
   return <div className="relative flex flex-1" onBlur={() => setFocusTick(focusTick + 1)}>
-  <main className="page-shell min-w-0">
+  <main className="page-shell min-w-0 duration-300 ease-out animate-in fade-in slide-in-from-bottom-2 motion-reduce:animate-none">
     <HeaderActions><div className="flex items-center gap-2">{actions}</div></HeaderActions>
     {/* The card's title is a smaller heading, so the page keeps its own for assistive technology. */}
     <h1 dir="auto" className="sr-only">{document.title.trim() || unit.draft.title}</h1>

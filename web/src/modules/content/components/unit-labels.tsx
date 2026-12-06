@@ -1,3 +1,4 @@
+import { cn } from "@/lib/utils";
 import { useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -12,7 +13,7 @@ import { setUnitLabel } from "../labels";
 
 const withLabel = (labelIds: string[], labelId: string, on: boolean) => [...labelIds.filter(id => id !== labelId), ...(on ? [labelId] : [])];
 
-/** A unit's labels as the student card shows them: an outline button with the count, listing the labels in its tooltip and changing them from its menu. `expanded` shows every label beside an icon-only button instead. */
+/** A unit's labels as the student card shows them: an outline button with the count, listing the labels in its tooltip and changing them from its menu. `expanded` shows every label beside a ghost Labels button instead. */
 export function UnitLabels({ academyId, unitId, labelIds, expanded }: { academyId: string; unitId: string; labelIds: string[]; expanded?: boolean }) {
   const cache = useQueryClient();
   const applied = useLabels(academyId, "content").data?.filter(label => labelIds.includes(label.id)) ?? [];
@@ -46,23 +47,23 @@ export function UnitLabels({ academyId, unitId, labelIds, expanded }: { academyI
     }
   }
   const counted = !expanded && labelIds.length > 0;
+  const trigger = <DropdownMenuTrigger asChild>
+    <Button variant={expanded ? "ghost" : "outline"} size={counted || expanded ? "xs" : "icon-xs"} className={cn("shrink-0 tabular-nums", expanded && "text-muted-foreground/60")} aria-label={applied.length ? `Labels: ${applied.map(label => label.name).join(", ")}` : "Labels"}>
+      <HugeiconsIcon icon={LabelIcon} strokeWidth={1.5} aria-hidden="true" />
+      {counted && labelIds.length}{expanded && "Labels"}
+    </Button>
+  </DropdownMenuTrigger>;
   return <>{expanded && <LabelBadges labels={applied} className="contents" />}<DropdownMenu>
-    <Tooltip delayDuration={500}>
-      <TooltipTrigger asChild>
-        <DropdownMenuTrigger asChild>
-          <Button variant="outline" size={counted ? "xs" : "icon-xs"} className="shrink-0 tabular-nums" aria-label={applied.length ? `Labels: ${applied.map(label => label.name).join(", ")}` : "Labels"}>
-            <HugeiconsIcon icon={LabelIcon} strokeWidth={1.5} aria-hidden="true" />
-            {counted && labelIds.length}
-          </Button>
-        </DropdownMenuTrigger>
-      </TooltipTrigger>
-      {applied.length && !expanded ? (
+    {/* The expanded button names itself, so it needs no tooltip. */}
+    {expanded ? trigger : <Tooltip delayDuration={500}>
+      <TooltipTrigger asChild>{trigger}</TooltipTrigger>
+      {applied.length ? (
         // The popover surface, as in LabelOverflow, so the badges keep their colors.
         <TooltipContent className="max-w-none bg-popover px-1.5 text-popover-foreground shadow-md ring-1 ring-foreground/10 [&_svg]:bg-popover [&_svg]:fill-popover">
           <LabelBadges labels={applied} className="flex-col flex-nowrap items-start" />
         </TooltipContent>
       ) : <TooltipContent>Labels</TooltipContent>}
-    </Tooltip>
+    </Tooltip>}
     <DropdownMenuContent align="start" className="max-h-80 max-w-64 min-w-44 overflow-y-auto">
       <LabelsMenuItems menu="dropdown" academyId={academyId} domain="content" applied={labelIds} onApply={(labelId, on) => void apply(labelId, on)} />
     </DropdownMenuContent>
