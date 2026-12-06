@@ -30,6 +30,8 @@ import { sameDocument } from "../revisions";
 import { unitPanelOptions } from "../panels";
 import { PublicationButton, usePublication } from "./publication";
 import { UnitDetailsCard } from "./unit-card";
+import { useUnitFields, useUnitTypes } from "../field-actions";
+import { useLabels } from "@/modules/labels";
 
 export function ContentEditorPage({ unitId }: { unitId: string }) { return <AcademyGate>{academy => <Editor academy={academy} unitId={unitId} />}</AcademyGate>; }
 function Editor({ academy, unitId }: { academy: AcademyEntry; unitId: string }) {
@@ -38,7 +40,9 @@ function Editor({ academy, unitId }: { academy: AcademyEntry; unitId: string }) 
   const cache = useQueryClient();
   const [listedTitle] = useState(() => cache.getQueryData<ContentWorkspace>(["content", academy.id, "workspace"])?.units.find(unit => unit.id === unitId)?.draft.title);
   useBreadcrumbTitle(query.data?.unit.draft.title ?? listedTitle ?? "Unit");
-  if (query.isPending) return <main role="status" aria-label="Loading unit" className="page-shell min-w-0">
+  // The details card shows fields, types and labels, so wait for them too instead of filling the badges in afterwards.
+  const catalogs = [useUnitFields(academy.id), useUnitTypes(academy.id), useLabels(academy.id, "content")];
+  if (query.isPending || catalogs.some(catalog => catalog.isPending)) return <main role="status" aria-label="Loading unit" className="page-shell min-w-0">
     <div className="min-w-0 space-y-1.5"><Skeleton className="h-5 w-16 rounded-sm" /><Skeleton className="h-8 w-56" /><Skeleton className="h-5 w-44" /></div>
     <div className="flex flex-col gap-6">
       <div className="flex h-9 items-center gap-2 border-b px-2"><Skeleton className="h-5 w-20" /></div>
