@@ -38,6 +38,9 @@ function detail(): ContentDetail {
   } as unknown as ContentDetail;
 }
 
+const lesson = { id: "00000000-0000-4000-8000-000000000005", kind: "explanation" as const, title: "Revision video", assetId: "00000000-0000-4000-8000-000000000006" };
+function withLesson(data = detail()) { data.unit.draft.items = [lesson]; return data; }
+
 function open(data: ContentDetail) {
   actions.loadUnit.mockResolvedValue(data);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -66,22 +69,20 @@ describe("published unit maintenance", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
   it("publishes unsaved manager edits in one action without a separate draft save", async () => {
-    open({ ...detail(), userId: "manager", manager: true });
-    fireEvent.click(await screen.findByRole("button", { name: "Settings" }));
-    fireEvent.change(await screen.findByLabelText("Title"), { target: { value: "Updated lesson" } });
+    open({ ...withLesson(), userId: "manager", manager: true });
+    fireEvent.change(await screen.findByDisplayValue("Revision video"), { target: { value: "Updated lesson" } });
     fireEvent.click(screen.getByRole("button", { name: "Publish changes" }));
-    await waitFor(() => expect(actions.publishUnitEdits).toHaveBeenCalledWith(expect.objectContaining({ version: 5, document: expect.objectContaining({ title: "Updated lesson" }) })));
+    await waitFor(() => expect(actions.publishUnitEdits).toHaveBeenCalledWith(expect.objectContaining({ version: 5, document: expect.objectContaining({ items: [{ ...lesson, title: "Updated lesson" }] }) })));
     expect(actions.saveUnit).not.toHaveBeenCalled();
     expect(actions.changeUnit).not.toHaveBeenCalled();
   });
   it("keeps local edits when publication fails", async () => {
     actions.publishUnitEdits.mockResolvedValue({ ok: false, message: "Video is still processing." });
-    open({ ...detail(), userId: "manager", manager: true });
-    fireEvent.click(await screen.findByRole("button", { name: "Settings" }));
-    fireEvent.change(await screen.findByLabelText("Title"), { target: { value: "Keep this edit" } });
+    open({ ...withLesson(), userId: "manager", manager: true });
+    fireEvent.change(await screen.findByDisplayValue("Revision video"), { target: { value: "Keep this edit" } });
     fireEvent.click(screen.getByRole("button", { name: "Publish changes" }));
     await screen.findByText("Video is still processing.");
-    expect((screen.getByLabelText("Title") as HTMLInputElement).value).toBe("Keep this edit");
+    expect(screen.getByDisplayValue("Keep this edit")).toBeTruthy();
     expect(actions.saveUnit).not.toHaveBeenCalled();
     expect(actions.loadUnit).toHaveBeenCalledTimes(1);
   });
@@ -104,24 +105,23 @@ describe("published unit maintenance", () => {
   });
 
   it("autosaves a title once its field loses focus and undoes back to the previous save", async () => {
-    open(detail());
+    open(withLesson());
     // Each save bumps the unit version, as the database does.
     let version = 5;
-    actions.loadUnit.mockImplementation(async () => { const data = detail(); data.unit.version = version; return data; });
+    actions.loadUnit.mockImplementation(async () => { const data = withLesson(); data.unit.version = version; return data; });
     actions.saveUnit.mockImplementation(async () => { version++; return { ok: true, value: undefined }; });
-    fireEvent.click(await screen.findByRole("button", { name: "Settings" }));
-    const title = await screen.findByLabelText("Title");
+    const title = await screen.findByDisplayValue("Revision video");
     title.focus();
     fireEvent.change(title, { target: { value: "Renamed" } });
     await new Promise(resolve => setTimeout(resolve, 1000));
     expect(actions.saveUnit).not.toHaveBeenCalled();
     fireEvent.keyDown(title, { key: "Enter" });
-    await waitFor(() => expect(actions.saveUnit).toHaveBeenCalledWith(expect.objectContaining({ document: expect.objectContaining({ title: "Renamed" }) })), { timeout: 2000 });
+    await waitFor(() => expect(actions.saveUnit).toHaveBeenCalledWith(expect.objectContaining({ document: expect.objectContaining({ items: [{ ...lesson, title: "Renamed" }] }) })), { timeout: 2000 });
     const undo = screen.getByRole("button", { name: "Undo" });
     await waitFor(() => expect((undo as HTMLInputElement).disabled).toBe(false));
     fireEvent.click(undo);
-    expect((screen.getByLabelText("Title") as HTMLInputElement).value).toBe("Revision");
-    await waitFor(() => expect(actions.saveUnit).toHaveBeenLastCalledWith(expect.objectContaining({ document: expect.objectContaining({ title: "Revision" }) })), { timeout: 2000 });
+    expect(screen.getByDisplayValue("Revision video")).toBeTruthy();
+    await waitFor(() => expect(actions.saveUnit).toHaveBeenLastCalledWith(expect.objectContaining({ document: expect.objectContaining({ items: [lesson] }) })), { timeout: 2000 });
     await waitFor(() => expect((screen.getByRole("button", { name: "Undo" }) as HTMLButtonElement).disabled).toBe(true));
   });
 
@@ -164,10 +164,10 @@ describe("published unit maintenance", () => {
     expect(screen.queryByRole("button", { name: "Submit for review" })).toBeNull();
   });
 
-  it("archives from the settings panel", async () => {
+  it("archives from the unit sheet's settings", async () => {
     open({ ...detail(), userId: "manager", manager: true });
     fireEvent.click(await screen.findByRole("button", { name: "Settings" }));
-    fireEvent.click(within(screen.getByRole("complementary", { name: "Settings" })).getByRole("button", { name: "Archive unit" }));
+    fireEvent.click(await within(await screen.findByRole("dialog")).findByRole("button", { name: "Archive unit" }));
     fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Archive unit" }));
     await waitFor(() => expect(actions.changeUnit).toHaveBeenCalledWith(expect.objectContaining({ action: "archive" })));
   });

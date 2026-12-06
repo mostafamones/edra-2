@@ -2,24 +2,20 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { AlertCircleIcon, Archive02Icon, ArchiveRestoreIcon, CloudSavingDone01Icon, SentIcon, Tick02Icon, Undo02Icon } from "@hugeicons/core-free-icons";
+import { AlertCircleIcon, ArchiveRestoreIcon, Clock01Icon, CloudSavingDone01Icon, SentIcon, Settings02Icon, Tick02Icon, Undo02Icon } from "@hugeicons/core-free-icons";
 import { AcademyGate, useAcademyScope } from "@/modules/auth";
 import type { AcademyEntry } from "@/modules/academies";
 import { Button } from "@/components/ui/button";
-import { Toggle } from "@/components/ui/toggle";
 import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
 import { Skeleton } from "@/components/ui/skeleton";
-import { OverlayPanel } from "@/components/ui/overlay-panel";
 import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel, AlertDialogAction } from "@/components/ui/alert-dialog";
 import { useBreadcrumbTitle } from "@/components/shared/breadcrumb-title";
 import { HeaderActions } from "@/components/shared/header-actions";
-import { SidebarIcon } from "@/components/shared/sidebar-icon";
 import { QueryContent } from "@/components/shared/query-content";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { Segmented } from "@/components/shared/segmented";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { changeUnit, loadUnit, publishUnitEdits, saveUnit, saveUnitVersion } from "../actions";
-import { unitAction } from "./unit-action";
 import { refreshVideo } from "../media-actions";
 import type { ContentDetail, ContentWorkspace } from "../data";
 import { canEditUnit, documentSchema, unwrapContent, type ContentDocument, type ContentItem } from "../types";
@@ -28,8 +24,8 @@ import { useMaterialUpload } from "./uploader";
 import { canAttach, linkMaterial } from "./tree";
 import { accessOptions, UnitAccessPanel } from "../access/manager";
 import { requirementOptions } from "../requirements/editor";
-import { UnitSettings } from "./settings";
-import { VersionHistory } from "./history";
+import { UnitSheet } from "./sheet";
+import type { UnitSheetTab } from "./menu";
 import { sameDocument } from "../revisions";
 import { unitPanelOptions } from "../panels";
 import { PublicationButton, usePublication } from "./publication";
@@ -77,7 +73,7 @@ function UnitEditor({ academy, data }: { academy: AcademyEntry; data: ContentDet
   const [busy, setBusy] = useState(false), [error, setError] = useState("");
   const upload = useMaterialUpload({ academyId: academy.id, unitId: unit.id, onUploaded: uploaded });
   const uploading = upload.busy;
-  const [archiving, setArchiving] = useState(false), [settingsOpen, setSettingsOpen] = useState(false), [tab, setTab] = useState("material");
+  const [archiving, setArchiving] = useState(false), [sheet, setSheet] = useState<{ tab: UnitSheetTab; opener: HTMLElement | null } | null>(null), [tab, setTab] = useState("material");
   const closed = !!program.academic_years.closed_at;
   const editable = canEditUnit(unit, data.userId, data.manager) && !closed;
   const disabled = busy || uploading || !editable;
@@ -167,6 +163,10 @@ function UnitEditor({ academy, data }: { academy: AcademyEntry; data: ContentDet
     else add(item);
     try { await refreshAssets(); } catch { setError("Upload finished. Refresh processing status if it does not appear yet."); }
   }
+  // Opening waits for pending edits to save, so the sheet starts from the latest draft.
+  const sheetButton = (tab: UnitSheetTab, label: string, icon: typeof Clock01Icon) => <Tooltip><TooltipTrigger asChild>
+    <Button variant="ghost" size="icon" aria-label={label} disabled={dirty || saving} onClick={event => setSheet({ tab, opener: event.currentTarget })}><HugeiconsIcon icon={icon} strokeWidth={1.5} /></Button>
+  </TooltipTrigger><TooltipContent>{label}</TooltipContent></Tooltip>;
   const actions = <>
     <div className="flex items-center">
     {editable && (saving ? <span role="status" className="text-xs text-muted-foreground">Saving…</span>
@@ -174,15 +174,14 @@ function UnitEditor({ academy, data }: { academy: AcademyEntry; data: ContentDet
       : dirty ? <span role="status" className="text-xs text-muted-foreground">Unsaved</span>
       : <span role="status" aria-label="Saved" title="Saved" className="flex size-9 items-center justify-center text-muted-foreground"><HugeiconsIcon icon={CloudSavingDone01Icon} strokeWidth={1.5} className="size-4" aria-hidden="true" /></span>)}
     {editable && <Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon" aria-label="Undo" disabled={disabled || saving || (!dirty && !undo.length)} onClick={revert}><HugeiconsIcon icon={Undo02Icon} strokeWidth={1.5} /></Button></TooltipTrigger><TooltipContent>Undo</TooltipContent></Tooltip>}
-    <VersionHistory academyId={academy.id} unitId={unit.id} userId={data.userId} live={unit.state !== "archived"} disabled={disabled || dirty}
-      action={unitAction(unit, { editable, manager: canManage, changed: unpublished })} onAction={perform} />
+    {sheetButton("history", "History", Clock01Icon)}
     </div>
     {canManage && unit.state !== "archived" && <PublicationButton academyId={academy.id} unitId={unit.id} query={publication} dirty={dirty || saving} />}
     {/* Publishing is the review, so whoever can publish only publishes; everyone else submits for review. */}
     {editable && unpublished && !(canManage && unit.state !== "archived") && <Button disabled={disabled || dirty} onClick={() => perform("submit")}><HugeiconsIcon icon={SentIcon} strokeWidth={1.5} aria-hidden="true" />Submit for review</Button>}
     {canManage && unit.state !== "archived" && unpublished && <Button disabled={disabled} onClick={() => perform("publish")}><HugeiconsIcon icon={Tick02Icon} strokeWidth={1.5} aria-hidden="true" />{unit.published_revision ? "Publish changes" : "Publish unit"}</Button>}
     {canManage && unit.state === "archived" && <Button variant="outline" disabled={busy} onClick={() => perform("restore")}><HugeiconsIcon icon={ArchiveRestoreIcon} strokeWidth={1.5} aria-hidden="true" />Restore as draft</Button>}
-    <Tooltip><TooltipTrigger asChild><Toggle className="size-9 p-0" aria-label="Settings" pressed={settingsOpen} onPressedChange={setSettingsOpen}><SidebarIcon side="right" open={settingsOpen} /></Toggle></TooltipTrigger><TooltipContent>Settings</TooltipContent></Tooltip>
+    {sheetButton("edit", "Settings", Settings02Icon)}
   </>;
   // Panels stay mounted so in-flight uploads and field state survive switching tabs.
   const panel = "data-[state=inactive]:hidden";
@@ -206,12 +205,8 @@ function UnitEditor({ academy, data }: { academy: AcademyEntry; data: ContentDet
     </Tabs>
     <AlertDialog open={archiving} onOpenChange={setArchiving}><AlertDialogContent><AlertDialogHeader><AlertDialogTitle>Archive this unit?</AlertDialogTitle><AlertDialogDescription>It leaves active student learning. Material and history are preserved, and restoring returns it as a draft.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction variant="destructive" onClick={() => perform("archive")}>Archive unit</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
   </main>
-    {settingsOpen && <OverlayPanel aria-label="Settings" className="w-96 max-w-full">
-      <h2 className="font-semibold">Settings</h2>
-      <UnitSettings academyId={academy.id} unitId={unit.id} userId={data.userId} document={document} disabled={disabled} onChange={setDocument}>
-        {canManage && unit.state !== "archived" && <Button variant="outline" className="mt-auto self-end text-destructive hover:text-destructive" disabled={busy || uploading || dirty} onClick={() => setArchiving(true)}><HugeiconsIcon icon={Archive02Icon} strokeWidth={1.5} aria-hidden="true" />Archive unit</Button>}
-      </UnitSettings>
-    </OverlayPanel>}
+    {/* The sheet keeps its own draft and saves it; the editor picks the new version up from the shared unit query. */}
+    {sheet && <UnitSheet academyId={academy.id} unitId={unit.id} tab={sheet.tab} opener={sheet.opener} onClose={() => setSheet(null)} onArchive={() => { setSheet(null); setArchiving(true); }} />}
   </div>;
 }
 
