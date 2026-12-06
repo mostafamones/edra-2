@@ -26,7 +26,7 @@ const groups = [{
     { id: "expired", title: "Previously started", access: { status: "expired", expiresAt: "2026-11-05T12:00:00Z", grantId: "grant-1" }, progress: { total: 2, completed: 1, items: [{ itemId: "video", completed: true }] } },
     { id: "completed", title: "Completed with access", access: { status: "active", expiresAt: "2026-11-08T12:00:00Z", grantId: "grant-2" }, progress: { total: 1, completed: 1, items: [{ itemId: "video", completed: true }] } },
     { id: "locked", title: "Available to unlock", access: { status: "locked", expiresAt: null, grantId: null } },
-  ].map(unit => ({ materialCount: 2, publishedAt: "2026-11-03T12:00:00Z", contents: [], fields: {}, ...unit })) as NonNullable<Groups[number]["items"]>,
+  ].map(unit => ({ materialCount: 2, publishedAt: "2026-11-03T12:00:00Z", contents: [], fields: {}, type: null, ...unit })) as NonNullable<Groups[number]["items"]>,
 }];
 
 function open(started: boolean, query = {}, customGroups: Groups = groups) {

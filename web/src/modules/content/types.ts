@@ -22,7 +22,9 @@ export const prerequisiteSchema = z.object({ unitId: z.guid(), kind: z.preproces
 });
 export const documentSchema = z.object({ title: z.string().trim().min(1, "Enter a title.").max(200), description: z.string().max(10000), accessDays: accessDaysSchema.default(7), items: z.array(itemSchema).max(200), couponTypeId: z.guid().nullable().optional(), prerequisites: z.array(prerequisiteSchema).max(100).optional(),
   // Academy unit field selections, field id to option id. Older documents have none: unassigned.
-  fields: z.record(z.guid(), z.guid()).optional() }).strict().superRefine((document, ctx) => {
+  fields: z.record(z.guid(), z.guid()).optional(),
+  // The academy unit type, if any. Older documents have none.
+  typeId: z.guid().optional() }).strict().superRefine((document, ctx) => {
   if (new Set(document.items.map(i => i.id)).size !== document.items.length) ctx.addIssue({ code: "custom", message: "Material identities must be unique.", path: ["items"] });
   let parent: ContentItem["kind"] | undefined;
   for (const item of document.items) {

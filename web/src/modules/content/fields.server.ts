@@ -1,7 +1,7 @@
 import "@tanstack/react-start/server-only";
 import { z } from "zod";
 import { contentCaller, contentError, contentResult } from "./data";
-import type { UnitField } from "./fields";
+import type { UnitField, UnitType } from "./fields";
 
 /** The academy's unit field catalog with retired entries, which units may still show. Staff only, through RLS. */
 export async function readUnitFields(academyId: string): Promise<UnitField[]> {
@@ -38,6 +38,35 @@ export async function retireUnitField(value: unknown) {
     const input = z.object({ academyId: z.guid(), fieldId: z.guid(), optionId: z.guid().optional() }).parse(value);
     const { db } = await contentCaller(input.academyId);
     const { error } = await db.rpc("retire_content_field", { p_academy_id: input.academyId, p_field_id: input.fieldId, ...(input.optionId && { p_option_id: input.optionId }) });
+    contentError(error);
+  });
+}
+
+/** The academy's unit type catalog with retired types, which units may still show. Staff only, through RLS. */
+export async function readUnitTypes(academyId: string): Promise<UnitType[]> {
+  const { db } = await contentCaller(academyId);
+  const { data, error } = await db.from("content_types").select("id,name,retired_at").eq("academy_id", academyId).order("id");
+  contentError(error);
+  return (data ?? []).map(type => ({ id: type.id, name: type.name, retired: type.retired_at !== null }))
+    .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" }) || a.id.localeCompare(b.id));
+}
+
+/** Creates (with the caller's id, so a retry repeats harmlessly) or renames a type. Managers only. */
+export async function saveUnitType(value: unknown) {
+  return contentResult(async () => {
+    const input = z.object({ academyId: z.guid(), typeId: z.guid(), name }).parse(value);
+    const { db } = await contentCaller(input.academyId);
+    const { error } = await db.rpc("save_content_type", { p_academy_id: input.academyId, p_type_id: input.typeId, p_name: input.name });
+    contentError(error);
+  });
+}
+
+/** Retires a type. Units keep it until it is cleared. Managers only. */
+export async function retireUnitType(value: unknown) {
+  return contentResult(async () => {
+    const input = z.object({ academyId: z.guid(), typeId: z.guid() }).parse(value);
+    const { db } = await contentCaller(input.academyId);
+    const { error } = await db.rpc("retire_content_type", { p_academy_id: input.academyId, p_type_id: input.typeId });
     contentError(error);
   });
 }
