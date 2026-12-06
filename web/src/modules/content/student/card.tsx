@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import Link from "@/components/shared/link";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
@@ -20,8 +22,12 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { TapTooltip } from "@/components/shared/tap-tooltip";
 import { studentAcademyPath, studentListPath } from "@/lib/routing";
 import { cn } from "@/lib/utils";
+import { useAuth } from "@/modules/auth";
 
+import { loadLearningUnit } from "../access/actions";
 import { accessLabels, learningDate, type LearningList } from "../access/types";
+import { UnitFacts, type UnitFact } from "../components/facts";
+import { unwrapContent } from "../types";
 import { timeLeft } from "./time-left";
 
 type Unit = LearningList["units"][number];
@@ -69,7 +75,7 @@ export const COURSE_ROWS = "grid grid-cols-[auto_minmax(0,1fr)_auto] gap-x-3 gap
  * A content unit as a student course: status and time left, completion progress, material counts,
  * and the next step. `grid` is a card; `list` is a full-width row aligned on `COURSE_ROWS`.
  */
-export function CourseCard({ unit, slug, academyName, now, layout = "grid" }: { unit: Unit; slug: string; academyName: string; now: number; layout?: "grid" | "list" }) {
+export function CourseCard({ unit, slug, academyId, academyName, now, layout = "grid" }: { unit: Unit; slug: string; academyId: string; academyName: string; now: number; layout?: "grid" | "list" }) {
   const shown = describe(unit, slug, now);
   const showProgress = shown.total > 0 && (!shown.locked || (shown.status === "expired" && (shown.started || shown.done)));
 
@@ -139,13 +145,7 @@ export function CourseCard({ unit, slug, academyName, now, layout = "grid" }: { 
       {/* The progress bar doubles as the divider above the footer. */}
       {showProgress && <ProgressBar shown={shown} className="h-1 rounded-none" />}
       <div className={cn("flex min-h-10 shrink-0 items-center justify-between gap-2 px-4 py-2 text-xs text-muted-foreground", !showProgress && "border-t border-border")}>
-        {shown.contents.length > 0 ? (
-          <ul aria-label="Course contents" className="relative z-10 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-            <Contents shown={shown} />
-          </ul>
-        ) : (
-          <span>No materials</span>
-        )}
+        {shown.contents.length > 0 ? <CourseFacts shown={shown} unitId={unit.id} academyId={academyId} /> : <span>No materials</span>}
         <div className="relative z-10 ml-auto flex shrink-0 items-center gap-1.5">
           <AssignmentsLink shown={shown} title={unit.title} />
           <ActionCue shown={shown} />
@@ -234,26 +234,28 @@ function ProgressDetails({ shown, children }: { shown: Shown; children: React.Re
   );
 }
 
-/** One compact icon + count per material kind; hovering names the kind and completion. */
-function Contents({ shown }: { shown: Shown }) {
-  return shown.contents.map((entry) => {
-    const kind = KINDS[entry.kind];
-    const tracked = kind.tracked && shown.status !== "locked";
-    const complete = tracked && entry.completed === entry.total && !shown.locked;
-    const noun = entry.total === 1 ? kind.one : kind.many;
-    const count = tracked ? `${entry.completed}/${entry.total}` : String(entry.total);
-    const label = tracked ? `${entry.completed} of ${entry.total} ${noun} completed` : `${entry.total} ${noun}`;
-    return (
-      <li key={entry.kind}>
-        <TapTooltip content={label}>
-          <span tabIndex={0} aria-label={label} className={cn("inline-flex cursor-default items-center gap-1 rounded-sm tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-ring", complete && "font-medium text-primary")}>
-            <HugeiconsIcon icon={kind.icon} strokeWidth={1.5} className="size-3.5" aria-hidden="true" />
-            {count}
-          </span>
-        </TapTooltip>
-      </li>
-    );
+/** The material counts as the staff-style popover buttons; the titles load from the course on first open. */
+function CourseFacts({ shown, unitId, academyId }: { shown: Shown; unitId: string; academyId: string }) {
+  const { user } = useAuth();
+  const [wanted, setWanted] = useState(false);
+  // Shares the course page's cache entry, scoped to the signed-in account.
+  const query = useQuery({
+    queryKey: ["learning", user?.id, academyId, "unit", unitId], enabled: wanted && !!user, staleTime: 60_000,
+    queryFn: async () => unwrapContent(await loadLearningUnit({ academyId, unitId })).unit,
   });
+  const done = new Map(query.data?.progress?.items.map((item) => [item.itemId, item.completed]));
+  const facts: UnitFact[] = shown.contents.map((entry) => {
+    const kind = KINDS[entry.kind];
+    const items = query.data?.items.filter((item) => entry.kind === "video" ? item.kind === "explanation"
+      : entry.kind === "document" ? item.kind === "document"
+      : item.kind === "assessment" && item.assessmentKind === entry.kind);
+    return {
+      key: entry.kind, icon: kind.icon, label: kind.label, count: entry.total,
+      rows: items?.map((item) => ({ title: item.title, note: kind.tracked && done.get(item.id) ? (entry.kind === "video" ? "Watched" : "Completed") : undefined })) ?? null,
+    };
+  });
+  // -ml lines the first icon up with the card's content edge.
+  return <UnitFacts facts={facts} onOpen={() => setWanted(true)} error={query.isError} className="-ml-1.5 min-w-0 flex-wrap" />;
 }
 
 function AssignmentsLink({ shown, title }: { shown: Shown; title: string }) {

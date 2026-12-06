@@ -1,11 +1,15 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, expect, it, vi } from "vitest";
 
 import { TooltipProvider } from "@/components/ui/tooltip";
 import type { LearningList } from "../access/types";
 import { CourseCard } from "./card";
 
+const loadLearningUnit = vi.hoisted(() => vi.fn());
+vi.mock("../access/actions", () => ({ loadLearningUnit }));
+vi.mock("@/modules/auth", () => ({ useAuth: () => ({ user: { id: "user-1" }, loading: false }) }));
 vi.mock("@/components/shared/link", () => ({
   default: ({ href, children, ...props }: { href: string; children: React.ReactNode }) => <a href={href} {...props}>{children}</a>,
 }));
@@ -40,9 +44,11 @@ function makeUnit(overrides: Partial<Unit> = {}): Unit {
 
 function show(unit: Unit, layout: "grid" | "list" = "grid") {
   render(
-    <TooltipProvider>
-      <CourseCard unit={unit} slug="math-hub" academyName="Math Hub" now={now} layout={layout} />
-    </TooltipProvider>,
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <TooltipProvider>
+        <CourseCard unit={unit} slug="math-hub" academyId="academy-1" academyName="Math Hub" now={now} layout={layout} />
+      </TooltipProvider>
+    </QueryClientProvider>,
   );
 }
 
@@ -55,9 +61,8 @@ it("shows progress, expiry, material counts and assignments shortcut for an acti
   expect(screen.getByText("Math Hub")).toBeTruthy();
   expect(screen.getByRole("progressbar", { name: "Course completion" }).getAttribute("aria-valuetext")).toBe("2 of 5 completed");
   expect(screen.getByText("40%")).toBeTruthy();
-  expect(screen.getByRole("progressbar", { name: "Course completion" }).getAttribute("aria-valuetext")).toBe("2 of 5 completed");
   expect(screen.getByText("6d left")).toBeTruthy();
-  expect(screen.getByText("2/3")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Videos: 3" })).toBeTruthy();
   expect(screen.getByRole("link", { name: "Assignments for Algebra foundations" }).getAttribute("href")).toBe("/assignments?academy=math-hub&unit=unit-1");
   expect(screen.getByText("Continue")).toBeTruthy();
 });
@@ -89,6 +94,22 @@ it("shows a completed course as completed, not expired, once access lapses", () 
   }));
   expect(screen.queryByText("Expired")).toBeNull();
   expect(screen.getAllByText("Completed").length).toBeGreaterThanOrEqual(1);
+});
+
+it("lists a kind's materials with completion when its count is clicked", async () => {
+  loadLearningUnit.mockResolvedValue({ ok: true, value: { userId: "user-1", unit: { items: [
+    { id: "v1", kind: "explanation", title: "Intro video", available: true, assessmentKind: null },
+    { id: "v3", kind: "explanation", title: "Practice video", available: true, assessmentKind: null },
+    { id: "d1", kind: "document", title: "Notes", available: true, assessmentKind: null },
+  ], progress: { completed: 1, total: 2, items: [{ itemId: "v1", completed: true }] } } } });
+  show(makeUnit());
+  const button = screen.getByRole("button", { name: "Videos: 3" });
+  fireEvent.pointerDown(button); fireEvent.click(button);
+  expect(await screen.findByText("Intro video")).toBeTruthy();
+  expect(screen.getByText("Watched")).toBeTruthy();
+  expect(screen.getByText("Practice video")).toBeTruthy();
+  expect(screen.queryByText("Notes")).toBeNull();
+  expect(loadLearningUnit).toHaveBeenCalledWith({ academyId: "academy-1", unitId: "unit-1" });
 });
 
 it("omits progress bars on locked courses and shows total counts", () => {

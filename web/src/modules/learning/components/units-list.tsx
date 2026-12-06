@@ -147,7 +147,7 @@ export function UnitsList({ started, search: initialSearch, scope, initialView, 
               <ul className={layout === "list" ? `${COURSE_ROWS} ${STAGGER}` : `grid gap-3 sm:grid-cols-2 xl:grid-cols-3 ${STAGGER}`}>
                 {section.items.map(({ unit, academy }, index) => (
                   <li key={unit.id} style={{ animationDelay: `${Math.min(index, 12) * 35}ms` }} className={layout === "list" ? "col-span-full grid grid-cols-subgrid" : "min-w-0"}>
-                    <CourseCard unit={unit} slug={academy.slug} academyName={academy.name} now={now} layout={layout} />
+                    <CourseCard unit={unit} slug={academy.slug} academyId={academy.id} academyName={academy.name} now={now} layout={layout} />
                   </li>
                 ))}
               </ul>
