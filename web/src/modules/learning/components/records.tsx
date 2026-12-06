@@ -9,11 +9,13 @@ import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { FloatingSheet, FloatingSheetClose, FloatingSheetContent, FloatingSheetHeader, FloatingSheetTitle } from "@/components/ui/floating-sheet";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { formatAcademyDateTime } from "@/lib/academy-time";
+import { studentAcademyPath } from "@/lib/routing";
+import { StudentExamStatus } from "@/modules/exams/student/components/status";
 
 import type { LearningHomeData } from "../server";
 import { ItemRow } from "./section";
 
-export type RecordsTab = "results" | "attendance";
+export type RecordsTab = "todo" | "results" | "attendance";
 
 const KIND = { assignment: "Assignment", exam: "Exam" } as const;
 const STATUS = {
@@ -28,8 +30,9 @@ export type Groups<T> = { academy: { id: string; name: string }; items: T[] | nu
 type ResultItem = LearningHomeData["results"][number];
 type AttendanceItem = LearningHomeData["attendance"][number];
 
-/** Announced results and finalized attendance in one floating sheet, its tabs as the title like the staff student sheet. */
-export function RecordsSheet({ results, attendance, tab, onTabChange, open, onOpenChange }: {
+/** Work to do, announced results and finalized attendance in one floating sheet, its tabs as the title like the staff student sheet. */
+export function RecordsSheet({ todo, results, attendance, tab, onTabChange, open, onOpenChange }: {
+  todo: { due: LearningHomeData["due"]; upcoming: LearningHomeData["upcoming"] };
   results: Groups<ResultItem>;
   /** null when no academy in view is in person. */
   attendance: Groups<AttendanceItem> | null;
@@ -46,6 +49,7 @@ export function RecordsSheet({ results, attendance, tab, onTabChange, open, onOp
           <FloatingSheetHeader className="shrink-0 flex-row items-center justify-between gap-3 border-b px-6 pt-3 pb-0">
             <FloatingSheetTitle className="sr-only">My records</FloatingSheetTitle>
             <TabsList variant="line" className="h-auto gap-5 p-0">
+              <Trigger value="todo" count={todo.due.length + todo.upcoming.length}>To do</Trigger>
               <Trigger value="results" count={count(results)}>Results</Trigger>
               {attendance && <Trigger value="attendance" count={count(attendance)}>Attendance</Trigger>}
             </TabsList>
@@ -55,6 +59,20 @@ export function RecordsSheet({ results, attendance, tab, onTabChange, open, onOp
               </Button>
             </FloatingSheetClose>
           </FloatingSheetHeader>
+          <TabsContent value="todo" className="min-h-0 flex-1 overflow-y-auto px-6 pt-4 pb-5">
+            {todo.due.length + todo.upcoming.length ? (
+              <ul className="flex flex-col gap-2">
+                {todo.due.map((item) => (
+                  <ItemRow key={`a:${item.id}`} href={studentAcademyPath(item.academy.slug, `assignments/${item.id}`)} title={item.title} badge={<Badge variant={item.status.tone} className="ml-auto">{item.status.label}</Badge>}
+                    meta={<><span>Assignment</span><span dir="auto">{item.academy.name}</span>{item.dueAt && <span>Due <time dateTime={item.dueAt}>{formatAcademyDateTime(item.dueAt)}</time></span>}</>} />
+                ))}
+                {todo.upcoming.map((item) => (
+                  <ItemRow key={`e:${item.examId}`} href={studentAcademyPath(item.academy.slug, `exams/${item.examId}`)} title={item.title} badge={<span className="ml-auto"><StudentExamStatus action={item.action} /></span>}
+                    meta={<><span>Exam</span><span dir="auto">{item.academy.name}</span>{item.opensAt && <span>Opens <time dateTime={item.opensAt}>{formatAcademyDateTime(item.opensAt)}</time></span>}</>} />
+                ))}
+              </ul>
+            ) : <Empty className="min-h-40 rounded-lg border border-dashed py-8"><EmptyHeader><EmptyTitle className="text-sm font-medium">Nothing to do right now</EmptyTitle></EmptyHeader></Empty>}
+          </TabsContent>
           <TabsContent value="results" className="min-h-0 flex-1 overflow-y-auto px-6 pt-4 pb-5">
             <Sections groups={results} empty="No results">
               {(item) => (
