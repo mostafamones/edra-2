@@ -28,7 +28,6 @@ type Unit = LearningList["units"][number];
 type Kind = Unit["contents"][number]["kind"];
 
 const NEW_FOR = 7 * 24 * 60 * 60_000;
-const added = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "Africa/Cairo" });
 
 const KINDS: Record<Kind, { icon: typeof Video01Icon; label: string; one: string; many: string; tracked: boolean }> = {
   video: { icon: Video01Icon, label: "Videos", one: "video", many: "videos", tracked: true },
@@ -86,7 +85,7 @@ export function CourseCard({ unit, slug, academyName, now, layout = "grid" }: { 
             <StatusBadges shown={shown} />
           </div>
           <div className="relative z-10 flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground">
-            <Badge variant="secondary" dir="auto" className="max-w-full truncate">{academyName}</Badge>
+            <Badge variant="outline" dir="auto" className="max-w-full truncate text-muted-foreground">{academyName}</Badge>
             <Expiry shown={shown} />
             {showProgress && <span className="tabular-nums sm:hidden">{progressSummary(shown)} · {shown.percent}%</span>}
           </div>
@@ -123,15 +122,13 @@ export function CourseCard({ unit, slug, academyName, now, layout = "grid" }: { 
       </div>
       {/* Its own row: unit group badges (revision, topic) will sit beside the academy. */}
       <div className="flex min-w-0 flex-wrap gap-1 px-4 pb-3">
-        <Badge variant="secondary" dir="auto" className="max-w-full truncate">{academyName}</Badge>
+        <Badge variant="outline" dir="auto" className="max-w-full truncate text-muted-foreground">{academyName}</Badge>
       </div>
 
       <div className="mt-auto flex flex-col gap-3 px-4 pb-3.5">
-        {(shown.left || shown.status === "locked") && (
+        {shown.left && (
           <div className="relative z-10 flex flex-wrap items-center gap-2">
-            {shown.left ? <Expiry shown={shown} /> : (
-              <span className="text-xs text-muted-foreground">Added <time dateTime={unit.publishedAt}>{added.format(new Date(unit.publishedAt))}</time></span>
-            )}
+            <Expiry shown={shown} />
           </div>
         )}
 
@@ -143,12 +140,13 @@ export function CourseCard({ unit, slug, academyName, now, layout = "grid" }: { 
               </span>
               <span className="text-muted-foreground">{shown.percent}%</span>
             </div>
-            <ProgressBar shown={shown} />
           </div>
         )}
       </div>
 
-      <div className="flex min-h-10 shrink-0 items-center justify-between gap-2 border-t border-border px-4 py-2 text-xs text-muted-foreground">
+      {/* The progress bar doubles as the divider above the footer. */}
+      {showProgress && <ProgressBar shown={shown} className="h-1 rounded-none" />}
+      <div className={cn("flex min-h-10 shrink-0 items-center justify-between gap-2 px-4 py-2 text-xs text-muted-foreground", !showProgress && "border-t border-border")}>
         {shown.contents.length > 0 ? (
           <ul aria-label="Course contents" className="relative z-10 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
             <Contents shown={shown} />
@@ -215,13 +213,13 @@ function progressSummary(shown: Shown) {
   return "Not started";
 }
 
-function ProgressBar({ shown }: { shown: Shown }) {
+function ProgressBar({ shown, className = "h-1.5" }: { shown: Shown; className?: string }) {
   return (
     <Progress
       value={shown.percent}
       aria-label="Course completion"
       aria-valuetext={`${shown.completed} of ${shown.total} completed`}
-      className={cn("h-1.5", shown.locked && !shown.complete && "[&_[data-slot=progress-indicator]]:bg-muted-foreground/50")}
+      className={cn(className, shown.locked && !shown.complete && "[&_[data-slot=progress-indicator]]:bg-muted-foreground/50")}
     />
   );
 }
