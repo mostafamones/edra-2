@@ -62,7 +62,7 @@ export function StudentAttendance({ query, base }: { query: UseQueryResult<Atten
   const counted = summary ? attended + summary.absent : 0;
 
   return (
-    <Card id="student-attendance" className="scroll-mt-24 gap-3 rounded-xl py-5 shadow-none" aria-labelledby="student-attendance-title">
+    <Card id="student-attendance" className="scroll-mt-24 gap-3 rounded-xl py-5" aria-labelledby="student-attendance-title">
       <div className="space-y-1 px-5 sm:px-6">
         <div className="flex items-center justify-between gap-4">
           <h2 id="student-attendance-title" className="text-sm text-muted-foreground">Attendance</h2>
