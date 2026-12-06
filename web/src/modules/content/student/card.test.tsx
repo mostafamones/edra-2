@@ -23,6 +23,7 @@ function makeUnit(overrides: Partial<Unit> = {}): Unit {
     title: "Algebra foundations",
     materialCount: 5,
     publishedAt: "2026-11-03T12:00:00Z",
+    fields: {},
     access: { status: "active", expiresAt: "2026-11-12T12:00:00Z", grantId: "grant-1" },
     progress: {
       completed: 2,
