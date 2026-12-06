@@ -23,12 +23,16 @@ const STATUS = {
   excused: { label: "Excused", tone: "outline" },
 } as const;
 
-type Groups<T> = { academy: { id: string; name: string }; items: T[] | null }[];
+/** One academy's records; `items` is null when that academy could not be read. */
+export type Groups<T> = { academy: { id: string; name: string }; items: T[] | null }[];
+type ResultItem = LearningHomeData["results"][number];
+type AttendanceItem = LearningHomeData["attendance"][number];
 
 /** Announced results and finalized attendance in one floating sheet, its tabs as the title like the staff student sheet. */
 export function RecordsSheet({ results, attendance, tab, onTabChange, open, onOpenChange }: {
-  results: LearningHomeData["results"];
-  attendance: LearningHomeData["attendance"];
+  results: Groups<ResultItem>;
+  /** null when no academy in view is in person. */
+  attendance: Groups<AttendanceItem> | null;
   tab: RecordsTab;
   onTabChange: (tab: RecordsTab) => void;
   open: boolean;
