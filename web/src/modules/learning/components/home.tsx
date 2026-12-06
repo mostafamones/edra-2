@@ -72,7 +72,7 @@ export function LearningHome({ data }: { data: LearningHomeData }) {
   }
 
   return (
-    <main className="page-shell max-w-none py-[var(--page-padding-x)]" aria-label="Home">
+    <main className="page-shell max-w-none flex-1 py-[var(--page-padding-x)]" aria-label="Home">
       <HeaderActions><AcademyFilter academies={data.academies} value={slug} onChange={choose} /></HeaderActions>
       <header className="rise-in flex flex-wrap items-end justify-between gap-4">
         <div className="space-y-1">
@@ -95,7 +95,7 @@ export function LearningHome({ data }: { data: LearningHomeData }) {
       </header>
       {view.failed.length > 0 && <Alert><AlertTitle>Could not load {view.failed.join(", ")}.</AlertTitle></Alert>}
       <TrendCards row stats={trendStats(view, open, studentListPath("courses", slug))} />
-      <div className="grid gap-4 xl:grid-cols-3">
+      <div className="grid gap-4 xl:flex-1 xl:grid-cols-3">
         <div className="rise-in [--rise:6] flex min-w-0 flex-col gap-4 xl:col-span-2">
           {view.inPerson && <AttendanceCard rows={view.attendanceRows} onViewAll={() => open("attendance")} />}
           <ResultsCard
