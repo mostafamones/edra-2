@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { academyDateTime, academyInstant, formatAcademyLong, formatAcademyRelative } from "./academy-time";
+import { academyDateTime, academyInstant, formatAcademyLong, formatAcademyRelative, formatElapsed } from "./academy-time";
 
 describe("academyInstant", () => {
   it("converts ordinary summer and winter wall times", () => {
@@ -83,4 +83,17 @@ describe("short academy-time labels", () => {
   it("gives the full date and time for details", () => {
     expect(formatAcademyLong(at("2026-10-30", "22:00"))).toBe("Fri, 30 Oct 2026 at 10:00 pm");
   });
+});
+
+it("shortens elapsed time to its largest whole unit", () => {
+  const now = new Date("2026-12-06T12:00:00Z");
+  const ago = (ms: number) => formatElapsed(new Date(now.getTime() - ms).toISOString(), now);
+  expect(ago(30_000)).toBe("now");
+  expect(ago(-60_000)).toBe("now");
+  expect(ago(2 * 60_000)).toBe("2m");
+  expect(ago(2 * 3_600_000 + 59 * 60_000)).toBe("2h");
+  expect(ago(3 * 86_400_000)).toBe("3d");
+  expect(ago(15 * 86_400_000)).toBe("2w");
+  expect(ago(65 * 86_400_000)).toBe("2mo");
+  expect(ago(400 * 86_400_000)).toBe("1y");
 });

@@ -101,3 +101,11 @@ export function formatAcademyRelative(iso: string, now: Date = new Date()): stri
   if (midnight && (label === "Tonight" || label === "Last night")) return `Midnight ${label.toLowerCase()}`;
   return `${label} ${clock}`;
 }
+
+const ELAPSED = [["y", 365 * 86_400_000], ["mo", 30 * 86_400_000], ["w", 7 * 86_400_000], ["d", 86_400_000], ["h", 3_600_000], ["m", 60_000]] as const;
+/** Time since `iso` in its largest whole unit: "now", "5m", "2h", "3d", "2w", "4mo", "1y". A future time reads as "now". */
+export function formatElapsed(iso: string, now: Date = new Date()): string {
+  const elapsed = now.getTime() - new Date(iso).getTime();
+  const [unit, size] = ELAPSED.find(([, size]) => elapsed >= size) ?? ["", 0];
+  return size ? `${Math.floor(elapsed / size)}${unit}` : "now";
+}
