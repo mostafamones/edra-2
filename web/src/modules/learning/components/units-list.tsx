@@ -25,7 +25,7 @@ import { formatFields, isFieldGroup, type FieldFilters } from "../params";
 const HELD = ["active", "expired"];
 const STAGGER = "*:duration-300 *:ease-out *:animate-in *:fade-in *:slide-in-from-bottom-2 *:fill-mode-backwards motion-reduce:*:animate-none";
 
-export function UnitsList({ started, search: initialSearch, scope, initialView, initialStatuses, initialGroup, fields: filters = {}, groups, now, academies }: {
+export function UnitsList({ started, search: initialSearch, scope, initialView, initialStatuses, initialGroup, fields: filters = [], groups, now, academies }: {
   started: boolean; search: string; scope?: Scope; initialView: "grid" | "list"; initialStatuses: UnitStatus[]; initialGroup: string; fields?: FieldFilters; groups: Awaited<ReturnType<typeof readMyUnits>>; now: number; academies?: { slug: string; name: string; access?: StudentAcademyAccess }[];
 }) {
   const router = useRouter();
@@ -40,9 +40,9 @@ export function UnitsList({ started, search: initialSearch, scope, initialView, 
   if (urlGroup !== initialGroup) { setUrlGroup(initialGroup); setGroup(initialGroup); }
   // Unit field choices come from the selected academy's list, computed by the server before its field filters.
   const choices = picked ? groups[0]?.fields ?? [] : [];
-  const groupField = picked && isFieldGroup(group) ? choices.find((field) => field.id === group) : undefined;
-  const fieldFiltered = picked !== undefined && Object.keys(filters).length > 0;
-  const eligible = groups.flatMap(({ academy, items, fields }) => (items ?? []).filter((unit) => !started || HELD.includes(unit.access.status)).map((unit) => ({ unit, academy, fields })));
+  const groupField = picked !== undefined && isFieldGroup(group) && choices.length > 0;
+  const fieldFiltered = picked !== undefined && filters.length > 0;
+  const eligible = groups.flatMap(({ academy, items }) => (items ?? []).filter((unit) => !started || HELD.includes(unit.access.status)).map((unit) => ({ unit, academy })));
   const statusFiltered = statuses.length !== UNIT_STATUSES.length;
   const courses = eligible.filter(({ unit }) => statuses.includes(unitStatus(unit, now)) && unit.title.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()))
     .sort((a, b) => {
@@ -75,7 +75,7 @@ export function UnitsList({ started, search: initialSearch, scope, initialView, 
     if (isFieldGroup(next) || isFieldGroup(group)) reload({ group: next });
   }
   const sections = groupField
-    ? groupByField(courses, groupField, ({ unit }) => unit.fields, groupField.id).map(({ key, label, units }) => ({ key, title: label, items: units }))
+    ? groupByField(courses, choices, ({ unit }) => unit.field?.id).map(({ key, label, units }) => ({ key, title: label, items: units }))
     : group === "none" || isFieldGroup(group) ? [{ key: "all", title: "", items: courses }] : group === "status"
     ? UNIT_STATUSES.map((status) => ({ key: status, title: status[0].toUpperCase() + status.slice(1), items: courses.filter(({ unit }) => unitStatus(unit, now) === status) })).filter((section) => section.items.length)
     : Array.from(new Map(courses.map(({ academy }) => [academy.id, academy.name])).entries()).map(([id, name]) => ({ key: id, title: name, items: courses.filter(({ academy }) => academy.id === id) }));
@@ -109,7 +109,7 @@ export function UnitsList({ started, search: initialSearch, scope, initialView, 
           )}
           <ViewSettings statuses={statuses} group={groupField || !isFieldGroup(group) ? group : "none"} fields={choices} selected={filters}
             onStatusesChange={setStatuses} onGroupChange={changeGroup} onFieldsChange={(fields) => reload({ fields })}
-            onReset={() => { setStatuses([...UNIT_STATUSES]); setGroup("none"); if (fieldFiltered || isFieldGroup(group)) reload({ group: "none", fields: {} }); }} />
+            onReset={() => { setStatuses([...UNIT_STATUSES]); setGroup("none"); if (fieldFiltered || isFieldGroup(group)) reload({ group: "none", fields: [] }); }} />
         </div>
       </div>
       {failed.length > 0 && (
@@ -129,7 +129,7 @@ export function UnitsList({ started, search: initialSearch, scope, initialView, 
             </EmptyHeader>
             {filtering && (
               <EmptyContent>
-                <Button variant="outline" size="sm" onClick={() => { setSearch(""); setStatuses([...UNIT_STATUSES]); if (fieldFiltered) reload({ fields: {} }); }}>Clear filters</Button>
+                <Button variant="outline" size="sm" onClick={() => { setSearch(""); setStatuses([...UNIT_STATUSES]); if (fieldFiltered) reload({ fields: [] }); }}>Clear filters</Button>
               </EmptyContent>
             )}
           </Empty>
@@ -145,9 +145,9 @@ export function UnitsList({ started, search: initialSearch, scope, initialView, 
                 </div>
               )}
               <ul className={layout === "list" ? `${COURSE_ROWS} ${STAGGER}` : `grid gap-3 sm:grid-cols-2 xl:grid-cols-3 ${STAGGER}`}>
-                {section.items.map(({ unit, academy, fields: choices }, index) => (
+                {section.items.map(({ unit, academy }, index) => (
                   <li key={unit.id} style={{ animationDelay: `${Math.min(index, 12) * 35}ms` }} className={layout === "list" ? "col-span-full grid grid-cols-subgrid" : "min-w-0"}>
-                    <CourseCard unit={unit} slug={academy.slug} academyId={academy.id} academyName={academy.name} fields={choices} now={now} layout={layout} />
+                    <CourseCard unit={unit} slug={academy.slug} academyId={academy.id} academyName={academy.name} now={now} layout={layout} />
                   </li>
                 ))}
               </ul>

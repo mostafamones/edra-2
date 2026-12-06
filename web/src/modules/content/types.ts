@@ -21,10 +21,10 @@ export const prerequisiteSchema = z.object({ unitId: z.guid(), kind: z.preproces
   if ((value.kind === "access") !== (value.assessmentId === undefined)) ctx.addIssue({ code: "custom", message: "Choose a valid prerequisite.", path: ["assessmentId"] });
 });
 export const documentSchema = z.object({ title: z.string().trim().min(1, "Enter a title.").max(200), description: z.string().max(10000), accessDays: accessDaysSchema.default(7), items: z.array(itemSchema).max(200), couponTypeId: z.guid().nullable().optional(), prerequisites: z.array(prerequisiteSchema).max(100).optional(),
-  // Academy unit field selections, field id to option id. Older documents have none: unassigned.
+  // Legacy field heading → option selections, kept as stored; no longer written or shown.
   fields: z.record(z.guid(), z.guid()).optional(),
-  // The academy unit type, if any. Older documents have none.
-  typeId: z.guid().optional() }).strict().superRefine((document, ctx) => {
+  // The academy unit type and unit field, if any. Older documents have neither.
+  typeId: z.guid().optional(), fieldId: z.guid().optional() }).strict().superRefine((document, ctx) => {
   if (new Set(document.items.map(i => i.id)).size !== document.items.length) ctx.addIssue({ code: "custom", message: "Material identities must be unique.", path: ["items"] });
   let parent: ContentItem["kind"] | undefined;
   for (const item of document.items) {
@@ -59,9 +59,9 @@ export type ProgramScope ={ yearId: string; levelId: string; trackId: string | n
 export type ContentUnit = { id: string; academy_id: string; program_id: string; created_by: string; updated_at: string; version: number; state: "draft" | "review" | "published" | "archived"; published_revision: number; published_version: number; review_requested_at: string | null; draft: ContentDocument };
 export const STATE_LABELS = { draft: "Draft", review: "In review", published: "Published", archived: "Archived" };
 export const UNIT_STATUSES = ["draft", "review", "published"] as const;
-/** `group` is "none", "program", "status" or a unit field's id. `fields` filters by field id to any of its option ids. */
-export type UnitView = { group: string; sort: "updated" | "title"; statuses: readonly (typeof UNIT_STATUSES)[number][]; labels: string[]; unlabeled: boolean; fields: Record<string, string[]> };
-export const DEFAULT_UNIT_VIEW: UnitView = { group: "none", sort: "updated", statuses: UNIT_STATUSES, labels: [], unlabeled: false, fields: {} };
+/** `fields` keeps units with any of these field ids; none keeps all. */
+export type UnitView = { group: "none" | "program" | "status" | "field"; sort: "updated" | "title"; statuses: readonly (typeof UNIT_STATUSES)[number][]; labels: string[]; unlabeled: boolean; fields: string[] };
+export const DEFAULT_UNIT_VIEW: UnitView = { group: "none", sort: "updated", statuses: UNIT_STATUSES, labels: [], unlabeled: false, fields: [] };
 /** Any of the selected labels, or Unlabeled instead of them. */
 export function matchesLabels(labelIds: readonly string[], { labels, unlabeled }: Pick<UnitView, "labels" | "unlabeled">) {
   if (unlabeled) return labelIds.length === 0;
@@ -75,8 +75,7 @@ const byName = (a: string, b: string) => a.localeCompare(b, undefined, { numeric
 /** Cards in display order, by group. `units` arrive newest first. Without grouping there is one unnamed group. */
 export function arrangeUnits<T extends Pick<ContentUnit, "state" | "draft">>(units: T[], view: Pick<UnitView, "group" | "sort">, programOf: (unit: T) => string, fields: readonly UnitField[] = []) {
   const sorted = view.sort === "title" ? [...units].sort((a, b) => byName(a.draft.title, b.draft.title)) : units;
-  const field = fields.find(f => f.id === view.group);
-  if (field) return groupByField(sorted, field, unit => unit.draft.fields, field.id).map(({ key, label, units }) => ({ key: `field:${key}`, label, units }));
+  if (view.group === "field") return groupByField(sorted, fields, unit => unit.draft.fieldId).map(({ key, label, units }) => ({ key: `field:${key}`, label, units }));
   if (view.group !== "program" && view.group !== "status") return [{ key: "all", label: "", units: sorted }];
   const groups = new Map<string, T[]>();
   for (const unit of sorted) {

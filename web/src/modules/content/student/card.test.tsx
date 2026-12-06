@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, expect, it, vi } from "vitest";
 
 import { TooltipProvider } from "@/components/ui/tooltip";
-import type { LearningList, StudentUnitField } from "../access/types";
+import type { LearningList } from "../access/types";
 import { CourseCard } from "./card";
 
 const loadLearningUnit = vi.hoisted(() => vi.fn());
@@ -23,7 +23,7 @@ function makeUnit(overrides: Partial<Unit> = {}): Unit {
     title: "Algebra foundations",
     materialCount: 5,
     publishedAt: "2026-11-03T12:00:00Z",
-    fields: {},
+    field: null,
     type: null,
     access: { status: "active", expiresAt: "2026-11-12T12:00:00Z", grantId: "grant-1" },
     progress: {
@@ -44,11 +44,11 @@ function makeUnit(overrides: Partial<Unit> = {}): Unit {
   };
 }
 
-function show(unit: Unit, layout: "grid" | "list" = "grid", fields: StudentUnitField[] = []) {
+function show(unit: Unit, layout: "grid" | "list" = "grid") {
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <TooltipProvider>
-        <CourseCard unit={unit} slug="math-hub" academyId="academy-1" academyName="Math Hub" fields={fields} now={now} layout={layout} />
+        <CourseCard unit={unit} slug="math-hub" academyId="academy-1" academyName="Math Hub" now={now} layout={layout} />
       </TooltipProvider>
     </QueryClientProvider>,
   );
@@ -135,13 +135,12 @@ it("renders course details, progress and action cue in list layout", () => {
   expect(screen.getByText("Continue")).toBeTruthy();
 });
 
-it("names the published type and field values beside the academy", () => {
-  const fields = [{ id: "subject", name: "Subject", options: [{ id: "calculus", name: "Calculus" }] }, { id: "term", name: "Term", options: [{ id: "one", name: "Term 1" }] }];
+it("names the published type and field beside the academy", () => {
   for (const layout of ["grid", "list"] as const) {
-    show(makeUnit({ type: { id: "revision", name: "Revision" }, fields: { subject: "calculus", gone: "x" } }), layout, fields);
-    expect(screen.getByText((_, element) => element?.getAttribute("data-slot") === "badge" && element.textContent === "Type: Revision")).toBeTruthy();
-    expect(screen.getByTitle("Subject: Calculus").textContent).toBe("Subject: Calculus");
-    expect(screen.queryByText(/Term 1/)).toBeNull();
+    show(makeUnit({ type: { id: "revision", name: "Revision" }, field: { id: "calculus", name: "Calculus" } }), layout);
+    const badge = (text: string) => screen.getByText((_, element) => element?.getAttribute("data-slot") === "badge" && element.textContent === text);
+    expect(badge("Type: Revision")).toBeTruthy();
+    expect(badge("Field: Calculus")).toBeTruthy();
     cleanup();
   }
 });
