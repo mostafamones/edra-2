@@ -9,6 +9,7 @@ import { sortEvents, studentCalendarEvents } from "./calendar";
 import { eachAcademy, readMyAssignments, readMyExams, readMyUnits, readNow, type AcademyItems, type Scope } from "./data";
 import { readMyAssessmentDates, readMyAttendance, readMyClasses, readMyResults } from "./records";
 import { unitStarted, type UnitStatus } from "./started";
+import type { FieldFilters } from "./params";
 
 const LIMIT = 5;
 // Only what the header filter renders reaches the browser.
@@ -34,8 +35,8 @@ export async function loadLearningHome(scope?: Scope) {
 }
 export type LearningHomeData = Awaited<ReturnType<typeof loadLearningHome>>;
 
-export async function loadLearningUnits(args: { started: boolean; search: string; scope?: Scope; view?: "grid" | "list"; statuses?: UnitStatus[]; group?: "none" | "academy" | "status" }) {
-  const [groups, now, academies] = await Promise.all([readMyUnits(args.scope), readNow(), listMyStudentAcademies()]);
+export async function loadLearningUnits(args: { started: boolean; search: string; scope?: Scope; view?: "grid" | "list"; statuses?: UnitStatus[]; group?: string; fields?: FieldFilters }) {
+  const [groups, now, academies] = await Promise.all([readMyUnits(args.scope, "", { started: args.started, fields: args.fields, group: args.group }), readNow(), listMyStudentAcademies()]);
   return { ...args, groups, now, academies };
 }
 export type LearningUnitsData = Awaited<ReturnType<typeof loadLearningUnits>>;

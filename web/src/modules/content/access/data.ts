@@ -10,9 +10,18 @@ export async function learningCaller() {
   return caller;
 }
 export async function readLearningList(value: unknown) {
-  const input = z.object({ academyId: z.guid(), page: z.number().int().min(0).max(4166).default(0), search: z.string().max(100).default("") }).parse(value);
+  const input = z.object({
+    academyId: z.guid(), page: z.number().int().min(0).max(4166).default(0), search: z.string().max(100).default(""),
+    // My courses keeps units with active or expired access; Discover keeps every eligible release.
+    scope: z.enum(["discover", "courses"]).default("discover"),
+    fields: z.record(z.guid(), z.array(z.guid()).min(1).max(100)).refine(value => Object.keys(value).length <= 20).default({}),
+    group: z.guid().nullable().default(null),
+  }).parse(value);
   const caller = await learningCaller();
-  const { data, error } = await caller.db.rpc("list_my_content_units", { p_academy_id: input.academyId, p_offset: input.page * 24, p_limit: 24, p_search: input.search });
+  const { data, error } = await caller.db.rpc("list_my_content_units", {
+    p_academy_id: input.academyId, p_offset: input.page * 24, p_limit: 24, p_search: input.search,
+    p_scope: input.scope, p_fields: input.fields, ...(input.group && { p_group: input.group }),
+  });
   learningError(error);
   return { page: learningListSchema.parse(data), userId: caller.userId };
 }

@@ -12,6 +12,12 @@ Edit, History and Content in a library card's menus open `UnitSheet` over the li
 
 Units use their own `content` [label catalog](../labels/README.md), separate from assessment labels. `set_content_unit_label` lets any active staff member apply or remove labels, including on archived units and in closed years, without changing the unit's version, draft or publications. Copies do not inherit labels. Library cards look up their labels in the catalog, so renames and recolors show without refreshing the workspace; selecting labels narrows the library from its view options.
 
+## Unit fields
+
+The academy's [unit field](../../../docs/product/domains/content-and-learning.md#unit-fields) catalog lives in `content_fields` and `content_field_options` (migration `20261206120000_content_unit_fields.sql`): staff read them under RLS; managers write through `save_content_field`, `save_content_field_option` (create with the client's id, or rename; retries repeat harmlessly) and `retire_content_field`. Entries are never deleted. `field-actions.ts` exposes `useUnitFields` (`["content", academyId, "fields"]`) and the commands; `UnitFieldManager` is the managers' toolbar dialog.
+
+A unit's selections are `ContentDocument.fields` (field id → option id), so drafts, saved versions, schedules, publications and history carry them without separate writes. The `content_unit_fields_check` trigger validates every draft write: the option must belong to that field in the unit's academy, and a new selection needs active entries; a value the stored draft already had may stay after retirement. `copy_content_unit` drops them. `UnitSettings` shows one select per field (editor and library sheet). The library's View options filter (`matchesFields`) and group (`arrangeUnits`, keys `field:<option>` and `field:unassigned`) by the working selections; filters offer active entries plus retired ones in use.
+
 ## Authority and history
 
 All operations use verified cookie authority and live academy membership. Reads retain RLS. Authenticated callers have no direct write grants on content tables. Transactional RPCs enforce ownership, manager powers, open years, optimistic versions, attachment compatibility and source provenance. The database—not disabled controls—decides permission.
