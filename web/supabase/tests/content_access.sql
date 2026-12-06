@@ -92,6 +92,11 @@ do $$ declare first_result jsonb; retry jsonb; extended jsonb; before_expiry tim
   perform pg_temp.lerror(format('select public.confirm_content_access(%L,%L,%L,%L,null,1)',pg_temp.lid('academy'),pg_temp.lid('unit'),pg_temp.lid('record-student'),gen_random_uuid()),'content_conflict');
   perform pg_temp.lerror(format('select public.confirm_content_access(%L,%L,%L,%L,%L,99)',pg_temp.lid('academy'),pg_temp.lid('unit'),pg_temp.lid('record-student'),gen_random_uuid(),pg_temp.lid('request')),'content_conflict');
   perform pg_temp.lcheck(public.get_content_access_workspace(pg_temp.lid('academy'),pg_temp.lid('unit'))->>'publishedRevision'='1','staff previews have the publication basis');
+  perform pg_temp.lcheck(public.get_content_access_workspace(pg_temp.lid('academy'),pg_temp.lid('unit'),'',0,10,array['active'])->'records' @> jsonb_build_array(jsonb_build_object('id',pg_temp.lid('record-student'))),'status filter keeps students with that access');
+  perform pg_temp.lcheck(not (public.get_content_access_workspace(pg_temp.lid('academy'),pg_temp.lid('unit'),'',0,10,array['revoked','locked'])->'records' @> jsonb_build_array(jsonb_build_object('id',pg_temp.lid('record-student')))),'status filter drops students with other access');
+  perform pg_temp.lcheck(jsonb_array_length(public.get_content_access_workspace(pg_temp.lid('academy'),pg_temp.lid('unit'),'',0,1)->'records')<=1,'record limit sets the page size');
+  perform pg_temp.lerror(format('select public.get_content_access_workspace(%L,%L,'''',0,10,array[''unknown''])',pg_temp.lid('academy'),pg_temp.lid('unit')),'validation');
+  perform pg_temp.lerror(format('select public.get_content_access_workspace(%L,%L,'''',0,51)',pg_temp.lid('academy'),pg_temp.lid('unit')),'validation');
   perform pg_temp.lcheck(abs(extract(epoch from ((first_result->>'expiresAt')::timestamptz-(first_result->>'issuedAt')::timestamptz))-604800)<1,'default seven-day grant');
   perform pg_temp.lerror(format('select public.issue_content_access(%L,%L,%L,%L,24)',pg_temp.lid('academy'),pg_temp.lid('unit'),pg_temp.lid('record-student'),pg_temp.lid('request')),'request_conflict');
   perform pg_temp.lerror(format('select public.issue_content_access(%L,%L,%L,%L)',pg_temp.lid('academy'),pg_temp.lid('unit'),pg_temp.lid('record-wrong-level'),gen_random_uuid()),'student_unavailable');
