@@ -42,6 +42,9 @@ import { ScheduleUnitDialog } from "./publication";
 import { UnitSheet } from "./sheet";
 import { runUnitAction, UNIT_ACTIONS, type UnitAction } from "./unit-action";
 import { UnitViewOptions } from "./view-options";
+import { UnitFieldManager } from "./field-manager";
+import { useUnitFields } from "../field-actions";
+import { matchesFields } from "../fields";
 
 const GRID = "grid gap-3 sm:grid-cols-2 xl:grid-cols-3";
 const ALL = "all";
@@ -73,7 +76,16 @@ function WorkspaceContent({ academy, data }: { academy: AcademyEntry; data: Cont
   const [savedView, setView] = useState<UnitView>(DEFAULT_UNIT_VIEW);
   const catalog = useLabels(academy.id, "content").data ?? [];
   // A deleted label can no longer be unselected, so it stops counting as selected.
-  const view = { ...savedView, labels: savedView.labels.filter(id => catalog.some(label => label.id === id)) };
+  const fieldCatalog = useUnitFields(academy.id).data ?? [];
+  // Filters offer active entries plus retired ones units still use; a vanished field or option stops counting as selected.
+  const used = new Set(data.units.flatMap(u => Object.values(u.draft.fields ?? {})));
+  const viewFields = fieldCatalog.map(f => ({ ...f, options: f.options.filter(o => used.has(o.id) || (!o.retired && !f.retired)) })).filter(f => f.options.length > 0);
+  const view = { ...savedView, labels: savedView.labels.filter(id => catalog.some(label => label.id === id)),
+    group: ["none", "program", "status"].includes(savedView.group) || viewFields.some(f => f.id === savedView.group) ? savedView.group : "none",
+    fields: Object.fromEntries(Object.entries(savedView.fields).flatMap(([fieldId, ids]) => {
+      const kept = ids.filter(id => viewFields.find(f => f.id === fieldId)?.options.some(o => o.id === id));
+      return kept.length > 0 ? [[fieldId, kept]] : [];
+    })) };
   const [managing, setManaging] = useState<{ open: boolean; opener: HTMLElement | null }>({ open: false, opener: null });
   const applying = useRef(0);
   const labelWrites = useRef(new Map<string, Promise<Awaited<ReturnType<typeof setUnitLabel>>>>());
@@ -101,16 +113,16 @@ function WorkspaceContent({ academy, data }: { academy: AcademyEntry; data: Cont
   const programIds = new Set(data.programs.filter(p => p.academic_year_id === yearId && (!selected || (p.level_id === selected.level && p.track_id === selected.track))).map(p => p.id));
   const scoped = data.units.filter(u => programIds.has(u.program_id) && `${u.draft.title} ${u.draft.description}`.toLowerCase().includes(search.trim().toLowerCase()));
   // Status toggles narrow only the Active tab; every other tab already is one status.
-  const units = scoped.filter(TABS.find(t => t.value === tab)?.match ?? TABS[0].match).filter(u => (tab !== "active" || matchesStatuses(u, view.statuses)) && matchesLabels(data.labelIds[u.id] ?? [], view));
+  const units = scoped.filter(TABS.find(t => t.value === tab)?.match ?? TABS[0].match).filter(u => (tab !== "active" || matchesStatuses(u, view.statuses)) && matchesLabels(data.labelIds[u.id] ?? [], view) && matchesFields(u.draft.fields, view.fields));
   const statusesHidden = tab === "active" && view.statuses.length < UNIT_STATUSES.length;
-  const filtered = !!search.trim() || program !== ALL || yearId !== defaultYear || statusesHidden || view.labels.length > 0 || view.unlabeled;
+  const filtered = !!search.trim() || program !== ALL || yearId !== defaultYear || statusesHidden || view.labels.length > 0 || view.unlabeled || Object.keys(view.fields).length > 0;
   function describe(unit: ContentUnit) {
     const p = data.programs.find(p => p.id === unit.program_id);
     const trackName = p && (data.trackYearLabels.find(label => label.track_id === p.track_id && label.academic_year_id === p.academic_year_id)?.name
       ?? data.historicalTracks.find(t => t.id === p.track_id)?.name);
     return p ? `${data.levelNames[p.level_id] ?? p.level_id}${p.track_id ? ` · ${trackName ?? "Track"}` : ""}` : "Program";
   }
-  function clearFilters() { setSearch(""); setProgram(ALL); setYear(defaultYear); setView(current => ({ ...current, statuses: UNIT_STATUSES, labels: [], unlabeled: false })); }
+  function clearFilters() { setSearch(""); setProgram(ALL); setYear(defaultYear); setView(current => ({ ...current, statuses: UNIT_STATUSES, labels: [], unlabeled: false, fields: {} })); }
   function open(kind: "new" | "copy", unit?: ContentUnit, from: HTMLElement | null = null) {
     opener.current = from;
     const p = unit && data.programs.find(p => p.id === unit.program_id);
@@ -217,7 +229,8 @@ function WorkspaceContent({ academy, data }: { academy: AcademyEntry; data: Cont
         <FilterPopover iconOnly fields={[
           { id: "year", label: "Year", value: yearId, defaultValue: defaultYear, options: data.years.map(y => ({ value: y.id, label: `${y.start_year}–${y.start_year + 1}${y.closed_at ? " · closed" : ""}` })), onChange: value => { setYear(value); setProgram(ALL); } },
           { id: "program", label: "Program", value: program, defaultValue: ALL, options: [{ value: ALL, label: "All programs" }, ...options.map(p => ({ value: p.key, label: p.label }))], onChange: setProgram },
-        ]}><UnitViewOptions view={view} showStatuses={tab === "active"} labels={catalog} onChange={setView} />
+        ]}><UnitViewOptions view={view} showStatuses={tab === "active"} labels={catalog} fields={viewFields} onChange={setView} />
+          {canManageLabels(academy.role) && <UnitFieldManager academyId={academy.id} />}
           {canManageLabels(academy.role) && <LabelManager academyId={academy.id} domain="content" open={managing.open} opener={managing.opener} onChanged={() => void cache.invalidateQueries({ queryKey: workspaceKey })}
             // Opening from the toolbar anchors there; closing keeps the opener so focus can return to it.
             onOpenChange={next => setManaging(current => next ? { open: next, opener: null } : { ...current, open: false })} />}
@@ -233,10 +246,10 @@ function WorkspaceContent({ academy, data }: { academy: AcademyEntry; data: Cont
     </div>
     {units.length === 0
       ? <Empty className="min-h-56 rounded-xl border border-dashed bg-card/20"><EmptyHeader><EmptyMedia variant="icon"><HugeiconsIcon icon={Books01Icon} strokeWidth={1.5} aria-hidden="true" /></EmptyMedia><EmptyTitle>{filtered ? "No matching units" : "No units yet"}</EmptyTitle></EmptyHeader>{filtered && <EmptyContent><Button variant="outline" size="sm" onClick={clearFilters}>Clear filters</Button></EmptyContent>}</Empty>
-      : <div className="flex flex-col gap-5">{arrangeUnits(units, view, describe).map(group => {
+      : <div className="flex flex-col gap-5">{arrangeUnits(units, view, describe, viewFields).map(group => {
         if (!group.label) return <div key="all">{cards(group.units)}</div>;
-        const open = !collapsed.has(group.label);
-        return <Collapsible key={group.label} open={open} onOpenChange={() => setCollapsed(current => { const next = new Set(current); if (open) next.add(group.label); else next.delete(group.label); return next; })} className="flex flex-col gap-2">
+        const open = !collapsed.has(group.key);
+        return <Collapsible key={group.key} open={open} onOpenChange={() => setCollapsed(current => { const next = new Set(current); if (open) next.add(group.key); else next.delete(group.key); return next; })} className="flex flex-col gap-2">
           <h2><CollapsibleTrigger asChild><button type="button" className="flex items-center gap-1.5 rounded-sm text-sm font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50"><HugeiconsIcon icon={ArrowDown01Icon} strokeWidth={1.5} aria-hidden="true" className={cn("size-4 text-muted-foreground transition-transform motion-reduce:transition-none", !open && "-rotate-90")} />{group.label}</button></CollapsibleTrigger></h2>
           <CollapsibleContent>{cards(group.units)}</CollapsibleContent>
         </Collapsible>;

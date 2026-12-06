@@ -20,7 +20,12 @@ export const historySchema = z.array(z.object({ id: z.guid(), kind: z.string(), 
 export type AccessHistory = z.infer<typeof historySchema>;
 /** What a unit contains by kind, with the caller's completion (documents are not tracked). */
 export const unitContentsSchema = z.array(z.object({ kind: z.enum(["video", "document", "assignment", "exam"]), total: z.number().int().nonnegative(), completed: z.number().int().nonnegative() }));
-export const learningListSchema = z.object({ units: z.array(z.object({ id: z.guid(), title: z.string(), materialCount: z.number().int(), publishedAt: z.string(), access: accessSchema, progress: unitProgressSchema.optional(), contents: unitContentsSchema.default([]) })), hasMore: z.boolean() });
+export const learningListSchema = z.object({ units: z.array(z.object({ id: z.guid(), title: z.string(), materialCount: z.number().int(), publishedAt: z.string(), access: accessSchema, progress: unitProgressSchema.optional(), contents: unitContentsSchema.default([]),
+  // Published unit field selections, field id to option id.
+  fields: z.record(z.string(), z.string()).default({}) })), hasMore: z.boolean(),
+  // The unit field choices present in the scoped list before field filters, sorted by name.
+  fields: z.array(z.object({ id: z.guid(), name: z.string(), options: z.array(z.object({ id: z.guid(), name: z.string() })) })).default([]) });
+export type StudentUnitField = LearningList["fields"][number];
 export type LearningList = z.infer<typeof learningListSchema>;
 export const learningUnitSchema = z.object({
   id: z.guid(), title: z.string(), description: z.string(), accessDays: z.number().int().positive(), access: accessSchema, extensionAvailable: z.boolean(),
