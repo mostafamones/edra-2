@@ -6,7 +6,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Add01Icon, AlertCircleIcon, Archive02Icon, ArrowDown01Icon, AssignmentsIcon, Books01Icon, Cancel01Icon, CheckmarkCircle02Icon, Copy01Icon, LockIcon, Note01Icon, PencilEdit01Icon, Search01Icon, ViewIcon } from "@hugeicons/core-free-icons";
-import { formatAcademyLong, formatAcademyRelative } from "@/lib/academy-time";
+import { formatAcademyLong, formatAcademyRelative, formatElapsed } from "@/lib/academy-time";
 import { cn } from "@/lib/utils";
 import { AcademyGate, useAcademyScope } from "@/modules/auth";
 import { canManageLabels, LabelManager, LabelOverflow, labelsQueryKey, useLabels, type Label } from "@/modules/labels";
@@ -342,7 +342,7 @@ function UnitCard({ unit, program, href, actions, units, labels, types, fields, 
       <UnitFacts facts={facts} />
       <Tooltip delayDuration={500}>
         <TooltipTrigger asChild>
-          <span className="relative z-10 ml-auto cursor-default px-1.5 whitespace-nowrap"><span aria-hidden="true">{formatAcademyRelative(unit.updated_at)}</span><span className="sr-only">Updated {formatAcademyLong(unit.updated_at)}</span></span>
+          <span className="relative z-10 ml-auto cursor-default px-1.5 whitespace-nowrap"><span aria-hidden="true">{formatElapsed(unit.updated_at)}</span><span className="sr-only">Updated {formatAcademyLong(unit.updated_at)}</span></span>
         </TooltipTrigger>
         <TooltipContent>Updated {formatAcademyLong(unit.updated_at)}</TooltipContent>
       </Tooltip>
