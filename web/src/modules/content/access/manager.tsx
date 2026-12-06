@@ -8,8 +8,11 @@ import { Empty, EmptyContent, EmptyHeader, EmptyMedia, EmptyTitle } from "@/comp
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { AlertCircleIcon, ArrowLeft01Icon, ArrowLeftDoubleIcon, ArrowRight01Icon, SearchRemoveIcon, Calendar03Icon, Cancel01Icon, Clock01Icon, FilterHorizontalIcon, MoreHorizontalIcon, Search01Icon, UserAdd01Icon, UserGroupIcon } from "@hugeicons/core-free-icons";
+import { AlertCircleIcon, ArrowLeft01Icon, ArrowLeftDoubleIcon, ArrowRight01Icon, SearchRemoveIcon, Calendar03Icon, Cancel01Icon, Clock01Icon, FilterHorizontalIcon, MoreHorizontalIcon, Search01Icon, UserAdd01Icon, UserIcon, UserGroupIcon } from "@hugeicons/core-free-icons";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import type { AcademyEntry } from "@/modules/academies";
+import { useCanonicalHref } from "@/modules/navigation";
+import { StudentSheet, type ProgressTab } from "@/modules/students";
 import { unwrapContent } from "../types";
 import { loadAccessWorkspace } from "./actions";
 import { accessFilterLabels, accessLabels, learningDate, type AccessFilter, type AccessRecord } from "./types";
@@ -24,8 +27,12 @@ export function accessOptions(academyId: string, unitId: string, userId: string,
 function accessKeys(userId: string, academyId: string, unitId: string) { return [["content-access", userId, academyId, unitId], ["content-access-history", userId, academyId, unitId], ["learning"]]; }
 const FILTERS = Object.keys(accessFilterLabels) as AccessFilter[];
 
-export function UnitAccessPanel({ academyId, unitId, userId }: { academyId: string; unitId: string; userId: string }) {
+export function UnitAccessPanel({ academy, unitId, userId }: { academy: AcademyEntry; unitId: string; userId: string }) {
+  const academyId = academy.id;
   const cache = useQueryClient();
+  const href = useCanonicalHref();
+  // The id outlives `open` so the sheet keeps its content while it animates closed.
+  const [student, setStudent] = useState<{ id: string; open: boolean; tab: ProgressTab } | null>(null);
   const [draft, setDraft] = useState(""), [search, setSearch] = useState("");
   // Searches as you type, once typing pauses.
   useEffect(() => { const timer = setTimeout(() => setSearch(draft.trim()), 300); return () => clearTimeout(timer); }, [draft]);
@@ -63,6 +70,8 @@ export function UnitAccessPanel({ academyId, unitId, userId }: { academyId: stri
             return <TableRow key={record.id}><TableCell className="pl-4"><p dir="auto" className="font-medium">{record.name}</p><p dir="ltr" className="text-xs text-muted-foreground tabular-nums">{record.phone}</p></TableCell><TableCell><Badge variant={record.access.status === "active" && !disabled ? "default" : "secondary"}>{status}</Badge></TableCell><TableCell className="text-muted-foreground">{learningDate(record.access.expiresAt)}</TableCell><TableCell className="pr-3 text-right">
               <DropdownMenu><DropdownMenuTrigger asChild><Button variant="ghost" size="icon-sm" className="text-muted-foreground" aria-label={`Access actions for ${record.name}`}><HugeiconsIcon icon={MoreHorizontalIcon} strokeWidth={1.5} /></Button></DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-fit">
+                  <DropdownMenuItem onSelect={() => setStudent({ id: record.id, open: true, tab: "overview" })}><HugeiconsIcon icon={UserIcon} strokeWidth={1.5} />Overview</DropdownMenuItem>
+                  <DropdownMenuSeparator />
                   <DropdownMenuItem disabled={disabled} onSelect={() => setSelection({ kind: "grant", record })}><HugeiconsIcon icon={UserAdd01Icon} strokeWidth={1.5} />Grant access</DropdownMenuItem>
                   <DropdownMenuItem disabled={disabled || record.access.status === "locked" || record.access.status === "revoked"} onSelect={() => setSelection({ kind: "extend", record })}><HugeiconsIcon icon={Calendar03Icon} strokeWidth={1.5} />Extend</DropdownMenuItem>
                   <DropdownMenuItem onSelect={() => setHistory(record)}><HugeiconsIcon icon={Clock01Icon} strokeWidth={1.5} />History</DropdownMenuItem>
@@ -79,6 +88,7 @@ export function UnitAccessPanel({ academyId, unitId, userId }: { academyId: stri
             </div>
           </nav>}</>}
     {selection && <GrantDialog key={`${selection.kind}:${selection.record.id}`} academyId={academyId} unitId={unitId} record={selection.record} kind={selection.kind} defaultDays={workspace.defaultDays} revision={workspace.publishedRevision} onClose={() => setSelection(null)} onSaved={refresh} />}
+    {student && <StudentSheet academy={academy} recordId={student.id} base={href("/app")} tab={student.tab} onTabChange={tab => setStudent({ ...student, tab })} open={student.open} onOpenChange={open => setStudent({ ...student, open })} recordLink />}
     {history && <AccessHistoryDialog academyId={academyId} unitId={unitId} userId={userId} record={history} onClose={() => setHistory(null)} />}
   </section>;
 }
