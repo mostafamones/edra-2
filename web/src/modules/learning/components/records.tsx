@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Cancel01Icon } from "@hugeicons/core-free-icons";
+import { Calendar03Icon, Cancel01Icon } from "@hugeicons/core-free-icons";
 
 import { Alert, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -8,7 +8,9 @@ import { Button } from "@/components/ui/button";
 import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { FloatingSheet, FloatingSheetClose, FloatingSheetContent, FloatingSheetHeader, FloatingSheetTitle } from "@/components/ui/floating-sheet";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { formatAcademyDateTime } from "@/lib/academy-time";
+import { ACADEMY_TIME_ZONE } from "@/lib/academy-time";
+import { TapTooltip } from "@/components/shared/tap-tooltip";
+import { TYPE_ICONS } from "@/components/shared/student-overview/results-card";
 import { studentAcademyPath } from "@/lib/routing";
 import { StudentExamStatus } from "@/modules/exams/student/components/status";
 
@@ -18,6 +20,7 @@ import { ItemRow } from "./section";
 export type RecordsTab = "todo" | "results" | "attendance";
 
 const KIND = { assignment: "Assignment", exam: "Exam" } as const;
+const WHEN = new Intl.DateTimeFormat("en-GB", { timeZone: ACADEMY_TIME_ZONE, day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 const STATUS = {
   present: { label: "Present", tone: "default" },
   late: { label: "Late", tone: "secondary" },
@@ -64,11 +67,11 @@ export function RecordsSheet({ todo, results, attendance, tab, onTabChange, open
               <ul className="flex flex-col gap-2">
                 {todo.due.map((item) => (
                   <ItemRow key={`a:${item.id}`} href={studentAcademyPath(item.academy.slug, `assignments/${item.id}`)} title={item.title} badge={<Badge variant={item.status.tone} className="ml-auto">{item.status.label}</Badge>}
-                    meta={<><span>Assignment</span><span dir="auto">{item.academy.name}</span>{item.dueAt && <span>Due <time dateTime={item.dueAt}>{formatAcademyDateTime(item.dueAt)}</time></span>}</>} />
+                    meta={<><Kind kind="assignment" /><AcademyBadge name={item.academy.name} />{item.dueAt && <When label="Due" iso={item.dueAt} />}</>} />
                 ))}
                 {todo.upcoming.map((item) => (
                   <ItemRow key={`e:${item.examId}`} href={studentAcademyPath(item.academy.slug, `exams/${item.examId}`)} title={item.title} badge={<span className="ml-auto"><StudentExamStatus action={item.action} /></span>}
-                    meta={<><span>Exam</span><span dir="auto">{item.academy.name}</span>{item.opensAt && <span>Opens <time dateTime={item.opensAt}>{formatAcademyDateTime(item.opensAt)}</time></span>}</>} />
+                    meta={<><Kind kind="exam" /><AcademyBadge name={item.academy.name} />{item.opensAt && <When label="Opens on" iso={item.opensAt} />}</>} />
                 ))}
               </ul>
             ) : <Empty className="min-h-40 rounded-lg border border-dashed py-8"><EmptyHeader><EmptyTitle className="text-sm font-medium">Nothing to do right now</EmptyTitle></EmptyHeader></Empty>}
@@ -79,10 +82,10 @@ export function RecordsSheet({ todo, results, attendance, tab, onTabChange, open
                 <ItemRow key={`${item.kind}:${item.id}`} href={item.href} title={item.title}
                   badge={<span className="ml-auto shrink-0 font-heading text-lg font-semibold tabular-nums">{item.total}<span className="text-sm font-normal text-muted-foreground"> / {item.maxScore}</span></span>}
                   meta={<>
-                    <span>{KIND[item.kind]}</span>
-                    <span dir="auto">{item.academy.name}</span>
-                    <span>Announced <time dateTime={item.publishedAt}>{formatAcademyDateTime(item.publishedAt)}</time></span>
-                    {item.correctedAt && <Badge variant="secondary">Corrected <time dateTime={item.correctedAt}>{formatAcademyDateTime(item.correctedAt)}</time></Badge>}
+                    <Kind kind={item.kind} />
+                    <AcademyBadge name={item.academy.name} />
+                    <When label="Announced on" iso={item.publishedAt} />
+                    {item.correctedAt && <When label="Corrected on" iso={item.correctedAt} />}
                   </>}>
                   {item.feedback && <p className="whitespace-pre-line text-sm">{item.feedback}</p>}
                 </ItemRow>
@@ -95,8 +98,8 @@ export function RecordsSheet({ todo, results, attendance, tab, onTabChange, open
                 {(item) => (
                   <ItemRow key={item.sessionId} title={item.title} badge={<Badge variant={STATUS[item.status].tone} className="ml-auto">{STATUS[item.status].label}</Badge>}
                     meta={<>
-                      <time dateTime={item.startedAt}>{formatAcademyDateTime(item.startedAt)}</time>
-                      <span dir="auto">{item.academy.name}</span>
+                      <AcademyBadge name={item.academy.name} />
+                      <When label="Session on" iso={item.startedAt} />
                       {!item.mandatory && <span>Optional</span>}
                       {item.origin === "unexpected" && <span>Another class</span>}
                     </>} />
@@ -133,5 +136,37 @@ function Sections<T>({ groups, empty, children }: { groups: Groups<T>; empty: st
         </section>
       ))}
     </div>
+  );
+}
+
+// Meta sits above the row's full-card link overlay so its tooltips can open.
+const above = "relative z-10";
+
+/** The assessment type as an icon; the tooltip and screen readers name it. */
+function Kind({ kind }: { kind: keyof typeof KIND }) {
+  return (
+    <TapTooltip content={KIND[kind]}>
+      <span tabIndex={0} className={`${above} inline-flex items-center rounded outline-none focus-visible:ring-2 focus-visible:ring-ring`}>
+        <HugeiconsIcon icon={TYPE_ICONS[kind]} strokeWidth={1.5} className="size-4" aria-hidden="true" />
+        <span className="sr-only">{KIND[kind]}</span>
+      </span>
+    </TapTooltip>
+  );
+}
+
+function AcademyBadge({ name }: { name: string }) {
+  return <Badge variant="secondary" dir="auto">{name}</Badge>;
+}
+
+/** A date and time with a calendar icon; the tooltip says what the date is, such as "Announced on". */
+function When({ label, iso }: { label: string; iso: string }) {
+  return (
+    <TapTooltip content={label}>
+      <span tabIndex={0} className={`${above} inline-flex items-center gap-1 rounded tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-ring`}>
+        <HugeiconsIcon icon={Calendar03Icon} strokeWidth={1.5} className="size-3.5" aria-hidden="true" />
+        <span className="sr-only">{label} </span>
+        <time dateTime={iso}>{WHEN.format(new Date(iso))}</time>
+      </span>
+    </TapTooltip>
   );
 }

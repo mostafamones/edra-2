@@ -131,4 +131,7 @@ it("opens attendance from the card's View all and names each record's academy", 
   expect(within(dialog).getByText("Room Academy")).toBeTruthy();
   fireEvent.mouseDown(within(dialog).getByRole("tab", { name: /Results/ }), { button: 0 });
   expect(within(dialog).getByText("Web Academy")).toBeTruthy();
+  // The type is an icon named for screen readers, and the date drops the weekday.
+  expect(within(dialog).getByText("Exam").className).toContain("sr-only");
+  expect(within(dialog).getByText("1 Jan 2030, 12:00")).toBeTruthy();
 });
