@@ -69,7 +69,7 @@ export function LearningHome({ data }: { data: LearningHomeData }) {
   }
 
   return (
-    <main className="page-shell py-[var(--page-padding-x)]" aria-label="Home">
+    <main className="page-shell max-w-none py-[var(--page-padding-x)]" aria-label="Home">
       <HeaderActions><AcademyFilter academies={data.academies} value={slug} onChange={choose} /></HeaderActions>
       {view.failed.length > 0 && <Alert><AlertTitle>Could not load {view.failed.join(", ")}.</AlertTitle></Alert>}
       <TrendCards row stats={trendStats(view, open, studentListPath("courses", slug))} />
