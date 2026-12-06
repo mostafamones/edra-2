@@ -13,7 +13,7 @@ const TYPE_OPTIONS = [
   { value: "assignment", label: "Assignments" },
   { value: "exam", label: "Exams" },
 ] as const;
-type AssessmentKind = (typeof TYPE_OPTIONS)[number]["value"];
+type AssessmentKind = (typeof TYPE_OPTIONS)[number]["value"] | "all";
 
 /**
  * Home-matched assessment trend card with a type selector. `items` undefined shows `fallback` (loading or error);
@@ -39,6 +39,7 @@ export function ResultsCard({ items, total, href, onViewAll, fallback, note, sam
   const trend = assessmentTrend(list, kind);
   const multipleTypes = new Set(list.map(item => item.kind)).size > 1;
   const availableTypes = TYPE_OPTIONS.filter(option => list.some(item => item.kind === option.value) || option.value === kind);
+  // "All" averages every announced type together; offered only when there is more than one type.
 
   return (
     <Card id="student-assessments" className="scroll-mt-24 flex-1 gap-4 rounded-xl py-5" aria-labelledby="student-assessments-title">
@@ -63,7 +64,10 @@ export function ResultsCard({ items, total, href, onViewAll, fallback, note, sam
             <Segmented
               label="Assessment type"
               value={kind}
-              options={availableTypes.map(option => ({ value: option.value, hint: option.label, label: <HugeiconsIcon icon={TYPE_ICONS[option.value]} strokeWidth={1.5} className="size-4" aria-hidden="true" /> }))}
+              options={[
+                { value: "all" as const, hint: "All assessments", label: "All" },
+                ...availableTypes.map(option => ({ value: option.value, hint: option.label, label: <HugeiconsIcon icon={TYPE_ICONS[option.value]} strokeWidth={1.5} className="size-4" aria-hidden="true" /> })),
+              ]}
               onChange={setSelectedKind}
             />
           )}

@@ -9,7 +9,7 @@ import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empt
 import { ACADEMY_TIME_ZONE, formatAcademyLong } from "@/lib/academy-time";
 import { assessmentTrend, type StudentResult } from "./trends";
 
-const TYPES: Record<string, string> = { assignment: "Assignments", exam: "Exams" };
+const TYPES: Record<string, string> = { assignment: "Assignments", exam: "Exams", all: "Assessments" };
 const DAY_LABEL = new Intl.DateTimeFormat("en", { month: "short", day: "numeric", timeZone: ACADEMY_TIME_ZONE });
 
 /** Home-matched assessment area trend paired with the named latest announced result. */
@@ -44,13 +44,13 @@ export function ResultsChart({
     );
   }
 
-  const latestHref = href(kind, latest.id);
+  const latestHref = href(latest.kind, latest.id);
   return (
     <div className="flex flex-1 flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-muted/40 px-4 py-3">
         <div className="min-w-0 space-y-0.5">
           <p className="text-xs text-muted-foreground">
-            Latest announced {kind}{sampled ? " in these records" : ""} · <time dateTime={latest.at}>{formatAcademyLong(latest.at)}</time>{latest.academy && <> · <span dir="auto">{latest.academy}</span></>}
+            Latest announced {latest.kind}{sampled ? " in these records" : ""} · <time dateTime={latest.at}>{formatAcademyLong(latest.at)}</time>{latest.academy && <> · <span dir="auto">{latest.academy}</span></>}
           </p>
           {latestHref ? (
             <Link
@@ -81,7 +81,7 @@ export function ResultsChart({
         config={{ rounded: { label: "Announced score", color: "var(--chart-2)" } }}
         className="aspect-auto h-52 max-h-96 w-full xl:h-auto xl:min-h-52 xl:flex-1"
         role="img"
-        aria-label={`Recent announced ${kind} scores: ${points.map(point => `${point.title}, ${point.score}`).join("; ")}`}
+        aria-label={`Recent announced ${kind === "all" ? "assessment" : kind} scores: ${points.map(point => `${point.title}, ${point.score}`).join("; ")}`}
       >
         <AreaChart data={series} accessibilityLayer margin={{ left: 0, right: 12, top: 12, bottom: 0 }}>
           <defs>

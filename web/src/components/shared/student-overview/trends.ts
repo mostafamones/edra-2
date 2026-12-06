@@ -87,16 +87,16 @@ export type StudentResult = {
   academy?: string;
 };
 
-/** Only announced snapshots of one assessment type can enter the chart. */
+/** Only announced snapshots of one assessment type, or of every type with `"all"`, can enter the chart. */
 export function announcedResults(items: StudentResult[], kind: string) {
   return items.flatMap(item => {
     const result = item.publication;
-    if (item.kind !== kind || !result) return [];
+    if ((kind !== "all" && item.kind !== kind) || !result) return [];
     const total = Number(result.total);
     const maximum = Number(result.max_score);
     const timestamp = Date.parse(result.published_at);
     if (!result.total.trim() || !Number.isFinite(total) || !Number.isFinite(maximum) || maximum <= 0 || !Number.isFinite(timestamp)) return [];
-    return [{ id: item.id, title: item.title, academy: item.academy, at: result.published_at, timestamp, percent: total / maximum * 100, score: formatScore(result.total) + " / " + formatScore(result.max_score!) }];
+    return [{ id: item.id, kind: item.kind, title: item.title, academy: item.academy, at: result.published_at, timestamp, percent: total / maximum * 100, score: formatScore(result.total) + " / " + formatScore(result.max_score!) }];
   }).sort((a, b) => a.timestamp - b.timestamp).slice(-8);
 }
 
