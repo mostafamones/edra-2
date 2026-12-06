@@ -86,7 +86,7 @@ export function CourseCard({ unit, slug, academyName, now, layout = "grid" }: { 
             <StatusBadges shown={shown} />
           </div>
           <div className="relative z-10 flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground">
-            <Badge variant="outline" dir="auto" className="max-w-full truncate">{academyName}</Badge>
+            <Badge variant="secondary" dir="auto" className="max-w-full truncate">{academyName}</Badge>
             <Expiry shown={shown} />
             {showProgress && <span className="tabular-nums sm:hidden">{progressSummary(shown)} · {shown.percent}%</span>}
           </div>
@@ -112,20 +112,18 @@ export function CourseCard({ unit, slug, academyName, now, layout = "grid" }: { 
 
   return (
     <Card size="sm" className="relative h-full gap-0 rounded-xl bg-muted/50 py-0 shadow-none transition-colors hover:bg-muted/70 has-[a:focus-visible]:ring-3 has-[a:focus-visible]:ring-ring/50">
-      <div className="flex items-start gap-3 p-4 pb-3">
+      <div className="flex items-center gap-3 p-4 pb-3">
         <CourseTile shown={shown} />
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <h3 dir="auto" className="line-clamp-2 font-heading text-base font-semibold leading-snug text-foreground">
-            <Link href={shown.href} className="outline-none after:absolute after:inset-0 after:rounded-xl">{unit.title}</Link>
-          </h3>
-          {/* A badge row: unit group badges (revision, topic) will sit beside the academy. */}
-          <div className="flex min-w-0 flex-wrap gap-1 pt-0.5">
-            <Badge variant="outline" dir="auto" className="max-w-full truncate">{academyName}</Badge>
-          </div>
-        </div>
-        <div className="relative z-10 flex shrink-0 flex-wrap items-center justify-end gap-1.5">
+        <h3 dir="auto" className="line-clamp-2 min-w-0 flex-1 font-heading text-base font-semibold leading-snug text-foreground">
+          <Link href={shown.href} className="outline-none after:absolute after:inset-0 after:rounded-xl">{unit.title}</Link>
+        </h3>
+        <div className="relative z-10 flex shrink-0 flex-wrap items-center justify-end gap-1.5 self-start">
           <StatusBadges shown={shown} />
         </div>
+      </div>
+      {/* Its own row: unit group badges (revision, topic) will sit beside the academy. */}
+      <div className="flex min-w-0 flex-wrap gap-1 px-4 pb-3">
+        <Badge variant="secondary" dir="auto" className="max-w-full truncate">{academyName}</Badge>
       </div>
 
       <div className="mt-auto flex flex-col gap-3 px-4 pb-3.5">
