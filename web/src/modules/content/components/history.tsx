@@ -1,46 +1,28 @@
+import { useCallback, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { ArrowDown01Icon, CheckmarkCircle02Icon, Clock01Icon, Edit02Icon } from "@hugeicons/core-free-icons";
+import { ArrowDown01Icon, CheckmarkCircle02Icon, Edit02Icon } from "@hugeicons/core-free-icons";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { QueryContent } from "@/components/shared/query-content";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { FloatingSheet, FloatingSheetContent, FloatingSheetHeader, FloatingSheetTitle, FloatingSheetTrigger } from "@/components/ui/floating-sheet";
+import { useUnitFields, useUnitTypes } from "../field-actions";
 import { unitPanelOptions, type UnitPanels } from "../panels";
 import type { UnitHistory } from "../data";
 import { historyEntries, historyTime, timeAgo, type HistoryEntry } from "../revisions";
 import { unwrapContent } from "../types";
 import { UNIT_ACTIONS, type UnitAction } from "./unit-action";
 
-function selectHistory(panels: UnitPanels) {
-  const history = unwrapContent(panels.history);
-  return historyEntries(history.drafts, history.revisions);
-}
-
-/** The history button and its sheet, for the unit editor. */
-export function VersionHistory({ academyId, unitId, userId, live, disabled, action, onAction }: {
-  academyId: string; unitId: string; userId: string; live: boolean; disabled: boolean; action: UnitAction | null; onAction: (action: UnitAction) => void;
-}) {
-  return <FloatingSheet>
-    <Tooltip><TooltipTrigger asChild><FloatingSheetTrigger asChild><Button variant="ghost" size="icon" aria-label="History"><HugeiconsIcon icon={Clock01Icon} strokeWidth={1.5} /></Button></FloatingSheetTrigger></TooltipTrigger><TooltipContent>History</TooltipContent></Tooltip>
-    <FloatingSheetContent className="gap-0" aria-describedby={undefined}>
-      <FloatingSheetHeader className="border-b">
-        <FloatingSheetTitle className="text-lg font-semibold">Version history</FloatingSheetTitle>
-      </FloatingSheetHeader>
-      <div className="min-h-0 flex-1 overflow-y-auto p-6">
-        <UnitHistoryList academyId={academyId} unitId={unitId} userId={userId} live={live} disabled={disabled} action={action} onAction={onAction} />
-      </div>
-    </FloatingSheetContent>
-  </FloatingSheet>;
-}
 
 /** Every stored draft and publication of a unit, newest first, with who made it, when, and what changed. Loads once mounted. */
 export function UnitHistoryList({ academyId, unitId, userId, live, disabled, action, onAction }: {
   academyId: string; unitId: string; userId: string; live: boolean; disabled: boolean; action: UnitAction | null; onAction: (action: UnitAction) => void;
 }) {
-  const query = useQuery({ ...unitPanelOptions(academyId, unitId), select: selectHistory });
+  const types = useUnitTypes(academyId).data, fields = useUnitFields(academyId).data;
+  const names = useMemo(() => new Map([...types ?? [], ...fields ?? []].map(entry => [entry.id, entry.name])), [types, fields]);
+  const select = useCallback((panels: UnitPanels) => { const history = unwrapContent(panels.history); return historyEntries(history.drafts, history.revisions, names); }, [names]);
+  const query = useQuery({ ...unitPanelOptions(academyId, unitId), select });
   // Edits to a published unit can still be kept as a version, which is what a schedule publishes.
   const rowActions: UnitAction[] = action && action !== "version" ? ["version", action] : action ? [action] : [];
   const liveKey = live ? query.data?.find(entry => entry.kind === "published")?.key : undefined;

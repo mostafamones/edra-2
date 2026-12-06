@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
 import { SettingsPage } from "../src/routes/-components/settings-page";
 import { CouponsPage } from "../src/modules/content/coupons/page";
-import { VersionHistory } from "../src/modules/content/components/history";
+import { UnitHistoryList } from "../src/modules/content/components/history";
 import { unitPanelOptions } from "../src/modules/content/panels";
 import { TooltipProvider } from "../src/components/ui/tooltip";
 import { Button } from "../src/components/ui/button";
@@ -30,7 +30,7 @@ function HistoryExample() {
   const client = useQueryClient();
   const [title, setTitle] = useState("C++ Fundamentals · أساسيات البرمجة");
   useEffect(() => { void client.prefetchQuery(unitPanelOptions("preview-academy", "unit")); }, [client]);
-  return <main className="page-shell"><div className="mx-auto flex w-full max-w-3xl flex-col gap-6"><div className="flex items-start justify-between gap-3"><div className="min-w-0 space-y-3"><Badge>Published</Badge><h1 dir="auto" className="break-words text-2xl font-bold">{title}</h1></div><VersionHistory academyId="preview-academy" unitId="unit" userId="preview-staff" live disabled={false} action={null} onAction={() => {}} /></div><Field><FieldLabel htmlFor="draft">Title</FieldLabel><Input id="draft" value={title} onChange={event => setTitle(event.target.value)} /></Field><Button className="self-start" variant="outline" onClick={() => void client.invalidateQueries({ queryKey: ["content", "preview-academy"] })}>Refresh history</Button></div></main>;
+  return <main className="page-shell"><div className="mx-auto flex w-full max-w-3xl flex-col gap-6"><div className="flex items-start justify-between gap-3"><div className="min-w-0 space-y-3"><Badge>Published</Badge><h1 dir="auto" className="break-words text-2xl font-bold">{title}</h1></div></div><UnitHistoryList academyId="preview-academy" unitId="unit" userId="preview-staff" live disabled={false} action={null} onAction={() => {}} /><Field><FieldLabel htmlFor="draft">Title</FieldLabel><Input id="draft" value={title} onChange={event => setTitle(event.target.value)} /></Field><Button className="self-start" variant="outline" onClick={() => void client.invalidateQueries({ queryKey: ["content", "preview-academy"] })}>Refresh history</Button></div></main>;
 }
 function Preview() {
   return <QueryClientProvider client={cache}><TooltipProvider>
