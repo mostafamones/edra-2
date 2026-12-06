@@ -173,7 +173,7 @@ function LabelRow({ label, busy, onSave, onDelete }: RowProps) {
   return (
     <li className="group/row flex items-center gap-0.5" aria-busy={busy}>
       <LabelColorPicker label={`Color of ${label.name}`} value={label.color} disabled={busy} onChange={(color) => { if (color !== label.color) onSave(label.name, color); }} />
-      <Input aria-label={`Name of ${label.name}`} className="h-8 disabled:opacity-100" maxLength={LABEL_NAME_MAX} value={name} disabled={busy}
+      <Input variant="line" aria-label={`Name of ${label.name}`} className="disabled:opacity-100" maxLength={LABEL_NAME_MAX} value={name} disabled={busy}
         onChange={(event) => setName(event.target.value)} onBlur={save} onKeyDown={keys} />
       <Tooltip delayDuration={500}>
         <TooltipTrigger asChild>
