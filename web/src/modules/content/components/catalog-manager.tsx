@@ -4,7 +4,6 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { Archive02Icon, Layers01Icon, ShapesIcon } from "@hugeicons/core-free-icons";
 
 import { newUuid } from "@/lib/uuid";
-import { cn } from "@/lib/utils";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -123,7 +122,7 @@ function NameRow({ as: Row = "div", label, retire, name, className, onRename, on
   };
   return (
     <Row className="group/row flex items-center gap-0.5">
-      <Input aria-label={label} dir="auto" maxLength={60} value={draft} className={cn("h-8", className)}
+      <Input variant="line" aria-label={label} dir="auto" maxLength={60} value={draft} className={className}
         onChange={event => setDraft(event.target.value)} onBlur={() => void commit()} onKeyDown={keys} />
       <Tooltip delayDuration={500}>
         <TooltipTrigger asChild>
