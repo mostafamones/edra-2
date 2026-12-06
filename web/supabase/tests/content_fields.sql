@@ -42,8 +42,8 @@ $$;
 create function pg_temp.save(label text,selections jsonb) returns integer language sql as $$
   select public.save_content_unit(pg_temp.fid('academy'),pg_temp.fid(label),(select version from public.content_units where id=pg_temp.fid(label)),pg_temp.with_fields(label,selections))
 $$;
-create function pg_temp.list(scope text,filters jsonb,grouping uuid,lim integer default 24,skip integer default 0) returns jsonb language sql as $$
-  select public.list_my_content_units(pg_temp.fid('academy'),skip,lim,'',scope,filters,grouping)
+create function pg_temp.list(scope text,filters jsonb,by_field uuid,lim integer default 24,skip integer default 0) returns jsonb language sql as $$
+  select public.list_my_content_units(pg_temp.fid('academy'),skip,lim,'',scope,filters,by_field)
 $$;
 create function pg_temp.titles(result jsonb) returns text[] language sql as $$
   select coalesce(array_agg(u->>'title' order by o),'{}') from jsonb_array_elements(result->'units') with ordinality x(u,o)
