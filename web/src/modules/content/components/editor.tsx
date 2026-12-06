@@ -21,7 +21,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { changeUnit, loadUnit, publishUnitEdits, saveUnit, saveUnitVersion } from "../actions";
 import { unitAction } from "./unit-action";
 import { refreshVideo } from "../media-actions";
-import type { ContentDetail } from "../data";
+import type { ContentDetail, ContentWorkspace } from "../data";
 import { canEditUnit, documentSchema, STATE_LABELS, unwrapContent, type ContentDocument, type ContentItem } from "../types";
 import { MaterialList } from "./list";
 import { useMaterialUpload } from "./uploader";
@@ -37,7 +37,10 @@ import { PublicationButton, usePublication } from "./publication";
 export function ContentEditorPage({ unitId }: { unitId: string }) { return <AcademyGate>{academy => <Editor academy={academy} unitId={unitId} />}</AcademyGate>; }
 function Editor({ academy, unitId }: { academy: AcademyEntry; unitId: string }) {
   const query = useQuery({ queryKey: ["content", academy.id, "unit", unitId], queryFn: () => loadUnit(academy.id, unitId), refetchOnWindowFocus: false });
-  useBreadcrumbTitle(query.data?.unit.draft.title ?? "Unit");
+  // The library already fetched this unit's title; use it so the breadcrumb doesn't flash "Unit" while the unit loads.
+  const cache = useQueryClient();
+  const [listedTitle] = useState(() => cache.getQueryData<ContentWorkspace>(["content", academy.id, "workspace"])?.units.find(unit => unit.id === unitId)?.draft.title);
+  useBreadcrumbTitle(query.data?.unit.draft.title ?? listedTitle ?? "Unit");
   if (query.isPending) return <main role="status" aria-label="Loading unit" className="page-shell min-w-0">
     <div className="min-w-0 space-y-1.5"><Skeleton className="h-5 w-16 rounded-sm" /><Skeleton className="h-8 w-56" /><Skeleton className="h-5 w-44" /></div>
     <div className="flex flex-col gap-6">
