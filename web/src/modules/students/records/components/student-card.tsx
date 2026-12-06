@@ -21,7 +21,7 @@ export function StudentCard({
   ...props
 }: { academy: AcademyEntry; student: StudentRecord; level: string; recordHref?: string } & Omit<ComponentProps<typeof Card>, "children">) {
   return (
-    <Card className={cn("gap-2.5 rounded-xl p-4 shadow-none", className)} {...props}>
+    <Card className={cn("gap-2.5 rounded-xl p-4", className)} {...props}>
       <div className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2">
           <h3 dir="auto" className="min-w-0 truncate font-heading text-lg leading-tight font-semibold">{student.fullName}</h3>

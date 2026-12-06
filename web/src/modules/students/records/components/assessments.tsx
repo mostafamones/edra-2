@@ -53,7 +53,7 @@ export function StudentAssessments({
   const availableTypes = TYPE_OPTIONS.filter(option => items.some(item => item.kind === option.value) || option.value === kind);
 
   return (
-    <Card id="student-assessments" className="scroll-mt-24 flex-1 gap-4 rounded-xl py-5 shadow-none" aria-labelledby="student-assessments-title">
+    <Card id="student-assessments" className="scroll-mt-24 flex-1 gap-4 rounded-xl py-5" aria-labelledby="student-assessments-title">
       <div className="flex flex-wrap items-start justify-between gap-4 px-5 sm:px-6">
         <div className="space-y-1">
           <h2 id="student-assessments-title" className="text-sm text-muted-foreground">Assessments</h2>

@@ -168,7 +168,7 @@ export function StudentStats({
     <div className="grid auto-rows-fr grid-cols-1 gap-3 sm:grid-cols-2">
       {stats.map((stat, index) => (
         // With an odd count (online students) the assessments card leads and spans the full row.
-        <Card key={stat.label} className={`rise-in gap-0 rounded-xl p-0 shadow-none ${stats.length % 2 && index === 0 ? "sm:col-span-2" : ""}`} style={rise(index + 2)}>
+        <Card key={stat.label} className={`rise-in gap-0 rounded-xl p-0 ${stats.length % 2 && index === 0 ? "sm:col-span-2" : ""}`} style={rise(index + 2)}>
           {stat.pending ? (
             <div className="flex flex-col gap-2 px-5 pt-4 pb-5" aria-hidden="true">
               <Skeleton className="h-4 w-24" />
