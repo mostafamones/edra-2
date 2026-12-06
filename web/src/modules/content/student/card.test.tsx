@@ -53,7 +53,7 @@ it("shows progress, expiry, material counts and assignments shortcut for an acti
   const link = screen.getByRole("link", { name: "Algebra foundations" });
   expect(link.getAttribute("href")).toBe("/math-hub/units/unit-1");
   expect(screen.getByText("Math Hub")).toBeTruthy();
-  expect(screen.getByText("2 of 5 completed")).toBeTruthy();
+  expect(screen.getByRole("progressbar", { name: "Course completion" }).getAttribute("aria-valuetext")).toBe("2 of 5 completed");
   expect(screen.getByText("40%")).toBeTruthy();
   expect(screen.getByRole("progressbar", { name: "Course completion" }).getAttribute("aria-valuetext")).toBe("2 of 5 completed");
   expect(screen.getByText("6d left")).toBeTruthy();
@@ -77,7 +77,7 @@ it("keeps completion visible when access has expired or passed the clock", () =>
     access: { status: "active", expiresAt: "2026-11-06T09:00:00Z", grantId: "grant-1" },
   }));
   expect(screen.getByText("Expired")).toBeTruthy();
-  expect(screen.getByText("2 of 5 completed")).toBeTruthy();
+  expect(screen.getByRole("progressbar", { name: "Course completion" }).getAttribute("aria-valuetext")).toBe("2 of 5 completed");
   expect(screen.getByText("Renew")).toBeTruthy();
   expect(screen.queryByRole("link", { name: /Assignments for/ })).toBeNull();
 });

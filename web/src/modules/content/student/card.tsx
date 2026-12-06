@@ -120,11 +120,6 @@ export function CourseCard({ unit, slug, academyName, now, layout = "grid" }: { 
           <StatusBadges shown={shown} />
         </div>
       </div>
-      {/* Its own row: unit group badges (revision, topic) will sit beside the academy. */}
-      <div className="flex min-w-0 flex-wrap gap-1 px-4 pb-3">
-        <Badge variant="outline" dir="auto" className="max-w-full truncate text-muted-foreground">{academyName}</Badge>
-      </div>
-
       <div className="mt-auto flex flex-col gap-3 px-4 pb-3.5">
         {shown.left && (
           <div className="relative z-10 flex flex-wrap items-center gap-2">
@@ -132,16 +127,13 @@ export function CourseCard({ unit, slug, academyName, now, layout = "grid" }: { 
           </div>
         )}
 
-        {showProgress && (
-          <div className="flex flex-col gap-1.5">
-            <div className="flex items-center justify-between gap-2 text-xs tabular-nums">
-              <span className={cn("font-medium", shown.complete ? "text-primary" : "text-muted-foreground")}>
-                {progressSummary(shown)}
-              </span>
-              <span className="text-muted-foreground">{shown.percent}%</span>
-            </div>
+        {/* Badges sit where the completion count was; unit group badges (revision, topic) will join the academy. */}
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex min-w-0 flex-wrap gap-1">
+            <Badge variant="outline" dir="auto" className="max-w-full truncate text-muted-foreground">{academyName}</Badge>
           </div>
-        )}
+          {showProgress && <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{shown.percent}%</span>}
+        </div>
       </div>
 
       {/* The progress bar doubles as the divider above the footer. */}
