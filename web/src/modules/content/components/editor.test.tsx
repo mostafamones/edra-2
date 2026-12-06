@@ -25,6 +25,8 @@ vi.mock("./reuse", () => ({ ReuseMaterial: () => null }));
 vi.mock("./uploads", () => ({ UploadedFiles: () => null }));
 vi.mock("../access/manager", () => ({ UnitAccessPanel: () => null, AccessSearch: () => null, accessOptions: () => ({ queryKey: ["access"], queryFn: () => ({}) }) }));
 vi.mock("../requirements/editor", () => ({ UnitRequirements: () => null, requirementOptions: () => ({ queryKey: ["requirements"], queryFn: () => ({}) }) }));
+vi.mock("../field-actions", async importActual => ({ ...await importActual<object>(), useUnitFields: () => ({ data: [] }), useUnitTypes: () => ({ data: [] }) }));
+vi.mock("@/modules/labels", async importActual => ({ ...await importActual<object>(), useLabels: () => ({ data: [] }) }));
 
 import { ContentEditorPage } from "./editor";
 

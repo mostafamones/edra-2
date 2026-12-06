@@ -63,7 +63,9 @@ export function ContentWorkspacePage() {
 }
 function Workspace({ academy }: { academy: AcademyEntry }) {
   const query = useQuery({ queryKey: ["content", academy.id, "workspace"], queryFn: () => loadWorkspace(academy.id) });
-  if (query.isPending) return <main role="status" aria-label="Loading content" className="page-shell"><Skeleton className="h-8 w-48" /><Skeleton className="h-9 w-full" /><div className={GRID}>{[0, 1, 2].map(k => <Skeleton key={k} className="h-40 rounded-lg" />)}</div></main>;
+  // Cards show fields, types and labels, so wait for them too instead of filling the badges in afterwards.
+  const catalogs = [useUnitFields(academy.id), useUnitTypes(academy.id), useLabels(academy.id, "content")];
+  if (query.isPending || catalogs.some(catalog => catalog.isPending)) return <main role="status" aria-label="Loading content" className="page-shell"><Skeleton className="h-8 w-48" /><Skeleton className="h-9 w-full" /><div className={GRID}>{[0, 1, 2].map(k => <Skeleton key={k} className="h-40 rounded-lg" />)}</div></main>;
   if (query.isError) return <main className="page-shell"><Alert variant="destructive"><HugeiconsIcon icon={AlertCircleIcon} strokeWidth={1.5} aria-hidden="true" /><AlertTitle>Couldn’t load content</AlertTitle><AlertDescription className="flex flex-wrap items-center gap-3">{query.error.message}<Button variant="outline" size="sm" disabled={query.isFetching} onClick={() => void query.refetch()}>{query.isFetching ? "Retrying…" : "Retry"}</Button></AlertDescription></Alert></main>;
   return <WorkspaceContent academy={academy} data={query.data} />;
 }

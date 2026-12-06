@@ -12,6 +12,7 @@ vi.mock("@/modules/auth", () => ({ AcademyGate: ({ children }: { children: (acad
 vi.mock("@/modules/navigation", () => ({ useCanonicalHref: () => (href: string) => href }));
 vi.mock("@/lib/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("@/modules/labels", () => ({ canManageLabels: () => false, LabelManager: () => null, LabelOverflow: () => null, labelsQueryKey: () => ["labels"], useLabels: () => ({ data: [] }) }));
+vi.mock("../field-actions", async importActual => ({ ...await importActual<object>(), useUnitFields: () => ({ data: [] }), useUnitTypes: () => ({ data: [] }) }));
 vi.mock("@/components/shared/header-actions", () => ({ HeaderActions: ({ children }: { children: ReactNode }) => children }));
 vi.mock("@/components/shared/link", () => ({ default: ({ children }: { children: ReactNode }) => <span>{children}</span> }));
 vi.mock("./menu", () => ({ UnitMenu: ({ children }: { children: ReactNode }) => children, UnitActions: ({ unit, actions }: { unit: object; actions: { onApplyLabel: (unit: object, label: string, applied: boolean) => void; onAction: (unit: object, action: string, opener: null) => void } }) => <><button onClick={() => actions.onAction(unit, "publish", null)}>Menu publish</button><button onClick={() => actions.onApplyLabel(unit, "label", true)}>Apply</button><button onClick={() => actions.onApplyLabel(unit, "label", false)}>Remove</button></> }));
