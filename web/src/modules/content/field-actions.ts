@@ -22,4 +22,3 @@ export const retireUnitField = (value: { academyId: string; fieldId: string; opt
 /** Under the content root, so existing content invalidation refreshes it too. */
 export const unitFieldsKey = (academyId: string) => ["content", academyId, "fields"];
 export const useUnitFields = (academyId: string) => useQuery({ queryKey: unitFieldsKey(academyId), queryFn: () => loadUnitFields(academyId) });
-
