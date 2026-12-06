@@ -45,3 +45,20 @@ it("sets type and fields from submenus on editable units only", async () => {
   await screen.findByRole("menuitem", { name: "Edit details" });
   expect(screen.queryByRole("menuitem", { name: "Type" })).toBeNull();
 });
+
+it("lets managers publish a never-published unit, and not instructors", async () => {
+  const actions = open(true);
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Publish unit" }));
+  expect(actions.onAction).toHaveBeenCalledWith(unit, "publish", expect.anything());
+  cleanup();
+  open(false);
+  await screen.findByRole("menuitem", { name: "Edit details" });
+  expect(screen.queryByRole("menuitem", { name: "Publish unit" })).toBeNull();
+});
+
+it("orders the sheet pages, then field, type and labels", async () => {
+  open(true);
+  await screen.findByRole("menuitem", { name: "Edit details" });
+  const names = screen.getAllByRole("menuitem").map(item => item.textContent);
+  expect(names.slice(0, 5)).toEqual(["Overview", "Edit details", "Version history", "Field", "Type"]);
+});

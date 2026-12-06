@@ -11,7 +11,7 @@ const DROPDOWN: typeof CONTEXT = { Sub: DropdownMenuSub, SubTrigger: DropdownMen
 const NONE = "none";
 
 /**
- * A unit's Type and Field submenus, each choosing one entry or None. Retired entries appear only while this unit
+ * A unit's Field and Type submenus, each choosing one entry or None. Retired entries appear only while this unit
  * still uses them, so they can be kept or cleared but not newly chosen.
  */
 export function ClassifySubmenus({ menu, academyId, value, onChange }: {
@@ -19,8 +19,8 @@ export function ClassifySubmenus({ menu, academyId, value, onChange }: {
 }) {
   const types = useUnitTypes(academyId).data ?? [], fields = useUnitFields(academyId).data ?? [];
   return <>
-    <Choice menu={menu} label="Type" icon={ShapesIcon} entries={types} value={value.typeId} onChange={typeId => onChange({ typeId })} />
     <Choice menu={menu} label="Field" icon={Layers01Icon} entries={fields} value={value.fieldId} onChange={fieldId => onChange({ fieldId })} />
+    <Choice menu={menu} label="Type" icon={ShapesIcon} entries={types} value={value.typeId} onChange={typeId => onChange({ typeId })} />
   </>;
 }
 
