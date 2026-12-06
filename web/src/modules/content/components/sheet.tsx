@@ -133,7 +133,8 @@ export function UnitSheet({ academyId, unitId, tab: initialTab, opener, onClose,
               {/* The sheet shares the cards' background, so outline them. */}
               <TabsContent value="overview" className={`flex min-h-0 flex-col gap-4 overflow-y-auto p-6 [&_[data-slot=card]]:ring-1 ${slide} ${ENTER}`}>
                 {failure}
-                <UnitDetailsCard academyId={academyId} unit={data.unit} document={document} programLabel={data.programLabel} labelIds={data.labelIds} href={href(`/app/content/${unitId}`)} className="rise-in" style={rise(1)} />
+                <UnitDetailsCard academyId={academyId} unit={data.unit} document={document} programLabel={data.programLabel} labelIds={data.labelIds} href={href(`/app/content/${unitId}`)}
+                  onField={editable && data.unit.state !== "archived" ? fieldId => setDocument(current => current && { ...current, fieldId }) : undefined} className="rise-in" style={rise(1)} />
                 {data.unit.published_revision > 0 && <UnitStats academyId={academyId} unitId={unitId} />}
                 <section aria-labelledby="unit-material" className="flex flex-col gap-2">
                   <h4 id="unit-material" className="text-sm font-semibold">Material</h4>
