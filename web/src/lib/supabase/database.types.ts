@@ -3739,6 +3739,48 @@ export type Database = {
           },
         ]
       }
+      content_types: {
+        Row: {
+          academy_id: string
+          created_at: string
+          created_by: string | null
+          id: string
+          name: string
+          retired_at: string | null
+        }
+        Insert: {
+          academy_id: string
+          created_at?: string
+          created_by?: string | null
+          id: string
+          name: string
+          retired_at?: string | null
+        }
+        Update: {
+          academy_id?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          name?: string
+          retired_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "content_types_academy_id_fkey"
+            columns: ["academy_id"]
+            isOneToOne: false
+            referencedRelation: "academies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "content_types_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       content_unit_labels: {
         Row: {
           academy_id: string
@@ -10426,6 +10468,10 @@ export type Database = {
         Args: { p_academy_id: string; p_field_id: string; p_option_id?: string }
         Returns: undefined
       }
+      retire_content_type: {
+        Args: { p_academy_id: string; p_type_id: string }
+        Returns: undefined
+      }
       revoke_content_access: {
         Args: {
           p_academy_id: string
@@ -10477,6 +10523,10 @@ export type Database = {
           p_name: string
           p_option_id: string
         }
+        Returns: string
+      }
+      save_content_type: {
+        Args: { p_academy_id: string; p_name: string; p_type_id: string }
         Returns: string
       }
       save_content_unit: {
