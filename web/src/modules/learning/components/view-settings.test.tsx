@@ -40,7 +40,7 @@ it("isolates a status on double click and restores the prior selection on one cl
 it("resets group and status filters back to defaults", () => {
   function Example() {
     const [statuses, setStatuses] = useState<UnitStatus[]>(["active"]);
-    const [group, setGroup] = useState<"none" | "academy" | "status">("academy");
+    const [group, setGroup] = useState("academy");
     return (
       <TooltipProvider>
         <ViewSettings statuses={statuses} group={group} onStatusesChange={setStatuses} onGroupChange={setGroup} onReset={() => { setStatuses([...UNIT_STATUSES]); setGroup("none"); }} />
