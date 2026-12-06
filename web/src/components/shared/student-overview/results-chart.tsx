@@ -50,7 +50,7 @@ export function ResultsChart({
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-muted/40 px-4 py-3">
         <div className="min-w-0 space-y-0.5">
           <p className="text-xs text-muted-foreground">
-            Latest announced {kind}{sampled ? " in these records" : ""} · <time dateTime={latest.at}>{formatAcademyLong(latest.at)}</time>
+            Latest announced {kind}{sampled ? " in these records" : ""} · <time dateTime={latest.at}>{formatAcademyLong(latest.at)}</time>{latest.academy && <> · <span dir="auto">{latest.academy}</span></>}
           </p>
           {latestHref ? (
             <Link
@@ -101,7 +101,7 @@ export function ResultsChart({
               return (
                 <div className="grid max-w-64 gap-0.5 rounded-lg border bg-background px-3 py-2 text-xs shadow-xl">
                   <span dir="auto" className="font-semibold">{point.title}</span>
-                  <span className="text-muted-foreground">{formatAcademyLong(point.at)}</span>
+                  <span className="text-muted-foreground">{formatAcademyLong(point.at)}{point.academy && <> · <span dir="auto">{point.academy}</span></>}</span>
                   <span className="mt-0.5 font-medium tabular-nums">
                     {point.score} · <span className={point.percent < 50 ? "text-destructive" : undefined}>{point.rounded}%</span>
                   </span>
