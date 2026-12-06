@@ -5,6 +5,7 @@ import { ArrowRight01Icon, AssignmentsIcon, LockIcon, Mortarboard01Icon, Note01I
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Separator } from "@/components/ui/separator";
 import { cn } from "@/lib/utils";
 import { useUnitFields, useUnitTypes } from "../field-actions";
 import { materialSummary, type ContentDocument, type ContentUnit } from "../types";
@@ -38,6 +39,7 @@ export function UnitDetailsCard({ academyId, unit, document = unit.draft, progra
         <div className="flex shrink-0 items-center gap-1 *:data-[slot=badge]:h-6 *:data-[slot=button]:h-6">
           {unit.published_revision > 0 && <Badge variant="secondary" className="tabular-nums">v{unit.published_revision}</Badge>}
           <UnitClassBadges value={document} types={types} fields={fields} onField={onField} />
+          {expandLabels && (unit.published_revision > 0 || document.typeId || document.fieldId || onField) && <Separator orientation="vertical" className="mx-1 h-4 data-vertical:self-auto" />}
           <UnitLabels academyId={academyId} unitId={unit.id} labelIds={labelIds} expanded={expandLabels} />
         </div>
       </div>
