@@ -34,7 +34,7 @@ export type FilterSection = { id: string; active: boolean; onReset: () => void; 
  * With `iconOnly`, the trigger is an icon button and `children` join it in a button group; the caller places the group.
  */
 export function FilterPopover({ fields, sections = [], children, iconOnly = false, label = "Filters", icon = FilterIcon }: { icon?: typeof FilterIcon; fields: FilterField[]; sections?: FilterSection[]; children?: ReactNode; iconOnly?: boolean; label?: string }) {
-  const active = fields.filter((field) => field.value !== field.defaultValue).length + sections.filter((section) => section.active).length;
+  const active = activeFilters(fields, sections);
   return (
     <Popover>
       <PopoverAnchor asChild>
@@ -70,48 +70,63 @@ export function FilterPopover({ fields, sections = [], children, iconOnly = fals
         )}
       </PopoverAnchor>
       <PopoverContent align="end" className="w-72 gap-3">
-        <div className="mb-2 flex min-h-7 items-center justify-between">
-          <p className="font-heading text-sm font-semibold">{label}</p>
-          {active > 0 && (
-            <Button variant="ghost" size="sm" className="-mr-2 h-7 text-muted-foreground"
-              onClick={(event) => {
-                // The button is about to disappear; keep focus inside the panel.
-                event.currentTarget.closest<HTMLElement>("[data-slot=popover-content]")?.focus();
-                for (const field of fields) field.onChange(field.defaultValue);
-                for (const section of sections) section.onReset();
-              }}>
-              <HugeiconsIcon icon={Cancel01Icon} />Reset
-            </Button>
-          )}
-        </div>
-        <FieldGroup className="gap-2">
-          {fields.filter((field) => !field.toggleLabel).map((field) => (
-            <Field key={field.id} orientation="horizontal" className="grid grid-cols-[5.5rem_minmax(0,1fr)] items-center gap-3">
-              <FieldLabel htmlFor={`filter-${field.id}`} className="text-xs text-muted-foreground">{field.label}</FieldLabel>
-              <FilterSelect field={field} />
-            </Field>
-          ))}
-        </FieldGroup>
-        {fields.filter((field) => field.toggleLabel).map((field) => {
-          const other = field.options.find((option) => option.value !== field.defaultValue);
-          const first = field.options.find((option) => option.value === field.defaultValue);
-          if (!other || !first) return null;
-          return (
-            <Fragment key={field.id}>
-              <Separator />
-              <Segmented fill label={field.label} value={field.value === other.value ? other.value : first.value}
-                options={[first, other]} onChange={field.onChange} />
-            </Fragment>
-          );
-        })}
-        {sections.map((section) => (
-          <Fragment key={section.id}>
-            <Separator />
-            {section.content}
-          </Fragment>
-        ))}
+        <FilterPanel fields={fields} sections={sections} label={label} />
       </PopoverContent>
     </Popover>
+  );
+}
+
+/** How many filters are set. */
+export function activeFilters(fields: FilterField[], sections: FilterSection[] = []) {
+  return fields.filter((field) => field.value !== field.defaultValue).length + sections.filter((section) => section.active).length;
+}
+
+/** The filter panel's content, for a popover of its own or a shared one. */
+export function FilterPanel({ fields, sections = [], label = "Filters" }: { fields: FilterField[]; sections?: FilterSection[]; label?: string }) {
+  const active = activeFilters(fields, sections);
+  return (
+    <>
+      <div className="mb-2 flex min-h-7 items-center justify-between">
+        <p className="font-heading text-sm font-semibold">{label}</p>
+        {active > 0 && (
+          <Button variant="ghost" size="sm" className="-mr-2 h-7 text-muted-foreground"
+            onClick={(event) => {
+              // The button is about to disappear; keep focus inside the panel.
+              event.currentTarget.closest<HTMLElement>("[data-slot=popover-content]")?.focus();
+              for (const field of fields) field.onChange(field.defaultValue);
+              for (const section of sections) section.onReset();
+            }}>
+            <HugeiconsIcon icon={Cancel01Icon} />Reset
+          </Button>
+        )}
+      </div>
+      <FieldGroup className="gap-2">
+        {fields.filter((field) => !field.toggleLabel).map((field) => (
+          <Field key={field.id} orientation="horizontal" className="grid grid-cols-[5.5rem_minmax(0,1fr)] items-center gap-3">
+            <FieldLabel htmlFor={`filter-${field.id}`} className="text-xs text-muted-foreground">{field.label}</FieldLabel>
+            <FilterSelect field={field} />
+          </Field>
+        ))}
+      </FieldGroup>
+      {fields.filter((field) => field.toggleLabel).map((field) => {
+        const other = field.options.find((option) => option.value !== field.defaultValue);
+        const first = field.options.find((option) => option.value === field.defaultValue);
+        if (!other || !first) return null;
+        return (
+          <Fragment key={field.id}>
+            <Separator />
+            <Segmented fill label={field.label} value={field.value === other.value ? other.value : first.value}
+              options={[first, other]} onChange={field.onChange} />
+          </Fragment>
+        );
+      })}
+      {sections.map((section) => (
+        <Fragment key={section.id}>
+          <Separator />
+          {section.content}
+        </Fragment>
+      ))}
+    </>
   );
 }
 
