@@ -13,7 +13,7 @@ import { ACADEMY_TIME_ZONE, canEditSchedule, nameOccurrence, schedulesRootKey } 
 import { dateLabel, type CalendarEvent } from "./events";
 
 const START_LEAD = 30;
-export const ACCENTS = { session: "bg-primary", assignment: "bg-amber-500", exam: "bg-rose-500" } as const;
+import { ACCENTS } from "./face";
 
 /** Popover body for one calendar event: status, editable session name, details and the next action. */
 export function EventDetails({ event, today, now, past, format, academyId, role, pending, onStart }: {

@@ -57,5 +57,5 @@ export function studentUnits({ query, started }: { query: Query; started: boolea
   return loadLearningUnits({ started, ...unitListParams(query), scope: scopeParam(query) });
 }
 export function studentCalendar(query: Query) {
-  return loadLearningCalendar({ scope: scopeParam(query), week: typeof query.week === "string" ? query.week : undefined });
+  return loadLearningCalendar({ scope: scopeParam(query), date: typeof query.date === "string" ? query.date : undefined, view: typeof query.view === "string" ? query.view : undefined });
 }
