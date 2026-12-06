@@ -82,6 +82,15 @@ it("keeps completion visible when access has expired or passed the clock", () =>
   expect(screen.queryByRole("link", { name: /Assignments for/ })).toBeNull();
 });
 
+it("shows a completed course as completed, not expired, once access lapses", () => {
+  show(makeUnit({
+    access: { status: "expired", expiresAt: "2026-11-01T09:00:00Z", grantId: "grant-1" },
+    progress: { completed: 5, total: 5, items: [{ completed: true }] } as Unit["progress"],
+  }));
+  expect(screen.queryByText("Expired")).toBeNull();
+  expect(screen.getAllByText("Completed").length).toBeGreaterThanOrEqual(1);
+});
+
 it("omits progress bars on locked courses and shows total counts", () => {
   show(makeUnit({
     access: { status: "locked", expiresAt: null, grantId: null },
