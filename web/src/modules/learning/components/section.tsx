@@ -68,16 +68,19 @@ function RememberList({ section, query }: { section: "exams" | "assignments"; qu
   return null;
 }
 
-/** One compact row: title and status first, then facts; with `href` the whole card is the link target. */
-export function ItemRow({ href, title, meta, badge, children }: { href?: string | null; title: string; meta?: ReactNode; badge?: ReactNode; children?: ReactNode }) {
+/** One compact row: title and status first, then facts; with `href` the whole card is the link target. `icon` leads the row as a large tile. */
+export function ItemRow({ href, title, meta, badge, icon, children }: { href?: string | null; title: string; meta?: ReactNode; badge?: ReactNode; icon?: ReactNode; children?: ReactNode }) {
   return (
-    <li className={cn("relative flex min-w-0 flex-col gap-1 rounded-xl border bg-card px-4 py-3", href && "transition-colors hover:bg-muted/40 focus-within:ring-2 focus-within:ring-ring")}>
-      <div className="flex min-w-0 items-center gap-2">
-        {href ? <Link href={href} className="min-w-0 truncate font-medium outline-none after:absolute after:inset-0">{title}</Link> : <span className="min-w-0 truncate font-medium">{title}</span>}
-        {badge}
+    <li className={cn("relative flex min-w-0 items-start gap-3 rounded-xl border bg-card px-4 py-3", href && "transition-colors hover:bg-muted/40 focus-within:ring-2 focus-within:ring-ring")}>
+      {icon}
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <div className="flex min-w-0 items-center gap-2">
+          {href ? <Link href={href} className="min-w-0 truncate font-medium outline-none after:absolute after:inset-0">{title}</Link> : <span className="min-w-0 truncate font-medium">{title}</span>}
+          {badge}
+        </div>
+        {meta && <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-sm text-muted-foreground">{meta}</div>}
+        {children}
       </div>
-      {meta && <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-sm text-muted-foreground">{meta}</div>}
-      {children}
     </li>
   );
 }
