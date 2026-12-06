@@ -2,7 +2,8 @@ import { beforeEach, expect, it, vi } from "vitest";
 vi.mock("@tanstack/react-start/server-only", () => ({}));
 const mocks = vi.hoisted(() => ({ academies: vi.fn(), assignments: vi.fn(), exams: vi.fn(), units: vi.fn(), now: vi.fn() }));
 vi.mock("@/modules/students/server", () => ({ listMyStudentAcademies: mocks.academies }));
-vi.mock("./data", () => ({ readMyAssignments: mocks.assignments, readMyExams: mocks.exams, readMyUnits: mocks.units, readNow: mocks.now }));
+vi.mock("./data", () => ({ readMyAssignments: mocks.assignments, readMyExams: mocks.exams, readMyUnits: mocks.units, readNow: mocks.now, eachAcademy: async () => [] }));
+vi.mock("./records", () => ({}));
 import { loadLearningAssignments, loadLearningExams, loadLearningHome, loadLearningUnits } from "./server";
 
 beforeEach(() => {
@@ -48,6 +49,8 @@ it("filters, cuts and projects the home lists to the rendered fields", async () 
     { examId: "open", title: "Exam open", academy: { name: "Academy", slug: "academy" }, action: "start", opensAt: null },
     { examId: "soon", title: "Exam soon", academy: { name: "Academy", slug: "academy" }, action: "not_yet_open", opensAt: "2030-01-01T00:00:00Z" },
   ]);
+  expect(home.counts).toEqual({ resume: 6, due: 3, upcoming: 2 });
+  expect(home).toMatchObject({ results: [], attendance: null });
   const wire = JSON.stringify(home);
   for (const dropped of ["grant", "actualClosesAt", "phase", "publishedAt", "feedback", "canEdit", "receipt", "\"a\""]) expect(wire).not.toContain(dropped);
 });
