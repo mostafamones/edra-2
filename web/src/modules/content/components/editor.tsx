@@ -6,8 +6,9 @@ import { AlertCircleIcon, Archive02Icon, ArchiveRestoreIcon, CloudSavingDone01Ic
 import { AcademyGate, useAcademyScope } from "@/modules/auth";
 import type { AcademyEntry } from "@/modules/academies";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Separator } from "@/components/ui/separator";
 import { Toggle } from "@/components/ui/toggle";
-import { Badge } from "@/components/ui/badge";
 import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
 import { Skeleton } from "@/components/ui/skeleton";
 import { OverlayPanel } from "@/components/ui/overlay-panel";
@@ -22,7 +23,7 @@ import { changeUnit, loadUnit, publishUnitEdits, saveUnit, saveUnitVersion } fro
 import { unitAction } from "./unit-action";
 import { refreshVideo } from "../media-actions";
 import type { ContentDetail, ContentWorkspace } from "../data";
-import { canEditUnit, documentSchema, STATE_LABELS, unwrapContent, type ContentDocument, type ContentItem } from "../types";
+import { canEditUnit, documentSchema, unwrapContent, type ContentDocument, type ContentItem } from "../types";
 import { MaterialList } from "./list";
 import { useMaterialUpload } from "./uploader";
 import { canAttach, linkMaterial } from "./tree";
@@ -33,6 +34,7 @@ import { VersionHistory } from "./history";
 import { sameDocument } from "../revisions";
 import { unitPanelOptions } from "../panels";
 import { PublicationButton, usePublication } from "./publication";
+import { UnitDetailsCard } from "./unit-card";
 
 export function ContentEditorPage({ unitId }: { unitId: string }) { return <AcademyGate>{academy => <Editor academy={academy} unitId={unitId} />}</AcademyGate>; }
 function Editor({ academy, unitId }: { academy: AcademyEntry; unitId: string }) {
@@ -188,32 +190,27 @@ function UnitEditor({ academy, data }: { academy: AcademyEntry; data: ContentDet
   return <div className="relative flex flex-1" onBlur={() => setFocusTick(focusTick + 1)}>
   <main className="page-shell min-w-0">
     <HeaderActions><div className="flex items-center gap-2">{actions}</div></HeaderActions>
-    <div className="min-w-0 space-y-1.5">
-      <div className="flex flex-wrap items-center gap-1.5">
-        <Badge variant={unit.state === "published" ? "default" : "secondary"}>{STATE_LABELS[unit.state]}</Badge>
-        {unit.review_requested_at && unit.state !== "review" && <Badge variant="outline">In review</Badge>}
-        {unit.state === "published" && unpublished && <Badge variant="outline">Unpublished changes</Badge>}
-      </div>
-      <h1 dir="auto" className="text-2xl font-bold tracking-tight break-words">{document.title.trim() || unit.draft.title}</h1>
-      <p className="text-sm text-muted-foreground">{data.programLabel} · {program.academic_years.start_year}–{program.academic_years.start_year + 1}</p>
-    </div>
+    {/* The card's title is a smaller heading, so the page keeps its own for assistive technology. */}
+    <h1 dir="auto" className="sr-only">{document.title.trim() || unit.draft.title}</h1>
+    <UnitDetailsCard academyId={academy.id} unit={unit} document={document} programLabel={data.programLabel} labelIds={data.labelIds} expandLabels className="w-full"
+      onField={editable && unit.state !== "archived" ? fieldId => setDocument(current => ({ ...current, fieldId })) : undefined} />
     {closed && <Alert><HugeiconsIcon icon={AlertCircleIcon} strokeWidth={1.5} /><AlertTitle>This academic year is closed. The unit is read-only.</AlertTitle></Alert>}
     {error && <Alert variant="destructive" role="alert"><HugeiconsIcon icon={AlertCircleIcon} strokeWidth={1.5} /><AlertTitle>Couldn’t complete the action</AlertTitle><AlertDescription>{error}</AlertDescription></Alert>}
-    <Tabs value={tab} onValueChange={setTab} className="gap-6">
-      {/* The tab underline stops short of the students search, leaving a gap in the line. */}
-      <div className="flex flex-wrap items-center gap-3">
-      <TabsList variant="line" className="min-w-0 flex-1 justify-start overflow-x-auto border-b">
-        <TabsTrigger value="material" className="flex-none">Material<Count value={document.items.length} /></TabsTrigger>
-        {unit.published_revision > 0 && <TabsTrigger value="students" className="flex-none">Students</TabsTrigger>}
+    <Separator />
+    <Card className="gap-0 border bg-transparent p-4 shadow-none ring-0">
+    <Tabs value={tab} onValueChange={setTab} className="gap-4">
+      <TabsList className="w-full">
+        <TabsTrigger value="material">Material<Count value={document.items.length} /></TabsTrigger>
+        {unit.published_revision > 0 && <TabsTrigger value="students">Students</TabsTrigger>}
       </TabsList>
       {tab === "students" && <AccessSearch academyId={academy.id} unitId={unit.id} userId={data.userId} draft={accessDraft} onDraft={setAccessDraft} onSearch={setAccessSearch} />}
-      </div>
       <TabsContent value="material" forceMount className={panel}>
         <MaterialList academyId={academy.id} unitId={unit.id} version={saved.version} items={document.items} assets={assets} editable={editable} disabled={disabled} dirty={dirty} upload={upload}
           onItems={change => setDocument(current => ({ ...current, items: change(current.items) }))} onAdd={add} onUploaded={uploaded} onChanged={reload} onRefreshAssets={refreshAssets} onError={setError} />
       </TabsContent>
       {unit.published_revision > 0 && <TabsContent value="students" forceMount className={panel}><UnitAccessPanel academyId={academy.id} unitId={unit.id} userId={data.userId} search={accessSearch} onClearSearch={() => { setAccessDraft(""); setAccessSearch(""); }} /></TabsContent>}
     </Tabs>
+    </Card>
     <AlertDialog open={archiving} onOpenChange={setArchiving}><AlertDialogContent><AlertDialogHeader><AlertDialogTitle>Archive this unit?</AlertDialogTitle><AlertDialogDescription>It leaves active student learning. Material and history are preserved, and restoring returns it as a draft.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction variant="destructive" onClick={() => perform("archive")}>Archive unit</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
   </main>
     {settingsOpen && <OverlayPanel aria-label="Settings" className="w-96 max-w-full">

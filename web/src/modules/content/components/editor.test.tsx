@@ -34,7 +34,7 @@ function detail(): ContentDetail {
       state: "published", published_revision: 1, published_version: 5, review_requested_at: null,
       draft: { title: "Revision", description: "", accessDays: 7, items: [] } },
     program: { academic_years: { start_year: 2026, closed_at: null } }, programLabel: "First Secondary",
-    assets: [], feedback: [], revisions: [], userId: "author", manager: false,
+    assets: [], feedback: [], revisions: [], labelIds: [], userId: "author", manager: false,
   } as unknown as ContentDetail;
 }
 
@@ -61,7 +61,7 @@ describe("published unit maintenance", () => {
   it("starts loading panel data without blocking the unit or waiting for a panel to open", async () => {
     actions.loadUnitPanels.mockReturnValue(new Promise(() => {}));
     open(detail());
-    expect(await screen.findByRole("heading", { name: "Revision" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 1, name: "Revision" })).toBeTruthy();
     await waitFor(() => expect(actions.loadUnitPanels).toHaveBeenCalledWith("academy", "unit"));
     expect(screen.queryByRole("dialog")).toBeNull();
   });
@@ -159,7 +159,7 @@ describe("published unit maintenance", () => {
     const data = { ...detail(), userId: "manager", manager: true };
     data.revisions = [{ revision: 1, document: data.unit.draft, published_at: "2026-10-21T00:00:00Z" }] as typeof data.revisions;
     open(data);
-    await screen.findByRole("heading", { name: "Revision" });
+    await screen.findByRole("heading", { level: 1, name: "Revision" });
     expect(screen.queryByRole("button", { name: "Publish changes" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Submit for review" })).toBeNull();
   });
@@ -217,7 +217,7 @@ describe("scheduled publication", () => {
 
   it("never reads or offers scheduling for instructors", async () => {
     open(detail());
-    await screen.findByRole("heading", { name: "Revision" });
+    await screen.findByRole("heading", { level: 1, name: "Revision" });
     expect(screen.queryByRole("button", { name: "Schedule" })).toBeFalsy();
     await waitFor(() => expect(actions.loadUnitPanels).toHaveBeenCalled());
     expect(actions.loadUnitPublication).not.toHaveBeenCalled();
