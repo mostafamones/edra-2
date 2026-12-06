@@ -9835,8 +9835,8 @@ export type Database = {
       list_my_content_units: {
         Args: {
           p_academy_id: string
-          p_fields?: Json
-          p_group?: string
+          p_fields?: string[]
+          p_group_by_field?: boolean
           p_limit?: number
           p_offset?: number
           p_scope?: string
