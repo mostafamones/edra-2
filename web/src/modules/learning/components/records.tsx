@@ -153,7 +153,7 @@ function Kind({ kind }: { kind: keyof typeof KIND }) {
 }
 
 function AcademyBadge({ name }: { name: string }) {
-  return <Badge variant="secondary" dir="auto">{name}</Badge>;
+  return <Badge variant="secondary" dir="auto" className="text-muted-foreground">{name}</Badge>;
 }
 
 /** How long ago (or until) a date, with a calendar icon; the tooltip says what the date is, such as "Announced". */
