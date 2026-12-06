@@ -26,7 +26,7 @@ import { canEditUnit, documentSchema, unwrapContent, type ContentDocument, type 
 import { MaterialList } from "./list";
 import { useMaterialUpload } from "./uploader";
 import { canAttach, linkMaterial } from "./tree";
-import { AccessSearch, accessOptions, UnitAccessPanel } from "../access/manager";
+import { accessOptions, UnitAccessPanel } from "../access/manager";
 import { requirementOptions } from "../requirements/editor";
 import { UnitSettings } from "./settings";
 import { VersionHistory } from "./history";
@@ -77,7 +77,7 @@ function UnitEditor({ academy, data }: { academy: AcademyEntry; data: ContentDet
   const [busy, setBusy] = useState(false), [error, setError] = useState("");
   const upload = useMaterialUpload({ academyId: academy.id, unitId: unit.id, onUploaded: uploaded });
   const uploading = upload.busy;
-  const [archiving, setArchiving] = useState(false), [settingsOpen, setSettingsOpen] = useState(false), [accessSearch, setAccessSearch] = useState(""), [accessDraft, setAccessDraft] = useState(""), [tab, setTab] = useState("material");
+  const [archiving, setArchiving] = useState(false), [settingsOpen, setSettingsOpen] = useState(false), [tab, setTab] = useState("material");
   const closed = !!program.academic_years.closed_at;
   const editable = canEditUnit(unit, data.userId, data.manager) && !closed;
   const disabled = busy || uploading || !editable;
@@ -198,12 +198,11 @@ function UnitEditor({ academy, data }: { academy: AcademyEntry; data: ContentDet
     <Tabs value={tab} onValueChange={setTab} className="gap-4">
       <Segmented label="Unit view" value={tab} onChange={setTab} fill className="h-9"
         options={[{ value: "material", label: <span className="flex items-center gap-1.5">Material<Count value={document.items.length} /></span> }, ...(unit.published_revision > 0 ? [{ value: "students", label: "Students" }] : [])]} />
-      {tab === "students" && <AccessSearch academyId={academy.id} unitId={unit.id} userId={data.userId} draft={accessDraft} onDraft={setAccessDraft} onSearch={setAccessSearch} />}
       <TabsContent value="material" forceMount className={panel}>
         <MaterialList academyId={academy.id} unitId={unit.id} version={saved.version} items={document.items} assets={assets} editable={editable} disabled={disabled} dirty={dirty} upload={upload}
           onItems={change => setDocument(current => ({ ...current, items: change(current.items) }))} onAdd={add} onUploaded={uploaded} onChanged={reload} onRefreshAssets={refreshAssets} onError={setError} />
       </TabsContent>
-      {unit.published_revision > 0 && <TabsContent value="students" forceMount className={panel}><UnitAccessPanel academyId={academy.id} unitId={unit.id} userId={data.userId} search={accessSearch} onClearSearch={() => { setAccessDraft(""); setAccessSearch(""); }} /></TabsContent>}
+      {unit.published_revision > 0 && <TabsContent value="students" forceMount className={panel}><UnitAccessPanel academyId={academy.id} unitId={unit.id} userId={data.userId} /></TabsContent>}
     </Tabs>
     <AlertDialog open={archiving} onOpenChange={setArchiving}><AlertDialogContent><AlertDialogHeader><AlertDialogTitle>Archive this unit?</AlertDialogTitle><AlertDialogDescription>It leaves active student learning. Material and history are preserved, and restoring returns it as a draft.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction variant="destructive" onClick={() => perform("archive")}>Archive unit</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
   </main>
