@@ -41,6 +41,20 @@ describe("DeveloperPreviewFrame", () => {
     await vi.advanceTimersByTimeAsync(1000);
     expect(api.expired).toHaveBeenCalledWith("preview");
   });
+  it("remembers whether the bar is hidden across mounts", () => {
+    localStorage.clear();
+    const status = { ...base, current: original, staffTargets: [] };
+    mount(status);
+    fireEvent.keyDown(window, { key: ".", ctrlKey: true });
+    expect(screen.getByRole("button", { name: "Show developer preview" })).toBeTruthy();
+    cleanup();
+    mount(status);
+    expect(screen.getByRole("button", { name: "Show developer preview" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Show developer preview" }));
+    cleanup();
+    mount(status);
+    expect(screen.queryByRole("button", { name: "Show developer preview" })).toBeNull();
+  });
   it("renders children without the bar when Developer mode is unavailable", () => {
     mount({ available: false });
     expect(screen.getByText("App content")).toBeTruthy();
