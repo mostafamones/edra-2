@@ -23,7 +23,8 @@ vi.mock("./preview", () => ({ MaterialPreview: () => null, ACTION: "" }));
 vi.mock("./assessment-picker", () => ({ AssessmentPicker: () => null }));
 vi.mock("./reuse", () => ({ ReuseMaterial: () => null }));
 vi.mock("./uploads", () => ({ UploadedFiles: () => null }));
-vi.mock("../access/manager", () => ({ UnitAccessPanel: () => null, AccessSearch: () => null, accessOptions: () => ({ queryKey: ["access"], queryFn: () => ({}) }) }));
+const access = vi.hoisted(() => ({ load: vi.fn(() => ({})) }));
+vi.mock("../access/manager", () => ({ UnitAccessPanel: () => <p>Access panel</p>, AccessSearch: () => null, accessOptions: () => ({ queryKey: ["access"], queryFn: access.load }) }));
 vi.mock("../requirements/editor", () => ({ UnitRequirements: () => null, requirementOptions: () => ({ queryKey: ["requirements"], queryFn: () => ({}) }) }));
 vi.mock("../field-actions", async importActual => ({ ...await importActual<object>(), useUnitFields: () => ({ data: [] }), useUnitTypes: () => ({ data: [] }) }));
 vi.mock("@/modules/labels", async importActual => ({ ...await importActual<object>(), useLabels: () => ({ data: [] }) }));
@@ -69,6 +70,18 @@ describe("published unit maintenance", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Revision" })).toBeTruthy();
     await waitFor(() => expect(actions.loadUnitPanels).toHaveBeenCalledWith("academy", "unit"));
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+  it("loads students only once the view switch is reached for, and keeps them after the first visit", async () => {
+    open(detail());
+    const students = await screen.findByRole("radio", { name: "Students" });
+    expect(access.load).not.toHaveBeenCalled();
+    expect(screen.queryByText("Access panel")).toBeNull();
+    fireEvent.pointerEnter(students.closest("[role=radiogroup]")!.parentElement!);
+    await waitFor(() => expect(access.load).toHaveBeenCalledTimes(1));
+    fireEvent.click(students);
+    expect(await screen.findByText("Access panel")).toBeTruthy();
+    fireEvent.click(screen.getByRole("radio", { name: /Material/ }));
+    expect(screen.getByText("Access panel")).toBeTruthy();
   });
   it("publishes unsaved manager edits in one action without a separate draft save", async () => {
     open({ ...withLesson(), userId: "manager", manager: true });

@@ -92,8 +92,7 @@ function UnitEditor({ academy, data }: { academy: AcademyEntry; data: ContentDet
     // Panels and tabs fetch in the background so they open without a loading state.
     void cache.prefetchQuery(unitPanelOptions(academy.id, unit.id));
     void cache.prefetchQuery(requirementOptions(academy.id, unit.id, data.userId));
-    if (unit.published_revision > 0) void cache.prefetchQuery(accessOptions(academy.id, unit.id, data.userId));
-  }, [cache, academy.id, unit.id, data.userId, unit.published_revision]);
+  }, [cache, academy.id, unit.id, data.userId]);
   useEffect(() => {
     if (!dirty && !uploading && !saving) return;
     const protect = (event: BeforeUnloadEvent) => { event.preventDefault(); };
@@ -189,6 +188,9 @@ function UnitEditor({ academy, data }: { academy: AcademyEntry; data: ContentDet
     {canManage && unit.state === "archived" && <Button variant="outline" disabled={busy} onClick={() => perform("restore")}><HugeiconsIcon icon={ArchiveRestoreIcon} strokeWidth={1.5} aria-hidden="true" />Restore as draft</Button>}
     {sheetButton("edit", "Settings", Settings02Icon)}
   </>;
+  // Mounted on first visit, then kept so its search and paging survive switching back.
+  const [studentsSeen, setStudentsSeen] = useState(false);
+  const warmStudents = () => { if (unit.published_revision > 0) void cache.prefetchQuery(accessOptions(academy.id, unit.id, data.userId)); };
   // Panels stay mounted so in-flight uploads and field state survive switching tabs.
   const panel = "data-[state=inactive]:hidden";
   return <div className="relative flex flex-1" onBlur={() => setFocusTick(focusTick + 1)}>
@@ -201,13 +203,14 @@ function UnitEditor({ academy, data }: { academy: AcademyEntry; data: ContentDet
     {closed && <Alert><HugeiconsIcon icon={AlertCircleIcon} strokeWidth={1.5} /><AlertTitle>This academic year is closed. The unit is read-only.</AlertTitle></Alert>}
     {error && <Alert variant="destructive" role="alert"><HugeiconsIcon icon={AlertCircleIcon} strokeWidth={1.5} /><AlertTitle>Couldn’t complete the action</AlertTitle><AlertDescription>{error}</AlertDescription></Alert>}
     <Tabs value={tab} onValueChange={setTab} className="gap-4">
-      <Segmented label="Unit view" value={tab} onChange={setTab} fill className="h-9"
-        options={[{ value: "material", label: <span className="flex items-center gap-1.5">Material<Count value={document.items.length} /></span> }, ...(unit.published_revision > 0 ? [{ value: "students", label: "Students" }] : [])]} />
+      {/* Students load once the switch is reached for, so the tab is usually ready by the time it's chosen. */}
+      <div onPointerEnter={warmStudents} onFocus={warmStudents}><Segmented label="Unit view" value={tab} onChange={value => { setTab(value); if (value === "students") setStudentsSeen(true); }} fill className="h-9"
+        options={[{ value: "material", label: <span className="flex items-center gap-1.5">Material<Count value={document.items.length} /></span> }, ...(unit.published_revision > 0 ? [{ value: "students", label: "Students" }] : [])]} /></div>
       <TabsContent value="material" forceMount className={panel}>
         <MaterialList academyId={academy.id} unitId={unit.id} version={saved.version} items={document.items} assets={assets} editable={editable} disabled={disabled} dirty={dirty} upload={upload}
           onItems={change => setDocument(current => ({ ...current, items: change(current.items) }))} onAdd={add} onUploaded={uploaded} onChanged={reload} onRefreshAssets={refreshAssets} onError={setError} />
       </TabsContent>
-      {unit.published_revision > 0 && <TabsContent value="students" forceMount className={panel}><UnitAccessPanel academy={academy} unitId={unit.id} userId={data.userId} /></TabsContent>}
+      {unit.published_revision > 0 && <TabsContent value="students" forceMount className={panel}>{studentsSeen && <UnitAccessPanel academy={academy} unitId={unit.id} userId={data.userId} />}</TabsContent>}
     </Tabs>
     <AlertDialog open={archiving} onOpenChange={setArchiving}><AlertDialogContent><AlertDialogHeader><AlertDialogTitle>Archive this unit?</AlertDialogTitle><AlertDialogDescription>It leaves active student learning. Material and history are preserved, and restoring returns it as a draft.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction variant="destructive" onClick={() => perform("archive")}>Archive unit</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
   </main>
