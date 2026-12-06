@@ -53,6 +53,8 @@ function describe(unit: Unit, slug: string, now: number) {
     href: studentAcademyPath(slug, `units/${unit.id}`),
     assignmentsHref: unit.contents.some((entry) => entry.kind === "assignment" && entry.total > 0) ? studentListPath("assignments", slug, { unit: unit.id }) : null,
     status, expiresAt, locked, completed, total, started, done,
+    // A finished course reads as completed even after its access lapses.
+    complete: done && (status === "active" || status === "expired"),
     percent: total ? Math.floor(completed / total * 100) : 0,
     fresh: !locked && !started && !done && now - new Date(unit.publishedAt).getTime() < NEW_FOR,
     left: status === "active" && expiresAt ? timeLeft(expiresAt, now) : null,
@@ -93,7 +95,7 @@ export function CourseCard({ unit, slug, academyName, now, layout = "grid" }: { 
           {showProgress && (
             <ProgressDetails shown={shown}>
               <div className="flex items-center justify-between gap-2 text-xs tabular-nums">
-                <span className={cn(shown.done && !shown.locked ? "font-medium text-primary" : "text-muted-foreground")}>{progressSummary(shown)}</span>
+                <span className={cn(shown.complete ? "font-medium text-primary" : "text-muted-foreground")}>{progressSummary(shown)}</span>
                 <span className="text-muted-foreground">{shown.percent}%</span>
               </div>
               <ProgressBar shown={shown} />
@@ -135,7 +137,7 @@ export function CourseCard({ unit, slug, academyName, now, layout = "grid" }: { 
         {showProgress && (
           <div className="flex flex-col gap-1.5">
             <div className="flex items-center justify-between gap-2 text-xs tabular-nums">
-              <span className={cn("font-medium", shown.done && !shown.locked ? "text-primary" : "text-muted-foreground")}>
+              <span className={cn("font-medium", shown.complete ? "text-primary" : "text-muted-foreground")}>
                 {progressSummary(shown)}
               </span>
               <span className="text-muted-foreground">{shown.percent}%</span>
@@ -165,15 +167,15 @@ export function CourseCard({ unit, slug, academyName, now, layout = "grid" }: { 
 function CourseTile({ shown }: { shown: Shown }) {
   const icon = shown.status === "locked" || shown.status === "revoked"
     ? LockIcon
-    : shown.status === "expired"
-      ? Clock01Icon
-      : shown.done
-        ? CheckmarkCircle02Icon
+    : shown.complete
+      ? CheckmarkCircle02Icon
+      : shown.status === "expired"
+        ? Clock01Icon
         : Book02Icon;
   return (
     <span className={cn(
       "flex size-10 shrink-0 items-center justify-center rounded-lg",
-      !shown.locked && shown.done ? "bg-primary/10 text-primary dark:bg-primary/20" : "bg-foreground/5 text-muted-foreground",
+      shown.complete ? "bg-primary/10 text-primary dark:bg-primary/20" : "bg-foreground/5 text-muted-foreground",
     )}>
       <HugeiconsIcon icon={icon} strokeWidth={1.5} className="size-5" aria-hidden="true" />
     </span>
@@ -181,15 +183,8 @@ function CourseTile({ shown }: { shown: Shown }) {
 }
 
 function StatusBadges({ shown }: { shown: Shown }) {
-  if (shown.locked) {
-    return (
-      <>
-        <Badge variant={shown.status === "locked" ? "secondary" : "destructive"}>{accessLabels[shown.status]}</Badge>
-        {shown.status === "expired" && shown.done && <Badge variant="secondary">Completed</Badge>}
-      </>
-    );
-  }
-  if (shown.done) return <Badge variant="secondary" className="bg-primary/10 text-primary dark:bg-primary/20">Completed</Badge>;
+  if (shown.locked && !shown.complete) return <Badge variant={shown.status === "locked" ? "secondary" : "destructive"}>{accessLabels[shown.status]}</Badge>;
+  if (shown.complete) return <Badge variant="secondary" className="bg-primary/10 text-primary dark:bg-primary/20">Completed</Badge>;
   if (shown.fresh) return <Badge variant="secondary" className="bg-primary/10 text-primary dark:bg-primary/20"><HugeiconsIcon icon={SparklesIcon} strokeWidth={1.5} aria-hidden="true" />New</Badge>;
   return null;
 }
@@ -225,7 +220,7 @@ function ProgressBar({ shown }: { shown: Shown }) {
       value={shown.percent}
       aria-label="Course completion"
       aria-valuetext={`${shown.completed} of ${shown.total} completed`}
-      className={cn("h-1.5", shown.locked && "[&_[data-slot=progress-indicator]]:bg-muted-foreground/50")}
+      className={cn("h-1.5", shown.locked && !shown.complete && "[&_[data-slot=progress-indicator]]:bg-muted-foreground/50")}
     />
   );
 }
