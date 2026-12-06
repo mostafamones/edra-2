@@ -16,11 +16,12 @@ describe("content trust boundaries", () => {
     expect(matchesStatuses(pending, ["draft"])).toBe(false);
     expect(matchesStatuses({ state: "draft", review_requested_at: null }, [])).toBe(false);
   });
-  it("arranges units by group and order, keeping newest first by default", () => {
-    const unit = (title: string, state: "draft" | "published", program: string) => ({ state, program, draft: { title, description: "", accessDays: 7, items: [] } });
-    const units = [unit("Unit 10", "published", "Grade 10"), unit("Unit 2", "draft", "Grade 2"), unit("Unit 1", "published", "Grade 2")];
+  it("arranges units by group and order, newest created first by default", () => {
+    const unit = (title: string, state: "draft" | "published", program: string, created_at: string) => ({ state, program, created_at, draft: { title, description: "", accessDays: 7, items: [] } });
+    const units = [unit("Unit 10", "published", "Grade 10", "2026-01-02"), unit("Unit 2", "draft", "Grade 2", "2026-01-03"), unit("Unit 1", "published", "Grade 2", "2026-01-01")];
     const titles = (group: { units: typeof units }) => group.units.map(u => u.draft.title);
     const arrange = (view: Parameters<typeof arrangeUnits>[1]) => arrangeUnits(units, view, u => u.program);
+    expect(arrange({ group: "none", sort: "created" }).map(titles)).toEqual([["Unit 2", "Unit 10", "Unit 1"]]);
     expect(arrange({ group: "none", sort: "updated" }).map(titles)).toEqual([["Unit 10", "Unit 2", "Unit 1"]]);
     expect(arrange({ group: "none", sort: "title" }).map(titles)).toEqual([["Unit 1", "Unit 2", "Unit 10"]]);
     expect(arrange({ group: "status", sort: "updated" }).map(g => g.label)).toEqual(["Draft", "Published"]);
