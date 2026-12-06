@@ -17,7 +17,7 @@ export function UnitClassBadges({ value, types, fields, onField, className }: {
     {field && <Badge variant="secondary" dir="auto"><span className="sr-only">Field: </span>{field.name}</Badge>}
     {!value.fieldId && onField && <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="xs" className={cn("text-muted-foreground/60", className)}><HugeiconsIcon icon={Add01Icon} strokeWidth={1.5} data-icon="inline-start" aria-hidden="true" />Add field</Button>
+        <Button variant="ghost" size="xs" className={cn("h-5 text-muted-foreground/60", className)}><HugeiconsIcon icon={Add01Icon} strokeWidth={1.5} data-icon="inline-start" aria-hidden="true" />Add field</Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="max-h-80 min-w-40 overflow-y-auto">
         {choices.length === 0 ? <DropdownMenuItem disabled>No fields</DropdownMenuItem>

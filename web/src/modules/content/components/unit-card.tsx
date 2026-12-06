@@ -35,7 +35,7 @@ export function UnitDetailsCard({ academyId, unit, document = unit.draft, progra
         <UnitStatusSquare unit={unit} />
         <h3 dir="auto" className="min-w-0 truncate font-heading text-lg leading-tight font-semibold">{document.title || "Untitled unit"}</h3>
         {/* Version, type, fields and labels sit together at the labels button's height. */}
-        <div className="flex shrink-0 items-center gap-1 *:data-[slot=badge]:h-6">
+        <div className="flex shrink-0 items-center gap-1 *:data-[slot=badge]:h-6 *:data-[slot=button]:h-6">
           {unit.published_revision > 0 && <Badge variant="secondary" className="tabular-nums">v{unit.published_revision}</Badge>}
           <UnitClassBadges value={document} types={types} fields={fields} onField={onField} />
           <UnitLabels academyId={academyId} unitId={unit.id} labelIds={labelIds} />
