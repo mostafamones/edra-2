@@ -7,22 +7,22 @@ import { ChartContainer, ChartTooltip } from "@/components/ui/chart";
 import { Badge } from "@/components/ui/badge";
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { ACADEMY_TIME_ZONE, formatAcademyLong } from "@/lib/academy-time";
-import { assessmentTrend, type StudentResult } from "../results";
+import { assessmentTrend, type StudentResult } from "./trends";
 
 const TYPES: Record<string, string> = { assignment: "Assignments", exam: "Exams" };
-const PATHS: Record<string, string> = { assignment: "assignments", exam: "exams" };
 const DAY_LABEL = new Intl.DateTimeFormat("en", { month: "short", day: "numeric", timeZone: ACADEMY_TIME_ZONE });
 
 /** Home-matched assessment area trend paired with the named latest announced result. */
 export function ResultsChart({
   items,
   kind,
-  base,
+  href,
   sampled = false,
 }: {
   items: StudentResult[];
   kind: string;
-  base: string;
+  /** Where a result opens; `null` leaves the title as text. */
+  href: (kind: string, id: string) => string | null;
   sampled?: boolean;
 }) {
   const gradientId = `res${useId().replace(/:/g, "")}`;
@@ -44,6 +44,7 @@ export function ResultsChart({
     );
   }
 
+  const latestHref = href(kind, latest.id);
   return (
     <div className="flex flex-1 flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-muted/40 px-4 py-3">
@@ -51,14 +52,16 @@ export function ResultsChart({
           <p className="text-xs text-muted-foreground">
             Latest announced {kind}{sampled ? " in these records" : ""} · <time dateTime={latest.at}>{formatAcademyLong(latest.at)}</time>
           </p>
-          <Link
-            dir="auto"
-            className="inline-flex max-w-full items-center gap-1 break-words rounded text-sm font-semibold hover:underline focus-visible:ring-2 focus-visible:ring-ring"
-            href={`${base}/${PATHS[kind]}/${latest.id}`}
-          >
-            <span className="truncate">{latest.title}</span>
-            <HugeiconsIcon icon={ArrowUpRight01Icon} strokeWidth={1.5} className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-          </Link>
+          {latestHref ? (
+            <Link
+              dir="auto"
+              className="inline-flex max-w-full items-center gap-1 break-words rounded text-sm font-semibold hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+              href={latestHref}
+            >
+              <span className="truncate">{latest.title}</span>
+              <HugeiconsIcon icon={ArrowUpRight01Icon} strokeWidth={1.5} className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+            </Link>
+          ) : <p dir="auto" className="truncate text-sm font-semibold">{latest.title}</p>}
         </div>
         <div className="flex shrink-0 items-center gap-2.5">
           <span className="font-heading text-xl font-semibold tabular-nums">{latest.score}</span>

@@ -18,7 +18,7 @@ export async function loadStudentAttendance(academyId: string, yearId: string, r
 }
 
 /** Mandatory official values only; no qualifying records means no rate, never 0%. */
-export function studentAttendanceSummary(rows: StudentAttendanceRow[]) {
+export function studentAttendanceSummary(rows: Pick<StudentAttendanceRow, "mandatory" | "status">[]) {
   const mandatory = rows.filter(row => row.mandatory);
   const count = (status: string) => mandatory.filter(row => row.status === status).length;
   const present = count("present"), late = count("late"), absent = count("absent");
