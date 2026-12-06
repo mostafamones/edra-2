@@ -101,5 +101,4 @@ it("shows empty lines when there is nothing to do or continue", () => {
   show(data({ due: [], courses: [], results: [] }));
   expect(screen.getByText("Nothing to do right now")).toBeTruthy();
   expect(screen.getByText("No courses in progress")).toBeTruthy();
-  expect(within(screen.getByText("Performance").closest<HTMLElement>("[data-slot=card]")!).getByText("No announced results")).toBeTruthy();
 });

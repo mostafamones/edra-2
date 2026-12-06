@@ -19,7 +19,6 @@ import { studentAttendanceSummary } from "@/modules/attendance";
 import type { LearningHomeData } from "../server";
 import { AcademyFilter } from "./academy-filter";
 import { ContinueCard } from "./continue";
-import { PerformanceCard } from "./performance";
 import { RecordsSheet, type RecordsTab } from "./records";
 import { TodoCard } from "./todo";
 
@@ -76,7 +75,6 @@ export function LearningHome({ data }: { data: LearningHomeData }) {
       <div className="grid gap-4 xl:grid-cols-3">
         <div className="rise-in [--rise:6] flex min-w-0 flex-col gap-4 xl:col-span-2">
           {view.inPerson && <AttendanceCard rows={view.attendanceRows} />}
-          <PerformanceCard items={view.resultItems} />
           <ResultsCard
             items={view.resultItems}
             total={view.resultItems.length}

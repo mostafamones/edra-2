@@ -17,7 +17,7 @@ export type AttendanceWeek = {
 };
 
 /** Sunday-start calendar date ("YYYY-MM-DD") in the academy time zone. */
-export function sundayOf(iso: string): string {
+function sundayOf(iso: string): string {
   const [year, month, day] = academyDateTime(iso).date.split("-").map(Number);
   const utc = new Date(Date.UTC(year, month - 1, day));
   const sunday = new Date(Date.UTC(year, month - 1, day - utc.getUTCDay()));
@@ -115,34 +115,4 @@ export function assessmentTrend(items: StudentResult[], kind: string) {
   const delta = latest && previous ? Math.round(latest.percent) - Math.round(previous.percent) : null;
   const below = points.filter(point => point.percent < 50).length;
   return { points, latest, previous, average, delta, below };
-}
-
-/**
- * Average announced percentage per Sunday-start academy week across every assessment type, oldest to newest.
- * Weeks between results stay `average: null` so the chart shows a gap rather than 0%.
- */
-export function weeklyResultAverage(items: StudentResult[], now: Date = new Date()) {
-  const points = items.flatMap(item => {
-    const result = item.publication;
-    const total = Number(result?.total), maximum = Number(result?.max_score), timestamp = Date.parse(result?.published_at ?? "");
-    if (!result || !result.total.trim() || !Number.isFinite(total) || !Number.isFinite(maximum) || maximum <= 0 || !Number.isFinite(timestamp)) return [];
-    return [{ week: sundayOf(result.published_at), percent: total / maximum * 100 }];
-  });
-  if (!points.length) return [];
-  const sums = new Map<string, { sum: number; count: number }>();
-  for (const point of points) {
-    const entry = sums.get(point.week) ?? { sum: 0, count: 0 };
-    sums.set(point.week, { sum: entry.sum + point.percent, count: entry.count + 1 });
-  }
-  const weeks = [...sums.keys()].sort();
-  const current = sundayOf(now.toISOString());
-  const last = current > weeks.at(-1)! ? current : weeks.at(-1)!;
-  // Cap at a year, like the attendance trend.
-  let cursor = weeks[0] < addDays(last, -7 * 51) ? addDays(last, -7 * 51) : weeks[0];
-  const out: { week: string; average: number | null; count: number }[] = [];
-  for (; cursor <= last; cursor = addDays(cursor, 7)) {
-    const entry = sums.get(cursor);
-    out.push({ week: cursor, average: entry ? Math.round(entry.sum / entry.count) : null, count: entry?.count ?? 0 });
-  }
-  return out;
 }
