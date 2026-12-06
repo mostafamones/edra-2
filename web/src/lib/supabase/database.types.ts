@@ -10423,11 +10423,7 @@ export type Database = {
         Returns: Json
       }
       retire_content_field: {
-        Args: {
-          p_academy_id: string
-          p_field_id: string
-          p_option_id?: string
-        }
+        Args: { p_academy_id: string; p_field_id: string; p_option_id?: string }
         Returns: undefined
       }
       revoke_content_access: {
@@ -10471,11 +10467,7 @@ export type Database = {
         Returns: undefined
       }
       save_content_field: {
-        Args: {
-          p_academy_id: string
-          p_field_id: string
-          p_name: string
-        }
+        Args: { p_academy_id: string; p_field_id: string; p_name: string }
         Returns: string
       }
       save_content_field_option: {
