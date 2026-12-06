@@ -65,7 +65,7 @@
 - Keep filenames as short as the containing path allows. Let folders carry the context: use `src/modules/onboarding/components/footer.tsx` and `src/modules/auth/components/forms/login.tsx`, not `onboarding-footer.tsx` or `login-form.tsx`. Avoid repeating a parent folder name or adding generic filename suffixes such as `-component` or `-form`; add a qualifier only when needed to distinguish sibling files. Keep exported component names descriptive, such as `LoginForm` inside `forms/login.tsx`.
 - Before creating another similar component, check whether one reusable component with explicit variants or props can serve the cases cleanly. Do not force unrelated behaviors into a giant configurable component.
 - Keep accessibility, loading, empty, error, and responsive states consistent with the chosen primitives.
-- Use border cards for new and revised cards: the shadcn `Card` with a fully transparent background, a border outline only and no shadow (`border bg-transparent shadow-none`).
+- **Filled cards** are the default: the shadcn `Card` with its default background and no border. **Border cards** mean the shadcn `Card` with a fully transparent background, a border outline only and no shadow (`border bg-transparent shadow-none`). Use border cards only when explicitly requested.
 - All tables must have an empty state that replaces the table and does not sit inside it. For both no records and no matching search/filter results, conditionally render a composed shadcn empty state instead of the entire table, including its headers, body, and table scroll container. Never put the empty state inside a table row or cell. Keep relevant surrounding controls available, including clear filters and permitted create actions.
 
 ## Verification and change safety
