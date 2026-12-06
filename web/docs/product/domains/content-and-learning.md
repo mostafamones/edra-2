@@ -16,15 +16,15 @@ Program scope clarified by the owner, 2026-10-18: the academic year, one grade (
 
 ### Unit types and fields
 
-Each academy can define its own unit types and its own unit fields with the allowed options for each field. Both catalogs are shared across the academy's programs and academic years. A unit may have one type, such as **Revision**, or none. Separately, it may select one option per field or leave it unassigned, such as **Calculus** under **Subject**. These are example names an academy can configure. [Staff labels](labels.md) remain available for free-form tagging.
+Each academy defines two flat lists: unit types, such as **Revision**, and unit fields, such as **Algebra**, **Calculus** or **Solid Geometry**. Both are shared across the academy's programs and academic years. A unit may have one type and one field, either, or neither. These are example names an academy can configure. [Staff labels](labels.md) remain available for free-form tagging.
 
-Owners, Head Admins and Admins manage types, fields and options. Staff set a unit's type and field values from the unit's action menu, under the normal unit draft-editing permissions; archived units keep theirs until restored. Staff Content uses the working values: unit cards show the type and field values, with the unit's status as a small colored square beside its name. Student Discover and My courses use the values from the current published release, and student course cards show the type and field values beside the academy.
+Owners, Head Admins and Admins manage types and fields. Staff set a unit's type and field from the unit's action menu, under the normal unit draft-editing permissions; archived units keep theirs until restored. Staff Content uses the working values: unit cards show the type and field, with the unit's status as a small colored square beside its name. Student Discover and My courses use the values from the current published release, and student course cards show the type and field beside the academy.
 
-Confirmed by the owner, 2026-12-06: the unit type is its own catalog, not a unit field, and the action menu is the only place staff set types and fields.
+Confirmed by the owner, 2026-12-06: the unit type is its own catalog; a field is a flat value (not a heading with options) and a unit has at most one; the action menu is the only place staff set types and fields.
 
-Each of these views supports filtering by field values and grouping by one field at a time. Types are shown, not filtered or grouped, on the student side. A unit appears once when grouped and appears under **Unassigned** if it has no value for the selected field. Student field controls use the selected academy's catalog and offer only values from releases available in that student's list. Apply student field filters to the authorized results before paging.
+Each of these views supports filtering by field (any of the chosen fields) and grouping by field. Types are shown, not filtered or grouped, on the student side. A unit appears once when grouped and appears under **Unassigned** if it has no field. Student field controls use the selected academy's catalog and offer only fields from releases available in that student's list. Apply student field filters to the authorized results before paging.
 
-Unit types and fields organize courses. [Coupon eligibility](learning-access.md#coupons) continues to use the coupon type selected on the unit's published release. Any mapping between field values and coupon types is a separate product decision.
+Unit types and fields organize courses. [Coupon eligibility](learning-access.md#coupons) continues to use the coupon type selected on the unit's published release. Any mapping between fields and coupon types is a separate product decision.
 
 ## Learning releases
 
