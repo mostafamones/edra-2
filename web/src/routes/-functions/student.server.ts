@@ -47,7 +47,7 @@ export async function studentUnit({ academySlug, unitId }: { academySlug: string
   return { academyId: connected.academy.id, academySlug, ...await readLearningUnit({ academyId: connected.academy.id, unitId }) };
 }
 type Query = Record<string, string | string[]>;
-export const studentHome = (query: Query) => loadLearningHome(scopeParam(query));
+export const studentHome = () => loadLearningHome();
 export function studentAssignments(query: Query) {
   const unit = typeof query.unit === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(query.unit) ? query.unit : undefined;
   return loadLearningAssignments({ scope: scopeParam(query), unit });

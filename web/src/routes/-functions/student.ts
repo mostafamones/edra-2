@@ -11,7 +11,7 @@ export const loadStudentAcademy = createServerFn({ method: "GET" }).validator(sl
 export const loadStudentAssignmentRoute = createServerFn({ method: "GET" }).validator(z.object({ academySlug: slug, assignmentId: slug })).handler(async ({ data }) => (await import("./student.server")).studentAssignment(data));
 export const loadStudentExamRoute = createServerFn({ method: "GET" }).validator(z.object({ academySlug: slug, examId: slug })).handler(async ({ data }) => (await import("./student.server")).studentExam(data));
 export const loadStudentUnitRoute = createServerFn({ method: "GET" }).validator(z.object({ academySlug: slug, unitId: slug })).handler(async ({ data }) => (await import("./student.server")).studentUnit(data));
-export const loadStudentHome = createServerFn({ method: "GET" }).validator(query).handler(async ({ data }) => (await import("./student.server")).studentHome(data));
+export const loadStudentHome = createServerFn({ method: "GET" }).handler(async () => (await import("./student.server")).studentHome());
 export const loadStudentAssignments = createServerFn({ method: "GET" }).validator(query).handler(async ({ data }) => (await import("./student.server")).studentAssignments(data));
 export const loadStudentExams = createServerFn({ method: "GET" }).validator(query).handler(async ({ data }) => (await import("./student.server")).studentExams(data));
 export const loadStudentUnits = createServerFn({ method: "GET" }).validator(z.object({ query, started: z.boolean() })).handler(async ({ data }) => (await import("./student.server")).studentUnits(data));

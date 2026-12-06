@@ -1,15 +1,15 @@
 import { beforeEach, expect, it, vi } from "vitest";
 vi.mock("@tanstack/react-start/server-only", () => ({}));
-const mocks = vi.hoisted(() => ({ academies: vi.fn(), assignments: vi.fn(), exams: vi.fn(), units: vi.fn(), now: vi.fn() }));
+const mocks = vi.hoisted(() => ({ academies: vi.fn(), assignments: vi.fn(), exams: vi.fn(), units: vi.fn(), now: vi.fn(), each: vi.fn() }));
 vi.mock("@/modules/students/server", () => ({ listMyStudentAcademies: mocks.academies }));
-vi.mock("./data", () => ({ readMyAssignments: mocks.assignments, readMyExams: mocks.exams, readMyUnits: mocks.units, readNow: mocks.now, eachAcademy: async () => [] }));
+vi.mock("./data", () => ({ readMyAssignments: mocks.assignments, readMyExams: mocks.exams, readMyUnits: mocks.units, readNow: mocks.now, eachAcademy: mocks.each }));
 vi.mock("./records", () => ({}));
 import { loadLearningAssignments, loadLearningExams, loadLearningHome, loadLearningUnits } from "./server";
 
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.academies.mockResolvedValue([{ id: "a", slug: "academy", name: "Academy" }]);
-  mocks.units.mockResolvedValue([]); mocks.assignments.mockResolvedValue([]); mocks.exams.mockResolvedValue([]); mocks.now.mockResolvedValue(42);
+  mocks.units.mockResolvedValue([]); mocks.assignments.mockResolvedValue([]); mocks.exams.mockResolvedValue([]); mocks.now.mockResolvedValue(42); mocks.each.mockResolvedValue([]);
 });
 it("keeps failed and empty academy branches in the list DTO", async () => {
   const groups = [{ academy: { id: "a", slug: "academy", name: "Academy" }, items: null, hasMore: false }, { academy: { id: "b", slug: "other", name: "Other" }, items: [], hasMore: false }];
@@ -21,7 +21,7 @@ it("keeps failed and empty academy branches in the list DTO", async () => {
   expect(mocks.assignments).toHaveBeenLastCalledWith(undefined, undefined);
 });
 it("loads home, courses and exam data with their academy options", async () => {
-  expect(await loadLearningHome()).toMatchObject({ resume: [], due: [], upcoming: [], failed: [], academies: [{ slug: "academy" }] });
+  expect(await loadLearningHome()).toMatchObject({ courses: [], due: [], awaiting: [], upcoming: [], results: [], attendance: [], failed: [], academies: [{ slug: "academy" }] });
   expect(await loadLearningUnits({ started: true, search: "" })).toMatchObject({ groups: [], now: 42, academies: [{ id: "a" }] });
   expect(await loadLearningExams({})).toMatchObject({ groups: [], academies: [{ id: "a" }] });
 });
@@ -39,20 +39,21 @@ it("filters, cuts and projects the home lists to the rendered fields", async () 
   ] }]);
   mocks.exams.mockResolvedValue([{ academy, hasMore: false, items: [exam("open", "start"), exam("soon", "not_yet_open"), exam("done", "submitted")] }]);
   const home = await loadLearningHome();
-  expect(home.resume.map((row) => row.id)).toEqual(["s0", "s1", "s2", "s3", "s4"]);
-  expect(home.resume[0]).toEqual({ id: "s0", title: "Unit s0", academy: { name: "Academy", slug: "academy" }, completed: 1, total: 3 });
+  const tag = { name: "Academy", slug: "academy" };
+  expect(home.courses).toHaveLength(8);
+  expect(home.courses.find((row) => row.id === "s0")).toEqual({ id: "s0", title: "Unit s0", academy: tag, completed: 1, total: 3, started: true });
+  expect(home.courses.find((row) => row.id === "fresh")).toMatchObject({ started: false, completed: 0 });
   const order = home.due.map((row) => row.id);
-  expect([...order].sort()).toEqual(["late", "soon", "undated"]);
-  expect(order.indexOf("soon")).toBeLessThan(order.indexOf("late"));
-  expect(home.due.find((row) => row.id === "soon")).toEqual({ id: "soon", title: "Work soon", academy: { name: "Academy", slug: "academy" }, dueAt: "2030-01-01T00:00:00Z", status: { label: "Not started", tone: "outline" } });
+  expect(order).toEqual(["soon", "late", "undated"]);
+  expect(home.due[0]).toEqual({ id: "soon", title: "Work soon", academy: tag, dueAt: "2030-01-01T00:00:00Z", status: { label: "Not started", tone: "outline" } });
+  // Submitted without an announced result; graded and blocked work is left out.
+  expect(home.awaiting).toEqual([{ id: "sent", title: "Work sent", academy: tag, submittedAt: "x" }]);
   expect(home.upcoming).toEqual([
-    { examId: "open", title: "Exam open", academy: { name: "Academy", slug: "academy" }, action: "start", opensAt: null },
-    { examId: "soon", title: "Exam soon", academy: { name: "Academy", slug: "academy" }, action: "not_yet_open", opensAt: "2030-01-01T00:00:00Z" },
+    { examId: "open", title: "Exam open", academy: tag, action: "start", opensAt: null },
+    { examId: "soon", title: "Exam soon", academy: tag, action: "not_yet_open", opensAt: "2030-01-01T00:00:00Z" },
   ]);
-  expect(home.counts).toEqual({ resume: 6, due: 3, upcoming: 2 });
-  expect(home).toMatchObject({ results: [], attendance: null });
   const wire = JSON.stringify(home);
-  for (const dropped of ["grant", "actualClosesAt", "phase", "publishedAt", "feedback", "canEdit", "receipt", "\"a\""]) expect(wire).not.toContain(dropped);
+  for (const dropped of ["grant", "actualClosesAt", "phase", "publishedAt", "feedback", "canEdit", "receipt", "\"late\":", "\"a\""]) expect(wire).not.toContain(dropped);
 });
 it("projects assignment and exam lists, keeping the course title for a filtered page", async () => {
   mocks.assignments.mockResolvedValue([{ academy, hasMore: false, items: [assignment("w", { result: { total: "1", maxScore: "2", feedback: "f", publishedAt: "x" }, dueAt: "2030-01-01T00:00:00Z" })] }]);
@@ -67,4 +68,22 @@ it("projects assignment and exam lists, keeping the course title for a filtered 
     { examId: "r", title: "Exam r", action: "resume", timeLimitMinutes: 30, opensAt: null, closesAt: "2030-02-01T00:00:00Z" },
   ]);
   expect(JSON.stringify([scoped, exams])).not.toMatch(/publishedAt|feedback|canEdit|actualClosesAt|phase/);
+});
+
+it("tags results and attendance with their academy and reports unreadable academies", async () => {
+  const other = { id: "b", slug: "other", name: "Other", access: "suspended", participationType: "in_person" };
+  const result = { kind: "exam", id: "e", title: "Exam", total: "8", maxScore: "10", feedback: null, publishedAt: "2030-01-01T00:00:00Z", correctedAt: null };
+  mocks.each
+    .mockResolvedValueOnce([{ academy: { ...academy, access: "active" }, data: [result], failed: false }, { academy: other, data: [result], failed: false }])
+    .mockResolvedValueOnce([{ academy: other, data: null, failed: true }]);
+  const home = await loadLearningHome();
+  expect(mocks.each).toHaveBeenNthCalledWith(1, undefined, expect.any(Function));
+  expect(home.results).toEqual([
+    { ...result, academy: { slug: "academy", name: "Academy" }, href: expect.stringContaining("exams/e") },
+    // A suspended academy's result stays readable but does not link.
+    { ...result, academy: { slug: "other", name: "Other" }, href: null },
+  ]);
+  expect(home.attendance).toEqual([]);
+  expect(home.unread).toEqual({ results: [], attendance: ["other"] });
+  expect(home.failed).toEqual([{ slug: "other", name: "Other" }]);
 });
