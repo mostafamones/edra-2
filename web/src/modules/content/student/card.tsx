@@ -86,7 +86,7 @@ export function CourseCard({ unit, slug, academyName, now, layout = "grid" }: { 
             <StatusBadges shown={shown} />
           </div>
           <div className="relative z-10 flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground">
-            <span dir="auto" className="truncate font-medium">{academyName}</span>
+            <Badge variant="outline" dir="auto" className="max-w-full truncate">{academyName}</Badge>
             <Expiry shown={shown} />
             {showProgress && <span className="tabular-nums sm:hidden">{progressSummary(shown)} · {shown.percent}%</span>}
           </div>
@@ -118,7 +118,10 @@ export function CourseCard({ unit, slug, academyName, now, layout = "grid" }: { 
           <h3 dir="auto" className="line-clamp-2 font-heading text-base font-semibold leading-snug text-foreground">
             <Link href={shown.href} className="outline-none after:absolute after:inset-0 after:rounded-xl">{unit.title}</Link>
           </h3>
-          <p dir="auto" className="truncate text-xs text-muted-foreground">{academyName}</p>
+          {/* A badge row: unit group badges (revision, topic) will sit beside the academy. */}
+          <div className="flex min-w-0 flex-wrap gap-1 pt-0.5">
+            <Badge variant="outline" dir="auto" className="max-w-full truncate">{academyName}</Badge>
+          </div>
         </div>
         <div className="relative z-10 flex shrink-0 flex-wrap items-center justify-end gap-1.5">
           <StatusBadges shown={shown} />
