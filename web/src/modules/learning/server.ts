@@ -11,7 +11,6 @@ import { readMyAssessmentDates, readMyAttendance, readMyClasses, readMyResults }
 import { unitStarted, type UnitStatus } from "./started";
 import type { FieldFilters } from "./params";
 
-const LIMIT = 5;
 // Only what the header filter renders reaches the browser.
 const slim = (academies: StudentAcademyLink[]) => academies.map(({ slug, name, access }) => ({ slug, name, access }));
 
@@ -19,30 +18,44 @@ function flatten<T>(groups: AcademyItems<T>[]) {
   return groups.flatMap(({ academy, items }) => (items ?? []).map((item) => ({ item, academy: { name: academy.name, slug: academy.slug } })));
 }
 
-/** Home across all academies. Filtering and the five-row cut happen here so only rendered fields reach the browser. */
-export async function loadLearningHome(scope?: Scope) {
+/**
+ * Home reads every academy once; the browser filters by academy so switching never refetches.
+ * Each item carries its academy slug, and only rendered fields reach the browser.
+ */
+export async function loadLearningHome() {
+  const inPerson = (academy: StudentAcademyLink) => academy.participationType === "in_person";
   const [units, assignments, exams, academies, results, attendance] = await Promise.all([
-    readMyUnits(scope), readMyAssignments(scope), readMyExams(scope), listMyStudentAcademies(), loadLearningResults({ scope }), loadLearningAttendance({ scope }),
+    readMyUnits(undefined), readMyAssignments(undefined), readMyExams(undefined), listMyStudentAcademies(),
+    eachAcademy(undefined, (academy) => readMyResults(academy.id)),
+    eachAcademy(undefined, (academy) => readMyAttendance(academy.id), inPerson),
   ]);
-  const started = flatten(units).filter(({ item }) => unitStarted(item) && item.progress!.completed < item.progress!.total);
-  const open = flatten(assignments).filter(({ item }) => !item.receipt && !item.result && !item.blockedReason);
-  const coming = flatten(exams).filter(({ item }) => ["start", "resume", "not_yet_open"].includes(item.action));
-  const resume = started.slice(0, LIMIT)
-    .map(({ item, academy }) => ({ id: item.id, title: item.title, academy, completed: item.progress!.completed, total: item.progress!.total }));
+  const tag = (academy: StudentAcademyLink) => ({ slug: academy.slug, name: academy.name });
+  const work = flatten(assignments);
   // Dated work first, soonest due on top.
-  const due = open.sort((a, b) => (a.item.dueAt ?? "~").localeCompare(b.item.dueAt ?? "~")).slice(0, LIMIT)
+  const due = work.filter(({ item }) => !item.receipt && !item.result && !item.blockedReason)
+    .sort((a, b) => Number(a.item.dueAt === null) - Number(b.item.dueAt === null) || (a.item.dueAt ?? "").localeCompare(b.item.dueAt ?? ""))
     .map(({ item, academy }) => ({ id: item.id, title: item.title, academy, dueAt: item.dueAt, status: studentAssignmentStatus(item) }));
-  const upcoming = coming.slice(0, LIMIT)
+  const awaiting = work.filter(({ item }) => item.receipt && !item.result && !item.blockedReason)
+    .map(({ item, academy }) => ({ id: item.id, title: item.title, academy, submittedAt: item.receipt!.submittedAt }));
+  const upcoming = flatten(exams).filter(({ item }) => ["start", "resume", "not_yet_open"].includes(item.action))
     .map(({ item, academy }) => ({ examId: item.examId, title: item.title, academy, action: item.action, opensAt: item.action === "not_yet_open" ? item.opensAt : null }));
-  const failed = [units, assignments, exams].flat().filter((group) => group.items === null).map((group) => group.academy.name);
-  // Counts are of the first page per academy, like the lists they summarise.
-  const counts = { resume: started.length, due: open.length, upcoming: coming.length };
-  const slimGroups = <T>(groups: AcademyItems<T>[]) => groups.map(({ academy, items }) => ({ academy: { id: academy.id, name: academy.name }, items }));
+  const courses = flatten(units).map(({ item, academy }) => ({
+    id: item.id, title: item.title, academy, completed: item.progress?.completed ?? 0, total: item.progress?.total ?? 0, started: unitStarted(item),
+  }));
+  const failed = [
+    ...[units, assignments, exams].flat().filter((group) => group.items === null).map((group) => group.academy),
+    ...[...results, ...attendance].filter((read) => read.failed).map((read) => read.academy),
+  ];
   return {
-    scope, academies: slim(academies), resume, due, upcoming, counts, failed: [...new Set(failed)],
-    results: slimGroups(results.groups),
-    // null when no academy has an in-person record.
-    attendance: attendance && slimGroups(attendance.groups),
+    academies: academies.map(({ slug, name, access, participationType }) => ({ slug, name, access, participationType })),
+    courses, due, awaiting, upcoming,
+    failed: [...new Map(failed.map((academy) => [academy.slug, tag(academy)])).values()],
+    results: results.flatMap(({ academy, data }) => (data ?? []).map((item) => ({
+      ...item, academy: tag(academy), href: academy.access === "active" ? studentAcademyPath(academy.slug, `${item.kind}s/${item.id}`) : null,
+    }))),
+    attendance: attendance.flatMap(({ academy, data }) => (data ?? []).map((item) => ({ ...item, academy: tag(academy) }))),
+    /** Academies whose results or attendance could not be read; the sheet shows them as failed. */
+    unread: { results: results.filter((read) => read.failed).map((read) => read.academy.slug), attendance: attendance.filter((read) => read.failed).map((read) => read.academy.slug) },
   };
 }
 export type LearningHomeData = Awaited<ReturnType<typeof loadLearningHome>>;
@@ -101,22 +114,3 @@ export async function loadLearningCalendar(args: { scope?: Scope; week?: string 
   return { scope: args.scope, days, today, academies: slim(academies), events, failures };
 }
 export type LearningCalendarData = Awaited<ReturnType<typeof loadLearningCalendar>>;
-
-/** Latest announced results; an item links to its assessment only while the student can open it. */
-export async function loadLearningResults(args: { scope?: Scope }) {
-  const [reads, academies] = await Promise.all([eachAcademy(args.scope?.slug, (academy) => readMyResults(academy.id)), listMyStudentAcademies()]);
-  return {
-    ...args, academies,
-    groups: reads.map(({ academy, data, failed }) => ({ academy, hasMore: false, items: failed ? null : (data ?? []).map((item) => ({
-      ...item, href: academy.access === "active" ? studentAcademyPath(academy.slug, `${item.kind}s/${item.id}`) : null,
-    })) })),
-  };
-}
-
-/** Online-only academies are left out; null when no academy has an in-person record. */
-export async function loadLearningAttendance(args: { scope?: Scope }) {
-  const inPerson = (academy: StudentAcademyLink) => academy.participationType === "in_person";
-  const [reads, academies] = await Promise.all([eachAcademy(args.scope?.slug, (academy) => readMyAttendance(academy.id), inPerson), listMyStudentAcademies()]);
-  if (!academies.some(inPerson)) return null;
-  return { ...args, academies: academies.filter(inPerson), groups: reads.map(({ academy, data, failed }) => ({ academy, hasMore: false, items: failed ? null : data ?? [] })) };
-}
