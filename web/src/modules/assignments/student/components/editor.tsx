@@ -7,6 +7,7 @@ import { HeaderActions } from "@/components/shared/header-actions";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 import { newUuid } from "@/lib/uuid";
 import { cn } from "@/lib/utils";
 
@@ -30,6 +31,9 @@ const BLOCKING = new Set<StudentAssignmentErrorCode>([
   "not_found", "student_unavailable", "forbidden",
 ]);
 const RENEW_MS = 30_000;
+// Starts at the page top and sticks there, running to the bottom edge of the inset page (its 0.5rem
+// top and bottom margins included) past the page's bottom padding.
+const ASIDE = "md:sticky md:top-[calc(var(--header-height,4rem)+var(--page-padding-y))] md:-mb-(--page-padding-y) md:h-[calc(100svh-var(--header-height,4rem)-var(--page-padding-y)-(--spacing(4)))]";
 
 /** Conflicts only for questions still answerable (an excluded question cannot be resolved or saved). */
 function answerable(conflicts: Answers, doc: EditorDocument): Answers {
@@ -249,7 +253,7 @@ export function StudentAssignmentEditor({ academyId, assignmentId, userId, dueAt
 
   // Before the question map exists, the header sits on the page as usual.
   const header = <><div className="flex flex-wrap items-start justify-between gap-3">{heading}{badge}</div>{intro}</>;
-  if (phase === "claiming") return <>{header}<p role="status" className="flex items-center gap-2 text-sm text-muted-foreground"><IconLoader2 className="size-4 animate-spin" aria-hidden="true" />Opening your work…</p></>;
+  if (phase === "claiming") return <StudentAssignmentSkeleton />;
   if (phase === "busy" || phase === "stale") {
     return (
       <>{header}<Alert>
@@ -287,8 +291,7 @@ export function StudentAssignmentEditor({ academyId, assignmentId, userId, dueAt
           busy={unsaved || saveState === "saving" || uploading > 0} onSubmit={submit} />
       </HeaderActions>
       <div className="grid items-start gap-6 md:grid-cols-[16rem_minmax(0,1fr)]">
-        {/* Starts at the page top and sticks there, running to the bottom edge of the screen past the page's bottom padding. */}
-        <aside className="md:sticky md:top-[calc(var(--header-height,4rem)+var(--page-padding-y))] md:-mb-(--page-padding-y) md:h-[calc(100svh-var(--header-height,4rem)-var(--page-padding-y))]">
+        <aside className={ASIDE}>
           <StudentAssignmentQuestions steps={steps} current={index} doc={doc} answers={answers} conflicts={conflicts} onSelect={go} header={heading}
             className="max-md:rounded-b-xl max-md:border-b"
             status={<SaveStatus key={String(unsaved)} unsaved={unsaved} state={saveState} online={online} kept={kept} />} />
@@ -327,6 +330,33 @@ export function StudentAssignmentEditor({ academyId, assignmentId, userId, dueAt
         </div>
       </div>
     </ImageSourceProvider>
+  );
+}
+
+/** The editor's layout while its claim is opening: question map beside the current question. */
+export function StudentAssignmentSkeleton() {
+  return (
+    <div role="status" aria-busy="true" className="grid items-start gap-6 md:grid-cols-[16rem_minmax(0,1fr)]">
+      <span className="sr-only">Opening your work</span>
+      <aside className={ASIDE}>
+        <Card className="h-full gap-0 border bg-transparent py-0 shadow-none max-md:rounded-b-xl md:rounded-b-none md:border-b-0">
+          <div className="flex flex-col gap-2 border-b p-4"><Skeleton className="h-5 w-3/4" /><Skeleton className="h-4 w-1/2" /></div>
+          <div className="flex flex-col gap-4 p-4">
+            <Skeleton className="h-4 w-24" />
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(2.25rem,1fr))] gap-1.5">
+              {Array.from({ length: 10 }, (_, i) => <Skeleton key={i} className="aspect-square rounded-md" />)}
+            </div>
+          </div>
+        </Card>
+      </aside>
+      <div className="flex min-w-0 flex-col gap-6">
+        <Card className="gap-4 border bg-transparent px-5 shadow-none">
+          <Skeleton className="h-5 w-2/3" />
+          {Array.from({ length: 4 }, (_, i) => <Skeleton key={i} className="h-11 rounded-lg" />)}
+        </Card>
+        <div className="flex items-center justify-between gap-2"><Skeleton className="h-9 w-28" /><Skeleton className="h-9 w-24" /></div>
+      </div>
+    </div>
   );
 }
 
