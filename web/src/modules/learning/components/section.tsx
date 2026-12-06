@@ -76,7 +76,7 @@ export function ItemRow({ href, title, meta, badge, children }: { href?: string 
         {href ? <Link href={href} className="min-w-0 truncate font-medium outline-none after:absolute after:inset-0">{title}</Link> : <span className="min-w-0 truncate font-medium">{title}</span>}
         {badge}
       </div>
-      {meta && <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-sm text-muted-foreground">{meta}</div>}
+      {meta && <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-sm text-muted-foreground">{meta}</div>}
       {children}
     </li>
   );
