@@ -25,7 +25,7 @@ import { cn } from "@/lib/utils";
 import { useAuth } from "@/modules/auth";
 
 import { loadLearningUnit } from "../access/actions";
-import { accessLabels, learningDate, type LearningList } from "../access/types";
+import { accessLabels, learningDate, type LearningList, type StudentUnitField } from "../access/types";
 import { UnitFacts, type UnitFact } from "../components/facts";
 import { unwrapContent } from "../types";
 import { timeLeft } from "./time-left";
@@ -75,7 +75,9 @@ export const COURSE_ROWS = "grid grid-cols-[auto_minmax(0,1fr)_auto] gap-x-3 gap
  * A content unit as a student course: status and time left, completion progress, material counts,
  * and the next step. `grid` is a card; `list` is a full-width row aligned on `COURSE_ROWS`.
  */
-export function CourseCard({ unit, slug, academyId, academyName, now, layout = "grid" }: { unit: Unit; slug: string; academyId: string; academyName: string; now: number; layout?: "grid" | "list" }) {
+export function CourseCard({ unit, slug, academyId, academyName, fields = [], now, layout = "grid" }: {
+  unit: Unit; slug: string; academyId: string; academyName: string; /** The academy's field choices, to name the unit's values. */ fields?: StudentUnitField[]; now: number; layout?: "grid" | "list";
+}) {
   const shown = describe(unit, slug, now);
   const showProgress = shown.total > 0 && (!shown.locked || (shown.status === "expired" && (shown.started || shown.done)));
 
@@ -92,6 +94,7 @@ export function CourseCard({ unit, slug, academyId, academyName, now, layout = "
           </div>
           <div className="relative z-10 flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground">
             <Badge variant="outline" dir="auto" className="max-w-full truncate text-muted-foreground">{academyName}</Badge>
+            <ClassBadges unit={unit} fields={fields} />
             <Expiry shown={shown} />
             {showProgress && <span className="tabular-nums sm:hidden">{progressSummary(shown)} · {shown.percent}%</span>}
           </div>
@@ -133,10 +136,11 @@ export function CourseCard({ unit, slug, academyId, academyName, now, layout = "
           </div>
         )}
 
-        {/* Badges sit where the completion count was; unit group badges (revision, topic) will join the academy. */}
+        {/* Badges sit where the completion count was: the academy, then the unit's type and field values. */}
         <div className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 flex-wrap gap-1">
             <Badge variant="outline" dir="auto" className="max-w-full truncate text-muted-foreground">{academyName}</Badge>
+            <ClassBadges unit={unit} fields={fields} />
           </div>
           {showProgress && <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{shown.percent}%</span>}
         </div>
@@ -153,6 +157,20 @@ export function CourseCard({ unit, slug, academyId, academyName, now, layout = "
       </div>
     </Card>
   );
+}
+
+/** The unit's published type and field values, named from the academy's choices. */
+function ClassBadges({ unit, fields }: { unit: Unit; fields: StudentUnitField[] }) {
+  const values = fields.flatMap((field) => {
+    const option = field.options.find((entry) => entry.id === unit.fields[field.id]);
+    return option ? [{ field, option }] : [];
+  });
+  return <>
+    {unit.type && <Badge variant="secondary" dir="auto" className="max-w-full truncate"><span className="sr-only">Type: </span>{unit.type.name}</Badge>}
+    {values.map(({ field, option }) => (
+      <Badge key={field.id} variant="outline" dir="auto" title={`${field.name}: ${option.name}`} className="max-w-full truncate text-muted-foreground"><span className="sr-only">{field.name}: </span>{option.name}</Badge>
+    ))}
+  </>;
 }
 
 function CourseTile({ shown }: { shown: Shown }) {

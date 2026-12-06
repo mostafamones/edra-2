@@ -42,7 +42,7 @@ export function UnitsList({ started, search: initialSearch, scope, initialView, 
   const choices = picked ? groups[0]?.fields ?? [] : [];
   const groupField = picked && isFieldGroup(group) ? choices.find((field) => field.id === group) : undefined;
   const fieldFiltered = picked !== undefined && Object.keys(filters).length > 0;
-  const eligible = groups.flatMap(({ academy, items }) => (items ?? []).filter((unit) => !started || HELD.includes(unit.access.status)).map((unit) => ({ unit, academy })));
+  const eligible = groups.flatMap(({ academy, items, fields }) => (items ?? []).filter((unit) => !started || HELD.includes(unit.access.status)).map((unit) => ({ unit, academy, fields })));
   const statusFiltered = statuses.length !== UNIT_STATUSES.length;
   const courses = eligible.filter(({ unit }) => statuses.includes(unitStatus(unit, now)) && unit.title.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()))
     .sort((a, b) => {
@@ -145,9 +145,9 @@ export function UnitsList({ started, search: initialSearch, scope, initialView, 
                 </div>
               )}
               <ul className={layout === "list" ? `${COURSE_ROWS} ${STAGGER}` : `grid gap-3 sm:grid-cols-2 xl:grid-cols-3 ${STAGGER}`}>
-                {section.items.map(({ unit, academy }, index) => (
+                {section.items.map(({ unit, academy, fields: choices }, index) => (
                   <li key={unit.id} style={{ animationDelay: `${Math.min(index, 12) * 35}ms` }} className={layout === "list" ? "col-span-full grid grid-cols-subgrid" : "min-w-0"}>
-                    <CourseCard unit={unit} slug={academy.slug} academyId={academy.id} academyName={academy.name} now={now} layout={layout} />
+                    <CourseCard unit={unit} slug={academy.slug} academyId={academy.id} academyName={academy.name} fields={choices} now={now} layout={layout} />
                   </li>
                 ))}
               </ul>

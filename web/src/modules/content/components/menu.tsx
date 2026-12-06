@@ -9,6 +9,8 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { LabelsSubmenu } from "@/modules/labels";
 import { canEditUnit, type ContentUnit } from "../types";
+import type { ClassifyChange } from "../fields";
+import { ClassifySubmenus } from "./classify-menu";
 import { UNIT_ACTIONS, unitAction, type UnitAction } from "./unit-action";
 
 export type UnitSheetTab = "overview" | "edit" | "history";
@@ -19,6 +21,8 @@ export type UnitMenuActions = {
   labelIds: Record<string, string[]>;
   onApplyLabel: (unit: ContentUnit, labelId: string, applied: boolean) => void;
   onManageLabels?: (opener: HTMLElement | null) => void;
+  /** Sets the unit's type or one field on its working draft. */
+  onClassify: (unit: ContentUnit, change: ClassifyChange) => void;
   writable: boolean;
   manager: boolean;
   userId: string;
@@ -41,7 +45,8 @@ function Items({ unit, href, actions, menu, openerRef, openingRef }: Props & {
   const { writable, manager, onClone, onArchive, onRestore, onManageLabels } = actions;
   const archived = unit.state === "archived";
   const sheet = (tab: UnitSheetTab) => { openingRef.current = true; actions.onSheet(unit, openerRef.current, tab); };
-  const next = unitAction(unit, { editable: writable && canEditUnit(unit, actions.userId, manager), manager, changed: unit.version !== unit.published_version });
+  const editable = writable && canEditUnit(unit, actions.userId, manager);
+  const next = unitAction(unit, { editable, manager, changed: unit.version !== unit.published_version });
   const lifecycle = writable && manager;
   return (
     <>
@@ -59,6 +64,8 @@ function Items({ unit, href, actions, menu, openerRef, openingRef }: Props & {
           // Open after the menu has closed, so its dismissal cannot close the editor.
           requestAnimationFrame(() => onManageLabels(opener));
         })} />
+      {/* Type and fields are part of the draft, so they follow the draft's edit rules. */}
+      {editable && !archived && <ClassifySubmenus menu={menu} academyId={actions.academyId} value={unit.draft} onChange={change => actions.onClassify(unit, change)} />}
       {/* Only published units can be copied. */}
       {writable && unit.state === "published" && (
         <Item onSelect={() => { openingRef.current = true; onClone(unit, openerRef.current); }}><HugeiconsIcon icon={Copy01Icon} strokeWidth={1.5} />Clone</Item>
