@@ -13,7 +13,7 @@ import type { UnitField } from "../fields";
 import { DEFAULT_UNIT_VIEW, STATE_LABELS, UNIT_STATUSES, type UnitView } from "../types";
 
 const GROUPS = { none: "No grouping", program: "Program", status: "Status", field: "Field" };
-const SORTS = { updated: "Recently updated", title: "Title" };
+const SORTS = { created: "Recently created", updated: "Recently updated", title: "Title" };
 const SELECT = "h-8 w-full min-w-0 border-transparent bg-muted/60 shadow-none hover:bg-muted dark:bg-muted/40 dark:hover:bg-muted";
 
 /** How the library arranges its cards: grouping, order, unit fields, labels and, where a tab spans several, the statuses shown. */

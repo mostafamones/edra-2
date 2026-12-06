@@ -56,12 +56,12 @@ export function prerequisiteName(prerequisite: NonNullable<ContentDocument["prer
   return `${assessment?.title ?? (prerequisite.kind === "exam" ? "Exam" : "Assignment")} · ${title}`;
 }
 export type ProgramScope ={ yearId: string; levelId: string; trackId: string | null };
-export type ContentUnit = { id: string; academy_id: string; program_id: string; created_by: string; updated_at: string; version: number; state: "draft" | "review" | "published" | "archived"; published_revision: number; published_version: number; review_requested_at: string | null; draft: ContentDocument };
+export type ContentUnit = { id: string; academy_id: string; program_id: string; created_by: string; created_at: string; updated_at: string; version: number; state: "draft" | "review" | "published" | "archived"; published_revision: number; published_version: number; review_requested_at: string | null; draft: ContentDocument };
 export const STATE_LABELS = { draft: "Draft", review: "In review", published: "Published", archived: "Archived" };
 export const UNIT_STATUSES = ["draft", "review", "published"] as const;
 /** `fields` keeps units with any of these field ids; none keeps all. */
-export type UnitView = { group: "none" | "program" | "status" | "field"; sort: "updated" | "title"; statuses: readonly (typeof UNIT_STATUSES)[number][]; labels: string[]; unlabeled: boolean; fields: string[] };
-export const DEFAULT_UNIT_VIEW: UnitView = { group: "none", sort: "updated", statuses: UNIT_STATUSES, labels: [], unlabeled: false, fields: [] };
+export type UnitView = { group: "none" | "program" | "status" | "field"; sort: "created" | "updated" | "title"; statuses: readonly (typeof UNIT_STATUSES)[number][]; labels: string[]; unlabeled: boolean; fields: string[] };
+export const DEFAULT_UNIT_VIEW: UnitView = { group: "none", sort: "created", statuses: UNIT_STATUSES, labels: [], unlabeled: false, fields: [] };
 /** Any of the selected labels, or Unlabeled instead of them. */
 export function matchesLabels(labelIds: readonly string[], { labels, unlabeled }: Pick<UnitView, "labels" | "unlabeled">) {
   if (unlabeled) return labelIds.length === 0;
@@ -72,9 +72,10 @@ export function matchesStatuses(unit: Pick<ContentUnit, "state" | "review_reques
   return statuses.some(status => status === "review" ? isUnitInReview(unit) : unit.state === status);
 }
 const byName = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true });
-/** Cards in display order, by group. `units` arrive newest first. Without grouping there is one unnamed group. */
-export function arrangeUnits<T extends Pick<ContentUnit, "state" | "draft">>(units: T[], view: Pick<UnitView, "group" | "sort">, programOf: (unit: T) => string, fields: readonly UnitField[] = []) {
-  const sorted = view.sort === "title" ? [...units].sort((a, b) => byName(a.draft.title, b.draft.title)) : units;
+/** Cards in display order, by group. `units` arrive most recently updated first. Without grouping there is one unnamed group. */
+export function arrangeUnits<T extends Pick<ContentUnit, "state" | "draft" | "created_at">>(units: T[], view: Pick<UnitView, "group" | "sort">, programOf: (unit: T) => string, fields: readonly UnitField[] = []) {
+  const sorted = view.sort === "title" ? [...units].sort((a, b) => byName(a.draft.title, b.draft.title))
+    : view.sort === "created" ? [...units].sort((a, b) => b.created_at.localeCompare(a.created_at)) : units;
   if (view.group === "field") return groupByField(sorted, fields, unit => unit.draft.fieldId).map(({ key, label, units }) => ({ key: `field:${key}`, label, units }));
   if (view.group !== "program" && view.group !== "status") return [{ key: "all", label: "", units: sorted }];
   const groups = new Map<string, T[]>();
