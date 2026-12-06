@@ -122,3 +122,13 @@ it("leaves out Watch next with no course in progress", () => {
   show(data({ courses: [] }));
   expect(screen.queryByRole("link", { name: "Watch next" })).toBeNull();
 });
+
+it("opens attendance from the card's View all and names each record's academy", () => {
+  show();
+  fireEvent.click(within(document.getElementById("student-attendance")!).getByRole("button", { name: "View all" }));
+  const dialog = screen.getByRole("dialog");
+  expect(within(dialog).getByRole("tab", { name: /Attendance/ }).getAttribute("aria-selected")).toBe("true");
+  expect(within(dialog).getByText("Room Academy")).toBeTruthy();
+  fireEvent.mouseDown(within(dialog).getByRole("tab", { name: /Results/ }), { button: 0 });
+  expect(within(dialog).getByText("Web Academy")).toBeTruthy();
+});

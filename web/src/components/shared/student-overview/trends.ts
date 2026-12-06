@@ -83,6 +83,8 @@ export type StudentResult = {
   title: string;
   kind: string;
   publication: { total: string; max_score?: string; published_at: string } | null;
+  /** Shown beside the result when the list spans academies. */
+  academy?: string;
 };
 
 /** Only announced snapshots of one assessment type can enter the chart. */
@@ -94,7 +96,7 @@ export function announcedResults(items: StudentResult[], kind: string) {
     const maximum = Number(result.max_score);
     const timestamp = Date.parse(result.published_at);
     if (!result.total.trim() || !Number.isFinite(total) || !Number.isFinite(maximum) || maximum <= 0 || !Number.isFinite(timestamp)) return [];
-    return [{ id: item.id, title: item.title, at: result.published_at, timestamp, percent: total / maximum * 100, score: formatScore(result.total) + " / " + formatScore(result.max_score!) }];
+    return [{ id: item.id, title: item.title, academy: item.academy, at: result.published_at, timestamp, percent: total / maximum * 100, score: formatScore(result.total) + " / " + formatScore(result.max_score!) }];
   }).sort((a, b) => a.timestamp - b.timestamp).slice(-8);
 }
 

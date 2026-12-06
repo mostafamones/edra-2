@@ -97,7 +97,7 @@ export function LearningHome({ data }: { data: LearningHomeData }) {
       <TrendCards row stats={trendStats(view, open, studentListPath("courses", slug))} />
       <div className="grid gap-4 xl:grid-cols-3">
         <div className="rise-in [--rise:6] flex min-w-0 flex-col gap-4 xl:col-span-2">
-          {view.inPerson && <AttendanceCard rows={view.attendanceRows} />}
+          {view.inPerson && <AttendanceCard rows={view.attendanceRows} onViewAll={() => open("attendance")} />}
           <ResultsCard
             items={view.resultItems}
             total={view.resultItems.length}
@@ -147,9 +147,9 @@ export function narrow(data: LearningHomeData, slug: string | undefined) {
   return {
     inPerson: inPerson.length > 0,
     failed: data.failed.filter((academy) => !slug || academy.slug === slug).map((academy) => academy.name),
-    resultItems: results.map((item) => ({ id: item.id, title: item.title, kind: item.kind, publication: { total: item.total, max_score: item.maxScore, published_at: item.publishedAt } })),
+    resultItems: results.map((item) => ({ id: item.id, title: item.title, kind: item.kind, publication: { total: item.total, max_score: item.maxScore, published_at: item.publishedAt }, academy: item.academy.name })),
     resultHref: new Map(results.map((item) => [item.id, item.href])),
-    attendanceRows: attendance.map((item) => ({ session_id: item.sessionId, session_started_at: item.startedAt, status: item.status, mandatory: item.mandatory })),
+    attendanceRows: attendance.map((item) => ({ session_id: item.sessionId, session_started_at: item.startedAt, status: item.status, mandatory: item.mandatory, academy: item.academy.name })),
     courses,
     inProgress: courses.filter((course) => course.started && course.total > 0 && course.completed < course.total),
     due: data.due.filter(inView),

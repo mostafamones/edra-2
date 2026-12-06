@@ -2,8 +2,9 @@ import Link from "@/components/shared/link";
 import { useState, type CSSProperties } from "react";
 import type { ReactNode } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Calendar03Icon } from "@hugeicons/core-free-icons";
+import { ArrowRight01Icon, Calendar03Icon } from "@hugeicons/core-free-icons";
 import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -12,7 +13,7 @@ import { studentAttendanceSummary, type AttendanceStatus } from "@/modules/atten
 import { ACADEMY_TIME_ZONE, formatAcademyLong } from "@/lib/academy-time";
 
 /** The fields the card reads; staff and student rows both map onto it. */
-export type AttendanceCardRow = { session_id: string; session_started_at: string; status: string; mandatory: boolean };
+export type AttendanceCardRow = { session_id: string; session_started_at: string; status: string; mandatory: boolean; academy?: string };
 type BlockScope = "recent" | "all";
 
 const RECENT_LIMIT = 20;
@@ -49,7 +50,7 @@ const BREAKDOWN_STATUSES = ["present", "late", "absent", "excused"] as const;
  * Mandatory attendance summary with recent or full wrapped session blocks and status breakdown.
  * `rows` undefined shows `fallback` (loading or error); `sessionHref` makes each block a link.
  */
-export function AttendanceCard({ rows, fallback, sessionHref }: { rows: AttendanceCardRow[] | undefined; fallback?: ReactNode; sessionHref?: (id: string) => string }) {
+export function AttendanceCard({ rows, fallback, sessionHref, onViewAll }: { rows: AttendanceCardRow[] | undefined; fallback?: ReactNode; sessionHref?: (id: string) => string; onViewAll?: () => void }) {
   const [scope, setScope] = useState<BlockScope>("recent");
 
   const summary = rows ? studentAttendanceSummary(rows) : null;
@@ -64,14 +65,22 @@ export function AttendanceCard({ rows, fallback, sessionHref }: { rows: Attendan
       <div className="space-y-1 px-5 sm:px-6">
         <div className="flex items-center justify-between gap-4">
           <h2 id="student-attendance-title" className="text-sm text-muted-foreground">Attendance</h2>
-          {hasMore && (
-            <Segmented
-              label="Attendance sessions"
-              value={scope}
-              options={SCOPE_OPTIONS}
-              onChange={setScope}
-            />
-          )}
+          <div className="flex flex-wrap items-center gap-2">
+            {hasMore && (
+              <Segmented
+                label="Attendance sessions"
+                value={scope}
+                options={SCOPE_OPTIONS}
+                onChange={setScope}
+              />
+            )}
+            {onViewAll && rows && rows.length > 0 && (
+              <Button size="sm" variant="outline" onClick={onViewAll}>
+                View all
+                <HugeiconsIcon icon={ArrowRight01Icon} strokeWidth={1.5} aria-hidden="true" />
+              </Button>
+            )}
+          </div>
         </div>
         {summary && rows && rows.length > 0 && (
           <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
@@ -121,7 +130,7 @@ export function AttendanceCard({ rows, fallback, sessionHref }: { rows: Attendan
                           <TooltipTrigger asChild>
                             <Block
                               href={sessionHref?.(row.session_id)}
-                              aria-label={`${formatAcademyLong(row.session_started_at)}: ${label}`}
+                              aria-label={`${formatAcademyLong(row.session_started_at)}${row.academy ? `, ${row.academy}` : ""}: ${label}`}
                               className={cn(
                                 "block h-5 rounded-md transition-opacity duration-150 hover:opacity-75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
                                 STATUS_BLOCKS[status] ?? STATUS_BLOCKS.unknown,
@@ -134,6 +143,7 @@ export function AttendanceCard({ rows, fallback, sessionHref }: { rows: Attendan
                               {label}
                             </span>
                             <span className="text-[11px] opacity-80">{formatAcademyLong(row.session_started_at)}</span>
+                            {row.academy && <span dir="auto" className="text-[11px] opacity-80">{row.academy}</span>}
                           </TooltipContent>
                         </Tooltip>
                       </li>

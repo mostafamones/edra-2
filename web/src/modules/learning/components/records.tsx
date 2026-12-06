@@ -80,6 +80,7 @@ export function RecordsSheet({ todo, results, attendance, tab, onTabChange, open
                   badge={<span className="ml-auto shrink-0 font-heading text-lg font-semibold tabular-nums">{item.total}<span className="text-sm font-normal text-muted-foreground"> / {item.maxScore}</span></span>}
                   meta={<>
                     <span>{KIND[item.kind]}</span>
+                    <span dir="auto">{item.academy.name}</span>
                     <span>Announced <time dateTime={item.publishedAt}>{formatAcademyDateTime(item.publishedAt)}</time></span>
                     {item.correctedAt && <Badge variant="secondary">Corrected <time dateTime={item.correctedAt}>{formatAcademyDateTime(item.correctedAt)}</time></Badge>}
                   </>}>
@@ -95,6 +96,7 @@ export function RecordsSheet({ todo, results, attendance, tab, onTabChange, open
                   <ItemRow key={item.sessionId} title={item.title} badge={<Badge variant={STATUS[item.status].tone} className="ml-auto">{STATUS[item.status].label}</Badge>}
                     meta={<>
                       <time dateTime={item.startedAt}>{formatAcademyDateTime(item.startedAt)}</time>
+                      <span dir="auto">{item.academy.name}</span>
                       {!item.mandatory && <span>Optional</span>}
                       {item.origin === "unexpected" && <span>Another class</span>}
                     </>} />
@@ -117,7 +119,7 @@ function Trigger({ value, count, children }: { value: RecordsTab; count: number;
   );
 }
 
-/** One list per academy; academy headings only when there is more than one. */
+/** One list per academy; each row names its academy, and an unreadable academy shows an alert in its place. */
 function Sections<T>({ groups, empty, children }: { groups: Groups<T>; empty: string; children: (item: T) => ReactNode }) {
   const shown = groups.filter((group) => group.items === null || group.items.length > 0);
   if (!shown.length) return <Empty className="min-h-40 rounded-lg border border-dashed py-8"><EmptyHeader><EmptyTitle className="text-sm font-medium">{empty}</EmptyTitle></EmptyHeader></Empty>;
@@ -125,7 +127,6 @@ function Sections<T>({ groups, empty, children }: { groups: Groups<T>; empty: st
     <div className="flex flex-col gap-5">
       {shown.map(({ academy, items }) => (
         <section key={academy.id} aria-label={academy.name} className="flex flex-col gap-2">
-          {groups.length > 1 && <h3 className="text-sm font-medium text-muted-foreground">{academy.name}</h3>}
           {items === null
             ? <Alert><AlertTitle>{academy.name} could not be loaded.</AlertTitle></Alert>
             : <ul className="flex flex-col gap-2">{items.map(children)}</ul>}
