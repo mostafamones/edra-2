@@ -202,7 +202,7 @@ function UnitEditor({ academy, data }: { academy: AcademyEntry; data: ContentDet
         <MaterialList academyId={academy.id} unitId={unit.id} version={saved.version} items={document.items} assets={assets} editable={editable} disabled={disabled} dirty={dirty} upload={upload}
           onItems={change => setDocument(current => ({ ...current, items: change(current.items) }))} onAdd={add} onUploaded={uploaded} onChanged={reload} onRefreshAssets={refreshAssets} onError={setError} />
       </TabsContent>
-      {unit.published_revision > 0 && <TabsContent value="students" forceMount className={panel}><UnitAccessPanel academyId={academy.id} unitId={unit.id} userId={data.userId} /></TabsContent>}
+      {unit.published_revision > 0 && <TabsContent value="students" forceMount className={panel}><UnitAccessPanel academy={academy} unitId={unit.id} userId={data.userId} /></TabsContent>}
     </Tabs>
     <AlertDialog open={archiving} onOpenChange={setArchiving}><AlertDialogContent><AlertDialogHeader><AlertDialogTitle>Archive this unit?</AlertDialogTitle><AlertDialogDescription>It leaves active student learning. Material and history are preserved, and restoring returns it as a draft.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction variant="destructive" onClick={() => perform("archive")}>Archive unit</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
   </main>
