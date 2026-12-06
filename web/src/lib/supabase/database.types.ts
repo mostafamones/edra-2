@@ -3338,6 +3338,93 @@ export type Database = {
           },
         ]
       }
+      content_field_options: {
+        Row: {
+          academy_id: string
+          created_at: string
+          created_by: string | null
+          field_id: string
+          id: string
+          name: string
+          retired_at: string | null
+        }
+        Insert: {
+          academy_id: string
+          created_at?: string
+          created_by?: string | null
+          field_id: string
+          id: string
+          name: string
+          retired_at?: string | null
+        }
+        Update: {
+          academy_id?: string
+          created_at?: string
+          created_by?: string | null
+          field_id?: string
+          id?: string
+          name?: string
+          retired_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "content_field_options_academy_id_field_id_fkey"
+            columns: ["academy_id", "field_id"]
+            isOneToOne: false
+            referencedRelation: "content_fields"
+            referencedColumns: ["academy_id", "id"]
+          },
+          {
+            foreignKeyName: "content_field_options_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      content_fields: {
+        Row: {
+          academy_id: string
+          created_at: string
+          created_by: string | null
+          id: string
+          name: string
+          retired_at: string | null
+        }
+        Insert: {
+          academy_id: string
+          created_at?: string
+          created_by?: string | null
+          id: string
+          name: string
+          retired_at?: string | null
+        }
+        Update: {
+          academy_id?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          name?: string
+          retired_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "content_fields_academy_id_fkey"
+            columns: ["academy_id"]
+            isOneToOne: false
+            referencedRelation: "academies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "content_fields_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       content_programs: {
         Row: {
           academic_year_id: string
@@ -9706,8 +9793,11 @@ export type Database = {
       list_my_content_units: {
         Args: {
           p_academy_id: string
+          p_fields?: Json
+          p_group?: string
           p_limit?: number
           p_offset?: number
+          p_scope?: string
           p_search?: string
         }
         Returns: Json
@@ -10332,6 +10422,14 @@ export type Database = {
         Args: { p_academy_id: string; p_user_id: string }
         Returns: Json
       }
+      retire_content_field: {
+        Args: {
+          p_academy_id: string
+          p_field_id: string
+          p_option_id?: string
+        }
+        Returns: undefined
+      }
       revoke_content_access: {
         Args: {
           p_academy_id: string
@@ -10371,6 +10469,23 @@ export type Database = {
       save_content_draft_version: {
         Args: { p_academy_id: string; p_unit_id: string; p_version: number }
         Returns: undefined
+      }
+      save_content_field: {
+        Args: {
+          p_academy_id: string
+          p_field_id: string
+          p_name: string
+        }
+        Returns: string
+      }
+      save_content_field_option: {
+        Args: {
+          p_academy_id: string
+          p_field_id: string
+          p_name: string
+          p_option_id: string
+        }
+        Returns: string
       }
       save_content_unit: {
         Args: {
