@@ -11,5 +11,5 @@ export const Route = createFileRoute("/learn")({
 });
 function LearnLayout() {
   const { defaultOpen, academies } = Route.useLoaderData();
-  return <SidebarProvider defaultOpen={defaultOpen} className="h-svh min-h-0 overflow-hidden"><StudentSidebar academies={academies} /><SidebarInset className="min-h-0 overflow-y-auto overscroll-none"><BreadcrumbTitleProvider><PortalHeader portal="student" academies={academies} /><div className="flex min-h-0 flex-1 flex-col"><Outlet /></div></BreadcrumbTitleProvider></SidebarInset></SidebarProvider>;
+  return <SidebarProvider defaultOpen={defaultOpen} className="h-svh min-h-0 overflow-hidden"><StudentSidebar academies={academies} /><SidebarInset className="min-h-0 overflow-y-auto overscroll-none md:peer-data-[collapsible=icon]:ml-0!"><BreadcrumbTitleProvider><PortalHeader portal="student" academies={academies} /><div className="flex min-h-0 flex-1 flex-col"><Outlet /></div></BreadcrumbTitleProvider></SidebarInset></SidebarProvider>;
 }
