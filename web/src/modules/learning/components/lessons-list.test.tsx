@@ -9,7 +9,8 @@ beforeAll(() => {
   vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
 });
 
-vi.mock("@/lib/navigation", () => ({ usePathname: () => "/courses", useRouter: () => ({ push: vi.fn() }) }));
+const push = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/navigation", () => ({ usePathname: () => "/lessons", useRouter: () => ({ push }) }));
 vi.mock("@/components/shared/link", () => ({ default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a> }));
 vi.mock("@/modules/content/student-cards", () => ({
   COURSE_ROWS: "rows",
@@ -50,7 +51,7 @@ it("shows expired and completed courses in My courses by default without includi
 });
 
 function listed() {
-  return Array.from(document.querySelectorAll("#all-courses ~ * [data-store]"), (card) => card.textContent);
+  return Array.from(document.querySelectorAll("#all-lessons ~ * [data-store]"), (card) => card.textContent);
 }
 
 it("shows all eligible releases in Discover as marketplace cards, newest first, including lessons the student already started", () => {
@@ -77,7 +78,7 @@ it("adds a row per academy only when several academies have courses, linking Vie
   const other = { ...groups[0], academy: { id: "other", slug: "other", name: "Other" } as Groups[number]["academy"], items: groups[0].items!.map((lesson) => ({ ...lesson, id: `${lesson.id}-2` })) };
   open(false, {}, [groups[0], other]);
   expect(screen.getByRole("region", { name: "Other" })).toBeTruthy();
-  expect(screen.getAllByRole("link", { name: "View all" }).map((link) => link.getAttribute("href"))).toEqual(["?academy=academy#all-courses", "?academy=other#all-courses"]);
+  expect(screen.getAllByRole("link", { name: "View all" }).map((link) => link.getAttribute("href"))).toEqual(["?show=all&academy=academy#all-lessons", "?show=all&academy=other#all-lessons"]);
   cleanup();
   open(false);
   expect(screen.queryByRole("region", { name: "Academy" })).toBeNull();
@@ -85,7 +86,7 @@ it("adds a row per academy only when several academies have courses, linking Vie
 
 it("honors explicit status filters and lets the student recover from an empty filtered result", () => {
   open(true, { status: "active" });
-  expect(screen.getByText("No matching courses")).toBeTruthy();
+  expect(screen.getByText("No matching lessons")).toBeTruthy();
   expect(screen.queryByText("Completed with access")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
   expect(screen.getByText("Previously started")).toBeTruthy();
@@ -96,7 +97,7 @@ it("groups a selected academy's courses by lesson field in name order, with Unas
   const algebra = { id: "22222222-2222-4222-8222-222222222222", name: "Algebra" }, calculus = { id: "33333333-3333-4333-8333-333333333333", name: "Calculus" };
   const items = groups[0].items!.map((lesson, index) => ({ ...lesson, field: index === 0 ? calculus : index === 1 ? algebra : null }));
   render(<TooltipProvider><LessonsList started={false} search="" scope={{ slug: "academy", page: 1 }} initialView="grid" initialStatuses={["purchased", "not_purchased"]} initialGroup="field" groups={[{ ...groups[0], items, fields: [algebra, calculus] }]} now={now} /></TooltipProvider>);
-  expect(screen.getAllByRole("heading", { level: 2 }).map(heading => heading.textContent)).toEqual(["Just published", "All courses", "Algebra", "Calculus", "Unassigned"]);
+  expect(screen.getAllByRole("heading", { level: 2 }).map(heading => heading.textContent)).toEqual(["Just published", "All lessons", "Algebra", "Calculus", "Unassigned"]);
 });
 
 it("switches between grid and list layout locally in My courses", () => {
@@ -109,5 +110,17 @@ it("switches between grid and list layout locally in My courses", () => {
 it("shows the failed academy alert without claiming zero courses when all academies fail", () => {
   open(true, {}, [{ academy: groups[0].academy, hasMore: false, items: null }]);
   expect(screen.getByText("Could not load Academy.")).toBeTruthy();
-  expect(screen.queryByText("No courses to show")).toBeNull();
+  expect(screen.queryByText("No lessons to show")).toBeNull();
+});
+
+it("switches between My lessons and Show all in the URL, keeping only the search", () => {
+  open(true);
+  fireEvent.change(screen.getByRole("searchbox", { name: "Search lessons" }), { target: { value: "alg" } });
+  fireEvent.click(screen.getByRole("switch", { name: "Show all" }));
+  expect(push).toHaveBeenLastCalledWith("/lessons?q=alg&show=all");
+  cleanup();
+  open(false);
+  expect(screen.getByRole("switch", { name: "Show all" }).getAttribute("aria-checked")).toBe("true");
+  fireEvent.click(screen.getByRole("switch", { name: "Show all" }));
+  expect(push).toHaveBeenLastCalledWith("/lessons");
 });

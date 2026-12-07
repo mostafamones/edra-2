@@ -367,8 +367,7 @@ export const STUDENT_GROUPS: readonly NavGroup[] = [
     items: [
       { label: "Home", href: "/learn", icon: "overview" },
       { label: "Calendar", href: "/learn/calendar", icon: "calendar" },
-      { label: "My courses", href: "/learn/courses", icon: "learning" },
-      { label: "Discover", href: "/learn/discover", icon: "content" },
+      { label: "My lessons", href: "/learn/lessons", icon: "learning" },
       { label: "Assignments", href: "/learn/assignments", icon: "assignments" },
       { label: "Exams", href: "/learn/exams", icon: "exams" },
     ],

@@ -441,7 +441,7 @@ it("does not offer /academy in the student portal and offers student portal comm
   fireEvent.click(screen.getByRole("button", { name: "Search and commands" }));
   fireEvent.change(await screen.findByRole("combobox", { name: "Search Edra" }), { target: { value: "/" } });
   expect(screen.queryByRole("option", { name: /\/academy/ })).toBeNull();
-  expect(await screen.findByRole("option", { name: /\/my-courses/ })).toBeTruthy();
+  expect(await screen.findByRole("option", { name: /\/my-lessons/ })).toBeTruthy();
   expect(screen.queryByRole("option", { name: /\/attendance/ })).toBeNull();
 });
 it("/end ends a single live session after confirmation", async () => {

@@ -94,7 +94,7 @@ export function LearningHome({ data }: { data: LearningHomeData }) {
         </nav>
       </header>
       {view.failed.length > 0 && <Alert><AlertTitle>Could not load {view.failed.join(", ")}.</AlertTitle></Alert>}
-      <TrendCards row stats={trendStats(view, open, studentListPath("courses", slug))} />
+      <TrendCards row stats={trendStats(view, open, studentListPath("lessons", slug))} />
       <div className="grid gap-4 xl:flex-1 xl:grid-cols-3">
         <div className="rise-in [--rise:6] flex min-w-0 flex-col gap-4 xl:col-span-2">
           {view.inPerson && <AttendanceCard rows={view.attendanceRows} onViewAll={() => open("attendance")} />}
@@ -127,7 +127,7 @@ export function LearningHome({ data }: { data: LearningHomeData }) {
         {/* A size container like the staff record: the rail takes the left column's height, and To do scrolls inside it. */}
         <div className="rise-in [--rise:7] flex min-w-0 flex-col gap-4 xl:min-h-[34rem] xl:[container-type:size]">
           <TodoCard due={view.due} upcoming={view.upcoming} onOpen={() => open("todo")} />
-          <ContinueCard courses={view.inProgress} href={studentListPath("courses", slug)} />
+          <ContinueCard courses={view.inProgress} href={studentListPath("lessons", slug)} />
         </div>
       </div>
       <RecordsSheet todo={{ due: view.due, upcoming: view.upcoming }} results={view.resultGroups} attendance={view.attendanceGroups} tab={sheet.tab} open={sheet.open}

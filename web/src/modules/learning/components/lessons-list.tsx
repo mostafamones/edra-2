@@ -8,6 +8,8 @@ import { Alert, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyContent, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group";
 import { COURSE_ROWS, CourseCard, StoreCard } from "@/modules/content/student-cards";
 import { groupByField } from "@/modules/content/fields";
@@ -22,7 +24,7 @@ import { AcademyFilter } from "./academy-filter";
 import { ViewSettings } from "./view-settings";
 import { formatFields, isFieldGroup, type FieldFilters } from "../params";
 
-// Discover shows all eligible releases; My courses is limited to current and expired grants.
+// Show all lists every eligible release; My lessons is limited to current and expired grants.
 const HELD = ["active", "expired"];
 // The Just published row: the newest release and the ones before it.
 const LATEST = 7;
@@ -48,7 +50,7 @@ export function LessonsList({ started, search: initialSearch, scope, initialView
   const fieldFiltered = picked !== undefined && filters.length > 0;
   const eligible = groups.flatMap(({ academy, items }) => (items ?? []).filter((lesson) => !started || HELD.includes(lesson.access.status)).map((lesson) => ({ lesson, academy })));
   const options = listStatuses(started);
-  // My courses filters by progress; Discover is a marketplace, so by purchase.
+  // My lessons filters by progress; Show all is a marketplace, so by purchase.
   const statusOf = (lesson: (typeof eligible)[number]["lesson"]): ListStatus => started ? lessonStatus(lesson, now) : purchaseStatus(lesson);
   const statusFiltered = statuses.length !== options.length;
   const newest = (a: (typeof eligible)[number], b: (typeof eligible)[number]) => b.lesson.publishedAt.localeCompare(a.lesson.publishedAt);
@@ -67,7 +69,7 @@ export function LessonsList({ started, search: initialSearch, scope, initialView
   const more = groups.filter((entry) => entry.hasMore);
   const layout = started ? view : "grid";
   // Settings survive the search, paging, and each other.
-  const settings = { ...(layout === "list" && { view: "list" }), ...(picked && { academy: picked }), ...(group !== "none" && { group }), ...(statusFiltered && { status: statuses.join(",") || "none" }), ...(fieldFiltered && { fields: formatFields(filters) }) };
+  const settings = { ...(!started && { show: "all" }), ...(layout === "list" && { view: "list" }), ...(picked && { academy: picked }), ...(group !== "none" && { group }), ...(statusFiltered && { status: statuses.join(",") || "none" }), ...(fieldFiltered && { fields: formatFields(filters) }) };
   const query = { ...(search && { q: search }), ...settings };
   // Field filters and field grouping are applied by the server before paging, so changing them reloads from the first page.
   function reload(next: { group?: string; fields?: FieldFilters }) {
@@ -78,6 +80,11 @@ export function LessonsList({ started, search: initialSearch, scope, initialView
     const value = formatFields(next.fields ?? filters);
     if (value) params.set("fields", value); else params.delete("fields");
     router.push(`${pathname}?${params}`);
+  }
+  // Statuses differ between the two lists, so switching keeps only the search and academy.
+  function showAll(all: boolean) {
+    const params = new URLSearchParams({ ...(search && { q: search }), ...(picked && { academy: picked }), ...(all && { show: "all" }) });
+    router.push(params.size ? `${pathname}?${params}` : pathname);
   }
   function changeGroup(next: string) {
     setGroup(next);
@@ -93,14 +100,14 @@ export function LessonsList({ started, search: initialSearch, scope, initialView
     setStatuses([...options]); setGroup("none");
     if (fieldFiltered || isFieldGroup(group)) reload({ group: "none", fields: [] });
   }
-  // Discover's storefront rows sit above the full list on its first page; searching shows just the list.
+  // Show all's storefront rows sit above the full list on its first page; searching shows just the list.
   const storefront = !started && (scope?.page ?? 1) === 1 && !search.trim() && eligible.length > 0;
   const latest = [...eligible].sort(newest).slice(0, LATEST);
   const shelves = picked ? [] : groups.flatMap(({ academy, items }) => items?.length ? [{ academy, items: [...items].sort((a, b) => b.publishedAt.localeCompare(a.publishedAt)).slice(0, PER_ACADEMY) }] : []);
   function showLatest() {
     setSearch(""); resetView();
     const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    document.getElementById("all-courses")?.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
+    document.getElementById("all-lessons")?.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
   }
   const card = (lesson: (typeof eligible)[number]["lesson"], academy: (typeof eligible)[number]["academy"], shape: "grid" | "list" = "grid") => started
     ? <CourseCard lesson={lesson} slug={academy.slug} academyId={academy.id} academyName={academy.name} now={now} layout={shape} />
@@ -119,17 +126,17 @@ export function LessonsList({ started, search: initialSearch, scope, initialView
           </Rail>
           {/* One academy's row would repeat Just published. */}
           {shelves.length > 1 && shelves.map(({ academy, items }) => (
-            <Rail key={academy.id} title={academy.name} viewAll={<Button variant="ghost" size="sm" asChild><Link href={`?${new URLSearchParams({ ...query, academy: academy.slug })}#all-courses`}>View all</Link></Button>}>
+            <Rail key={academy.id} title={academy.name} viewAll={<Button variant="ghost" size="sm" asChild><Link href={`?${new URLSearchParams({ ...query, academy: academy.slug })}#all-lessons`}>View all</Link></Button>}>
               {items.map((lesson) => <li key={lesson.id}>{card(lesson, academy)}</li>)}
             </Rail>
           ))}
         </div>
       )}
-      {storefront && <h2 id="all-courses" className="scroll-mt-20 font-heading text-base font-semibold tracking-tight">All courses</h2>}
+      {storefront && <h2 id="all-lessons" className="scroll-mt-20 font-heading text-base font-semibold tracking-tight">All lessons</h2>}
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
         <InputGroup className="sm:max-w-xs">
           <InputGroupAddon><HugeiconsIcon icon={Search01Icon} strokeWidth={1.5} aria-hidden="true" /></InputGroupAddon>
-          <InputGroupInput name="q" type="search" className="[&::-webkit-search-cancel-button]:appearance-none" value={search} onChange={(event) => setSearch(event.target.value)} maxLength={100} aria-label="Search courses" placeholder="Search courses" />
+          <InputGroupInput name="q" type="search" className="[&::-webkit-search-cancel-button]:appearance-none" value={search} onChange={(event) => setSearch(event.target.value)} maxLength={100} aria-label="Search lessons" placeholder="Search lessons" />
           {search && (
             <InputGroupAddon align="inline-end">
               <InputGroupButton size="icon-xs" className="text-muted-foreground hover:text-foreground" aria-label="Clear search" onClick={() => setSearch("")}>
@@ -139,6 +146,7 @@ export function LessonsList({ started, search: initialSearch, scope, initialView
           )}
         </InputGroup>
         <div className="flex items-center justify-end gap-2">
+          <Label className="me-1 gap-2 text-sm font-normal"><Switch checked={!started} onCheckedChange={showAll} />Show all</Label>
           {started && (
             <Segmented label="Layout" value={layout} hideSelectedHint className="h-9" onChange={setView} options={[
               { value: "grid", hint: "Grid view", label: <HugeiconsIcon icon={GridViewIcon} strokeWidth={1.5} className="size-4" aria-hidden="true" /> },
@@ -163,7 +171,7 @@ export function LessonsList({ started, search: initialSearch, scope, initialView
               <EmptyMedia variant="icon">
                 <HugeiconsIcon icon={filtering ? SearchRemoveIcon : BookOpen01Icon} strokeWidth={1.5} aria-hidden="true" />
               </EmptyMedia>
-              <EmptyTitle>{filtering ? "No matching courses" : "No courses to show"}</EmptyTitle>
+              <EmptyTitle>{filtering ? "No matching lessons" : "No lessons to show"}</EmptyTitle>
             </EmptyHeader>
             {filtering && (
               <EmptyContent>

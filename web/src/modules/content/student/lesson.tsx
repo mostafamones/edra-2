@@ -61,7 +61,8 @@ function LearningLessonContent({ academyId, academySlug, userId, initial }: Prop
   }
   const held = assessmentAccess;
   const ready = !loading && user?.id === userId;
-  useBreadcrumbTitle(ready ? lesson.title : "Course", { label: held ? "My courses" : "Discover", href: studentListPath(held ? "courses" : "discover") }, !ready);
+  const listHref = studentListPath("lessons", undefined, held ? {} : { show: "all" });
+  useBreadcrumbTitle(ready ? lesson.title : "Lesson", { label: "My lessons", href: listHref }, !ready);
   async function refresh() { await cache.invalidateQueries({ queryKey: ["learning", userId, academyId] }); }
   async function redeem() {
     const normalized = normalizeLessonCode(code);
@@ -82,8 +83,7 @@ function LearningLessonContent({ academyId, academySlug, userId, initial }: Prop
   if (query.isError) return <main className="page-shell"><p role="alert">{query.error.message}</p><Button variant="outline" onClick={() => query.refetch()}>Retry</Button></main>;
   const missing = lesson.prerequisitesMet ? undefined : lesson.prerequisites.find(requirement => !requirement.submitted);
   const prerequisiteHref = (id: string) => studentAcademyPath(academySlug, `lessons/${id}`);
-  const back = held ? "My courses" : "Discover";
-  const resumePosition = next ? progress.get(next.id)?.positionSeconds ?? 0 : 0;
+    const resumePosition = next ? progress.get(next.id)?.positionSeconds ?? 0 : 0;
   const nextDuration = next ? progress.get(next.id)?.durationSeconds : null;
   const minutesRemaining = nextDuration && nextDuration > resumePosition ? Math.ceil((nextDuration - resumePosition) / 60) : null;
   const showAccessForm = lesson.access.status !== "active";
@@ -126,7 +126,7 @@ function LearningLessonContent({ academyId, academySlug, userId, initial }: Prop
   return <main className="page-shell">
     <div className="flex items-center border-b pb-3">
       {current ? <Button variant="ghost" className="-ms-2" onClick={() => selectLesson(null)}><HugeiconsIcon icon={ArrowLeft01Icon} strokeWidth={1.5} />Course overview</Button>
-        : <Button asChild variant="ghost" className="-ms-2"><Link href={studentListPath(held ? "courses" : "discover")}><HugeiconsIcon icon={ArrowLeft01Icon} strokeWidth={1.5} />{back}</Link></Button>}
+        : <Button asChild variant="ghost" className="-ms-2"><Link href={listHref}><HugeiconsIcon icon={ArrowLeft01Icon} strokeWidth={1.5} />My lessons</Link></Button>}
     </div>
     <header className="space-y-2">
       <h1 ref={current ? undefined : heading} tabIndex={-1} className="break-words font-heading text-2xl font-semibold tracking-tight outline-none sm:text-4xl">{lesson.title}</h1>

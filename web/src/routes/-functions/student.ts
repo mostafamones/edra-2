@@ -18,7 +18,7 @@ export const loadStudentLessons = createServerFn({ method: "GET" }).validator(z.
 
 export const loadStudentCalendar = createServerFn({ method: "GET" }).validator(query).handler(async ({ data }) => (await import("./student.server")).studentCalendar(data));
 
-export function academyListRedirect(section: "assignments" | "courses" | "discover" | "exams", slug: string, search: string) {
+export function academyListRedirect(section: "assignments" | "lessons" | "exams", slug: string, search: string) {
   const query = Object.fromEntries(Object.entries(searchRecord(search)).filter((entry): entry is [string, string] => typeof entry[1] === "string" && entry[0] !== "academy"));
   return studentListPath(section, slug, query);
 }
