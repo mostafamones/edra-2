@@ -1,0 +1,196 @@
+-- Upcoming first publications and required lesson order (content-and-learning.md "Student experience",
+-- learning-access.md "Required lesson order", routing.md "Lesson curriculum cutover contract").
+--
+-- * Publication readiness is one read-only check shared by the worker and Upcoming:
+--   edra_private.lesson_publication_check(lesson, scheduler) raises exactly what a scheduled publication
+--   of the latest saved candidate would raise (scheduler authority, archived, closed year, missing
+--   candidate, attachment shape, coupon type and prerequisites, materials, asset readiness, assessment
+--   audience/compatibility, attachment locks, assessments attached elsewhere, assets being deleted).
+--   Its validators are lock- and write-free twins derived here from the installed publish validators, so
+--   they cannot drift from them at migration time; the publish path itself keeps its locks and writes.
+-- * The worker runs the shared check after taking its locks and before publishing. Its outcomes,
+--   reasons, retries, rescheduling, Publish now and history are unchanged.
+-- * edra_private.upcoming_lesson(academy, lesson) is {title, scheduledFor} of the saved candidate for a
+--   never-published draft whose pending schedule is due within the next seven days and passes the
+--   shared check, for a caller whose open, started year, grade/track audience and suspension state admit
+--   the lesson's program; otherwise null. It writes and locks nothing.
+-- * edra_private.lesson_order_blocker(academy, lesson, record) is null when explanation playback is
+--   allowed, {lessonId,title} for the first unfinished earlier required lesson, or {} when that lesson
+--   is outside the record's visible lessons. The outermost Require lesson order ancestor section orders
+--   its whole subtree (nested sections included). Optional reviews neither require nor wait. A lesson is
+--   finished when every explanation video of its live release reaches 90% unique watched coverage; a
+--   finished lesson stays replayable. Earlier lessons block whatever the record's access to them.
+-- * Explanation playback authorization (direct calls, the playback token path and progress start/save)
+--   raises lesson_order_required while a blocker exists. Documents, answers, grants, coupons,
+--   attendance, assessments and solutions are unchanged.
+--
+-- Requires the staff curriculum migration: public.content_curriculum_sections.require_lesson_order and
+-- public.content_curriculum_placements(lesson_id, section_id, parent_section_id, position, optional_review).
+begin;
+
+-- Read-only validator twins --------------------------------------------------------------------------
+do $$
+declare definition text; twin text;
+begin
+  -- Assessment compatibility without the offering barrier or the assessment row lock.
+  definition := pg_get_functiondef('edra_private.content_assessment(uuid,text,uuid)'::regprocedure);
+  twin := replace(replace(replace(definition, 'edra_private.content_assessment(', 'edra_private.lesson_assessment_check('),
+    'perform edra_private.offering_gate();', ''), ' for share', '');
+  if twin = definition or position('lesson_assessment_check(' in twin) = 0 or twin ~* '(for[[:space:]]+(update|share|no key|key share)|offering_gate|pg_advisory)'
+    then raise exception 'Assessment compatibility validator changed'; end if;
+  execute twin;
+
+  -- Coupon type and prerequisites without the academy-wide serialization lock.
+  definition := pg_get_functiondef('edra_private.content_requirements(uuid,jsonb)'::regprocedure);
+  twin := replace(replace(definition, 'edra_private.content_requirements(', 'edra_private.lesson_requirements_check('),
+    $r$perform pg_advisory_xact_lock(hashtextextended('content-requirements:'||u.academy_id::text,0));$r$, '');
+  if position('lesson_requirements_check(' in twin) = 0 or twin ~* '(for[[:space:]]+(update|share|no key|key share)|pg_advisory|insert |update |delete )'
+    then raise exception 'Prerequisite validator changed'; end if;
+  execute twin;
+
+  -- Materials, readiness, attachment locks and foreign attachments without rewriting the attachment rows.
+  -- The final foreign-attachment check only reads other lessons' rows, which the removed writes never touch.
+  definition := pg_get_functiondef('edra_private.content_document_before_requirements(uuid,jsonb,boolean)'::regprocedure);
+  twin := regexp_replace(regexp_replace(
+    replace(replace(definition, 'edra_private.content_document_before_requirements(', 'edra_private.lesson_document_check('),
+      'edra_private.content_assessment(', 'edra_private.lesson_assessment_check('),
+    'delete from public\.content_assessments [^;]*;', ''), 'insert into public\.content_assessments[^;]*;', '');
+  if position('lesson_document_check(' in twin) = 0 or position('content_assessment(' in twin) > 0
+    or twin ~* '(for[[:space:]]+(update|share|no key|key share)|pg_advisory|offering_gate|insert |update |delete )'
+    or position('assessment_already_attached' in twin) = 0 or position('attachment_locked' in twin) = 0
+    then raise exception 'Material validator changed'; end if;
+  execute twin;
+end $$;
+
+-- What a scheduled publication by p_scheduler would raise now, without locking or writing anything.
+-- Returns the candidate it would publish.
+create function edra_private.lesson_publication_check(p_lesson uuid, p_scheduler uuid)
+returns uuid language plpgsql stable security definer set search_path = '' as $$
+declare u public.content_lessons; c public.content_publication_candidates;
+begin
+  select * into strict u from public.content_lessons where id = p_lesson;
+  if not exists(select 1 from public.academy_memberships where academy_id = u.academy_id and user_id = p_scheduler
+    and suspended_at is null and role in ('owner', 'head_admin', 'admin')) then raise exception 'scheduler_authority_lost'; end if;
+  if u.state = 'archived' then raise exception 'archived'; end if;
+  if not exists(select 1 from public.content_programs p join public.academic_years y on y.id = p.academic_year_id
+    where p.id = u.program_id and y.closed_at is null) then raise exception 'year_closed'; end if;
+  c := edra_private.content_latest_candidate(u.id, u.published_revision);
+  if c.id is null then raise exception 'confirmation_required'; end if;
+  -- edra_private.content_publish: content_document(..., true), then the revision's asset deletion guard.
+  perform edra_private.content_attachments(c.document);
+  perform edra_private.lesson_requirements_check(u.id, c.document);
+  perform edra_private.lesson_document_check(u.id, c.document, true);
+  if exists(select 1 from public.content_assets a where a.deletion_token is not null
+    and a.id in (select (i->>'assetId')::uuid from jsonb_array_elements(c.document->'items') i where i ? 'assetId')) then
+    raise exception 'asset_deleting';
+  end if;
+  return c.id;
+end $$;
+
+-- The worker runs the shared check once its locks hold the scheduler's membership and the year.
+do $$
+declare definition text; updated text;
+begin
+  definition := pg_get_functiondef('edra_private.execute_content_publication(uuid,integer)'::regprocedure);
+  updated := replace(definition, $r$if not found then raise exception 'year_closed'; end if;$r$,
+    $r$if not found then raise exception 'year_closed'; end if;
+  perform edra_private.lesson_publication_check(u.id, s.scheduled_by);$r$);
+  if updated = definition or (length(updated) - length(replace(updated, 'lesson_publication_check', ''))) <> length('lesson_publication_check')
+    then raise exception 'Publication worker changed'; end if;
+  execute updated;
+end $$;
+
+-- Upcoming --------------------------------------------------------------------------------------------
+create function edra_private.upcoming_lesson(p_academy uuid, p_lesson uuid)
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare u public.content_lessons; p public.content_programs; s public.content_publication_schedules; r public.annual_student_records; c uuid;
+begin
+  select * into u from public.content_lessons where id = p_lesson and academy_id = p_academy;
+  -- First publications only: an update keeps the current public release.
+  if not found or u.state not in ('draft', 'review') or u.published_revision <> 0 then return null; end if;
+  select * into s from public.content_publication_schedules where lesson_id = u.id and state = 'pending'
+    and scheduled_for > clock_timestamp() and scheduled_for <= clock_timestamp() + interval '7 days';
+  if not found then return null; end if;
+  select * into strict p from public.content_programs where id = u.program_id;
+  select * into r from public.annual_student_records where id = edra_private.student_caller_record(p_academy, p.academic_year_id);
+  if not found or r.level_id <> p.level_id or (p.track_id is not null and r.track_id is distinct from p.track_id) then return null; end if;
+  begin
+    c := edra_private.lesson_publication_check(u.id, s.scheduled_by);
+  exception when others then return null;
+  end;
+  return jsonb_build_object('title', (select document->>'title' from public.content_publication_candidates where id = c), 'scheduledFor', s.scheduled_for);
+end $$;
+
+-- Required lesson order ---------------------------------------------------------------------------------
+-- Every explanation video of the live release has 90% unique watched coverage.
+create function edra_private.lesson_watched(p_lesson uuid, p_record uuid)
+returns boolean language sql stable security definer set search_path = '' as $$
+  select coalesce(bool_and(coalesce(edra_private.content_watched(coalesce(w.watched, '{}'::nummultirange)) >= a.duration_seconds * 0.9, false)), false)
+  from public.content_lessons l
+  join public.content_revisions v on v.lesson_id = l.id and v.revision = l.published_revision
+  cross join lateral jsonb_array_elements(v.document->'items') i
+  left join public.content_assets a on a.id = (i->>'assetId')::uuid
+  left join edra_private.content_video_progress w on w.annual_record_id = p_record and w.lesson_id = l.id and w.asset_id = a.id
+  where l.id = p_lesson and i->>'kind' = 'explanation';
+$$;
+
+create function edra_private.lesson_order_blocker(p_academy uuid, p_lesson uuid, p_record uuid)
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare here public.content_curriculum_placements; ordered uuid; blocker record;
+begin
+  select * into here from public.content_curriculum_placements where academy_id = p_academy and lesson_id = p_lesson;
+  if not found or here.optional_review or edra_private.lesson_watched(p_lesson, p_record) then return null; end if;
+  -- The outermost ordered ancestor; its order runs through every nested section.
+  with recursive up(section_id, depth) as (
+    select here.parent_section_id, 1 where here.parent_section_id is not null
+    union all
+    select c.parent_section_id, up.depth + 1 from up
+      join public.content_curriculum_placements c on c.section_id = up.section_id and c.academy_id = p_academy
+    where c.parent_section_id is not null
+  )
+  select up.section_id into ordered from up join public.content_curriculum_sections s on s.id = up.section_id
+  where s.require_lesson_order order by up.depth desc limit 1;
+  if ordered is null then return null; end if;
+  with recursive tree(lesson_id, section_id, sort_key, optional_review) as (
+    select c.lesson_id, c.section_id, array[c.position], c.optional_review from public.content_curriculum_placements c
+    where c.parent_section_id = ordered and c.academy_id = p_academy
+    union all
+    select c.lesson_id, c.section_id, t.sort_key || c.position, c.optional_review from tree t
+      join public.content_curriculum_placements c on c.parent_section_id = t.section_id and c.academy_id = p_academy
+  )
+  select l.id, l.program_id, v.document->>'title' as title into blocker
+  from tree t
+  join public.content_lessons l on l.id = t.lesson_id and l.academy_id = p_academy and l.state = 'published'
+  join public.content_revisions v on v.lesson_id = l.id and v.revision = l.published_revision
+  where not t.optional_review and t.sort_key < (select x.sort_key from tree x where x.lesson_id = p_lesson)
+    and not edra_private.lesson_watched(l.id, p_record)
+  order by t.sort_key limit 1;
+  if not found then return null; end if;
+  -- The student read shows every published lesson of the record's programs.
+  return case when exists(select 1 from public.annual_student_records r join public.content_programs p on p.id = blocker.program_id
+      where r.id = p_record and r.academy_id = p_academy and r.academic_year_id = p.academic_year_id and r.level_id = p.level_id
+        and (p.track_id is null or p.track_id = r.track_id))
+    then jsonb_build_object('lessonId', blocker.id, 'title', blocker.title) else '{}'::jsonb end;
+end $$;
+
+-- Explanation playback authorization: the token path, progress start and save all pass through here.
+do $$
+declare definition text; updated text;
+begin
+  definition := pg_get_functiondef('public.authorize_content_material_before_assignments(uuid,uuid,uuid)'::regprocedure);
+  updated := replace(definition,
+    $r$if item is null or item->>'kind' not in ('explanation','document') then raise exception 'material_unavailable'; end if;$r$,
+    $r$if item is null or item->>'kind' not in ('explanation','document') then raise exception 'material_unavailable'; end if;
+  if item->>'kind'='explanation' and edra_private.lesson_order_blocker(p_academy_id,p_lesson_id,(scope->>'record')::uuid) is not null then
+    raise exception 'lesson_order_required';
+  end if;$r$);
+  if updated = definition then raise exception 'Explanation playback authorization changed'; end if;
+  execute updated;
+end $$;
+
+revoke all on function edra_private.lesson_assessment_check(uuid,text,uuid), edra_private.lesson_requirements_check(uuid,jsonb),
+  edra_private.lesson_document_check(uuid,jsonb,boolean), edra_private.lesson_publication_check(uuid,uuid),
+  edra_private.upcoming_lesson(uuid,uuid), edra_private.lesson_watched(uuid,uuid), edra_private.lesson_order_blocker(uuid,uuid,uuid)
+  from public, anon, authenticated;
+
+commit;
