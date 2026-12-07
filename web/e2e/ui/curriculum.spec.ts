@@ -42,7 +42,8 @@ for (const width of WIDTHS) {
       await openStaff(page, width);
       await expect(page.getByRole("list", { name: "Second Secondary curriculum" })).toBeVisible();
       expect(await outline(page)).toEqual(AUTHORED);
-      await expect(page.getByRole("img", { name: "Lesson order required" })).toBeVisible();
+      await row(page, "Unit 2 · Collections").hover();
+      await expect(page.getByText("In order", { exact: true })).toHaveCSS("opacity", "1");
       await expect(page.getByLabel("3 lessons")).toBeVisible();
       // Classification badges give way to the title on a phone.
       await expect(page.getByText("Optional review", { exact: true })).toBeVisible({ visible: width > 640 });
@@ -144,6 +145,18 @@ for (const width of WIDTHS) {
       await page.keyboard.press("Escape");
       await expect(row(page, "Welcome")).not.toHaveAttribute("data-selected");
       await expect(page.getByRole("region", { name: "Selected row" })).toHaveCount(0);
+    });
+
+    test("a section being renamed stays open while the window loses focus", async ({ page }) => {
+      await openStaff(page, width);
+      await row(page, "Unit 1 · Basics").click({ button: "right", position: { x: 40, y: 10 } });
+      await page.getByRole("menuitem", { name: "Rename" }).click();
+      const input = page.getByRole("textbox", { name: "Rename Unit 1 · Basics" });
+      await input.fill("Unit 1 · Foundations");
+      // Switching tabs blurs the field while the document has no focus.
+      await page.evaluate(() => { Object.defineProperty(document, "hasFocus", { value: () => false, configurable: true }); (document.activeElement as HTMLElement).blur(); });
+      await expect(input).toHaveValue("Unit 1 · Foundations");
+      expect(await moves(page)).toEqual([]);
     });
 
     test("mouse drag places a row beside another or inside a section", async ({ page }) => {

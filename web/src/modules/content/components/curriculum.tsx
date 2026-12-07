@@ -4,7 +4,7 @@ import Link from "@/components/shared/link";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
   Add01Icon, ArrowDown01Icon, ArrowMoveDownRightIcon, ArrowMoveUpLeftIcon, ArrowRight01Icon, ArrowUp01Icon, Cancel01Icon, CenterFocusIcon,
-  Edit02Icon, FileAddIcon, Folder01Icon, FolderAddIcon, FolderOpenIcon, MoreHorizontalIcon, SquareLock02Icon,
+  Edit02Icon, FileAddIcon, Folder01Icon, FolderAddIcon, FolderOpenIcon, MoreHorizontalIcon,
 } from "@hugeicons/core-free-icons";
 import { formatAcademyRelative } from "@/lib/academy-time";
 import { cn } from "@/lib/utils";
@@ -93,9 +93,18 @@ export function CurriculumTree({ programId, title, nodes, tree, results, ops, sh
   function apply(moves: { id: string; to: Destination }[] | null) {
     if (!moves?.length) return;
     ops.onMove(moves.map(m => ({ node: findNode(tree, m.id)!, to: m.to })));
-    const first = moves[0].id;
-    requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-curriculum-row="${first}"]`)?.focus({ preventScroll: false }));
+    const id = moves[0].id;
+    refocus.current = { id, from: document.querySelector<HTMLElement>(`[data-curriculum-row="${id}"]`) };
   }
+  // The moved row renders after the page's cache update, often as a new element; focus follows it there.
+  const refocus = useRef<{ id: string; from: HTMLElement | null } | null>(null);
+  useEffect(() => {
+    const pending = refocus.current;
+    const row = pending && document.querySelector<HTMLElement>(`[data-curriculum-row="${pending.id}"]`);
+    if (!pending || !row) return;
+    if (row !== document.activeElement) row.focus();
+    if (row !== pending.from) refocus.current = null;
+  });
   const visible = (list: readonly Node[]): string[] => list.flatMap(n => [n.id, ...n.kind === "section" && !collapsed.has(n.id) ? visible(n.children) : []]);
   function pick(id: string, how: Pick) {
     const ids = picked;
@@ -117,6 +126,7 @@ export function CurriculumTree({ programId, title, nodes, tree, results, ops, sh
   useEffect(() => {
     if (!picked.length) return;
     const keys = (event: KeyboardEvent) => {
+      if (event.key === "Tab") refocus.current = null;
       const target = event.target as HTMLElement;
       if (target.closest("input, textarea, select, [contenteditable=true], [role=dialog], [role=menu], [role=listbox]")) return;
       if (event.key === "Escape") { onSelection(null); onCut([]); return; }
@@ -128,7 +138,10 @@ export function CurriculumTree({ programId, title, nodes, tree, results, ops, sh
       event.preventDefault();
       apply(keyboardMoves(tree, movable, direction));
     };
-    const outside = (event: PointerEvent) => { if (!(event.target as HTMLElement).closest("[data-curriculum-row], [data-curriculum-bar], [role=dialog], [role=menu]")) onSelection(null); };
+    const outside = (event: PointerEvent) => {
+      refocus.current = null;
+      if (!(event.target as HTMLElement).closest("[data-curriculum-row], [data-curriculum-bar], [role=dialog], [role=menu]")) onSelection(null);
+    };
     document.addEventListener("keydown", keys); document.addEventListener("pointerdown", outside);
     return () => { document.removeEventListener("keydown", keys); document.removeEventListener("pointerdown", outside); };
   });
@@ -145,7 +158,7 @@ export function CurriculumTree({ programId, title, nodes, tree, results, ops, sh
     if (node.kind === "lesson") return <LessonRow key={node.id} {...props} lesson={node.lesson} optional={node.optionalReview} />;
     return <SectionRow key={node.id} {...props} section={node.section} count={lessonCount(node)} open={open}
       onToggle={() => setCollapsed(current => { const next = new Set(current); if (open) next.add(node.id); else next.delete(node.id); return next; })}>
-      {!results && open && [...node.children.map(child => row(child, depth + 1)), draft?.parentId === node.id && draftRow(depth + 1)]}
+      {!results && open && [...node.children.map(child => row(child, depth + 1)), draft?.parentId === node.id && draftRow(depth + 1)].filter(Boolean)}
     </SectionRow>;
   };
   const only = movable?.length === 1 ? findNode(tree, movable[0]) : undefined;
@@ -263,7 +276,8 @@ function SectionRow({ section, count, open, onToggle, children, ...props }: RowP
           <HugeiconsIcon icon={ArrowRight01Icon} strokeWidth={1.5} className={cn("transition-transform motion-reduce:transition-none", open && "rotate-90")} />
         </Button>
       </span>
-      {section.require_lesson_order && <StateIcon icon={SquareLock02Icon} label="Lesson order required" />}
+      {/* Shown on hover or focus, always on touch, like the row's actions. */}
+      {section.require_lesson_order && <Badge variant="outline" className="shrink-0 opacity-0 transition-opacity group-hover/row:opacity-100 group-focus-within/row:opacity-100 pointer-coarse:opacity-100 motion-reduce:transition-none">In order</Badge>}
       {/* Keeps room for the actions shown over the row's end. */}
       <span aria-hidden="true" className={cn("h-8 shrink-0", ops.writable ? "w-16" : "w-8")} />
       <span data-row-menu="" className={REVEAL}>{ops.writable && <AddMenu label={`Add to ${section.name}`} onAdd={kind => kind === "lesson" ? ops.onAddLesson(section.id) : ops.onAddSection(section.id)} />}<DropdownMenu>
@@ -376,7 +390,7 @@ function DraftRow({ kind, depth, ops }: { kind: "lesson" | "section"; depth: num
   </div></li>;
 }
 
-/** Enter or leaving saves; Escape, or leaving it empty or unchanged, cancels. A refused save keeps the text. */
+/** Enter or leaving saves (switching to another tab or window doesn't count, and focus returns here); Escape, or leaving it empty or unchanged, cancels. A refused save keeps the text. */
 function NameInput({ label, placeholder, initial = "", ops }: { label: string; placeholder?: string; initial?: string; ops: CurriculumOps }) {
   const [value, setValue] = useState(initial), [busy, setBusy] = useState(false);
   const input = useRef<HTMLInputElement>(null), settled = useRef(false);
@@ -391,15 +405,10 @@ function NameInput({ label, placeholder, initial = "", ops }: { label: string; p
     requestAnimationFrame(() => input.current?.focus());
   }
   return <Input ref={input} data-curriculum-name="" variant="line" dir="auto" aria-label={label} placeholder={placeholder} maxLength={200} value={value} disabled={busy}
-    className="-ms-1 h-5 min-w-0 flex-1 py-0 text-sm font-medium" onChange={event => setValue(event.target.value)} onBlur={() => void commit()}
+    className="-ms-1 h-5 min-w-0 flex-1 py-0 text-sm font-medium" onChange={event => setValue(event.target.value)} onBlur={() => { if (document.hasFocus()) void commit(); }}
     onKeyDown={event => {
       if (event.key === "Enter") { event.preventDefault(); void commit(); }
       if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); settled.current = true; ops.onCancel(); }
     }} />;
 }
 
-function StateIcon({ icon, label }: { icon: typeof Add01Icon; label: string }) {
-  return <Tooltip delayDuration={500}><TooltipTrigger asChild>
-    <span role="img" aria-label={label} className="flex size-6 shrink-0 items-center justify-center text-muted-foreground"><HugeiconsIcon icon={icon} strokeWidth={1.5} className="size-4" aria-hidden="true" /></span>
-  </TooltipTrigger><TooltipContent>{label}</TooltipContent></Tooltip>;
-}
