@@ -109,7 +109,7 @@ do $$ declare m public.parent_messages := pg_temp.message('r1','absence'); begin
   perform pg_temp.check(m.status = 'queued' and m.recipient_phone = '+201188170001' and m.session_id = pg_temp.id('s1'), 'absence queued');
   perform pg_temp.check(m.content->>'academy' = 'Message fixture' and m.content->>'student' = 'Message r1' and m.content->>'title' = 's1', 'event identity frozen');
   perform pg_temp.check((pg_temp.message('r2','absence')).recipient_phone = '+201188170002', 'every student''s current parent phone');
-  perform pg_temp.check((select processed_at is not null from public.attendance_effects where id = substr(m.source_key, 19)::uuid), 'effect claimed');
+  perform pg_temp.check((select processed_at is null from public.attendance_effects where id = substr(m.source_key, 19)::uuid), 'effect left for its own consumers');
   -- Replaying the same official event never enqueues twice.
   perform edra_private.enqueue_parent_message(pg_temp.id('r1'),'absence',m.source_key,m.session_id,now(),'{"title":"again"}');
   perform pg_temp.check(pg_temp.messages('r1') = 1, 'enqueue is deduplicated');
