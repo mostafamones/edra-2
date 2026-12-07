@@ -42,7 +42,7 @@ export function StudentLearningSnapshot({
   const accessTotal = snapshot ? snapshot.loaded : 0;
 
   return (
-    <Card aria-labelledby="student-snapshot-heading" className="min-h-0 min-w-0 flex-1 gap-0 rounded-xl py-0 shadow-none">
+    <Card aria-labelledby="student-snapshot-heading" className="min-h-0 min-w-0 flex-1 gap-0 rounded-xl py-0">
       <div className="flex items-center justify-between gap-2 border-b px-5 py-4">
         <h2 id="student-snapshot-heading" className="font-heading text-base font-semibold">Learning snapshot</h2>
         <Button variant="outline" size="sm" onClick={onViewUnits}>

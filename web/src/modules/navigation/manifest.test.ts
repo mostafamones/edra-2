@@ -6,7 +6,6 @@ import {
   STAFF_MANAGEMENT_NAV,
   STUDENT_GROUPS,
   allStaffItems,
-  attendsInPerson,
   allStudentItems,
   canViewStaffItem,
   findStaffItem,
@@ -61,15 +60,8 @@ describe("portal navigation manifest", () => {
 
   it("gives students one flat list of working pages, Account staying in the footer", () => {
     expect(STUDENT_GROUPS.length).toBe(1);
-    expect(STUDENT_GROUPS[0].items.map((item) => item.label)).toEqual(["Home", "Calendar", "My courses", "Discover", "Assignments", "Exams", "Results", "Attendance"]);
+    expect(STUDENT_GROUPS[0].items.map((item) => item.label)).toEqual(["Home", "Calendar", "My courses", "Discover", "Assignments", "Exams"]);
     expect(STUDENT_GROUPS[0].items.some((item) => item.preview || item.placeholder)).toBe(false);
-  });
-
-  it("hides Attendance unless some academy has an in-person record", () => {
-    expect(attendsInPerson([{ participationType: "online_only" }, { participationType: null }])).toBe(false);
-    expect(attendsInPerson([{ participationType: "online_only" }, { participationType: "in_person" }])).toBe(true);
-    expect(allStudentItems(false).some((item) => item.label === "Attendance")).toBe(false);
-    expect(allStudentItems(true).some((item) => item.label === "Attendance")).toBe(true);
   });
 
   it("lists every settings entry once, resolvable and with the agreed visibility", () => {

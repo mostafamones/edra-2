@@ -117,7 +117,7 @@ function Details({ academy, recordId, returnQuery }: { academy: AcademyEntry; re
         {student && ready && (
           <>
             <div className="grid gap-3 xl:grid-cols-2">
-              <Card className="rise-in gap-5 rounded-xl p-5 shadow-none sm:p-6">
+              <Card className="rise-in gap-5 rounded-xl p-5 sm:p-6">
                 <header className="min-w-0 space-y-0.5">
                   <div className="flex items-center justify-between gap-3">
                     <div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -295,7 +295,7 @@ function Details({ academy, recordId, returnQuery }: { academy: AcademyEntry; re
 
 /** Mirrors the loaded page: card shells hold pulsing lines (rise-in sits on the shells, since it would replace the pulse animation on a Skeleton). */
 function DetailsSkeleton({ physical }: { physical: boolean }) {
-  const card = "rise-in rounded-xl shadow-none";
+  const card = "rise-in rounded-xl";
   return (
     <div className="flex flex-col gap-(--page-section-gap)" aria-hidden="true">
       <div className="grid gap-3 xl:grid-cols-2">

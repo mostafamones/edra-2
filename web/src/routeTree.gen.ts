@@ -53,13 +53,11 @@ import { Route as AuthRecoverVerifyRouteImport } from './routes/auth/recover/ver
 import { Route as InviteStaffTokenRouteImport } from './routes/invite/staff/$token'
 import { Route as InviteStudentTokenRouteImport } from './routes/invite/student/$token'
 import { Route as LearnAssignmentsIndexRouteImport } from './routes/learn/assignments/index'
-import { Route as LearnAttendanceIndexRouteImport } from './routes/learn/attendance/index'
 import { Route as LearnCalendarIndexRouteImport } from './routes/learn/calendar/index'
 import { Route as LearnCoursesIndexRouteImport } from './routes/learn/courses/index'
 import { Route as LearnDiscoverIndexRouteImport } from './routes/learn/discover/index'
 import { Route as LearnExamsIndexRouteImport } from './routes/learn/exams/index'
 import { Route as LearnProfileIndexRouteImport } from './routes/learn/profile/index'
-import { Route as LearnResultsIndexRouteImport } from './routes/learn/results/index'
 import { Route as OnboardingAcademyCreateRouteImport } from './routes/onboarding/academy/create'
 import { Route as OnboardingInstructorJoinRouteImport } from './routes/onboarding/instructor/join'
 import { Route as OnboardingStudentIndexRouteImport } from './routes/onboarding/student/index'
@@ -392,11 +390,6 @@ const LearnAssignmentsIndexRoute = LearnAssignmentsIndexRouteImport.update({
   path: '/assignments/',
   getParentRoute: () => LearnRouteRoute,
 } as any)
-const LearnAttendanceIndexRoute = LearnAttendanceIndexRouteImport.update({
-  id: '/attendance/',
-  path: '/attendance/',
-  getParentRoute: () => LearnRouteRoute,
-} as any)
 const LearnCalendarIndexRoute = LearnCalendarIndexRouteImport.update({
   id: '/calendar/',
   path: '/calendar/',
@@ -420,11 +413,6 @@ const LearnExamsIndexRoute = LearnExamsIndexRouteImport.update({
 const LearnProfileIndexRoute = LearnProfileIndexRouteImport.update({
   id: '/profile/',
   path: '/profile/',
-  getParentRoute: () => LearnRouteRoute,
-} as any)
-const LearnResultsIndexRoute = LearnResultsIndexRouteImport.update({
-  id: '/results/',
-  path: '/results/',
   getParentRoute: () => LearnRouteRoute,
 } as any)
 const OnboardingAcademyCreateRoute = OnboardingAcademyCreateRouteImport.update({
@@ -1141,13 +1129,11 @@ export interface FileRoutesByFullPath {
   '/onboarding/student/join': typeof OnboardingStudentJoinRoute
   '/app/$academySlug/': typeof AppAcademySlugIndexRoute
   '/learn/assignments/': typeof LearnAssignmentsIndexRoute
-  '/learn/attendance/': typeof LearnAttendanceIndexRoute
   '/learn/calendar/': typeof LearnCalendarIndexRoute
   '/learn/courses/': typeof LearnCoursesIndexRoute
   '/learn/discover/': typeof LearnDiscoverIndexRoute
   '/learn/exams/': typeof LearnExamsIndexRoute
   '/learn/profile/': typeof LearnProfileIndexRoute
-  '/learn/results/': typeof LearnResultsIndexRoute
   '/onboarding/student/': typeof OnboardingStudentIndexRoute
   '/api/sessions/$id/attendance': typeof ApiSessionsIdAttendanceRoute
   '/api/students/imports/$id': typeof ApiStudentsImportsIdRouteWithChildren
@@ -1302,13 +1288,11 @@ export interface FileRoutesByTo {
   '/onboarding/student/join': typeof OnboardingStudentJoinRoute
   '/app/$academySlug': typeof AppAcademySlugIndexRoute
   '/learn/assignments': typeof LearnAssignmentsIndexRoute
-  '/learn/attendance': typeof LearnAttendanceIndexRoute
   '/learn/calendar': typeof LearnCalendarIndexRoute
   '/learn/courses': typeof LearnCoursesIndexRoute
   '/learn/discover': typeof LearnDiscoverIndexRoute
   '/learn/exams': typeof LearnExamsIndexRoute
   '/learn/profile': typeof LearnProfileIndexRoute
-  '/learn/results': typeof LearnResultsIndexRoute
   '/onboarding/student': typeof OnboardingStudentIndexRoute
   '/api/sessions/$id/attendance': typeof ApiSessionsIdAttendanceRoute
   '/api/students/imports/$id': typeof ApiStudentsImportsIdRouteWithChildren
@@ -1467,13 +1451,11 @@ export interface FileRoutesById {
   '/onboarding/student/join': typeof OnboardingStudentJoinRoute
   '/app/$academySlug/': typeof AppAcademySlugIndexRoute
   '/learn/assignments/': typeof LearnAssignmentsIndexRoute
-  '/learn/attendance/': typeof LearnAttendanceIndexRoute
   '/learn/calendar/': typeof LearnCalendarIndexRoute
   '/learn/courses/': typeof LearnCoursesIndexRoute
   '/learn/discover/': typeof LearnDiscoverIndexRoute
   '/learn/exams/': typeof LearnExamsIndexRoute
   '/learn/profile/': typeof LearnProfileIndexRoute
-  '/learn/results/': typeof LearnResultsIndexRoute
   '/onboarding/student/': typeof OnboardingStudentIndexRoute
   '/api/sessions/$id/attendance': typeof ApiSessionsIdAttendanceRoute
   '/api/students/imports/$id': typeof ApiStudentsImportsIdRouteWithChildren
@@ -1633,13 +1615,11 @@ export interface FileRouteTypes {
     | '/onboarding/student/join'
     | '/app/$academySlug/'
     | '/learn/assignments/'
-    | '/learn/attendance/'
     | '/learn/calendar/'
     | '/learn/courses/'
     | '/learn/discover/'
     | '/learn/exams/'
     | '/learn/profile/'
-    | '/learn/results/'
     | '/onboarding/student/'
     | '/api/sessions/$id/attendance'
     | '/api/students/imports/$id'
@@ -1794,13 +1774,11 @@ export interface FileRouteTypes {
     | '/onboarding/student/join'
     | '/app/$academySlug'
     | '/learn/assignments'
-    | '/learn/attendance'
     | '/learn/calendar'
     | '/learn/courses'
     | '/learn/discover'
     | '/learn/exams'
     | '/learn/profile'
-    | '/learn/results'
     | '/onboarding/student'
     | '/api/sessions/$id/attendance'
     | '/api/students/imports/$id'
@@ -1958,13 +1936,11 @@ export interface FileRouteTypes {
     | '/onboarding/student/join'
     | '/app/$academySlug/'
     | '/learn/assignments/'
-    | '/learn/attendance/'
     | '/learn/calendar/'
     | '/learn/courses/'
     | '/learn/discover/'
     | '/learn/exams/'
     | '/learn/profile/'
-    | '/learn/results/'
     | '/onboarding/student/'
     | '/api/sessions/$id/attendance'
     | '/api/students/imports/$id'
@@ -2424,13 +2400,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LearnAssignmentsIndexRouteImport
       parentRoute: typeof LearnRouteRoute
     }
-    '/learn/attendance/': {
-      id: '/learn/attendance/'
-      path: '/attendance'
-      fullPath: '/learn/attendance/'
-      preLoaderRoute: typeof LearnAttendanceIndexRouteImport
-      parentRoute: typeof LearnRouteRoute
-    }
     '/learn/calendar/': {
       id: '/learn/calendar/'
       path: '/calendar'
@@ -2464,13 +2433,6 @@ declare module '@tanstack/react-router' {
       path: '/profile'
       fullPath: '/learn/profile/'
       preLoaderRoute: typeof LearnProfileIndexRouteImport
-      parentRoute: typeof LearnRouteRoute
-    }
-    '/learn/results/': {
-      id: '/learn/results/'
-      path: '/results'
-      fullPath: '/learn/results/'
-      preLoaderRoute: typeof LearnResultsIndexRouteImport
       parentRoute: typeof LearnRouteRoute
     }
     '/onboarding/academy/create': {
@@ -3424,13 +3386,11 @@ interface LearnRouteRouteChildren {
   LearnSplatRoute: typeof LearnSplatRoute
   LearnIndexRoute: typeof LearnIndexRoute
   LearnAssignmentsIndexRoute: typeof LearnAssignmentsIndexRoute
-  LearnAttendanceIndexRoute: typeof LearnAttendanceIndexRoute
   LearnCalendarIndexRoute: typeof LearnCalendarIndexRoute
   LearnCoursesIndexRoute: typeof LearnCoursesIndexRoute
   LearnDiscoverIndexRoute: typeof LearnDiscoverIndexRoute
   LearnExamsIndexRoute: typeof LearnExamsIndexRoute
   LearnProfileIndexRoute: typeof LearnProfileIndexRoute
-  LearnResultsIndexRoute: typeof LearnResultsIndexRoute
   LearnAcademyAcademySlugSplatRoute: typeof LearnAcademyAcademySlugSplatRoute
   LearnAcademyAcademySlugIndexRoute: typeof LearnAcademyAcademySlugIndexRoute
   LearnAcademyAcademySlugAssignmentsAssignmentIdRoute: typeof LearnAcademyAcademySlugAssignmentsAssignmentIdRoute
@@ -3446,13 +3406,11 @@ const LearnRouteRouteChildren: LearnRouteRouteChildren = {
   LearnSplatRoute: LearnSplatRoute,
   LearnIndexRoute: LearnIndexRoute,
   LearnAssignmentsIndexRoute: LearnAssignmentsIndexRoute,
-  LearnAttendanceIndexRoute: LearnAttendanceIndexRoute,
   LearnCalendarIndexRoute: LearnCalendarIndexRoute,
   LearnCoursesIndexRoute: LearnCoursesIndexRoute,
   LearnDiscoverIndexRoute: LearnDiscoverIndexRoute,
   LearnExamsIndexRoute: LearnExamsIndexRoute,
   LearnProfileIndexRoute: LearnProfileIndexRoute,
-  LearnResultsIndexRoute: LearnResultsIndexRoute,
   LearnAcademyAcademySlugSplatRoute: LearnAcademyAcademySlugSplatRoute,
   LearnAcademyAcademySlugIndexRoute: LearnAcademyAcademySlugIndexRoute,
   LearnAcademyAcademySlugAssignmentsAssignmentIdRoute:

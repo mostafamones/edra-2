@@ -2,7 +2,6 @@ import { queryOptions } from "@tanstack/react-query";
 import { loadStaffStudentLearning } from "@/modules/content";
 import { loadStudentAttendance } from "@/modules/attendance";
 import { loadStudentAssessments } from "@/modules/assessments";
-import { academyDateTime } from "@/lib/academy-time";
 import type { StudentRecord } from "./types";
 
 export type StudentLearningData = Awaited<ReturnType<typeof loadStaffStudentLearning>>;
@@ -35,80 +34,7 @@ export const awaitingMarking = (items: StudentAssessmentData["items"]) => items.
 export const pendingCorrections = (items: StudentAssessmentData["items"]) => items.filter(item => item.publicationState === "pending_correction");
 export const missingAssessments = (items: StudentAssessmentData["items"]) => items.filter(item => item.work === "not_received" || item.work === "missing");
 
-export type AttendanceWeek = {
-  week: string;
-  sessions: number;
-  attended: number;
-  counted: number;
-  present: number;
-  late: number;
-  absent: number;
-  excused: number;
-  rate: number | null;
-};
-
-const DAY_MS = 86_400_000;
-
-/** Sunday-start calendar date ("YYYY-MM-DD") in the academy time zone. */
-function sundayOf(iso: string): string {
-  const [year, month, day] = academyDateTime(iso).date.split("-").map(Number);
-  const utc = new Date(Date.UTC(year, month - 1, day));
-  const sunday = new Date(Date.UTC(year, month - 1, day - utc.getUTCDay()));
-  return sunday.toISOString().slice(0, 10);
-}
-
-function addDays(dateStr: string, days: number): string {
-  const [year, month, day] = dateStr.split("-").map(Number);
-  return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10);
-}
-
-/**
- * Buckets finalized mandatory attendance into continuous Sunday-start weeks up to `now` (or latest session),
- * oldest to newest. Weeks with no counted marks stay `rate: null` rather than 0%.
- */
-export function weeklyAttendanceTrend(rows: StudentAttendanceRow[], now: Date = new Date()): AttendanceWeek[] {
-  const mandatory = rows.filter(row => row.mandatory);
-  if (!mandatory.length) return [];
-  const buckets = new Map<string, Omit<AttendanceWeek, "rate">>();
-  let earliest = sundayOf(mandatory[0].session_started_at);
-  let latest = earliest;
-  for (const row of mandatory) {
-    const week = sundayOf(row.session_started_at);
-    if (week < earliest) earliest = week;
-    if (week > latest) latest = week;
-    let bucket = buckets.get(week);
-    if (!bucket) {
-      bucket = { week, sessions: 0, attended: 0, counted: 0, present: 0, late: 0, absent: 0, excused: 0 };
-      buckets.set(week, bucket);
-    }
-    bucket.sessions += 1;
-    if (row.status === "present") { bucket.present += 1; bucket.attended += 1; bucket.counted += 1; }
-    else if (row.status === "late") { bucket.late += 1; bucket.attended += 1; bucket.counted += 1; }
-    else if (row.status === "absent") { bucket.absent += 1; bucket.counted += 1; }
-    else if (row.status === "excused") { bucket.excused += 1; }
-  }
-  const currentWeek = sundayOf(now.toISOString());
-  if (currentWeek > latest) latest = currentWeek;
-  // Cap continuous padding at 52 weeks to keep abnormal historical dates bounded.
-  const minStart = addDays(latest, -7 * 51);
-  if (earliest < minStart) earliest = minStart;
-  const weeks: AttendanceWeek[] = [];
-  for (let cursor = earliest; cursor <= latest; cursor = addDays(cursor, 7)) {
-    const entry = buckets.get(cursor);
-    if (entry) {
-      weeks.push({ ...entry, rate: entry.counted ? Math.round((entry.attended / entry.counted) * 100) : null });
-    } else {
-      weeks.push({ week: cursor, sessions: 0, attended: 0, counted: 0, present: 0, late: 0, absent: 0, excused: 0, rate: null });
-    }
-  }
-  return weeks;
-}
-
-/** Mandatory rate over a slice of weeks; null when nothing was counted. */
-export function attendanceWindowRate(weeks: Pick<AttendanceWeek, "attended" | "counted">[]): number | null {
-  const counted = weeks.reduce((sum, week) => sum + week.counted, 0);
-  return counted ? Math.round(weeks.reduce((sum, week) => sum + week.attended, 0) / counted * 100) : null;
-}
+export { weeklyAttendanceTrend, attendanceWindowRate, type AttendanceWeek } from "@/components/shared/student-overview/trends";
 
 export type LearningSnapshot = {
   total: number;
@@ -168,4 +94,5 @@ export function learningSnapshot(data: StudentLearningData): LearningSnapshot {
   };
 }
 
+const DAY_MS = 86_400_000;
 export { DAY_MS };

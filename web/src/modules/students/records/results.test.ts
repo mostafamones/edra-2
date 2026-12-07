@@ -42,3 +42,9 @@ it("computes average, delta, and below-50 count for one assessment type", () => 
   expect(trend.delta).toBe(40);
   expect(trend.below).toBe(1);
 });
+
+it("averages every announced type together for all", () => {
+  const trend = assessmentTrend([result("a", "4"), { ...result("e", "10"), kind: "exam" }], "all");
+  expect(trend.points.map(point => point.kind)).toEqual(["assignment", "exam"]);
+  expect(trend.average).toBe(70);
+});
