@@ -32,6 +32,12 @@ Review required migrations against the target's recorded schema before applicati
 
 Deploy application and schema changes compatibly. In particular, the standalone assignment migration changes retired draft/published states to active and removes assignment Publish/Unpublish; older clients cannot be treated as compatible. Regenerate/check database types and policies for the applied schema.
 
+### Lesson curriculum cutover
+
+Migrations `20261212120000` through `20261212150000` change the database, RPC and JSON contracts used by the web application, staff API, MCP tools and background publication worker. Coordinate a single development cutover. Before applying them, record the running application revision, migration versions, available database recovery point, and counts and identities of lessons, releases, progress, grants, coupon redemptions, taught-session records and scheduled publications. Verify the upgrade fixtures and generated database types from the disposable CI database. Projects with the original migration ledger can already contain the pre-baseline schema. Compare their installed schema and migration history before selecting the new migrations.
+
+Quiesce development writes and old application consumers during the switch. Apply the verified forward migrations in timestamp order, preserving the target’s existing migration history, then switch to the matching application build. Compare the recorded identities and historical relationships, check every lesson has a placement, and exercise staff editing, student access and cross-academy denial before reopening writes. If a migration transaction fails, inspect the last committed migration and correct the failure before proceeding. Once the database uses Lesson contracts, recovery requires a compatible application or a coordinated restore of both the pre-cutover database and application. Record any intervening writes before choosing a restore.
+
 ## 3. Configure authentication delivery
 
 Use the source-specific setup for [send-whatsapp-auth](../../supabase/functions/send-whatsapp-auth/README.md), [student-onboarding](../../supabase/functions/student-onboarding/README.md) [account-password](../../supabase/functions/account-password/README.md) and [account-contact](../../supabase/functions/account-contact/README.md). The first authenticates a signed hook; the others authenticate a user JWT. Their JWT deployment flags are not interchangeable.

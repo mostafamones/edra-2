@@ -110,7 +110,7 @@ Attached assignments and exams reach online students through their lesson. An ex
 - Staff overview and calendar of teaching activity and pending work.
 - Student and academy attendance and performance summaries.
 - Parent report links that staff create, preview, replace and revoke.
-- Parent reports covering finalized attendance, replacement recovery, announced results and published unit completion. Parent-visible notes are deferred from the first parent release.
+- Parent reports covering finalized attendance, replacement recovery, announced results and published lesson completion. Parent-visible notes are deferred from the first parent release.
 - Academic notifications to parents through WhatsApp.
 
 ## Completion criteria
