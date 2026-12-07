@@ -9,9 +9,9 @@ import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { QueryContent } from "@/components/shared/query-content";
-import { loadStaffUnitMaterials } from "@/modules/content";
+import { loadStaffLessonMaterials } from "@/modules/content";
 import { formatAcademyLong } from "@/lib/academy-time";
-import { unitCompleted, type StudentUnit } from "../overview";
+import { lessonCompleted, type StudentLesson } from "../overview";
 
 const date = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Africa/Cairo" });
 const labels = { active: "Available", locked: "Locked", expired: "Expired", revoked: "Revoked" };
@@ -20,13 +20,13 @@ const groups = [
   { kind: "assessment", title: "Assessments", icon: Task01Icon },
 ];
 
-/** One unit's access and progress as a card in the student progress sheet; its materials load on first expansion. */
-export function StudentUnitItem({ unit, academyId, base }: { unit: StudentUnit; academyId: string; base: string }) {
+/** One lesson's access and progress as a card in the student progress sheet; its materials load on first expansion. */
+export function StudentLessonItem({ lesson, academyId, base }: { lesson: StudentLesson; academyId: string; base: string }) {
   const [open, setOpen] = useState(false);
-  const materials = useQuery({ queryKey: ["content", academyId, "unit", unit.id, "published-materials"], queryFn: ({ signal }) => loadStaffUnitMaterials(academyId, unit.id, signal), enabled: open, staleTime: 60_000 });
-  const { status, expiresAt } = unit.access;
-  const completed = unitCompleted(unit);
-  const count = unit.progress.total ? `${unit.progress.completed} / ${unit.progress.total} completed` : "No tracked items";
+  const materials = useQuery({ queryKey: ["content", academyId, "lesson", lesson.id, "published-materials"], queryFn: ({ signal }) => loadStaffLessonMaterials(academyId, lesson.id, signal), enabled: open, staleTime: 60_000 });
+  const { status, expiresAt } = lesson.access;
+  const completed = lessonCompleted(lesson);
+  const count = lesson.progress.total ? `${lesson.progress.completed} / ${lesson.progress.total} completed` : "No tracked items";
 
   // Gap, not space-y: the closed content stays as a hidden last child, and space-y would leave a margin under the bar.
   return <Collapsible open={open} onOpenChange={setOpen} className="flex flex-col gap-3 rounded-xl border bg-muted/20 p-4">
@@ -35,27 +35,27 @@ export function StudentUnitItem({ unit, academyId, base }: { unit: StudentUnit; 
         <span className={`flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted ${completed ? "text-chart-2" : "text-muted-foreground"}`}>
           <HugeiconsIcon icon={completed ? Tick02Icon : status === "locked" ? LockKeyIcon : BookOpen01Icon} strokeWidth={1.5} className="size-4" aria-hidden="true" />
         </span>
-        <h3 className="min-w-0 font-sans text-sm font-semibold"><Link dir="auto" className="break-words rounded hover:underline focus-visible:ring-2 focus-visible:ring-ring" href={`${base}/content/${unit.id}`}>{unit.title}</Link></h3>
+        <h3 className="min-w-0 font-sans text-sm font-semibold"><Link dir="auto" className="break-words rounded hover:underline focus-visible:ring-2 focus-visible:ring-ring" href={`${base}/content/${lesson.id}`}>{lesson.title}</Link></h3>
       </div>
       {/* The badge carries the access date, so the card needs no separate access line. */}
       <Badge variant="secondary" className={`shrink-0 ${status === "active" ? "text-chart-2" : status === "expired" || status === "revoked" ? "text-destructive" : ""}`}>
         {expiresAt ? <time dateTime={expiresAt} title={formatAcademyLong(expiresAt)}>{status === "expired" ? "Expired " : `${labels[status]} until `}{date.format(new Date(expiresAt))}</time> : labels[status]}
       </Badge>
     </div>
-    {/* A locked unit hasn't been opened to the student, so there is no progress to show. */}
+    {/* A locked lesson hasn't been opened to the student, so there is no progress to show. */}
     {status !== "locked" && <>
       <div className="space-y-1.5">
         <div className="flex items-center justify-between gap-3">
           <p className="text-xs tabular-nums text-muted-foreground">{count}</p>
-          <CollapsibleTrigger asChild><Button variant="ghost" size="xs" className="-mr-1.5 text-muted-foreground" aria-label={`${open ? "Hide" : "View"} progress: ${unit.title}`}>{open ? "Hide progress" : "View progress"}</Button></CollapsibleTrigger>
+          <CollapsibleTrigger asChild><Button variant="ghost" size="xs" className="-mr-1.5 text-muted-foreground" aria-label={`${open ? "Hide" : "View"} progress: ${lesson.title}`}>{open ? "Hide progress" : "View progress"}</Button></CollapsibleTrigger>
         </div>
-        {unit.progress.total > 0 && <Progress aria-label={`${unit.title} completion`} value={unit.progress.completed / unit.progress.total * 100} aria-valuenow={Math.round(unit.progress.completed / unit.progress.total * 100)} aria-valuetext={count} className="h-1.5" />}
+        {lesson.progress.total > 0 && <Progress aria-label={`${lesson.title} completion`} value={lesson.progress.completed / lesson.progress.total * 100} aria-valuenow={Math.round(lesson.progress.completed / lesson.progress.total * 100)} aria-valuetext={count} className="h-1.5" />}
       </div>
       <CollapsibleContent className="overflow-hidden data-[state=closed]:animate-collapsible-up data-[state=open]:animate-collapsible-down">
         <div className="rounded-lg bg-background/60 p-4">
-          <QueryContent query={materials} label="published materials" isEmpty={() => !unit.progress.items.length} emptyTitle="No tracked learning items" loading={<MaterialSkeleton />}>
+          <QueryContent query={materials} label="published materials" isEmpty={() => !lesson.progress.items.length} emptyTitle="No tracked learning items" loading={<MaterialSkeleton />}>
             {items => <div className="grid gap-5">{groups.map(group => {
-              const rows = unit.progress.items.flatMap(progress => {
+              const rows = lesson.progress.items.flatMap(progress => {
                 const item = items.find(item => item.id === progress.itemId && item.kind === group.kind);
                 return item ? [{ ...progress, title: item.title }] : [];
               });
@@ -66,7 +66,7 @@ export function StudentUnitItem({ unit, academyId, base }: { unit: StudentUnit; 
                 return <li key={item.itemId} className="flex items-start gap-2 py-2 text-sm"><HugeiconsIcon icon={item.completed ? Tick02Icon : group.icon} size={16} strokeWidth={1.5} className="mt-0.5 shrink-0 text-muted-foreground" aria-hidden="true" /><span dir="auto" className="min-w-0 flex-1 break-words">{item.title}</span><span className={`max-w-28 shrink-0 text-right text-xs ${item.completed ? "text-chart-2" : "text-muted-foreground"}`}>{state}</span></li>;
               })}</ul></section>;
             })}
-            {unit.progress.items.some(progress => !items.some(item => item.id === progress.itemId)) && <p role="status" className="text-sm text-muted-foreground">Published materials changed. Refresh the unit list to update progress.</p>}</div>}
+            {lesson.progress.items.some(progress => !items.some(item => item.id === progress.itemId)) && <p role="status" className="text-sm text-muted-foreground">Published materials changed. Refresh the lesson list to update progress.</p>}</div>}
           </QueryContent>
         </div>
       </CollapsibleContent>

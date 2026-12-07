@@ -10,7 +10,7 @@ const common = {
 const choices = [{ id: "choice-1", position: 1, label: "Answer", isCorrect: true }];
 
 export const assignmentFixture = (overrides: Partial<Assignment> = {}): Assignment => ({
-  ...common, id: "a1", title: "Unit homework", dueAt: "2026-10-30T10:30:27Z", state: "active", partCount: 1, recipientCount: 5,
+  ...common, id: "a1", title: "Lesson homework", dueAt: "2026-10-30T10:30:27Z", state: "active", partCount: 1, recipientCount: 5,
   createdBy: "staff", updatedBy: "staff", publishedAt: null, closedAt: null, hasActivity: false,
   parts: [{
     id: "part-1", position: 1, title: "Homework", instructions: "Keep part instructions.", kind: "online_questions", maxScore: "2.50", issues: [],

@@ -5,7 +5,7 @@ do $$ begin
   end if;
 end $$;
 
-create temp table bank_context(owner_id uuid, outsider_id uuid, instructor_id uuid, academy uuid, other_academy uuid, unit_id uuid, foreign_unit uuid, question_id uuid);
+create temp table bank_context(owner_id uuid, outsider_id uuid, instructor_id uuid, academy uuid, other_academy uuid, lesson_id uuid, foreign_lesson uuid, question_id uuid);
 insert into bank_context select gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),gen_random_uuid();
 grant select on bank_context to authenticated;
 insert into auth.users(id) select owner_id from bank_context union all select outsider_id from bank_context union all select instructor_id from bank_context;
@@ -21,10 +21,10 @@ insert into public.academy_levels(academy_id,level_id,sort_order)
 
 set local role authenticated;
 select set_config('request.jwt.claim.sub',outsider_id::text,true) from bank_context;
-select public.create_content_unit(c.other_academy,y.id,'secondary-3',null,c.foreign_unit,'Foreign unit')
+select public.create_content_lesson(c.other_academy,y.id,'secondary-3',null,c.foreign_lesson,'Foreign lesson')
   from bank_context c join public.academic_years y on y.academy_id=c.other_academy and y.closed_at is null;
 select set_config('request.jwt.claim.sub',owner_id::text,true) from bank_context;
-select public.create_content_unit(c.academy,y.id,'secondary-3',null,c.unit_id,'Linear equations')
+select public.create_content_lesson(c.academy,y.id,'secondary-3',null,c.lesson_id,'Linear equations')
   from bank_context c join public.academic_years y on y.academy_id=c.academy and y.closed_at is null;
 
 -- An existing saved question predates collections: it has no memberships or document identity.
@@ -36,8 +36,8 @@ create temp table bank_ids(name text primary key, id uuid);
 grant select, insert on bank_ids to authenticated;
 insert into bank_ids select n, gen_random_uuid() from unnest(array['doc','doc_same_name','q2','q3','q4','q5','custom','hard']) n;
 
-create function pg_temp.question(p_id uuid, p_page integer, p_section jsonb, p_topics jsonb, p_unit uuid default null) returns jsonb language sql as $q$
-  select jsonb_build_object('id',p_id,'unitId',p_unit,'section',p_section,'topics',p_topics,'payload',jsonb_build_object(
+create function pg_temp.question(p_id uuid, p_page integer, p_section jsonb, p_topics jsonb, p_lesson uuid default null) returns jsonb language sql as $q$
+  select jsonb_build_object('id',p_id,'lessonId',p_lesson,'section',p_section,'topics',p_topics,'payload',jsonb_build_object(
     'prompt','Find x on page '||p_page,'choices',jsonb_build_array(jsonb_build_object('key','a','text','Quadrilateral')),'visuals','[]'::jsonb,
     'source',jsonb_build_object('file','book.pdf','page',p_page)));
 $q$;
@@ -54,9 +54,9 @@ do $$
 declare c record; program uuid; questions jsonb; rejected boolean := false; doc jsonb; section_id uuid; topic_id uuid; listed jsonb;
 begin
   select * into c from bank_context;
-  select program_id into program from public.content_units where id=c.unit_id;
-  doc := jsonb_build_object('id',pg_temp.id('doc'),'name','Unit 3 book');
-  if jsonb_array_length(public.get_question_bank_units(c.academy)) <> 1 then raise exception 'Incorrect catalog'; end if;
+  select program_id into program from public.content_lessons where id=c.lesson_id;
+  doc := jsonb_build_object('id',pg_temp.id('doc'),'name','Lesson 3 book');
+  if jsonb_array_length(public.get_question_bank_lessons(c.academy)) <> 1 then raise exception 'Incorrect catalog'; end if;
   if (public.list_question_bank_questions(c.academy,null,'',0,24)->>'total')::int <> 1 then raise exception 'Legacy question missing from All questions'; end if;
 
   -- Direct question saves would skip source memberships, so only the import command remains callable.
@@ -65,15 +65,15 @@ begin
   end;
   if not rejected then raise exception 'Legacy save remains callable without source memberships'; end if;
 
-  -- A foreign unit or an invalid section rejects the whole save atomically.
+  -- A foreign lesson or an invalid section rejects the whole save atomically.
   questions := jsonb_build_array(pg_temp.question(c.question_id,4,jsonb_build_object('name','Exercises','firstPage',4,'continues',false),
-    '["Algebra","Equations"]'::jsonb,c.unit_id));
+    '["Algebra","Equations"]'::jsonb,c.lesson_id));
   rejected := false;
   begin
-    perform public.save_question_bank_import(c.academy,questions||jsonb_build_array(pg_temp.question(gen_random_uuid(),4,null,'[]'::jsonb,c.foreign_unit)),doc,program);
-  exception when raise_exception then if sqlerrm='invalid_unit' then rejected := true; else raise; end if;
+    perform public.save_question_bank_import(c.academy,questions||jsonb_build_array(pg_temp.question(gen_random_uuid(),4,null,'[]'::jsonb,c.foreign_lesson)),doc,program);
+  exception when raise_exception then if sqlerrm='invalid_lesson' then rejected := true; else raise; end if;
   end;
-  if not rejected then raise exception 'Foreign unit accepted'; end if;
+  if not rejected then raise exception 'Foreign lesson accepted'; end if;
   rejected := false;
   begin
     perform public.save_question_bank_import(c.academy,questions||jsonb_build_array(pg_temp.question(gen_random_uuid(),2,
@@ -86,11 +86,11 @@ begin
   -- Save and identical retry: one question, one document, one section, two topics, no duplicate memberships.
   if public.save_question_bank_import(c.academy,questions,doc,program) <> 1 or public.save_question_bank_import(c.academy,questions,doc,program) <> 1
     then raise exception 'Save or identical retry failed'; end if;
-  if (select count(*) from public.question_bank_questions where unit_id=c.unit_id) <> 1 then raise exception 'Duplicate or missing row'; end if;
+  if (select count(*) from public.question_bank_questions where lesson_id=c.lesson_id) <> 1 then raise exception 'Duplicate or missing row'; end if;
   if (select count(*) from public.question_bank_memberships where question_id=c.question_id) <> 4 then raise exception 'Expected four overlapping memberships'; end if;
   if (select count(*) from public.question_bank_collections where kind='source_document') <> 1 or pg_temp.sections(pg_temp.id('doc')) <> 1
     then raise exception 'Source collections duplicated on retry'; end if;
-  if (select state from public.content_units where id=c.unit_id) <> 'draft' then raise exception 'Save changed publication'; end if;
+  if (select state from public.content_lessons where id=c.lesson_id) <> 'draft' then raise exception 'Save changed publication'; end if;
   select id into section_id from public.question_bank_collections where parent_id=pg_temp.id('doc');
 
   -- A later batch from the same section reuses it; a range-opening continuation of an adjacent run reuses it too.
@@ -106,8 +106,8 @@ begin
   if pg_temp.sections(pg_temp.id('doc')) <> 2 then raise exception 'Repeated heading merged into an earlier section'; end if;
   -- Two documents with the same name stay distinct.
   perform public.save_question_bank_import(c.academy,jsonb_build_array(pg_temp.question(pg_temp.id('q5'),4,
-    jsonb_build_object('name','Exercises','firstPage',4,'continues',false),'[]'::jsonb)),jsonb_build_object('id',pg_temp.id('doc_same_name'),'name','Unit 3 book'));
-  if (select count(*) from public.question_bank_collections where kind='source_document' and name='Unit 3 book') <> 2
+    jsonb_build_object('name','Exercises','firstPage',4,'continues',false),'[]'::jsonb)),jsonb_build_object('id',pg_temp.id('doc_same_name'),'name','Lesson 3 book'));
+  if (select count(*) from public.question_bank_collections where kind='source_document' and name='Lesson 3 book') <> 2
     or pg_temp.member(section_id,pg_temp.id('q5')) then raise exception 'Same-named documents merged'; end if;
   select id into topic_id from public.question_bank_collections where kind='topic' and name_key='algebra';
   if (select count(*) from public.question_bank_collections where kind='topic') <> 2 or not pg_temp.member(topic_id,pg_temp.id('q2'))

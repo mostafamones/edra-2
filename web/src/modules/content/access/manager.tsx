@@ -20,14 +20,14 @@ import { GrantDialog } from "./grant-dialog";
 import { AccessHistoryDialog } from "./history";
 
 /** Shared with the editor's background prefetch of the first page. */
-export function accessOptions(academyId: string, unitId: string, userId: string, search = "", recordPage = 0, statuses: AccessFilter[] = []) {
-  return queryOptions({ queryKey: ["content-access", userId, academyId, unitId, search, recordPage, statuses], staleTime: 30_000, queryFn: async () => unwrapContent(await loadAccessWorkspace({ academyId, unitId, search, recordPage, statuses })) });
+export function accessOptions(academyId: string, lessonId: string, userId: string, search = "", recordPage = 0, statuses: AccessFilter[] = []) {
+  return queryOptions({ queryKey: ["content-access", userId, academyId, lessonId, search, recordPage, statuses], staleTime: 30_000, queryFn: async () => unwrapContent(await loadAccessWorkspace({ academyId, lessonId, search, recordPage, statuses })) });
 }
 
-function accessKeys(userId: string, academyId: string, unitId: string) { return [["content-access", userId, academyId, unitId], ["content-access-history", userId, academyId, unitId], ["learning"]]; }
+function accessKeys(userId: string, academyId: string, lessonId: string) { return [["content-access", userId, academyId, lessonId], ["content-access-history", userId, academyId, lessonId], ["learning"]]; }
 const FILTERS = Object.keys(accessFilterLabels) as AccessFilter[];
 
-export function UnitAccessPanel({ academy, unitId, userId }: { academy: AcademyEntry; unitId: string; userId: string }) {
+export function LessonAccessPanel({ academy, lessonId, userId }: { academy: AcademyEntry; lessonId: string; userId: string }) {
   const academyId = academy.id;
   const cache = useQueryClient();
   const href = useCanonicalHref();
@@ -45,12 +45,12 @@ export function UnitAccessPanel({ academy, unitId, userId }: { academy: AcademyE
   const [selection, setSelection] = useState<{ kind: "grant" | "extend" | "revoke"; record: AccessRecord } | null>(null);
   const [history, setHistory] = useState<AccessRecord | null>(null);
   // Grants made elsewhere show up without a manual refresh.
-  const query = useQuery({ ...accessOptions(academyId, unitId, userId, search, recordPage, statuses), refetchOnWindowFocus: true, refetchInterval: 30_000, placeholderData: keepPreviousData });
+  const query = useQuery({ ...accessOptions(academyId, lessonId, userId, search, recordPage, statuses), refetchOnWindowFocus: true, refetchInterval: 30_000, placeholderData: keepPreviousData });
   // The search lives in the table header; when nothing matches, the empty state carries it so typing can continue.
   const searchBox = (moved: boolean) => <InputGroup className={moved ? "w-60" : "h-8 max-w-60 border-transparent bg-transparent shadow-none dark:bg-transparent"}><InputGroupInput type="search" className="[&::-webkit-search-cancel-button]:appearance-none" aria-label="Search students" placeholder="Student" maxLength={100} value={draft} onChange={e => setDraft(e.target.value)}
     autoFocus={moved && !!draft} onFocus={e => e.currentTarget.setSelectionRange(draft.length, draft.length)} /><InputGroupAddon><HugeiconsIcon icon={Search01Icon} strokeWidth={1.5} /></InputGroupAddon></InputGroup>;
   const clear = () => { setDraft(""); setSearch(""); setStatuses([]); };
-  async function refresh() { await Promise.all(accessKeys(userId, academyId, unitId).map(queryKey => cache.invalidateQueries({ queryKey }))); }
+  async function refresh() { await Promise.all(accessKeys(userId, academyId, lessonId).map(queryKey => cache.invalidateQueries({ queryKey }))); }
   if (query.isPending) return <Skeleton role="status" aria-label="Loading access" className="h-56 rounded-xl" />;
   if (query.isError) return <Alert variant="destructive"><HugeiconsIcon icon={AlertCircleIcon} strokeWidth={1.5} /><AlertTitle>Couldn’t load student access</AlertTitle><AlertDescription className="flex flex-wrap items-center gap-3">{query.error.message}<Button variant="outline" size="sm" onClick={() => query.refetch()}>Retry access</Button></AlertDescription></Alert>;
   const workspace = query.data;
@@ -87,8 +87,8 @@ export function UnitAccessPanel({ academy, unitId, userId }: { academy: AcademyE
               <Button variant="outline" size="icon-sm" aria-label="Next page" disabled={!workspace.recordsHasMore || query.isPlaceholderData} onClick={() => setRecordPage(recordPage + 1)}><HugeiconsIcon icon={ArrowRight01Icon} strokeWidth={1.5} /></Button>
             </div>
           </nav>}</>}
-    {selection && <GrantDialog key={`${selection.kind}:${selection.record.id}`} academyId={academyId} unitId={unitId} record={selection.record} kind={selection.kind} defaultDays={workspace.defaultDays} revision={workspace.publishedRevision} onClose={() => setSelection(null)} onSaved={refresh} />}
+    {selection && <GrantDialog key={`${selection.kind}:${selection.record.id}`} academyId={academyId} lessonId={lessonId} record={selection.record} kind={selection.kind} defaultDays={workspace.defaultDays} revision={workspace.publishedRevision} onClose={() => setSelection(null)} onSaved={refresh} />}
     {student && <StudentSheet academy={academy} recordId={student.id} base={href("/app")} tab={student.tab} onTabChange={tab => setStudent({ ...student, tab })} open={student.open} onOpenChange={open => setStudent({ ...student, open })} recordLink />}
-    {history && <AccessHistoryDialog academyId={academyId} unitId={unitId} userId={userId} record={history} onClose={() => setHistory(null)} />}
+    {history && <AccessHistoryDialog academyId={academyId} lessonId={lessonId} userId={userId} record={history} onClose={() => setHistory(null)} />}
   </section>;
 }

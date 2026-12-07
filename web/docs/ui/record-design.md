@@ -1,6 +1,6 @@
 # Design records around the admin's next task
 
-The owner approved [Figma direction D](https://www.figma.com/design/e4dOmb3pPm5IflpjeTFNiI?node-id=2012-495) on 2026-10-30, replacing C's unfinished-unit cards with the Attendance/Session detail family. Keep compact icon-backed facts, section header/action bars, aligned unit records and inline progress. The file contains mobile and in-person variants. It is a composition reference with example data, not a permission contract or source of student facts.
+The owner approved [Figma direction D](https://www.figma.com/design/e4dOmb3pPm5IflpjeTFNiI?node-id=2012-495) on 2026-10-30, replacing C's unfinished-lesson cards with the Attendance/Session detail family. Keep compact icon-backed facts, section header/action bars, aligned lesson records and inline progress. The file contains mobile and in-person variants. It is a composition reference with example data, not a permission contract or source of student facts.
 
 The student record's frequent tasks are identifying/contacting the student or parent, editing enrollment through the existing editor, and checking access and work. Preserve one compact identity/contact header and one clear Edit student action. Show account connection alongside contacts. In-person group placement and attendance matter; omit both for online-only students.
 
@@ -16,7 +16,7 @@ The student record's frequent tasks are identifying/contacting the student or pa
 
 Use full-width sections and the existing Edra spacing, Figtree/Poppins, shadcn primitives and Hugeicons. Reuse source icon components. A compact attention row appears only for an observed obstacle, such as expired access with unfinished tracked items or recorded recent absences. No inferred risk, motivation, causes, predictions or all-clear statements from missing data.
 
-All unit states use aligned records, stacking on mobile, and preserve separate access and completion status. A View progress disclosure groups named explanation videos and assessment submissions in context. Use a single labeled completion summary rather than another statistics strip. A loaded page can provide local prioritization, not an academy-wide ranking. Keep larger catalogs available through expansion and pagination.
+All lesson states use aligned records, stacking on mobile, and preserve separate access and completion status. A View progress disclosure groups named explanation videos and assessment submissions in context. Use a single labeled completion summary rather than another statistics strip. A loaded page can provide local prioritization, not an academy-wide ranking. Keep larger catalogs available through expansion and pagination.
 
 Assessments pair a named latest announced result with up to four chronological announced results of the same assessment type. Show percentages against each snapshot's maximum; distinguish previous/latest rather than claiming improved ability. Submitted work awaiting or needing marking stays separate. Private marks never enter announced charts, and missing work is never a zero. Keep full records available in context.
 

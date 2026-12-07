@@ -13,18 +13,18 @@ export function scopeParam({ academy, page }: Record<string, string | string[] |
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-/** Unit field filters as `?fields=<field>,<field>`, keeping units with any of them; anything malformed is dropped. */
+/** Lesson field filters as `?fields=<field>,<field>`, keeping lessons with any of them; anything malformed is dropped. */
 export type FieldFilters = string[];
 export function fieldsParam(value: string | string[] | undefined): FieldFilters {
   if (typeof value !== "string") return [];
   return [...new Set(value.split(",").filter((id) => UUID.test(id)).map((id) => id.toLowerCase()))].slice(0, 100);
 }
 export const formatFields = (filters: FieldFilters) => filters.join(",");
-/** Grouping by unit field reloads the list, since the server groups before paging. */
+/** Grouping by lesson field reloads the list, since the server groups before paging. */
 export const isFieldGroup = (group: string) => group === "field";
 
-/** Course list settings from the query: search, layout, which statuses show, grouping and unit field filters. */
-export function unitListParams({ q, view, status, group, fields }: Record<string, string | string[] | undefined>, started = true) {
+/** Course list settings from the query: search, layout, which statuses show, grouping and lesson field filters. */
+export function lessonListParams({ q, view, status, group, fields }: Record<string, string | string[] | undefined>, started = true) {
   const options = listStatuses(started);
   const selected = typeof status === "string" ? options.filter((value) => status.split(",").includes(value)) : [...options];
   const grouping = group === "academy" || group === "status" || group === "field" ? group : "none";

@@ -57,7 +57,7 @@ vi.mock("../queries", async importOriginal => {
 });
 vi.mock("@/modules/content", () => ({
   loadStaffStudentLearning: mocks.learning,
-  loadStaffUnitMaterials: vi.fn(async () => []),
+  loadStaffLessonMaterials: vi.fn(async () => []),
 }));
 vi.mock("@/modules/attendance", async importOriginal => {
   const actual = await importOriginal<typeof import("@/modules/attendance")>();
@@ -131,15 +131,15 @@ beforeEach(() => {
     total: 2,
     started: 1,
     completed: 1,
-    units: [
+    lessons: [
       {
-        id: "unit-2",
+        id: "lesson-2",
         title: "Trigonometry",
         access: { status: "expired", expiresAt: "2026-10-20T12:00:00Z", grantId: "g2" },
         progress: { completed: 1, total: 3, items: [{ itemId: "i1", completed: true, watchedSeconds: 120, durationSeconds: 240 }] },
       },
       {
-        id: "unit-1",
+        id: "lesson-1",
         title: "Algebra Basics",
         access: { status: "active", expiresAt: null, grantId: "g1" },
         progress: { completed: 2, total: 2, items: [{ itemId: "i2", completed: true, watchedSeconds: 180, durationSeconds: 180 }] },
@@ -225,7 +225,7 @@ describe("StudentDetailsPage", () => {
     expect(await screen.findByText("Secondary 2")).toBeTruthy();
     expect(await screen.findByText("Group A")).toBeTruthy();
 
-    // Needs attention surfaces observed blockers across attendance, expired units, awaiting marking, and missing work.
+    // Needs attention surfaces observed blockers across attendance, expired lessons, awaiting marking, and missing work.
     expect((await screen.findAllByText("Absent in 1 of the last 5 finalized mandatory sessions")).length).toBeGreaterThan(0);
     expect(screen.getByText("Expired · 2 items unfinished")).toBeTruthy();
     expect(screen.getByText("Assignment · Awaiting marking")).toBeTruthy();
@@ -290,12 +290,12 @@ describe("StudentDetailsPage", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Needs attention" }));
     const sheet = await screen.findByRole("dialog");
     expect(within(sheet).getByRole("tab", { name: "Overview", selected: true })).toBeTruthy();
-    expect(within(sheet).getByText("Units completed")).toBeTruthy();
+    expect(within(sheet).getByText("Lessons completed")).toBeTruthy();
     expect(within(sheet).getByRole("heading", { name: "Needs attention" })).toBeTruthy();
     expect(within(sheet).queryByText(/^Showing \d+ of/)).toBeNull();
-    // Inside the sheet the units stat switches tabs instead of leaving it.
-    fireEvent.click(within(sheet).getByRole("button", { name: /Units completed/ }));
-    expect(within(sheet).getByRole("tab", { name: /Units/, selected: true })).toBeTruthy();
+    // Inside the sheet the lessons stat switches tabs instead of leaving it.
+    fireEvent.click(within(sheet).getByRole("button", { name: /Lessons completed/ }));
+    expect(within(sheet).getByRole("tab", { name: /Lessons/, selected: true })).toBeTruthy();
     expect(mocks.record).toHaveBeenCalledTimes(1);
     expect(mocks.assessments).toHaveBeenCalledTimes(1);
     expect(mocks.learning).toHaveBeenCalledTimes(1);
@@ -303,15 +303,15 @@ describe("StudentDetailsPage", () => {
     client.clear();
   });
 
-  it("opens unit progress in the progress sheet from the snapshot and switches tabs, without refetching", async () => {
+  it("opens lesson progress in the progress sheet from the snapshot and switches tabs, without refetching", async () => {
     mocks.record.mockResolvedValue(baseStudent);
     const { client } = renderPage();
 
-    fireEvent.click(await screen.findByRole("button", { name: "Units" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Lessons" }));
     const sheet = await screen.findByRole("dialog");
     expect(within(sheet).getByText("Trigonometry")).toBeTruthy();
     expect(within(sheet).getByText("Algebra Basics")).toBeTruthy();
-    expect(within(sheet).getByRole("tab", { name: /Units/, selected: true })).toBeTruthy();
+    expect(within(sheet).getByRole("tab", { name: /Lessons/, selected: true })).toBeTruthy();
     fireEvent.click(within(sheet).getByRole("button", { name: /Expired/ }));
     expect(within(sheet).getByText("Trigonometry")).toBeTruthy();
     expect(within(sheet).queryByText("Algebra Basics")).toBeNull();

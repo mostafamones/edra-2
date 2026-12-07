@@ -2,39 +2,39 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import type { LearningUnit } from "../access/types";
-const mocks = vi.hoisted(() => ({ loadLearningUnit: vi.fn(), redeemUnitCode: vi.fn(), extendMyUnitAccess: vi.fn(), auth: vi.fn() }));
+import type { LearningLesson } from "../access/types";
+const mocks = vi.hoisted(() => ({ loadLearningLesson: vi.fn(), redeemLessonCode: vi.fn(), extendMyLessonAccess: vi.fn(), auth: vi.fn() }));
 vi.mock("../access/actions", () => mocks);
 vi.mock("@/modules/auth", () => ({ useAuth: mocks.auth }));
 vi.mock("./material", () => ({
   StudentMaterial: () => <button>Open protected material</button>,
   StudentMaterialViewer: ({ itemId }: { itemId: string }) => <div aria-label="Playback">{itemId}</div>,
 }));
-import { StudentLearningUnit } from "./unit";
+import { StudentLearningLesson } from "./lesson";
 vi.mock("@/components/shared/link", () => ({ default: ({ href, children, ...props }: { href: string; children: React.ReactNode }) => <a href={href} {...props}>{children}</a> }));
-vi.mock("@/lib/navigation", () => ({ usePathname: () => "/learn/units/unit" }));
+vi.mock("@/lib/navigation", () => ({ usePathname: () => "/learn/lessons/lesson" }));
 const userId = "student", academyId = "academy";
-function unit(): LearningUnit { return { id: "unit", title: "Revision lesson", description: "", accessDays: 7, extensionAvailable: true, prerequisites: [], prerequisitesMet: true, couponType: null,
+function lesson(): LearningLesson { return { id: "lesson", title: "Revision lesson", description: "", accessDays: 7, extensionAvailable: true, prerequisites: [], prerequisitesMet: true, couponType: null,
   access: { status: "locked", expiresAt: null, grantId: null }, items: [{ id: "material", kind: "document", title: "Notes", available: false, assessmentKind: null }] }; }
-function open(initial = unit()) {
-  mocks.loadLearningUnit.mockResolvedValue({ ok: true, value: { userId, unit: initial } });
+function open(initial = lesson()) {
+  mocks.loadLearningLesson.mockResolvedValue({ ok: true, value: { userId, lesson: initial } });
   const cache = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(<QueryClientProvider client={cache}><StudentLearningUnit academyId={academyId} academySlug="academy" userId={userId} initial={initial} /></QueryClientProvider>);
+  render(<QueryClientProvider client={cache}><StudentLearningLesson academyId={academyId} academySlug="academy" userId={userId} initial={initial} /></QueryClientProvider>);
 }
 beforeEach(() => { vi.clearAllMocks(); mocks.auth.mockReturnValue({ user: { id: userId }, loading: false }); });
 afterEach(cleanup);
-it("shows acknowledged unit completion and material completion independently of access", async () => {
-  const initial = unit();
+it("shows acknowledged lesson completion and material completion independently of access", async () => {
+  const initial = lesson();
   initial.items.push({ id: "video", kind: "explanation", title: "Lesson video", available: false, assessmentKind: null });
   initial.progress = { completed: 1, total: 2, items: [{ itemId: "video", completed: true, watchedSeconds: 90, durationSeconds: 100, positionSeconds: 95 }] };
   open(initial);
   expect(await screen.findByText("1 of 2 completed")).toBeTruthy();
   expect(screen.getByText("Completed")).toBeTruthy();
-  expect(screen.getByRole("progressbar", { name: "Unit completion" }).getAttribute("aria-valuenow")).toBe("50");
+  expect(screen.getByRole("progressbar", { name: "Lesson completion" }).getAttribute("aria-valuenow")).toBe("50");
   expect(screen.queryByRole("button", { name: "Open protected material" })).toBeNull();
 });
-it.each(["locked", "revoked"] as const)("locks assignment links when unit access is %s, even with stale available metadata", async status => {
-  const initial = unit(); initial.access.status = status;
+it.each(["locked", "revoked"] as const)("locks assignment links when lesson access is %s, even with stale available metadata", async status => {
+  const initial = lesson(); initial.access.status = status;
   initial.items = [{ id: "assignment", kind: "assessment", title: "Homework", available: true, assessmentKind: "assignment", assessmentId: "homework" }];
   open(initial);
   expect(await screen.findByText("Homework")).toBeTruthy();
@@ -42,42 +42,42 @@ it.each(["locked", "revoked"] as const)("locks assignment links when unit access
   expect(screen.queryByRole("button", { name: "Open protected material" })).toBeNull();
   expect(screen.getAllByText("Locked").length).toBeGreaterThan(0);
 });
-it.each(["active", "expired"] as const)("opens available assignments with %s unit access", async status => {
-  const initial = unit(); initial.access.status = status;
+it.each(["active", "expired"] as const)("opens available assignments with %s lesson access", async status => {
+  const initial = lesson(); initial.access.status = status;
   initial.items = [{ id: "assignment", kind: "assessment", title: "Homework", available: true, assessmentKind: "assignment", assessmentId: "homework" }];
   open(initial);
   expect((await screen.findByRole("link", { name: "Open assignment" })).getAttribute("href")).toContain("assignments/homework");
 });
-it("does not link an unavailable assignment even with active unit access", async () => {
-  const initial = unit(); initial.access.status = "active";
+it("does not link an unavailable assignment even with active lesson access", async () => {
+  const initial = lesson(); initial.access.status = "active";
   initial.items = [{ id: "assignment", kind: "assessment", title: "Homework", available: false, assessmentKind: "assignment", assessmentId: "homework" }];
   open(initial);
   expect(await screen.findByText("Unavailable")).toBeTruthy();
   expect(screen.queryByRole("link", { name: "Open assignment" })).toBeNull();
 });
 it("shows unmet requirements and disables coupon redemption and self-extension", async () => {
-  const initial = unit(); initial.prerequisitesMet = false;
-  initial.prerequisites = [{ unitId: "previous", assessmentId: "homework", kind: "assignment", unitTitle: "Previous lesson", title: "Homework", submitted: false }];
+  const initial = lesson(); initial.prerequisitesMet = false;
+  initial.prerequisites = [{ lessonId: "previous", assessmentId: "homework", kind: "assignment", lessonTitle: "Previous lesson", title: "Homework", submitted: false }];
   initial.access = { status: "expired", expiresAt: "2026-10-20T12:00:00Z", grantId: "grant" };
   open(initial);
   expect(await screen.findByRole("link", { name: "Previous lesson · Homework" })).toBeTruthy();
   expect((screen.getByLabelText("Coupon") as HTMLInputElement).disabled).toBe(true);
   expect((screen.getByRole("button", { name: "Redeem coupon" }) as HTMLButtonElement).disabled).toBe(true);
   expect((screen.getByRole("button", { name: "Use 48-hour extension" }) as HTMLButtonElement).disabled).toBe(true);
-  expect(mocks.redeemUnitCode).not.toHaveBeenCalled();
+  expect(mocks.redeemLessonCode).not.toHaveBeenCalled();
 });
 it("keeps already-authorized material available when prerequisites subsequently change", async () => {
-  const initial = unit(); initial.prerequisitesMet = false;
+  const initial = lesson(); initial.prerequisitesMet = false;
   initial.access = { status: "active", expiresAt: "2026-11-20T12:00:00Z", grantId: "grant" };
   initial.items[0].available = true;
   open(initial);
   expect(await screen.findByRole("button", { name: "Open protected material" })).toBeTruthy();
 });
 it("shows missing activation separately from an already submitted assessment", async () => {
-  const initial = unit(); initial.prerequisitesMet = false;
+  const initial = lesson(); initial.prerequisitesMet = false;
   initial.prerequisites = [
-    { unitId: "previous", assessmentId: null, kind: "access", unitTitle: "Fundamentals", title: "Previously unlocked", submitted: false },
-    { unitId: "previous", assessmentId: "homework", kind: "assignment", unitTitle: "Fundamentals", title: "Homework", submitted: true },
+    { lessonId: "previous", assessmentId: null, kind: "access", lessonTitle: "Fundamentals", title: "Previously unlocked", submitted: false },
+    { lessonId: "previous", assessmentId: "homework", kind: "assignment", lessonTitle: "Fundamentals", title: "Homework", submitted: true },
   ];
   open(initial);
   expect(await screen.findByRole("link", { name: "Fundamentals · Previously unlocked" })).toBeTruthy();
@@ -91,31 +91,31 @@ it("keeps locked document metadata visible without opening protected material or
   expect(screen.queryByRole("button", { name: "Use 48-hour extension" })).toBeNull();
 });
 it("retains the code and request identity when redemption must be retried", async () => {
-  mocks.redeemUnitCode.mockResolvedValue({ ok: false, message: "Please retry." }); open();
+  mocks.redeemLessonCode.mockResolvedValue({ ok: false, message: "Please retry." }); open();
   fireEvent.change(await screen.findByLabelText("Coupon"), { target: { value: "AB7K-9M3R" } });
   fireEvent.click(screen.getByRole("button", { name: "Redeem coupon" }));
   await screen.findByRole("alert");
   fireEvent.click(screen.getByRole("button", { name: "Redeem coupon" }));
-  await waitFor(() => expect(mocks.redeemUnitCode).toHaveBeenCalledTimes(2));
-  expect(mocks.redeemUnitCode.mock.calls[0][0]).toEqual(mocks.redeemUnitCode.mock.calls[1][0]);
-  expect(mocks.redeemUnitCode.mock.calls[0][0].code).toBe("AB7K9M3R");
+  await waitFor(() => expect(mocks.redeemLessonCode).toHaveBeenCalledTimes(2));
+  expect(mocks.redeemLessonCode.mock.calls[0][0]).toEqual(mocks.redeemLessonCode.mock.calls[1][0]);
+  expect(mocks.redeemLessonCode.mock.calls[0][0].code).toBe("AB7K9M3R");
   expect((screen.getByLabelText("Coupon") as HTMLInputElement).value).toContain("AB7K");
 });
 it("offers the annual extension only on expired access while the allowance remains", async () => {
-  const initial = unit(); initial.access = { status: "expired", expiresAt: "2026-10-20T12:00:00Z", grantId: "grant" }; open(initial);
+  const initial = lesson(); initial.access = { status: "expired", expiresAt: "2026-10-20T12:00:00Z", grantId: "grant" }; open(initial);
   const trigger = await screen.findByRole("button", { name: "Use 48-hour extension" });
   expect(screen.getByText("1 of 1 left this academic year")).toBeTruthy();
   fireEvent.click(trigger);
   const dialog = screen.getByRole("alertdialog", { name: "Use your only extension?" });
   expect(dialog.textContent).toContain("1 → 0");
-  expect(mocks.extendMyUnitAccess).not.toHaveBeenCalled();
+  expect(mocks.extendMyLessonAccess).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
   expect(screen.queryByRole("alertdialog")).toBeNull();
-  expect(mocks.extendMyUnitAccess).not.toHaveBeenCalled();
+  expect(mocks.extendMyLessonAccess).not.toHaveBeenCalled();
 });
 
 it("shows a spent allowance as status while keeping coupon renewal available", async () => {
-  const initial = unit();
+  const initial = lesson();
   initial.extensionAvailable = false;
   initial.access = { status: "expired", expiresAt: "2026-10-20T12:00:00Z", grantId: "grant" };
   open(initial);
@@ -124,15 +124,15 @@ it("shows a spent allowance as status while keeping coupon renewal available", a
   fireEvent.change(screen.getByLabelText("Coupon"), { target: { value: "AB7K-9M3R" } });
   expect((screen.getByRole("button", { name: "Redeem coupon" }) as HTMLButtonElement).disabled).toBe(false);
 });
-it("does not show another account's cached learning unit", () => {
+it("does not show another account's cached learning lesson", () => {
   mocks.auth.mockReturnValue({ user: { id: "different-student" }, loading: false }); open();
   expect(screen.queryByText("Revision lesson")).toBeNull();
   expect(screen.queryByLabelText("Coupon")).toBeNull();
-  expect(mocks.loadLearningUnit).not.toHaveBeenCalled();
+  expect(mocks.loadLearningLesson).not.toHaveBeenCalled();
 });
 
 it("resumes the unfinished video and lets the student switch lessons or return to the overview", async () => {
-  const initial = unit();
+  const initial = lesson();
   initial.access = { status: "active", expiresAt: "2026-11-20T12:00:00Z", grantId: "grant" };
   initial.items = [
     { id: "first", kind: "explanation", title: "First video", available: true, assessmentKind: null },
@@ -153,12 +153,12 @@ it("resumes the unfinished video and lets the student switch lessons or return t
   expect(document.activeElement).toBe(screen.getByRole("heading", { name: initial.title }));
 });
 
-it("clears coupon input and errors when navigating between units", async () => {
-  const first = unit(), second = { ...unit(), id: "second", title: "Next lesson" };
-  mocks.loadLearningUnit.mockImplementation(async ({ unitId }) => ({ ok: true, value: { userId, unit: unitId === first.id ? first : second } }));
-  mocks.redeemUnitCode.mockResolvedValue({ ok: false, message: "This coupon is not available." });
+it("clears coupon input and errors when navigating between lessons", async () => {
+  const first = lesson(), second = { ...lesson(), id: "second", title: "Next lesson" };
+  mocks.loadLearningLesson.mockImplementation(async ({ lessonId }) => ({ ok: true, value: { userId, lesson: lessonId === first.id ? first : second } }));
+  mocks.redeemLessonCode.mockResolvedValue({ ok: false, message: "This coupon is not available." });
   const cache = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const view = (initial: LearningUnit) => <QueryClientProvider client={cache}><StudentLearningUnit academyId={academyId} academySlug="academy" userId={userId} initial={initial} /></QueryClientProvider>;
+  const view = (initial: LearningLesson) => <QueryClientProvider client={cache}><StudentLearningLesson academyId={academyId} academySlug="academy" userId={userId} initial={initial} /></QueryClientProvider>;
   const { rerender } = render(view(first));
   fireEvent.change(await screen.findByLabelText("Coupon"), { target: { value: "AB7K-9M3R" } });
   fireEvent.click(screen.getByRole("button", { name: "Redeem coupon" }));
@@ -171,17 +171,17 @@ it("clears coupon input and errors when navigating between units", async () => {
   cache.clear();
 });
 
-it("does not carry an in-flight redemption notice into another unit", async () => {
-  const first = unit(), second = { ...unit(), id: "second", title: "Next lesson" };
-  mocks.loadLearningUnit.mockImplementation(async ({ unitId }) => ({ ok: true, value: { userId, unit: unitId === first.id ? first : second } }));
+it("does not carry an in-flight redemption notice into another lesson", async () => {
+  const first = lesson(), second = { ...lesson(), id: "second", title: "Next lesson" };
+  mocks.loadLearningLesson.mockImplementation(async ({ lessonId }) => ({ ok: true, value: { userId, lesson: lessonId === first.id ? first : second } }));
   let complete!: (value: unknown) => void;
-  mocks.redeemUnitCode.mockReturnValue(new Promise(resolve => { complete = resolve; }));
+  mocks.redeemLessonCode.mockReturnValue(new Promise(resolve => { complete = resolve; }));
   const cache = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const view = (initial: LearningUnit) => <QueryClientProvider client={cache}><StudentLearningUnit academyId={academyId} academySlug="academy" userId={userId} initial={initial} /></QueryClientProvider>;
+  const view = (initial: LearningLesson) => <QueryClientProvider client={cache}><StudentLearningLesson academyId={academyId} academySlug="academy" userId={userId} initial={initial} /></QueryClientProvider>;
   const { rerender } = render(view(first));
   fireEvent.change(await screen.findByLabelText("Coupon"), { target: { value: "AB7K-9M3R" } });
   fireEvent.click(screen.getByRole("button", { name: "Redeem coupon" }));
-  await waitFor(() => expect(mocks.redeemUnitCode).toHaveBeenCalledTimes(1));
+  await waitFor(() => expect(mocks.redeemLessonCode).toHaveBeenCalledTimes(1));
   rerender(view(second));
   complete({ ok: true, value: { expiresAt: "2026-11-20T12:00:00Z" } });
   await screen.findByRole("heading", { name: "Next lesson" });

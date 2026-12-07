@@ -6,14 +6,14 @@ import { contentCaller, contentError, contentResult } from "./data";
 import { mediaAdmin, synchronizeVideo } from "./media";
 import { DOCUMENT_TYPES, MAX_DOCUMENT_BYTES } from "./types";
 
-const uploadSchema = z.object({ academyId: z.guid(), unitId: z.guid(), assetId: z.guid(), name: z.string().min(1).max(250), mime: z.string().max(150), size: z.number().int().positive().max(2 * 1024 ** 3), kind: z.enum(["video", "document"]) });
+const uploadSchema = z.object({ academyId: z.guid(), lessonId: z.guid(), assetId: z.guid(), name: z.string().min(1).max(250), mime: z.string().max(150), size: z.number().int().positive().max(2 * 1024 ** 3), kind: z.enum(["video", "document"]) });
 export async function beginUpload(value: unknown) {
   return contentResult(async () => {
   const input = uploadSchema.parse(value);
   if (input.kind === "document" && (!DOCUMENT_TYPES.includes(input.mime) || input.size > MAX_DOCUMENT_BYTES)) throw new Error("Choose a supported document up to 25 MB.");
   if (input.kind === "video" && !input.mime.startsWith("video/")) throw new Error("Choose a video file.");
   const { db } = await contentCaller(input.academyId);
-  const { error } = await db.rpc("register_content_asset", { p_academy_id: input.academyId, p_unit_id: input.unitId, p_id: input.assetId, p_kind: input.kind, p_name: input.name, p_mime: input.mime }); contentError(error);
+  const { error } = await db.rpc("register_content_asset", { p_academy_id: input.academyId, p_lesson_id: input.lessonId, p_id: input.assetId, p_kind: input.kind, p_name: input.name, p_mime: input.mime }); contentError(error);
   const { data: asset, error: readError } = await db.from("content_assets").select("*").eq("id", input.assetId).eq("academy_id", input.academyId).single(); contentError(readError);
   if (!asset) throw new Error("Upload unavailable.");
   if (asset.deletion_token) throw new Error("This upload is being deleted.");
@@ -30,7 +30,7 @@ export async function beginUpload(value: unknown) {
   if (!origin) throw new Error("The staff app origin is not configured.");
   const upload = await createVideoUpload(asset.id, new URL(origin).origin);
   // Recheck live membership/ownership after the external call; registration is idempotent.
-  const recheck = await db.rpc("register_content_asset", { p_academy_id: input.academyId, p_unit_id: input.unitId, p_id: input.assetId, p_kind: input.kind, p_name: input.name, p_mime: input.mime });
+  const recheck = await db.rpc("register_content_asset", { p_academy_id: input.academyId, p_lesson_id: input.lessonId, p_id: input.assetId, p_kind: input.kind, p_name: input.name, p_mime: input.mime });
   if (recheck.error) { await deleteVideo(null, upload.id); contentError(recheck.error); }
   const admin = mediaAdmin();
   let binding = admin.from("content_assets").update({ provider_upload_id: upload.id, provider_asset_id: null, playback_id: null, status: "uploading" }).eq("id", asset.id).eq("academy_id", input.academyId).neq("status", "ready").is("deletion_token", null);

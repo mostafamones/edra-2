@@ -51,7 +51,7 @@ export function StudentActions({ student, onOpen, onChangeGroup, onAccess, onSus
           <span className="flex-1">Copy parent phone</span><span className="text-xs tabular-nums text-muted-foreground" dir="ltr">{toDomesticPhone(student.parentPhone)}</span>
         </CommandItem>
         {onChangeGroup && !student.archived && <CommandItem value="group" onSelect={onChangeGroup} className="min-h-10 cursor-pointer px-3">Change group</CommandItem>}
-        {onAccess && !student.archived && <CommandItem value="access" onSelect={onAccess} className="min-h-10 cursor-pointer px-3">Grant or revoke unit access</CommandItem>}
+        {onAccess && !student.archived && <CommandItem value="access" onSelect={onAccess} className="min-h-10 cursor-pointer px-3">Grant or revoke lesson access</CommandItem>}
         {onSuspend && !student.archived && <CommandItem value="suspend" onSelect={onSuspend} className="min-h-10 cursor-pointer px-3">Suspend online access</CommandItem>}
         {onRestore && !student.archived && <CommandItem value="restore" onSelect={onRestore} className="min-h-10 cursor-pointer px-3">Restore online access</CommandItem>}
       </CommandGroup>

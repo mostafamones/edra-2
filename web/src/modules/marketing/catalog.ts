@@ -10,7 +10,7 @@ export type Entry = { title: string; detail: string; icon: typeof StudentsIcon; 
 export const features: Entry[] = [
   { title: "Students & records", detail: "One record per student: placement, contacts, attendance and results.", icon: StudentsIcon, href: "/#students" },
   { title: "Sessions & attendance", detail: "Start a class, check students in, finalize the register.", icon: TeachingIcon, href: "/#attendance" },
-  { title: "Lessons & content", detail: "Units with videos, files and practice, released on your schedule.", icon: FolderLibraryIcon, href: "/#learning" },
+  { title: "Lessons & content", detail: "Lessons with videos, files and practice, released on your schedule.", icon: FolderLibraryIcon, href: "/#learning" },
   { title: "Assignments & exams", detail: "Online or on paper, marked once and announced when ready.", icon: AssignmentsIcon, href: "/#assessments" },
   { title: "Parent reports", detail: "Attendance and results sent home as a clear report.", icon: ChartLineData01Icon, href: "/#family", soon: true },
   { title: "Messages & notes", detail: "Reach parents and keep academic notes on every student.", icon: Message01Icon, href: "/#family", soon: true },

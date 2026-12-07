@@ -954,17 +954,17 @@ expect_rejected a36b "a stale concurrent correction applied" stale_basis
 # Content races c34-c38. Session-content changes serialize with attendance finalization, retries, archival and source
 # publication changes. Fixtures have no students and no provider assets; these are lock-contract tests.
 CONTENT_PROGRAM="$(uuid)"
-CONTENT_UNIT="$(uuid)"
+CONTENT_LESSON="$(uuid)"
 CONTENT_SCHEDULE="$(uuid)"
 CS1="$(uuid)"; CS2="$(uuid)"; CS3="$(uuid)"; CS4="$(uuid)"; CS5="$(uuid)"
 CONTENT_KEY="$(uuid)"
 psqlx >/dev/null <<SQL
 begin;
 insert into public.content_programs(id,academy_id,academic_year_id,level_id) values('$CONTENT_PROGRAM','$ACADEMY','$YEAR','secondary-1');
-insert into public.content_units(id,academy_id,program_id,created_by,state,published_revision,published_version,draft)
-  values('$CONTENT_UNIT','$ACADEMY','$CONTENT_PROGRAM','$ADMIN','published',1,1,'{"title":"Race taught unit","description":"","items":[]}');
-insert into public.content_revisions(unit_id,academy_id,revision,document,published_by)
-  values('$CONTENT_UNIT','$ACADEMY',1,'{"title":"Race taught unit","description":"","items":[]}','$ADMIN');
+insert into public.content_lessons(id,academy_id,program_id,created_by,state,published_revision,published_version,draft)
+  values('$CONTENT_LESSON','$ACADEMY','$CONTENT_PROGRAM','$ADMIN','published',1,1,'{"title":"Race taught lesson","description":"","items":[]}');
+insert into public.content_revisions(lesson_id,academy_id,revision,document,published_by)
+  values('$CONTENT_LESSON','$ACADEMY',1,'{"title":"Race taught lesson","description":"","items":[]}','$ADMIN');
 insert into public.schedules(id,academy_id,academic_year_id,title,kind,audience,level_id,mandatory,created_by)
   values('$CONTENT_SCHEDULE','$ACADEMY','$YEAR','Taught races','one_off','level','secondary-1',false,'$ADMIN');
 insert into public.schedule_sessions(schedule_id,academy_id,academic_year_id,occurs_on,starts_at,ends_at)
@@ -974,7 +974,7 @@ insert into public.sessions(id,academy_id,academic_year_id,schedule_id,started_b
   from unnest(array['$CS1'::uuid,'$CS2'::uuid,'$CS3'::uuid,'$CS4'::uuid,'$CS5'::uuid]) id;
 commit;
 SQL
-content_items="[{\"unitId\":\"$CONTENT_UNIT\",\"revision\":1}]"
+content_items="[{\"lessonId\":\"$CONTENT_LESSON\",\"revision\":1}]"
 hold c34a c34b "$as_admin select public.save_session_content('$ACADEMY','$CS1',0,'$content_items',gen_random_uuid());"
 start c34b "$as_admin select public.publish_attendance('$ACADEMY','$CS1',0,gen_random_uuid());"
 wait
@@ -1001,13 +1001,13 @@ wait
 expect_ok c37a "the archive holding the session failed"
 expect_rejected c37b "a content save crossed session archival" session_archived
 
-hold c38a c38b "update public.content_units set state='archived' where id='$CONTENT_UNIT';"
+hold c38a c38b "update public.content_lessons set state='archived' where id='$CONTENT_LESSON';"
 start c38b "$as_admin select public.save_session_content('$ACADEMY','$CS5',0,'$content_items',gen_random_uuid());"
 wait
-expect_ok c38a "the source archive holding the unit failed"
+expect_ok c38a "the source archive holding the lesson failed"
 expect_rejected c38b "an archived source was newly recorded as taught" content_unavailable
 
-# Learning access races. Use dedicated connected records and published units; no provider files.
+# Learning access races. Use dedicated connected records and published lessons; no provider files.
 LU1="$(uuid)"; LU2="$(uuid)"; LB="$(uuid)"; LK="$(uuid)"; LT="$(uuid)"
 LS1="$(uuid)"; LS2="$(uuid)"
 LR1="$(new_student 'Learning race one' 01088880101 null)"
@@ -1018,19 +1018,19 @@ insert into auth.users(id) values('$LS1'),('$LS2');
 update public.academy_student_profiles p set user_id=v.user_id,linked_at=now()
  from public.annual_student_records r join (values('$LR1'::uuid,'$LS1'::uuid),('$LR2'::uuid,'$LS2'::uuid)) v(record_id,user_id) on r.id=v.record_id
  where p.id=r.academy_student_profile_id;
-insert into public.content_units(id,academy_id,program_id,created_by,state,published_revision,published_version,draft)
+insert into public.content_lessons(id,academy_id,program_id,created_by,state,published_revision,published_version,draft)
  select id,'$ACADEMY','$CONTENT_PROGRAM','$ADMIN','published',1,1,'{"title":"Learning race","description":"","accessDays":7,"items":[]}'
  from unnest(array['$LU1'::uuid,'$LU2'::uuid]) id;
-insert into public.content_revisions(unit_id,academy_id,revision,document,published_by)
- select id,'$ACADEMY',1,draft,'$ADMIN' from public.content_units where id in ('$LU1','$LU2');
+insert into public.content_revisions(lesson_id,academy_id,revision,document,published_by)
+ select id,'$ACADEMY',1,draft,'$ADMIN' from public.content_lessons where id in ('$LU1','$LU2');
 $as_admin
 select public.create_academy_coupon_type('$ACADEMY','$YEAR','Race coupons','RAC','$LT');
 select public.generate_content_coupons('$ACADEMY','$LT',1,'$LB');
 reset role;
 -- Fixture publication is established before the race; application editing is covered by SQL suites.
-update public.content_units set draft=draft||jsonb_build_object('couponTypeId','$LT'::uuid) where id='$LU1';
+update public.content_lessons set draft=draft||jsonb_build_object('couponTypeId','$LT'::uuid) where id='$LU1';
 alter table public.content_revisions disable trigger user;
-update public.content_revisions set document=document||jsonb_build_object('couponTypeId','$LT'::uuid) where unit_id='$LU1';
+update public.content_revisions set document=document||jsonb_build_object('couponTypeId','$LT'::uuid) where lesson_id='$LU1';
 alter table public.content_revisions enable trigger user;
 commit;
 SQL
@@ -1038,7 +1038,7 @@ LC="$(psqlx -tA -c "select code from public.content_coupons where batch_id='$LB'
 hold l1a l1b "$(as_user "$LS1") select public.redeem_content_coupon('$ACADEMY','$LU1','$LC',gen_random_uuid());"
 start l1b "$(as_user "$LS2") select public.redeem_content_coupon('$ACADEMY','$LU1','$LC',gen_random_uuid());"
 wait
-expect_ok l1a "first unit-code redemption failed"
+expect_ok l1a "first lesson-code redemption failed"
 expect_ok l1b "second coupon request failed outside its business denial"
 grep -q code_unavailable "$OUT/l1b" || fail "one coupon was redeemed concurrently twice"
 psqlx -tA -c "select count(*)=1 from public.content_coupon_redemptions where coupon_id=(select id from public.content_coupons where code='$LC')" | grep -qx t || fail "single-use code duplicated"
@@ -1049,7 +1049,7 @@ start l2b "$as_admin select public.issue_content_access('$ACADEMY','$LU2','$LR1'
 wait
 expect_ok l2a "first learning grant failed"
 expect_ok l2b "concurrent learning retry failed"
-psqlx -tA -c "select count(*)=1 from public.content_access_grants where annual_record_id='$LR1' and unit_id='$LU2'" | grep -qx t || fail "retry duplicated grant history"
+psqlx -tA -c "select count(*)=1 from public.content_access_grants where annual_record_id='$LR1' and lesson_id='$LU2'" | grep -qx t || fail "retry duplicated grant history"
 
 # Both explicit extensions survive contention on the same current-grant head.
 hold l3a l3b "$as_admin select public.issue_content_access('$ACADEMY','$LU2','$LR1',gen_random_uuid(),24);"
@@ -1057,25 +1057,25 @@ start l3b "$as_admin select public.issue_content_access('$ACADEMY','$LU2','$LR1'
 wait
 expect_ok l3a "first concurrent extension failed"
 expect_ok l3b "second concurrent extension failed"
-psqlx -tA -c "select g.expires_at=original.expires_at+interval '72 hours' from public.content_access_accounts a join public.content_access_grants g on g.id=a.current_grant_id join public.content_access_grants original on original.id='$LK' where a.annual_record_id='$LR1' and a.unit_id='$LU2'" | grep -qx t || fail "concurrent extension lost remaining time"
+psqlx -tA -c "select g.expires_at=original.expires_at+interval '72 hours' from public.content_access_accounts a join public.content_access_grants g on g.id=a.current_grant_id join public.content_access_grants original on original.id='$LK' where a.annual_record_id='$LR1' and a.lesson_id='$LU2'" | grep -qx t || fail "concurrent extension lost remaining time"
 
-# One annual allowance is shared across different expired units, including simultaneous requests.
+# One annual allowance is shared across different expired lessons, including simultaneous requests.
 psqlx >/dev/null <<SQL
 begin;
-insert into public.content_access_accounts(academy_id,academic_year_id,annual_record_id,unit_id)
+insert into public.content_access_accounts(academy_id,academic_year_id,annual_record_id,lesson_id)
  select '$ACADEMY','$YEAR','$LR2',id from unnest(array['$LU1'::uuid,'$LU2'::uuid]) id;
-insert into public.content_access_grants(id,academy_id,academic_year_id,annual_record_id,unit_id,kind,actor_id,issued_at,starts_at,expires_at,duration_seconds)
+insert into public.content_access_grants(id,academy_id,academic_year_id,annual_record_id,lesson_id,kind,actor_id,issued_at,starts_at,expires_at,duration_seconds)
  select gen_random_uuid(),'$ACADEMY','$YEAR','$LR2',id,'staff','$ADMIN',now()-interval '8 days',now()-interval '8 days',now()-interval '1 day',604800
  from unnest(array['$LU1'::uuid,'$LU2'::uuid]) id;
 update public.content_access_accounts a set current_grant_id=g.id from public.content_access_grants g
- where a.annual_record_id='$LR2' and g.annual_record_id=a.annual_record_id and g.unit_id=a.unit_id;
+ where a.annual_record_id='$LR2' and g.annual_record_id=a.annual_record_id and g.lesson_id=a.lesson_id;
 commit;
 SQL
 hold l4a l4b "$(as_user "$LS2") select public.extend_my_content_access('$ACADEMY','$LU1',gen_random_uuid());"
 start l4b "$(as_user "$LS2") select public.extend_my_content_access('$ACADEMY','$LU2',gen_random_uuid());"
 wait
 expect_ok l4a "first annual learning extension failed"
-expect_rejected l4b "annual extension was consumed twice across units" extension_used
+expect_rejected l4b "annual extension was consumed twice across lessons" extension_used
 psqlx -tA -c "select count(*)=1 from public.content_access_grants where annual_record_id='$LR2' and kind='student_extension'" | grep -qx t || fail "annual allowance produced duplicate grants"
 
 # a1-a6. EDRA-81 student assignment journey. Student writes take assignment (share) -> annual
@@ -1402,38 +1402,38 @@ psqlx -tA -c "select p.user_id from public.academy_student_profiles p join publi
 [ "$(su_state "$SU_A")" = "false:4" ] || fail "the restore behind the link did not apply"
 grep -qi deadlock "$OUT"/su1a "$OUT"/su1b "$OUT"/su2a "$OUT"/su2b "$OUT"/su3a "$OUT"/su3b "$OUT"/su4a "$OUT"/su4b "$OUT"/su5a "$OUT"/su5b && fail "a suspension race deadlocked"
 
-# P1-P7. Scheduled publication. Every command and the worker meet on the content_units row: commands wait
+# P1-P7. Scheduled publication. Every command and the worker meet on the content_lessons row: commands wait
 #     for it and the worker skips a locked one, so each pair has one order and no duplicate publication.
 # The cron job stays out of it: these races decide who runs the worker. The database is disposable.
 psqlx >/dev/null -c "select cron.unschedule('edra-content-publication');"
 PUB_N=0
-pub_unit() { # Prints a new published unit whose saved working draft is saved as a version and scheduled; made due below.
+pub_lesson() { # Prints a new published lesson whose saved working draft is saved as a version and scheduled; made due below.
   PUB_N=$((PUB_N + 1))
-  local unit asset; unit="$(uuid)"; asset="$(uuid)"
+  local lesson asset; lesson="$(uuid)"; asset="$(uuid)"
   psqlx >/dev/null <<SQL
 begin;
 $as_admin
-select public.create_content_unit('$ACADEMY','$YEAR','secondary-1',null,'$unit','Race unit $PUB_N');
+select public.create_content_lesson('$ACADEMY','$YEAR','secondary-1',null,'$lesson','Race lesson $PUB_N');
 reset role;
-insert into public.content_assets(id,academy_id,unit_id,created_by,kind,name,mime_type,status,playback_id)
-  values('$asset','$ACADEMY','$unit','$ADMIN','video','Race video','video/mp4','ready','race-playback');
+insert into public.content_assets(id,academy_id,lesson_id,created_by,kind,name,mime_type,status,playback_id)
+  values('$asset','$ACADEMY','$lesson','$ADMIN','video','Race video','video/mp4','ready','race-playback');
 $as_admin
-select public.save_content_unit('$ACADEMY','$unit',1,'{"title":"Live","description":"","accessDays":7,"items":[{"id":"$asset","kind":"explanation","title":"Video","assetId":"$asset"}]}');
-select public.change_content_unit('$ACADEMY','$unit',2,'publish');
-select public.save_content_unit('$ACADEMY','$unit',3,'{"title":"Candidate","description":"","accessDays":7,"items":[{"id":"$asset","kind":"explanation","title":"Video","assetId":"$asset"}]}');
-select public.save_content_draft_version('$ACADEMY','$unit',4);
-select public.schedule_content_publication('$ACADEMY','$unit',now()+interval '1 hour',0);
+select public.save_content_lesson('$ACADEMY','$lesson',1,'{"title":"Live","description":"","accessDays":7,"items":[{"id":"$asset","kind":"explanation","title":"Video","assetId":"$asset"}]}');
+select public.change_content_lesson('$ACADEMY','$lesson',2,'publish');
+select public.save_content_lesson('$ACADEMY','$lesson',3,'{"title":"Candidate","description":"","accessDays":7,"items":[{"id":"$asset","kind":"explanation","title":"Video","assetId":"$asset"}]}');
+select public.save_content_draft_version('$ACADEMY','$lesson',4);
+select public.schedule_content_publication('$ACADEMY','$lesson',now()+interval '1 hour',0);
 commit;
 SQL
-  echo "$unit"
+  echo "$lesson"
 }
-pub_due() { psqlx >/dev/null -c "update public.content_publication_schedules set scheduled_for=clock_timestamp()-interval '1 second',next_attempt_at=clock_timestamp()-interval '1 second' where unit_id='$1';"; }
-pub_doc() { psqlx -tA -c "select string_agg(document->>'title',',' order by revision) from public.content_revisions where unit_id='$1'"; }
-pub_state() { psqlx -tA -c "select state from public.content_publication_schedules where unit_id='$1'"; }
+pub_due() { psqlx >/dev/null -c "update public.content_publication_schedules set scheduled_for=clock_timestamp()-interval '1 second',next_attempt_at=clock_timestamp()-interval '1 second' where lesson_id='$1';"; }
+pub_doc() { psqlx -tA -c "select string_agg(document->>'title',',' order by revision) from public.content_revisions where lesson_id='$1'"; }
+pub_state() { psqlx -tA -c "select state from public.content_publication_schedules where lesson_id='$1'"; }
 pub_worker="select edra_private.run_content_publications(25);"
 
-# P1. Cancellation holds the unit; the worker skips it and, after the commit, finds nothing due.
-U="$(pub_unit)"; pub_due "$U"
+# P1. Cancellation holds the lesson; the worker skips it and, after the commit, finds nothing due.
+U="$(pub_lesson)"; pub_due "$U"
 hold p1a p1b "$as_admin select public.cancel_content_publication('$ACADEMY','$U',1);"
 start p1b "$pub_worker"
 wait
@@ -1441,54 +1441,54 @@ expect_ok p1a "the cancellation failed"; expect_ok p1b "the worker failed beside
 run p1c "$pub_worker"; expect_ok p1c "the later worker failed"
 [ "$(pub_doc "$U")" = "Live" ] || fail "an acknowledged cancellation still published: $(pub_doc "$U")"
 [ "$(pub_state "$U")" = cancelled ] || fail "the cancellation did not stand"
-# P2. The worker holds the unit; the waiting cancellation reports the publication instead of a false cancel.
-U="$(pub_unit)"; pub_due "$U"
+# P2. The worker holds the lesson; the waiting cancellation reports the publication instead of a false cancel.
+U="$(pub_lesson)"; pub_due "$U"
 hold p2a p2b "$pub_worker"
 start p2b "$as_admin select public.cancel_content_publication('$ACADEMY','$U',1);"
 wait
-expect_ok p2a "the worker holding the unit failed"; expect_ok p2b "the queued cancellation failed"
+expect_ok p2a "the worker holding the lesson failed"; expect_ok p2b "the queued cancellation failed"
 grep -q '"state": "published"' "$OUT/p2b" || fail "a cancellation behind execution misreported: $(out p2b)"
 [ "$(pub_doc "$U")" = "Live,Candidate" ] || fail "execution did not stand: $(pub_doc "$U")"
-# P3. Publish now holds the unit; the worker skips it, and the schedule is already cancelled afterwards.
-U="$(pub_unit)"; pub_due "$U"
-hold p3a p3b "$as_admin select public.change_content_unit('$ACADEMY','$U',4,'publish');"
+# P3. Publish now holds the lesson; the worker skips it, and the schedule is already cancelled afterwards.
+U="$(pub_lesson)"; pub_due "$U"
+hold p3a p3b "$as_admin select public.change_content_lesson('$ACADEMY','$U',4,'publish');"
 start p3b "$pub_worker"
 wait
 expect_ok p3a "Publish now failed"; expect_ok p3b "the worker failed beside Publish now"
 run p3c "$pub_worker"; expect_ok p3c "the later worker failed"
 [ "$(pub_doc "$U")" = "Live,Candidate" ] || fail "Publish now and the worker duplicated a publication: $(pub_doc "$U")"
 [ "$(pub_state "$U")" = cancelled ] || fail "Publish now left the schedule pending"
-# P4. The worker holds the unit; a queued Publish now finds that version already live and publishes nothing more.
-U="$(pub_unit)"; pub_due "$U"
+# P4. The worker holds the lesson; a queued Publish now finds that version already live and publishes nothing more.
+U="$(pub_lesson)"; pub_due "$U"
 hold p4a p4b "$pub_worker"
-start p4b "$as_admin select public.change_content_unit('$ACADEMY','$U',4,'publish');"
+start p4b "$as_admin select public.change_content_lesson('$ACADEMY','$U',4,'publish');"
 wait
-expect_ok p4a "the worker holding the unit failed"; expect_ok p4b "the queued Publish now failed"
+expect_ok p4a "the worker holding the lesson failed"; expect_ok p4b "the queued Publish now failed"
 [ "$(pub_doc "$U")" = "Live,Candidate" ] || fail "the worker and Publish now duplicated a publication: $(pub_doc "$U")"
 [ "$(pub_state "$U")" = published ] || fail "the executed schedule changed afterwards"
 # P5. Duplicate workers: one publication and one receipt.
-U="$(pub_unit)"; pub_due "$U"
+U="$(pub_lesson)"; pub_due "$U"
 hold p5a p5b "$pub_worker"
 start p5b "$pub_worker"
 start p5c "$pub_worker"
 wait
 expect_ok p5a "a duplicate worker failed"; expect_ok p5b "a duplicate worker failed"; expect_ok p5c "a duplicate worker failed"
 [ "$(pub_doc "$U")" = "Live,Candidate" ] || fail "duplicate workers republished: $(pub_doc "$U")"
-psqlx -tA -c "select count(*) from public.content_publication_events where unit_id='$U' and kind='published'" | grep -qx 1 || fail "duplicate workers wrote two receipts"
-# P6. A newer saved version holds the unit while the worker runs; the next run selects it.
-U="$(pub_unit)"; pub_due "$U"
-hold p6a p6b "$as_admin select public.save_content_unit('$ACADEMY','$U',4,(select draft||'{\"title\":\"Newer\"}'::jsonb from public.content_units where id='$U')); select public.save_content_draft_version('$ACADEMY','$U',5);"
+psqlx -tA -c "select count(*) from public.content_publication_events where lesson_id='$U' and kind='published'" | grep -qx 1 || fail "duplicate workers wrote two receipts"
+# P6. A newer saved version holds the lesson while the worker runs; the next run selects it.
+U="$(pub_lesson)"; pub_due "$U"
+hold p6a p6b "$as_admin select public.save_content_lesson('$ACADEMY','$U',4,(select draft||'{\"title\":\"Newer\"}'::jsonb from public.content_lessons where id='$U')); select public.save_content_draft_version('$ACADEMY','$U',5);"
 start p6b "$pub_worker"
 wait
 expect_ok p6a "saving the version failed"; expect_ok p6b "the worker failed beside a saved version"
 run p6c "$pub_worker"; expect_ok p6c "the later worker failed"
 [ "$(pub_doc "$U")" = "Live,Newer" ] || fail "the worker missed a committed saved version: $(pub_doc "$U")"
-# P7. The worker holds the unit; a queued reschedule sees the newer generation and is refused.
-U="$(pub_unit)"; pub_due "$U"
+# P7. The worker holds the lesson; a queued reschedule sees the newer generation and is refused.
+U="$(pub_lesson)"; pub_due "$U"
 hold p7a p7b "$pub_worker"
 start p7b "$as_admin select public.schedule_content_publication('$ACADEMY','$U',now()+interval '2 hours',1);"
 wait
-expect_ok p7a "the worker holding the unit failed"
+expect_ok p7a "the worker holding the lesson failed"
 expect_rejected p7b "a reschedule crossed an execution" schedule_conflict
 [ "$(pub_doc "$U")" = "Live,Candidate" ] || fail "execution did not stand beside a reschedule: $(pub_doc "$U")"
 grep -qi deadlock "$OUT"/p[1-7]* && fail "a scheduled publication race deadlocked"
@@ -1666,7 +1666,7 @@ grep -qi deadlock "$OUT"/cn1[78]* && fail "a concern notification race deadlocke
 # QB. Two identical question-bank import saves race (an uncertain retry): the second waits on the first and
 #     reuses its question, document, section, topic and memberships instead of duplicating or failing.
 QB_Q="$(uuid)"; QB_DOC="$(uuid)"
-qb_save="$as_admin select public.save_question_bank_import('$ACADEMY','[{\"id\":\"$QB_Q\",\"unitId\":null,\"section\":{\"name\":\"Race\",\"firstPage\":2,\"continues\":false},\"topics\":[\"Race topic\"],\"payload\":{\"prompt\":\"Race\",\"choices\":[],\"visuals\":[],\"source\":{\"file\":\"race.pdf\",\"page\":2}}}]','{\"id\":\"$QB_DOC\",\"name\":\"Race book\"}');"
+qb_save="$as_admin select public.save_question_bank_import('$ACADEMY','[{\"id\":\"$QB_Q\",\"lessonId\":null,\"section\":{\"name\":\"Race\",\"firstPage\":2,\"continues\":false},\"topics\":[\"Race topic\"],\"payload\":{\"prompt\":\"Race\",\"choices\":[],\"visuals\":[],\"source\":{\"file\":\"race.pdf\",\"page\":2}}}]','{\"id\":\"$QB_DOC\",\"name\":\"Race book\"}');"
 hold qb1 qb2 "$qb_save"
 start qb2 "$qb_save"
 wait

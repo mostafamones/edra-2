@@ -7,12 +7,12 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { cn } from "@/lib/utils";
-import { useUnitFields, useUnitTypes } from "../field-actions";
-import { materialSummary, type ContentDocument, type ContentUnit } from "../types";
-import { UnitClassBadges } from "./class-badges";
-import { UnitStatusSquare } from "./status-square";
+import { useLessonFields, useLessonTypes } from "../field-actions";
+import { materialSummary, type ContentDocument, type ContentLesson } from "../types";
+import { LessonClassBadges } from "./class-badges";
+import { LessonStatusSquare } from "./status-square";
 import { KIND_ICONS } from "./kind-icon";
-import { UnitLabels } from "./unit-labels";
+import { LessonLabels } from "./lesson-labels";
 
 const MATERIALS = [
   { key: "videos", icon: KIND_ICONS.explanation, label: "videos" },
@@ -21,26 +21,26 @@ const MATERIALS = [
   { key: "files", icon: KIND_ICONS.document, label: "files" },
 ] as const;
 
-/** A unit in one compact card, like the student card: status, type, fields, labels, description, course and material. */
-export function UnitDetailsCard({ academyId, unit, document = unit.draft, programLabel, labelIds, href, onField, expandLabels, className, ...props }: {
-  academyId: string; unit: ContentUnit; document?: ContentDocument; programLabel: string; labelIds: string[]; href?: string; onField?: (fieldId: string) => void; expandLabels?: boolean;
+/** A lesson in one compact card, like the student card: status, type, fields, labels, description, course and material. */
+export function LessonDetailsCard({ academyId, lesson, document = lesson.draft, programLabel, labelIds, href, onField, expandLabels, className, ...props }: {
+  academyId: string; lesson: ContentLesson; document?: ContentDocument; programLabel: string; labelIds: string[]; href?: string; onField?: (fieldId: string) => void; expandLabels?: boolean;
 } & Omit<ComponentProps<typeof Card>, "children">) {
   const summary = materialSummary(document.items);
   const prerequisites = document.prerequisites?.length ?? 0;
   const meta = "inline-flex items-center gap-1.5";
-  const types = useUnitTypes(academyId).data ?? [], fields = useUnitFields(academyId).data ?? [];
+  const types = useLessonTypes(academyId).data ?? [], fields = useLessonFields(academyId).data ?? [];
 
   return <Card className={cn("gap-2.5 rounded-xl p-4 shadow-none", className)} {...props}>
     <div className="flex items-center justify-between gap-3">
       <div className="flex min-w-0 items-center gap-2">
-        <UnitStatusSquare unit={unit} />
-        <h3 dir="auto" className="min-w-0 truncate font-heading text-lg leading-tight font-semibold">{document.title || "Untitled unit"}</h3>
+        <LessonStatusSquare lesson={lesson} />
+        <h3 dir="auto" className="min-w-0 truncate font-heading text-lg leading-tight font-semibold">{document.title || "Untitled lesson"}</h3>
         {/* Version, type, fields and labels sit together at the labels button's height. */}
         <div className="flex shrink-0 items-center gap-1 *:data-[slot=badge]:h-6 *:data-[slot=button]:h-6">
-          {unit.published_revision > 0 && <Badge variant="secondary" className="tabular-nums">v{unit.published_revision}</Badge>}
-          <UnitClassBadges value={document} types={types} fields={fields} onField={onField} />
-          {expandLabels && (unit.published_revision > 0 || document.typeId || document.fieldId || onField) && <Separator orientation="vertical" className="mx-1 h-4 data-vertical:self-auto" />}
-          <UnitLabels academyId={academyId} unitId={unit.id} labelIds={labelIds} expanded={expandLabels} />
+          {lesson.published_revision > 0 && <Badge variant="secondary" className="tabular-nums">v{lesson.published_revision}</Badge>}
+          <LessonClassBadges value={document} types={types} fields={fields} onField={onField} />
+          {expandLabels && (lesson.published_revision > 0 || document.typeId || document.fieldId || onField) && <Separator orientation="vertical" className="mx-1 h-4 data-vertical:self-auto" />}
+          <LessonLabels academyId={academyId} lessonId={lesson.id} labelIds={labelIds} expanded={expandLabels} />
         </div>
       </div>
       {href && <Button asChild variant="outline" size="xs" className="shrink-0">

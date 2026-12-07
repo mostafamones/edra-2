@@ -7,7 +7,7 @@ export function studentAssignmentStatus(item: StudentAssignmentSummary): { label
   if (item.result) return { label: "Result announced", tone: "default" };
   if (item.receipt) return { label: item.receipt.late ? "Submitted late" : "Submitted", tone: "secondary" };
   if (item.blockedReason === "assignment_closed") return { label: "Closed", tone: "outline" };
-  if (item.blockedReason === "entitlement_required") return { label: "Unit access needed", tone: "outline" };
+  if (item.blockedReason === "entitlement_required") return { label: "Lesson access needed", tone: "outline" };
   if (item.blockedReason) return { label: "Unavailable online", tone: "outline" };
   return { label: item.started ? "In progress" : "Not started", tone: "outline" };
 }

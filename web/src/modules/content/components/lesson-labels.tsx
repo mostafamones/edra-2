@@ -9,21 +9,21 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/compon
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { LabelBadges, LabelsMenuItems, labelsQueryKey, useLabels } from "@/modules/labels";
 import type { ContentDetail, ContentWorkspace } from "../data";
-import { setUnitLabel } from "../labels";
+import { setLessonLabel } from "../labels";
 
 const withLabel = (labelIds: string[], labelId: string, on: boolean) => [...labelIds.filter(id => id !== labelId), ...(on ? [labelId] : [])];
 
-/** A unit's labels as the student card shows them: an outline button with the count, listing the labels in its tooltip and changing them from its menu. `expanded` shows every label beside a ghost Labels button instead. */
-export function UnitLabels({ academyId, unitId, labelIds, expanded }: { academyId: string; unitId: string; labelIds: string[]; expanded?: boolean }) {
+/** A lesson's labels as the student card shows them: an outline button with the count, listing the labels in its tooltip and changing them from its menu. `expanded` shows every label beside a ghost Labels button instead. */
+export function LessonLabels({ academyId, lessonId, labelIds, expanded }: { academyId: string; lessonId: string; labelIds: string[]; expanded?: boolean }) {
   const cache = useQueryClient();
   const applied = useLabels(academyId, "content").data?.filter(label => labelIds.includes(label.id)) ?? [];
   // Labels being written: one label never has two writes racing each other.
   const sending = useRef(new Set<string>());
-  const unitKey = ["content", academyId, "unit", unitId], workspaceKey = ["content", academyId, "workspace"];
-  /** Shows the label on the cached unit and library before the server answers. */
+  const lessonKey = ["content", academyId, "lesson", lessonId], workspaceKey = ["content", academyId, "workspace"];
+  /** Shows the label on the cached lesson and library before the server answers. */
   const show = (labelId: string, on: boolean) => {
-    cache.setQueryData<ContentDetail>(unitKey, detail => detail && { ...detail, labelIds: withLabel(detail.labelIds, labelId, on) });
-    cache.setQueryData<ContentWorkspace>(workspaceKey, current => current && { ...current, labelIds: { ...current.labelIds, [unitId]: withLabel(current.labelIds[unitId] ?? [], labelId, on) } });
+    cache.setQueryData<ContentDetail>(lessonKey, detail => detail && { ...detail, labelIds: withLabel(detail.labelIds, labelId, on) });
+    cache.setQueryData<ContentWorkspace>(workspaceKey, current => current && { ...current, labelIds: { ...current.labelIds, [lessonId]: withLabel(current.labelIds[lessonId] ?? [], labelId, on) } });
   };
   async function apply(labelId: string, on: boolean) {
     if (sending.current.has(labelId)) return;
@@ -31,9 +31,9 @@ export function UnitLabels({ academyId, unitId, labelIds, expanded }: { academyI
     let message: string | null = null;
     try {
       // A request already running would otherwise overwrite the change when it finishes.
-      await Promise.all([cache.cancelQueries({ queryKey: unitKey, exact: true }), cache.cancelQueries({ queryKey: workspaceKey, exact: true })]);
+      await Promise.all([cache.cancelQueries({ queryKey: lessonKey, exact: true }), cache.cancelQueries({ queryKey: workspaceKey, exact: true })]);
       show(labelId, on);
-      const result = await setUnitLabel({ academyId, unitId, labelId, applied: on });
+      const result = await setLessonLabel({ academyId, lessonId, labelId, applied: on });
       if (!result.ok) {
         message = result.message;
         if (result.code === "label_not_found") void cache.invalidateQueries({ queryKey: labelsQueryKey(academyId, "content") });

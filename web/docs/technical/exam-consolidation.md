@@ -20,7 +20,7 @@ Redeploy a compatible earlier application while keeping both migrations and all 
 
 ## Evidence (2026-12-01)
 
-- **Development target `edra-1`:** preflight at migration `20261201030000` classified `empty`. It found 0 quizzes, 0 quiz work/history rows in all 14 work tables, 0 labels, 0 attachments and 0 quiz references in unit drafts, working drafts, publication candidates or published revisions. `edra-quiz-deadlines` was active with 20,106 logged runs.
+- **Development target `edra-1`:** preflight at migration `20261201030000` classified `empty`. It found 0 quizzes, 0 quiz work/history rows in all 14 work tables, 0 labels, 0 attachments and 0 quiz references in lesson drafts, working drafts, publication candidates or published revisions. `edra-quiz-deadlines` was active with 20,106 logged runs.
 - **Dry runs:** both migrations were applied inside a rolled-back transaction on `edra-1`. They applied cleanly. A fixture conversion converted then skipped (rerun), kept 35 minutes and set a missing timer to 20, archived the sources, aborted on work, unscheduled the worker and fenced inserts. Nothing persisted.
 - **Disposable CI database:** the full suite list plus `exam_consolidation` and concurrency R1 run on every push; see the PR checks for the current result.
 - **Web:** lint (0 errors), typecheck, Vitest and build. See the commit records.
@@ -48,7 +48,7 @@ The owner confirmed on 2026-12-02 that the hosted journeys and browser/device ch
 - The development cutover is complete as recorded above. Any other target requires its own preflight and cutover evidence.
 - Signed-in hosted journeys on the development application:
   - staff: two-type Assessments list, legacy quiz URLs, content attach/create exam, prerequisites;
-  - student: attached exam via unit, start/resume, fullscreen and departures, submission receipt, awaiting result, qualified answer video.
+  - student: attached exam via lesson, start/resume, fullscreen and departures, submission receipt, awaiting result, qualified answer video.
 
   These are not established by the source and CI checks.
 - Non-Chromium browsers and real mobile hardware for fullscreen remain release gates, as for standalone exams.

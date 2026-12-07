@@ -13,7 +13,7 @@ export type MaterialUpload = ReturnType<typeof useMaterialUpload>;
 export const isVideo = (file: File) => file.type.startsWith("video/");
 
 /** One upload at a time: a video becomes an explanation and anything else a document; `parent` is where it was dropped. */
-export function useMaterialUpload({ academyId, unitId, onUploaded }: { academyId: string; unitId: string; onUploaded: (item: ContentItem, parent?: ContentItem) => void }) {
+export function useMaterialUpload({ academyId, lessonId, onUploaded }: { academyId: string; lessonId: string; onUploaded: (item: ContentItem, parent?: ContentItem) => void }) {
   const [pending, setPending] = useState<Pending | null>(null);
   const [busy, setBusy] = useState(false), [progress, setProgress] = useState(0), [error, setError] = useState("");
   const xhr = useRef<XMLHttpRequest | null>(null), mounted = useRef(true);
@@ -25,7 +25,7 @@ export function useMaterialUpload({ academyId, unitId, onUploaded }: { academyId
     if (kind === "video" && file.size > 2 * 1024 ** 3) { setError("Choose a video up to 2 GB."); return; }
     setBusy(true); setProgress(0);
     try {
-      const ticket = unwrapContent(await beginUpload({ academyId, unitId, assetId: id, name: file.name, mime: file.type, size: file.size, kind }));
+      const ticket = unwrapContent(await beginUpload({ academyId, lessonId, assetId: id, name: file.name, mime: file.type, size: file.size, kind }));
       if (!mounted.current) return;
       if (kind === "document") {
         const result = await createClient().storage.from("content-documents").upload(ticket.path!, file, { contentType: file.type, upsert: false });

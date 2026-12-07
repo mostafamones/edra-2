@@ -20,7 +20,7 @@ const blank = (kind: KindSpec) => (kind.choices ? Array.from({ length: 4 }, (_, 
 export function sheetParts({ kindLabels, kindHints, maxQuestions, maxChoices }: Options): PartsConfig {
   return {
     kinds: (Object.keys(kindLabels) as SheetKind[]).map((value) => ({
-      value, label: kindLabels[value], hint: kindHints[value], icon: SHEET_KIND_ICONS[value], layout: "pager", choices: value === "question_sheet", unit: "question",
+      value, label: kindLabels[value], hint: kindHints[value], icon: SHEET_KIND_ICONS[value], layout: "pager", choices: value === "question_sheet", lesson: "question",
     })),
     maxQuestions, maxChoices,
     total: (part) => sheetPartMax(part as SheetPart),

@@ -4,7 +4,7 @@ Read the implementation and relevant tests before borrowing. These are behavior 
 
 ## Owner calibration: what good feels like
 
-The owner identified staff schedules, attendance, account settings and team as strong references. The refined content editor feels straightforward to a first-time user without sacrificing features; the owner specifically likes inline renaming on hover and contextual keyboard controls. Student Discover unit cards are a strong direction: they show the necessary information without clutter. These are endorsements of the experience, not blanket approval of every state or screenshot baseline.
+The owner identified staff schedules, attendance, account settings and team as strong references. The refined content editor feels straightforward to a first-time user without sacrificing features; the owner specifically likes inline renaming on hover and contextual keyboard controls. Student Discover lesson cards are a strong direction: they show the necessary information without clutter. These are endorsements of the experience, not blanket approval of every state or screenshot baseline.
 
 Start with `src/modules/schedules/components/schedules-page.tsx`, `src/modules/attendance/components/overview.tsx`, `src/modules/account/components/settings.tsx`, `src/modules/staff/components/team-page.tsx`, and `src/modules/content/student/card.tsx`. Inspect the relevant surrounding components and live screen before copying a visual decision. Compare equal viewport, theme and realistic content; source inspection is not a visual comparison.
 

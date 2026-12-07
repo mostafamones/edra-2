@@ -23,7 +23,7 @@ const MESSAGES: Record<StudentAssignmentErrorCode, string> = {
   online_unavailable: "This assignment can’t be completed online.",
   not_recipient: "This assignment isn’t assigned to you.",
   in_person_disabled: "Online submission isn’t enabled for in-person students.",
-  entitlement_required: "You need access to this unit to work on its assignment.",
+  entitlement_required: "You need access to this lesson to work on its assignment.",
 };
 
 const CODES = new Set<string>(ERROR_CODES);

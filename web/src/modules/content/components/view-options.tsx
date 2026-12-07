@@ -7,22 +7,22 @@ import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { LabelFilter, type Label } from "@/modules/labels";
-import type { UnitField } from "../fields";
-import { DEFAULT_UNIT_VIEW, STATE_LABELS, UNIT_STATUSES, type UnitView } from "../types";
+import type { LessonField } from "../fields";
+import { DEFAULT_LESSON_VIEW, STATE_LABELS, LESSON_STATUSES, type LessonView } from "../types";
 
 const GROUPS = { none: "No grouping", program: "Program", status: "Status", field: "Field" };
 const SORTS = { created: "Recently created", updated: "Recently updated", title: "Title" };
 const SELECT = "h-8 w-full min-w-0 border-transparent bg-muted/60 shadow-none hover:bg-muted dark:bg-muted/40 dark:hover:bg-muted";
 
 /** Whether the view differs from the default. */
-export const viewChanged = (view: UnitView) => view.group !== DEFAULT_UNIT_VIEW.group || view.sort !== DEFAULT_UNIT_VIEW.sort || view.statuses.length !== UNIT_STATUSES.length || view.labels.length > 0 || view.unlabeled || view.fields.length > 0;
+export const viewChanged = (view: LessonView) => view.group !== DEFAULT_LESSON_VIEW.group || view.sort !== DEFAULT_LESSON_VIEW.sort || view.statuses.length !== LESSON_STATUSES.length || view.labels.length > 0 || view.unlabeled || view.fields.length > 0;
 
-/** How the library arranges its cards: grouping, order, unit fields, labels and, where a tab spans several, the statuses shown. A toolbar popover panel. */
-export function UnitViewPanel({ view, showStatuses, labels, fields, onChange }: { view: UnitView; showStatuses: boolean; labels: readonly Label[]; fields: readonly UnitField[]; onChange: (view: UnitView) => void }) {
+/** How the library arranges its cards: grouping, order, lesson fields, labels and, where a tab spans several, the statuses shown. A toolbar popover panel. */
+export function LessonViewPanel({ view, showStatuses, labels, fields, onChange }: { view: LessonView; showStatuses: boolean; labels: readonly Label[]; fields: readonly LessonField[]; onChange: (view: LessonView) => void }) {
   const changed = viewChanged(view);
   const selects = [
-    { key: "group", id: "unit-view-group", label: "Group by", options: Object.entries(GROUPS).filter(([value]) => value !== "field" || fields.length > 0) },
-    { key: "sort", id: "unit-view-sort", label: "Order", options: Object.entries(SORTS) },
+    { key: "group", id: "lesson-view-group", label: "Group by", options: Object.entries(GROUPS).filter(([value]) => value !== "field" || fields.length > 0) },
+    { key: "sort", id: "lesson-view-sort", label: "Order", options: Object.entries(SORTS) },
   ] as const;
   return (
     <>
@@ -33,7 +33,7 @@ export function UnitViewPanel({ view, showStatuses, labels, fields, onChange }: 
           onClick={(event) => {
             // The button is about to disappear; keep focus inside the panel.
             event.currentTarget.closest<HTMLElement>("[data-slot=popover-content]")?.focus();
-            onChange(DEFAULT_UNIT_VIEW);
+            onChange(DEFAULT_LESSON_VIEW);
           }}>
           <HugeiconsIcon icon={Cancel01Icon} strokeWidth={1.5} />Reset
         </Button>
@@ -54,9 +54,9 @@ export function UnitViewPanel({ view, showStatuses, labels, fields, onChange }: 
       <>
         <Separator />
         <ToggleBadgeGroup legend="Status">
-          {UNIT_STATUSES.map((status) => {
+          {LESSON_STATUSES.map((status) => {
             const pressed = view.statuses.includes(status);
-            return <ToggleBadge key={status} pressed={pressed} onClick={() => onChange({ ...view, statuses: UNIT_STATUSES.filter((item) => item === status ? !pressed : view.statuses.includes(item)) })}>{STATE_LABELS[status]}</ToggleBadge>;
+            return <ToggleBadge key={status} pressed={pressed} onClick={() => onChange({ ...view, statuses: LESSON_STATUSES.filter((item) => item === status ? !pressed : view.statuses.includes(item)) })}>{STATE_LABELS[status]}</ToggleBadge>;
           })}
         </ToggleBadgeGroup>
           </>

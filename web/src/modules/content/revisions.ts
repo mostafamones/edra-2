@@ -37,7 +37,7 @@ export function revisionChanges(previous: ContentDocument | null, next: ContentD
   const named = (id: string | undefined) => id ? `“${names.get(id) ?? "Unavailable"}”` : "none";
   const oldCoupon = previous.couponTypeId ?? null, newCoupon = next.couponTypeId ?? null;
   const coupon = oldCoupon === newCoupon ? null : !newCoupon ? "removed" : oldCoupon ? "changed" : "required";
-  const key = (r: NonNullable<ContentDocument["prerequisites"]>[number]) => `${r.unitId}:${r.kind}:${r.assessmentId}`;
+  const key = (r: NonNullable<ContentDocument["prerequisites"]>[number]) => `${r.lessonId}:${r.kind}:${r.assessmentId}`;
   const oldRequired = new Set((previous.prerequisites ?? []).map(key)), newRequired = new Set((next.prerequisites ?? []).map(key));
   const requiredAdded = [...newRequired].filter(k => !oldRequired.has(k)).length, requiredRemoved = [...oldRequired].filter(k => !newRequired.has(k)).length;
 
@@ -45,7 +45,7 @@ export function revisionChanges(previous: ContentDocument | null, next: ContentD
   const phrases = [
     added.length && `Added ${countItems(added)}`,
     removed.length && `Removed ${countItems(removed)}`,
-    title && "Renamed the unit",
+    title && "Renamed the lesson",
     renamed.length && `Renamed ${countItems(renamed.map(r => r.item))}`,
     type && (next.typeId ? `Set the type to ${named(next.typeId)}` : "Removed the type"),
     field && (next.fieldId ? `Set the field to ${named(next.fieldId)}` : "Removed the field"),
@@ -87,7 +87,7 @@ type Author = { id: string } | null;
 export type HistoryEntry<B> = { key: string; kind: "published" | "draft"; at: string; creators: B[]; saves: number; summary: ChangeSummary | null; version: boolean; scheduled: boolean };
 
 /**
- * One timeline, newest first. A publication owns the draft saves made since the previous publication, so a unit
+ * One timeline, newest first. A publication owns the draft saves made since the previous publication, so a lesson
  * sent for review is one event: the people who saved the drafts created it. Saves newer than the latest publication form a leading draft entry,
  * left out when they end where the publication is (edits that were undone). A draft kept as a version starts its own entry the same way.
  */
@@ -120,7 +120,7 @@ export function historyEntries<B extends Author>(drafts: (Event<B> & { kind: "cr
         // The creation snapshot is the starting point of a draft that has never been published.
         const created = parse(saves.at(-1)!.document);
         const changes = created && saves.length > 1 ? revisionChanges(created, current, names) : only("");
-        summary = created ? { ...changes, headline: (newest.origin === "version" && changes.headline) || "Created the unit" } : null;
+        summary = created ? { ...changes, headline: (newest.origin === "version" && changes.headline) || "Created the lesson" } : null;
       } else summary = only("Updated the draft");
     }
     // Publications from before drafts were recorded have no saves; their publisher is the only known creator.

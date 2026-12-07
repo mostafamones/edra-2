@@ -14,9 +14,9 @@ import { KindIcon } from "./kind-icon";
 type Asset = ContentDetail["assets"][number];
 type UploadProps = { academyId: string; asset: Asset; items: ContentItem[]; disabled: boolean; dirty: boolean; onAdd: (item: ContentItem) => void; onRefresh: () => Promise<void> };
 
-/** Registration survives navigation independently of the unit's saved document. */
-export function UploadedFiles({ academyId, unitId, assets, items, disabled, dirty, onAdd, onRefresh }: Omit<UploadProps, "asset"> & { unitId: string; assets: Asset[] }) {
-  const pending = unattachedUploads(assets, unitId, items);
+/** Registration survives navigation independently of the lesson's saved document. */
+export function UploadedFiles({ academyId, lessonId, assets, items, disabled, dirty, onAdd, onRefresh }: Omit<UploadProps, "asset"> & { lessonId: string; assets: Asset[] }) {
+  const pending = unattachedUploads(assets, lessonId, items);
   if (!pending.length) return null;
   return <section aria-labelledby="uploaded-files-title" className="space-y-2">
     <h2 id="uploaded-files-title" className="px-2 text-base font-semibold text-foreground/80">Unattached uploads<span className="ms-2 text-sm font-normal text-muted-foreground tabular-nums">{pending.length}</span></h2>
@@ -56,7 +56,7 @@ function UploadRow({ academyId, asset, items, disabled, dirty, onAdd, onRefresh 
       {kind === "answer" && <Select value={assessmentId} onValueChange={setAssessment} disabled={disabled || checking}><SelectTrigger aria-label={`Assessment for ${asset.name}`} className="w-full min-w-0 sm:flex-1"><SelectValue placeholder="Choose an attached assessment" /></SelectTrigger><SelectContent>{items.filter(item => item.kind === "assessment").map(item => <SelectItem key={item.id} value={item.id}>{item.title}</SelectItem>)}</SelectContent></Select>}
     </div>
     <div className="flex flex-wrap gap-2">
-      <Button size="sm" disabled={disabled || checking || !usable || (kind === "answer" && !assessment)} onClick={attach}><HugeiconsIcon icon={Add01Icon} aria-hidden="true" />Add to unit</Button>
+      <Button size="sm" disabled={disabled || checking || !usable || (kind === "answer" && !assessment)} onClick={attach}><HugeiconsIcon icon={Add01Icon} aria-hidden="true" />Add to lesson</Button>
       {asset.status === "ready" && !asset.deletion_token && <MaterialPreview academyId={academyId} assetId={asset.id} title={asset.name} document={asset.kind === "document"} />}
       {asset.status !== "ready" && !asset.deletion_token && <Button variant="outline" size="sm" disabled={disabled || checking} onClick={check}><HugeiconsIcon icon={RefreshIcon} aria-hidden="true" />{checking ? "Checking…" : "Check upload"}</Button>}
       {asset.kind === "video" && <DeleteVideo academyId={academyId} assetId={asset.id} name={asset.name} disabled={disabled || checking || dirty} pending={!!asset.deletion_token} onDeleted={onRefresh} />}

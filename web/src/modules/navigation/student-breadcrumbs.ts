@@ -8,7 +8,7 @@ export type StudentCrumb = { label: string; href?: string };
 const ITEM_LISTS: Record<string, { section: string; label: string }> = {
   assignments: { section: "assignments", label: "Assignment" },
   exams: { section: "exams", label: "Exam" },
-  units: { section: "courses", label: "Course" },
+  lessons: { section: "lessons", label: "Lesson" },
 };
 
 /** Resolve public student paths and their internal rewrite forms to navigable breadcrumbs. */

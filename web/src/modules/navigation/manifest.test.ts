@@ -54,13 +54,14 @@ describe("portal navigation manifest", () => {
     expect(ASSESSMENT_PATHS).toEqual(["/app/assessments", "/app/assignments", "/app/quizzes", "/app/exams"]);
     expect(STAFF_CREATE_ITEMS.filter((item) => ["assignments", "quizzes", "exams"].includes(item.icon)).map((item) => item.href))
       .toEqual(["/app/assignments/new", "/app/exams/new"]);
-    for (const href of ["/learn/assignments", "/learn/exams"]) expect(findStudentItem(href)).toBeDefined();
+    for (const href of ["/learn/lessons", "/learn/assignments", "/learn/exams"]) expect(findStudentItem(href)).toBeDefined();
+    for (const href of ["/learn/courses", "/learn/discover"]) expect(findStudentItem(href)).toBeUndefined();
     expect(findStudentItem("/learn/quizzes")).toBeUndefined();
   });
 
   it("gives students one flat list of working pages, Account staying in the footer", () => {
     expect(STUDENT_GROUPS.length).toBe(1);
-    expect(STUDENT_GROUPS[0].items.map((item) => item.label)).toEqual(["Home", "Calendar", "My courses", "Discover", "Assignments", "Exams"]);
+    expect(STUDENT_GROUPS[0].items.map((item) => item.label)).toEqual(["Home", "Calendar", "My lessons", "Assignments", "Exams"]);
     expect(STUDENT_GROUPS[0].items.some((item) => item.preview || item.placeholder)).toBe(false);
   });
 

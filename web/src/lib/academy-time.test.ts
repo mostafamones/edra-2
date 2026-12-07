@@ -85,7 +85,7 @@ describe("short academy-time labels", () => {
   });
 });
 
-it("shortens elapsed time to its largest whole unit", () => {
+it("shortens elapsed time to its largest whole lesson", () => {
   const now = new Date("2026-12-06T12:00:00Z");
   const ago = (ms: number) => formatElapsed(new Date(now.getTime() - ms).toISOString(), now);
   expect(ago(30_000)).toBe("now");

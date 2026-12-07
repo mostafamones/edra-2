@@ -20,7 +20,7 @@ function codes(batch: CouponBatch) {
   return Array.from({ length: batch.quantity }, (_, i) => ({
     id: `${batch.id}-${i}`, code: Array.from({ length: 8 }, (_, d) => ALPHABET[(i * 7 + d * 13 + Math.floor(i / 31 ** (d % 2))) % 31]).join(""), prefix: batch.id === "batch-1" ? "RVN" : batch.prefix,
     status: i < batch.redeemed ? "redeemed" as const : i < batch.redeemed + batch.revoked ? "revoked" as const : "unused" as const,
-    redeemed_at: i < batch.redeemed ? "2026-10-28T10:00:00Z" : null, student_name: i < batch.redeemed ? "Preview student" : null, unit_title: i < batch.redeemed ? "Unit 1" : null,
+    redeemed_at: i < batch.redeemed ? "2026-10-28T10:00:00Z" : null, student_name: i < batch.redeemed ? "Preview student" : null, lesson_title: i < batch.redeemed ? "Lesson 1" : null,
   }));
 }
 export async function loadCouponBatch({ batchId }: { batchId: string }) { return ok({ userId: "preview-staff", manager: true, codes: codes(batches.find(batch => batch.id === batchId)!) }); }

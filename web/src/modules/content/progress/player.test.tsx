@@ -23,7 +23,7 @@ vi.mock("../youtube-player", () => ({ YoutubePlayer: ({ start, onSample, onCheck
   <button onClick={() => { onSample?.({ position: mocks.media.currentTime, rate: 1, playing: false }); onCheckpoint?.(); }}>YouTube pause</button>
 </div> }));
 import { LearningVideo } from "./player";
-const academyId = "10000000-0000-4000-8000-000000000001", unitId = "10000000-0000-4000-8000-000000000002", itemId = "10000000-0000-4000-8000-000000000003";
+const academyId = "10000000-0000-4000-8000-000000000001", lessonId = "10000000-0000-4000-8000-000000000002", itemId = "10000000-0000-4000-8000-000000000003";
 beforeEach(() => {
   vi.clearAllMocks(); mocks.clock = 0; mocks.media.currentTime = 40;
   vi.spyOn(performance, "now").mockImplementation(() => mocks.clock);
@@ -32,7 +32,7 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 async function open(strict = false) {
-  const content = <QueryClientProvider client={new QueryClient()}><LearningVideo academyId={academyId} unitId={unitId} itemId={itemId} title="Lesson" playbackId="mux" tokens={{ playback: "p", thumbnail: "t", storyboard: "s" }} /></QueryClientProvider>;
+  const content = <QueryClientProvider client={new QueryClient()}><LearningVideo academyId={academyId} lessonId={lessonId} itemId={itemId} title="Lesson" playbackId="mux" tokens={{ playback: "p", thumbnail: "t", storyboard: "s" }} /></QueryClientProvider>;
   await act(async () => { render(strict ? <StrictMode>{content}</StrictMode> : content); });
   await screen.findByRole("button", { name: "onPlaying" });
 }
@@ -77,14 +77,14 @@ it("shows failed saves and retries with the unacknowledged coverage", async () =
   expect(mocks.save.mock.calls[1][0]).toMatchObject({ sequence: 2, ranges: [[40, 41]] });
 });
 it("does not render a player when progress initialization loses access", async () => {
-  mocks.start.mockResolvedValue({ ok: false, message: "Active unit access is required." });
-  render(<QueryClientProvider client={new QueryClient()}><LearningVideo academyId={academyId} unitId={unitId} itemId={itemId} title="Lesson" playbackId="mux" tokens={{ playback: "p", thumbnail: "t", storyboard: "s" }} /></QueryClientProvider>);
-  await screen.findByText("Active unit access is required.");
+  mocks.start.mockResolvedValue({ ok: false, message: "Active lesson access is required." });
+  render(<QueryClientProvider client={new QueryClient()}><LearningVideo academyId={academyId} lessonId={lessonId} itemId={itemId} title="Lesson" playbackId="mux" tokens={{ playback: "p", thumbnail: "t", storyboard: "s" }} /></QueryClientProvider>);
+  await screen.findByText("Active lesson access is required.");
   expect(screen.queryByText("onPlaying")).toBeNull();
 });
 
 function openYoutube() {
-  return render(<QueryClientProvider client={new QueryClient()}><LearningVideo academyId={academyId} unitId={unitId} itemId={itemId} title="Math" youtubeId="4BUq8tldjyo" /></QueryClientProvider>);
+  return render(<QueryClientProvider client={new QueryClient()}><LearningVideo academyId={academyId} lessonId={lessonId} itemId={itemId} title="Math" youtubeId="4BUq8tldjyo" /></QueryClientProvider>);
 }
 it("resumes YouTube and saves intervals without crediting a forward seek", async () => {
   mocks.start.mockResolvedValue({ ok: true, value: { sessionId: itemId, positionSeconds: 40, durationSeconds: 19841.461 } });
@@ -104,6 +104,6 @@ it("embeds an authorized open-only YouTube source without checkpointing", async 
   fireEvent.click(screen.getByText("YouTube sample"));
   fireEvent.click(screen.getByText("YouTube pause"));
   opened.unmount();
-  expect(mocks.start).toHaveBeenCalledExactlyOnceWith({ academyId, unitId, itemId });
+  expect(mocks.start).toHaveBeenCalledExactlyOnceWith({ academyId, lessonId, itemId });
   expect(mocks.save).not.toHaveBeenCalled();
 });

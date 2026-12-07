@@ -38,7 +38,7 @@ export function QuestionsEditor({ config, partIndex, kind, readOnly, onResize, o
   const [anchor, setAnchor] = useState<number | null>(null);
   const { fields, remove } = useFieldArray({ control, name: `parts.${partIndex}.questions`, keyName: "key" });
   const partErrors = (errors.parts as { questions?: { message?: string; root?: { message?: string } } }[] | undefined)?.[partIndex];
-  const noun = kind.unit;
+  const noun = kind.lesson;
   const room = config.maxQuestions - fields.length;
   const add = (count: number) => onResize(fields.length + Math.min(count, room));
   const selected = [...selection].filter((position) => position < fields.length).sort((a, b) => a - b);
@@ -141,7 +141,7 @@ function SheetRow({ config, partIndex, index, kind, selected, onPick, onRemove, 
           <div className="flex items-center gap-4">
             <span className="group/num relative flex size-8 shrink-0 items-center justify-center">
               <span className="text-sm font-medium tabular-nums text-muted-foreground transition-opacity group-hover/num:opacity-0 group-has-focus-visible/num:opacity-0">{index + 1}</span>
-              <Button type="button" variant="ghost" size="icon-sm" aria-label={`Remove ${kind.unit} ${index + 1}`}
+              <Button type="button" variant="ghost" size="icon-sm" aria-label={`Remove ${kind.lesson} ${index + 1}`}
                 className="absolute inset-0 size-8 text-destructive opacity-0 transition-opacity group-hover/num:opacity-100 hover:bg-destructive/10 hover:text-destructive focus-visible:opacity-100 dark:hover:bg-destructive/20"
                 onClick={onRemove}>
                 <IconX />

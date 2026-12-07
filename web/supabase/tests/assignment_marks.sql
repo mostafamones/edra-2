@@ -59,7 +59,7 @@ $$;
 -- A two-part (10 + 15) draft for an audience given as JSON fields.
 create function pg_temp.draft(audience jsonb, parts jsonb default '[{"title":"A","kind":"file_upload","questions":[{"max_score":"10"}]},{"title":"B","kind":"file_upload","questions":[{"max_score":"15"}]}]') returns jsonb
 language sql as $$
-  select jsonb_build_object('title', 'Unit 3 homework', 'instructions', '', 'due_at', null, 'parts', parts) || audience;
+  select jsonb_build_object('title', 'Lesson 3 homework', 'instructions', '', 'due_at', null, 'parts', parts) || audience;
 $$;
 
 insert into auth.users (id) values
@@ -131,7 +131,7 @@ create function pg_temp.pb(score text) returns jsonb language sql as $$ select j
 set local request.jwt.claim.sub = 'a2222222-2222-4222-8222-222222222222';
 do $$ declare made jsonb; begin
   made := public.create_assignment('a5555555-5555-4555-8555-555555555555', 'a5555555-1111-4111-8111-555555555555', 'a9999999-0000-4000-8000-000000000001',
-    jsonb_build_object('title', 'Unit 3', 'instructions', '', 'due_at', null, 'audience', 'level', 'level_id', 'preparatory-3',
+    jsonb_build_object('title', 'Lesson 3', 'instructions', '', 'due_at', null, 'audience', 'level', 'level_id', 'preparatory-3',
       'parts', '[{"title":"A","kind":"file_upload","questions":[{"max_score":"10"}]},{"title":"B","kind":"file_upload","questions":[{"max_score":"15"}]}]'::jsonb));
   perform set_config('test.part_a', made->'parts'->0->>'id', true);
   perform set_config('test.part_b', made->'parts'->1->>'id', true);

@@ -27,11 +27,11 @@ export function StudentAssignmentPage({ academy, data }: { academy: StudentAssig
         <Alert><IconAlertCircle aria-hidden="true" /><AlertTitle>{data.message}</AlertTitle></Alert>
       ) : (() => {
         const assignment = data.assignment;
-        const unit = assignment.unit;
+        const lesson = assignment.lesson;
         const heading = (
           <div className="flex min-w-0 flex-col gap-1">
             <h1 className="text-2xl font-semibold tracking-tight break-words in-data-[slot=card]:text-base">{assignment.title}</h1>
-            {unit && <Link className="self-start text-sm text-muted-foreground underline-offset-4 hover:underline" href={studentAcademyPath(academy.slug, `units/${unit.id}`)} crumb={unit.title}>{unit.title}</Link>}
+            {lesson && <Link className="self-start text-sm text-muted-foreground underline-offset-4 hover:underline" href={studentAcademyPath(academy.slug, `lessons/${lesson.id}`)} crumb={lesson.title}>{lesson.title}</Link>}
           </div>
         );
         const badge = assignment.status.label !== "Not started" ? <Badge variant={assignment.status.tone} className="shrink-0">{assignment.status.label}</Badge> : null;
@@ -67,7 +67,7 @@ export function StudentAssignmentPage({ academy, data }: { academy: StudentAssig
                 </CardContent>
               </Card>
             )}
-            {unit && assignment.answerVideos.length > 0 && (
+            {lesson && assignment.answerVideos.length > 0 && (
               <Card className="border bg-transparent shadow-none">
                 <CardHeader><CardTitle>Answer videos</CardTitle></CardHeader>
                 <CardContent>
@@ -75,7 +75,7 @@ export function StudentAssignmentPage({ academy, data }: { academy: StudentAssig
                     {assignment.answerVideos.map((video) => (
                       <li key={video.id} className="flex items-center justify-between gap-3 rounded-md border p-3">
                         <span className="font-medium">{video.title}</span>
-                        <StudentMaterial academyId={academy.id} unitId={unit.id} itemId={video.id} title={video.title} expiresAt={null} />
+                        <StudentMaterial academyId={academy.id} lessonId={lesson.id} itemId={video.id} title={video.title} expiresAt={null} />
                       </li>
                     ))}
                   </ul>

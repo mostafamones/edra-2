@@ -4,8 +4,8 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { TooltipProvider } from "@/components/ui/tooltip";
 
-const setUnitLabel = vi.hoisted(() => vi.fn());
-vi.mock("../labels", () => ({ setUnitLabel }));
+const setLessonLabel = vi.hoisted(() => vi.fn());
+vi.mock("../labels", () => ({ setLessonLabel }));
 vi.mock("sonner", () => ({ toast: { error: vi.fn() } }));
 vi.mock("@/modules/labels", () => ({
   useLabels: () => ({ data: [{ id: "red", name: "Red" }] }),
@@ -20,12 +20,12 @@ vi.mock("@/components/ui/dropdown-menu", () => ({
   DropdownMenuContent: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
 
-import { UnitLabels } from "./unit-labels";
+import { LessonLabels } from "./lesson-labels";
 
-const key = ["content", "academy", "unit", "unit"];
+const key = ["content", "academy", "lesson", "lesson"];
 function Harness() {
   const { data } = useQuery<{ labelIds: string[] }>({ queryKey: key, queryFn: () => new Promise(() => {}), staleTime: Infinity });
-  return <UnitLabels academyId="academy" unitId="unit" labelIds={data?.labelIds ?? []} />;
+  return <LessonLabels academyId="academy" lessonId="lesson" labelIds={data?.labelIds ?? []} />;
 }
 function setup() {
   const client = new QueryClient();
@@ -35,16 +35,16 @@ function setup() {
 afterEach(cleanup);
 
 it("shows a label before the server answers", async () => {
-  setUnitLabel.mockReturnValue(new Promise(() => {}));
+  setLessonLabel.mockReturnValue(new Promise(() => {}));
   setup();
   fireEvent.click(screen.getByRole("button", { name: "Toggle red" }));
   expect(await screen.findByRole("button", { name: "Labels: Red" })).toBeTruthy();
 });
 
 it("takes the label back when the server refuses it", async () => {
-  setUnitLabel.mockResolvedValue({ ok: false, message: "No", code: "forbidden" });
+  setLessonLabel.mockResolvedValue({ ok: false, message: "No", code: "forbidden" });
   setup();
   fireEvent.click(screen.getByRole("button", { name: "Toggle red" }));
-  await waitFor(() => expect(setUnitLabel).toHaveBeenCalled());
+  await waitFor(() => expect(setLessonLabel).toHaveBeenCalled());
   await waitFor(() => expect(screen.getByRole("button", { name: "Labels" })).toBeTruthy());
 });

@@ -22,21 +22,21 @@ const ACCESS_ROWS = [
   { key: "revoked", label: "Revoked", dot: "bg-destructive" },
 ] as const;
 
-/** Right-rail breakdown of unit access states, video watch time, and student code status. */
+/** Right-rail breakdown of lesson access states, video watch time, and student code status. */
 export function StudentLearningSnapshot({
   student,
   learning,
   codesEnabled,
   studentCode,
   onManageCode,
-  onViewUnits,
+  onViewLessons,
 }: {
   student: StudentRecord;
   learning: UseQueryResult<StudentLearningData, Error>;
   codesEnabled: boolean;
   studentCode?: string | null;
   onManageCode?: () => void;
-  onViewUnits: () => void;
+  onViewLessons: () => void;
 }) {
   const snapshot = learning.data ? learningSnapshot(learning.data) : null;
   const accessTotal = snapshot ? snapshot.loaded : 0;
@@ -45,8 +45,8 @@ export function StudentLearningSnapshot({
     <Card aria-labelledby="student-snapshot-heading" className="min-h-0 min-w-0 flex-1 gap-0 rounded-xl py-0">
       <div className="flex items-center justify-between gap-2 border-b px-5 py-4">
         <h2 id="student-snapshot-heading" className="font-heading text-base font-semibold">Learning snapshot</h2>
-        <Button variant="outline" size="sm" onClick={onViewUnits}>
-          Units
+        <Button variant="outline" size="sm" onClick={onViewLessons}>
+          Lessons
           <HugeiconsIcon icon={ArrowRight01Icon} strokeWidth={1.5} aria-hidden="true" />
         </Button>
       </div>
@@ -57,7 +57,7 @@ export function StudentLearningSnapshot({
             query={learning}
             label="learning snapshot"
             isEmpty={data => !data.total}
-            emptyTitle="No published units for this placement"
+            emptyTitle="No published lessons for this placement"
           >
             {() => snapshot && (
               <>
@@ -91,13 +91,13 @@ export function StudentLearningSnapshot({
                 ) : (
                   <div className="flex items-center gap-2 text-xs text-muted-foreground">
                     <HugeiconsIcon icon={Books01Icon} strokeWidth={1.5} className="size-4" aria-hidden="true" />
-                    <span>No units on this page</span>
+                    <span>No lessons on this page</span>
                   </div>
                 )}
 
                 <dl className="divide-y border-t text-xs">
                   <div className="flex items-center justify-between gap-2 py-2.5">
-                    <dt className="text-muted-foreground">Units started</dt>
+                    <dt className="text-muted-foreground">Lessons started</dt>
                     <dd className="font-medium tabular-nums">{snapshot.started} of {snapshot.total}</dd>
                   </div>
                   <div className="flex items-center justify-between gap-2 py-2.5">
@@ -118,7 +118,7 @@ export function StudentLearningSnapshot({
                 </dl>
 
                 {snapshot.total > snapshot.loaded && (
-                  <p className="text-xs text-muted-foreground">Access counts reflect the {snapshot.loaded} latest units</p>
+                  <p className="text-xs text-muted-foreground">Access counts reflect the {snapshot.loaded} latest lessons</p>
                 )}
               </>
             )}

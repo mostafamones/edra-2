@@ -116,9 +116,9 @@ select pg_temp.window('closed', interval '-3 hours', interval '-1 hour');
 select pg_temp.window('headroom', interval '-1 hour', interval '-1 minute');
 insert into public.content_programs(id, academy_id, academic_year_id, level_id)
 values (pg_temp.id('attached'), pg_temp.id('academy'), pg_temp.id('year'), 'preparatory-3');
-insert into public.content_units(id, academy_id, program_id, created_by, draft)
-values (pg_temp.id('attached'), pg_temp.id('academy'), pg_temp.id('attached'), pg_temp.id('owner'), '{"title":"Unit","description":"","items":[]}');
-insert into public.content_assessments(academy_id, unit_id, kind, assessment_id)
+insert into public.content_lessons(id, academy_id, program_id, created_by, draft)
+values (pg_temp.id('attached'), pg_temp.id('academy'), pg_temp.id('attached'), pg_temp.id('owner'), '{"title":"Lesson","description":"","items":[]}');
+insert into public.content_assessments(academy_id, lesson_id, kind, assessment_id)
 values (pg_temp.id('academy'), pg_temp.id('attached'), 'exam', pg_temp.id('attached'));
 -- An incidental empty work row (no attempt, submission or physical answers) is not participation.
 insert into public.exam_work(exam_id, annual_student_record_id, academy_id, academic_year_id)

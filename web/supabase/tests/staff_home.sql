@@ -40,14 +40,14 @@ insert into label_ids(name,id) select 'other-year',id from public.academic_years
 insert into public.academy_levels(academy_id,level_id,sort_order) values(pg_temp.id('academy'),'preparatory-3',9);
 
 
-insert into label_ids(name) values ('program'),('unit');
+insert into label_ids(name) values ('program'),('lesson');
 insert into public.content_programs(id,academy_id,academic_year_id,level_id) values (pg_temp.id('program'),pg_temp.id('academy'),pg_temp.id('year'),'preparatory-3');
-insert into public.content_units(id,academy_id,program_id,created_by,state,draft) values (pg_temp.id('unit'),pg_temp.id('academy'),pg_temp.id('program'),pg_temp.id('owner'),'review','{"title":"Review me","description":"","items":[]}');
+insert into public.content_lessons(id,academy_id,program_id,created_by,state,draft) values (pg_temp.id('lesson'),pg_temp.id('academy'),pg_temp.id('program'),pg_temp.id('owner'),'review','{"title":"Review me","description":"","items":[]}');
 select pg_temp.act('owner');
 set local role authenticated;
 select pg_temp.check((public.staff_home(pg_temp.id('academy'))->>'attentionCount')::int=1,'manager review queue');
 select pg_temp.check((public.staff_home(pg_temp.id('academy'))#>>'{students,total}')::int=0,'empty year is zero, not historical records');
-select pg_temp.check((public.staff_home(pg_temp.id('academy'))#>>'{attention,0,id}')=pg_temp.id('unit')::text,'exact destination identity');
+select pg_temp.check((public.staff_home(pg_temp.id('academy'))#>>'{attention,0,id}')=pg_temp.id('lesson')::text,'exact destination identity');
 select public.create_student_record(pg_temp.id('academy'),pg_temp.id('year'),'Home online student','01012345678','01112223333','preparatory-3',null,null,'online_only');
 select public.create_student_record(pg_temp.id('academy'),pg_temp.id('year'),'Home physical student','01012345679','01112223333','preparatory-3',null,null,'in_person');
 select pg_temp.check((public.staff_home(pg_temp.id('academy'))#>>'{students,total}')::int=2,'aggregate enrollment counts every active record');
@@ -92,13 +92,13 @@ select pg_temp.check(jsonb_array_length(public.staff_home(pg_temp.id('academy'))
 select pg_temp.check(public.staff_home(pg_temp.id('academy'))#>'{watch,0,change}'='null'::jsonb,'missing prior evidence is unknown');
 reset role;
 rollback to savepoint watch_fixture;
--- The staff student projection reuses real unit progress and never accepts a foreign record.
-update public.content_units set state='published',published_revision=1,published_version=version where id=pg_temp.id('unit');
-insert into public.content_revisions(unit_id,academy_id,revision,document,published_by)
-values(pg_temp.id('unit'),pg_temp.id('academy'),1,'{"title":"Review me","description":"","accessDays":7,"items":[]}',pg_temp.id('owner'));
+-- The staff student projection reuses real lesson progress and never accepts a foreign record.
+update public.content_lessons set state='published',published_revision=1,published_version=version where id=pg_temp.id('lesson');
+insert into public.content_revisions(lesson_id,academy_id,revision,document,published_by)
+values(pg_temp.id('lesson'),pg_temp.id('academy'),1,'{"title":"Review me","description":"","accessDays":7,"items":[]}',pg_temp.id('owner'));
 select pg_temp.act('owner');
 set local role authenticated;
-select pg_temp.check((public.staff_student_learning(pg_temp.id('academy'),(select id from public.annual_student_records where full_name='Home online student' and academy_id=pg_temp.id('academy')),0)->>'total')::int=1,'staff sees eligible published unit');
+select pg_temp.check((public.staff_student_learning(pg_temp.id('academy'),(select id from public.annual_student_records where full_name='Home online student' and academy_id=pg_temp.id('academy')),0)->>'total')::int=1,'staff sees eligible published lesson');
 select pg_temp.expect_error(format('select public.staff_student_learning(%L,%L,0)',pg_temp.id('other'),gen_random_uuid()),'forbidden');
 select pg_temp.check((public.staff_student_assessments(pg_temp.id('academy'),(select id from public.annual_student_records where full_name='Home online student' and academy_id=pg_temp.id('academy')),0)->>'total')::int=0,'empty assessment history is scoped');
 select pg_temp.expect_error(format('select public.staff_student_assessments(%L,%L,0)',pg_temp.id('other'),gen_random_uuid()),'forbidden');

@@ -3,11 +3,11 @@ import { Card } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { rise } from "@/lib/rise";
-import { loadStaffUnitLearning } from "../progress/staff";
+import { loadStaffLessonLearning } from "../progress/staff";
 
-/** How students unlocked for a published unit are progressing, as headline cards like the student sheet's. */
-export function UnitStats({ academyId, unitId }: { academyId: string; unitId: string }) {
-  const learning = useQuery({ queryKey: ["content", academyId, "unit", unitId, "learning"], queryFn: ({ signal }) => loadStaffUnitLearning(academyId, unitId, signal) });
+/** How students unlocked for a published lesson are progressing, as headline cards like the student sheet's. */
+export function LessonStats({ academyId, lessonId }: { academyId: string; lessonId: string }) {
+  const learning = useQuery({ queryKey: ["content", academyId, "lesson", lessonId, "learning"], queryFn: ({ signal }) => loadStaffLessonLearning(academyId, lessonId, signal) });
   const data = learning.data;
   const percent = data?.averageCompleted != null && data.total ? Math.round(data.averageCompleted / data.total * 100) : null;
   const stats = [

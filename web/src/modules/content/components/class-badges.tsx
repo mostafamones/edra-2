@@ -2,11 +2,11 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
-import type { Classification, UnitField, UnitType } from "../fields";
+import type { Classification, LessonField, LessonType } from "../fields";
 
-/** A unit's field and type as badges; an entry missing from its catalog is skipped. With `onField`, a unit without a field offers to add one. */
-export function UnitClassBadges({ value, types, fields, onField, className }: {
-  value: Classification; types: readonly UnitType[]; fields: readonly UnitField[]; onField?: (fieldId: string) => void; className?: string;
+/** A lesson's field and type as badges; an entry missing from its catalog is skipped. With `onField`, a lesson without a field offers to add one. */
+export function LessonClassBadges({ value, types, fields, onField, className }: {
+  value: Classification; types: readonly LessonType[]; fields: readonly LessonField[]; onField?: (fieldId: string) => void; className?: string;
 }) {
   const type = value.typeId ? types.find(entry => entry.id === value.typeId) : undefined;
   const field = value.fieldId ? fields.find(entry => entry.id === value.fieldId) : undefined;

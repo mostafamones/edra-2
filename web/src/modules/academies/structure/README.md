@@ -42,7 +42,7 @@ assessment audience/placement/window boundaries, content creation/publication an
 student resolver. Existing session-start receipts replay before fresh-use availability checks.
 Selection/display queries and staff marking boundaries still require the final integration audit.
 
-`content_offering_available(unit, record)` is a prerequisite for the deferred student learning gate,
+`content_offering_available(lesson, record)` is a prerequisite for the deferred student learning gate,
 not an entitlement or playback implementation. Publication stamps the offering learning epoch;
 shutdown will advance it so resume cannot reactivate an old publication. Existing attached exam and
 quiz content checks remain fail-closed. Actual stop-time revocation and content-owned quiz

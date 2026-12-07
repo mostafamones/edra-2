@@ -51,9 +51,9 @@ do $$ declare c record; spec record; p uuid; u uuid; a uuid; y uuid; t uuid; beg
     if spec.label='old' then y:=c.old_year; end if;
     t:=case spec.track when 'a' then c.track_a when 'b' then c.track_b end;
     insert into public.content_programs(id,academy_id,academic_year_id,level_id,track_id) values(p,a,y,spec.level_id,t);
-    insert into public.content_units(id,academy_id,program_id,created_by,state,draft,published_revision,published_version)
+    insert into public.content_lessons(id,academy_id,program_id,created_by,state,draft,published_revision,published_version)
       values(u,a,p,case when spec.label='foreign' then c.outsider else c.owner_id end,spec.state,jsonb_build_object('title',spec.label,'description','','items','[]'::jsonb),case when spec.state='draft' then 0 else 1 end,1);
-    if spec.state<>'draft' then insert into public.content_revisions(unit_id,academy_id,revision,document,published_by) values(u,a,1,jsonb_build_object('title',spec.label,'description','','items','[]'::jsonb),case when spec.label='foreign' then c.outsider else c.owner_id end); end if;
+    if spec.state<>'draft' then insert into public.content_revisions(lesson_id,academy_id,revision,document,published_by) values(u,a,1,jsonb_build_object('title',spec.label,'description','','items','[]'::jsonb),case when spec.label='foreign' then c.outsider else c.owner_id end); end if;
     insert into taught_candidates values(u,spec.label);
   end loop;
 end $$;
@@ -72,9 +72,9 @@ end $$;
 select set_config('request.jwt.claim.sub',instructor::text,true) from taught_context;
 do $$ declare c record; items jsonb; result jsonb; version integer; begin
   select * into c from taught_context;
-  perform pg_temp.check((select count(*)=2 from public.session_content_options(c.academy,c.session_id)),'Picker must contain only wide and matching-track published units');
+  perform pg_temp.check((select count(*)=2 from public.session_content_options(c.academy,c.session_id)),'Picker must contain only wide and matching-track published lessons');
   perform pg_temp.check((select count(*)=1 from public.session_content_options(c.academy,c.session_id,1,1)),'Pagination');
-  items:=(select jsonb_agg(jsonb_build_object('unitId',id,'revision',1) order by label) from taught_candidates where label in ('wide','track'));
+  items:=(select jsonb_agg(jsonb_build_object('lessonId',id,'revision',1) order by label) from taught_candidates where label in ('wide','track'));
   result:=public.save_session_content(c.academy,c.session_id,0,items,c.saved_key);
   perform pg_temp.check(result->>'outcome'='saved' and result->>'revision'='1','Instructor save');
   perform pg_temp.check((public.get_session_content(c.academy,c.session_id)->>'revision')='1','Read saved version');
@@ -85,23 +85,23 @@ do $$ declare c record; items jsonb; result jsonb; version integer; begin
   perform pg_temp.denied(format('select public.publish_attendance(%L,%L,0,%L)',c.academy,c.session_id,gen_random_uuid()),'publication_stale');
   perform pg_temp.denied(format('select public.save_session_content(%L,%L,1,%L,%L)',c.academy,c.session_id,items,c.saved_key),'idempotency_conflict');
   perform pg_temp.denied(format('select public.save_session_content(%L,%L,1,%L,%L)',c.academy,c.session_id,items||items,gen_random_uuid()),'validation');
-  perform pg_temp.denied(format('select public.save_session_content(%L,%L,1,%L,%L)',c.academy,c.session_id,jsonb_build_array(jsonb_build_object('unitId',(select id from taught_candidates where label='other-track'),'revision',1)),gen_random_uuid()),'incompatible_content');
-  perform pg_temp.denied(format('select public.save_session_content(%L,%L,1,%L,%L)',c.academy,c.session_id,jsonb_build_array(jsonb_build_object('unitId',(select id from taught_candidates where label='old'),'revision',1)),gen_random_uuid()),'incompatible_content');
-  perform pg_temp.denied(format('select public.save_session_content(%L,%L,1,%L,%L)',c.academy,c.session_id,jsonb_build_array(jsonb_build_object('unitId',(select id from taught_candidates where label='draft'),'revision',1)),gen_random_uuid()),'content_unavailable');
-  perform pg_temp.denied(format('select public.save_session_content(%L,%L,1,%L,%L)',c.academy,c.session_id,jsonb_build_array(jsonb_build_object('unitId',(select id from taught_candidates where label='foreign'),'revision',1)),gen_random_uuid()),'content_unavailable');
+  perform pg_temp.denied(format('select public.save_session_content(%L,%L,1,%L,%L)',c.academy,c.session_id,jsonb_build_array(jsonb_build_object('lessonId',(select id from taught_candidates where label='other-track'),'revision',1)),gen_random_uuid()),'incompatible_content');
+  perform pg_temp.denied(format('select public.save_session_content(%L,%L,1,%L,%L)',c.academy,c.session_id,jsonb_build_array(jsonb_build_object('lessonId',(select id from taught_candidates where label='old'),'revision',1)),gen_random_uuid()),'incompatible_content');
+  perform pg_temp.denied(format('select public.save_session_content(%L,%L,1,%L,%L)',c.academy,c.session_id,jsonb_build_array(jsonb_build_object('lessonId',(select id from taught_candidates where label='draft'),'revision',1)),gen_random_uuid()),'content_unavailable');
+  perform pg_temp.denied(format('select public.save_session_content(%L,%L,1,%L,%L)',c.academy,c.session_id,jsonb_build_array(jsonb_build_object('lessonId',(select id from taught_candidates where label='foreign'),'revision',1)),gen_random_uuid()),'content_unavailable');
   perform pg_temp.check((select count(*)=1 from public.session_content_sets where session_id=c.session_id),'Rejected changes must be atomic');
   perform public.end_session(c.academy,c.session_id);
 end $$;
 reset role;
 -- A later publication and source archive cannot rewrite the saved taught snapshot.
-insert into public.content_revisions(unit_id,academy_id,revision,document,published_by)
+insert into public.content_revisions(lesson_id,academy_id,revision,document,published_by)
 select tc.id,c.academy,2,'{"title":"Renamed source","description":"","items":[]}',c.owner_id from taught_candidates tc cross join taught_context c where tc.label='wide';
-update public.content_units set published_revision=2,state='archived' where id=(select id from taught_candidates where label='wide');
+update public.content_lessons set published_revision=2,state='archived' where id=(select id from taught_candidates where label='wide');
 set local role authenticated;
 select set_config('request.jwt.claim.sub',instructor::text,true) from taught_context;
 do $$ declare c record; items jsonb; result jsonb; revision integer; begin
   select * into c from taught_context;
-  items:=jsonb_build_array(jsonb_build_object('unitId',(select id from taught_candidates where label='wide'),'revision',1));
+  items:=jsonb_build_array(jsonb_build_object('lessonId',(select id from taught_candidates where label='wide'),'revision',1));
   result:=public.save_session_content(c.academy,c.session_id,1,items,gen_random_uuid());
   perform pg_temp.check(result->>'revision'='2','Ended session can edit before finalization');
   perform pg_temp.check(public.get_session_content(c.academy,c.session_id)#>>'{items,0,title}'='wide','Frozen title');
@@ -110,7 +110,7 @@ do $$ declare c record; items jsonb; result jsonb; revision integer; begin
   perform public.publish_attendance(c.academy,c.session_id,revision,gen_random_uuid());
   perform pg_temp.check(public.get_session_content(c.academy,c.session_id)->>'lockReason'='finalized','First finalization freezes links');
   perform pg_temp.denied(format('select public.save_session_content(%L,%L,2,%L,%L)',c.academy,c.session_id,'[]',gen_random_uuid()),'content_finalized');
-  items:=(select jsonb_agg(jsonb_build_object('unitId',id,'revision',1) order by label) from taught_candidates where label in ('wide','track'));
+  items:=(select jsonb_agg(jsonb_build_object('lessonId',id,'revision',1) order by label) from taught_candidates where label in ('wide','track'));
   result:=public.save_session_content(c.academy,c.session_id,0,items,c.saved_key);
   perform pg_temp.check(result->>'revision'='1' and (result->>'replayed')::boolean,'Retry acknowledgment survives finalization and later changes');
   perform public.publish_attendance(c.academy,c.empty_session,0,gen_random_uuid());

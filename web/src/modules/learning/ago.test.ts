@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { timeAgo } from "./ago";
 
-it("uses the largest whole unit in either direction", () => {
+it("uses the largest whole lesson in either direction", () => {
   const now = new Date("2030-01-10T12:00:00Z");
   expect(timeAgo("2030-01-10T11:59:30Z", now)).toBe("now");
   expect(timeAgo("2030-01-10T11:15:00Z", now)).toBe("45 minutes ago");

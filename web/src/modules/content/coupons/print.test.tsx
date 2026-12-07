@@ -7,7 +7,7 @@ vi.mock("./actions", () => mocks);
 import { CouponPrintDialog } from "./print";
 
 const batch = { id: "batch", created_at: "2026-10-24T10:00:00Z", prefix: "REG", quantity: 3, type_name: "Revision · مراجعة نهائية", level: null, track: null, created_by_name: "Staff", closed: false, redeemed: 1, revoked: 1 };
-const coupon = (id: string, code: string, status: string, prefix = "OLD") => ({ id, code, prefix, status, redeemed_at: null, student_name: null, unit_title: null });
+const coupon = (id: string, code: string, status: string, prefix = "OLD") => ({ id, code, prefix, status, redeemed_at: null, student_name: null, lesson_title: null });
 const base = [coupon("c1", "AB7K9M3R", "unused"), coupon("c2", "CD7K9M3R", "redeemed"), coupon("c3", "EF7K9M3R", "revoked")];
 const reply = (codes = base, userId = "staff") => ({ ok: true, value: { userId, manager: true, codes } });
 const print = vi.fn();

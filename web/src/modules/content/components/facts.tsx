@@ -8,10 +8,10 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { cn } from "@/lib/utils";
 
 /** `rows` may be null while they load on first open; `count` then gives the number shown on the button. `note` is a muted per-row label. */
-export type UnitFact = { key: string; icon: IconSvgElement; label: string; count?: number; rows: { title: string; answered?: boolean; note?: string }[] | null };
+export type LessonFact = { key: string; icon: IconSvgElement; label: string; count?: number; rows: { title: string; answered?: boolean; note?: string }[] | null };
 
 /** A card's counts: hovering names one, clicking lists it. One popover stays open while moving between them; its content slides from the clicked side. */
-export function UnitFacts({ facts, onOpen, error, className }: { facts: UnitFact[]; onOpen?: () => void; error?: boolean; className?: string }) {
+export function LessonFacts({ facts, onOpen, error, className }: { facts: LessonFact[]; onOpen?: () => void; error?: boolean; className?: string }) {
   // `index` outlives `open` so the list stays rendered through the closing animation.
   const [view, setView] = useState({ open: false, index: 0, slide: 0 });
   const anchor = useRef<HTMLDivElement>(null), opener = useRef<HTMLElement | null>(null);

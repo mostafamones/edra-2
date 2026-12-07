@@ -9,22 +9,22 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { STATUS_LABELS, UNIT_STATUSES, type ListStatus } from "../started";
-import type { StudentUnitField } from "@/modules/content/server";
+import { STATUS_LABELS, LESSON_STATUSES, type ListStatus } from "../started";
+import type { StudentLessonField } from "@/modules/content/server";
 
 const SELECT = "h-8 w-full min-w-0 border-transparent bg-muted/60 shadow-none hover:bg-muted dark:bg-muted/40 dark:hover:bg-muted";
 
 /**
  * Course list view options. Layout, status and academy/status grouping apply to the data already loaded on the page;
- * unit field filters and field grouping (`fields`, one selected academy only) reload the list.
+ * lesson field filters and field grouping (`fields`, one selected academy only) reload the list.
  */
-export function ViewSettings({ layout, statuses, options = UNIT_STATUSES, group, fields = [], selected = [], onLayoutChange, onStatusesChange, onGroupChange, onFieldsChange, onReset }: {
+export function ViewSettings({ layout, statuses, options = LESSON_STATUSES, group, fields = [], selected = [], onLayoutChange, onStatusesChange, onGroupChange, onFieldsChange, onReset }: {
   layout?: "grid" | "list";
   statuses: ListStatus[];
   /** The statuses offered, in order; My courses offers progress, Discover purchase. */
   options?: readonly ListStatus[];
   group: string;
-  fields?: StudentUnitField[];
+  fields?: StudentLessonField[];
   selected?: string[];
   onLayoutChange?: (value: "grid" | "list") => void;
   onStatusesChange: (value: ListStatus[]) => void;

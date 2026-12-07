@@ -6,7 +6,7 @@ const academies = [{ slug: "coding-heaven", name: "Coding Heaven" }];
 describe("student breadcrumbs", () => {
   it("resolves global pages without treating them as academies", () => {
     expect(studentBreadcrumbs("/", academies)).toEqual([{ label: "Home" }]);
-    expect(studentBreadcrumbs("/courses", academies)).toEqual([{ label: "Home", href: "/" }, { label: "My courses" }]);
+    expect(studentBreadcrumbs("/lessons", academies)).toEqual([{ label: "Home", href: "/" }, { label: "My lessons" }]);
     expect(studentBreadcrumbs("/calendar", academies)).toEqual([{ label: "Home", href: "/" }, { label: "Calendar" }]);
     expect(studentBreadcrumbs("/learn/profile", academies)).toEqual([{ label: "Home", href: "/" }, { label: "Account" }]);
   });
@@ -16,6 +16,6 @@ describe("student breadcrumbs", () => {
     expect(studentBreadcrumbs("/coding-heaven", academies)).toEqual([{ label: "Home" }]);
     expect(studentBreadcrumbs("/learn/academy/coding-heaven/assignments/123", academies)).toEqual([home, { label: "Assignments", href: "/assignments?academy=coding-heaven" }, { label: "Assignment" }]);
     expect(studentBreadcrumbs("/coding-heaven/exams/123", academies)).toEqual([home, { label: "Exams", href: "/exams?academy=coding-heaven" }, { label: "Exam" }]);
-    expect(studentBreadcrumbs("/coding-heaven/units/123", academies)).toEqual([home, { label: "My courses", href: "/courses?academy=coding-heaven" }, { label: "Course" }]);
+    expect(studentBreadcrumbs("/coding-heaven/lessons/123", academies)).toEqual([home, { label: "My lessons", href: "/lessons?academy=coding-heaven" }, { label: "Lesson" }]);
   });
 });

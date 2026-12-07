@@ -29,7 +29,7 @@ export const FRAME = "max-h-[calc(100svh-15rem)] min-h-96";
 export function CalendarToolbar({ view, selected, today, onView, onStep, onToday, children }: {
   view: CalendarView; selected: string; today: string; onView: (view: CalendarView) => void; onStep: (delta: number) => void; onToday: () => void; children?: ReactNode;
 }) {
-  const days = weekDays(selected), unit = view === "month" ? "month" : "week";
+  const days = weekDays(selected), lesson = view === "month" ? "month" : "week";
   // The period button only offers a tooltip when it would actually move the view.
   const onNow = view === "month" ? selected.slice(0, 7) === today.slice(0, 7) : days.includes(today);
   return <div className="rise-in flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -43,9 +43,9 @@ export function CalendarToolbar({ view, selected, today, onView, onStep, onToday
       </div>
     </HeaderActions>
     <div className="flex items-center rounded-lg bg-card p-1">
-      <Button variant="ghost" size="icon-sm" aria-label={`Previous ${unit}`} onClick={() => onStep(-1)}><HugeiconsIcon icon={ArrowLeft01Icon} strokeWidth={1.5} /></Button>
+      <Button variant="ghost" size="icon-sm" aria-label={`Previous ${lesson}`} onClick={() => onStep(-1)}><HugeiconsIcon icon={ArrowLeft01Icon} strokeWidth={1.5} /></Button>
       <Tooltip><TooltipTrigger asChild><Button variant="ghost" size="sm" aria-label="Go to today" onClick={onToday}>{view === "month" ? dateLabel(selected, { month: "short", year: "numeric" }) : `${dateLabel(days[0], { day: "numeric", month: "short" })} – ${dateLabel(days[6], { day: "numeric", month: "short" })}`}</Button></TooltipTrigger>{!onNow && <TooltipContent>Return to now</TooltipContent>}</Tooltip>
-      <Button variant="ghost" size="icon-sm" aria-label={`Next ${unit}`} onClick={() => onStep(1)}><HugeiconsIcon icon={ArrowRight01Icon} strokeWidth={1.5} /></Button>
+      <Button variant="ghost" size="icon-sm" aria-label={`Next ${lesson}`} onClick={() => onStep(1)}><HugeiconsIcon icon={ArrowRight01Icon} strokeWidth={1.5} /></Button>
     </div>
     {children}
   </div>;

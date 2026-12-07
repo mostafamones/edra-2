@@ -13,8 +13,8 @@ describe("returning to the Assessments list", () => {
   });
 
   it("restores the remembered list state when it covered this type", () => {
-    rememberAssessmentList("science", "q=unit&page=3&sort=title");
-    expect(assessmentListReturn("science", "exams")).toBe("/app/assessments?q=unit&page=3&sort=title");
+    rememberAssessmentList("science", "q=lesson&page=3&sort=title");
+    expect(assessmentListReturn("science", "exams")).toBe("/app/assessments?q=lesson&page=3&sort=title");
     rememberAssessmentList("science", "type=quiz&page=2");
     // A list remembered before quizzes became exams still returns from exam workspaces.
     expect(assessmentListReturn("science", "exams")).toBe("/app/assessments?type=quiz&page=2");

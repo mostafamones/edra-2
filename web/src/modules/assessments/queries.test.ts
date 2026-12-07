@@ -11,7 +11,7 @@ const row = (type: string, id: string, status: string, extra: Record<string, unk
   type, id, status, title: id, academic_year_id: "year", audience: "level", level_id: "preparatory-3", track_id: null, group_ids: [],
   max_score: "10", marked_count: 2, audience_count: 7, created_at: "2026-10-01T10:00:00Z", due_at: null, opens_at: null, closes_at: null, processing_pending: false, parts: [], labels: [], ...extra,
 });
-const filters: ListFilters = { type: DEFAULT_PARAMS.type, search: " unit ", year: "year", audience: "all", level: null, track: null, groupId: null, statuses: [...DEFAULT_STATUSES], labels: [], unlabeled: false, sort: "newest", group: "none", pageSize: 24 };
+const filters: ListFilters = { type: DEFAULT_PARAMS.type, search: " lesson ", year: "year", audience: "all", level: null, track: null, groupId: null, statuses: [...DEFAULT_STATUSES], labels: [], unlabeled: false, sort: "newest", group: "none", pageSize: 24 };
 
 beforeEach(() => rpc.mockReset());
 
@@ -47,7 +47,7 @@ describe("combined assessment page", () => {
     rpc.mockResolvedValue({ data: { total: 0, items: [], server_now: "now" }, error: null });
     await loadAssessments("academy", filters, 2);
     expect(rpc).toHaveBeenCalledWith("list_assessments", {
-      p_academy_id: "academy", p_academic_year_id: "year", p_types: ["assignment", "exam"], p_search: "unit", p_audience: null, p_level_id: null, p_track_id: null, p_group_id: null,
+      p_academy_id: "academy", p_academic_year_id: "year", p_types: ["assignment", "exam"], p_search: "lesson", p_audience: null, p_level_id: null, p_track_id: null, p_group_id: null,
       p_statuses: [...DEFAULT_STATUSES], p_label_ids: [], p_unlabeled: false, p_sort: "newest", p_group: "none", p_limit: 24, p_offset: 48,
     });
     await loadAssessments("academy", { ...filters, type: "exam", year: "all", audience: "groups", statuses: ["exam:archived"], sort: "title", group: "status" }, 0);

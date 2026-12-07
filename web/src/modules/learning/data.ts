@@ -4,17 +4,17 @@ import { listMyAssignments } from "@/modules/assignments/server";
 import { readLearningList } from "@/modules/content/server";
 import { listMyExams, STUDENT_EXAM_PAGE_SIZE } from "@/modules/exams/server";
 import { listMyStudentAcademies, type StudentAcademyLink } from "@/modules/students/server";
-import type { StudentUnitField } from "@/modules/content/server";
+import type { StudentLessonField } from "@/modules/content/server";
 import { isFieldGroup, type FieldFilters, type Scope } from "./params";
 import { StudentUnavailable } from "./records";
 
 export type { Scope } from "./params";
 
 /** One academy's page of a list; `items` is null when that academy could not be read. */
-export type AcademyItems<T> = { academy: StudentAcademyLink; items: T[] | null; hasMore: boolean; fields?: StudentUnitField[] };
+export type AcademyItems<T> = { academy: StudentAcademyLink; items: T[] | null; hasMore: boolean; fields?: StudentLessonField[] };
 
 // shortcut: unscoped reads take the first page per academy only; add a cross-academy RPC when students outgrow it.
-async function perAcademy<T>(scope: Scope, read: (academyId: string, page: number) => Promise<{ items: T[]; hasMore: boolean; fields?: StudentUnitField[] } | null>, only = scope?.slug): Promise<AcademyItems<T>[]> {
+async function perAcademy<T>(scope: Scope, read: (academyId: string, page: number) => Promise<{ items: T[]; hasMore: boolean; fields?: StudentLessonField[] } | null>, only = scope?.slug): Promise<AcademyItems<T>[]> {
   const academies = (await listMyStudentAcademies()).filter((academy) => !only || academy.slug === only);
   return Promise.all(academies.map(async (academy) => {
     // A suspended or pending academy refuses the read; the others still show.
@@ -23,18 +23,18 @@ async function perAcademy<T>(scope: Scope, read: (academyId: string, page: numbe
   }));
 }
 
-/** Unit field filters and grouping apply to one selected academy only; the all-academies view ignores them. */
-export function readMyUnits(scope: Scope, search = "", { started = false, fields = [], group }: { started?: boolean; fields?: FieldFilters; group?: string } = {}) {
+/** Lesson field filters and grouping apply to one selected academy only; the all-academies view ignores them. */
+export function readMyLessons(scope: Scope, search = "", { started = false, fields = [], group }: { started?: boolean; fields?: FieldFilters; group?: string } = {}) {
   return perAcademy(scope, async (academyId, page) => {
     const result = await readLearningList({ academyId, search, page: page - 1, scope: started ? "courses" : "discover",
       ...(scope && { fields, groupByField: !!group && isFieldGroup(group) }) });
-    return { items: result.page.units, hasMore: result.page.hasMore, fields: result.page.fields };
+    return { items: result.page.lessons, hasMore: result.page.hasMore, fields: result.page.fields };
   });
 }
 
-export function readMyAssignments(scope: Scope, unitId?: string) {
+export function readMyAssignments(scope: Scope, lessonId?: string) {
   return perAcademy(scope, async (academyId, page) => {
-    const result = await listMyAssignments({ academyId, page, search: "", unitId });
+    const result = await listMyAssignments({ academyId, page, search: "", lessonId });
     return result.ok ? { items: result.data.items, hasMore: result.data.hasMore } : null;
   });
 }
