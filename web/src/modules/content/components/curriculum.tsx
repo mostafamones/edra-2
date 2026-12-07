@@ -52,9 +52,8 @@ type Shown = { labels: Label[]; labelIds: Record<string, string[]>; types: Lesso
 
 /** A collapse arrow: a ghost button without the hover or expanded background. */
 const BARE = "text-muted-foreground hover:bg-transparent aria-expanded:bg-transparent dark:hover:bg-transparent";
-/** Row actions appear on hover or focus, always on touch; the badges under them fade out. */
+/** Row actions appear on hover or focus, always on touch. */
 const REVEAL = "absolute inset-y-0 end-2 flex items-center opacity-0 transition-opacity group-hover/row:opacity-100 group-focus-within/row:opacity-100 has-data-[state=open]:opacity-100 pointer-coarse:opacity-100 motion-reduce:transition-none";
-const UNDER = "group-hover/row:mask-[linear-gradient(to_left,transparent_2.25rem,black_3.5rem)] group-focus-within/row:mask-[linear-gradient(to_left,transparent_2.25rem,black_3.5rem)]";
 
 // The scroll margin keeps a focused row clear of the phone's floating action bar.
 const ROW = "group/row relative flex min-h-10 items-center gap-2 pe-2 outline-none transition-colors max-sm:scroll-mb-16";
@@ -299,26 +298,23 @@ function LessonRow({ lesson, optional, ...props }: RowProps & { lesson: ContentL
         onClick={event => { if (props.selected && !pickOf(event) && event.currentTarget.contains(event.target as globalThis.Node) && !(event.target as HTMLElement).closest("[data-row-menu]")) props.onPick("single"); }}
         className={cn(ROW, "py-2.5", props.cut && "opacity-50", props.drag && "cursor-grab active:cursor-grabbing", props.selected ? "bg-primary/10" : "hover:bg-muted/40 focus-visible:bg-muted/40", lesson.state === "archived" && "text-muted-foreground")}>
         {marker}
-        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="flex min-w-0 items-center gap-2">
-            <LessonStatusSquare lesson={lesson} />
-            <Path path={props.path} />
-            {renaming ? <NameInput label={`Rename ${lesson.draft.title}`} initial={lesson.draft.title} ops={props.ops} />
-              : <Link href={href} draggable={false} dir="auto" className="truncate text-sm font-medium outline-none hover:underline focus-visible:underline">{lesson.draft.title}</Link>}
+        <span className="flex min-w-0 flex-1 items-center gap-2">
+          <LessonStatusSquare lesson={lesson} />
+          <Path path={props.path} />
+          {renaming ? <NameInput label={`Rename ${lesson.draft.title}`} initial={lesson.draft.title} ops={props.ops} />
+            : <Link href={href} draggable={false} dir="auto" className="truncate text-sm font-medium outline-none hover:underline focus-visible:underline">{lesson.draft.title}</Link>}
+          <span className="hidden shrink-0 items-center gap-1.5 sm:flex">
+            {optional && <Badge variant="secondary">Optional review</Badge>}
+            <LessonClassBadges value={lesson.draft} types={shown.types} />
+            {typed && labels.length > 0 && <Separator orientation="vertical" className="h-4 data-vertical:self-auto" />}
+            {lesson.planned_publication_date && !lesson.published_revision && <Badge variant="outline">Planned {format(parseISO(lesson.planned_publication_date), "MMM d")}</Badge>}
+            {schedule?.state === "pending" && <Badge variant="outline">Scheduled {formatAcademyRelative(schedule.scheduledFor)}</Badge>}
+            {schedule?.state === "stopped" && <Badge variant="destructive">Publication stopped</Badge>}
+            <LabelOverflow labels={labels} />
           </span>
-          {lesson.draft.description && <span dir="auto" className="truncate text-xs text-muted-foreground">{lesson.draft.description}</span>}
         </span>
-        <span className={cn("hidden shrink-0 items-center gap-1.5 sm:flex sm:min-w-8", UNDER)}>
-          {optional && <Badge variant="secondary">Optional review</Badge>}
-          <LessonClassBadges value={lesson.draft} types={shown.types} />
-          {typed && labels.length > 0 && <Separator orientation="vertical" className="h-4 data-vertical:self-auto" />}
-          {lesson.planned_publication_date && !lesson.published_revision && <Badge variant="outline">Planned {format(parseISO(lesson.planned_publication_date), "MMM d")}</Badge>}
-          {schedule?.state === "pending" && <Badge variant="outline">Scheduled {formatAcademyRelative(schedule.scheduledFor)}</Badge>}
-          {schedule?.state === "stopped" && <Badge variant="destructive">Publication stopped</Badge>}
-          <LabelOverflow labels={labels} />
-        </span>
-        {/* Keeps the title clear of the actions on phones, where the badges are hidden. */}
-        <span aria-hidden="true" className="size-8 shrink-0 sm:hidden" />
+        {/* Keeps room for the actions shown over the row's end. */}
+        <span aria-hidden="true" className="size-8 shrink-0" />
         <span data-row-menu="" className={REVEAL}><LessonActions lesson={lesson} href={href} actions={shown.menu} /></span>
       </div>
     </LessonMenu>
