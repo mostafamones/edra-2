@@ -46,9 +46,9 @@ The app will connect session work and marking through clear navigation, supporti
 - Selecting a student manually or identifying them by scanning their code.
 - Recording and adjusting marks for assignment parts, and reviewing the student’s recorded work.
 - Saving marks for review and announcing complete results for individual students or a selected group.
-- Marking assignments within content units and standalone assignments.
+- Marking assignments within lessons and standalone assignments.
 
-Content units remain the core of online learning. Mobile marking contributes to their assessments and to independently used assignments; it does not determine when learning content becomes available to students.
+Lessons remain the core of online learning. Mobile marking contributes to their assessments and to independently used assignments; it does not determine when learning content becomes available to students.
 
 ## Completion criteria
 
@@ -61,7 +61,7 @@ The mobile MVP is complete when these experiences work together:
 
 ## Scope boundaries
 
-This milestone delivers the native iPhone instructor companion. Assignment creation and content-unit preparation and release remain web workflows in this milestone.
+This milestone delivers the native iPhone instructor companion. Assignment creation and lesson preparation and release remain web workflows in this milestone.
 
 Broader staff tools, including academy overviews, student directories, notes, notifications and concern threads, belong to the instructor companion enhancements milestone. Native Android support and the mobile student portal have their own milestones.
 

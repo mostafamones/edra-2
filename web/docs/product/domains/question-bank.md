@@ -29,7 +29,7 @@ Staff can archive questions (singly or in bulk) and restore them. Archived quest
 
 ## Existing behavior to preserve
 
-Keep saved question content, confirmed answers, optional written model answers, visuals, source page references and optional Library unit links available. The content Library and its units remain distinct from the question-bank library and collections.
+Keep saved question content, confirmed answers, optional written model answers, visuals, source page references and optional curriculum lesson links available. The curriculum and its lessons remain distinct from the question-bank library and collections.
 
 The existing exam **Add from Question Bank** flow continues to add an editable copy under the assessment editor's existing rules. Collection changes do not rewrite questions already copied into assessments.
 

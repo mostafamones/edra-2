@@ -1,6 +1,6 @@
 # Edra — report metrics and history
 
-Working reference, 2026-10-11. On 2026-12-04 the owner confirmed year-to-date attendance, separate exam and assignment averages with equal weight for each announced result, published unit completion, recent trends and individual results for the first parent report. Links are disabled for archived student records and closed years.
+Working reference, 2026-10-11. On 2026-12-04 the owner confirmed year-to-date attendance, separate exam and assignment averages with equal weight for each announced result, published lesson completion, recent trends and individual results for the first parent report. Links are disabled for archived student records and closed years.
 
 ## Attendance
 
@@ -22,7 +22,7 @@ Missing, unfinished or unmarked work is excluded from the average. A recorded an
 
 ## Learning completion
 
-Show published unit completion using the existing tracked-video coverage and assessment-submission rules. Documents and answer videos do not count toward completion. Keep completion separate from access status. Use the complete eligible scope for any displayed count and label what that count covers.
+Show published lesson completion using the existing tracked-video coverage and assessment-submission rules. Documents and answer videos do not count toward completion. Keep completion separate from access status. Use the complete eligible scope for any displayed count and label what that count covers.
 
 ## Historical reports
 
