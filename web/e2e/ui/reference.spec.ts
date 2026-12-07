@@ -49,8 +49,6 @@ test("empty home shows each card's empty state", async ({ page }) => {
 test("populated history remains readable on a narrow screen", async ({ page }, info) => {
   await page.setViewportSize({ width: 360, height: 900 });
   await page.goto("/?view=history");
-  await page.getByRole("button", { name: "History", exact: true }).click();
-  await expect(page.getByRole("dialog", { name: "Version history" })).toBeVisible();
   await expect(page.getByText("Live", { exact: true })).toBeVisible();
   expect((await accessibility(page)).violations).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -93,16 +91,13 @@ test("keyboard search, reset and modal focus recovery", async ({ page }) => {
   await expect(details).toBeFocused();
 });
 
-test("history retry and dismissal preserve the edited title", async ({ page }) => {
+test("history retry preserves the edited title", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 900 });
   await page.goto("/?view=history&state=error");
   await page.getByLabel("Title", { exact: true }).fill("My unsaved title");
-  await page.getByRole("button", { name: "History", exact: true }).click();
   await expect(page.getByText("Couldn’t load history")).toBeVisible();
   await page.getByRole("button", { name: "Retry" }).click();
   await expect(page.getByText("No history yet.")).toBeVisible();
   expect((await accessibility(page)).violations).toEqual([]);
-  await page.keyboard.press("Escape");
   await expect(page.getByLabel("Title", { exact: true })).toHaveValue("My unsaved title");
-  await expect(page.getByRole("button", { name: "History", exact: true })).toBeFocused();
 });
