@@ -4,7 +4,7 @@ import { studentAssignmentStatus } from "@/modules/assignments/student/component
 import { listMyStudentAcademies, type StudentAcademyLink } from "@/modules/students/server";
 import { academyDateTime, academyInstant } from "@/lib/academy-time";
 import { studentAcademyPath } from "@/lib/routing";
-import { shiftDay, weekDays } from "@/modules/calendar/events";
+import { monthGrid, shiftDay, weekDays } from "@/modules/calendar/events";
 import { sortEvents, studentCalendarEvents } from "./calendar";
 import { eachAcademy, readMyAssignments, readMyExams, readMyUnits, readNow, type AcademyItems, type Scope } from "./data";
 import { readMyAssessmentDates, readMyAttendance, readMyClasses, readMyResults } from "./records";
@@ -92,16 +92,17 @@ export async function loadLearningExams(args: { scope?: Scope }) {
 export type LearningExamsData = Awaited<ReturnType<typeof loadLearningExams>>;
 
 
-/** One Sunday-first Cairo week of classes, deadlines and exam windows; each academy and each source can fail alone. */
-export async function loadLearningCalendar(args: { scope?: Scope; week?: string }) {
+/** Classes, deadlines and exam windows for the Sunday-first Cairo week or six-week month grid around `date`; each academy and each source can fail alone. */
+export async function loadLearningCalendar(args: { scope?: Scope; date?: string; view?: string }) {
   const today = academyDateTime(new Date().toISOString()).date;
-  const anchor = args.week && /^\d{4}-\d{2}-\d{2}$/.test(args.week) && academyInstant(args.week, "12:00") ? args.week : today;
-  const days = weekDays(anchor);
-  // Midday bounds a day either side survive daylight-saving midnights; events are cut to the week's dates.
-  const from = academyInstant(shiftDay(days[0], -1), "12:00")!, to = academyInstant(shiftDay(days[6], 1), "12:00")!;
+  const anchor = args.date && /^\d{4}-\d{2}-\d{2}$/.test(args.date) && academyInstant(args.date, "12:00") ? args.date : today;
+  const view: "month" | "week" | "agenda" = args.view === "week" || args.view === "agenda" ? args.view : "month";
+  const days = view === "month" ? monthGrid(anchor) : weekDays(anchor);
+  // Midday bounds a day either side survive daylight-saving midnights; events are cut to the shown dates.
+  const from = academyInstant(shiftDay(days[0], -1), "12:00")!, to = academyInstant(shiftDay(days.at(-1)!, 1), "12:00")!;
   const slug = args.scope?.slug;
   const [classes, dates, academies] = await Promise.all([
-    eachAcademy(slug, (academy) => readMyClasses(academy.id, days[0], days[6])),
+    eachAcademy(slug, (academy) => readMyClasses(academy.id, days[0], days.at(-1)!)),
     eachAcademy(slug, (academy) => readMyAssessmentDates(academy.id, from, to)),
     listMyStudentAcademies(),
   ]);
@@ -111,6 +112,6 @@ export async function loadLearningCalendar(args: { scope?: Scope; week?: string 
     ...classes.filter((entry) => entry.failed).map((entry) => `${entry.academy.name} classes`),
     ...dates.filter((entry) => entry.failed).map((entry) => `${entry.academy.name} assignments and exams`),
   ];
-  return { scope: args.scope, days, today, academies: slim(academies), events, failures };
+  return { scope: args.scope, date: anchor, view, days, today, academies: slim(academies), events, failures };
 }
 export type LearningCalendarData = Awaited<ReturnType<typeof loadLearningCalendar>>;
