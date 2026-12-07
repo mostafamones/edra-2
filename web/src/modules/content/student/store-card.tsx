@@ -39,8 +39,7 @@ export function StoreCard({ unit, slug, academyId, academyName, now }: { unit: U
     <Card size="sm" className="relative h-full gap-0 overflow-hidden rounded-xl bg-muted/50 py-0 shadow-none transition-colors hover:bg-muted/70 has-[a:focus-visible]:ring-3 has-[a:focus-visible]:ring-ring/50">
       <div className={cn("relative flex h-24 shrink-0 items-center justify-center", cover(unit.field?.id ?? unit.type?.id ?? unit.id))}>
         <HugeiconsIcon icon={Book02Icon} strokeWidth={1.5} className="size-8 text-foreground/50" aria-hidden="true" />
-        {/* inset-x-4 matches the body and footer padding, so the badges line up with the title and the action button. */}
-        <div className="absolute inset-x-4 top-3 flex items-center justify-between gap-2">
+        <div className="absolute inset-x-2.5 top-2.5 flex items-center justify-between gap-2">
           {fresh ? <Badge variant="secondary" className="bg-background/85"><HugeiconsIcon icon={SparklesIcon} strokeWidth={1.5} aria-hidden="true" />New</Badge> : <span />}
           {owned && <Badge variant="secondary" className="bg-background/85 text-primary"><HugeiconsIcon icon={CheckmarkCircle02Icon} strokeWidth={1.5} aria-hidden="true" />Purchased</Badge>}
         </div>
@@ -60,7 +59,8 @@ export function StoreCard({ unit, slug, academyId, academyName, now }: { unit: U
           <ClassBadges unit={unit} />
         </div>
       </div>
-      <div className="flex min-h-10 shrink-0 items-center justify-between gap-2 border-t border-border px-4 py-2 text-xs text-muted-foreground">
+      <div className="flex min-h-10 shrink-0 items-center justify-between gap-2 border-t border-border py-2 pr-2.5 pl-4 text-xs text-muted-foreground">
+        {/* pr-2.5 matches the cover badges' inset, so the action button lines up under the Purchased badge. */}
         {/* The same material popovers as My courses cards: counts by kind, titles on open. */}
         {contents.length ? <CourseFacts shown={{ contents }} unitId={unit.id} academyId={academyId} /> : <span>No materials</span>}
         <Button size="xs" variant={owned ? "outline" : "default"} className="relative z-10 shrink-0" asChild>
