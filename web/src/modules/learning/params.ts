@@ -1,4 +1,4 @@
-import { UNIT_STATUSES, type UnitStatus } from "./started";
+import { listStatuses } from "./started";
 
 /** Absent for all academies; one academy's slug and a 1-based page when scoped. */
 export type Scope = { slug: string; page: number } | undefined;
@@ -24,8 +24,9 @@ export const formatFields = (filters: FieldFilters) => filters.join(",");
 export const isFieldGroup = (group: string) => group === "field";
 
 /** Course list settings from the query: search, layout, which statuses show, grouping and unit field filters. */
-export function unitListParams({ q, view, status, group, fields }: Record<string, string | string[] | undefined>) {
-  const selected = typeof status === "string" ? UNIT_STATUSES.filter((value): value is UnitStatus => status.split(",").includes(value)) : [...UNIT_STATUSES];
+export function unitListParams({ q, view, status, group, fields }: Record<string, string | string[] | undefined>, started = true) {
+  const options = listStatuses(started);
+  const selected = typeof status === "string" ? options.filter((value) => status.split(",").includes(value)) : [...options];
   const grouping = group === "academy" || group === "status" || group === "field" ? group : "none";
   return {
     search: typeof q === "string" ? q.trim().slice(0, 100) : "",

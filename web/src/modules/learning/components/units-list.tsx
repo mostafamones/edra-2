@@ -9,24 +9,28 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyContent, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group";
-import { COURSE_ROWS, CourseCard } from "@/modules/content/student-cards";
+import { COURSE_ROWS, CourseCard, StoreCard } from "@/modules/content/student-cards";
 import { groupByField } from "@/modules/content/fields";
 import { usePathname, useRouter } from "@/lib/navigation";
 
 import type { StudentAcademyAccess } from "@/modules/students";
 import type { readMyUnits, Scope } from "../data";
 import { Pager } from "./pager";
-import { UNIT_STATUSES, unitStatus, type UnitStatus } from "../started";
+import { listStatuses, purchaseStatus, STATUS_LABELS, unitStatus, type ListStatus } from "../started";
+import { Rail } from "./rail";
 import { AcademyFilter } from "./academy-filter";
 import { ViewSettings } from "./view-settings";
 import { formatFields, isFieldGroup, type FieldFilters } from "../params";
 
 // Discover shows all eligible releases; My courses is limited to current and expired grants.
 const HELD = ["active", "expired"];
+// The Just published row: the newest release and the ones before it.
+const LATEST = 7;
+const PER_ACADEMY = 10;
 const STAGGER = "*:duration-300 *:ease-out *:animate-in *:fade-in *:slide-in-from-bottom-2 *:fill-mode-backwards motion-reduce:*:animate-none";
 
 export function UnitsList({ started, search: initialSearch, scope, initialView, initialStatuses, initialGroup, fields: filters = [], groups, now, academies }: {
-  started: boolean; search: string; scope?: Scope; initialView: "grid" | "list"; initialStatuses: UnitStatus[]; initialGroup: string; fields?: FieldFilters; groups: Awaited<ReturnType<typeof readMyUnits>>; now: number; academies?: { slug: string; name: string; access?: StudentAcademyAccess }[];
+  started: boolean; search: string; scope?: Scope; initialView: "grid" | "list"; initialStatuses: ListStatus[]; initialGroup: string; fields?: FieldFilters; groups: Awaited<ReturnType<typeof readMyUnits>>; now: number; academies?: { slug: string; name: string; access?: StudentAcademyAccess }[];
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -43,9 +47,14 @@ export function UnitsList({ started, search: initialSearch, scope, initialView, 
   const groupField = picked !== undefined && isFieldGroup(group) && choices.length > 0;
   const fieldFiltered = picked !== undefined && filters.length > 0;
   const eligible = groups.flatMap(({ academy, items }) => (items ?? []).filter((unit) => !started || HELD.includes(unit.access.status)).map((unit) => ({ unit, academy })));
-  const statusFiltered = statuses.length !== UNIT_STATUSES.length;
-  const courses = eligible.filter(({ unit }) => statuses.includes(unitStatus(unit, now)) && unit.title.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()))
+  const options = listStatuses(started);
+  // My courses filters by progress; Discover is a marketplace, so by purchase.
+  const statusOf = (unit: (typeof eligible)[number]["unit"]): ListStatus => started ? unitStatus(unit, now) : purchaseStatus(unit);
+  const statusFiltered = statuses.length !== options.length;
+  const newest = (a: (typeof eligible)[number], b: (typeof eligible)[number]) => b.unit.publishedAt.localeCompare(a.unit.publishedAt);
+  const courses = eligible.filter(({ unit }) => statuses.includes(statusOf(unit)) && unit.title.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()))
     .sort((a, b) => {
+      if (!started) return newest(a, b);
       const aExpiry = a.unit.access.expiresAt;
       const bExpiry = b.unit.access.expiresAt;
       if (aExpiry && bExpiry) return Date.parse(aExpiry) - Date.parse(bExpiry) || b.unit.publishedAt.localeCompare(a.unit.publishedAt);
@@ -77,9 +86,25 @@ export function UnitsList({ started, search: initialSearch, scope, initialView, 
   const sections = groupField
     ? groupByField(courses, choices, ({ unit }) => unit.field?.id).map(({ key, label, units }) => ({ key, title: label, items: units }))
     : group === "none" || isFieldGroup(group) ? [{ key: "all", title: "", items: courses }] : group === "status"
-    ? UNIT_STATUSES.map((status) => ({ key: status, title: status[0].toUpperCase() + status.slice(1), items: courses.filter(({ unit }) => unitStatus(unit, now) === status) })).filter((section) => section.items.length)
+    ? options.map((status) => ({ key: status, title: STATUS_LABELS[status], items: courses.filter(({ unit }) => statusOf(unit) === status) })).filter((section) => section.items.length)
     : Array.from(new Map(courses.map(({ academy }) => [academy.id, academy.name])).entries()).map(([id, name]) => ({ key: id, title: name, items: courses.filter(({ academy }) => academy.id === id) }));
   const filtering = Boolean(search.trim()) || statusFiltered || fieldFiltered;
+  function resetView() {
+    setStatuses([...options]); setGroup("none");
+    if (fieldFiltered || isFieldGroup(group)) reload({ group: "none", fields: [] });
+  }
+  // Discover's storefront rows sit above the full list on its first page; searching shows just the list.
+  const storefront = !started && (scope?.page ?? 1) === 1 && !search.trim() && eligible.length > 0;
+  const latest = [...eligible].sort(newest).slice(0, LATEST);
+  const shelves = picked ? [] : groups.flatMap(({ academy, items }) => items?.length ? [{ academy, items: [...items].sort((a, b) => b.publishedAt.localeCompare(a.publishedAt)).slice(0, PER_ACADEMY) }] : []);
+  function showLatest() {
+    setSearch(""); resetView();
+    const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    document.getElementById("all-courses")?.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
+  }
+  const card = (unit: (typeof eligible)[number]["unit"], academy: (typeof eligible)[number]["academy"], shape: "grid" | "list" = "grid") => started
+    ? <CourseCard unit={unit} slug={academy.slug} academyId={academy.id} academyName={academy.name} now={now} layout={shape} />
+    : <StoreCard unit={unit} slug={academy.slug} academyName={academy.name} now={now} />;
 
   return (
     <main className="page-shell">
@@ -88,6 +113,20 @@ export function UnitsList({ started, search: initialSearch, scope, initialView, 
         {/* Picking an academy reloads the list scoped to it, so its pages are complete; local view settings carry over. */}
         {academies && <AcademyFilter academies={academies} value={picked} query={query} />}
       </div>
+      {storefront && (
+        <div className="space-y-8">
+          <Rail title="Just published" viewAll={<Button variant="ghost" size="sm" onClick={showLatest}>View all</Button>}>
+            {latest.map(({ unit, academy }) => <li key={unit.id}>{card(unit, academy)}</li>)}
+          </Rail>
+          {/* One academy's row would repeat Just published. */}
+          {shelves.length > 1 && shelves.map(({ academy, items }) => (
+            <Rail key={academy.id} title={academy.name} viewAll={<Button variant="ghost" size="sm" asChild><Link href={`?${new URLSearchParams({ ...query, academy: academy.slug })}#all-courses`}>View all</Link></Button>}>
+              {items.map((unit) => <li key={unit.id}>{card(unit, academy)}</li>)}
+            </Rail>
+          ))}
+        </div>
+      )}
+      {storefront && <h2 id="all-courses" className="scroll-mt-20 font-heading text-base font-semibold tracking-tight">All courses</h2>}
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
         <InputGroup className="sm:max-w-xs">
           <InputGroupAddon><HugeiconsIcon icon={Search01Icon} strokeWidth={1.5} aria-hidden="true" /></InputGroupAddon>
@@ -107,9 +146,9 @@ export function UnitsList({ started, search: initialSearch, scope, initialView, 
               { value: "list", hint: "List view", label: <HugeiconsIcon icon={ListViewIcon} strokeWidth={1.5} className="size-4" aria-hidden="true" /> },
             ]} />
           )}
-          <ViewSettings statuses={statuses} group={groupField || !isFieldGroup(group) ? group : "none"} fields={choices} selected={filters}
+          <ViewSettings statuses={statuses} options={options} group={groupField || !isFieldGroup(group) ? group : "none"} fields={choices} selected={filters}
             onStatusesChange={setStatuses} onGroupChange={changeGroup} onFieldsChange={(fields) => reload({ fields })}
-            onReset={() => { setStatuses([...UNIT_STATUSES]); setGroup("none"); if (fieldFiltered || isFieldGroup(group)) reload({ group: "none", fields: [] }); }} />
+            onReset={resetView} />
         </div>
       </div>
       {failed.length > 0 && (
@@ -129,7 +168,7 @@ export function UnitsList({ started, search: initialSearch, scope, initialView, 
             </EmptyHeader>
             {filtering && (
               <EmptyContent>
-                <Button variant="outline" size="sm" onClick={() => { setSearch(""); setStatuses([...UNIT_STATUSES]); if (fieldFiltered) reload({ fields: [] }); }}>Clear filters</Button>
+                <Button variant="outline" size="sm" onClick={() => { setSearch(""); setStatuses([...options]); if (fieldFiltered) reload({ fields: [] }); }}>Clear filters</Button>
               </EmptyContent>
             )}
           </Empty>
@@ -147,7 +186,7 @@ export function UnitsList({ started, search: initialSearch, scope, initialView, 
               <ul className={layout === "list" ? `${COURSE_ROWS} ${STAGGER}` : `grid gap-3 sm:grid-cols-2 xl:grid-cols-3 ${STAGGER}`}>
                 {section.items.map(({ unit, academy }, index) => (
                   <li key={unit.id} style={{ animationDelay: `${Math.min(index, 12) * 35}ms` }} className={layout === "list" ? "col-span-full grid grid-cols-subgrid" : "min-w-0"}>
-                    <CourseCard unit={unit} slug={academy.slug} academyId={academy.id} academyName={academy.name} now={now} layout={layout} />
+                    {card(unit, academy, layout)}
                   </li>
                 ))}
               </ul>

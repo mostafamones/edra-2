@@ -9,7 +9,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { UNIT_STATUSES, type UnitStatus } from "../started";
+import { STATUS_LABELS, UNIT_STATUSES, type ListStatus } from "../started";
 import type { StudentUnitField } from "@/modules/content/server";
 
 const SELECT = "h-8 w-full min-w-0 border-transparent bg-muted/60 shadow-none hover:bg-muted dark:bg-muted/40 dark:hover:bg-muted";
@@ -18,28 +18,30 @@ const SELECT = "h-8 w-full min-w-0 border-transparent bg-muted/60 shadow-none ho
  * Course list view options. Layout, status and academy/status grouping apply to the data already loaded on the page;
  * unit field filters and field grouping (`fields`, one selected academy only) reload the list.
  */
-export function ViewSettings({ layout, statuses, group, fields = [], selected = [], onLayoutChange, onStatusesChange, onGroupChange, onFieldsChange, onReset }: {
+export function ViewSettings({ layout, statuses, options = UNIT_STATUSES, group, fields = [], selected = [], onLayoutChange, onStatusesChange, onGroupChange, onFieldsChange, onReset }: {
   layout?: "grid" | "list";
-  statuses: UnitStatus[];
+  statuses: ListStatus[];
+  /** The statuses offered, in order; My courses offers progress, Discover purchase. */
+  options?: readonly ListStatus[];
   group: string;
   fields?: StudentUnitField[];
   selected?: string[];
   onLayoutChange?: (value: "grid" | "list") => void;
-  onStatusesChange: (value: UnitStatus[]) => void;
+  onStatusesChange: (value: ListStatus[]) => void;
   onGroupChange: (value: string) => void;
   onFieldsChange?: (value: string[]) => void;
   onReset?: () => void;
 }) {
-  const [isolated, setIsolated] = useState<UnitStatus[] | null>(null);
-  const beforeClick = useRef<UnitStatus[]>(statuses);
-  const changed = group !== "none" || statuses.length !== UNIT_STATUSES.length || selected.length > 0;
-  const toggle = (status: UnitStatus) => {
+  const [isolated, setIsolated] = useState<ListStatus[] | null>(null);
+  const beforeClick = useRef<ListStatus[]>(statuses);
+  const changed = group !== "none" || statuses.length !== options.length || selected.length > 0;
+  const toggle = (status: ListStatus) => {
     if (isolated) {
       onStatusesChange(isolated);
       setIsolated(null);
       return;
     }
-    onStatusesChange(statuses.includes(status) ? statuses.filter((item) => item !== status) : UNIT_STATUSES.filter((item) => statuses.includes(item) || item === status));
+    onStatusesChange(statuses.includes(status) ? statuses.filter((item) => item !== status) : options.filter((item) => statuses.includes(item) || item === status));
   };
   const reset = () => {
     setIsolated(null);
@@ -47,7 +49,7 @@ export function ViewSettings({ layout, statuses, group, fields = [], selected = 
       onReset();
     } else {
       onGroupChange("none");
-      onStatusesChange([...UNIT_STATUSES]);
+      onStatusesChange([...options]);
     }
   };
 
@@ -103,8 +105,8 @@ export function ViewSettings({ layout, statuses, group, fields = [], selected = 
         </Field>
         <Separator />
         <ToggleBadgeGroup legend="Status">
-          {UNIT_STATUSES.map((status) => (
-            <ToggleBadge key={status} pressed={statuses.includes(status)} className="capitalize"
+          {options.map((status) => (
+            <ToggleBadge key={status} pressed={statuses.includes(status)}
               onClick={(event) => {
                 if (event.detail > 1) return;
                 beforeClick.current = [...statuses];
@@ -113,7 +115,7 @@ export function ViewSettings({ layout, statuses, group, fields = [], selected = 
               onDoubleClick={() => {
                 setIsolated(beforeClick.current);
                 onStatusesChange([status]);
-              }}>{status}</ToggleBadge>
+              }}>{STATUS_LABELS[status]}</ToggleBadge>
           ))}
         </ToggleBadgeGroup>
         {fields.length > 0 && (

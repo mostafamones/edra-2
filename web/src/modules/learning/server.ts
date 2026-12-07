@@ -8,7 +8,7 @@ import { monthGrid, shiftDay, weekDays } from "@/modules/calendar/events";
 import { sortEvents, studentCalendarEvents } from "./calendar";
 import { eachAcademy, readMyAssignments, readMyExams, readMyUnits, readNow, type AcademyItems, type Scope } from "./data";
 import { readMyAssessmentDates, readMyAttendance, readMyClasses, readMyResults } from "./records";
-import { unitStarted, type UnitStatus } from "./started";
+import { unitStarted, type ListStatus } from "./started";
 import type { FieldFilters } from "./params";
 
 // Only what the header filter renders reaches the browser.
@@ -60,7 +60,7 @@ export async function loadLearningHome() {
 }
 export type LearningHomeData = Awaited<ReturnType<typeof loadLearningHome>>;
 
-export async function loadLearningUnits(args: { started: boolean; search: string; scope?: Scope; view?: "grid" | "list"; statuses?: UnitStatus[]; group?: string; fields?: FieldFilters }) {
+export async function loadLearningUnits(args: { started: boolean; search: string; scope?: Scope; view?: "grid" | "list"; statuses?: ListStatus[]; group?: string; fields?: FieldFilters }) {
   const [groups, now, academies] = await Promise.all([readMyUnits(args.scope, "", { started: args.started, fields: args.fields, group: args.group }), readNow(), listMyStudentAcademies()]);
   return { ...args, groups, now, academies };
 }
