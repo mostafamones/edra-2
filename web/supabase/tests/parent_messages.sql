@@ -50,11 +50,11 @@ insert into ids(name) values ('owner'),('instructor'),('owner-b'),('academy'),('
 grant select, insert on pg_temp.ids to authenticated;
 create function pg_temp.id(label text) returns uuid language sql as $$ select id from pg_temp.ids where name = label $$;
 create function pg_temp.act(label text) returns void language sql as $$ select set_config('request.jwt.claim.sub', coalesce(pg_temp.id(label)::text, ''), true) $$;
-create function pg_temp.message(p_record text, p_kind text) returns public.parent_messages language sql as $$
+create function pg_temp.message(p_record text, p_kind text) returns public.parent_messages language sql security definer as $$
   select * from public.parent_messages where annual_student_record_id = pg_temp.id(p_record) and kind = p_kind::public.parent_message_kind
   order by created_at desc, id desc limit 1
 $$;
-create function pg_temp.messages(p_record text) returns bigint language sql as $$
+create function pg_temp.messages(p_record text) returns bigint language sql security definer as $$
   select count(*) from public.parent_messages where annual_student_record_id = pg_temp.id(p_record)
 $$;
 

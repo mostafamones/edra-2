@@ -164,10 +164,11 @@ select pg_temp.expect_error($s$ select public.get_parent_report_link(pg_temp.id(
 select set_config('test.tb', public.get_parent_report_link(pg_temp.id('other'),pg_temp.id('rb'))#>>'{link,token}', true);
 reset role;
 
+-- Checked as the table owner: no API role can read parent_report_links.
+select pg_temp.check((select count(*) from public.parent_report_links where annual_student_record_id = pg_temp.id('r1')) = 0, 'no link before first read');
 select pg_temp.act('admin');
 set local role authenticated;
 select pg_temp.expect_error($s$ select public.change_parent_report_link(pg_temp.id('academy'),pg_temp.id('r1'),'rename') $s$, 'validation');
-select pg_temp.check((select count(*) from public.parent_report_links where annual_student_record_id = pg_temp.id('r1')) = 0, 'no link before first read');
 -- Every record that can open a report always has a link: reading it creates it once.
 select set_config('test.t1', public.get_parent_report_link(pg_temp.id('academy'),pg_temp.id('r1'))#>>'{link,token}', true);
 select pg_temp.check(current_setting('test.t1') <> '', 'link generated on read');
