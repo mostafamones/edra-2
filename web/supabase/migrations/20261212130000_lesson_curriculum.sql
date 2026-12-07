@@ -418,10 +418,10 @@ begin
   create temporary table if not exists curriculum_legacy (lesson_id uuid, field_id uuid, created_at timestamptz) on commit drop;
   delete from pg_temp.curriculum_legacy;
   insert into pg_temp.curriculum_legacy
-    select l.id, f.id, l.created_at from public.content_lessons l
+    select l.id, fld.id, l.created_at from public.content_lessons l
     left join public.content_revisions v on v.lesson_id = l.id and v.revision = l.published_revision
-    left join public.content_fields f on f.academy_id = l.academy_id
-      and f.id::text = coalesce(l.draft ->> 'fieldId', v.document ->> 'fieldId')
+    left join public.content_fields fld on fld.academy_id = l.academy_id
+      and fld.id::text = coalesce(l.draft ->> 'fieldId', v.document ->> 'fieldId')
     where l.program_id = p.id and not exists(select 1 from public.content_curriculum_placements c where c.lesson_id = l.id);
   for f in select * from (select distinct fld.id, fld.name, fld.created_by from pg_temp.curriculum_legacy x
     join public.content_fields fld on fld.id = x.field_id) used order by lower(used.name), used.id
