@@ -1,15 +1,15 @@
 import { beforeEach, expect, it, vi } from "vitest";
 vi.mock("@tanstack/react-start/server-only", () => ({}));
-const mocks = vi.hoisted(() => ({ academies: vi.fn(), assignments: vi.fn(), exams: vi.fn(), lessons: vi.fn(), now: vi.fn(), each: vi.fn() }));
+const mocks = vi.hoisted(() => ({ academies: vi.fn(), assignments: vi.fn(), exams: vi.fn(), lessons: vi.fn(), curriculum: vi.fn(), each: vi.fn() }));
 vi.mock("@/modules/students/server", () => ({ listMyStudentAcademies: mocks.academies }));
-vi.mock("./data", () => ({ readMyAssignments: mocks.assignments, readMyExams: mocks.exams, readMyLessons: mocks.lessons, readNow: mocks.now, eachAcademy: mocks.each }));
+vi.mock("./data", () => ({ readMyAssignments: mocks.assignments, readMyExams: mocks.exams, readMyLessons: mocks.lessons, readMyCurriculum: mocks.curriculum, eachAcademy: mocks.each }));
 vi.mock("./records", () => ({}));
 import { loadLearningAssignments, loadLearningExams, loadLearningHome, loadLearningLessons } from "./server";
 
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.academies.mockResolvedValue([{ id: "a", slug: "academy", name: "Academy" }]);
-  mocks.lessons.mockResolvedValue([]); mocks.assignments.mockResolvedValue([]); mocks.exams.mockResolvedValue([]); mocks.now.mockResolvedValue(42); mocks.each.mockResolvedValue([]);
+  mocks.lessons.mockResolvedValue([]); mocks.curriculum.mockResolvedValue([]); mocks.assignments.mockResolvedValue([]); mocks.exams.mockResolvedValue([]); mocks.each.mockResolvedValue([]);
 });
 it("keeps failed and empty academy branches in the list DTO", async () => {
   const groups = [{ academy: { id: "a", slug: "academy", name: "Academy" }, items: null, hasMore: false }, { academy: { id: "b", slug: "other", name: "Other" }, items: [], hasMore: false }];
@@ -22,7 +22,8 @@ it("keeps failed and empty academy branches in the list DTO", async () => {
 });
 it("loads home, courses and exam data with their academy options", async () => {
   expect(await loadLearningHome()).toMatchObject({ courses: [], due: [], awaiting: [], upcoming: [], results: [], attendance: [], failed: [], academies: [{ slug: "academy" }] });
-  expect(await loadLearningLessons({ started: true, search: "" })).toMatchObject({ groups: [], now: 42, academies: [{ id: "a" }] });
+  expect(await loadLearningLessons({ all: true, search: "ratio" })).toMatchObject({ groups: [], all: true, academies: [{ slug: "academy", name: "Academy" }] });
+  expect(mocks.curriculum).toHaveBeenCalledWith(undefined, "ratio", true);
   expect(await loadLearningExams({})).toMatchObject({ groups: [], academies: [{ id: "a" }] });
 });
 

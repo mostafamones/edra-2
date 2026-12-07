@@ -14,7 +14,7 @@ export const loadStudentLessonRoute = createServerFn({ method: "GET" }).validato
 export const loadStudentHome = createServerFn({ method: "GET" }).handler(async () => (await import("./student.server")).studentHome());
 export const loadStudentAssignments = createServerFn({ method: "GET" }).validator(query).handler(async ({ data }) => (await import("./student.server")).studentAssignments(data));
 export const loadStudentExams = createServerFn({ method: "GET" }).validator(query).handler(async ({ data }) => (await import("./student.server")).studentExams(data));
-export const loadStudentLessons = createServerFn({ method: "GET" }).validator(z.object({ query, started: z.boolean() })).handler(async ({ data }) => (await import("./student.server")).studentLessons(data));
+export const loadStudentLessons = createServerFn({ method: "GET" }).validator(z.object({ query })).handler(async ({ data }) => (await import("./student.server")).studentLessons(data));
 
 export const loadStudentCalendar = createServerFn({ method: "GET" }).validator(query).handler(async ({ data }) => (await import("./student.server")).studentCalendar(data));
 

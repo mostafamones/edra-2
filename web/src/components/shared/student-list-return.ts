@@ -2,9 +2,9 @@ import { useEffect, useSyncExternalStore } from "react";
 
 import { studentListPath } from "@/lib/routing";
 
-/** Student Exams and Assignments lists remember their last query per tab, so detail pages return to the same scope. */
+/** Student Exams, Assignments and Lessons lists remember their last query per tab, so detail pages return to the same scope. */
 
-type Section = "exams" | "assignments";
+type Section = "exams" | "assignments" | "lessons";
 const key = (section: Section) => `edra:student-list:${section}`;
 
 export function rememberStudentList(section: Section, search: string) {

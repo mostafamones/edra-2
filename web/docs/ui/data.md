@@ -12,7 +12,7 @@ The objective is to reuse work without confusing cached display data with curren
 | Academy labels | `modules/labels/queries.ts` | Shared academy-scoped catalog; definition changes refresh the catalog and consuming lists |
 | Lookup reuse | `modules/sessions/components/use-schedule-options.ts` | Existing group/structure keys and public APIs are shared; the startable schedule variant has a distinct result shape/key |
 | Request-level server reuse | `src/lib/server/request.ts` | `requestCache` memoizes repeated sensitive reads for one request, as `listMyStudentAcademies` does in `modules/students/enrollment/server.ts`; never share tenant data process-wide |
-| Local presentation state | `modules/learning/components/lessons-list.tsx` | Layout/status/grouping/search operate on loaded items; changing academy/paging navigates for new data |
+| Local presentation state | `modules/learning/components/tree.tsx` | Section expansion and scroll position are per-view browser state; search, Show all, academy and paging navigate for new data |
 | Durable unsaved work | `modules/assignments/student/local.ts`, `modules/exams/student/answering/` | Account-scoped draft recovery and pending operations, not submitted work or permission grants |
 | Expiring media URLs | `components/shared/assessment/images/context.tsx` | In-memory keys, expiry-aware freshness; student resolver scope separates account/attempt context |
 

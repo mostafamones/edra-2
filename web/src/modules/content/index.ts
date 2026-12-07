@@ -4,7 +4,6 @@ export { ContentEditorPage } from "./components/editor";
 export { ContentTaughtSection } from "./teaching/section";
 export { taughtRootKey } from "./teaching/types";
 export { ContentTaughtReview } from "./teaching/review";
-export { COURSE_ROWS, CourseCard } from "./student/card";
 export { StudentLearningLesson } from "./student/lesson";
 export { StudentMaterial } from "./student/material";
 export { loadStaffStudentLearning, loadStaffLessonMaterials } from "./progress/staff";

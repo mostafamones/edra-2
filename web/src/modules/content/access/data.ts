@@ -2,7 +2,7 @@ import "@tanstack/react-start/server-only";
 import { z } from "zod";
 import { cookieAuthority } from "@/lib/supabase/authority";
 import { contentCaller } from "../data";
-import { ACCESS_PAGE_SIZE, accessFilterSchema, historySchema, learningError, learningListSchema, learningLessonSchema, lessonInput, workspaceSchema } from "./types";
+import { ACCESS_PAGE_SIZE, CURRICULUM_PAGE_SIZE, curriculumSchema, lessonPlaceSchema, accessFilterSchema, historySchema, learningError, learningListSchema, learningLessonSchema, lessonInput, workspaceSchema } from "./types";
 
 export async function learningCaller() {
   const caller = await cookieAuthority();
@@ -14,17 +14,34 @@ export async function readLearningList(value: unknown) {
     academyId: z.guid(), page: z.number().int().min(0).max(4166).default(0), search: z.string().max(100).default(""),
     // My courses keeps lessons with active or expired access; Discover keeps every eligible release.
     scope: z.enum(["discover", "courses"]).default("discover"),
-    // Lessons with any of these fields; none keeps all.
-    fields: z.array(z.guid()).max(100).default([]),
-    groupByField: z.boolean().default(false),
   }).parse(value);
   const caller = await learningCaller();
   const { data, error } = await caller.db.rpc("list_my_content_lessons", {
     p_academy_id: input.academyId, p_offset: input.page * 24, p_limit: 24, p_search: input.search,
-    p_scope: input.scope, p_fields: input.fields, p_group_by_field: input.groupByField,
+    p_scope: input.scope,
   });
   learningError(error);
   return { page: learningListSchema.parse(data), userId: caller.userId };
+}
+// shortcut: these two reads come from migration 20261212150000 and are not in the generated types yet; drop this cast after the parent regenerates database.types.ts.
+type CurriculumRpc = (name: "list_my_lesson_curriculum" | "get_my_lesson_place", args: Record<string, unknown>) => PromiseLike<{ data: unknown; error: { message?: string; code?: string } | null }>;
+const curriculumRpc = (db: Awaited<ReturnType<typeof learningCaller>>["db"]) => db.rpc.bind(db) as unknown as CurriculumRpc;
+/** The caller's lessons in curriculum order: `mine` keeps held access, `all` adds eligible and upcoming lessons. */
+export async function readLessonCurriculum(value: unknown) {
+  const input = z.object({ academyId: z.guid(), scope: z.enum(["mine", "all"]), search: z.string().max(100).default(""), page: z.number().int().min(0).max(500).default(0) }).parse(value);
+  const caller = await learningCaller();
+  const { data, error } = await curriculumRpc(caller.db)("list_my_lesson_curriculum", { p_academy_id: input.academyId, p_scope: input.scope, p_search: input.search,
+    p_offset: input.page * CURRICULUM_PAGE_SIZE, p_limit: CURRICULUM_PAGE_SIZE });
+  learningError(error);
+  return curriculumSchema.parse(data);
+}
+/** Where a visible published lesson sits: its path, the next lesson in authored order and any required-order blocker. */
+export async function readLessonPlace(value: unknown) {
+  const input = lessonInput.parse(value);
+  const caller = await learningCaller();
+  const { data, error } = await curriculumRpc(caller.db)("get_my_lesson_place", { p_academy_id: input.academyId, p_lesson_id: input.lessonId });
+  learningError(error);
+  return lessonPlaceSchema.parse(data);
 }
 export async function readLearningLesson(value: unknown) {
   const input = lessonInput.parse(value);

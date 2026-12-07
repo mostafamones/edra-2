@@ -1,35 +1,51 @@
 import "@tanstack/react-start/server-only";
 
 import { listMyAssignments } from "@/modules/assignments/server";
-import { readLearningList } from "@/modules/content/server";
+import { readLearningList, readLessonCurriculum, type Curriculum } from "@/modules/content/server";
 import { listMyExams, STUDENT_EXAM_PAGE_SIZE } from "@/modules/exams/server";
 import { listMyStudentAcademies, type StudentAcademyLink } from "@/modules/students/server";
-import type { StudentLessonField } from "@/modules/content/server";
-import { isFieldGroup, type FieldFilters, type Scope } from "./params";
+import type { Scope } from "./params";
 import { StudentUnavailable } from "./records";
 
 export type { Scope } from "./params";
 
 /** One academy's page of a list; `items` is null when that academy could not be read. */
-export type AcademyItems<T> = { academy: StudentAcademyLink; items: T[] | null; hasMore: boolean; fields?: StudentLessonField[] };
+export type AcademyItems<T> = { academy: StudentAcademyLink; items: T[] | null; hasMore: boolean };
 
 // shortcut: unscoped reads take the first page per academy only; add a cross-academy RPC when students outgrow it.
-async function perAcademy<T>(scope: Scope, read: (academyId: string, page: number) => Promise<{ items: T[]; hasMore: boolean; fields?: StudentLessonField[] } | null>, only = scope?.slug): Promise<AcademyItems<T>[]> {
+async function perAcademy<T>(scope: Scope, read: (academyId: string, page: number) => Promise<{ items: T[]; hasMore: boolean } | null>, only = scope?.slug): Promise<AcademyItems<T>[]> {
   const academies = (await listMyStudentAcademies()).filter((academy) => !only || academy.slug === only);
   return Promise.all(academies.map(async (academy) => {
     // A suspended or pending academy refuses the read; the others still show.
     const page = await read(academy.id, scope?.page ?? 1).catch(() => null);
-    return { academy, items: page?.items ?? null, hasMore: page?.hasMore ?? false, fields: page?.fields };
+    return { academy, items: page?.items ?? null, hasMore: page?.hasMore ?? false };
   }));
 }
 
-/** Lesson field filters and grouping apply to one selected academy only; the all-academies view ignores them. */
-export function readMyLessons(scope: Scope, search = "", { started = false, fields = [], group }: { started?: boolean; fields?: FieldFilters; group?: string } = {}) {
+/** Home's lesson read (Continue learning): every eligible release, first page per academy. */
+export function readMyLessons(scope: Scope) {
   return perAcademy(scope, async (academyId, page) => {
-    const result = await readLearningList({ academyId, search, page: page - 1, scope: started ? "courses" : "discover",
-      ...(scope && { fields, groupByField: !!group && isFieldGroup(group) }) });
-    return { items: result.page.lessons, hasMore: result.page.hasMore, fields: result.page.fields };
+    const result = await readLearningList({ academyId, page: page - 1, scope: "discover" });
+    return { items: result.page.lessons, hasMore: result.page.hasMore };
   });
+}
+
+/** One academy's curriculum; `curriculum` is null when it could not be read (`failed`) or the student cannot learn there now. */
+export type AcademyCurriculum = { academy: StudentAcademyLink; curriculum: Curriculum | null; failed: boolean };
+
+/** My lessons (or Show all) in curriculum order, read per academy so one failure leaves the others usable. */
+export async function readMyCurriculum(scope: Scope, search: string, all: boolean): Promise<AcademyCurriculum[]> {
+  const academies = (await listMyStudentAcademies()).filter((academy) => !scope || academy.slug === scope.slug);
+  return Promise.all(academies.map(async (academy) => {
+    // The filter names academies the student cannot learn in now; they are not failures.
+    if (academy.access && academy.access !== "active") return { academy, curriculum: null, failed: false };
+    try {
+      return { academy, curriculum: await readLessonCurriculum({ academyId: academy.id, scope: all ? "all" : "mine", search, page: (scope?.page ?? 1) - 1 }), failed: false };
+    } catch (error) {
+      console.error(error);
+      return { academy, curriculum: null, failed: true };
+    }
+  }));
 }
 
 export function readMyAssignments(scope: Scope, lessonId?: string) {
@@ -44,11 +60,6 @@ export function readMyExams(scope: Scope) {
     const result = await listMyExams({ academyId, page });
     return result.ok ? { items: result.data.items, hasMore: result.data.total > page * STUDENT_EXAM_PAGE_SIZE } : null;
   });
-}
-
-/** The read time, taken with the data so every card on a page counts down from one clock. */
-export async function readNow() {
-  return Date.now();
 }
 
 /** One academy's read: `data` is null when the student has no usable record there; `failed` marks any other error. */

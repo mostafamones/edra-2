@@ -16,10 +16,10 @@ vi.mock("@/lib/navigation", () => ({ usePathname: () => "/learn/lessons/lesson" 
 const userId = "student", academyId = "academy";
 function lesson(): LearningLesson { return { id: "lesson", title: "Revision lesson", description: "", accessDays: 7, extensionAvailable: true, prerequisites: [], prerequisitesMet: true, couponType: null,
   access: { status: "locked", expiresAt: null, grantId: null }, items: [{ id: "material", kind: "document", title: "Notes", available: false, assessmentKind: null }] }; }
-function open(initial = lesson()) {
+function open(initial = lesson(), place?: import("../access/types").LessonPlace) {
   mocks.loadLearningLesson.mockResolvedValue({ ok: true, value: { userId, lesson: initial } });
   const cache = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(<QueryClientProvider client={cache}><StudentLearningLesson academyId={academyId} academySlug="academy" userId={userId} initial={initial} /></QueryClientProvider>);
+  render(<QueryClientProvider client={cache}><StudentLearningLesson academyId={academyId} academySlug="academy" userId={userId} initial={initial} place={place} /></QueryClientProvider>);
 }
 beforeEach(() => { vi.clearAllMocks(); mocks.auth.mockReturnValue({ user: { id: userId }, loading: false }); });
 afterEach(cleanup);
@@ -188,4 +188,18 @@ it("does not carry an in-flight redemption notice into another lesson", async ()
   expect(screen.queryByText(/Access granted until/)).toBeNull();
   expect((screen.getByLabelText("Coupon") as HTMLInputElement).disabled).toBe(false);
   cache.clear();
+});
+it("shows the curriculum path, an actionable earlier blocker and the next lesson in authored order", async () => {
+  open(lesson(), { path: [{ id: "u", name: "Unit 1" }, { id: "p", name: "Part A" }], blocker: { lessonId: "earlier", title: "Fractions" }, next: { id: "after", title: "Ratios" } });
+  expect(await screen.findByText("Unit 1 / Part A")).toBeTruthy();
+  expect(screen.getByRole("link", { name: "Fractions" }).getAttribute("href")).toContain("lessons/earlier");
+  expect(screen.getByRole("link", { name: /Next: Ratios/ }).getAttribute("href")).toContain("lessons/after");
+});
+it("keeps a hidden blocker generic and returns to the remembered list view", async () => {
+  sessionStorage.setItem("edra:student-list:lessons", "show=all&q=ratio");
+  open(lesson(), { path: [], blocker: {}, next: null });
+  expect(await screen.findByText("Finish the earlier lessons first")).toBeTruthy();
+  expect(screen.getByRole("link", { name: "My lessons" }).getAttribute("href")).toBe("/lessons?show=all&q=ratio");
+  expect(screen.queryByRole("navigation", { name: "Next lesson" })).toBeNull();
+  sessionStorage.clear();
 });

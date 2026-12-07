@@ -4,7 +4,7 @@ const mocks = vi.hoisted(() => ({ authority: vi.fn(), member: vi.fn(), academy: 
 vi.mock("@/lib/supabase/authority", () => ({ cookieAuthority: mocks.authority }));
 vi.mock("@/lib/supabase/membership", () => ({ academyMember: mocks.member }));
 vi.mock("@/modules/students/server", () => ({ listStudentRecords: mocks.students, readListParams: () => ({ params: {} }), getMyStudentAcademy: mocks.studentAcademy }));
-vi.mock("@/modules/content/server", () => ({ searchStaffContent: mocks.content, readLearningList: mocks.learning }));
+vi.mock("@/modules/content/server", () => ({ searchStaffContent: mocks.content, readLessonCurriculum: mocks.learning }));
 vi.mock("@/modules/assignments/server", () => ({ searchStaffAssignments: mocks.assignments, listMyAssignments: mocks.studentAssignments }));
 vi.mock("@/modules/quizzes/server", () => ({ listQuizzes: mocks.quizzes }));
 vi.mock("@/modules/exams/server", () => ({ listExams: mocks.exams }));
@@ -46,9 +46,11 @@ it("preserves successful groups when one domain is unavailable", async () => {
 });
 it("uses only student eligibility projections for a student search", async () => {
   mocks.studentAcademy.mockResolvedValue({ academy: { id: academyId, name: "Academy" } });
-  mocks.learning.mockResolvedValue({ page: { lessons: [{ id: "lesson", title: "Lesson", access: { status: "locked" } }] } });
+  mocks.learning.mockResolvedValue({ lessons: [{ id: "lesson", title: "Lesson", path: [{ id: "u", name: "Unit 1" }], access: { status: "locked" }, upcoming: null },
+    { id: "soon", title: "Lesson soon", path: [], upcoming: { scheduledFor: "2026-12-08T10:00:00Z" } }] });
   mocks.studentAssignments.mockResolvedValue({ ok: true, data: { items: [] } });
-  expect(await searchAcademy({ platform: "student", slug: "academy", query: "Lesson" })).toMatchObject({ ok: true });
+  const result = await searchAcademy({ platform: "student", slug: "academy", query: "Lesson" });
+  expect(result).toMatchObject({ ok: true, value: { groups: expect.arrayContaining([{ label: "Content lessons", records: [{ id: "lesson", title: "Lesson", detail: "Unit 1", path: "lessons/lesson" }] }]) } });
   expect(mocks.students).not.toHaveBeenCalled(); expect(mocks.content).not.toHaveBeenCalled();
-  expect(mocks.learning).toHaveBeenCalledWith({ academyId, search: "Lesson" });
+  expect(mocks.learning).toHaveBeenCalledWith({ academyId, scope: "all", search: "Lesson" });
 });

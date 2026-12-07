@@ -5,7 +5,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { ArrowLeft01Icon, ArrowRight01Icon, File01Icon, PlayIcon, SquareLock01Icon, Task01Icon, Ticket01Icon, Tick02Icon } from "@hugeicons/core-free-icons";
 import { cn } from "@/lib/utils";
 import { newUuid } from "@/lib/uuid";
-import { studentAcademyPath, studentListPath } from "@/lib/routing";
+import { studentAcademyPath } from "@/lib/routing";
 import { useAuth } from "@/modules/auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,19 +15,20 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { extendMyLessonAccess, loadLearningLesson, redeemLessonCode } from "../access/actions";
-import { accessLabels, isValidAccessCode, learningDate, normalizeLessonCode, type LearningLesson } from "../access/types";
+import { accessLabels, isValidAccessCode, learningDate, normalizeLessonCode, type LearningLesson, type LessonPlace } from "../access/types";
+import { useStudentListReturn } from "@/components/shared/student-list-return";
 import { KIND_LABELS, unwrapContent } from "../types";
 import { StudentMaterial, StudentMaterialViewer } from "./material";
 import { LearningProgress } from "../progress/summary";
 import { useBreadcrumbTitle } from "@/components/shared/breadcrumb-title";
 
-type Props = { academyId: string; academySlug: string; userId: string; initial: LearningLesson };
+type Props = { academyId: string; academySlug: string; userId: string; initial: LearningLesson; place?: LessonPlace | null };
 
 export function StudentLearningLesson(props: Props) {
   return <LearningLessonContent key={JSON.stringify([props.userId, props.academyId, props.initial.id])} {...props} />;
 }
 
-function LearningLessonContent({ academyId, academySlug, userId, initial }: Props) {
+function LearningLessonContent({ academyId, academySlug, userId, initial, place }: Props) {
   const cache = useQueryClient();
   const [code, setCode] = useState(""), [error, setError] = useState(""), [notice, setNotice] = useState("");
   const [extensionError, setExtensionError] = useState("");
@@ -59,9 +60,9 @@ function LearningLessonContent({ academyId, academySlug, userId, initial }: Prop
     moveFocus.current = true;
     setSelection(id ? { id, grantId: lesson.access.grantId } : null);
   }
-  const held = assessmentAccess;
   const ready = !loading && user?.id === userId;
-  const listHref = studentListPath("lessons", undefined, held ? {} : { show: "all" });
+  // Back returns to the list view the student came from (scope, Show all, search), else this academy's list.
+  const listHref = useStudentListReturn("lessons", academySlug);
   useBreadcrumbTitle(ready ? lesson.title : "Lesson", { label: "My lessons", href: listHref }, !ready);
   async function refresh() { await cache.invalidateQueries({ queryKey: ["learning", userId, academyId] }); }
   async function redeem() {
@@ -129,8 +130,12 @@ function LearningLessonContent({ academyId, academySlug, userId, initial }: Prop
         : <Button asChild variant="ghost" className="-ms-2"><Link href={listHref}><HugeiconsIcon icon={ArrowLeft01Icon} strokeWidth={1.5} />My lessons</Link></Button>}
     </div>
     <header className="space-y-2">
+      {!!place?.path.length && <p dir="auto" className="text-sm text-muted-foreground">{place.path.map(section => section.name).join(" / ")}</p>}
       <h1 ref={current ? undefined : heading} tabIndex={-1} className="break-words font-heading text-2xl font-semibold tracking-tight outline-none sm:text-4xl">{lesson.title}</h1>
       {lesson.description && <p className="max-w-3xl whitespace-pre-wrap text-sm text-muted-foreground">{lesson.description}</p>}
+      {place?.blocker && <p role="status" className="text-sm text-muted-foreground">
+        {"lessonId" in place.blocker ? <>Finish <Link className="underline underline-offset-4" href={prerequisiteHref(place.blocker.lessonId)}>{place.blocker.title}</Link> first</> : "Finish the earlier lessons first"}
+      </p>}
     </header>
     {current ? <div className="grid min-w-0 items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(16rem,1fr)]">
       <section aria-labelledby="current-lesson" className="flex min-w-0 flex-col gap-4">
@@ -212,5 +217,8 @@ function LearningLessonContent({ academyId, academySlug, userId, initial }: Prop
       </Card>
       <div className="min-w-0 lg:col-start-1">{outline}</div>
     </div>}
+    {place?.next && <nav aria-label="Next lesson" className="flex justify-end border-t pt-3">
+      <Button asChild variant="outline"><Link href={prerequisiteHref(place.next.id)} crumb={place.next.title}><span className="min-w-0 truncate" dir="auto">Next: {place.next.title}</span><HugeiconsIcon icon={ArrowRight01Icon} strokeWidth={1.5} className="rtl:-scale-x-100" aria-hidden="true" /></Link></Button>
+    </nav>}
   </main>;
 }

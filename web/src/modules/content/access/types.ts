@@ -25,14 +25,25 @@ export const historySchema = z.array(z.object({ id: z.guid(), kind: z.string(), 
 export type AccessHistory = z.infer<typeof historySchema>;
 /** What a lesson contains by kind, with the caller's completion (documents are not tracked). */
 export const lessonContentsSchema = z.array(z.object({ kind: z.enum(["video", "document", "assignment", "exam"]), total: z.number().int().nonnegative(), completed: z.number().int().nonnegative() }));
-export const learningListSchema = z.object({ lessons: z.array(z.object({ id: z.guid(), title: z.string(), materialCount: z.number().int(), publishedAt: z.string(), access: accessSchema, progress: lessonProgressSchema.optional(), contents: lessonContentsSchema.default([]),
-  // The published lesson field and type, if any.
-  field: z.object({ id: z.guid(), name: z.string() }).nullable().default(null),
-  type: z.object({ id: z.guid(), name: z.string() }).nullable().default(null) })), hasMore: z.boolean(),
-  // The lesson fields present in the scoped list before the field filter, sorted by name.
-  fields: z.array(z.object({ id: z.guid(), name: z.string() })).default([]) });
-export type StudentLessonField = LearningList["fields"][number];
+export const learningListSchema = z.object({ lessons: z.array(z.object({ id: z.guid(), title: z.string(), materialCount: z.number().int(), publishedAt: z.string(), access: accessSchema, progress: lessonProgressSchema.optional(), contents: lessonContentsSchema.default([]) })), hasMore: z.boolean() });
 export type LearningList = z.infer<typeof learningListSchema>;
+/** Ancestor sections of a lesson, root first; only ancestors of lessons the caller may see. */
+const pathSchema = z.array(z.object({ id: z.guid(), name: z.string() }));
+/** The required-order blocker: an earlier lesson the caller can see, or {} when it is not theirs to see. */
+const blockerSchema = z.union([z.object({ lessonId: z.guid(), title: z.string() }), z.object({}).strict()]).nullable().default(null);
+export type LessonBlocker = z.infer<typeof blockerSchema>;
+const curriculumLessonSchema = z.union([
+  z.object({ id: z.guid(), title: z.string(), path: pathSchema, publishedAt: z.string(), access: accessSchema, progress: lessonProgressSchema.optional(), blocker: blockerSchema, upcoming: z.null() }),
+  // Upcoming first publications carry public metadata only.
+  z.object({ id: z.guid(), title: z.string(), path: pathSchema, upcoming: z.object({ scheduledFor: z.string() }) }),
+]);
+export const curriculumSchema = z.object({ lessons: z.array(curriculumLessonSchema), total: z.number().int().nonnegative(), hasMore: z.boolean(),
+  resumeId: z.guid().nullable(), expand: z.array(z.guid()) });
+export type Curriculum = z.infer<typeof curriculumSchema>;
+export type CurriculumLesson = Curriculum["lessons"][number];
+export const CURRICULUM_PAGE_SIZE = 100;
+export const lessonPlaceSchema = z.object({ path: pathSchema, next: z.object({ id: z.guid(), title: z.string() }).nullable(), blocker: blockerSchema });
+export type LessonPlace = z.infer<typeof lessonPlaceSchema>;
 export const learningLessonSchema = z.object({
   id: z.guid(), title: z.string(), description: z.string(), accessDays: z.number().int().positive(), access: accessSchema, extensionAvailable: z.boolean(),
   couponType: z.string().nullable().optional(), prerequisitesMet: z.boolean().default(true),
