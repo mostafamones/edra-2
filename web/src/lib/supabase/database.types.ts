@@ -2225,6 +2225,84 @@ export type Database = {
           },
         ]
       }
+      attendance_replacements: {
+        Row: {
+          academic_year_id: string
+          academy_id: string
+          annual_student_record_id: string
+          fingerprint: string
+          id: string
+          idempotency_key: string
+          lesson_ids: string[]
+          original_session_id: string
+          recorded_at: string
+          recorded_by: string
+          recorded_by_name: string | null
+          replacement_session_id: string
+        }
+        Insert: {
+          academic_year_id: string
+          academy_id: string
+          annual_student_record_id: string
+          fingerprint: string
+          id?: string
+          idempotency_key: string
+          lesson_ids: string[]
+          original_session_id: string
+          recorded_at?: string
+          recorded_by: string
+          recorded_by_name?: string | null
+          replacement_session_id: string
+        }
+        Update: {
+          academic_year_id?: string
+          academy_id?: string
+          annual_student_record_id?: string
+          fingerprint?: string
+          id?: string
+          idempotency_key?: string
+          lesson_ids?: string[]
+          original_session_id?: string
+          recorded_at?: string
+          recorded_by?: string
+          recorded_by_name?: string | null
+          replacement_session_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "attendance_replacements_academy_id_academic_year_id_annual_fkey"
+            columns: [
+              "academy_id",
+              "academic_year_id",
+              "annual_student_record_id",
+            ]
+            isOneToOne: false
+            referencedRelation: "annual_student_records"
+            referencedColumns: ["academy_id", "academic_year_id", "id"]
+          },
+          {
+            foreignKeyName: "attendance_replacements_original_session_id_annual_student_fkey"
+            columns: ["original_session_id", "annual_student_record_id"]
+            isOneToOne: false
+            referencedRelation: "session_roster_entries"
+            referencedColumns: ["session_id", "annual_student_record_id"]
+          },
+          {
+            foreignKeyName: "attendance_replacements_recorded_by_fkey"
+            columns: ["recorded_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "attendance_replacements_replacement_session_id_annual_stud_fkey"
+            columns: ["replacement_session_id", "annual_student_record_id"]
+            isOneToOne: false
+            referencedRelation: "session_roster_entries"
+            referencedColumns: ["session_id", "annual_student_record_id"]
+          },
+        ]
+      }
       attendance_requests: {
         Row: {
           academy_id: string
@@ -3248,6 +3326,110 @@ export type Database = {
           },
         ]
       }
+      content_curriculum_placements: {
+        Row: {
+          academy_id: string
+          lesson_id: string | null
+          optional_review: boolean
+          parent_section_id: string | null
+          position: number
+          program_id: string
+          section_id: string | null
+        }
+        Insert: {
+          academy_id: string
+          lesson_id?: string | null
+          optional_review?: boolean
+          parent_section_id?: string | null
+          position: number
+          program_id: string
+          section_id?: string | null
+        }
+        Update: {
+          academy_id?: string
+          lesson_id?: string | null
+          optional_review?: boolean
+          parent_section_id?: string | null
+          position?: number
+          program_id?: string
+          section_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "content_curriculum_placements_lesson_fkey"
+            columns: ["academy_id", "program_id", "lesson_id"]
+            isOneToOne: false
+            referencedRelation: "content_lessons"
+            referencedColumns: ["academy_id", "program_id", "id"]
+          },
+          {
+            foreignKeyName: "content_curriculum_placements_parent_fkey"
+            columns: ["academy_id", "program_id", "parent_section_id"]
+            isOneToOne: false
+            referencedRelation: "content_curriculum_sections"
+            referencedColumns: ["academy_id", "program_id", "id"]
+          },
+          {
+            foreignKeyName: "content_curriculum_placements_program_fkey"
+            columns: ["academy_id", "program_id"]
+            isOneToOne: false
+            referencedRelation: "content_programs"
+            referencedColumns: ["academy_id", "id"]
+          },
+          {
+            foreignKeyName: "content_curriculum_placements_section_fkey"
+            columns: ["academy_id", "program_id", "section_id"]
+            isOneToOne: false
+            referencedRelation: "content_curriculum_sections"
+            referencedColumns: ["academy_id", "program_id", "id"]
+          },
+        ]
+      }
+      content_curriculum_sections: {
+        Row: {
+          academy_id: string
+          created_at: string
+          created_by: string | null
+          id: string
+          name: string
+          program_id: string
+          require_lesson_order: boolean
+        }
+        Insert: {
+          academy_id: string
+          created_at?: string
+          created_by?: string | null
+          id: string
+          name: string
+          program_id: string
+          require_lesson_order?: boolean
+        }
+        Update: {
+          academy_id?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          name?: string
+          program_id?: string
+          require_lesson_order?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "content_curriculum_sections_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "content_curriculum_sections_program_fkey"
+            columns: ["academy_id", "program_id"]
+            isOneToOne: false
+            referencedRelation: "content_programs"
+            referencedColumns: ["academy_id", "id"]
+          },
+        ]
+      }
       content_drafts: {
         Row: {
           academy_id: string
@@ -3472,6 +3654,7 @@ export type Database = {
           draft: Json
           id: string
           offering_epoch: number
+          planned_publication_date: string | null
           program_id: string
           published_revision: number
           published_version: number
@@ -3488,6 +3671,7 @@ export type Database = {
           draft: Json
           id: string
           offering_epoch?: number
+          planned_publication_date?: string | null
           program_id: string
           published_revision?: number
           published_version?: number
@@ -3504,6 +3688,7 @@ export type Database = {
           draft?: Json
           id?: string
           offering_epoch?: number
+          planned_publication_date?: string | null
           program_id?: string
           published_revision?: number
           published_version?: number
@@ -3541,6 +3726,7 @@ export type Database = {
         Row: {
           academic_year_id: string
           academy_id: string
+          curriculum_revision: number
           id: string
           level_id: string
           original_track_name: string | null
@@ -3549,6 +3735,7 @@ export type Database = {
         Insert: {
           academic_year_id: string
           academy_id: string
+          curriculum_revision?: number
           id?: string
           level_id: string
           original_track_name?: string | null
@@ -3557,6 +3744,7 @@ export type Database = {
         Update: {
           academic_year_id?: string
           academy_id?: string
+          curriculum_revision?: number
           id?: string
           level_id?: string
           original_track_name?: string | null
@@ -5381,6 +5569,295 @@ export type Database = {
           {
             foreignKeyName: "notifications_recipient_id_fkey"
             columns: ["recipient_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      parent_message_attempts: {
+        Row: {
+          attempt: number
+          completed_at: string | null
+          error_code: string | null
+          error_detail: string | null
+          id: string
+          message_id: string
+          outcome: string
+          provider_message_id: string | null
+          recipient_phone: string
+          requested_at: string
+        }
+        Insert: {
+          attempt: number
+          completed_at?: string | null
+          error_code?: string | null
+          error_detail?: string | null
+          id?: string
+          message_id: string
+          outcome?: string
+          provider_message_id?: string | null
+          recipient_phone: string
+          requested_at?: string
+        }
+        Update: {
+          attempt?: number
+          completed_at?: string | null
+          error_code?: string | null
+          error_detail?: string | null
+          id?: string
+          message_id?: string
+          outcome?: string
+          provider_message_id?: string | null
+          recipient_phone?: string
+          requested_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "parent_message_attempts_message_id_fkey"
+            columns: ["message_id"]
+            isOneToOne: false
+            referencedRelation: "parent_messages"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      parent_message_consents: {
+        Row: {
+          academic_year_id: string
+          academy_id: string
+          annual_student_record_id: string
+          id: string
+          opted_in_at: string
+          opted_in_by: string
+          phone: string
+          withdrawn_at: string | null
+          withdrawn_by: string | null
+        }
+        Insert: {
+          academic_year_id: string
+          academy_id: string
+          annual_student_record_id: string
+          id?: string
+          opted_in_at?: string
+          opted_in_by: string
+          phone: string
+          withdrawn_at?: string | null
+          withdrawn_by?: string | null
+        }
+        Update: {
+          academic_year_id?: string
+          academy_id?: string
+          annual_student_record_id?: string
+          id?: string
+          opted_in_at?: string
+          opted_in_by?: string
+          phone?: string
+          withdrawn_at?: string | null
+          withdrawn_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "parent_message_consents_academy_id_academic_year_id_annual_fkey"
+            columns: [
+              "academy_id",
+              "academic_year_id",
+              "annual_student_record_id",
+            ]
+            isOneToOne: false
+            referencedRelation: "annual_student_records"
+            referencedColumns: ["academy_id", "academic_year_id", "id"]
+          },
+          {
+            foreignKeyName: "parent_message_consents_opted_in_by_fkey"
+            columns: ["opted_in_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "parent_message_consents_withdrawn_by_fkey"
+            columns: ["withdrawn_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      parent_message_settings: {
+        Row: {
+          academy_id: string
+          enabled: boolean
+          updated_at: string
+          updated_by: string
+        }
+        Insert: {
+          academy_id: string
+          enabled?: boolean
+          updated_at?: string
+          updated_by: string
+        }
+        Update: {
+          academy_id?: string
+          enabled?: boolean
+          updated_at?: string
+          updated_by?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "parent_message_settings_academy_id_fkey"
+            columns: ["academy_id"]
+            isOneToOne: true
+            referencedRelation: "academies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "parent_message_settings_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      parent_messages: {
+        Row: {
+          academic_year_id: string
+          academy_id: string
+          annual_student_record_id: string
+          attempts: number
+          content: Json
+          created_at: string
+          event_at: string
+          id: string
+          kind: Database["public"]["Enums"]["parent_message_kind"]
+          lease_until: string | null
+          next_attempt_at: string
+          recipient_phone: string
+          session_id: string | null
+          source_key: string
+          status: Database["public"]["Enums"]["parent_message_status"]
+          status_reason: string | null
+          updated_at: string
+        }
+        Insert: {
+          academic_year_id: string
+          academy_id: string
+          annual_student_record_id: string
+          attempts?: number
+          content: Json
+          created_at?: string
+          event_at: string
+          id?: string
+          kind: Database["public"]["Enums"]["parent_message_kind"]
+          lease_until?: string | null
+          next_attempt_at?: string
+          recipient_phone: string
+          session_id?: string | null
+          source_key: string
+          status?: Database["public"]["Enums"]["parent_message_status"]
+          status_reason?: string | null
+          updated_at?: string
+        }
+        Update: {
+          academic_year_id?: string
+          academy_id?: string
+          annual_student_record_id?: string
+          attempts?: number
+          content?: Json
+          created_at?: string
+          event_at?: string
+          id?: string
+          kind?: Database["public"]["Enums"]["parent_message_kind"]
+          lease_until?: string | null
+          next_attempt_at?: string
+          recipient_phone?: string
+          session_id?: string | null
+          source_key?: string
+          status?: Database["public"]["Enums"]["parent_message_status"]
+          status_reason?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "parent_messages_academy_id_academic_year_id_annual_student_fkey"
+            columns: [
+              "academy_id",
+              "academic_year_id",
+              "annual_student_record_id",
+            ]
+            isOneToOne: false
+            referencedRelation: "annual_student_records"
+            referencedColumns: ["academy_id", "academic_year_id", "id"]
+          },
+          {
+            foreignKeyName: "parent_messages_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "sessions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      parent_report_links: {
+        Row: {
+          academic_year_id: string
+          academy_id: string
+          annual_student_record_id: string
+          closed_at: string | null
+          closed_by: string | null
+          closed_reason: string | null
+          created_at: string
+          created_by: string
+          id: string
+          token: string
+        }
+        Insert: {
+          academic_year_id: string
+          academy_id: string
+          annual_student_record_id: string
+          closed_at?: string | null
+          closed_by?: string | null
+          closed_reason?: string | null
+          created_at?: string
+          created_by: string
+          id?: string
+          token: string
+        }
+        Update: {
+          academic_year_id?: string
+          academy_id?: string
+          annual_student_record_id?: string
+          closed_at?: string | null
+          closed_by?: string | null
+          closed_reason?: string | null
+          created_at?: string
+          created_by?: string
+          id?: string
+          token?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "parent_report_links_academy_id_academic_year_id_annual_stu_fkey"
+            columns: [
+              "academy_id",
+              "academic_year_id",
+              "annual_student_record_id",
+            ]
+            isOneToOne: false
+            referencedRelation: "annual_student_records"
+            referencedColumns: ["academy_id", "academic_year_id", "id"]
+          },
+          {
+            foreignKeyName: "parent_report_links_closed_by_fkey"
+            columns: ["closed_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "parent_report_links_created_by_fkey"
+            columns: ["created_by"]
             isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["id"]
@@ -8509,6 +8986,61 @@ export type Database = {
           },
         ]
       }
+      counted_replacements: {
+        Row: {
+          academic_year_id: string | null
+          academy_id: string | null
+          annual_student_record_id: string | null
+          fingerprint: string | null
+          id: string | null
+          idempotency_key: string | null
+          lesson_ids: string[] | null
+          original_session_id: string | null
+          original_started_at: string | null
+          recorded_at: string | null
+          recorded_by: string | null
+          recorded_by_name: string | null
+          replacement_session_id: string | null
+          replacement_started_at: string | null
+          replacement_status:
+            | Database["public"]["Enums"]["attendance_status"]
+            | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "attendance_replacements_academy_id_academic_year_id_annual_fkey"
+            columns: [
+              "academy_id",
+              "academic_year_id",
+              "annual_student_record_id",
+            ]
+            isOneToOne: false
+            referencedRelation: "annual_student_records"
+            referencedColumns: ["academy_id", "academic_year_id", "id"]
+          },
+          {
+            foreignKeyName: "attendance_replacements_original_session_id_annual_student_fkey"
+            columns: ["original_session_id", "annual_student_record_id"]
+            isOneToOne: false
+            referencedRelation: "session_roster_entries"
+            referencedColumns: ["session_id", "annual_student_record_id"]
+          },
+          {
+            foreignKeyName: "attendance_replacements_recorded_by_fkey"
+            columns: ["recorded_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "attendance_replacements_replacement_session_id_annual_stud_fkey"
+            columns: ["replacement_session_id", "annual_student_record_id"]
+            isOneToOne: false
+            referencedRelation: "session_roster_entries"
+            referencedColumns: ["session_id", "annual_student_record_id"]
+          },
+        ]
+      }
       session_taught_content: {
         Row: {
           academic_year_id: string | null
@@ -8932,10 +9464,10 @@ export type Database = {
       complete_parent_message_attempt: {
         Args: {
           p_attempt_id: string
-          p_error_code?: string
-          p_error_detail?: string
+          p_error_code: string
+          p_error_detail: string
           p_outcome: string
-          p_provider_message_id?: string
+          p_provider_message_id: string
         }
         Returns: undefined
       }
@@ -9228,6 +9760,30 @@ export type Database = {
           p_year_id: string
         }
         Returns: string
+      }
+      create_curriculum_lesson: {
+        Args: {
+          p_academy_id: string
+          p_expected_revision: number
+          p_lesson_id: string
+          p_parent_id: string
+          p_position: number
+          p_program_id: string
+          p_title: string
+        }
+        Returns: Json
+      }
+      create_curriculum_section: {
+        Args: {
+          p_academy_id: string
+          p_expected_revision: number
+          p_name: string
+          p_parent_id: string
+          p_position: number
+          p_program_id: string
+          p_section_id: string
+        }
+        Returns: Json
       }
       create_exam: {
         Args: {
@@ -9621,6 +10177,10 @@ export type Database = {
         }
         Returns: Json
       }
+      get_content_curriculum: {
+        Args: { p_academy_id: string; p_program_id: string }
+        Returns: Json
+      }
       get_content_requirement_options: {
         Args: { p_academy_id: string; p_lesson_id: string }
         Returns: Json
@@ -9666,6 +10226,10 @@ export type Database = {
         Args: { p_academy_id: string; p_exam_id: string }
         Returns: Json
       }
+      get_my_lesson_place: {
+        Args: { p_academy_id: string; p_lesson_id: string }
+        Returns: Json
+      }
       get_my_quiz: { Args: { p_quiz_id: string }; Returns: Json }
       get_my_student_academy: { Args: { p_slug: string }; Returns: Json }
       get_offering_track_labels: {
@@ -9676,13 +10240,19 @@ export type Database = {
           track_id: string
         }[]
       }
-      get_parent_message_settings: { Args: { p_academy_id: string }; Returns: Json }
-      get_parent_report: { Args: { p_token: string }; Returns: Json }
-      get_parent_report_attendance: {
-        Args: { p_before?: string; p_before_id?: string; p_token: string }
+      get_parent_message_settings: {
+        Args: { p_academy_id: string }
         Returns: Json
       }
-      get_parent_report_link: { Args: { p_academy_id: string; p_record_id: string }; Returns: Json }
+      get_parent_report: { Args: { p_token: string }; Returns: Json }
+      get_parent_report_attendance: {
+        Args: { p_before: string; p_before_id: string; p_token: string }
+        Returns: Json
+      }
+      get_parent_report_link: {
+        Args: { p_academy_id: string; p_record_id: string }
+        Returns: Json
+      }
       get_question_bank_collections: {
         Args: { p_academy_id: string }
         Returns: Json
@@ -9724,12 +10294,15 @@ export type Database = {
         Args: { p_academy_id: string; p_session_id: string }
         Returns: Json
       }
-      get_staff_parent_report: { Args: { p_academy_id: string; p_record_id: string }; Returns: Json }
+      get_staff_parent_report: {
+        Args: { p_academy_id: string; p_record_id: string }
+        Returns: Json
+      }
       get_staff_parent_report_attendance: {
         Args: {
           p_academy_id: string
-          p_before?: string
-          p_before_id?: string
+          p_before: string
+          p_before_id: string
           p_record_id: string
         }
         Returns: Json
@@ -9914,15 +10487,25 @@ export type Database = {
         Args: { p_academy_id: string; p_limit?: number; p_offset?: number }
         Returns: Json
       }
+      list_my_lesson_curriculum: {
+        Args: {
+          p_academy_id: string
+          p_limit?: number
+          p_offset?: number
+          p_scope?: string
+          p_search?: string
+        }
+        Returns: Json
+      }
       list_my_results: { Args: { p_academy_id: string }; Returns: Json }
       list_my_student_academies: { Args: never; Returns: Json }
       list_parent_messages: {
         Args: {
           p_academy_id: string
-          p_before?: string
-          p_before_id?: string
+          p_before: string
+          p_before_id: string
           p_limit: number
-          p_record_id?: string
+          p_record_id: string
         }
         Returns: Json
       }
@@ -9967,7 +10550,14 @@ export type Database = {
         }
         Returns: Json
       }
-      list_replacement_candidates: { Args: { p_academy_id: string; p_record_id: string; p_session_id: string }; Returns: Json }
+      list_replacement_candidates: {
+        Args: {
+          p_academy_id: string
+          p_record_id: string
+          p_session_id: string
+        }
+        Returns: Json
+      }
       list_retired_student_codes: {
         Args: {
           p_academy_id: string
@@ -9977,7 +10567,10 @@ export type Database = {
         }
         Returns: Json
       }
-      list_session_replacements: { Args: { p_academy_id: string; p_session_id: string }; Returns: Json }
+      list_session_replacements: {
+        Args: { p_academy_id: string; p_session_id: string }
+        Returns: Json
+      }
       list_staff_invitations: {
         Args: {
           p_academy_id: string
@@ -10122,6 +10715,18 @@ export type Database = {
         }
         Returns: Json
       }
+      move_curriculum_item: {
+        Args: {
+          p_academy_id: string
+          p_expected_revision: number
+          p_item_id: string
+          p_item_kind: string
+          p_parent_id: string
+          p_position: number
+          p_program_id: string
+        }
+        Returns: Json
+      }
       normalize_egyptian_phone: { Args: { value: string }; Returns: string }
       normalize_import_label: { Args: { value: string }; Returns: string }
       normalize_student_code: { Args: { value: string }; Returns: string }
@@ -10173,6 +10778,15 @@ export type Database = {
           isOneToOne: false
           isSetofReturn: true
         }
+      }
+      open_content_program: {
+        Args: {
+          p_academy_id: string
+          p_level_id: string
+          p_track_id: string
+          p_year_id: string
+        }
+        Returns: Json
       }
       own_suspended_staff_academies: {
         Args: never
@@ -10297,10 +10911,10 @@ export type Database = {
         Args: {
           p_academy_id: string
           p_idempotency_key: string
+          p_lesson_ids: string[]
           p_original_session_id: string
           p_record_id: string
           p_session_id: string
-          p_unit_ids: string[]
         }
         Returns: Json
       }
@@ -10321,11 +10935,11 @@ export type Database = {
       }
       record_parent_message_status: {
         Args: {
-          p_attempt_id?: string
-          p_error_code?: string
-          p_error_detail?: string
+          p_attempt_id: string
+          p_error_code: string
+          p_error_detail: string
           p_event_key: string
-          p_provider_message_id?: string
+          p_provider_message_id: string
           p_status: string
         }
         Returns: boolean
@@ -10546,10 +11160,6 @@ export type Database = {
         Args: { p_academy_id: string; p_user_id: string }
         Returns: Json
       }
-      retire_content_field: {
-        Args: { p_academy_id: string; p_field_id: string; p_option_id?: string }
-        Returns: undefined
-      }
       retire_content_type: {
         Args: { p_academy_id: string; p_type_id: string }
         Returns: undefined
@@ -10597,19 +11207,6 @@ export type Database = {
       save_content_draft_version: {
         Args: { p_academy_id: string; p_lesson_id: string; p_version: number }
         Returns: undefined
-      }
-      save_content_field: {
-        Args: { p_academy_id: string; p_field_id: string; p_name: string }
-        Returns: string
-      }
-      save_content_field_option: {
-        Args: {
-          p_academy_id: string
-          p_field_id: string
-          p_name: string
-          p_option_id: string
-        }
-        Returns: string
       }
       save_content_lesson: {
         Args: {
@@ -10878,6 +11475,20 @@ export type Database = {
           p_applied: boolean
           p_label_id: string
           p_lesson_id: string
+        }
+        Returns: Json
+      }
+      set_content_lesson_planned_date: {
+        Args: { p_academy_id: string; p_date: string; p_lesson_id: string }
+        Returns: undefined
+      }
+      set_curriculum_optional_review: {
+        Args: {
+          p_academy_id: string
+          p_expected_revision: number
+          p_lesson_id: string
+          p_optional: boolean
+          p_program_id: string
         }
         Returns: Json
       }
@@ -11277,6 +11888,17 @@ export type Database = {
         }
         Returns: Json
       }
+      update_curriculum_section: {
+        Args: {
+          p_academy_id: string
+          p_expected_revision: number
+          p_name: string
+          p_program_id: string
+          p_require_lesson_order: boolean
+          p_section_id: string
+        }
+        Returns: Json
+      }
       update_exam: {
         Args: {
           p_academy_id: string
@@ -11639,6 +12261,24 @@ export const Constants = {
       ],
       exam_part_kind: ["question_sheet", "written_work"],
       exam_source: ["online", "physical"],
+      parent_message_kind: [
+        "absence",
+        "absence_correction",
+        "recovery",
+        "result",
+        "result_correction",
+      ],
+      parent_message_status: [
+        "queued",
+        "sending",
+        "accepted",
+        "sent",
+        "delivered",
+        "read",
+        "failed",
+        "uncertain",
+        "stopped",
+      ],
       quiz_audience: ["level", "program", "groups"],
       quiz_correction_kind: ["key", "exclusion"],
       quiz_effect_type: [

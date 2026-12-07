@@ -9,14 +9,11 @@ export async function learningCaller() {
   if (!caller) throw new Error("Sign in to continue.");
   return caller;
 }
-// shortcut: these two reads come from migration 20261212150000 and are not in the generated types yet; drop this cast after the parent regenerates database.types.ts.
-type CurriculumRpc = (name: "list_my_lesson_curriculum" | "get_my_lesson_place", args: Record<string, unknown>) => PromiseLike<{ data: unknown; error: { message?: string; code?: string } | null }>;
-const curriculumRpc = (db: Awaited<ReturnType<typeof learningCaller>>["db"]) => db.rpc.bind(db) as unknown as CurriculumRpc;
 /** The caller's lessons in curriculum order: `mine` keeps held access, `all` adds eligible and upcoming lessons. */
 export async function readLessonCurriculum(value: unknown) {
   const input = z.object({ academyId: z.guid(), scope: z.enum(["mine", "all"]), search: z.string().max(100).default(""), page: z.number().int().min(0).max(500).default(0) }).parse(value);
   const caller = await learningCaller();
-  const { data, error } = await curriculumRpc(caller.db)("list_my_lesson_curriculum", { p_academy_id: input.academyId, p_scope: input.scope, p_search: input.search,
+  const { data, error } = await caller.db.rpc("list_my_lesson_curriculum", { p_academy_id: input.academyId, p_scope: input.scope, p_search: input.search,
     p_offset: input.page * CURRICULUM_PAGE_SIZE, p_limit: CURRICULUM_PAGE_SIZE });
   learningError(error);
   return curriculumSchema.parse(data);
@@ -25,7 +22,7 @@ export async function readLessonCurriculum(value: unknown) {
 export async function readLessonPlace(value: unknown) {
   const input = lessonInput.parse(value);
   const caller = await learningCaller();
-  const { data, error } = await curriculumRpc(caller.db)("get_my_lesson_place", { p_academy_id: input.academyId, p_lesson_id: input.lessonId });
+  const { data, error } = await caller.db.rpc("get_my_lesson_place", { p_academy_id: input.academyId, p_lesson_id: input.lessonId });
   learningError(error);
   return lessonPlaceSchema.parse(data);
 }
