@@ -162,6 +162,7 @@ select pg_temp.check(pg_temp.upcoming('authority') is not null,'rescheduling tra
 select pg_temp.act('owner');
 select public.save_content_lesson(pg_temp.id('academy'),pg_temp.id('soon'),(pg_temp.lesson('soon')).version,pg_temp.doc('soon','Working title'));
 select pg_temp.check(pg_temp.upcoming('soon')->>'title'='Lesson soon','an unsaved working draft does not change Upcoming');
+select pg_temp.act('owner');
 select public.save_content_draft_version(pg_temp.id('academy'),pg_temp.id('soon'),(pg_temp.lesson('soon')).version);
 select pg_temp.check(pg_temp.upcoming('soon')->>'title'='Working title','the latest saved version is what Upcoming shows');
 insert into ids(name) values('processing');

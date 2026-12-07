@@ -184,7 +184,7 @@ function LessonRow({ lesson, slug, resume }: { lesson: CurriculumLesson; slug: s
   const href = studentAcademyPath(slug, `lessons/${lesson.id}`);
   return (
     <div className={cn(row, "hover:bg-muted/60", resume && "bg-muted")}>
-      <Link href={href} crumb={lesson.title} className="flex min-w-0 flex-1 items-center gap-3 text-sm font-medium outline-none focus-visible:underline">
+      <Link href={href} crumb={lesson.title} className="flex min-h-6 min-w-0 flex-1 items-center gap-3 text-sm font-medium outline-none focus-visible:underline">
         <HugeiconsIcon icon={held ? BookOpen01Icon : SquareLock01Icon} strokeWidth={1.5} className={cn("size-4 shrink-0", held ? "text-primary" : "text-muted-foreground")} aria-hidden="true" />
         <span dir="auto" className="min-w-0 break-words">{lesson.title}</span>
       </Link>
@@ -198,7 +198,7 @@ function LessonRow({ lesson, slug, resume }: { lesson: CurriculumLesson; slug: s
       {lesson.blocker && (
         <p className="basis-full ps-7 text-xs text-muted-foreground">
           {"lessonId" in lesson.blocker
-            ? <>Finish <Link className="underline underline-offset-4" href={studentAcademyPath(slug, `lessons/${lesson.blocker.lessonId}`)}>{lesson.blocker.title}</Link> first</>
+            ? <>Finish <Link className="inline-flex min-h-6 items-center underline underline-offset-4" href={studentAcademyPath(slug, `lessons/${lesson.blocker.lessonId}`)}>{lesson.blocker.title}</Link> first</>
             : "Finish the earlier lessons first"}
         </p>
       )}
