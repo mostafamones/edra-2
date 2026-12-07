@@ -6,10 +6,9 @@ import { academyDateTime, academyInstant } from "@/lib/academy-time";
 import { studentAcademyPath } from "@/lib/routing";
 import { monthGrid, shiftDay, weekDays } from "@/modules/calendar/events";
 import { sortEvents, studentCalendarEvents } from "./calendar";
-import { eachAcademy, readMyAssignments, readMyExams, readMyLessons, readNow, type AcademyItems, type Scope } from "./data";
+import { eachAcademy, readMyAssignments, readMyCurriculum, readMyExams, readMyLessons, type AcademyItems, type Scope } from "./data";
 import { readMyAssessmentDates, readMyAttendance, readMyClasses, readMyResults } from "./records";
-import { lessonStarted, type ListStatus } from "./started";
-import type { FieldFilters } from "./params";
+import { lessonStarted } from "./started";
 
 // Only what the header filter renders reaches the browser.
 const slim = (academies: StudentAcademyLink[]) => academies.map(({ slug, name, access }) => ({ slug, name, access }));
@@ -60,9 +59,11 @@ export async function loadLearningHome() {
 }
 export type LearningHomeData = Awaited<ReturnType<typeof loadLearningHome>>;
 
-export async function loadLearningLessons(args: { started: boolean; search: string; scope?: Scope; view?: "grid" | "list"; statuses?: ListStatus[]; group?: string; fields?: FieldFilters }) {
-  const [groups, now, academies] = await Promise.all([readMyLessons(args.scope, "", { started: args.started, fields: args.fields, group: args.group }), readNow(), listMyStudentAcademies()]);
-  return { ...args, groups, now, academies };
+/** My lessons as a curriculum tree per academy; Show all adds eligible and upcoming lessons. Search runs in the database after authorization. */
+export async function loadLearningLessons(args: { all: boolean; search: string; scope?: Scope }) {
+  const [groups, academies] = await Promise.all([readMyCurriculum(args.scope, args.search, args.all), listMyStudentAcademies()]);
+  return { ...args, academies: slim(academies),
+    groups: groups.map(({ academy, curriculum, failed }) => ({ academy: { id: academy.id, slug: academy.slug, name: academy.name }, curriculum, failed })) };
 }
 export type LearningLessonsData = Awaited<ReturnType<typeof loadLearningLessons>>;
 

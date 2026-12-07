@@ -6,7 +6,7 @@ import { staffEntryHref } from "@/lib/routing";
 import { cookieAuthority } from "@/lib/supabase/authority";
 import { isStaffAccount } from "@/modules/staff/server";
 import { getStudentProfile, listMyStudentAcademies, getMyStudentAcademy } from "@/modules/students/server";
-import { readLearningLesson } from "@/modules/content/server";
+import { readLearningLesson, readLessonPlace } from "@/modules/content/server";
 import { loadStudentAssignment } from "@/modules/assignments/server";
 import { loadStudentExamOverview } from "@/modules/exams/server";
 import { loadLearningHome, loadLearningLessons, loadLearningAssignments, loadLearningExams, loadLearningCalendar } from "@/modules/learning/server";
@@ -44,7 +44,10 @@ export async function studentLesson({ academySlug, lessonId }: { academySlug: st
   if (!z.guid().safeParse(lessonId).success) notFound();
   const connected = await studentAcademy(academySlug);
   if (connected.access !== "active") notFound();
-  return { academyId: connected.academy.id, academySlug, ...await readLearningLesson({ academyId: connected.academy.id, lessonId }) };
+  const input = { academyId: connected.academy.id, lessonId };
+  // The curriculum place (path, Next lesson, blocker) can fail alone; the lesson still opens.
+  const [lesson, place] = await Promise.all([readLearningLesson(input), readLessonPlace(input).catch((error) => { console.error(error); return null; })]);
+  return { academyId: connected.academy.id, academySlug, ...lesson, place };
 }
 type Query = Record<string, string | string[]>;
 export const studentHome = () => loadLearningHome();
@@ -53,8 +56,8 @@ export function studentAssignments(query: Query) {
   return loadLearningAssignments({ scope: scopeParam(query), lesson });
 }
 export function studentExams(query: Query) { return loadLearningExams({ scope: scopeParam(query) }); }
-export function studentLessons({ query, started }: { query: Query; started: boolean }) {
-  return loadLearningLessons({ started, ...lessonListParams(query, started), scope: scopeParam(query) });
+export function studentLessons({ query }: { query: Query }) {
+  return loadLearningLessons({ ...lessonListParams(query), scope: scopeParam(query) });
 }
 export function studentCalendar(query: Query) {
   return loadLearningCalendar({ scope: scopeParam(query), date: typeof query.date === "string" ? query.date : undefined, view: typeof query.view === "string" ? query.view : undefined });
