@@ -3,8 +3,11 @@ import { useRouter } from "@/lib/navigation";
 import { IconAlertCircle, IconChevronLeft, IconChevronRight, IconCircleCheck, IconCloudOff, IconDeviceFloppy, IconLoader2 } from "@/components/shared/icons";
 
 import { ImageSourceProvider, type ImageSource } from "@/components/shared/assessment/images/context";
+import { HeaderActions } from "@/components/shared/header-actions";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 import { newUuid } from "@/lib/uuid";
 import { cn } from "@/lib/utils";
 
@@ -13,10 +16,13 @@ import { blockedMessage } from "../errors";
 import { clearLocalDraft, conflictsAgainst, editorToken, loadLocalDraft, reconcile, storeLocalDraft, type PendingOperation } from "../local";
 import type { Answers, EditorDocument, StudentAssignmentErrorCode, StudentAssignmentFailure } from "../types";
 import { StudentAssignmentPart } from "./part";
+import { assignmentSteps, StudentAssignmentQuestions } from "./questions";
 import { StudentAssignmentSubmit } from "./submit";
 import { StudentAssignmentWrittenWork } from "./written";
 
-type Props = { academyId: string; assignmentId: string; userId: string; dueAt: string | null };
+type Props = { academyId: string; assignmentId: string; userId: string; dueAt: string | null;
+  /** The assignment title (shown in the question map), its status badge (shown on the question card) and the rest of the page header. */
+  heading?: React.ReactNode; badge?: React.ReactNode; intro?: React.ReactNode };
 type Phase = "claiming" | "busy" | "editing" | "stale" | "blocked" | "failed";
 type SaveState = "idle" | "saving" | "retrying" | "failed";
 
@@ -25,6 +31,9 @@ const BLOCKING = new Set<StudentAssignmentErrorCode>([
   "not_found", "student_unavailable", "forbidden",
 ]);
 const RENEW_MS = 30_000;
+// Starts at the page top and sticks there, running to the bottom edge of the inset page (its 0.5rem
+// top and bottom margins included) past the page's bottom padding.
+const ASIDE = "md:sticky md:top-[calc(var(--header-height,4rem)+var(--page-padding-y))] md:-mb-(--page-padding-y) md:h-[calc(100svh-var(--header-height,4rem)-var(--page-padding-y)-(--spacing(4)))]";
 
 /** Conflicts only for questions still answerable (an excluded question cannot be resolved or saved). */
 function answerable(conflicts: Answers, doc: EditorDocument): Answers {
@@ -37,7 +46,7 @@ function answerable(conflicts: Answers, doc: EditorDocument): Answers {
  * autosaves choices (kept on this device until acknowledged), uploads Written Work and submits once.
  * Another tab or device stays read-blocked until the student explicitly moves editing to it.
  */
-export function StudentAssignmentEditor({ academyId, assignmentId, userId, dueAt }: Props) {
+export function StudentAssignmentEditor({ academyId, assignmentId, userId, dueAt, heading, badge, intro }: Props) {
   const router = useRouter();
   const [phase, setPhase] = useState<Phase>("claiming");
   const [doc, setDoc] = useState<EditorDocument | null>(null);
@@ -48,7 +57,8 @@ export function StudentAssignmentEditor({ academyId, assignmentId, userId, dueAt
   const [online, setOnline] = useState(true);
   const [notice, setNotice] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
-  const [partIndex, setPartIndex] = useState(0);
+  const [stepIndex, setStepIndex] = useState(0);
+  const [forward, setForward] = useState(true);
   const [uploading, setUploading] = useState(0);
   const [attempt, setAttempt] = useState(0);
   const token = useRef<string | null>(null);
@@ -241,89 +251,132 @@ export function StudentAssignmentEditor({ academyId, assignmentId, userId, dueAt
     return result.message;
   }, [base, fail, forget, inOrder, persist, reload, router]);
 
-  if (phase === "claiming") return <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground"><IconLoader2 className="size-4 animate-spin" aria-hidden="true" />Opening your work…</p>;
+  // Before the question map exists, the header sits on the page as usual.
+  const header = <><div className="flex flex-wrap items-start justify-between gap-3">{heading}{badge}</div>{intro}</>;
+  if (phase === "claiming") return <StudentAssignmentSkeleton />;
   if (phase === "busy" || phase === "stale") {
     return (
-      <Alert>
+      <>{header}<Alert>
         <IconAlertCircle aria-hidden="true" />
         <AlertTitle>{phase === "busy" ? "This assignment is open on another device or tab" : "Editing moved to another device or tab"}</AlertTitle>
         <AlertDescription className="flex flex-col items-start gap-3">
           {phase === "stale" && Object.keys(pending).length > 0 && <span>Answers not yet saved here are kept on this device. If you continue here, you can choose which to keep.</span>}
           <Button onClick={() => retryClaim(true)}>Continue on this device</Button>
         </AlertDescription>
-      </Alert>
+      </Alert></>
     );
   }
   if (phase === "blocked" || phase === "failed" || !doc) {
     return (
-      <Alert variant={phase === "failed" ? "destructive" : "default"}>
+      <>{header}<Alert variant={phase === "failed" ? "destructive" : "default"}>
         <IconAlertCircle aria-hidden="true" />
         <AlertTitle>{problem ?? blockedMessage("unavailable")}</AlertTitle>
         {phase === "failed" && <AlertDescription><Button variant="outline" onClick={() => retryClaim(false)}>Try again</Button></AlertDescription>}
-      </Alert>
+      </Alert></>
     );
   }
 
   const answers = { ...doc.answers, ...pending };
-  const part = doc.parts[Math.min(partIndex, doc.parts.length - 1)];
+  const steps = assignmentSteps(doc.parts);
+  // An excluded question can shrink the list after a reload.
+  const index = Math.min(stepIndex, steps.length - 1);
+  const { part, question } = steps[index];
+  const go = (next: number) => { setForward(next >= index); setStepIndex(next); };
   // Pending choices stay listed until acknowledged, including those of an uncertain save.
   const unsaved = Object.keys(pending).length > 0;
   return (
     <ImageSourceProvider source={images}>
-      <div className="flex flex-col gap-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <nav aria-label="Parts" className="flex flex-wrap gap-2">
-            {doc.parts.map((entry, index) => (
-              <Button key={entry.id} type="button" size="sm" variant={entry.id === part.id ? "default" : "outline"}
-                aria-current={entry.id === part.id ? "step" : undefined} onClick={() => setPartIndex(index)}>
-                {entry.title || `Part ${index + 1}`}
-                {entry.questions.some((question) => question.id in conflicts) && <span className="sr-only">, has answers to resolve</span>}
-                {entry.questions.some((question) => question.id in conflicts) && <IconAlertCircle aria-hidden="true" className="text-amber-600" />}
-              </Button>
-            ))}
-          </nav>
-          <SaveStatus unsaved={unsaved} state={saveState} online={online} kept={kept} />
-        </div>
-        {Object.keys(conflicts).length > 0 && (
-          <Alert>
-            <IconAlertCircle aria-hidden="true" />
-            <AlertTitle>Some answers on this device differ from your saved work</AlertTitle>
-            <AlertDescription>Choose which answer to keep for each marked question.</AlertDescription>
-          </Alert>
-        )}
-        {notice && (
-          <Alert>
-            <IconAlertCircle aria-hidden="true" />
-            <AlertTitle>{notice}</AlertTitle>
-            <AlertDescription><Button variant="outline" size="sm" onClick={() => setNotice(null)}>Dismiss</Button></AlertDescription>
-          </Alert>
-        )}
-        {part.kind === "file_upload" ? (
-          <StudentAssignmentWrittenWork part={part} doc={doc} editor={base} inOrder={inOrder} alive={alive} onDocument={applyDoc} onUploading={(delta) => setUploading((count) => count + delta)} onFailure={fail} />
-        ) : (
-          <StudentAssignmentPart part={part} answers={answers} conflicts={conflicts} onChoose={choose} onResolve={resolve} />
-        )}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
-          <div className="flex gap-2">
-            <Button type="button" variant="outline" disabled={partIndex === 0} onClick={() => setPartIndex(partIndex - 1)}><IconChevronLeft aria-hidden="true" />Previous part</Button>
-            <Button type="button" variant="outline" disabled={partIndex >= doc.parts.length - 1} onClick={() => setPartIndex(partIndex + 1)}>Next part<IconChevronRight aria-hidden="true" /></Button>
+      <HeaderActions>
+        <StudentAssignmentSubmit doc={doc} answers={answers} dueAt={dueAt} conflicts={Object.keys(conflicts).length}
+          busy={unsaved || saveState === "saving" || uploading > 0} onSubmit={submit} />
+      </HeaderActions>
+      <div className="grid items-start gap-6 md:grid-cols-[16rem_minmax(0,1fr)]">
+        <aside className={ASIDE}>
+          <StudentAssignmentQuestions steps={steps} current={index} doc={doc} answers={answers} conflicts={conflicts} onSelect={go} header={heading}
+            className="max-md:rounded-b-xl max-md:border-b"
+            status={<SaveStatus key={String(unsaved)} unsaved={unsaved} state={saveState} online={online} kept={kept} />} />
+        </aside>
+        <div className="flex min-w-0 flex-col gap-6">
+          {intro}
+          {Object.keys(conflicts).length > 0 && (
+            <Alert>
+              <IconAlertCircle aria-hidden="true" />
+              <AlertTitle>Some answers on this device differ from your saved work</AlertTitle>
+              <AlertDescription>Choose which answer to keep for each marked question.</AlertDescription>
+            </Alert>
+          )}
+          {notice && (
+            <Alert>
+              <IconAlertCircle aria-hidden="true" />
+              <AlertTitle>{notice}</AlertTitle>
+              <AlertDescription><Button variant="outline" size="sm" onClick={() => setNotice(null)}>Dismiss</Button></AlertDescription>
+            </Alert>
+          )}
+          {/* Keyed per step so each move replays the slide from the side being navigated toward. */}
+          <Card key={question?.id ?? part.id} className={cn("border bg-transparent px-5 shadow-none duration-200 ease-out animate-in fade-in-0 motion-reduce:animate-none", forward ? "slide-in-from-end-4" : "slide-in-from-start-4")}>
+            {part.kind === "file_upload" ? (
+              <>
+                {badge && <div className="flex justify-end">{badge}</div>}
+                <StudentAssignmentWrittenWork part={part} doc={doc} editor={base} inOrder={inOrder} alive={alive} onDocument={applyDoc} onUploading={(delta) => setUploading((count) => count + delta)} onFailure={fail} />
+              </>
+            ) : (
+              <StudentAssignmentPart part={{ ...part, questions: question ? [question] : [] }} answers={answers} conflicts={conflicts} onChoose={choose} onResolve={resolve} badge={badge} />
+            )}
+          </Card>
+          <div className="flex items-center justify-between gap-2">
+            <Button type="button" variant="outline" disabled={index === 0} onClick={() => go(index - 1)}><IconChevronLeft aria-hidden="true" />Previous</Button>
+            <Button type="button" variant="outline" disabled={index >= steps.length - 1} onClick={() => go(index + 1)}>Next<IconChevronRight aria-hidden="true" /></Button>
           </div>
-          <StudentAssignmentSubmit doc={doc} answers={answers} dueAt={dueAt} conflicts={Object.keys(conflicts).length}
-            busy={unsaved || saveState === "saving" || uploading > 0} onSubmit={submit} />
         </div>
       </div>
     </ImageSourceProvider>
   );
 }
 
-function SaveStatus({ unsaved, state, online, kept }: { unsaved: boolean; state: SaveState; online: boolean; kept: boolean }) {
-  const status = !unsaved ? { icon: IconCircleCheck, text: "All answers saved", warn: false, spin: false }
-    : state === "failed" ? { icon: IconCloudOff, text: "Not saved", warn: true, spin: false }
-    : !online || state === "retrying" ? (kept ? { icon: IconDeviceFloppy, text: "Offline · Kept on this device", warn: true, spin: false } : { icon: IconCloudOff, text: "Offline · Not saved", warn: true, spin: false })
-    : state === "saving" ? { icon: IconLoader2, text: "Saving…", warn: false, spin: true }
-    : { icon: IconDeviceFloppy, text: kept ? "Pending · Kept on this device" : "Pending", warn: false, spin: false };
+/** The editor's layout while its claim is opening: question map beside the current question. */
+export function StudentAssignmentSkeleton() {
   return (
-    <span role="status" aria-live="polite" className={cn("inline-flex items-center gap-1.5 text-sm", status.warn ? "text-amber-700 dark:text-amber-400" : "text-muted-foreground")}>
+    <div role="status" aria-busy="true" className="grid items-start gap-6 md:grid-cols-[16rem_minmax(0,1fr)]">
+      <span className="sr-only">Opening your work</span>
+      <aside className={ASIDE}>
+        <Card className="h-full gap-0 border bg-transparent py-0 shadow-none max-md:rounded-b-xl md:rounded-b-none md:border-b-0">
+          <div className="flex flex-col gap-2 border-b p-4"><Skeleton className="h-5 w-3/4" /><Skeleton className="h-4 w-1/2" /></div>
+          <div className="flex flex-col gap-4 p-4">
+            <Skeleton className="h-4 w-24" />
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(2.25rem,1fr))] gap-1.5">
+              {Array.from({ length: 10 }, (_, i) => <Skeleton key={i} className="aspect-square rounded-md" />)}
+            </div>
+          </div>
+        </Card>
+      </aside>
+      <div className="flex min-w-0 flex-col gap-6">
+        <Card className="gap-4 border bg-transparent px-5 shadow-none">
+          <Skeleton className="h-5 w-2/3" />
+          {Array.from({ length: 4 }, (_, i) => <Skeleton key={i} className="h-11 rounded-lg" />)}
+        </Card>
+        <div className="flex items-center justify-between gap-2"><Skeleton className="h-9 w-28" /><Skeleton className="h-9 w-24" /></div>
+      </div>
+    </div>
+  );
+}
+
+/** Keyed on `unsaved` by the caller so the buffer restarts with each new change. */
+function SaveStatus({ unsaved, state, online, kept }: { unsaved: boolean; state: SaveState; online: boolean; kept: boolean }) {
+  // Quick saves keep showing "saved"; a subtle spinner appears only once saving takes a moment.
+  const [waited, setWaited] = useState(false);
+  useEffect(() => {
+    if (!unsaved) return;
+    const timer = setTimeout(() => setWaited(true), 1200);
+    return () => clearTimeout(timer);
+  }, [unsaved]);
+  // Only a lost connection (offline, or the server unreachable and retrying) mentions this device.
+  const offline = !online || state === "retrying";
+  const status = !unsaved || (!waited && !offline && state !== "failed") ? { icon: IconCircleCheck, text: "All answers saved", warn: false, spin: false }
+    : state === "failed" ? { icon: IconCloudOff, text: "Not saved", warn: true, spin: false }
+    : offline ? (kept ? { icon: IconDeviceFloppy, text: "Offline · Kept on this device", warn: true, spin: false } : { icon: IconCloudOff, text: "Offline · Not saved", warn: true, spin: false })
+    : { icon: IconLoader2, text: "Saving…", warn: false, spin: true };
+  return (
+    <span role="status" aria-live="polite" className={cn("inline-flex items-center gap-1.5 text-xs", status.warn ? "text-amber-700 dark:text-amber-400" : "text-muted-foreground")}>
       <status.icon className={cn("size-4", status.spin && "animate-spin")} aria-hidden="true" />{status.text}
     </span>
   );

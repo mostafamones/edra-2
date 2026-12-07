@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 const api = vi.hoisted(() => ({ claim: vi.fn(), renew: vi.fn(), read: vi.fn(), save: vi.fn(), submit: vi.fn(), start: vi.fn(), finish: vi.fn(), remove: vi.fn(), upload: vi.fn(), refresh: vi.fn() }));
@@ -15,7 +15,9 @@ function deferred<T>() { let resolve!: (value: T) => void; const promise = new P
 const doc = { recordId: "record", generation: 1, version: 1, answers: {}, leaseUntil: "later", scoringRevision: 1,
   parts: [{ id: "file", kind: "file_upload" as const, title: "Files", instructions: "", questions: [] }, { id: "questions", kind: "online_questions" as const, title: "Questions", instructions: "", questions: [] }], files: [] as EditorDocument["files"] };
 const props = { academyId: "academy", assignmentId: "assignment", userId: "user", dueAt: null };
-afterEach(() => { cleanup(); vi.clearAllMocks(); localStorage.clear(); sessionStorage.clear(); });
+// Submit renders into the site header's actions slot.
+beforeEach(() => { const slot = document.createElement("div"); slot.id = "header-actions"; document.body.append(slot); });
+afterEach(() => { cleanup(); vi.clearAllMocks(); localStorage.clear(); sessionStorage.clear(); document.getElementById("header-actions")?.remove(); });
 
 it("orders document calls while uploads overlap and preserves finished files on save acknowledgement", async () => {
   const uploads = [deferred<boolean>(), deferred<boolean>()];
@@ -32,14 +34,14 @@ it("orders document calls while uploads overlap and preserves finished files on 
   await waitFor(() => expect(api.upload).toHaveBeenCalledTimes(2));
   await act(async () => uploads[0].resolve(true));
   await waitFor(() => expect(api.finish).toHaveBeenCalledTimes(1));
-  fireEvent.click(screen.getByRole("button", { name: /Next part/ }));
+  fireEvent.click(screen.getByRole("button", { name: /^Next/ }));
   fireEvent.click(screen.getByRole("button", { name: "Choose" }));
   await new Promise((resolve) => setTimeout(resolve, 700));
   expect(api.save).not.toHaveBeenCalled();
   await act(async () => finish.resolve({ ok: true, data: { ...doc, files: [{ id: "one", partId: "file", name: "one.pdf", size: 1, mime: "application/pdf", state: "complete" }] } }));
   await waitFor(() => expect(api.save).toHaveBeenCalledTimes(1));
   await act(async () => save.resolve({ ok: true, data: { version: 2 } }));
-  fireEvent.click(screen.getByRole("button", { name: /Previous part/ }));
+  fireEvent.click(screen.getByRole("button", { name: /^Previous/ }));
   expect(screen.getByText("one.pdf")).toBeTruthy();
 });
 

@@ -1,12 +1,11 @@
 import Link from "@/components/shared/link";
-import { IconAlertCircle, IconArrowLeft } from "@/components/shared/icons";
+import { IconAlertCircle } from "@/components/shared/icons";
 
 import { Alert, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatAcademyDateTime } from "@/lib/academy-time";
-import { studentAcademyPath, studentListPath } from "@/lib/routing";
+import { studentAcademyPath } from "@/lib/routing";
 import { StudentMaterial } from "@/modules/content";
 import { BreadcrumbTitle } from "@/components/shared/breadcrumb-title";
 
@@ -23,48 +22,53 @@ const time = (value: string) => <time dateTime={value}>{formatAcademyDateTime(va
  */
 export function StudentAssignmentPage({ academy, data }: { academy: StudentAssignmentAcademy; data: StudentAssignmentData }) {
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-8 sm:px-6">
-      <Button variant="ghost" size="sm" className="-ml-2 self-start" asChild>
-        <Link href={studentListPath("assignments")}><IconArrowLeft aria-hidden="true" />Assignments</Link>
-      </Button>
+    <main className="page-shell max-w-none">
       {data.kind === "notice" ? (
         <Alert><IconAlertCircle aria-hidden="true" /><AlertTitle>{data.message}</AlertTitle></Alert>
       ) : (() => {
         const assignment = data.assignment;
         const unit = assignment.unit;
-        return (
+        const heading = (
+          <div className="flex min-w-0 flex-col gap-1">
+            <h1 className="text-2xl font-semibold tracking-tight break-words in-data-[slot=card]:text-base">{assignment.title}</h1>
+            {unit && <Link className="self-start text-sm text-muted-foreground underline-offset-4 hover:underline" href={studentAcademyPath(academy.slug, `units/${unit.id}`)}>{unit.title}</Link>}
+          </div>
+        );
+        const badge = assignment.status.label !== "Not started" ? <Badge variant={assignment.status.tone} className="shrink-0">{assignment.status.label}</Badge> : null;
+        const intro = (
           <>
-            <BreadcrumbTitle title={assignment.title} />
-            <div className="flex items-start justify-between gap-3">
-              <h1 className="text-2xl font-semibold tracking-tight">{assignment.title}</h1>
-              <Badge variant={assignment.status.tone}>{assignment.status.label}</Badge>
-            </div>
-            <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
-              {unit && <Link className="underline-offset-4 hover:underline" href={studentAcademyPath(academy.slug, `units/${unit.id}`)}>{unit.title}</Link>}
-              {assignment.dueAt && <span>Due {time(assignment.dueAt)}</span>}
-              {!assignment.required && <Badge variant="outline">Optional</Badge>}
-            </div>
-            {assignment.instructions && <p className="whitespace-pre-wrap text-sm leading-6">{assignment.instructions}</p>}
+            {assignment.instructions && (
+              <section aria-labelledby="assignment-instructions" className="flex flex-col gap-2">
+                <h2 id="assignment-instructions" className="font-heading text-lg font-medium">Instructions</h2>
+                <p className="max-w-prose whitespace-pre-wrap text-sm leading-6 break-words">{assignment.instructions}</p>
+              </section>
+            )}
             {assignment.receipt && (
-              <Card>
+              <Card className="border bg-transparent shadow-none">
                 <CardHeader><CardTitle>Submission</CardTitle></CardHeader>
-                <CardContent className="flex flex-wrap items-center gap-3 text-sm">
-                  <span>Submitted {time(assignment.receipt.submittedAt)}</span>
-                  {assignment.receipt.late && <Badge variant="outline">Late</Badge>}
+                <CardContent className="flex flex-col gap-3 text-sm">
+                  {assignment.result
+                    ? <p className="text-2xl font-semibold tabular-nums">{assignment.result.total} / {assignment.result.maxScore}</p>
+                    : <p className="font-medium">Awaiting result</p>}
+                  <p className="flex flex-wrap items-center gap-2 text-muted-foreground">
+                    Submitted {time(assignment.receipt.submittedAt)}
+                    {assignment.receipt.late && <Badge variant="outline">Late</Badge>}
+                  </p>
+                  {assignment.result?.feedback && <p className="whitespace-pre-wrap break-words">{assignment.result.feedback}</p>}
                 </CardContent>
               </Card>
             )}
-            {assignment.result && (
-              <Card>
+            {!assignment.receipt && assignment.result && (
+              <Card className="border bg-transparent shadow-none">
                 <CardHeader><CardTitle>Result</CardTitle></CardHeader>
                 <CardContent className="flex flex-col gap-2 text-sm">
                   <p className="text-2xl font-semibold tabular-nums">{assignment.result.total} / {assignment.result.maxScore}</p>
-                  {assignment.result.feedback && <p className="whitespace-pre-wrap">{assignment.result.feedback}</p>}
+                  {assignment.result.feedback && <p className="whitespace-pre-wrap break-words">{assignment.result.feedback}</p>}
                 </CardContent>
               </Card>
             )}
             {unit && assignment.answerVideos.length > 0 && (
-              <Card>
+              <Card className="border bg-transparent shadow-none">
                 <CardHeader><CardTitle>Answer videos</CardTitle></CardHeader>
                 <CardContent>
                   <ul className="flex flex-col gap-2">
@@ -78,11 +82,20 @@ export function StudentAssignmentPage({ academy, data }: { academy: StudentAssig
                 </CardContent>
               </Card>
             )}
+          </>
+        );
+        return (
+          <>
+            <BreadcrumbTitle title={assignment.title} />
             {data.userId ? (
-              <StudentAssignmentEditor key={JSON.stringify([academy.id, assignment.id, data.userId])} academyId={academy.id} assignmentId={assignment.id} userId={data.userId} dueAt={assignment.dueAt} />
-            ) : assignment.blockedReason ? (
-              <Alert><IconAlertCircle aria-hidden="true" /><AlertTitle>{blockedMessage(assignment.blockedReason)}</AlertTitle></Alert>
-            ) : null}
+              <StudentAssignmentEditor key={JSON.stringify([academy.id, assignment.id, data.userId])} academyId={academy.id} assignmentId={assignment.id} userId={data.userId} dueAt={assignment.dueAt} heading={heading} badge={badge} intro={intro} />
+            ) : (
+              <>
+                <div className="flex flex-wrap items-start justify-between gap-3">{heading}{badge}</div>
+                {intro}
+                {assignment.blockedReason && <Alert><IconAlertCircle aria-hidden="true" /><AlertTitle>{blockedMessage(assignment.blockedReason)}</AlertTitle></Alert>}
+              </>
+            )}
           </>
         );
       })()}
