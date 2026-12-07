@@ -193,7 +193,8 @@ begin
     select n.nspname||'.'||c.relname as item from pg_class c join pg_namespace n on n.oid=c.relnamespace
       where n.nspname in ('public','edra_private','edra_auth') and pg_temp.has_unit(c.relname)
     union all select c.relname||'.'||a.attname from pg_attribute a join pg_class c on c.oid=a.attrelid join pg_namespace n on n.oid=c.relnamespace
-      where n.nspname in ('public','edra_private','edra_auth') and a.attnum>0 and not a.attisdropped and pg_temp.has_unit(a.attname)
+      -- Index attributes are internal labels. Index keys track the renamed table column by attnum.
+      where c.relkind in ('r','p','v','m','f') and n.nspname in ('public','edra_private','edra_auth') and a.attnum>0 and not a.attisdropped and pg_temp.has_unit(a.attname)
     union all select conname from pg_constraint k join pg_namespace n on n.oid=k.connamespace
       where n.nspname in ('public','edra_private','edra_auth') and pg_temp.has_unit(conname)
     union all select tgname from pg_trigger t join pg_class c on c.oid=t.tgrelid join pg_namespace n on n.oid=c.relnamespace
