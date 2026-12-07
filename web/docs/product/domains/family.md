@@ -1,6 +1,6 @@
 # Family references
 
 - [Parent reports](parent-reports.md)
-- [Notes](notes.md)
+- [Notes — deferred from the first parent release](notes.md)
 - [Parent messages](messages.md)
-- [Metrics and history](report-metrics.md)
+- [Report metrics and history](report-metrics.md)

@@ -8,6 +8,6 @@
   "durable_objects": { "bindings": [{ "name": "EDRA_MCP_GRANTS", "class_name": "McpGrantStore" }] },
   "migrations": [{ "tag": "mcp-grants-v1", "new_sqlite_classes": ["McpGrantStore"] }],
   "observability": { "enabled": true },
-  // src/server.ts scheduled handler: concern media purge (*/15) and notification push dispatch (every minute).
+  // src/server.ts scheduled handler: concern media purge (*/15); notification push and parent WhatsApp dispatch (every minute).
   "triggers": { "crons": ["*/15 * * * *", "* * * * *"] }
 }

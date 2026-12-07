@@ -8,3 +8,4 @@ export const loadStudentJoin = createServerFn({ method: "GET" }).handler(async (
 export const loadInstructorJoin = createServerFn({ method: "GET" }).handler(async () => (await import("./shell.server")).instructorJoin());
 export const loadAcademyCreate = createServerFn({ method: "GET" }).handler(async () => (await import("./shell.server")).academyCreate());
 export const loadBooking = createServerFn({ method: "GET" }).validator((token: string) => { if (typeof token !== "string") throw new Error("Invalid token"); return token; }).handler(async ({ data }) => (await import("./shell.server")).booking(data));
+export const loadParentReportShell = createServerFn({ method: "GET" }).handler(async () => (await import("./shell.server")).parentReportShell());

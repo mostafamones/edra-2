@@ -31,6 +31,8 @@ import { Route as AuthVerifyRouteImport } from './routes/auth/verify'
 import { Route as LearnIndexRouteImport } from './routes/learn/index'
 import { Route as LearnSplatRouteImport } from './routes/learn/$'
 import { Route as OnboardingIndexRouteImport } from './routes/onboarding/index'
+import { Route as ReportIndexRouteImport } from './routes/report/index'
+import { Route as ReportTokenRouteImport } from './routes/report/$token'
 import { Route as ApiDevelopmentEnterRouteImport } from './routes/api/development/enter'
 import { Route as ApiDevelopmentExitRouteImport } from './routes/api/development/exit'
 import { Route as ApiDevelopmentFailuresRouteImport } from './routes/api/development/failures'
@@ -44,6 +46,7 @@ import { Route as ApiStudentsImportsRouteImport } from './routes/api/students/im
 import { Route as ApiV1AcademiesRouteImport } from './routes/api/v1/academies'
 import { Route as ApiV1MeRouteImport } from './routes/api/v1/me'
 import { Route as ApiWebhooksMuxRouteImport } from './routes/api/webhooks/mux'
+import { Route as ApiWebhooksWhatsappRouteImport } from './routes/api/webhooks/whatsapp'
 import { Route as AppAcademySlugIndexRouteImport } from './routes/app/$academySlug/index'
 import { Route as AppAcademySlugSplatRouteImport } from './routes/app/$academySlug/$'
 import { Route as AuthRecoverVerifyRouteImport } from './routes/auth/recover/verify'
@@ -83,6 +86,7 @@ import { Route as InviteBookingTokenIndexRouteImport } from './routes/invite/boo
 import { Route as InviteBookingTokenJoinRouteImport } from './routes/invite/booking/$token/join'
 import { Route as LearnAcademyAcademySlugIndexRouteImport } from './routes/learn/academy/$academySlug/index'
 import { Route as LearnAcademyAcademySlugSplatRouteImport } from './routes/learn/academy/$academySlug/$'
+import { Route as ReportPreviewAcademyIdRecordIdRouteImport } from './routes/report/preview/$academyId/$recordId'
 import { Route as ApiConcernsAcademyIdConcernIdAttachmentIdRouteImport } from './routes/api/concerns/$academyId/$concernId/$attachmentId'
 import { Route as ApiStudentExamsExamIdDepartureRouteImport } from './routes/api/student/exams/$examId/departure'
 import { Route as ApiStudentsImportsIdRowsRouteImport } from './routes/api/students/imports/$id/rows'
@@ -112,6 +116,8 @@ import { Route as AppAcademySlugManageAccountIndexRouteImport } from './routes/a
 import { Route as AppAcademySlugManageBookingsIndexRouteImport } from './routes/app/$academySlug/manage/bookings/index'
 import { Route as AppAcademySlugManageEnrollmentIndexRouteImport } from './routes/app/$academySlug/manage/enrollment/index'
 import { Route as AppAcademySlugManageMembershipIndexRouteImport } from './routes/app/$academySlug/manage/membership/index'
+import { Route as AppAcademySlugManageMessagesIndexRouteImport } from './routes/app/$academySlug/manage/messages/index'
+import { Route as AppAcademySlugManageNotificationsIndexRouteImport } from './routes/app/$academySlug/manage/notifications/index'
 import { Route as AppAcademySlugManageOwnershipIndexRouteImport } from './routes/app/$academySlug/manage/ownership/index'
 import { Route as AppAcademySlugManageTeamIndexRouteImport } from './routes/app/$academySlug/manage/team/index'
 import { Route as AppAcademySlugQuizzesIdIndexRouteImport } from './routes/app/$academySlug/quizzes/$id/index'
@@ -276,6 +282,16 @@ const OnboardingIndexRoute = OnboardingIndexRouteImport.update({
   path: '/onboarding/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ReportIndexRoute = ReportIndexRouteImport.update({
+  id: '/report/',
+  path: '/report/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ReportTokenRoute = ReportTokenRouteImport.update({
+  id: '/report/$token',
+  path: '/report/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiDevelopmentEnterRoute = ApiDevelopmentEnterRouteImport.update({
   id: '/api/development/enter',
   path: '/api/development/enter',
@@ -339,6 +355,11 @@ const ApiV1MeRoute = ApiV1MeRouteImport.update({
 const ApiWebhooksMuxRoute = ApiWebhooksMuxRouteImport.update({
   id: '/api/webhooks/mux',
   path: '/api/webhooks/mux',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiWebhooksWhatsappRoute = ApiWebhooksWhatsappRouteImport.update({
+  id: '/api/webhooks/whatsapp',
+  path: '/api/webhooks/whatsapp',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AppAcademySlugIndexRoute = AppAcademySlugIndexRouteImport.update({
@@ -551,6 +572,12 @@ const LearnAcademyAcademySlugSplatRoute =
     path: '/academy/$academySlug/$',
     getParentRoute: () => LearnRouteRoute,
   } as any)
+const ReportPreviewAcademyIdRecordIdRoute =
+  ReportPreviewAcademyIdRecordIdRouteImport.update({
+    id: '/report/preview/$academyId/$recordId',
+    path: '/report/preview/$academyId/$recordId',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiConcernsAcademyIdConcernIdAttachmentIdRoute =
   ApiConcernsAcademyIdConcernIdAttachmentIdRouteImport.update({
     id: '/api/concerns/$academyId/$concernId/$attachmentId',
@@ -723,6 +750,18 @@ const AppAcademySlugManageMembershipIndexRoute =
   AppAcademySlugManageMembershipIndexRouteImport.update({
     id: '/manage/membership/',
     path: '/manage/membership/',
+    getParentRoute: () => AppAcademySlugRouteRoute,
+  } as any)
+const AppAcademySlugManageMessagesIndexRoute =
+  AppAcademySlugManageMessagesIndexRouteImport.update({
+    id: '/manage/messages/',
+    path: '/manage/messages/',
+    getParentRoute: () => AppAcademySlugRouteRoute,
+  } as any)
+const AppAcademySlugManageNotificationsIndexRoute =
+  AppAcademySlugManageNotificationsIndexRouteImport.update({
+    id: '/manage/notifications/',
+    path: '/manage/notifications/',
     getParentRoute: () => AppAcademySlugRouteRoute,
   } as any)
 const AppAcademySlugManageOwnershipIndexRoute =
@@ -1073,10 +1112,12 @@ export interface FileRoutesByFullPath {
   '/auth/signup': typeof AuthSignupRoute
   '/auth/verify': typeof AuthVerifyRoute
   '/learn/$': typeof LearnSplatRoute
+  '/report/$token': typeof ReportTokenRoute
   '/account/': typeof AccountIndexRoute
   '/app/': typeof AppIndexRoute
   '/learn/': typeof LearnIndexRoute
   '/onboarding/': typeof OnboardingIndexRoute
+  '/report/': typeof ReportIndexRoute
   '/api/development/enter': typeof ApiDevelopmentEnterRoute
   '/api/development/exit': typeof ApiDevelopmentExitRoute
   '/api/development/failures': typeof ApiDevelopmentFailuresRoute
@@ -1090,6 +1131,7 @@ export interface FileRoutesByFullPath {
   '/api/v1/academies': typeof ApiV1AcademiesRouteWithChildren
   '/api/v1/me': typeof ApiV1MeRoute
   '/api/webhooks/mux': typeof ApiWebhooksMuxRoute
+  '/api/webhooks/whatsapp': typeof ApiWebhooksWhatsappRoute
   '/app/$academySlug/$': typeof AppAcademySlugSplatRoute
   '/auth/recover/verify': typeof AuthRecoverVerifyRoute
   '/invite/staff/$token': typeof InviteStaffTokenRoute
@@ -1117,6 +1159,7 @@ export interface FileRoutesByFullPath {
   '/app/$academySlug/question-bank/import': typeof AppAcademySlugQuestionBankImportRoute
   '/invite/booking/$token/join': typeof InviteBookingTokenJoinRoute
   '/learn/academy/$academySlug/$': typeof LearnAcademyAcademySlugSplatRoute
+  '/report/preview/$academyId/$recordId': typeof ReportPreviewAcademyIdRecordIdRoute
   '/app/$academySlug/assessments/': typeof AppAcademySlugAssessmentsIndexRoute
   '/app/$academySlug/assignments/': typeof AppAcademySlugAssignmentsIndexRoute
   '/app/$academySlug/attendance/': typeof AppAcademySlugAttendanceIndexRoute
@@ -1161,6 +1204,8 @@ export interface FileRoutesByFullPath {
   '/app/$academySlug/manage/bookings/': typeof AppAcademySlugManageBookingsIndexRoute
   '/app/$academySlug/manage/enrollment/': typeof AppAcademySlugManageEnrollmentIndexRoute
   '/app/$academySlug/manage/membership/': typeof AppAcademySlugManageMembershipIndexRoute
+  '/app/$academySlug/manage/messages/': typeof AppAcademySlugManageMessagesIndexRoute
+  '/app/$academySlug/manage/notifications/': typeof AppAcademySlugManageNotificationsIndexRoute
   '/app/$academySlug/manage/ownership/': typeof AppAcademySlugManageOwnershipIndexRoute
   '/app/$academySlug/manage/team/': typeof AppAcademySlugManageTeamIndexRoute
   '/app/$academySlug/quizzes/$id/': typeof AppAcademySlugQuizzesIdIndexRoute
@@ -1228,10 +1273,12 @@ export interface FileRoutesByTo {
   '/auth/signup': typeof AuthSignupRoute
   '/auth/verify': typeof AuthVerifyRoute
   '/learn/$': typeof LearnSplatRoute
+  '/report/$token': typeof ReportTokenRoute
   '/account': typeof AccountIndexRoute
   '/app': typeof AppIndexRoute
   '/learn': typeof LearnIndexRoute
   '/onboarding': typeof OnboardingIndexRoute
+  '/report': typeof ReportIndexRoute
   '/api/development/enter': typeof ApiDevelopmentEnterRoute
   '/api/development/exit': typeof ApiDevelopmentExitRoute
   '/api/development/failures': typeof ApiDevelopmentFailuresRoute
@@ -1245,6 +1292,7 @@ export interface FileRoutesByTo {
   '/api/v1/academies': typeof ApiV1AcademiesRouteWithChildren
   '/api/v1/me': typeof ApiV1MeRoute
   '/api/webhooks/mux': typeof ApiWebhooksMuxRoute
+  '/api/webhooks/whatsapp': typeof ApiWebhooksWhatsappRoute
   '/app/$academySlug/$': typeof AppAcademySlugSplatRoute
   '/auth/recover/verify': typeof AuthRecoverVerifyRoute
   '/invite/staff/$token': typeof InviteStaffTokenRoute
@@ -1272,6 +1320,7 @@ export interface FileRoutesByTo {
   '/app/$academySlug/question-bank/import': typeof AppAcademySlugQuestionBankImportRoute
   '/invite/booking/$token/join': typeof InviteBookingTokenJoinRoute
   '/learn/academy/$academySlug/$': typeof LearnAcademyAcademySlugSplatRoute
+  '/report/preview/$academyId/$recordId': typeof ReportPreviewAcademyIdRecordIdRoute
   '/app/$academySlug/assessments': typeof AppAcademySlugAssessmentsIndexRoute
   '/app/$academySlug/assignments': typeof AppAcademySlugAssignmentsIndexRoute
   '/app/$academySlug/attendance': typeof AppAcademySlugAttendanceIndexRoute
@@ -1316,6 +1365,8 @@ export interface FileRoutesByTo {
   '/app/$academySlug/manage/bookings': typeof AppAcademySlugManageBookingsIndexRoute
   '/app/$academySlug/manage/enrollment': typeof AppAcademySlugManageEnrollmentIndexRoute
   '/app/$academySlug/manage/membership': typeof AppAcademySlugManageMembershipIndexRoute
+  '/app/$academySlug/manage/messages': typeof AppAcademySlugManageMessagesIndexRoute
+  '/app/$academySlug/manage/notifications': typeof AppAcademySlugManageNotificationsIndexRoute
   '/app/$academySlug/manage/ownership': typeof AppAcademySlugManageOwnershipIndexRoute
   '/app/$academySlug/manage/team': typeof AppAcademySlugManageTeamIndexRoute
   '/app/$academySlug/quizzes/$id': typeof AppAcademySlugQuizzesIdIndexRoute
@@ -1387,10 +1438,12 @@ export interface FileRoutesById {
   '/auth/signup': typeof AuthSignupRoute
   '/auth/verify': typeof AuthVerifyRoute
   '/learn/$': typeof LearnSplatRoute
+  '/report/$token': typeof ReportTokenRoute
   '/account/': typeof AccountIndexRoute
   '/app/': typeof AppIndexRoute
   '/learn/': typeof LearnIndexRoute
   '/onboarding/': typeof OnboardingIndexRoute
+  '/report/': typeof ReportIndexRoute
   '/api/development/enter': typeof ApiDevelopmentEnterRoute
   '/api/development/exit': typeof ApiDevelopmentExitRoute
   '/api/development/failures': typeof ApiDevelopmentFailuresRoute
@@ -1404,6 +1457,7 @@ export interface FileRoutesById {
   '/api/v1/academies': typeof ApiV1AcademiesRouteWithChildren
   '/api/v1/me': typeof ApiV1MeRoute
   '/api/webhooks/mux': typeof ApiWebhooksMuxRoute
+  '/api/webhooks/whatsapp': typeof ApiWebhooksWhatsappRoute
   '/app/$academySlug/$': typeof AppAcademySlugSplatRoute
   '/auth/recover/verify': typeof AuthRecoverVerifyRoute
   '/invite/staff/$token': typeof InviteStaffTokenRoute
@@ -1431,6 +1485,7 @@ export interface FileRoutesById {
   '/app/$academySlug/question-bank/import': typeof AppAcademySlugQuestionBankImportRoute
   '/invite/booking/$token/join': typeof InviteBookingTokenJoinRoute
   '/learn/academy/$academySlug/$': typeof LearnAcademyAcademySlugSplatRoute
+  '/report/preview/$academyId/$recordId': typeof ReportPreviewAcademyIdRecordIdRoute
   '/app/$academySlug/assessments/': typeof AppAcademySlugAssessmentsIndexRoute
   '/app/$academySlug/assignments/': typeof AppAcademySlugAssignmentsIndexRoute
   '/app/$academySlug/attendance/': typeof AppAcademySlugAttendanceIndexRoute
@@ -1475,6 +1530,8 @@ export interface FileRoutesById {
   '/app/$academySlug/manage/bookings/': typeof AppAcademySlugManageBookingsIndexRoute
   '/app/$academySlug/manage/enrollment/': typeof AppAcademySlugManageEnrollmentIndexRoute
   '/app/$academySlug/manage/membership/': typeof AppAcademySlugManageMembershipIndexRoute
+  '/app/$academySlug/manage/messages/': typeof AppAcademySlugManageMessagesIndexRoute
+  '/app/$academySlug/manage/notifications/': typeof AppAcademySlugManageNotificationsIndexRoute
   '/app/$academySlug/manage/ownership/': typeof AppAcademySlugManageOwnershipIndexRoute
   '/app/$academySlug/manage/team/': typeof AppAcademySlugManageTeamIndexRoute
   '/app/$academySlug/quizzes/$id/': typeof AppAcademySlugQuizzesIdIndexRoute
@@ -1547,10 +1604,12 @@ export interface FileRouteTypes {
     | '/auth/signup'
     | '/auth/verify'
     | '/learn/$'
+    | '/report/$token'
     | '/account/'
     | '/app/'
     | '/learn/'
     | '/onboarding/'
+    | '/report/'
     | '/api/development/enter'
     | '/api/development/exit'
     | '/api/development/failures'
@@ -1564,6 +1623,7 @@ export interface FileRouteTypes {
     | '/api/v1/academies'
     | '/api/v1/me'
     | '/api/webhooks/mux'
+    | '/api/webhooks/whatsapp'
     | '/app/$academySlug/$'
     | '/auth/recover/verify'
     | '/invite/staff/$token'
@@ -1591,6 +1651,7 @@ export interface FileRouteTypes {
     | '/app/$academySlug/question-bank/import'
     | '/invite/booking/$token/join'
     | '/learn/academy/$academySlug/$'
+    | '/report/preview/$academyId/$recordId'
     | '/app/$academySlug/assessments/'
     | '/app/$academySlug/assignments/'
     | '/app/$academySlug/attendance/'
@@ -1635,6 +1696,8 @@ export interface FileRouteTypes {
     | '/app/$academySlug/manage/bookings/'
     | '/app/$academySlug/manage/enrollment/'
     | '/app/$academySlug/manage/membership/'
+    | '/app/$academySlug/manage/messages/'
+    | '/app/$academySlug/manage/notifications/'
     | '/app/$academySlug/manage/ownership/'
     | '/app/$academySlug/manage/team/'
     | '/app/$academySlug/quizzes/$id/'
@@ -1702,10 +1765,12 @@ export interface FileRouteTypes {
     | '/auth/signup'
     | '/auth/verify'
     | '/learn/$'
+    | '/report/$token'
     | '/account'
     | '/app'
     | '/learn'
     | '/onboarding'
+    | '/report'
     | '/api/development/enter'
     | '/api/development/exit'
     | '/api/development/failures'
@@ -1719,6 +1784,7 @@ export interface FileRouteTypes {
     | '/api/v1/academies'
     | '/api/v1/me'
     | '/api/webhooks/mux'
+    | '/api/webhooks/whatsapp'
     | '/app/$academySlug/$'
     | '/auth/recover/verify'
     | '/invite/staff/$token'
@@ -1746,6 +1812,7 @@ export interface FileRouteTypes {
     | '/app/$academySlug/question-bank/import'
     | '/invite/booking/$token/join'
     | '/learn/academy/$academySlug/$'
+    | '/report/preview/$academyId/$recordId'
     | '/app/$academySlug/assessments'
     | '/app/$academySlug/assignments'
     | '/app/$academySlug/attendance'
@@ -1790,6 +1857,8 @@ export interface FileRouteTypes {
     | '/app/$academySlug/manage/bookings'
     | '/app/$academySlug/manage/enrollment'
     | '/app/$academySlug/manage/membership'
+    | '/app/$academySlug/manage/messages'
+    | '/app/$academySlug/manage/notifications'
     | '/app/$academySlug/manage/ownership'
     | '/app/$academySlug/manage/team'
     | '/app/$academySlug/quizzes/$id'
@@ -1860,10 +1929,12 @@ export interface FileRouteTypes {
     | '/auth/signup'
     | '/auth/verify'
     | '/learn/$'
+    | '/report/$token'
     | '/account/'
     | '/app/'
     | '/learn/'
     | '/onboarding/'
+    | '/report/'
     | '/api/development/enter'
     | '/api/development/exit'
     | '/api/development/failures'
@@ -1877,6 +1948,7 @@ export interface FileRouteTypes {
     | '/api/v1/academies'
     | '/api/v1/me'
     | '/api/webhooks/mux'
+    | '/api/webhooks/whatsapp'
     | '/app/$academySlug/$'
     | '/auth/recover/verify'
     | '/invite/staff/$token'
@@ -1904,6 +1976,7 @@ export interface FileRouteTypes {
     | '/app/$academySlug/question-bank/import'
     | '/invite/booking/$token/join'
     | '/learn/academy/$academySlug/$'
+    | '/report/preview/$academyId/$recordId'
     | '/app/$academySlug/assessments/'
     | '/app/$academySlug/assignments/'
     | '/app/$academySlug/attendance/'
@@ -1948,6 +2021,8 @@ export interface FileRouteTypes {
     | '/app/$academySlug/manage/bookings/'
     | '/app/$academySlug/manage/enrollment/'
     | '/app/$academySlug/manage/membership/'
+    | '/app/$academySlug/manage/messages/'
+    | '/app/$academySlug/manage/notifications/'
     | '/app/$academySlug/manage/ownership/'
     | '/app/$academySlug/manage/team/'
     | '/app/$academySlug/quizzes/$id/'
@@ -2008,8 +2083,10 @@ export interface RootRouteChildren {
   PricingRoute: typeof PricingRoute
   ApiSessionsRoute: typeof ApiSessionsRouteWithChildren
   ApiStudentsRoute: typeof ApiStudentsRouteWithChildren
+  ReportTokenRoute: typeof ReportTokenRoute
   AccountIndexRoute: typeof AccountIndexRoute
   OnboardingIndexRoute: typeof OnboardingIndexRoute
+  ReportIndexRoute: typeof ReportIndexRoute
   ApiDevelopmentEnterRoute: typeof ApiDevelopmentEnterRoute
   ApiDevelopmentExitRoute: typeof ApiDevelopmentExitRoute
   ApiDevelopmentFailuresRoute: typeof ApiDevelopmentFailuresRoute
@@ -2019,6 +2096,7 @@ export interface RootRouteChildren {
   ApiV1AcademiesRoute: typeof ApiV1AcademiesRouteWithChildren
   ApiV1MeRoute: typeof ApiV1MeRoute
   ApiWebhooksMuxRoute: typeof ApiWebhooksMuxRoute
+  ApiWebhooksWhatsappRoute: typeof ApiWebhooksWhatsappRoute
   InviteStaffTokenRoute: typeof InviteStaffTokenRoute
   InviteStudentTokenRoute: typeof InviteStudentTokenRoute
   OnboardingAcademyCreateRoute: typeof OnboardingAcademyCreateRoute
@@ -2030,6 +2108,7 @@ export interface RootRouteChildren {
   ApiV1QuizzesQuizIdRoute: typeof ApiV1QuizzesQuizIdRouteWithChildren
   ApiV1SessionsSessionIdRoute: typeof ApiV1SessionsSessionIdRouteWithChildren
   InviteBookingTokenJoinRoute: typeof InviteBookingTokenJoinRoute
+  ReportPreviewAcademyIdRecordIdRoute: typeof ReportPreviewAcademyIdRecordIdRoute
   InviteBookingTokenIndexRoute: typeof InviteBookingTokenIndexRoute
   ApiConcernsAcademyIdConcernIdAttachmentIdRoute: typeof ApiConcernsAcademyIdConcernIdAttachmentIdRoute
   ApiStudentExamsExamIdDepartureRoute: typeof ApiStudentExamsExamIdDepartureRoute
@@ -2191,6 +2270,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OnboardingIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/report/': {
+      id: '/report/'
+      path: '/report'
+      fullPath: '/report/'
+      preLoaderRoute: typeof ReportIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/report/$token': {
+      id: '/report/$token'
+      path: '/report/$token'
+      fullPath: '/report/$token'
+      preLoaderRoute: typeof ReportTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/development/enter': {
       id: '/api/development/enter'
       path: '/api/development/enter'
@@ -2280,6 +2373,13 @@ declare module '@tanstack/react-router' {
       path: '/api/webhooks/mux'
       fullPath: '/api/webhooks/mux'
       preLoaderRoute: typeof ApiWebhooksMuxRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/webhooks/whatsapp': {
+      id: '/api/webhooks/whatsapp'
+      path: '/api/webhooks/whatsapp'
+      fullPath: '/api/webhooks/whatsapp'
+      preLoaderRoute: typeof ApiWebhooksWhatsappRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/app/$academySlug/': {
@@ -2555,6 +2655,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LearnAcademyAcademySlugSplatRouteImport
       parentRoute: typeof LearnRouteRoute
     }
+    '/report/preview/$academyId/$recordId': {
+      id: '/report/preview/$academyId/$recordId'
+      path: '/report/preview/$academyId/$recordId'
+      fullPath: '/report/preview/$academyId/$recordId'
+      preLoaderRoute: typeof ReportPreviewAcademyIdRecordIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/concerns/$academyId/$concernId/$attachmentId': {
       id: '/api/concerns/$academyId/$concernId/$attachmentId'
       path: '/api/concerns/$academyId/$concernId/$attachmentId'
@@ -2756,6 +2863,20 @@ declare module '@tanstack/react-router' {
       path: '/manage/membership'
       fullPath: '/app/$academySlug/manage/membership/'
       preLoaderRoute: typeof AppAcademySlugManageMembershipIndexRouteImport
+      parentRoute: typeof AppAcademySlugRouteRoute
+    }
+    '/app/$academySlug/manage/messages/': {
+      id: '/app/$academySlug/manage/messages/'
+      path: '/manage/messages'
+      fullPath: '/app/$academySlug/manage/messages/'
+      preLoaderRoute: typeof AppAcademySlugManageMessagesIndexRouteImport
+      parentRoute: typeof AppAcademySlugRouteRoute
+    }
+    '/app/$academySlug/manage/notifications/': {
+      id: '/app/$academySlug/manage/notifications/'
+      path: '/manage/notifications'
+      fullPath: '/app/$academySlug/manage/notifications/'
+      preLoaderRoute: typeof AppAcademySlugManageNotificationsIndexRouteImport
       parentRoute: typeof AppAcademySlugRouteRoute
     }
     '/app/$academySlug/manage/ownership/': {
@@ -3159,6 +3280,8 @@ interface AppAcademySlugRouteRouteChildren {
   AppAcademySlugManageBookingsIndexRoute: typeof AppAcademySlugManageBookingsIndexRoute
   AppAcademySlugManageEnrollmentIndexRoute: typeof AppAcademySlugManageEnrollmentIndexRoute
   AppAcademySlugManageMembershipIndexRoute: typeof AppAcademySlugManageMembershipIndexRoute
+  AppAcademySlugManageMessagesIndexRoute: typeof AppAcademySlugManageMessagesIndexRoute
+  AppAcademySlugManageNotificationsIndexRoute: typeof AppAcademySlugManageNotificationsIndexRoute
   AppAcademySlugManageOwnershipIndexRoute: typeof AppAcademySlugManageOwnershipIndexRoute
   AppAcademySlugManageTeamIndexRoute: typeof AppAcademySlugManageTeamIndexRoute
   AppAcademySlugQuizzesIdIndexRoute: typeof AppAcademySlugQuizzesIdIndexRoute
@@ -3208,6 +3331,10 @@ const AppAcademySlugRouteRouteChildren: AppAcademySlugRouteRouteChildren = {
     AppAcademySlugManageEnrollmentIndexRoute,
   AppAcademySlugManageMembershipIndexRoute:
     AppAcademySlugManageMembershipIndexRoute,
+  AppAcademySlugManageMessagesIndexRoute:
+    AppAcademySlugManageMessagesIndexRoute,
+  AppAcademySlugManageNotificationsIndexRoute:
+    AppAcademySlugManageNotificationsIndexRoute,
   AppAcademySlugManageOwnershipIndexRoute:
     AppAcademySlugManageOwnershipIndexRoute,
   AppAcademySlugManageTeamIndexRoute: AppAcademySlugManageTeamIndexRoute,
@@ -3714,8 +3841,10 @@ const rootRouteChildren: RootRouteChildren = {
   PricingRoute: PricingRoute,
   ApiSessionsRoute: ApiSessionsRouteWithChildren,
   ApiStudentsRoute: ApiStudentsRouteWithChildren,
+  ReportTokenRoute: ReportTokenRoute,
   AccountIndexRoute: AccountIndexRoute,
   OnboardingIndexRoute: OnboardingIndexRoute,
+  ReportIndexRoute: ReportIndexRoute,
   ApiDevelopmentEnterRoute: ApiDevelopmentEnterRoute,
   ApiDevelopmentExitRoute: ApiDevelopmentExitRoute,
   ApiDevelopmentFailuresRoute: ApiDevelopmentFailuresRoute,
@@ -3725,6 +3854,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiV1AcademiesRoute: ApiV1AcademiesRouteWithChildren,
   ApiV1MeRoute: ApiV1MeRoute,
   ApiWebhooksMuxRoute: ApiWebhooksMuxRoute,
+  ApiWebhooksWhatsappRoute: ApiWebhooksWhatsappRoute,
   InviteStaffTokenRoute: InviteStaffTokenRoute,
   InviteStudentTokenRoute: InviteStudentTokenRoute,
   OnboardingAcademyCreateRoute: OnboardingAcademyCreateRoute,
@@ -3737,6 +3867,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiV1QuizzesQuizIdRoute: ApiV1QuizzesQuizIdRouteWithChildren,
   ApiV1SessionsSessionIdRoute: ApiV1SessionsSessionIdRouteWithChildren,
   InviteBookingTokenJoinRoute: InviteBookingTokenJoinRoute,
+  ReportPreviewAcademyIdRecordIdRoute: ReportPreviewAcademyIdRecordIdRoute,
   InviteBookingTokenIndexRoute: InviteBookingTokenIndexRoute,
   ApiConcernsAcademyIdConcernIdAttachmentIdRoute:
     ApiConcernsAcademyIdConcernIdAttachmentIdRoute,

@@ -1,6 +1,6 @@
 # Edra — notes
 
-Pre-approved working draft, 2026-10-11. The owner will re-review it with the master thread before implementation planning. Recommendations and open decisions are not final implementation requirements.
+Pre-approved working draft, 2026-10-11. Deferred from the first parent release (2026-12-04): parent reports and parent messages ship without notes. Recommendations and open decisions are not final implementation requirements.
 
 The owner deferred notes from the first family release on 2026-12-04. The report and WhatsApp release have no dependency on note authoring, sharing or notifications.
 

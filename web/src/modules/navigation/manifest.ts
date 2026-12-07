@@ -236,10 +236,6 @@ export const STAFF_GROUPS: readonly NavGroup[] = [
         label: "Message log",
         href: "/app/manage/messages",
         icon: "communications",
-        placeholder: {
-          title: "Message log",
-          sections: [{ title: "Parent message delivery log" }],
-        },
       },
       {
         label: "Coupons",
@@ -304,10 +300,6 @@ export const STAFF_GROUPS: readonly NavGroup[] = [
             href: "/app/manage/notifications",
             icon: "notifications",
             roles: MANAGERS,
-            placeholder: {
-              title: "Parent notifications",
-              sections: [{ title: "Parent message policy" }],
-            },
           },
           {
             label: "Integrations",

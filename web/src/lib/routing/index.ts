@@ -4,7 +4,7 @@ import { validDevelopmentTunnelHost } from "./development";
 export type Platform = "marketing" | "staff" | "student";
 export type RouteDescriptor = { platform: Platform; scope: "global" | "academy"; academySlug?: string; path: string; canonical: string; internalPath: string; legacy?: boolean };
 export const STUDENT_GLOBAL_PATHS = ["profile", "calendar", "content", "discover", "courses", "assignments", "quizzes", "exams", "attendance", "results"] as const;
-export const RESERVED_NAMESPACES = ["app", "learn", "auth", "onboarding", "api", "invite", "account", ...STUDENT_GLOBAL_PATHS] as const;
+export const RESERVED_NAMESPACES = ["app", "learn", "auth", "onboarding", "api", "invite", "report", "account", ...STUDENT_GLOBAL_PATHS] as const;
 export const ROUTE_HEADER = "x-edra-platform";
 export const PUBLIC_PATH_HEADER = "x-edra-public-path";
 
@@ -81,6 +81,8 @@ export function staffInviteHref(token: string) { return `${platformOrigin("staff
 export function studentInviteHref(token: string) { return `${platformOrigin("student")}/invite/student/${encodeURIComponent(token)}`; }
 /** The public booking form; `/join` hands a signed-in student to academy onboarding. */
 export function studentBookingHref(token: string, path: "" | "/join" = "") { return `${platformOrigin("student")}/invite/booking/${encodeURIComponent(token)}${path}`; }
+/** A short parent report link on the root host; it redirects to the student host with the secret in the fragment. */
+export function parentReportHref(token: string) { return `${platformOrigin("marketing")}/report/${token}`; }
 /** Manifest identifiers remain internal, while rendered hrefs are canonical. */
 export function publicHref(internal: string, slug?: string) {
   if (internal === "/app/manage/account" && !slug) return platformOrigin("staff") + "/account";
@@ -97,7 +99,7 @@ export function internalStaffPath(pathname: string, slug?: string) {
 export function internalStudentPath(pathname: string) { return pathname === "/learn" || pathname.startsWith("/learn/") ? pathname : `/learn${pathname === "/" ? "" : pathname}`; }
 export function describeRoute(platform: Platform, path: string): RouteDescriptor {
   const pathname = path.split("?")[0];
-  const common = /^(?:\/auth|\/onboarding|\/invite|\/api|\/_next|\/_serverFn|\/_build)(?:\/|$)/.test(pathname);
+  const common = /^(?:\/auth|\/onboarding|\/invite|\/report|\/api|\/_next|\/_serverFn|\/_build)(?:\/|$)/.test(pathname);
   let internalPath = pathname;
   let academySlug: string | undefined;
   let legacy = false;
@@ -122,9 +124,9 @@ export function safeRelativePath(value: unknown): string | null {
     for (let i = 0; i < 3; i++) { const next = decodeURIComponent(decoded); if (next === decoded) break; decoded = next; }
     if (decoded.startsWith("//") || /[\\\u0000-\u001f\u007f]/.test(decoded) || /%[0-9a-f]{2}/i.test(decoded)) return null;
     const decodedUrl = new URL(decoded, "https://routing.invalid");
-    if (decodedUrl.origin !== "https://routing.invalid" || (decodedUrl.pathname !== "/auth/chatgpt" && /^(?:\/auth|\/api|\/_next|\/_serverFn|\/_build|\/invite)(?:\/|$)/.test(decodedUrl.pathname))) return null;
+    if (decodedUrl.origin !== "https://routing.invalid" || (decodedUrl.pathname !== "/auth/chatgpt" && /^(?:\/auth|\/api|\/_next|\/_serverFn|\/_build|\/invite|\/report)(?:\/|$)/.test(decodedUrl.pathname))) return null;
     const url = new URL(value, "https://routing.invalid");
-    if (url.origin !== "https://routing.invalid" || url.hash || (url.pathname !== "/auth/chatgpt" && /^(?:\/auth|\/api|\/_next|\/_serverFn|\/_build|\/invite)(?:\/|$)/.test(url.pathname))) return null;
+    if (url.origin !== "https://routing.invalid" || url.hash || (url.pathname !== "/auth/chatgpt" && /^(?:\/auth|\/api|\/_next|\/_serverFn|\/_build|\/invite|\/report)(?:\/|$)/.test(url.pathname))) return null;
     return url.pathname + url.search;
   } catch { return null; }
 }
