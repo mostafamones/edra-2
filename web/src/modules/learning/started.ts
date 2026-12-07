@@ -22,3 +22,15 @@ export function unitStatus(unit: { progress?: Progress; access: { status: string
   if (complete) return "completed";
   return expired ? "expired" : "active";
 }
+
+/** Discover's marketplace status: a coupon redeemed or access granted, even if it has since expired. */
+export const PURCHASE_STATUSES = ["purchased", "not_purchased"] as const;
+export type PurchaseStatus = typeof PURCHASE_STATUSES[number];
+export function purchaseStatus(unit: { access: { status: string } }): PurchaseStatus {
+  return unit.access.status === "active" || unit.access.status === "expired" ? "purchased" : "not_purchased";
+}
+
+export type ListStatus = UnitStatus | PurchaseStatus;
+export const STATUS_LABELS: Record<ListStatus, string> = { active: "Active", finished: "Finished", completed: "Completed", expired: "Expired", purchased: "Purchased", not_purchased: "Not purchased" };
+/** My courses filters by progress; Discover by purchase. */
+export const listStatuses = (started: boolean): readonly ListStatus[] => started ? UNIT_STATUSES : PURCHASE_STATUSES;

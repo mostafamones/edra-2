@@ -10,11 +10,13 @@ beforeAll(() => {
 });
 
 vi.mock("@/lib/navigation", () => ({ usePathname: () => "/courses", useRouter: () => ({ push: vi.fn() }) }));
+vi.mock("@/components/shared/link", () => ({ default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a> }));
 vi.mock("@/modules/content/student-cards", () => ({
   COURSE_ROWS: "rows",
   CourseCard: ({ unit, layout }: { unit: { title: string }; layout?: "grid" | "list" }) => (
     <span data-layout={layout}>{unit.title}</span>
   ),
+  StoreCard: ({ unit }: { unit: { title: string } }) => <span data-store>{unit.title}</span>,
 }));
 
 type Groups = React.ComponentProps<typeof UnitsList>["groups"];
@@ -30,7 +32,7 @@ const groups = [{
 }];
 
 function open(started: boolean, query = {}, customGroups: Groups = groups) {
-  const { search, view, statuses, group } = unitListParams(query);
+  const { search, view, statuses, group } = unitListParams(query, started);
   render(
     <TooltipProvider>
       <UnitsList started={started} search={search} initialView={view} initialStatuses={statuses} initialGroup={group} groups={customGroups} now={now} />
@@ -47,11 +49,38 @@ it("shows expired and completed courses in My courses by default without includi
   expect(screen.queryByText("Available to unlock")).toBeNull();
 });
 
-it("shows all eligible releases in Discover, including units the student already started", () => {
+function listed() {
+  return Array.from(document.querySelectorAll("#all-courses ~ * [data-store]"), (card) => card.textContent);
+}
+
+it("shows all eligible releases in Discover as marketplace cards, newest first, including units the student already started", () => {
+  open(false, {}, [{ ...groups[0], items: groups[0].items!.map((unit, index) => ({ ...unit, publishedAt: `2026-11-0${index + 1}T12:00:00Z` })) }]);
+  expect(listed()).toEqual(["Available to unlock", "Completed with access", "Previously started"]);
+});
+
+it("leads Discover with a Just published row whose View all clears the list's filters", () => {
+  open(false, { status: "not_purchased" });
+  const row = screen.getByRole("region", { name: "Just published" });
+  expect(row.querySelectorAll("[data-store]")).toHaveLength(3);
+  expect(listed()).toEqual(["Available to unlock"]);
+  Element.prototype.scrollIntoView = vi.fn();
+  fireEvent.click(screen.getByRole("button", { name: "View all" }));
+  expect(listed()).toHaveLength(3);
+});
+
+it("filters Discover by purchase: expired access still counts as purchased", () => {
+  open(false, { status: "purchased" });
+  expect(listed().sort()).toEqual(["Completed with access", "Previously started"]);
+});
+
+it("adds a row per academy only when several academies have courses, linking View all to that academy", () => {
+  const other = { ...groups[0], academy: { id: "other", slug: "other", name: "Other" } as Groups[number]["academy"], items: groups[0].items!.map((unit) => ({ ...unit, id: `${unit.id}-2` })) };
+  open(false, {}, [groups[0], other]);
+  expect(screen.getByRole("region", { name: "Other" })).toBeTruthy();
+  expect(screen.getAllByRole("link", { name: "View all" }).map((link) => link.getAttribute("href"))).toEqual(["?academy=academy#all-courses", "?academy=other#all-courses"]);
+  cleanup();
   open(false);
-  expect(screen.getByText("Previously started")).toBeTruthy();
-  expect(screen.getByText("Completed with access")).toBeTruthy();
-  expect(screen.getByText("Available to unlock")).toBeTruthy();
+  expect(screen.queryByRole("region", { name: "Academy" })).toBeNull();
 });
 
 it("honors explicit status filters and lets the student recover from an empty filtered result", () => {
@@ -66,8 +95,8 @@ it("honors explicit status filters and lets the student recover from an empty fi
 it("groups a selected academy's courses by unit field in name order, with Unassigned last", () => {
   const algebra = { id: "22222222-2222-4222-8222-222222222222", name: "Algebra" }, calculus = { id: "33333333-3333-4333-8333-333333333333", name: "Calculus" };
   const items = groups[0].items!.map((unit, index) => ({ ...unit, field: index === 0 ? calculus : index === 1 ? algebra : null }));
-  render(<TooltipProvider><UnitsList started={false} search="" scope={{ slug: "academy", page: 1 }} initialView="grid" initialStatuses={["active", "expired", "completed", "locked"] as never} initialGroup="field" groups={[{ ...groups[0], items, fields: [algebra, calculus] }]} now={now} /></TooltipProvider>);
-  expect(screen.getAllByRole("heading", { level: 2 }).map(heading => heading.textContent)).toEqual(["Algebra", "Calculus", "Unassigned"]);
+  render(<TooltipProvider><UnitsList started={false} search="" scope={{ slug: "academy", page: 1 }} initialView="grid" initialStatuses={["purchased", "not_purchased"]} initialGroup="field" groups={[{ ...groups[0], items, fields: [algebra, calculus] }]} now={now} /></TooltipProvider>);
+  expect(screen.getAllByRole("heading", { level: 2 }).map(heading => heading.textContent)).toEqual(["Just published", "All courses", "Algebra", "Calculus", "Unassigned"]);
 });
 
 it("switches between grid and list layout locally in My courses", () => {
