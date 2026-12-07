@@ -14,6 +14,8 @@
 --     parent_section_id uuid null, position integer >= 0): exactly one of lesson_id/section_id, unique
 --     lesson_id, unique section_id, lesson and parent section in the same academy and program,
 --     positions dense from 0 per (program, parent), no cycles (immediate check).
+--   public.content_curriculum_sections.require_lesson_order and placements.optional_review (lessons only),
+--     both manager-only; public.content_lessons.planned_publication_date, private to never-published drafts.
 -- Commands (security definer, authenticated only), each returning jsonb {"revision": <new revision>}:
 --   public.get_content_curriculum(p_academy_id uuid, p_program_id uuid) returns jsonb
 --     {"programId","revision","items":[{"kind","id","parentId","position",...}]} in preorder.
@@ -23,6 +25,10 @@
 --     p_lesson_id uuid, p_title text, p_parent_id uuid, p_position integer)
 --   public.move_curriculum_item(p_academy_id uuid, p_program_id uuid, p_expected_revision integer,
 --     p_item_kind text, p_item_id uuid, p_parent_id uuid, p_position integer)
+--   public.update_curriculum_section(p_academy_id, p_program_id, p_expected_revision, p_section_id, p_name text,
+--     p_require_lesson_order boolean)  -- null keeps a value
+--   public.set_curriculum_optional_review(p_academy_id, p_program_id, p_expected_revision, p_lesson_id, p_optional boolean)
+--   public.set_content_lesson_planned_date(p_academy_id, p_lesson_id, p_date date) returns void
 --   p_parent_id null = program root; p_position is the 0-based index among the destination siblings
 --   after removing the moving item; null appends. Errors: forbidden, not_found (anything outside the
 --   named academy/program), curriculum_conflict (stale revision), curriculum_cycle, validation,
@@ -102,9 +108,17 @@ do $$ declare t text; f text; begin
   foreach f in array array['public.get_content_curriculum(uuid,uuid)',
     'public.create_curriculum_section(uuid,uuid,integer,uuid,text,uuid,integer)',
     'public.create_curriculum_lesson(uuid,uuid,integer,uuid,text,uuid,integer)',
-    'public.move_curriculum_item(uuid,uuid,integer,text,uuid,uuid,integer)'] loop
+    'public.move_curriculum_item(uuid,uuid,integer,text,uuid,uuid,integer)',
+    'public.update_curriculum_section(uuid,uuid,integer,uuid,text,boolean)',
+    'public.set_curriculum_optional_review(uuid,uuid,integer,uuid,boolean)',
+    'public.set_content_lesson_planned_date(uuid,uuid,date)',
+    'public.open_content_program(uuid,uuid,text,uuid)'] loop
     if has_function_privilege('anon',f,'execute') or not has_function_privilege('authenticated',f,'execute') then raise exception 'Curriculum assertion: % grants',f; end if;
   end loop;
+  if exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='edra_private'
+    and (p.proname like 'curriculum%' or p.proname='content_level_program') and has_function_privilege('authenticated',p.oid,'execute')) then
+    raise exception 'Curriculum assertion: private helpers are executable';
+  end if;
   if has_column_privilege('authenticated','public.content_programs','curriculum_revision','update') then raise exception 'Curriculum assertion: revision is command-owned'; end if;
 end $$;
 
@@ -231,6 +245,45 @@ select pg_temp.act('admin');
 select pg_temp.mv('p-sci','lesson','own',null,null);
 select pg_temp.check(pg_temp.shape('p-sci')='seed-sci,unit1[unit2[l1],l2],own','managers move academy lessons');
 
+-- Section settings and optional reviews are manager-owned and revisioned; planned dates are private draft metadata.
+create function pg_temp.item(program text,item text) returns jsonb language sql as $$
+  select i from jsonb_array_elements(pg_temp.read(program)->'items') i where (i->>'id')::uuid=pg_temp.cid(item)
+$$;
+select pg_temp.act('instructor');
+select pg_temp.fails_with(format('select public.update_curriculum_section(%L,%L,%s,%L,null,true)',pg_temp.cid('academy'),pg_temp.cid('p-sci'),pg_temp.rev('p-sci'),pg_temp.cid('unit1')),'forbidden');
+select pg_temp.fails_with(format('select public.update_curriculum_section(%L,%L,%s,%L,%L,null)',pg_temp.cid('academy'),pg_temp.cid('p-sci'),pg_temp.rev('p-sci'),pg_temp.cid('unit1'),'Mine'),'forbidden');
+select pg_temp.fails_with(format('select public.set_curriculum_optional_review(%L,%L,%s,%L,true)',pg_temp.cid('academy'),pg_temp.cid('p-sci'),pg_temp.rev('p-sci'),pg_temp.cid('own')),'forbidden');
+select public.set_content_lesson_planned_date(pg_temp.cid('academy'),pg_temp.cid('own'),'2031-01-15');
+select pg_temp.fails_with(format('select public.set_content_lesson_planned_date(%L,%L,%L)',pg_temp.cid('academy'),pg_temp.cid('l1'),'2031-01-15'),'forbidden');
+select pg_temp.check(pg_temp.item('p-sci','own')->>'plannedPublicationDate'='2031-01-15','editors plan their drafts');
+select pg_temp.act('admin');
+select pg_temp.check((public.update_curriculum_section(pg_temp.cid('academy'),pg_temp.cid('p-sci'),pg_temp.rev('p-sci'),pg_temp.cid('unit1'),'  Unit one ',true)->>'revision')::integer
+  =(select curriculum_revision from public.content_programs where id=pg_temp.cid('p-sci')),'a section change returns the new revision');
+select pg_temp.check(pg_temp.item('p-sci','unit1')->>'name'='Unit one' and (pg_temp.item('p-sci','unit1')->>'requireLessonOrder')::boolean,'managers rename and require order');
+select public.set_curriculum_optional_review(pg_temp.cid('academy'),pg_temp.cid('p-sci'),pg_temp.rev('p-sci'),pg_temp.cid('l2'),true);
+select pg_temp.check((pg_temp.item('p-sci','l2')->>'optionalReview')::boolean and not (pg_temp.item('p-sci','l1')->>'optionalReview')::boolean,'a lesson becomes an optional review');
+select pg_temp.fails_with(format('select public.set_curriculum_optional_review(%L,%L,%s,%L,false)',pg_temp.cid('academy'),pg_temp.cid('p-sci'),pg_temp.rev('p-sci')-1,pg_temp.cid('l2')),'curriculum_conflict');
+select pg_temp.fails_with(format('select public.set_curriculum_optional_review(%L,%L,%s,%L,true)',pg_temp.cid('academy'),pg_temp.cid('p-sci'),pg_temp.rev('p-sci'),pg_temp.cid('unit2')),'not_found');
+select pg_temp.fails_with(format('select public.update_curriculum_section(%L,%L,%s,%L,%L,null)',pg_temp.cid('academy'),pg_temp.cid('p-sci'),pg_temp.rev('p-sci'),pg_temp.cid('unit1'),'  '),'validation');
+select pg_temp.fails_with(format('select public.update_curriculum_section(%L,%L,%s,%L,%L,null)',pg_temp.cid('academy'),pg_temp.cid('p-sci'),pg_temp.rev('p-sci'),pg_temp.cid('lit-section'),'Elsewhere'),'not_found');
+select pg_temp.check(pg_temp.shape('p-sci')='seed-sci,unit1[unit2[l1],l2],own','settings leave the order alone');
+select pg_temp.check((public.open_content_program(pg_temp.cid('academy'),pg_temp.cid('year'),'secondary-1',pg_temp.cid('sci'))->>'programId')::uuid=pg_temp.cid('p-sci')
+  and (public.open_content_program(pg_temp.cid('academy'),pg_temp.cid('year'),'secondary-1',pg_temp.cid('sci'))->>'revision')::integer=pg_temp.rev('p-sci'),'opening a program finds the one lessons use');
+select pg_temp.act('stranger');
+select pg_temp.fails_with(format('select public.open_content_program(%L,%L,%L,null)',pg_temp.cid('academy'),pg_temp.cid('year'),'secondary-1'),'forbidden');
+select pg_temp.act('admin');
+reset role;
+savepoint first_publication;
+update public.content_lessons set published_revision=1 where id=pg_temp.cid('own');
+select pg_temp.check((select planned_publication_date is null from public.content_lessons where id=pg_temp.cid('own')),'first publication clears the planned date');
+set local role authenticated;
+select pg_temp.act('instructor');
+select pg_temp.fails_with(format('select public.set_content_lesson_planned_date(%L,%L,%L)',pg_temp.cid('academy'),pg_temp.cid('own'),'2031-02-01'),'validation');
+reset role;
+rollback to savepoint first_publication;
+set local role authenticated;
+select pg_temp.act('admin');
+
 -- Placement invariants hold at the table boundary too.
 reset role;
 select pg_temp.fails_with(format('insert into public.content_curriculum_placements(academy_id,program_id,lesson_id,parent_section_id,position) values(%L,%L,%L,null,9)',
@@ -262,6 +315,14 @@ select pg_temp.check(pg_temp.cid('retired-science')<>pg_temp.cid('existing-scien
 select pg_temp.check(pg_temp.shape_of(pg_temp.read('p-level'),pg_temp.cid('retired-science'))='seed-sci,unit1[unit2[l1],l2],own','track retirement preserves the ordered nested tree');
 select pg_temp.check((select count(*)=4 from public.content_lessons where program_id=pg_temp.cid('p-level')
   and id in (pg_temp.cid('own'),pg_temp.cid('seed-sci'),pg_temp.cid('l1'),pg_temp.cid('l2'))),'all four lessons keep their identities in the grade-wide program');
+select pg_temp.check(pg_temp.shape('p-level')='seed-level,existing-science[],retired-science[seed-sci,unit1[unit2[l1],l2],own]'
+  and (pg_temp.item('p-level','unit1')->>'requireLessonOrder')::boolean and (pg_temp.item('p-level','l2')->>'optionalReview')::boolean,'the track tree joins the grade root last with its settings');
+reset role;
+select pg_temp.check((select original_track_name='Science' and curriculum_revision>0 from public.content_programs where id=pg_temp.cid('p-sci'))
+  and not exists(select 1 from public.content_curriculum_placements where program_id=pg_temp.cid('p-sci')),'the emptied track program keeps its history');
+select pg_temp.check((select name='Science' from public.content_curriculum_sections where id=pg_temp.cid('retired-science')),'the new section is named after the track');
+set local role authenticated;
+select pg_temp.act('owner');
 select pg_temp.check(pg_temp.shape_of(pg_temp.read('p-level'),pg_temp.cid('existing-science'))='','existing section remains empty');
 select pg_temp.mv('p-level','lesson','own','retired-science',0);
 select pg_temp.check(pg_temp.shape_of(pg_temp.read('p-level'),pg_temp.cid('retired-science'))='own,seed-sci,unit1[unit2[l1],l2]','migrated placements remain editable');
