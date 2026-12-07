@@ -42,7 +42,7 @@ export function AssessmentWorkspacePage<E extends { title: string }>({ id, noun,
 function Content<E extends { title: string }>({ academy, id, noun, route, queryKey, load, refetchMs, children }: Props<E> & { academy: AcademyEntry }) {
   const query = useQuery({ queryKey: queryKey(academy.id, id), queryFn: () => load(academy.id, id), refetchInterval: refetchMs });
   const back = useAssessmentListReturn(route);
-  useBreadcrumbTitle(query.data?.title ?? noun[0].toUpperCase() + noun.slice(1), { label: "Assessments", href: back });
+  useBreadcrumbTitle(query.data?.title ?? noun[0].toUpperCase() + noun.slice(1), { label: "Assessments", href: back }, !query.data);
   return (
     <main className="page-shell">
       {query.isPending && (

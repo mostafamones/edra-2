@@ -55,6 +55,7 @@ function describe(unit: Unit, slug: string, now: number) {
   const done = total > 0 && completed === total;
   const locked = status !== "active";
   return {
+    title: unit.title,
     href: studentAcademyPath(slug, `units/${unit.id}`),
     assignmentsHref: unit.contents.some((entry) => entry.kind === "assignment" && entry.total > 0) ? studentListPath("assignments", slug, { unit: unit.id }) : null,
     status, expiresAt, locked, completed, total, started, done,
@@ -85,7 +86,7 @@ export function CourseCard({ unit, slug, academyId, academyName, now, layout = "
         <CourseTile shown={shown} />
         <div className="flex min-w-0 flex-col gap-0.5">
           <div className="flex min-w-0 flex-wrap items-center gap-2">
-            <Link href={shown.href} dir="auto" className="min-w-0 truncate font-heading text-sm font-semibold leading-snug text-foreground outline-none after:absolute after:inset-0 after:rounded-xl sm:text-base">
+            <Link href={shown.href} crumb={shown.title} dir="auto" className="min-w-0 truncate font-heading text-sm font-semibold leading-snug text-foreground outline-none after:absolute after:inset-0 after:rounded-xl sm:text-base">
               {unit.title}
             </Link>
             <StatusBadges shown={shown} />
@@ -121,7 +122,7 @@ export function CourseCard({ unit, slug, academyId, academyName, now, layout = "
       <div className="flex items-center gap-3 p-4 pb-3">
         <CourseTile shown={shown} />
         <h3 dir="auto" className="line-clamp-2 min-w-0 flex-1 font-heading text-base font-semibold leading-snug text-foreground">
-          <Link href={shown.href} className="outline-none after:absolute after:inset-0 after:rounded-xl">{unit.title}</Link>
+          <Link href={shown.href} crumb={shown.title} className="outline-none after:absolute after:inset-0 after:rounded-xl">{unit.title}</Link>
         </h3>
         <div className="relative z-10 flex shrink-0 flex-wrap items-center justify-end gap-1.5 self-start">
           <StatusBadges shown={shown} />
@@ -287,7 +288,7 @@ function AssignmentsLink({ shown, title }: { shown: Shown; title: string }) {
 function ActionCue({ shown }: { shown: Shown }) {
   return (
     <Button size="xs" variant={shown.locked ? "outline" : "default"} asChild>
-      <Link href={shown.href}>{shown.action}</Link>
+      <Link href={shown.href} crumb={shown.title}>{shown.action}</Link>
     </Button>
   );
 }

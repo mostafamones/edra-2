@@ -13,7 +13,7 @@ import { useCanonicalHref } from "@/modules/navigation";
 import { StaffPreview, type TeamMember } from "@/modules/staff";
 import type { PastSession } from "../types";
 import { ArchiveSessionDialog } from "./archive-dialog";
-import { academyDate, formatClock, formatDay, sessionAudience, startedByLabel } from "./format";
+import { academyDate, formatClock, formatDay, formatDayMonth, sessionAudience, startedByLabel } from "./format";
 import { occurrenceName, ScheduleHint, useOccurrenceNames } from "./name";
 
 /** The "YYYY-MM-DD" before a calendar date. */
@@ -118,6 +118,7 @@ function HistoryRow({ session, canManage, staff }: { session: PastSession; canMa
         <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
           <Link
             href={detailsHref}
+            crumb={`${formatDayMonth(session.startedAt)} - ${occurrenceName(names, session.scheduleId, academyDate(session.startedAt)) ?? session.scheduleTitle}`}
             dir="auto"
             className="min-w-0 truncate font-medium outline-none after:absolute after:inset-0 after:rounded-lg focus-visible:after:ring-2 focus-visible:after:ring-ring/50"
           >

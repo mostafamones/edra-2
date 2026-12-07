@@ -82,7 +82,7 @@ export function LearningHome({ data }: { data: LearningHomeData }) {
         <nav aria-label="Quick actions" className="flex flex-wrap gap-2">
           {view.inProgress[0] && (
             <Button asChild size="sm">
-              <Link href={studentAcademyPath(view.inProgress[0].academy.slug, `units/${view.inProgress[0].id}`)}><HugeiconsIcon icon={PlayIcon} strokeWidth={1.5} aria-hidden="true" />Watch next</Link>
+              <Link href={studentAcademyPath(view.inProgress[0].academy.slug, `units/${view.inProgress[0].id}`)} crumb={view.inProgress[0].title}><HugeiconsIcon icon={PlayIcon} strokeWidth={1.5} aria-hidden="true" />Watch next</Link>
             </Button>
           )}
           <Button size="sm" variant={view.inProgress[0] ? "outline" : "default"} onClick={() => open("todo")}>
@@ -113,7 +113,7 @@ export function LearningHome({ data }: { data: LearningHomeData }) {
                     </div>
                     <Badge variant="secondary">Awaiting result</Badge>
                     <Button asChild variant="ghost" size="sm">
-                      <Link aria-label={`Open: ${item.title}`} href={studentAcademyPath(item.academy.slug, `assignments/${item.id}`)}>
+                      <Link aria-label={`Open: ${item.title}`} crumb={item.title} href={studentAcademyPath(item.academy.slug, `assignments/${item.id}`)}>
                         Open
                         <HugeiconsIcon icon={ArrowRight01Icon} strokeWidth={1.5} aria-hidden="true" />
                       </Link>
