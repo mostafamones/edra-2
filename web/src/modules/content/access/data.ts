@@ -2,26 +2,12 @@ import "@tanstack/react-start/server-only";
 import { z } from "zod";
 import { cookieAuthority } from "@/lib/supabase/authority";
 import { contentCaller } from "../data";
-import { ACCESS_PAGE_SIZE, CURRICULUM_PAGE_SIZE, curriculumSchema, lessonPlaceSchema, accessFilterSchema, historySchema, learningError, learningListSchema, learningLessonSchema, lessonInput, workspaceSchema } from "./types";
+import { ACCESS_PAGE_SIZE, CURRICULUM_PAGE_SIZE, curriculumSchema, lessonPlaceSchema, accessFilterSchema, historySchema, learningError, learningLessonSchema, lessonInput, workspaceSchema } from "./types";
 
 export async function learningCaller() {
   const caller = await cookieAuthority();
   if (!caller) throw new Error("Sign in to continue.");
   return caller;
-}
-export async function readLearningList(value: unknown) {
-  const input = z.object({
-    academyId: z.guid(), page: z.number().int().min(0).max(4166).default(0), search: z.string().max(100).default(""),
-    // My courses keeps lessons with active or expired access; Discover keeps every eligible release.
-    scope: z.enum(["discover", "courses"]).default("discover"),
-  }).parse(value);
-  const caller = await learningCaller();
-  const { data, error } = await caller.db.rpc("list_my_content_lessons", {
-    p_academy_id: input.academyId, p_offset: input.page * 24, p_limit: 24, p_search: input.search,
-    p_scope: input.scope,
-  });
-  learningError(error);
-  return { page: learningListSchema.parse(data), userId: caller.userId };
 }
 // shortcut: these two reads come from migration 20261212150000 and are not in the generated types yet; drop this cast after the parent regenerates database.types.ts.
 type CurriculumRpc = (name: "list_my_lesson_curriculum" | "get_my_lesson_place", args: Record<string, unknown>) => PromiseLike<{ data: unknown; error: { message?: string; code?: string } | null }>;

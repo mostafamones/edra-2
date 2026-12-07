@@ -1,7 +1,7 @@
 import "@tanstack/react-start/server-only";
 
 import { listMyAssignments } from "@/modules/assignments/server";
-import { readLearningList, readLessonCurriculum, type Curriculum } from "@/modules/content/server";
+import { readLessonCurriculum, type Curriculum } from "@/modules/content/server";
 import { listMyExams, STUDENT_EXAM_PAGE_SIZE } from "@/modules/exams/server";
 import { listMyStudentAcademies, type StudentAcademyLink } from "@/modules/students/server";
 import type { Scope } from "./params";
@@ -22,11 +22,11 @@ async function perAcademy<T>(scope: Scope, read: (academyId: string, page: numbe
   }));
 }
 
-/** Home's lesson read (Continue learning): every eligible release, first page per academy. */
+/** Home uses the same published lesson eligibility as the curriculum. */
 export function readMyLessons(scope: Scope) {
   return perAcademy(scope, async (academyId, page) => {
-    const result = await readLearningList({ academyId, page: page - 1, scope: "discover" });
-    return { items: result.page.lessons, hasMore: result.page.hasMore };
+    const result = await readLessonCurriculum({ academyId, page: page - 1, search: "", scope: "all" });
+    return { items: result.lessons.filter(lesson => lesson.upcoming === null), hasMore: result.hasMore };
   });
 }
 

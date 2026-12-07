@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { throughTransport } from "@/modules/transport.test-support";
 vi.mock("@tanstack/react-start/server-only", () => ({}));
 const mocks = vi.hoisted(() => ({ rpc: vi.fn(), signed: vi.fn(), bucket: vi.fn(), token: vi.fn(), admin: vi.fn(), caller: vi.fn() }));
-vi.mock("./data", () => ({ learningCaller: mocks.caller, readAccessHistory: vi.fn(), readAccessWorkspace: vi.fn(), readLearningList: vi.fn(), readLearningLesson: vi.fn() }));
+vi.mock("./data", () => ({ learningCaller: mocks.caller, readAccessHistory: vi.fn(), readAccessWorkspace: vi.fn(), readLearningLesson: vi.fn() }));
 vi.mock("../data", () => ({ contentCaller: mocks.caller, contentResult: async (run: () => Promise<unknown>) => {
   try { return { ok: true, value: await run() }; }
   catch (error) { return { ok: false, message: error instanceof Error ? error.message : "Failed" }; }

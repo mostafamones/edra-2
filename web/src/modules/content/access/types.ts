@@ -24,9 +24,6 @@ export type AccessRecord = AccessWorkspace["records"][number];
 export const historySchema = z.array(z.object({ id: z.guid(), kind: z.string(), issuedAt: z.string(), startsAt: z.string(), expiresAt: z.string(), previousExpiry: z.string().nullable(), actorId: z.guid(), revokedAt: z.string().nullable(), reason: z.string().nullable() }));
 export type AccessHistory = z.infer<typeof historySchema>;
 /** What a lesson contains by kind, with the caller's completion (documents are not tracked). */
-export const lessonContentsSchema = z.array(z.object({ kind: z.enum(["video", "document", "assignment", "exam"]), total: z.number().int().nonnegative(), completed: z.number().int().nonnegative() }));
-export const learningListSchema = z.object({ lessons: z.array(z.object({ id: z.guid(), title: z.string(), materialCount: z.number().int(), publishedAt: z.string(), access: accessSchema, progress: lessonProgressSchema.optional(), contents: lessonContentsSchema.default([]) })), hasMore: z.boolean() });
-export type LearningList = z.infer<typeof learningListSchema>;
 /** Ancestor sections of a lesson, root first; only ancestors of lessons the caller may see. */
 const pathSchema = z.array(z.object({ id: z.guid(), name: z.string() }));
 /** The required-order blocker: an earlier lesson the caller can see, or {} when it is not theirs to see. */
