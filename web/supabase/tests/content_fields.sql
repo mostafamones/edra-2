@@ -109,7 +109,7 @@ select pg_temp.fcheck(not exists(select 1 from public.content_lessons l join dra
   'placement leaves drafts, versions and timestamps alone');
 select pg_temp.fcheck((select curriculum_revision=(select curriculum_revision from before_backfill)+1 from public.content_programs where id=pg_temp.fid('program')),'one backfill is one revision');
 select edra_private.curriculum_backfill(pg_temp.fid('program'));
-select pg_temp.fcheck(pg_temp.tree(pg_temp.fid('program'))='Lesson placed,Algebra[Lesson second],Calculus[Lesson first,Lesson third],Lesson plain'
+select pg_temp.fcheck(pg_temp.tree(pg_temp.fid('program'))='Lesson placed,Algebra[Lesson second],Calculus[Lesson first,Lesson third],Geometry[Lesson mapped],Lesson plain'
   and (select curriculum_revision=(select curriculum_revision from before_backfill)+1 from public.content_programs where id=pg_temp.fid('program')),'a second backfill changes nothing');
 
 -- Stored legacy values leave working drafts on their next write; the catalog stays readable to staff only.
