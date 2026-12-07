@@ -215,8 +215,8 @@ function NewLabel({ inputRef, used, onCreate }: NewProps) {
   };
   return (
     <form className="relative" onSubmit={(event) => { event.preventDefault(); void submit(); }}>
-      <LabelColorPicker label="New label color" className="absolute start-0 top-0.5" value={chosen} onChange={setColor} />
-      <Input ref={inputRef} variant="line" data-new-label aria-label="New label name" placeholder="New label" className="ps-7" maxLength={LABEL_NAME_MAX} value={name}
+      <LabelColorPicker label="New label color" className="absolute start-1 top-1" value={chosen} onChange={setColor} />
+      <Input ref={inputRef} data-new-label aria-label="New label name" placeholder="New label" className="h-8 ps-8" maxLength={LABEL_NAME_MAX} value={name}
         onChange={(event) => { setName(event.target.value); setLabelId(newUuid()); }} />
     </form>
   );

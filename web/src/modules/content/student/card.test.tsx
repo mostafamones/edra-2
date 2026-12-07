@@ -23,7 +23,8 @@ function makeUnit(overrides: Partial<Unit> = {}): Unit {
     title: "Algebra foundations",
     materialCount: 5,
     publishedAt: "2026-11-03T12:00:00Z",
-    fields: {},
+    field: null,
+    type: null,
     access: { status: "active", expiresAt: "2026-11-12T12:00:00Z", grantId: "grant-1" },
     progress: {
       completed: 2,
@@ -132,4 +133,14 @@ it("renders course details, progress and action cue in list layout", () => {
   expect(screen.getByText("6d left")).toBeTruthy();
   expect(screen.getByRole("progressbar", { name: "Course completion" })).toBeTruthy();
   expect(screen.getByText("Continue")).toBeTruthy();
+});
+
+it("names the published type and field beside the academy", () => {
+  for (const layout of ["grid", "list"] as const) {
+    show(makeUnit({ type: { id: "revision", name: "Revision" }, field: { id: "calculus", name: "Calculus" } }), layout);
+    const badge = (text: string) => screen.getByText((_, element) => element?.getAttribute("data-slot") === "badge" && element.textContent === text);
+    expect(badge("Type: Revision")).toBeTruthy();
+    expect(badge("Field: Calculus")).toBeTruthy();
+    cleanup();
+  }
 });

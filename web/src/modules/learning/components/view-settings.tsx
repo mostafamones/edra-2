@@ -18,21 +18,21 @@ const SELECT = "h-8 w-full min-w-0 border-transparent bg-muted/60 shadow-none ho
  * Course list view options. Layout, status and academy/status grouping apply to the data already loaded on the page;
  * unit field filters and field grouping (`fields`, one selected academy only) reload the list.
  */
-export function ViewSettings({ layout, statuses, group, fields = [], selected = {}, onLayoutChange, onStatusesChange, onGroupChange, onFieldsChange, onReset }: {
+export function ViewSettings({ layout, statuses, group, fields = [], selected = [], onLayoutChange, onStatusesChange, onGroupChange, onFieldsChange, onReset }: {
   layout?: "grid" | "list";
   statuses: UnitStatus[];
   group: string;
   fields?: StudentUnitField[];
-  selected?: Record<string, string[]>;
+  selected?: string[];
   onLayoutChange?: (value: "grid" | "list") => void;
   onStatusesChange: (value: UnitStatus[]) => void;
   onGroupChange: (value: string) => void;
-  onFieldsChange?: (value: Record<string, string[]>) => void;
+  onFieldsChange?: (value: string[]) => void;
   onReset?: () => void;
 }) {
   const [isolated, setIsolated] = useState<UnitStatus[] | null>(null);
   const beforeClick = useRef<UnitStatus[]>(statuses);
-  const changed = group !== "none" || statuses.length !== UNIT_STATUSES.length || Object.keys(selected).length > 0;
+  const changed = group !== "none" || statuses.length !== UNIT_STATUSES.length || selected.length > 0;
   const toggle = (status: UnitStatus) => {
     if (isolated) {
       onStatusesChange(isolated);
@@ -97,7 +97,7 @@ export function ViewSettings({ layout, statuses, group, fields = [], selected = 
               <SelectItem value="none">None</SelectItem>
               <SelectItem value="academy">Academy</SelectItem>
               <SelectItem value="status">Status</SelectItem>
-              {fields.map((field) => <SelectItem key={field.id} value={field.id}>{field.name}</SelectItem>)}
+              {fields.length > 0 && <SelectItem value="field">Field</SelectItem>}
             </SelectContent>
           </Select>
         </Field>
@@ -116,20 +116,17 @@ export function ViewSettings({ layout, statuses, group, fields = [], selected = 
               }}>{status}</ToggleBadge>
           ))}
         </ToggleBadgeGroup>
-        {fields.map((field) => {
-          const chosen = selected[field.id] ?? [];
-          return (
-            <div key={field.id} className="contents">
-              <Separator />
-              <ToggleBadgeGroup legend={field.name}>
-                {field.options.map((option) => (
-                  <ToggleBadge key={option.id} pressed={chosen.includes(option.id)}
-                    onClick={() => onFieldsChange?.({ ...selected, [field.id]: chosen.includes(option.id) ? chosen.filter((id) => id !== option.id) : [...chosen, option.id] })}>{option.name}</ToggleBadge>
-                ))}
-              </ToggleBadgeGroup>
-            </div>
-          );
-        })}
+        {fields.length > 0 && (
+          <>
+            <Separator />
+            <ToggleBadgeGroup legend="Field">
+              {fields.map((field) => (
+                <ToggleBadge key={field.id} pressed={selected.includes(field.id)}
+                  onClick={() => onFieldsChange?.(selected.includes(field.id) ? selected.filter((id) => id !== field.id) : [...selected, field.id])}>{field.name}</ToggleBadge>
+              ))}
+            </ToggleBadgeGroup>
+          </>
+        )}
       </PopoverContent>
     </Popover>
   );

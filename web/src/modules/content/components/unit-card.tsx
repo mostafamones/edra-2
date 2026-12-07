@@ -6,7 +6,10 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
-import { materialSummary, STATE_LABELS, type ContentDocument, type ContentUnit } from "../types";
+import { useUnitFields, useUnitTypes } from "../field-actions";
+import { materialSummary, type ContentDocument, type ContentUnit } from "../types";
+import { UnitClassBadges } from "./class-badges";
+import { UnitStatusSquare } from "./status-square";
 import { KIND_ICONS } from "./kind-icon";
 import { UnitLabels } from "./unit-labels";
 
@@ -17,23 +20,24 @@ const MATERIALS = [
   { key: "files", icon: KIND_ICONS.document, label: "files" },
 ] as const;
 
-/** A unit in one compact card, like the student card: status, labels, description, course and material. */
-export function UnitDetailsCard({ academyId, unit, document = unit.draft, programLabel, labelIds, href, className, ...props }: {
-  academyId: string; unit: ContentUnit; document?: ContentDocument; programLabel: string; labelIds: string[]; href?: string;
+/** A unit in one compact card, like the student card: status, type, fields, labels, description, course and material. */
+export function UnitDetailsCard({ academyId, unit, document = unit.draft, programLabel, labelIds, href, onField, className, ...props }: {
+  academyId: string; unit: ContentUnit; document?: ContentDocument; programLabel: string; labelIds: string[]; href?: string; onField?: (fieldId: string) => void;
 } & Omit<ComponentProps<typeof Card>, "children">) {
   const summary = materialSummary(document.items);
   const prerequisites = document.prerequisites?.length ?? 0;
   const meta = "inline-flex items-center gap-1.5";
+  const types = useUnitTypes(academyId).data ?? [], fields = useUnitFields(academyId).data ?? [];
 
   return <Card className={cn("gap-2.5 rounded-xl p-4 shadow-none", className)} {...props}>
     <div className="flex items-center justify-between gap-3">
       <div className="flex min-w-0 items-center gap-2">
+        <UnitStatusSquare unit={unit} />
         <h3 dir="auto" className="min-w-0 truncate font-heading text-lg leading-tight font-semibold">{document.title || "Untitled unit"}</h3>
-        {/* Status and labels sit together at the labels button's height. */}
-        <div className="flex shrink-0 items-center gap-1">
-          {unit.published_revision > 0 && <Badge variant="secondary" className="h-6 tabular-nums">v{unit.published_revision}</Badge>}
-          <Badge variant={unit.state === "published" ? "default" : "secondary"} className="h-6">{STATE_LABELS[unit.state]}</Badge>
-          {unit.state === "published" && unit.version !== unit.published_version && <Badge variant="outline" className="h-6">Unpublished changes</Badge>}
+        {/* Version, type, fields and labels sit together at the labels button's height. */}
+        <div className="flex shrink-0 items-center gap-1 *:data-[slot=badge]:h-6 *:data-[slot=button]:h-6">
+          {unit.published_revision > 0 && <Badge variant="secondary" className="tabular-nums">v{unit.published_revision}</Badge>}
+          <UnitClassBadges value={document} types={types} fields={fields} onField={onField} />
           <UnitLabels academyId={academyId} unitId={unit.id} labelIds={labelIds} />
         </div>
       </div>

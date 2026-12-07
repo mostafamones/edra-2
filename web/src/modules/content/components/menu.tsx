@@ -9,6 +9,8 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { LabelsSubmenu } from "@/modules/labels";
 import { canEditUnit, type ContentUnit } from "../types";
+import type { ClassifyChange } from "../fields";
+import { ClassifySubmenus } from "./classify-menu";
 import { UNIT_ACTIONS, unitAction, type UnitAction } from "./unit-action";
 
 export type UnitSheetTab = "overview" | "edit" | "history";
@@ -19,6 +21,8 @@ export type UnitMenuActions = {
   labelIds: Record<string, string[]>;
   onApplyLabel: (unit: ContentUnit, labelId: string, applied: boolean) => void;
   onManageLabels?: (opener: HTMLElement | null) => void;
+  /** Sets the unit's type or one field on its working draft. */
+  onClassify: (unit: ContentUnit, change: ClassifyChange) => void;
   writable: boolean;
   manager: boolean;
   userId: string;
@@ -32,7 +36,7 @@ export type UnitMenuActions = {
 
 type Props = { unit: ContentUnit; href: string; actions: UnitMenuActions };
 
-/** The one set of actions in both menus: looking at the unit, changing it, then its lifecycle. */
+/** The one set of actions in both menus: the unit sheet and editor, its field, type and labels, then publishing, cloning and archiving. */
 function Items({ unit, href, actions, menu, openerRef, openingRef }: Props & {
   menu: "context" | "dropdown"; openerRef: RefObject<HTMLElement | null>; openingRef: RefObject<boolean>;
 }) {
@@ -41,15 +45,20 @@ function Items({ unit, href, actions, menu, openerRef, openingRef }: Props & {
   const { writable, manager, onClone, onArchive, onRestore, onManageLabels } = actions;
   const archived = unit.state === "archived";
   const sheet = (tab: UnitSheetTab) => { openingRef.current = true; actions.onSheet(unit, openerRef.current, tab); };
-  const next = unitAction(unit, { editable: writable && canEditUnit(unit, actions.userId, manager), manager, changed: unit.version !== unit.published_version });
+  const editable = writable && canEditUnit(unit, actions.userId, manager);
+  const next = unitAction(unit, { editable, manager, changed: unit.version !== unit.published_version });
   const lifecycle = writable && manager;
+  const publishFirst = next === "version" && manager;
   return (
     <>
+      {/* The unit sheet's pages, then the full editor. */}
       <Item onSelect={() => sheet("overview")}><HugeiconsIcon icon={ViewIcon} strokeWidth={1.5} />Overview</Item>
+      <Item onSelect={() => sheet("edit")}><HugeiconsIcon icon={PencilEdit01Icon} strokeWidth={1.5} />Edit details</Item>
       <Item onSelect={() => sheet("history")}><HugeiconsIcon icon={Clock01Icon} strokeWidth={1.5} />Version history</Item>
       <Item asChild><Link href={href}><HugeiconsIcon icon={LinkSquare02Icon} strokeWidth={1.5} />Open editor</Link></Item>
       <Separator />
-      <Item onSelect={() => sheet("edit")}><HugeiconsIcon icon={PencilEdit01Icon} strokeWidth={1.5} />Edit details</Item>
+      {/* Field and type are part of the draft, so they follow the draft's edit rules. */}
+      {editable && !archived && <ClassifySubmenus menu={menu} academyId={actions.academyId} value={unit.draft} onChange={change => actions.onClassify(unit, change)} />}
       {/* Labels are organizational metadata: available on archived and closed-year units too. */}
       <LabelsSubmenu menu={menu} academyId={actions.academyId} domain="content" applied={actions.labelIds[unit.id] ?? []}
         onApply={(labelId, applied) => actions.onApplyLabel(unit, labelId, applied)}
@@ -59,14 +68,15 @@ function Items({ unit, href, actions, menu, openerRef, openingRef }: Props & {
           // Open after the menu has closed, so its dismissal cannot close the editor.
           requestAnimationFrame(() => onManageLabels(opener));
         })} />
+      {((next && (next !== "version" || manager)) || lifecycle || (writable && unit.state === "published")) && <Separator />}
+      {/* Before a unit's first publication, managers publish it now or schedule it; saving versions stays in History. */}
+      {publishFirst && <Item onSelect={() => { openingRef.current = true; actions.onAction(unit, "publish", openerRef.current); }}><HugeiconsIcon icon={UNIT_ACTIONS.publish.icon} strokeWidth={1.5} />Publish unit</Item>}
+      {publishFirst && <Item onSelect={() => { openingRef.current = true; actions.onSchedule(unit, openerRef.current); }}><HugeiconsIcon icon={Calendar03Icon} strokeWidth={1.5} />Schedule</Item>}
+      {next && next !== "version" && <Item onSelect={() => { openingRef.current = next === "publish"; actions.onAction(unit, next, openerRef.current); }}><HugeiconsIcon icon={UNIT_ACTIONS[next].icon} strokeWidth={1.5} />{UNIT_ACTIONS[next].label}</Item>}
       {/* Only published units can be copied. */}
       {writable && unit.state === "published" && (
         <Item onSelect={() => { openingRef.current = true; onClone(unit, openerRef.current); }}><HugeiconsIcon icon={Copy01Icon} strokeWidth={1.5} />Clone</Item>
       )}
-      {((next && (next !== "version" || manager)) || lifecycle) && <Separator />}
-      {/* Before a unit's first publication, managers schedule it from here; saving versions stays in History. */}
-      {next === "version" ? manager && <Item onSelect={() => { openingRef.current = true; actions.onSchedule(unit, openerRef.current); }}><HugeiconsIcon icon={Calendar03Icon} strokeWidth={1.5} />Schedule</Item>
-        : next && <Item onSelect={() => { openingRef.current = next === "publish"; actions.onAction(unit, next, openerRef.current); }}><HugeiconsIcon icon={UNIT_ACTIONS[next].icon} strokeWidth={1.5} />{UNIT_ACTIONS[next].label}</Item>}
       {lifecycle && (archived
         ? <Item onSelect={() => onRestore(unit)}><HugeiconsIcon icon={ArchiveRestoreIcon} strokeWidth={1.5} />Restore as draft</Item>
         : <Item variant="destructive" onSelect={() => { openingRef.current = true; onArchive(unit, openerRef.current); }}><HugeiconsIcon icon={Archive02Icon} strokeWidth={1.5} />Archive</Item>)}

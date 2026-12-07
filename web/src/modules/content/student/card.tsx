@@ -92,6 +92,7 @@ export function CourseCard({ unit, slug, academyId, academyName, now, layout = "
           </div>
           <div className="relative z-10 flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground">
             <Badge variant="outline" dir="auto" className="max-w-full truncate text-muted-foreground">{academyName}</Badge>
+            <ClassBadges unit={unit} />
             <Expiry shown={shown} />
             {showProgress && <span className="tabular-nums sm:hidden">{progressSummary(shown)} · {shown.percent}%</span>}
           </div>
@@ -133,10 +134,11 @@ export function CourseCard({ unit, slug, academyId, academyName, now, layout = "
           </div>
         )}
 
-        {/* Badges sit where the completion count was; unit group badges (revision, topic) will join the academy. */}
+        {/* Badges sit where the completion count was: the academy, then the unit's type and field. */}
         <div className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 flex-wrap gap-1">
             <Badge variant="outline" dir="auto" className="max-w-full truncate text-muted-foreground">{academyName}</Badge>
+            <ClassBadges unit={unit} />
           </div>
           {showProgress && <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{shown.percent}%</span>}
         </div>
@@ -153,6 +155,14 @@ export function CourseCard({ unit, slug, academyId, academyName, now, layout = "
       </div>
     </Card>
   );
+}
+
+/** The unit's published type and field. */
+function ClassBadges({ unit }: { unit: Unit }) {
+  return <>
+    {unit.type && <Badge variant="secondary" dir="auto" className="max-w-full truncate"><span className="sr-only">Type: </span>{unit.type.name}</Badge>}
+    {unit.field && <Badge variant="outline" dir="auto" className="max-w-full truncate text-muted-foreground"><span className="sr-only">Field: </span>{unit.field.name}</Badge>}
+  </>;
 }
 
 function CourseTile({ shown }: { shown: Shown }) {

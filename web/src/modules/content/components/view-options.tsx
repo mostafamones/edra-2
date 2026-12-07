@@ -12,15 +12,15 @@ import { LabelFilter, type Label } from "@/modules/labels";
 import type { UnitField } from "../fields";
 import { DEFAULT_UNIT_VIEW, STATE_LABELS, UNIT_STATUSES, type UnitView } from "../types";
 
-const GROUPS = { none: "No grouping", program: "Program", status: "Status" };
-const SORTS = { updated: "Recently updated", title: "Title" };
+const GROUPS = { none: "No grouping", program: "Program", status: "Status", field: "Field" };
+const SORTS = { created: "Recently created", updated: "Recently updated", title: "Title" };
 const SELECT = "h-8 w-full min-w-0 border-transparent bg-muted/60 shadow-none hover:bg-muted dark:bg-muted/40 dark:hover:bg-muted";
 
-/** How the library arranges its cards: grouping (also by a unit field), order, unit field options, labels and, where a tab spans several, the statuses shown. */
+/** How the library arranges its cards: grouping, order, unit fields, labels and, where a tab spans several, the statuses shown. */
 export function UnitViewOptions({ view, showStatuses, labels, fields, onChange }: { view: UnitView; showStatuses: boolean; labels: readonly Label[]; fields: readonly UnitField[]; onChange: (view: UnitView) => void }) {
-  const changed = view.group !== DEFAULT_UNIT_VIEW.group || view.sort !== DEFAULT_UNIT_VIEW.sort || view.statuses.length !== UNIT_STATUSES.length || view.labels.length > 0 || view.unlabeled || Object.keys(view.fields).length > 0;
+  const changed = view.group !== DEFAULT_UNIT_VIEW.group || view.sort !== DEFAULT_UNIT_VIEW.sort || view.statuses.length !== UNIT_STATUSES.length || view.labels.length > 0 || view.unlabeled || view.fields.length > 0;
   const selects = [
-    { key: "group", id: "unit-view-group", label: "Group by", options: [...Object.entries(GROUPS), ...fields.map(field => [field.id, field.name])] },
+    { key: "group", id: "unit-view-group", label: "Group by", options: Object.entries(GROUPS).filter(([value]) => value !== "field" || fields.length > 0) },
     { key: "sort", id: "unit-view-sort", label: "Order", options: Object.entries(SORTS) },
   ] as const;
   return (
@@ -72,23 +72,17 @@ export function UnitViewOptions({ view, showStatuses, labels, fields, onChange }
             </ToggleBadgeGroup>
           </>
         )}
-        {fields.map((field) => {
-          const selected = view.fields[field.id] ?? [];
-          const toggle = (optionId: string) => {
-            const next = selected.includes(optionId) ? selected.filter((id) => id !== optionId) : [...selected, optionId];
-            const fields = { ...view.fields, [field.id]: next };
-            if (next.length === 0) delete fields[field.id];
-            onChange({ ...view, fields });
-          };
-          return (
-            <div key={field.id} className="contents">
-              <Separator />
-              <ToggleBadgeGroup legend={field.name}>
-                {field.options.map((option) => <ToggleBadge key={option.id} pressed={selected.includes(option.id)} onClick={() => toggle(option.id)}>{option.name}</ToggleBadge>)}
-              </ToggleBadgeGroup>
-            </div>
-          );
-        })}
+        {fields.length > 0 && (
+          <>
+            <Separator />
+            <ToggleBadgeGroup legend="Field">
+              {fields.map((field) => {
+                const pressed = view.fields.includes(field.id);
+                return <ToggleBadge key={field.id} pressed={pressed} onClick={() => onChange({ ...view, fields: pressed ? view.fields.filter((id) => id !== field.id) : [...view.fields, field.id] })}>{field.name}</ToggleBadge>;
+              })}
+            </ToggleBadgeGroup>
+          </>
+        )}
         {labels.length > 0 && (
           <>
             <Separator />

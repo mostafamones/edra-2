@@ -6,7 +6,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Add01Icon, AlertCircleIcon, Archive02Icon, ArrowDown01Icon, AssignmentsIcon, Books01Icon, Cancel01Icon, CheckmarkCircle02Icon, Copy01Icon, LockIcon, Note01Icon, PencilEdit01Icon, Search01Icon, ViewIcon } from "@hugeicons/core-free-icons";
-import { formatAcademyLong, formatAcademyRelative } from "@/lib/academy-time";
+import { formatAcademyLong, formatAcademyRelative, formatElapsed } from "@/lib/academy-time";
 import { cn } from "@/lib/utils";
 import { AcademyGate, useAcademyScope } from "@/modules/auth";
 import { canManageLabels, LabelManager, LabelOverflow, labelsQueryKey, useLabels, type Label } from "@/modules/labels";
@@ -31,9 +31,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { changeUnit, createUnit, copyUnit, loadWorkspace } from "../actions";
+import { changeUnit, createUnit, copyUnit, loadWorkspace, saveUnit } from "../actions";
 import { setUnitLabel } from "../labels";
-import { DEFAULT_UNIT_VIEW, STATE_LABELS, UNIT_STATUSES, arrangeUnits, isUnitInReview, matchesLabels, matchesStatuses, materialSummary, prerequisiteName, unwrapContent, type ContentUnit, type UnitView } from "../types";
+import { DEFAULT_UNIT_VIEW, canEditUnit, STATE_LABELS, UNIT_STATUSES, arrangeUnits, isUnitInReview, matchesLabels, matchesStatuses, materialSummary, prerequisiteName, unwrapContent, type ContentUnit, type UnitView } from "../types";
 import type { ContentWorkspace } from "../data";
 import { UnitFacts, type UnitFact } from "./facts";
 import { KIND_ICONS } from "./kind-icon";
@@ -42,9 +42,11 @@ import { ScheduleUnitDialog } from "./publication";
 import { UnitSheet } from "./sheet";
 import { runUnitAction, UNIT_ACTIONS, type UnitAction } from "./unit-action";
 import { UnitViewOptions } from "./view-options";
-import { UnitFieldManager } from "./field-manager";
-import { useUnitFields } from "../field-actions";
-import { matchesFields } from "../fields";
+import { CatalogManager } from "./catalog-manager";
+import { UnitStatusSquare } from "./status-square";
+import { UnitClassBadges } from "./class-badges";
+import { useUnitFields, useUnitTypes } from "../field-actions";
+import { classify, matchesFields, type ClassifyChange, type UnitField, type UnitType } from "../fields";
 
 const GRID = "grid gap-3 sm:grid-cols-2 xl:grid-cols-3";
 const ALL = "all";
@@ -77,18 +79,17 @@ function WorkspaceContent({ academy, data }: { academy: AcademyEntry; data: Cont
   const catalog = useLabels(academy.id, "content").data ?? [];
   // A deleted label can no longer be unselected, so it stops counting as selected.
   const fieldCatalog = useUnitFields(academy.id).data ?? [];
-  // Filters offer active entries plus retired ones units still use; a vanished field or option stops counting as selected.
-  const used = new Set(data.units.flatMap(u => Object.values(u.draft.fields ?? {})));
-  const viewFields = fieldCatalog.map(f => ({ ...f, options: f.options.filter(o => used.has(o.id) || (!o.retired && !f.retired)) })).filter(f => f.options.length > 0);
-  const view = { ...savedView, labels: savedView.labels.filter(id => catalog.some(label => label.id === id)),
-    group: ["none", "program", "status"].includes(savedView.group) || viewFields.some(f => f.id === savedView.group) ? savedView.group : "none",
-    fields: Object.fromEntries(Object.entries(savedView.fields).flatMap(([fieldId, ids]) => {
-      const kept = ids.filter(id => viewFields.find(f => f.id === fieldId)?.options.some(o => o.id === id));
-      return kept.length > 0 ? [[fieldId, kept]] : [];
-    })) };
+  const typeCatalog = useUnitTypes(academy.id).data ?? [];
+  // Filters offer active fields plus retired ones units still use; a vanished field stops counting as selected.
+  const used = new Set(data.units.map(u => u.draft.fieldId));
+  const viewFields = fieldCatalog.filter(f => !f.retired || used.has(f.id));
+  const view: UnitView = { ...savedView, labels: savedView.labels.filter(id => catalog.some(label => label.id === id)),
+    group: savedView.group === "field" && viewFields.length === 0 ? "none" : savedView.group,
+    fields: savedView.fields.filter(id => viewFields.some(f => f.id === id)) };
   const [managing, setManaging] = useState<{ open: boolean; opener: HTMLElement | null }>({ open: false, opener: null });
   const applying = useRef(0);
   const labelWrites = useRef(new Map<string, Promise<Awaited<ReturnType<typeof setUnitLabel>>>>());
+  const classifyWrites = useRef(new Map<string, Promise<void>>());
   const isCurrent = useAcademyScope();
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
   const [modal, setModal] = useState<"new" | "copy" | null>(null);
@@ -113,16 +114,16 @@ function WorkspaceContent({ academy, data }: { academy: AcademyEntry; data: Cont
   const programIds = new Set(data.programs.filter(p => p.academic_year_id === yearId && (!selected || (p.level_id === selected.level && p.track_id === selected.track))).map(p => p.id));
   const scoped = data.units.filter(u => programIds.has(u.program_id) && `${u.draft.title} ${u.draft.description}`.toLowerCase().includes(search.trim().toLowerCase()));
   // Status toggles narrow only the Active tab; every other tab already is one status.
-  const units = scoped.filter(TABS.find(t => t.value === tab)?.match ?? TABS[0].match).filter(u => (tab !== "active" || matchesStatuses(u, view.statuses)) && matchesLabels(data.labelIds[u.id] ?? [], view) && matchesFields(u.draft.fields, view.fields));
+  const units = scoped.filter(TABS.find(t => t.value === tab)?.match ?? TABS[0].match).filter(u => (tab !== "active" || matchesStatuses(u, view.statuses)) && matchesLabels(data.labelIds[u.id] ?? [], view) && matchesFields(u.draft.fieldId, view.fields));
   const statusesHidden = tab === "active" && view.statuses.length < UNIT_STATUSES.length;
-  const filtered = !!search.trim() || program !== ALL || yearId !== defaultYear || statusesHidden || view.labels.length > 0 || view.unlabeled || Object.keys(view.fields).length > 0;
+  const filtered = !!search.trim() || program !== ALL || yearId !== defaultYear || statusesHidden || view.labels.length > 0 || view.unlabeled || view.fields.length > 0;
   function describe(unit: ContentUnit) {
     const p = data.programs.find(p => p.id === unit.program_id);
     const trackName = p && (data.trackYearLabels.find(label => label.track_id === p.track_id && label.academic_year_id === p.academic_year_id)?.name
       ?? data.historicalTracks.find(t => t.id === p.track_id)?.name);
     return p ? `${data.levelNames[p.level_id] ?? p.level_id}${p.track_id ? ` · ${trackName ?? "Track"}` : ""}` : "Program";
   }
-  function clearFilters() { setSearch(""); setProgram(ALL); setYear(defaultYear); setView(current => ({ ...current, statuses: UNIT_STATUSES, labels: [], unlabeled: false, fields: {} })); }
+  function clearFilters() { setSearch(""); setProgram(ALL); setYear(defaultYear); setView(current => ({ ...current, statuses: UNIT_STATUSES, labels: [], unlabeled: false, fields: [] })); }
   function open(kind: "new" | "copy", unit?: ContentUnit, from: HTMLElement | null = null) {
     opener.current = from;
     const p = unit && data.programs.find(p => p.id === unit.program_id);
@@ -179,6 +180,35 @@ function WorkspaceContent({ academy, data }: { academy: AcademyEntry; data: Cont
       if (applying.current === 0 && isActive()) void cache.invalidateQueries({ queryKey: workspaceKey });
     }
   }
+  /** Saves one type or field change to the unit's draft. Changes to one unit queue, each on the draft and version the previous one left. */
+  function classifyUnit(unit: ContentUnit, change: ClassifyChange) {
+    const put = (draft: ContentUnit["draft"], version: number) => cache.setQueryData<ContentWorkspace>(workspaceKey, current =>
+      current && { ...current, units: current.units.map(u => u.id === unit.id ? { ...u, draft, version } : u) });
+    const write = async () => {
+      await cache.cancelQueries({ queryKey: workspaceKey, exact: true });
+      const current = cache.getQueryData<ContentWorkspace>(workspaceKey)?.units.find(u => u.id === unit.id) ?? unit;
+      const draft = classify(current.draft, change);
+      put(draft, current.version);
+      try {
+        const result = await saveUnit({ academyId: academy.id, unitId: unit.id, version: current.version, document: draft });
+        // Each draft save moves the version on by one.
+        if (result.ok) { put(draft, current.version + 1); return; }
+        put(current.draft, current.version);
+        if (isCurrent(academy.id)) toast.error(result.message);
+      } catch {
+        put(current.draft, current.version);
+        if (isCurrent(academy.id)) toast.error("Could not reach the server. Check your connection and try again.");
+      }
+    };
+    const queued = (classifyWrites.current.get(unit.id) ?? Promise.resolve()).then(write);
+    classifyWrites.current.set(unit.id, queued);
+    void queued.finally(() => {
+      if (classifyWrites.current.get(unit.id) !== queued) return;
+      classifyWrites.current.delete(unit.id);
+      // Refreshing between quick changes would bring back the state before the later ones.
+      void cache.invalidateQueries({ queryKey: ["content", academy.id] });
+    });
+  }
   function act(unit: ContentUnit, action: UnitAction) {
     return runUnitAction({ academyId: academy.id, unitId: unit.id, version: unit.version }, action)
       .then(() => toast.success(UNIT_ACTIONS[action].done), e => toast.error(e instanceof Error ? e.message : "Could not complete this change. Please retry."))
@@ -189,6 +219,7 @@ function WorkspaceContent({ academy, data }: { academy: AcademyEntry; data: Cont
     academyId: academy.id, labelIds: data.labelIds,
     onApplyLabel: (unit, labelId, applied) => void applyLabel(unit, labelId, applied),
     onManageLabels: canManageLabels(academy.role) ? from => setManaging({ open: true, opener: from }) : undefined,
+    onClassify: classifyUnit,
     writable, manager: data.manager, userId: data.userId,
     // Publishing reaches students, so a card's menu asks first.
     onAction: (unit, action, from) => { if (action === "publish") { opener.current = from; setPublishing(unit); } else void act(unit, action); },
@@ -208,7 +239,7 @@ function WorkspaceContent({ academy, data }: { academy: AcademyEntry; data: Cont
       router.push(href(`/app/content/${id}`));
     } catch (e) { setError(e instanceof Error ? e.message : "Could not create the unit. Retry with the same action."); setBusy(false); }
   }
-  const cards = (list: ContentUnit[]) => <ul className={cn(GRID, "*:duration-300 *:ease-out *:animate-in *:fade-in *:slide-in-from-bottom-2 *:fill-mode-backwards motion-reduce:*:animate-none")}>{list.map((u, index) => <UnitMenu key={u.id} unit={u} href={href(`/app/content/${u.id}`)} actions={menuActions}><li style={{ animationDelay: `${Math.min(index, 12) * 35}ms` }} className="min-w-0 rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/50"><UnitCard schedule={data.schedules[u.id]} unit={u} program={describe(u)} href={href(`/app/content/${u.id}`)} actions={menuActions} units={data.units} labels={catalog.filter(label => data.labelIds[u.id]?.includes(label.id))} /></li></UnitMenu>)}</ul>;
+  const cards = (list: ContentUnit[]) => <ul className={cn(GRID, "*:duration-300 *:ease-out *:animate-in *:fade-in *:slide-in-from-bottom-2 *:fill-mode-backwards motion-reduce:*:animate-none")}>{list.map((u, index) => <UnitMenu key={u.id} unit={u} href={href(`/app/content/${u.id}`)} actions={menuActions}><li style={{ animationDelay: `${Math.min(index, 12) * 35}ms` }} className="min-w-0 rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/50"><UnitCard schedule={data.schedules[u.id]} unit={u} program={describe(u)} href={href(`/app/content/${u.id}`)} actions={menuActions} units={data.units} labels={catalog.filter(label => data.labelIds[u.id]?.includes(label.id))} types={typeCatalog} fields={fieldCatalog} /></li></UnitMenu>)}</ul>;
   return <main className="page-shell min-w-0">
     {year?.closed_at && <Alert><HugeiconsIcon icon={AlertCircleIcon} strokeWidth={1.5} aria-hidden="true" /><AlertTitle>{yearLabel} is closed</AlertTitle><AlertDescription>Its units are read-only.</AlertDescription></Alert>}
     <HeaderActions>
@@ -230,7 +261,8 @@ function WorkspaceContent({ academy, data }: { academy: AcademyEntry; data: Cont
           { id: "year", label: "Year", value: yearId, defaultValue: defaultYear, options: data.years.map(y => ({ value: y.id, label: `${y.start_year}–${y.start_year + 1}${y.closed_at ? " · closed" : ""}` })), onChange: value => { setYear(value); setProgram(ALL); } },
           { id: "program", label: "Program", value: program, defaultValue: ALL, options: [{ value: ALL, label: "All programs" }, ...options.map(p => ({ value: p.key, label: p.label }))], onChange: setProgram },
         ]}><UnitViewOptions view={view} showStatuses={tab === "active"} labels={catalog} fields={viewFields} onChange={setView} />
-          {canManageLabels(academy.role) && <UnitFieldManager academyId={academy.id} />}
+          {canManageLabels(academy.role) && <CatalogManager academyId={academy.id} kind="type" />}
+          {canManageLabels(academy.role) && <CatalogManager academyId={academy.id} kind="field" />}
           {canManageLabels(academy.role) && <LabelManager academyId={academy.id} domain="content" open={managing.open} opener={managing.opener} onChanged={() => void cache.invalidateQueries({ queryKey: workspaceKey })}
             // Opening from the toolbar anchors there; closing keeps the opener so focus can return to it.
             onOpenChange={next => setManaging(current => next ? { open: next, opener: null } : { ...current, open: false })} />}
@@ -278,7 +310,7 @@ const MATERIALS = [
   { key: "files", icon: KIND_ICONS.document, label: "Files" },
 ] as const;
 
-function UnitCard({ unit, program, href, actions, units, labels, schedule }: { unit: ContentUnit; program: string; href: string; actions: UnitMenuActions; units: ContentUnit[]; labels: Label[]; schedule?: ContentWorkspace["schedules"][string] }) {
+function UnitCard({ unit, program, href, actions, units, labels, types, fields, schedule }: { unit: ContentUnit; program: string; href: string; actions: UnitMenuActions; units: ContentUnit[]; labels: Label[]; types: UnitType[]; fields: UnitField[]; schedule?: ContentWorkspace["schedules"][string] }) {
   const { title, description, items, prerequisites = [] } = unit.draft;
   const summary = materialSummary(items);
   const facts: UnitFact[] = MATERIALS.filter(m => summary[m.key].length > 0).map(m => ({ ...m, rows: summary[m.key] }));
@@ -286,21 +318,25 @@ function UnitCard({ unit, program, href, actions, units, labels, schedule }: { u
   return <Card size="sm" className={cn("relative h-full gap-0 rounded-lg py-0 ring-0 transition-colors has-[a:focus-visible]:ring-3 has-[a:focus-visible]:ring-ring/50 hover:bg-muted/30", unit.state === "archived" && "opacity-60")}>
     <div className="flex items-start gap-3 p-4">
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <h3 dir="auto" className="line-clamp-2 text-base font-semibold text-foreground"><Link href={href} className="outline-none after:absolute after:inset-0 after:rounded-lg">{title}</Link></h3>
+        <div className="flex items-baseline gap-2">
+          {/* Above the stretched link so its tooltip can open. */}
+          <UnitStatusSquare unit={unit} className="relative z-10 -translate-y-px" />
+          <h3 dir="auto" className="line-clamp-2 min-w-0 text-base font-semibold text-foreground"><Link href={href} className="outline-none after:absolute after:inset-0 after:rounded-lg">{title}</Link></h3>
+        </div>
         <p className="truncate text-xs text-muted-foreground">{program}</p>
         {description && <p dir="auto" className="mt-2 line-clamp-2 text-sm text-muted-foreground">{description}</p>}
       </div>
       {/* Above the stretched link so it can be clicked. */}
       <div className="relative z-10 -mt-1 -mr-1"><UnitActions unit={unit} href={href} actions={actions} /></div>
     </div>
-    {/* Status keeps this line present and bottom-aligned across the grid, so adding the first label doesn't resize the card. */}
-    <div className="mt-auto mb-3 flex flex-wrap items-center gap-1.5 px-4">
-      <Badge variant={unit.state === "published" ? "default" : "secondary"}>{STATE_LABELS[unit.state]}</Badge>
-      {unit.review_requested_at && unit.state !== "review" && <Badge variant="outline">In review</Badge>}
-      {unit.state === "published" && unit.version !== unit.published_version && <Badge variant="outline">Unpublished changes</Badge>}
+    {/* A fixed-height line, bottom-aligned across the grid, so the first type, field or label doesn't resize the card. */}
+    <div className="mt-auto mb-3 flex min-h-5 flex-wrap items-center gap-1.5 px-4">
+      {/* Above the stretched link so Add field can be clicked. */}
+      <UnitClassBadges value={unit.draft} types={types} fields={fields} className="relative z-10"
+        onField={actions.writable && unit.state !== "archived" && canEditUnit(unit, actions.userId, actions.manager) ? fieldId => actions.onClassify(unit, { fieldId }) : undefined} />
       {schedule?.state === "pending" && <Badge variant="outline">Scheduled {formatAcademyRelative(schedule.scheduledFor)}</Badge>}
       {schedule?.state === "stopped" && <Badge variant="destructive">Publication stopped</Badge>}
-      {labels.length > 0 && <Separator orientation="vertical" className="h-3 data-vertical:self-auto" />}
+      {labels.length > 0 && (unit.draft.typeId || unit.draft.fieldId || schedule?.state === "pending" || schedule?.state === "stopped") && <Separator orientation="vertical" className="h-3 data-vertical:self-auto" />}
       <LabelOverflow labels={labels} />
     </div>
     <div className="flex h-10 shrink-0 items-center gap-x-0.5 border-t border-border/70 pr-2.5 pl-4 text-xs text-muted-foreground">
@@ -308,7 +344,7 @@ function UnitCard({ unit, program, href, actions, units, labels, schedule }: { u
       <UnitFacts facts={facts} />
       <Tooltip delayDuration={500}>
         <TooltipTrigger asChild>
-          <span className="relative z-10 ml-auto cursor-default px-1.5 whitespace-nowrap"><span aria-hidden="true">{formatAcademyRelative(unit.updated_at)}</span><span className="sr-only">Updated {formatAcademyLong(unit.updated_at)}</span></span>
+          <span className="relative z-10 ml-auto cursor-default px-1.5 whitespace-nowrap"><span aria-hidden="true">{formatElapsed(unit.updated_at)}</span><span className="sr-only">Updated {formatAcademyLong(unit.updated_at)}</span></span>
         </TooltipTrigger>
         <TooltipContent>Updated {formatAcademyLong(unit.updated_at)}</TooltipContent>
       </Tooltip>
