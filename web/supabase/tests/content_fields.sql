@@ -31,7 +31,7 @@ create function pg_temp.fcheck(ok boolean,label text) returns void language plpg
 -- Root order of a program as names/titles, sections with their children in brackets.
 create function pg_temp.tree(program uuid,parent uuid default null) returns text language plpgsql as $$
 declare acc text; begin
-  select coalesce(string_agg(coalesce(s.name||'['||pg_temp.tree(program,s.id)||']',l.draft->>'title'),',' order by c.position),'') into acc
+  select coalesce(string_agg(case when c.section_id is null then l.draft->>'title' else s.name||'['||pg_temp.tree(program,s.id)||']' end,',' order by c.position),'') into acc
   from public.content_curriculum_placements c
   left join public.content_curriculum_sections s on s.id=c.section_id
   left join public.content_lessons l on l.id=c.lesson_id

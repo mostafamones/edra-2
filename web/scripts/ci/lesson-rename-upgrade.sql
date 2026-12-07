@@ -35,7 +35,7 @@ select pg_temp.check(
 -- Curriculum cutover (20261212130000_lesson_curriculum.sql) over the same legacy rows.
 create function pg_temp.tree(program uuid,parent uuid default null) returns text language plpgsql as $$
 declare acc text; begin
-  select coalesce(string_agg(coalesce(s.name||'['||pg_temp.tree(program,s.id)||']',l.draft->>'title'),',' order by c.position),'') into acc
+  select coalesce(string_agg(case when c.section_id is null then l.draft->>'title' else s.name||'['||pg_temp.tree(program,s.id)||']' end,',' order by c.position),'') into acc
   from public.content_curriculum_placements c
   left join public.content_curriculum_sections s on s.id=c.section_id
   left join public.content_lessons l on l.id=c.lesson_id
