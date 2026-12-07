@@ -141,7 +141,7 @@ type NodesProps = { nodes: TreeNode[]; group: Group; depth: number; isOpen: (id:
 
 function Nodes({ nodes, group, depth, isOpen, toggle }: NodesProps) {
   return (
-    <ul role={depth === 0 ? undefined : "group"} className={cn("space-y-0.5", depth > 0 && "ms-4 border-s ps-2 sm:ms-5")}>
+    <ul className={cn("space-y-0.5", depth > 0 && "ms-4 border-s ps-2 sm:ms-5")}>
       {nodes.map((node) => node.kind === "section" ? (
         <li key={node.id}>
           <Collapsible open={isOpen(node.id)} onOpenChange={(next) => toggle(node.id, next)}>

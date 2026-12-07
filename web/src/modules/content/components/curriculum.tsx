@@ -91,7 +91,7 @@ export function CurriculumTree({ title, nodes, tree, results, ops, shown, action
     <ol aria-label={`${title} curriculum`} className="overflow-hidden rounded-lg bg-card [&_li+li]:border-t [&_li+li]:border-border/60 [&_ol]:border-t [&_ol]:border-border/60">
       {results ? results.map(({ node, path }) => row(node, 0, path)) : nodes.map(node => row(node, 0))}
     </ol>
-    {movable && position && <ActionBar aria-label="Selected row" data-curriculum-bar="">
+    {movable && position && <ActionBar aria-label="Selected row" data-curriculum-bar="" className="max-sm:sticky max-sm:bottom-2 max-sm:left-auto max-sm:max-w-full max-sm:flex-nowrap max-sm:self-center max-sm:translate-x-0">
       <span className="flex min-w-0 max-w-56 items-center gap-2 px-2" aria-live="polite">
         <HugeiconsIcon icon={movable.kind === "section" ? Folder01Icon : FileAddIcon} strokeWidth={1.5} className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
         <span dir="auto" className="truncate font-medium">{movable.kind === "section" ? movable.section.name : movable.lesson.draft.title}</span>

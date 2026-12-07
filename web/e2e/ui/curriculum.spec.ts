@@ -229,9 +229,7 @@ for (const width of WIDTHS) {
   });
 }
 
-// Known app defects reported to the parent; each flips to an unexpected pass once fixed, so remove `test.fail` then.
 test("selecting the last row on a phone leaves it uncovered", async ({ page }) => {
-  test.fail(true, "The Selected row bar wraps to 82px and covers the selected last row at 360 × 900, so it can't be dragged");
   await openStaff(page, 360);
   const last = row(page, "Final project");
   await last.focus();
@@ -240,7 +238,6 @@ test("selecting the last row on a phone leaves it uncovered", async ({ page }) =
 });
 
 for (const width of WIDTHS) test(`student lessons ${width} meet WCAG rules with sections open`, async ({ page }) => {
-  test.fail(true, "Nested <ul role=\"group\"> holds <li> items: axe listitem (WCAG 1.3.1)");
   await openLessons(page, width);
   await page.getByRole("switch", { name: "Show all" }).click();
   await unit(page, "Unit 2 · Ratios").click();
