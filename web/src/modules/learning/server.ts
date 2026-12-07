@@ -60,7 +60,7 @@ export async function loadLearningHome() {
 export type LearningHomeData = Awaited<ReturnType<typeof loadLearningHome>>;
 
 /** My lessons as a curriculum tree per academy; Show all adds eligible and upcoming lessons. Search runs in the database after authorization. */
-export async function loadLearningLessons(args: { all: boolean; search: string; scope?: Scope }) {
+export async function loadLearningLessons(args: { userId: string; all: boolean; search: string; scope?: Scope }) {
   const [groups, academies] = await Promise.all([readMyCurriculum(args.scope, args.search, args.all), listMyStudentAcademies()]);
   return { ...args, academies: slim(academies),
     groups: groups.map(({ academy, curriculum, failed }) => ({ academy: { id: academy.id, slug: academy.slug, name: academy.name }, curriculum, failed })) };

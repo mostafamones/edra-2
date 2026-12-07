@@ -56,8 +56,10 @@ export function studentAssignments(query: Query) {
   return loadLearningAssignments({ scope: scopeParam(query), lesson });
 }
 export function studentExams(query: Query) { return loadLearningExams({ scope: scopeParam(query) }); }
-export function studentLessons({ query }: { query: Query }) {
-  return loadLearningLessons({ ...lessonListParams(query), scope: scopeParam(query) });
+export async function studentLessons({ query }: { query: Query }) {
+  const authority = await cookieAuthority();
+  if (!authority) redirect("/auth/login?next=%2Flessons");
+  return loadLearningLessons({ userId: authority.userId, ...lessonListParams(query), scope: scopeParam(query) });
 }
 export function studentCalendar(query: Query) {
   return loadLearningCalendar({ scope: scopeParam(query), date: typeof query.date === "string" ? query.date : undefined, view: typeof query.view === "string" ? query.view : undefined });

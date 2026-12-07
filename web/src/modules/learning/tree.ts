@@ -30,8 +30,8 @@ export function buildTree(lessons: readonly CurriculumLesson[]): TreeNode[] {
 /** Remembered tree state per list view (scope, Show all and search), so Back restores expansion and position. */
 export type TreeMemory = { open: string[]; scrollY: number };
 const PREFIX = "edra:lesson-tree:";
-export const treeKey = (view: { all: boolean; slug?: string; search: string; page?: number }) =>
-  PREFIX + JSON.stringify([view.all, view.slug ?? "", view.search, view.page ?? 1]);
+export const treeKey = (view: { userId: string; all: boolean; slug?: string; search: string; page?: number }) =>
+  PREFIX + JSON.stringify([view.userId, view.all, view.slug ?? "", view.search, view.page ?? 1]);
 
 export function readTreeMemory(key: string): TreeMemory | null {
   try {

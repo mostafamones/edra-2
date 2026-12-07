@@ -62,7 +62,7 @@ function LearningLessonContent({ academyId, academySlug, userId, initial, place 
   }
   const ready = !loading && user?.id === userId;
   // Back returns to the list view the student came from (scope, Show all, search), else this academy's list.
-  const listHref = useStudentListReturn("lessons", academySlug);
+  const listHref = useStudentListReturn("lessons", academySlug, userId);
   useBreadcrumbTitle(ready ? lesson.title : "Lesson", { label: "My lessons", href: listHref }, !ready);
   async function refresh() { await cache.invalidateQueries({ queryKey: ["learning", userId, academyId] }); }
   async function redeem() {

@@ -196,7 +196,7 @@ it("shows the curriculum path, an actionable earlier blocker and the next lesson
   expect(screen.getByRole("link", { name: /Next: Ratios/ }).getAttribute("href")).toContain("lessons/after");
 });
 it("keeps a hidden blocker generic and returns to the remembered list view", async () => {
-  sessionStorage.setItem("edra:student-list:lessons", "show=all&q=ratio");
+  sessionStorage.setItem(`edra:student-list:lessons:${userId}`, "show=all&q=ratio");
   open(lesson(), { path: [], blocker: {}, next: null });
   expect(await screen.findByText("Finish the earlier lessons first")).toBeTruthy();
   expect(screen.getByRole("link", { name: "My lessons" }).getAttribute("href")).toBe("/lessons?show=all&q=ratio");

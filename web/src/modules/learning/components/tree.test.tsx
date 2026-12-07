@@ -20,7 +20,7 @@ const academy = (n: number, name: string) => ({ id: id(n), slug: name.toLowerCas
 
 function data(overrides: Partial<LearningLessonsData> = {}): LearningLessonsData {
   return {
-    all: true, search: "", scope: undefined, academies: [],
+    userId: "student", all: true, search: "", scope: undefined, academies: [],
     groups: [
       { academy: academy(1, "North"), failed: false, curriculum: { total: 4, hasMore: false, resumeId: id(1), expand: [unit.id], lessons: [
         published(1, "Fractions"),
@@ -59,7 +59,7 @@ it("links a visible blocker, keeps a hidden one generic and gives upcoming lesso
   expect(screen.getAllByText(/Finish/, { selector: "p" })[0].querySelector("a")?.getAttribute("href")).toContain(id(1));
   expect(screen.getByText("Finish the earlier lessons first")).toBeTruthy();
   expect(screen.queryByRole("link", { name: /Geometry/ })).toBeNull();
-  expect(screen.getByText(/^Publishes /)).toBeTruthy();
+  expect(screen.getByText(/^Upcoming · /)).toBeTruthy();
 });
 
 it("toggles Show all and searches through the URL", () => {

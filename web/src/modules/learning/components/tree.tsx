@@ -21,26 +21,29 @@ import type { CurriculumLesson } from "@/modules/content/server";
 import type { LearningLessonsData } from "../server";
 import { buildTree, readTreeMemory, treeKey, writeTreeMemory, type TreeNode } from "../tree";
 import { AcademyFilter } from "./academy-filter";
+import { lessonStarted } from "../started";
 import { Pager } from "./pager";
 
 type Group = LearningLessonsData["groups"][number];
 
 /** My lessons and Show all as one collapsible curriculum tree per academy. */
-export function LessonTree({ data: { all, search, scope, groups, academies } }: { data: LearningLessonsData }) {
+export function LessonTree({ data: { userId, all, search, scope, groups, academies } }: { data: LearningLessonsData }) {
   const router = useRouter();
   const pathname = usePathname();
   const [text, setText] = useState(search);
   const picked = scope?.slug;
   const query = { ...(search && { q: search }), ...(all && { show: "all" }), ...(picked && { academy: picked }) };
   const queryString = new URLSearchParams({ ...query, ...(scope && scope.page > 1 && { page: String(scope.page) }) }).toString();
-  useRememberStudentList("lessons", queryString);
+  useRememberStudentList("lessons", queryString, userId);
   // Back and Forward change the search without remounting; follow it.
   const [urlSearch, setUrlSearch] = useState(search);
   if (urlSearch !== search) { setUrlSearch(search); setText(search); }
 
-  const key = treeKey({ all, slug: picked, search, page: scope?.page });
+  const key = treeKey({ userId, all, slug: picked, search, page: scope?.page });
   const searching = search !== "";
-  const defaults = searching ? [] : groups.flatMap((group) => group.curriculum?.expand ?? []);
+  const defaults = groups.flatMap(({ curriculum }) => searching
+    ? curriculum?.lessons.flatMap(lesson => lesson.path.map(section => section.id)) ?? []
+    : curriculum?.expand ?? []);
   const [open, setOpen] = useState<Set<string> | null>(null);
   // Restore remembered expansion and position after hydration, once per view.
   const restored = useRef<string | null>(null);
@@ -51,7 +54,7 @@ export function LessonTree({ data: { all, search, scope, groups, academies } }: 
     setOpen(memory ? new Set(memory.open) : null);
     if (memory) requestAnimationFrame(() => window.scrollTo({ top: memory.scrollY }));
   }, [key]);
-  const isOpen = (id: string) => searching || (open ? open.has(id) : defaults.includes(id));
+  const isOpen = (id: string) => open ? open.has(id) : defaults.includes(id);
   function toggle(id: string, next: boolean) {
     const current = new Set(open ?? defaults);
     if (next) current.add(id); else current.delete(id);
@@ -162,7 +165,7 @@ function Nodes({ nodes, group, depth, isOpen, toggle }: NodesProps) {
   );
 }
 
-const ACCESS_LABELS = { locked: "Locked", active: "Available", expired: "Expired", revoked: "Revoked" } as const;
+const ACCESS_LABELS = { locked: "Locked", active: "Available", expired: "Access expired", revoked: "Revoked" } as const;
 
 function LessonRow({ lesson, slug, resume }: { lesson: CurriculumLesson; slug: string; resume: boolean }) {
   const row = "flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 rounded-lg px-2 py-2";
@@ -172,7 +175,7 @@ function LessonRow({ lesson, slug, resume }: { lesson: CurriculumLesson; slug: s
       <div className={cn(row, "text-muted-foreground")}>
         <HugeiconsIcon icon={Calendar03Icon} strokeWidth={1.5} className="size-4 shrink-0" aria-hidden="true" />
         <span dir="auto" className="min-w-0 flex-1 break-words text-sm">{lesson.title}</span>
-        <Badge variant="outline">Publishes {formatAcademyDateTime(lesson.upcoming.scheduledFor)}</Badge>
+        <Badge variant="outline">Upcoming · {formatAcademyDateTime(lesson.upcoming.scheduledFor)}</Badge>
       </div>
     );
   }
@@ -188,7 +191,9 @@ function LessonRow({ lesson, slug, resume }: { lesson: CurriculumLesson; slug: s
       <span className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
         {resume && <Badge>Continue</Badge>}
         {held && total > 0 && <span className="tabular-nums">{completed}/{total}</span>}
-        <span>{ACCESS_LABELS[lesson.access.status]}</span>
+        <span>{lesson.access.status === "active" && !lesson.blocker
+          ? total > 0 && completed === total ? "Watched" : lessonStarted(lesson) ? "Resume" : "Start"
+          : ACCESS_LABELS[lesson.access.status]}</span>
       </span>
       {lesson.blocker && (
         <p className="basis-full ps-7 text-xs text-muted-foreground">

@@ -22,7 +22,7 @@ it("keeps failed and empty academy branches in the list DTO", async () => {
 });
 it("loads home, courses and exam data with their academy options", async () => {
   expect(await loadLearningHome()).toMatchObject({ courses: [], due: [], awaiting: [], upcoming: [], results: [], attendance: [], failed: [], academies: [{ slug: "academy" }] });
-  expect(await loadLearningLessons({ all: true, search: "ratio" })).toMatchObject({ groups: [], all: true, academies: [{ slug: "academy", name: "Academy" }] });
+  expect(await loadLearningLessons({ userId: "student", all: true, search: "ratio" })).toMatchObject({ groups: [], all: true, academies: [{ slug: "academy", name: "Academy" }] });
   expect(mocks.curriculum).toHaveBeenCalledWith(undefined, "ratio", true);
   expect(await loadLearningExams({})).toMatchObject({ groups: [], academies: [{ id: "a" }] });
 });

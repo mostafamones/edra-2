@@ -21,12 +21,13 @@ describe("buildTree", () => {
 describe("tree memory", () => {
   afterEach(() => sessionStorage.clear());
   it("is kept per view and ignores malformed entries", () => {
-    const mine = treeKey({ all: false, search: "" }), all = treeKey({ all: true, search: "" });
+    const mine = treeKey({ userId: "student", all: false, search: "" }), all = treeKey({ userId: "student", all: true, search: "" });
     writeTreeMemory(mine, { open: [unit.id], scrollY: 240 });
+    expect(readTreeMemory(treeKey({ userId: "other", all: false, search: "" }))).toBeNull();
     expect(readTreeMemory(mine)).toEqual({ open: [unit.id], scrollY: 240 });
     expect(readTreeMemory(all)).toBeNull();
     sessionStorage.setItem(all, "{bad");
     expect(readTreeMemory(all)).toBeNull();
-    expect(treeKey({ all: false, slug: "a", search: "" })).not.toBe(mine);
+    expect(treeKey({ userId: "student", all: false, slug: "a", search: "" })).not.toBe(mine);
   });
 });
