@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyMove, buildCurriculum, dropDestination, formatRuntime, keyboardMove, knownRuntime, pruneCurriculum, samePlace, searchCurriculum, sectionPath, type CurriculumNode, type CurriculumPlacement, type CurriculumSection } from "./curriculum";
+import { applyMove, buildCurriculum, dropDestination, formatRuntime, keyboardMove, keyboardMoves, moveInTree, planMoves, selectionOrder, knownRuntime, pruneCurriculum, samePlace, searchCurriculum, sectionPath, type CurriculumNode, type CurriculumPlacement, type CurriculumSection } from "./curriculum";
 
 type L = { id: string; program_id: string; state: string; draft: { title: string } };
 const lesson = (id: string, state = "draft", program_id = "p"): L => ({ id, program_id, state, draft: { title: `Lesson ${id}` } });
@@ -65,6 +65,37 @@ describe("curriculum tree", () => {
     }
     expect(samePlace(placements, "p", "b", { parentId: "u1", position: 1 })).toBe(true);
     expect(samePlace(placements, "p", "b", { parentId: "u1", position: 0 })).toBe(false);
+  });
+});
+
+describe("moving a selection", () => {
+  const run = (moves: ReturnType<typeof planMoves<L>>) => shape(moves!.reduce((list, m) => moveInTree(list, m.id, m.to), tree()));
+  const viaPlacements = (moves: ReturnType<typeof planMoves<L>>) => shape(tree(moves!.reduce((list, m) => applyMove(list, "p", m.id, m.to), placements)));
+
+  it("moves in the tree the way the database applies placements", () => {
+    for (const [id, to] of [["b", { parentId: null, position: 0 }], ["u2", { parentId: null, position: 3 }], ["seed", { parentId: "u2", position: 1 }]] as const)
+      expect(shape(moveInTree(tree(), id, to))).toBe(after(id, to));
+  });
+
+  it("orders a selection by the tree and drops items inside a selected section", () => {
+    expect(selectionOrder(tree(), new Set(["c", "a", "seed"]))).toEqual(["seed", "a", "c"]);
+    expect(selectionOrder(tree(), new Set(["a", "u1", "c"]))).toEqual(["u1", "c"]);
+  });
+
+  it("keeps the selection together when pasted into a section or dropped beside a row", () => {
+    const into = planMoves(tree(), ["seed", "c"], (t, id) => dropDestination(t, id, "u2", "into"));
+    expect(run(into)).toBe("u1[u2[a,seed,c],b]");
+    expect(viaPlacements(into)).toBe("u1[u2[a,seed,c],b]");
+    expect(run(planMoves(tree(), ["seed", "b"], (t, id) => dropDestination(t, id, "c", "after")))).toBe("u1[u2[a]],c,seed,b");
+    // A section can't land inside itself.
+    expect(planMoves(tree(), ["u1"], (t, id) => dropDestination(t, id, "u2", "into"))).toBeNull();
+  });
+
+  it("steps a selection with the keyboard in order, or not at all", () => {
+    expect(run(keyboardMoves(tree(), ["u1", "c"], "up"))).toBe("u1[u2[a],b],c,seed");
+    expect(run(keyboardMoves(tree(), ["seed", "u1"], "down"))).toBe("c,seed,u1[u2[a],b]");
+    expect(run(keyboardMoves(tree(), ["u2", "b"], "out"))).toBe("seed,u1[],u2[a],b,c");
+    expect(keyboardMoves(tree(), ["seed", "c"], "up")).toBeNull();
   });
 });
 

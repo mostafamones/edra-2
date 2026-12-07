@@ -102,6 +102,44 @@ export function dropDestination<L>(nodes: readonly CurriculumNode<L>[], draggedI
   return { parentId, position: zone === "into" ? others.length : others.findIndex(n => n.id === targetId) + (zone === "after" ? 1 : 0) };
 }
 
+/** The tree after one move, as `applyMove` leaves the placements. */
+export function moveInTree<L>(nodes: readonly CurriculumNode<L>[], id: string, to: Destination): CurriculumNode<L>[] {
+  const node = findNode(nodes, id);
+  if (!node) return [...nodes];
+  const without = (list: readonly CurriculumNode<L>[]): CurriculumNode<L>[] => list.filter(n => n.id !== id).map(n => n.kind === "section" ? { ...n, children: without(n.children) } : n);
+  const insert = (list: CurriculumNode<L>[], parentId: string | null): CurriculumNode<L>[] => parentId === to.parentId
+    ? [...list.slice(0, to.position), { ...node, parentId }, ...list.slice(to.position)]
+    : list.map(n => n.kind === "section" ? { ...n, children: insert(n.children, n.id) } : n);
+  return insert(without(nodes), null);
+}
+
+/** Selected items in tree order, without those inside another selected section: they move with it. */
+export function selectionOrder<L>(nodes: readonly CurriculumNode<L>[], ids: ReadonlySet<string>): string[] {
+  return nodes.flatMap(n => ids.has(n.id) ? [n.id] : n.kind === "section" ? selectionOrder(n.children, ids) : []);
+}
+
+/**
+ * Moves several items one after another, each placed from the tree the previous move left: `first` places the first,
+ * `next` the rest (by default right after the previous one, keeping them together). Null when any of them can't move.
+ */
+export function planMoves<L>(nodes: readonly CurriculumNode<L>[], ids: readonly string[], first: (tree: readonly CurriculumNode<L>[], id: string) => Destination | null,
+  next: (tree: readonly CurriculumNode<L>[], id: string, previous: string) => Destination | null = (tree, id, previous) => dropDestination(tree, id, previous, "after")) {
+  let tree = nodes, previous: string | null = null;
+  const moves: { id: string; to: Destination }[] = [];
+  for (const id of ids) {
+    const to = previous === null ? first(tree, id) : next(tree, id, previous);
+    if (!to) return null;
+    moves.push({ id, to }); tree = moveInTree(tree, id, to); previous = id;
+  }
+  return moves;
+}
+
+/** Keyboard moves for a selection: every item takes the same step, from the end the step moves toward so they keep their order. */
+export function keyboardMoves<L>(nodes: readonly CurriculumNode<L>[], ids: readonly string[], direction: "up" | "down" | "in" | "out") {
+  const step = (tree: readonly CurriculumNode<L>[], id: string) => keyboardMove(tree, id, direction);
+  return planMoves(nodes, direction === "down" || direction === "out" ? [...ids].reverse() : ids, step, step);
+}
+
 /** True when the item already sits at the destination. */
 export function samePlace(placements: readonly CurriculumPlacement[], programId: string, id: string, to: Destination) {
   const current = placements.find(p => p.program_id === programId && itemId(p) === id);

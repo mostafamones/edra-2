@@ -120,6 +120,19 @@ for (const width of WIDTHS) {
       expect(await fitsWidth(page)).toBe(true);
     });
 
+    test("Ctrl-click selects several rows; cut and paste moves them into a section together", async ({ page }) => {
+      await openStaff(page, width);
+      // The row's bottom padding, clear of the title link.
+      const edge = async (name: string) => ({ x: 40, y: (await row(page, name).boundingBox())!.height - 3 });
+      await row(page, "Welcome").click({ position: await edge("Welcome") });
+      await row(page, "Final project").click({ position: await edge("Final project"), modifiers: ["ControlOrMeta"] });
+      await expect(page.getByRole("region", { name: "Selected row" })).toContainText("2 selected");
+      await page.keyboard.press("ControlOrMeta+x");
+      await row(page, "Unit 2 · Collections").focus();
+      await page.keyboard.press("ControlOrMeta+v");
+      await expect.poll(() => outline(page)).toEqual(["Unit 1 · Basics", "  Variables", "  Loops", "  Practice", "    Revision quiz", "Unit 2 · Collections", "  Arrays · المصفوفات", "  Welcome", "  Final project"]);
+    });
+
     test("mouse drag places a row beside another or inside a section", async ({ page }) => {
       await openStaff(page, width);
       // Sources sit above the floating selection bar, which can cover the last row on a phone (known failure below).
