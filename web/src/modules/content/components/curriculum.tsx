@@ -70,8 +70,16 @@ export function CurriculumTree({ programId, title, nodes, tree, results, ops, sh
   programId: string; title: string; nodes: Node[]; tree: Node[]; results: { node: Node; path: string[] }[] | null; ops: CurriculumOps; shown: Shown; actions?: ReactNode;
   selection: CurriculumSelection | null; onSelection: (selection: CurriculumSelection | null) => void; cut: string[]; onCut: (ids: string[]) => void;
 }) {
-  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
-  const [fold, setFolded] = useState(false);
+  // What's collapsed is remembered per program in this browser.
+  const [memory, setMemory] = useState(() => recall(programId));
+  const collapsed = memory.collapsed, fold = memory.folded;
+  const remember = (next: (current: Collapsed) => Collapsed) => setMemory(current => {
+    const value = next(current);
+    try { localStorage.setItem(collapseKey(programId), JSON.stringify({ ids: [...value.collapsed], folded: value.folded })); } catch { /* Best effort. */ }
+    return value;
+  });
+  const setCollapsed = (next: (current: ReadonlySet<string>) => ReadonlySet<string>) => remember(current => ({ ...current, collapsed: next(current.collapsed) }));
+  const setFolded = (folded: boolean) => remember(current => ({ ...current, folded }));
   const draft = ops.editing && ops.editing.kind !== "rename" && ops.editing.programId === programId ? ops.editing : null;
   // A new row opens its program and section.
   const folded = fold && !draft;
@@ -172,6 +180,18 @@ export function CurriculumTree({ programId, title, nodes, tree, results, ops, sh
       <Button variant="ghost" size="icon-sm" onClick={() => onSelection(null)} aria-label="Clear selection"><HugeiconsIcon icon={Cancel01Icon} strokeWidth={1.5} /></Button>
     </ActionBar>}
   </section>;
+}
+
+type Collapsed = { collapsed: ReadonlySet<string>; folded: boolean };
+const collapseKey = (programId: string) => `edra:curriculum-collapsed:${programId}`;
+/** A program's remembered collapsed sections and level; everything starts open without storage. */
+function recall(programId: string): Collapsed {
+  try {
+    const saved: unknown = typeof window === "undefined" ? null : JSON.parse(localStorage.getItem(collapseKey(programId)) ?? "null");
+    if (saved && typeof saved === "object" && "ids" in saved && Array.isArray(saved.ids))
+      return { collapsed: new Set(saved.ids.filter((id): id is string => typeof id === "string")), folded: "folded" in saved && saved.folded === true };
+  } catch { /* Unreadable: start open. */ }
+  return { collapsed: new Set(), folded: false };
 }
 
 function BarButton({ label, keys, icon, disabled, onClick }: { label: string; keys: string; icon: typeof Add01Icon; disabled: boolean; onClick: () => void }) {
@@ -296,7 +316,7 @@ function LessonRow({ lesson, optional, ...props }: RowProps & { lesson: ContentL
     <LessonMenu lesson={lesson} href={href} actions={shown.menu}>
       <div {...handlers} style={indent(props.depth)} data-selected={props.selected || undefined}
         onClick={event => { if (props.selected && !pickOf(event) && event.currentTarget.contains(event.target as globalThis.Node) && !(event.target as HTMLElement).closest("[data-row-menu]")) props.onPick("single"); }}
-        className={cn(ROW, "py-2.5", props.cut && "opacity-50", props.drag && "cursor-grab active:cursor-grabbing", props.selected ? "bg-primary/10" : "hover:bg-muted/40 focus-visible:bg-muted/40", lesson.state === "archived" && "text-muted-foreground")}>
+        className={cn(ROW, "py-1.5", props.cut && "opacity-50", props.drag && "cursor-grab active:cursor-grabbing", props.selected ? "bg-primary/10" : "hover:bg-muted/40 focus-visible:bg-muted/40", lesson.state === "archived" && "text-muted-foreground")}>
         {marker}
         <span className="flex min-w-0 flex-1 items-center gap-2">
           <LessonStatusSquare lesson={lesson} />

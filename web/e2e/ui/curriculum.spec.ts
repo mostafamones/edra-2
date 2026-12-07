@@ -57,6 +57,9 @@ for (const width of WIDTHS) {
       expect(await outline(page)).toEqual(["Welcome", "Unit 1 · Basics", "Unit 2 · Collections", "  Arrays · المصفوفات", "Final project"]);
       await expect(page.getByRole("button", { name: "Expand Unit 1 · Basics" })).toHaveAttribute("aria-expanded", "false");
       await expect(page.getByLabel("3 lessons")).toBeVisible();
+      // Collapsed sections are remembered across a reload.
+      await page.reload();
+      await expect.poll(() => outline(page)).toEqual(["Welcome", "Unit 1 · Basics", "Unit 2 · Collections", "  Arrays · المصفوفات", "Final project"]);
     });
 
     test("search shows matches with their section path and clears back to the tree", async ({ page }) => {
