@@ -1,21 +1,34 @@
 # Edra — parent reports
 
-Working draft, 2026-10-11. The release scope, screen priorities and link availability below were confirmed by the owner on 2026-12-04. Other details retain their existing review status.
+Approved by the owner for the first parent release, 2026-12-04. Calculations are in [report metrics](report-metrics.md); WhatsApp updates are in [parent messages](messages.md). Notes are deferred from this release.
 
-Parent reports give families a clear view of a student's participation and academic performance within an academy and academic year. The first release brings together finalized attendance, replacement attendance, announced assessment results and published lesson completion.
+Parent reports give families a clear view of a student's participation and academic performance within one academy and academic year. Parents open a mobile-first web report from a private link. There are no parent accounts and no native parent app in this release.
 
-The first family release includes the responsive web report and academic WhatsApp notifications. Notes are deferred. The report is a simplified version of staff student details, designed to be fully usable on phones. It prioritizes the latest official activity and cumulative progress across the designated academic year. Show year-to-date attendance, separate exam and assignment averages, published lesson completion, recent trends and individual results. [Report metrics](report-metrics.md) describes the calculations.
+## Report content
 
-Replacement attendance shows how missed material was recovered while retaining the original absence. Corrections update the official view after attendance is finalized again or revised results are announced; saving private edits does not change the parent's report.
+The report opens with the academy's icon and name, the student's name on one line, a recap of the most recent day with official activity (for example that day's class attendance, exam and assignment results), then **Latest activity** with earlier items: recently finalized attendance, finalized recovery of missed material, and announced results or corrections. Rows are ordered by their official event timestamps and show the session date or assessment title with the outcome.
 
-### Report links and permissions
+Year-to-date figures follow: the mandatory attendance rate, exam average, assignment average and completed published lessons out of eligible published lessons. Online-only records omit attendance. The report shows the 20 most recent mandatory classes as status blocks and the 5 most recent classes as a list; parents can open older attendance history through an explicit action and hide it again.
 
-A parent accesses the report through a secret link without creating an Edra account. Each link grants access to one student's report for one academy and academic year. A parent with several children may hold separate links for each child; one link does not expose siblings or other academy records.
+Separate exam and assignment trends show individual dates, scores, maxima and percentages. Learning shows completion separately from access, as a concise summary with a breakdown on demand.
 
-Owners, Head Admins and Admins generate, copy, regenerate and revoke report links. Regeneration immediately invalidates the previous link. All staff, including Instructors, can preview the report through their authorized staff access; Instructors cannot reveal or manage the secret link.
+Only official information is shown: finalized attendance, announced results and published lesson completion. Draft attendance, private marks, unfinished attempts, staff-only information and message-provider diagnostics are excluded.
 
-Archiving the student record or closing its academic year disables parent report access. Restoring an archived record in an open year makes its existing link usable again if it is still current and unrevoked. A link always belongs to its original annual record. Student online suspension leaves parent report access available. Parent-link revocation is a separate action. Historical academic records remain preserved independently of whether a link remains available.
+Replacement attendance shows how missed material was recovered while retaining the original absence and the mandatory attendance rate. Corrections update the report after attendance is finalized again or a revised result is announced; private edits do not change it.
 
-The first report exposes only official academic information and the approved learning completion summary. Draft marks, unfinished attempts and message-provider diagnostics stay private. Parent-visible notes belong to a future release.
+## Layout
 
-Evidence: existing parent glossary/scope, PAR invariants, permission matrix and Linear EDRA-167. No runtime or cloud verification.
+One column on phones; trend sections may share a row where space permits. The report reuses Edra typography, chart, disclosure and empty-state primitives. Chart values are also available as text, and chart interaction works with touch and keyboard. Older history stays behind an explicit action. The page has no horizontal overflow and no staff workspace links.
+
+## Report links and permissions
+
+Each secret link is bound to one academy, student and annual record, resolved again on every report or history request. A parent with several children holds separate links; one link never exposes siblings, other years or other academy records. Opening an old link never switches the report to a new annual record.
+
+Every student whose report can open always has a link; it is generated automatically (owner decision, 2026-12-04). Owners, Head Admins and Admins copy and replace it from a small dialog on staff student details. Instructors cannot reveal or manage the link. Every staff role can preview: the preview opens the exact page the parent sees, in a new tab, with separate server authorization. The current link is recoverable only through authorized server actions.
+
+- Replacing a link invalidates it immediately for subsequent requests and generates a new one. Replaced links stay invalid.
+- Archiving the student or closing the academic year blocks access while retaining the record and link. Restoring the student into an open year reactivates the current unrevoked link.
+- Student online suspension leaves the report available.
+- Invalid or disabled links show one generic unavailable state.
+
+Links are short: the root Edra address followed by /report/ and a 12-character code (owner decision, 2026-12-05). Report responses are private, non-cacheable and non-indexable. The short link redirects to the report with the code moved out of the path; beyond that first request, link secrets stay out of logs, analytics, referrers and persistent client caches.

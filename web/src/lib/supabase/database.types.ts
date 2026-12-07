@@ -8817,6 +8817,10 @@ export type Database = {
         }
         Returns: Json
       }
+      change_parent_report_link: {
+        Args: { p_academy_id: string; p_action: string; p_record_id: string }
+        Returns: Json
+      }
       change_staff_member_role: {
         Args: {
           p_academy_id: string
@@ -8900,6 +8904,10 @@ export type Database = {
         Args: { p_limit?: number }
         Returns: Json
       }
+      claim_parent_messages: {
+        Args: { p_allowed_phones?: string[]; p_limit: number }
+        Returns: Json
+      }
       complete_concern_media_purge: {
         Args: { p_ids: string[] }
         Returns: undefined
@@ -8918,6 +8926,16 @@ export type Database = {
           p_outcome: string
           p_retry_after?: number
           p_status?: number
+        }
+        Returns: undefined
+      }
+      complete_parent_message_attempt: {
+        Args: {
+          p_attempt_id: string
+          p_error_code?: string
+          p_error_detail?: string
+          p_outcome: string
+          p_provider_message_id?: string
         }
         Returns: undefined
       }
@@ -9658,6 +9676,13 @@ export type Database = {
           track_id: string
         }[]
       }
+      get_parent_message_settings: { Args: { p_academy_id: string }; Returns: Json }
+      get_parent_report: { Args: { p_token: string }; Returns: Json }
+      get_parent_report_attendance: {
+        Args: { p_before?: string; p_before_id?: string; p_token: string }
+        Returns: Json
+      }
+      get_parent_report_link: { Args: { p_academy_id: string; p_record_id: string }; Returns: Json }
       get_question_bank_collections: {
         Args: { p_academy_id: string }
         Returns: Json
@@ -9697,6 +9722,16 @@ export type Database = {
       }
       get_session_content: {
         Args: { p_academy_id: string; p_session_id: string }
+        Returns: Json
+      }
+      get_staff_parent_report: { Args: { p_academy_id: string; p_record_id: string }; Returns: Json }
+      get_staff_parent_report_attendance: {
+        Args: {
+          p_academy_id: string
+          p_before?: string
+          p_before_id?: string
+          p_record_id: string
+        }
         Returns: Json
       }
       get_student_access_suspension: {
@@ -9881,6 +9916,16 @@ export type Database = {
       }
       list_my_results: { Args: { p_academy_id: string }; Returns: Json }
       list_my_student_academies: { Args: never; Returns: Json }
+      list_parent_messages: {
+        Args: {
+          p_academy_id: string
+          p_before?: string
+          p_before_id?: string
+          p_limit: number
+          p_record_id?: string
+        }
+        Returns: Json
+      }
       list_past_sessions: {
         Args: {
           p_academy_id: string
@@ -9922,6 +9967,7 @@ export type Database = {
         }
         Returns: Json
       }
+      list_replacement_candidates: { Args: { p_academy_id: string; p_record_id: string; p_session_id: string }; Returns: Json }
       list_retired_student_codes: {
         Args: {
           p_academy_id: string
@@ -9931,6 +9977,7 @@ export type Database = {
         }
         Returns: Json
       }
+      list_session_replacements: { Args: { p_academy_id: string; p_session_id: string }; Returns: Json }
       list_staff_invitations: {
         Args: {
           p_academy_id: string
@@ -10246,6 +10293,17 @@ export type Database = {
         }
         Returns: Json
       }
+      record_attendance_replacement: {
+        Args: {
+          p_academy_id: string
+          p_idempotency_key: string
+          p_original_session_id: string
+          p_record_id: string
+          p_session_id: string
+          p_unit_ids: string[]
+        }
+        Returns: Json
+      }
       record_exam_departure: {
         Args: { p_event_id: string; p_exam_id: string; p_question_id: string }
         Returns: Json
@@ -10260,6 +10318,17 @@ export type Database = {
           p_token: string
         }
         Returns: Json
+      }
+      record_parent_message_status: {
+        Args: {
+          p_attempt_id?: string
+          p_error_code?: string
+          p_error_detail?: string
+          p_event_key: string
+          p_provider_message_id?: string
+          p_status: string
+        }
+        Returns: boolean
       }
       record_quiz_departure: {
         Args: { p_event_id: string; p_quiz_id: string }
@@ -10484,6 +10553,10 @@ export type Database = {
       retire_content_type: {
         Args: { p_academy_id: string; p_type_id: string }
         Returns: undefined
+      }
+      retry_parent_message: {
+        Args: { p_academy_id: string; p_message_id: string }
+        Returns: boolean
       }
       revoke_content_access: {
         Args: {
@@ -11352,6 +11425,22 @@ export type Database = {
         | "physical"
       exam_part_kind: "question_sheet" | "written_work"
       exam_source: "online" | "physical"
+      parent_message_kind:
+        | "absence"
+        | "absence_correction"
+        | "recovery"
+        | "result"
+        | "result_correction"
+      parent_message_status:
+        | "queued"
+        | "sending"
+        | "accepted"
+        | "sent"
+        | "delivered"
+        | "read"
+        | "failed"
+        | "uncertain"
+        | "stopped"
       quiz_audience: "level" | "program" | "groups"
       quiz_correction_kind: "key" | "exclusion"
       quiz_effect_type:

@@ -76,6 +76,8 @@ Archiving removes a student record from ordinary active student lists while reta
 
 An archived record's phone remains reserved within that academy and year. Creating another record with that phone is not a substitute for reviewing or restoring the existing record.
 
+Archiving also blocks the record's parent report link while retaining the link; restoring the record into an open year reactivates the current unrevoked link.
+
 Archiving annual participation also adds online-access suspension caused by archival. Restoring that participation removes only the archival suspension. An independent staff suspension, whether applied before or during archival, remains until explicitly removed by staff. Neither action disconnects the account or removes academic history.
 
 ## Staff permissions

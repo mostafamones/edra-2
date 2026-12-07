@@ -11,10 +11,13 @@ const worker = {
     fetch(request, options) { return gateway(request, forwarded => Promise.resolve(defaultEntry.fetch(forwarded, options))) },
   }),
   // Cron Triggers (wrangler.jsonc): bounded trusted work that must not wait for user traffic.
-  // Every minute: notification push retries and anything a post-command dispatch missed.
+  // Every minute: notification push retries and anything a post-command dispatch missed, and parent WhatsApp messages.
   scheduled(controller: { cron: string }, _env: unknown, context: ScheduledContext) {
     if (controller.cron === MEDIA_CRON) context.waitUntil(import('./modules/concerns/media.server').then(media => media.runConcernMediaMaintenance()))
-    else context.waitUntil(import('./modules/notifications/server').then(notifications => notifications.runNotificationDispatch()))
+    else {
+      context.waitUntil(import('./modules/notifications/server').then(notifications => notifications.runNotificationDispatch()))
+      context.waitUntil(import('./modules/family/dispatch.server').then(family => family.runParentMessageDispatch()))
+    }
   },
 }
 

@@ -1,33 +1,33 @@
 # Edra — report metrics and history
 
-Working reference, 2026-10-11. On 2026-12-04 the owner confirmed year-to-date attendance, separate exam and assignment averages with equal weight for each announced result, published lesson completion, recent trends and individual results for the first parent report. Links are disabled for archived student records and closed years.
+Approved by the owner, 2026-10-29 (attendance) and 2026-12-04 (parent report). These rules apply to the parent report and the staff student details page.
 
 ## Attendance
 
-Calculate mandatory attendance on staff student details and in the parent report using the same formula:
+Mandatory attendance rate:
 
 **(Present + Late) ÷ (Present + Late + Absent)**
 
-Use finalized records only. Show Excused and Unknown separately, excluding both from the denominator. If there are no qualifying records, show no rate rather than zero percent. Optional-session participation is separate.
+Use finalized, counted attendance only. Archived sessions are excluded; restoration makes their finalized attendance count again. Excused, Unknown and optional-session attendance stay outside the rate. An empty denominator has no rate rather than zero percent. Online-only records omit attendance.
 
-Confirmed session-archival rule, 2026-10-13: archived sessions are excluded from attendance totals, rates and absence counts. Restoration makes their existing finalized attendance count again. This exclusion is approved independently of the draft formula and historical-report recommendations in this document.
+The parent report shows recent classes as status blocks and lets parents open, and hide again, older attendance history.
 
-Replacement attendance shows recovery of missed material without removing the original absence or changing the original attendance rate.
+Replacement attendance shows recovery of missed material without removing the original absence or changing the attendance rate.
 
 ## Assessment performance
 
-Show each announced result with its score, maximum and percentage. Calculate separate year-to-date averages for assignments and exams. Average the individual announced percentages with equal weight within each type and round for display only. Use the latest official version of each result once. Recent trends and individual results use the same announced versions.
+Exams and assignments are averaged separately. Each eligible announced result has equal weight within its type: average its percentage (score ÷ maximum).
 
-Missing, unfinished or unmarked work is excluded from the average. A recorded and announced zero counts. An empty series has no average. Assessment publication rules determine whether a result is official.
+- Use the latest announced version of each result once, including preserved announced results from archived assessments.
+- A recorded, announced zero counts. Missing, unfinished and unmarked work is left out.
+- Round for display only.
+
+Trends show the recent results of each type with dates, scores, maxima and percentages, selected by announcement time across the full annual record. A single result shows its score without a change indicator. An announced correction updates the existing result and may appear in Latest activity; it does not add a second result to the trend or average.
 
 ## Learning completion
 
-Show published lesson completion using the existing tracked-video coverage and assessment-submission rules. Documents and answer videos do not count toward completion. Keep completion separate from access status. Use the complete eligible scope for any displayed count and label what that count covers.
+Reuse the published lesson completion rules: tracked video coverage and assessment submissions. Documents and answer videos do not count. Totals use the complete eligible published scope, not one page. Completion is shown separately from access.
 
 ## Historical reports
 
-Closing an academic year or archiving a student record disables its parent report link. A new year has a separate annual record and its own link. The original link stays bound to the original annual record.
-
-Academic history remains preserved independently of link availability.
-
-Evidence: approved attendance meanings, the 2026-12-04 owner decision and earlier Linear references EDRA-166/170. No runtime or cloud verification.
+A report link belongs to one academic year. Closing a year blocks its report while retaining the record; new-year reports use separate links, and an old link never redirects to a new annual record. Academic history remains preserved when a link is revoked.

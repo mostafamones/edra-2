@@ -3,8 +3,8 @@ import { validDevelopmentTunnelHost } from "./development";
 /** Public URLs are independent of the internal route namespaces. */
 export type Platform = "marketing" | "staff" | "student";
 export type RouteDescriptor = { platform: Platform; scope: "global" | "academy"; academySlug?: string; path: string; canonical: string; internalPath: string; legacy?: boolean };
-export const STUDENT_GLOBAL_PATHS = ["profile", "calendar", "content", "lessons", "lessons", "discover", "courses", "assignments", "quizzes", "exams", "attendance", "results"] as const;
-export const RESERVED_NAMESPACES = ["app", "learn", "auth", "onboarding", "api", "invite", "account", ...STUDENT_GLOBAL_PATHS] as const;
+export const STUDENT_GLOBAL_PATHS = ["profile", "calendar", "content", "lessons", "discover", "courses", "assignments", "quizzes", "exams", "attendance", "results"] as const;
+export const RESERVED_NAMESPACES = ["app", "learn", "auth", "onboarding", "api", "invite", "report", "account", ...STUDENT_GLOBAL_PATHS] as const;
 export const ROUTE_HEADER = "x-edra-platform";
 export const PUBLIC_PATH_HEADER = "x-edra-public-path";
 

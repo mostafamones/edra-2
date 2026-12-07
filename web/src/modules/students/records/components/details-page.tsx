@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Archive02Icon, Calendar03Icon, IdentityCardIcon, MoreVerticalIcon, PencilEdit02Icon, RestoreBinIcon, UserBlock01Icon, UserCheck01Icon, ViewIcon } from "@hugeicons/core-free-icons";
+import { Archive02Icon, Calendar03Icon, File01Icon, IdentityCardIcon, MoreVerticalIcon, PencilEdit02Icon, RestoreBinIcon, UserBlock01Icon, UserCheck01Icon, ViewIcon } from "@hugeicons/core-free-icons";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
@@ -40,6 +40,8 @@ import { SuspensionDialog } from "./suspension-dialog";
 import { ArchiveDialog, type ArchiveRequest } from "./archive-dialog";
 import { SuspensionStatus } from "./suspension-status";
 import { AccountDot } from "./table/account-dot";
+import { ParentReportDialog, parentReportPreviewHref } from "@/modules/family";
+import { isAcademyManager } from "@/modules/academies/roles";
 
 const ENROLLED_DATE = new Intl.DateTimeFormat("en-GB", { timeZone: ACADEMY_TIME_ZONE, day: "numeric", month: "short", year: "numeric" });
 
@@ -51,6 +53,7 @@ function Details({ academy, recordId, returnQuery }: { academy: AcademyEntry; re
   const href = useCanonicalHref();
   const [editing, setEditing] = useState(false);
   const [codeOpen, setCodeOpen] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
   const [progressOpen, setProgressOpen] = useState(false);
   const [progressTab, setProgressTab] = useState<ProgressTab>("assessments");
   const openProgress = (tab: ProgressTab) => { setProgressTab(tab); setProgressOpen(true); };
@@ -136,7 +139,6 @@ function Details({ academy, recordId, returnQuery }: { academy: AcademyEntry; re
                         </TooltipTrigger>
                         <TooltipContent>{student.archivedAt ? "View" : "Edit"}</TooltipContent>
                       </Tooltip>
-                      {(openSuspension || canArchive) && (
                         <DropdownMenu>
                           <Tooltip delayDuration={500}>
                             <TooltipTrigger asChild>
@@ -149,6 +151,19 @@ function Details({ academy, recordId, returnQuery }: { academy: AcademyEntry; re
                             <TooltipContent>More actions</TooltipContent>
                           </Tooltip>
                           <DropdownMenuContent align="end" className="w-52">
+                            {isAcademyManager(academy.role) ? (
+                              <DropdownMenuItem onSelect={() => setReportOpen(true)}>
+                                <HugeiconsIcon icon={File01Icon} strokeWidth={1.5} />
+                                Parent report
+                              </DropdownMenuItem>
+                            ) : (
+                              <DropdownMenuItem asChild>
+                                <a href={parentReportPreviewHref(academy.id, student.id)} target="_blank" rel="noopener noreferrer">
+                                  <HugeiconsIcon icon={File01Icon} strokeWidth={1.5} />
+                                  Preview parent report
+                                </a>
+                              </DropdownMenuItem>
+                            )}
                             {openSuspension && (
                               <DropdownMenuItem onSelect={() => openSuspension(!student.manuallySuspended)}>
                                 <HugeiconsIcon icon={student.manuallySuspended ? UserCheck01Icon : UserBlock01Icon} strokeWidth={1.5} />
@@ -160,7 +175,6 @@ function Details({ academy, recordId, returnQuery }: { academy: AcademyEntry; re
                               : <DropdownMenuItem variant="destructive" onSelect={() => setArchiveRequest({ archive: true, records: [{ id: student.id, version: student.version }], name: student.fullName })}><HugeiconsIcon icon={Archive02Icon} strokeWidth={1.5} />Archive</DropdownMenuItem>)}
                           </DropdownMenuContent>
                         </DropdownMenu>
-                      )}
                     </div>
                   </div>
                   <div className="mt-2 flex max-w-[80%] items-center gap-1.5 *:shrink-0 [&>:last-child]:shrink">
@@ -249,6 +263,7 @@ function Details({ academy, recordId, returnQuery }: { academy: AcademyEntry; re
               onOpenChange={setProgressOpen}
               onRestoreAccess={openSuspension && student.manuallySuspended ? () => { setProgressOpen(false); openSuspension(false); } : undefined}
             />
+            <ParentReportDialog academyId={academy.id} recordId={student.id} open={reportOpen} onOpenChange={setReportOpen} />
             <StudentEditSheet academy={academy} recordId={editing ? recordId : null} onClose={() => setEditing(false)} />
             <StudentCodeDialog
               academy={academy}

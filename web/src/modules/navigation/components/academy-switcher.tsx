@@ -30,7 +30,7 @@ const academyIcons: Record<string, AppIcon> = {
   world: Globe2,
 };
 
-function AcademyIcon({ icon, className = "size-4" }: { icon: string | undefined; className?: string }) {
+export function AcademyIcon({ icon, className = "size-4" }: { icon: string | undefined; className?: string }) {
   const Icon = academyIcons[icon ?? ""] ?? School;
   return <Icon className={className} aria-hidden="true" />;
 }
