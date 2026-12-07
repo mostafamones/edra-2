@@ -5,6 +5,11 @@ import { unitProgressSchema } from "../progress/types";
 export const accessSchema = z.object({ status: z.enum(["locked", "active", "expired", "revoked"]), expiresAt: z.string().nullable(), grantId: z.guid().nullable() });
 export type LearningAccess = z.infer<typeof accessSchema>;
 export const accessLabels = { locked: "Locked", active: "Available", expired: "Expired", revoked: "Revoked" };
+export const ACCESS_PAGE_SIZE = 10;
+/** The status the staff access list shows: suspension, then connection, then the access state. */
+export const accessFilterSchema = z.enum(["active", "locked", "expired", "revoked", "not_connected", "suspended"]);
+export type AccessFilter = z.infer<typeof accessFilterSchema>;
+export const accessFilterLabels: Record<AccessFilter, string> = { ...accessLabels, not_connected: "Not connected", suspended: "Suspended" };
 export const unitInput = z.object({ academyId: z.guid(), unitId: z.guid() });
 export const requestInput = unitInput.extend({ requestId: z.guid() });
 export const staffGrantInput = requestInput.extend({ recordId: z.guid(), expectedGrantId: z.guid().nullable(), expectedRevision: z.number().int().positive(), extensionHours: z.number().int().min(1).max(2147483647).optional() });

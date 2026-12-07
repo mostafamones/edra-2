@@ -12,6 +12,7 @@ export default defineConfig({
     const target = resolve(dirname(importer), source);
     if (target === file("../src/modules/content/coupons/actions")) return file("./coupons.ts");
     if (target === file("../src/modules/content/actions")) return file("./content.ts");
+    if (target === file("../src/modules/content/field-actions")) return file("./fields.ts");
   } }],
   resolve: { alias: [
     { find: "@/components/shared/link", replacement: file("./link.tsx") },

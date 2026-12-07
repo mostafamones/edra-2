@@ -7,7 +7,7 @@
 - **Coupons:** existing academy-wide product/permission rules retained. `coupons/queries.ts` owns account/academy-scoped read options. Search stays immediate locally and applies remotely after 250 ms; page resets with the applied query. Results from an earlier search cannot replace the current query's results.
 - **Shared read composition:** `components/shared/query-content.tsx` composes existing Alert, Empty, Skeleton and Button primitives. Failed reads cannot become successful-empty states; retry targets the failed read; background errors keep nonempty cached content mounted. It does not implement authorization or mutation recovery.
 - **Responsive batches:** existing batch actions render as cards on small screens and a table on larger screens. Empty states replace both. Accessible type tabs control a real panel. Closing details returns focus to the originating row action when it still exists.
-- **Content editor/History:** the shared read composition preserves existing mounted content across refresh failures. History retains the shared prefetch/query key and retry path. The settings overlay cannot exceed its container width; the student search/tab row can wrap.
+- **Content editor/History:** the shared read composition preserves existing mounted content across refresh failures. History retains the shared prefetch/query key and retry path. The settings overlay cannot exceed its container width; the student search sits in the access table header and the access column filters by status.
 - **Agent entry point:** the approved discovery sentence is in `web/AGENTS.md`. The pilot's ESLint rule rejects alternative UI icon libraries in Coupons and the shared read composition; legacy migration remains separate.
 
 ## Review and verification

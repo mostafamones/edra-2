@@ -32,6 +32,16 @@ it("joins two changes and reports removals without a spurious reorder", () => {
   expect(revisionChanges(base, base).headline).toBe("");
 });
 
+it("tracks the unit's type and field by name", () => {
+  const [lecture, revision, algebra] = ["00000000-0000-4000-8000-0000000000c1", "00000000-0000-4000-8000-0000000000c2", "00000000-0000-4000-8000-0000000000c3"];
+  const names = new Map([[lecture, "Lecture"], [revision, "Revision"], [algebra, "Algebra"]]);
+  expect(revisionChanges({ ...base, typeId: lecture }, { ...base, typeId: revision, fieldId: algebra }, names)).toEqual({
+    headline: "Set the type to “Revision” and set the field to “Algebra”",
+    fields: ["Type", "Field"], lines: ["Type “Lecture” → “Revision”", "Field none → “Algebra”"], details: [],
+  });
+  expect(revisionChanges({ ...base, fieldId: algebra }, base).lines).toEqual(["Field “Unavailable” → none"]);
+});
+
 it("folds draft saves into the publication they led to", () => {
   const mona = { id: "mona" }, omar = { id: "omar" };
   const draft = { ...base, title: "Draft title" }, more = { ...draft, accessDays: 14 };

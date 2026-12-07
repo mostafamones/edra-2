@@ -5,14 +5,15 @@ import { useRouter } from "@/lib/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Add01Icon, AlertCircleIcon, Archive02Icon, ArrowDown01Icon, AssignmentsIcon, Books01Icon, Cancel01Icon, CheckmarkCircle02Icon, Copy01Icon, LockIcon, Note01Icon, PencilEdit01Icon, Search01Icon, ViewIcon } from "@hugeicons/core-free-icons";
+import { Add01Icon, AlertCircleIcon, Archive02Icon, ArrowDown01Icon, AssignmentsIcon, Books01Icon, Cancel01Icon, CheckmarkCircle02Icon, Copy01Icon, FilterIcon, LabelIcon, LockIcon, Note01Icon, PencilEdit01Icon, PreferenceHorizontalIcon, Search01Icon, ViewIcon } from "@hugeicons/core-free-icons";
 import { formatAcademyLong, formatAcademyRelative, formatElapsed } from "@/lib/academy-time";
 import { cn } from "@/lib/utils";
 import { AcademyGate, useAcademyScope } from "@/modules/auth";
-import { canManageLabels, LabelManager, LabelOverflow, labelsQueryKey, useLabels, type Label } from "@/modules/labels";
+import { canManageLabels, LabelEditor, LabelManager, LabelOverflow, labelsQueryKey, useLabels, type Label } from "@/modules/labels";
 import type { AcademyEntry } from "@/modules/academies";
 import { useCanonicalHref } from "@/modules/navigation";
-import { FilterPopover } from "@/components/shared/filter-popover";
+import { activeFilters, FilterPanel, type FilterField } from "@/components/shared/filter-popover";
+import { ToolbarPopover, type ToolbarPanel } from "@/components/shared/toolbar-popover";
 import { HeaderActions } from "@/components/shared/header-actions";
 import { Segmented } from "@/components/shared/segmented";
 import { Button } from "@/components/ui/button";
@@ -41,8 +42,8 @@ import { UnitActions, UnitMenu, type UnitMenuActions, type UnitSheetTab } from "
 import { ScheduleUnitDialog } from "./publication";
 import { UnitSheet } from "./sheet";
 import { runUnitAction, UNIT_ACTIONS, type UnitAction } from "./unit-action";
-import { UnitViewOptions } from "./view-options";
-import { CatalogManager } from "./catalog-manager";
+import { UnitViewPanel, viewChanged } from "./view-options";
+import { CATALOGS, CatalogManager } from "./catalog-manager";
 import { UnitStatusSquare } from "./status-square";
 import { UnitClassBadges } from "./class-badges";
 import { useUnitFields, useUnitTypes } from "../field-actions";
@@ -63,9 +64,26 @@ export function ContentWorkspacePage() {
 }
 function Workspace({ academy }: { academy: AcademyEntry }) {
   const query = useQuery({ queryKey: ["content", academy.id, "workspace"], queryFn: () => loadWorkspace(academy.id) });
-  if (query.isPending) return <main role="status" aria-label="Loading content" className="page-shell"><Skeleton className="h-8 w-48" /><Skeleton className="h-9 w-full" /><div className={GRID}>{[0, 1, 2].map(k => <Skeleton key={k} className="h-40 rounded-lg" />)}</div></main>;
+  // Cards show fields, types and labels, so wait for them too instead of filling the badges in afterwards.
+  const catalogs = [useUnitFields(academy.id), useUnitTypes(academy.id), useLabels(academy.id, "content")];
+  if (query.isPending || catalogs.some(catalog => catalog.isPending)) return <WorkspaceSkeleton />;
   if (query.isError) return <main className="page-shell"><Alert variant="destructive"><HugeiconsIcon icon={AlertCircleIcon} strokeWidth={1.5} aria-hidden="true" /><AlertTitle>Couldn’t load content</AlertTitle><AlertDescription className="flex flex-wrap items-center gap-3">{query.error.message}<Button variant="outline" size="sm" disabled={query.isFetching} onClick={() => void query.refetch()}>{query.isFetching ? "Retrying…" : "Retry"}</Button></AlertDescription></Alert></main>;
   return <WorkspaceContent academy={academy} data={query.data} />;
+}
+/** The library's layout while it loads: status tabs, toolbar and a few unit cards. */
+function WorkspaceSkeleton() {
+  return <main role="status" aria-label="Loading content" className="page-shell min-w-0">
+    <HeaderActions><Skeleton className="h-9 w-52 rounded-lg" /></HeaderActions>
+    <div className="flex flex-col gap-2 sm:grid sm:grid-cols-2 sm:items-center sm:gap-3 xl:grid-cols-3">
+      <Skeleton className="h-9 w-full" />
+      <div className="flex items-center justify-between gap-2 sm:justify-end xl:col-span-2"><Skeleton className="size-9" /><Skeleton className="h-9 w-20" /></div>
+    </div>
+    <ul className={GRID}>{[0, 1, 2, 3, 4, 5].map(k => <li key={k} className="flex h-44 flex-col rounded-lg bg-card">
+      <div className="flex flex-col gap-2 p-4"><div className="flex items-center gap-2"><Skeleton className="size-2.5 rounded-xs" /><Skeleton className="h-5 w-2/3" /></div><Skeleton className="h-3 w-1/3" /><Skeleton className="mt-1 h-4 w-5/6" /></div>
+      <div className="mt-auto mb-3 flex gap-1.5 px-4"><Skeleton className="h-5 w-16 rounded-full" /><Skeleton className="h-5 w-14 rounded-full" /></div>
+      <div className="flex h-10 items-center justify-between border-t border-border/70 px-4"><Skeleton className="h-3.5 w-24" /><Skeleton className="h-3.5 w-8" /></div>
+    </li>)}</ul>
+  </main>;
 }
 const keyFor = (level: string, track: string | null) => `${level}/${track ?? "all"}`;
 function WorkspaceContent({ academy, data }: { academy: AcademyEntry; data: ContentWorkspace }) {
@@ -116,6 +134,11 @@ function WorkspaceContent({ academy, data }: { academy: AcademyEntry; data: Cont
   // Status toggles narrow only the Active tab; every other tab already is one status.
   const units = scoped.filter(TABS.find(t => t.value === tab)?.match ?? TABS[0].match).filter(u => (tab !== "active" || matchesStatuses(u, view.statuses)) && matchesLabels(data.labelIds[u.id] ?? [], view) && matchesFields(u.draft.fieldId, view.fields));
   const statusesHidden = tab === "active" && view.statuses.length < UNIT_STATUSES.length;
+  const filterFields: FilterField[] = [
+    { id: "year", label: "Year", value: yearId, defaultValue: defaultYear, options: data.years.map(y => ({ value: y.id, label: `${y.start_year}–${y.start_year + 1}${y.closed_at ? " · closed" : ""}` })), onChange: value => { setYear(value); setProgram(ALL); } },
+    { id: "program", label: "Program", value: program, defaultValue: ALL, options: [{ value: ALL, label: "All programs" }, ...options.map(p => ({ value: p.key, label: p.label }))], onChange: setProgram },
+  ];
+  const filterCount = activeFilters(filterFields);
   const filtered = !!search.trim() || program !== ALL || yearId !== defaultYear || statusesHidden || view.labels.length > 0 || view.unlabeled || view.fields.length > 0;
   function describe(unit: ContentUnit) {
     const p = data.programs.find(p => p.id === unit.program_id);
@@ -240,7 +263,7 @@ function WorkspaceContent({ academy, data }: { academy: AcademyEntry; data: Cont
     } catch (e) { setError(e instanceof Error ? e.message : "Could not create the unit. Retry with the same action."); setBusy(false); }
   }
   const cards = (list: ContentUnit[]) => <ul className={cn(GRID, "*:duration-300 *:ease-out *:animate-in *:fade-in *:slide-in-from-bottom-2 *:fill-mode-backwards motion-reduce:*:animate-none")}>{list.map((u, index) => <UnitMenu key={u.id} unit={u} href={href(`/app/content/${u.id}`)} actions={menuActions}><li style={{ animationDelay: `${Math.min(index, 12) * 35}ms` }} className="min-w-0 rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/50"><UnitCard schedule={data.schedules[u.id]} unit={u} program={describe(u)} href={href(`/app/content/${u.id}`)} actions={menuActions} units={data.units} labels={catalog.filter(label => data.labelIds[u.id]?.includes(label.id))} types={typeCatalog} fields={fieldCatalog} /></li></UnitMenu>)}</ul>;
-  return <main className="page-shell min-w-0">
+  return <main className="page-shell min-w-0 duration-300 ease-out animate-in fade-in motion-reduce:animate-none">
     {year?.closed_at && <Alert><HugeiconsIcon icon={AlertCircleIcon} strokeWidth={1.5} aria-hidden="true" /><AlertTitle>{yearLabel} is closed</AlertTitle><AlertDescription>Its units are read-only.</AlertDescription></Alert>}
     <HeaderActions>
       <div className="max-w-[calc(100vw-10rem)] overflow-x-auto">
@@ -257,16 +280,18 @@ function WorkspaceContent({ academy, data }: { academy: AcademyEntry; data: Cont
         {search && <InputGroupAddon align="inline-end"><InputGroupButton size="icon-xs" className="text-muted-foreground hover:text-foreground" aria-label="Clear search" onClick={() => setSearch("")}><HugeiconsIcon icon={Cancel01Icon} strokeWidth={1.5} className="size-3.5" aria-hidden="true" /></InputGroupButton></InputGroupAddon>}
       </InputGroup>
       <div className="flex items-center justify-between gap-2 sm:justify-end xl:col-span-2">
-        <FilterPopover iconOnly fields={[
-          { id: "year", label: "Year", value: yearId, defaultValue: defaultYear, options: data.years.map(y => ({ value: y.id, label: `${y.start_year}–${y.start_year + 1}${y.closed_at ? " · closed" : ""}` })), onChange: value => { setYear(value); setProgram(ALL); } },
-          { id: "program", label: "Program", value: program, defaultValue: ALL, options: [{ value: ALL, label: "All programs" }, ...options.map(p => ({ value: p.key, label: p.label }))], onChange: setProgram },
-        ]}><UnitViewOptions view={view} showStatuses={tab === "active"} labels={catalog} fields={viewFields} onChange={setView} />
-          {canManageLabels(academy.role) && <CatalogManager academyId={academy.id} kind="type" />}
-          {canManageLabels(academy.role) && <CatalogManager academyId={academy.id} kind="field" />}
-          {canManageLabels(academy.role) && <LabelManager academyId={academy.id} domain="content" open={managing.open} opener={managing.opener} onChanged={() => void cache.invalidateQueries({ queryKey: workspaceKey })}
-            // Opening from the toolbar anchors there; closing keeps the opener so focus can return to it.
-            onOpenChange={next => setManaging(current => next ? { open: next, opener: null } : { ...current, open: false })} />}
-        </FilterPopover>
+        <ToolbarPopover panels={[
+          { key: "filters", label: "Filters", icon: FilterIcon, name: filterCount ? `Filters, ${filterCount} applied` : "Filters", mark: filterCount > 0 && <span aria-hidden="true" className="absolute -top-1.5 -right-1.5 z-1 flex size-4 items-center justify-center rounded-full bg-primary text-[10px] font-medium text-primary-foreground">{filterCount}</span>,
+            content: <FilterPanel fields={filterFields} /> },
+          { key: "view", label: "View options", icon: PreferenceHorizontalIcon, name: viewChanged(view) ? "View options, changed" : "View options", mark: viewChanged(view) && <span aria-hidden="true" className="absolute -top-1 -right-1 z-1 size-2.5 rounded-full bg-primary" />,
+            content: <UnitViewPanel view={view} showStatuses={tab === "active"} labels={catalog} fields={viewFields} onChange={setView} /> },
+          ...canManageLabels(academy.role) ? [...(["type", "field"] as const).map((kind): ToolbarPanel => ({ key: kind, label: CATALOGS[kind].title, icon: CATALOGS[kind].icon, name: `Manage ${CATALOGS[kind].title.toLowerCase()}`, autoFocus: "[data-autofocus]",
+            content: <CatalogManager academyId={academy.id} kind={kind} /> })), { key: "labels", label: "Labels", icon: LabelIcon, name: "Manage labels", autoFocus: "input[data-new-label]",
+            content: <LabelEditor academyId={academy.id} domain="content" onChanged={() => void cache.invalidateQueries({ queryKey: workspaceKey })} /> }] : [],
+        ]} />
+        {/* A unit menu's Manage labels opens the editor beside that unit. */}
+        {canManageLabels(academy.role) && <LabelManager hideTrigger academyId={academy.id} domain="content" open={managing.open} opener={managing.opener} onChanged={() => void cache.invalidateQueries({ queryKey: workspaceKey })}
+          onOpenChange={next => setManaging(current => next ? { open: next, opener: null } : { ...current, open: false })} />}
         <DropdownMenu>
           <DropdownMenuTrigger asChild><Button disabled={!writable} className="shrink-0"><HugeiconsIcon icon={Add01Icon} strokeWidth={1.5} aria-hidden="true" />New</Button></DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-56">

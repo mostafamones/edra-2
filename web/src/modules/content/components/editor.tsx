@@ -2,50 +2,56 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { AlertCircleIcon, Archive02Icon, ArchiveRestoreIcon, CloudSavingDone01Icon, SentIcon, Tick02Icon, Undo02Icon } from "@hugeicons/core-free-icons";
+import { AlertCircleIcon, ArchiveRestoreIcon, Clock01Icon, CloudSavingDone01Icon, SentIcon, Settings02Icon, Tick02Icon, Undo02Icon } from "@hugeicons/core-free-icons";
 import { AcademyGate, useAcademyScope } from "@/modules/auth";
 import type { AcademyEntry } from "@/modules/academies";
 import { Button } from "@/components/ui/button";
-import { Toggle } from "@/components/ui/toggle";
-import { Badge } from "@/components/ui/badge";
 import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
 import { Skeleton } from "@/components/ui/skeleton";
-import { OverlayPanel } from "@/components/ui/overlay-panel";
 import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel, AlertDialogAction } from "@/components/ui/alert-dialog";
 import { useBreadcrumbTitle } from "@/components/shared/breadcrumb-title";
 import { HeaderActions } from "@/components/shared/header-actions";
-import { SidebarIcon } from "@/components/shared/sidebar-icon";
 import { QueryContent } from "@/components/shared/query-content";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
+import { Segmented } from "@/components/shared/segmented";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { changeUnit, loadUnit, publishUnitEdits, saveUnit, saveUnitVersion } from "../actions";
-import { unitAction } from "./unit-action";
 import { refreshVideo } from "../media-actions";
-import type { ContentDetail } from "../data";
-import { canEditUnit, documentSchema, STATE_LABELS, unwrapContent, type ContentDocument, type ContentItem } from "../types";
+import type { ContentDetail, ContentWorkspace } from "../data";
+import { canEditUnit, documentSchema, unwrapContent, type ContentDocument, type ContentItem } from "../types";
 import { MaterialList } from "./list";
 import { useMaterialUpload } from "./uploader";
 import { canAttach, linkMaterial } from "./tree";
-import { AccessSearch, accessOptions, UnitAccessPanel } from "../access/manager";
+import { accessOptions, UnitAccessPanel } from "../access/manager";
 import { requirementOptions } from "../requirements/editor";
-import { UnitSettings } from "./settings";
-import { VersionHistory } from "./history";
+import { UnitSheet } from "./sheet";
+import type { UnitSheetTab } from "./menu";
 import { sameDocument } from "../revisions";
 import { unitPanelOptions } from "../panels";
 import { PublicationButton, usePublication } from "./publication";
+import { UnitDetailsCard } from "./unit-card";
+import { useUnitFields, useUnitTypes } from "../field-actions";
+import { useLabels } from "@/modules/labels";
 
 export function ContentEditorPage({ unitId }: { unitId: string }) { return <AcademyGate>{academy => <Editor academy={academy} unitId={unitId} />}</AcademyGate>; }
 function Editor({ academy, unitId }: { academy: AcademyEntry; unitId: string }) {
   const query = useQuery({ queryKey: ["content", academy.id, "unit", unitId], queryFn: () => loadUnit(academy.id, unitId), refetchOnWindowFocus: false });
-  useBreadcrumbTitle(query.data?.unit.draft.title ?? "Unit");
-  if (query.isPending) return <main role="status" aria-label="Loading unit" className="page-shell min-w-0">
-    <div className="min-w-0 space-y-1.5"><Skeleton className="h-5 w-16 rounded-sm" /><Skeleton className="h-8 w-56" /><Skeleton className="h-5 w-44" /></div>
-    <div className="flex flex-col gap-6">
-      <div className="flex h-9 items-center gap-2 border-b px-2"><Skeleton className="h-5 w-20" /></div>
-      <div className="flex flex-col gap-2">
-        <div className="flex items-center gap-3 rounded-lg bg-card px-3 py-3"><Skeleton className="size-10 shrink-0 rounded-lg" /><div className="min-w-0 flex-1 space-y-1.5"><Skeleton className="h-4 w-48 max-w-full" /><Skeleton className="h-3.5 w-28 max-w-full" /></div><Skeleton className="h-8 w-20 shrink-0 rounded-md" /></div>
-        <div className="grid items-start gap-2 sm:grid-cols-2">{[0, 1].map(i => <div key={i} className="flex items-center gap-3 rounded-lg bg-card px-3 py-3"><Skeleton className="size-10 shrink-0 rounded-lg" /><Skeleton className="h-4 w-36" /></div>)}</div>
-      </div>
+  // The library already fetched this unit's title; use it so the breadcrumb doesn't flash "Unit" while the unit loads.
+  const cache = useQueryClient();
+  const [listedTitle] = useState(() => cache.getQueryData<ContentWorkspace>(["content", academy.id, "workspace"])?.units.find(unit => unit.id === unitId)?.draft.title);
+  useBreadcrumbTitle(query.data?.unit.draft.title ?? listedTitle ?? "Unit");
+  // The details card shows fields, types and labels, so wait for them too instead of filling the badges in afterwards.
+  const catalogs = [useUnitFields(academy.id), useUnitTypes(academy.id), useLabels(academy.id, "content")];
+  if (query.isPending || catalogs.some(catalog => catalog.isPending)) return <main role="status" aria-label="Loading unit" className="page-shell min-w-0">
+    <HeaderActions><div className="flex items-center gap-2"><Skeleton className="h-9 w-32" /><Skeleton className="size-9" /></div></HeaderActions>
+    {/* The details card: title and badges, then the program and material counts. */}
+    <div className="flex flex-col gap-2.5 rounded-xl bg-card p-4">
+      <div className="flex items-center gap-2"><Skeleton className="size-2.5 rounded-xs" /><Skeleton className="h-6 w-56 max-w-1/2" /><Skeleton className="h-6 w-10 rounded-full" /><Skeleton className="h-6 w-16 rounded-full" /><Skeleton className="h-6 w-16" /></div>
+      <div className="flex gap-4"><Skeleton className="h-5 w-36" /><Skeleton className="h-5 w-10" /><Skeleton className="h-5 w-10" /></div>
+    </div>
+    <div className="flex flex-col gap-4">
+      <Skeleton className="h-9 w-full rounded-lg" />
+      <div className="flex flex-col gap-2">{[0, 1, 2].map(i => <div key={i} className="flex items-center gap-3 rounded-lg bg-card px-3 py-3"><Skeleton className="size-10 shrink-0 rounded-lg" /><div className="min-w-0 flex-1 space-y-1.5"><Skeleton className="h-4 w-48 max-w-full" /><Skeleton className="h-3.5 w-28 max-w-full" /></div></div>)}</div>
     </div>
   </main>;
   return <div className="flex min-w-0 flex-1 flex-col gap-4">
@@ -73,7 +79,7 @@ function UnitEditor({ academy, data }: { academy: AcademyEntry; data: ContentDet
   const [busy, setBusy] = useState(false), [error, setError] = useState("");
   const upload = useMaterialUpload({ academyId: academy.id, unitId: unit.id, onUploaded: uploaded });
   const uploading = upload.busy;
-  const [archiving, setArchiving] = useState(false), [settingsOpen, setSettingsOpen] = useState(false), [accessSearch, setAccessSearch] = useState(""), [accessDraft, setAccessDraft] = useState(""), [tab, setTab] = useState("material");
+  const [archiving, setArchiving] = useState(false), [sheet, setSheet] = useState<{ tab: UnitSheetTab; opener: HTMLElement | null } | null>(null), [tab, setTab] = useState("material");
   const closed = !!program.academic_years.closed_at;
   const editable = canEditUnit(unit, data.userId, data.manager) && !closed;
   const disabled = busy || uploading || !editable;
@@ -86,8 +92,7 @@ function UnitEditor({ academy, data }: { academy: AcademyEntry; data: ContentDet
     // Panels and tabs fetch in the background so they open without a loading state.
     void cache.prefetchQuery(unitPanelOptions(academy.id, unit.id));
     void cache.prefetchQuery(requirementOptions(academy.id, unit.id, data.userId));
-    if (unit.published_revision > 0) void cache.prefetchQuery(accessOptions(academy.id, unit.id, data.userId));
-  }, [cache, academy.id, unit.id, data.userId, unit.published_revision]);
+  }, [cache, academy.id, unit.id, data.userId]);
   useEffect(() => {
     if (!dirty && !uploading && !saving) return;
     const protect = (event: BeforeUnloadEvent) => { event.preventDefault(); };
@@ -163,6 +168,10 @@ function UnitEditor({ academy, data }: { academy: AcademyEntry; data: ContentDet
     else add(item);
     try { await refreshAssets(); } catch { setError("Upload finished. Refresh processing status if it does not appear yet."); }
   }
+  // Opening waits for pending edits to save, so the sheet starts from the latest draft.
+  const sheetButton = (tab: UnitSheetTab, label: string, icon: typeof Clock01Icon) => <Tooltip><TooltipTrigger asChild>
+    <Button variant="ghost" size="icon" aria-label={label} disabled={dirty || saving} onClick={event => setSheet({ tab, opener: event.currentTarget })}><HugeiconsIcon icon={icon} strokeWidth={1.5} /></Button>
+  </TooltipTrigger><TooltipContent>{label}</TooltipContent></Tooltip>;
   const actions = <>
     <div className="flex items-center">
     {editable && (saving ? <span role="status" className="text-xs text-muted-foreground">Saving…</span>
@@ -170,55 +179,43 @@ function UnitEditor({ academy, data }: { academy: AcademyEntry; data: ContentDet
       : dirty ? <span role="status" className="text-xs text-muted-foreground">Unsaved</span>
       : <span role="status" aria-label="Saved" title="Saved" className="flex size-9 items-center justify-center text-muted-foreground"><HugeiconsIcon icon={CloudSavingDone01Icon} strokeWidth={1.5} className="size-4" aria-hidden="true" /></span>)}
     {editable && <Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon" aria-label="Undo" disabled={disabled || saving || (!dirty && !undo.length)} onClick={revert}><HugeiconsIcon icon={Undo02Icon} strokeWidth={1.5} /></Button></TooltipTrigger><TooltipContent>Undo</TooltipContent></Tooltip>}
-    <VersionHistory academyId={academy.id} unitId={unit.id} userId={data.userId} live={unit.state !== "archived"} disabled={disabled || dirty}
-      action={unitAction(unit, { editable, manager: canManage, changed: unpublished })} onAction={perform} />
+    {sheetButton("history", "History", Clock01Icon)}
     </div>
     {canManage && unit.state !== "archived" && <PublicationButton academyId={academy.id} unitId={unit.id} query={publication} dirty={dirty || saving} />}
     {/* Publishing is the review, so whoever can publish only publishes; everyone else submits for review. */}
     {editable && unpublished && !(canManage && unit.state !== "archived") && <Button disabled={disabled || dirty} onClick={() => perform("submit")}><HugeiconsIcon icon={SentIcon} strokeWidth={1.5} aria-hidden="true" />Submit for review</Button>}
     {canManage && unit.state !== "archived" && unpublished && <Button disabled={disabled} onClick={() => perform("publish")}><HugeiconsIcon icon={Tick02Icon} strokeWidth={1.5} aria-hidden="true" />{unit.published_revision ? "Publish changes" : "Publish unit"}</Button>}
     {canManage && unit.state === "archived" && <Button variant="outline" disabled={busy} onClick={() => perform("restore")}><HugeiconsIcon icon={ArchiveRestoreIcon} strokeWidth={1.5} aria-hidden="true" />Restore as draft</Button>}
-    <Tooltip><TooltipTrigger asChild><Toggle className="size-9 p-0" aria-label="Settings" pressed={settingsOpen} onPressedChange={setSettingsOpen}><SidebarIcon side="right" open={settingsOpen} /></Toggle></TooltipTrigger><TooltipContent>Settings</TooltipContent></Tooltip>
+    {sheetButton("edit", "Settings", Settings02Icon)}
   </>;
+  // Mounted on first visit, then kept so its search and paging survive switching back.
+  const [studentsSeen, setStudentsSeen] = useState(false);
+  const warmStudents = () => { if (unit.published_revision > 0) void cache.prefetchQuery(accessOptions(academy.id, unit.id, data.userId)); };
   // Panels stay mounted so in-flight uploads and field state survive switching tabs.
   const panel = "data-[state=inactive]:hidden";
   return <div className="relative flex flex-1" onBlur={() => setFocusTick(focusTick + 1)}>
-  <main className="page-shell min-w-0">
+  <main className="page-shell min-w-0 duration-300 ease-out animate-in fade-in slide-in-from-bottom-2 motion-reduce:animate-none">
     <HeaderActions><div className="flex items-center gap-2">{actions}</div></HeaderActions>
-    <div className="min-w-0 space-y-1.5">
-      <div className="flex flex-wrap items-center gap-1.5">
-        <Badge variant={unit.state === "published" ? "default" : "secondary"}>{STATE_LABELS[unit.state]}</Badge>
-        {unit.review_requested_at && unit.state !== "review" && <Badge variant="outline">In review</Badge>}
-        {unit.state === "published" && unpublished && <Badge variant="outline">Unpublished changes</Badge>}
-      </div>
-      <h1 dir="auto" className="text-2xl font-bold tracking-tight break-words">{document.title.trim() || unit.draft.title}</h1>
-      <p className="text-sm text-muted-foreground">{data.programLabel} · {program.academic_years.start_year}–{program.academic_years.start_year + 1}</p>
-    </div>
+    {/* The card's title is a smaller heading, so the page keeps its own for assistive technology. */}
+    <h1 dir="auto" className="sr-only">{document.title.trim() || unit.draft.title}</h1>
+    <UnitDetailsCard academyId={academy.id} unit={unit} document={document} programLabel={data.programLabel} labelIds={data.labelIds} expandLabels className="w-full"
+      onField={editable && unit.state !== "archived" ? fieldId => setDocument(current => ({ ...current, fieldId })) : undefined} />
     {closed && <Alert><HugeiconsIcon icon={AlertCircleIcon} strokeWidth={1.5} /><AlertTitle>This academic year is closed. The unit is read-only.</AlertTitle></Alert>}
     {error && <Alert variant="destructive" role="alert"><HugeiconsIcon icon={AlertCircleIcon} strokeWidth={1.5} /><AlertTitle>Couldn’t complete the action</AlertTitle><AlertDescription>{error}</AlertDescription></Alert>}
-    <Tabs value={tab} onValueChange={setTab} className="gap-6">
-      {/* The tab underline stops short of the students search, leaving a gap in the line. */}
-      <div className="flex flex-wrap items-center gap-3">
-      <TabsList variant="line" className="min-w-0 flex-1 justify-start overflow-x-auto border-b">
-        <TabsTrigger value="material" className="flex-none">Material<Count value={document.items.length} /></TabsTrigger>
-        {unit.published_revision > 0 && <TabsTrigger value="students" className="flex-none">Students</TabsTrigger>}
-      </TabsList>
-      {tab === "students" && <AccessSearch academyId={academy.id} unitId={unit.id} userId={data.userId} draft={accessDraft} onDraft={setAccessDraft} onSearch={setAccessSearch} />}
-      </div>
+    <Tabs value={tab} onValueChange={setTab} className="gap-4">
+      {/* Students load once the switch is reached for, so the tab is usually ready by the time it's chosen. */}
+      <div onPointerEnter={warmStudents} onFocus={warmStudents}><Segmented label="Unit view" value={tab} onChange={value => { setTab(value); if (value === "students") setStudentsSeen(true); }} fill className="h-9"
+        options={[{ value: "material", label: <span className="flex items-center gap-1.5">Material<Count value={document.items.length} /></span> }, ...(unit.published_revision > 0 ? [{ value: "students", label: "Students" }] : [])]} /></div>
       <TabsContent value="material" forceMount className={panel}>
         <MaterialList academyId={academy.id} unitId={unit.id} version={saved.version} items={document.items} assets={assets} editable={editable} disabled={disabled} dirty={dirty} upload={upload}
           onItems={change => setDocument(current => ({ ...current, items: change(current.items) }))} onAdd={add} onUploaded={uploaded} onChanged={reload} onRefreshAssets={refreshAssets} onError={setError} />
       </TabsContent>
-      {unit.published_revision > 0 && <TabsContent value="students" forceMount className={panel}><UnitAccessPanel academyId={academy.id} unitId={unit.id} userId={data.userId} search={accessSearch} onClearSearch={() => { setAccessDraft(""); setAccessSearch(""); }} /></TabsContent>}
+      {unit.published_revision > 0 && <TabsContent value="students" forceMount className={panel}>{studentsSeen && <UnitAccessPanel academy={academy} unitId={unit.id} userId={data.userId} />}</TabsContent>}
     </Tabs>
     <AlertDialog open={archiving} onOpenChange={setArchiving}><AlertDialogContent><AlertDialogHeader><AlertDialogTitle>Archive this unit?</AlertDialogTitle><AlertDialogDescription>It leaves active student learning. Material and history are preserved, and restoring returns it as a draft.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction variant="destructive" onClick={() => perform("archive")}>Archive unit</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
   </main>
-    {settingsOpen && <OverlayPanel aria-label="Settings" className="w-96 max-w-full">
-      <h2 className="font-semibold">Settings</h2>
-      <UnitSettings academyId={academy.id} unitId={unit.id} userId={data.userId} document={document} disabled={disabled} onChange={setDocument}>
-        {canManage && unit.state !== "archived" && <Button variant="outline" className="mt-auto self-end text-destructive hover:text-destructive" disabled={busy || uploading || dirty} onClick={() => setArchiving(true)}><HugeiconsIcon icon={Archive02Icon} strokeWidth={1.5} aria-hidden="true" />Archive unit</Button>}
-      </UnitSettings>
-    </OverlayPanel>}
+    {/* The sheet keeps its own draft and saves it; the editor picks the new version up from the shared unit query. */}
+    {sheet && <UnitSheet academyId={academy.id} unitId={unit.id} tab={sheet.tab} opener={sheet.opener} onClose={() => setSheet(null)} onArchive={() => { setSheet(null); setArchiving(true); }} />}
   </div>;
 }
 

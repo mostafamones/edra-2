@@ -9573,8 +9573,10 @@ export type Database = {
       get_content_access_workspace: {
         Args: {
           p_academy_id: string
+          p_record_limit?: number
           p_record_offset?: number
           p_search?: string
+          p_statuses?: string[]
           p_unit_id: string
         }
         Returns: Json
