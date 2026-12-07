@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import { whatsappConfig } from "@/lib/messaging/whatsapp";
 import { afterResponse } from "@/lib/server/after-response";
+import type { Database } from "@/lib/supabase/database.types";
 import { academyMember } from "@/lib/supabase/membership";
 
 import type { FamilyResult } from "./types";
@@ -49,10 +50,11 @@ export async function listMessages(value: unknown): Promise<FamilyResult<Message
   if (!input.success) return fail("validation", "Check the request and try again.");
   const actor = await academyMember(input.data.academyId);
   if (!actor) return forbidden();
+  // SQL accepts null for the record filter and initial cursor, and requires all named arguments.
   const { data, error } = await actor.db.rpc("list_parent_messages", {
     p_academy_id: input.data.academyId, p_limit: 25,
-    p_before: input.data.cursor?.before, p_before_id: input.data.cursor?.beforeId,
-  });
+    p_record_id: null, p_before: input.data.cursor?.before ?? null, p_before_id: input.data.cursor?.beforeId ?? null,
+  } as unknown as Database["public"]["Functions"]["list_parent_messages"]["Args"]);
   const parsed = pageSchema.safeParse(data);
   return error || !parsed.success ? unavailable() : { ok: true, data: parsed.data };
 }

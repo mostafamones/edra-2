@@ -39,10 +39,13 @@ export async function dispatchParentMessages(limit = 20, config: WhatsAppConfig 
     const kind = entry.kind as MessageKind;
     const result = await sendTemplate(config, entry.phone, config.templates[kind], templateParameters(kind, entry.content as MessageContent), entry.attemptId, send);
     // A lost report leaves the lease to expire, which records the attempt as uncertain.
-    await db.rpc("complete_parent_message_attempt", result.outcome === "accepted"
-      ? { p_attempt_id: entry.attemptId, p_outcome: "accepted", p_provider_message_id: result.providerMessageId }
-      : { p_attempt_id: entry.attemptId, p_outcome: result.outcome, p_error_code: result.errorCode, p_error_detail: result.errorDetail ?? undefined },
-    ).then(() => undefined, () => undefined);
+    // PostgREST requires every named argument. The generated RPC types omit SQL nullability.
+    await db.rpc("complete_parent_message_attempt", {
+      p_attempt_id: entry.attemptId, p_outcome: result.outcome,
+      p_provider_message_id: result.outcome === "accepted" ? result.providerMessageId : null,
+      p_error_code: result.outcome === "accepted" ? null : result.errorCode,
+      p_error_detail: result.outcome === "accepted" ? null : result.errorDetail ?? null,
+    } as Database["public"]["Functions"]["complete_parent_message_attempt"]["Args"]).then(() => undefined, () => undefined);
   }));
   return batch.length;
 }
@@ -78,9 +81,9 @@ export async function webhookEvents(request: Request, config: WhatsAppConfig | n
   try { payload = JSON.parse(raw); } catch { return new Response(null, { status: 400 }); }
   for (const event of statusEvents(payload)) {
     const { error } = await db.rpc("record_parent_message_status", {
-      p_event_key: event.eventKey, p_provider_message_id: event.providerMessageId, p_attempt_id: event.attemptId ?? undefined,
-      p_status: event.status, p_error_code: event.errorCode ?? undefined, p_error_detail: event.errorDetail ?? undefined,
-    });
+      p_event_key: event.eventKey, p_provider_message_id: event.providerMessageId, p_attempt_id: event.attemptId ?? null,
+      p_status: event.status, p_error_code: event.errorCode ?? null, p_error_detail: event.errorDetail ?? null,
+    } as Database["public"]["Functions"]["record_parent_message_status"]["Args"]);
     if (error) return new Response(null, { status: 500 });
   }
   return new Response(null, { status: 200 });
