@@ -1,7 +1,8 @@
 -- Retired lesson Fields (20261212130000_lesson_curriculum.sql): the Field commands and draft validator are
 -- gone, working drafts drop fieldId/fields on every write, catalog rows stay readable to staff as history,
 -- and the curriculum backfill turns each legacy Field of a program into one top-level section (in name
--- order, deterministic id) with uncategorized lessons at the root. Disposable GitHub Actions database only;
+-- order, deterministic id) with uncategorized lessons at the root. A draft's fieldId wins; otherwise the
+-- older `fields` map's selection under the first field name becomes a section named for its option. Disposable GitHub Actions database only;
 -- all fixtures roll back.
 begin;
 
@@ -18,7 +19,7 @@ do $$ begin
 end $$;
 create temporary table field_ids(name text primary key,id uuid not null default gen_random_uuid());
 insert into field_ids(name) values('owner'),('instructor'),('outsider'),('academy'),('other-academy'),
-  ('first'),('second'),('third'),('plain'),('placed'),('calculus'),('algebra');
+  ('first'),('second'),('third'),('plain'),('placed'),('mapped'),('calculus'),('algebra'),('topic'),('geometry'),('zeta'),('other');
 grant select on field_ids to authenticated;
 create function pg_temp.fid(label text) returns uuid language sql as $$ select id from pg_temp.field_ids where name=label $$;
 create function pg_temp.fact(label text) returns void language plpgsql as $$ begin
@@ -63,11 +64,17 @@ insert into public.academy_levels(academy_id,level_id,sort_order) values(pg_temp
 -- Historical catalog rows, as the retired commands left them (one retired).
 insert into public.content_fields(id,academy_id,name,retired_at,created_by) values
   (pg_temp.fid('calculus'),pg_temp.fid('academy'),'Calculus',null,pg_temp.fid('owner')),
-  (pg_temp.fid('algebra'),pg_temp.fid('academy'),'Algebra',now(),pg_temp.fid('owner'));
+  (pg_temp.fid('algebra'),pg_temp.fid('academy'),'Algebra',now(),pg_temp.fid('owner')),
+  (pg_temp.fid('topic'),pg_temp.fid('academy'),'Topic',null,pg_temp.fid('owner')),
+  (pg_temp.fid('zeta'),pg_temp.fid('academy'),'Zeta',null,pg_temp.fid('owner'));
+-- Options from the older field-to-option model, still in place.
+insert into public.content_field_options(id,academy_id,field_id,name,created_by) values
+  (pg_temp.fid('geometry'),pg_temp.fid('academy'),pg_temp.fid('topic'),'Geometry',pg_temp.fid('owner')),
+  (pg_temp.fid('other'),pg_temp.fid('academy'),pg_temp.fid('zeta'),'Other',pg_temp.fid('owner'));
 
 select pg_temp.fact('owner');
 do $$ declare label text; begin
-  foreach label in array array['first','second','third','plain','placed'] loop
+  foreach label in array array['first','second','third','plain','placed','mapped'] loop
     perform public.create_content_lesson(pg_temp.fid('academy'),pg_temp.fid('year'),'secondary-1',null,pg_temp.fid(label),'Lesson '||label);
     update public.content_lessons set created_at=clock_timestamp() where id=pg_temp.fid(label);
   end loop;
@@ -82,17 +89,24 @@ select pg_temp.fcheck((select not (draft ? 'fieldId') and not (draft ? 'fields')
 -- Legacy lessons, as they were before the cutover: classified and unplaced.
 alter table public.content_lessons disable trigger content_lesson_retired_fields;
 update public.content_lessons set draft=draft||jsonb_build_object('fieldId',pg_temp.fid('calculus')) where id in (pg_temp.fid('first'),pg_temp.fid('third'));
-update public.content_lessons set draft=draft||jsonb_build_object('fieldId',pg_temp.fid('algebra')) where id=pg_temp.fid('second');
+update public.content_lessons set draft=draft||jsonb_build_object('fieldId',pg_temp.fid('algebra'),'fields',jsonb_build_object(pg_temp.fid('topic'),pg_temp.fid('geometry'))) where id=pg_temp.fid('second');
+update public.content_lessons set draft=draft||jsonb_build_object('fields',jsonb_build_object(pg_temp.fid('zeta'),pg_temp.fid('other'),pg_temp.fid('topic'),pg_temp.fid('geometry'),gen_random_uuid(),gen_random_uuid()))
+  where id=pg_temp.fid('mapped');
 alter table public.content_lessons enable trigger content_lesson_retired_fields;
 delete from public.content_curriculum_placements where program_id=pg_temp.fid('program') and lesson_id<>pg_temp.fid('placed');
 update public.content_curriculum_placements set position=0 where lesson_id=pg_temp.fid('placed');
 create temporary table before_backfill as select curriculum_revision from public.content_programs where id=pg_temp.fid('program');
 
+create temporary table drafts_before as select id,draft,version,updated_at from public.content_lessons where program_id=pg_temp.fid('program');
+
 -- Backfill: retired fields too, by name, oldest lessons first; already placed lessons stay where they are.
 select edra_private.curriculum_backfill(pg_temp.fid('program'));
-select pg_temp.fcheck(pg_temp.tree(pg_temp.fid('program'))='Lesson placed,Algebra[Lesson second],Calculus[Lesson first,Lesson third],Lesson plain','fields become top-level sections');
-select pg_temp.fcheck((select count(*)=2 from public.content_curriculum_sections where program_id=pg_temp.fid('program')
-  and id in (md5(pg_temp.fid('program')::text||':field:'||pg_temp.fid('calculus')::text)::uuid,md5(pg_temp.fid('program')::text||':field:'||pg_temp.fid('algebra')::text)::uuid)),'section ids derive from program and field');
+select pg_temp.fcheck(pg_temp.tree(pg_temp.fid('program'))='Lesson placed,Algebra[Lesson second],Calculus[Lesson first,Lesson third],Geometry[Lesson mapped],Lesson plain','fields become top-level sections');
+select pg_temp.fcheck((select count(*)=3 from public.content_curriculum_sections where program_id=pg_temp.fid('program')
+  and id in (md5(pg_temp.fid('program')::text||':field:'||pg_temp.fid('calculus')::text)::uuid,md5(pg_temp.fid('program')::text||':field:'||pg_temp.fid('algebra')::text)::uuid,
+    md5(pg_temp.fid('program')::text||':option:'||pg_temp.fid('geometry')::text)::uuid)),'section ids derive from program and field or option');
+select pg_temp.fcheck(not exists(select 1 from public.content_lessons l join drafts_before b using (id) where (l.draft,l.version,l.updated_at) is distinct from (b.draft,b.version,b.updated_at)),
+  'placement leaves drafts, versions and timestamps alone');
 select pg_temp.fcheck((select curriculum_revision=(select curriculum_revision from before_backfill)+1 from public.content_programs where id=pg_temp.fid('program')),'one backfill is one revision');
 select edra_private.curriculum_backfill(pg_temp.fid('program'));
 select pg_temp.fcheck(pg_temp.tree(pg_temp.fid('program'))='Lesson placed,Algebra[Lesson second],Calculus[Lesson first,Lesson third],Lesson plain'

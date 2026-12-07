@@ -13,11 +13,17 @@
 --   of a never-published lesson set it, it never schedules anything, and first publication clears it.
 -- * Removing a track moves the track program's whole tree, with its lesson identities, into a new section at
 --   the end of the grade-wide program's root, even when a section with the same name exists. The emptied
---   track program keeps its row and original track name as history.
--- * Lesson Fields retire: each program's lessons are placed under one top-level section per legacy Field
---   (deterministic id from program and field), uncategorized lessons at the root. The Field commands and the
---   draft validator are removed; working drafts drop fieldId/fields on every write. content_fields rows,
---   saved versions, candidates and published snapshots keep their values as historical evidence.
+--   track program keeps its row and original track name as history. Question bank questions keep the
+--   program they were saved for.
+-- * Earlier track removals left extra grade-wide programs; in the open year each joins the grade curriculum
+--   the same way. Lesson versions and timestamps are not changed by that migration, and closed years keep
+--   their programs and lessons exactly as they were (only placements are added).
+-- * Lesson Fields retire: each program's lessons are placed under one top-level section per legacy Field,
+--   read from the working draft: `fieldId`, otherwise the older `fields` map's first selection by field
+--   name (the section is that option). Section ids derive from program and field/option; uncategorized
+--   lessons stay at the root. The Field commands and the draft validator are removed; drafts drop
+--   fieldId/fields on their next write, and stored drafts, draft history, content_fields rows, saved
+--   versions, candidates and published snapshots keep their values as historical evidence.
 begin;
 
 -- Storage -----------------------------------------------------------------------------------------------
@@ -351,8 +357,9 @@ begin
 end $$;
 
 -- Moves a program's whole tree, with its lessons, under a new section at the end of p_target's root.
--- Lesson IDs, sections, order and history stay; open editors of moved lessons see a version change.
-create function edra_private.curriculum_merge(p_source uuid, p_target uuid, p_name text) returns uuid
+-- Lesson IDs, sections, order, history and question bank programs stay. A live track removal (p_live)
+-- gives open editors of moved unarchived lessons a version change, as track removal always has.
+create function edra_private.curriculum_merge(p_source uuid, p_target uuid, p_name text, p_live boolean) returns uuid
 language plpgsql security definer set search_path = '' as $$
 declare s public.content_programs; section uuid := gen_random_uuid();
 begin
@@ -370,9 +377,9 @@ begin
   update public.content_curriculum_sections set program_id = p_target where program_id = p_source;
   update public.content_curriculum_placements set program_id = p_target, parent_section_id = coalesce(parent_section_id, section)
     where program_id = p_source;
+  update public.content_lessons set program_id = p_target where program_id = p_source and not p_live;
   update public.content_lessons set program_id = p_target, updated_at = now(),
-    version = version + case when state <> 'archived' then 1 else 0 end where program_id = p_source;
-  update public.question_bank_questions set program_id = p_target where program_id = p_source and lesson_id is not null;
+    version = version + case when state <> 'archived' then 1 else 0 end where program_id = p_source and p_live;
   update public.content_programs set original_track_name = coalesce(original_track_name, nullif(btrim(p_name), '')) where id = p_source;
   perform edra_private.curriculum_bump(p_source);
   perform edra_private.curriculum_bump(p_target);
@@ -404,46 +411,56 @@ begin
   for source in select p.id from public.content_programs p where p.academy_id = p_academy and p.academic_year_id = y and p.level_id = p_level
     and p.track_id = p_track and exists(select 1 from public.content_curriculum_placements c where c.program_id = p.id) order by p.id
   loop
-    perform edra_private.curriculum_merge(source.id, edra_private.content_level_program(p_academy, y, p_level), p_name);
+    perform edra_private.curriculum_merge(source.id, edra_private.content_level_program(p_academy, y, p_level), p_name, true);
   end loop;
 end $$;
 
 -- Places every unplaced lesson of a program: one top-level section per legacy Field, in name order, then
--- uncategorized lessons at the root, each list oldest first. The section id derives from program and Field.
+-- uncategorized lessons at the root, each list oldest first. The working draft is the classification:
+-- its fieldId, otherwise the `fields` map entry with the first field name (field id breaks ties), whose
+-- option names the section. Section ids derive from the program and the field or option.
 create function edra_private.curriculum_backfill(p_program uuid) returns void
 language plpgsql security definer set search_path = '' as $$
-declare p public.content_programs; f record; section uuid; placed boolean := false;
+declare p public.content_programs; grp record; placed boolean := false;
 begin
   select * into strict p from public.content_programs where id = p_program for update;
-  create temporary table if not exists curriculum_legacy (lesson_id uuid, field_id uuid, created_at timestamptz) on commit drop;
+  create temporary table if not exists curriculum_legacy (lesson_id uuid, section_id uuid, name text, created_by uuid, created_at timestamptz) on commit drop;
   delete from pg_temp.curriculum_legacy;
   insert into pg_temp.curriculum_legacy
-    select l.id, fld.id, l.created_at from public.content_lessons l
-    left join public.content_revisions v on v.lesson_id = l.id and v.revision = l.published_revision
-    left join public.content_fields fld on fld.academy_id = l.academy_id
-      and fld.id::text = coalesce(l.draft ->> 'fieldId', v.document ->> 'fieldId')
+    select l.id, md5(p.id::text || ':' || legacy.kind || ':' || legacy.id::text)::uuid, legacy.name, legacy.created_by, l.created_at
+    from public.content_lessons l
+    left join lateral (
+      select * from (
+        select 'field' as kind, fld.id, fld.name, fld.created_by, 0 as rank_kind, fld.name as field_name, fld.id as field_id
+          from public.content_fields fld where fld.academy_id = l.academy_id and fld.id::text = lower(l.draft ->> 'fieldId')
+        union all
+        select 'option', opt.id, opt.name, opt.created_by, 1, fld.name, fld.id
+          from jsonb_each_text(case when jsonb_typeof(l.draft -> 'fields') = 'object' then l.draft -> 'fields' else '{}'::jsonb end) e
+          join public.content_fields fld on fld.academy_id = l.academy_id and fld.id::text = lower(e.key)
+          join public.content_field_options opt on opt.academy_id = l.academy_id and opt.field_id = fld.id and opt.id::text = lower(e.value)
+      ) choice order by choice.rank_kind, lower(choice.field_name), choice.field_id limit 1
+    ) legacy on true
     where l.program_id = p.id and not exists(select 1 from public.content_curriculum_placements c where c.lesson_id = l.id);
-  for f in select * from (select distinct fld.id, fld.name, fld.created_by from pg_temp.curriculum_legacy x
-    join public.content_fields fld on fld.id = x.field_id) used order by lower(used.name), used.id
+  for grp in select x.section_id, min(x.name) as name, (array_agg(x.created_by order by x.lesson_id))[1] as created_by
+    from pg_temp.curriculum_legacy x where x.section_id is not null group by x.section_id order by lower(min(x.name)), x.section_id
   loop
-    section := md5(p.id::text || ':field:' || f.id::text)::uuid;
-    if not exists(select 1 from public.content_curriculum_sections where id = section) then
-      insert into public.content_curriculum_sections (id, academy_id, program_id, name, created_by) values (section, p.academy_id, p.id, f.name, f.created_by);
+    if not exists(select 1 from public.content_curriculum_sections where id = grp.section_id) then
+      insert into public.content_curriculum_sections (id, academy_id, program_id, name, created_by) values (grp.section_id, p.academy_id, p.id, grp.name, grp.created_by);
       insert into public.content_curriculum_placements (academy_id, program_id, section_id, parent_section_id, position)
-        select p.academy_id, p.id, section, null, count(*)::integer from public.content_curriculum_placements where program_id = p.id and parent_section_id is null;
+        select p.academy_id, p.id, grp.section_id, null, count(*)::integer from public.content_curriculum_placements where program_id = p.id and parent_section_id is null;
     end if;
     insert into public.content_curriculum_placements (academy_id, program_id, lesson_id, parent_section_id, position)
-      select p.academy_id, p.id, x.lesson_id, section,
-        (select count(*) from public.content_curriculum_placements where program_id = p.id and parent_section_id = section)::integer
+      select p.academy_id, p.id, x.lesson_id, grp.section_id,
+        (select count(*) from public.content_curriculum_placements where program_id = p.id and parent_section_id = grp.section_id)::integer
           + row_number() over (order by x.created_at, x.lesson_id)::integer - 1
-      from pg_temp.curriculum_legacy x where x.field_id = f.id;
+      from pg_temp.curriculum_legacy x where x.section_id = grp.section_id;
     placed := true;
   end loop;
   insert into public.content_curriculum_placements (academy_id, program_id, lesson_id, parent_section_id, position)
     select p.academy_id, p.id, x.lesson_id, null,
       (select count(*) from public.content_curriculum_placements where program_id = p.id and parent_section_id is null)::integer
         + row_number() over (order by x.created_at, x.lesson_id)::integer - 1
-    from pg_temp.curriculum_legacy x where x.field_id is null;
+    from pg_temp.curriculum_legacy x where x.section_id is null;
   if found or placed then perform edra_private.curriculum_bump(p.id); end if;
 end $$;
 
@@ -457,12 +474,14 @@ begin
   for p in select id from public.content_programs order by id loop
     perform edra_private.curriculum_backfill(p.id);
   end loop;
-  -- Earlier track removals left extra grade-wide programs; each joins its year's grade curriculum as a section.
+  -- Earlier track removals left extra grade-wide programs; in the open year each joins the grade curriculum
+  -- as a section. Closed years keep their programs as they were.
   for p in select s.id, s.academy_id, s.academic_year_id, s.level_id, s.original_track_name from public.content_programs s
+    join public.academic_years y on y.id = s.academic_year_id and y.closed_at is null
     where s.track_id is null and s.original_track_name is not null order by s.id
   loop
     target := edra_private.content_level_program(p.academy_id, p.academic_year_id, p.level_id);
-    if target <> p.id then perform edra_private.curriculum_merge(p.id, target, p.original_track_name); end if;
+    if target <> p.id then perform edra_private.curriculum_merge(p.id, target, p.original_track_name, false); end if;
   end loop;
 end $$;
 
@@ -512,7 +531,6 @@ begin
 end $$;
 create trigger content_lesson_retired_fields before insert or update of draft on public.content_lessons for each row
   when (new.draft ? 'fieldId' or new.draft ? 'fields') execute function edra_private.content_lesson_retired_fields();
-update public.content_lessons set draft = draft where draft ? 'fieldId' or draft ? 'fields';
 
 -- Grants ---------------------------------------------------------------------------------------------------
 revoke all on function public.get_content_curriculum(uuid, uuid),
@@ -532,7 +550,7 @@ grant execute on function public.get_content_curriculum(uuid, uuid),
 revoke all on function edra_private.curriculum_within(uuid, uuid), edra_private.curriculum_placement_check(), edra_private.curriculum_bump(uuid),
   edra_private.curriculum_program(uuid, uuid, boolean), edra_private.curriculum_parent(uuid, uuid), edra_private.curriculum_index(uuid, uuid, uuid, integer),
   edra_private.curriculum_relocate(uuid, uuid, uuid, integer), edra_private.content_lesson_planned_clear(), edra_private.curriculum_place_lesson(),
-  edra_private.curriculum_merge(uuid, uuid, text), edra_private.content_level_program(uuid, uuid, text),
+  edra_private.curriculum_merge(uuid, uuid, text, boolean), edra_private.content_level_program(uuid, uuid, text),
   edra_private.curriculum_retire_track(uuid, text, uuid, text), edra_private.curriculum_backfill(uuid),
   edra_private.content_lesson_retired_fields() from public, anon, authenticated, service_role;
 

@@ -298,7 +298,13 @@ select pg_temp.check(not exists(select 1 from public.content_lessons u where u.a
   and (select count(*) from public.content_curriculum_placements p where p.lesson_id=u.id and p.program_id=u.program_id)<>1),'every lesson has exactly one placement in its own program');
 
 -- Two equal titles must remain distinct after the track curriculum moves to the grade-wide program.
-insert into cur_ids(name) values('existing-science');
+insert into cur_ids(name) values('existing-science'),('q-program'),('q-lesson');
+-- Question bank questions saved for the track program, one program-level and one linked to a lesson.
+insert into public.question_bank_questions(academy_id,id,program_id,lesson_id,created_by,payload)
+  select pg_temp.cid('academy'),pg_temp.cid(q),pg_temp.cid('p-sci'),case when q='q-lesson' then pg_temp.cid('l1') end,pg_temp.cid('owner'),
+    jsonb_build_object('prompt','Track question','choices','[]'::jsonb,'visuals','[]'::jsonb,'source','{}'::jsonb)
+  from unnest(array['q-program','q-lesson']) q;
+create temporary table versions_before as select id,version from public.content_lessons where program_id=pg_temp.cid('p-sci');
 set local role authenticated;
 select pg_temp.act('owner');
 select pg_temp.section('p-level','existing-science','Science',null,null);
@@ -321,6 +327,10 @@ reset role;
 select pg_temp.check((select original_track_name='Science' and curriculum_revision>0 from public.content_programs where id=pg_temp.cid('p-sci'))
   and not exists(select 1 from public.content_curriculum_placements where program_id=pg_temp.cid('p-sci')),'the emptied track program keeps its history');
 select pg_temp.check((select name='Science' from public.content_curriculum_sections where id=pg_temp.cid('retired-science')),'the new section is named after the track');
+select pg_temp.check((select count(*)=4 and bool_and(l.version=b.version+1) from public.content_lessons l join versions_before b using (id)),
+  'a live track removal gives each moved draft one version change');
+select pg_temp.check((select count(*)=2 and bool_and(program_id=pg_temp.cid('p-sci')) from public.question_bank_questions where id in (pg_temp.cid('q-program'),pg_temp.cid('q-lesson')))
+  and (select lesson_id=pg_temp.cid('l1') from public.question_bank_questions where id=pg_temp.cid('q-lesson')),'question bank questions keep their saved program and lesson');
 set local role authenticated;
 select pg_temp.act('owner');
 select pg_temp.check(pg_temp.shape_of(pg_temp.read('p-level'),pg_temp.cid('existing-science'))='','existing section remains empty');

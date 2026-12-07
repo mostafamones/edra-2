@@ -32,6 +32,33 @@ select pg_temp.check(
      from public.content_publication_events e where e.lesson_id=pg_temp.rid('planned')) from edra_db_test.lesson_publication_evidence evidence),
   'all publication history and candidate references survive');
 
+-- Curriculum cutover (20261212130000_lesson_curriculum.sql) over the same legacy rows.
+create function pg_temp.tree(program uuid,parent uuid default null) returns text language plpgsql as $$
+declare acc text; begin
+  select coalesce(string_agg(coalesce(s.name||'['||pg_temp.tree(program,s.id)||']',l.draft->>'title'),',' order by c.position),'') into acc
+  from public.content_curriculum_placements c
+  left join public.content_curriculum_sections s on s.id=c.section_id
+  left join public.content_lessons l on l.id=c.lesson_id
+  where c.program_id=program and c.parent_section_id is not distinct from parent;
+  return acc;
+end $$;
+select pg_temp.check(pg_temp.tree((select program_id from edra_db_test.lesson_curriculum_evidence where id=pg_temp.rid('lesson')))
+  ='Geometry[Mapped lesson],Solid Geometry[Solid Geometry preview],Legacy lesson saved,Old track[Old track lesson]','legacy Fields, the fields map and the old track program join one grade tree');
+select pg_temp.check((select count(*)=2 from public.content_curriculum_sections s join edra_db_test.lesson_curriculum_evidence e on e.id=pg_temp.rid('lesson')
+  where s.id in (md5(e.program_id::text||':field:'||pg_temp.rid('field')::text)::uuid,md5(e.program_id::text||':option:'||pg_temp.rid('geometry')::text)::uuid)),'Field sections have derived ids');
+select pg_temp.check(pg_temp.tree(pg_temp.rid('old-program'))='' and (select original_track_name='Old track' from public.content_programs where id=pg_temp.rid('old-program')),
+  'the old track program is emptied and keeps its name');
+select pg_temp.check((select count(*)=2 and bool_and(program_id=pg_temp.rid('old-program')) from public.question_bank_questions where id in (pg_temp.rid('qb-program'),pg_temp.rid('qb-lesson')))
+  and (select lesson_id=pg_temp.rid('old-lesson') from public.question_bank_questions where id=pg_temp.rid('qb-lesson')),'question bank questions keep their program and lesson');
+select pg_temp.check(pg_temp.tree(pg_temp.rid('closed-track'))='Solid Geometry[Closed lesson]' and pg_temp.tree(pg_temp.rid('closed-grade'))='','a closed year keeps its programs apart');
+select pg_temp.check((select count(*)=(select count(*) from edra_db_test.lesson_curriculum_evidence) from public.content_lessons l join edra_db_test.lesson_curriculum_evidence e using (id)
+  where (l.version,l.published_version,l.updated_at,l.draft)=(e.version,e.published_version,e.updated_at,e.draft)
+    and (l.program_id=e.program_id or l.id=pg_temp.rid('old-lesson'))
+    and (select count(*) from public.content_drafts d where d.lesson_id=l.id)=e.drafts),
+  'no lesson draft, version, timestamp or draft history is rewritten, and closed-year lessons stay in their programs');
+select pg_temp.check((select draft ? 'fieldId' from public.content_lessons where id=pg_temp.rid('planned'))
+  and (select draft ? 'fields' from public.content_lessons where id=pg_temp.rid('mapped')),'stored drafts keep their legacy classification until the next write');
+
 grant usage on schema edra_db_test to authenticated;
 grant select on edra_db_test.lesson_rename to authenticated;
 select set_config('request.jwt.claim.sub',pg_temp.rid('owner')::text,true);
