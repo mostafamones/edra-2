@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Separate-session race tests for staff access, schedule/group/slot, student-record, import,
-# student-code, check-in, attendance-correction, quiz and exam locking, label assignment/deletion, student online-access suspension, scheduled content publication, concern messaging and concern notifications. Run only through `npm run test:db`, which validates the isolated target and
+# student-code, check-in, attendance-correction, quiz and exam locking, label assignment/deletion, student online-access suspension, scheduled content publication, lesson curriculum placement, concern messaging and concern notifications. Run only through `npm run test:db`, which validates the isolated target and
 # exports its connection. Races need real concurrent transactions, so fixtures are committed under a
 # run-specific academy, admin and ids. They are retained: preserved history (sessions, attendance,
 # code ledger) cannot be removed through normal flows. Fresh identities keep reruns collision-free.
@@ -1492,6 +1492,36 @@ expect_ok p7a "the worker holding the lesson failed"
 expect_rejected p7b "a reschedule crossed an execution" schedule_conflict
 [ "$(pub_doc "$U")" = "Live,Candidate" ] || fail "execution did not stand beside a reschedule: $(pub_doc "$U")"
 grep -qi deadlock "$OUT"/p[1-7]* && fail "a scheduled publication race deadlocked"
+
+# CU1-CU2. Lesson curriculum. Commands lock the program row before checking its revision, so of two moves
+#     from the same revision exactly one commits, and a lesson created meanwhile still lands at the root end.
+CU_A="$(uuid)"; CU_B="$(uuid)"; CU_C="$(uuid)"; CU_S="$(uuid)"
+psqlx >/dev/null -c "begin; $as_admin select public.create_content_lesson('$ACADEMY','$YEAR','secondary-1',null,'$CU_A','Curriculum A'); select public.create_content_lesson('$ACADEMY','$YEAR','secondary-1',null,'$CU_B','Curriculum B'); commit;"
+CU_P="$(psqlx -tA -c "select program_id from public.content_lessons where id='$CU_A'")"
+cu_rev() { psqlx -tA -c "select curriculum_revision from public.content_programs where id='$CU_P'"; }
+psqlx >/dev/null -c "begin; $as_admin select public.create_curriculum_section('$ACADEMY','$CU_P',$(cu_rev),'$CU_S','Race section',null,null); commit;"
+cu_move() { echo "$as_admin select public.move_curriculum_item('$ACADEMY','$CU_P',$1,'lesson','$2','$CU_S',0);"; }
+cu_dense() { psqlx -tA -c "select count(*) from (select array_agg(position order by position) p, count(*) n from public.content_curriculum_placements where program_id='$CU_P' group by parent_section_id) s where s.p <> array(select generate_series(0, s.n::integer - 1))"; }
+# CU1. One move holds the program; a second move from the same revision waits, then conflicts.
+R="$(cu_rev)"
+hold cu1a cu1b "$(cu_move "$R" "$CU_A")"
+start cu1b "$(cu_move "$R" "$CU_B")"
+wait
+expect_ok cu1a "the first curriculum move failed"
+expect_rejected cu1b "a curriculum move from a stale revision committed" curriculum_conflict
+[ "$(cu_rev)" = "$((R + 1))" ] || fail "two moves from one revision changed the revision $(( $(cu_rev) - R )) times"
+psqlx -tA -c "select parent_section_id is null from public.content_curriculum_placements where lesson_id='$CU_B'" | grep -qx t || fail "the rejected move changed the tree"
+# CU2. A move holds the program while a lesson is created in it: the create waits, then appends at the root end.
+R="$(cu_rev)"
+hold cu2a cu2b "$(cu_move "$R" "$CU_B")"
+start cu2b "$as_admin select public.create_content_lesson('$ACADEMY','$YEAR','secondary-1',null,'$CU_C','Curriculum C');"
+wait
+expect_ok cu2a "the curriculum move holding the program failed"; expect_ok cu2b "a lesson created beside a move failed"
+[ "$(cu_rev)" = "$((R + 2))" ] || fail "a move and a create did not each bump the revision once"
+psqlx -tA -c "select position = (select count(*) - 1 from public.content_curriculum_placements where program_id='$CU_P' and parent_section_id is null) from public.content_curriculum_placements where lesson_id='$CU_C' and parent_section_id is null" \
+  | grep -qx t || fail "the concurrent lesson was not placed at the root end"
+[ "$(cu_dense)" = 0 ] || fail "concurrent curriculum changes left gaps or duplicates"
+grep -qi deadlock "$OUT"/cu[12]* && fail "a curriculum race deadlocked"
 
 # CN1-CN5. Concern messaging. Every command locks the concern row, so sequence numbers, edits,
 #          deletions and lifecycle changes serialize instead of interleaving.

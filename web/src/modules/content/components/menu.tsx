@@ -4,8 +4,8 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { Archive02Icon, ArchiveRestoreIcon, Calendar03Icon, Clock01Icon, Copy01Icon, LinkSquare02Icon, MoreHorizontalIcon, PencilEdit01Icon, ViewIcon } from "@hugeicons/core-free-icons";
 
 import { Button } from "@/components/ui/button";
-import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from "@/components/ui/context-menu";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { ContextMenu, ContextMenuCheckboxItem, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from "@/components/ui/context-menu";
+import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { LabelsSubmenu } from "@/modules/labels";
 import { canEditLesson, type ContentLesson } from "../types";
@@ -21,7 +21,7 @@ export type LessonMenuActions = {
   labelIds: Record<string, string[]>;
   onApplyLabel: (lesson: ContentLesson, labelId: string, applied: boolean) => void;
   onManageLabels?: (opener: HTMLElement | null) => void;
-  /** Sets the lesson's type or one field on its working draft. */
+  /** Sets the lesson's type on its working draft. */
   onClassify: (lesson: ContentLesson, change: ClassifyChange) => void;
   writable: boolean;
   manager: boolean;
@@ -32,6 +32,9 @@ export type LessonMenuActions = {
   onArchive: (lesson: ContentLesson, opener: HTMLElement | null) => void;
   onRestore: (lesson: ContentLesson) => void;
   onSheet: (lesson: ContentLesson, opener: HTMLElement | null, tab: LessonSheetTab) => void;
+  /** Curriculum placement: whether Require lesson order skips the lesson. Undefined where the lesson isn't placed. */
+  optionalReview?: (lesson: ContentLesson) => boolean | undefined;
+  onOptionalReview?: (lesson: ContentLesson, optional: boolean) => void;
 };
 
 type Props = { lesson: ContentLesson; href: string; actions: LessonMenuActions };
@@ -42,6 +45,8 @@ function Items({ lesson, href, actions, menu, openerRef, openingRef }: Props & {
 }) {
   const Item: typeof ContextMenuItem = menu === "context" ? ContextMenuItem : DropdownMenuItem;
   const Separator: typeof ContextMenuSeparator = menu === "context" ? ContextMenuSeparator : DropdownMenuSeparator;
+  const CheckboxItem: typeof ContextMenuCheckboxItem = menu === "context" ? ContextMenuCheckboxItem : DropdownMenuCheckboxItem;
+  const optional = actions.optionalReview?.(lesson);
   const { writable, manager, onClone, onArchive, onRestore, onManageLabels } = actions;
   const archived = lesson.state === "archived";
   const sheet = (tab: LessonSheetTab) => { openingRef.current = true; actions.onSheet(lesson, openerRef.current, tab); };
@@ -57,7 +62,7 @@ function Items({ lesson, href, actions, menu, openerRef, openingRef }: Props & {
       <Item onSelect={() => sheet("history")}><HugeiconsIcon icon={Clock01Icon} strokeWidth={1.5} />Version history</Item>
       <Item asChild><Link href={href}><HugeiconsIcon icon={LinkSquare02Icon} strokeWidth={1.5} />Open editor</Link></Item>
       <Separator />
-      {/* Field and type are part of the draft, so they follow the draft's edit rules. */}
+      {/* The type is part of the draft, so it follows the draft's edit rules. */}
       {editable && !archived && <ClassifySubmenus menu={menu} academyId={actions.academyId} value={lesson.draft} onChange={change => actions.onClassify(lesson, change)} />}
       {/* Labels are organizational metadata: available on archived and closed-year lessons too. */}
       <LabelsSubmenu menu={menu} academyId={actions.academyId} domain="content" applied={actions.labelIds[lesson.id] ?? []}
@@ -68,6 +73,8 @@ function Items({ lesson, href, actions, menu, openerRef, openingRef }: Props & {
           // Open after the menu has closed, so its dismissal cannot close the editor.
           requestAnimationFrame(() => onManageLabels(opener));
         })} />
+      {/* A placement setting read by playback order, so managers own it like publication. */}
+      {writable && manager && optional !== undefined && actions.onOptionalReview && <CheckboxItem checked={optional} onCheckedChange={checked => actions.onOptionalReview!(lesson, checked === true)}>Optional review</CheckboxItem>}
       {((next && (next !== "version" || manager)) || lifecycle || (writable && lesson.state === "published")) && <Separator />}
       {/* Before a lesson's first publication, managers publish it now or schedule it; saving versions stays in History. */}
       {publishFirst && <Item onSelect={() => { openingRef.current = true; actions.onAction(lesson, "publish", openerRef.current); }}><HugeiconsIcon icon={LESSON_ACTIONS.publish.icon} strokeWidth={1.5} />Publish lesson</Item>}

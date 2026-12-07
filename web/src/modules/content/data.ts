@@ -5,6 +5,7 @@ import { fetchAllPages } from "@/lib/supabase/paginate";
 import { isAcademyManager } from "@/modules/academies/roles";
 import { readOfferingTrackLabels } from "@/modules/academies/structure";
 import { documentSchema, type ContentLesson, type ContentResult } from "./types";
+import type { CurriculumPlacement, CurriculumSection } from "./curriculum";
 
 /** Return safe action errors explicitly; Next.js hides thrown server errors in production. */
 export async function contentResult<T>(run: () => Promise<T>): Promise<ContentResult<T>> {
@@ -26,6 +27,7 @@ const MESSAGES: Record<string, string> = {
     prerequisite_cycle: "These prerequisites would create a circular dependency.",
     asset_in_use: "This video is still used by a saved draft or published history. Remove it from drafts and save first. Published videos must be preserved.", asset_deleting: "This video is being permanently deleted and cannot be attached.",
     forbidden: "You do not have permission to make this change.", content_conflict: "Someone changed this lesson. Reload it before saving again.", year_closed: "This academic year is closed. Its content is read-only.", archived: "Restore this lesson before editing it.", explanation_required: "Add at least one ready explanation video before publishing.", assets_not_ready: "Wait until every attached upload is ready before publishing.", incompatible_assessment: "The assessment must belong to this academy/year and fit the entire program audience.", assessment_already_attached: "This assessment already belongs to another lesson. Copy it instead.", attachment_locked: "This assessment has recorded work and cannot be detached or moved.", published_source_required: "Choose a published lesson to copy.", answer_requires_assessment: "Attach the assessment before adding its answer video.", invalid_asset: "This file is not available to this lesson.", invalid_attachment: "Attach documents directly under an explanation video.", validation: "Check the lesson fields and materials.",
+    curriculum_conflict: "Someone changed this curriculum. It has been reloaded.", curriculum_cycle: "A section can't move inside itself.",
     field_name_taken: "That name is already in use here.", field_retired: "This entry is retired. Refresh and try again.", invalid_field_option: "Choose an option from this academy’s fields.", field_option_retired: "That option is retired. Choose another one.", invalid_lesson_type: "Choose a type from this academy.", lesson_type_retired: "That type is retired. Choose another one.", invalid_lesson_field: "Choose a field from this academy.", lesson_field_retired: "That field is retired. Choose another one.", not_found: "This item no longer exists. Refresh and try again.",
     confirmation_required: "Save a version before scheduling.", nothing_to_publish: "Nothing has changed since the live version.", schedule_in_past: "Choose a future time.", schedule_conflict: "This schedule changed. Review it and try again.", scheduler_authority_lost: "The manager who scheduled this no longer has publishing permission. Reschedule it.", retries_exhausted: "Publication kept failing. Reschedule it or publish now.", publication_failed: "Publication failed. Reschedule it or publish now.",
 };
@@ -35,7 +37,7 @@ export function contentError(error: { message?: string } | null) {
 }
 export async function readContentWorkspace(academyId: string) {
   const { db, userId, manager } = await contentCaller(academyId);
-  const [lessons, programs, years, levels, tracks, names, availableTracks, trackYearLabels, lessonLabels, openSchedules] = await Promise.all([
+  const [lessons, programs, years, levels, tracks, names, availableTracks, trackYearLabels, lessonLabels, openSchedules, sections, placements] = await Promise.all([
     fetchAllPages((from, to) => db.from("content_lessons").select("*").eq("academy_id", academyId).order("updated_at", { ascending: false }).order("id").range(from, to)),
     db.from("content_programs").select("*").eq("academy_id", academyId), db.from("academic_years").select("id,start_year,closed_at").eq("academy_id", academyId).order("start_year", { ascending: false }),
     db.from("academy_levels").select("level_id,sort_order").eq("academy_id", academyId).is("stopped_at", null).order("sort_order"), db.from("academy_tracks").select("id,level_id,name").eq("academy_id", academyId), db.from("global_levels").select("id,name"),
@@ -43,6 +45,10 @@ export async function readContentWorkspace(academyId: string) {
     readOfferingTrackLabels(academyId, db),
     fetchAllPages((from, to) => db.from("content_lesson_labels").select("lesson_id,label_id").eq("academy_id", academyId).order("lesson_id").order("label_id").range(from, to)),
     manager ? fetchAllPages((from, to) => db.from("content_publication_schedules").select("lesson_id,state,scheduled_for").eq("academy_id", academyId).in("state", ["pending", "stopped"]).order("lesson_id").range(from, to)) : [],
+    // Read beside the programs' revisions; a move made from a torn read fails as a conflict and reloads.
+    fetchAllPages((from, to) => db.from("content_curriculum_sections").select("id,program_id,name,require_lesson_order,created_by").eq("academy_id", academyId).order("id").range(from, to)),
+    fetchAllPages((from, to) => db.from("content_curriculum_placements").select("program_id,lesson_id,section_id,parent_section_id,position,optional_review").eq("academy_id", academyId)
+      .order("program_id").order("parent_section_id").order("position").range(from, to)),
   ]);
   for (const response of [programs, years, levels, tracks, names, availableTracks]) contentError(response.error);
   const schedules: Record<string, { state: string; scheduledFor: string }> = {};
@@ -52,7 +58,8 @@ export async function readContentWorkspace(academyId: string) {
   const offered = new Set((levels.data ?? []).map(level => level.level_id));
   return { lessons: lessons.map(u => ({ ...u, draft: documentSchema.parse(u.draft) })) as ContentLesson[], programs: programs.data ?? [], years: years.data ?? [], levels: levels.data ?? [],
     tracks: (availableTracks.data ?? []).filter(track => offered.has(track.level_id)), historicalTracks: tracks.data ?? [], trackYearLabels,
-    levelNames: Object.fromEntries((names.data ?? []).map(l => [l.id, l.name])) as Record<string, string>, labelIds, schedules, userId, manager };
+    levelNames: Object.fromEntries((names.data ?? []).map(l => [l.id, l.name])) as Record<string, string>, labelIds, schedules, userId, manager,
+    sections: sections as CurriculumSection[], placements: placements as CurriculumPlacement[] };
 }
 export type ContentWorkspace = Awaited<ReturnType<typeof readContentWorkspace>>;
 export async function readContentLesson(academyId: string, lessonId: string) {

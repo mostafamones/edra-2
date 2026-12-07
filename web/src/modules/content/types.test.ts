@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canEditLesson, documentSchema, arrangeLessons, isLessonInReview, matchesLabels, matchesStatuses, materialSummary, prerequisiteName, unattachedUploads, type ContentItem } from "./types";
+import { canEditLesson, documentSchema, isLessonInReview, matchesLabels, matchesStatuses, materialSummary, prerequisiteName, unattachedUploads, type ContentItem } from "./types";
 
 describe("content trust boundaries", () => {
   it("matches any selected label, or only unlabeled lessons instead", () => {
@@ -15,17 +15,6 @@ describe("content trust boundaries", () => {
     expect(matchesStatuses(pending, ["published"])).toBe(true);
     expect(matchesStatuses(pending, ["draft"])).toBe(false);
     expect(matchesStatuses({ state: "draft", review_requested_at: null }, [])).toBe(false);
-  });
-  it("arranges lessons by group and order, newest created first by default", () => {
-    const lesson = (title: string, state: "draft" | "published", program: string, created_at: string) => ({ state, program, created_at, draft: { title, description: "", accessDays: 7, items: [] } });
-    const lessons = [lesson("Lesson 10", "published", "Grade 10", "2026-01-02"), lesson("Lesson 2", "draft", "Grade 2", "2026-01-03"), lesson("Lesson 1", "published", "Grade 2", "2026-01-01")];
-    const titles = (group: { lessons: typeof lessons }) => group.lessons.map(u => u.draft.title);
-    const arrange = (view: Parameters<typeof arrangeLessons>[1]) => arrangeLessons(lessons, view, u => u.program);
-    expect(arrange({ group: "none", sort: "created" }).map(titles)).toEqual([["Lesson 2", "Lesson 10", "Lesson 1"]]);
-    expect(arrange({ group: "none", sort: "updated" }).map(titles)).toEqual([["Lesson 10", "Lesson 2", "Lesson 1"]]);
-    expect(arrange({ group: "none", sort: "title" }).map(titles)).toEqual([["Lesson 1", "Lesson 2", "Lesson 10"]]);
-    expect(arrange({ group: "status", sort: "updated" }).map(g => g.label)).toEqual(["Draft", "Published"]);
-    expect(arrange({ group: "program", sort: "title" }).map(g => [g.label, ...titles(g)])).toEqual([["Grade 2", "Lesson 1", "Lesson 2"], ["Grade 10", "Lesson 10"]]);
   });
   it("marks an assessment answered once any answer sits under it, and counts attached documents as files", () => {
     const items = [

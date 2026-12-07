@@ -30,7 +30,8 @@ import { sameDocument } from "../revisions";
 import { lessonPanelOptions } from "../panels";
 import { PublicationButton, usePublication } from "./publication";
 import { LessonDetailsCard } from "./lesson-card";
-import { useLessonFields, useLessonTypes } from "../field-actions";
+import { useLessonTypes } from "../field-actions";
+import { LessonRuntime, PlannedDate } from "./planning";
 import { useLabels } from "@/modules/labels";
 
 export function ContentEditorPage({ lessonId }: { lessonId: string }) { return <AcademyGate>{academy => <Editor academy={academy} lessonId={lessonId} />}</AcademyGate>; }
@@ -40,8 +41,8 @@ function Editor({ academy, lessonId }: { academy: AcademyEntry; lessonId: string
   const cache = useQueryClient();
   const [listedTitle] = useState(() => cache.getQueryData<ContentWorkspace>(["content", academy.id, "workspace"])?.lessons.find(lesson => lesson.id === lessonId)?.draft.title);
   useBreadcrumbTitle(query.data?.lesson.draft.title ?? listedTitle ?? "Lesson");
-  // The details card shows fields, types and labels, so wait for them too instead of filling the badges in afterwards.
-  const catalogs = [useLessonFields(academy.id), useLessonTypes(academy.id), useLabels(academy.id, "content")];
+  // The details card shows types and labels, so wait for them too instead of filling the badges in afterwards.
+  const catalogs = [useLessonTypes(academy.id), useLabels(academy.id, "content")];
   if (query.isPending || catalogs.some(catalog => catalog.isPending)) return <main role="status" aria-label="Loading lesson" className="page-shell min-w-0">
     <HeaderActions><div className="flex items-center gap-2"><Skeleton className="h-9 w-32" /><Skeleton className="size-9" /></div></HeaderActions>
     {/* The details card: title and badges, then the program and material counts. */}
@@ -199,7 +200,8 @@ function LessonEditor({ academy, data }: { academy: AcademyEntry; data: ContentD
     {/* The card's title is a smaller heading, so the page keeps its own for assistive technology. */}
     <h1 dir="auto" className="sr-only">{document.title.trim() || lesson.draft.title}</h1>
     <LessonDetailsCard academyId={academy.id} lesson={lesson} document={document} programLabel={data.programLabel} labelIds={data.labelIds} expandLabels className="w-full"
-      onField={editable && lesson.state !== "archived" ? fieldId => setDocument(current => ({ ...current, fieldId })) : undefined} />
+      meta={<><LessonRuntime items={document.items} assets={assets} />
+        {!lesson.published_revision && <PlannedDate academyId={academy.id} lessonId={lesson.id} value={lesson.planned_publication_date} editable={editable && lesson.state !== "archived"} />}</>} />
     {closed && <Alert><HugeiconsIcon icon={AlertCircleIcon} strokeWidth={1.5} /><AlertTitle>This academic year is closed. The lesson is read-only.</AlertTitle></Alert>}
     {error && <Alert variant="destructive" role="alert"><HugeiconsIcon icon={AlertCircleIcon} strokeWidth={1.5} /><AlertTitle>Couldn’t complete the action</AlertTitle><AlertDescription>{error}</AlertDescription></Alert>}
     <Tabs value={tab} onValueChange={setTab} className="gap-4">

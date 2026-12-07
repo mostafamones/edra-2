@@ -5,13 +5,14 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { TooltipProvider } from "@/components/ui/tooltip";
 
-const mocks = vi.hoisted(() => ({ loadWorkspace: vi.fn(), setLessonLabel: vi.fn(), changeLesson: vi.fn() }));
+const mocks = vi.hoisted(() => ({ loadWorkspace: vi.fn(), setLessonLabel: vi.fn(), changeLesson: vi.fn(), changeCurriculum: vi.fn() }));
 vi.mock("../actions", () => ({ loadWorkspace: mocks.loadWorkspace, changeLesson: mocks.changeLesson, createLesson: vi.fn(), copyLesson: vi.fn(), saveLessonVersion: vi.fn() }));
 vi.mock("../labels", () => ({ setLessonLabel: mocks.setLessonLabel }));
+vi.mock("../curriculum-actions", () => ({ changeCurriculum: mocks.changeCurriculum, createScopedSection: vi.fn() }));
 vi.mock("@/modules/auth", () => ({ AcademyGate: ({ children }: { children: (academy: object) => ReactNode }) => children({ id: "academy", role: "owner" }), useAcademyScope: () => () => true }));
 vi.mock("@/modules/navigation", () => ({ useCanonicalHref: () => (href: string) => href }));
 vi.mock("@/lib/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
-vi.mock("@/modules/labels", () => ({ canManageLabels: () => false, LabelManager: () => null, LabelOverflow: () => null, labelsQueryKey: () => ["labels"], useLabels: () => ({ data: [] }) }));
+vi.mock("@/modules/labels", () => ({ canManageLabels: () => false, LabelManager: () => null, LabelOverflow: () => null, LabelFilter: () => null, labelsQueryKey: () => ["labels"], useLabels: () => ({ data: [] }) }));
 vi.mock("../field-actions", async importActual => ({ ...await importActual<object>(), useLessonFields: () => ({ data: [] }), useLessonTypes: () => ({ data: [] }) }));
 vi.mock("@/components/shared/header-actions", () => ({ HeaderActions: ({ children }: { children: ReactNode }) => children }));
 vi.mock("@/components/shared/link", () => ({ default: ({ children }: { children: ReactNode }) => <span>{children}</span> }));
@@ -20,7 +21,12 @@ vi.mock("./sheet", () => ({ LessonSheet: () => null }));
 vi.mock("./publication", () => ({ ScheduleLessonDialog: () => null }));
 import { ContentWorkspacePage } from "./workspace";
 
-const workspaceData = () => ({ years: [{ id: "year", start_year: 2026, closed_at: null }], levels: [], tracks: [], levelNames: {}, programs: [{ id: "program", academic_year_id: "year", level_id: "level", track_id: null }], trackYearLabels: [], historicalTracks: [], labelIds: { lesson: [] as string[] }, schedules: {}, lessons: [{ id: "lesson", program_id: "program", state: "draft", updated_at: "2026-01-01", draft: { title: "Lesson", description: "", items: [] } }] });
+const workspaceData = () => ({ years: [{ id: "year", start_year: 2026, closed_at: null }], levels: [], tracks: [], levelNames: { level: "Grade 1" }, manager: true, userId: "owner",
+  programs: [{ id: "program", academic_year_id: "year", level_id: "level", track_id: null, original_track_name: null, curriculum_revision: 4 }], trackYearLabels: [], historicalTracks: [], labelIds: { lesson: [] as string[] }, schedules: {},
+  lessons: [{ id: "lesson", program_id: "program", created_by: "owner", state: "draft", updated_at: "2026-01-01", draft: { title: "Lesson", description: "", items: [] } }],
+  sections: [{ id: "unit", program_id: "program", name: "Unit 1", require_lesson_order: false, created_by: "owner" }],
+  placements: [{ program_id: "program", lesson_id: "lesson", section_id: null, parent_section_id: null, position: 0, optional_review: false },
+    { program_id: "program", lesson_id: null, section_id: "unit", parent_section_id: null, position: 1, optional_review: false }] });
 
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 it("orders opposite label clicks and keeps the newer optimistic value after an older failure", async () => {
@@ -71,4 +77,40 @@ it("asks before publishing from a card's menu", async () => {
   expect(mocks.changeLesson).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: "Publish" }));
   await waitFor(() => expect(mocks.changeLesson).toHaveBeenCalledWith(expect.objectContaining({ lessonId: "lesson", action: "publish" })));
+});
+
+it("shows the program's tree and moves a selected lesson into the section below it with the keyboard, from the loaded revision", async () => {
+  globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} };
+  const data = workspaceData();
+  mocks.loadWorkspace.mockResolvedValue(data);
+  let finish!: (value: unknown) => void;
+  mocks.changeCurriculum.mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
+  render(<QueryClientProvider client={client}><TooltipProvider><ContentWorkspacePage /></TooltipProvider></QueryClientProvider>);
+  expect(await screen.findByRole("region", { name: "Grade 1" })).toBeTruthy();
+  expect(screen.getByText("Unit 1")).toBeTruthy();
+  const row = document.querySelector<HTMLElement>('[data-curriculum-row="lesson"]')!;
+  fireEvent.focus(row);
+  // The lesson is first at the root; Down places it after the section.
+  fireEvent.keyDown(row, { key: "ArrowDown" });
+  await waitFor(() => expect(mocks.changeCurriculum).toHaveBeenCalledWith({ kind: "move", academyId: "academy", programId: "program", revision: 4, itemKind: "lesson", itemId: "lesson", parentId: null, position: 1 }));
+  const shown = client.getQueryData(["content", "academy", "workspace"]) as typeof data;
+  expect(shown.placements.find(p => p.lesson_id === "lesson")?.position).toBe(1);
+  await act(async () => finish({ ok: true, value: 5 }));
+  // Once the queue drains, the authoritative tree reloads.
+  await waitFor(() => expect(mocks.loadWorkspace).toHaveBeenCalledTimes(2));
+});
+
+it("restores and reloads the tree when someone else changed it first", async () => {
+  globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} };
+  mocks.loadWorkspace.mockResolvedValue(workspaceData());
+  mocks.changeCurriculum.mockResolvedValueOnce({ ok: false, message: "Someone changed this curriculum. It has been reloaded." });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
+  render(<QueryClientProvider client={client}><TooltipProvider><ContentWorkspacePage /></TooltipProvider></QueryClientProvider>);
+  await screen.findByText("Unit 1");
+  const row = document.querySelector<HTMLElement>('[data-curriculum-row="lesson"]')!;
+  fireEvent.focus(row);
+  fireEvent.keyDown(row, { key: "ArrowDown" });
+  await waitFor(() => expect(mocks.loadWorkspace).toHaveBeenCalledTimes(2));
+  expect((client.getQueryData(["content", "academy", "workspace"]) as ReturnType<typeof workspaceData>).placements.find(p => p.lesson_id === "lesson")?.position).toBe(0);
 });

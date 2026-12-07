@@ -1,4 +1,3 @@
-import { groupByField, type LessonField } from "./fields";
 import { z } from "zod";
 
 /** Quizzes were converted to exams with the same IDs; an older stored quiz reference reads as that exam. */
@@ -27,10 +26,10 @@ export const prerequisiteSchema = z.preprocess(fromUnitId, z.object({ lessonId: 
   if ((value.kind === "access") !== (value.assessmentId === undefined)) ctx.addIssue({ code: "custom", message: "Choose a valid prerequisite.", path: ["assessmentId"] });
 }));
 export const documentSchema = z.object({ title: z.string().trim().min(1, "Enter a title.").max(200), description: z.string().max(10000), accessDays: accessDaysSchema.default(7), items: z.array(itemSchema).max(200), couponTypeId: z.guid().nullable().optional(), prerequisites: z.array(prerequisiteSchema).max(100).optional(),
-  // Legacy field heading → option selections, kept as stored; no longer written or shown.
-  fields: z.record(z.guid(), z.guid()).optional(),
-  // The academy lesson type and lesson field, if any. Older documents have neither.
-  typeId: z.guid().optional(), fieldId: z.guid().optional() }).strict().superRefine((document, ctx) => {
+  // Retired lesson fields, kept readable in stored history; the database drops them from new drafts.
+  fields: z.record(z.guid(), z.guid()).optional(), fieldId: z.guid().optional(),
+  // The academy lesson type, if any. Older documents have none.
+  typeId: z.guid().optional() }).strict().superRefine((document, ctx) => {
   if (new Set(document.items.map(i => i.id)).size !== document.items.length) ctx.addIssue({ code: "custom", message: "Material identities must be unique.", path: ["items"] });
   let parent: ContentItem["kind"] | undefined;
   for (const item of document.items) {
@@ -62,12 +61,11 @@ export function prerequisiteName(prerequisite: NonNullable<ContentDocument["prer
   return `${assessment?.title ?? (prerequisite.kind === "exam" ? "Exam" : "Assignment")} · ${title}`;
 }
 export type ProgramScope ={ yearId: string; levelId: string; trackId: string | null };
-export type ContentLesson = { id: string; academy_id: string; program_id: string; created_by: string; created_at: string; updated_at: string; version: number; state: "draft" | "review" | "published" | "archived"; published_revision: number; published_version: number; review_requested_at: string | null; draft: ContentDocument };
+export type ContentLesson = { id: string; academy_id: string; program_id: string; created_by: string; created_at: string; updated_at: string; version: number; state: "draft" | "review" | "published" | "archived"; published_revision: number; published_version: number; review_requested_at: string | null; planned_publication_date?: string | null; draft: ContentDocument };
 export const STATE_LABELS = { draft: "Draft", review: "In review", published: "Published", archived: "Archived" };
 export const LESSON_STATUSES = ["draft", "review", "published"] as const;
-/** `fields` keeps lessons with any of these field ids; none keeps all. */
-export type LessonView = { group: "none" | "program" | "status" | "field"; sort: "created" | "updated" | "title"; statuses: readonly (typeof LESSON_STATUSES)[number][]; labels: string[]; unlabeled: boolean; fields: string[] };
-export const DEFAULT_LESSON_VIEW: LessonView = { group: "none", sort: "created", statuses: LESSON_STATUSES, labels: [], unlabeled: false, fields: [] };
+export type LessonView = { statuses: readonly (typeof LESSON_STATUSES)[number][]; labels: string[]; unlabeled: boolean };
+export const DEFAULT_LESSON_VIEW: LessonView = { statuses: LESSON_STATUSES, labels: [], unlabeled: false };
 /** Any of the selected labels, or Unlabeled instead of them. */
 export function matchesLabels(labelIds: readonly string[], { labels, unlabeled }: Pick<LessonView, "labels" | "unlabeled">) {
   if (unlabeled) return labelIds.length === 0;
@@ -76,21 +74,6 @@ export function matchesLabels(labelIds: readonly string[], { labels, unlabeled }
 /** A published lesson awaiting review matches either of its two statuses. */
 export function matchesStatuses(lesson: Pick<ContentLesson, "state" | "review_requested_at">, statuses: LessonView["statuses"]) {
   return statuses.some(status => status === "review" ? isLessonInReview(lesson) : lesson.state === status);
-}
-const byName = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true });
-/** Cards in display order, by group. `lessons` arrive most recently updated first. Without grouping there is one unnamed group. */
-export function arrangeLessons<T extends Pick<ContentLesson, "state" | "draft" | "created_at">>(lessons: T[], view: Pick<LessonView, "group" | "sort">, programOf: (lesson: T) => string, fields: readonly LessonField[] = []) {
-  const sorted = view.sort === "title" ? [...lessons].sort((a, b) => byName(a.draft.title, b.draft.title))
-    : view.sort === "created" ? [...lessons].sort((a, b) => b.created_at.localeCompare(a.created_at)) : lessons;
-  if (view.group === "field") return groupByField(sorted, fields, lesson => lesson.draft.fieldId).map(({ key, label, lessons }) => ({ key: `field:${key}`, label, lessons }));
-  if (view.group !== "program" && view.group !== "status") return [{ key: "all", label: "", lessons: sorted }];
-  const groups = new Map<string, T[]>();
-  for (const lesson of sorted) {
-    const label = view.group === "status" ? STATE_LABELS[lesson.state] : programOf(lesson);
-    groups.set(label, [...(groups.get(label) ?? []), lesson]);
-  }
-  const order = Object.values(STATE_LABELS);
-  return [...groups].map(([label, lessons]) => ({ key: label, label, lessons })).sort((a, b) => view.group === "status" ? order.indexOf(a.label) - order.indexOf(b.label) : byName(a.label, b.label));
 }
 export const KIND_LABELS = { explanation: "Explanation video", answer: "Answer", document: "Document", assessment: "Assessment" };
 export function canEditLesson(lesson: Pick<ContentLesson, "created_by" | "published_revision" | "state">, userId: string, manager: boolean) {
