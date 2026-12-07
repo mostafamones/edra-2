@@ -36,10 +36,10 @@ import { runLessonAction, LESSON_ACTIONS, type LessonAction } from "./lesson-act
 import { LessonViewPanel, viewChanged } from "./view-options";
 import { CATALOGS, CatalogManager } from "./catalog-manager";
 import { useLessonTypes } from "../field-actions";
-import { classify, type ClassifyChange } from "../fields";
+import { classify } from "../fields";
 import { applyMove, buildCurriculum, findNode, pruneCurriculum, samePlace, searchCurriculum, sectionPath, type CurriculumSection, type Destination } from "../curriculum";
 import { changeCurriculum, createScopedSection, type CurriculumCommand } from "../curriculum-actions";
-import { CurriculumTree, type CurriculumOps, type Node } from "./curriculum";
+import { AddMenu, CurriculumTree, type CurriculumOps, type CurriculumSelection, type Node } from "./curriculum";
 
 const ALL = "all";
 const TABS = [
@@ -82,7 +82,7 @@ type Program = ContentWorkspace["programs"][number];
 /** A dialog for one curriculum step. `parentId` null is the program root. */
 type Located = { program: Program; parentId: string | null };
 type Chosen = { program: Program; section: CurriculumSection };
-type Step = Located & { kind: "lesson" } | Located & { kind: "section" } | Chosen & { kind: "rename" } | Chosen & { kind: "place" };
+type Step = Located & { kind: "lesson" } | Located & { kind: "section" } | Chosen & { kind: "rename" } | Chosen & { kind: "place" } | { kind: "title"; program: Program; lesson: ContentLesson };
 function WorkspaceContent({ academy, data }: { academy: AcademyEntry; data: ContentWorkspace }) {
   const href = useCanonicalHref(), router = useRouter(), cache = useQueryClient();
   const defaultYear = data.years.find(y => !y.closed_at)?.id ?? data.years[0]?.id ?? "";
@@ -92,6 +92,9 @@ function WorkspaceContent({ academy, data }: { academy: AcademyEntry; data: Cont
   const [search, setSearch] = useState("");
   const [savedView, setView] = useState<LessonView>(DEFAULT_LESSON_VIEW);
   const [scope, setScope] = useState<{ programId: string; sectionId: string } | null>(null);
+  // One selection and one cut across every program's tree: moves stay inside a program.
+  const [selection, setSelection] = useState<CurriculumSelection & { programId: string } | null>(null);
+  const [cut, setCut] = useState<{ programId: string; ids: string[] } | null>(null);
   const catalog = useLabels(academy.id, "content").data ?? [];
   const typeCatalog = useLessonTypes(academy.id).data ?? [];
   // A deleted label can no longer be unselected, so it stops counting as selected.
@@ -99,7 +102,7 @@ function WorkspaceContent({ academy, data }: { academy: AcademyEntry; data: Cont
   const [managing, setManaging] = useState<{ open: boolean; opener: HTMLElement | null }>({ open: false, opener: null });
   const applying = useRef(0);
   const labelWrites = useRef(new Map<string, Promise<Awaited<ReturnType<typeof setLessonLabel>>>>());
-  const classifyWrites = useRef(new Map<string, Promise<void>>());
+  const draftWrites = useRef(new Map<string, Promise<boolean>>());
   const curriculumWrites = useRef(new Map<string, Promise<unknown>>());
   const isCurrent = useAcademyScope();
   const [modal, setModal] = useState<"new" | "copy" | "section" | null>(null);
@@ -154,7 +157,7 @@ function WorkspaceContent({ academy, data }: { academy: AcademyEntry; data: Cont
     const key = p && keyFor(p.level_id, p.track_id);
     setTarget(key && options.some(o => o.key === key) ? key : selected?.key ?? ""); setTitle(""); setSource(lesson?.id ?? ""); setError(""); setRequestId(newUuid()); setModal(kind);
   }
-  function openStep(next: Step) { setStep(next); setTitle(next.kind === "rename" ? next.section.name : ""); setSource(""); setError(""); setRequestId(newUuid()); }
+  function openStep(next: Step) { setStep(next); setSource(""); setError(""); setRequestId(newUuid()); }
   function refocus(event: Event) { if (opener.current?.isConnected) { event.preventDefault(); opener.current.focus({ preventScroll: true }); } }
   async function change(lesson: ContentLesson, action: "archive" | "restore") {
     setChanging(true);
@@ -199,11 +202,16 @@ function WorkspaceContent({ academy, data }: { academy: AcademyEntry; data: Cont
     });
     return queued;
   }
-  function move(node: Node, to: Destination) {
-    const programId = node.kind === "lesson" ? node.lesson.program_id : node.section.program_id;
-    if (samePlace(data.placements, programId, node.id, to)) return;
-    void curriculum(programId, revision => ({ kind: "move", academyId: academy.id, programId, revision, itemKind: node.kind, itemId: node.id, ...to }),
-      current => ({ ...current, placements: applyMove(current.placements, programId, node.id, to) }));
+  /** Moves run in order; each is checked against the placements the previous ones leave. */
+  function move(moves: { node: Node; to: Destination }[]) {
+    let placements = data.placements;
+    for (const { node, to } of moves) {
+      const programId = node.kind === "lesson" ? node.lesson.program_id : node.section.program_id;
+      if (samePlace(placements, programId, node.id, to)) continue;
+      placements = applyMove(placements, programId, node.id, to);
+      void curriculum(programId, revision => ({ kind: "move", academyId: academy.id, programId, revision, itemKind: node.kind, itemId: node.id, ...to }),
+        current => ({ ...current, placements: applyMove(current.placements, programId, node.id, to) }));
+    }
   }
   function canMove(node: Node) {
     if (!writable) return false;
@@ -220,6 +228,8 @@ function WorkspaceContent({ academy, data }: { academy: AcademyEntry; data: Cont
     onAddSection: parentId => openStep({ kind: "section", program: programOf(sectionProgram(parentId)), parentId }),
     onPlace: section => openStep({ kind: "place", program: programOf(section.program_id), section }),
     onRename: section => openStep({ kind: "rename", program: programOf(section.program_id), section }),
+    editing: !step || step.kind === "place" ? null : step.kind === "rename" ? { kind: "rename", id: step.section.id } : step.kind === "title" ? { kind: "rename", id: step.lesson.id } : { kind: step.kind, programId: step.program.id, parentId: step.parentId },
+    onCommit: commitStep, onCancel: () => setStep(null),
     onRequireOrder: (section, required) => void curriculum(section.program_id, revision => ({ kind: "update", academyId: academy.id, programId: section.program_id, revision, sectionId: section.id, name: null, requireLessonOrder: required }),
       current => ({ ...current, sections: current.sections.map(s => s.id === section.id ? { ...s, require_lesson_order: required } : s) })),
     onScope: section => setScope({ programId: section.program_id, sectionId: section.id }),
@@ -265,34 +275,36 @@ function WorkspaceContent({ academy, data }: { academy: AcademyEntry; data: Cont
       if (applying.current === 0 && isActive()) void cache.invalidateQueries({ queryKey: workspaceKey });
     }
   }
-  /** Saves one type change to the lesson's draft. Changes to one lesson queue, each on the draft and version the previous one left. */
-  function classifyLesson(lesson: ContentLesson, change: ClassifyChange) {
+  /** Saves one change to the lesson's draft, shown at once. Changes to one lesson queue, each on the draft and version the previous one left. */
+  function editDraft(lesson: ContentLesson, change: (draft: ContentLesson["draft"]) => ContentLesson["draft"]) {
     const put = (draft: ContentLesson["draft"], version: number) => cache.setQueryData<ContentWorkspace>(workspaceKey, current =>
       current && { ...current, lessons: current.lessons.map(u => u.id === lesson.id ? { ...u, draft, version } : u) });
     const write = async () => {
       await cache.cancelQueries({ queryKey: workspaceKey, exact: true });
       const current = cache.getQueryData<ContentWorkspace>(workspaceKey)?.lessons.find(u => u.id === lesson.id) ?? lesson;
-      const draft = classify(current.draft, change);
+      const draft = change(current.draft);
       put(draft, current.version);
       try {
         const result = await saveLesson({ academyId: academy.id, lessonId: lesson.id, version: current.version, document: draft });
         // Each draft save moves the version on by one.
-        if (result.ok) { put(draft, current.version + 1); return; }
+        if (result.ok) { put(draft, current.version + 1); return true; }
         put(current.draft, current.version);
         if (isCurrent(academy.id)) toast.error(result.message);
       } catch {
         put(current.draft, current.version);
         if (isCurrent(academy.id)) toast.error("Could not reach the server. Check your connection and try again.");
       }
+      return false;
     };
-    const queued = (classifyWrites.current.get(lesson.id) ?? Promise.resolve()).then(write);
-    classifyWrites.current.set(lesson.id, queued);
+    const queued = (draftWrites.current.get(lesson.id) ?? Promise.resolve()).then(write);
+    draftWrites.current.set(lesson.id, queued);
     void queued.finally(() => {
-      if (classifyWrites.current.get(lesson.id) !== queued) return;
-      classifyWrites.current.delete(lesson.id);
+      if (draftWrites.current.get(lesson.id) !== queued) return;
+      draftWrites.current.delete(lesson.id);
       // Refreshing between quick changes would bring back the state before the later ones.
       void cache.invalidateQueries({ queryKey: ["content", academy.id] });
     });
+    return queued;
   }
   function act(lesson: ContentLesson, action: LessonAction) {
     return runLessonAction({ academyId: academy.id, lessonId: lesson.id, version: lesson.version }, action)
@@ -304,7 +316,8 @@ function WorkspaceContent({ academy, data }: { academy: AcademyEntry; data: Cont
     academyId: academy.id, labelIds: data.labelIds,
     onApplyLabel: (lesson, labelId, applied) => void applyLabel(lesson, labelId, applied),
     onManageLabels: canManageLabels(academy.role) ? from => setManaging({ open: true, opener: from }) : undefined,
-    onClassify: classifyLesson,
+    onClassify: (lesson, change) => void editDraft(lesson, draft => classify(draft, change)),
+    onRename: lesson => openStep({ kind: "title", program: programOf(lesson.program_id), lesson }),
     writable, manager: data.manager, userId: data.userId,
     // Publishing reaches students, so a row's menu asks first.
     onAction: (lesson, action, from) => { if (action === "publish") { opener.current = from; setPublishing(lesson); } else void act(lesson, action); },
@@ -331,34 +344,35 @@ function WorkspaceContent({ academy, data }: { academy: AcademyEntry; data: Cont
       router.push(href(`/app/content/${id}`));
     } catch (e) { setError(e instanceof Error ? e.message : "Could not create it. Retry with the same action."); setBusy(false); }
   }
-  async function submitStep() {
-    if (!step) return;
+  /** Creates or renames from an inline row; a refused write keeps the row and its text for a retry with the same id. */
+  async function commitStep(name: string) {
+    if (!step || step.kind === "place") return false;
+    // A title is part of the draft, saved like any draft edit and shown at once.
+    if (step.kind === "title") { const done = await editDraft(step.lesson, draft => ({ ...draft, title: name })); if (done) setStep(null); return done; }
     const s = step, programId = s.program.id, id = requestId;
-    setBusy(true); setError("");
     const done = await curriculum(programId, (revision): CurriculumCommand => {
       const base = { academyId: academy.id, programId, revision };
-      if (s.kind === "rename") return { kind: "update", ...base, sectionId: s.section.id, name: title, requireLessonOrder: null };
-      if (s.kind === "place") return { kind: "move", ...base, itemKind: "lesson", itemId: source, parentId: s.section.id, position: null };
-      return s.kind === "lesson" ? { kind: "lesson", ...base, lessonId: id, title, parentId: s.parentId, position: null }
-        : { kind: "section", ...base, sectionId: id, name: title, parentId: s.parentId, position: null };
+      if (s.kind === "rename") return { kind: "update", ...base, sectionId: s.section.id, name, requireLessonOrder: null };
+      return s.kind === "lesson" ? { kind: "lesson", ...base, lessonId: id, title: name, parentId: s.parentId, position: null }
+        : { kind: "section", ...base, sectionId: id, name, parentId: s.parentId, position: null };
     });
+    // The row stays until the new or renamed item is in the tree, so it doesn't blink out.
+    if (done) { await cache.invalidateQueries({ queryKey: workspaceKey }); setStep(null); }
+    return done;
+  }
+  async function submitPlace() {
+    if (step?.kind !== "place") return;
+    const s = step, programId = s.program.id;
+    setBusy(true); setError("");
+    const done = await curriculum(programId, revision => ({ kind: "move", academyId: academy.id, programId, revision, itemKind: "lesson", itemId: source, parentId: s.section.id, position: null }));
     setBusy(false);
-    if (!done) return;
-    if (s.kind === "lesson") router.push(href(`/app/content/${id}`)); else setStep(null);
+    if (done) setStep(null);
   }
   const placing = step?.kind === "place" ? step : null;
   const placeable = placing ? data.lessons.filter(u => u.program_id === placing.program.id && placementOf(u.id)?.parent_section_id !== placing.section.id
     && (data.manager || (u.created_by === data.userId && u.state !== "archived"))) : [];
-  const stepPath = (s: Step) => [describe(s.program), ...("section" in s ? [s.section.name] : s.parentId ? [data.sections.find(x => x.id === s.parentId)?.name ?? ""] : [])].join(" › ");
-  const shown = { labels: catalog, labelIds: data.labelIds, types: typeCatalog, schedules: data.schedules, href: (id: string) => href(`/app/content/${id}`), menu: menuActions };
-  const rootActions = (p: Program) => writable && !scope && <DropdownMenu>
-    <DropdownMenuTrigger asChild><Button variant="ghost" size="icon-sm" className="text-muted-foreground hover:text-foreground" aria-label={`Add to ${describe(p)}`}><HugeiconsIcon icon={Add01Icon} strokeWidth={1.5} /></Button></DropdownMenuTrigger>
-    <DropdownMenuContent align="end" className="w-fit">
-      <DropdownMenuItem onSelect={() => openStep({ kind: "lesson", program: p, parentId: null })}><HugeiconsIcon icon={FileAddIcon} strokeWidth={1.5} />New lesson</DropdownMenuItem>
-      <DropdownMenuItem onSelect={() => openStep({ kind: "section", program: p, parentId: null })}><HugeiconsIcon icon={FolderAddIcon} strokeWidth={1.5} />New section</DropdownMenuItem>
-    </DropdownMenuContent>
-  </DropdownMenu>;
-  const stepTitles = { lesson: "New lesson", section: "New section", rename: "Rename section", place: "Move a lesson here" };
+    const shown = { labels: catalog, labelIds: data.labelIds, types: typeCatalog, schedules: data.schedules, href: (id: string) => href(`/app/content/${id}`), menu: menuActions };
+  const rootActions = (p: Program) => writable && !scope && <AddMenu label={`Add to ${describe(p)}`} onAdd={kind => openStep({ kind, program: p, parentId: null })} />;
   return <main className="page-shell min-w-0 duration-300 ease-out animate-in fade-in motion-reduce:animate-none">
     {year?.closed_at && <Alert><HugeiconsIcon icon={AlertCircleIcon} strokeWidth={1.5} aria-hidden="true" /><AlertTitle>{yearLabel} is closed</AlertTitle><AlertDescription>Its lessons are read-only.</AlertDescription></Alert>}
     <HeaderActions>
@@ -405,7 +419,9 @@ function WorkspaceContent({ academy, data }: { academy: AcademyEntry; data: Cont
     </div>}
     {trees.length === 0
       ? <Empty className="min-h-56 rounded-xl border border-dashed bg-card/20"><EmptyHeader><EmptyMedia variant="icon"><HugeiconsIcon icon={Books01Icon} strokeWidth={1.5} aria-hidden="true" /></EmptyMedia><EmptyTitle>{filtered ? "No matching lessons" : "No lessons yet"}</EmptyTitle></EmptyHeader>{filtered && <EmptyContent><Button variant="outline" size="sm" onClick={clearFilters}>Clear filters</Button></EmptyContent>}</Empty>
-      : <div className="flex flex-col gap-5">{trees.map(t => <CurriculumTree key={t.program.id} title={describe(t.program)} tree={t.tree} nodes={t.nodes} results={t.results} ops={ops} shown={shown} actions={rootActions(t.program)} />)}</div>}
+      : <div className="flex flex-col gap-5">{trees.map(t => <CurriculumTree key={t.program.id} programId={t.program.id} title={describe(t.program)} tree={t.tree} nodes={t.nodes} results={t.results} ops={ops} shown={shown} actions={rootActions(t.program)}
+        selection={selection?.programId === t.program.id ? selection : null} onSelection={next => setSelection(next && { ...next, programId: t.program.id })}
+        cut={cut?.programId === t.program.id ? cut.ids : []} onCut={ids => setCut(ids.length ? { programId: t.program.id, ids } : null)} />)}</div>}
     {scheduling && <ScheduleLessonDialog academyId={academy.id} lessonId={scheduling} userId={data.userId} onClose={closeSchedule} onCloseAutoFocus={refocus} />}
     {sheet && <LessonSheet academyId={academy.id} lessonId={sheet.lessonId} tab={sheet.tab} opener={sheet.opener} onClose={() => setSheet(null)}
       onArchive={lesson => { opener.current = sheet.opener; setSheet(null); setArchiving(lesson); }} />}
@@ -418,13 +434,11 @@ function WorkspaceContent({ academy, data }: { academy: AcademyEntry; data: Cont
       </FieldGroup>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}<DialogFooter><Button variant="outline" disabled={busy} onClick={() => setModal(null)}>Cancel</Button><Button disabled={busy || !target || (modal === "copy" ? !source : !title.trim())} onClick={submit}>{busy ? "Creating…" : modal === "copy" ? "Copy as draft" : modal === "section" ? "Create section" : "Create draft"}</Button></DialogFooter>
     </DialogContent></Dialog>
-    <Dialog open={step !== null} onOpenChange={open => { if (!busy && !open) setStep(null); }}><DialogContent><DialogHeader><DialogTitle>{step && stepTitles[step.kind]}</DialogTitle><DialogDescription>{step && stepPath(step)}</DialogDescription></DialogHeader>
+    <Dialog open={placing !== null} onOpenChange={open => { if (!busy && !open) setStep(null); }}><DialogContent><DialogHeader><DialogTitle>Move a lesson here</DialogTitle><DialogDescription>{placing && `${describe(placing.program)} › ${placing.section.name}`}</DialogDescription></DialogHeader>
       <FieldGroup>
-        {step?.kind === "place"
-          ? <Field><FieldLabel htmlFor="curriculum-lesson">Lesson</FieldLabel><Select value={source} onValueChange={setSource} disabled={busy}><SelectTrigger id="curriculum-lesson" className="w-full"><SelectValue placeholder="Choose a lesson" /></SelectTrigger><SelectContent>{placeable.map(u => <SelectItem key={u.id} value={u.id}>{u.draft.title}</SelectItem>)}</SelectContent></Select></Field>
-          : <Field><FieldLabel htmlFor="curriculum-name">{step?.kind === "lesson" ? "Title" : "Name"}</FieldLabel><Input id="curriculum-name" value={title} maxLength={200} onChange={e => setTitle(e.target.value)} disabled={busy} /></Field>}
+        <Field><FieldLabel htmlFor="curriculum-lesson">Lesson</FieldLabel><Select value={source} onValueChange={setSource} disabled={busy}><SelectTrigger id="curriculum-lesson" className="w-full"><SelectValue placeholder="Choose a lesson" /></SelectTrigger><SelectContent>{placeable.map(u => <SelectItem key={u.id} value={u.id}>{u.draft.title}</SelectItem>)}</SelectContent></Select></Field>
       </FieldGroup>
-      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}<DialogFooter><Button variant="outline" disabled={busy} onClick={() => setStep(null)}>Cancel</Button><Button disabled={busy || (step?.kind === "place" ? !source : !title.trim())} onClick={submitStep}>{busy ? "Saving…" : step?.kind === "lesson" ? "Create draft" : step?.kind === "section" ? "Create section" : step?.kind === "rename" ? "Rename" : "Move here"}</Button></DialogFooter>
+      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}<DialogFooter><Button variant="outline" disabled={busy} onClick={() => setStep(null)}>Cancel</Button><Button disabled={busy || !source} onClick={submitPlace}>{busy ? "Saving…" : "Move here"}</Button></DialogFooter>
     </DialogContent></Dialog>
     <AlertDialog open={publishing !== null} onOpenChange={open => { if (!open) setPublishing(null); }}><AlertDialogContent onCloseAutoFocus={refocus}><AlertDialogHeader><AlertDialogTitle>{publishing?.published_revision ? "Publish these changes?" : "Publish this lesson?"}</AlertDialogTitle><AlertDialogDescription>Students with access see {publishing?.published_revision ? "the changes" : "it"} right away.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction onClick={() => { if (publishing) void act(publishing, "publish"); }}>Publish</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
     <AlertDialog open={archiving !== null} onOpenChange={open => { if (!open && !changing) setArchiving(null); }}><AlertDialogContent onCloseAutoFocus={refocus}><AlertDialogHeader><AlertDialogTitle>Archive this lesson?</AlertDialogTitle><AlertDialogDescription>It leaves active student learning. Material and history are preserved, and restoring returns it as a draft.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel disabled={changing}>Cancel</AlertDialogCancel><AlertDialogAction variant="destructive" disabled={changing} onClick={event => { event.preventDefault(); if (archiving) void change(archiving, "archive"); }}>{changing ? "Archiving…" : "Archive lesson"}</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>

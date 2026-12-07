@@ -1,7 +1,7 @@
 import { useRef, type ReactElement, type RefObject } from "react";
 import Link from "@/components/shared/link";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Archive02Icon, ArchiveRestoreIcon, Calendar03Icon, Clock01Icon, Copy01Icon, LinkSquare02Icon, MoreHorizontalIcon, PencilEdit01Icon, ViewIcon } from "@hugeicons/core-free-icons";
+import { Archive02Icon, ArchiveRestoreIcon, Edit02Icon, Calendar03Icon, Clock01Icon, Copy01Icon, LinkSquare02Icon, MoreHorizontalIcon, PencilEdit01Icon, ViewIcon } from "@hugeicons/core-free-icons";
 
 import { Button } from "@/components/ui/button";
 import { ContextMenu, ContextMenuCheckboxItem, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from "@/components/ui/context-menu";
@@ -32,6 +32,8 @@ export type LessonMenuActions = {
   onArchive: (lesson: ContentLesson, opener: HTMLElement | null) => void;
   onRestore: (lesson: ContentLesson) => void;
   onSheet: (lesson: ContentLesson, opener: HTMLElement | null, tab: LessonSheetTab) => void;
+  /** Renames the lesson in place, where its row can show a title field. */
+  onRename?: (lesson: ContentLesson) => void;
   /** Curriculum placement: whether Require lesson order skips the lesson. Undefined where the lesson isn't placed. */
   optionalReview?: (lesson: ContentLesson) => boolean | undefined;
   onOptionalReview?: (lesson: ContentLesson, optional: boolean) => void;
@@ -58,6 +60,8 @@ function Items({ lesson, href, actions, menu, openerRef, openingRef }: Props & {
     <>
       {/* The lesson sheet's pages, then the full editor. */}
       <Item onSelect={() => sheet("overview")}><HugeiconsIcon icon={ViewIcon} strokeWidth={1.5} />Overview</Item>
+      {/* The title field takes focus, so the menu doesn't return it. */}
+      {editable && !archived && actions.onRename && <Item onSelect={() => { openingRef.current = true; actions.onRename!(lesson); }}><HugeiconsIcon icon={Edit02Icon} strokeWidth={1.5} />Rename</Item>}
       <Item onSelect={() => sheet("edit")}><HugeiconsIcon icon={PencilEdit01Icon} strokeWidth={1.5} />Edit details</Item>
       <Item onSelect={() => sheet("history")}><HugeiconsIcon icon={Clock01Icon} strokeWidth={1.5} />Version history</Item>
       <Item asChild><Link href={href}><HugeiconsIcon icon={LinkSquare02Icon} strokeWidth={1.5} />Open editor</Link></Item>
