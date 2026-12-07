@@ -7,6 +7,7 @@ import { LessonHistoryList } from "../src/modules/content/components/history";
 import { lessonPanelOptions } from "../src/modules/content/panels";
 import { TooltipProvider } from "../src/components/ui/tooltip";
 import { Button } from "../src/components/ui/button";
+import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "../src/components/ui/dialog";
 import { Badge } from "../src/components/ui/badge";
 import { Input } from "../src/components/ui/input";
 import { Field, FieldLabel } from "../src/components/ui/field";
@@ -30,7 +31,7 @@ function HistoryExample() {
   const client = useQueryClient();
   const [title, setTitle] = useState("C++ Fundamentals · أساسيات البرمجة");
   useEffect(() => { void client.prefetchQuery(lessonPanelOptions("preview-academy", "lesson")); }, [client]);
-  return <main className="page-shell"><div className="mx-auto flex w-full max-w-3xl flex-col gap-6"><div className="flex items-start justify-between gap-3"><div className="min-w-0 space-y-3"><Badge>Published</Badge><h1 dir="auto" className="break-words text-2xl font-bold">{title}</h1></div></div><LessonHistoryList academyId="preview-academy" lessonId="lesson" userId="preview-staff" live disabled={false} action={null} onAction={() => {}} /><Field><FieldLabel htmlFor="draft">Title</FieldLabel><Input id="draft" value={title} onChange={event => setTitle(event.target.value)} /></Field><Button className="self-start" variant="outline" onClick={() => void client.invalidateQueries({ queryKey: ["content", "preview-academy"] })}>Refresh history</Button></div></main>;
+  return <main className="page-shell"><div className="mx-auto flex w-full max-w-3xl flex-col gap-6"><div className="flex items-start justify-between gap-3"><div className="min-w-0 space-y-3"><Badge>Published</Badge><h1 dir="auto" className="break-words text-2xl font-bold">{title}</h1></div></div><Dialog><DialogTrigger asChild><Button variant="outline">History</Button></DialogTrigger><DialogContent aria-describedby={undefined}><DialogTitle>Version history</DialogTitle><LessonHistoryList academyId="preview-academy" lessonId="lesson" userId="preview-staff" live disabled={false} action={null} onAction={() => {}} /></DialogContent></Dialog><Field><FieldLabel htmlFor="draft">Title</FieldLabel><Input id="draft" value={title} onChange={event => setTitle(event.target.value)} /></Field><Button className="self-start" variant="outline" onClick={() => void client.invalidateQueries({ queryKey: ["content", "preview-academy"] })}>Refresh history</Button></div></main>;
 }
 function Preview() {
   return <QueryClientProvider client={cache}><TooltipProvider>

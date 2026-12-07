@@ -11,6 +11,7 @@ export default defineConfig({
     if (!importer || !source.startsWith(".")) return;
     const target = resolve(dirname(importer), source);
     if (target === file("../src/modules/content/coupons/actions")) return file("./coupons.ts");
+    if (target === file("../src/modules/content/field-actions")) return file("./catalog.ts");
     if (target === file("../src/modules/content/actions")) return file("./content.ts");
   } }],
   resolve: { alias: [
