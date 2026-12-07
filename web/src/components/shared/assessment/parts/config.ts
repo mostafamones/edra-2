@@ -21,7 +21,7 @@ export type KindSpec = {
   /** Its questions carry choices with one correct answer. */
   choices: boolean;
   /** What its questions are called. */
-  unit: "question" | "entry";
+  lesson: "question" | "entry";
 };
 
 export type TextFieldProps = {
@@ -67,7 +67,7 @@ export type PartsConfig = {
 export const kindOf = (config: PartsConfig, value: string): KindSpec => config.kinds.find((kind) => kind.value === value) ?? config.kinds[0];
 
 /** "3 questions", "1 entry". */
-export const countLabel = (kind: KindSpec, count: number) => `${count} ${kind.unit === "question" ? (count === 1 ? "question" : "questions") : (count === 1 ? "entry" : "entries")}`;
+export const countLabel = (kind: KindSpec, count: number) => `${count} ${kind.lesson === "question" ? (count === 1 ? "question" : "questions") : (count === 1 ? "entry" : "entries")}`;
 
 /** What a question's choices still need: at least two, each with text, and one marked correct. */
 export function choiceIssues(question: EditorQuestion): string[] {

@@ -74,8 +74,8 @@ export function ParentReportView({ report, loadOlder }: { report: ParentReport; 
         )}
         <Stat label="Exams" value={percent(exams.average)} detail={exams.count ? `Average of ${exams.count}` : "None announced"} />
         <Stat label="Assignments" value={percent(assignments.average)} detail={assignments.count ? `Average of ${assignments.count}` : "None announced"} />
-        <Stat label="Units completed" value={`${report.learning.completed}`} suffix={`/ ${report.learning.total}`} detail={report.learning.total ? "Published units" : "None published"}>
-          {report.learning.total > 0 && <Progress value={(report.learning.completed / report.learning.total) * 100} className="h-1.5" aria-label={`${report.learning.completed} of ${report.learning.total} units completed`} />}
+        <Stat label="Lessons completed" value={`${report.learning.completed}`} suffix={`/ ${report.learning.total}`} detail={report.learning.total ? "Published lessons" : "None published"}>
+          {report.learning.total > 0 && <Progress value={(report.learning.completed / report.learning.total) * 100} className="h-1.5" aria-label={`${report.learning.completed} of ${report.learning.total} lessons completed`} />}
         </Stat>
       </section>
 
@@ -174,7 +174,7 @@ function ActivityRow({ item }: { item: ReportActivity }) {
   if (item.kind === "recovery") {
     return (
       <Row icon={ArrowReloadHorizontalIcon} tile="bg-primary/10 text-primary" title={item.title}
-        meta={`Missed ${formatDate(item.date)} · ${item.units} ${item.units === 1 ? "unit" : "units"} made up`}
+        meta={`Missed ${formatDate(item.date)} · ${item.lessons} ${item.lessons === 1 ? "lesson" : "lessons"} made up`}
         outcome={<span className="text-sm font-medium text-primary">Made up</span>} />
     );
   }
@@ -364,25 +364,25 @@ function TrendSection({ title, summary }: { title: string; summary: ReturnType<t
 
 function LearningSection({ learning }: { learning: ParentReport["learning"] }) {
   return (
-    <Section title="Learning" aside={learning.total > 0 && <span className="text-sm text-muted-foreground"><span className="font-semibold text-foreground tabular-nums">{learning.completed}</span> of {learning.total} units completed</span>}>
+    <Section title="Learning" aside={learning.total > 0 && <span className="text-sm text-muted-foreground"><span className="font-semibold text-foreground tabular-nums">{learning.completed}</span> of {learning.total} lessons completed</span>}>
       {learning.total ? (
         <>
-          <Progress value={(learning.completed / learning.total) * 100} className="h-2" aria-label={`${learning.completed} of ${learning.total} units completed`} />
-          <Disclosure label="Unit breakdown">
+          <Progress value={(learning.completed / learning.total) * 100} className="h-2" aria-label={`${learning.completed} of ${learning.total} lessons completed`} />
+          <Disclosure label="Lesson breakdown">
             <ul className="divide-y divide-border/60">
-              {learning.units.map(unit => {
-                const done = unit.totalItems > 0 && unit.completedItems === unit.totalItems;
+              {learning.lessons.map(lesson => {
+                const done = lesson.totalItems > 0 && lesson.completedItems === lesson.totalItems;
                 return (
-                  <li key={unit.id} className="flex min-w-0 items-center gap-3 py-3">
+                  <li key={lesson.id} className="flex min-w-0 items-center gap-3 py-3">
                     <div className="min-w-0 flex-1 space-y-1.5">
                       <div className="flex min-w-0 items-center justify-between gap-3">
-                        <p dir="auto" className="truncate text-sm font-medium">{unit.title ?? "Untitled unit"}</p>
+                        <p dir="auto" className="truncate text-sm font-medium">{lesson.title ?? "Untitled lesson"}</p>
                         {done
                           ? <span className="flex shrink-0 items-center gap-1 text-xs font-medium text-primary"><HugeiconsIcon icon={Tick02Icon} strokeWidth={1.5} className="size-3.5" aria-hidden="true" />Completed</span>
-                          : <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{unit.completedItems} of {unit.totalItems}</span>}
+                          : <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{lesson.completedItems} of {lesson.totalItems}</span>}
                       </div>
-                      <Progress value={unit.totalItems ? (unit.completedItems / unit.totalItems) * 100 : 0} className="h-1" aria-hidden="true" />
-                      <p className="text-xs text-muted-foreground">{ACCESS_LABEL[unit.access]}</p>
+                      <Progress value={lesson.totalItems ? (lesson.completedItems / lesson.totalItems) * 100 : 0} className="h-1" aria-hidden="true" />
+                      <p className="text-xs text-muted-foreground">{ACCESS_LABEL[lesson.access]}</p>
                     </div>
                   </li>
                 );
@@ -390,7 +390,7 @@ function LearningSection({ learning }: { learning: ParentReport["learning"] }) {
             </ul>
           </Disclosure>
         </>
-      ) : <Nothing icon={BookOpen01Icon} title="No published units yet" />}
+      ) : <Nothing icon={BookOpen01Icon} title="No published lessons yet" />}
     </Section>
   );
 }

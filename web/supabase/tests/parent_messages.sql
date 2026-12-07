@@ -210,7 +210,7 @@ select pg_temp.act('owner');
 set local role authenticated;
 select pg_temp.session('academy', 's7', '{"r1":"present"}');
 reset role;
-insert into public.attendance_replacements(academy_id,academic_year_id,annual_student_record_id,original_session_id,replacement_session_id,unit_ids,recorded_by,idempotency_key,fingerprint)
+insert into public.attendance_replacements(academy_id,academic_year_id,annual_student_record_id,original_session_id,replacement_session_id,lesson_ids,recorded_by,idempotency_key,fingerprint)
   values(pg_temp.id('academy'),pg_temp.id('year'),pg_temp.id('r1'),pg_temp.id('s6'),pg_temp.id('s7'),array[gen_random_uuid()],pg_temp.id('owner'),gen_random_uuid(),'f');
 select pg_temp.check((pg_temp.message('r1','recovery')).content->>'title' = 's6' and (pg_temp.message('r1','recovery')).session_id = pg_temp.id('s7'), 'recovery');
 

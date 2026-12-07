@@ -5,12 +5,12 @@ import { loadStudentAssessments } from "@/modules/assessments";
 import type { StudentRecord } from "./types";
 
 export type StudentLearningData = Awaited<ReturnType<typeof loadStaffStudentLearning>>;
-export type StudentUnit = StudentLearningData["units"][number];
+export type StudentLesson = StudentLearningData["lessons"][number];
 export type StudentAssessmentData = Awaited<ReturnType<typeof loadStudentAssessments>>;
 export type StudentAttendanceData = Awaited<ReturnType<typeof loadStudentAttendance>>;
 export type StudentAttendanceRow = StudentAttendanceData[number];
 
-/** Part of the learning cache key, so a placement change never shows the old placement's units. */
+/** Part of the learning cache key, so a placement change never shows the old placement's lessons. */
 export const studentPlacement = (student: StudentRecord) => [student.academicYearId, student.levelId, student.trackId ?? "", student.participationType, student.archivedAt ?? "", student.onlineAccount].join(":");
 
 export const studentLearningOptions = (academyId: string, recordId: string, page = 0, placement = "") => queryOptions({
@@ -27,8 +27,8 @@ export const studentAssessmentOptions = (academyId: string, recordId: string, pa
   // Returning from marking must revalidate the result, as in the staff assessment list.
   staleTime: 0,
 });
-export const unitCompleted = (unit: StudentUnit) => unit.progress.total > 0 && unit.progress.completed === unit.progress.total;
-export const expiredUnfinishedUnits = (units: StudentUnit[]) => units.filter(unit => unit.access.status === "expired" && unit.progress.total > unit.progress.completed);
+export const lessonCompleted = (lesson: StudentLesson) => lesson.progress.total > 0 && lesson.progress.completed === lesson.progress.total;
+export const expiredUnfinishedLessons = (lessons: StudentLesson[]) => lessons.filter(lesson => lesson.access.status === "expired" && lesson.progress.total > lesson.progress.completed);
 
 export const awaitingMarking = (items: StudentAssessmentData["items"]) => items.filter(item => !item.complete && (item.work === "submitted" || item.work === "late"));
 export const pendingCorrections = (items: StudentAssessmentData["items"]) => items.filter(item => item.publicationState === "pending_correction");
@@ -44,12 +44,12 @@ export type LearningSnapshot = {
   access: { active: number; expired: number; locked: number; revoked: number };
   items: { completed: number; total: number };
   watch: { watchedSeconds: number; durationSeconds: number; trackedVideos: number };
-  expiredUnfinished: StudentUnit[];
-  /** Chronological unit completion percentages (oldest to newest within the loaded page) for sparklines. */
-  unitSeries: (number | null)[];
+  expiredUnfinished: StudentLesson[];
+  /** Chronological lesson completion percentages (oldest to newest within the loaded page) for sparklines. */
+  lessonSeries: (number | null)[];
 };
 
-/** Derives per-unit access counts and tracked item totals strictly from the loaded units page. */
+/** Derives per-lesson access counts and tracked item totals strictly from the loaded lessons page. */
 export function learningSnapshot(data: StudentLearningData): LearningSnapshot {
   const access = { active: 0, expired: 0, locked: 0, revoked: 0 };
   let itemsCompleted = 0;
@@ -57,16 +57,16 @@ export function learningSnapshot(data: StudentLearningData): LearningSnapshot {
   let watchedSeconds = 0;
   let durationSeconds = 0;
   let trackedVideos = 0;
-  const expiredUnfinished: StudentUnit[] = [];
+  const expiredUnfinished: StudentLesson[] = [];
 
-  for (const unit of data.units) {
-    access[unit.access.status] += 1;
-    itemsCompleted += unit.progress.completed;
-    itemsTotal += unit.progress.total;
-    if (unit.access.status === "expired" && unit.progress.total > unit.progress.completed) {
-      expiredUnfinished.push(unit);
+  for (const lesson of data.lessons) {
+    access[lesson.access.status] += 1;
+    itemsCompleted += lesson.progress.completed;
+    itemsTotal += lesson.progress.total;
+    if (lesson.access.status === "expired" && lesson.progress.total > lesson.progress.completed) {
+      expiredUnfinished.push(lesson);
     }
-    for (const item of unit.progress.items) {
+    for (const item of lesson.progress.items) {
       if (item.durationSeconds && item.durationSeconds > 0) {
         trackedVideos += 1;
         durationSeconds += item.durationSeconds;
@@ -77,20 +77,20 @@ export function learningSnapshot(data: StudentLearningData): LearningSnapshot {
     }
   }
 
-  const unitSeries = [...data.units]
+  const lessonSeries = [...data.lessons]
     .reverse()
-    .map(unit => (unit.progress.total > 0 ? Math.round((unit.progress.completed / unit.progress.total) * 100) : null));
+    .map(lesson => (lesson.progress.total > 0 ? Math.round((lesson.progress.completed / lesson.progress.total) * 100) : null));
 
   return {
     total: data.total,
     completed: data.completed,
     started: data.started,
-    loaded: data.units.length,
+    loaded: data.lessons.length,
     access,
     items: { completed: itemsCompleted, total: itemsTotal },
     watch: { watchedSeconds, durationSeconds, trackedVideos },
     expiredUnfinished,
-    unitSeries,
+    lessonSeries,
   };
 }
 

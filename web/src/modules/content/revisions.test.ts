@@ -13,9 +13,9 @@ it("summarises the first publication", () => {
 it("builds a headline, one line per change and itemised details", () => {
   const next: ContentDocument = { ...base, title: "Lesson 1", accessDays: 14, couponTypeId: "00000000-0000-4000-8000-000000000001",
     items: [{ ...sheet, title: "Worksheet" }, { id: "c", kind: "assessment", title: "Quiz", assessmentId: "q", assessmentKind: "exam" }, video],
-    prerequisites: [{ unitId: "u", kind: "exam", assessmentId: "q0" }] };
+    prerequisites: [{ lessonId: "u", kind: "exam", assessmentId: "q0" }] };
   expect(revisionChanges(base, next)).toEqual({
-    headline: "Added an assessment, renamed the unit and more",
+    headline: "Added an assessment, renamed the lesson and more",
     fields: ["Title", "Material", "Access", "Coupon", "Requirements"],
     lines: ["Title “Lesson” → “Lesson 1”", "Reordered", "Access 7 → 14 days", "Coupon required", "+1 required submission"],
     details: ["Added assessment “Quiz”", "Renamed document “Notes” → “Worksheet”"],
@@ -32,7 +32,7 @@ it("joins two changes and reports removals without a spurious reorder", () => {
   expect(revisionChanges(base, base).headline).toBe("");
 });
 
-it("tracks the unit's type and field by name", () => {
+it("tracks the lesson's type and field by name", () => {
   const [lecture, revision, algebra] = ["00000000-0000-4000-8000-0000000000c1", "00000000-0000-4000-8000-0000000000c2", "00000000-0000-4000-8000-0000000000c3"];
   const names = new Map([[lecture, "Lecture"], [revision, "Revision"], [algebra, "Algebra"]]);
   expect(revisionChanges({ ...base, typeId: lecture }, { ...base, typeId: revision, fieldId: algebra }, names)).toEqual({
@@ -51,7 +51,7 @@ it("folds draft saves into the publication they led to", () => {
     [{ revision: 1, document: base, at: "2026-10-02T00:00:00Z", by: omar }],
   );
   expect(entries.map(e => [e.kind, e.creators, e.saves, e.summary?.headline])).toEqual([
-    ["draft", [omar, mona], 2, "Renamed the unit and changed access to 14 days"],
+    ["draft", [omar, mona], 2, "Renamed the lesson and changed access to 14 days"],
     ["published", [mona], 2, "Published with 2 materials"],
   ]);
   expect(historyEntries([{ kind: "saved", document: { bad: true }, at: "2026-10-01T00:00:00Z", by: null }], [])[0].summary).toBeNull();
@@ -66,13 +66,13 @@ it("keeps a saved draft as its own version, with later saves after it", () => {
     { kind: "saved", document: kept, at: "2026-10-02T00:00:00Z", by: omar },
     { kind: "created", document: base, at: "2026-10-01T00:00:00Z", by: omar },
   ], []);
-  expect(entries.map(e => [e.kind, e.version, e.summary?.headline])).toEqual([["draft", false, "Changed access to 14 days"], ["draft", true, "Renamed the unit"]]);
+  expect(entries.map(e => [e.kind, e.version, e.summary?.headline])).toEqual([["draft", false, "Changed access to 14 days"], ["draft", true, "Renamed the lesson"]]);
 
   // Undoing back to the kept version leaves nothing newer; publishing it says so.
   const undone = historyEntries([{ kind: "saved", document: kept, at: "2026-10-04T00:00:00Z", by: omar }, { kind: "version", document: kept, at: "2026-10-03T00:00:00Z", by: omar }, { kind: "created", document: base, at: "2026-10-01T00:00:00Z", by: omar }], []);
   expect(undone.map(e => e.version)).toEqual([true]);
   const published = historyEntries([{ kind: "version", document: kept, at: "2026-10-03T00:00:00Z", by: omar }, { kind: "created", document: base, at: "2026-10-01T00:00:00Z", by: omar }], [{ revision: 1, document: kept, at: "2026-10-04T00:00:00Z", by: omar }]);
-  expect(published.map(e => e.summary?.headline)).toEqual(["Published the saved draft", "Renamed the unit"]);
+  expect(published.map(e => e.summary?.headline)).toEqual(["Published the saved draft", "Renamed the lesson"]);
 });
 
 it("leaves out trailing saves that end where the live publication is", () => {
@@ -84,12 +84,12 @@ it("leaves out trailing saves that end where the live publication is", () => {
   expect(entries.map(e => e.kind)).toEqual(["published"]);
 });
 
-it("credits the publisher of legacy revisions and starts a never-published unit at creation", () => {
+it("credits the publisher of legacy revisions and starts a never-published lesson at creation", () => {
   const omar = { id: "omar" }, at = "2026-10-01T00:00:00Z";
   const legacy = historyEntries([], [{ revision: 1, document: base, at, by: omar }]);
   expect(legacy.map(e => [e.creators, e.saves])).toEqual([[[omar], 0]]);
   const fresh = historyEntries([{ kind: "saved", document: { ...base, description: "x" }, at: "2026-10-02T00:00:00Z", by: omar }, { kind: "created", document: { ...base, items: [] }, at, by: omar }], []);
-  expect(fresh[0].summary).toEqual({ headline: "Created the unit", fields: ["Description", "Material"], lines: ["Description updated"], details: ["Added video “Intro”", "Added document “Notes”"] });
+  expect(fresh[0].summary).toEqual({ headline: "Created the lesson", fields: ["Description", "Material"], lines: ["Description updated"], details: ["Added video “Intro”", "Added document “Notes”"] });
 });
 
 it("labels history times relative to today", () => {

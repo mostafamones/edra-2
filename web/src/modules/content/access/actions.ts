@@ -4,11 +4,11 @@ import { z } from "zod";
 import {
   loadAccessWorkspace as loadAccessWorkspaceServer,
   loadAccessHistory as loadAccessHistoryServer,
-  loadLearningUnit as loadLearningUnitServer,
-  grantUnitAccess as grantUnitAccessServer,
-  revokeUnitAccess as revokeUnitAccessServer,
-  redeemUnitCode as redeemUnitCodeServer,
-  extendMyUnitAccess as extendMyUnitAccessServer,
+  loadLearningLesson as loadLearningLessonServer,
+  grantLessonAccess as grantLessonAccessServer,
+  revokeLessonAccess as revokeLessonAccessServer,
+  redeemLessonCode as redeemLessonCodeServer,
+  extendMyLessonAccess as extendMyLessonAccessServer,
   openLearningMaterial as openLearningMaterialServer,
 } from "./actions.server";
 
@@ -28,44 +28,44 @@ export async function loadAccessHistory(...args: Parameters<typeof loadAccessHis
   return loadAccessHistoryFn({ data: { args } }) as Promise<Awaited<ReturnType<typeof loadAccessHistoryServer>>>;
 }
 
-const loadLearningUnitFn = createServerFn({ method: "POST", strict: false })
+const loadLearningLessonFn = createServerFn({ method: "POST", strict: false })
   .validator(z.object({ args: z.tuple([z.unknown()]) }))
-  .handler(({ data }) => loadLearningUnitServer(...(data.args as Parameters<typeof loadLearningUnitServer>)));
+  .handler(({ data }) => loadLearningLessonServer(...(data.args as Parameters<typeof loadLearningLessonServer>)));
 
-export async function loadLearningUnit(...args: Parameters<typeof loadLearningUnitServer>): Promise<Awaited<ReturnType<typeof loadLearningUnitServer>>> {
-  return loadLearningUnitFn({ data: { args } }) as Promise<Awaited<ReturnType<typeof loadLearningUnitServer>>>;
+export async function loadLearningLesson(...args: Parameters<typeof loadLearningLessonServer>): Promise<Awaited<ReturnType<typeof loadLearningLessonServer>>> {
+  return loadLearningLessonFn({ data: { args } }) as Promise<Awaited<ReturnType<typeof loadLearningLessonServer>>>;
 }
 
-const grantUnitAccessFn = createServerFn({ method: "POST", strict: false })
+const grantLessonAccessFn = createServerFn({ method: "POST", strict: false })
   .validator(z.object({ args: z.tuple([z.unknown()]) }))
-  .handler(({ data }) => grantUnitAccessServer(...(data.args as Parameters<typeof grantUnitAccessServer>)));
+  .handler(({ data }) => grantLessonAccessServer(...(data.args as Parameters<typeof grantLessonAccessServer>)));
 
-export async function grantUnitAccess(...args: Parameters<typeof grantUnitAccessServer>): Promise<Awaited<ReturnType<typeof grantUnitAccessServer>>> {
-  return grantUnitAccessFn({ data: { args } }) as Promise<Awaited<ReturnType<typeof grantUnitAccessServer>>>;
+export async function grantLessonAccess(...args: Parameters<typeof grantLessonAccessServer>): Promise<Awaited<ReturnType<typeof grantLessonAccessServer>>> {
+  return grantLessonAccessFn({ data: { args } }) as Promise<Awaited<ReturnType<typeof grantLessonAccessServer>>>;
 }
 
-const revokeUnitAccessFn = createServerFn({ method: "POST", strict: false })
+const revokeLessonAccessFn = createServerFn({ method: "POST", strict: false })
   .validator(z.object({ args: z.tuple([z.unknown()]) }))
-  .handler(({ data }) => revokeUnitAccessServer(...(data.args as Parameters<typeof revokeUnitAccessServer>)));
+  .handler(({ data }) => revokeLessonAccessServer(...(data.args as Parameters<typeof revokeLessonAccessServer>)));
 
-export async function revokeUnitAccess(...args: Parameters<typeof revokeUnitAccessServer>): Promise<Awaited<ReturnType<typeof revokeUnitAccessServer>>> {
-  return revokeUnitAccessFn({ data: { args } }) as Promise<Awaited<ReturnType<typeof revokeUnitAccessServer>>>;
+export async function revokeLessonAccess(...args: Parameters<typeof revokeLessonAccessServer>): Promise<Awaited<ReturnType<typeof revokeLessonAccessServer>>> {
+  return revokeLessonAccessFn({ data: { args } }) as Promise<Awaited<ReturnType<typeof revokeLessonAccessServer>>>;
 }
 
-const redeemUnitCodeFn = createServerFn({ method: "POST", strict: false })
+const redeemLessonCodeFn = createServerFn({ method: "POST", strict: false })
   .validator(z.object({ args: z.tuple([z.unknown()]) }))
-  .handler(({ data }) => redeemUnitCodeServer(...(data.args as Parameters<typeof redeemUnitCodeServer>)));
+  .handler(({ data }) => redeemLessonCodeServer(...(data.args as Parameters<typeof redeemLessonCodeServer>)));
 
-export async function redeemUnitCode(...args: Parameters<typeof redeemUnitCodeServer>): Promise<Awaited<ReturnType<typeof redeemUnitCodeServer>>> {
-  return redeemUnitCodeFn({ data: { args } }) as Promise<Awaited<ReturnType<typeof redeemUnitCodeServer>>>;
+export async function redeemLessonCode(...args: Parameters<typeof redeemLessonCodeServer>): Promise<Awaited<ReturnType<typeof redeemLessonCodeServer>>> {
+  return redeemLessonCodeFn({ data: { args } }) as Promise<Awaited<ReturnType<typeof redeemLessonCodeServer>>>;
 }
 
-const extendMyUnitAccessFn = createServerFn({ method: "POST", strict: false })
+const extendMyLessonAccessFn = createServerFn({ method: "POST", strict: false })
   .validator(z.object({ args: z.tuple([z.unknown()]) }))
-  .handler(({ data }) => extendMyUnitAccessServer(...(data.args as Parameters<typeof extendMyUnitAccessServer>)));
+  .handler(({ data }) => extendMyLessonAccessServer(...(data.args as Parameters<typeof extendMyLessonAccessServer>)));
 
-export async function extendMyUnitAccess(...args: Parameters<typeof extendMyUnitAccessServer>): Promise<Awaited<ReturnType<typeof extendMyUnitAccessServer>>> {
-  return extendMyUnitAccessFn({ data: { args } }) as Promise<Awaited<ReturnType<typeof extendMyUnitAccessServer>>>;
+export async function extendMyLessonAccess(...args: Parameters<typeof extendMyLessonAccessServer>): Promise<Awaited<ReturnType<typeof extendMyLessonAccessServer>>> {
+  return extendMyLessonAccessFn({ data: { args } }) as Promise<Awaited<ReturnType<typeof extendMyLessonAccessServer>>>;
 }
 
 const openLearningMaterialFn = createServerFn({ method: "POST", strict: false })

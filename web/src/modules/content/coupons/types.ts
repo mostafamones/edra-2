@@ -34,6 +34,6 @@ export type CouponBatch = z.infer<typeof couponBatchPageSchema>["batches"][numbe
 export function batchProgram(batch: CouponBatch) { return batch.level === null ? "Whole academy" : `${batch.level}${batch.track ? ` · ${batch.track}` : ""}`; }
 export const couponBatchCodesSchema = z.object({ manager: z.boolean(), codes: z.array(z.object({
   id: z.guid(), code: z.string().regex(COUPON_PATTERN), prefix: issuedPrefixSchema, status: z.enum(["unused", "redeemed", "revoked"]),
-  redeemed_at: z.string().nullable(), student_name: z.string().nullable(), unit_title: z.string().nullable(),
+  redeemed_at: z.string().nullable(), student_name: z.string().nullable(), lesson_title: z.string().nullable(),
 })) });
 export const couponBatchSchema = z.object({ batchId: z.guid(), codes: z.array(z.object({ id: z.guid(), code: z.string().regex(COUPON_PATTERN), prefix: prefixSchema.default("TYPE") })) });

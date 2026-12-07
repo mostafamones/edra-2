@@ -1,6 +1,7 @@
 import { createRequire } from "node:module";
 import { test, expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
+import { isolate } from "./isolate";
 import type { AxeResults } from "axe-core";
 const require = createRequire(import.meta.url);
 async function accessibility(page: Page): Promise<AxeResults> {
@@ -10,11 +11,7 @@ async function accessibility(page: Page): Promise<AxeResults> {
 
 test.beforeEach(async ({ page }) => {
   await page.clock.setFixedTime(new Date("2026-10-28T12:00:00Z"));
-  // Fixture actions must never hit Supabase or any external service.
-  await page.route("**/*", async route => {
-    if (new URL(route.request().url()).hostname !== "127.0.0.1") throw new Error(`Unexpected external request: ${route.request().url()}`);
-    await route.continue();
-  });
+  await isolate(page);
 });
 
 for (const width of [360, 1440]) for (const theme of ["light", "dark"]) {
@@ -49,6 +46,8 @@ test("empty home shows each card's empty state", async ({ page }) => {
 test("populated history remains readable on a narrow screen", async ({ page }, info) => {
   await page.setViewportSize({ width: 360, height: 900 });
   await page.goto("/?view=history");
+  await page.getByRole("button", { name: "History", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "Version history" })).toBeVisible();
   await expect(page.getByText("Live", { exact: true })).toBeVisible();
   expect((await accessibility(page)).violations).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -91,13 +90,16 @@ test("keyboard search, reset and modal focus recovery", async ({ page }) => {
   await expect(details).toBeFocused();
 });
 
-test("history retry preserves the edited title", async ({ page }) => {
+test("history retry and dismissal preserve the edited title", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 900 });
   await page.goto("/?view=history&state=error");
   await page.getByLabel("Title", { exact: true }).fill("My unsaved title");
+  await page.getByRole("button", { name: "History", exact: true }).click();
   await expect(page.getByText("Couldn’t load history")).toBeVisible();
   await page.getByRole("button", { name: "Retry" }).click();
   await expect(page.getByText("No history yet.")).toBeVisible();
   expect((await accessibility(page)).violations).toEqual([]);
+  await page.keyboard.press("Escape");
   await expect(page.getByLabel("Title", { exact: true })).toHaveValue("My unsaved title");
+  await expect(page.getByRole("button", { name: "History", exact: true })).toBeFocused();
 });

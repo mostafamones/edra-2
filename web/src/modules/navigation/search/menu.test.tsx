@@ -154,7 +154,7 @@ it("opens account settings at the chosen control", async () => {
   expect(mocks.push).toHaveBeenCalledWith(expect.stringMatching(/\/academy\/manage\/account#profile-picture$/));
 });
 it("keeps earlier results listed while the next query loads", async () => {
-  mocks.search.mockResolvedValue({ ok: true, value: { userId: "user", academyId: "academy-id", unavailable: [], groups: [{ label: "Assignments", records: [{ id: "a1", title: "Algebra sheet", detail: "Unit 1", path: "assignments/a1" }] }] } });
+  mocks.search.mockResolvedValue({ ok: true, value: { userId: "user", academyId: "academy-id", unavailable: [], groups: [{ label: "Assignments", records: [{ id: "a1", title: "Algebra sheet", detail: "Lesson 1", path: "assignments/a1" }] }] } });
   open(); const input = await screen.findByRole("combobox", { name: "Search Edra" });
   fireEvent.change(input, { target: { value: "Algebra" } });
   await screen.findByRole("option", { name: /Algebra sheet/ });
@@ -441,7 +441,7 @@ it("does not offer /academy in the student portal and offers student portal comm
   fireEvent.click(screen.getByRole("button", { name: "Search and commands" }));
   fireEvent.change(await screen.findByRole("combobox", { name: "Search Edra" }), { target: { value: "/" } });
   expect(screen.queryByRole("option", { name: /\/academy/ })).toBeNull();
-  expect(await screen.findByRole("option", { name: /\/my-courses/ })).toBeTruthy();
+  expect(await screen.findByRole("option", { name: /\/my-lessons/ })).toBeTruthy();
   expect(screen.queryByRole("option", { name: /\/attendance/ })).toBeNull();
 });
 it("/end ends a single live session after confirmation", async () => {

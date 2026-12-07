@@ -20,5 +20,5 @@ export function commandIcon(icon?: CommandIcon | SidebarIcon) {
   return typeof icon === "string" ? icons[icon] : icon;
 }
 export function recordIcon(label: string) {
-  return label === "Students" ? UserGroupIcon : label === "Content units" ? BookOpen01Icon : File01Icon;
+  return label === "Students" ? UserGroupIcon : label === "Content lessons" ? BookOpen01Icon : File01Icon;
 }

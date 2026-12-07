@@ -54,7 +54,7 @@ export function expectedCounts(scenario) {
     }, 0),
     exam_publications: scenario.examResults.filter((r) => r.state === "announced").length,
     ...(scenario.library && {
-      content_units: scenario.library.units.length, content_placeholder_videos: scenario.library.assets.length,
+      content_lessons: scenario.library.units.length, content_placeholder_videos: scenario.library.assets.length,
       content_attachments: scenario.library.units.filter((u) => u.assignmentId).length,
       content_revisions: scenario.library.units.filter((u) => ["published", "published_edited"].includes(u.state)).length,
       content_grants: scenario.library.grants.length, content_revocations: scenario.library.grants.filter((g) => g.revokedAt).length,

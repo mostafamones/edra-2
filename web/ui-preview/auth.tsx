@@ -1,3 +1,8 @@
 import type { ReactNode } from "react";
-export const useAuth = () => ({ user: { id: "preview-staff" } });
-export const AcademyGate = ({ children }: { children: (academy: { id: string; name: string }) => ReactNode }) => children({ id: "preview-academy", name: "Mones Academy · أكاديمية مونس" });
+
+const academy = { id: "preview-academy", name: "Mones Academy · أكاديمية مونس" };
+const inPreviewAcademy = (academyId: string) => academyId === academy.id;
+
+export const useAuth = () => ({ user: { id: "preview-staff" }, activeAcademy: academy });
+export const useAcademyScope = () => inPreviewAcademy;
+export const AcademyGate = ({ children }: { children: (value: typeof academy) => ReactNode }) => children(academy);

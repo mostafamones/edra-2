@@ -1,7 +1,9 @@
--- Academy unit fields (a flat catalog, one field per unit): grants and RLS, manager-only catalog commands,
--- trimmed unique names, retries, retirement, the unit's field validated at the database boundary (academy
--- ownership, retired fields), draft versus published values, saved versions, copies, and the student list's
--- scope, filters, grouping, choices and pagination. Disposable GitHub Actions database only; all fixtures roll back.
+-- Retired lesson Fields (20261212130000_lesson_curriculum.sql): the Field commands and draft validator are
+-- gone, working drafts drop fieldId/fields on every write, catalog rows stay readable to staff as history,
+-- and the curriculum backfill turns each legacy Field of a program into one top-level section (in name
+-- order, deterministic id) with uncategorized lessons at the root. A draft's fieldId wins; otherwise the
+-- older `fields` map's selection under the first field name becomes a section named for its option. Disposable GitHub Actions database only;
+-- all fixtures roll back.
 begin;
 
 create function public.edra_test_start_fixture_year() returns trigger language plpgsql as $fixture$
@@ -16,9 +18,8 @@ do $$ begin
   if (select count(*) from edra_db_test.target)<>1 or not exists(select 1 from edra_db_test.target where name like 'edra-db-check-%') then raise exception 'Isolated Edra test target required'; end if;
 end $$;
 create temporary table field_ids(name text primary key,id uuid not null default gen_random_uuid());
-insert into field_ids(name) values('owner'),('admin'),('instructor'),('student'),('outsider'),('academy'),('other-academy'),
-  ('calc'),('revision'),('plain'),('own'),('copy'),
-  ('calculus'),('algebra'),('geometry'),('foreign-field');
+insert into field_ids(name) values('owner'),('instructor'),('outsider'),('academy'),('other-academy'),
+  ('first'),('second'),('third'),('plain'),('placed'),('mapped'),('calculus'),('algebra'),('topic'),('geometry'),('zeta'),('other');
 grant select on field_ids to authenticated;
 create function pg_temp.fid(label text) returns uuid language sql as $$ select id from pg_temp.field_ids where name=label $$;
 create function pg_temp.fact(label text) returns void language plpgsql as $$ begin
@@ -26,159 +27,100 @@ create function pg_temp.fact(label text) returns void language plpgsql as $$ beg
   perform set_config('edra.verified_session','',true);
   perform set_config('request.jwt.claim.sub',pg_temp.fid(label)::text,true);
 end $$;
-create function pg_temp.fcheck(ok boolean,label text) returns void language plpgsql as $$ begin if ok is not true then raise exception 'Unit fields assertion: %',label; end if; end $$;
-create function pg_temp.ferror(statement text,expected text) returns void language plpgsql as $$
-begin
-  begin execute statement; exception when others then
-    if position(expected in sqlerrm)>0 then return; end if;
-    raise exception 'Expected %, received %',expected,sqlerrm;
-  end;
-  raise exception 'Expected % but operation succeeded',expected;
-end $$;
--- Saves the unit's stored draft with this field (null clears it).
-create function pg_temp.save(label text,field_value jsonb) returns integer language sql as $$
-  select public.save_content_unit(pg_temp.fid('academy'),pg_temp.fid(label),(select version from public.content_units where id=pg_temp.fid(label)),
-    (select case when field_value is null then draft-'fieldId' else draft||jsonb_build_object('fieldId',field_value) end from public.content_units where id=pg_temp.fid(label)))
-$$;
-create function pg_temp.list(scope text,filters uuid[],by_field boolean,lim integer default 24,skip integer default 0) returns jsonb language sql as $$
-  select public.list_my_content_units(pg_temp.fid('academy'),skip,lim,'',scope,filters,by_field)
-$$;
-create function pg_temp.titles(result jsonb) returns text[] language sql as $$
-  select coalesce(array_agg(u->>'title' order by o),'{}') from jsonb_array_elements(result->'units') with ordinality x(u,o)
-$$;
-
--- Writes only through the commands; reads only for staff.
-do $$ declare t text; begin
-  foreach t in array array['content_fields'] loop
-    if has_table_privilege('anon','public.'||t,'select') or has_table_privilege('authenticated','public.'||t,'insert')
-      or has_table_privilege('authenticated','public.'||t,'update') or has_table_privilege('authenticated','public.'||t,'delete')
-      or not has_table_privilege('authenticated','public.'||t,'select') then raise exception 'Unit fields assertion: % grants',t; end if;
-  end loop;
-  if has_function_privilege('anon','public.save_content_field(uuid,uuid,text)','execute')
-    or has_function_privilege('anon','public.retire_content_field(uuid,uuid,uuid)','execute')
-    or has_function_privilege('anon','public.list_my_content_units(uuid,integer,integer,text,text,uuid[],boolean)','execute')
-    or not has_function_privilege('authenticated','public.list_my_content_units(uuid,integer,integer,text,text,uuid[],boolean)','execute')
-    or has_function_privilege('authenticated','edra_private.content_unit_field()','execute') then raise exception 'Unit fields assertion: function grants'; end if;
+create function pg_temp.fcheck(ok boolean,label text) returns void language plpgsql as $$ begin if ok is not true then raise exception 'Field retirement assertion: %',label; end if; end $$;
+-- Root order of a program as names/titles, sections with their children in brackets.
+create function pg_temp.tree(program uuid,parent uuid default null) returns text language plpgsql as $$
+declare acc text; begin
+  select coalesce(string_agg(case when c.section_id is null then l.draft->>'title' else s.name||'['||pg_temp.tree(program,s.id)||']' end,',' order by c.position),'') into acc
+  from public.content_curriculum_placements c
+  left join public.content_curriculum_sections s on s.id=c.section_id
+  left join public.content_lessons l on l.id=c.lesson_id
+  where c.program_id=program and c.parent_section_id is not distinct from parent;
+  return acc;
 end $$;
 
-insert into auth.users(id) select id from field_ids where name in ('owner','admin','instructor','student','outsider');
+-- The Field contract is gone; private helpers stay private.
+do $$ begin
+  if to_regprocedure('public.save_content_field(uuid,uuid,text)') is not null or to_regprocedure('public.retire_content_field(uuid,uuid,uuid)') is not null
+    or to_regprocedure('public.save_content_field_option(uuid,uuid,uuid,text)') is not null or to_regprocedure('edra_private.content_lesson_field()') is not null
+    or exists(select 1 from pg_trigger where tgrelid='public.content_lessons'::regclass and tgname in ('content_lesson_field_check','content_lesson_fields_check'))
+  then raise exception 'Field retirement assertion: field commands remain'; end if;
+  if has_function_privilege('authenticated','edra_private.curriculum_backfill(uuid)','execute')
+    or has_function_privilege('authenticated','edra_private.content_lesson_retired_fields()','execute') then raise exception 'Field retirement assertion: helper grants'; end if;
+  if has_table_privilege('authenticated','public.content_fields','insert') or not has_table_privilege('authenticated','public.content_fields','select') then
+    raise exception 'Field retirement assertion: catalog grants'; end if;
+end $$;
+
+insert into auth.users(id) select id from field_ids where name in ('owner','instructor','outsider');
 insert into public.academies(id,name,slug,icon,subject,created_by) values
-  (pg_temp.fid('academy'),'Unit fields tests','fields-'||pg_temp.fid('academy'),'school','Math',pg_temp.fid('owner')),
-  (pg_temp.fid('other-academy'),'Other unit fields','fields-b-'||pg_temp.fid('other-academy'),'school','Math',pg_temp.fid('outsider'));
+  (pg_temp.fid('academy'),'Field retirement tests','fields-'||pg_temp.fid('academy'),'school','Math',pg_temp.fid('owner')),
+  (pg_temp.fid('other-academy'),'Other field retirement','fields-b-'||pg_temp.fid('other-academy'),'school','Math',pg_temp.fid('outsider'));
 insert into field_ids(name,id) select 'year',id from public.academic_years where academy_id=pg_temp.fid('academy');
 insert into public.academy_memberships(academy_id,user_id,role,created_by) values
   (pg_temp.fid('academy'),pg_temp.fid('owner'),'owner',pg_temp.fid('owner')),
-  (pg_temp.fid('academy'),pg_temp.fid('admin'),'admin',pg_temp.fid('owner')),
   (pg_temp.fid('academy'),pg_temp.fid('instructor'),'instructor',pg_temp.fid('owner')),
   (pg_temp.fid('other-academy'),pg_temp.fid('outsider'),'owner',pg_temp.fid('outsider'));
 insert into public.academy_levels(academy_id,level_id,sort_order) values(pg_temp.fid('academy'),'secondary-1',0);
-select pg_temp.fact('owner');
-insert into field_ids(name,id) select 'record',(public.create_student_record(pg_temp.fid('academy'),pg_temp.fid('year'),'Fields student','01088190001','01188199999','secondary-1',null,null,'online_only')).id;
-update public.academy_student_profiles profile set user_id=pg_temp.fid('student'),linked_at=now()
-  from public.annual_student_records r where r.id=pg_temp.fid('record') and profile.id=r.academy_student_profile_id;
+-- Historical catalog rows, as the retired commands left them (one retired).
+insert into public.content_fields(id,academy_id,name,retired_at,created_by) values
+  (pg_temp.fid('calculus'),pg_temp.fid('academy'),'Calculus',null,pg_temp.fid('owner')),
+  (pg_temp.fid('algebra'),pg_temp.fid('academy'),'Algebra',now(),pg_temp.fid('owner')),
+  (pg_temp.fid('topic'),pg_temp.fid('academy'),'Topic',null,pg_temp.fid('owner')),
+  (pg_temp.fid('zeta'),pg_temp.fid('academy'),'Zeta',null,pg_temp.fid('owner'));
+-- Options from the older field-to-option model, still in place.
+insert into public.content_field_options(id,academy_id,field_id,name,created_by) values
+  (pg_temp.fid('geometry'),pg_temp.fid('academy'),pg_temp.fid('topic'),'Geometry',pg_temp.fid('owner')),
+  (pg_temp.fid('other'),pg_temp.fid('academy'),pg_temp.fid('zeta'),'Other',pg_temp.fid('owner'));
 
--- Three published units with a ready explanation; 'own' is an instructor draft.
-do $$ declare label text; asset_id uuid; begin
-  foreach label in array array['calc','revision','plain'] loop
-    perform public.create_content_unit(pg_temp.fid('academy'),pg_temp.fid('year'),'secondary-1',null,pg_temp.fid(label),'Lesson '||label);
-    asset_id:=gen_random_uuid();
-    insert into public.content_assets(id,academy_id,unit_id,created_by,kind,name,mime_type,status,playback_id)
-      values(asset_id,pg_temp.fid('academy'),pg_temp.fid(label),pg_temp.fid('owner'),'video','Fields video','video/mp4','ready','test-playback');
-    perform public.save_content_unit(pg_temp.fid('academy'),pg_temp.fid(label),1,jsonb_build_object('title','Lesson '||label,'description','','accessDays',7,
-      'items',jsonb_build_array(jsonb_build_object('id',asset_id,'kind','explanation','title','Explanation','assetId',asset_id))));
-    perform public.change_content_unit(pg_temp.fid('academy'),pg_temp.fid(label),2,'publish');
+select pg_temp.fact('owner');
+do $$ declare label text; begin
+  foreach label in array array['first','second','third','plain','placed','mapped'] loop
+    perform public.create_content_lesson(pg_temp.fid('academy'),pg_temp.fid('year'),'secondary-1',null,pg_temp.fid(label),'Lesson '||label);
+    update public.content_lessons set created_at=clock_timestamp() where id=pg_temp.fid(label);
   end loop;
 end $$;
-select pg_temp.fact('instructor');
-select public.create_content_unit(pg_temp.fid('academy'),pg_temp.fid('year'),'secondary-1',null,pg_temp.fid('own'),'Instructor lesson');
+insert into field_ids(name,id) select 'program',program_id from public.content_lessons where id=pg_temp.fid('first');
 
--- The catalog starts empty; only managers change it.
+-- New writes drop fields: every lesson write, from any command.
+select public.save_content_lesson(pg_temp.fid('academy'),pg_temp.fid('plain'),1,
+  (select draft||jsonb_build_object('fieldId',pg_temp.fid('calculus'),'fields',jsonb_build_object(pg_temp.fid('calculus'),pg_temp.fid('algebra'))) from public.content_lessons where id=pg_temp.fid('plain')));
+select pg_temp.fcheck((select not (draft ? 'fieldId') and not (draft ? 'fields') and version=2 from public.content_lessons where id=pg_temp.fid('plain')),'a saved draft drops its fields');
+
+-- Legacy lessons, as they were before the cutover: classified and unplaced.
+alter table public.content_lessons disable trigger content_lesson_retired_fields;
+update public.content_lessons set draft=draft||jsonb_build_object('fieldId',pg_temp.fid('calculus')) where id in (pg_temp.fid('first'),pg_temp.fid('third'));
+update public.content_lessons set draft=draft||jsonb_build_object('fieldId',pg_temp.fid('algebra'),'fields',jsonb_build_object(pg_temp.fid('topic'),pg_temp.fid('geometry'))) where id=pg_temp.fid('second');
+update public.content_lessons set draft=draft||jsonb_build_object('fields',jsonb_build_object(pg_temp.fid('zeta'),pg_temp.fid('other'),pg_temp.fid('topic'),pg_temp.fid('geometry'),gen_random_uuid(),gen_random_uuid()))
+  where id=pg_temp.fid('mapped');
+alter table public.content_lessons enable trigger content_lesson_retired_fields;
+delete from public.content_curriculum_placements where program_id=pg_temp.fid('program') and lesson_id<>pg_temp.fid('placed');
+update public.content_curriculum_placements set position=0 where lesson_id=pg_temp.fid('placed');
+create temporary table before_backfill as select curriculum_revision from public.content_programs where id=pg_temp.fid('program');
+
+create temporary table drafts_before as select id,draft,version,updated_at from public.content_lessons where program_id=pg_temp.fid('program');
+
+-- Backfill: retired fields too, by name, oldest lessons first; already placed lessons stay where they are.
+select edra_private.curriculum_backfill(pg_temp.fid('program'));
+select pg_temp.fcheck(pg_temp.tree(pg_temp.fid('program'))='Lesson placed,Algebra[Lesson second],Calculus[Lesson first,Lesson third],Geometry[Lesson mapped],Lesson plain','fields become top-level sections');
+select pg_temp.fcheck((select count(*)=3 from public.content_curriculum_sections where program_id=pg_temp.fid('program')
+  and id in (md5(pg_temp.fid('program')::text||':field:'||pg_temp.fid('calculus')::text)::uuid,md5(pg_temp.fid('program')::text||':field:'||pg_temp.fid('algebra')::text)::uuid,
+    md5(pg_temp.fid('program')::text||':option:'||pg_temp.fid('geometry')::text)::uuid)),'section ids derive from program and field or option');
+select pg_temp.fcheck(not exists(select 1 from public.content_lessons l join drafts_before b using (id) where (l.draft,l.version,l.updated_at) is distinct from (b.draft,b.version,b.updated_at)),
+  'placement leaves drafts, versions and timestamps alone');
+select pg_temp.fcheck((select curriculum_revision=(select curriculum_revision from before_backfill)+1 from public.content_programs where id=pg_temp.fid('program')),'one backfill is one revision');
+select edra_private.curriculum_backfill(pg_temp.fid('program'));
+select pg_temp.fcheck(pg_temp.tree(pg_temp.fid('program'))='Lesson placed,Algebra[Lesson second],Calculus[Lesson first,Lesson third],Geometry[Lesson mapped],Lesson plain'
+  and (select curriculum_revision=(select curriculum_revision from before_backfill)+1 from public.content_programs where id=pg_temp.fid('program')),'a second backfill changes nothing');
+
+-- Stored legacy values leave working drafts on their next write; the catalog stays readable to staff only.
+select public.save_content_lesson(pg_temp.fid('academy'),pg_temp.fid('first'),(select version from public.content_lessons where id=pg_temp.fid('first')),
+  (select draft from public.content_lessons where id=pg_temp.fid('first')));
+select pg_temp.fcheck((select not (draft ? 'fieldId') from public.content_lessons where id=pg_temp.fid('first')),'a legacy field leaves the draft on save');
 set local role authenticated;
-select pg_temp.fact('owner');
-select pg_temp.fcheck(not exists(select 1 from public.content_fields where academy_id=pg_temp.fid('academy')),'a new academy has no fields');
 select pg_temp.fact('instructor');
-select pg_temp.ferror(format('select public.save_content_field(%L,%L,%L)',pg_temp.fid('academy'),pg_temp.fid('calculus'),'Calculus'),'forbidden');
-select pg_temp.fact('student');
-select pg_temp.ferror(format('select public.save_content_field(%L,%L,%L)',pg_temp.fid('academy'),pg_temp.fid('calculus'),'Calculus'),'forbidden');
-select pg_temp.fact('owner');
-select public.save_content_field(pg_temp.fid('academy'),pg_temp.fid('calculus'),'  Calculus ');
-select public.save_content_field(pg_temp.fid('academy'),pg_temp.fid('calculus'),'Calculus');
-select pg_temp.fact('admin');
-select public.save_content_field(pg_temp.fid('academy'),pg_temp.fid('algebra'),'Algebra');
-select public.save_content_field(pg_temp.fid('academy'),pg_temp.fid('geometry'),'Geometry');
-select pg_temp.ferror(format('select public.save_content_field(%L,gen_random_uuid(),%L)',pg_temp.fid('academy'),'calculus'),'field_name_taken');
-select pg_temp.ferror(format('select public.save_content_field(%L,gen_random_uuid(),%L)',pg_temp.fid('academy'),'   '),'validation');
-select pg_temp.fact('instructor');
-select pg_temp.ferror(format('select public.retire_content_field(%L,%L)',pg_temp.fid('academy'),pg_temp.fid('algebra')),'forbidden');
-select pg_temp.fcheck((select count(*)=3 from public.content_fields where academy_id=pg_temp.fid('academy')),'instructors read the catalog');
-select pg_temp.fcheck((select name='Calculus' from public.content_fields where id=pg_temp.fid('calculus')),'names are trimmed and a retry changes nothing');
-select pg_temp.fact('student');
-select pg_temp.fcheck(not exists(select 1 from public.content_fields),'students cannot read the catalog');
+select pg_temp.fcheck((select array_agg(name order by name)=array['Algebra','Calculus','Topic','Zeta'] from public.content_fields where academy_id=pg_temp.fid('academy')),'staff still read historical fields');
 select pg_temp.fact('outsider');
-select public.save_content_field(pg_temp.fid('other-academy'),pg_temp.fid('foreign-field'),'Physics');
-select pg_temp.fcheck(not exists(select 1 from public.content_fields where academy_id=pg_temp.fid('academy')),'other academies cannot read the catalog');
-select pg_temp.ferror(format('select public.save_content_field(%L,%L,%L)',pg_temp.fid('other-academy'),pg_temp.fid('calculus'),'Taken'),'not_found');
-
--- A unit's field: one id, from the unit's academy.
-select pg_temp.fact('owner');
-select pg_temp.ferror(format('select pg_temp.save(%L,%L::jsonb)','calc',to_jsonb(pg_temp.fid('foreign-field'))),'invalid_unit_field');
-select pg_temp.ferror(format('select pg_temp.save(%L,%L::jsonb)','calc',jsonb_build_array(pg_temp.fid('calculus'))),'validation');
-select pg_temp.ferror(format('select pg_temp.save(%L,%L::jsonb)','calc','"not-a-field"'),'validation');
-select pg_temp.save('calc',to_jsonb(pg_temp.fid('calculus')));
-select pg_temp.save('revision',to_jsonb(pg_temp.fid('algebra')));
-select pg_temp.fact('instructor');
-select pg_temp.save('own',to_jsonb(pg_temp.fid('algebra')));
-select pg_temp.ferror(format('select pg_temp.save(%L,%L::jsonb)','calc',to_jsonb(pg_temp.fid('algebra'))),'forbidden');
-reset role;
-select pg_temp.fcheck((select draft->>'fieldId'=pg_temp.fid('algebra')::text from public.content_units where id=pg_temp.fid('own')),'instructors set the field on their own units');
-
--- Students see the published value only: the working field is still a draft.
-set local role authenticated;
-select pg_temp.fact('student');
-select pg_temp.fcheck(jsonb_array_length(pg_temp.list('discover','{}',false)->'fields')=0,'an unpublished field offers no choices');
-select pg_temp.fcheck(pg_temp.list('discover','{}',false)->'units'->0->'field'='null'::jsonb,'older snapshots have no field');
-select pg_temp.fact('owner');
-select public.change_content_unit(pg_temp.fid('academy'),pg_temp.fid('calc'),(select version from public.content_units where id=pg_temp.fid('calc')),'publish');
--- 'revision' publishes through a saved version and the scheduled worker.
-select public.save_content_draft_version(pg_temp.fid('academy'),pg_temp.fid('revision'),(select version from public.content_units where id=pg_temp.fid('revision')));
-select public.schedule_content_publication(pg_temp.fid('academy'),pg_temp.fid('revision'),now()+interval '1 hour',0);
-reset role;
-update public.content_publication_schedules set scheduled_for=clock_timestamp()-interval '1 second',next_attempt_at=clock_timestamp()-interval '1 second' where unit_id=pg_temp.fid('revision') and state='pending';
-select edra_private.run_content_publications(25);
-select pg_temp.fcheck((select v.document->>'fieldId'=pg_temp.fid('algebra')::text from public.content_units u join public.content_revisions v on v.unit_id=u.id and v.revision=u.published_revision where u.id=pg_temp.fid('revision')),'scheduled publication publishes the saved version with its field');
-select pg_temp.fcheck((select document->'fieldId' is null from public.content_revisions where unit_id=pg_temp.fid('calc') and revision=1),'earlier snapshots keep their values');
-
--- Retirement keeps an existing field readable; new choices need an active field; any field can be cleared.
-set local role authenticated;
-select pg_temp.fact('owner');
-select public.retire_content_field(pg_temp.fid('academy'),pg_temp.fid('calculus'));
-select public.retire_content_field(pg_temp.fid('academy'),pg_temp.fid('calculus'));
-select pg_temp.save('calc',to_jsonb(pg_temp.fid('calculus')));
-select pg_temp.ferror(format('select pg_temp.save(%L,%L::jsonb)','plain',to_jsonb(pg_temp.fid('calculus'))),'unit_field_retired');
-select pg_temp.ferror(format('select public.save_content_field(%L,%L,%L)',pg_temp.fid('academy'),pg_temp.fid('calculus'),'Renamed'),'field_retired');
-select public.save_content_field(pg_temp.fid('academy'),gen_random_uuid(),'Calculus');
-select pg_temp.save('own',null);
-select pg_temp.fcheck((select not (draft ? 'fieldId') from public.content_units where id=pg_temp.fid('own')),'managers clear the field on academy units');
-
--- Copies start without a field.
-select public.copy_content_unit(pg_temp.fid('academy'),pg_temp.fid('calc'),pg_temp.fid('year'),'secondary-1',null,pg_temp.fid('copy'));
-select pg_temp.fcheck((select not (draft ? 'fieldId') from public.content_units where id=pg_temp.fid('copy')),'whole-unit copies start without a field');
-
--- Student list: choices before the field filter, any listed field, groups before paging, names on each unit.
-select pg_temp.fact('student');
-select pg_temp.fcheck(pg_temp.list('discover','{}',false)->'fields'=jsonb_build_array(jsonb_build_object('id',pg_temp.fid('algebra'),'name','Algebra'),jsonb_build_object('id',pg_temp.fid('calculus'),'name','Calculus')),'choices are the published fields present in the list, by name');
-select pg_temp.fcheck((select u->'field'=jsonb_build_object('id',pg_temp.fid('calculus'),'name','Calculus') from jsonb_array_elements(pg_temp.list('discover','{}',false)->'units') u where u->>'title'='Lesson calc'),'a retired field still names published units');
-select pg_temp.fcheck(pg_temp.titles(pg_temp.list('discover',array[pg_temp.fid('algebra')],false))=array['Lesson revision'],'a field filter keeps matching units');
-select pg_temp.fcheck(cardinality(pg_temp.titles(pg_temp.list('discover',array[pg_temp.fid('algebra'),pg_temp.fid('calculus')],false)))=2,'any listed field matches');
-select pg_temp.fcheck((select jsonb_array_length(r->'units')=0 and jsonb_array_length(r->'fields')=2 from (select pg_temp.list('discover',array[pg_temp.fid('geometry')],false) r) x),'no matches still offers the choices');
-select pg_temp.fcheck(pg_temp.titles(pg_temp.list('discover','{}',true))=array['Lesson revision','Lesson calc','Lesson plain'],'grouping orders by field name with units without one last');
-select pg_temp.fcheck(pg_temp.titles(pg_temp.list('discover',array[pg_temp.fid('calculus')],false,1,0))=array['Lesson calc']
-  and (pg_temp.list('discover',array[pg_temp.fid('calculus')],false,1,0)->>'hasMore')='false','a filtered match is on the first page');
-select pg_temp.fcheck(jsonb_array_length(pg_temp.list('courses','{}',false)->'units')=0 and jsonb_array_length(pg_temp.list('courses','{}',false)->'fields')=0,'My courses keeps only units with access, and its choices follow');
-select pg_temp.fcheck(jsonb_array_length(public.list_my_content_units(pg_temp.fid('academy'))->'units')=3,'existing callers keep their arguments');
-select pg_temp.ferror(format('select public.list_my_content_units(%L,0,24,%L,%L)',pg_temp.fid('academy'),'','everything'),'validation');
-select pg_temp.fact('outsider');
-select pg_temp.ferror(format('select public.list_my_content_units(%L)',pg_temp.fid('academy')),'student_unavailable');
+select pg_temp.fcheck(not exists(select 1 from public.content_fields where academy_id=pg_temp.fid('academy')),'other academies cannot read them');
 reset role;
 rollback;
-select 'Unit fields passed' as result;
+select 'Field retirement passed' as result;

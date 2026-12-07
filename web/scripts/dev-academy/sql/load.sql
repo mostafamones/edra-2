@@ -472,7 +472,7 @@ begin
             else jsonb_build_object('id', pg_temp.rid(i->>'id'), 'kind', 'assessment', 'title', i->>'title',
               'assessmentKind', 'assignment', 'assessmentId', pg_temp.rid(i->>'assessmentId')) end order by n)
           from jsonb_array_elements(e.u->'items') with ordinality t(i, n)));
-      insert into public.content_units (id, academy_id, program_id, created_by, created_at, updated_at, version, state, draft,
+      insert into public.content_lessons (id, academy_id, program_id, created_by, created_at, updated_at, version, state, draft,
         published_revision, published_version)
       values (pg_temp.rid(e.u->>'id'), academy, pg_temp.rid('program:' || (e.u->>'levelKey')), e.creator,
         (e.u->>'createdAt')::timestamptz, coalesce((e.u->>'publishedAt')::timestamptz, (e.u->>'createdAt')::timestamptz),
@@ -480,21 +480,21 @@ begin
         case e.u->>'state' when 'published_edited' then 'published' else e.u->>'state' end, content,
         case when e.u->>'state' in ('published', 'published_edited') then 1 else 0 end,
         case e.u->>'state' when 'published' then 2 when 'published_edited' then 2 else 0 end);
-      insert into public.content_assets (id, academy_id, unit_id, created_by, kind, name, mime_type, status, duration_seconds,
+      insert into public.content_assets (id, academy_id, lesson_id, created_by, kind, name, mime_type, status, duration_seconds,
         placeholder, created_at)
       select pg_temp.rid(a->>'id'), academy, pg_temp.rid(e.u->>'id'), e.creator, 'video', a->>'name', 'video/placeholder', 'ready',
         (a->>'durationSeconds')::numeric, true, (e.u->>'createdAt')::timestamptz
       from jsonb_array_elements(s->'library'->'assets') a where a->>'unitKey' = e.u->>'key';
       if e.u->>'assignmentId' is not null then
-        insert into public.content_assessments (academy_id, unit_id, kind, assessment_id)
+        insert into public.content_assessments (academy_id, lesson_id, kind, assessment_id)
         values (academy, pg_temp.rid(e.u->>'id'), 'assignment', pg_temp.rid(e.u->>'assignmentId'));
       end if;
       if e.u->>'state' in ('published', 'published_edited') then
-        select draft into snapshot from public.content_units where id = pg_temp.rid(e.u->>'id');
-        insert into public.content_revisions (unit_id, academy_id, revision, document, published_by, published_at)
+        select draft into snapshot from public.content_lessons where id = pg_temp.rid(e.u->>'id');
+        insert into public.content_revisions (lesson_id, academy_id, revision, document, published_by, published_at)
         values (pg_temp.rid(e.u->>'id'), academy, 1, snapshot, e.creator, (e.u->>'publishedAt')::timestamptz);
         if e.u->>'state' = 'published_edited' then
-          update public.content_units set draft = draft || jsonb_build_object('description', (e.u->>'description') || ' Revised outline.')
+          update public.content_lessons set draft = draft || jsonb_build_object('description', (e.u->>'description') || ' Revised outline.')
           where id = pg_temp.rid(e.u->>'id');
         end if;
       end if;
@@ -502,30 +502,30 @@ begin
     perform set_config('request.jwt.claims', '', true);
 
     create temp table fx_grants on commit drop as
-    select pg_temp.rid(g->>'id') as id, g->>'kind' as kind, st.record_id, pg_temp.rid(g->>'unitId') as unit_id,
+    select pg_temp.rid(g->>'id') as id, g->>'kind' as kind, st.record_id, pg_temp.rid(g->>'unitId') as lesson_id,
       (g->>'startsAt')::timestamptz as starts_at, (g->>'expiresAt')::timestamptz as expires_at, (g->>'revokedAt')::timestamptz as revoked_at,
       g->>'key' as key
     from jsonb_array_elements(s->'library'->'grants') g join fx_students st on st.sid = g->>'studentId';
-    insert into public.content_access_accounts (academy_id, academic_year_id, annual_record_id, unit_id)
-    select distinct academy, year_id, record_id, unit_id from fx_grants;
-    insert into public.content_access_grants (id, academy_id, academic_year_id, annual_record_id, unit_id, kind, actor_id, issued_at,
+    insert into public.content_access_accounts (academy_id, academic_year_id, annual_record_id, lesson_id)
+    select distinct academy, year_id, record_id, lesson_id from fx_grants;
+    insert into public.content_access_grants (id, academy_id, academic_year_id, annual_record_id, lesson_id, kind, actor_id, issued_at,
       starts_at, expires_at, duration_seconds)
-    select id, academy, year_id, record_id, unit_id, kind, owner_id, starts_at, starts_at, expires_at,
+    select id, academy, year_id, record_id, lesson_id, kind, owner_id, starts_at, starts_at, expires_at,
       extract(epoch from expires_at - starts_at)::bigint
     from fx_grants where kind = 'staff';
-    insert into public.content_access_grants (id, academy_id, academic_year_id, annual_record_id, unit_id, kind, actor_id, issued_at,
+    insert into public.content_access_grants (id, academy_id, academic_year_id, annual_record_id, lesson_id, kind, actor_id, issued_at,
       previous_grant_id, previous_expiry, starts_at, expires_at, duration_seconds)
-    select x.id, academy, year_id, x.record_id, x.unit_id, x.kind, owner_id, x.starts_at - interval '1 day', f.id, f.expires_at,
+    select x.id, academy, year_id, x.record_id, x.lesson_id, x.kind, owner_id, x.starts_at - interval '1 day', f.id, f.expires_at,
       x.starts_at, x.expires_at, extract(epoch from x.expires_at - x.starts_at)::bigint
-    from fx_grants x join fx_grants f on f.record_id = x.record_id and f.unit_id = x.unit_id and f.kind = 'staff'
+    from fx_grants x join fx_grants f on f.record_id = x.record_id and f.lesson_id = x.lesson_id and f.kind = 'staff'
     where x.kind = 'staff_extension';
     update public.content_access_accounts a set current_grant_id = (select g.id from fx_grants g
-      where g.record_id = a.annual_record_id and g.unit_id = a.unit_id order by g.starts_at desc limit 1)
-    where a.academy_id = academy and exists (select 1 from fx_grants g where g.record_id = a.annual_record_id and g.unit_id = a.unit_id);
+      where g.record_id = a.annual_record_id and g.lesson_id = a.lesson_id order by g.starts_at desc limit 1)
+    where a.academy_id = academy and exists (select 1 from fx_grants g where g.record_id = a.annual_record_id and g.lesson_id = a.lesson_id);
     insert into public.content_access_revocations (id, grant_id, actor_id, revoked_at, reason)
     select pg_temp.rid('revocation:' || key), id, owner_id, revoked_at, 'Synthetic access revocation' from fx_grants where revoked_at is not null;
 
-    insert into edra_private.content_video_progress (annual_record_id, unit_id, asset_id, watched, position_seconds, updated_at)
+    insert into edra_private.content_video_progress (annual_record_id, lesson_id, asset_id, watched, position_seconds, updated_at)
     select st.record_id, pg_temp.rid(p->>'unitId'), pg_temp.rid(p->>'assetId'),
       (select range_agg(numrange((r->>0)::numeric, (r->>1)::numeric, '[)')) from jsonb_array_elements(p->'ranges') r),
       (p->>'positionSeconds')::numeric, (p->>'updatedAt')::timestamptz

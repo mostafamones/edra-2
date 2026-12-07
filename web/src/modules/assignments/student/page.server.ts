@@ -13,7 +13,7 @@ export type StudentAssignmentData =
     assignment: {
       id: string; title: string; instructions: string; dueAt: string | null; required: boolean;
       status: ReturnType<typeof studentAssignmentStatus>;
-      unit: { id: string; title: string } | null;
+      lesson: { id: string; title: string } | null;
       receipt: { submittedAt: string; late: boolean } | null;
       result: { total: string; maxScore: string; feedback: string } | null;
       answerVideos: { id: string; title: string }[];
@@ -30,11 +30,11 @@ export async function loadStudentAssignment({ academy, assignmentId }: { academy
     if (result.code === "unavailable") throw new Error(result.message);
     return { kind: "notice", message: result.message };
   }
-  const { id, title, instructions, dueAt, required, unit, receipt, result: score, answerVideos, blockedReason, canEdit } = result.data;
+  const { id, title, instructions, dueAt, required, lesson, receipt, result: score, answerVideos, blockedReason, canEdit } = result.data;
   return {
     kind: "assignment",
     assignment: {
-      id, title, instructions, dueAt, required, unit, answerVideos,
+      id, title, instructions, dueAt, required, lesson, answerVideos,
       status: studentAssignmentStatus(result.data),
       receipt: receipt && { submittedAt: receipt.submittedAt, late: receipt.late },
       result: score && { total: score.total, maxScore: score.maxScore, feedback: score.feedback },

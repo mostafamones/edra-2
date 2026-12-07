@@ -1,5 +1,5 @@
--- Academy unit types: default types for new academies, grants and RLS, manager-only catalog commands, trimmed unique names, retries,
--- retirement, the unit's type validated at the database boundary (academy ownership, retired types),
+-- Academy lesson types: default types for new academies, grants and RLS, manager-only catalog commands, trimmed unique names, retries,
+-- retirement, the lesson's type validated at the database boundary (academy ownership, retired types),
 -- copies, and the published type on the student list. Disposable GitHub Actions database only; all fixtures roll back.
 begin;
 
@@ -24,7 +24,7 @@ create function pg_temp.tact(label text) returns void language plpgsql as $$ beg
   perform set_config('edra.verified_session','',true);
   perform set_config('request.jwt.claim.sub',pg_temp.tid(label)::text,true);
 end $$;
-create function pg_temp.tcheck(ok boolean,label text) returns void language plpgsql as $$ begin if ok is not true then raise exception 'Unit types assertion: %',label; end if; end $$;
+create function pg_temp.tcheck(ok boolean,label text) returns void language plpgsql as $$ begin if ok is not true then raise exception 'Lesson types assertion: %',label; end if; end $$;
 create function pg_temp.terror(statement text,expected text) returns void language plpgsql as $$
 begin
   begin execute statement; exception when others then
@@ -33,28 +33,28 @@ begin
   end;
   raise exception 'Expected % but operation succeeded',expected;
 end $$;
--- Saves the unit's stored draft with this type (null clears it).
+-- Saves the lesson's stored draft with this type (null clears it).
 create function pg_temp.save(label text,type_value jsonb) returns integer language sql as $$
-  select public.save_content_unit(pg_temp.tid('academy'),pg_temp.tid(label),(select version from public.content_units where id=pg_temp.tid(label)),
-    (select case when type_value is null then draft-'typeId' else draft||jsonb_build_object('typeId',type_value) end from public.content_units where id=pg_temp.tid(label)))
+  select public.save_content_lesson(pg_temp.tid('academy'),pg_temp.tid(label),(select version from public.content_lessons where id=pg_temp.tid(label)),
+    (select case when type_value is null then draft-'typeId' else draft||jsonb_build_object('typeId',type_value) end from public.content_lessons where id=pg_temp.tid(label)))
 $$;
 
 -- Writes only through the commands; reads only for staff.
 do $$ begin
   if has_table_privilege('anon','public.content_types','select') or has_table_privilege('authenticated','public.content_types','insert')
     or has_table_privilege('authenticated','public.content_types','update') or has_table_privilege('authenticated','public.content_types','delete')
-    or not has_table_privilege('authenticated','public.content_types','select') then raise exception 'Unit types assertion: table grants'; end if;
+    or not has_table_privilege('authenticated','public.content_types','select') then raise exception 'Lesson types assertion: table grants'; end if;
   if has_function_privilege('anon','public.save_content_type(uuid,uuid,text)','execute')
     or has_function_privilege('anon','public.retire_content_type(uuid,uuid)','execute')
     or not has_function_privilege('authenticated','public.save_content_type(uuid,uuid,text)','execute')
-    or has_function_privilege('authenticated','edra_private.content_unit_type()','execute')
-    or has_function_privilege('authenticated','edra_private.add_default_content_types(uuid)','execute') then raise exception 'Unit types assertion: function grants'; end if;
+    or has_function_privilege('authenticated','edra_private.content_lesson_type()','execute')
+    or has_function_privilege('authenticated','edra_private.add_default_content_types(uuid)','execute') then raise exception 'Lesson types assertion: function grants'; end if;
 end $$;
 
 insert into auth.users(id) select id from type_ids where name in ('owner','admin','instructor','student','outsider');
 insert into public.academies(id,name,slug,icon,subject,created_by) values
-  (pg_temp.tid('academy'),'Unit types tests','types-'||pg_temp.tid('academy'),'school','Math',pg_temp.tid('owner')),
-  (pg_temp.tid('other-academy'),'Other unit types','types-b-'||pg_temp.tid('other-academy'),'school','Math',pg_temp.tid('outsider'));
+  (pg_temp.tid('academy'),'Lesson types tests','types-'||pg_temp.tid('academy'),'school','Math',pg_temp.tid('owner')),
+  (pg_temp.tid('other-academy'),'Other lesson types','types-b-'||pg_temp.tid('other-academy'),'school','Math',pg_temp.tid('outsider'));
 insert into type_ids(name,id) select 'year',id from public.academic_years where academy_id=pg_temp.tid('academy');
 insert into public.academy_memberships(academy_id,user_id,role,created_by) values
   (pg_temp.tid('academy'),pg_temp.tid('owner'),'owner',pg_temp.tid('owner')),
@@ -67,16 +67,16 @@ insert into type_ids(name,id) select 'record',(public.create_student_record(pg_t
 update public.academy_student_profiles profile set user_id=pg_temp.tid('student'),linked_at=now()
   from public.annual_student_records r where r.id=pg_temp.tid('record') and profile.id=r.academy_student_profile_id;
 
--- Two published units with a ready explanation.
+-- Two published lessons with a ready explanation.
 do $$ declare label text; asset_id uuid; begin
   foreach label in array array['calc','plain'] loop
-    perform public.create_content_unit(pg_temp.tid('academy'),pg_temp.tid('year'),'secondary-1',null,pg_temp.tid(label),'Lesson '||label);
+    perform public.create_content_lesson(pg_temp.tid('academy'),pg_temp.tid('year'),'secondary-1',null,pg_temp.tid(label),'Lesson '||label);
     asset_id:=gen_random_uuid();
-    insert into public.content_assets(id,academy_id,unit_id,created_by,kind,name,mime_type,status,playback_id)
+    insert into public.content_assets(id,academy_id,lesson_id,created_by,kind,name,mime_type,status,playback_id)
       values(asset_id,pg_temp.tid('academy'),pg_temp.tid(label),pg_temp.tid('owner'),'video','Types video','video/mp4','ready','test-playback');
-    perform public.save_content_unit(pg_temp.tid('academy'),pg_temp.tid(label),1,jsonb_build_object('title','Lesson '||label,'description','','accessDays',7,
+    perform public.save_content_lesson(pg_temp.tid('academy'),pg_temp.tid(label),1,jsonb_build_object('title','Lesson '||label,'description','','accessDays',7,
       'items',jsonb_build_array(jsonb_build_object('id',asset_id,'kind','explanation','title','Explanation','assetId',asset_id))));
-    perform public.change_content_unit(pg_temp.tid('academy'),pg_temp.tid(label),2,'publish');
+    perform public.change_content_lesson(pg_temp.tid('academy'),pg_temp.tid(label),2,'publish');
   end loop;
 end $$;
 
@@ -109,41 +109,41 @@ select public.save_content_type(pg_temp.tid('other-academy'),pg_temp.tid('foreig
 select pg_temp.tcheck(not exists(select 1 from public.content_types where academy_id=pg_temp.tid('academy')),'other academies cannot read the catalog');
 select pg_temp.terror(format('select public.save_content_type(%L,%L,%L)',pg_temp.tid('other-academy'),pg_temp.tid('revision'),'Taken'),'not_found');
 
--- A unit's type: one id, from the unit's academy.
+-- A lesson's type: one id, from the lesson's academy.
 select pg_temp.tact('owner');
-select pg_temp.terror(format('select pg_temp.save(%L,%L::jsonb)','calc',to_jsonb(pg_temp.tid('foreign'))),'invalid_unit_type');
+select pg_temp.terror(format('select pg_temp.save(%L,%L::jsonb)','calc',to_jsonb(pg_temp.tid('foreign'))),'invalid_lesson_type');
 select pg_temp.terror(format('select pg_temp.save(%L,%L::jsonb)','calc',jsonb_build_array(pg_temp.tid('revision'))),'validation');
 select pg_temp.terror(format('select pg_temp.save(%L,%L::jsonb)','calc','"not-a-type"'),'validation');
 select pg_temp.save('calc',to_jsonb(pg_temp.tid('revision')));
 reset role;
-select pg_temp.tcheck((select draft->>'typeId'=pg_temp.tid('revision')::text from public.content_units where id=pg_temp.tid('calc')),'managers set a unit type');
+select pg_temp.tcheck((select draft->>'typeId'=pg_temp.tid('revision')::text from public.content_lessons where id=pg_temp.tid('calc')),'managers set a lesson type');
 
 -- Students see the published type only.
 set local role authenticated;
 select pg_temp.tact('student');
-select pg_temp.tcheck((select bool_and(u->'type'='null'::jsonb) from jsonb_array_elements(public.list_my_content_units(pg_temp.tid('academy'))->'units') u),'an unpublished type stays hidden');
+select pg_temp.tcheck((select bool_and(u->'type'='null'::jsonb) from jsonb_array_elements(public.list_my_lesson_curriculum(pg_temp.tid('academy'),'all')->'lessons') u),'an unpublished type stays hidden');
 select pg_temp.tact('owner');
-select public.change_content_unit(pg_temp.tid('academy'),pg_temp.tid('calc'),(select version from public.content_units where id=pg_temp.tid('calc')),'publish');
+select public.change_content_lesson(pg_temp.tid('academy'),pg_temp.tid('calc'),(select version from public.content_lessons where id=pg_temp.tid('calc')),'publish');
 select pg_temp.tact('student');
-select pg_temp.tcheck((select u->'type'=jsonb_build_object('id',pg_temp.tid('revision'),'name','Recap') from jsonb_array_elements(public.list_my_content_units(pg_temp.tid('academy'))->'units') u where u->>'title'='Lesson calc'),'the published type is named on the student list');
+select pg_temp.tcheck((select u->'type'=jsonb_build_object('id',pg_temp.tid('revision'),'name','Recap') from jsonb_array_elements(public.list_my_lesson_curriculum(pg_temp.tid('academy'),'all')->'lessons') u where u->>'title'='Lesson calc'),'the published type is named on the student list');
 
 -- Retirement keeps an existing type readable; new choices need an active type; any type can be cleared.
 select pg_temp.tact('owner');
 select public.retire_content_type(pg_temp.tid('academy'),pg_temp.tid('revision'));
 select public.retire_content_type(pg_temp.tid('academy'),pg_temp.tid('revision'));
 select pg_temp.save('calc',to_jsonb(pg_temp.tid('revision')));
-select pg_temp.terror(format('select pg_temp.save(%L,%L::jsonb)','plain',to_jsonb(pg_temp.tid('revision'))),'unit_type_retired');
+select pg_temp.terror(format('select pg_temp.save(%L,%L::jsonb)','plain',to_jsonb(pg_temp.tid('revision'))),'lesson_type_retired');
 select pg_temp.terror(format('select public.save_content_type(%L,%L,%L)',pg_temp.tid('academy'),pg_temp.tid('revision'),'Renamed'),'field_retired');
 select public.save_content_type(pg_temp.tid('academy'),gen_random_uuid(),'Recap');
 select pg_temp.tact('student');
-select pg_temp.tcheck((select u->'type'->>'name'='Recap' from jsonb_array_elements(public.list_my_content_units(pg_temp.tid('academy'))->'units') u where u->>'title'='Lesson calc'),'a retired type still names published units');
+select pg_temp.tcheck((select u->'type'->>'name'='Recap' from jsonb_array_elements(public.list_my_lesson_curriculum(pg_temp.tid('academy'),'all')->'lessons') u where u->>'title'='Lesson calc'),'a retired type still names published lessons');
 
 -- Copies start without a type; clearing removes the key.
 select pg_temp.tact('owner');
-select public.copy_content_unit(pg_temp.tid('academy'),pg_temp.tid('calc'),pg_temp.tid('year'),'secondary-1',null,pg_temp.tid('copy'));
+select public.copy_content_lesson(pg_temp.tid('academy'),pg_temp.tid('calc'),pg_temp.tid('year'),'secondary-1',null,pg_temp.tid('copy'));
 select pg_temp.save('calc',null);
 reset role;
-select pg_temp.tcheck((select not (draft ? 'typeId') from public.content_units where id=pg_temp.tid('copy')),'whole-unit copies start without a type');
-select pg_temp.tcheck((select not (draft ? 'typeId') from public.content_units where id=pg_temp.tid('calc')),'a type can be cleared');
+select pg_temp.tcheck((select not (draft ? 'typeId') from public.content_lessons where id=pg_temp.tid('copy')),'whole-lesson copies start without a type');
+select pg_temp.tcheck((select not (draft ? 'typeId') from public.content_lessons where id=pg_temp.tid('calc')),'a type can be cleared');
 rollback;
-select 'Unit types passed' as result;
+select 'Lesson types passed' as result;

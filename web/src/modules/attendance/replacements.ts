@@ -13,5 +13,5 @@ export const replacementsQueryKey = (academyId: string, sessionId: string) => ["
 export const fetchReplacements = (academyId: string, sessionId: string) => list({ data: { args: [{ academyId, sessionId }] } }) as Result<"listReplacements">;
 export const fetchReplacementCandidates = (academyId: string, sessionId: string, recordId: string) =>
   candidates({ data: { args: [{ academyId, sessionId, recordId }] } }) as Result<"listCandidates">;
-export const saveReplacement = (input: { academyId: string; sessionId: string; recordId: string; originalSessionId: string; unitIds: string[]; key: string }) =>
+export const saveReplacement = (input: { academyId: string; sessionId: string; recordId: string; originalSessionId: string; lessonIds: string[]; key: string }) =>
   record({ data: { args: [input] } }) as Result<"recordReplacement">;

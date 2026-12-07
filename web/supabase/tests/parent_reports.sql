@@ -2,7 +2,7 @@
 -- public resolution per request; cross-academy and staff-role isolation; mandatory attendance rate from
 -- finalized counted attendance (optional, Excused, Unknown, drafts and archived sessions excluded);
 -- replacement recovery rules and immutability; latest announced results once each (archived
--- assessments included, missing work excluded, recorded zero counted); full-scope unit completion;
+-- assessments included, missing work excluded, recorded zero counted); full-scope lesson completion;
 -- online-only records; online suspension; student archival/restoration; year closure.
 -- Only the disposable GitHub Actions database. Everything rolls back.
 begin;
@@ -44,7 +44,7 @@ do $$ begin
 end $$;
 
 create temporary table ids(name text primary key, id uuid not null default gen_random_uuid());
-insert into ids(name) values ('owner'),('admin'),('instructor'),('owner-b'),('academy'),('other'),('unit1'),('unit2'),('unit-other'),
+insert into ids(name) values ('owner'),('admin'),('instructor'),('owner-b'),('academy'),('other'),('lesson1'),('lesson2'),('lesson-other'),
   ('a1'),('a2'),('a3'),('a4'),('e1');
 grant select, insert on pg_temp.ids to authenticated;
 grant select on pg_temp.ids to anon;
@@ -72,33 +72,33 @@ select pg_temp.act('owner-b');
 insert into ids(name,id) select 'rb',(public.create_student_record(pg_temp.id('other'),pg_temp.id('other-year'),
   'Report rb','01088169001','01188169999','secondary-1',null,null,'in_person')).id;
 
--- Two published units in the student's scope and one in another academy.
+-- Two published lessons in the student's scope and one in another academy.
 do $$ declare label text; asset uuid; academy uuid; year uuid; begin
-  foreach label in array array['unit1','unit2','unit-other'] loop
-    academy := case when label = 'unit-other' then pg_temp.id('other') else pg_temp.id('academy') end;
-    year := case when label = 'unit-other' then pg_temp.id('other-year') else pg_temp.id('year') end;
-    perform set_config('request.jwt.claim.sub', case when label = 'unit-other' then pg_temp.id('owner-b') else pg_temp.id('owner') end::text, true);
-    perform public.create_content_unit(academy,year,'secondary-1',null,pg_temp.id(label),label);
+  foreach label in array array['lesson1','lesson2','lesson-other'] loop
+    academy := case when label = 'lesson-other' then pg_temp.id('other') else pg_temp.id('academy') end;
+    year := case when label = 'lesson-other' then pg_temp.id('other-year') else pg_temp.id('year') end;
+    perform set_config('request.jwt.claim.sub', case when label = 'lesson-other' then pg_temp.id('owner-b') else pg_temp.id('owner') end::text, true);
+    perform public.create_content_lesson(academy,year,'secondary-1',null,pg_temp.id(label),label);
     asset := gen_random_uuid();
-    insert into public.content_assets(id,academy_id,unit_id,created_by,kind,name,mime_type,status,playback_id)
+    insert into public.content_assets(id,academy_id,lesson_id,created_by,kind,name,mime_type,status,playback_id)
       values(asset,academy,pg_temp.id(label),pg_temp.id('owner'),'video','Video','video/mp4','ready','test-playback');
-    perform public.save_content_unit(academy,pg_temp.id(label),1,jsonb_build_object('title',label,'description','','accessDays',7,
+    perform public.save_content_lesson(academy,pg_temp.id(label),1,jsonb_build_object('title',label,'description','','accessDays',7,
       'items',jsonb_build_array(jsonb_build_object('id',asset,'kind','explanation','title','Video','assetId',asset))));
-    perform public.change_content_unit(academy,pg_temp.id(label),2,'publish');
+    perform public.change_content_lesson(academy,pg_temp.id(label),2,'publish');
   end loop;
 end $$;
 select pg_temp.act('owner');
 
 -- Sessions: s1 mandatory (r1 Absent, r3 Present), s2 mandatory replacement (r1 Present), s3 optional
 -- (r1 Absent: not counted), s4 mandatory with only a draft for r1, s5 archived mandatory (r1 Absent).
-create function pg_temp.session(label text, mandatory boolean, units text[], marks jsonb, finalize boolean) returns uuid language plpgsql as $$
+create function pg_temp.session(label text, mandatory boolean, lessons text[], marks jsonb, finalize boolean) returns uuid language plpgsql as $$
 declare schedule uuid; sid uuid; begin
   schedule := public.create_schedule(pg_temp.id('academy'),pg_temp.id('year'),label,'recurring','level',null,'secondary-1',null,mandatory,null,
     '[{"weekday":1,"startsAt":"17:00","endsAt":"18:00"}]','[]');
   select session_id into sid from public.start_session(pg_temp.id('academy'),schedule,gen_random_uuid());
-  if cardinality(units) > 0 then
+  if cardinality(lessons) > 0 then
     perform public.save_session_content(pg_temp.id('academy'),sid,0,
-      (select jsonb_agg(jsonb_build_object('unitId',pg_temp.id(u),'revision',1)) from unnest(units) u),gen_random_uuid());
+      (select jsonb_agg(jsonb_build_object('lessonId',pg_temp.id(u),'revision',1)) from unnest(lessons) u),gen_random_uuid());
   end if;
   perform public.apply_attendance_changes(pg_temp.id('academy'),sid,
     (select jsonb_agg(jsonb_build_object('annual_student_record_id',pg_temp.id(key),'expected_version',0,'status',value)) from jsonb_each_text(marks)),
@@ -111,10 +111,10 @@ declare schedule uuid; sid uuid; begin
   return sid;
 end $$;
 set local role authenticated;
-select pg_temp.session('s1', true, array['unit1','unit2'], '{"r1":"absent","r3":"present"}', true);
-select pg_temp.session('s2', true, array['unit1'], '{"r1":"present","r3":"excused"}', true);
-select pg_temp.session('s3', false, array['unit1'], '{"r1":"absent"}', true);
-select pg_temp.session('s4', true, array['unit1'], '{"r1":"present"}', false);
+select pg_temp.session('s1', true, array['lesson1','lesson2'], '{"r1":"absent","r3":"present"}', true);
+select pg_temp.session('s2', true, array['lesson1'], '{"r1":"present","r3":"excused"}', true);
+select pg_temp.session('s3', false, array['lesson1'], '{"r1":"absent"}', true);
+select pg_temp.session('s4', true, array['lesson1'], '{"r1":"present"}', false);
 select pg_temp.session('s5', true, array[]::text[], '{"r1":"absent"}', true);
 select public.archive_session(pg_temp.id('academy'),pg_temp.id('s5'),(select metadata_version from public.sessions where id=pg_temp.id('s5')),gen_random_uuid(),null);
 reset role;
@@ -182,27 +182,27 @@ select pg_temp.act('instructor');
 set local role authenticated;
 select pg_temp.check((select jsonb_agg(e->>'sessionId') from jsonb_array_elements(public.list_replacement_candidates(pg_temp.id('academy'),pg_temp.id('s2'),pg_temp.id('r1'))->'items') e)
   = jsonb_build_array(pg_temp.id('s1')::text), 'only finalized mandatory counted absences are candidates');
-select pg_temp.expect_error($s$ select public.record_attendance_replacement(pg_temp.id('academy'),pg_temp.id('s2'),pg_temp.id('r1'),pg_temp.id('s1'),array[pg_temp.id('unit2')],gen_random_uuid()) $s$, 'units_not_covered');
-select pg_temp.expect_error($s$ select public.record_attendance_replacement(pg_temp.id('academy'),pg_temp.id('s4'),pg_temp.id('r1'),pg_temp.id('s1'),array[pg_temp.id('unit1')],gen_random_uuid()) $s$, 'replacement_not_finalized');
-select pg_temp.expect_error($s$ select public.record_attendance_replacement(pg_temp.id('academy'),pg_temp.id('s2'),pg_temp.id('r1'),pg_temp.id('s3'),array[pg_temp.id('unit1')],gen_random_uuid()) $s$, 'original_not_absent');
-select pg_temp.expect_error($s$ select public.record_attendance_replacement(pg_temp.id('academy'),pg_temp.id('s2'),pg_temp.id('r3'),pg_temp.id('s1'),array[pg_temp.id('unit1')],gen_random_uuid()) $s$, 'replacement_not_finalized');
-select pg_temp.expect_error($s$ select public.record_attendance_replacement(pg_temp.id('academy'),pg_temp.id('s5'),pg_temp.id('r1'),pg_temp.id('s1'),array[pg_temp.id('unit1')],gen_random_uuid()) $s$, 'session_archived');
+select pg_temp.expect_error($s$ select public.record_attendance_replacement(pg_temp.id('academy'),pg_temp.id('s2'),pg_temp.id('r1'),pg_temp.id('s1'),array[pg_temp.id('lesson2')],gen_random_uuid()) $s$, 'lessons_not_covered');
+select pg_temp.expect_error($s$ select public.record_attendance_replacement(pg_temp.id('academy'),pg_temp.id('s4'),pg_temp.id('r1'),pg_temp.id('s1'),array[pg_temp.id('lesson1')],gen_random_uuid()) $s$, 'replacement_not_finalized');
+select pg_temp.expect_error($s$ select public.record_attendance_replacement(pg_temp.id('academy'),pg_temp.id('s2'),pg_temp.id('r1'),pg_temp.id('s3'),array[pg_temp.id('lesson1')],gen_random_uuid()) $s$, 'original_not_absent');
+select pg_temp.expect_error($s$ select public.record_attendance_replacement(pg_temp.id('academy'),pg_temp.id('s2'),pg_temp.id('r3'),pg_temp.id('s1'),array[pg_temp.id('lesson1')],gen_random_uuid()) $s$, 'replacement_not_finalized');
+select pg_temp.expect_error($s$ select public.record_attendance_replacement(pg_temp.id('academy'),pg_temp.id('s5'),pg_temp.id('r1'),pg_temp.id('s1'),array[pg_temp.id('lesson1')],gen_random_uuid()) $s$, 'session_archived');
 select set_config('test.key', gen_random_uuid()::text, true);
-select pg_temp.check(public.record_attendance_replacement(pg_temp.id('academy'),pg_temp.id('s2'),pg_temp.id('r1'),pg_temp.id('s1'),array[pg_temp.id('unit1')],current_setting('test.key')::uuid)
+select pg_temp.check(public.record_attendance_replacement(pg_temp.id('academy'),pg_temp.id('s2'),pg_temp.id('r1'),pg_temp.id('s1'),array[pg_temp.id('lesson1')],current_setting('test.key')::uuid)
   #>> '{replacement,counted}' = 'true', 'recorded and counted');
-select pg_temp.check(public.record_attendance_replacement(pg_temp.id('academy'),pg_temp.id('s2'),pg_temp.id('r1'),pg_temp.id('s1'),array[pg_temp.id('unit1')],current_setting('test.key')::uuid)
+select pg_temp.check(public.record_attendance_replacement(pg_temp.id('academy'),pg_temp.id('s2'),pg_temp.id('r1'),pg_temp.id('s1'),array[pg_temp.id('lesson1')],current_setting('test.key')::uuid)
   ->>'outcome' = 'recorded', 'retry replays');
-select pg_temp.expect_error($s$ select public.record_attendance_replacement(pg_temp.id('academy'),pg_temp.id('s2'),pg_temp.id('r1'),pg_temp.id('s1'),array[pg_temp.id('unit1'),pg_temp.id('unit2')],current_setting('test.key')::uuid) $s$, 'idempotency_conflict');
-select pg_temp.expect_error($s$ select public.record_attendance_replacement(pg_temp.id('academy'),pg_temp.id('s2'),pg_temp.id('r1'),pg_temp.id('s1'),array[pg_temp.id('unit1')],gen_random_uuid()) $s$, 'already_recovered');
+select pg_temp.expect_error($s$ select public.record_attendance_replacement(pg_temp.id('academy'),pg_temp.id('s2'),pg_temp.id('r1'),pg_temp.id('s1'),array[pg_temp.id('lesson1'),pg_temp.id('lesson2')],current_setting('test.key')::uuid) $s$, 'idempotency_conflict');
+select pg_temp.expect_error($s$ select public.record_attendance_replacement(pg_temp.id('academy'),pg_temp.id('s2'),pg_temp.id('r1'),pg_temp.id('s1'),array[pg_temp.id('lesson1')],gen_random_uuid()) $s$, 'already_recovered');
 select pg_temp.check(jsonb_array_length(public.list_session_replacements(pg_temp.id('academy'),pg_temp.id('s2'))->'items') = 1, 'session lists its recovery');
 reset role;
 select pg_temp.act('owner-b');
 set local role authenticated;
 select pg_temp.expect_error($s$ select public.list_session_replacements(pg_temp.id('academy'),pg_temp.id('s2')) $s$, 'forbidden');
-select pg_temp.expect_error($s$ select public.record_attendance_replacement(pg_temp.id('academy'),pg_temp.id('s2'),pg_temp.id('r1'),pg_temp.id('s1'),array[pg_temp.id('unit1')],gen_random_uuid()) $s$, 'forbidden');
+select pg_temp.expect_error($s$ select public.record_attendance_replacement(pg_temp.id('academy'),pg_temp.id('s2'),pg_temp.id('r1'),pg_temp.id('s1'),array[pg_temp.id('lesson1')],gen_random_uuid()) $s$, 'forbidden');
 select pg_temp.check((select count(*) from public.attendance_replacements) = 0, 'RLS hides other academies');
 reset role;
-select pg_temp.expect_error($s$ update public.attendance_replacements set unit_ids = array[pg_temp.id('unit2')] $s$, 'validation');
+select pg_temp.expect_error($s$ update public.attendance_replacements set lesson_ids = array[pg_temp.id('lesson2')] $s$, 'validation');
 select pg_temp.expect_error($s$ delete from public.attendance_replacements $s$, 'validation');
 
 -- The public report, resolved from the link alone.

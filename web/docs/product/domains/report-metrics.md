@@ -26,7 +26,7 @@ Trends show the recent results of each type with dates, scores, maxima and perce
 
 ## Learning completion
 
-Reuse the published unit completion rules: tracked video coverage and assessment submissions. Documents and answer videos do not count. Totals use the complete eligible published scope, not one page. Completion is shown separately from access.
+Reuse the published lesson completion rules: tracked video coverage and assessment submissions. Documents and answer videos do not count. Totals use the complete eligible published scope, not one page. Completion is shown separately from access.
 
 ## Historical reports
 

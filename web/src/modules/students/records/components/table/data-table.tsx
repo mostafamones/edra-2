@@ -216,7 +216,7 @@ type HandleProps = {
   table: TanstackTable<StudentRecordRow>;
   /** Rendered width in pixels. */
   width: number;
-  /** Rendered pixels per unit of column size. */
+  /** Rendered pixels per lesson of column size. */
   scale: number;
   guideHeight: number;
   onResizeStart: () => void;

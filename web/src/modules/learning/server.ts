@@ -6,10 +6,9 @@ import { academyDateTime, academyInstant } from "@/lib/academy-time";
 import { studentAcademyPath } from "@/lib/routing";
 import { monthGrid, shiftDay, weekDays } from "@/modules/calendar/events";
 import { sortEvents, studentCalendarEvents } from "./calendar";
-import { eachAcademy, readMyAssignments, readMyExams, readMyUnits, readNow, type AcademyItems, type Scope } from "./data";
+import { eachAcademy, readMyAssignments, readMyCurriculum, readMyExams, readMyLessons, type AcademyItems, type Scope } from "./data";
 import { readMyAssessmentDates, readMyAttendance, readMyClasses, readMyResults } from "./records";
-import { unitStarted, type ListStatus } from "./started";
-import type { FieldFilters } from "./params";
+import { lessonStarted } from "./started";
 
 // Only what the header filter renders reaches the browser.
 const slim = (academies: StudentAcademyLink[]) => academies.map(({ slug, name, access }) => ({ slug, name, access }));
@@ -24,8 +23,8 @@ function flatten<T>(groups: AcademyItems<T>[]) {
  */
 export async function loadLearningHome() {
   const inPerson = (academy: StudentAcademyLink) => academy.participationType === "in_person";
-  const [units, assignments, exams, academies, results, attendance] = await Promise.all([
-    readMyUnits(undefined), readMyAssignments(undefined), readMyExams(undefined), listMyStudentAcademies(),
+  const [lessons, assignments, exams, academies, results, attendance] = await Promise.all([
+    readMyLessons(undefined), readMyAssignments(undefined), readMyExams(undefined), listMyStudentAcademies(),
     eachAcademy(undefined, (academy) => readMyResults(academy.id)),
     eachAcademy(undefined, (academy) => readMyAttendance(academy.id), inPerson),
   ]);
@@ -39,11 +38,11 @@ export async function loadLearningHome() {
     .map(({ item, academy }) => ({ id: item.id, title: item.title, academy, submittedAt: item.receipt!.submittedAt }));
   const upcoming = flatten(exams).filter(({ item }) => ["start", "resume", "not_yet_open"].includes(item.action))
     .map(({ item, academy }) => ({ examId: item.examId, title: item.title, academy, action: item.action, opensAt: item.action === "not_yet_open" ? item.opensAt : null }));
-  const courses = flatten(units).map(({ item, academy }) => ({
-    id: item.id, title: item.title, academy, completed: item.progress?.completed ?? 0, total: item.progress?.total ?? 0, started: unitStarted(item),
+  const courses = flatten(lessons).map(({ item, academy }) => ({
+    id: item.id, title: item.title, academy, completed: item.progress?.completed ?? 0, total: item.progress?.total ?? 0, started: lessonStarted(item),
   }));
   const failed = [
-    ...[units, assignments, exams].flat().filter((group) => group.items === null).map((group) => group.academy),
+    ...[lessons, assignments, exams].flat().filter((group) => group.items === null).map((group) => group.academy),
     ...[...results, ...attendance].filter((read) => read.failed).map((read) => read.academy),
   ];
   return {
@@ -60,20 +59,22 @@ export async function loadLearningHome() {
 }
 export type LearningHomeData = Awaited<ReturnType<typeof loadLearningHome>>;
 
-export async function loadLearningUnits(args: { started: boolean; search: string; scope?: Scope; view?: "grid" | "list"; statuses?: ListStatus[]; group?: string; fields?: FieldFilters }) {
-  const [groups, now, academies] = await Promise.all([readMyUnits(args.scope, "", { started: args.started, fields: args.fields, group: args.group }), readNow(), listMyStudentAcademies()]);
-  return { ...args, groups, now, academies };
+/** My lessons as a curriculum tree per academy; Show all adds eligible and upcoming lessons. Search runs in the database after authorization. */
+export async function loadLearningLessons(args: { userId: string; all: boolean; search: string; scope?: Scope }) {
+  const [groups, academies] = await Promise.all([readMyCurriculum(args.scope, args.search, args.all), listMyStudentAcademies()]);
+  return { ...args, academies: slim(academies),
+    groups: groups.map(({ academy, curriculum, failed }) => ({ academy: { id: academy.id, slug: academy.slug, name: academy.name }, curriculum, failed })) };
 }
-export type LearningUnitsData = Awaited<ReturnType<typeof loadLearningUnits>>;
+export type LearningLessonsData = Awaited<ReturnType<typeof loadLearningLessons>>;
 
-export async function loadLearningAssignments(args: { scope?: Scope; unit?: string }) {
-  const unitId = args.scope && args.unit ? args.unit : undefined;
-  const [groups, academies] = await Promise.all([readMyAssignments(args.scope, unitId), listMyStudentAcademies()]);
-  const course = unitId ? groups.flatMap((group) => group.items ?? []).find((item) => item.unit?.id === unitId)?.unit?.title : undefined;
+export async function loadLearningAssignments(args: { scope?: Scope; lesson?: string }) {
+  const lessonId = args.scope && args.lesson ? args.lesson : undefined;
+  const [groups, academies] = await Promise.all([readMyAssignments(args.scope, lessonId), listMyStudentAcademies()]);
+  const course = lessonId ? groups.flatMap((group) => group.items ?? []).find((item) => item.lesson?.id === lessonId)?.lesson?.title : undefined;
   return {
     ...args, academies, course,
     groups: groups.map((group) => ({ ...group, items: group.items?.map((item) => ({
-      id: item.id, title: item.title, dueAt: item.dueAt, required: item.required, unitTitle: unitId ? null : item.unit?.title ?? null, status: studentAssignmentStatus(item),
+      id: item.id, title: item.title, dueAt: item.dueAt, required: item.required, lessonTitle: lessonId ? null : item.lesson?.title ?? null, status: studentAssignmentStatus(item),
     })) ?? null })),
   };
 }

@@ -179,9 +179,9 @@ export const STAFF_GROUPS: readonly NavGroup[] = [
           title: "Library",
           purpose: "Prepare reusable teaching material before it is released to students.",
           sections: [
-            "Content units indexed by level, track, subject, and preparation state.",
+            "Content lessons indexed by level, track, subject, and preparation state.",
             "Explanation videos, attachments, and provider processing status.",
-            "Draft assets and links to releases that reuse each unit.",
+            "Draft assets and links to releases that reuse each lesson.",
           ],
           actions: ["Staff can prepare drafts; library organization and archiving follow role permissions."],
         },
@@ -359,8 +359,7 @@ export const STUDENT_GROUPS: readonly NavGroup[] = [
     items: [
       { label: "Home", href: "/learn", icon: "overview" },
       { label: "Calendar", href: "/learn/calendar", icon: "calendar" },
-      { label: "My courses", href: "/learn/courses", icon: "learning" },
-      { label: "Discover", href: "/learn/discover", icon: "content" },
+      { label: "My lessons", href: "/learn/lessons", icon: "learning" },
       { label: "Assignments", href: "/learn/assignments", icon: "assignments" },
       { label: "Exams", href: "/learn/exams", icon: "exams" },
     ],

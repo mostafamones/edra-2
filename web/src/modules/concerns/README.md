@@ -316,7 +316,7 @@ the database; see the notifications module README.
 
 Migration `20261128190000_concern_links.sql` lets any participant link academy records to an ongoing
 concern: student (academy student profile, named by its latest annual record), group, session,
-schedule, assignment or content unit. `concern_links(academy, concern)` reads them (label null once
+schedule, assignment or content lesson. `concern_links(academy, concern)` reads them (label null once
 the record is gone); `concern_link_candidates(academy, concern, kind, query)` returns up to 20
 unlinked records of one kind in the concern's academy; `link_concern_entity` / `unlink_concern_entity`
 (`useConcernLifecycle().link/unlink`) are idempotent, refuse records from another academy and are

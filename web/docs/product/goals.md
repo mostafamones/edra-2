@@ -11,8 +11,8 @@ Edra helps academies organize their teaching, support their students, and keep p
 - Owner: leads the academy and holds its highest level of authority over its operations, staff, and academic direction.
 - Head Admin: has the same authority as the Owner except for academy deletion and other actions reserved to the Owner.
 - Admin: manages the academy’s day-to-day administration within the responsibilities assigned to the role.
-- Instructor: teaches, prepares content units, marks work, and follows students’ participation and progress, within the role’s permissions.
-- Student: attends the academy in person, online, or both; learns through released content units; and follows their results and progress.
+- Instructor: teaches, prepares lessons, marks work, and follows students’ participation and progress, within the role’s permissions.
+- Student: attends the academy in person, online, or both; learns through released lessons; and follows their results and progress.
 - Parent or guardian: follows their child’s participation and progress through reports and academy messages.
 
 Each staff role’s authority is defined in the permission matrix.
@@ -21,9 +21,9 @@ Each staff role’s authority is defined in the permission matrix.
 
 By the end of this milestone, Edra will give academy staff, students, and parents a connected experience for organizing, participating in, and following learning, whether teaching happens in person or online.
 
-Staff will be able to organize the academy, run live sessions and record attendance, build and release content units, mark work and announce results, and manage students’ learning access.
+Staff will be able to organize the academy, run live sessions and record attendance, build and release lessons, mark work and announce results, and manage students’ learning access.
 
-Students will be able to navigate their academies and courses, work through released content units — watching explanation videos, solving assignments and exams, and viewing answer videos — and follow their results, attendance and progress.
+Students will be able to navigate their academies and courses, work through released lessons — watching explanation videos, solving assignments and exams, and viewing answer videos — and follow their results, attendance and progress.
 
 Parents will be able to follow their child’s attendance and progress through reports and academy messages.
 
@@ -32,7 +32,7 @@ Parents will be able to follow their child’s attendance and progress through r
 These are the properties that make Edra what it is. Scope and completion criteria serve them.
 
 1. **One academic record for in-person and online learning.** A student can attend in person before having an online account. Attendance, marks and results from the classroom and from online learning belong to the same record.
-2. **Content units are the core of online learning.** A content unit holds the explanation videos, assignments, exams, homework and exam answer videos, and the student’s progress through them. Releasing a content unit is what makes its learning available to students.
+2. **Lessons are the core of online learning.** A lesson holds the explanation videos, assignments, exams, homework and exam answer videos, and the student’s progress through them. Releasing a lesson is what makes its learning available to students.
 3. **Finalized attendance is the official record.** It drives reports, explanation access and parent communication.
 4. **Announced results are the official marks.** Marks become visible and count toward performance only when announced, and corrections preserve the earlier record.
 5. **Learning access is controlled.** Students reach content through earned access, coupons or staff grants, and protected video playback.
@@ -59,9 +59,9 @@ Public booking permits guest returning registration without connecting an accoun
 
 #### Student portal navigation
 
-The student web portal serves all of a student's connected academies. Students select an academy through the portal's academy filter. Home is the landing page after joining. Show registration or access status in context when it affects what the student can do. The portal has no dedicated academy participation page. Unit, assignment, and exam detail routes stay with the academy that owns the item.
+The student web portal serves all of a student's connected academies. Students select an academy through the portal's academy filter. Home is the landing page after joining. Show registration or access status in context when it affects what the student can do. The portal has no dedicated academy participation page. Lesson, assignment, and exam detail routes stay with the academy that owns the item.
 
-The sidebar uses one flat list with separate Assignments and Exams links. Connected academies are available through the filter. Calendar, Results, and Attendance each appear in student navigation as their working pages become available.
+The sidebar includes one My lessons destination and uses one flat list with separate Assignments and Exams links. Connected academies are available through the filter. Calendar, Results, and Attendance each appear in student navigation as their working pages become available.
 
 The student Calendar shows eligible classes, assignment deadlines, and exam availability windows. It draws from the student's connected academies and applies the relevant class and assessment visibility rules.
 
@@ -75,21 +75,21 @@ The first Results and Attendance pages show the student's own announced results 
 - Recording which content was covered in a session.
 - Finalizing attendance separately from ending the session, with corrections through review.
 
-### 4. Content units and online learning
+### 4. Lessons and online learning
 
-- Building content units from explanation videos, assignments, exams, homework answer videos and exam answer videos.
-- Releasing content units to their intended students and archiving them.
-- Students navigating academies and courses to reach released content units.
+- Building lessons from explanation videos, assignments, exams, homework answer videos and exam answer videos.
+- Releasing lessons to their intended students and archiving them.
+- Students browsing My lessons, with Show all for eligible releases and upcoming previews.
 - Students watching videos, solving assignments and exams, and resuming where they left off.
-- Each student’s progress through a content unit.
+- Each student’s progress through a lesson.
 - Protected video playback under the academy’s viewing rules.
 
-Attached assignments and exams reach online students through their content unit. An exam may follow a revision unit or be available independently under its own assessment rules.
+Attached assignments and exams reach online students through their lesson. An exam may follow a revision lesson or be available independently under its own assessment rules.
 
 ### 5. Standalone assignments
 
-- Assignments that exist without a content unit, either because they are used independently or because they are awaiting a content unit to be attached to.
-- Attaching a standalone assignment to a content unit later, keeping the work and marks already recorded.
+- Assignments that exist without a lesson, either because they are used independently or because they are awaiting a lesson to be attached to.
+- Attaching a standalone assignment to a lesson later, keeping the work and marks already recorded.
 
 ### 6. Marking and results
 
@@ -110,7 +110,7 @@ Attached assignments and exams reach online students through their content unit.
 - Staff overview and calendar of teaching activity and pending work.
 - Student and academy attendance and performance summaries.
 - Parent report links that staff create, preview, replace and revoke.
-- Parent reports covering finalized attendance, replacement recovery, announced results and published unit completion. Parent-visible notes are deferred from the first parent release.
+- Parent reports covering finalized attendance, replacement recovery, announced results and published lesson completion. Parent-visible notes are deferred from the first parent release.
 - Academic notifications to parents through WhatsApp.
 
 ## Completion criteria
@@ -120,10 +120,10 @@ The web MVP is complete when the following experiences work together:
 1. An Owner sets up an academy, invites staff, and each role reaches only the academy data and actions it is permitted.
 2. Staff create, enroll or import students and place them in groups. A student joins through the student invite link, and onboarding links their account to their academy record automatically.
 3. Staff run a session and finalize attendance. Explanation access, reports and parent messages follow the finalized record.
-4. Staff build a content unit with its explanation videos, assignments, exams and answer videos, and release it to its students.
-5. Staff keep standalone assignments for independent use or until a content unit is ready, and attach them later without losing recorded work.
+4. Staff build a lesson with its explanation videos, assignments, exams and answer videos, and release it to its students.
+5. Staff keep standalone assignments for independent use or until a lesson is ready, and attach them later without losing recorded work.
 6. Staff mark in-person and online work and announce results.
-7. A student navigates their academies and courses, works through released content units, submits work, and follows their results, attendance and progress.
+7. A student navigates their academies and courses, works through released lessons, submits work, and follows their results, attendance and progress.
 8. A parent follows their child’s attendance and progress through reports and WhatsApp messages.
 
 ## Architecture and application boundaries

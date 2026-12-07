@@ -26,20 +26,20 @@ import { StudentCard } from "./student-card";
 import { fetchStudentRecord, studentRecordQueryKey } from "../queries";
 import { studentAssessmentOptions, studentAttendanceOptions, studentLearningOptions, studentPlacement, type StudentAssessmentData } from "../overview";
 import { KIND_LABELS, PATHS, TYPE_ICONS, WORK_LABELS } from "./assessments";
-import { StudentUnitItem } from "./unit";
+import { StudentLessonItem } from "./lesson";
 import { StudentStats } from "./stats";
 import { StudentAttention } from "./attention";
 
-export type ProgressTab = "overview" | "assessments" | "units";
+export type ProgressTab = "overview" | "assessments" | "lessons";
 
-const TABS: ProgressTab[] = ["overview", "assessments", "units"];
-const TAB_LABELS: Record<ProgressTab, string> = { overview: "Overview", assessments: "Assessments", units: "Units" };
+const TABS: ProgressTab[] = ["overview", "assessments", "lessons"];
+const TAB_LABELS: Record<ProgressTab, string> = { overview: "Overview", assessments: "Assessments", lessons: "Lessons" };
 
 const PAGE = 24;
 const STATUSES = { all: "All", active: "Available", expired: "Expired", locked: "Locked", revoked: "Revoked" } as const;
 type Status = keyof typeof STATUSES;
 
-/** A student's overview, full assessment records and unit progress in one floating sheet, with line tabs as its title like the assessment quick edit sheet. Loads its own data (sharing the record page's cache), so it can open from anywhere. */
+/** A student's overview, full assessment records and lesson progress in one floating sheet, with line tabs as its title like the assessment quick edit sheet. Loads its own data (sharing the record page's cache), so it can open from anywhere. */
 export function StudentSheet({
   academy,
   recordId,
@@ -85,12 +85,12 @@ export function StudentSheet({
   const changeTab = (value: ProgressTab) => { setFromRight(TABS.indexOf(value) > TABS.indexOf(tab)); onTabChange(value); reset(); };
   const slide = fromRight ? "data-[state=active]:slide-in-from-right-8" : "data-[state=active]:slide-in-from-left-8";
   const assessmentPage = useQuery({ ...studentAssessmentOptions(academyId, recordId, page || 1), enabled: open && tab === "assessments" && page > 0 });
-  const learningPage = useQuery({ ...studentLearningOptions(academyId, recordId, page || 1, student ? studentPlacement(student) : ""), enabled: open && tab === "units" && page > 0 });
+  const learningPage = useQuery({ ...studentLearningOptions(academyId, recordId, page || 1, student ? studentPlacement(student) : ""), enabled: open && tab === "lessons" && page > 0 });
   const total = tab === "overview" ? undefined : tab === "assessments" ? assessments.data?.total : learning.data?.total;
   const currentTotal = tab === "overview" ? 0 : (tab === "assessments" ? (page > 0 ? assessmentPage : assessments) : (page > 0 ? learningPage : learning)).data?.total ?? 0;
   const fetching = tab === "assessments" ? assessmentPage.isFetching : learningPage.isFetching;
   const term = search.trim().toLocaleLowerCase();
-  const noun = tab === "assessments" ? "records" : "units";
+  const noun = tab === "assessments" ? "records" : "lessons";
 
   return (
     <FloatingSheet open={open} onOpenChange={next => { onOpenChange(next); if (!next) reset(); }}>
@@ -121,7 +121,7 @@ export function StudentSheet({
               <div className="relative">
                 <HugeiconsIcon icon={Search01Icon} size={16} strokeWidth={1.5} aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
                 <Input
-                  aria-label={tab === "assessments" ? (total > PAGE ? "Search loaded assessment records" : "Search assessment records") : (total > PAGE ? "Search loaded units" : "Search units")}
+                  aria-label={tab === "assessments" ? (total > PAGE ? "Search loaded assessment records" : "Search assessment records") : (total > PAGE ? "Search loaded lessons" : "Search lessons")}
                   placeholder={`Search ${total > PAGE ? "loaded " : ""}${noun}`}
                   className="pl-9"
                   value={search}
@@ -158,14 +158,14 @@ export function StudentSheet({
                 }}
               </QueryContent>
           </TabsContent>
-          <TabsContent value="units" className={`min-h-0 flex-1 overflow-y-auto px-6 pt-3 pb-5 duration-200 ease-out data-[state=active]:animate-in data-[state=active]:fade-in-0 ${slide}`}>
-              <QueryContent query={page > 0 ? learningPage : learning} label="student units" isEmpty={data => !data.total} emptyTitle="No published units for this placement">
+          <TabsContent value="lessons" className={`min-h-0 flex-1 overflow-y-auto px-6 pt-3 pb-5 duration-200 ease-out data-[state=active]:animate-in data-[state=active]:fade-in-0 ${slide}`}>
+              <QueryContent query={page > 0 ? learningPage : learning} label="student lessons" isEmpty={data => !data.total} emptyTitle="No published lessons for this placement">
                 {data => {
-                  const count = (value: Status) => (value === "all" ? data.units.length : data.units.filter(unit => unit.access.status === value).length);
-                  const units = data.units.filter(unit => (status === "all" || unit.access.status === status) && unit.title.toLocaleLowerCase().includes(term));
+                  const count = (value: Status) => (value === "all" ? data.lessons.length : data.lessons.filter(lesson => lesson.access.status === value).length);
+                  const lessons = data.lessons.filter(lesson => (status === "all" || lesson.access.status === status) && lesson.title.toLocaleLowerCase().includes(term));
                   return (
                     <div className="space-y-3">
-                      <div className="flex flex-wrap gap-1" role="group" aria-label="Unit access filters">
+                      <div className="flex flex-wrap gap-1" role="group" aria-label="Lesson access filters">
                         {(Object.keys(STATUSES) as Status[]).filter(value => value !== "revoked" || status === "revoked" || count("revoked") > 0).map(value => (
                           <Button key={value} size="sm" variant={status === value ? "secondary" : "outline"} aria-pressed={status === value} className="h-8 gap-1 rounded-full px-2.5 text-xs" onClick={() => setStatus(value)}>
                             {STATUSES[value]}
@@ -173,11 +173,11 @@ export function StudentSheet({
                           </Button>
                         ))}
                       </div>
-                      {units.length ? (
+                      {lessons.length ? (
                         <ul className="space-y-3">
-                          {units.map(unit => <li key={unit.id} className="min-w-0"><StudentUnitItem unit={unit} academyId={academyId} base={base} /></li>)}
+                          {lessons.map(lesson => <li key={lesson.id} className="min-w-0"><StudentLessonItem lesson={lesson} academyId={academyId} base={base} /></li>)}
                         </ul>
-                      ) : <NoMatches label="No matching units" action="Clear filters" onClear={() => { setSearch(""); setStatus("all"); }} />}
+                      ) : <NoMatches label="No matching lessons" action="Clear filters" onClear={() => { setSearch(""); setStatus("all"); }} />}
                     </div>
                   );
                 }}
@@ -188,7 +188,7 @@ export function StudentSheet({
               <span className="text-xs text-muted-foreground tabular-nums">
                 {page * PAGE + 1}–{Math.min((page + 1) * PAGE, currentTotal)} of {currentTotal}
               </span>
-              <nav aria-label={tab === "assessments" ? "Student assessment pages" : "Student unit pages"} className="flex gap-2">
+              <nav aria-label={tab === "assessments" ? "Student assessment pages" : "Student lesson pages"} className="flex gap-2">
                 <Button size="sm" variant="outline" disabled={!page || fetching} onClick={() => { setPage(value => value - 1); setSearch(""); setStatus("all"); }}>Previous</Button>
                 <Button size="sm" variant="outline" disabled={(page + 1) * PAGE >= currentTotal || fetching} onClick={() => { setPage(value => value + 1); setSearch(""); setStatus("all"); }}>Next</Button>
               </nav>

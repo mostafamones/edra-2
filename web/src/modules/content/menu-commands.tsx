@@ -6,14 +6,14 @@ import type { ArgValues, StructuredCommand } from "@/lib/commands";
 import { newUuid } from "@/lib/uuid";
 import type { AcademyEntry } from "@/modules/academies";
 import { loadWorkspace } from "./actions";
-import { grantUnitAccess, loadAccessWorkspace, revokeUnitAccess } from "./access/actions";
+import { grantLessonAccess, loadAccessWorkspace, revokeLessonAccess } from "./access/actions";
 import { generateCoupons, loadCouponBatch, loadCouponBatches } from "./coupons/actions";
 import { couponOptions } from "./coupons/queries";
 import { availableCouponTypes, formatCoupon, withAcademyScopes, type CouponType } from "./coupons/types";
-import { runUnitAction } from "./components/unit-action";
-import { unitPanelOptions } from "./panels";
+import { runLessonAction } from "./components/lesson-action";
+import { lessonPanelOptions } from "./panels";
 import { revisionChanges } from "./revisions";
-import { documentSchema, unwrapContent, type ContentUnit } from "./types";
+import { documentSchema, unwrapContent, type ContentLesson } from "./types";
 
 /** The few student fields /access needs; the menu passes its warm search index. */
 export type MenuStudent = { id: string; name: string; phone: string; levelId: string; trackId: string | null; archived: boolean };
@@ -30,13 +30,13 @@ function rememberCopied(academyId: string, id: string) {
 const clipboardHost = () => document.activeElement?.closest<HTMLElement>("[role=dialog]") ?? document.body;
 
 /** What publishing would release: the working draft against the live publication. */
-function PublishPreview({ academyId, unit }: { academyId: string; unit: ContentUnit }) {
-  const panels = useQuery(unitPanelOptions(academyId, unit.id));
+function PublishPreview({ academyId, lesson }: { academyId: string; lesson: ContentLesson }) {
+  const panels = useQuery(lessonPanelOptions(academyId, lesson.id));
   const history = panels.data?.history;
   if (panels.isPending) return <p role="status" className="px-3 py-2 text-sm text-muted-foreground">Loading changes…</p>;
   if (!history?.ok) return <p role="status" className="px-3 py-2 text-sm text-muted-foreground">Couldn’t load the changes.</p>;
   const live = history.value.revisions[0], parsed = live ? documentSchema.safeParse(live.document) : null;
-  const summary = revisionChanges(parsed?.success ? parsed.data : null, unit.draft);
+  const summary = revisionChanges(parsed?.success ? parsed.data : null, lesson.draft);
   const lines = [...summary.lines, ...summary.details].slice(0, 6);
   return <div className="px-3 py-2 text-sm">
     <p className="font-medium">{summary.headline || "No changes"}</p>
@@ -44,7 +44,7 @@ function PublishPreview({ academyId, unit }: { academyId: string; unit: ContentU
   </div>;
 }
 
-/** Content commands for the search menu: publish changes, unit access and coupons. The database decides every write. */
+/** Content commands for the search menu: publish changes, lesson access and coupons. The database decides every write. */
 export function useContentMenuCommands(academy: AcademyEntry | null, userId: string | undefined, enabled: boolean, students: MenuStudent[]): StructuredCommand[] {
   const academyId = academy?.id ?? "";
   const queryClient = useQueryClient();
@@ -57,60 +57,60 @@ export function useContentMenuCommands(academy: AcademyEntry | null, userId: str
     const data = workspace.data;
     const openYears = new Set(data?.years.filter(year => !year.closed_at).map(year => year.id));
     const programs = new Map(data?.programs.map(program => [program.id, program]));
-    const live = (unit: ContentUnit) => unit.state !== "archived" && unit.published_revision > 0 && openYears.has(programs.get(unit.program_id)?.academic_year_id ?? "");
-    const unitById = (id: string | undefined) => data?.units.find(unit => unit.id === id);
+    const live = (lesson: ContentLesson) => lesson.state !== "archived" && lesson.published_revision > 0 && openYears.has(programs.get(lesson.program_id)?.academic_year_id ?? "");
+    const lessonById = (id: string | undefined) => data?.lessons.find(lesson => lesson.id === id);
     const student = (values: ArgValues) => students.find(row => row.id === values.student);
     const refresh = () => queryClient.invalidateQueries({ queryKey: ["content", academy.id] });
     const commands: StructuredCommand[] = [];
 
     if (data?.manager) commands.push({
-      id: "content-publish", name: "publish", title: "Publish unit changes", keywords: "publish release content unit lesson draft", submitLabel: "Publish",
-      args: [{ name: "unit", label: "Unit", kind: "choice", choices: () => data.units.filter(unit => live(unit) && unit.version !== unit.published_version)
-        .map(unit => ({ value: unit.id, label: unit.draft.title, detail: data.levelNames[programs.get(unit.program_id)?.level_id ?? ""] })) }],
-      preview: values => { const unit = unitById(values.unit); return unit ? <PublishPreview academyId={academy.id} unit={unit} /> : null; },
+      id: "content-publish", name: "publish", title: "Publish lesson changes", keywords: "publish release content lesson lesson draft", submitLabel: "Publish",
+      args: [{ name: "lesson", label: "Lesson", kind: "choice", choices: () => data.lessons.filter(lesson => live(lesson) && lesson.version !== lesson.published_version)
+        .map(lesson => ({ value: lesson.id, label: lesson.draft.title, detail: data.levelNames[programs.get(lesson.program_id)?.level_id ?? ""] })) }],
+      preview: values => { const lesson = lessonById(values.lesson); return lesson ? <PublishPreview academyId={academy.id} lesson={lesson} /> : null; },
       run: async values => {
-        const unit = unitById(values.unit);
-        if (!unit) return { ok: false, message: "This unit is no longer available." };
-        try { await runUnitAction({ academyId: academy.id, unitId: unit.id, version: unit.version }, "publish"); }
+        const lesson = lessonById(values.lesson);
+        if (!lesson) return { ok: false, message: "This lesson is no longer available." };
+        try { await runLessonAction({ academyId: academy.id, lessonId: lesson.id, version: lesson.version }, "publish"); }
         catch (error) { return { ok: false, message: error instanceof Error ? error.message : "Could not publish. Try again." }; }
         finally { await refresh(); }
-        return { ok: true, message: `${unit.draft.title} was published.`, href: `/${academy.slug}/content/${unit.id}` };
+        return { ok: true, message: `${lesson.draft.title} was published.`, href: `/${academy.slug}/content/${lesson.id}` };
       },
     });
 
     if (data) commands.push({
-      id: "content-access", name: "access", title: "Grant or revoke unit access", keywords: "access unit grant revoke unlock content", submitLabel: "Apply",
+      id: "content-access", name: "access", title: "Grant or revoke lesson access", keywords: "access lesson grant revoke unlock content", submitLabel: "Apply",
       args: [
         { name: "student", label: "Student", kind: "choice", choices: () => students.filter(row => !row.archived)
           .map(row => ({ value: row.id, label: row.name, detail: row.phone, keywords: row.phone })) },
-        { name: "unit", label: "Unit", kind: "choice", hidden: values => !values.student, choices: values => {
+        { name: "lesson", label: "Lesson", kind: "choice", hidden: values => !values.student, choices: values => {
           const row = student(values);
-          return row && data.units.filter(unit => {
-            const program = programs.get(unit.program_id);
-            return live(unit) && program?.level_id === row.levelId && (!program.track_id || program.track_id === row.trackId);
-          }).map(unit => ({ value: unit.id, label: unit.draft.title }));
+          return row && data.lessons.filter(lesson => {
+            const program = programs.get(lesson.program_id);
+            return live(lesson) && program?.level_id === row.levelId && (!program.track_id || program.track_id === row.trackId);
+          }).map(lesson => ({ value: lesson.id, label: lesson.draft.title }));
         } },
-        { name: "action", label: "Action", kind: "choice", hidden: values => !values.unit,
+        { name: "action", label: "Action", kind: "choice", hidden: values => !values.lesson,
           choices: () => [{ value: "grant", label: "Grant" }, ...(data.manager ? [{ value: "revoke", label: "Revoke" }] : [])] },
         { name: "reason", label: "Reason", kind: "text", hidden: values => values.action !== "revoke",
           parse: raw => raw.trim() ? { value: raw.trim().slice(0, 1000) } : { error: "Enter a reason." } },
       ],
       run: async values => {
-        const row = student(values), unit = unitById(values.unit);
-        if (!row || !unit) return { ok: false, message: "This student or unit is no longer available." };
+        const row = student(values), lesson = lessonById(values.lesson);
+        if (!row || !lesson) return { ok: false, message: "This student or lesson is no longer available." };
         try {
-          const view = unwrapContent(await loadAccessWorkspace({ academyId: academy.id, unitId: unit.id, search: row.name }));
+          const view = unwrapContent(await loadAccessWorkspace({ academyId: academy.id, lessonId: lesson.id, search: row.name }));
           const record = view.records.find(item => item.id === row.id);
-          if (!record) return { ok: false, message: `${row.name} can’t receive this unit.` };
+          if (!record) return { ok: false, message: `${row.name} can’t receive this lesson.` };
           if (values.action === "revoke") {
             if (record.access.status !== "active" || !record.access.grantId) return { ok: false, message: `${row.name} has no active access to revoke.` };
-            unwrapContent(await revokeUnitAccess({ academyId: academy.id, unitId: unit.id, recordId: row.id, grantId: record.access.grantId, reason: values.reason, requestId: newUuid() }));
+            unwrapContent(await revokeLessonAccess({ academyId: academy.id, lessonId: lesson.id, recordId: row.id, grantId: record.access.grantId, reason: values.reason, requestId: newUuid() }));
           } else {
-            unwrapContent(await grantUnitAccess({ academyId: academy.id, unitId: unit.id, recordId: row.id, expectedGrantId: record.access.grantId, expectedRevision: view.publishedRevision, requestId: newUuid() }));
+            unwrapContent(await grantLessonAccess({ academyId: academy.id, lessonId: lesson.id, recordId: row.id, expectedGrantId: record.access.grantId, expectedRevision: view.publishedRevision, requestId: newUuid() }));
           }
         } catch (error) { return { ok: false, message: error instanceof Error ? error.message : "Could not change access. Try again." }; }
         finally { await queryClient.invalidateQueries({ queryKey: ["content", academy.id] }); }
-        return { ok: true, message: `${values.action === "revoke" ? "Revoked" : "Granted"} ${unit.draft.title} for ${row.name}.` };
+        return { ok: true, message: `${values.action === "revoke" ? "Revoked" : "Granted"} ${lesson.draft.title} for ${row.name}.` };
       },
     });
 

@@ -11,7 +11,7 @@ import { ConcernFeedback } from "./feedback";
 import { ConcernIconButton } from "./icon-button";
 
 const KIND_LABELS: Record<ConcernLinkKind, string> = {
-  student: "Student", group: "Group", session: "Session", schedule: "Schedule", assignment: "Assignment", content_unit: "Content unit",
+  student: "Student", group: "Group", session: "Session", schedule: "Schedule", assignment: "Assignment", content_lesson: "Lesson",
 };
 
 type Props = { scope: ConcernScope; concernId: string; editable: boolean; lifecycle: ReturnType<typeof useConcernLifecycle> };

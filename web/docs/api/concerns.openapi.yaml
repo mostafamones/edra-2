@@ -551,7 +551,7 @@ components:
                 items: { type: object, properties: { kind: { $ref: "#/components/schemas/LinkKind" }, id: { type: string }, label: { type: [string, "null"] } } }
   schemas:
     Status: { type: string, enum: [ongoing, settled] }
-    LinkKind: { type: string, enum: [student, group, session, schedule, assignment, content_unit] }
+    LinkKind: { type: string, enum: [student, group, session, schedule, assignment, content_lesson] }
     MediaSummary:
       type: [object, "null"]
       description: A live message's media; null when none or deleted.

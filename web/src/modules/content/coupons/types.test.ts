@@ -10,7 +10,7 @@ it("accepts hand-entered coupons and excludes ambiguous characters and legacy co
   for (const value of ["AB7K9M30", "AB7K9M3I", "AB7K9M3O", "AB7K9M3L", "abcdabcdabcdabcdabcdabcdabcdabcd"]) {
     expect(couponInput.safeParse(value).success).toBe(false);
   }
-  expect(redeemInput.safeParse({ academyId: crypto.randomUUID(), unitId: crypto.randomUUID(), requestId: crypto.randomUUID(), code: "abcdabcdabcdabcdabcdabcdabcdabcd" }).success).toBe(false);
+  expect(redeemInput.safeParse({ academyId: crypto.randomUUID(), lessonId: crypto.randomUUID(), requestId: crypto.randomUUID(), code: "abcdabcdabcdabcdabcdabcdabcdabcd" }).success).toBe(false);
 });
 it("accepts academy-wide types without inventing a grade or program", () => {
   const yearId = crypto.randomUUID(), id = crypto.randomUUID();

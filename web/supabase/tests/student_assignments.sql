@@ -15,7 +15,7 @@ do $$ begin
 end $$;
 create temporary table sa_ids(name text primary key,id uuid not null default gen_random_uuid());
 insert into sa_ids(name) values('owner'),('instructor'),('student'),('inperson'),('other-level'),('outsider'),('academy'),('other-academy'),
-  ('choice'),('written'),('attached'),('unit'),('video'),('answer-video'),('explanation'),('t1'),('t2'),('t3'),('t4'),('t5'),('t6'),('t7');
+  ('choice'),('written'),('attached'),('lesson'),('video'),('answer-video'),('explanation'),('t1'),('t2'),('t3'),('t4'),('t5'),('t6'),('t7');
 grant select on sa_ids to authenticated, service_role;
 create function pg_temp.sid(label text) returns uuid language sql as $$ select id from pg_temp.sa_ids where name=label $$;
 create function pg_temp.act(label text) returns void language plpgsql as $$ begin
@@ -59,7 +59,7 @@ update public.academy_student_profiles profile set user_id=pg_temp.sid(substr(id
   from public.annual_student_records r join sa_ids ids on ids.id=r.id and ids.name like 'record-%'
   where profile.id=r.academy_student_profile_id;
 
--- Choice-only (automatic), Written Work (manual) and unit-attached assignments.
+-- Choice-only (automatic), Written Work (manual) and lesson-attached assignments.
 create function pg_temp.choices(correct integer) returns jsonb language sql as $$
   select jsonb_agg(jsonb_build_object('label','Option '||n,'is_correct',n=correct) order by n) from generate_series(1,3) n $$;
 set local role authenticated;
@@ -75,30 +75,30 @@ select public.create_assignment(pg_temp.sid('academy'),pg_temp.sid('year'),pg_te
     jsonb_build_object('title','Quick','kind','online_questions','questions',jsonb_build_array(
       jsonb_build_object('prompt','Pick one','max_score','1','choices',pg_temp.choices(1)))),
     jsonb_build_object('title','Essay','kind','file_upload','questions',jsonb_build_array(jsonb_build_object('prompt','','max_score','5'))))));
-select public.create_assignment(pg_temp.sid('academy'),pg_temp.sid('year'),pg_temp.sid('attached'),jsonb_build_object('title','Unit work','audience','level','level_id','secondary-1',
+select public.create_assignment(pg_temp.sid('academy'),pg_temp.sid('year'),pg_temp.sid('attached'),jsonb_build_object('title','Lesson work','audience','level','level_id','secondary-1',
   'parts',jsonb_build_array(jsonb_build_object('title','Questions','kind','online_questions','questions',jsonb_build_array(
-    jsonb_build_object('prompt','Unit question','max_score','4','choices',pg_temp.choices(1)))))));
-select public.create_content_unit(pg_temp.sid('academy'),pg_temp.sid('year'),'secondary-1',null,pg_temp.sid('unit'),'Unit');
+    jsonb_build_object('prompt','Lesson question','max_score','4','choices',pg_temp.choices(1)))))));
+select public.create_content_lesson(pg_temp.sid('academy'),pg_temp.sid('year'),'secondary-1',null,pg_temp.sid('lesson'),'Lesson');
 reset role;
-insert into public.content_assets(id,academy_id,unit_id,created_by,kind,name,mime_type,status,playback_id)
-  select x.id,pg_temp.sid('academy'),pg_temp.sid('unit'),pg_temp.sid('owner'),'video',x.name,'video/mp4','ready','playback-'||x.name
+insert into public.content_assets(id,academy_id,lesson_id,created_by,kind,name,mime_type,status,playback_id)
+  select x.id,pg_temp.sid('academy'),pg_temp.sid('lesson'),pg_temp.sid('owner'),'video',x.name,'video/mp4','ready','playback-'||x.name
   from sa_ids x where x.name in ('explanation','answer-video');
 create function pg_temp.grant_id() returns uuid language sql security definer as $$
-  select current_grant_id from public.content_access_accounts where annual_record_id=pg_temp.sid('record-student') and unit_id=pg_temp.sid('unit') $$;
+  select current_grant_id from public.content_access_accounts where annual_record_id=pg_temp.sid('record-student') and lesson_id=pg_temp.sid('lesson') $$;
 set local role authenticated;
-select public.save_content_unit(pg_temp.sid('academy'),pg_temp.sid('unit'),1,jsonb_build_object('title','Unit','description','','accessDays',7,'items',jsonb_build_array(
+select public.save_content_lesson(pg_temp.sid('academy'),pg_temp.sid('lesson'),1,jsonb_build_object('title','Lesson','description','','accessDays',7,'items',jsonb_build_array(
   jsonb_build_object('id',pg_temp.sid('explanation'),'kind','explanation','title','Explanation','assetId',pg_temp.sid('explanation')),
-  jsonb_build_object('id',pg_temp.sid('video'),'kind','assessment','title','Unit work','assessmentKind','assignment','assessmentId',pg_temp.sid('attached')),
+  jsonb_build_object('id',pg_temp.sid('video'),'kind','assessment','title','Lesson work','assessmentKind','assignment','assessmentId',pg_temp.sid('attached')),
   jsonb_build_object('id',pg_temp.sid('answer-video'),'kind','answer','title','Solution','assetId',pg_temp.sid('answer-video'),'assessmentKind','assignment','assessmentId',pg_temp.sid('attached')))));
 
 -- Discovery: standalone work is listed; the unpublished attachment is still standalone.
 select pg_temp.act('student');
 do $$ declare page jsonb; one jsonb; begin
   page:=public.list_my_assignments(pg_temp.sid('academy'));
-  perform pg_temp.check(jsonb_array_length(page->'items')=3,'three listed before unit publication');
-  perform pg_temp.check(jsonb_array_length(public.list_my_assignments(pg_temp.sid('academy'),0,'',gen_random_uuid())->'items')=0,'unit filter excludes other units');
+  perform pg_temp.check(jsonb_array_length(page->'items')=3,'three listed before lesson publication');
+  perform pg_temp.check(jsonb_array_length(public.list_my_assignments(pg_temp.sid('academy'),0,'',gen_random_uuid())->'items')=0,'lesson filter excludes other lessons');
   one:=public.get_my_assignment(pg_temp.sid('academy'),pg_temp.sid('attached'));
-  perform pg_temp.check(one->'unit'='null'::jsonb and (one->>'canEdit')::boolean,'working attachment is not authority');
+  perform pg_temp.check(one->'lesson'='null'::jsonb and (one->>'canEdit')::boolean,'working attachment is not authority');
   one:=public.get_my_assignment(pg_temp.sid('academy'),pg_temp.sid('choice'));
   perform pg_temp.check((one->>'canEdit')::boolean and (one->>'required')::boolean and one->'receipt'='null'::jsonb,'overview action state');
   perform pg_temp.check(not jsonb_path_exists(one,'$.**.prompt') and not jsonb_path_exists(one,'$.**.is_correct') and not jsonb_path_exists(one,'$.**.choices'),'overview has no protected material');
@@ -249,46 +249,46 @@ end $$;
 select pg_temp.act('student');
 select pg_temp.check(public.get_my_assignment(pg_temp.sid('academy'),pg_temp.sid('written'))->'result'->>'total'='4.00','manual result after staff announcement');
 
--- Published unit: entitlement gates work; earned answer videos play without explanation access.
+-- Published lesson: entitlement gates work; earned answer videos play without explanation access.
 select pg_temp.act('owner');
-select public.change_content_unit(pg_temp.sid('academy'),pg_temp.sid('unit'),2,'publish');
+select public.change_content_lesson(pg_temp.sid('academy'),pg_temp.sid('lesson'),2,'publish');
 select pg_temp.act('student');
-do $$ declare one jsonb; unit jsonb; begin
+do $$ declare one jsonb; lesson jsonb; begin
   one:=public.get_my_assignment(pg_temp.sid('academy'),pg_temp.sid('attached'));
-  perform pg_temp.check(one->'unit'->>'id'=pg_temp.sid('unit')::text and one->>'blockedReason'='entitlement_required','published unit requires entitlement');
+  perform pg_temp.check(one->'lesson'->>'id'=pg_temp.sid('lesson')::text and one->>'blockedReason'='entitlement_required','published lesson requires entitlement');
   perform pg_temp.check(jsonb_array_length(one->'answerVideos')=0,'no answer videos before qualifying work');
-  perform pg_temp.fails(format('select public.authorize_content_material(%L,%L,%L)',pg_temp.sid('academy'),pg_temp.sid('unit'),pg_temp.sid('answer-video')),'material_unavailable');
-  unit:=public.get_my_content_unit(pg_temp.sid('academy'),pg_temp.sid('unit'));
-  perform pg_temp.check(not (select (i->>'available')::boolean from jsonb_array_elements(unit->'items') i where i->>'kind'='assessment')
-    and (select i->>'assessmentId'=pg_temp.sid('attached')::text from jsonb_array_elements(unit->'items') i where i->>'kind'='assessment'),'locked unit retains assignment metadata without an open action');
+  perform pg_temp.fails(format('select public.authorize_content_material(%L,%L,%L)',pg_temp.sid('academy'),pg_temp.sid('lesson'),pg_temp.sid('answer-video')),'material_unavailable');
+  lesson:=public.get_my_content_lesson(pg_temp.sid('academy'),pg_temp.sid('lesson'));
+  perform pg_temp.check(not (select (i->>'available')::boolean from jsonb_array_elements(lesson->'items') i where i->>'kind'='assessment')
+    and (select i->>'assessmentId'=pg_temp.sid('attached')::text from jsonb_array_elements(lesson->'items') i where i->>'kind'='assessment'),'locked lesson retains assignment metadata without an open action');
 end $$;
 reset role;
 savepoint expired_assignment_link;
 -- Immutable expired history is fixture-only; roll it back before the normal grant journey.
 do $$ declare grant_id uuid:=gen_random_uuid(); begin
- insert into public.content_access_accounts(academy_id,academic_year_id,annual_record_id,unit_id)
- values(pg_temp.sid('academy'),pg_temp.sid('year'),pg_temp.sid('record-student'),pg_temp.sid('unit'));
- insert into public.content_access_grants(id,academy_id,academic_year_id,annual_record_id,unit_id,kind,actor_id,issued_at,starts_at,expires_at,duration_seconds)
- values(grant_id,pg_temp.sid('academy'),pg_temp.sid('year'),pg_temp.sid('record-student'),pg_temp.sid('unit'),'staff',pg_temp.sid('owner'),now()-interval '10 days',now()-interval '10 days',now()-interval '3 days',604800);
- update public.content_access_accounts set current_grant_id=grant_id where annual_record_id=pg_temp.sid('record-student') and unit_id=pg_temp.sid('unit');
+ insert into public.content_access_accounts(academy_id,academic_year_id,annual_record_id,lesson_id)
+ values(pg_temp.sid('academy'),pg_temp.sid('year'),pg_temp.sid('record-student'),pg_temp.sid('lesson'));
+ insert into public.content_access_grants(id,academy_id,academic_year_id,annual_record_id,lesson_id,kind,actor_id,issued_at,starts_at,expires_at,duration_seconds)
+ values(grant_id,pg_temp.sid('academy'),pg_temp.sid('year'),pg_temp.sid('record-student'),pg_temp.sid('lesson'),'staff',pg_temp.sid('owner'),now()-interval '10 days',now()-interval '10 days',now()-interval '3 days',604800);
+ update public.content_access_accounts set current_grant_id=grant_id where annual_record_id=pg_temp.sid('record-student') and lesson_id=pg_temp.sid('lesson');
 end $$;
-select pg_temp.check((select (i->>'available')::boolean from jsonb_array_elements(public.get_my_content_unit(pg_temp.sid('academy'),pg_temp.sid('unit'))->'items') i where i->>'kind'='assessment'),'expired unrevoked entitlement retains the assignment link');
-select pg_temp.check(not edra_private.content_assignment_openable(pg_temp.sid('academy'),pg_temp.sid('unit'),gen_random_uuid(),pg_temp.sid('record-student')),'missing assignment has no open action');
-select pg_temp.check(not edra_private.content_assignment_openable(pg_temp.sid('other-academy'),pg_temp.sid('unit'),pg_temp.sid('attached'),pg_temp.sid('record-student')),'cross-academy assignment has no open action');
+select pg_temp.check((select (i->>'available')::boolean from jsonb_array_elements(public.get_my_content_lesson(pg_temp.sid('academy'),pg_temp.sid('lesson'))->'items') i where i->>'kind'='assessment'),'expired unrevoked entitlement retains the assignment link');
+select pg_temp.check(not edra_private.content_assignment_openable(pg_temp.sid('academy'),pg_temp.sid('lesson'),gen_random_uuid(),pg_temp.sid('record-student')),'missing assignment has no open action');
+select pg_temp.check(not edra_private.content_assignment_openable(pg_temp.sid('other-academy'),pg_temp.sid('lesson'),pg_temp.sid('attached'),pg_temp.sid('record-student')),'cross-academy assignment has no open action');
 rollback to savepoint expired_assignment_link;
 set local role authenticated;
 select pg_temp.act('instructor');
-select public.confirm_content_access(pg_temp.sid('academy'),pg_temp.sid('unit'),pg_temp.sid('record-student'),gen_random_uuid(),null,1);
+select public.confirm_content_access(pg_temp.sid('academy'),pg_temp.sid('lesson'),pg_temp.sid('record-student'),gen_random_uuid(),null,1);
 select pg_temp.act('student');
-select pg_temp.check((select (i->>'available')::boolean from jsonb_array_elements(public.get_my_content_unit(pg_temp.sid('academy'),pg_temp.sid('unit'))->'items') i where i->>'kind'='assessment'),'active entitlement opens a visible assignment');
+select pg_temp.check((select (i->>'available')::boolean from jsonb_array_elements(public.get_my_content_lesson(pg_temp.sid('academy'),pg_temp.sid('lesson'))->'items') i where i->>'kind'='assessment'),'active entitlement opens a visible assignment');
 select pg_temp.act('owner');
-select public.revoke_content_access(pg_temp.sid('academy'),pg_temp.sid('unit'),pg_temp.sid('record-student'),gen_random_uuid(),'Revoked for test',
+select public.revoke_content_access(pg_temp.sid('academy'),pg_temp.sid('lesson'),pg_temp.sid('record-student'),gen_random_uuid(),'Revoked for test',
   pg_temp.grant_id());
 select pg_temp.act('student');
 select pg_temp.check(public.get_my_assignment(pg_temp.sid('academy'),pg_temp.sid('attached'))->>'blockedReason'='entitlement_required','revoked head never falls back');
-select pg_temp.check(not (select (i->>'available')::boolean from jsonb_array_elements(public.get_my_content_unit(pg_temp.sid('academy'),pg_temp.sid('unit'))->'items') i where i->>'kind'='assessment'),'revoked entitlement removes the assignment open action');
+select pg_temp.check(not (select (i->>'available')::boolean from jsonb_array_elements(public.get_my_content_lesson(pg_temp.sid('academy'),pg_temp.sid('lesson'))->'items') i where i->>'kind'='assessment'),'revoked entitlement removes the assignment open action');
 select pg_temp.act('instructor');
-select public.confirm_content_access(pg_temp.sid('academy'),pg_temp.sid('unit'),pg_temp.sid('record-student'),gen_random_uuid(),
+select public.confirm_content_access(pg_temp.sid('academy'),pg_temp.sid('lesson'),pg_temp.sid('record-student'),gen_random_uuid(),
   pg_temp.grant_id(),1);
 select pg_temp.act('student');
 do $$ declare d jsonb; r jsonb; begin
@@ -298,21 +298,21 @@ do $$ declare d jsonb; r jsonb; begin
     'answers',jsonb_build_object(d#>>'{parts,0,questions,0,id}',d#>>'{parts,0,questions,0,choices,1,id}')));
   r:=pg_temp.cmd('attached','submit','t6',jsonb_build_object('generation',1,'version',1,'key',gen_random_uuid(),'scoringRevision',1));
   perform pg_temp.check(jsonb_array_length(r->'answerVideos')=1 and r->'result'->>'total'='0.00','submission qualifies answer videos');
-  perform pg_temp.check(public.authorize_content_material(pg_temp.sid('academy'),pg_temp.sid('unit'),pg_temp.sid('answer-video'))->>'playbackId'='playback-answer-video','answer video authorized');
+  perform pg_temp.check(public.authorize_content_material(pg_temp.sid('academy'),pg_temp.sid('lesson'),pg_temp.sid('answer-video'))->>'playbackId'='playback-answer-video','answer video authorized');
 end $$;
 reset role;
 savepoint answer_document;
 update public.content_assets set kind='document', mime_type='application/pdf', playback_id=null,
-  storage_path=pg_temp.sid('academy')||'/'||pg_temp.sid('unit')||'/answer.pdf'
+  storage_path=pg_temp.sid('academy')||'/'||pg_temp.sid('lesson')||'/answer.pdf'
 where id=pg_temp.sid('answer-video');
 set local role authenticated;
 select pg_temp.act('student');
-select pg_temp.check(public.authorize_content_material(pg_temp.sid('academy'),pg_temp.sid('unit'),pg_temp.sid('answer-video'))->>'storagePath'
-  =pg_temp.sid('academy')||'/'||pg_temp.sid('unit')||'/answer.pdf','qualified students can still open answer documents');
+select pg_temp.check(public.authorize_content_material(pg_temp.sid('academy'),pg_temp.sid('lesson'),pg_temp.sid('answer-video'))->>'storagePath'
+  =pg_temp.sid('academy')||'/'||pg_temp.sid('lesson')||'/answer.pdf','qualified students can still open answer documents');
 rollback to savepoint answer_document;
 set local role authenticated;
 select pg_temp.act('outsider');
-select pg_temp.fails(format('select public.authorize_content_material(%L,%L,%L)',pg_temp.sid('academy'),pg_temp.sid('unit'),pg_temp.sid('answer-video')),'student_unavailable');
+select pg_temp.fails(format('select public.authorize_content_material(%L,%L,%L)',pg_temp.sid('academy'),pg_temp.sid('lesson'),pg_temp.sid('answer-video')),'student_unavailable');
 
 -- Answer access: managers revoke invalid qualifying work with a reason, and restore it while that
 -- work remains valid. The latest event decides every answer surface; history is immutable.
@@ -339,12 +339,12 @@ do $$ declare first jsonb; begin
 end $$;
 select pg_temp.act('student');
 select pg_temp.check(jsonb_array_length(public.get_my_assignment(pg_temp.sid('academy'),pg_temp.sid('attached'))->'answerVideos')=0,'revoked answers hidden');
-select pg_temp.fails(format('select public.authorize_content_material(%L,%L,%L)',pg_temp.sid('academy'),pg_temp.sid('unit'),pg_temp.sid('answer-video')),'material_unavailable');
-select pg_temp.check(not (select (i->>'available')::boolean from jsonb_array_elements(public.get_my_content_unit(pg_temp.sid('academy'),pg_temp.sid('unit'))->'items') i where i->>'kind'='answer'),'unit page shows revoked answers locked');
+select pg_temp.fails(format('select public.authorize_content_material(%L,%L,%L)',pg_temp.sid('academy'),pg_temp.sid('lesson'),pg_temp.sid('answer-video')),'material_unavailable');
+select pg_temp.check(not (select (i->>'available')::boolean from jsonb_array_elements(public.get_my_content_lesson(pg_temp.sid('academy'),pg_temp.sid('lesson'))->'items') i where i->>'kind'='answer'),'lesson page shows revoked answers locked');
 select pg_temp.act('owner');
 select pg_temp.check(not (public.change_assignment_answer_access(pg_temp.sid('academy'),pg_temp.sid('attached'),pg_temp.sid('record-student'),'restore','Reviewed: original work',gen_random_uuid())->>'revoked')::boolean,'restoration recorded');
 select pg_temp.act('student');
-select pg_temp.check(public.authorize_content_material(pg_temp.sid('academy'),pg_temp.sid('unit'),pg_temp.sid('answer-video'))->>'playbackId'='playback-answer-video','restored answers play again');
+select pg_temp.check(public.authorize_content_material(pg_temp.sid('academy'),pg_temp.sid('lesson'),pg_temp.sid('answer-video'))->>'playbackId'='playback-answer-video','restored answers play again');
 reset role;
 select pg_temp.fails(format('delete from public.assignment_answer_access_events where record_id=%L',pg_temp.sid('record-student')),'validation');
 set local role authenticated;
@@ -365,6 +365,6 @@ select pg_temp.act('student');
 select pg_temp.fails('select * from public.assignment_work_files','permission denied');
 select pg_temp.fails('select * from public.assignment_online_submissions','permission denied');
 select pg_temp.fails(format('select edra_private.assignment_student_scope(%L,%L)',pg_temp.sid('academy'),pg_temp.sid('choice')),'permission denied');
-select pg_temp.fails(format('select edra_private.content_assignment_openable(%L,%L,%L,%L)',pg_temp.sid('academy'),pg_temp.sid('unit'),pg_temp.sid('attached'),pg_temp.sid('record-student')),'permission denied');
+select pg_temp.fails(format('select edra_private.content_assignment_openable(%L,%L,%L,%L)',pg_temp.sid('academy'),pg_temp.sid('lesson'),pg_temp.sid('attached'),pg_temp.sid('record-student')),'permission denied');
 reset role;
 rollback;

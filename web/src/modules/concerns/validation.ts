@@ -139,7 +139,7 @@ export const renameInput = target.extend({ ...request, title: concernTitleSchema
 export const recoverInput = target.extend(request);
 /** The caller's own notification preference; allowed when settled. */
 export const muteInput = target.extend({ muted: z.boolean() });
-export const CONCERN_LINK_KINDS = ["student", "group", "session", "schedule", "assignment", "content_unit"] as const;
+export const CONCERN_LINK_KINDS = ["student", "group", "session", "schedule", "assignment", "content_lesson"] as const;
 export const concernLinkKindSchema = z.enum(CONCERN_LINK_KINDS);
 /** A linked academy record; the label is null once the record no longer exists. */
 export const concernLinkSchema = z.object({ kind: concernLinkKindSchema, id: z.string(), label: z.string().nullable() });

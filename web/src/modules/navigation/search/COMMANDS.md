@@ -170,16 +170,16 @@ Every slash command in the search menu and how it behaves today. To request a ch
 ## /publish
 
 - **Who:** content managers.
-- **Arguments:** unit (published units in an open year with unpublished changes).
-- **Behaviour:** after the unit is chosen, shows what publishing would release (the working draft against the live version), then waits for Enter and publishes the changes, as "Publish changes" in the library does. A unit that was never published still needs its first publication in the editor.
+- **Arguments:** lesson (published lessons in an open year with unpublished changes).
+- **Behaviour:** after the lesson is chosen, shows what publishing would release (the working draft against the live version), then waits for Enter and publishes the changes, as "Publish changes" in the library does. A lesson that was never published still needs its first publication in the editor.
 - **Needs update:** [ ]
 - **Change:**
 
 ## /access
 
 - **Who:** staff; Revoke is offered to managers only.
-- **Arguments:** student, unit (published units in an open year for the student's level and track), action (Grant or Revoke), reason (Revoke only).
-- **Behaviour:** waits for Enter. Grant gives the unit's default access period, or extends it as the unit's access panel does; Revoke needs active access. Both read the student's current access first, so the server checks against what is live.
+- **Arguments:** student, lesson (published lessons in an open year for the student's level and track), action (Grant or Revoke), reason (Revoke only).
+- **Behaviour:** waits for Enter. Grant gives the lesson's default access period, or extends it as the lesson's access panel does; Revoke needs active access. Both read the student's current access first, so the server checks against what is live.
 - **Needs update:** [ ]
 - **Change:**
 

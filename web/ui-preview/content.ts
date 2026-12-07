@@ -1,5 +1,6 @@
+import { workspace } from "./curriculum";
 let failed = false;
-export async function loadUnitPanels() {
+export async function loadLessonPanels() {
   const state = new URLSearchParams(location.search).get("state");
   if (state === "loading") return new Promise<never>(() => {});
   if (state === "error" && !failed) { failed = true; return { history: { ok: false, message: "Service unavailable. Try again." }, assessments: { ok: true, value: [] }, sources: { ok: true, value: [] } }; }
@@ -13,6 +14,25 @@ export async function loadUnitPanels() {
 }
 
 const noWrite = async () => ({ ok: false as const, message: "Preview only. Changes are not saved." });
-export const changeUnit = noWrite;
-export const saveUnitVersion = noWrite;
-export const loadUnitPublication = noWrite;
+export const changeLesson = noWrite;
+export const saveLessonVersion = noWrite;
+export const loadLessonPublication = noWrite;
+
+let workspaceFailed = false;
+export async function loadWorkspace() {
+  const state = new URLSearchParams(location.search).get("state");
+  if (state === "loading") return new Promise<never>(() => {});
+  if (state === "error" && !workspaceFailed) { workspaceFailed = true; throw new Error("Service unavailable. Try again."); }
+  return workspace(state === "empty");
+}
+export const createLesson = noWrite;
+export const copyLesson = noWrite;
+export const saveLesson = noWrite;
+export const loadLesson = noWrite;
+export const scheduleLessonPublication = noWrite;
+export const cancelLessonPublication = noWrite;
+export const loadLessonHistory = noWrite;
+export const publishLessonEdits = noWrite;
+export const assessmentOptions = noWrite;
+export const reuseMaterial = noWrite;
+export const createAttachedAssessment = noWrite;

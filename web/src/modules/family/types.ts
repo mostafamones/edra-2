@@ -30,7 +30,7 @@ export const attendancePageSchema = z.object({ items: z.array(historyRow) });
 
 const latest = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("attendance"), at: z.string(), id: z.string(), title: z.string(), date: z.string(), status: attendanceStatus, mandatory: z.boolean() }),
-  z.object({ kind: z.literal("recovery"), at: z.string(), id: z.string(), title: z.string(), date: z.string(), units: z.number() }),
+  z.object({ kind: z.literal("recovery"), at: z.string(), id: z.string(), title: z.string(), date: z.string(), lessons: z.number() }),
   result.extend({ kind: z.literal("result"), at: z.string() }),
 ]);
 export type ReportActivity = z.infer<typeof latest>;
@@ -51,7 +51,7 @@ export const parentReportSchema = z.object({
   learning: z.object({
     total: z.number(),
     completed: z.number(),
-    units: z.array(z.object({
+    lessons: z.array(z.object({
       id: z.string(), title: z.string().nullable(), access: z.enum(["locked", "active", "expired", "revoked"]),
       completedItems: z.number(), totalItems: z.number(),
     })),

@@ -4,16 +4,16 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { TooltipProvider } from "@/components/ui/tooltip";
 
-const api = vi.hoisted(() => ({ loadUnitPanels: vi.fn(), reuseMaterial: vi.fn(), createAttachedAssessment: vi.fn() }));
+const api = vi.hoisted(() => ({ loadLessonPanels: vi.fn(), reuseMaterial: vi.fn(), createAttachedAssessment: vi.fn() }));
 vi.mock("./actions", () => api);
-vi.mock("./field-actions", () => ({ useUnitTypes: () => ({ data: [] }), useUnitFields: () => ({ data: [] }) }));
+vi.mock("./field-actions", () => ({ useLessonTypes: () => ({ data: [] }), useLessonFields: () => ({ data: [] }) }));
 vi.mock("@/lib/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("@/modules/navigation", () => ({ useCanonicalHref: () => (path: string) => path }));
 
-import { publicationRefresh, unitPanelOptions } from "./panels";
+import { publicationRefresh, lessonPanelOptions } from "./panels";
 import { AssessmentPicker } from "./components/assessment-picker";
 import { ReuseMaterial } from "./components/reuse";
-import { UnitHistoryList } from "./components/history";
+import { LessonHistoryList } from "./components/history";
 
 const result = () => ({
   history: { ok: true as const, value: { drafts: [], revisions: [] } },
@@ -23,7 +23,7 @@ const result = () => ({
 
 beforeEach(() => {
   vi.clearAllMocks();
-  api.loadUnitPanels.mockResolvedValue(result());
+  api.loadLessonPanels.mockResolvedValue(result());
   api.reuseMaterial.mockResolvedValue({ ok: true, value: undefined });
   globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} };
   HTMLElement.prototype.scrollIntoView ??= vi.fn();
@@ -32,54 +32,54 @@ afterEach(cleanup);
 
 function mount(client: QueryClient) {
   render(<QueryClientProvider client={client}><TooltipProvider>
-    <UnitHistoryList academyId="academy" unitId="unit" userId="author" live disabled={false} action={null} onAction={() => {}} />
-    <ReuseMaterial academyId="academy" unitId="unit" version={1} disabled={false} onChange={async () => {}} />
-    <AssessmentPicker academyId="academy" unitId="unit" version={1} items={[]} dirty={false} disabled={false} onAdd={() => {}} onCreated={async () => {}} />
+    <LessonHistoryList academyId="academy" lessonId="lesson" userId="author" live disabled={false} action={null} onAction={() => {}} />
+    <ReuseMaterial academyId="academy" lessonId="lesson" version={1} disabled={false} onChange={async () => {}} />
+    <AssessmentPicker academyId="academy" lessonId="lesson" version={1} items={[]} dirty={false} disabled={false} onAdd={() => {}} onCreated={async () => {}} />
   </TooltipProvider></QueryClientProvider>);
 }
 
 it("opens history and assessment options from the background cache without another request", async () => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  await client.prefetchQuery(unitPanelOptions("academy", "unit"));
+  await client.prefetchQuery(lessonPanelOptions("academy", "lesson"));
   mount(client);
   expect((screen.getByRole("combobox", { name: "Assessment" }) as HTMLButtonElement).disabled).toBe(false);
   expect(await screen.findByText("No history yet.")).toBeTruthy();
   expect(screen.queryByRole("status", { name: "Loading history" })).toBeNull();
-  expect(api.loadUnitPanels).toHaveBeenCalledTimes(1);
+  expect(api.loadLessonPanels).toHaveBeenCalledTimes(1);
 });
 
-it("selects published material without fetching the source unit", async () => {
+it("selects published material without fetching the source lesson", async () => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  await client.prefetchQuery(unitPanelOptions("academy", "unit"));
+  await client.prefetchQuery(lessonPanelOptions("academy", "lesson"));
   mount(client);
   fireEvent.click(screen.getByRole("button", { name: "Reuse material" }));
-  fireEvent.click(await screen.findByRole("combobox", { name: "Published unit" }));
+  fireEvent.click(await screen.findByRole("combobox", { name: "Published lesson" }));
   fireEvent.click(await screen.findByRole("option", { name: "Previous lesson" }));
   fireEvent.click(screen.getByRole("combobox", { name: "Material" }));
   fireEvent.click(await screen.findByRole("option", { name: "Document · Published notes" }));
   fireEvent.click(screen.getByRole("button", { name: "Copy material" }));
-  await waitFor(() => expect(api.reuseMaterial).toHaveBeenCalledWith({ academyId: "academy", unitId: "unit", version: 1, sourceId: "previous", itemId: "notes" }));
-  expect(api.loadUnitPanels).toHaveBeenCalledTimes(1);
+  await waitFor(() => expect(api.reuseMaterial).toHaveBeenCalledWith({ academyId: "academy", lessonId: "lesson", version: 1, sourceId: "previous", itemId: "notes" }));
+  expect(api.loadLessonPanels).toHaveBeenCalledTimes(1);
 });
 
 it("refreshes cached options after content invalidation", async () => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  await client.prefetchQuery(unitPanelOptions("academy", "unit"));
+  await client.prefetchQuery(lessonPanelOptions("academy", "lesson"));
   mount(client);
-  api.loadUnitPanels.mockResolvedValue({ ...result(), assessments: { ok: true, value: [] } });
+  api.loadLessonPanels.mockResolvedValue({ ...result(), assessments: { ok: true, value: [] } });
   await act(() => client.invalidateQueries({ queryKey: ["content", "academy"] }));
   await screen.findByText("No compatible assessments");
-  expect(api.loadUnitPanels).toHaveBeenCalledTimes(2);
+  expect(api.loadLessonPanels).toHaveBeenCalledTimes(2);
 });
 
 it("keeps assessments usable if history fails and retries the failed panel", async () => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  api.loadUnitPanels.mockResolvedValue({ ...result(), history: { ok: false, message: "Could not load history." } });
-  await client.prefetchQuery(unitPanelOptions("academy", "unit"));
+  api.loadLessonPanels.mockResolvedValue({ ...result(), history: { ok: false, message: "Could not load history." } });
+  await client.prefetchQuery(lessonPanelOptions("academy", "lesson"));
   mount(client);
   expect((screen.getByRole("combobox", { name: "Assessment" }) as HTMLButtonElement).disabled).toBe(false);
   await screen.findByText("Could not load history.");
-  api.loadUnitPanels.mockResolvedValue(result());
+  api.loadLessonPanels.mockResolvedValue(result());
   fireEvent.click(screen.getByRole("button", { name: "Retry" }));
   expect(await screen.findByText("No history yet.")).toBeTruthy();
 });

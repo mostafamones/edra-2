@@ -14,22 +14,22 @@ const MESSAGES: Record<string, string> = {
   student_archived: "Restore this student before recording a replacement.",
   replacement_not_finalized: "Finalize this student as Present or Late here first.",
   original_not_absent: "That absence is no longer a finalized mandatory absence.",
-  units_not_covered: "Choose units taught in both sessions.",
+  lessons_not_covered: "Choose lessons taught in both sessions.",
   already_recovered: "That absence is already recovered.",
   idempotency_conflict: "This request was already used for a different replacement. Try again.",
-  validation: "Choose an absence and at least one unit.",
+  validation: "Choose an absence and at least one lesson.",
   unavailable: "Couldn’t reach Edra. Check your connection and try again.",
 };
 export type ReplacementResult<T> = { ok: true; data: T } | { ok: false; code: string; message: string };
 const fail = (code: string) => ({ ok: false as const, code: MESSAGES[code] ? code : "unavailable", message: MESSAGES[code] ?? MESSAGES.unavailable });
 
-const unit = z.object({ id: z.string(), title: z.string() });
+const lesson = z.object({ id: z.string(), title: z.string() });
 const replacementSchema = z.object({
   id: z.string(), recordId: z.string(), studentName: z.string(), originalSessionId: z.string(), originalTitle: z.string(),
   originalStartedAt: z.string(), replacementSessionId: z.string(), recordedAt: z.string(), recordedByName: z.string().nullable(),
-  units: z.array(unit), counted: z.boolean(),
+  lessons: z.array(lesson), counted: z.boolean(),
 });
-const candidateSchema = z.object({ sessionId: z.string(), title: z.string(), startedAt: z.string(), units: z.array(unit) });
+const candidateSchema = z.object({ sessionId: z.string(), title: z.string(), startedAt: z.string(), lessons: z.array(lesson) });
 export type Replacement = z.infer<typeof replacementSchema>;
 export type ReplacementCandidate = z.infer<typeof candidateSchema>;
 
@@ -60,7 +60,7 @@ export async function listCandidates(value: unknown): Promise<ReplacementResult<
 }
 
 const recordInput = sessionInput.extend({
-  recordId: z.guid(), originalSessionId: z.guid(), unitIds: z.array(z.guid()).min(1).max(50), key: z.guid(),
+  recordId: z.guid(), originalSessionId: z.guid(), lessonIds: z.array(z.guid()).min(1).max(50), key: z.guid(),
 });
 export async function recordReplacement(value: unknown): Promise<ReplacementResult<Replacement>> {
   const input = recordInput.safeParse(value);
@@ -69,7 +69,7 @@ export async function recordReplacement(value: unknown): Promise<ReplacementResu
   if (!actor) return fail("forbidden");
   const { data, error } = await actor.db.rpc("record_attendance_replacement", {
     p_academy_id: input.data.academyId, p_session_id: input.data.sessionId, p_record_id: input.data.recordId,
-    p_original_session_id: input.data.originalSessionId, p_unit_ids: input.data.unitIds, p_idempotency_key: input.data.key,
+    p_original_session_id: input.data.originalSessionId, p_lesson_ids: input.data.lessonIds, p_idempotency_key: input.data.key,
   });
   if (error) return fail(error.code === "P0001" ? error.message : "unavailable");
   const parsed = z.object({ replacement: replacementSchema }).safeParse(data);

@@ -5,7 +5,9 @@ import { score } from "./metrics";
 export type MessageKind = "absence" | "absence_correction" | "recovery" | "result" | "result_correction";
 export type MessageContent = {
   academy: string; student: string; title: string;
-  date?: string; status?: string; units?: string[];
+  date?: string; status?: string; lessons?: string[];
+  /** Recovery notifications queued before the Lesson cutover. */
+  units?: string[];
   type?: "exam" | "assignment"; score?: number; maxScore?: number; previousScore?: number | null;
 };
 
@@ -19,7 +21,7 @@ const clean = (value: string, max = 200) => value.replace(/[\n\r\t]+/g, " ").rep
  * Body parameters, in the order each approved template declares them:
  * absence {{1}} student {{2}} academy {{3}} session {{4}} date;
  * absence_correction adds {{5}} the corrected status;
- * recovery {{1}} student {{2}} academy {{3}} missed session {{4}} its date {{5}} recovered units;
+ * recovery {{1}} student {{2}} academy {{3}} missed session {{4}} its date {{5}} recovered lessons;
  * result {{1}} student {{2}} academy {{3}} Exam/Assignment {{4}} title {{5}} score;
  * result_correction adds {{6}} the corrected score, with {{5}} the previously announced score.
  */
@@ -30,7 +32,7 @@ export function templateParameters(kind: MessageKind, content: MessageContent): 
   switch (kind) {
     case "absence": return [...base, clean(content.title), date];
     case "absence_correction": return [...base, clean(content.title), date, STATUS[content.status ?? "unknown"] ?? "-"];
-    case "recovery": return [...base, clean(content.title), date, clean((content.units ?? []).join(", "), 500)];
+    case "recovery": return [...base, clean(content.title), date, clean((content.lessons ?? content.units ?? []).join(", "), 500)];
     case "result": return [...base, TYPE[content.type ?? ""] ?? "-", clean(content.title), marks(content.score)];
     case "result_correction": return [...base, TYPE[content.type ?? ""] ?? "-", clean(content.title), marks(content.previousScore), marks(content.score)];
   }

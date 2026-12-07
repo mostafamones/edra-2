@@ -58,7 +58,7 @@ const aliases: [RegExp, string][] = [
 
 function sectionName(line: string) {
   const s = line.trim().replace(/\s*[:–—-]\s*$/, "");
-  const named = /^(?:chapter|unit|topic|section|الوحدة|الفصل|الباب)\s+(\d{1,3})(?:\s*[:–—.-]\s*([^\n]{1,58}))?$/i.exec(digits(s));
+  const named = /^(?:chapter|lesson|topic|section|الوحدة|الفصل|الباب)\s+(\d{1,3})(?:\s*[:–—.-]\s*([^\n]{1,58}))?$/i.exec(digits(s));
   if (named?.[2]) return aliases.find(([pattern]) => pattern.test(named[2]))?.[1] ?? named[2].trim().toLowerCase();
   if (named) return `Section ${Number(named[1])}`;
   return aliases.find(([pattern]) => pattern.test(s))?.[1] ?? null;

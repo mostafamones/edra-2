@@ -153,10 +153,10 @@ select public.create_assignment(pg_temp.academy(),pg_temp.year(),pg_temp.id('clo
 select public.change_assignment_state(pg_temp.academy(),pg_temp.id('closed'),(select version from public.assignments where id=pg_temp.id('closed')),'close');
 select set_config('test.structure_cohort',(select jsonb_agg(to_jsonb(m) order by annual_student_record_id)::text from public.assignment_cohort_members m where assignment_id in(pg_temp.id('assignment'),pg_temp.id('closed'))),true);
 select set_config('test.structure_u1',gen_random_uuid()::text,true),set_config('test.structure_u2',gen_random_uuid()::text,true);
-select public.create_content_unit(pg_temp.academy(),pg_temp.year(),'secondary-2',pg_temp.id('sci'),pg_temp.id('u1'),'Science lesson');
-select public.create_content_unit(pg_temp.academy(),pg_temp.year(),'secondary-2',pg_temp.id('lit'),pg_temp.id('u2'),'Literature lesson');
-select set_config('test.structure_unit_exam',public.create_content_assessment(pg_temp.academy(),pg_temp.id('u1'),1,'exam','Attached exam')::text,true);
-select set_config('test.structure_programs',(select jsonb_agg(program_id order by id)::text from public.content_units where id in(pg_temp.id('u1'),pg_temp.id('u2'))),true);
+select public.create_content_lesson(pg_temp.academy(),pg_temp.year(),'secondary-2',pg_temp.id('sci'),pg_temp.id('u1'),'Science lesson');
+select public.create_content_lesson(pg_temp.academy(),pg_temp.year(),'secondary-2',pg_temp.id('lit'),pg_temp.id('u2'),'Literature lesson');
+select set_config('test.structure_lesson_exam',public.create_content_assessment(pg_temp.academy(),pg_temp.id('u1'),1,'exam','Attached exam')::text,true);
+select set_config('test.structure_lit_program',(select program_id::text from public.content_lessons where id=pg_temp.id('u2')),true);
 
 -- A completed teaching snapshot must be byte-for-byte unchanged by retirement.
 select set_config('test.structure_schedule',public.create_schedule(
@@ -174,9 +174,15 @@ select pg_temp.check(not edra_private.exam_is_eligible(pg_temp.id('e1'),current_
 select pg_temp.check((select track_id=pg_temp.id('sci') from public.assignments where id=pg_temp.id('closed')),'closed assignment keeps original identity');
 select pg_temp.check((select track_id is null and cohort_revision=1 and recipient_count=1 from public.assignments where id=pg_temp.id('assignment')),'active assignment broadens without recapturing required cohort');
 select pg_temp.check((select jsonb_agg(to_jsonb(m) order by annual_student_record_id) from public.assignment_cohort_members m where assignment_id in(pg_temp.id('assignment'),pg_temp.id('closed')))=current_setting('test.structure_cohort')::jsonb,'required cohort and closed cohort history unchanged');
-select pg_temp.check((select jsonb_agg(program_id order by id) from public.content_units where id in(pg_temp.id('u1'),pg_temp.id('u2')))=current_setting('test.structure_programs')::jsonb,'distinct content identities retained');
--- Quizzes broadened with their unit; exams (which replaced them) keep their identity with a frozen roster.
-select pg_temp.check((select track_id=pg_temp.id('sci') and audience='program' and roster_frozen_at is not null from public.exams where id=pg_temp.id('unit_exam')),'content-owned exam keeps its audience with a frozen roster');
+select pg_temp.check(exists(select 1 from public.content_lessons l join public.content_programs p on p.id=l.program_id
+  join public.content_curriculum_placements c on c.lesson_id=l.id and c.program_id=p.id
+  join public.content_curriculum_sections s on s.id=c.parent_section_id and s.program_id=p.id
+  where l.id=pg_temp.id('u1') and p.academy_id=pg_temp.academy() and p.academic_year_id=pg_temp.year()
+    and p.level_id='secondary-2' and p.track_id is null and s.name='Science')
+  and exists(select 1 from public.content_lessons where id=pg_temp.id('u2') and program_id=pg_temp.id('lit_program')),
+  'retired track lesson retains its identity under Science in the grade curriculum and the other track stays put');
+-- Quizzes broadened with their lesson; exams (which replaced them) keep their identity with a frozen roster.
+select pg_temp.check((select track_id=pg_temp.id('sci') and audience='program' and roster_frozen_at is not null from public.exams where id=pg_temp.id('lesson_exam')),'content-owned exam keeps its audience with a frozen roster');
 select pg_temp.check(jsonb_build_object('session',(select to_jsonb(s) from public.sessions s where id=pg_temp.id('session')),
   'roster',(select jsonb_agg(to_jsonb(r) order by annual_student_record_id) from public.session_roster_entries r where session_id=pg_temp.id('session')))=current_setting('test.structure_history')::jsonb,'session/roster snapshots unchanged');
 select set_config('test.structure_late',id::text,true) from public.create_student_record(pg_temp.academy(),pg_temp.year(),'Later pupil','01069129023','01269129001','secondary-2',pg_temp.id('lit'),pg_temp.id('g1'),'in_person');

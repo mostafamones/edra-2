@@ -7,7 +7,6 @@ import {
   Calendar03Icon,
   ChartHistogramIcon,
   CheckListIcon,
-  Compass01Icon,
   Crown02Icon,
   FolderLibraryIcon,
   Home07Icon,
@@ -57,8 +56,7 @@ export const STAFF_SIDEBAR_ICONS: Record<string, SidebarIcon> = {
 export const STUDENT_SIDEBAR_ICONS: Record<string, SidebarIcon> = {
   "/learn": Home07Icon,
   "/learn/calendar": Calendar03Icon,
-  "/learn/discover": Compass01Icon,
-  "/learn/courses": Book02Icon,
+  "/learn/lessons": Book02Icon,
   "/learn/assignments": AssignmentsIcon,
   "/learn/exams": Note01Icon,
   "/learn/profile": UserCircleIcon,

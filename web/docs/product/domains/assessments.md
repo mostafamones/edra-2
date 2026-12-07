@@ -4,15 +4,15 @@ Approved by the owner, 2026-10-11. Unresolved type-specific rules and implementa
 
 ## Exam consolidation — confirmed 2026-12-01
 
-Assignments and exams are the assessment types. Quiz is retired as a separate type, preset, creation option and filter. Short checks of learning use ordinary exams, optionally attached to one content unit, with the same exam authoring, availability, answering, marking and results flow as standalone exams. Attachment does not select a different attempt policy.
+Assignments and exams are the assessment types. Quiz is retired as a separate type, preset, creation option and filter. Short checks of learning use ordinary exams, optionally attached to one lesson, with the same exam authoring, availability, answering, marking and results flow as standalone exams. Attachment does not select a different attempt policy.
 
-All online exams require a configured timer and fullscreen; the existing first-two-warnings and third-departure final submission rules apply. Preserve the single attempt, original deadline, two-minute closing headroom, first-final-submission-wins, scoring corrections, official result history and solution-qualification rules. Attached participation requires the applicable published unit and current or expired, unrevoked explanation entitlement; expired playable access alone does not block participation. Attachment never bypasses exam availability, audience or other authority. Standalone exams need no unit entitlement.
+All online exams require a configured timer and fullscreen; the existing first-two-warnings and third-departure final submission rules apply. Preserve the single attempt, original deadline, two-minute closing headroom, first-final-submission-wins, scoring corrections, official result history and solution-qualification rules. Attached participation requires the applicable published lesson and current or expired, unrevoked explanation entitlement; expired playable access alone does not block participation. Attachment never bypasses exam availability, audience or other authority. Standalone exams need no lesson entitlement.
 
-Unused untimed quizzes converted during migration receive a 20-minute duration; retain an existing configured duration. This conversion default does not change the ordinary exam preparation rules or assign a default to every new exam. Attached exams replace quizzes among selectable unit submission prerequisites, alongside assignments; source-unit activation and the existing eligibility, cycle and publication rules remain required.
+Unused untimed quizzes converted during migration receive a 20-minute duration; retain an existing configured duration. This conversion default does not change the ordinary exam preparation rules or assign a default to every new exam. Attached exams replace quizzes among selectable lesson submission prerequisites, alongside assignments; source-lesson activation and the existing eligibility, cycle and publication rules remain required.
 
 The owner expects no real quiz data. A read-only check of the configured development project on 2026-12-01 found zero rows in quizzes, quiz_attempts, quiz_submissions and quiz_work. This is not proof for other targets or later cutovers. Recheck each deployment target and dependent references before migration. If real quiz work or history exists, stop that conversion and settle a preservation plan; do not delete or relabel historical submissions silently. Preserve existing applied migrations and published content history. Retiring quiz schema objects is a separate destructive-change decision, not required for the first cutover.
 
-This section supersedes earlier quiz-specific behavior and EDRA-82 delivery requirements below. References to quizzes in retained historical delivery notes are not a second assessment product. The consolidation includes attached-exam access, progress, prerequisites and qualified access to existing unit answer material; it does not add student Written Work uploads or standalone exam solution-asset authoring. Product approval is not evidence of implemented or deployed support.
+This section supersedes earlier quiz-specific behavior and EDRA-82 delivery requirements below. References to quizzes in retained historical delivery notes are not a second assessment product. The consolidation includes attached-exam access, progress, prerequisites and qualified access to existing lesson answer material; it does not add student Written Work uploads or standalone exam solution-asset authoring. Product approval is not evidence of implemented or deployed support.
 
 ## Assessments
 
@@ -24,13 +24,13 @@ Once work begins, the assessment's configured target level, track or groups are 
 
 ## Assessments and content
 
-Assignments and exams may each be attached to at most one content unit in their academy and academic year, or remain unattached. Multiple units cannot simultaneously reference the same assessment. Attached assessments become part of the released unit's learning experience. Staff can record physical work, mark and announce results independently of when its online content is released.
+Assignments and exams may each be attached to at most one lesson in their academy and academic year, or remain unattached. Multiple lessons cannot simultaneously reference the same assessment. Attached assessments become part of the released lesson's learning experience. Staff can record physical work, mark and announce results independently of when its online content is released.
 
-Assignments can also stand alone and be attached later without losing recorded work or marks. Once an attached assessment has work in progress or recorded work, its existing content-unit attachment is locked: staff cannot detach it or move it to another unit. This does not prevent the approved first attachment of a standalone assignment that already has work or marks.
+Assignments can also stand alone and be attached later without losing recorded work or marks. Once an attached assessment has work in progress or recorded work, its existing lesson attachment is locked: staff cannot detach it or move it to another lesson. This does not prevent the approved first attachment of a standalone assignment that already has work or marks.
 
-Exams can be fully standalone and available to students through their own assessment flow, without a content unit or content release. Attachment to a content unit is optional; an exam after a revision unit is one example of that use.
+Exams can be fully standalone and available to students through their own assessment flow, without a lesson or content release. Attachment to a lesson is optional; an exam after a revision lesson is one example of that use.
 
-Attachment compatibility, confirmed 2026-10-13: an assessment and its content-unit release must belong to the same academy and academic year, and the released unit's audience must cover the assessment's entire configured audience. Attachment does not broaden assessment eligibility or remove its availability rules. Standalone exam access remains supported.
+Attachment compatibility, confirmed 2026-10-13: an assessment and its lesson release must belong to the same academy and academic year, and the released lesson's audience must cover the assessment's entire configured audience. Attachment does not broaden assessment eligibility or remove its availability rules. Standalone exam access remains supported.
 
 ## Required work and late eligibility
 
@@ -171,9 +171,9 @@ Confirmed during owner shaping, 2026-10-22, with conflict and photo-format decis
 
 ### Discovery and authority
 
-The student portal has a shared Assignments list that can be filtered to one connected academy. Assignment detail pages stay under their academy. List standalone assignments and assignments attached to a published content unit the student's placement matches; attached assignments are also reachable from that unit. Unpublished unit attachments are not exposed, and a working attachment does not change a standalone assignment's access. Listing or opening an assignment does not create a draft, select the online work source or start any timer, and exposes metadata and action state only.
+The student portal has a shared Assignments list that can be filtered to one connected academy. Assignment detail pages stay under their academy. List standalone assignments and assignments attached to a published lesson the student's placement matches; attached assignments are also reachable from that lesson. Unpublished lesson attachments are not exposed, and a working attachment does not change a standalone assignment's access. Listing or opening an assignment does not create a draft, select the online work source or start any timer, and exposes metadata and action state only.
 
-Saving or submitting attached work requires a current or expired, unrevoked explanation grant for that unit; current playable explanation access is not required. A revoked current grant does not fall back to an older grant. Standalone assignments have no unit-access requirement. Ordinary session authority, linked unsuspended annual participation, the open academic year, the assignment's current audience, readiness, closure and source/result locks are enforced at the trusted boundary. Optional late eligibility and placement exits follow the rules above. In-person students submit online only when the academy's manager setting enables it (off by default); their participation type is unchanged.
+Saving or submitting attached work requires a current or expired, unrevoked explanation grant for that lesson; current playable explanation access is not required. A revoked current grant does not fall back to an older grant. Standalone assignments have no lesson-access requirement. Ordinary session authority, linked unsuspended annual participation, the open academic year, the assignment's current audience, readiness, closure and source/result locks are enforced at the trusted boundary. Optional late eligibility and placement exits follow the rules above. In-person students submit online only when the academy's manager setting enables it (off by default); their participation type is unchanged.
 
 ### Answering and drafts
 
@@ -231,11 +231,11 @@ The exam-specific student web flow is confirmed in the following section. These 
 
 ## Student web quiz flow — EDRA-82
 
-Superseded by **Exam consolidation — confirmed 2026-12-01**. Do not implement a separate quiz answering flow, optional-timer policy or second-departure finalization. Unit-attached assessments use the exam flow and rules. Existing unit answer materials remain subject to qualified solution access.
+Superseded by **Exam consolidation — confirmed 2026-12-01**. Do not implement a separate quiz answering flow, optional-timer policy or second-departure finalization. Lesson-attached assessments use the exam flow and rules. Existing lesson answer materials remain subject to qualified solution access.
 
 ## Student web exam flow — EDRA-83
 
-EDRA-83 originally delivered standalone exams first. The exam consolidation section above now governs unit-attached exam access. Both use the student exam flow below.
+EDRA-83 originally delivered standalone exams first. The exam consolidation section above now governs lesson-attached exam access. Both use the student exam flow below.
 
 ### Discovery and entry
 

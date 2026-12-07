@@ -8,7 +8,13 @@ describe("templateParameters", () => {
   it("orders each template's body parameters and strips characters WhatsApp rejects", () => {
     expect(templateParameters("absence", { ...base, date: "2026-11-01T08:00:00Z" })).toEqual(["Sara Ali", "Nile Academy", "Physics — Week 3", "Sun, 1 Nov 2026"]);
     expect(templateParameters("absence_correction", { ...base, date: "2026-11-01T08:00:00Z", status: "excused" }).at(-1)).toBe("Excused");
-    expect(templateParameters("recovery", { ...base, date: "2026-11-01T08:00:00Z", units: ["Forces", "Motion"] }).at(-1)).toBe("Forces, Motion");
+    expect(templateParameters("recovery", { ...base, date: "2026-11-01T08:00:00Z", lessons: ["Forces", "Motion"] }).at(-1)).toBe("Forces, Motion");
+  });
+
+  it("delivers recovery messages queued before the Lesson rename", () => {
+    const queued = { ...base, units: ["Forces", "Motion"] };
+    expect(templateParameters("recovery", queued).at(-1)).toBe("Forces, Motion");
+    expect(templateParameters("recovery", { ...queued, lessons: ["Energy"] }).at(-1)).toBe("Energy");
   });
 
   it("keeps the previous and corrected marks of a score correction", () => {

@@ -4,10 +4,13 @@ The owner starts the preview from VS Code with `npm run ui:preview` in `web/`, t
 
 This is a development-only Vite harness outside the application's routes. It renders the actual Coupons page and VersionHistory component. Vite replaces their action modules and auth context with synthetic fixtures; no database, real account, provider or credentials are needed. Writes return an explicit preview-only error. Nothing is added to the deployed app or its auth routing. Don't import these fixtures from application source.
 
+View `curriculum` mounts the real staff content workspace (one program, nested sections; moves persist in memory until reload) and `lessons` mounts the real student My lessons tree at `/lessons`, where Show all and search drive the URL. Other server-function and server-only modules the pages import become stubs that refuse every write, like Start's client build.
+
 Use View, State and Theme to inspect the examples. In History, edit the title, open History, retry a failure and close it with Escape. The surrounding title field is a fixture, not a second content editor. The production History panel and its query-options factory are the real components.
 
 - `npm run test:ui:unit`: targeted feature/cache tests.
 - `npm run test:ui`: isolated browser interactions, axe, responsive bounds and review screenshots. Install Chromium with `npx playwright install chromium` first. Windows can instead set `EDRA_UI_BROWSER=msedge` to use installed Edge.
+- Without a running preview: `NODE_ENV=development npx vite build --mode development --config ui-preview/vite.config.mts --outDir <dir>`, then `EDRA_UI_BUNDLE=<dir> npm run test:ui` serves that bundle through Playwright request interception. Development mode keeps the platform-origin fallbacks the dev server uses.
 - `playwright-report/ui/` and `test-results/ui/`: reports, screenshots and failed traces. CI uploads these as `ui-review`.
 - `EDRA_UI_VISUAL=1 npm run test:ui` (set the variable using your shell): opt-in screenshot comparisons. Establish reviewed baselines on the chosen OS/browser with Playwright's `--update-snapshots`; do not automatically update them in CI. No approved screenshot baselines accompany the first pilot.
 

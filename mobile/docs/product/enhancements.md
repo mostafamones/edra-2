@@ -16,12 +16,12 @@ Students and parents benefit through the learning material, academic records, fe
 
 By the end of this milestone, staff will be able to follow the academy’s activity, manage everyday academic work and act on student needs from the iPhone.
 
-The companion will bring together content units, sessions, assessments and student information, with notes, notifications and focused team discussions supporting follow-up.
+The companion will bring together lessons, sessions, assessments and student information, with notes, notifications and focused team discussions supporting follow-up.
 
 ## Pillars
 
 1. **A connected academic workspace.** Staff can move from the academy overview to the teaching activity, learning material or student work that needs their attention.
-2. **Learning organized through content units.** Preparing and releasing learning on the phone follows the same content-unit structure students use across Edra.
+2. **Learning organized through lessons.** Preparing and releasing learning on the phone follows the same lesson structure students use across Edra.
 3. **Student support informed by their record.** Participation, performance and academic notes give staff the context to support each student.
 4. **Team concerns lead to shared outcomes.** Focused discussions connect a concern, the people involved and its resolution, with the conversation available for later reference.
 
@@ -34,10 +34,10 @@ The companion will bring together content units, sessions, assessments and stude
 - Managing groups and schedules, and reviewing past sessions and attendance.
 - Continuing the session and attendance workflows introduced in the mobile MVP.
 
-### 2. Content units and assessments
+### 2. Lessons and assessments
 
-- Preparing and editing content units with explanation videos, assignments, exams and answer material.
-- Releasing content units to their intended students and archiving them.
+- Preparing and editing lessons with explanation videos, assignments, exams and answer material.
+- Releasing lessons to their intended students and archiving them.
 - Creating and managing assignments and exams, including standalone assignments.
 - Reviewing submitted work, marking assessments and announcing results.
 - Reviewing and correcting official results under the assessment rules.
@@ -78,7 +78,7 @@ Concern threads are a shared web/mobile feature. The owner confirmed web deliver
 This milestone is complete when these experiences work together:
 
 1. Staff use the academy overview to find upcoming teaching and pending academic work, then open and manage the relevant activity.
-2. Staff prepare and release a content unit from the phone, then review its students’ work and announce assessment results.
+2. Staff prepare and release a lesson from the phone, then review its students’ work and announce assessment results.
 3. Staff find a student, review their participation and performance, and manage the relevant placement, access, notes or parent report.
 4. Staff receive an academy notification and open the associated work from the app.
 5. An Owner or Admin raises a concern with the relevant team members, they discuss it, and its settlement remains available as shared history.

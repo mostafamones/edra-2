@@ -9,7 +9,7 @@ import { focus, heading } from "./shared";
 
 const kinds = {
   attendance: { label: "Finalize attendance", icon: Calendar03Icon, path: "/attendance/", tone: "bg-amber-500/10 text-amber-700 dark:text-amber-300" },
-  review: { label: "Unit awaiting publication", icon: BookOpen01Icon, path: "/content/", tone: "bg-sky-500/10 text-sky-700 dark:text-sky-300" },
+  review: { label: "Lesson awaiting publication", icon: BookOpen01Icon, path: "/content/", tone: "bg-sky-500/10 text-sky-700 dark:text-sky-300" },
   assignment: { label: "Online assignment submissions to mark", icon: AssignmentsIcon, path: "/assignments/", tone: "bg-violet-500/10 text-violet-700 dark:text-violet-300" },
 };
 

@@ -11,17 +11,17 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { academyDateTime, academyInstant, formatAcademyLong, formatAcademyRelative } from "@/lib/academy-time";
 import { AssessmentDateTime } from "@/modules/assessments";
 import { useAcademyScope } from "@/modules/auth";
-import { cancelUnitPublication, scheduleUnitPublication } from "../actions";
-import type { UnitPublication } from "../data";
+import { cancelLessonPublication, scheduleLessonPublication } from "../actions";
+import type { LessonPublication } from "../data";
 import { publicationOptions } from "../panels";
 import { unwrapContent } from "../types";
 
-type PublicationQuery = UseQueryResult<UnitPublication>;
+type PublicationQuery = UseQueryResult<LessonPublication>;
 
-/** The unit's schedule for a manager. A worker outcome refreshes the unit, but not over unsaved edits. */
-export function usePublication({ academyId, unitId, userId, enabled, dirty }: { academyId: string; unitId: string; userId: string; enabled: boolean; dirty: boolean }) {
+/** The lesson's schedule for a manager. A worker outcome refreshes the lesson, but not over unsaved edits. */
+export function usePublication({ academyId, lessonId, userId, enabled, dirty }: { academyId: string; lessonId: string; userId: string; enabled: boolean; dirty: boolean }) {
   const cache = useQueryClient();
-  const query = useQuery({ ...publicationOptions(academyId, unitId, userId), enabled });
+  const query = useQuery({ ...publicationOptions(academyId, lessonId, userId), enabled });
   const state = query.data?.schedule?.state;
   const seen = useRef(state);
   useEffect(() => {
@@ -34,9 +34,9 @@ export function usePublication({ academyId, unitId, userId, enabled, dirty }: { 
   return query;
 }
 
-/** The editor's header control for the unit's schedule; it opens the schedule dialog directly.
+/** The editor's header control for the lesson's schedule; it opens the schedule dialog directly.
  * `dirty`: unsaved edits, which scheduling waits for because it may save the draft as the version to publish. */
-export function PublicationButton({ academyId, unitId, query, dirty }: { academyId: string; unitId: string; query: PublicationQuery; dirty: boolean }) {
+export function PublicationButton({ academyId, lessonId, query, dirty }: { academyId: string; lessonId: string; query: PublicationQuery; dirty: boolean }) {
   const [open, setOpen] = useState(false);
   const schedule = query.data?.schedule;
   const pending = schedule?.state === "pending", stopped = schedule?.state === "stopped";
@@ -47,24 +47,24 @@ export function PublicationButton({ academyId, unitId, query, dirty }: { academy
         <HugeiconsIcon icon={stopped ? Alert02Icon : Calendar03Icon} strokeWidth={1.5} aria-hidden="true" /><span className="hidden lg:inline">{label}</span>
       </Button>
     </TooltipTrigger><TooltipContent>{pending ? `${formatAcademyLong(schedule.scheduledFor)} Cairo` : label}</TooltipContent></Tooltip>
-    {open && <ScheduleDialog academyId={academyId} unitId={unitId} schedule={pending || stopped ? schedule : null} dirty={dirty} onClose={() => setOpen(false)} />}
+    {open && <ScheduleDialog academyId={academyId} lessonId={lessonId} schedule={pending || stopped ? schedule : null} dirty={dirty} onClose={() => setOpen(false)} />}
   </>;
 }
 
-type OpenSchedule = NonNullable<UnitPublication["schedule"]>;
+type OpenSchedule = NonNullable<LessonPublication["schedule"]>;
 const WEEK = 7 * 86_400_000, FIVE_MINUTES = 300_000;
 
-/** The schedule dialog for a unit outside its editor, shown once its schedule has loaded. */
-export function ScheduleUnitDialog({ academyId, unitId, userId, onClose, onCloseAutoFocus }: { academyId: string; unitId: string; userId: string; onClose: () => void; onCloseAutoFocus?: (event: Event) => void }) {
-  const query = useQuery(publicationOptions(academyId, unitId, userId));
+/** The schedule dialog for a lesson outside its editor, shown once its schedule has loaded. */
+export function ScheduleLessonDialog({ academyId, lessonId, userId, onClose, onCloseAutoFocus }: { academyId: string; lessonId: string; userId: string; onClose: () => void; onCloseAutoFocus?: (event: Event) => void }) {
+  const query = useQuery(publicationOptions(academyId, lessonId, userId));
   const failed = query.isError;
-  useEffect(() => { if (failed) { toast.error("Couldn’t load this unit’s schedule."); onClose(); } }, [failed, onClose]);
+  useEffect(() => { if (failed) { toast.error("Couldn’t load this lesson’s schedule."); onClose(); } }, [failed, onClose]);
   if (!query.data) return null;
   const schedule = query.data.schedule;
-  return <ScheduleDialog academyId={academyId} unitId={unitId} schedule={schedule?.state === "pending" || schedule?.state === "stopped" ? schedule : null} dirty={false} onClose={onClose} onCloseAutoFocus={onCloseAutoFocus} />;
+  return <ScheduleDialog academyId={academyId} lessonId={lessonId} schedule={schedule?.state === "pending" || schedule?.state === "stopped" ? schedule : null} dirty={false} onClose={onClose} onCloseAutoFocus={onCloseAutoFocus} />;
 }
 
-function ScheduleDialog({ academyId, unitId, schedule, dirty, onClose, onCloseAutoFocus }: { academyId: string; unitId: string; schedule: OpenSchedule | null; dirty: boolean; onClose: () => void; onCloseAutoFocus?: (event: Event) => void }) {
+function ScheduleDialog({ academyId, lessonId, schedule, dirty, onClose, onCloseAutoFocus }: { academyId: string; lessonId: string; schedule: OpenSchedule | null; dirty: boolean; onClose: () => void; onCloseAutoFocus?: (event: Event) => void }) {
   const cache = useQueryClient();
   const isCurrentAcademy = useAcademyScope();
   // Cairo wall time, YYYY-MM-DDTHH:mm. A new schedule starts a week out, on the next five minutes.
@@ -73,12 +73,12 @@ function ScheduleDialog({ academyId, unitId, schedule, dirty, onClose, onCloseAu
     return `${start.date}T${start.time}`;
   });
   const [busy, setBusy] = useState(false), [error, setError] = useState("");
-  // Schedule changes leave the unit itself alone, so its draft isn't reloaded under someone's edits.
+  // Schedule changes leave the lesson itself alone, so its draft isn't reloaded under someone's edits.
   const refresh = () => Promise.all([
-    cache.invalidateQueries({ queryKey: ["content", academyId, "unit", unitId, "publication"] }),
+    cache.invalidateQueries({ queryKey: ["content", academyId, "lesson", lessonId, "publication"] }),
     cache.invalidateQueries({ queryKey: ["content", academyId, "workspace"] }),
     // Scheduling with no saved version saves one into history.
-    cache.invalidateQueries({ queryKey: ["content", academyId, "unit", unitId, "panels"] }),
+    cache.invalidateQueries({ queryKey: ["content", academyId, "lesson", lessonId, "panels"] }),
   ]);
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -90,7 +90,7 @@ function ScheduleDialog({ academyId, unitId, schedule, dirty, onClose, onCloseAu
     if (Date.parse(at) <= Date.now()) { setError("Choose a future time."); return; }
     setBusy(true); setError("");
     try {
-      unwrapContent(await scheduleUnitPublication({ academyId, unitId, date, time, generation: schedule?.generation ?? 0 }));
+      unwrapContent(await scheduleLessonPublication({ academyId, lessonId, date, time, generation: schedule?.generation ?? 0 }));
       if (!isCurrentAcademy(academyId)) return;
       toast.success(schedule ? "Publication rescheduled." : "Publication scheduled.");
       await refresh();
@@ -104,7 +104,7 @@ function ScheduleDialog({ academyId, unitId, schedule, dirty, onClose, onCloseAu
   async function cancel(generation: number) {
     setBusy(true); setError("");
     try {
-      const { state } = unwrapContent(await cancelUnitPublication({ academyId, unitId, generation }));
+      const { state } = unwrapContent(await cancelLessonPublication({ academyId, lessonId, generation }));
       if (!isCurrentAcademy(academyId)) return;
       await refresh();
       // The worker may have won the race; report what actually happened.

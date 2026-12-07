@@ -62,7 +62,7 @@ Provide a **separate destructive reset procedure** for a registered synthetic ru
 
 ## First-run exclusions
 
-No quizzes, replacement matching, prior/closed-year fixtures, content units, video provisioning, files/media, parent reporting, parent-message delivery, coupons, correction histories or native app implementation. Existing placeholder pages remain placeholders.
+No quizzes, replacement matching, prior/closed-year fixtures, lessons, video provisioning, files/media, parent reporting, parent-message delivery, coupons, correction histories or native app implementation. Existing placeholder pages remain placeholders.
 
 ## References
 

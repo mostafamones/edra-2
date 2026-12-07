@@ -1,7 +1,7 @@
 import { useState, type KeyboardEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Archive02Icon, Layers01Icon, ShapesIcon } from "@hugeicons/core-free-icons";
+import { Archive02Icon, ShapesIcon } from "@hugeicons/core-free-icons";
 
 import { newUuid } from "@/lib/uuid";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
@@ -9,25 +9,20 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { retireUnitField, retireUnitType, saveUnitField, saveUnitType, unitFieldsKey, unitTypesKey, useUnitFields, useUnitTypes } from "../field-actions";
+import { retireLessonType, saveLessonType, lessonTypesKey, useLessonTypes } from "../field-actions";
 import type { CatalogEntry } from "../fields";
 
 type Result = { ok: true } | { ok: false; message: string };
 
 export const CATALOGS = {
   type: {
-    title: "Unit types", one: "type", icon: ShapesIcon, use: useUnitTypes, key: unitTypesKey,
-    save: (academyId: string, id: string, name: string) => saveUnitType({ academyId, typeId: id, name }),
-    retire: (academyId: string, id: string) => retireUnitType({ academyId, typeId: id }),
-  },
-  field: {
-    title: "Unit fields", one: "field", icon: Layers01Icon, use: useUnitFields, key: unitFieldsKey,
-    save: (academyId: string, id: string, name: string) => saveUnitField({ academyId, fieldId: id, name }),
-    retire: (academyId: string, id: string) => retireUnitField({ academyId, fieldId: id }),
+    title: "Lesson types", one: "type", icon: ShapesIcon, use: useLessonTypes, key: lessonTypesKey,
+    save: (academyId: string, id: string, name: string) => saveLessonType({ academyId, typeId: id, name }),
+    retire: (academyId: string, id: string) => retireLessonType({ academyId, typeId: id }),
   },
 } as const;
 
-/** One flat unit catalog (types or fields), a toolbar popover panel laid out like the label editor: add, rename and retire. Render it only for managers. */
+/** One flat lesson catalog (types), a toolbar popover panel laid out like the label editor: add, rename and retire. Render it only for managers. */
 export function CatalogManager({ academyId, kind }: { academyId: string; kind: keyof typeof CATALOGS }) {
   const config = CATALOGS[kind];
   const query = config.use(academyId);
@@ -77,7 +72,7 @@ export function CatalogManager({ academyId, kind }: { academyId: string; kind: k
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>Retire “{retiring?.name}”?</AlertDialogTitle>
-          <AlertDialogDescription>Units that use it keep it until it is cleared. It can’t be chosen again.</AlertDialogDescription>
+          <AlertDialogDescription>Lessons that use it keep it until it is cleared. It can’t be chosen again.</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>Cancel</AlertDialogCancel>

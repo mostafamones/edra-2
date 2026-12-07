@@ -4,7 +4,7 @@ import type { Authority } from "@/lib/supabase/authority";
 import { documentSchema } from "./types";
 
 export async function listMcpLessons({ db }: Authority, academyId: string, { cursor, search }: { cursor?: string; search?: string }) {
-  let query = db.from("content_units").select("id,state,version,updated_at,title:draft->>title")
+  let query = db.from("content_lessons").select("id,state,version,updated_at,title:draft->>title")
     .eq("academy_id", academyId).order("id").limit(21);
   if (cursor) query = query.gt("id", cursor);
   if (search) query = query.ilike("draft->>title", literalSearch(search));
@@ -14,7 +14,7 @@ export async function listMcpLessons({ db }: Authority, academyId: string, { cur
 }
 
 async function read({ db }: Authority, academyId: string, id: string) {
-  const { data, error } = await db.from("content_units").select("id,version,state,draft")
+  const { data, error } = await db.from("content_lessons").select("id,version,state,draft")
     .eq("academy_id", academyId).eq("id", id).maybeSingle();
   if (error) throw new Error("Unable to read lesson.");
   if (!data) throw new Error("Lesson unavailable in this academy.");
@@ -37,8 +37,8 @@ export async function updateMcpLesson(authority: Authority, academyId: string,
   if (typeof row.draft !== "object" || row.draft === null || Array.isArray(row.draft)) throw new Error("Invalid lesson draft.");
   const draft = { ...row.draft, ...fields };
   documentSchema.parse(draft);
-  const { data, error } = await authority.db.rpc("save_content_unit", {
-    p_academy_id: academyId, p_unit_id: id, p_version: version, p_document: draft,
+  const { data, error } = await authority.db.rpc("save_content_lesson", {
+    p_academy_id: academyId, p_lesson_id: id, p_version: version, p_document: draft,
   });
   if (error) {
     if (error.message === "content_conflict") throw new Error(conflict);

@@ -8,11 +8,11 @@ Parent reports give families a clear view of a student's participation and acade
 
 The report opens with the academy's icon and name, the student's name on one line, a recap of the most recent day with official activity (for example that day's class attendance, exam and assignment results), then **Latest activity** with earlier items: recently finalized attendance, finalized recovery of missed material, and announced results or corrections. Rows are ordered by their official event timestamps and show the session date or assessment title with the outcome.
 
-Year-to-date figures follow: the mandatory attendance rate, exam average, assignment average and completed published units out of eligible published units. Online-only records omit attendance. The report shows the 20 most recent mandatory classes as status blocks and the 5 most recent classes as a list; parents can open older attendance history through an explicit action and hide it again.
+Year-to-date figures follow: the mandatory attendance rate, exam average, assignment average and completed published lessons out of eligible published lessons. Online-only records omit attendance. The report shows the 20 most recent mandatory classes as status blocks and the 5 most recent classes as a list; parents can open older attendance history through an explicit action and hide it again.
 
 Separate exam and assignment trends show individual dates, scores, maxima and percentages. Learning shows completion separately from access, as a concise summary with a breakdown on demand.
 
-Only official information is shown: finalized attendance, announced results and published unit completion. Draft attendance, private marks, unfinished attempts, staff-only information and message-provider diagnostics are excluded.
+Only official information is shown: finalized attendance, announced results and published lesson completion. Draft attendance, private marks, unfinished attempts, staff-only information and message-provider diagnostics are excluded.
 
 Replacement attendance shows how missed material was recovered while retaining the original absence and the mandatory attendance rate. Corrections update the report after attendance is finalized again or a revised result is announced; private edits do not change it.
 

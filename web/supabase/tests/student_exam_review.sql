@@ -153,9 +153,9 @@ insert into rv_ids(name, id) select 'auto-q', id from public.exam_questions wher
 insert into rv_ids(name, id) select 'auto-right', id from public.exam_choices where question_id = pg_temp.id('auto-q') and is_correct;
 insert into public.content_programs(id, academy_id, academic_year_id, level_id)
 values (pg_temp.id('attached'), pg_temp.id('academy'), pg_temp.id('year'), 'preparatory-3');
-insert into public.content_units(id, academy_id, program_id, created_by, draft)
-values (pg_temp.id('attached'), pg_temp.id('academy'), pg_temp.id('attached'), pg_temp.id('owner'), '{"title":"Unit","description":"","items":[]}');
-insert into public.content_assessments(academy_id, unit_id, kind, assessment_id)
+insert into public.content_lessons(id, academy_id, program_id, created_by, draft)
+values (pg_temp.id('attached'), pg_temp.id('academy'), pg_temp.id('attached'), pg_temp.id('owner'), '{"title":"Lesson","description":"","items":[]}');
+insert into public.content_assessments(academy_id, lesson_id, kind, assessment_id)
 values (pg_temp.id('academy'), pg_temp.id('attached'), 'exam', pg_temp.id('attached'));
 
 -- ---------------------------------------------------------------------------------------------

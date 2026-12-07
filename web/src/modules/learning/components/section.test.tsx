@@ -9,7 +9,7 @@ vi.mock("./academy-filter", () => ({ AcademyFilter: () => null }));
 it("keeps academy and course filters on both pagination links", () => {
   const section = AcademySections({
     title: "Assignments", section: "assignments", empty: "No assignments", academies: [],
-    scope: { slug: "academy-one", page: 2 }, query: { unit: "course-one" },
+    scope: { slug: "academy-one", page: 2 }, query: { lesson: "course-one" },
     groups: [{ academy: { id: "one", slug: "academy-one", name: "Academy One", access: "active", participationType: "in_person" }, items: [], hasMore: true }],
     children: () => null,
   });
@@ -17,7 +17,7 @@ it("keeps academy and course filters on both pagination links", () => {
   const links = [...html.matchAll(/href="([^"]+)"/g)].map((match) =>
     Object.fromEntries(new URL(match[1].replaceAll("&amp;", "&"), "https://learn.example").searchParams));
   expect(links).toEqual([
-    { unit: "course-one", academy: "academy-one" },
-    { unit: "course-one", academy: "academy-one", page: "3" },
+    { lesson: "course-one", academy: "academy-one" },
+    { lesson: "course-one", academy: "academy-one", page: "3" },
   ]);
 });

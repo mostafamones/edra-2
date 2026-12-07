@@ -5,24 +5,24 @@ vi.mock("@/modules/assessments", () => ({ loadStudentAssessments: vi.fn() }));
 import {
   attendanceWindowRate,
   awaitingMarking,
-  expiredUnfinishedUnits,
+  expiredUnfinishedLessons,
   learningSnapshot,
   missingAssessments,
   pendingCorrections,
-  unitCompleted,
+  lessonCompleted,
   weeklyAttendanceTrend,
   type StudentAssessmentData,
-  type StudentUnit,
+  type StudentLesson,
 } from "./overview";
 
-const unit = (id: string, status: StudentUnit["access"]["status"], completed = 0, total = 5): StudentUnit => ({
+const lesson = (id: string, status: StudentLesson["access"]["status"], completed = 0, total = 5): StudentLesson => ({
   id, title: id, access: { status, expiresAt: null, grantId: null }, progress: { completed, total, items: [] },
 });
 
-it("keeps completion independent of access, without completing an empty unit", () => {
-  expect(unitCompleted(unit("empty", "active", 0, 0))).toBe(false);
-  expect(unitCompleted(unit("finished", "revoked", 5))).toBe(true);
-  expect(expiredUnfinishedUnits([unit("done", "expired", 5), unit("a", "expired", 2), unit("b", "expired", 1)]).map(u => u.id)).toEqual(["a", "b"]);
+it("keeps completion independent of access, without completing an empty lesson", () => {
+  expect(lessonCompleted(lesson("empty", "active", 0, 0))).toBe(false);
+  expect(lessonCompleted(lesson("finished", "revoked", 5))).toBe(true);
+  expect(expiredUnfinishedLessons([lesson("done", "expired", 5), lesson("a", "expired", 2), lesson("b", "expired", 1)]).map(u => u.id)).toEqual(["a", "b"]);
 });
 
 it("flags only actually submitted work with incomplete marking, pending corrections, and missing work", () => {
@@ -54,12 +54,12 @@ it("buckets finalized mandatory attendance into Sunday-start weeks and leaves em
   expect(attendanceWindowRate([weeks[1]])).toBeNull();
 });
 
-it("summarizes loaded unit access, item completion, and video watch duration", () => {
+it("summarizes loaded lesson access, item completion, and video watch duration", () => {
   const snapshot = learningSnapshot({
     total: 3,
     started: 2,
     completed: 1,
-    units: [
+    lessons: [
       {
         id: "u2",
         title: "Newest",
@@ -78,5 +78,5 @@ it("summarizes loaded unit access, item completion, and video watch duration", (
   expect(snapshot.items).toEqual({ completed: 2, total: 4 });
   expect(snapshot.watch).toEqual({ watchedSeconds: 130, durationSeconds: 300, trackedVideos: 2 });
   expect(snapshot.expiredUnfinished.map(u => u.id)).toEqual(["u1"]);
-  expect(snapshot.unitSeries).toEqual([50, 50]);
+  expect(snapshot.lessonSeries).toEqual([50, 50]);
 });

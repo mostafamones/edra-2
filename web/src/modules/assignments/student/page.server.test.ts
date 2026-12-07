@@ -18,17 +18,17 @@ describe("loadStudentAssignment", () => {
   it("returns only the rendered assignment fields and the caller identity for the editor", async () => {
     const full = {
       id: "assignment", title: "Essay", instructions: "Write", dueAt: null, required: true, started: true, canEdit: true, blockedReason: null,
-      unit: { id: "unit", title: "Course" }, receipt: null, result: null, answerVideos: [{ id: "video", title: "Answers" }],
+      lesson: { id: "lesson", title: "Course" }, receipt: null, result: null, answerVideos: [{ id: "video", title: "Answers" }],
     };
     mocks.read.mockResolvedValue({ ok: true, data: full });
     expect(await loadStudentAssignment({ academy, assignmentId: "assignment" })).toEqual({
       kind: "assignment", userId: "user",
-      assignment: { id: "assignment", title: "Essay", instructions: "Write", dueAt: null, required: true, status: { label: "In progress", tone: "outline" }, unit: full.unit, receipt: null, result: null, answerVideos: full.answerVideos, blockedReason: null },
+      assignment: { id: "assignment", title: "Essay", instructions: "Write", dueAt: null, required: true, status: { label: "In progress", tone: "outline" }, lesson: full.lesson, receipt: null, result: null, answerVideos: full.answerVideos, blockedReason: null },
     });
   });
   it("drops result and receipt metadata the page does not render, and the id when nothing is editable", async () => {
     const data = {
-      id: "assignment", title: "Essay", instructions: "", dueAt: null, required: false, started: true, canEdit: false, blockedReason: "result_announced", unit: null,
+      id: "assignment", title: "Essay", instructions: "", dueAt: null, required: false, started: true, canEdit: false, blockedReason: "result_announced", lesson: null,
       receipt: { submittedAt: "2030-01-01T00:00:00Z", late: true, internal: "x" }, result: { total: "1", maxScore: "2", feedback: "ok", publishedAt: "2030-01-02T00:00:00Z" }, answerVideos: [],
     };
     mocks.read.mockResolvedValue({ ok: true, data });

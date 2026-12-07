@@ -21,6 +21,6 @@ Product authority: [parent reports](../../../docs/product/domains/parent-reports
 
 Worker secrets (server-only): `WHATSAPP_PARENT_MODE` (`test` or `live`; anything else disables dispatch), `WHATSAPP_PARENT_PHONE_NUMBER_ID`, `WHATSAPP_PARENT_ACCESS_TOKEN`, `WHATSAPP_APP_SECRET`, `WHATSAPP_WEBHOOK_VERIFY_TOKEN`, `WHATSAPP_PARENT_TEMPLATES` (JSON: one `{ "name", "language" }` per kind `absence`, `absence_correction`, `recovery`, `result`, `result_correction`), `WHATSAPP_PARENT_TEST_RECIPIENTS` (comma-separated `+20…` numbers; required in test mode, where only they are claimed), optional `WHATSAPP_GRAPH_API_VERSION` (default `v23.0`), and the existing `SUPABASE_SERVICE_ROLE_KEY`.
 
-Template body parameters (`templates.ts`): absence {{1}} student {{2}} academy {{3}} session {{4}} date; absence_correction adds {{5}} status; recovery {{5}} recovered units; result {{3}} Exam/Assignment {{4}} title {{5}} score; result_correction {{5}} previous score {{6}} corrected score.
+Template body parameters (`templates.ts`): absence {{1}} student {{2}} academy {{3}} session {{4}} date; absence_correction adds {{5}} status; recovery {{5}} recovered lessons; result {{3}} Exam/Assignment {{4}} title {{5}} score; result_correction {{5}} previous score {{6}} corrected score.
 
 Before `live`: the owner confirms the approved template names and languages, the retry limits above, and verifies the Edra-owned sender in `test` mode against authorized test recipients, including a webhook round trip. None of this has been verified against Meta from source.
