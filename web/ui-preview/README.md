@@ -8,7 +8,7 @@ View `curriculum` mounts the real staff content workspace (one program, nested s
 
 Use View, State and Theme to inspect the examples. In History, edit the title, open History, retry a failure and close it with Escape. The surrounding title field is a fixture, not a second content editor. The production History panel and its query-options factory are the real components.
 
-- `npm run test:ui:lesson`: targeted feature/cache tests.
+- `npm run test:ui:unit`: targeted feature/cache tests.
 - `npm run test:ui`: isolated browser interactions, axe, responsive bounds and review screenshots. Install Chromium with `npx playwright install chromium` first. Windows can instead set `EDRA_UI_BROWSER=msedge` to use installed Edge.
 - Without a running preview: `NODE_ENV=development npx vite build --mode development --config ui-preview/vite.config.mts --outDir <dir>`, then `EDRA_UI_BUNDLE=<dir> npm run test:ui` serves that bundle through Playwright request interception. Development mode keeps the platform-origin fallbacks the dev server uses.
 - `playwright-report/ui/` and `test-results/ui/`: reports, screenshots and failed traces. CI uploads these as `ui-review`.

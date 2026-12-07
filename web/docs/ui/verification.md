@@ -7,7 +7,7 @@ Current inventory checked 2026-10-29. These are configured checks, not proof the
 | Layer | Actual check | Limit |
 | --- | --- | --- |
 | Component/domain behavior | `npm test`, configured CI `web` job | Named behaviors only; mocks cannot establish backend authority |
-| Targeted UI/cache tests | `npm run test:ui:lesson` | Convenience subset, not the whole suite |
+| Targeted UI/cache tests | `npm run test:ui:unit` | Convenience subset, not the whole suite |
 | Browser fixtures | `e2e/ui/reference.spec.ts`, `npm run test:ui`, configured CI `ui` job | Home/Coupons/History production components with synthetic data, not authenticated whole-app tests |
 | Accessibility/layout samples | Axe, document overflow checks and selected keyboard flows | Not full WCAG conformance or usability proof |
 | Review screenshots | CI `ui-review` artifact | Capture is not comparison or visual approval |
