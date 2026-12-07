@@ -17,9 +17,9 @@ const loadFailed = { ok: false, message: "Couldn’t load the question bank. Try
 export async function loadBankCatalog(academyId: string): Promise<BankResult<BankProgram[]>> {
   const db = await manager(academyId);
   if (!db) return denied;
-  const { data, error } = await db.rpc("get_question_bank_units", { p_academy_id: academyId });
+  const { data, error } = await db.rpc("get_question_bank_lessons", { p_academy_id: academyId });
   const parsed = catalogSchema.safeParse(data);
-  return error || !parsed.success ? { ok: false, message: "Couldn’t load Library units. Try again." } : { ok: true, data: parsed.data };
+  return error || !parsed.success ? { ok: false, message: "Couldn’t load Library lessons. Try again." } : { ok: true, data: parsed.data };
 }
 
 export async function loadCollections(academyId: string): Promise<BankResult<BankCollections>> {
@@ -90,8 +90,8 @@ export async function saveBank(value: unknown): Promise<BankResult<number>> {
     p_academy_id: academyId, p_questions: questions as Json, p_document: document as Json,
     ...(programId ? { p_program_id: programId } : {}), ...(collectionId ? { p_collection_id: collectionId } : {}),
   });
-  if (error) return { ok: false, message: ["invalid_program", "invalid_unit"].includes(error.message)
-    ? "A selected unit or program is no longer available. Reload Library units and try again."
+  if (error) return { ok: false, message: ["invalid_program", "invalid_lesson"].includes(error.message)
+    ? "A selected lesson or program is no longer available. Reload Library lessons and try again."
     : ["invalid_document", "invalid_collection"].includes(error.message)
       ? "The selected source document or collection is no longer available. Choose it again."
       : "Couldn’t save these questions. Your review is still here." };

@@ -27,15 +27,15 @@ export async function searchAcademy(value: unknown): Promise<SearchOutcome> {
       const academy = await getMyStudentAcademy(slug);
       if (!academy) return { ok: false, message: "This academy is unavailable." };
       await Promise.all([
-        collect("Content units", async () => {
+        collect("Content lessons", async () => {
           const result = await readLearningList({ academyId: academy.academy.id, search: query });
-          return result.page.units.slice(0, 6).map(unit => ({ id: unit.id, title: unit.title, detail: unit.access.status, path: `units/${unit.id}` }));
+          return result.page.lessons.slice(0, 6).map(lesson => ({ id: lesson.id, title: lesson.title, detail: lesson.access.status, path: `lessons/${lesson.id}` }));
         }),
         collect("Assignments", async () => {
           const result = await listMyAssignments({ academyId: academy.academy.id, page: 1, search: query });
           if (!result.ok) throw new Error("unavailable");
           return result.data.items.slice(0, 6).map(item => ({ id: item.id, title: item.title,
-            detail: item.unit?.title ?? "Standalone", path: `assignments/${item.id}` }));
+            detail: item.lesson?.title ?? "Standalone", path: `assignments/${item.id}` }));
         }),
       ]);
       return { ok: true, value: { userId: caller.userId, academyId: academy.academy.id, groups, unavailable } };
@@ -57,7 +57,7 @@ export async function searchAcademy(value: unknown): Promise<SearchOutcome> {
             detail: [row.levelName, row.trackName, row.groupName, row.archivedAt ? "Archived" : null].filter(Boolean).join(" · "),
             path: `students?record=${row.id}` }));
         }),
-        collect("Content units", () => searchStaffContent(academyId, yearId, query)),
+        collect("Content lessons", () => searchStaffContent(academyId, yearId, query)),
         collect("Assignments", () => searchStaffAssignments(academyId, yearId, query)),
         collect("Exams", async () => {
           const result = await listExams({ academyId, academicYearId: yearId, search: query, limit: 6 }, caller);
@@ -78,7 +78,7 @@ export async function searchAcademy(value: unknown): Promise<SearchOutcome> {
         }),
       ]);
     }
-    const order = ["Students", "Schedules", "Content units", "Assignments", "Exams"];
+    const order = ["Students", "Schedules", "Content lessons", "Assignments", "Exams"];
     groups.sort((a, b) => order.indexOf(a.label) - order.indexOf(b.label));
     return { ok: true, value: { userId: caller.userId, academyId, groups, unavailable } };
   } catch { return { ok: false, message: "Search is unavailable. Please retry." }; }

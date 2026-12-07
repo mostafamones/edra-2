@@ -82,7 +82,7 @@ export function LearningHome({ data }: { data: LearningHomeData }) {
         <nav aria-label="Quick actions" className="flex flex-wrap gap-2">
           {view.inProgress[0] && (
             <Button asChild size="sm">
-              <Link href={studentAcademyPath(view.inProgress[0].academy.slug, `units/${view.inProgress[0].id}`)} crumb={view.inProgress[0].title}><HugeiconsIcon icon={PlayIcon} strokeWidth={1.5} aria-hidden="true" />Watch next</Link>
+              <Link href={studentAcademyPath(view.inProgress[0].academy.slug, `lessons/${view.inProgress[0].id}`)} crumb={view.inProgress[0].title}><HugeiconsIcon icon={PlayIcon} strokeWidth={1.5} aria-hidden="true" />Watch next</Link>
             </Button>
           )}
           <Button size="sm" variant={view.inProgress[0] ? "outline" : "default"} onClick={() => open("todo")}>

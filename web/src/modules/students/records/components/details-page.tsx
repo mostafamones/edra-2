@@ -233,7 +233,7 @@ function Details({ academy, recordId, returnQuery }: { academy: AcademyEntry; re
                   codesEnabled={codesEnabled}
                   studentCode={studentCode}
                   onManageCode={codesEnabled && !student.archivedAt ? () => setCodeOpen(true) : undefined}
-                  onViewUnits={() => openProgress("units")}
+                  onViewLessons={() => openProgress("lessons")}
                 />
               </div>
             </div>

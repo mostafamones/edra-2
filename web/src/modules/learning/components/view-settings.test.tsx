@@ -5,7 +5,7 @@ import { afterEach, expect, it, vi } from "vitest";
 
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ViewSettings } from "./view-settings";
-import { UNIT_STATUSES, type ListStatus } from "../started";
+import { LESSON_STATUSES, type ListStatus } from "../started";
 
 vi.mock("@/components/ui/popover", () => ({
   Popover: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
@@ -43,7 +43,7 @@ it("resets group and status filters back to defaults", () => {
     const [group, setGroup] = useState("academy");
     return (
       <TooltipProvider>
-        <ViewSettings statuses={statuses} group={group} onStatusesChange={setStatuses} onGroupChange={setGroup} onReset={() => { setStatuses([...UNIT_STATUSES]); setGroup("none"); }} />
+        <ViewSettings statuses={statuses} group={group} onStatusesChange={setStatuses} onGroupChange={setGroup} onReset={() => { setStatuses([...LESSON_STATUSES]); setGroup("none"); }} />
       </TooltipProvider>
     );
   }

@@ -10,11 +10,11 @@ export const loadStudentLayout = createServerFn({ method: "GET" }).validator(pub
 export const loadStudentAcademy = createServerFn({ method: "GET" }).validator(slug).handler(async ({ data }) => (await import("./student.server")).studentAcademy(data));
 export const loadStudentAssignmentRoute = createServerFn({ method: "GET" }).validator(z.object({ academySlug: slug, assignmentId: slug })).handler(async ({ data }) => (await import("./student.server")).studentAssignment(data));
 export const loadStudentExamRoute = createServerFn({ method: "GET" }).validator(z.object({ academySlug: slug, examId: slug })).handler(async ({ data }) => (await import("./student.server")).studentExam(data));
-export const loadStudentUnitRoute = createServerFn({ method: "GET" }).validator(z.object({ academySlug: slug, unitId: slug })).handler(async ({ data }) => (await import("./student.server")).studentUnit(data));
+export const loadStudentLessonRoute = createServerFn({ method: "GET" }).validator(z.object({ academySlug: slug, lessonId: slug })).handler(async ({ data }) => (await import("./student.server")).studentLesson(data));
 export const loadStudentHome = createServerFn({ method: "GET" }).handler(async () => (await import("./student.server")).studentHome());
 export const loadStudentAssignments = createServerFn({ method: "GET" }).validator(query).handler(async ({ data }) => (await import("./student.server")).studentAssignments(data));
 export const loadStudentExams = createServerFn({ method: "GET" }).validator(query).handler(async ({ data }) => (await import("./student.server")).studentExams(data));
-export const loadStudentUnits = createServerFn({ method: "GET" }).validator(z.object({ query, started: z.boolean() })).handler(async ({ data }) => (await import("./student.server")).studentUnits(data));
+export const loadStudentLessons = createServerFn({ method: "GET" }).validator(z.object({ query, started: z.boolean() })).handler(async ({ data }) => (await import("./student.server")).studentLessons(data));
 
 export const loadStudentCalendar = createServerFn({ method: "GET" }).validator(query).handler(async ({ data }) => (await import("./student.server")).studentCalendar(data));
 

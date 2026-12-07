@@ -109,7 +109,7 @@ it("welcomes the student with quick actions and opens the To do tab", () => {
   show();
   expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Welcome back, Ana");
   const actions = screen.getByRole("navigation", { name: "Quick actions" });
-  expect(within(actions).getByRole("link", { name: "Watch next" }).getAttribute("href")).toContain("units/c1");
+  expect(within(actions).getByRole("link", { name: "Watch next" }).getAttribute("href")).toContain("lessons/c1");
   expect(within(actions).getByRole("link", { name: "Open calendar" }).getAttribute("href")).toBe("/calendar?academy=room");
   fireEvent.click(within(actions).getByRole("button", { name: "View to do" }));
   const dialog = screen.getByRole("dialog");

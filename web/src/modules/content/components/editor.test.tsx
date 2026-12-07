@@ -6,7 +6,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import type { ContentDetail } from "../data";
 
-const actions = vi.hoisted(() => ({ loadUnit: vi.fn(), loadUnitPanels: vi.fn(), saveUnit: vi.fn(), saveUnitVersion: vi.fn(), changeUnit: vi.fn(), publishUnitEdits: vi.fn(), loadUnitPublication: vi.fn(), scheduleUnitPublication: vi.fn(), cancelUnitPublication: vi.fn() }));
+const actions = vi.hoisted(() => ({ loadLesson: vi.fn(), loadLessonPanels: vi.fn(), saveLesson: vi.fn(), saveLessonVersion: vi.fn(), changeLesson: vi.fn(), publishLessonEdits: vi.fn(), loadLessonPublication: vi.fn(), scheduleLessonPublication: vi.fn(), cancelLessonPublication: vi.fn() }));
 vi.mock("../actions", () => actions);
 vi.mock("../media-actions", () => ({ refreshVideo: vi.fn() }));
 vi.mock("@/modules/auth/components/provider", () => ({ useAuth: () => ({ activeAcademy: { id: "academy" }, user: { id: "author" } }) }));
@@ -24,16 +24,16 @@ vi.mock("./assessment-picker", () => ({ AssessmentPicker: () => null }));
 vi.mock("./reuse", () => ({ ReuseMaterial: () => null }));
 vi.mock("./uploads", () => ({ UploadedFiles: () => null }));
 const access = vi.hoisted(() => ({ load: vi.fn(() => ({})) }));
-vi.mock("../access/manager", () => ({ UnitAccessPanel: () => <p>Access panel</p>, AccessSearch: () => null, accessOptions: () => ({ queryKey: ["access"], queryFn: access.load }) }));
-vi.mock("../requirements/editor", () => ({ UnitRequirements: () => null, requirementOptions: () => ({ queryKey: ["requirements"], queryFn: () => ({}) }) }));
-vi.mock("../field-actions", async importActual => ({ ...await importActual<object>(), useUnitFields: () => ({ data: [] }), useUnitTypes: () => ({ data: [] }) }));
+vi.mock("../access/manager", () => ({ LessonAccessPanel: () => <p>Access panel</p>, AccessSearch: () => null, accessOptions: () => ({ queryKey: ["access"], queryFn: access.load }) }));
+vi.mock("../requirements/editor", () => ({ LessonRequirements: () => null, requirementOptions: () => ({ queryKey: ["requirements"], queryFn: () => ({}) }) }));
+vi.mock("../field-actions", async importActual => ({ ...await importActual<object>(), useLessonFields: () => ({ data: [] }), useLessonTypes: () => ({ data: [] }) }));
 vi.mock("@/modules/labels", async importActual => ({ ...await importActual<object>(), useLabels: () => ({ data: [] }) }));
 
 import { ContentEditorPage } from "./editor";
 
 function detail(): ContentDetail {
   return {
-    unit: { id: "unit", academy_id: "academy", program_id: "program", created_by: "author", updated_at: "2026-10-21T00:00:00Z", version: 5,
+    lesson: { id: "lesson", academy_id: "academy", program_id: "program", created_by: "author", updated_at: "2026-10-21T00:00:00Z", version: 5,
       state: "published", published_revision: 1, published_version: 5, review_requested_at: null,
       draft: { title: "Revision", description: "", accessDays: 7, items: [] } },
     program: { academic_years: { start_year: 2026, closed_at: null } }, programLabel: "First Secondary",
@@ -42,33 +42,33 @@ function detail(): ContentDetail {
 }
 
 const lesson = { id: "00000000-0000-4000-8000-000000000005", kind: "explanation" as const, title: "Revision video", assetId: "00000000-0000-4000-8000-000000000006" };
-function withLesson(data = detail()) { data.unit.draft.items = [lesson]; return data; }
+function withLesson(data = detail()) { data.lesson.draft.items = [lesson]; return data; }
 
 function open(data: ContentDetail) {
-  actions.loadUnit.mockResolvedValue(data);
+  actions.loadLesson.mockResolvedValue(data);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(<QueryClientProvider client={client}><TooltipProvider><ContentEditorPage unitId="unit" /></TooltipProvider></QueryClientProvider>);
+  render(<QueryClientProvider client={client}><TooltipProvider><ContentEditorPage lessonId="lesson" /></TooltipProvider></QueryClientProvider>);
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
   // jsdom has no ResizeObserver; the floating history sheet observes the sidebar inset.
   globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} };
-  actions.saveUnit.mockResolvedValue({ ok: true, value: undefined });
-  actions.changeUnit.mockResolvedValue({ ok: true, value: undefined });
-  actions.publishUnitEdits.mockResolvedValue({ ok: true, value: undefined });
-  actions.loadUnitPublication.mockResolvedValue({ ok: true, value: { schedule: null, candidate: null } });
-  actions.saveUnitVersion.mockResolvedValue({ ok: true, value: undefined });
-  actions.loadUnitPanels.mockResolvedValue({ history: { ok: true, value: { drafts: [], revisions: [] } }, assessments: { ok: true, value: [] }, sources: { ok: true, value: [] } });
+  actions.saveLesson.mockResolvedValue({ ok: true, value: undefined });
+  actions.changeLesson.mockResolvedValue({ ok: true, value: undefined });
+  actions.publishLessonEdits.mockResolvedValue({ ok: true, value: undefined });
+  actions.loadLessonPublication.mockResolvedValue({ ok: true, value: { schedule: null, candidate: null } });
+  actions.saveLessonVersion.mockResolvedValue({ ok: true, value: undefined });
+  actions.loadLessonPanels.mockResolvedValue({ history: { ok: true, value: { drafts: [], revisions: [] } }, assessments: { ok: true, value: [] }, sources: { ok: true, value: [] } });
 });
 afterEach(cleanup);
 
-describe("published unit maintenance", () => {
-  it("starts loading panel data without blocking the unit or waiting for a panel to open", async () => {
-    actions.loadUnitPanels.mockReturnValue(new Promise(() => {}));
+describe("published lesson maintenance", () => {
+  it("starts loading panel data without blocking the lesson or waiting for a panel to open", async () => {
+    actions.loadLessonPanels.mockReturnValue(new Promise(() => {}));
     open(detail());
     expect(await screen.findByRole("heading", { level: 1, name: "Revision" })).toBeTruthy();
-    await waitFor(() => expect(actions.loadUnitPanels).toHaveBeenCalledWith("academy", "unit"));
+    await waitFor(() => expect(actions.loadLessonPanels).toHaveBeenCalledWith("academy", "lesson"));
     expect(screen.queryByRole("dialog")).toBeNull();
   });
   it("loads students only once the view switch is reached for, and keeps them after the first visit", async () => {
@@ -87,66 +87,66 @@ describe("published unit maintenance", () => {
     open({ ...withLesson(), userId: "manager", manager: true });
     fireEvent.change(await screen.findByDisplayValue("Revision video"), { target: { value: "Updated lesson" } });
     fireEvent.click(screen.getByRole("button", { name: "Publish changes" }));
-    await waitFor(() => expect(actions.publishUnitEdits).toHaveBeenCalledWith(expect.objectContaining({ version: 5, document: expect.objectContaining({ items: [{ ...lesson, title: "Updated lesson" }] }) })));
-    expect(actions.saveUnit).not.toHaveBeenCalled();
-    expect(actions.changeUnit).not.toHaveBeenCalled();
+    await waitFor(() => expect(actions.publishLessonEdits).toHaveBeenCalledWith(expect.objectContaining({ version: 5, document: expect.objectContaining({ items: [{ ...lesson, title: "Updated lesson" }] }) })));
+    expect(actions.saveLesson).not.toHaveBeenCalled();
+    expect(actions.changeLesson).not.toHaveBeenCalled();
   });
   it("keeps local edits when publication fails", async () => {
-    actions.publishUnitEdits.mockResolvedValue({ ok: false, message: "Video is still processing." });
+    actions.publishLessonEdits.mockResolvedValue({ ok: false, message: "Video is still processing." });
     open({ ...withLesson(), userId: "manager", manager: true });
     fireEvent.change(await screen.findByDisplayValue("Revision video"), { target: { value: "Keep this edit" } });
     fireEvent.click(screen.getByRole("button", { name: "Publish changes" }));
     await screen.findByText("Video is still processing.");
     expect(screen.getByDisplayValue("Keep this edit")).toBeTruthy();
-    expect(actions.saveUnit).not.toHaveBeenCalled();
-    expect(actions.loadUnit).toHaveBeenCalledTimes(1);
+    expect(actions.saveLesson).not.toHaveBeenCalled();
+    expect(actions.loadLesson).toHaveBeenCalledTimes(1);
   });
   it("publishes an already saved draft through the existing publication action", async () => {
     open({ ...detail(), userId: "manager", manager: true });
     fireEvent.click(await screen.findByRole("button", { name: "Publish changes" }));
-    await waitFor(() => expect(actions.changeUnit).toHaveBeenCalledWith(expect.objectContaining({ version: 5, action: "publish" })));
-    expect(actions.publishUnitEdits).not.toHaveBeenCalled();
+    await waitFor(() => expect(actions.changeLesson).toHaveBeenCalledWith(expect.objectContaining({ version: 5, action: "publish" })));
+    expect(actions.publishLessonEdits).not.toHaveBeenCalled();
   });
   it("lets the author change duration in the draft without offering publication", async () => {
-    const data = detail(); data.unit.draft.accessDays = 44;
+    const data = detail(); data.lesson.draft.accessDays = 44;
     open(data);
     fireEvent.click(await screen.findByRole("button", { name: "Settings" }));
     const duration = await screen.findByLabelText("Days");
     expect((duration as HTMLInputElement).disabled).toBe(false);
     expect(screen.queryByRole("button", { name: "Publish changes" })).toBeNull();
     fireEvent.change(duration, { target: { value: "45" } });
-    await waitFor(() => expect(actions.saveUnit).toHaveBeenCalledWith(expect.objectContaining({ version: 5, document: expect.objectContaining({ accessDays: 45 }) })), { timeout: 2000 });
+    await waitFor(() => expect(actions.saveLesson).toHaveBeenCalledWith(expect.objectContaining({ version: 5, document: expect.objectContaining({ accessDays: 45 }) })), { timeout: 2000 });
     expect(await screen.findByRole("status", { name: "Saved" })).toBeTruthy();
   });
 
   it("autosaves a title once its field loses focus and undoes back to the previous save", async () => {
     open(withLesson());
-    // Each save bumps the unit version, as the database does.
+    // Each save bumps the lesson version, as the database does.
     let version = 5;
-    actions.loadUnit.mockImplementation(async () => { const data = withLesson(); data.unit.version = version; return data; });
-    actions.saveUnit.mockImplementation(async () => { version++; return { ok: true, value: undefined }; });
+    actions.loadLesson.mockImplementation(async () => { const data = withLesson(); data.lesson.version = version; return data; });
+    actions.saveLesson.mockImplementation(async () => { version++; return { ok: true, value: undefined }; });
     const title = await screen.findByDisplayValue("Revision video");
     title.focus();
     fireEvent.change(title, { target: { value: "Renamed" } });
     await new Promise(resolve => setTimeout(resolve, 1000));
-    expect(actions.saveUnit).not.toHaveBeenCalled();
+    expect(actions.saveLesson).not.toHaveBeenCalled();
     fireEvent.keyDown(title, { key: "Enter" });
-    await waitFor(() => expect(actions.saveUnit).toHaveBeenCalledWith(expect.objectContaining({ document: expect.objectContaining({ items: [{ ...lesson, title: "Renamed" }] }) })), { timeout: 2000 });
+    await waitFor(() => expect(actions.saveLesson).toHaveBeenCalledWith(expect.objectContaining({ document: expect.objectContaining({ items: [{ ...lesson, title: "Renamed" }] }) })), { timeout: 2000 });
     const undo = screen.getByRole("button", { name: "Undo" });
     await waitFor(() => expect((undo as HTMLInputElement).disabled).toBe(false));
     fireEvent.click(undo);
     expect(screen.getByDisplayValue("Revision video")).toBeTruthy();
-    await waitFor(() => expect(actions.saveUnit).toHaveBeenLastCalledWith(expect.objectContaining({ document: expect.objectContaining({ items: [lesson] }) })), { timeout: 2000 });
+    await waitFor(() => expect(actions.saveLesson).toHaveBeenLastCalledWith(expect.objectContaining({ document: expect.objectContaining({ items: [lesson] }) })), { timeout: 2000 });
     await waitFor(() => expect((screen.getByRole("button", { name: "Undo" }) as HTMLButtonElement).disabled).toBe(true));
   });
 
-  it("lets the author submit an already published unit for review", async () => {
+  it("lets the author submit an already published lesson for review", async () => {
     open(detail());
     fireEvent.click(await screen.findByRole("button", { name: "Submit for review" }));
-    await waitFor(() => expect(actions.changeUnit).toHaveBeenCalledWith(expect.objectContaining({ unitId: "unit", version: 5, action: "submit" })));
+    await waitFor(() => expect(actions.changeLesson).toHaveBeenCalledWith(expect.objectContaining({ lessonId: "lesson", version: 5, action: "submit" })));
   });
 
-  it("keeps another instructor's unit read-only", async () => {
+  it("keeps another instructor's lesson read-only", async () => {
     open({ ...detail(), userId: "other-instructor" });
     fireEvent.click(await screen.findByRole("button", { name: "Settings" }));
     const duration = await screen.findByLabelText("Duration");
@@ -155,7 +155,7 @@ describe("published unit maintenance", () => {
     expect(screen.queryByRole("button", { name: "Submit for review" })).toBeNull();
   });
 
-  it("keeps an author's closed-year unit read-only", async () => {
+  it("keeps an author's closed-year lesson read-only", async () => {
     const data = detail();
     data.program.academic_years.closed_at = "2026-10-21T00:00:00Z";
     open(data);
@@ -172,25 +172,25 @@ describe("published unit maintenance", () => {
 
   it("offers neither publishing nor review when the draft matches the live publication", async () => {
     const data = { ...detail(), userId: "manager", manager: true };
-    data.revisions = [{ revision: 1, document: data.unit.draft, published_at: "2026-10-21T00:00:00Z" }] as typeof data.revisions;
+    data.revisions = [{ revision: 1, document: data.lesson.draft, published_at: "2026-10-21T00:00:00Z" }] as typeof data.revisions;
     open(data);
     await screen.findByRole("heading", { level: 1, name: "Revision" });
     expect(screen.queryByRole("button", { name: "Publish changes" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Submit for review" })).toBeNull();
   });
 
-  it("archives from the unit sheet's settings", async () => {
+  it("archives from the lesson sheet's settings", async () => {
     open({ ...detail(), userId: "manager", manager: true });
     fireEvent.click(await screen.findByRole("button", { name: "Settings" }));
-    fireEvent.click(await within(await screen.findByRole("dialog")).findByRole("button", { name: "Archive unit" }));
-    fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Archive unit" }));
-    await waitFor(() => expect(actions.changeUnit).toHaveBeenCalledWith(expect.objectContaining({ action: "archive" })));
+    fireEvent.click(await within(await screen.findByRole("dialog")).findByRole("button", { name: "Archive lesson" }));
+    fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Archive lesson" }));
+    await waitFor(() => expect(actions.changeLesson).toHaveBeenCalledWith(expect.objectContaining({ action: "archive" })));
   });
 
   describe("answers dropped on an assessment", () => {
     const assessment = { id: "00000000-0000-4000-8000-000000000001", kind: "assessment" as const, title: "Homework", assessmentKind: "assignment" as const, assessmentId: "00000000-0000-4000-8000-000000000002" };
     const video = { id: "00000000-0000-4000-8000-000000000003", kind: "explanation" as const, title: "Walkthrough", assetId: "00000000-0000-4000-8000-000000000004" };
-    function withItems() { const data = detail(); data.unit.draft.items = [video, assessment]; return data; }
+    function withItems() { const data = detail(); data.lesson.draft.items = [video, assessment]; return data; }
     const row = (title: string) => screen.getByDisplayValue(title).closest("[draggable]")!;
     const internal = { types: ["text/plain"], files: [], setData: () => {} };
 
@@ -201,7 +201,7 @@ describe("published unit maintenance", () => {
       fireEvent.drop(row("Homework"), { dataTransfer: internal });
       expect(await screen.findByRole("list", { name: "Answers for Homework" })).toBeTruthy();
       expect(screen.queryByRole("alertdialog")).toBeNull();
-      await waitFor(() => expect(actions.saveUnit).toHaveBeenCalledWith(expect.objectContaining({ document: expect.objectContaining({
+      await waitFor(() => expect(actions.saveLesson).toHaveBeenCalledWith(expect.objectContaining({ document: expect.objectContaining({
         items: [assessment, { ...video, kind: "answer", assessmentKind: "assignment", assessmentId: assessment.assessmentId }] }) })), { timeout: 2000 });
     });
 
@@ -214,7 +214,7 @@ describe("published unit maintenance", () => {
       fireEvent.keyDown(document.body, { key: "ArrowDown" });
       fireEvent.keyDown(document.body, { key: "Escape" });
       expect(screen.queryByRole("region", { name: "Selected material" })).toBeNull();
-      await waitFor(() => expect(actions.saveUnit).toHaveBeenCalledWith(expect.objectContaining({ document: expect.objectContaining({ items: [assessment, video] }) })), { timeout: 2000 });
+      await waitFor(() => expect(actions.saveLesson).toHaveBeenCalledWith(expect.objectContaining({ document: expect.objectContaining({ items: [assessment, video] }) })), { timeout: 2000 });
     });
 
     it("uploads a dropped document straight away as the assessment's answer", async () => {
@@ -228,27 +228,27 @@ describe("published unit maintenance", () => {
 });
 
 describe("scheduled publication", () => {
-  const manager = () => ({ ...detail(), manager: true, userId: "author", unit: { ...detail().unit, published_version: 4 }, revisions: [{ revision: 1, document: { title: "Live", description: "", accessDays: 7, items: [] }, published_at: "2026-10-20T00:00:00Z" }] }) as unknown as ContentDetail;
+  const manager = () => ({ ...detail(), manager: true, userId: "author", lesson: { ...detail().lesson, published_version: 4 }, revisions: [{ revision: 1, document: { title: "Live", description: "", accessDays: 7, items: [] }, published_at: "2026-10-20T00:00:00Z" }] }) as unknown as ContentDetail;
 
   it("never reads or offers scheduling for instructors", async () => {
     open(detail());
     await screen.findByRole("heading", { level: 1, name: "Revision" });
     expect(screen.queryByRole("button", { name: "Schedule" })).toBeFalsy();
-    await waitFor(() => expect(actions.loadUnitPanels).toHaveBeenCalled());
-    expect(actions.loadUnitPublication).not.toHaveBeenCalled();
+    await waitFor(() => expect(actions.loadLessonPanels).toHaveBeenCalled());
+    expect(actions.loadLessonPublication).not.toHaveBeenCalled();
   });
 
-  it("offers saving a version beside Publish on a published unit", async () => {
-    actions.loadUnitPanels.mockResolvedValue({ history: { ok: true, value: { drafts: [{ kind: "saved", document: detail().unit.draft, at: "2026-10-21T00:00:00Z", by: { id: "author", name: "Mona" } }], revisions: [] } }, assessments: { ok: true, value: [] }, sources: { ok: true, value: [] } });
+  it("offers saving a version beside Publish on a published lesson", async () => {
+    actions.loadLessonPanels.mockResolvedValue({ history: { ok: true, value: { drafts: [{ kind: "saved", document: detail().lesson.draft, at: "2026-10-21T00:00:00Z", by: { id: "author", name: "Mona" } }], revisions: [] } }, assessments: { ok: true, value: [] }, sources: { ok: true, value: [] } });
     open(manager());
     fireEvent.click(await screen.findByRole("button", { name: "History" }));
     fireEvent.click(await screen.findByRole("button", { name: "Save version" }));
-    await waitFor(() => expect(actions.saveUnitVersion).toHaveBeenCalledWith({ academyId: "academy", unitId: "unit", version: 5 }));
+    await waitFor(() => expect(actions.saveLessonVersion).toHaveBeenCalledWith({ academyId: "academy", lessonId: "lesson", version: 5 }));
     expect(screen.getByRole("button", { name: "Publish" })).toBeTruthy();
   });
 
   it("opens scheduling from the header without the history sheet", async () => {
-    actions.loadUnitPublication.mockResolvedValue({ ok: true, value: { schedule: null, candidate: { unitVersion: 5 } } });
+    actions.loadLessonPublication.mockResolvedValue({ ok: true, value: { schedule: null, candidate: { lessonVersion: 5 } } });
     open(manager());
     const schedule = await screen.findByRole("button", { name: "Schedule" });
     await waitFor(() => expect((schedule as HTMLButtonElement).disabled).toBe(false));

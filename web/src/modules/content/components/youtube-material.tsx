@@ -10,7 +10,7 @@ import { registerYoutube } from "../youtube-actions";
 import { unwrapContent, type ContentItem } from "../types";
 import { TILE, TileIcon } from "./uploader";
 
-export function YoutubeMaterial({ academyId, unitId, disabled, onAdded }: { academyId: string; unitId: string; disabled: boolean; onAdded: (item: ContentItem) => void | Promise<void> }) {
+export function YoutubeMaterial({ academyId, lessonId, disabled, onAdded }: { academyId: string; lessonId: string; disabled: boolean; onAdded: (item: ContentItem) => void | Promise<void> }) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   return <Dialog open={open} onOpenChange={value => { if (!busy) setOpen(value); }}>
@@ -19,12 +19,12 @@ export function YoutubeMaterial({ academyId, unitId, disabled, onAdded }: { acad
     </Button></DialogTrigger>
     <DialogContent aria-describedby={undefined} className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
       <DialogHeader><DialogTitle>Add YouTube video</DialogTitle></DialogHeader>
-      {open && <YoutubeForm academyId={academyId} unitId={unitId} busy={busy} setBusy={setBusy} disabled={disabled} onAdded={async item => { await onAdded(item); setOpen(false); }} />}
+      {open && <YoutubeForm academyId={academyId} lessonId={lessonId} busy={busy} setBusy={setBusy} disabled={disabled} onAdded={async item => { await onAdded(item); setOpen(false); }} />}
     </DialogContent>
   </Dialog>;
 }
 
-function YoutubeForm({ academyId, unitId, busy, disabled, setBusy, onAdded }: { academyId: string; unitId: string; busy: boolean; disabled: boolean; setBusy: (busy: boolean) => void; onAdded: (item: ContentItem) => Promise<void> }) {
+function YoutubeForm({ academyId, lessonId, busy, disabled, setBusy, onAdded }: { academyId: string; lessonId: string; busy: boolean; disabled: boolean; setBusy: (busy: boolean) => void; onAdded: (item: ContentItem) => Promise<void> }) {
   const [url, setUrl] = useState(""), [title, setTitle] = useState(""), [preview, setPreview] = useState<string | null>(null);
   const [duration, setDuration] = useState<number>(), [error, setError] = useState("");
   const [assetId, setAssetId] = useState(newUuid);
@@ -33,7 +33,7 @@ function YoutubeForm({ academyId, unitId, busy, disabled, setBusy, onAdded }: { 
     if (busy || disabled || !id || !title.trim()) return;
     setBusy(true); setError("");
     try {
-      unwrapContent(await registerYoutube({ academyId, unitId, assetId, url, title: title.trim(), duration }));
+      unwrapContent(await registerYoutube({ academyId, lessonId, assetId, url, title: title.trim(), duration }));
       await onAdded({ id: newUuid(), kind: "explanation", title: title.trim(), assetId });
     } catch (e) { setError(e instanceof Error ? e.message : "Could not add the video."); }
     finally { setBusy(false); }

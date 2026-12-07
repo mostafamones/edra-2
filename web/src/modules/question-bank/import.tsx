@@ -29,7 +29,7 @@ import { useImageBlob } from "./use-image";
 import { extractWithGemini, mergeExtraction, ScanResultCache, type GeminiImport } from "./extract";
 import { changeTopics, groupTopics, type TopicAssignment, type TopicEdits } from "./topics";
 import { TopicsDialog } from "./topics-dialog";
-import { AssignUnits, type LinkSelection } from "./assign-units";
+import { AssignLessons, type LinkSelection } from "./assign-lessons";
 import { saveQuestionBank } from "./bank";
 import { bankKeys, collectionsOptions, type BankScope } from "./queries";
 import { sectionRuns } from "./sections";
@@ -373,13 +373,13 @@ export function QuestionImportPage({ geminiAcademyId, bankScope }: { geminiAcade
     savingBank.current = true;
     try {
       const sections = sectionRuns(report?.questions ?? [], batch.range);
-      const questions: SaveBankInput["questions"] = await Promise.all(selection.links.map(async ({ questionId, unitId }) => {
+      const questions: SaveBankInput["questions"] = await Promise.all(selection.links.map(async ({ questionId, lessonId }) => {
         const question = byId.get(questionId)!;
         const edit = edits[questionId];
         const id = bankIds.current.get(questionId) ?? newUuid();
         bankIds.current.set(questionId, id);
         // Only topics staff confirmed become memberships; suggestions are not saved.
-        return { id, unitId, topics: topicEdits[questionId]?.confirmed ?? [], section: sections.get(questionId) ?? null, payload: {
+        return { id, lessonId, topics: topicEdits[questionId]?.confirmed ?? [], section: sections.get(questionId) ?? null, payload: {
           prompt: edit.prompt, choices: edit.choices, answer: edit.answer, ...(edit.answerSource ? { answerSource: edit.answerSource } : {}),
           ...(!edit.choices.length && edit.modelAnswer.trim() ? { modelAnswer: edit.modelAnswer.trim() } : {}),
           topic: null, section: question.section, printedNumber: question.number,
@@ -765,9 +765,9 @@ export function QuestionImportPage({ geminiAcademyId, bankScope }: { geminiAcade
   </main>;
 }
 
-function BankSave({ scope, ...props }: Omit<Parameters<typeof AssignUnits>[0], "academyId" | "accountId"> & { scope: BankScope }) {
+function BankSave({ scope, ...props }: Omit<Parameters<typeof AssignLessons>[0], "academyId" | "accountId"> & { scope: BankScope }) {
   const queryClient = useQueryClient();
-  return <AssignUnits {...props} academyId={scope.academyId} accountId={scope.accountId} onSave={async selection => {
+  return <AssignLessons {...props} academyId={scope.academyId} accountId={scope.accountId} onSave={async selection => {
     const error = await props.onSave(selection);
     // New questions change counts and lists; existing details are unaffected.
     if (!error) {

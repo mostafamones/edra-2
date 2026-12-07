@@ -3,7 +3,7 @@ import { Add01Icon } from "@hugeicons/core-free-icons";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { UnitFacts } from "./facts";
+import { LessonFacts } from "./facts";
 
 afterEach(cleanup);
 const facts = [
@@ -13,7 +13,7 @@ const facts = [
 const press = (name: RegExp) => { const button = screen.getByRole("button", { name }); fireEvent.pointerDown(button); fireEvent.click(button); };
 
 it("switches content in one open popover, sliding from the clicked side", async () => {
-  render(<TooltipProvider><UnitFacts facts={facts} /></TooltipProvider>);
+  render(<TooltipProvider><LessonFacts facts={facts} /></TooltipProvider>);
   press(/Videos/);
   const popover = await screen.findByRole("dialog", { name: "Videos" });
   expect(screen.getByText("Intro").closest(".slide-in-from-right-6, .slide-in-from-left-6")).toBeNull();
@@ -34,7 +34,7 @@ it("switches content in one open popover, sliding from the clicked side", async 
 });
 
 it("closes on a press outside the card's counts", async () => {
-  render(<TooltipProvider><UnitFacts facts={facts} /><button>Elsewhere</button></TooltipProvider>);
+  render(<TooltipProvider><LessonFacts facts={facts} /><button>Elsewhere</button></TooltipProvider>);
   press(/Videos/);
   await screen.findByRole("dialog", { name: "Videos" });
   await new Promise(resolve => setTimeout(resolve));

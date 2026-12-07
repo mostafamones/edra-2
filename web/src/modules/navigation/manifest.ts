@@ -179,9 +179,9 @@ export const STAFF_GROUPS: readonly NavGroup[] = [
           title: "Library",
           purpose: "Prepare reusable teaching material before it is released to students.",
           sections: [
-            "Content units indexed by level, track, subject, and preparation state.",
+            "Content lessons indexed by level, track, subject, and preparation state.",
             "Explanation videos, attachments, and provider processing status.",
-            "Draft assets and links to releases that reuse each unit.",
+            "Draft assets and links to releases that reuse each lesson.",
           ],
           actions: ["Staff can prepare drafts; library organization and archiving follow role permissions."],
         },

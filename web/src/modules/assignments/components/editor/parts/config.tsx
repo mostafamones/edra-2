@@ -11,7 +11,7 @@ const LAYOUTS = { online_questions: "pager", answer_sheet: "rows", file_upload: 
 export const ASSIGNMENT_PARTS: PartsConfig = {
   kinds: PART_KINDS.map((value: PartKind) => ({
     value, label: PART_KIND_LABELS[value], hint: PART_KIND_HINTS[value], icon: PART_KIND_ICONS[value], layout: LAYOUTS[value],
-    choices: value !== "file_upload", unit: value === "online_questions" ? "question" : "entry",
+    choices: value !== "file_upload", lesson: value === "online_questions" ? "question" : "entry",
   })),
   maxQuestions: MAX_QUESTIONS,
   maxChoices: MAX_CHOICES,

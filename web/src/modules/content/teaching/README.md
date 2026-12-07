@@ -1,6 +1,6 @@
 # Taught content — EDRA-138
 
-The staff session detail page composes `ContentTaughtSection` through the content module's public API, above attendance. It reads and saves a session's taught units; it does not implement student learning grants. All active staff may edit until attendance is first finalized, in an open year and an unarchived session. Live and ended sessions are supported. Links are optional, including at finalization.
+The staff session detail page composes `ContentTaughtSection` through the content module's public API, above attendance. It reads and saves a session's taught lessons; it does not implement student learning grants. All active staff may edit until attendance is first finalized, in an open year and an unarchived session. Live and ended sessions are supported. Links are optional, including at finalization.
 
 ## Authority and history
 
@@ -14,9 +14,9 @@ Every changed save bumps the existing attendance revision. A finalization opened
 
 `types.ts` validates trusted inputs/results and defines account/academy/session-scoped cache keys. `data.ts` owns live membership, RPC calls, paginated options and safe error mapping. `actions.ts` exposes cookie-authorized web commands. The session route composes the public UI; no new native API is introduced.
 
-Persisted academy/session/unit identifiers use PostgreSQL GUID syntax, including deterministic generated-academy identifiers without RFC UUID version/variant bits. This matches the existing membership and content boundaries; actor authority and database/RLS checks remain unchanged. New client request keys retain UUID validation.
+Persisted academy/session/lesson identifiers use PostgreSQL GUID syntax, including deterministic generated-academy identifiers without RFC UUID version/variant bits. This matches the existing membership and content boundaries; actor authority and database/RLS checks remain unchanged. New client request keys retain UUID validation.
 
-The picker preserves unsaved choices on failures, rejects duplicate selections, supports search, explicit refresh, a 200-unit limit, and confirms discarding edits. An updated saved revision requires an explicit reload; background refresh never overwrites local edits. Loading/error/empty/locked states are visible. Finalization displays the selected taught units and warns that the list will lock. Successful saves invalidate attendance; finalization and archive/restore invalidate taught-content reads. Server checks remain authoritative when another device changes state before the next refresh.
+The picker preserves unsaved choices on failures, rejects duplicate selections, supports search, explicit refresh, a 200-lesson limit, and confirms discarding edits. An updated saved revision requires an explicit reload; background refresh never overwrites local edits. Loading/error/empty/locked states are visible. Finalization displays the selected taught lessons and warns that the list will lock. Successful saves invalidate attendance; finalization and archive/restore invalidate taught-content reads. Server checks remain authoritative when another device changes state before the next refresh.
 
 ## Verification — 2026-10-19
 
@@ -27,7 +27,7 @@ The picker preserves unsaved choices on failures, rejects duplicate selections, 
 - Existing attendance and session-archival rollback cloud suites also pass after this migration. The CI runner safety tests are rerun after registering the new suites.
 - Five separate-connection races are added to the existing `concurrency.sh` CI harness: save/finalize in both orders, duplicate retry, session archival and source archival. A manual cloud attempt using simultaneous CLI temporary logins could not complete because the CLI rotates their shared password; no race pass is claimed. CI's stable PostgreSQL connection must verify these races. Its random isolated fixture academy is retained under the repository's history policy; no provider assets were created.
 
-EDRA-149/150 and replacement-attendance work must consume the stable session/unit context and existing archival effect-claim contract. Recording content does not consume the outbox, issue access, reset access periods, send parent messages or modify captured rosters.
+EDRA-149/150 and replacement-attendance work must consume the stable session/lesson context and existing archival effect-claim contract. Recording content does not consume the outbox, issue access, reset access periods, send parent messages or modify captured rosters.
 
 ## Continuing on another computer
 

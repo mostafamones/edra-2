@@ -1,5 +1,5 @@
 let failed = false;
-export async function loadUnitPanels() {
+export async function loadLessonPanels() {
   const state = new URLSearchParams(location.search).get("state");
   if (state === "loading") return new Promise<never>(() => {});
   if (state === "error" && !failed) { failed = true; return { history: { ok: false, message: "Service unavailable. Try again." }, assessments: { ok: true, value: [] }, sources: { ok: true, value: [] } }; }
@@ -13,6 +13,6 @@ export async function loadUnitPanels() {
 }
 
 const noWrite = async () => ({ ok: false as const, message: "Preview only. Changes are not saved." });
-export const changeUnit = noWrite;
-export const saveUnitVersion = noWrite;
-export const loadUnitPublication = noWrite;
+export const changeLesson = noWrite;
+export const saveLessonVersion = noWrite;
+export const loadLessonPublication = noWrite;

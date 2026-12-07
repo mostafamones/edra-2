@@ -32,10 +32,10 @@ export const saveBankInput = z.object({
   document: z.object({ id: z.guid(), name: documentName }),
   collectionId: z.guid().nullable(),
   questions: z.array(z.object({
-    id: z.guid(), unitId: z.guid().nullable(), payload: bankPayload,
+    id: z.guid(), lessonId: z.guid().nullable(), payload: bankPayload,
     topics: z.array(collectionName).max(12), section: sectionRef.nullable(),
   }).refine(q => !q.section || q.section.firstPage <= q.payload.source.page)).min(1).max(maxSaveCount),
-}).refine(input => (input.programId || input.questions.every(q => !q.unitId)) &&
+}).refine(input => (input.programId || input.questions.every(q => !q.lessonId)) &&
   new Set(input.questions.map(q => q.id)).size === input.questions.length);
 
 export const collectionKinds = ["topic", "source_document", "source_section", "custom"] as const;
@@ -51,12 +51,12 @@ export const pageSize = 24;
 export const bankPageSchema = z.object({
   total: z.number(),
   rows: z.array(z.object({
-    id: z.guid(), unitId: z.guid().nullable(), prompt: z.string().nullable().transform(v => v ?? ""), printedNumber: z.string().nullable(),
+    id: z.guid(), lessonId: z.guid().nullable(), prompt: z.string().nullable().transform(v => v ?? ""), printedNumber: z.string().nullable(),
     file: z.string().nullable(), page: z.number().nullable(), choice: z.boolean(),
     answered: z.boolean(), figures: z.boolean(), collections: z.array(z.guid()), labels: z.array(z.guid()),
   })),
 });
-export const bankDetailSchema = z.object({ id: z.guid(), unitId: z.guid().nullable(), payload: bankPayload, archived: z.boolean(), collections: z.array(z.guid()), labels: z.array(z.guid()) });
+export const bankDetailSchema = z.object({ id: z.guid(), lessonId: z.guid().nullable(), payload: bankPayload, archived: z.boolean(), collections: z.array(z.guid()), labels: z.array(z.guid()) });
 export const bankFilters = z.object({
   collectionId: z.guid().nullable(), query: z.string().max(200), offset: z.number().int().min(0).max(100_000), archived: z.boolean(),
 });
@@ -71,12 +71,12 @@ export const questionIds = z.array(z.guid()).min(1).max(100);
 
 export const catalogSchema = z.array(z.object({
   id: z.guid(), year: z.number(), grade: z.string(), track: z.string().nullable(),
-  units: z.array(z.object({ id: z.guid(), title: z.string(), state: z.enum(["draft", "review", "published"]), labels: z.array(z.string()) })),
+  lessons: z.array(z.object({ id: z.guid(), title: z.string(), state: z.enum(["draft", "review", "published"]), labels: z.array(z.string()) })),
 }));
 export type BankPayload = z.infer<typeof bankPayload>;
 export type SaveBankInput = z.infer<typeof saveBankInput>;
 export type BankProgram = z.infer<typeof catalogSchema>[number];
-export type BankUnit = BankProgram["units"][number];
+export type BankLesson = BankProgram["lessons"][number];
 export type BankSummary = z.infer<typeof bankPageSchema>["rows"][number];
 export type BankPage = z.infer<typeof bankPageSchema>;
 export type BankDetail = z.infer<typeof bankDetailSchema>;

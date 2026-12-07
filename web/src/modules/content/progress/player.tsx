@@ -9,7 +9,7 @@ import { YoutubePlayer } from "../youtube-player";
 import { PlaybackCoverage } from "./coverage";
 import type { ProgressSession } from "./types";
 
-type Props = { academyId: string; unitId: string; itemId: string; title: string } & (
+type Props = { academyId: string; lessonId: string; itemId: string; title: string } & (
   { playbackId: string; tokens: { playback: string; thumbnail: string; storyboard: string }; youtubeId?: never }
   | { youtubeId: string; playbackId?: never; tokens?: never }
 );
@@ -20,11 +20,11 @@ export function LearningVideo(props: Props) {
   const cache = useQueryClient();
   useEffect(() => {
     let active = true;
-    startVideoProgress({ academyId: props.academyId, unitId: props.unitId, itemId: props.itemId })
+    startVideoProgress({ academyId: props.academyId, lessonId: props.lessonId, itemId: props.itemId })
       .then(result => { const value = unwrapContent(result); if (active) { setSession(value); setError(""); if (value.durationSeconds === null) void cache.invalidateQueries({ queryKey: ["learning"] }); } })
       .catch(e => { if (active) setError(e instanceof Error ? e.message : "Could not load playback progress."); });
     return () => { active = false; };
-  }, [props.academyId, props.unitId, props.itemId, attempt, cache]);
+  }, [props.academyId, props.lessonId, props.itemId, attempt, cache]);
   if (props.youtubeId && session?.durationSeconds === null) return <YoutubePlayer id={props.youtubeId} title={props.title} />;
   if (!session || session.durationSeconds === null) return error ? <div role="alert"><p>{error}</p><Button variant="outline" onClick={() => { setError(""); setAttempt(n => n + 1); }}>Retry</Button></div> : <p role="status">Loading video…</p>;
   return <TrackedVideo key={session.sessionId} {...props} session={{ ...session, durationSeconds: session.durationSeconds }} />;
@@ -58,7 +58,7 @@ function TrackedVideo({ session, ...props }: Props & { session: ProgressSession 
       tracker.restore(ranges.slice(100));
       writes.saving = true;
       try {
-        const saved = unwrapContent(await saveVideoProgress({ academyId: props.academyId, unitId: props.unitId,
+        const saved = unwrapContent(await saveVideoProgress({ academyId: props.academyId, lessonId: props.lessonId,
           sessionId: session.sessionId, sequence: ++writes.sequence, position: tracker.position, ranges: batch }));
         if (mounted) setError("");
         if (completed.current !== saved.completed || !active.current || Date.now() - lastNotified >= 15000) {
@@ -84,7 +84,7 @@ function TrackedVideo({ session, ...props }: Props & { session: ProgressSession 
       document.removeEventListener("visibilitychange", leaving); window.removeEventListener("pagehide", leaving);
       void flush();
     };
-  }, [props.academyId, props.unitId, session.sessionId, cache]);
+  }, [props.academyId, props.lessonId, session.sessionId, cache]);
   return <>{props.youtubeId ? <YoutubePlayer id={props.youtubeId} title={props.title} start={session.positionSeconds}
     onSample={({ position, rate, playing }) => {
       if (playing) hasPlayed.current = true;

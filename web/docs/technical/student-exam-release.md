@@ -1,6 +1,6 @@
 # Standalone student exam release verification — EDRA-236
 
-Verification record for the integrated EDRA-232–235 standalone exam journey (parent EDRA-83), run 2026-10-20 (19:35–20:35 UTC). Results are **Passed**, **Failed**, **Not run** or **Not applicable**. The evidence type is stated for each result: CI database (disposable instance), unit (Vitest), direct RPC (real user JWT against hosted PostgREST), connected browser (authenticated Chromium → local web server → cloud database/Storage/worker), or catalog (read-only SQL).
+Verification record for the integrated EDRA-232–235 standalone exam journey (parent EDRA-83), run 2026-10-20 (19:35–20:35 UTC). Results are **Passed**, **Failed**, **Not run** or **Not applicable**. The evidence type is stated for each result: CI database (disposable instance), lesson (Vitest), direct RPC (real user JWT against hosted PostgREST), connected browser (authenticated Chromium → local web server → cloud database/Storage/worker), or catalog (read-only SQL).
 
 ## Target
 
@@ -140,4 +140,4 @@ The standalone logic, authority and disclosure rules pass in CI and in a connect
 2. Deploy that head to an HTTPS environment with `SUPABASE_SERVICE_ROLE_KEY` set server-side, then rerun the connected journey there. No hosted artifact exists yet.
 3. Test Firefox, Safari and real Android/iOS hardware, including OS-level Escape, app switch and minimize. Only Chromium was available.
 
-EDRA-83 keeps its content-attached integration and deferred media (answer uploads, solution videos) as explicit remainder; this record does not deliver them. Unit-attached exams and unit answer materials are delivered by [exam consolidation](exam-consolidation.md).
+EDRA-83 keeps its content-attached integration and deferred media (answer uploads, solution videos) as explicit remainder; this record does not deliver them. Lesson-attached exams and lesson answer materials are delivered by [exam consolidation](exam-consolidation.md).

@@ -96,10 +96,10 @@ it("keeps both tabs available with distinct empty states", () => {
 it("splits eight rows 6/2 or 5/3, prioritizing students to watch, never 4/4 or 7/1", () => {
   const student = dashboard.watch![0];
   const watch = (count: number) => Array.from({ length: count }, (_, index) => ({ ...student, id: `r${index}`, name: `Student ${index}`, change: -10 - index }));
-  const attention = (count: number) => Array.from({ length: count }, (_, index) => ({ kind: "review" as const, id: `u${index}`, title: `Unit ${index}`, amount: 1 }));
+  const attention = (count: number) => Array.from({ length: count }, (_, index) => ({ kind: "review" as const, id: `u${index}`, title: `Lesson ${index}`, amount: 1 }));
   const rows = ([alerts, students]: [number, number]) => {
     render(<HomeView academyName="Academy" base="/a" live={read([])} overview={read({ ...dashboard, watch: watch(students), attentionCount: alerts, attention: attention(alerts) })} />);
-    const shown = [screen.getAllByRole("link", { name: /Unit/ }).length, screen.queryAllByRole("link", { name: /Student/ }).length];
+    const shown = [screen.getAllByRole("link", { name: /Lesson/ }).length, screen.queryAllByRole("link", { name: /Student/ }).length];
     cleanup();
     return shown;
   };

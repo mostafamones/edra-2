@@ -69,11 +69,11 @@ export function CouponBatchSheet({ academyId, academyName, userId, batch, onClos
           {codes.isLoading ? <Skeleton className="h-48 w-full rounded-lg" /> : codes.data && (codes.data.codes.length === 0
             ? <Empty className="min-h-48 rounded-lg border border-dashed"><EmptyHeader><EmptyTitle>No coupons</EmptyTitle></EmptyHeader></Empty>
             : <Table>
-            <TableHeader><TableRow><TableHead>Coupon</TableHead><TableHead className="text-center">Redeemed by</TableHead><TableHead className="text-center">Unit</TableHead><TableHead className="text-center">Redeemed</TableHead><TableHead className="text-center"><span className="sr-only">Actions</span></TableHead></TableRow></TableHeader>
+            <TableHeader><TableRow><TableHead>Coupon</TableHead><TableHead className="text-center">Redeemed by</TableHead><TableHead className="text-center">Lesson</TableHead><TableHead className="text-center">Redeemed</TableHead><TableHead className="text-center"><span className="sr-only">Actions</span></TableHead></TableRow></TableHeader>
             <TableBody>{codes.data.codes.map((c, i) => <TableRow key={c.id}>
               <TableCell dir="ltr" className="font-mono text-sm"><span className="flex items-center gap-2"><span aria-hidden="true" title={capitalize(c.status)} className={`size-2 shrink-0 rounded-full ${STATUS_DOT[c.status]}`} />{labels[i]}<span className="sr-only">, {c.status}</span></span></TableCell>
               <TableCell className="text-center"><Truncated value={c.student_name} /></TableCell>
-              <TableCell className="text-center"><Truncated value={c.unit_title} /></TableCell>
+              <TableCell className="text-center"><Truncated value={c.lesson_title} /></TableCell>
               <TableCell className="text-center text-muted-foreground tabular-nums">{learningDate(c.redeemed_at)}</TableCell>
               <TableCell><div className="flex justify-center gap-1">
                 <Button variant="ghost" size="icon-sm" className="text-muted-foreground" aria-label={`Copy coupon ${labels[i]}`} onClick={() => copy([labels[i]])}><HugeiconsIcon icon={Copy01Icon} strokeWidth={1.5} /></Button>
@@ -84,7 +84,7 @@ export function CouponBatchSheet({ academyId, academyName, userId, batch, onClos
         </div>
       </SheetContent>
     </Sheet>
-    <AlertDialog open={Boolean(revoking)} onOpenChange={open => { if (!open && !busy) setRevoking(null); }}><AlertDialogContent><AlertDialogHeader><AlertDialogTitle>Revoke this coupon?</AlertDialogTitle><AlertDialogDescription>It will no longer grant unit access.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel disabled={busy}>Cancel</AlertDialogCancel><AlertDialogAction variant="destructive" disabled={busy} onClick={e => { e.preventDefault(); void revoke(); }}>Revoke coupon</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
+    <AlertDialog open={Boolean(revoking)} onOpenChange={open => { if (!open && !busy) setRevoking(null); }}><AlertDialogContent><AlertDialogHeader><AlertDialogTitle>Revoke this coupon?</AlertDialogTitle><AlertDialogDescription>It will no longer grant lesson access.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel disabled={busy}>Cancel</AlertDialogCancel><AlertDialogAction variant="destructive" disabled={busy} onClick={e => { e.preventDefault(); void revoke(); }}>Revoke coupon</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
   </>;
 }
 

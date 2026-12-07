@@ -74,7 +74,7 @@ const CATALOG = [{ id: PREP, name: "Exam prep", color: "green" }, { id: REVISION
 const ITEMS = [
   row("exam", "e1", "Term exam", "open", { opens_at: "2026-10-01T08:00:00Z", closes_at: "2026-10-01T09:00:00Z",
     parts: [{ title: "Choices", kind: "question_sheet" }, { title: "Essay", kind: "written_work" }] }),
-  row("assignment", "a1", "Unit homework", "active", { due_at: "2026-10-02T08:00:00Z", parts: [{ title: "Homework", kind: "file_upload" }],
+  row("assignment", "a1", "Lesson homework", "active", { due_at: "2026-10-02T08:00:00Z", parts: [{ title: "Homework", kind: "file_upload" }],
     labels: [{ id: REVISION, name: "Revision", color: "teal" }, { id: WEEK, name: "Week 3", color: "red" }] }),
   row("exam", "e2", "Weekly check", "preparing", { audience: null }),
 ];
@@ -128,7 +128,7 @@ describe("staff Assessments page", () => {
   });
 
   it("changes page size while keeping filters and returning to the first page", async () => {
-    mocks.query = "type=exam&q=unit&pageSize=48&page=2";
+    mocks.query = "type=exam&q=lesson&pageSize=48&page=2";
     mocks.rpc.mockResolvedValue({ data: { total: 100, items: ITEMS, server_now: "now" }, error: null });
     show();
     await screen.findByRole("table");
@@ -136,7 +136,7 @@ describe("staff Assessments page", () => {
     const select = screen.getByRole("combobox", { name: "Per page" });
     fireEvent.keyDown(select, { key: "ArrowDown" });
     fireEvent.click(await screen.findByRole("option", { name: "12" }));
-    expect(mocks.replace).toHaveBeenLastCalledWith("/science/assessments?type=exam&q=unit&pageSize=12", { scroll: false });
+    expect(mocks.replace).toHaveBeenLastCalledWith("/science/assessments?type=exam&q=lesson&pageSize=12", { scroll: false });
   });
 
   it.each(["table", "cards"])("opens quick edit from a %s context menu without exposing the full editor", async (view) => {
@@ -199,7 +199,7 @@ describe("staff Assessments page", () => {
   it("hides the Mark tab until the assessment is ready, landing a shortcut on Summary", async () => {
     mocks.details.mockResolvedValue({ type: "assignment", value: assignmentFixture({ ready: false }) });
     show();
-    fireEvent.contextMenu((await screen.findByRole("link", { name: "Unit homework" })).closest("tr")!, { button: 2 });
+    fireEvent.contextMenu((await screen.findByRole("link", { name: "Lesson homework" })).closest("tr")!, { button: 2 });
     fireEvent.click(await screen.findByRole("menuitem", { name: "Mark" }));
     const sheet = await screen.findByRole("dialog", { name: "Edit assignment" });
     await waitFor(() => expect(within(sheet).getByRole("tab", { name: "Summary" }).getAttribute("aria-selected")).toBe("true"));
@@ -350,7 +350,7 @@ describe("staff Assessments page", () => {
   it("preserves a stale draft until an explicit reload and confirms unsaved navigation to the full editor", async () => {
     mocks.saveDetails.mockResolvedValue({ ok: false, code: "assignment_conflict", message: "Changed elsewhere. Review latest." });
     show();
-    fireEvent.contextMenu((await screen.findByRole("link", { name: "Unit homework" })).closest("tr")!, { button: 2 });
+    fireEvent.contextMenu((await screen.findByRole("link", { name: "Lesson homework" })).closest("tr")!, { button: 2 });
     fireEvent.click(await screen.findByRole("menuitem", { name: "Edit" }));
     const sheet = await screen.findByRole("dialog", { name: "Edit assignment" });
     const name = await within(sheet).findByRole("textbox", { name: "Name" });
@@ -375,7 +375,7 @@ describe("staff Assessments page", () => {
     let finish!: (result: DetailsResult) => void;
     mocks.saveDetails.mockImplementation(() => new Promise<DetailsResult>((resolve) => { finish = resolve; }));
     show();
-    fireEvent.contextMenu((await screen.findByRole("link", { name: "Unit homework" })).closest("tr")!, { button: 2 });
+    fireEvent.contextMenu((await screen.findByRole("link", { name: "Lesson homework" })).closest("tr")!, { button: 2 });
     fireEvent.click(await screen.findByRole("menuitem", { name: "Edit" }));
     const sheet = await screen.findByRole("dialog", { name: "Edit assignment" });
     const name = await within(sheet).findByRole("textbox", { name: "Name" });
@@ -398,7 +398,7 @@ describe("staff Assessments page", () => {
     expect(mocks.saveDetails).toHaveBeenCalledTimes(1);
   });
   it("shows the same items in the same order in Table and Cards, and switching keeps the URL state", async () => {
-    mocks.query = "type=all&q=unit&sort=title&page=1";
+    mocks.query = "type=all&q=lesson&sort=title&page=1";
     show();
     const table = await screen.findByRole("table");
     expect(within(table).getAllByRole("columnheader").map((cell) => cell.textContent))
@@ -406,7 +406,7 @@ describe("staff Assessments page", () => {
     const tableLinks = links(table);
     expect(tableLinks).toEqual([
       ["Term exam", "http://app.edra.localhost:3000/science/exams/e1"],
-      ["Unit homework", "http://app.edra.localhost:3000/science/assignments/a1"],
+      ["Lesson homework", "http://app.edra.localhost:3000/science/assignments/a1"],
       ["Weekly check", "http://app.edra.localhost:3000/science/exams/e2"],
     ]);
     expect(within(table).getByText("2 parts")).toBeTruthy();
@@ -422,7 +422,7 @@ describe("staff Assessments page", () => {
     // The view is not URL state: no navigation and no new request.
     expect(mocks.replace).not.toHaveBeenCalled();
     expect(listCalls()).toHaveLength(1);
-    expect(listCalls()[0][1]).toMatchObject({ p_search: "unit", p_sort: "title", p_offset: 0 });
+    expect(listCalls()[0][1]).toMatchObject({ p_search: "lesson", p_sort: "title", p_offset: 0 });
   });
 
   it("keeps each type's own status and date labels", async () => {
@@ -464,16 +464,16 @@ describe("staff Assessments page", () => {
   });
 
   it("writes type, filters and paging to the URL; changing type returns to page 1 with the other filters kept", async () => {
-    mocks.query = "q=unit&audience=program&page=2";
+    mocks.query = "q=lesson&audience=program&page=2";
     mocks.rpc.mockResolvedValue({ data: { total: 60, items: ITEMS, server_now: "now" }, error: null });
     show();
     await screen.findByRole("table");
     expect(listCalls()[0][1]).toMatchObject({ p_offset: 24, p_audience: "program", p_academic_year_id: "11111111-1111-4111-8111-111111111111" });
     expect(screen.getByText("Page 2 of 3")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Next page" }));
-    expect(mocks.replace).toHaveBeenLastCalledWith("/science/assessments?q=unit&audience=program&page=3", { scroll: false });
+    expect(mocks.replace).toHaveBeenLastCalledWith("/science/assessments?q=lesson&audience=program&page=3", { scroll: false });
     fireEvent.click(within(screen.getByRole("banner")).getByRole("radio", { name: "Exams" }));
-    expect(mocks.replace).toHaveBeenLastCalledWith("/science/assessments?type=exam&q=unit&audience=program", { scroll: false });
+    expect(mocks.replace).toHaveBeenLastCalledWith("/science/assessments?type=exam&q=lesson&audience=program", { scroll: false });
   });
 
   it("spells out only the selected type, leaving the others as named icons", async () => {
@@ -576,15 +576,15 @@ describe("staff Assessments page", () => {
     expect(toggle.getAttribute("aria-expanded")).toBe("true");
     fireEvent.click(toggle);
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
-    expect(within(table).queryByText("Unit homework")).toBeNull();
+    expect(within(table).queryByText("Lesson homework")).toBeNull();
     expect(within(table).getByText("Term exam")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /^View options/ }));
     fireEvent.click(await screen.findByRole("radio", { name: "Cards" }));
     await waitFor(() => expect(screen.queryByRole("table")).toBeNull());
     expect(screen.getByRole("button", { name: "Assignments" }).getAttribute("aria-expanded")).toBe("false");
-    expect(screen.queryByText("Unit homework")).toBeNull();
+    expect(screen.queryByText("Lesson homework")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Assignments" }));
-    expect(await screen.findByText("Unit homework")).toBeTruthy();
+    expect(await screen.findByText("Lesson homework")).toBeTruthy();
   });
 
   it("toggles a status for every type at once, or per type, and locks to all types when grouping by status", async () => {
@@ -696,9 +696,9 @@ describe("assessment labels", () => {
   it.each(["table", "cards"])("shows each assessment's labels in %s view", async (view) => {
     localStorage.setItem("edra:assessments-view:user-1", view);
     show();
-    const link = await screen.findByRole("link", { name: "Unit homework" });
+    const link = await screen.findByRole("link", { name: "Lesson homework" });
     const item = link.closest(view === "table" ? "tr" : "li") as HTMLElement;
-    expect(within(item).getByRole("button", { name: "Actions for Unit homework" })).toBeTruthy();
+    expect(within(item).getByRole("button", { name: "Actions for Lesson homework" })).toBeTruthy();
     const list = within(item).getByRole("list", { name: "Labels" });
     expect(within(list).getAllByRole("listitem").map((entry) => entry.textContent)).toEqual(["Revision", "Week 3"]);
     expect(within(list).getByText("Revision").closest('[data-slot="badge"]')?.className).toMatch(/text-teal-900 .*dark:text-teal-100/);
@@ -711,14 +711,14 @@ describe("assessment labels", () => {
     await screen.findByRole("table");
     const group = screen.getByRole("button", { name: "Filters" }).closest('[role="group"]') as HTMLElement;
     expect(within(group).getByRole("button", { name: "Manage labels" })).toBeTruthy();
-    await openLabels("Unit homework");
+    await openLabels("Lesson homework");
     expect(await screen.findByRole("menuitem", { name: "Manage labels" })).toBeTruthy();
     cleanup();
     mocks.role = "instructor";
     show();
     await screen.findByRole("table");
     expect(screen.queryByRole("button", { name: "Manage labels" })).toBeNull();
-    await openLabels("Unit homework");
+    await openLabels("Lesson homework");
     expect(await screen.findByRole("menuitemcheckbox", { name: "Revision" })).toBeTruthy();
     expect(screen.queryByRole("menuitem", { name: "Manage labels" })).toBeNull();
   });
@@ -736,7 +736,7 @@ describe("assessment labels", () => {
     mocks.role = role;
     mocks.rpc.mockResolvedValue({ data: { total: 3, items: [...ITEMS.slice(0, 2), { ...ITEMS[2], status: "archived" }], server_now: "now" }, error: null });
     show();
-    await openLabels("Unit homework");
+    await openLabels("Lesson homework");
     const revision = await screen.findByRole("menuitemcheckbox", { name: "Revision" });
     expect(revision.getAttribute("aria-checked")).toBe("true");
     const prep = screen.getByRole("menuitemcheckbox", { name: "Exam prep" });
@@ -814,9 +814,9 @@ describe("assessment labels", () => {
     fireEvent.click(screen.getByRole("button", { name: "Manage labels" }));
     const editor = await screen.findByRole("dialog", { name: "Labels" });
     const field = await within(editor).findByRole("textbox", { name: "New label name" });
-    fireEvent.change(field, { target: { value: " Unit 4 " } });
+    fireEvent.change(field, { target: { value: " Lesson 4 " } });
     fireEvent.submit(field);
-    await waitFor(() => expect(mocks.createLabel).toHaveBeenCalledWith(expect.objectContaining({ academyId: "academy-id", name: "Unit 4", color: "gray" })));
+    await waitFor(() => expect(mocks.createLabel).toHaveBeenCalledWith(expect.objectContaining({ academyId: "academy-id", name: "Lesson 4", color: "gray" })));
     const name = within(editor).getByRole("textbox", { name: "Name of Week 3" });
     fireEvent.change(name, { target: { value: "Week 4" } });
     fireEvent.keyDown(name, { key: "Enter" });
@@ -836,13 +836,13 @@ describe("assessment labels", () => {
     const editor = await screen.findByRole("dialog", { name: "Labels" });
     await within(editor).findByRole("textbox", { name: "Name of Week 3" });
     const field = within(editor).getByRole<HTMLInputElement>("textbox", { name: "New label name" });
-    fireEvent.change(field, { target: { value: "Unit 5" } });
+    fireEvent.change(field, { target: { value: "Lesson 5" } });
     fireEvent.submit(field);
-    await within(editor).findByRole("textbox", { name: "Name of Unit 5" });
+    await within(editor).findByRole("textbox", { name: "Name of Lesson 5" });
     expect(field.value).toBe("");
     answer({ ok: false, code: "unavailable", message: "Try again." });
-    await waitFor(() => expect(within(editor).queryByRole("textbox", { name: "Name of Unit 5" })).toBeNull());
-    expect(field.value).toBe("Unit 5");
+    await waitFor(() => expect(within(editor).queryByRole("textbox", { name: "Name of Lesson 5" })).toBeNull());
+    expect(field.value).toBe("Lesson 5");
     expect(within(editor).getByRole("alert").textContent).toBe("Try again.");
   });
 

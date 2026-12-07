@@ -7,17 +7,17 @@ import type { ReactNode } from "react";
 const api = vi.hoisted(() => ({ workspace: vi.fn(), options: vi.fn(), batches: vi.fn(), batch: vi.fn(), generate: vi.fn(), copy: vi.fn() }));
 vi.mock("./actions", () => ({ loadWorkspace: api.workspace }));
 vi.mock("./coupons/actions", () => ({ loadCouponOptions: api.options, loadCouponBatches: api.batches, loadCouponBatch: api.batch, generateCoupons: api.generate }));
-vi.mock("./access/actions", () => ({ loadAccessWorkspace: vi.fn(), grantUnitAccess: vi.fn(), revokeUnitAccess: vi.fn() }));
+vi.mock("./access/actions", () => ({ loadAccessWorkspace: vi.fn(), grantLessonAccess: vi.fn(), revokeLessonAccess: vi.fn() }));
 vi.mock("@/lib/clipboard", () => ({ copyText: api.copy }));
 import { useContentMenuCommands } from "./menu-commands";
 
 const YEAR = "00000000-0000-4000-8000-000000000001", TYPE = "00000000-0000-4000-8000-000000000002";
 const academy = { id: "00000000-0000-4000-8000-000000000003", name: "Academy", slug: "academy", role: "admin" } as Parameters<typeof useContentMenuCommands>[0];
-const code = (id: string, value: string, status = "unused") => ({ id, code: value, prefix: "VIP", status, redeemed_at: null, student_name: null, unit_title: null });
+const code = (id: string, value: string, status = "unused") => ({ id, code: value, prefix: "VIP", status, redeemed_at: null, student_name: null, lesson_title: null });
 
 beforeEach(() => {
   vi.clearAllMocks(); localStorage.clear();
-  api.workspace.mockResolvedValue({ units: [], programs: [], years: [], levelNames: {}, manager: false });
+  api.workspace.mockResolvedValue({ lessons: [], programs: [], years: [], levelNames: {}, manager: false });
   api.options.mockResolvedValue({ ok: true, value: { userId: "user", programs: [{ id: "p", yearId: YEAR, year: 2026, closed: false, levelId: "sec-1", level: "Secondary 1", trackId: null, track: null }],
     types: [{ id: TYPE, programId: null, yearId: YEAR, levelId: null, trackId: null, name: "VIP", prefix: "VIP", isDefault: false, allTracks: true }] } });
   api.batches.mockResolvedValue({ ok: true, value: { userId: "user", manager: true, hasMore: false, batches: [

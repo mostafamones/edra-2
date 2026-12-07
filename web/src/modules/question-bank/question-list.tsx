@@ -170,7 +170,7 @@ export function QuestionList({
         <Indicator icon={AlertCircleIcon} label={item.choice ? "No answer confirmed" : "No model answer"} className="text-amber-600 dark:text-amber-400" />
       )}
       {item.figures && <Indicator icon={Image01Icon} label="Has figures" />}
-      {item.unitId && <Indicator icon={Link04Icon} label="Linked to a Library unit" />}
+      {item.lessonId && <Indicator icon={Link04Icon} label="Linked to a Library lesson" />}
     </span>
   );
 

@@ -31,7 +31,7 @@ export function materialLabel(item: ContentItem, asset?: ContentDetail["assets"]
   return item.attached ? "Attached document" : KIND_LABELS[item.kind];
 }
 
-/** One material in the unit: kind, editable title and its preview or processing action. Selecting it opens the material bar.
+/** One material in the lesson: kind, editable title and its preview or processing action. Selecting it opens the material bar.
  * The whole row drags. Dropping attaches material to an assessment (answers) or a video (documents), or places it beside the row;
  * children branch from their parent like steps. */
 export function MaterialRow({ academyId, item, asset, disabled, framed, child, children, selected, drag, acceptsFiles,

@@ -48,7 +48,7 @@ function Items({ row, actions, menu, openerRef, openingRef }: Props & {
     <>
       <Item onSelect={() => actions.onSheet(row, "overview")}><HugeiconsIcon icon={DashboardSquare01Icon} strokeWidth={1.5} />Overview</Item>
       <Item onSelect={() => actions.onSheet(row, "assessments")}><HugeiconsIcon icon={Task01Icon} strokeWidth={1.5} />Assessments</Item>
-      <Item onSelect={() => actions.onSheet(row, "units")}><HugeiconsIcon icon={BookOpen01Icon} strokeWidth={1.5} />Units</Item>
+      <Item onSelect={() => actions.onSheet(row, "lessons")}><HugeiconsIcon icon={BookOpen01Icon} strokeWidth={1.5} />Lessons</Item>
       <Item asChild><Link href={actions.recordHref(row)}><HugeiconsIcon icon={LinkSquare02Icon} strokeWidth={1.5} />Open record</Link></Item>
       <Separator />
       <Item onSelect={() => actions.onOpen(row)}>

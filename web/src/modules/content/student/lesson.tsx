@@ -14,20 +14,20 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
-import { extendMyUnitAccess, loadLearningUnit, redeemUnitCode } from "../access/actions";
-import { accessLabels, isValidAccessCode, learningDate, normalizeUnitCode, type LearningUnit } from "../access/types";
+import { extendMyLessonAccess, loadLearningLesson, redeemLessonCode } from "../access/actions";
+import { accessLabels, isValidAccessCode, learningDate, normalizeLessonCode, type LearningLesson } from "../access/types";
 import { KIND_LABELS, unwrapContent } from "../types";
 import { StudentMaterial, StudentMaterialViewer } from "./material";
 import { LearningProgress } from "../progress/summary";
 import { useBreadcrumbTitle } from "@/components/shared/breadcrumb-title";
 
-type Props = { academyId: string; academySlug: string; userId: string; initial: LearningUnit };
+type Props = { academyId: string; academySlug: string; userId: string; initial: LearningLesson };
 
-export function StudentLearningUnit(props: Props) {
-  return <LearningUnitContent key={JSON.stringify([props.userId, props.academyId, props.initial.id])} {...props} />;
+export function StudentLearningLesson(props: Props) {
+  return <LearningLessonContent key={JSON.stringify([props.userId, props.academyId, props.initial.id])} {...props} />;
 }
 
-function LearningUnitContent({ academyId, academySlug, userId, initial }: Props) {
+function LearningLessonContent({ academyId, academySlug, userId, initial }: Props) {
   const cache = useQueryClient();
   const [code, setCode] = useState(""), [error, setError] = useState(""), [notice, setNotice] = useState("");
   const [extensionError, setExtensionError] = useState("");
@@ -37,68 +37,68 @@ function LearningUnitContent({ academyId, academySlug, userId, initial }: Props)
   const moveFocus = useRef(false);
   const codeRequest = useRef<{ code: string; id: string } | null>(null), extensionRequest = useRef<string | null>(null);
   const { user, loading } = useAuth();
-  const query = useQuery({ queryKey: ["learning", userId, academyId, "unit", initial.id], enabled: !loading && user?.id === userId, queryFn: async () => {
-    const result = unwrapContent(await loadLearningUnit({ academyId, unitId: initial.id }));
+  const query = useQuery({ queryKey: ["learning", userId, academyId, "lesson", initial.id], enabled: !loading && user?.id === userId, queryFn: async () => {
+    const result = unwrapContent(await loadLearningLesson({ academyId, lessonId: initial.id }));
     if (result.userId !== userId) throw new Error("Your account changed. Reload this page.");
-    return result.unit;
+    return result.lesson;
   }, initialData: initial, staleTime: 0, refetchInterval: 60000 });
-  const unit = query.data;
-  const assessmentAccess = unit.access.status === "active" || unit.access.status === "expired";
-  const progress = new Map(unit.progress?.items.map(item => [item.itemId, item]));
-  const videos = unit.items.filter(item => item.kind === "explanation");
-  const playable = videos.filter(item => item.available && unit.access.status === "active");
+  const lesson = query.data;
+  const assessmentAccess = lesson.access.status === "active" || lesson.access.status === "expired";
+  const progress = new Map(lesson.progress?.items.map(item => [item.itemId, item]));
+  const videos = lesson.items.filter(item => item.kind === "explanation");
+  const playable = videos.filter(item => item.available && lesson.access.status === "active");
   const unfinished = playable.filter(item => !progress.get(item.id)?.completed);
   const next = unfinished.find(item => (progress.get(item.id)?.positionSeconds ?? 0) > 0)
     ?? unfinished.find(item => (progress.get(item.id)?.watchedSeconds ?? 0) > 0) ?? unfinished[0];
-  const current = selection && selection.grantId === unit.access.grantId ? playable.find(item => item.id === selection.id) : undefined;
+  const current = selection && selection.grantId === lesson.access.grantId ? playable.find(item => item.id === selection.id) : undefined;
   useEffect(() => {
     if (moveFocus.current) { moveFocus.current = false; heading.current?.focus(); }
   }, [current?.id]);
   function selectLesson(id: string | null) {
     if ((current?.id ?? null) === id) return;
     moveFocus.current = true;
-    setSelection(id ? { id, grantId: unit.access.grantId } : null);
+    setSelection(id ? { id, grantId: lesson.access.grantId } : null);
   }
   const held = assessmentAccess;
   const ready = !loading && user?.id === userId;
-  useBreadcrumbTitle(ready ? unit.title : "Course", { label: held ? "My courses" : "Discover", href: studentListPath(held ? "courses" : "discover") }, !ready);
+  useBreadcrumbTitle(ready ? lesson.title : "Course", { label: held ? "My courses" : "Discover", href: studentListPath(held ? "courses" : "discover") }, !ready);
   async function refresh() { await cache.invalidateQueries({ queryKey: ["learning", userId, academyId] }); }
   async function redeem() {
-    const normalized = normalizeUnitCode(code);
+    const normalized = normalizeLessonCode(code);
     if (!isValidAccessCode(normalized)) { setError("Enter a valid coupon."); return; }
     if (codeRequest.current?.code !== normalized) codeRequest.current = { code: normalized, id: newUuid() };
     setBusy(true); setError(""); setNotice("");
-    try { const result = unwrapContent(await redeemUnitCode({ academyId, unitId: unit.id, code: normalized, requestId: codeRequest.current.id })); setCode(""); codeRequest.current = null; setNotice(`Access granted until ${learningDate(result.expiresAt)}.`); await refresh(); }
+    try { const result = unwrapContent(await redeemLessonCode({ academyId, lessonId: lesson.id, code: normalized, requestId: codeRequest.current.id })); setCode(""); codeRequest.current = null; setNotice(`Access granted until ${learningDate(result.expiresAt)}.`); await refresh(); }
     catch (e) { setError(e instanceof Error ? e.message : "Could not redeem this code."); }
     finally { setBusy(false); }
   }
   async function extend() {
     extensionRequest.current ??= newUuid(); setBusy(true); setExtensionError(""); setNotice("");
-    try { const result = unwrapContent(await extendMyUnitAccess({ academyId, unitId: unit.id, requestId: extensionRequest.current })); extensionRequest.current = null; setExtending(false); setNotice(`Extended until ${learningDate(result.expiresAt)}. No extensions left for this academy this academic year.`); await refresh(); }
+    try { const result = unwrapContent(await extendMyLessonAccess({ academyId, lessonId: lesson.id, requestId: extensionRequest.current })); extensionRequest.current = null; setExtending(false); setNotice(`Extended until ${learningDate(result.expiresAt)}. No extensions left for this academy this academic year.`); await refresh(); }
     catch (e) { setExtensionError(e instanceof Error ? e.message : "Could not activate the extension."); }
     finally { setBusy(false); }
   }
   if (loading || user?.id !== userId) return <main className="page-shell"><p role="status">{loading ? "Loading…" : "Reload to continue with your current account."}</p>{!loading && <Button onClick={() => window.location.reload()}>Reload</Button>}</main>;
   if (query.isError) return <main className="page-shell"><p role="alert">{query.error.message}</p><Button variant="outline" onClick={() => query.refetch()}>Retry</Button></main>;
-  const missing = unit.prerequisitesMet ? undefined : unit.prerequisites.find(requirement => !requirement.submitted);
-  const prerequisiteHref = (id: string) => studentAcademyPath(academySlug, `units/${id}`);
+  const missing = lesson.prerequisitesMet ? undefined : lesson.prerequisites.find(requirement => !requirement.submitted);
+  const prerequisiteHref = (id: string) => studentAcademyPath(academySlug, `lessons/${id}`);
   const back = held ? "My courses" : "Discover";
   const resumePosition = next ? progress.get(next.id)?.positionSeconds ?? 0 : 0;
   const nextDuration = next ? progress.get(next.id)?.durationSeconds : null;
   const minutesRemaining = nextDuration && nextDuration > resumePosition ? Math.ceil((nextDuration - resumePosition) / 60) : null;
-  const showAccessForm = unit.access.status !== "active";
-  const expired = unit.access.status === "expired";
+  const showAccessForm = lesson.access.status !== "active";
+  const expired = lesson.access.status === "expired";
   const outline = <section aria-labelledby="course-content-title" className={cn("min-w-0 space-y-3", current && "rounded-xl border bg-card p-4")}>
     <div className="flex items-baseline justify-between gap-3">
       <h2 id="course-content-title" className="font-heading text-lg font-semibold">{current ? "Course outline" : "Course content"}</h2>
-      <span className="shrink-0 text-sm text-muted-foreground">{unit.items.length} {unit.items.length === 1 ? "item" : "items"}</span>
+      <span className="shrink-0 text-sm text-muted-foreground">{lesson.items.length} {lesson.items.length === 1 ? "item" : "items"}</span>
     </div>
-    {!unit.items.length ? <Empty><EmptyHeader><EmptyTitle>No learning material</EmptyTitle></EmptyHeader></Empty> : <ol className="space-y-0.5">
-      {unit.items.map(item => {
+    {!lesson.items.length ? <Empty><EmptyHeader><EmptyTitle>No learning material</EmptyTitle></EmptyHeader></Empty> : <ol className="space-y-0.5">
+      {lesson.items.map(item => {
         const state = progress.get(item.id);
         const assignment = item.kind === "assessment" && item.assessmentKind === "assignment" && item.assessmentId;
         const exam = item.kind === "assessment" && item.assessmentKind === "exam" && item.assessmentId;
-        const available = item.available && (item.kind === "answer" || (item.kind === "assessment" ? assessmentAccess : unit.access.status === "active"));
+        const available = item.available && (item.kind === "answer" || (item.kind === "assessment" ? assessmentAccess : lesson.access.status === "active"));
         const selected = (current ?? next)?.id === item.id;
         const icon = !available ? SquareLock01Icon : state?.completed ? Tick02Icon : item.kind === "document" ? File01Icon : item.kind === "assessment" ? Task01Icon : PlayIcon;
         const title = <><span className={cn("flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted", selected && "bg-card", state?.completed && available && "text-primary")}><HugeiconsIcon icon={icon} strokeWidth={1.5} className="size-[18px]" aria-hidden="true" /></span>
@@ -117,7 +117,7 @@ function LearningUnitContent({ academyId, academySlug, userId, initial }: Props)
               {badge}
               {available && assignment ? <Button asChild size="sm" variant="ghost"><Link href={studentAcademyPath(academySlug, `assignments/${item.assessmentId}`)} crumb={item.title}>Open assignment</Link></Button>
                 : available && exam ? <Button asChild size="sm" variant="ghost"><Link href={studentAcademyPath(academySlug, `exams/${item.assessmentId}`)} crumb={item.title}>Open exam</Link></Button>
-                : available && <StudentMaterial key={`${item.id}:${unit.access.grantId}`} academyId={academyId} unitId={unit.id} itemId={item.id} title={item.title} expiresAt={item.kind === "answer" ? null : unit.access.expiresAt} />}
+                : available && <StudentMaterial key={`${item.id}:${lesson.access.grantId}`} academyId={academyId} lessonId={lesson.id} itemId={item.id} title={item.title} expiresAt={item.kind === "answer" ? null : lesson.access.expiresAt} />}
             </div>}
         </li>;
       })}
@@ -129,13 +129,13 @@ function LearningUnitContent({ academyId, academySlug, userId, initial }: Props)
         : <Button asChild variant="ghost" className="-ms-2"><Link href={studentListPath(held ? "courses" : "discover")}><HugeiconsIcon icon={ArrowLeft01Icon} strokeWidth={1.5} />{back}</Link></Button>}
     </div>
     <header className="space-y-2">
-      <h1 ref={current ? undefined : heading} tabIndex={-1} className="break-words font-heading text-2xl font-semibold tracking-tight outline-none sm:text-4xl">{unit.title}</h1>
-      {unit.description && <p className="max-w-3xl whitespace-pre-wrap text-sm text-muted-foreground">{unit.description}</p>}
+      <h1 ref={current ? undefined : heading} tabIndex={-1} className="break-words font-heading text-2xl font-semibold tracking-tight outline-none sm:text-4xl">{lesson.title}</h1>
+      {lesson.description && <p className="max-w-3xl whitespace-pre-wrap text-sm text-muted-foreground">{lesson.description}</p>}
     </header>
     {current ? <div className="grid min-w-0 items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(16rem,1fr)]">
       <section aria-labelledby="current-lesson" className="flex min-w-0 flex-col gap-4">
         <div className="overflow-hidden rounded-xl border bg-muted">
-          <StudentMaterialViewer key={`${current.id}:${unit.access.grantId}`} academyId={academyId} unitId={unit.id} itemId={current.id} title={current.title} expiresAt={unit.access.expiresAt} />
+          <StudentMaterialViewer key={`${current.id}:${lesson.access.grantId}`} academyId={academyId} lessonId={lesson.id} itemId={current.id} title={current.title} expiresAt={lesson.access.expiresAt} />
         </div>
         <div className="space-y-1"><p className="text-xs font-medium text-muted-foreground">Lesson {videos.indexOf(current) + 1} of {videos.length}</p><h2 ref={heading} tabIndex={-1} id="current-lesson" className="break-words font-heading text-xl font-semibold outline-none">{current.title}</h2></div>
       </section>
@@ -154,27 +154,27 @@ function LearningUnitContent({ academyId, academySlug, userId, initial }: Props)
       </Card> : showAccessForm ? <Card className="gap-3 py-4 sm:py-5 lg:col-start-1">
         <CardContent className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="min-w-0 break-words font-heading text-lg font-semibold sm:text-2xl">{missing ? (missing.kind === "access" ? `Unlock ${missing.unitTitle}` : `Submit ${missing.title}`) : expired ? "Renew access" : "Unlock this unit"}</h2>
-            <Badge variant="secondary">{!unit.prerequisitesMet ? "Prerequisite required" : accessLabels[unit.access.status]}</Badge>
+            <h2 className="min-w-0 break-words font-heading text-lg font-semibold sm:text-2xl">{missing ? (missing.kind === "access" ? `Unlock ${missing.lessonTitle}` : `Submit ${missing.title}`) : expired ? "Renew access" : "Unlock this lesson"}</h2>
+            <Badge variant="secondary">{!lesson.prerequisitesMet ? "Prerequisite required" : accessLabels[lesson.access.status]}</Badge>
           </div>
-          {missing && <Button asChild className="w-full sm:w-auto"><Link href={prerequisiteHref(missing.unitId)}>Open prerequisite</Link></Button>}
-          {!!unit.prerequisites.length && !unit.prerequisitesMet && <ul className="space-y-2 border-t pt-3 text-sm">{unit.prerequisites.map(requirement => <li key={`${requirement.unitId}:${requirement.kind}:${requirement.assessmentId}`} className="flex items-center justify-between gap-3">
-            <Link className="min-w-0 break-words underline underline-offset-4" href={prerequisiteHref(requirement.unitId)}>{requirement.unitTitle} · {requirement.title}</Link><Badge variant="secondary">{requirement.submitted ? (requirement.kind === "access" ? "Unlocked" : "Submitted") : "Required"}</Badge>
+          {missing && <Button asChild className="w-full sm:w-auto"><Link href={prerequisiteHref(missing.lessonId)}>Open prerequisite</Link></Button>}
+          {!!lesson.prerequisites.length && !lesson.prerequisitesMet && <ul className="space-y-2 border-t pt-3 text-sm">{lesson.prerequisites.map(requirement => <li key={`${requirement.lessonId}:${requirement.kind}:${requirement.assessmentId}`} className="flex items-center justify-between gap-3">
+            <Link className="min-w-0 break-words underline underline-offset-4" href={prerequisiteHref(requirement.lessonId)}>{requirement.lessonTitle} · {requirement.title}</Link><Badge variant="secondary">{requirement.submitted ? (requirement.kind === "access" ? "Unlocked" : "Submitted") : "Required"}</Badge>
           </li>)}</ul>}
           <form className="flex items-end gap-2" onSubmit={e => { e.preventDefault(); void redeem(); }}>
-            <Field className="min-w-0 flex-1"><FieldLabel htmlFor="unit-redemption-code">Coupon</FieldLabel><Input id="unit-redemption-code" value={code} maxLength={100} disabled={busy || !unit.prerequisitesMet} autoComplete="off" autoCapitalize="characters" spellCheck={false} onChange={e => setCode(e.target.value)} /></Field>
-            <Button type="submit" aria-label="Redeem coupon" variant={missing ? "outline" : "default"} disabled={busy || !code.trim() || !unit.prerequisitesMet}>{busy && !extending ? "Working…" : "Redeem"}</Button>
+            <Field className="min-w-0 flex-1"><FieldLabel htmlFor="lesson-redemption-code">Coupon</FieldLabel><Input id="lesson-redemption-code" value={code} maxLength={100} disabled={busy || !lesson.prerequisitesMet} autoComplete="off" autoCapitalize="characters" spellCheck={false} onChange={e => setCode(e.target.value)} /></Field>
+            <Button type="submit" aria-label="Redeem coupon" variant={missing ? "outline" : "default"} disabled={busy || !code.trim() || !lesson.prerequisitesMet}>{busy && !extending ? "Working…" : "Redeem"}</Button>
           </form>
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
           {expired && <div className="border-t pt-3">
-            {unit.extensionAvailable ? <AlertDialog open={extending} onOpenChange={open => {
+            {lesson.extensionAvailable ? <AlertDialog open={extending} onOpenChange={open => {
               if (!busy) { setExtending(open); setExtensionError(""); }
             }}>
               <AlertDialogTrigger asChild>
                 <Button type="button" variant="outline" className="h-auto min-h-14 w-full justify-start gap-3 rounded-lg border-border p-2.5 text-start whitespace-normal"
-                  aria-label="Use 48-hour extension" aria-describedby="unit-extension-allowance" disabled={busy || !unit.prerequisitesMet}>
+                  aria-label="Use 48-hour extension" aria-describedby="lesson-extension-allowance" disabled={busy || !lesson.prerequisitesMet}>
                   <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-background text-primary"><HugeiconsIcon icon={Ticket01Icon} strokeWidth={1.5} className="size-[18px]" aria-hidden="true" /></span>
-                  <span className="min-w-0 flex-1"><span className="block font-semibold">Use 48-hour extension</span><span id="unit-extension-allowance" className="block text-xs font-normal text-muted-foreground">1 of 1 left this academic year</span></span>
+                  <span className="min-w-0 flex-1"><span className="block font-semibold">Use 48-hour extension</span><span id="lesson-extension-allowance" className="block text-xs font-normal text-muted-foreground">1 of 1 left this academic year</span></span>
                   <HugeiconsIcon icon={ArrowRight01Icon} strokeWidth={1.5} className="size-4 text-muted-foreground" aria-hidden="true" />
                 </Button>
               </AlertDialogTrigger>
@@ -182,7 +182,7 @@ function LearningUnitContent({ academyId, academySlug, userId, initial }: Props)
                 <AlertDialogHeader>
                   <span className="flex size-10 items-center justify-center rounded-lg bg-muted text-primary"><HugeiconsIcon icon={Ticket01Icon} strokeWidth={1.5} className="size-[22px]" aria-hidden="true" /></span>
                   <AlertDialogTitle>Use your only extension?</AlertDialogTitle>
-                  <AlertDialogDescription>You’ll get 48 more hours on this unit and use your only extension for this academy this academic year.</AlertDialogDescription>
+                  <AlertDialogDescription>You’ll get 48 more hours on this lesson and use your only extension for this academy this academic year.</AlertDialogDescription>
                 </AlertDialogHeader>
                 <div className="flex items-center justify-between gap-3 rounded-lg border bg-background px-3 py-2">
                   <span className="text-sm font-semibold">Extensions left</span>
@@ -190,7 +190,7 @@ function LearningUnitContent({ academyId, academySlug, userId, initial }: Props)
                   <span className="sr-only">From 1 to 0</span>
                 </div>
                 {extensionError && <p role="alert" className="text-sm text-destructive">{extensionError}</p>}
-                <AlertDialogFooter><AlertDialogCancel disabled={busy}>Cancel</AlertDialogCancel><AlertDialogAction disabled={busy || !unit.prerequisitesMet} onClick={e => { e.preventDefault(); void extend(); }}>{busy ? "Activating…" : "Activate extension"}</AlertDialogAction></AlertDialogFooter>
+                <AlertDialogFooter><AlertDialogCancel disabled={busy}>Cancel</AlertDialogCancel><AlertDialogAction disabled={busy || !lesson.prerequisitesMet} onClick={e => { e.preventDefault(); void extend(); }}>{busy ? "Activating…" : "Activate extension"}</AlertDialogAction></AlertDialogFooter>
               </AlertDialogContent>
             </AlertDialog> : <div className="flex min-h-14 items-center gap-3 px-2.5 py-2 text-muted-foreground">
               <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-muted"><HugeiconsIcon icon={Tick02Icon} strokeWidth={1.5} className="size-[18px]" aria-hidden="true" /></span>
@@ -200,13 +200,13 @@ function LearningUnitContent({ academyId, academySlug, userId, initial }: Props)
         </CardContent>
       </Card> : null}
       <Card className="gap-3 py-4 lg:col-start-2 lg:row-start-1 lg:row-span-2">
-        <CardHeader><CardTitle>{unit.progress?.total ? "Your progress" : "Unit access"}</CardTitle></CardHeader>
+        <CardHeader><CardTitle>{lesson.progress?.total ? "Your progress" : "Lesson access"}</CardTitle></CardHeader>
         <CardContent className="space-y-3 text-sm">
-          <LearningProgress progress={unit.progress} />
-          <p className={cn("text-muted-foreground", !!unit.progress?.total && "border-t pt-3")}>
-            {unit.access.status === "active" && unit.access.expiresAt ? `Access until ${learningDate(unit.access.expiresAt)}` : !unit.prerequisitesMet ? "Coupon locked until prerequisites are met" : expired && unit.access.expiresAt ? `Access expired · ${learningDate(unit.access.expiresAt)}` : `${accessLabels[unit.access.status]} · ${unit.accessDays} days of access`}
+          <LearningProgress progress={lesson.progress} />
+          <p className={cn("text-muted-foreground", !!lesson.progress?.total && "border-t pt-3")}>
+            {lesson.access.status === "active" && lesson.access.expiresAt ? `Access until ${learningDate(lesson.access.expiresAt)}` : !lesson.prerequisitesMet ? "Coupon locked until prerequisites are met" : expired && lesson.access.expiresAt ? `Access expired · ${learningDate(lesson.access.expiresAt)}` : `${accessLabels[lesson.access.status]} · ${lesson.accessDays} days of access`}
           </p>
-          {showAccessForm && unit.couponType && <Badge variant="outline">{unit.couponType}</Badge>}
+          {showAccessForm && lesson.couponType && <Badge variant="outline">{lesson.couponType}</Badge>}
           {notice && <p role="status">{notice}</p>}
         </CardContent>
       </Card>

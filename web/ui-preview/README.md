@@ -6,7 +6,7 @@ This is a development-only Vite harness outside the application's routes. It ren
 
 Use View, State and Theme to inspect the examples. In History, edit the title, open History, retry a failure and close it with Escape. The surrounding title field is a fixture, not a second content editor. The production History panel and its query-options factory are the real components.
 
-- `npm run test:ui:unit`: targeted feature/cache tests.
+- `npm run test:ui:lesson`: targeted feature/cache tests.
 - `npm run test:ui`: isolated browser interactions, axe, responsive bounds and review screenshots. Install Chromium with `npx playwright install chromium` first. Windows can instead set `EDRA_UI_BROWSER=msedge` to use installed Edge.
 - `playwright-report/ui/` and `test-results/ui/`: reports, screenshots and failed traces. CI uploads these as `ui-review`.
 - `EDRA_UI_VISUAL=1 npm run test:ui` (set the variable using your shell): opt-in screenshot comparisons. Establish reviewed baselines on the chosen OS/browser with Playwright's `--update-snapshots`; do not automatically update them in CI. No approved screenshot baselines accompany the first pilot.

@@ -7,15 +7,15 @@ import { targetSchema, saveTaughtSchema, taughtSheetSchema, taughtItemSchema, ta
 const MESSAGES: Record<string, string> = {
   forbidden: "You no longer have permission to access this session.",
   not_found: "This session was not found in the selected academy.",
-  content_conflict: "Someone changed the taught units. Reload the saved units before trying again.",
-  content_finalized: "Attendance is finalized. The taught units are locked.",
+  content_conflict: "Someone changed the taught lessons. Reload the saved lessons before trying again.",
+  content_finalized: "Attendance is finalized. The taught lessons are locked.",
   session_archived: "This session is archived and read-only.",
   year_unavailable: "This academic year is closed and read-only.",
-  content_unavailable: "A selected unit changed or is no longer published. Refresh the available units and choose it again.",
-  incompatible_content: "Choose published units matching this session’s academic year, grade and track.",
-  idempotency_conflict: "This request was already used for a different change. Reload the saved units.",
+  content_unavailable: "A selected lesson changed or is no longer published. Refresh the available lessons and choose it again.",
+  incompatible_content: "Choose published lessons matching this session’s academic year, grade and track.",
+  idempotency_conflict: "This request was already used for a different change. Reload the saved lessons.",
   throttled: "Too many changes. Wait a moment and try again.",
-  validation: "Check the selected units and try again.",
+  validation: "Check the selected lessons and try again.",
 };
 function check(error: { message?: string } | null) { if (error) throw new Error(MESSAGES[error.message ?? ""] ?? "Could not complete this change. Please retry."); }
 

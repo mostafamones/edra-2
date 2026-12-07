@@ -36,13 +36,13 @@ const scopeA = { academyId: "a0000000-0000-4000-8000-000000000001", academySlug:
 const collections: BankCollections = {
   total: 2, archived: 1, collections: [
     { id: ids.algebra, kind: "topic", name: "Algebra", parentId: null, firstPage: null, count: 2 },
-    { id: ids.doc, kind: "source_document", name: "Unit 3 book", parentId: null, firstPage: null, count: 2 },
+    { id: ids.doc, kind: "source_document", name: "Lesson 3 book", parentId: null, firstPage: null, count: 2 },
     { id: ids.section, kind: "source_section", name: "Exercises", parentId: ids.doc, firstPage: 4, count: 1 },
     { id: ids.review, kind: "custom", name: "Revision", parentId: null, firstPage: null, count: 1 },
   ],
 };
 const row = (id: string, prompt: string) => ({
-  id, unitId: null, prompt, printedNumber: "1", file: "book.pdf", page: 4, choice: false, answered: true, figures: false, collections: [], labels: [],
+  id, lessonId: null, prompt, printedNumber: "1", file: "book.pdf", page: 4, choice: false, answered: true, figures: false, collections: [], labels: [],
 });
 const page = (rows: BankPage["rows"], total = rows.length): { ok: true; data: BankPage } => ({ ok: true, data: { total, rows } });
 
@@ -68,7 +68,7 @@ it("browses documents and sections, jumps pages, searches on the server, and sep
   const docsList = await screen.findByRole("list", { name: "Source documents" });
   fireEvent.click(within(docsList).getByRole("button", { name: /Exercises/ }));
   await waitFor(() => expect(vi.mocked(listQuestionBank).mock.lastCall![0]!.data.filters).toEqual({ collectionId: ids.section, query: "", offset: 0, archived: false }));
-  expect(screen.getByRole("button", { name: "Unit 3 book" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Lesson 3 book" })).toBeTruthy();
 
   fireEvent.change(screen.getByRole("searchbox", { name: "Search questions" }), { target: { value: "missing" } });
   expect(await screen.findByText("No matching questions")).toBeTruthy();
@@ -107,11 +107,11 @@ it("previews a question, steps to the next question, and removes one membership 
   vi.mocked(loadQuestionBankCollections).mockResolvedValue({ ok: true, data: collections });
   vi.mocked(listQuestionBank).mockResolvedValue(page([row(ids.q1, "Solve for x"), { ...row(ids.q2, "Solve for y"), printedNumber: "2" }]));
   vi.mocked(readQuestionBank).mockImplementation(async ({ data }) => data.id === ids.q1
-    ? { ok: true, data: { id: ids.q1, unitId: null, archived: false, collections: [ids.doc, ids.section, ids.algebra, ids.review], labels: [], payload: {
+    ? { ok: true, data: { id: ids.q1, lessonId: null, archived: false, collections: [ids.doc, ids.section, ids.algebra, ids.review], labels: [], payload: {
       prompt: "Solve for x", choices: [], answer: null, modelAnswer: "x = 2", topic: null, section: "Exercises", printedNumber: "1",
       source: { file: "book.pdf", page: 4, continuationPages: [5] }, visuals: [],
     } } }
-    : { ok: true, data: { id: ids.q2, unitId: null, archived: false, collections: [], labels: [], payload: {
+    : { ok: true, data: { id: ids.q2, lessonId: null, archived: false, collections: [], labels: [], payload: {
       prompt: "Solve for y", choices: [], answer: null, modelAnswer: "y = 5", topic: null, section: null, printedNumber: "2",
       source: { file: "book.pdf", page: 4, continuationPages: [] }, visuals: [],
     } } });
@@ -119,11 +119,11 @@ it("previews a question, steps to the next question, and removes one membership 
   mount();
   fireEvent.click(await screen.findByRole("button", { name: /Solve for x/ }));
   const preview = within(await screen.findByRole("article", { name: "Question 1" }));
-  expect(preview.getByText("Unit 3 book")).toBeTruthy();
+  expect(preview.getByText("Lesson 3 book")).toBeTruthy();
   expect(preview.getByText("Exercises · Page 4")).toBeTruthy();
   expect(preview.getByText("4, 5")).toBeTruthy();
   expect(preview.getByText("x = 2")).toBeTruthy();
-  expect(preview.queryByRole("button", { name: "Remove from Unit 3 book" })).toBeNull();
+  expect(preview.queryByRole("button", { name: "Remove from Lesson 3 book" })).toBeNull();
   fireEvent.click(preview.getByRole("button", { name: "Remove from Algebra" }));
   await waitFor(() => expect(setQuestionBankMembership).toHaveBeenCalledWith({ data: {
     academyId: scopeA.academyId, collectionId: ids.algebra, questionIds: [ids.q1], member: false,
@@ -194,7 +194,7 @@ it("switches layout and grouping locally without extra server reads, and confirm
     { ...row(ids.q1, "Pick one"), printedNumber: "First Question", choice: true, answered: false, collections: [ids.algebra] },
     { ...row(ids.q2, "Already solved"), printedNumber: "2", choice: true, answered: true, collections: [] },
   ]));
-  vi.mocked(readQuestionBank).mockResolvedValue({ ok: true, data: { id: ids.q1, unitId: null, archived: false, collections: [], labels: [], payload: {
+  vi.mocked(readQuestionBank).mockResolvedValue({ ok: true, data: { id: ids.q1, lessonId: null, archived: false, collections: [], labels: [], payload: {
     prompt: "Pick one", choices: [{ key: "a", text: "R" }, { key: "b", text: "{-4}" }], answer: null, topic: null, section: null, printedNumber: "First Question",
     source: { file: "book.pdf", page: 4, continuationPages: [] }, visuals: [],
   } } });
@@ -232,7 +232,7 @@ it("switches layout and grouping locally without extra server reads, and confirm
 it("clears a confirmed answer from the preview", async () => {
   vi.mocked(loadQuestionBankCollections).mockResolvedValue({ ok: true, data: collections });
   vi.mocked(listQuestionBank).mockResolvedValue(page([{ ...row(ids.q1, "Pick one"), choice: true }]));
-  vi.mocked(readQuestionBank).mockResolvedValue({ ok: true, data: { id: ids.q1, unitId: null, archived: false, collections: [], labels: [], payload: {
+  vi.mocked(readQuestionBank).mockResolvedValue({ ok: true, data: { id: ids.q1, lessonId: null, archived: false, collections: [], labels: [], payload: {
     prompt: "Pick one", choices: [{ key: "a", text: "R" }, { key: "b", text: "S" }], answer: "a", topic: null, section: null, printedNumber: "1",
     source: { file: "book.pdf", page: 4, continuationPages: [] }, visuals: [],
   } } });

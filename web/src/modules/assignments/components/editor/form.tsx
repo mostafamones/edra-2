@@ -70,7 +70,7 @@ function AssignmentFields({ academy, assignment, onSaved, onCancel, onStatusChan
       rootKey={assignmentsRootKey(academy.id)} savedMessage={(_, created) => (created ? "Assignment created." : "Assignment saved.")}
       basicsFields={BASICS_FIELDS}
       basics={(
-        <BasicsStep idPrefix="assignment" titlePlaceholder="e.g. Unit 3 homework" aside={<DueFields />} sections={[{
+        <BasicsStep idPrefix="assignment" titlePlaceholder="e.g. Lesson 3 homework" aside={<DueFields />} sections={[{
           label: "Audience",
           content: (
             <AudienceFields idPrefix="assignment" groups={groups} levels={levels} tracks={tracks} levelNames={levelNames} disabled={locked}

@@ -9,7 +9,7 @@ import { unwrapContent } from "../types";
 import { PlaceholderVideo } from "../components/placeholder";
 
 type OpenMaterial = Extract<Awaited<ReturnType<typeof openLearningMaterial>>, { ok: true }>["value"];
-type MaterialProps = { academyId: string; unitId: string; itemId: string; title: string; expiresAt: string | null; resumePosition?: number };
+type MaterialProps = { academyId: string; lessonId: string; itemId: string; title: string; expiresAt: string | null; resumePosition?: number };
 
 export function StudentMaterial({ title, resumePosition = 0, ...props }: MaterialProps) {
   const [opened, setOpened] = useState(false);
@@ -18,16 +18,16 @@ export function StudentMaterial({ title, resumePosition = 0, ...props }: Materia
     <Dialog open={opened} onOpenChange={setOpened}>
       <DialogContent aria-describedby={undefined} className="max-h-[90dvh] overflow-y-auto sm:max-w-3xl">
         <DialogHeader><DialogTitle>{title}</DialogTitle></DialogHeader>
-        {opened && <StudentMaterialViewer key={JSON.stringify([props.academyId, props.unitId, props.itemId])} {...props} title={title} />}
+        {opened && <StudentMaterialViewer key={JSON.stringify([props.academyId, props.lessonId, props.itemId])} {...props} title={title} />}
       </DialogContent>
     </Dialog>
   </>;
 }
 
-export function StudentMaterialViewer({ academyId, unitId, itemId, title, expiresAt }: MaterialProps) {
+export function StudentMaterialViewer({ academyId, lessonId, itemId, title, expiresAt }: MaterialProps) {
   const [attempt, setAttempt] = useState(0), [error, setError] = useState("");
   const [material, setMaterial] = useState<OpenMaterial | null>(null);
-  const load = useCallback(async () => unwrapContent(await openLearningMaterial({ academyId, unitId, itemId })), [academyId, unitId, itemId]);
+  const load = useCallback(async () => unwrapContent(await openLearningMaterial({ academyId, lessonId, itemId })), [academyId, lessonId, itemId]);
   useEffect(() => {
     let stopped = false;
     void load().then(next => { if (!stopped) setMaterial(next); }).catch(e => {
@@ -52,8 +52,8 @@ export function StudentMaterialViewer({ academyId, unitId, itemId, title, expire
   if (error) return <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-destructive"><p>{error}</p><Button variant="outline" onClick={() => { setError(""); setAttempt(n => n + 1); }}><HugeiconsIcon icon={RefreshIcon} strokeWidth={1.5} />Retry access</Button></div>;
   if (!material) return <p role="status" className="p-4 text-sm text-muted-foreground">Opening…</p>;
   if (material.kind === "placeholder") return <PlaceholderVideo title={title} />;
-  if (material.kind === "youtube") return <LearningVideo academyId={academyId} unitId={unitId} itemId={itemId} title={title} youtubeId={material.youtubeId} />;
+  if (material.kind === "youtube") return <LearningVideo academyId={academyId} lessonId={lessonId} itemId={itemId} title={title} youtubeId={material.youtubeId} />;
   return material.kind === "video"
-    ? <LearningVideo academyId={academyId} unitId={unitId} itemId={itemId} title={title} playbackId={material.playbackId} tokens={{ playback: material.token, thumbnail: material.thumbnailToken, storyboard: material.storyboardToken }} />
+    ? <LearningVideo academyId={academyId} lessonId={lessonId} itemId={itemId} title={title} playbackId={material.playbackId} tokens={{ playback: material.token, thumbnail: material.thumbnailToken, storyboard: material.storyboardToken }} />
     : <Button asChild><a href={material.url} target="_blank" rel="noopener noreferrer"><HugeiconsIcon icon={LinkSquare02Icon} strokeWidth={1.5} />Open document</a></Button>;
 }

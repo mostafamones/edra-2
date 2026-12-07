@@ -10,11 +10,11 @@ import { Field, FieldLabel } from "@/components/ui/field";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { loadQuestionBankCatalog } from "./bank";
 import { maxSaveCount } from "./bank-contract";
-import { suggestUnit } from "./unit-match";
+import { suggestLesson } from "./lesson-match";
 import type { TopicGroup } from "./topics";
 
 const unlinked = "unlinked";
-export type LinkSelection = { programId: string | null; collectionId: string | null; links: { questionId: string; unitId: string | null }[] };
+export type LinkSelection = { programId: string | null; collectionId: string | null; links: { questionId: string; lessonId: string | null }[] };
 
 type Props = {
   academyId: string;
@@ -26,14 +26,14 @@ type Props = {
   onSave: (selection: LinkSelection) => Promise<string | undefined>;
 };
 
-export function AssignUnits({ disabled, ...props }: Props) {
+export function AssignLessons({ disabled, ...props }: Props) {
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   return <Dialog open={open} onOpenChange={next => { if (!saving) setOpen(next); }}>
     <DialogTrigger asChild><Button disabled={disabled || !props.groups.length}>Save to bank</Button></DialogTrigger>
     <DialogContent className="max-h-[90svh] w-[calc(100%-1rem)] overflow-y-auto sm:max-w-2xl">
       <DialogHeader><DialogTitle>Save questions to the bank</DialogTitle>
-        <DialogDescription className="sr-only">Select reviewed questions and confirm any links to Library units.</DialogDescription>
+        <DialogDescription className="sr-only">Select reviewed questions and confirm any links to Library lessons.</DialogDescription>
       </DialogHeader>
       {open && <AssignmentForm {...props} disabled={disabled} saving={saving} onSave={async value => {
         setSaving(true);
@@ -65,7 +65,7 @@ function AssignmentForm({ academyId, accountId, groups, collections, disabled, s
   const [error, setError] = useState("");
   const program = catalog.data?.find(item => item.id === scope);
   const hasDestination = (key: string) => Object.hasOwn(destinations, key);
-  const destination = (group: TopicGroup) => hasDestination(group.key) ? destinations[group.key] : suggestUnit(group.label, program?.units ?? [])?.id ?? unlinked;
+  const destination = (group: TopicGroup) => hasDestination(group.key) ? destinations[group.key] : suggestLesson(group.label, program?.lessons ?? [])?.id ?? unlinked;
   const linkCount = groups.reduce((total, group) => total + (destination(group) !== unlinked ? group.questions.filter(q => selected.has(q.id)).length : 0), 0);
   const blocked = disabled || saving;
 
@@ -100,14 +100,14 @@ function AssignmentForm({ academyId, accountId, groups, collections, disabled, s
         </SelectContent>
       </Select>
     </Field>}
-    {catalog.isPending && <p role="status" className="text-sm text-muted-foreground">Loading Library units…</p>}
-    {catalog.isError && <Alert><AlertTitle>{catalog.error.message}</AlertTitle><Button size="sm" variant="outline" onClick={() => void catalog.refetch()}>Reload units</Button></Alert>}
-    {program && !program.units.length && <p role="status" className="text-sm text-muted-foreground">No units in this program</p>}
+    {catalog.isPending && <p role="status" className="text-sm text-muted-foreground">Loading Library lessons…</p>}
+    {catalog.isError && <Alert><AlertTitle>{catalog.error.message}</AlertTitle><Button size="sm" variant="outline" onClick={() => void catalog.refetch()}>Reload lessons</Button></Alert>}
+    {program && !program.lessons.length && <p role="status" className="text-sm text-muted-foreground">No lessons in this program</p>}
     <ul className="max-h-[48svh] divide-y overflow-y-auto rounded-lg border">
       {groups.map((group, index) => {
         const count = group.questions.filter(q => selected.has(q.id)).length;
-        const unit = destination(group);
-        const suggested = unit !== unlinked && !hasDestination(group.key);
+        const lesson = destination(group);
+        const suggested = lesson !== unlinked && !hasDestination(group.key);
         return <li key={group.key} className="p-3">
           <Collapsible>
             <div className="flex flex-wrap items-center gap-2">
@@ -118,14 +118,14 @@ function AssignmentForm({ academyId, accountId, groups, collections, disabled, s
               </label>
               <CollapsibleTrigger asChild><Button size="sm" variant="ghost">{count}/{group.questions.length} selected</Button></CollapsibleTrigger>
             </div>
-            {program?.units.length ? <Field className="mt-2">
-              <FieldLabel htmlFor={`qb-unit-${index}`} className="sr-only">Unit for {group.label ?? "unassigned questions"}</FieldLabel>
+            {program?.lessons.length ? <Field className="mt-2">
+              <FieldLabel htmlFor={`qb-lesson-${index}`} className="sr-only">Lesson for {group.label ?? "unassigned questions"}</FieldLabel>
               <div className="flex min-w-0 flex-wrap items-center gap-2">
-                <Select value={unit} disabled={blocked} onValueChange={value => setDestinations(current => ({ ...current, [group.key]: value }))}>
-                  <SelectTrigger id={`qb-unit-${index}`} className="min-w-36 flex-1"><SelectValue /></SelectTrigger>
+                <Select value={lesson} disabled={blocked} onValueChange={value => setDestinations(current => ({ ...current, [group.key]: value }))}>
+                  <SelectTrigger id={`qb-lesson-${index}`} className="min-w-36 flex-1"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value={unlinked}>Leave unlinked</SelectItem>
-                    {program.units.map(item => <SelectItem key={item.id} value={item.id}><span dir="auto">{item.title} · {item.state === "review" ? "In review" : item.state}</span></SelectItem>)}
+                    {program.lessons.map(item => <SelectItem key={item.id} value={item.id}><span dir="auto">{item.title} · {item.state === "review" ? "In review" : item.state}</span></SelectItem>)}
                   </SelectContent>
                 </Select>
                 {suggested && <Badge variant="secondary">Suggested</Badge>}
@@ -147,8 +147,8 @@ function AssignmentForm({ academyId, accountId, groups, collections, disabled, s
       <Button disabled={blocked || !selected.size} onClick={async () => {
         setError("");
         const links = groups.flatMap(group => {
-          const unit = destination(group);
-          return group.questions.filter(q => selected.has(q.id)).map(q => ({ questionId: q.id, unitId: unit === unlinked ? null : unit }));
+          const lesson = destination(group);
+          return group.questions.filter(q => selected.has(q.id)).map(q => ({ questionId: q.id, lessonId: lesson === unlinked ? null : lesson }));
         });
         const message = await onSave({ programId: program?.id ?? null, collectionId: collection === unlinked ? null : collection, links });
         if (message) setError(message);

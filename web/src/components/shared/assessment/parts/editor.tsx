@@ -134,7 +134,7 @@ export function PartEditor({ config, locked, index, stash, onSelect, onClose, to
         <div className="flex flex-wrap items-end gap-3">
           {!locked && (
             <Field className="w-56">
-              <FieldLabel htmlFor="part-count">Number of {kind.unit === "question" ? "questions" : "entries"}</FieldLabel>
+              <FieldLabel htmlFor="part-count">Number of {kind.lesson === "question" ? "questions" : "entries"}</FieldLabel>
               <NumberInput id="part-count" variant="md" min={0} max={config.maxQuestions} step={1} className="text-center tabular-nums"
                 value={countText ?? String(count)}
                 onChange={(event) => {

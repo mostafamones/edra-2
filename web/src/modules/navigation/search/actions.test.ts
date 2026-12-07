@@ -41,12 +41,12 @@ it("returns bounded metadata and a record link without exposing contacts", async
 it("preserves successful groups when one domain is unavailable", async () => {
   mocks.content.mockRejectedValue(new Error("provider failure"));
   const result = await searchAcademy({ platform: "staff", slug: "academy", query: "Nour" });
-  expect(result).toMatchObject({ ok: true, value: { unavailable: ["Content units"] } });
+  expect(result).toMatchObject({ ok: true, value: { unavailable: ["Content lessons"] } });
   expect(JSON.stringify(result)).toContain("Nour"); expect(JSON.stringify(result)).not.toContain("provider failure");
 });
 it("uses only student eligibility projections for a student search", async () => {
   mocks.studentAcademy.mockResolvedValue({ academy: { id: academyId, name: "Academy" } });
-  mocks.learning.mockResolvedValue({ page: { units: [{ id: "unit", title: "Lesson", access: { status: "locked" } }] } });
+  mocks.learning.mockResolvedValue({ page: { lessons: [{ id: "lesson", title: "Lesson", access: { status: "locked" } }] } });
   mocks.studentAssignments.mockResolvedValue({ ok: true, data: { items: [] } });
   expect(await searchAcademy({ platform: "student", slug: "academy", query: "Lesson" })).toMatchObject({ ok: true });
   expect(mocks.students).not.toHaveBeenCalled(); expect(mocks.content).not.toHaveBeenCalled();

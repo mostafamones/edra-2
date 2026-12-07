@@ -19,7 +19,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { attendanceInsights } from "@/modules/attendance";
 import {
   awaitingMarking,
-  expiredUnfinishedUnits,
+  expiredUnfinishedLessons,
   missingAssessments,
   pendingCorrections,
   type StudentAssessmentData,
@@ -75,7 +75,7 @@ export function StudentAttention({
 
   const errors: { label: string; retry: () => void; fetching: boolean }[] = [];
   if (physical && attendance.isError) errors.push({ label: "attendance", retry: () => void attendance.refetch(), fetching: attendance.isFetching });
-  if (learning.isError) errors.push({ label: "units", retry: () => void learning.refetch(), fetching: learning.isFetching });
+  if (learning.isError) errors.push({ label: "lessons", retry: () => void learning.refetch(), fetching: learning.isFetching });
   if (assessments.isError) errors.push({ label: "assessments", retry: () => void assessments.refetch(), fetching: assessments.isFetching });
 
   const items: Item[] = [];
@@ -108,13 +108,13 @@ export function StudentAttention({
   }
 
   if (learning.data) {
-    for (const unit of expiredUnfinishedUnits(learning.data.units)) {
-      const remaining = unit.progress.total - unit.progress.completed;
+    for (const lesson of expiredUnfinishedLessons(learning.data.lessons)) {
+      const remaining = lesson.progress.total - lesson.progress.completed;
       items.push({
-        key: `expired:${unit.id}`,
-        title: unit.title,
+        key: `expired:${lesson.id}`,
+        title: lesson.title,
         detail: `Expired · ${remaining} ${remaining === 1 ? "item" : "items"} unfinished`,
-        href: `${base}/content/${unit.id}`,
+        href: `${base}/content/${lesson.id}`,
         icon: BookOpen01Icon,
         tone: "bg-amber-500/10 text-amber-700 dark:text-amber-300",
       });

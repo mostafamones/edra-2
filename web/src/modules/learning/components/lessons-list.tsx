@@ -14,9 +14,9 @@ import { groupByField } from "@/modules/content/fields";
 import { usePathname, useRouter } from "@/lib/navigation";
 
 import type { StudentAcademyAccess } from "@/modules/students";
-import type { readMyUnits, Scope } from "../data";
+import type { readMyLessons, Scope } from "../data";
 import { Pager } from "./pager";
-import { listStatuses, purchaseStatus, STATUS_LABELS, unitStatus, type ListStatus } from "../started";
+import { listStatuses, purchaseStatus, STATUS_LABELS, lessonStatus, type ListStatus } from "../started";
 import { Rail } from "./rail";
 import { AcademyFilter } from "./academy-filter";
 import { ViewSettings } from "./view-settings";
@@ -29,8 +29,8 @@ const LATEST = 7;
 const PER_ACADEMY = 10;
 const STAGGER = "*:duration-300 *:ease-out *:animate-in *:fade-in *:slide-in-from-bottom-2 *:fill-mode-backwards motion-reduce:*:animate-none";
 
-export function UnitsList({ started, search: initialSearch, scope, initialView, initialStatuses, initialGroup, fields: filters = [], groups, now, academies }: {
-  started: boolean; search: string; scope?: Scope; initialView: "grid" | "list"; initialStatuses: ListStatus[]; initialGroup: string; fields?: FieldFilters; groups: Awaited<ReturnType<typeof readMyUnits>>; now: number; academies?: { slug: string; name: string; access?: StudentAcademyAccess }[];
+export function LessonsList({ started, search: initialSearch, scope, initialView, initialStatuses, initialGroup, fields: filters = [], groups, now, academies }: {
+  started: boolean; search: string; scope?: Scope; initialView: "grid" | "list"; initialStatuses: ListStatus[]; initialGroup: string; fields?: FieldFilters; groups: Awaited<ReturnType<typeof readMyLessons>>; now: number; academies?: { slug: string; name: string; access?: StudentAcademyAccess }[];
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -42,25 +42,25 @@ export function UnitsList({ started, search: initialSearch, scope, initialView, 
   // Back and Forward change the URL without remounting; follow its grouping.
   const [urlGroup, setUrlGroup] = useState(initialGroup);
   if (urlGroup !== initialGroup) { setUrlGroup(initialGroup); setGroup(initialGroup); }
-  // Unit field choices come from the selected academy's list, computed by the server before its field filters.
+  // Lesson field choices come from the selected academy's list, computed by the server before its field filters.
   const choices = picked ? groups[0]?.fields ?? [] : [];
   const groupField = picked !== undefined && isFieldGroup(group) && choices.length > 0;
   const fieldFiltered = picked !== undefined && filters.length > 0;
-  const eligible = groups.flatMap(({ academy, items }) => (items ?? []).filter((unit) => !started || HELD.includes(unit.access.status)).map((unit) => ({ unit, academy })));
+  const eligible = groups.flatMap(({ academy, items }) => (items ?? []).filter((lesson) => !started || HELD.includes(lesson.access.status)).map((lesson) => ({ lesson, academy })));
   const options = listStatuses(started);
   // My courses filters by progress; Discover is a marketplace, so by purchase.
-  const statusOf = (unit: (typeof eligible)[number]["unit"]): ListStatus => started ? unitStatus(unit, now) : purchaseStatus(unit);
+  const statusOf = (lesson: (typeof eligible)[number]["lesson"]): ListStatus => started ? lessonStatus(lesson, now) : purchaseStatus(lesson);
   const statusFiltered = statuses.length !== options.length;
-  const newest = (a: (typeof eligible)[number], b: (typeof eligible)[number]) => b.unit.publishedAt.localeCompare(a.unit.publishedAt);
-  const courses = eligible.filter(({ unit }) => statuses.includes(statusOf(unit)) && unit.title.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()))
+  const newest = (a: (typeof eligible)[number], b: (typeof eligible)[number]) => b.lesson.publishedAt.localeCompare(a.lesson.publishedAt);
+  const courses = eligible.filter(({ lesson }) => statuses.includes(statusOf(lesson)) && lesson.title.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()))
     .sort((a, b) => {
       if (!started) return newest(a, b);
-      const aExpiry = a.unit.access.expiresAt;
-      const bExpiry = b.unit.access.expiresAt;
-      if (aExpiry && bExpiry) return Date.parse(aExpiry) - Date.parse(bExpiry) || b.unit.publishedAt.localeCompare(a.unit.publishedAt);
+      const aExpiry = a.lesson.access.expiresAt;
+      const bExpiry = b.lesson.access.expiresAt;
+      if (aExpiry && bExpiry) return Date.parse(aExpiry) - Date.parse(bExpiry) || b.lesson.publishedAt.localeCompare(a.lesson.publishedAt);
       if (aExpiry) return -1;
       if (bExpiry) return 1;
-      return b.unit.publishedAt.localeCompare(a.unit.publishedAt);
+      return b.lesson.publishedAt.localeCompare(a.lesson.publishedAt);
     });
   const failed = groups.filter((entry) => entry.items === null);
   const allFailed = groups.length > 0 && failed.length === groups.length;
@@ -84,9 +84,9 @@ export function UnitsList({ started, search: initialSearch, scope, initialView, 
     if (isFieldGroup(next) || isFieldGroup(group)) reload({ group: next });
   }
   const sections = groupField
-    ? groupByField(courses, choices, ({ unit }) => unit.field?.id).map(({ key, label, units }) => ({ key, title: label, items: units }))
+    ? groupByField(courses, choices, ({ lesson }) => lesson.field?.id).map(({ key, label, lessons }) => ({ key, title: label, items: lessons }))
     : group === "none" || isFieldGroup(group) ? [{ key: "all", title: "", items: courses }] : group === "status"
-    ? options.map((status) => ({ key: status, title: STATUS_LABELS[status], items: courses.filter(({ unit }) => statusOf(unit) === status) })).filter((section) => section.items.length)
+    ? options.map((status) => ({ key: status, title: STATUS_LABELS[status], items: courses.filter(({ lesson }) => statusOf(lesson) === status) })).filter((section) => section.items.length)
     : Array.from(new Map(courses.map(({ academy }) => [academy.id, academy.name])).entries()).map(([id, name]) => ({ key: id, title: name, items: courses.filter(({ academy }) => academy.id === id) }));
   const filtering = Boolean(search.trim()) || statusFiltered || fieldFiltered;
   function resetView() {
@@ -102,9 +102,9 @@ export function UnitsList({ started, search: initialSearch, scope, initialView, 
     const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     document.getElementById("all-courses")?.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
   }
-  const card = (unit: (typeof eligible)[number]["unit"], academy: (typeof eligible)[number]["academy"], shape: "grid" | "list" = "grid") => started
-    ? <CourseCard unit={unit} slug={academy.slug} academyId={academy.id} academyName={academy.name} now={now} layout={shape} />
-    : <StoreCard unit={unit} slug={academy.slug} academyId={academy.id} academyName={academy.name} now={now} />;
+  const card = (lesson: (typeof eligible)[number]["lesson"], academy: (typeof eligible)[number]["academy"], shape: "grid" | "list" = "grid") => started
+    ? <CourseCard lesson={lesson} slug={academy.slug} academyId={academy.id} academyName={academy.name} now={now} layout={shape} />
+    : <StoreCard lesson={lesson} slug={academy.slug} academyId={academy.id} academyName={academy.name} now={now} />;
 
   return (
     <main className="page-shell">
@@ -115,12 +115,12 @@ export function UnitsList({ started, search: initialSearch, scope, initialView, 
       {storefront && (
         <div className="space-y-8">
           <Rail title="Just published" viewAll={<Button variant="ghost" size="sm" onClick={showLatest}>View all</Button>}>
-            {latest.map(({ unit, academy }) => <li key={unit.id}>{card(unit, academy)}</li>)}
+            {latest.map(({ lesson, academy }) => <li key={lesson.id}>{card(lesson, academy)}</li>)}
           </Rail>
           {/* One academy's row would repeat Just published. */}
           {shelves.length > 1 && shelves.map(({ academy, items }) => (
             <Rail key={academy.id} title={academy.name} viewAll={<Button variant="ghost" size="sm" asChild><Link href={`?${new URLSearchParams({ ...query, academy: academy.slug })}#all-courses`}>View all</Link></Button>}>
-              {items.map((unit) => <li key={unit.id}>{card(unit, academy)}</li>)}
+              {items.map((lesson) => <li key={lesson.id}>{card(lesson, academy)}</li>)}
             </Rail>
           ))}
         </div>
@@ -183,9 +183,9 @@ export function UnitsList({ started, search: initialSearch, scope, initialView, 
                 </div>
               )}
               <ul className={layout === "list" ? `${COURSE_ROWS} ${STAGGER}` : `grid gap-3 sm:grid-cols-2 xl:grid-cols-3 ${STAGGER}`}>
-                {section.items.map(({ unit, academy }, index) => (
-                  <li key={unit.id} style={{ animationDelay: `${Math.min(index, 12) * 35}ms` }} className={layout === "list" ? "col-span-full grid grid-cols-subgrid" : "min-w-0"}>
-                    {card(unit, academy, layout)}
+                {section.items.map(({ lesson, academy }, index) => (
+                  <li key={lesson.id} style={{ animationDelay: `${Math.min(index, 12) * 35}ms` }} className={layout === "list" ? "col-span-full grid grid-cols-subgrid" : "min-w-0"}>
+                    {card(lesson, academy, layout)}
                   </li>
                 ))}
               </ul>

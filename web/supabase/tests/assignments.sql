@@ -53,7 +53,7 @@ $$;
 -- A two-part (10 + 15) draft for an audience given as JSON fields.
 create function pg_temp.draft(audience jsonb, parts jsonb default '[{"title":"A","kind":"file_upload","questions":[{"max_score":"10"}]},{"title":"B","kind":"file_upload","questions":[{"max_score":"15"}]}]') returns jsonb
 language sql as $$
-  select jsonb_build_object('title', 'Unit 3 homework', 'instructions', '', 'due_at', null, 'parts', parts) || audience;
+  select jsonb_build_object('title', 'Lesson 3 homework', 'instructions', '', 'due_at', null, 'parts', parts) || audience;
 $$;
 
 -- A file-upload part whose single entry carries the whole mark. Ids are null for a new part or entry.
@@ -166,7 +166,7 @@ select pg_temp.expect_error($s$ select public.change_assignment_state('a5555555-
 -- Edits replace the draft against the expected version; a stale second editor writes nothing.
 do $$ declare saved jsonb; begin
   saved := public.update_assignment('a5555555-5555-4555-8555-555555555555', 'a9999999-0000-4000-8000-000000000001', 1,
-    pg_temp.draft('{"audience":"level","level_id":"preparatory-3","title":"Unit 3 v2"}',
+    pg_temp.draft('{"audience":"level","level_id":"preparatory-3","title":"Lesson 3 v2"}',
       jsonb_build_array(
         pg_temp.fp(current_setting('test.part_b'), 'B first', '15', current_setting('test.q_b')),
         pg_temp.fp(current_setting('test.part_a'), 'A second', '10.5', current_setting('test.q_a')))));
@@ -178,7 +178,7 @@ end $$;
 set local request.jwt.claim.sub = 'a2222222-2222-4222-8222-222222222222';
 select pg_temp.expect_error($s$ select public.update_assignment('a5555555-5555-4555-8555-555555555555', 'a9999999-0000-4000-8000-000000000001', 1, pg_temp.draft('{"audience":"level","level_id":"preparatory-3","title":"Stale"}')) $s$, 'assignment_conflict');
 do $$ begin
-  if (select title from public.assignments where id = 'a9999999-0000-4000-8000-000000000001') <> 'Unit 3 v2' then raise exception 'Stale edit wrote'; end if;
+  if (select title from public.assignments where id = 'a9999999-0000-4000-8000-000000000001') <> 'Lesson 3 v2' then raise exception 'Stale edit wrote'; end if;
 end $$;
 -- A part id from another assignment cannot be attached.
 select public.create_assignment('a5555555-5555-4555-8555-555555555555', 'a5555555-1111-4111-8111-555555555555',
@@ -203,7 +203,7 @@ end $$;
 -- Saving the same audience preserves the first required cohort, including uncoded students.
 do $$ declare saved jsonb; begin
   saved := public.update_assignment('a5555555-5555-4555-8555-555555555555', 'a9999999-0000-4000-8000-000000000001', 2,
-    pg_temp.draft('{"audience":"level","level_id":"preparatory-3","title":"Unit 3 v2"}', jsonb_build_array(
+    pg_temp.draft('{"audience":"level","level_id":"preparatory-3","title":"Lesson 3 v2"}', jsonb_build_array(
       pg_temp.fp(current_setting('test.part_b'), 'B first', '15', current_setting('test.q_b')),
       pg_temp.fp(current_setting('test.part_a'), 'A second', '10.5', current_setting('test.q_a')))));
   if saved->>'state' <> 'active' or (saved->>'recipient_count')::int <> 3 or (saved->>'version')::int <> 3
@@ -256,11 +256,11 @@ select pg_temp.expect_error(format($s$ select public.update_assignment('a5555555
 select pg_temp.expect_error(format($s$ select public.update_assignment('a5555555-5555-4555-8555-555555555555', 'a9999999-0000-4000-8000-000000000001', 3, pg_temp.draft('{"audience":"level","level_id":"preparatory-3"}', '[{"id":"%s","title":"B","kind":"file_upload","questions":[{"id":"%s","prompt":"","max_score":"15"}]},{"id":"%s","title":"A","kind":"file_upload","questions":[{"id":"%s","prompt":"","max_score":"10.5"}]},{"title":"C","kind":"file_upload","questions":[{"max_score":"1"}]}]')) $s$, current_setting('test.part_b'), current_setting('test.q_b'), current_setting('test.part_a'), current_setting('test.q_a')), 'structure_locked');
 do $$ declare saved jsonb; begin
   saved := public.update_assignment('a5555555-5555-4555-8555-555555555555', 'a9999999-0000-4000-8000-000000000001', 3,
-    pg_temp.draft('{"audience":"level","level_id":"preparatory-3","title":"Unit 3 (corrected)","due_at":"2030-10-20T21:59:00Z"}',
+    pg_temp.draft('{"audience":"level","level_id":"preparatory-3","title":"Lesson 3 (corrected)","due_at":"2030-10-20T21:59:00Z"}',
       jsonb_build_array(
         pg_temp.fp(current_setting('test.part_b'), 'Sheet B', '15.00', current_setting('test.q_b')),
         pg_temp.fp(current_setting('test.part_a'), 'Sheet A', '10.50', current_setting('test.q_a')))));
-  if saved->>'title' <> 'Unit 3 (corrected)' or saved->'parts'->0->>'title' <> 'Sheet B' or (saved->>'version')::int <> 4
+  if saved->>'title' <> 'Lesson 3 (corrected)' or saved->'parts'->0->>'title' <> 'Sheet B' or (saved->>'version')::int <> 4
     or saved->>'max_score' <> '25.50' or saved->>'due_at' is null then
     raise exception 'Post-activity text edit is wrong: %', saved;
   end if;

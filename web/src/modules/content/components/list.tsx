@@ -14,9 +14,9 @@ import { UploadedFiles } from "./uploads";
 
 type Asset = ContentDetail["assets"][number];
 
-/** The unit's Material tab: ordered material with answers under assessments and attached documents under videos, then unattached uploads. */
-export function MaterialList({ academyId, unitId, version, items, assets, editable, disabled, dirty, upload, onItems, onAdd, onUploaded, onChanged, onRefreshAssets, onError }: {
-  academyId: string; unitId: string; version: number; items: ContentItem[]; assets: Asset[]; editable: boolean; disabled: boolean; dirty: boolean;
+/** The lesson's Material tab: ordered material with answers under assessments and attached documents under videos, then unattached uploads. */
+export function MaterialList({ academyId, lessonId, version, items, assets, editable, disabled, dirty, upload, onItems, onAdd, onUploaded, onChanged, onRefreshAssets, onError }: {
+  academyId: string; lessonId: string; version: number; items: ContentItem[]; assets: Asset[]; editable: boolean; disabled: boolean; dirty: boolean;
   upload: MaterialUpload; onItems: (change: (items: ContentItem[]) => ContentItem[]) => void; onAdd: (item: ContentItem) => void;
   onUploaded: (item: ContentItem) => Promise<void>;
   onChanged: () => Promise<void>; onRefreshAssets: () => Promise<void>; onError: (message: string) => void;
@@ -79,19 +79,19 @@ export function MaterialList({ academyId, unitId, version, items, assets, editab
   return <div className="flex flex-col gap-8">
     <section aria-labelledby="material-title" className="flex flex-col gap-2">
       {tree.length > 0
-        ? <ol aria-label="Unit material" className="divide-y divide-border/60 overflow-hidden rounded-lg bg-card">
+        ? <ol aria-label="Lesson material" className="divide-y divide-border/60 overflow-hidden rounded-lg bg-card">
           {tree.map(node => row(node.item, { children: node.children.map(c => row(c, { child: true })) }))}
           {canEnd && <EndSlot onDrop={dropAtEnd} />}
         </ol>
         : !editable && <Empty className="min-h-48 rounded-lg bg-card"><EmptyHeader><EmptyMedia variant="icon"><HugeiconsIcon icon={BookOpen01Icon} strokeWidth={1.5} aria-hidden="true" /></EmptyMedia><EmptyTitle>No material yet</EmptyTitle></EmptyHeader></Empty>}
-      {editable && <AddMaterial academyId={academyId} unitId={unitId} version={version} items={items} dirty={dirty} disabled={disabled} upload={upload} onAdd={onAdd} onUploaded={onUploaded} onCreated={onChanged} />}
+      {editable && <AddMaterial academyId={academyId} lessonId={lessonId} version={version} items={items} dirty={dirty} disabled={disabled} upload={upload} onAdd={onAdd} onUploaded={onUploaded} onCreated={onChanged} />}
     </section>
     {selected && <MaterialBar item={selected} label={materialLabel(selected, assets.find(a => a.id === selected.assetId))} document={isDocument(selected)} child={!!parent}
       first={siblings[0]?.id === selected.id} last={siblings.at(-1)?.id === selected.id}
       onMove={delta => onItems(current => moveMaterial(current, selected.id, delta, isDocument))} onFile={file => upload.start(file, selected)}
       onUnlink={() => onItems(current => unlinkMaterial(current, selected.id, isDocument))}
       onRemove={() => { onItems(current => removeMaterial(current, selected.id, isDocument)); setSelected(null); }} onClear={() => setSelected(null)} />}
-    {editable && <UploadedFiles academyId={academyId} unitId={unitId} assets={assets} items={items} disabled={disabled} dirty={dirty} onAdd={onAdd} onRefresh={onRefreshAssets} />}
+    {editable && <UploadedFiles academyId={academyId} lessonId={lessonId} assets={assets} items={items} disabled={disabled} dirty={dirty} onAdd={onAdd} onRefresh={onRefreshAssets} />}
   </div>;
 }
 
@@ -104,7 +104,7 @@ export function MaterialReadOnly({ academyId, items, assets, onRefreshed, onErro
     onRefresh={async () => { try { unwrapContent(await refreshVideo(academyId, item.assetId!)); await onRefreshed(); } catch { onError("Could not refresh processing. Try again."); } }} />;
   const tree = materialTree(items);
   if (!tree.length) return <Empty className="min-h-48 rounded-lg border"><EmptyHeader><EmptyMedia variant="icon"><HugeiconsIcon icon={BookOpen01Icon} strokeWidth={1.5} aria-hidden="true" /></EmptyMedia><EmptyTitle>No material yet</EmptyTitle></EmptyHeader></Empty>;
-  return <ol aria-label="Unit material" className="overflow-hidden rounded-lg border [&>li+li]:relative [&>li+li]:before:absolute [&>li+li]:before:start-1/5 [&>li+li]:before:top-0 [&>li+li]:before:h-px [&>li+li]:before:w-3/5 [&>li+li]:before:bg-border/60">{tree.map(node => row(node.item, { children: node.children.map(c => row(c, { child: true })) }))}</ol>;
+  return <ol aria-label="Lesson material" className="overflow-hidden rounded-lg border [&>li+li]:relative [&>li+li]:before:absolute [&>li+li]:before:start-1/5 [&>li+li]:before:top-0 [&>li+li]:before:h-px [&>li+li]:before:w-3/5 [&>li+li]:before:bg-border/60">{tree.map(node => row(node.item, { children: node.children.map(c => row(c, { child: true })) }))}</ol>;
 }
 
 /** Shown at the end of the list while a row is dragged, so it can be moved last. */

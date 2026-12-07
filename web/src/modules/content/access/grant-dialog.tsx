@@ -8,11 +8,11 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { unwrapContent } from "../types";
-import { grantUnitAccess, revokeUnitAccess } from "./actions";
+import { grantLessonAccess, revokeLessonAccess } from "./actions";
 import { learningDate, type AccessRecord } from "./types";
 
-export function GrantDialog({ academyId, unitId, record, kind, defaultDays, revision, onClose, onSaved }: {
-  academyId: string; unitId: string; record: AccessRecord; kind: "grant" | "extend" | "revoke"; defaultDays: number; revision: number; onClose: () => void; onSaved: () => Promise<void>;
+export function GrantDialog({ academyId, lessonId, record, kind, defaultDays, revision, onClose, onSaved }: {
+  academyId: string; lessonId: string; record: AccessRecord; kind: "grant" | "extend" | "revoke"; defaultDays: number; revision: number; onClose: () => void; onSaved: () => Promise<void>;
 }) {
   const [requestId] = useState(newUuid);
   const [openedAt] = useState(Date.now);
@@ -30,10 +30,10 @@ export function GrantDialog({ academyId, unitId, record, kind, defaultDays, revi
     try {
       if (kind === "revoke") {
         if (!record.access.grantId) throw new Error("Refresh this student's access.");
-        unwrapContent(await revokeUnitAccess({ academyId, unitId, recordId: record.id, grantId: record.access.grantId, requestId, reason }));
+        unwrapContent(await revokeLessonAccess({ academyId, lessonId, recordId: record.id, grantId: record.access.grantId, requestId, reason }));
       } else {
         if (kind === "extend" && !validHours) throw new Error("Enter a valid extension period.");
-        unwrapContent(await grantUnitAccess({ academyId, unitId, recordId: record.id, requestId, expectedGrantId: record.access.grantId, expectedRevision: revision,
+        unwrapContent(await grantLessonAccess({ academyId, lessonId, recordId: record.id, requestId, expectedGrantId: record.access.grantId, expectedRevision: revision,
           ...(kind === "extend" ? { extensionHours: hours } : {}) }));
       }
       await onSaved(); onClose();
@@ -41,7 +41,7 @@ export function GrantDialog({ academyId, unitId, record, kind, defaultDays, revi
     finally { setBusy(false); }
   }
   return <Dialog open onOpenChange={open => { if (!open && !busy) onClose(); }}><DialogContent><DialogHeader>
-    <DialogTitle>{kind === "grant" ? "Grant unit access" : kind === "extend" ? "Extend unit access" : "Revoke unit access"}</DialogTitle>
+    <DialogTitle>{kind === "grant" ? "Grant lesson access" : kind === "extend" ? "Extend lesson access" : "Revoke lesson access"}</DialogTitle>
     <DialogDescription>{record.name}</DialogDescription>
   </DialogHeader>
     <dl className="grid grid-cols-2 gap-2 text-sm"><dt>Current expiry</dt><dd>{learningDate(record.access.expiresAt)}</dd>

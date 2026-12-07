@@ -100,13 +100,13 @@ export function QuestionPreview({ detail, collections, labels = [], academySlug,
               <dd className="break-words font-medium" dir="auto">{value}</dd>
             </div>)}
         </dl>
-        {(payload.section || payload.answerSource || (!topics.length && payload.topic) || detail.unitId) && <dl className="divide-y border-t px-3">
+        {(payload.section || payload.answerSource || (!topics.length && payload.topic) || detail.lessonId) && <dl className="divide-y border-t px-3">
           {payload.section && <Row label="Section">{payload.section}</Row>}
           {payload.answerSource && <Row label="Answer source">{fileTitle(payload.answerSource.file)} · Page {payload.answerSource.page}</Row>}
           {!topics.length && payload.topic && <Row label="Imported topic">{payload.topic}</Row>}
-          {detail.unitId && <Row label="Library unit">
-            <Link className="inline-flex items-center gap-1 underline-offset-4 hover:underline" href={staffAcademyHref(academySlug, `/content/${detail.unitId}`)}>
-              Open linked unit<HugeiconsIcon icon={LinkSquare02Icon} strokeWidth={1.5} className="size-4" />
+          {detail.lessonId && <Row label="Library lesson">
+            <Link className="inline-flex items-center gap-1 underline-offset-4 hover:underline" href={staffAcademyHref(academySlug, `/content/${detail.lessonId}`)}>
+              Open linked lesson<HugeiconsIcon icon={LinkSquare02Icon} strokeWidth={1.5} className="size-4" />
             </Link>
           </Row>}
         </dl>}

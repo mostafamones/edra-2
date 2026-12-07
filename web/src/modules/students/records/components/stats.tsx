@@ -12,7 +12,7 @@ import {
 } from "../overview";
 import { assessmentTrend } from "../results";
 
-type Stat = TrendStat & { tab?: "assessments" | "units" };
+type Stat = TrendStat & { tab?: "assessments" | "lessons" };
 const KIND_LABELS: Record<string, string> = { assignment: "Assignments", exam: "Exams" };
 
 /** Home-matched headline KPI strip with faint full-bleed trend sparklines. */
@@ -28,7 +28,7 @@ export function StudentStats({
   attendance: UseQueryResult<StudentAttendanceRow[], Error>;
   learning: UseQueryResult<StudentLearningData, Error>;
   assessments: UseQueryResult<StudentAssessmentData, Error>;
-  onOpen: (tab: "assessments" | "units") => void;
+  onOpen: (tab: "assessments" | "lessons") => void;
   /** Set inside the progress sheet: attendance links to the record page and assessments opens its tab. */
   recordHref?: string;
 }) {
@@ -94,23 +94,23 @@ export function StudentStats({
   });
 
   const snapshot = learning.data ? learningSnapshot(learning.data) : null;
-  const unitPct = snapshot && snapshot.total > 0 ? Math.round((snapshot.completed / snapshot.total) * 100) : null;
+  const lessonPct = snapshot && snapshot.total > 0 ? Math.round((snapshot.completed / snapshot.total) * 100) : null;
 
   stats.push({
-    label: "Units completed",
+    label: "Lessons completed",
     value: learning.isError || !snapshot ? "—" : `${snapshot.completed} / ${snapshot.total}`,
-    delta: unitPct !== null ? `${unitPct}%` : null,
+    delta: lessonPct !== null ? `${lessonPct}%` : null,
     sub: learning.isError
       ? "Couldn’t load"
       : snapshot
         ? snapshot.total > 0
           ? `${snapshot.started} started`
-          : "No published units"
+          : "No published lessons"
         : null,
     tone: "flat",
-    spark: snapshot ? snapshot.unitSeries : null,
+    spark: snapshot ? snapshot.lessonSeries : null,
     href: null,
-    tab: "units",
+    tab: "lessons",
     pending: learning.isPending && !learning.isError,
   });
 
@@ -127,13 +127,13 @@ export function StudentStats({
         ? "unfinished"
         : snapshot
           ? snapshot.items.total > 0
-            ? `${snapshot.access.active} available ${snapshot.access.active === 1 ? "unit" : "units"}`
+            ? `${snapshot.access.active} available ${snapshot.access.active === 1 ? "lesson" : "lessons"}`
             : "No tracked items"
           : null,
     tone: expiredUnfinished > 0 ? "down" : "flat",
-    spark: snapshot ? snapshot.unitSeries : null,
+    spark: snapshot ? snapshot.lessonSeries : null,
     href: null,
-    tab: "units",
+    tab: "lessons",
     pending: learning.isPending && !learning.isError,
   });
 

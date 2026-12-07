@@ -36,12 +36,12 @@ describe("deleteAcademy", () => {
   it("deletes as the Owner, then removes the returned uploads per bucket", async () => {
     state.rpc = { data: [
       { bucket_id: "assignment-images", name: "academy-a/one" },
-      { bucket_id: "content-documents", name: "academy-a/unit/doc" },
+      { bucket_id: "content-documents", name: "academy-a/lesson/doc" },
       { bucket_id: "assignment-images", name: "academy-a/two" },
     ], error: null };
     await expect(deleteAcademy("magd", "Magd")).resolves.toEqual({ ok: true });
     expect(state.rpcCalls).toEqual([["delete_academy", { p_academy_id: "academy-a", p_confirm_name: "Magd" }]]);
-    expect(state.removed).toEqual([["assignment-images", ["academy-a/one", "academy-a/two"]], ["content-documents", ["academy-a/unit/doc"]]]);
+    expect(state.removed).toEqual([["assignment-images", ["academy-a/one", "academy-a/two"]], ["content-documents", ["academy-a/lesson/doc"]]]);
   });
 
   it("retries a failed removal and still reports the committed delete", async () => {

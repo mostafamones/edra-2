@@ -16,6 +16,6 @@ describe("student breadcrumbs", () => {
     expect(studentBreadcrumbs("/coding-heaven", academies)).toEqual([{ label: "Home" }]);
     expect(studentBreadcrumbs("/learn/academy/coding-heaven/assignments/123", academies)).toEqual([home, { label: "Assignments", href: "/assignments?academy=coding-heaven" }, { label: "Assignment" }]);
     expect(studentBreadcrumbs("/coding-heaven/exams/123", academies)).toEqual([home, { label: "Exams", href: "/exams?academy=coding-heaven" }, { label: "Exam" }]);
-    expect(studentBreadcrumbs("/coding-heaven/units/123", academies)).toEqual([home, { label: "My courses", href: "/courses?academy=coding-heaven" }, { label: "Course" }]);
+    expect(studentBreadcrumbs("/coding-heaven/lessons/123", academies)).toEqual([home, { label: "My courses", href: "/courses?academy=coding-heaven" }, { label: "Course" }]);
   });
 });

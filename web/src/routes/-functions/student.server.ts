@@ -6,11 +6,11 @@ import { staffEntryHref } from "@/lib/routing";
 import { cookieAuthority } from "@/lib/supabase/authority";
 import { isStaffAccount } from "@/modules/staff/server";
 import { getStudentProfile, listMyStudentAcademies, getMyStudentAcademy } from "@/modules/students/server";
-import { readLearningUnit } from "@/modules/content/server";
+import { readLearningLesson } from "@/modules/content/server";
 import { loadStudentAssignment } from "@/modules/assignments/server";
 import { loadStudentExamOverview } from "@/modules/exams/server";
-import { loadLearningHome, loadLearningUnits, loadLearningAssignments, loadLearningExams, loadLearningCalendar } from "@/modules/learning/server";
-import { scopeParam, unitListParams } from "@/modules/learning";
+import { loadLearningHome, loadLearningLessons, loadLearningAssignments, loadLearningExams, loadLearningCalendar } from "@/modules/learning/server";
+import { scopeParam, lessonListParams } from "@/modules/learning";
 
 export async function studentLayout(path: string) {
   const authority = await cookieAuthority();
@@ -40,21 +40,21 @@ export async function studentExam({ academySlug, examId }: { academySlug: string
   const academy = { id, slug, name, access: connected.access };
   return { academy, data: await loadStudentExamOverview({ academy, examId }) };
 }
-export async function studentUnit({ academySlug, unitId }: { academySlug: string; unitId: string }) {
-  if (!z.guid().safeParse(unitId).success) notFound();
+export async function studentLesson({ academySlug, lessonId }: { academySlug: string; lessonId: string }) {
+  if (!z.guid().safeParse(lessonId).success) notFound();
   const connected = await studentAcademy(academySlug);
   if (connected.access !== "active") notFound();
-  return { academyId: connected.academy.id, academySlug, ...await readLearningUnit({ academyId: connected.academy.id, unitId }) };
+  return { academyId: connected.academy.id, academySlug, ...await readLearningLesson({ academyId: connected.academy.id, lessonId }) };
 }
 type Query = Record<string, string | string[]>;
 export const studentHome = () => loadLearningHome();
 export function studentAssignments(query: Query) {
-  const unit = typeof query.unit === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(query.unit) ? query.unit : undefined;
-  return loadLearningAssignments({ scope: scopeParam(query), unit });
+  const lesson = typeof query.lesson === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(query.lesson) ? query.lesson : undefined;
+  return loadLearningAssignments({ scope: scopeParam(query), lesson });
 }
 export function studentExams(query: Query) { return loadLearningExams({ scope: scopeParam(query) }); }
-export function studentUnits({ query, started }: { query: Query; started: boolean }) {
-  return loadLearningUnits({ started, ...unitListParams(query, started), scope: scopeParam(query) });
+export function studentLessons({ query, started }: { query: Query; started: boolean }) {
+  return loadLearningLessons({ started, ...lessonListParams(query, started), scope: scopeParam(query) });
 }
 export function studentCalendar(query: Query) {
   return loadLearningCalendar({ scope: scopeParam(query), date: typeof query.date === "string" ? query.date : undefined, view: typeof query.view === "string" ? query.view : undefined });

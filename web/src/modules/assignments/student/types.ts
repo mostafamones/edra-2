@@ -10,7 +10,7 @@ const receipt = z.object({ submittedAt: z.string(), late: z.boolean() });
 const result = z.object({ total: z.string(), maxScore: z.string(), feedback: z.string(), publishedAt: z.string() });
 const summary = z.object({
   id: z.guid(), title: z.string(), dueAt: z.string().nullable(),
-  unit: z.object({ id: z.guid(), title: z.string() }).nullable(),
+  lesson: z.object({ id: z.guid(), title: z.string() }).nullable(),
   blockedReason: z.enum(BLOCKED_REASONS).nullable(), canEdit: z.boolean(), required: z.boolean(), started: z.boolean(),
   receipt: receipt.nullable(), result: result.nullable(),
 });

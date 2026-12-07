@@ -7,7 +7,7 @@ export function ExamsRouteError() {
   const { refresh } = useRouter();
   return <StudentExamsError retry={refresh} />;
 }
-export function UnitRouteError() {
+export function LessonRouteError() {
   const { refresh } = useRouter();
-  return <main className="page-shell"><p role="alert">Could not load this unit.</p><Button variant="outline" onClick={refresh}>Retry</Button></main>;
+  return <main className="page-shell"><p role="alert">Could not load this lesson.</p><Button variant="outline" onClick={refresh}>Retry</Button></main>;
 }

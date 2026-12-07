@@ -23,7 +23,7 @@ vi.mock("@/lib/supabase/server", () => ({ createClient: () => ({ auth: { getSess
 const resource = origin + "/api/mcp";
 const academy = { id: "d0d840bc-a742-4fe9-8ca8-991ea5794e13", name: "Algebra Academy", slug: "algebra", role: "instructor" };
 const otherAcademy = { ...academy, id: "31dca226-1ef9-444e-b25d-46ba839b776c" };
-const unitId = "05bdfe0a-9084-48a5-8027-ffca7b4d5059";
+const lessonId = "05bdfe0a-9084-48a5-8027-ffca7b4d5059";
 const otherId = "f63b1f5c-58f1-4edb-91ba-cb5cf2a1a0e4";
 
 function namespace() {
@@ -123,7 +123,7 @@ it("checks PKCE, spends a code once under a race, and stores neither raw credent
 it("round-trips the SDK through Edra OAuth and guards a versioned write, other academies, and revocation", async () => {
   mocks.academies.mockResolvedValue([academy, otherAcademy]);
   const draft = { title: "Roots", description: "", items: [], accessDays: 11 };
-  const row = { id: unitId, version: 3, state: "draft", draft };
+  const row = { id: lessonId, version: 3, state: "draft", draft };
   const otherRow = { ...row, id: otherId };
   const rpc = vi.fn(async (name: string) => name === "consume_api_quota" ? { data: { allowed: true }, error: null } : { data: 4, error: null });
   const page = Array.from({ length: 21 }, (_, index) => ({ id: String(index), title: "Roots" }));
@@ -135,7 +135,7 @@ it("round-trips the SDK through Edra OAuth and guards a versioned write, other a
     if (columns.includes("title:draft")) return listQuery;
     const filters = new Map<string, unknown>();
     const query = { eq(key: string, value: unknown) { filters.set(key, value); return query; }, maybeSingle: async () => ({
-      data: filters.get("academy_id") === academy.id && filters.get("id") === unitId ? row
+      data: filters.get("academy_id") === academy.id && filters.get("id") === lessonId ? row
         : filters.get("academy_id") === otherAcademy.id && filters.get("id") === otherId ? otherRow : null, error: null,
     }) };
     return query;
@@ -158,22 +158,22 @@ it("round-trips the SDK through Edra OAuth and guards a versioned write, other a
     }));
     try {
       expect((await readonly.listTools()).tools.map(tool => tool.name)).not.toContain("update_lesson_draft");
-      expect((await readonly.callTool({ name: "update_lesson_draft", arguments: { id: unitId, version: 3, title: "Denied" } })).isError).toBe(true);
+      expect((await readonly.callTool({ name: "update_lesson_draft", arguments: { id: lessonId, version: 3, title: "Denied" } })).isError).toBe(true);
     } finally { await readonly.close(); }
     expect((await client.listTools()).tools.map(tool => tool.name)).toContain("update_lesson_draft");
-    expect((await client.callTool({ name: "list_lessons", arguments: { cursor: unitId, search: " Roots " } })).structuredContent).toEqual({
+    expect((await client.callTool({ name: "list_lessons", arguments: { cursor: lessonId, search: " Roots " } })).structuredContent).toEqual({
       lessons: page.slice(0, 20), nextCursor: page[19].id,
     });
     expect(listQuery.eq).toHaveBeenCalledWith("academy_id", academy.id);
-    expect(listQuery.gt).toHaveBeenCalledWith("id", unitId);
+    expect(listQuery.gt).toHaveBeenCalledWith("id", lessonId);
     expect(listQuery.ilike).toHaveBeenCalledWith("draft->>title", "%Roots%");
     expect(listQuery.limit).toHaveBeenCalledWith(21);
-    expect((await client.callTool({ name: "get_lesson", arguments: { id: unitId } })).structuredContent).toMatchObject({ title: "Roots", version: 3 });
+    expect((await client.callTool({ name: "get_lesson", arguments: { id: lessonId } })).structuredContent).toMatchObject({ title: "Roots", version: 3 });
     expect((await client.callTool({ name: "update_lesson_draft", arguments: { id: otherId, version: 3, title: "Wrong academy" } })).isError).toBe(true);
-    expect((await client.callTool({ name: "update_lesson_draft", arguments: { id: unitId, version: 2, title: "Stale" } })).isError).toBe(true);
-    expect(rpc.mock.calls.filter(([name]) => name === "save_content_unit")).toHaveLength(0);
-    expect((await client.callTool({ name: "update_lesson_draft", arguments: { id: unitId, version: 3, title: "Square roots" } })).structuredContent).toEqual({ id: unitId, version: 4, title: "Square roots" });
-    expect(rpc).toHaveBeenCalledWith("save_content_unit", { p_academy_id: academy.id, p_unit_id: unitId, p_version: 3, p_document: { ...draft, title: "Square roots" } });
+    expect((await client.callTool({ name: "update_lesson_draft", arguments: { id: lessonId, version: 2, title: "Stale" } })).isError).toBe(true);
+    expect(rpc.mock.calls.filter(([name]) => name === "save_content_lesson")).toHaveLength(0);
+    expect((await client.callTool({ name: "update_lesson_draft", arguments: { id: lessonId, version: 3, title: "Square roots" } })).structuredContent).toEqual({ id: lessonId, version: 4, title: "Square roots" });
+    expect(rpc).toHaveBeenCalledWith("save_content_lesson", { p_academy_id: academy.id, p_lesson_id: lessonId, p_version: 3, p_document: { ...draft, title: "Square roots" } });
     const grants = (mocks.namespace.EDRA_MCP_GRANTS as ReturnType<typeof namespace>).grants;
     const readId = readToken.split(".")[0];
     const readGrant = grants.get(readId)!;

@@ -7,7 +7,7 @@ export type LayoutColumn = { size: number; fixed: boolean };
 export type FittedWidths = {
   /** Rendered pixel widths, in column order, summing to the available width. */
   widths: number[];
-  /** Rendered pixels per unit of data column size. */
+  /** Rendered pixels per lesson of data column size. */
   scale: number;
 };
 

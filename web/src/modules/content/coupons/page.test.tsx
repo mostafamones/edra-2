@@ -18,7 +18,7 @@ beforeEach(() => {
   Element.prototype.scrollIntoView = () => {};
   mocks.loadCouponOptions.mockResolvedValue({ ok: true, value: { userId: "staff", programs: [scope], types: [] } });
   mocks.loadCouponBatches.mockResolvedValue({ ok: true, value: { userId: "staff", manager: true, batches: [], hasMore: false } });
-  mocks.loadCouponBatch.mockResolvedValue({ ok: true, value: { userId: "staff", manager: true, codes: [{ id: "c1", code: "AB7K9M3R", prefix: "REG", status: "unused", redeemed_at: null, student_name: null, unit_title: null }] } });
+  mocks.loadCouponBatch.mockResolvedValue({ ok: true, value: { userId: "staff", manager: true, codes: [{ id: "c1", code: "AB7K9M3R", prefix: "REG", status: "unused", redeemed_at: null, student_name: null, lesson_title: null }] } });
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 const revision = { id: "type", programId: null, yearId: "year", levelId: null, trackId: null, name: "Revision", prefix: "REVS", isDefault: false, allTracks: true };

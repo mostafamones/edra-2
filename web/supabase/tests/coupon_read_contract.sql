@@ -14,7 +14,7 @@ do $$ begin
   if (select count(*) from edra_db_test.target)<>1 or not exists(select 1 from edra_db_test.target where name like 'edra-db-check-%') then raise exception 'Isolated Edra test target required'; end if;
 end $$;
 create temporary table learning_ids(name text primary key,id uuid not null default gen_random_uuid());
-insert into learning_ids(name) values('owner'),('instructor'),('student'),('second'),('wrong-level'),('outsider'),('academy'),('other-academy'),('unit'),('second-unit'),('third-unit'),('draft'),('track-unit'),('track'),('request'),('batch'),('redeem'),('extension'),('revoke'),('allowance'),('coupon-type');
+insert into learning_ids(name) values('owner'),('instructor'),('student'),('second'),('wrong-level'),('outsider'),('academy'),('other-academy'),('lesson'),('second-lesson'),('third-lesson'),('draft'),('track-lesson'),('track'),('request'),('batch'),('redeem'),('extension'),('revoke'),('allowance'),('coupon-type');
 grant select on learning_ids to authenticated;
 create function pg_temp.lid(label text) returns uuid language sql as $$ select id from pg_temp.learning_ids where name=label $$;
 create function pg_temp.lact(label text) returns void language plpgsql as $$ begin
@@ -53,18 +53,18 @@ insert into public.academy_tracks(id,academy_id,level_id,name,sort_order) values
 
 -- Provider-independent ready assets; no video upload or real Storage bytes are created.
 do $$ declare label text; asset_id uuid; note_id uuid; doc jsonb; begin
-  foreach label in array array['unit','second-unit','third-unit','draft','track-unit'] loop
-    perform public.create_content_unit(pg_temp.lid('academy'),pg_temp.lid('year'),'secondary-1',case when label='track-unit' then pg_temp.lid('track') else null end,pg_temp.lid(label),'Lesson '||label);
+  foreach label in array array['lesson','second-lesson','third-lesson','draft','track-lesson'] loop
+    perform public.create_content_lesson(pg_temp.lid('academy'),pg_temp.lid('year'),'secondary-1',case when label='track-lesson' then pg_temp.lid('track') else null end,pg_temp.lid(label),'Lesson '||label);
     asset_id:=gen_random_uuid(); note_id:=gen_random_uuid();
-    insert into public.content_assets(id,academy_id,unit_id,created_by,kind,name,mime_type,status,playback_id)
+    insert into public.content_assets(id,academy_id,lesson_id,created_by,kind,name,mime_type,status,playback_id)
       values(asset_id,pg_temp.lid('academy'),pg_temp.lid(label),pg_temp.lid('owner'),'video','Learning video','video/mp4','ready','test-playback');
-    insert into public.content_assets(id,academy_id,unit_id,created_by,kind,name,mime_type,status,storage_path)
+    insert into public.content_assets(id,academy_id,lesson_id,created_by,kind,name,mime_type,status,storage_path)
       values(note_id,pg_temp.lid('academy'),pg_temp.lid(label),pg_temp.lid('owner'),'document','Learning PDF','application/pdf','ready',pg_temp.lid('academy')||'/'||pg_temp.lid(label)||'/'||note_id);
-    doc:=jsonb_build_object('title','Lesson '||label,'description','','accessDays',case when label='second-unit' then 30 else 7 end,'items',jsonb_build_array(
+    doc:=jsonb_build_object('title','Lesson '||label,'description','','accessDays',case when label='second-lesson' then 30 else 7 end,'items',jsonb_build_array(
       jsonb_build_object('id',asset_id,'kind','explanation','title','Explanation','assetId',asset_id),
       jsonb_build_object('id',note_id,'kind','document','title','Notes','assetId',note_id)));
-    perform public.save_content_unit(pg_temp.lid('academy'),pg_temp.lid(label),1,doc);
-    if label<>'draft' then perform public.change_content_unit(pg_temp.lid('academy'),pg_temp.lid(label),2,'publish'); end if;
+    perform public.save_content_lesson(pg_temp.lid('academy'),pg_temp.lid(label),1,doc);
+    if label<>'draft' then perform public.change_content_lesson(pg_temp.lid('academy'),pg_temp.lid(label),2,'publish'); end if;
   end loop;
 end $$;
 

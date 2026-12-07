@@ -14,7 +14,7 @@ do $$ begin
   if (select count(*) from edra_db_test.target)<>1 or not exists(select 1 from edra_db_test.target where name like 'edra-db-check-%') then raise exception 'Isolated Edra test target required'; end if;
 end $$;
 create temporary table learning_ids(name text primary key,id uuid not null default gen_random_uuid());
-insert into learning_ids(name) values('owner'),('instructor'),('student'),('second'),('wrong-level'),('outsider'),('academy'),('other-academy'),('unit'),('second-unit'),('third-unit'),('draft'),('track-unit'),('track'),('request'),('batch'),('redeem'),('extension'),('revoke'),('allowance'),('coupon-type');
+insert into learning_ids(name) values('owner'),('instructor'),('student'),('second'),('wrong-level'),('outsider'),('academy'),('other-academy'),('lesson'),('second-lesson'),('third-lesson'),('draft'),('track-lesson'),('track'),('request'),('batch'),('redeem'),('extension'),('revoke'),('allowance'),('coupon-type');
 grant select on learning_ids to authenticated;
 create function pg_temp.lid(label text) returns uuid language sql as $$ select id from pg_temp.learning_ids where name=label $$;
 create function pg_temp.lact(label text) returns void language plpgsql as $$ begin
@@ -53,31 +53,31 @@ insert into public.academy_tracks(id,academy_id,level_id,name,sort_order) values
 
 -- Provider-independent ready assets; no video upload or real Storage bytes are created.
 do $$ declare label text; asset_id uuid; note_id uuid; doc jsonb; begin
-  foreach label in array array['unit','second-unit','third-unit','draft','track-unit'] loop
-    perform public.create_content_unit(pg_temp.lid('academy'),pg_temp.lid('year'),'secondary-1',case when label='track-unit' then pg_temp.lid('track') else null end,pg_temp.lid(label),'Lesson '||label);
+  foreach label in array array['lesson','second-lesson','third-lesson','draft','track-lesson'] loop
+    perform public.create_content_lesson(pg_temp.lid('academy'),pg_temp.lid('year'),'secondary-1',case when label='track-lesson' then pg_temp.lid('track') else null end,pg_temp.lid(label),'Lesson '||label);
     asset_id:=gen_random_uuid(); note_id:=gen_random_uuid();
-    insert into public.content_assets(id,academy_id,unit_id,created_by,kind,name,mime_type,status,playback_id)
+    insert into public.content_assets(id,academy_id,lesson_id,created_by,kind,name,mime_type,status,playback_id)
       values(asset_id,pg_temp.lid('academy'),pg_temp.lid(label),pg_temp.lid('owner'),'video','Learning video','video/mp4','ready','test-playback');
-    insert into public.content_assets(id,academy_id,unit_id,created_by,kind,name,mime_type,status,storage_path)
+    insert into public.content_assets(id,academy_id,lesson_id,created_by,kind,name,mime_type,status,storage_path)
       values(note_id,pg_temp.lid('academy'),pg_temp.lid(label),pg_temp.lid('owner'),'document','Learning PDF','application/pdf','ready',pg_temp.lid('academy')||'/'||pg_temp.lid(label)||'/'||note_id);
-    doc:=jsonb_build_object('title','Lesson '||label,'description','','accessDays',case when label='second-unit' then 30 else 7 end,'items',jsonb_build_array(
+    doc:=jsonb_build_object('title','Lesson '||label,'description','','accessDays',case when label='second-lesson' then 30 else 7 end,'items',jsonb_build_array(
       jsonb_build_object('id',asset_id,'kind','explanation','title','Explanation','assetId',asset_id),
       jsonb_build_object('id',note_id,'kind','document','title','Notes','assetId',note_id)));
-    perform public.save_content_unit(pg_temp.lid('academy'),pg_temp.lid(label),1,doc);
-    if label<>'draft' then perform public.change_content_unit(pg_temp.lid('academy'),pg_temp.lid(label),2,'publish'); end if;
+    perform public.save_content_lesson(pg_temp.lid('academy'),pg_temp.lid(label),1,doc);
+    if label<>'draft' then perform public.change_content_lesson(pg_temp.lid('academy'),pg_temp.lid(label),2,'publish'); end if;
   end loop;
 end $$;
 
-insert into learning_ids(name) values('auto-unit'),('other-track'),('other-unit'),('shared'),('track-only'),('old-batch'),('new-batch'),('prefix-request');
+insert into learning_ids(name) values('auto-lesson'),('other-track'),('other-lesson'),('shared'),('track-only'),('old-batch'),('new-batch'),('prefix-request');
 insert into public.academy_tracks(id,academy_id,level_id,name,sort_order) values(pg_temp.lid('other-track'),pg_temp.lid('academy'),'secondary-1','Other track',1);
-select public.create_content_unit(pg_temp.lid('academy'),pg_temp.lid('year'),'secondary-1',pg_temp.lid('track'),pg_temp.lid('auto-unit'),'Automatic default');
-select public.create_content_unit(pg_temp.lid('academy'),pg_temp.lid('year'),'secondary-1',pg_temp.lid('other-track'),pg_temp.lid('other-unit'),'Other default');
+select public.create_content_lesson(pg_temp.lid('academy'),pg_temp.lid('year'),'secondary-1',pg_temp.lid('track'),pg_temp.lid('auto-lesson'),'Automatic default');
+select public.create_content_lesson(pg_temp.lid('academy'),pg_temp.lid('year'),'secondary-1',pg_temp.lid('other-track'),pg_temp.lid('other-lesson'),'Other default');
 do $$ declare a uuid; b uuid; t public.content_coupon_types; begin
- select (draft->>'couponTypeId')::uuid into a from public.content_units where id=pg_temp.lid('auto-unit');
- select (draft->>'couponTypeId')::uuid into b from public.content_units where id=pg_temp.lid('other-unit');
+ select (draft->>'couponTypeId')::uuid into a from public.content_lessons where id=pg_temp.lid('auto-lesson');
+ select (draft->>'couponTypeId')::uuid into b from public.content_lessons where id=pg_temp.lid('other-lesson');
  select * into strict t from public.content_coupon_types where id=a;
- perform pg_temp.lcheck(a=b and t.all_tracks and t.is_default and t.track_id is null and t.prefix='REG','new units in different tracks pick the same shared Regular default');
- perform pg_temp.lcheck(t.level_id is null and t.program_id is null,'new units default to the academy-wide Regular');
+ perform pg_temp.lcheck(a=b and t.all_tracks and t.is_default and t.track_id is null and t.prefix='REG','new lessons in different tracks pick the same shared Regular default');
+ perform pg_temp.lcheck(t.level_id is null and t.program_id is null,'new lessons default to the academy-wide Regular');
  perform pg_temp.lcheck((select count(*)=1 from public.content_coupon_types where academy_id=pg_temp.lid('academy') and academic_year_id=pg_temp.lid('year') and level_id is null and is_default),'one academy-wide default per year');
 end $$;
 set local role authenticated;
@@ -86,16 +86,16 @@ select public.create_academy_coupon_type(pg_temp.lid('academy'),pg_temp.lid('yea
 select public.create_academy_coupon_type(pg_temp.lid('academy'),pg_temp.lid('year'),'Other type','OTH',pg_temp.lid('track-only'));
 reset role;
 create function pg_temp.settings_save(label text,type_label text) returns void language plpgsql as $$
-declare u public.content_units; begin
- select * into strict u from public.content_units where id=pg_temp.lid(label);
- perform public.save_content_unit(u.academy_id,u.id,u.version,u.draft||jsonb_build_object('couponTypeId',pg_temp.lid(type_label)));
+declare u public.content_lessons; begin
+ select * into strict u from public.content_lessons where id=pg_temp.lid(label);
+ perform public.save_content_lesson(u.academy_id,u.id,u.version,u.draft||jsonb_build_object('couponTypeId',pg_temp.lid(type_label)));
 end $$;
-select pg_temp.settings_save('auto-unit','shared');
-select pg_temp.settings_save('other-unit','shared');
-select pg_temp.settings_save('other-unit','track-only');
-select pg_temp.settings_save('other-unit','shared');
-select pg_temp.settings_save('track-unit','shared');
-select public.change_content_unit(pg_temp.lid('academy'),pg_temp.lid('track-unit'),(select version from public.content_units where id=pg_temp.lid('track-unit')),'publish');
+select pg_temp.settings_save('auto-lesson','shared');
+select pg_temp.settings_save('other-lesson','shared');
+select pg_temp.settings_save('other-lesson','track-only');
+select pg_temp.settings_save('other-lesson','shared');
+select pg_temp.settings_save('track-lesson','shared');
+select public.change_content_lesson(pg_temp.lid('academy'),pg_temp.lid('track-lesson'),(select version from public.content_lessons where id=pg_temp.lid('track-lesson')),'publish');
 select public.generate_content_coupons(pg_temp.lid('academy'),pg_temp.lid('shared'),2,pg_temp.lid('old-batch'));
 select public.change_content_coupon_prefix(pg_temp.lid('academy'),pg_temp.lid('shared'),'mock',pg_temp.lid('prefix-request'));
 select public.generate_content_coupons(pg_temp.lid('academy'),pg_temp.lid('shared'),1,pg_temp.lid('new-batch'));
@@ -108,26 +108,26 @@ select pg_temp.lcheck(
  'academy batch details retain all three coupons across the prefix change');
 select pg_temp.lcheck(jsonb_path_exists(public.get_content_coupon_options(pg_temp.lid('academy')),'$.types[*] ? (@.isDefault == true && @.allTracks == true && @.prefix == "REG")'),'options expose shared defaults');
 -- Explicit publication timestamps avoid same-transaction now() ties in this fixture.
-insert into learning_ids(name) values('inherit-unit'),('fallback-unit');
-insert into public.content_revisions(unit_id,academy_id,revision,document,published_by,published_at)
+insert into learning_ids(name) values('inherit-lesson'),('fallback-lesson');
+insert into public.content_revisions(lesson_id,academy_id,revision,document,published_by,published_at)
 select u.id,u.academy_id,u.published_revision+1,u.draft||jsonb_build_object('couponTypeId',pg_temp.lid('shared')),pg_temp.lid('owner'),now()+interval '1 minute'
-from public.content_units u where u.id=pg_temp.lid('track-unit');
-update public.content_units set published_revision=published_revision+1 where id=pg_temp.lid('track-unit');
+from public.content_lessons u where u.id=pg_temp.lid('track-lesson');
+update public.content_lessons set published_revision=published_revision+1 where id=pg_temp.lid('track-lesson');
 -- A newer working draft in another track cannot influence the selection.
-select public.create_content_unit(pg_temp.lid('academy'),pg_temp.lid('year'),'secondary-1',pg_temp.lid('track'),pg_temp.lid('inherit-unit'),'Inherited');
-select pg_temp.lcheck((select draft->>'couponTypeId'=pg_temp.lid('shared')::text from public.content_units where id=pg_temp.lid('inherit-unit')),'new units inherit the latest publication in their exact audience');
+select public.create_content_lesson(pg_temp.lid('academy'),pg_temp.lid('year'),'secondary-1',pg_temp.lid('track'),pg_temp.lid('inherit-lesson'),'Inherited');
+select pg_temp.lcheck((select draft->>'couponTypeId'=pg_temp.lid('shared')::text from public.content_lessons where id=pg_temp.lid('inherit-lesson')),'new lessons inherit the latest publication in their exact audience');
 -- The most recent publication explicitly choosing no coupon must fall back to Regular.
-insert into public.content_revisions(unit_id,academy_id,revision,document,published_by,published_at)
+insert into public.content_revisions(lesson_id,academy_id,revision,document,published_by,published_at)
 select u.id,u.academy_id,u.published_revision+1,u.draft||jsonb_build_object('couponTypeId',null),pg_temp.lid('owner'),now()+interval '2 minutes'
-from public.content_units u where u.id=pg_temp.lid('track-unit');
-update public.content_units set published_revision=published_revision+1 where id=pg_temp.lid('track-unit');
-select public.create_content_unit(pg_temp.lid('academy'),pg_temp.lid('year'),'secondary-1',pg_temp.lid('track'),pg_temp.lid('fallback-unit'),'Fallback');
-select pg_temp.lcheck((select t.is_default and t.level_id is null from public.content_units u join public.content_coupon_types t on t.id::text=u.draft->>'couponTypeId' where u.id=pg_temp.lid('fallback-unit')),'latest unusable selection falls back to Regular');
+from public.content_lessons u where u.id=pg_temp.lid('track-lesson');
+update public.content_lessons set published_revision=published_revision+1 where id=pg_temp.lid('track-lesson');
+select public.create_content_lesson(pg_temp.lid('academy'),pg_temp.lid('year'),'secondary-1',pg_temp.lid('track'),pg_temp.lid('fallback-lesson'),'Fallback');
+select pg_temp.lcheck((select t.is_default and t.level_id is null from public.content_lessons u join public.content_coupon_types t on t.id::text=u.draft->>'couponTypeId' where u.id=pg_temp.lid('fallback-lesson')),'latest unusable selection falls back to Regular');
 -- Restore the published choice by adding a new immutable revision.
-insert into public.content_revisions(unit_id,academy_id,revision,document,published_by,published_at)
+insert into public.content_revisions(lesson_id,academy_id,revision,document,published_by,published_at)
 select u.id,u.academy_id,u.published_revision+1,u.draft,pg_temp.lid('owner'),now()+interval '3 minutes'
-from public.content_units u where u.id=pg_temp.lid('track-unit');
-update public.content_units set published_revision=published_revision+1 where id=pg_temp.lid('track-unit');
+from public.content_lessons u where u.id=pg_temp.lid('track-lesson');
+update public.content_lessons set published_revision=published_revision+1 where id=pg_temp.lid('track-lesson');
 -- The student still needs their own eligible track, despite the shared coupon scope.
 update public.annual_student_records set track_id=pg_temp.lid('track') where id in (pg_temp.lid('record-student'),pg_temp.lid('record-second'));
 create temporary table settings_codes as select row_number() over(order by id) as n,code,id from public.content_coupons where batch_id=pg_temp.lid('old-batch');
@@ -136,31 +136,31 @@ set local role authenticated;
 select pg_temp.lact('student');
 do $$ declare code text; result jsonb; begin
  select c.code into code from settings_codes c where n=1;
- result:=public.redeem_content_coupon(pg_temp.lid('academy'),pg_temp.lid('track-unit'),'MOCK-'||code,gen_random_uuid());
+ result:=public.redeem_content_coupon(pg_temp.lid('academy'),pg_temp.lid('track-lesson'),'MOCK-'||code,gen_random_uuid());
  perform pg_temp.lcheck(result->>'error'='code_unavailable','wrong prefix cannot redeem an old printed code');
- result:=public.redeem_content_coupon(pg_temp.lid('academy'),pg_temp.lid('track-unit'),'rev-'||lower(substr(code,1,4))||'- '||lower(substr(code,5)),gen_random_uuid());
- perform pg_temp.lcheck(result->>'grantId' is not null,'original printed prefix works on selected track unit');
+ result:=public.redeem_content_coupon(pg_temp.lid('academy'),pg_temp.lid('track-lesson'),'rev-'||lower(substr(code,1,4))||'- '||lower(substr(code,5)),gen_random_uuid());
+ perform pg_temp.lcheck(result->>'grantId' is not null,'original printed prefix works on selected track lesson');
 end $$;
 select pg_temp.lact('second');
 do $$ declare code text; result jsonb; begin
  select c.code into code from settings_codes c where n=2;
- result:=public.redeem_content_coupon(pg_temp.lid('academy'),pg_temp.lid('track-unit'),code,gen_random_uuid());
+ result:=public.redeem_content_coupon(pg_temp.lid('academy'),pg_temp.lid('track-lesson'),code,gen_random_uuid());
  perform pg_temp.lcheck(result->>'grantId' is not null,'bare eight-character code is still accepted');
 end $$;
--- Academy-wide types are valid for units in any grade.
+-- Academy-wide types are valid for lessons in any grade.
 reset role;
-insert into learning_ids(name) values('academy-type'),('academy-batch'),('academy-default-batch'),('grade-two-unit');
+insert into learning_ids(name) values('academy-type'),('academy-batch'),('academy-default-batch'),('grade-two-lesson');
 set local role authenticated;
 select pg_temp.lact('student');
 select pg_temp.lerror(format('select public.create_academy_coupon_type(%L,%L,''Pass'',''PAS'',%L)',pg_temp.lid('academy'),pg_temp.lid('year'),gen_random_uuid()),'forbidden');
 select pg_temp.lact('owner');
 select public.create_academy_coupon_type(pg_temp.lid('academy'),pg_temp.lid('year'),'Academy pass','acd',pg_temp.lid('academy-type'));
 select pg_temp.lerror(format('select public.create_academy_coupon_type(%L,%L,''academy pass'',''APX'',%L)',pg_temp.lid('academy'),pg_temp.lid('year'),gen_random_uuid()),'coupon_type_exists');
-select public.create_content_unit(pg_temp.lid('academy'),pg_temp.lid('year'),'secondary-2',null,pg_temp.lid('grade-two-unit'),'Grade two lesson');
+select public.create_content_lesson(pg_temp.lid('academy'),pg_temp.lid('year'),'secondary-2',null,pg_temp.lid('grade-two-lesson'),'Grade two lesson');
 reset role;
-select pg_temp.settings_save('grade-two-unit','academy-type');
-select pg_temp.settings_save('unit','academy-type');
-select public.change_content_unit(pg_temp.lid('academy'),pg_temp.lid('unit'),(select version from public.content_units where id=pg_temp.lid('unit')),'publish');
+select pg_temp.settings_save('grade-two-lesson','academy-type');
+select pg_temp.settings_save('lesson','academy-type');
+select public.change_content_lesson(pg_temp.lid('academy'),pg_temp.lid('lesson'),(select version from public.content_lessons where id=pg_temp.lid('lesson')),'publish');
 select public.generate_content_coupons(pg_temp.lid('academy'),pg_temp.lid('academy-type'),1,pg_temp.lid('academy-batch'));
 select public.generate_academy_default_coupons(pg_temp.lid('academy'),pg_temp.lid('year'),2,pg_temp.lid('academy-default-batch'));
 select pg_temp.lcheck((select t.level_id is null and t.is_default from public.content_coupon_batches b join public.content_coupon_types t on t.id=b.type_id where b.id=pg_temp.lid('academy-default-batch')),'academy default generation uses the academy Regular');
@@ -171,8 +171,8 @@ grant select on academy_codes to authenticated;
 set local role authenticated;
 select pg_temp.lact('student');
 do $$ declare result jsonb; begin
- result:=public.redeem_content_coupon(pg_temp.lid('academy'),pg_temp.lid('unit'),'ACD-'||(select code from academy_codes),gen_random_uuid());
- perform pg_temp.lcheck(result->>'grantId' is not null,'academy-wide coupon redeems on a grade unit');
+ result:=public.redeem_content_coupon(pg_temp.lid('academy'),pg_temp.lid('lesson'),'ACD-'||(select code from academy_codes),gen_random_uuid());
+ perform pg_temp.lcheck(result->>'grantId' is not null,'academy-wide coupon redeems on a grade lesson');
 end $$;
 select pg_temp.lact('outsider');
 select pg_temp.lerror(format('select public.change_content_coupon_prefix(%L,%L,''BAD'',%L)',pg_temp.lid('academy'),pg_temp.lid('shared'),gen_random_uuid()),'forbidden');
