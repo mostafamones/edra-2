@@ -47,7 +47,9 @@ function LearningLessonContent({ academyId, academySlug, userId, initial, place 
   const assessmentAccess = lesson.access.status === "active" || lesson.access.status === "expired";
   const progress = new Map(lesson.progress?.items.map(item => [item.itemId, item]));
   const videos = lesson.items.filter(item => item.kind === "explanation");
-  const playable = videos.filter(item => item.available && lesson.access.status === "active");
+  // Required lesson order holds back explanation videos only; documents, assessments and answers keep their own rules.
+  const playing = lesson.access.status === "active" && !place?.blocker;
+  const playable = videos.filter(item => item.available && playing);
   const unfinished = playable.filter(item => !progress.get(item.id)?.completed);
   const next = unfinished.find(item => (progress.get(item.id)?.positionSeconds ?? 0) > 0)
     ?? unfinished.find(item => (progress.get(item.id)?.watchedSeconds ?? 0) > 0) ?? unfinished[0];
@@ -84,7 +86,7 @@ function LearningLessonContent({ academyId, academySlug, userId, initial, place 
   if (query.isError) return <main className="page-shell"><p role="alert">{query.error.message}</p><Button variant="outline" onClick={() => query.refetch()}>Retry</Button></main>;
   const missing = lesson.prerequisitesMet ? undefined : lesson.prerequisites.find(requirement => !requirement.submitted);
   const prerequisiteHref = (id: string) => studentAcademyPath(academySlug, `lessons/${id}`);
-    const resumePosition = next ? progress.get(next.id)?.positionSeconds ?? 0 : 0;
+  const resumePosition = next ? progress.get(next.id)?.positionSeconds ?? 0 : 0;
   const nextDuration = next ? progress.get(next.id)?.durationSeconds : null;
   const minutesRemaining = nextDuration && nextDuration > resumePosition ? Math.ceil((nextDuration - resumePosition) / 60) : null;
   const showAccessForm = lesson.access.status !== "active";
@@ -99,7 +101,7 @@ function LearningLessonContent({ academyId, academySlug, userId, initial, place 
         const state = progress.get(item.id);
         const assignment = item.kind === "assessment" && item.assessmentKind === "assignment" && item.assessmentId;
         const exam = item.kind === "assessment" && item.assessmentKind === "exam" && item.assessmentId;
-        const available = item.available && (item.kind === "answer" || (item.kind === "assessment" ? assessmentAccess : lesson.access.status === "active"));
+        const available = item.available && (item.kind === "answer" || (item.kind === "assessment" ? assessmentAccess : item.kind === "explanation" ? playing : lesson.access.status === "active"));
         const selected = (current ?? next)?.id === item.id;
         const icon = !available ? SquareLock01Icon : state?.completed ? Tick02Icon : item.kind === "document" ? File01Icon : item.kind === "assessment" ? Task01Icon : PlayIcon;
         const title = <><span className={cn("flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted", selected && "bg-card", state?.completed && available && "text-primary")}><HugeiconsIcon icon={icon} strokeWidth={1.5} className="size-[18px]" aria-hidden="true" /></span>

@@ -1,7 +1,7 @@
 -- Student lesson curriculum read (migration 20261212150000): caller, open/started year, grade-wide or
 -- matching-track audience and suspension are applied before search, counts, paging and ancestor projection;
 -- only branches leading to visible lessons are returned; Next lesson follows authored order across visible
--- lessons; private helpers stay private. Upcoming and blocker values come from the publication and playback
+-- lessons; resume and spotlight open paths only on their page; private helpers stay private. Upcoming and blocker values come from the publication and playback
 -- streams' helpers; this suite asserts only that they never widen visibility.
 -- Disposable GitHub Actions database only; all fixtures roll back.
 begin;
@@ -113,6 +113,13 @@ select pg_temp.act('student');
 select pg_temp.check(pg_temp.titles(pg_temp.list('mine'))='Lesson g1','My lessons keeps held lessons only');
 select pg_temp.check(pg_temp.list('mine')#>'{lessons,0,path}'=jsonb_build_array(jsonb_build_object('id',pg_temp.cid('unit1'),'name','Unit 1')),'a lesson carries its ancestor path');
 select pg_temp.check((pg_temp.list('mine')->>'total')::integer=1,'counts follow authorization');
+
+-- Resume is the most recently watched unfinished lesson; its path opens only on the page that holds it.
+select pg_temp.check(pg_temp.list('mine')->'resume'='null'::jsonb and pg_temp.list('mine')->'spotlight'='null'::jsonb,'nothing to resume or spotlight yet');
+select public.start_my_content_progress(pg_temp.cid('academy'),pg_temp.cid('g1'),(public.get_my_content_lesson(pg_temp.cid('academy'),pg_temp.cid('g1'))#>>'{items,0,id}')::uuid);
+select pg_temp.check(pg_temp.list('mine')->'resume' @> jsonb_build_object('id',pg_temp.cid('g1'),'expand',jsonb_build_array(pg_temp.cid('unit1'))),'resume opens its path');
+select pg_temp.check(pg_temp.list('mine','nothing')->'resume' @> jsonb_build_object('id',pg_temp.cid('g1'),'expand','[]'::jsonb),'off the page, resume opens nothing');
+select pg_temp.check(pg_temp.list('all')->'spotlight'->>'upcoming'='false','Show all spotlights a recent publication');
 
 -- Show all: every eligible publication in authored order (grade-wide program first, then the matching track).
 select pg_temp.check(pg_temp.titles(pg_temp.list('all')) like 'Lesson g1,Lesson g2,Lesson sci1%','Show all follows authored order across eligible programs');

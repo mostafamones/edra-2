@@ -121,11 +121,11 @@ select pg_temp.tcheck((select draft->>'typeId'=pg_temp.tid('revision')::text fro
 -- Students see the published type only.
 set local role authenticated;
 select pg_temp.tact('student');
-select pg_temp.tcheck((select bool_and(u->'type'='null'::jsonb) from jsonb_array_elements(public.list_my_content_lessons(pg_temp.tid('academy'))->'lessons') u),'an unpublished type stays hidden');
+select pg_temp.tcheck((select bool_and(u->'type'='null'::jsonb) from jsonb_array_elements(public.list_my_lesson_curriculum(pg_temp.tid('academy'),'all')->'lessons') u),'an unpublished type stays hidden');
 select pg_temp.tact('owner');
 select public.change_content_lesson(pg_temp.tid('academy'),pg_temp.tid('calc'),(select version from public.content_lessons where id=pg_temp.tid('calc')),'publish');
 select pg_temp.tact('student');
-select pg_temp.tcheck((select u->'type'=jsonb_build_object('id',pg_temp.tid('revision'),'name','Recap') from jsonb_array_elements(public.list_my_content_lessons(pg_temp.tid('academy'))->'lessons') u where u->>'title'='Lesson calc'),'the published type is named on the student list');
+select pg_temp.tcheck((select u->'type'=jsonb_build_object('id',pg_temp.tid('revision'),'name','Recap') from jsonb_array_elements(public.list_my_lesson_curriculum(pg_temp.tid('academy'),'all')->'lessons') u where u->>'title'='Lesson calc'),'the published type is named on the student list');
 
 -- Retirement keeps an existing type readable; new choices need an active type; any type can be cleared.
 select pg_temp.tact('owner');
@@ -136,7 +136,7 @@ select pg_temp.terror(format('select pg_temp.save(%L,%L::jsonb)','plain',to_json
 select pg_temp.terror(format('select public.save_content_type(%L,%L,%L)',pg_temp.tid('academy'),pg_temp.tid('revision'),'Renamed'),'field_retired');
 select public.save_content_type(pg_temp.tid('academy'),gen_random_uuid(),'Recap');
 select pg_temp.tact('student');
-select pg_temp.tcheck((select u->'type'->>'name'='Recap' from jsonb_array_elements(public.list_my_content_lessons(pg_temp.tid('academy'))->'lessons') u where u->>'title'='Lesson calc'),'a retired type still names published lessons');
+select pg_temp.tcheck((select u->'type'->>'name'='Recap' from jsonb_array_elements(public.list_my_lesson_curriculum(pg_temp.tid('academy'),'all')->'lessons') u where u->>'title'='Lesson calc'),'a retired type still names published lessons');
 
 -- Copies start without a type; clearing removes the key.
 select pg_temp.tact('owner');

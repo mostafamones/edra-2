@@ -71,7 +71,7 @@ end $$;
 set local role authenticated;
 select pg_temp.lact('student');
 do $$ declare page jsonb; lesson jsonb; item_id uuid; begin
-  page:=public.list_my_content_lessons(pg_temp.lid('academy'));
+  page:=public.list_my_lesson_curriculum(pg_temp.lid('academy'),'all');
   perform pg_temp.lcheck(jsonb_array_length(page->'lessons')=3,'draft and incompatible-track lessons hidden');
   perform pg_temp.lcheck(not jsonb_path_exists(page,'$.**.assetId') and not jsonb_path_exists(page,'$.**.storagePath'),'browse exposes no protected assets');
   lesson:=public.get_my_content_lesson(pg_temp.lid('academy'),pg_temp.lid('lesson'));
@@ -191,7 +191,7 @@ select set_config('request.jwt.claims','',true);
 update public.academic_years set closed_at=clock_timestamp() where id=pg_temp.lid('year');
 set local role authenticated;
 select pg_temp.lact('second');
-select pg_temp.lerror(format('select public.list_my_content_lessons(%L)',pg_temp.lid('academy')),'student_unavailable');
+select pg_temp.lerror(format('select public.list_my_lesson_curriculum(%L)',pg_temp.lid('academy')),'student_unavailable');
 reset role;
 
 -- Deleting the academy removes all of the history built above without leaving orphans.

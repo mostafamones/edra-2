@@ -22,7 +22,7 @@ function data(overrides: Partial<LearningLessonsData> = {}): LearningLessonsData
   return {
     userId: "student", all: true, search: "", scope: undefined, academies: [],
     groups: [
-      { academy: academy(1, "North"), failed: false, curriculum: { total: 4, hasMore: false, resumeId: id(1), expand: [unit.id], lessons: [
+      { academy: academy(1, "North"), failed: false, curriculum: { total: 4, hasMore: false, resume: null, spotlight: null, resumeId: id(1), expand: [unit.id], lessons: [
         published(1, "Fractions"),
         published(2, "Decimals", [unit], { blocker: { lessonId: id(1), title: "Fractions" } }),
         published(3, "Ratios", [closed], { blocker: {} }),
@@ -58,6 +58,7 @@ it("links a visible blocker, keeps a hidden one generic and gives upcoming lesso
   render(<LessonTree data={data({ search: "a" })} />);
   expect(screen.getAllByText(/Finish/, { selector: "p" })[0].querySelector("a")?.getAttribute("href")).toContain(id(1));
   expect(screen.getByText("Finish the earlier lessons first")).toBeTruthy();
+  expect(screen.getAllByText("Locked")).toHaveLength(2);
   expect(screen.queryByRole("link", { name: /Geometry/ })).toBeNull();
   expect(screen.getByText(/^Upcoming · /)).toBeTruthy();
 });
@@ -72,7 +73,7 @@ it("toggles Show all and searches through the URL", () => {
 });
 
 it("replaces the tree with an empty state offering Show all", () => {
-  render(<LessonTree data={data({ all: false, groups: [{ academy: academy(1, "North"), failed: false, curriculum: { total: 0, hasMore: false, resumeId: null, expand: [], lessons: [] } }] })} />);
+  render(<LessonTree data={data({ all: false, groups: [{ academy: academy(1, "North"), failed: false, curriculum: { total: 0, hasMore: false, resume: null, spotlight: null, resumeId: null, expand: [], lessons: [] } }] })} />);
   fireEvent.click(screen.getByRole("button", { name: "Show all" }));
   expect(nav.push).toHaveBeenLastCalledWith("/lessons?show=all");
 });
