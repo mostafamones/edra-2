@@ -96,6 +96,8 @@ it("shows a completed course as completed, not expired, once access lapses", () 
   }));
   expect(screen.queryByText("Expired")).toBeNull();
   expect(screen.getAllByText("Completed").length).toBeGreaterThanOrEqual(1);
+  expect(screen.getByText("View")).toBeTruthy();
+  expect(screen.queryByText("Renew")).toBeNull();
 });
 
 it("lists a kind's materials with completion when its count is clicked", async () => {
