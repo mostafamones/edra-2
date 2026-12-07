@@ -39,7 +39,8 @@ export function StoreCard({ unit, slug, academyId, academyName, now }: { unit: U
     <Card size="sm" className="relative h-full gap-0 overflow-hidden rounded-xl bg-muted/50 py-0 shadow-none transition-colors hover:bg-muted/70 has-[a:focus-visible]:ring-3 has-[a:focus-visible]:ring-ring/50">
       <div className={cn("relative flex h-24 shrink-0 items-center justify-center", cover(unit.field?.id ?? unit.type?.id ?? unit.id))}>
         <HugeiconsIcon icon={Book02Icon} strokeWidth={1.5} className="size-8 text-foreground/50" aria-hidden="true" />
-        <div className="absolute inset-x-2.5 top-2.5 flex items-center justify-between gap-2">
+        {/* inset-x-4 matches the body and footer padding, so the badges line up with the title and the action button. */}
+        <div className="absolute inset-x-4 top-3 flex items-center justify-between gap-2">
           {fresh ? <Badge variant="secondary" className="bg-background/85"><HugeiconsIcon icon={SparklesIcon} strokeWidth={1.5} aria-hidden="true" />New</Badge> : <span />}
           {owned && <Badge variant="secondary" className="bg-background/85 text-primary"><HugeiconsIcon icon={CheckmarkCircle02Icon} strokeWidth={1.5} aria-hidden="true" />Purchased</Badge>}
         </div>
