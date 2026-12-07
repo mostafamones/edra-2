@@ -54,7 +54,8 @@ for (const width of WIDTHS) {
 
     test("collapses a section and keeps its count", async ({ page }) => {
       await openStaff(page, width);
-      await page.getByRole("button", { name: "Collapse Unit 1 · Basics" }).click();
+      // The row itself toggles; its expand button is only for screen readers.
+      await page.getByText("Unit 1 · Basics", { exact: true }).click();
       expect(await outline(page)).toEqual(["Welcome", "Unit 1 · Basics", "Unit 2 · Collections", "  Arrays · المصفوفات", "Final project"]);
       await expect(page.getByRole("button", { name: "Expand Unit 1 · Basics" })).toHaveAttribute("aria-expanded", "false");
       await expect(page.getByLabel("3 lessons")).toBeVisible();

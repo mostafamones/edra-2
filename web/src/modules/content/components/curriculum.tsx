@@ -167,7 +167,7 @@ export function CurriculumTree({ programId, title, nodes, tree, results, ops, sh
     return <BarButton label={label} keys={keys} icon={icon} disabled={!moves} onClick={() => apply(moves)} />;
   };
   return <section aria-label={title} className={cn("flex flex-col gap-1.5", !folded && movable && "max-sm:pb-16")}>
-    <div className="flex min-h-8 items-center justify-between gap-2">
+    <div className="flex min-h-8 items-center justify-between gap-2 pe-2">
       <h2 className="min-w-0"><Button variant="ghost" size="sm" className={cn(BARE, "max-w-full ps-3 font-medium text-foreground hover:text-foreground aria-expanded:text-foreground")} aria-expanded={!folded} onClick={() => setFolded(!folded)}>
         <span className="truncate">{title}</span>
         <HugeiconsIcon icon={ArrowRight01Icon} strokeWidth={1.5} data-icon="inline-end" className={cn("text-muted-foreground transition-transform motion-reduce:transition-none", !folded && "rotate-90")} aria-hidden="true" />
@@ -271,10 +271,8 @@ function SectionRow({ section, count, open, onToggle, children, ...props }: RowP
         {renaming ? <NameInput label={`Rename ${section.name}`} initial={section.name} ops={ops} />
           : <span dir="auto" className="truncate text-sm font-semibold text-muted-foreground">{section.name}</span>}
         <span className="shrink-0 ps-1 text-xs text-muted-foreground tabular-nums" aria-label={`${count} ${count === 1 ? "lesson" : "lessons"}`}>{count}</span>
-        {/* The row toggles on click; this button's click reaches it, and gives keyboard and screen readers the control. */}
-        <Button variant="ghost" size="icon-xs" className={BARE} aria-expanded={open} aria-label={`${open ? "Collapse" : "Expand"} ${section.name}`} tabIndex={-1}>
-          <HugeiconsIcon icon={ArrowRight01Icon} strokeWidth={1.5} className={cn("transition-transform motion-reduce:transition-none", open && "rotate-90")} />
-        </Button>
+        {/* The row toggles on click and Enter; this hidden button tells screen readers it expands, and its click reaches the row. */}
+        <Button variant="ghost" size="icon-xs" className="sr-only" aria-expanded={open} aria-label={`${open ? "Collapse" : "Expand"} ${section.name}`} tabIndex={-1} />
       </span>
       {/* Shown on hover or focus, always on touch, like the row's actions. */}
       {section.require_lesson_order && <Badge variant="outline" className="shrink-0 opacity-0 transition-opacity group-hover/row:opacity-100 group-focus-within/row:opacity-100 pointer-coarse:opacity-100 motion-reduce:transition-none">In order</Badge>}
