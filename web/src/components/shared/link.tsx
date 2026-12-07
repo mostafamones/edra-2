@@ -1,16 +1,20 @@
-import { forwardRef, type AnchorHTMLAttributes } from 'react'
+import { forwardRef, type AnchorHTMLAttributes, type MouseEvent } from 'react'
 import { Link as RouterLink, useRouter, type LinkProps } from '@tanstack/react-router'
 import { legacyDocumentPath } from '@/lib/document-navigation'
+import { rememberCrumb } from '@/components/shared/breadcrumb-title'
 
-type Props = Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'href'> & { href: string | URL | { pathname?: string; query?: Record<string, unknown>; hash?: string }; replace?: boolean; scroll?: boolean; prefetch?: boolean | null }
+type Props = Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'href'> & { href: string | URL | { pathname?: string; query?: Record<string, unknown>; hash?: string }; replace?: boolean; scroll?: boolean; prefetch?: boolean | null
+  /** The destination's title, shown in its breadcrumb while it loads. */
+  crumb?: string }
 function hrefString(href: Props['href']) {
   if (typeof href === 'string') return href
   if (href instanceof URL) return href.href
   const search = new URLSearchParams(Object.entries(href.query ?? {}).map(([key, value]) => [key, String(value)])).toString()
   return (href.pathname ?? '') + (search ? `?${search}` : '') + (href.hash ? `#${href.hash.replace(/^#/, '')}` : '')
 }
-const Link = forwardRef<HTMLAnchorElement, Props>(function Link({ href, replace, scroll, prefetch, ...props }, ref) {
+const Link = forwardRef<HTMLAnchorElement, Props>(function Link({ href, replace, scroll, prefetch, crumb, ...rest }, ref) {
   const value = hrefString(href)
+  const props = crumb ? { ...rest, onClick: (event: MouseEvent<HTMLAnchorElement>) => { rememberCrumb(value, crumb); rest.onClick?.(event) } } : rest
   // The Router's origin is the request's on the server, so SSR and hydration make the same decision.
   const router = useRouter({ warn: false })
   const origin = router?.origin

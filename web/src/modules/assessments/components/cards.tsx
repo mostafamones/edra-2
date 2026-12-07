@@ -53,7 +53,7 @@ function Cards({ rows, actions }: { rows: RowGroup["rows"]; actions: RowActions 
                   <TooltipContent>{TYPE_LABELS[item.type]}</TooltipContent>
                 </Tooltip>
                 <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <Link href={href} className="block truncate font-medium text-foreground outline-none after:absolute after:inset-0 after:rounded-lg">{item.title}</Link>
+                  <Link href={href} crumb={item.title} className="block truncate font-medium text-foreground outline-none after:absolute after:inset-0 after:rounded-lg">{item.title}</Link>
                   <AudienceLine audience={item.audience} name={audience} />
                 </div>
                 {/* Above the stretched link so it can be clicked. */}

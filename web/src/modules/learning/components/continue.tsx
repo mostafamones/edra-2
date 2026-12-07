@@ -26,7 +26,7 @@ export function ContinueCard({ courses, href }: { courses: LearningHomeData["cou
         <ul className="min-h-0 flex-1 divide-y overflow-y-auto">
           {courses.map((course) => (
             <li key={course.id}>
-              <Link href={studentAcademyPath(course.academy.slug, `units/${course.id}`)} className="flex flex-col gap-2 px-5 py-3 outline-none transition-colors hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background">
+              <Link href={studentAcademyPath(course.academy.slug, `units/${course.id}`)} crumb={course.title} className="flex flex-col gap-2 px-5 py-3 outline-none transition-colors hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background">
                 <span className="flex items-baseline justify-between gap-3">
                   <span className="min-w-0">
                     <span dir="auto" className="block truncate text-sm font-medium">{course.title}</span>

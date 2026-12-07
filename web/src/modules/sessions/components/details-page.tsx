@@ -37,7 +37,7 @@ function DetailsContent({ academy, sessionId, attendance, content }: { academy: 
     retry: (count, error) => !(error instanceof SessionRequestError && [400, 403, 404].includes(error.status)) && count < 2,
   });
   const { title } = useSessionName(academy, query.data);
-  useBreadcrumbTitle(query.data ? `${formatDayMonth(query.data.startedAt)} - ${title}` : "Session", { label: "Sessions", href: href("/app/schedules") });
+  useBreadcrumbTitle(query.data ? `${formatDayMonth(query.data.startedAt)} - ${title}` : "Session", { label: "Sessions", href: href("/app/schedules") }, !query.data);
 
   const missing = query.error instanceof SessionRequestError && [400, 404].includes(query.error.status);
 
