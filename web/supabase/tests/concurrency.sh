@@ -1521,8 +1521,9 @@ expect_ok cu2a "the curriculum move holding the program failed"; expect_ok cu2b 
 psqlx -tA -c "select position = (select count(*) - 1 from public.content_curriculum_placements where program_id='$CU_P' and parent_section_id is null) from public.content_curriculum_placements where lesson_id='$CU_C' and parent_section_id is null" \
   | grep -qx t || fail "the concurrent lesson was not placed at the root end"
 [ "$(cu_dense)" = 0 ] || fail "concurrent curriculum changes left gaps or duplicates"
-# CU3. A move holds a track program while the track is removed: the removal waits behind the offering barrier,
-#      then carries the moved tree into a new section of the grade program; a move from the old revision conflicts.
+# CU3. A move holds a track program while the track is removed: the removal waits behind the offering barrier and,
+#      since its preview predates the move, refuses with conflict rather than applying a stale plan. A fresh preview
+#      then commits and carries the moved tree into a new section of the grade program; a move from the old revision conflicts.
 CU_T="$(uuid)"; CU_D="$(uuid)"; CU_E="$(uuid)"
 psqlx >/dev/null -c "insert into public.academy_tracks (id, academy_id, level_id, name, sort_order) values ('$CU_T', '$ACADEMY', 'secondary-1', 'Race track', 0);"
 psqlx >/dev/null -c "begin; $as_admin select public.create_content_lesson('$ACADEMY','$YEAR','secondary-1','$CU_T','$CU_D','Track D'); select public.create_content_lesson('$ACADEMY','$YEAR','secondary-1','$CU_T','$CU_E','Track E'); commit;"
@@ -1537,7 +1538,10 @@ hold cu3a cu3b "$as_admin select public.move_curriculum_item('$ACADEMY','$CU_TP'
 start cu3b "$remove_track"
 wait
 expect_ok cu3a "the curriculum move holding the track program failed"; expect_ok cu3b "the track removal behind a move failed"
-grep -q committed "$OUT/cu3b" || fail "the track removal did not commit: $(out cu3b)"
+grep -qw conflict "$OUT/cu3b" || fail "a track removal previewed before a concurrent move did not refuse: $(out cu3b)"
+run cu3r "$remove_track"
+expect_ok cu3r "the track removal from a fresh preview failed"
+grep -qw committed "$OUT/cu3r" || fail "the track removal from a fresh preview did not commit: $(out cu3r)"
 psqlx -tA -c "select string_agg(l.draft->>'title', ',' order by c.position) from public.content_curriculum_placements c join public.content_lessons l on l.id = c.lesson_id
   where c.program_id = '$CU_P' and c.parent_section_id = (select s.id from public.content_curriculum_sections s where s.program_id = '$CU_P' and s.name = 'Race track')" \
   | grep -qx 'Track E,Track D' || fail "the track removal lost the committed move"
