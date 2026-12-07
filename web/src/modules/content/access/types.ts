@@ -66,6 +66,7 @@ export function learningError(error: { message?: string; code?: string } | null)
     coupon_type_in_use: "Lessons still use this coupon type. Change their coupon type first.",
     access_required: "Active lesson access is required.", material_unavailable: "This material is not available.",
     progress_unavailable: "Playback progress is unavailable. Close the video and reopen it.",
+    lesson_order_required: "Finish the earlier required lesson first.",
     validation: "Check the fields and try again.",
   };
   throw new Error(messages[error.code ?? ""] ?? messages[error.message ?? ""] ?? "Could not complete this action. Please retry.");
