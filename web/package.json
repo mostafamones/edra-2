@@ -7,7 +7,7 @@
     "dev": "vite dev",
     "build": "vite build",
     "lint": "eslint",
-    "typecheck": "node workers-test/generate-routes.mjs && tsc --noEmit",
+    "typecheck": "node workers-test/generate-routes.mjs && node node_modules/typescript-native/bin/tsc --noEmit --checkers 6",
     "test": "vitest run",
     "test:db": "bash scripts/db-test.sh",
     "eval:question-import": "node --env-file-if-exists=.env.local scripts/question-import-eval.mjs gemini-sample",
@@ -111,6 +111,7 @@
     "tailwindcss": "^4",
     "typescript": "^5",
     "typescript-eslint": "8.72.1",
+    "typescript-native": "npm:typescript@7.0.2",
     "vite": "8.3.0",
     "vitest": "^5.0.1",
     "wrangler": "4.156.0"

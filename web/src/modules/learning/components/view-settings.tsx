@@ -9,17 +9,22 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { UNIT_STATUSES, type UnitStatus } from "../started";
+import type { StudentUnitField } from "@/modules/content/server";
 
 /**
- * Course list view settings, applied to the data already loaded on the page.
+ * Course list view settings. Layout, status and academy/status grouping apply to the data already loaded on the page;
+ * unit field filters and field grouping (`fields`, one selected academy only) reload the list.
  */
-export function ViewSettings({ layout, statuses, group, onLayoutChange, onStatusesChange, onGroupChange }: {
+export function ViewSettings({ layout, statuses, group, fields = [], selected = {}, onLayoutChange, onStatusesChange, onGroupChange, onFieldsChange }: {
   layout?: "grid" | "list";
   statuses: UnitStatus[];
-  group: "none" | "academy" | "status";
+  group: string;
+  fields?: StudentUnitField[];
+  selected?: Record<string, string[]>;
   onLayoutChange: (value: "grid" | "list") => void;
   onStatusesChange: (value: UnitStatus[]) => void;
-  onGroupChange: (value: "none" | "academy" | "status") => void;
+  onGroupChange: (value: string) => void;
+  onFieldsChange?: (value: Record<string, string[]>) => void;
 }) {
   const [isolated, setIsolated] = useState<UnitStatus[] | null>(null);
   const beforeClick = useRef<UnitStatus[]>(statuses);
@@ -37,7 +42,7 @@ export function ViewSettings({ layout, statuses, group, onLayoutChange, onStatus
       <PopoverTrigger asChild>
         <Button variant="outline" size="icon" aria-label="Course view settings"><HugeiconsIcon icon={Settings02Icon} strokeWidth={1.5} aria-hidden="true" /></Button>
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-56 max-w-[calc(100vw-2rem)] gap-2 p-3">
+      <PopoverContent align="start" className="max-h-(--radix-popover-content-available-height) w-56 max-w-[calc(100vw-2rem)] gap-2 overflow-y-auto p-3">
         <p className="font-heading mb-1 text-sm font-semibold">View settings</p>
         {layout && (
           <div role="group" aria-label="Layout" className="grid grid-cols-2 gap-2">
@@ -52,12 +57,13 @@ export function ViewSettings({ layout, statuses, group, onLayoutChange, onStatus
         )}
         <Field orientation="horizontal" className="grid grid-cols-[4rem_minmax(0,1fr)] items-center gap-2">
           <FieldLabel htmlFor="view-group" className="text-xs text-muted-foreground">Group by</FieldLabel>
-          <Select value={group} onValueChange={(value) => onGroupChange(value as "none" | "academy" | "status")}>
+          <Select value={group} onValueChange={onGroupChange}>
             <SelectTrigger id="view-group" className="h-8 w-full min-w-0 border-transparent bg-muted/60 shadow-none hover:bg-muted dark:bg-muted/40 dark:hover:bg-muted"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="none">None</SelectItem>
               <SelectItem value="academy">Academy</SelectItem>
               <SelectItem value="status">Status</SelectItem>
+              {fields.map((field) => <SelectItem key={field.id} value={field.id}>{field.name}</SelectItem>)}
             </SelectContent>
           </Select>
         </Field>
@@ -76,6 +82,20 @@ export function ViewSettings({ layout, statuses, group, onLayoutChange, onStatus
               }}>{status}</ToggleBadge>
           ))}
         </ToggleBadgeGroup>
+        {fields.map((field) => {
+          const chosen = selected[field.id] ?? [];
+          return (
+            <div key={field.id} className="contents">
+              <Separator />
+              <ToggleBadgeGroup legend={field.name}>
+                {field.options.map((option) => (
+                  <ToggleBadge key={option.id} pressed={chosen.includes(option.id)}
+                    onClick={() => onFieldsChange?.({ ...selected, [field.id]: chosen.includes(option.id) ? chosen.filter((id) => id !== option.id) : [...chosen, option.id] })}>{option.name}</ToggleBadge>
+                ))}
+              </ToggleBadgeGroup>
+            </div>
+          );
+        })}
       </PopoverContent>
     </Popover>
   );

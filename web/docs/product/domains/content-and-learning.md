@@ -14,6 +14,16 @@ Creation details confirmed by the owner, 2026-10-16: a unit requires a title; it
 
 Program scope clarified by the owner, 2026-10-18: the academic year, one grade (level) and optional track within that grade are specified in program scope. A unit resides in that program and inherits all three; staff do not select them separately for each unit. This defines the product context, not a requirement for a particular database table or storage design.
 
+### Unit fields
+
+Each academy can define its own unit fields and the allowed options for each field. The catalog is shared across the academy's programs and academic years. A unit may select one option per field or leave it unassigned. For example, a unit can have **Calculus** under **Subject** and **Revision** under **Type**. These are example field names and options an academy can configure. [Staff labels](labels.md) remain available for free-form tagging.
+
+Owners, Head Admins and Admins manage fields and options. Staff assign values under the normal unit draft-editing permissions. Staff Content uses the working values for organization. Student Discover and My courses use the values from the current published release. Publication, placement, prerequisites and grants continue to govern what a student can see and access.
+
+Each of these views supports filtering by field values and grouping by one field at a time. A unit appears once when grouped and appears under **Unassigned** if it has no value for the selected field. Student field controls use the selected academy's catalog and offer only values from releases available in that student's list. Apply student field filters to the authorized results before paging.
+
+Unit fields organize courses. [Coupon eligibility](learning-access.md#coupons) continues to use the coupon type selected on the unit's published release. Any mapping between field values and coupon types is a separate product decision.
+
 ## Learning releases
 
 A release is the explicit publication of a unit within its program's academic year and grade/track scope. A level-wide program serves eligible students across that level's tracks and groups. Creating a unit inside the program establishes its draft context directly; staff do not perform a separate yearly-release setup action.

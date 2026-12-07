@@ -3338,6 +3338,93 @@ export type Database = {
           },
         ]
       }
+      content_field_options: {
+        Row: {
+          academy_id: string
+          created_at: string
+          created_by: string | null
+          field_id: string
+          id: string
+          name: string
+          retired_at: string | null
+        }
+        Insert: {
+          academy_id: string
+          created_at?: string
+          created_by?: string | null
+          field_id: string
+          id: string
+          name: string
+          retired_at?: string | null
+        }
+        Update: {
+          academy_id?: string
+          created_at?: string
+          created_by?: string | null
+          field_id?: string
+          id?: string
+          name?: string
+          retired_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "content_field_options_academy_id_field_id_fkey"
+            columns: ["academy_id", "field_id"]
+            isOneToOne: false
+            referencedRelation: "content_fields"
+            referencedColumns: ["academy_id", "id"]
+          },
+          {
+            foreignKeyName: "content_field_options_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      content_fields: {
+        Row: {
+          academy_id: string
+          created_at: string
+          created_by: string | null
+          id: string
+          name: string
+          retired_at: string | null
+        }
+        Insert: {
+          academy_id: string
+          created_at?: string
+          created_by?: string | null
+          id: string
+          name: string
+          retired_at?: string | null
+        }
+        Update: {
+          academy_id?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          name?: string
+          retired_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "content_fields_academy_id_fkey"
+            columns: ["academy_id"]
+            isOneToOne: false
+            referencedRelation: "academies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "content_fields_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       content_programs: {
         Row: {
           academic_year_id: string
@@ -5332,32 +5419,187 @@ export type Database = {
           },
         ]
       }
-      question_bank_questions: {
+      question_bank_collections: {
         Row: {
           academy_id: string
           created_at: string
           created_by: string
+          first_page: number | null
           id: string
-          payload: Json
-          program_id: string | null
-          unit_id: string | null
+          kind: string
+          last_page: number | null
+          name: string
+          name_key: string | null
+          parent_id: string | null
+          parent_kind: string | null
         }
         Insert: {
           academy_id: string
           created_at?: string
           created_by: string
+          first_page?: number | null
           id: string
-          payload: Json
-          program_id?: string | null
-          unit_id?: string | null
+          kind: string
+          last_page?: number | null
+          name: string
+          name_key?: string | null
+          parent_id?: string | null
+          parent_kind?: string | null
         }
         Update: {
           academy_id?: string
           created_at?: string
           created_by?: string
+          first_page?: number | null
+          id?: string
+          kind?: string
+          last_page?: number | null
+          name?: string
+          name_key?: string | null
+          parent_id?: string | null
+          parent_kind?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "question_bank_collections_academy_id_fkey"
+            columns: ["academy_id"]
+            isOneToOne: false
+            referencedRelation: "academies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "question_bank_collections_academy_id_parent_id_parent_kind_fkey"
+            columns: ["academy_id", "parent_id", "parent_kind"]
+            isOneToOne: false
+            referencedRelation: "question_bank_collections"
+            referencedColumns: ["academy_id", "id", "kind"]
+          },
+          {
+            foreignKeyName: "question_bank_collections_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      question_bank_memberships: {
+        Row: {
+          academy_id: string
+          collection_id: string
+          created_at: string
+          created_by: string
+          question_id: string
+        }
+        Insert: {
+          academy_id: string
+          collection_id: string
+          created_at?: string
+          created_by: string
+          question_id: string
+        }
+        Update: {
+          academy_id?: string
+          collection_id?: string
+          created_at?: string
+          created_by?: string
+          question_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "question_bank_memberships_academy_id_collection_id_fkey"
+            columns: ["academy_id", "collection_id"]
+            isOneToOne: false
+            referencedRelation: "question_bank_collections"
+            referencedColumns: ["academy_id", "id"]
+          },
+          {
+            foreignKeyName: "question_bank_memberships_academy_id_question_id_fkey"
+            columns: ["academy_id", "question_id"]
+            isOneToOne: false
+            referencedRelation: "question_bank_questions"
+            referencedColumns: ["academy_id", "id"]
+          },
+          {
+            foreignKeyName: "question_bank_memberships_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      question_bank_question_labels: {
+        Row: {
+          academy_id: string
+          created_at: string
+          domain: string
+          label_id: string
+          question_id: string
+        }
+        Insert: {
+          academy_id: string
+          created_at?: string
+          domain?: string
+          label_id: string
+          question_id: string
+        }
+        Update: {
+          academy_id?: string
+          created_at?: string
+          domain?: string
+          label_id?: string
+          question_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "question_bank_question_labels_label_fkey"
+            columns: ["academy_id", "domain", "label_id"]
+            isOneToOne: false
+            referencedRelation: "labels"
+            referencedColumns: ["academy_id", "domain", "id"]
+          },
+          {
+            foreignKeyName: "question_bank_question_labels_question_fkey"
+            columns: ["academy_id", "question_id"]
+            isOneToOne: false
+            referencedRelation: "question_bank_questions"
+            referencedColumns: ["academy_id", "id"]
+          },
+        ]
+      }
+      question_bank_questions: {
+        Row: {
+          academy_id: string
+          archived_at: string | null
+          created_at: string
+          created_by: string
+          id: string
+          payload: Json
+          program_id: string | null
+          search_text: string | null
+          unit_id: string | null
+        }
+        Insert: {
+          academy_id: string
+          archived_at?: string | null
+          created_at?: string
+          created_by: string
+          id: string
+          payload: Json
+          program_id?: string | null
+          search_text?: string | null
+          unit_id?: string | null
+        }
+        Update: {
+          academy_id?: string
+          archived_at?: string | null
+          created_at?: string
+          created_by?: string
           id?: string
           payload?: Json
           program_id?: string | null
+          search_text?: string | null
           unit_id?: string | null
         }
         Relationships: [
@@ -8960,6 +9202,15 @@ export type Database = {
         }
         Returns: Json
       }
+      create_question_bank_collection: {
+        Args: {
+          p_academy_id: string
+          p_id: string
+          p_kind: string
+          p_name: string
+        }
+        Returns: string
+      }
       create_quiz: {
         Args: {
           p_academic_year_id: string
@@ -9054,6 +9305,10 @@ export type Database = {
         Returns: Json
       }
       delete_my_account: { Args: never; Returns: undefined }
+      delete_question_bank_questions: {
+        Args: { p_academy_id: string; p_question_ids: string[] }
+        Returns: number
+      }
       delete_session: {
         Args: { p_academy_id: string; p_session_id: string }
         Returns: undefined
@@ -9376,6 +9631,14 @@ export type Database = {
         Returns: Json
       }
       get_parent_report_link: { Args: { p_academy_id: string; p_record_id: string }; Returns: Json }
+      get_question_bank_collections: {
+        Args: { p_academy_id: string }
+        Returns: Json
+      }
+      get_question_bank_question: {
+        Args: { p_academy_id: string; p_id: string }
+        Returns: Json
+      }
       get_question_bank_units: { Args: { p_academy_id: string }; Returns: Json }
       get_quiz: {
         Args: { p_academy_id: string; p_quiz_id: string }
@@ -9565,8 +9828,11 @@ export type Database = {
       list_my_content_units: {
         Args: {
           p_academy_id: string
+          p_fields?: Json
+          p_group?: string
           p_limit?: number
           p_offset?: number
+          p_scope?: string
           p_search?: string
         }
         Returns: Json
@@ -9615,6 +9881,17 @@ export type Database = {
           p_limit: number
           p_search: string
           p_to: string
+        }
+        Returns: Json
+      }
+      list_question_bank_questions: {
+        Args: {
+          p_academy_id: string
+          p_archived?: boolean
+          p_collection_id: string
+          p_limit: number
+          p_offset: number
+          p_query: string
         }
         Returns: Json
       }
@@ -10116,6 +10393,10 @@ export type Database = {
         }
         Returns: Json
       }
+      rename_question_bank_collection: {
+        Args: { p_academy_id: string; p_id: string; p_name: string }
+        Returns: undefined
+      }
       renew_my_exam_editor: {
         Args: { p_academy_id: string; p_exam_id: string; p_token: string }
         Returns: Json
@@ -10210,6 +10491,10 @@ export type Database = {
         Args: { p_academy_id: string; p_user_id: string }
         Returns: Json
       }
+      retire_content_field: {
+        Args: { p_academy_id: string; p_field_id: string; p_option_id?: string }
+        Returns: undefined
+      }
       retry_parent_message: {
         Args: { p_academy_id: string; p_message_id: string }
         Returns: boolean
@@ -10253,6 +10538,19 @@ export type Database = {
       save_content_draft_version: {
         Args: { p_academy_id: string; p_unit_id: string; p_version: number }
         Returns: undefined
+      }
+      save_content_field: {
+        Args: { p_academy_id: string; p_field_id: string; p_name: string }
+        Returns: string
+      }
+      save_content_field_option: {
+        Args: {
+          p_academy_id: string
+          p_field_id: string
+          p_name: string
+          p_option_id: string
+        }
+        Returns: string
       }
       save_content_unit: {
         Args: {
@@ -10327,6 +10625,16 @@ export type Database = {
           p_token: string
         }
         Returns: Json
+      }
+      save_question_bank_import: {
+        Args: {
+          p_academy_id: string
+          p_collection_id?: string
+          p_document: Json
+          p_program_id?: string
+          p_questions: Json
+        }
+        Returns: number
       }
       save_question_bank_questions: {
         Args: { p_academy_id: string; p_program_id?: string; p_questions: Json }
@@ -10513,6 +10821,32 @@ export type Database = {
       set_my_avatar: {
         Args: { p_expected: string; p_path: string }
         Returns: Json
+      }
+      set_question_bank_archived: {
+        Args: {
+          p_academy_id: string
+          p_archived: boolean
+          p_question_ids: string[]
+        }
+        Returns: number
+      }
+      set_question_bank_label: {
+        Args: {
+          p_academy_id: string
+          p_applied: boolean
+          p_label_id: string
+          p_question_ids: string[]
+        }
+        Returns: number
+      }
+      set_question_bank_memberships: {
+        Args: {
+          p_academy_id: string
+          p_collection_id: string
+          p_member: boolean
+          p_question_ids: string[]
+        }
+        Returns: number
       }
       set_student_access_suspension: {
         Args: {
@@ -10897,6 +11231,10 @@ export type Database = {
           p_name: string
         }
         Returns: Json
+      }
+      update_question_bank_question: {
+        Args: { p_academy_id: string; p_changes: Json; p_id: string }
+        Returns: undefined
       }
       update_quiz: {
         Args: {

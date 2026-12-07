@@ -3,6 +3,7 @@ import { usePathname, useRouter, useSearchParams } from "@/lib/navigation";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { StudentAcademyAccess } from "@/modules/students";
+import { isFieldGroup } from "../params";
 
 const ALL = "all";
 const ACCESS: Record<Exclude<StudentAcademyAccess, "active">, string> = {
@@ -10,8 +11,8 @@ const ACCESS: Record<Exclude<StudentAcademyAccess, "active">, string> = {
   no_current_year: "Not joined this year",
   suspended: "Online access suspended",
 };
-// Item-specific values that belong to one academy's view.
-const RESET = ["academy", "page", "unit"];
+// Item-specific values that belong to one academy's view, including its unit field filters.
+const RESET = ["academy", "page", "unit", "fields"];
 
 type Academy = { slug: string; name: string; access?: StudentAcademyAccess };
 
@@ -26,6 +27,8 @@ export function AcademyFilter({ academies, value, query }: { academies: Academy[
   const select = (next: string) => {
     const params = new URLSearchParams(query ?? searchParams);
     for (const key of RESET) params.delete(key);
+    // Grouping by a unit field belongs to the previous academy too.
+    if (isFieldGroup(params.get("group") ?? "")) params.delete("group");
     if (next !== ALL) params.set("academy", next);
     router.push(params.size ? `${pathname}?${params}` : pathname);
   };
