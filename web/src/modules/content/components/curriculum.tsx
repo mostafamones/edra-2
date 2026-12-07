@@ -168,7 +168,7 @@ export function CurriculumTree({ programId, title, nodes, tree, results, ops, sh
   };
   return <section aria-label={title} className={cn("flex flex-col gap-1.5", !folded && movable && "max-sm:pb-16")}>
     <div className="flex min-h-8 items-center justify-between gap-2">
-      <h2 className="min-w-0"><Button variant="ghost" size="sm" className={cn(BARE, "-ms-2 max-w-[calc(100%+0.5rem)] font-medium text-foreground hover:text-foreground aria-expanded:text-foreground")} aria-expanded={!folded} onClick={() => setFolded(!folded)}>
+      <h2 className="min-w-0"><Button variant="ghost" size="sm" className={cn(BARE, "max-w-full ps-3 font-medium text-foreground hover:text-foreground aria-expanded:text-foreground")} aria-expanded={!folded} onClick={() => setFolded(!folded)}>
         <span className="truncate">{title}</span>
         <HugeiconsIcon icon={ArrowRight01Icon} strokeWidth={1.5} data-icon="inline-end" className={cn("text-muted-foreground transition-transform motion-reduce:transition-none", !folded && "rotate-90")} aria-hidden="true" />
       </Button></h2>
