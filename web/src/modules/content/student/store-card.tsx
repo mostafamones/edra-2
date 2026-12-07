@@ -41,7 +41,7 @@ export function StoreCard({ unit, slug, academyName, now }: { unit: Unit; slug: 
         </div>
       </div>
       <div className="flex flex-1 flex-col gap-2.5 p-4 pb-3">
-        <h3 dir="auto" className="line-clamp-2 font-heading text-base font-semibold leading-snug text-foreground">
+        <h3 dir="auto" className="line-clamp-2 font-heading text-sm font-semibold leading-snug text-foreground">
           <Link href={href} crumb={unit.title} className="outline-none after:absolute after:inset-0 after:rounded-xl">{unit.title}</Link>
         </h3>
         <div className="mt-auto flex min-w-0 flex-wrap gap-1">
