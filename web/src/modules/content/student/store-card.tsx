@@ -1,3 +1,4 @@
+import { useRef, useState } from "react";
 import Link from "@/components/shared/link";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Book02Icon, CheckmarkCircle02Icon, SparklesIcon } from "@hugeicons/core-free-icons";
@@ -5,6 +6,7 @@ import { Book02Icon, CheckmarkCircle02Icon, SparklesIcon } from "@hugeicons/core
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { studentAcademyPath } from "@/lib/routing";
 import { cn } from "@/lib/utils";
 
@@ -29,6 +31,9 @@ export function StoreCard({ unit, slug, academyName, now }: { unit: Unit; slug: 
   const fresh = now - new Date(unit.publishedAt).getTime() < NEW_FOR;
   const contents = ORDER.flatMap((kind) => unit.contents.filter((entry) => entry.kind === kind && entry.total > 0))
     .map((entry) => `${entry.total} ${entry.total === 1 ? KINDS[entry.kind].one : KINDS[entry.kind].many}`);
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  // The full name shows only when the one-line title is cut off.
+  const [fullTitle, setFullTitle] = useState(false);
   const action = owned ? "Open" : unit.access.status === "revoked" ? "View" : "Redeem coupon";
 
   return (
@@ -41,8 +46,14 @@ export function StoreCard({ unit, slug, academyName, now }: { unit: Unit; slug: 
         </div>
       </div>
       <div className="flex flex-1 flex-col gap-2.5 p-4 pb-3">
-        <h3 dir="auto" className="line-clamp-2 font-heading text-sm font-semibold leading-snug text-foreground">
-          <Link href={href} crumb={unit.title} className="outline-none after:absolute after:inset-0 after:rounded-xl">{unit.title}</Link>
+        <h3 dir="auto" ref={titleRef} className="truncate font-heading text-sm font-semibold leading-snug text-foreground">
+          <Link href={href} crumb={unit.title} className="outline-none after:absolute after:inset-0 after:rounded-xl">
+            {/* Raised above the card-wide link overlay so only the title opens the full-name tooltip; clicks still reach the link. */}
+            <Tooltip delayDuration={400} open={fullTitle} onOpenChange={(open) => setFullTitle(open && !!titleRef.current && titleRef.current.scrollWidth > titleRef.current.clientWidth)}>
+              <TooltipTrigger asChild><span className="relative z-10">{unit.title}</span></TooltipTrigger>
+              <TooltipContent dir="auto">{unit.title}</TooltipContent>
+            </Tooltip>
+          </Link>
         </h3>
         <div className="mt-auto flex min-w-0 flex-wrap gap-1">
           <Badge variant="outline" dir="auto" className="max-w-full truncate text-muted-foreground">{academyName}</Badge>
