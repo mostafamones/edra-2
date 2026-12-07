@@ -2,6 +2,14 @@
 
 Source-checked against src/lib/routing/index.ts, src/router.tsx and src/routes files. Local verification includes typecheck, lint, unit tests, production build/workerd and anonymous browser checks; see [migration verification](framework-migration.md). Authenticated routing and deployed HTTPS/cookie behavior remain unverified.
 
+## Lesson curriculum cutover contract
+
+The student host lists the curriculum at `/lessons`. The shared list carries the academy filter and Show all state. Lesson details stay in their academy at `/<slug>/lessons/<lessonId>`. The staff tree and editor retain `/<slug>/content` and `/<slug>/content/<lessonId>`. Replace Discover, My courses and Unit detail routes at cutover.
+
+Map the publishable Unit identity to Lesson throughout: `unit_id` becomes `lesson_id`, `unitId` becomes `lessonId`, and taught-unit references become taught-lesson references. Keep the original IDs. Release, Session, program, independent lesson type and coupon type keep their meanings. Historical serialized evidence is interpreted on read through the Lesson contract. Applied migrations stay immutable.
+
+The program owns mixed sibling order and one placement per lesson. A curriculum mutation identifies the affected program, expected revision, moving item, destination parent and insertion point. On conflict, reload authoritative order. The student read owns eligibility and returns ordered visible lesson rows, ancestor section IDs and paths, and permitted actions. Upcoming rows carry public metadata only. Staff reads own private planning and draft status. The publication domain owns candidate readiness and scheduler authority. Playback authorization owns the required-order check.
+
 ## Origins and public paths
 
 One TanStack Start application is intended to serve marketing, staff and student hosts. Configure VITE_EDRA_MARKETING_ORIGIN, VITE_EDRA_APP_ORIGIN and VITE_EDRA_LEARN_ORIGIN with matching EDRA_* server values. Production requires three distinct explicit HTTPS origins; server/browser values must agree.
