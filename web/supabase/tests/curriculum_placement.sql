@@ -257,8 +257,10 @@ select public.set_content_lesson_planned_date(pg_temp.cid('academy'),pg_temp.cid
 select pg_temp.fails_with(format('select public.set_content_lesson_planned_date(%L,%L,%L)',pg_temp.cid('academy'),pg_temp.cid('l1'),'2031-01-15'),'forbidden');
 select pg_temp.check(pg_temp.item('p-sci','own')->>'plannedPublicationDate'='2031-01-15','editors plan their drafts');
 select pg_temp.act('admin');
-select pg_temp.check((public.update_curriculum_section(pg_temp.cid('academy'),pg_temp.cid('p-sci'),pg_temp.rev('p-sci'),pg_temp.cid('unit1'),'  Unit one ',true)->>'revision')::integer
-  =(select curriculum_revision from public.content_programs where id=pg_temp.cid('p-sci')),'a section change returns the new revision');
+do $$ declare returned_revision integer; begin
+  select (public.update_curriculum_section(pg_temp.cid('academy'),pg_temp.cid('p-sci'),pg_temp.rev('p-sci'),pg_temp.cid('unit1'),'  Unit one ',true)->>'revision')::integer into returned_revision;
+  perform pg_temp.check(returned_revision=pg_temp.rev('p-sci'),'a section change returns the new revision');
+end $$;
 select pg_temp.check(pg_temp.item('p-sci','unit1')->>'name'='Unit one' and (pg_temp.item('p-sci','unit1')->>'requireLessonOrder')::boolean,'managers rename and require order');
 select public.set_curriculum_optional_review(pg_temp.cid('academy'),pg_temp.cid('p-sci'),pg_temp.rev('p-sci'),pg_temp.cid('l2'),true);
 select pg_temp.check((pg_temp.item('p-sci','l2')->>'optionalReview')::boolean and not (pg_temp.item('p-sci','l1')->>'optionalReview')::boolean,'a lesson becomes an optional review');
