@@ -4,13 +4,13 @@ import { useRouter } from "@/lib/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Add01Icon, AlertCircleIcon, Archive02Icon, Books01Icon, Cancel01Icon, CenterFocusIcon, CheckmarkCircle02Icon, Copy01Icon, FileAddIcon, FilterIcon, FolderAddIcon, LabelIcon, PencilEdit01Icon, PreferenceHorizontalIcon, Search01Icon, ViewIcon } from "@hugeicons/core-free-icons";
+import { Add01Icon, AlertCircleIcon, Archive02Icon, Books01Icon, Cancel01Icon, CenterFocusIcon, CheckmarkCircle02Icon, Copy01Icon, FileAddIcon, FilterIcon, FolderAddIcon, LabelIcon, PencilEdit01Icon, Search01Icon, ViewIcon } from "@hugeicons/core-free-icons";
 import { cn } from "@/lib/utils";
 import { AcademyGate, useAcademyScope } from "@/modules/auth";
 import { canManageLabels, LabelEditor, LabelManager, labelsQueryKey, useLabels } from "@/modules/labels";
 import type { AcademyEntry } from "@/modules/academies";
 import { useCanonicalHref } from "@/modules/navigation";
-import { activeFilters, FilterPanel, type FilterField } from "@/components/shared/filter-popover";
+import { activeFilters, FilterPanel, type FilterField, type FilterSection } from "@/components/shared/filter-popover";
 import { ToolbarPopover, type ToolbarPanel } from "@/components/shared/toolbar-popover";
 import { HeaderActions } from "@/components/shared/header-actions";
 import { Segmented } from "@/components/shared/segmented";
@@ -125,7 +125,8 @@ function WorkspaceContent({ academy, data }: { academy: AcademyEntry; data: Cont
     ...data.tracks.filter(t => t.level_id === l.level_id).map(t => ({ key: keyFor(l.level_id, t.id), level: l.level_id, track: t.id, label: `${data.levelNames[l.level_id] ?? l.level_id} · ${t.name}` })),
   ]);
   const selected = options.find(p => p.key === program);
-  const programs = data.programs.filter(p => p.academic_year_id === yearId && (!selected || (p.level_id === selected.level && p.track_id === selected.track)) && (!scope || scope.programId === p.id));
+  // A level without a chosen track shows all of its tracks.
+  const programs = data.programs.filter(p => p.academic_year_id === yearId && (!selected || (p.level_id === selected.level && (!selected.track || p.track_id === selected.track))) && (!scope || scope.programId === p.id));
   const tabMatch = TABS.find(t => t.value === tab)?.match ?? TABS[0].match;
   // Status toggles narrow only the Active tab; every other tab already is one status.
   const statusesHidden = tab === "active" && view.statuses.length < LESSON_STATUSES.length;
@@ -133,10 +134,17 @@ function WorkspaceContent({ academy, data }: { academy: AcademyEntry; data: Cont
   // Empty sections are part of the curriculum, so they show until a status or label narrows it.
   const narrowed = tab !== "active" || statusesHidden || view.labels.length > 0 || view.unlabeled;
   const filterFields: FilterField[] = [
-    { id: "year", label: "Year", value: yearId, defaultValue: defaultYear, options: data.years.map(y => ({ value: y.id, label: `${y.start_year}–${y.start_year + 1}${y.closed_at ? " · closed" : ""}` })), onChange: value => { setYear(value); setProgram(ALL); setScope(null); } },
-    { id: "program", label: "Program", value: program, defaultValue: ALL, options: [{ value: ALL, label: "All programs" }, ...options.map(p => ({ value: p.key, label: p.label }))], onChange: value => { setProgram(value); setScope(null); } },
+    { id: "year", label: "Year", value: yearId, defaultValue: defaultYear, options: data.years.map(y => ({ value: y.id, label: y.id === defaultYear ? "Current" : `${y.start_year}–${y.start_year + 1}${y.closed_at ? " · closed" : ""}` })), onChange: value => { setYear(value); setProgram(ALL); setScope(null); } },
+    { id: "level", label: "Level", value: selected?.level ?? ALL, defaultValue: ALL, options: [{ value: ALL, label: "All levels" }, ...data.levels.map(l => ({ value: l.level_id, label: data.levelNames[l.level_id] ?? l.level_id }))], onChange: value => { setProgram(value === ALL ? ALL : keyFor(value, null)); setScope(null); } },
   ];
-  const filterCount = activeFilters(filterFields);
+  const levelTracks = selected ? data.tracks.filter(t => t.level_id === selected.level) : [];
+  if (selected && levelTracks.length) filterFields.push({ id: "track", label: "Track", value: selected.track ?? ALL, defaultValue: ALL, options: [{ value: ALL, label: "All tracks" }, ...levelTracks.map(t => ({ value: t.id, label: t.name }))],
+    // Functional, so Reset (which runs every field) doesn't bring back the level it just cleared.
+    onChange: value => { setProgram(current => current === ALL ? ALL : keyFor(selected.level, value === ALL ? null : value)); setScope(null); } });
+  // The status and label badges.
+  const viewSection: FilterSection = { id: "view", active: viewChanged(view), onReset: () => setView(DEFAULT_LESSON_VIEW), content: <LessonViewPanel view={view} showStatuses={tab === "active"} labels={catalog} onChange={setView} /> };
+  const filterSections = tab === "active" || catalog.length ? [viewSection] : [];
+  const filterCount = activeFilters(filterFields, filterSections);
   const filtered = !!search.trim() || program !== ALL || yearId !== defaultYear || narrowed || !!scope;
   function describe(p: Program) {
     const trackName = data.trackYearLabels.find(label => label.track_id === p.track_id && label.academic_year_id === p.academic_year_id)?.name
@@ -392,9 +400,7 @@ function WorkspaceContent({ academy, data }: { academy: AcademyEntry; data: Cont
       <div className="flex items-center justify-between gap-2 sm:justify-end xl:col-span-2">
         <ToolbarPopover panels={[
           { key: "filters", label: "Filters", icon: FilterIcon, name: filterCount ? `Filters, ${filterCount} applied` : "Filters", mark: filterCount > 0 && <span aria-hidden="true" className="absolute -top-1.5 -right-1.5 z-1 flex size-4 items-center justify-center rounded-full bg-primary text-[10px] font-medium text-primary-foreground">{filterCount}</span>,
-            content: <FilterPanel fields={filterFields} /> },
-          { key: "view", label: "View options", icon: PreferenceHorizontalIcon, name: viewChanged(view) ? "View options, changed" : "View options", mark: viewChanged(view) && <span aria-hidden="true" className="absolute -top-1 -right-1 z-1 size-2.5 rounded-full bg-primary" />,
-            content: <LessonViewPanel view={view} showStatuses={tab === "active"} labels={catalog} onChange={setView} /> },
+            content: <FilterPanel fields={filterFields} sections={filterSections} /> },
           ...canManageLabels(academy.role) ? [{ key: "type", label: CATALOGS.type.title, icon: CATALOGS.type.icon, name: `Manage ${CATALOGS.type.title.toLowerCase()}`, autoFocus: "[data-autofocus]",
             content: <CatalogManager academyId={academy.id} kind="type" /> } satisfies ToolbarPanel, { key: "labels", label: "Labels", icon: LabelIcon, name: "Manage labels", autoFocus: "input[data-new-label]",
             content: <LabelEditor academyId={academy.id} domain="content" onChanged={() => void cache.invalidateQueries({ queryKey: workspaceKey })} /> }] : [],
