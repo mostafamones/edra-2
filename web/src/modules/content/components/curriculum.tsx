@@ -198,7 +198,9 @@ function useRow({ node, drag, dragged, selected, onPick, onDragStart, onDragEnd,
     // Pointers select through their own handlers (a section's click toggles it); keyboard focus selects the row alone.
     onPointerDown: (event: RowPointerEvent) => {
       pointer.current = true;
-      if (section || event.button !== 0) return;
+      // The actions button and the menus (portaled, but their events still bubble here) work without selecting the row.
+      const target = event.target as HTMLElement;
+      if (section || event.button !== 0 || !event.currentTarget.contains(target) || target.closest("[data-row-menu]")) return;
       // A plain press keeps a selection so it can be dragged; the click then narrows it.
       const how = pickOf(event) ?? (selected ? null : "single");
       if (how) onPick(how);
@@ -294,7 +296,7 @@ function LessonRow({ lesson, optional, ...props }: RowProps & { lesson: ContentL
   return <li>
     <LessonMenu lesson={lesson} href={href} actions={shown.menu}>
       <div {...handlers} style={indent(props.depth)} data-selected={props.selected || undefined}
-        onClick={event => { if (props.selected && !pickOf(event) && event.currentTarget.contains(event.target as globalThis.Node)) props.onPick("single"); }}
+        onClick={event => { if (props.selected && !pickOf(event) && event.currentTarget.contains(event.target as globalThis.Node) && !(event.target as HTMLElement).closest("[data-row-menu]")) props.onPick("single"); }}
         className={cn(ROW, "py-2.5", props.cut && "opacity-50", props.drag && "cursor-grab active:cursor-grabbing", props.selected ? "bg-primary/10" : "hover:bg-muted/40 focus-visible:bg-muted/40", lesson.state === "archived" && "text-muted-foreground")}>
         {marker}
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -317,7 +319,7 @@ function LessonRow({ lesson, optional, ...props }: RowProps & { lesson: ContentL
         </span>
         {/* Keeps the title clear of the actions on phones, where the badges are hidden. */}
         <span aria-hidden="true" className="size-8 shrink-0 sm:hidden" />
-        <span className={REVEAL}><LessonActions lesson={lesson} href={href} actions={shown.menu} /></span>
+        <span data-row-menu="" className={REVEAL}><LessonActions lesson={lesson} href={href} actions={shown.menu} /></span>
       </div>
     </LessonMenu>
   </li>;

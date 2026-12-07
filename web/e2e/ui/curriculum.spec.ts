@@ -133,6 +133,16 @@ for (const width of WIDTHS) {
       await expect.poll(() => outline(page)).toEqual(["Unit 1 · Basics", "  Variables", "  Loops", "  Practice", "    Revision quiz", "Unit 2 · Collections", "  Arrays · المصفوفات", "  Welcome", "  Final project"]);
     });
 
+    test("the actions button opens without selecting its lesson", async ({ page }) => {
+      await openStaff(page, width);
+      await row(page, "Welcome").hover();
+      await page.getByRole("button", { name: "Actions for Welcome" }).click();
+      await expect(page.getByRole("menu")).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(row(page, "Welcome")).not.toHaveAttribute("data-selected");
+      await expect(page.getByRole("region", { name: "Selected row" })).toHaveCount(0);
+    });
+
     test("mouse drag places a row beside another or inside a section", async ({ page }) => {
       await openStaff(page, width);
       // Sources sit above the floating selection bar, which can cover the last row on a phone (known failure below).
