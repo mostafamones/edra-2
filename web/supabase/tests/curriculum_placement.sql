@@ -249,8 +249,9 @@ select pg_temp.check(pg_temp.shape('p-sci')='seed-sci,unit1[unit2[l1],l2],own','
 create function pg_temp.item(program text,item text) returns jsonb language sql as $$
   select i from jsonb_array_elements(pg_temp.read(program)->'items') i where (i->>'id')::uuid=pg_temp.cid(item)
 $$;
+select pg_temp.check((pg_temp.item('p-sci','unit1')->>'requireLessonOrder')::boolean,'new sections require lesson order by default');
 select pg_temp.act('instructor');
-select pg_temp.fails_with(format('select public.update_curriculum_section(%L,%L,%s,%L,null,true)',pg_temp.cid('academy'),pg_temp.cid('p-sci'),pg_temp.rev('p-sci'),pg_temp.cid('unit1')),'forbidden');
+select pg_temp.fails_with(format('select public.update_curriculum_section(%L,%L,%s,%L,null,false)',pg_temp.cid('academy'),pg_temp.cid('p-sci'),pg_temp.rev('p-sci'),pg_temp.cid('unit1')),'forbidden');
 select pg_temp.fails_with(format('select public.update_curriculum_section(%L,%L,%s,%L,%L,null)',pg_temp.cid('academy'),pg_temp.cid('p-sci'),pg_temp.rev('p-sci'),pg_temp.cid('unit1'),'Mine'),'forbidden');
 select pg_temp.fails_with(format('select public.set_curriculum_optional_review(%L,%L,%s,%L,true)',pg_temp.cid('academy'),pg_temp.cid('p-sci'),pg_temp.rev('p-sci'),pg_temp.cid('own')),'forbidden');
 select public.set_content_lesson_planned_date(pg_temp.cid('academy'),pg_temp.cid('own'),'2031-01-15');
