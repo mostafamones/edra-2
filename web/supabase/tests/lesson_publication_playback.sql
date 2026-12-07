@@ -246,7 +246,8 @@ reset role;
 set local role authenticated;
 select pg_temp.act('student');
 select pg_temp.fails(format('select public.authorize_content_material(%L,%L,%L)',pg_temp.id('academy'),pg_temp.id('b'),pg_temp.id('video-b')),'lesson_order_required');
-select pg_temp.fails(format('select public.authorize_content_material_before_assignments(%L,%L,%L)',pg_temp.id('academy'),pg_temp.id('b'),pg_temp.id('video-b')),'lesson_order_required');
+-- The pre-assignments path is internal: students reach it only through authorize_content_material, checked above.
+select pg_temp.fails(format('select public.authorize_content_material_before_assignments(%L,%L,%L)',pg_temp.id('academy'),pg_temp.id('b'),pg_temp.id('video-b')),'permission denied');
 select pg_temp.fails(format('select public.start_my_content_progress(%L,%L,%L)',pg_temp.id('academy'),pg_temp.id('b'),pg_temp.id('video-b')),'lesson_order_required');
 select pg_temp.check(public.authorize_content_material(pg_temp.id('academy'),pg_temp.id('b'),pg_temp.id('note-b'))->>'kind'='document','documents are not ordered');
 select pg_temp.check(public.authorize_content_material(pg_temp.id('academy'),pg_temp.id('review'),pg_temp.id('video-review'))->>'kind'='video','an optional review plays');
