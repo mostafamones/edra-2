@@ -189,8 +189,8 @@ end $$;
 select pg_temp.announce(1, 6, null, 'submitted');
 select pg_temp.announce(2, 9, 6, 'submitted');
 select pg_temp.announce(3, 9, 9, 'submitted');
-select pg_temp.check((pg_temp.message('r1','result')).content->>'score' = '6' and (pg_temp.message('r1','result')).content->>'type' = 'assignment', 'result');
-select pg_temp.check((pg_temp.message('r1','result_correction')).content->>'previousScore' = '6' and (pg_temp.message('r1','result_correction')).content->>'score' = '9', 'score correction keeps both marks');
+select pg_temp.check(((pg_temp.message('r1','result')).content->>'score')::numeric = 6 and (pg_temp.message('r1','result')).content->>'type' = 'assignment', 'result');
+select pg_temp.check(((pg_temp.message('r1','result_correction')).content->>'previousScore')::numeric = 6 and ((pg_temp.message('r1','result_correction')).content->>'score')::numeric = 9, 'score correction keeps both marks');
 select pg_temp.check((select count(*) = 2 from public.parent_messages where annual_student_record_id = pg_temp.id('r1') and kind in ('result','result_correction')), 'unchanged score sends nothing');
 select pg_temp.check((select count(*) = 3 from public.assignment_result_effects where assignment_id = pg_temp.id('a1') and processed_at is null), 'assessment effects stay for their own consumers');
 
