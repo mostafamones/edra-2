@@ -1,12 +1,10 @@
 import { test, expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
+import { isolate } from "./isolate";
 
 test.beforeEach(async ({ page }) => {
   await page.clock.setFixedTime(new Date("2026-10-28T12:00:00Z"));
-  await page.route("**/*", async route => {
-    if (new URL(route.request().url()).hostname !== "127.0.0.1") throw new Error(`Unexpected external request: ${route.request().url()}`);
-    await route.continue();
-  });
+  await isolate(page);
 });
 
 // Captures the document at the moment the browser dialog would open; the test then drives afterprint itself.

@@ -1,6 +1,7 @@
 import { createRequire } from "node:module";
 import { test, expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
+import { isolate } from "./isolate";
 import type { AxeResults } from "axe-core";
 const require = createRequire(import.meta.url);
 async function accessibility(page: Page): Promise<AxeResults> {
@@ -10,11 +11,7 @@ async function accessibility(page: Page): Promise<AxeResults> {
 
 test.beforeEach(async ({ page }) => {
   await page.clock.setFixedTime(new Date("2026-10-28T12:00:00Z"));
-  // Fixture actions must never hit Supabase or any external service.
-  await page.route("**/*", async route => {
-    if (new URL(route.request().url()).hostname !== "127.0.0.1") throw new Error(`Unexpected external request: ${route.request().url()}`);
-    await route.continue();
-  });
+  await isolate(page);
 });
 
 for (const width of [360, 1440]) for (const theme of ["light", "dark"]) {
