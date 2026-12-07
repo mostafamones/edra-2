@@ -10453,36 +10453,6 @@ export type Database = {
         Args: { p_academy_id: string; p_from: string; p_to: string }
         Returns: Json
       }
-      list_my_content_lessons: {
-        Args: {
-          p_academy_id: string
-          p_fields?: string[]
-          p_group_by_field?: boolean
-          p_limit?: number
-          p_offset?: number
-          p_scope?: string
-          p_search?: string
-        }
-        Returns: Json
-      }
-      list_my_content_lessons_before_contents: {
-        Args: {
-          p_academy_id: string
-          p_limit?: number
-          p_offset?: number
-          p_search?: string
-        }
-        Returns: Json
-      }
-      list_my_content_lessons_before_progress: {
-        Args: {
-          p_academy_id: string
-          p_limit?: number
-          p_offset?: number
-          p_search?: string
-        }
-        Returns: Json
-      }
       list_my_exams: {
         Args: { p_academy_id: string; p_limit?: number; p_offset?: number }
         Returns: Json

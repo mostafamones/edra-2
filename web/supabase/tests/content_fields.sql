@@ -118,7 +118,7 @@ select public.save_content_lesson(pg_temp.fid('academy'),pg_temp.fid('first'),(s
 select pg_temp.fcheck((select not (draft ? 'fieldId') from public.content_lessons where id=pg_temp.fid('first')),'a legacy field leaves the draft on save');
 set local role authenticated;
 select pg_temp.fact('instructor');
-select pg_temp.fcheck((select count(*)=2 from public.content_fields where academy_id=pg_temp.fid('academy')),'staff still read historical fields');
+select pg_temp.fcheck((select array_agg(name order by name)=array['Algebra','Calculus','Topic','Zeta'] from public.content_fields where academy_id=pg_temp.fid('academy')),'staff still read historical fields');
 select pg_temp.fact('outsider');
 select pg_temp.fcheck(not exists(select 1 from public.content_fields where academy_id=pg_temp.fid('academy')),'other academies cannot read them');
 reset role;
