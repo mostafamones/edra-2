@@ -34,7 +34,12 @@ conn="postgresql://postgres:postgres@127.0.0.1:54322/postgres"
 mkdir -p "$work/supabase/migrations"
 sed "s/^project_id = .*/project_id = \"$project\"/" scripts/ci/supabase.toml >"$work/supabase/config.toml"
 cp scripts/ci/roles.sql "$work/supabase/roles.sql"
-cp supabase/migrations/[0-9]*_*.sql "$work/supabase/migrations/"
+# Upgrade replay: migrations from UPGRADE_FROM on run after legacy fixtures exist (see "replaying").
+# shortcut: one fixed upgrade point for the lesson rename; move it when another rename needs replay evidence.
+UPGRADE_FROM=20261212120000
+for migration in supabase/migrations/[0-9]*_*.sql; do
+  if [[ "$(basename "$migration")" < "$UPGRADE_FROM" ]]; then cp "$migration" "$work/supabase/migrations/"; fi
+done
 
 started=false
 cleanup() {
@@ -68,6 +73,16 @@ docker ps --filter "name=^supabase_db_$project\$" --format 'db-ci: database imag
 
 phase "verifying bootstrap and marking target"
 psql "$conn" -X -q -tA -v ON_ERROR_STOP=1 -v target="$project" -f scripts/ci/prepare.sql
+
+phase "replaying migrations from $UPGRADE_FROM over legacy data"
+psql "$conn" -X -q -tA -v ON_ERROR_STOP=1 -f scripts/ci/lesson-rename-seed.sql
+for migration in supabase/migrations/[0-9]*_*.sql; do
+  if [[ "$(basename "$migration")" < "$UPGRADE_FROM" ]]; then continue; fi
+  psql "$conn" -X -q -tA -v ON_ERROR_STOP=1 -f "$migration"
+  name="$(basename "$migration" .sql)"
+  psql "$conn" -X -q -tA -v ON_ERROR_STOP=1 -c "insert into supabase_migrations.schema_migrations(version,name) values('${name%%_*}','${name#*_}')"
+done
+psql "$conn" -X -q -tA -v ON_ERROR_STOP=1 -f scripts/ci/lesson-rename-upgrade.sql
 
 if [ -n "${EDRA_DB_TYPES_OUTPUT:-}" ]; then
   phase "exporting types from the isolated schema"

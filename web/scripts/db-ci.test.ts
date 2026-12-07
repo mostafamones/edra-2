@@ -108,9 +108,16 @@ describe("db-ci wrapper", () => {
     expect(project).toBeDefined();
     const files = lines(log, "WORKFILE ").map((line) => line.slice("WORKFILE ./".length));
     const migrations = readdirSync(join(web, "supabase/migrations")).filter((name) => /^\d+_.*\.sql$/.test(name));
+    // Migrations from the upgrade point replay after legacy fixtures, in order, before the suites.
+    const upgrade = migrations.filter((name) => name >= "20261212120000").sort();
+    expect(upgrade[0]).toBe("20261212120000_content_lesson_rename.sql");
     expect(files.sort()).toEqual(
-      ["supabase/config.toml", "supabase/roles.sql", ...migrations.map((name) => `supabase/migrations/${name}`)].sort(),
+      ["supabase/config.toml", "supabase/roles.sql", ...migrations.filter((name) => !upgrade.includes(name)).map((name) => `supabase/migrations/${name}`)].sort(),
     );
+    const replay = ["scripts/ci/prepare.sql", "scripts/ci/lesson-rename-seed.sql", ...upgrade.map((name) => `supabase/migrations/${name}`), "scripts/ci/lesson-rename-upgrade.sql"]
+      .map((file) => log.indexOf(`FILES ${file}`));
+    expect(replay.every((at, index) => at > -1 && (index === 0 || at > replay[index - 1]))).toBe(true);
+    expect(replay.at(-1)).toBeLessThan(log.indexOf("begin transaction read only;"));
 
     expect(log.indexOf("supabase db start")).toBeGreaterThan(-1);
     expect(log.indexOf("supabase db start")).toBeLessThan(log.indexOf("FILES scripts/ci/prepare.sql"));
