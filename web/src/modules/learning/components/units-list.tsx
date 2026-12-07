@@ -104,7 +104,7 @@ export function UnitsList({ started, search: initialSearch, scope, initialView, 
   }
   const card = (unit: (typeof eligible)[number]["unit"], academy: (typeof eligible)[number]["academy"], shape: "grid" | "list" = "grid") => started
     ? <CourseCard unit={unit} slug={academy.slug} academyId={academy.id} academyName={academy.name} now={now} layout={shape} />
-    : <StoreCard unit={unit} slug={academy.slug} academyName={academy.name} now={now} />;
+    : <StoreCard unit={unit} slug={academy.slug} academyId={academy.id} academyName={academy.name} now={now} />;
 
   return (
     <main className="page-shell">
