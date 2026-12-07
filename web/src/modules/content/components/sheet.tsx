@@ -133,8 +133,7 @@ export function LessonSheet({ academyId, lessonId, tab: initialTab, opener, onCl
               {/* The sheet shares the cards' background, so outline them. */}
               <TabsContent value="overview" className={`flex min-h-0 flex-col gap-4 overflow-y-auto p-6 [&_[data-slot=card]]:ring-1 ${slide} ${ENTER}`}>
                 {failure}
-                <LessonDetailsCard academyId={academyId} lesson={data.lesson} document={document} programLabel={data.programLabel} labelIds={data.labelIds} href={href(`/app/content/${lessonId}`)}
-                  onField={editable && data.lesson.state !== "archived" ? fieldId => setDocument(current => current && { ...current, fieldId }) : undefined} className="rise-in" style={rise(1)} />
+                <LessonDetailsCard academyId={academyId} lesson={data.lesson} document={document} programLabel={data.programLabel} labelIds={data.labelIds} href={href(`/app/content/${lessonId}`)} className="rise-in" style={rise(1)} />
                 {data.lesson.published_revision > 0 && <LessonStats academyId={academyId} lessonId={lessonId} />}
                 <section aria-labelledby="lesson-material" className="flex flex-col gap-2">
                   <h4 id="lesson-material" className="text-sm font-semibold">Material</h4>

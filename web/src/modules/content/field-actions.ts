@@ -4,23 +4,13 @@ import { z } from "zod";
 
 import type { LessonField, LessonType } from "./fields";
 import {
-  readLessonFields as readLessonFieldsServer, readLessonTypes as readLessonTypesServer, retireLessonField as retireLessonFieldServer, retireLessonType as retireLessonTypeServer,
-  saveLessonField as saveLessonFieldServer, saveLessonType as saveLessonTypeServer,
+  readLessonFields as readLessonFieldsServer, readLessonTypes as readLessonTypesServer, retireLessonType as retireLessonTypeServer, saveLessonType as saveLessonTypeServer,
 } from "./fields.server";
 
 const loadFn = createServerFn({ method: "POST", strict: false })
   .validator(z.object({ academyId: z.guid() }))
   .handler(({ data }) => readLessonFieldsServer(data.academyId));
-const saveFn = createServerFn({ method: "POST", strict: false })
-  .validator(z.object({ args: z.tuple([z.unknown()]) }))
-  .handler(({ data }) => saveLessonFieldServer(data.args[0]));
-const retireFn = createServerFn({ method: "POST", strict: false })
-  .validator(z.object({ args: z.tuple([z.unknown()]) }))
-  .handler(({ data }) => retireLessonFieldServer(data.args[0]));
-
 export const loadLessonFields = (academyId: string) => loadFn({ data: { academyId } }) as Promise<LessonField[]>;
-export const saveLessonField = (value: { academyId: string; fieldId: string; name: string }) => saveFn({ data: { args: [value] } }) as ReturnType<typeof saveLessonFieldServer>;
-export const retireLessonField = (value: { academyId: string; fieldId: string }) => retireFn({ data: { args: [value] } }) as ReturnType<typeof retireLessonFieldServer>;
 
 /** Under the content root, so existing content invalidation refreshes it too. */
 export const lessonFieldsKey = (academyId: string) => ["content", academyId, "fields"];

@@ -1,9 +1,9 @@
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Layers01Icon, ShapesIcon } from "@hugeicons/core-free-icons";
+import { ShapesIcon } from "@hugeicons/core-free-icons";
 
 import { ContextMenuItem, ContextMenuRadioGroup, ContextMenuRadioItem, ContextMenuSeparator, ContextMenuSub, ContextMenuSubContent, ContextMenuSubTrigger } from "@/components/ui/context-menu";
 import { DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger } from "@/components/ui/dropdown-menu";
-import { useLessonFields, useLessonTypes } from "../field-actions";
+import { useLessonTypes } from "../field-actions";
 import type { CatalogEntry, Classification, ClassifyChange } from "../fields";
 
 const CONTEXT = { Sub: ContextMenuSub, SubTrigger: ContextMenuSubTrigger, SubContent: ContextMenuSubContent, Item: ContextMenuItem, RadioGroup: ContextMenuRadioGroup, RadioItem: ContextMenuRadioItem, Separator: ContextMenuSeparator };
@@ -11,17 +11,14 @@ const DROPDOWN: typeof CONTEXT = { Sub: DropdownMenuSub, SubTrigger: DropdownMen
 const NONE = "none";
 
 /**
- * A lesson's Field and Type submenus, each choosing one entry or None. Retired entries appear only while this lesson
- * still uses them, so they can be kept or cleared but not newly chosen.
+ * A lesson's Type submenu, choosing one entry or None. Retired entries appear only while this lesson still uses
+ * them, so they can be kept or cleared but not newly chosen.
  */
 export function ClassifySubmenus({ menu, academyId, value, onChange }: {
   menu: "context" | "dropdown"; academyId: string; value: Classification; onChange: (change: ClassifyChange) => void;
 }) {
-  const types = useLessonTypes(academyId).data ?? [], fields = useLessonFields(academyId).data ?? [];
-  return <>
-    <Choice menu={menu} label="Field" icon={Layers01Icon} entries={fields} value={value.fieldId} onChange={fieldId => onChange({ fieldId })} />
-    <Choice menu={menu} label="Type" icon={ShapesIcon} entries={types} value={value.typeId} onChange={typeId => onChange({ typeId })} />
-  </>;
+  const types = useLessonTypes(academyId).data ?? [];
+  return <Choice menu={menu} label="Type" icon={ShapesIcon} entries={types} value={value.typeId} onChange={typeId => onChange({ typeId })} />;
 }
 
 function Choice({ menu, label, icon, entries, value, onChange }: {

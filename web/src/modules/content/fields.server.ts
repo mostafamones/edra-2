@@ -15,26 +15,6 @@ export const readLessonFields = (academyId: string): Promise<LessonField[]> => r
 export const readLessonTypes = (academyId: string): Promise<LessonType[]> => readCatalog(academyId, "content_types");
 
 const name = z.string().trim().min(1).max(60);
-/** Creates (with the caller's id, so a retry repeats harmlessly) or renames a field. Managers only. */
-export async function saveLessonField(value: unknown) {
-  return contentResult(async () => {
-    const input = z.object({ academyId: z.guid(), fieldId: z.guid(), name }).parse(value);
-    const { db } = await contentCaller(input.academyId);
-    const { error } = await db.rpc("save_content_field", { p_academy_id: input.academyId, p_field_id: input.fieldId, p_name: input.name });
-    contentError(error);
-  });
-}
-
-/** Retires a field. Lessons keep it until it is cleared. Managers only. */
-export async function retireLessonField(value: unknown) {
-  return contentResult(async () => {
-    const input = z.object({ academyId: z.guid(), fieldId: z.guid() }).parse(value);
-    const { db } = await contentCaller(input.academyId);
-    const { error } = await db.rpc("retire_content_field", { p_academy_id: input.academyId, p_field_id: input.fieldId });
-    contentError(error);
-  });
-}
-
 /** Creates (with the caller's id, so a retry repeats harmlessly) or renames a type. Managers only. */
 export async function saveLessonType(value: unknown) {
   return contentResult(async () => {

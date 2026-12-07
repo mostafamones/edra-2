@@ -36,10 +36,10 @@ it("offers managers Schedule instead of Save version, and instructors neither", 
   expect(screen.queryByRole("menuitem", { name: "Save version" })).toBeNull();
 });
 
-it("sets type and fields from submenus on editable lessons only", async () => {
+it("sets the type from a submenu on editable lessons only, with no field", async () => {
   open(false);
   expect(await screen.findByRole("menuitem", { name: "Type" })).toBeTruthy();
-  expect(screen.getByRole("menuitem", { name: "Field" })).toBeTruthy();
+  expect(screen.queryByRole("menuitem", { name: "Field" })).toBeNull();
   cleanup();
   open(true, { ...lesson, state: "archived" } as ContentLesson);
   await screen.findByRole("menuitem", { name: "Edit details" });
@@ -56,9 +56,9 @@ it("lets managers publish a never-published lesson, and not instructors", async 
   expect(screen.queryByRole("menuitem", { name: "Publish lesson" })).toBeNull();
 });
 
-it("orders the sheet pages, then field, type and labels", async () => {
+it("orders the sheet pages, then type and labels", async () => {
   open(true);
   await screen.findByRole("menuitem", { name: "Edit details" });
   const names = screen.getAllByRole("menuitem").map(item => item.textContent);
-  expect(names.slice(0, 5)).toEqual(["Overview", "Edit details", "Version history", "Field", "Type"]);
+  expect(names.slice(0, 4)).toEqual(["Overview", "Edit details", "Version history", "Type"]);
 });
