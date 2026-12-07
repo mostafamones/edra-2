@@ -54,7 +54,7 @@ export function studentAssignments(query: Query) {
 }
 export function studentExams(query: Query) { return loadLearningExams({ scope: scopeParam(query) }); }
 export function studentUnits({ query, started }: { query: Query; started: boolean }) {
-  return loadLearningUnits({ started, ...unitListParams(query), scope: scopeParam(query) });
+  return loadLearningUnits({ started, ...unitListParams(query, started), scope: scopeParam(query) });
 }
 export function studentCalendar(query: Query) {
   return loadLearningCalendar({ scope: scopeParam(query), date: typeof query.date === "string" ? query.date : undefined, view: typeof query.view === "string" ? query.view : undefined });

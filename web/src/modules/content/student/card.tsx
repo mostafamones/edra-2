@@ -30,18 +30,18 @@ import { UnitFacts, type UnitFact } from "../components/facts";
 import { unwrapContent } from "../types";
 import { timeLeft } from "./time-left";
 
-type Unit = LearningList["units"][number];
+export type Unit = LearningList["units"][number];
 type Kind = Unit["contents"][number]["kind"];
 
-const NEW_FOR = 7 * 24 * 60 * 60_000;
+export const NEW_FOR = 7 * 24 * 60 * 60_000;
 
-const KINDS: Record<Kind, { icon: typeof Video01Icon; label: string; one: string; many: string; tracked: boolean }> = {
+export const KINDS: Record<Kind, { icon: typeof Video01Icon; label: string; one: string; many: string; tracked: boolean }> = {
   video: { icon: Video01Icon, label: "Videos", one: "video", many: "videos", tracked: true },
   document: { icon: File02Icon, label: "Files", one: "file", many: "files", tracked: false },
   assignment: { icon: AssignmentsIcon, label: "Assignments", one: "assignment", many: "assignments", tracked: true },
   exam: { icon: Note01Icon, label: "Exams", one: "exam", many: "exams", tracked: true },
 };
-const ORDER: Kind[] = ["video", "assignment", "exam", "document"];
+export const ORDER: Kind[] = ["video", "assignment", "exam", "document"];
 
 type Shown = ReturnType<typeof describe>;
 
@@ -65,7 +65,7 @@ function describe(unit: Unit, slug: string, now: number) {
     fresh: !locked && !started && !done && now - new Date(unit.publishedAt).getTime() < NEW_FOR,
     left: status === "active" && expiresAt ? timeLeft(expiresAt, now) : null,
     contents: ORDER.flatMap((kind) => unit.contents.filter((entry) => entry.kind === kind && entry.total > 0)),
-    action: status === "locked" ? "Unlock" : status === "expired" ? "Renew" : status === "revoked" ? "View" : done ? "Review" : started ? "Continue" : "Start",
+    action: status === "locked" ? "Unlock" : status === "expired" ? (done ? "View" : "Renew") : status === "revoked" ? "View" : done ? "Review" : started ? "Continue" : "Start",
   };
 }
 
@@ -159,7 +159,7 @@ export function CourseCard({ unit, slug, academyId, academyName, now, layout = "
 }
 
 /** The unit's published type and field. */
-function ClassBadges({ unit }: { unit: Unit }) {
+export function ClassBadges({ unit }: { unit: Unit }) {
   return <>
     {unit.type && <Badge variant="secondary" dir="auto" className="max-w-full truncate"><span className="sr-only">Type: </span>{unit.type.name}</Badge>}
     {unit.field && <Badge variant="outline" dir="auto" className="max-w-full truncate text-muted-foreground"><span className="sr-only">Field: </span>{unit.field.name}</Badge>}
@@ -246,7 +246,7 @@ function ProgressDetails({ shown, children }: { shown: Shown; children: React.Re
 }
 
 /** The material counts as the staff-style popover buttons; the titles load from the course on first open. */
-function CourseFacts({ shown, unitId, academyId }: { shown: Shown; unitId: string; academyId: string }) {
+export function CourseFacts({ shown, unitId, academyId }: { shown: Pick<Shown, "contents">; unitId: string; academyId: string }) {
   const { user } = useAuth();
   const [wanted, setWanted] = useState(false);
   // Shares the course page's cache entry, scoped to the signed-in account.
