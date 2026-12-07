@@ -86,8 +86,7 @@ $$;
 do $$ declare f text; begin
   foreach f in array array['edra_private.lesson_assessment_check(uuid,text,uuid)','edra_private.lesson_requirements_check(uuid,jsonb)',
     'edra_private.lesson_document_check(uuid,jsonb,boolean)','edra_private.lesson_publication_check(uuid,uuid)','edra_private.upcoming_lesson(uuid,uuid)',
-    'edra_private.lesson_watched(uuid,uuid)','edra_private.lesson_order_blocker(uuid,uuid,uuid)','edra_private.lesson_order_blockers(uuid,uuid,uuid,uuid)',
-    'edra_private.lesson_unmeasurable(jsonb)','edra_private.lesson_order_required(uuid)','edra_private.lesson_order_measurable(uuid)'] loop
+    'edra_private.lesson_order_coverage(uuid,uuid)','edra_private.lesson_order_blocker(uuid,uuid,uuid)','edra_private.lesson_order_blockers(uuid,uuid,uuid,uuid)'] loop
     if has_function_privilege('anon',f,'execute') or has_function_privilege('authenticated',f,'execute') then raise exception 'Lesson publication playback assertion: % grants',f; end if;
     if pg_get_functiondef(f::regprocedure) ~* '(for[[:space:]]+(update|share|no key|key share)|pg_advisory|offering_gate|insert into|delete from|update public)' then
       raise exception 'Lesson publication playback assertion: % locks or writes',f; end if;
@@ -295,35 +294,24 @@ update public.content_curriculum_sections set require_lesson_order=false where i
 select pg_temp.check(pg_temp.blocker('c','record-second') is null,'advisory order does not block');
 
 -- Finished needs saved coverage of a known duration; a release without explanation videos is finished.
-select pg_temp.check(edra_private.lesson_watched(pg_temp.id('a'),pg_temp.id('record-student')),'a watched lesson is finished');
+select pg_temp.check((select watched from edra_private.lesson_order_coverage(pg_temp.id('a'),pg_temp.id('record-student'))),'a watched lesson is finished');
 update public.content_assets set duration_seconds=null,provider_asset_id='mux-a' where id=pg_temp.id('video-a');
-select pg_temp.check(not edra_private.lesson_watched(pg_temp.id('a'),pg_temp.id('record-student')),'an unknown duration is never silently finished');
+select pg_temp.check(not (select watched from edra_private.lesson_order_coverage(pg_temp.id('a'),pg_temp.id('record-student'))),'an unknown duration is never silently finished');
 update public.content_assets set duration_seconds=100 where id=pg_temp.id('video-a');
 update public.content_revisions set document=document||jsonb_build_object('items',jsonb_build_array(document->'items'->1)) where lesson_id=pg_temp.id('free');
-select pg_temp.check(edra_private.lesson_watched(pg_temp.id('free'),pg_temp.id('record-second')),'a release without explanation videos is finished');
+select pg_temp.check((select watched from edra_private.lesson_order_coverage(pg_temp.id('free'),pg_temp.id('record-second'))),'a release without explanation videos is finished');
 
--- Required order never covers a video whose 90% cannot be measured: a provider asset still resolves its
--- duration at playback start, a YouTube video without a length does not.
-update public.content_assets set duration_seconds=null,provider_asset_id='mux-c' where id=pg_temp.id('video-c');
+-- A lengthless video remains playable under normal ordering, without locking later lessons forever.
 update public.content_assets set duration_seconds=null,playback_id=null,youtube_id='abcdefghijk' where id=pg_temp.id('video-b');
 select pg_temp.act('owner');
-select pg_temp.fails(format('select public.update_curriculum_section(%L,%L,%s,%L,null,true)',pg_temp.id('academy'),pg_temp.id('program'),pg_temp.rev(),pg_temp.id('ordered')),'lesson_order_unmeasurable');
-select public.set_curriculum_optional_review(pg_temp.id('academy'),pg_temp.id('program'),pg_temp.rev(),pg_temp.id('b'),true);
 select public.update_curriculum_section(pg_temp.id('academy'),pg_temp.id('program'),pg_temp.rev(),pg_temp.id('ordered'),null,true);
-select pg_temp.check(pg_temp.blocker('c','record-second')=pg_temp.names('a'),'order turns on once the unmeasurable lesson is an optional review');
-select pg_temp.fails(format('select public.set_curriculum_optional_review(%L,%L,%s,%L,false)',pg_temp.id('academy'),pg_temp.id('program'),pg_temp.rev(),pg_temp.id('b')),'lesson_order_unmeasurable');
--- Publishing a required lesson with such a video fails, and Upcoming/the worker share the check; outside
--- required order it publishes as before, and it cannot then move under the order.
+select pg_temp.check(pg_temp.blocker('b','record-second')=pg_temp.names('a'),'a lengthless video still waits for earlier required lessons');
+select pg_temp.check((select not watched and not blocks_later from edra_private.lesson_order_coverage(pg_temp.id('b'),pg_temp.id('record-second'))),'unmeasurable coverage gives no watch credit and cannot block later playback');
 update public.content_assets set duration_seconds=null,playback_id=null,youtube_id='bcdefghijkl' where id=pg_temp.id('video-hidden');
 select public.save_content_lesson(pg_temp.id('academy'),pg_temp.id('hidden'),(pg_temp.lesson('hidden')).version,pg_temp.doc('hidden','Hidden edition'));
-select public.save_content_draft_version(pg_temp.id('academy'),pg_temp.id('hidden'),(pg_temp.lesson('hidden')).version);
-select pg_temp.fails(format('select edra_private.lesson_publication_check(%L,%L)',pg_temp.id('hidden'),pg_temp.id('owner')),'lesson_order_unmeasurable');
-select pg_temp.fails(format('select public.change_content_lesson(%L,%L,%s,''publish'')',pg_temp.id('academy'),pg_temp.id('hidden'),(pg_temp.lesson('hidden')).version),'lesson_order_unmeasurable');
-select public.move_curriculum_item(pg_temp.id('academy'),pg_temp.id('program'),pg_temp.rev(),'lesson',pg_temp.id('hidden'),null,null);
 select public.change_content_lesson(pg_temp.id('academy'),pg_temp.id('hidden'),(pg_temp.lesson('hidden')).version,'publish');
-select pg_temp.check((pg_temp.lesson('hidden')).state='published','advisory placement publishes an unmeasurable video');
-select pg_temp.fails(format('select public.move_curriculum_item(%L,%L,%s,''lesson'',%L,%L,null)',pg_temp.id('academy'),pg_temp.id('program'),pg_temp.rev(),pg_temp.id('hidden'),pg_temp.id('ordered')),'lesson_order_unmeasurable');
-select pg_temp.check(pg_temp.blocker('c','record-second')=pg_temp.names('a'),'a refused change leaves the order as it was');
+select pg_temp.check((pg_temp.lesson('hidden')).state='published','ordered placement permits publication with an unknown runtime');
+select pg_temp.check(pg_temp.blocker('c','record-second')=pg_temp.names('a'),'the lengthless first lesson does not hide the next measurable requirement');
 
 rollback;
 select 'Lesson publication and playback order passed' as result;

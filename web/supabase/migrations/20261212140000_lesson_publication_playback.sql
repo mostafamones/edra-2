@@ -22,10 +22,8 @@
 --   a known duration (none: finished); a finished lesson stays replayable. Earlier lessons block whatever
 --   the record's access to them. edra_private.lesson_order_blockers evaluates a program in one pass, so the
 --   student list computes every row's blocker without re-walking the tree per lesson.
--- * Required order never covers an unmeasurable video (no duration and no provider asset to resolve one):
---   enabling the order, moving under it, clearing Optional review and publishing a required lesson fail
---   with lesson_order_unmeasurable, and Upcoming/the worker share that check. Lessons outside required
---   order publish as before.
+-- * Videos without a measurable or provider-resolvable duration do not hold up later lessons.
+--   They grant no watch credit and remain subject to earlier playback requirements themselves.
 -- * Explanation playback authorization (direct calls, the playback token path and progress start/save)
 --   raises lesson_order_required while a blocker exists. Documents, answers, grants, coupons,
 --   attendance, assessments and solutions are unchanged.
@@ -90,7 +88,6 @@ begin
     and a.id in (select (i->>'assetId')::uuid from jsonb_array_elements(c.document->'items') i where i ? 'assetId')) then
     raise exception 'asset_deleting';
   end if;
-  if edra_private.lesson_order_required(u.id) and edra_private.lesson_unmeasurable(c.document) then raise exception 'lesson_order_unmeasurable'; end if;
   return c.id;
 end $$;
 
@@ -129,90 +126,24 @@ begin
 end $$;
 
 -- Required lesson order ---------------------------------------------------------------------------------
--- Every explanation video of the live release has saved 90% unique coverage of a known duration. A release
--- without explanation videos is finished vacuously; an unknown duration is never finished (see below).
-create function edra_private.lesson_watched(p_lesson uuid, p_record uuid)
-returns boolean language sql stable security definer set search_path = '' as $$
-  select coalesce(bool_and(a.duration_seconds is not null
-    and edra_private.content_watched(coalesce(w.watched, '{}'::nummultirange)) >= a.duration_seconds * 0.9), true)
-  from public.content_lessons l
-  join public.content_revisions v on v.lesson_id = l.id and v.revision = l.published_revision
-  cross join lateral jsonb_array_elements(v.document->'items') i
-  left join public.content_assets a on a.id = (i->>'assetId')::uuid
-  left join edra_private.content_video_progress w on w.annual_record_id = p_record and w.lesson_id = l.id and w.asset_id = a.id
-  where l.id = p_lesson and i->>'kind' = 'explanation';
-$$;
-
--- An explanation video whose 90% can never be saved: no known duration and no provider asset whose duration
--- playback start resolves from the provider (a YouTube video added without its length).
-create function edra_private.lesson_unmeasurable(p_document jsonb)
-returns boolean language sql stable security definer set search_path = '' as $$
-  select exists(select 1 from jsonb_array_elements(coalesce(p_document->'items', '[]'::jsonb)) i
+-- A student's own replay exemption requires actual saved coverage. Only videos with a known
+-- or provider-resolvable duration can hold up later lessons. Neither flag changes saved progress.
+create function edra_private.lesson_order_coverage(p_lesson uuid, p_record uuid)
+returns table(watched boolean, blocks_later boolean) language sql stable security definer set search_path = '' as $$
+  select coalesce(bool_and(covered), true),
+    coalesce(bool_or(not covered and measurable), false)
+  from (
+    select a.duration_seconds is not null and
+      edra_private.content_watched(coalesce(w.watched, '{}'::nummultirange)) >= a.duration_seconds * 0.9 as covered,
+      a.duration_seconds is not null or a.provider_asset_id is not null as measurable
+    from public.content_lessons l
+    join public.content_revisions v on v.lesson_id = l.id and v.revision = l.published_revision
+    cross join lateral jsonb_array_elements(v.document->'items') i
     left join public.content_assets a on a.id = (i->>'assetId')::uuid
-    where i->>'kind' = 'explanation' and (a.id is null or (a.duration_seconds is null and a.provider_asset_id is null)));
+    left join edra_private.content_video_progress w on w.annual_record_id = p_record and w.lesson_id = l.id and w.asset_id = a.id
+    where l.id = p_lesson and i->>'kind' = 'explanation'
+  ) videos;
 $$;
-
--- The lesson is required (not an optional review) under a Require lesson order section.
-create function edra_private.lesson_order_required(p_lesson uuid)
-returns boolean language sql stable security definer set search_path = '' as $$
-  with recursive up(section_id) as (
-    select c.parent_section_id from public.content_curriculum_placements c
-    where c.lesson_id = p_lesson and not c.optional_review and c.parent_section_id is not null
-    union all
-    select c.parent_section_id from up join public.content_curriculum_placements c on c.section_id = up.section_id
-    where c.parent_section_id is not null
-  )
-  select exists(select 1 from up join public.content_curriculum_sections s on s.id = up.section_id where s.require_lesson_order);
-$$;
-
--- Required order never meets an unmeasurable video, so it can never lock later lessons for good. Turning the
--- order on, moving a lesson or section under it, clearing Optional review and publishing a required lesson
--- all fail with lesson_order_unmeasurable instead; staff add the video's length or mark the lesson Optional review.
-create function edra_private.lesson_order_measurable(p_program uuid)
-returns void language plpgsql stable security definer set search_path = '' as $$
-begin
-  if exists(select 1 from public.content_lessons l
-      join public.content_revisions v on v.lesson_id = l.id and v.revision = l.published_revision
-      where l.program_id = p_program and l.state = 'published'
-        and edra_private.lesson_unmeasurable(v.document) and edra_private.lesson_order_required(l.id)) then
-    raise exception 'lesson_order_unmeasurable';
-  end if;
-end $$;
-
-create function edra_private.lesson_order_section_check() returns trigger
-language plpgsql security definer set search_path = '' as $$
-begin
-  perform edra_private.lesson_order_measurable(new.program_id);
-  return null;
-end $$;
-create trigger lesson_order_measurable after update of require_lesson_order on public.content_curriculum_sections
-  for each row when (new.require_lesson_order and not old.require_lesson_order) execute function edra_private.lesson_order_section_check();
-
--- Statement level: a move renumbers many siblings; each touched program is checked once.
-create function edra_private.lesson_order_placement_check() returns trigger
-language plpgsql security definer set search_path = '' as $$
-declare program uuid;
-begin
-  for program in select distinct m.program_id from moved m loop
-    perform edra_private.lesson_order_measurable(program);
-  end loop;
-  return null;
-end $$;
-create trigger lesson_order_measurable after update on public.content_curriculum_placements
-  referencing new table as moved for each statement execute function edra_private.lesson_order_placement_check();
-
-create function edra_private.lesson_order_publication_guard() returns trigger
-language plpgsql security definer set search_path = '' as $$
-begin
-  if edra_private.lesson_order_required(new.id) and edra_private.lesson_unmeasurable(
-      (select v.document from public.content_revisions v where v.lesson_id = new.id and v.revision = new.published_revision)) then
-    raise exception 'lesson_order_unmeasurable';
-  end if;
-  return null;
-end $$;
-create trigger lesson_order_measurable after update of state, published_revision on public.content_lessons
-  for each row when (new.state = 'published' and (old.state <> 'published' or old.published_revision <> new.published_revision))
-  execute function edra_private.lesson_order_publication_guard();
 
 -- One pass over a program's ordered sections: for each unfinished required published lesson, the first
 -- unfinished earlier required lesson under the same outermost ordered section. Each lesson's coverage is
@@ -233,14 +164,16 @@ language sql stable security definer set search_path = '' as $$
     select t.root, t.sort_key from tree t where t.lesson_id = p_lesson
   ), ordered as (
     select t.lesson_id, t.sort_key, t.root, v.document->>'title' as title,
-      t.optional_review or edra_private.lesson_watched(t.lesson_id, p_record) as done
+      t.optional_review or coverage.watched as done,
+      not t.optional_review and coverage.blocks_later as blocks_later
     from tree t
     join public.content_lessons l on l.id = t.lesson_id and l.academy_id = p_academy and l.state = 'published'
     join public.content_revisions v on v.lesson_id = l.id and v.revision = l.published_revision
+    cross join lateral edra_private.lesson_order_coverage(t.lesson_id, p_record) coverage
     where t.root is not null
       and (p_lesson is null or exists(select 1 from here h where h.root = t.root and t.sort_key <= h.sort_key))
   ), firsts as (
-    select o.lesson_id, o.root, o.done, min(o.sort_key) filter (where not o.done)
+    select o.lesson_id, o.root, o.done, min(o.sort_key) filter (where o.blocks_later)
       over (partition by o.root order by o.sort_key rows between unbounded preceding and 1 preceding) as first_open
     from ordered o
   )
@@ -278,10 +211,8 @@ end $$;
 
 revoke all on function edra_private.lesson_assessment_check(uuid,text,uuid), edra_private.lesson_requirements_check(uuid,jsonb),
   edra_private.lesson_document_check(uuid,jsonb,boolean), edra_private.lesson_publication_check(uuid,uuid),
-  edra_private.upcoming_lesson(uuid,uuid), edra_private.lesson_watched(uuid,uuid), edra_private.lesson_order_blocker(uuid,uuid,uuid),
-  edra_private.lesson_unmeasurable(jsonb), edra_private.lesson_order_required(uuid), edra_private.lesson_order_measurable(uuid),
-  edra_private.lesson_order_blockers(uuid,uuid,uuid,uuid), edra_private.lesson_order_section_check(),
-  edra_private.lesson_order_placement_check(), edra_private.lesson_order_publication_guard()
+  edra_private.upcoming_lesson(uuid,uuid), edra_private.lesson_order_coverage(uuid,uuid), edra_private.lesson_order_blocker(uuid,uuid,uuid),
+  edra_private.lesson_order_blockers(uuid,uuid,uuid,uuid)
   from public, anon, authenticated;
 
 commit;
