@@ -203,3 +203,15 @@ it("keeps a hidden blocker generic and returns to the remembered list view", asy
   expect(screen.queryByRole("navigation", { name: "Next lesson" })).toBeNull();
   sessionStorage.clear();
 });
+it("holds back explanation videos behind a required-order blocker while documents and assessments stay open", async () => {
+  const initial = lesson(); initial.access = { status: "active", expiresAt: "2030-01-01T00:00:00Z", grantId: "grant" };
+  initial.items = [{ id: "video", kind: "explanation", title: "Lesson video", available: true, assessmentKind: null },
+    { id: "notes", kind: "document", title: "Notes", available: true, assessmentKind: null },
+    { id: "assignment", kind: "assessment", title: "Homework", available: true, assessmentKind: "assignment", assessmentId: "homework" }];
+  open(initial, { path: [], blocker: { lessonId: "earlier", title: "Fractions" }, next: null });
+  expect(await screen.findByText("Lesson video")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Lesson video" })).toBeNull();
+  expect(screen.queryByRole("button", { name: /Start lesson|Resume lesson/ })).toBeNull();
+  expect(screen.getByRole("button", { name: "Open protected material" })).toBeTruthy();
+  expect(screen.getByRole("link", { name: "Open assignment" })).toBeTruthy();
+});

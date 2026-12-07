@@ -193,7 +193,7 @@ function LessonRow({ lesson, slug, resume }: { lesson: CurriculumLesson; slug: s
         {held && total > 0 && <span className="tabular-nums">{completed}/{total}</span>}
         <span>{lesson.access.status === "active" && !lesson.blocker
           ? total > 0 && completed === total ? "Watched" : lessonStarted(lesson) ? "Resume" : "Start"
-          : ACCESS_LABELS[lesson.access.status]}</span>
+          : lesson.blocker ? "Locked" : ACCESS_LABELS[lesson.access.status]}</span>
       </span>
       {lesson.blocker && (
         <p className="basis-full ps-7 text-xs text-muted-foreground">

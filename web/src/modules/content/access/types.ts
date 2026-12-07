@@ -34,8 +34,10 @@ const curriculumLessonSchema = z.union([
   // Upcoming first publications carry public metadata only.
   z.object({ id: z.guid(), title: z.string(), path: pathSchema, upcoming: z.object({ scheduledFor: z.string() }) }),
 ]);
+/** A lesson to open the tree at; `expand` is its ancestor path, empty when the lesson is on another page. */
+const anchorSchema = { at: z.string(), expand: z.array(z.guid()) };
 export const curriculumSchema = z.object({ lessons: z.array(curriculumLessonSchema), total: z.number().int().nonnegative(), hasMore: z.boolean(),
-  resumeId: z.guid().nullable(), expand: z.array(z.guid()) });
+  resume: z.object({ id: z.guid(), ...anchorSchema }).nullable(), spotlight: z.object({ upcoming: z.boolean(), ...anchorSchema }).nullable() });
 export type Curriculum = z.infer<typeof curriculumSchema>;
 export type CurriculumLesson = Curriculum["lessons"][number];
 export const CURRICULUM_PAGE_SIZE = 100;

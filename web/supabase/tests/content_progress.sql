@@ -67,7 +67,7 @@ select public.issue_content_access(pg_temp.lid('academy'),pg_temp.lid('lesson'),
 -- Preparation blocks learning and progress even when a content grant already exists.
 set local role authenticated;
 select pg_temp.lact('student');
-select pg_temp.lerror(format('select public.list_my_content_lessons(%L)',pg_temp.lid('academy')),'student_unavailable');
+select pg_temp.lerror(format('select public.list_my_lesson_curriculum(%L)',pg_temp.lid('academy')),'student_unavailable');
 select pg_temp.lerror(format('select public.get_my_content_lesson(%L,%L)',pg_temp.lid('academy'),pg_temp.lid('lesson')),'student_unavailable');
 select pg_temp.lerror(format('select public.start_my_content_progress(%L,%L,%L)',pg_temp.lid('academy'),pg_temp.lid('lesson'),gen_random_uuid()),'student_unavailable');
 reset role;
@@ -95,8 +95,8 @@ do $$ declare item_id uuid; first_session uuid; newer_session uuid; response jso
  perform pg_temp.lcheck(response->>'completed'='true','exactly ninety percent completes');
  lesson:=public.get_my_content_lesson(pg_temp.lid('academy'),pg_temp.lid('lesson'));
  perform pg_temp.lcheck(lesson->'progress'->>'completed'='1','lesson summary reads persisted activity');
- perform pg_temp.lcheck(public.list_my_content_lessons(pg_temp.lid('academy')) @> jsonb_build_object('lessons',jsonb_build_array(jsonb_build_object('id',pg_temp.lid('lesson'),'progress',jsonb_build_object('completed',1)))),'browse projection');
- perform pg_temp.lcheck(public.list_my_content_lessons(pg_temp.lid('academy')) @> jsonb_build_object('lessons',jsonb_build_array(jsonb_build_object('id',pg_temp.lid('lesson'),'contents',jsonb_build_array(jsonb_build_object('kind','video','completed',1))))),'browse contents by kind');
+ perform pg_temp.lcheck(public.list_my_lesson_curriculum(pg_temp.lid('academy'),'all') @> jsonb_build_object('lessons',jsonb_build_array(jsonb_build_object('id',pg_temp.lid('lesson'),'progress',jsonb_build_object('completed',1)))),'browse projection');
+ perform pg_temp.lcheck(public.list_my_lesson_curriculum(pg_temp.lid('academy'),'mine') @> jsonb_build_object('lessons',jsonb_build_array(jsonb_build_object('id',pg_temp.lid('lesson'),'progress',jsonb_build_object('items',jsonb_build_array(jsonb_build_object('completed',true)))))),'My lessons carries per-item completion');
  perform pg_temp.lerror(format('select public.save_my_content_progress(%L,%L,%L,3,101,''[]'')',pg_temp.lid('academy'),pg_temp.lid('lesson'),newer_session),'validation');
  perform pg_temp.lerror(format('select public.save_my_content_progress(%L,%L,%L,3,90,''[[90,101]]'')',pg_temp.lid('academy'),pg_temp.lid('lesson'),newer_session),'validation');
  perform pg_temp.lerror(format('select public.start_my_content_progress(%L,%L,%L)',pg_temp.lid('academy'),pg_temp.lid('lesson'),(lesson->'items'->1->>'id')::uuid),'material_unavailable');

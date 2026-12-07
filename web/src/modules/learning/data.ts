@@ -22,21 +22,44 @@ async function perAcademy<T>(scope: Scope, read: (academyId: string, page: numbe
   }));
 }
 
-/** Home uses the same published lesson eligibility as the curriculum. */
+// shortcut: Home reads at most this many curriculum pages (100 lessons each) per academy; add a summary RPC if students hold more.
+const HOME_LESSON_PAGES = 10;
+
+/** Home's lessons: every held lesson (My lessons) across pages, without Show all's eligibility and Upcoming previews. */
 export function readMyLessons(scope: Scope) {
-  return perAcademy(scope, async (academyId, page) => {
-    const result = await readLessonCurriculum({ academyId, page: page - 1, search: "", scope: "all" });
-    return { items: result.lessons.filter(lesson => lesson.upcoming === null), hasMore: result.hasMore };
+  return perAcademy(scope, async (academyId) => {
+    const lessons: Curriculum["lessons"] = [];
+    let hasMore = true;
+    for (let page = 0; hasMore && page < HOME_LESSON_PAGES; page++) {
+      const result = await readLessonCurriculum({ academyId, page, search: "", scope: "mine" });
+      lessons.push(...result.lessons);
+      hasMore = result.hasMore;
+    }
+    return { items: lessons.filter(lesson => lesson.upcoming === null), hasMore };
   });
 }
 
+/** A curriculum page with the tree's default: Continue and the opened paths, chosen once across academies. */
+export type ShownCurriculum = Curriculum & { resumeId: string | null; expand: string[] };
 /** One academy's curriculum; `curriculum` is null when it could not be read (`failed`) or the student cannot learn there now. */
-export type AcademyCurriculum = { academy: StudentAcademyLink; curriculum: Curriculum | null; failed: boolean };
+export type AcademyCurriculum = { academy: StudentAcademyLink; curriculum: ShownCurriculum | null; failed: boolean };
+
+const time = (at: string) => Date.parse(at);
+/** The newest resume and the best spotlight (next upcoming, else newest publication) across academies. */
+function defaults(curricula: (Curriculum | null)[]) {
+  const reads = curricula.filter((curriculum): curriculum is Curriculum => curriculum !== null);
+  const resume = reads.filter(read => read.resume).sort((a, b) => time(b.resume!.at) - time(a.resume!.at))[0];
+  const rank = ({ spotlight }: Curriculum) => spotlight!.upcoming ? [0, time(spotlight!.at)] : [1, -time(spotlight!.at)];
+  const spotlight = reads.filter(read => read.spotlight).sort((a, b) => rank(a)[0] - rank(b)[0] || rank(a)[1] - rank(b)[1])[0];
+  return (curriculum: Curriculum): ShownCurriculum => ({ ...curriculum,
+    resumeId: curriculum === resume ? curriculum.resume!.id : null,
+    expand: [...(curriculum === resume ? curriculum.resume!.expand : []), ...(curriculum === spotlight ? curriculum.spotlight!.expand : [])] });
+}
 
 /** My lessons (or Show all) in curriculum order, read per academy so one failure leaves the others usable. */
 export async function readMyCurriculum(scope: Scope, search: string, all: boolean): Promise<AcademyCurriculum[]> {
   const academies = (await listMyStudentAcademies()).filter((academy) => !scope || academy.slug === scope.slug);
-  return Promise.all(academies.map(async (academy) => {
+  const groups = await Promise.all(academies.map(async (academy) => {
     // The filter names academies the student cannot learn in now; they are not failures.
     if (academy.access && academy.access !== "active") return { academy, curriculum: null, failed: false };
     try {
@@ -46,6 +69,8 @@ export async function readMyCurriculum(scope: Scope, search: string, all: boolea
       return { academy, curriculum: null, failed: true };
     }
   }));
+  const shown = defaults(groups.map(group => group.curriculum));
+  return groups.map(group => ({ ...group, curriculum: group.curriculum && shown(group.curriculum) }));
 }
 
 export function readMyAssignments(scope: Scope, lessonId?: string) {
