@@ -11,7 +11,7 @@ import { academyNow, formatTime } from "@/modules/schedules";
 import { useCanonicalHref } from "@/modules/navigation";
 import { fetchLiveSessions, fetchSessionHistory, historyQueryKey, liveSessionsQueryKey, type HistoryFilter } from "../queries";
 import { upcomingToday } from "../upcoming";
-import { academyDate, formatClock } from "./format";
+import { academyDate, formatClock, formatDayMonth } from "./format";
 import type { LiveSession } from "../types";
 import { EndSessionDialog } from "./end-dialog";
 import { NameInput, occurrenceName, ScheduleHint, useSessionName } from "./name";
@@ -130,7 +130,7 @@ function LiveSessionCard({ academy, session, now }: { academy: AcademyEntry; ses
                 onDone={() => setRenaming(false)} className="text-base font-semibold md:text-base" />
             ) : (
               <span className="flex min-w-0 items-baseline gap-2">
-                <Link href={href(`/app/attendance/${session.id}`)} dir="auto"
+                <Link href={href(`/app/attendance/${session.id}`)} crumb={`${formatDayMonth(session.startedAt)} - ${shown}`} dir="auto"
                   className="truncate text-base font-semibold outline-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:ring-2 focus-visible:after:ring-ring/50">
                   {shown}
                 </Link>

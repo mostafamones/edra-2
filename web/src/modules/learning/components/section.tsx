@@ -75,7 +75,7 @@ export function ItemRow({ href, title, meta, badge, icon, children }: { href?: s
       {icon}
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <div className="flex min-w-0 items-center gap-2">
-          {href ? <Link href={href} className="min-w-0 truncate font-medium outline-none after:absolute after:inset-0">{title}</Link> : <span className="min-w-0 truncate font-medium">{title}</span>}
+          {href ? <Link href={href} crumb={title} className="min-w-0 truncate font-medium outline-none after:absolute after:inset-0">{title}</Link> : <span className="min-w-0 truncate font-medium">{title}</span>}
           {badge}
         </div>
         {meta && <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-sm text-muted-foreground">{meta}</div>}

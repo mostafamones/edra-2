@@ -53,7 +53,7 @@ export function TodoCard({ due, upcoming, onOpen }: { due: LearningHomeData["due
 function Row({ href, icon, title, detail, badge }: { href: string; icon: typeof AssignmentsIcon; title: string; detail: ReactNode; badge: ReactNode }) {
   return (
     <li>
-      <Link href={href} className="flex items-center gap-3 px-5 py-3 outline-none transition-colors hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background">
+      <Link href={href} crumb={title} className="flex items-center gap-3 px-5 py-3 outline-none transition-colors hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background">
         <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground">
           <HugeiconsIcon icon={icon} strokeWidth={1.5} className="size-4" aria-hidden="true" />
         </span>

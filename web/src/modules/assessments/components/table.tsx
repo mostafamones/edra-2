@@ -44,7 +44,7 @@ export function AssessmentTable({ groups, collapsed, onToggle, actions }: Props)
                   <TableRow style={{ animationDelay: `${Math.min(index, 15) * 25}ms` }} className="h-16 outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
                     <TableCell className="max-w-96 pl-4">
                       <div className="mb-0.5 flex min-w-0 items-center gap-2">
-                        <Link href={href} className="block min-w-0 truncate rounded-sm font-medium outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50">{item.title}</Link>
+                        <Link href={href} crumb={item.title} className="block min-w-0 truncate rounded-sm font-medium outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50">{item.title}</Link>
                         <LabelOverflow labels={item.labels} className="min-w-20" />
                       </div>
                       <AudienceLine audience={item.audience} name={audience} />

@@ -60,7 +60,8 @@ function LearningUnitContent({ academyId, academySlug, userId, initial }: Props)
     setSelection(id ? { id, grantId: unit.access.grantId } : null);
   }
   const held = assessmentAccess;
-  useBreadcrumbTitle(!loading && user?.id === userId ? unit.title : "Course", { label: held ? "My courses" : "Discover", href: studentListPath(held ? "courses" : "discover") });
+  const ready = !loading && user?.id === userId;
+  useBreadcrumbTitle(ready ? unit.title : "Course", { label: held ? "My courses" : "Discover", href: studentListPath(held ? "courses" : "discover") }, !ready);
   async function refresh() { await cache.invalidateQueries({ queryKey: ["learning", userId, academyId] }); }
   async function redeem() {
     const normalized = normalizeUnitCode(code);
@@ -114,8 +115,8 @@ function LearningUnitContent({ academyId, academySlug, userId, initial }: Props)
               {state?.opened && !state.completed && !state.watchedSeconds && <span className="shrink-0 text-xs text-muted-foreground">Opened</span>}
               {!available && state?.completed && <span className="shrink-0 text-xs text-muted-foreground">Completed</span>}
               {badge}
-              {available && assignment ? <Button asChild size="sm" variant="ghost"><Link href={studentAcademyPath(academySlug, `assignments/${item.assessmentId}`)}>Open assignment</Link></Button>
-                : available && exam ? <Button asChild size="sm" variant="ghost"><Link href={studentAcademyPath(academySlug, `exams/${item.assessmentId}`)}>Open exam</Link></Button>
+              {available && assignment ? <Button asChild size="sm" variant="ghost"><Link href={studentAcademyPath(academySlug, `assignments/${item.assessmentId}`)} crumb={item.title}>Open assignment</Link></Button>
+                : available && exam ? <Button asChild size="sm" variant="ghost"><Link href={studentAcademyPath(academySlug, `exams/${item.assessmentId}`)} crumb={item.title}>Open exam</Link></Button>
                 : available && <StudentMaterial key={`${item.id}:${unit.access.grantId}`} academyId={academyId} unitId={unit.id} itemId={item.id} title={item.title} expiresAt={item.kind === "answer" ? null : unit.access.expiresAt} />}
             </div>}
         </li>;

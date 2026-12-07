@@ -31,7 +31,7 @@ export function StudentAssignmentPage({ academy, data }: { academy: StudentAssig
         const heading = (
           <div className="flex min-w-0 flex-col gap-1">
             <h1 className="text-2xl font-semibold tracking-tight break-words in-data-[slot=card]:text-base">{assignment.title}</h1>
-            {unit && <Link className="self-start text-sm text-muted-foreground underline-offset-4 hover:underline" href={studentAcademyPath(academy.slug, `units/${unit.id}`)}>{unit.title}</Link>}
+            {unit && <Link className="self-start text-sm text-muted-foreground underline-offset-4 hover:underline" href={studentAcademyPath(academy.slug, `units/${unit.id}`)} crumb={unit.title}>{unit.title}</Link>}
           </div>
         );
         const badge = assignment.status.label !== "Not started" ? <Badge variant={assignment.status.tone} className="shrink-0">{assignment.status.label}</Badge> : null;
