@@ -19,6 +19,19 @@ select pg_temp.check(edra_private.session_content_fingerprint_items('[{"lessonId
 select pg_temp.check(position('lesson_prerequisites' in pg_get_functiondef('edra_private.exam_document(jsonb)'::regprocedure))>0,'document reads translate prerequisites');
 select pg_temp.check((select payload ? 'unit' from edra_private.content_access_requests where id=pg_temp.rid('receipt')),'the receipt itself is not rewritten');
 
+select pg_temp.check(
+  (select evidence.candidate = (to_jsonb(c)-'lesson_id'-'lesson_version') || jsonb_build_object('unit_id',c.lesson_id,'unit_version',c.lesson_version)
+     from edra_db_test.lesson_publication_evidence evidence, public.content_publication_candidates c where c.lesson_id=pg_temp.rid('planned')),
+  'the complete immutable Field-bearing candidate survives');
+select pg_temp.check(
+  (select evidence.schedule = (to_jsonb(s)-'lesson_id') || jsonb_build_object('unit_id',s.lesson_id)
+     from edra_db_test.lesson_publication_evidence evidence, public.content_publication_schedules s where s.lesson_id=pg_temp.rid('planned')),
+  'the pending schedule preserves its time, actor, generation and retry state');
+select pg_temp.check(
+  (select evidence.events = (select jsonb_agg((to_jsonb(e)-'lesson_id') || jsonb_build_object('unit_id',e.lesson_id) order by e.id)
+     from public.content_publication_events e where e.lesson_id=pg_temp.rid('planned')) from edra_db_test.lesson_publication_evidence evidence),
+  'all publication history and candidate references survive');
+
 grant usage on schema edra_db_test to authenticated;
 grant select on edra_db_test.lesson_rename to authenticated;
 select set_config('request.jwt.claim.sub',pg_temp.rid('owner')::text,true);
