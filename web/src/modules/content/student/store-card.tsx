@@ -10,7 +10,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { studentAcademyPath } from "@/lib/routing";
 import { cn } from "@/lib/utils";
 
-import { ClassBadges, KINDS, NEW_FOR, ORDER, type Unit } from "./card";
+import { ClassBadges, CourseFacts, NEW_FOR, ORDER, type Unit } from "./card";
 
 // Static classes so Tailwind keeps them; a unit's field (else type, else the unit) picks one, so a field's units match.
 const COVERS = ["bg-chart-1/25", "bg-chart-2/20", "bg-chart-3/20", "bg-chart-4/20", "bg-chart-5/20"];
@@ -24,13 +24,12 @@ function cover(key: string) {
  * A published unit as a Discover listing: a cover, what it contains, and whether the student bought it.
  * Progress and time left stay on My courses.
  */
-export function StoreCard({ unit, slug, academyName, now }: { unit: Unit; slug: string; academyName: string; now: number }) {
+export function StoreCard({ unit, slug, academyId, academyName, now }: { unit: Unit; slug: string; academyId: string; academyName: string; now: number }) {
   const href = studentAcademyPath(slug, `units/${unit.id}`);
   // Bought: a coupon redeemed or access granted, even if it has since expired.
   const owned = unit.access.status === "active" || unit.access.status === "expired";
   const fresh = now - new Date(unit.publishedAt).getTime() < NEW_FOR;
-  const contents = ORDER.flatMap((kind) => unit.contents.filter((entry) => entry.kind === kind && entry.total > 0))
-    .map((entry) => `${entry.total} ${entry.total === 1 ? KINDS[entry.kind].one : KINDS[entry.kind].many}`);
+  const contents = ORDER.flatMap((kind) => unit.contents.filter((entry) => entry.kind === kind && entry.total > 0));
   const titleRef = useRef<HTMLHeadingElement>(null);
   // The full name shows only when the one-line title is cut off.
   const [fullTitle, setFullTitle] = useState(false);
@@ -61,7 +60,8 @@ export function StoreCard({ unit, slug, academyName, now }: { unit: Unit; slug: 
         </div>
       </div>
       <div className="flex min-h-10 shrink-0 items-center justify-between gap-2 border-t border-border px-4 py-2 text-xs text-muted-foreground">
-        <span className="min-w-0 truncate">{contents.length ? contents.join(" · ") : "No materials"}</span>
+        {/* The same material popovers as My courses cards: counts by kind, titles on open. */}
+        {contents.length ? <CourseFacts shown={{ contents }} unitId={unit.id} academyId={academyId} /> : <span>No materials</span>}
         <Button size="xs" variant={owned ? "outline" : "default"} className="relative z-10 shrink-0" asChild>
           <Link href={href} crumb={unit.title}>{action}</Link>
         </Button>

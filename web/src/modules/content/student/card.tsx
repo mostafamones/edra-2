@@ -246,7 +246,7 @@ function ProgressDetails({ shown, children }: { shown: Shown; children: React.Re
 }
 
 /** The material counts as the staff-style popover buttons; the titles load from the course on first open. */
-function CourseFacts({ shown, unitId, academyId }: { shown: Shown; unitId: string; academyId: string }) {
+export function CourseFacts({ shown, unitId, academyId }: { shown: Pick<Shown, "contents">; unitId: string; academyId: string }) {
   const { user } = useAuth();
   const [wanted, setWanted] = useState(false);
   // Shares the course page's cache entry, scoped to the signed-in account.
