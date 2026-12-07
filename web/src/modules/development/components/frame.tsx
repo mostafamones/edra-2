@@ -12,13 +12,21 @@ import { FailurePanel } from "../failures/components/panel";
 import { usePreviewAction, usePreviewStatus } from "../use-preview";
 import { studentShortcuts } from "../student-shortcuts";
 
+const HIDDEN_KEY = "edra:developer-preview-hidden";
+
 export function DeveloperPreviewFrame({ children }: { children: ReactNode }) {
   const status = usePreviewStatus();
   const { pending, run } = usePreviewAction();
   const bar = useRef<HTMLDivElement>(null);
   const preview = status.data?.available && status.data.active ? status.data : null;
   const active = Boolean(preview);
-  const [hidden, setHidden] = useState(false);
+  // Remembered across reloads. The bar only renders after the browser-only status query, so reading storage here never mismatches the server render.
+  const [hidden, setHiddenState] = useState(() => { try { return typeof window !== "undefined" && localStorage.getItem(HIDDEN_KEY) === "1"; } catch { return false; } });
+  const setHidden = (update: boolean | ((value: boolean) => boolean)) => setHiddenState((value) => {
+    const next = typeof update === "function" ? update(value) : update;
+    try { if (next) localStorage.setItem(HIDDEN_KEY, "1"); else localStorage.removeItem(HIDDEN_KEY); } catch { /* Best effort. */ }
+    return next;
+  });
 
   useEffect(() => {
     if (!active) return;
