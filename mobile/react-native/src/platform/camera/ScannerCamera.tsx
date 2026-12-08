@@ -88,6 +88,18 @@ function AndroidCamera({
         onCameraReady={() => dispatch({ status: 'ready' })}
         onMountError={(e: { message: string }) => dispatch({ status: 'failed', message: e.message })}
       />
+      <View
+        accessible
+        accessibilityRole="adjustable"
+        accessibilityLabel="Camera zoom"
+        accessibilityValue={{ min: 0, max: 100, now: Math.round(zoom * 100) }}
+        accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+        onAccessibilityAction={({ nativeEvent }) => {
+          if (nativeEvent.actionName === 'increment') setZoom((value) => Math.min(1, value + 0.1))
+          if (nativeEvent.actionName === 'decrement') setZoom((value) => Math.max(0, value - 0.1))
+        }}
+        style={styles.zoomAccessibility}
+      />
       {torch.available && (
         <Pressable
           style={[styles.torch, torch.on && styles.torchOn]}
@@ -147,6 +159,7 @@ const styles = StyleSheet.create({
   box: { overflow: 'hidden', backgroundColor: 'black' },
   notice: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', padding: 24 },
   noticeText: { color: 'white', fontSize: 17, textAlign: 'center' },
+  zoomAccessibility: { position: 'absolute', top: 0, left: 0, width: 1, height: 1 },
   torch: {
     position: 'absolute',
     left: 12,
