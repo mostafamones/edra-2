@@ -26,7 +26,7 @@ export function DeveloperModeButton({ className }: { className?: string }) {
         ? run("exit", { runId })
         : run("enter", { runId, studentLogicalId: null, returnTo: window.location.href }))}
     >
-      <HugeiconsIcon icon={CodeIcon} size={20} strokeWidth={active ? 2 : 1.5} aria-hidden="true" />
+      <HugeiconsIcon icon={CodeIcon} size={20} strokeWidth={1.5} aria-hidden="true" />
     </Button>
   );
 }
