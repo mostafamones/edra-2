@@ -1,15 +1,12 @@
-import { useRef, type ReactElement, type RefObject } from "react";
+import type { ReactElement } from "react";
+import { RowActionsMenu, RowContextMenu, rowMenuParts, type RowMenuControls } from "@/components/shared/row-menu";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Archive02Icon, BookOpen01Icon, DashboardSquare01Icon, IdentityCardIcon, LinkSquare02Icon, MoreHorizontalIcon, PencilEdit02Icon, RestoreBinIcon, Task01Icon, UserBlock01Icon, UserCheck01Icon, UserIdVerificationIcon, ViewIcon } from "@hugeicons/core-free-icons";
+import { Archive02Icon, BookOpen01Icon, DashboardSquare01Icon, IdentityCardIcon, LinkSquare02Icon, PencilEdit02Icon, RestoreBinIcon, Task01Icon, UserBlock01Icon, UserCheck01Icon, UserIdVerificationIcon, ViewIcon } from "@hugeicons/core-free-icons";
 
 import Link from "@/components/shared/link";
-import { Button } from "@/components/ui/button";
-import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from "@/components/ui/context-menu";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { LabelsSubmenu } from "@/modules/labels";
 import type { StudentRecordRow } from "../../types";
-import type { ProgressTab } from "../student-sheet";
+import type { StudentSheetTab } from "../student-sheet";
 
 /** What a row's menus can do. */
 export type RowActions = {
@@ -21,7 +18,7 @@ export type RowActions = {
   onManageLabels?: (opener: HTMLElement | null) => void;
   onOpen: (row: StudentRecordRow) => void;
   /** Opens the student sheet on `tab`. */
-  onSheet: (row: StudentRecordRow, tab: ProgressTab) => void;
+  onSheet: (row: StudentRecordRow, tab: StudentSheetTab) => void;
   /** The student's record page. */
   recordHref: (row: StudentRecordRow) => string;
   onArchive: (row: StudentRecordRow, archive: boolean) => void;
@@ -36,12 +33,9 @@ export type RowActions = {
 type Props = { row: StudentRecordRow; actions: RowActions };
 
 /** The one set of actions in both menus. */
-function Items({ row, actions, menu, openerRef, openingRef }: Props & {
-  menu: "context" | "dropdown"; openerRef: RefObject<HTMLElement | null>; openingRef: RefObject<boolean>;
-}) {
+function Items({ row, actions, menu, openerRef, openingRef }: Props & RowMenuControls) {
   const { onManageLabels, onCode } = actions;
-  const Item: typeof ContextMenuItem = menu === "context" ? ContextMenuItem : DropdownMenuItem;
-  const Separator: typeof ContextMenuSeparator = menu === "context" ? ContextMenuSeparator : DropdownMenuSeparator;
+  const { Item, Separator } = rowMenuParts(menu);
   const archived = Boolean(row.archivedAt);
   const view = archived ? undefined : actions.viewAsStudent?.(row);
   return (
@@ -84,44 +78,10 @@ function Items({ row, actions, menu, openerRef, openingRef }: Props & {
 
 /** Right-click (or the Menu key) on a row. */
 export function StudentRowMenu({ row, actions, children }: Props & { children: ReactElement }) {
-  const opening = useRef(false);
-  const trigger = useRef<HTMLSpanElement>(null);
-  return (
-    <ContextMenu>
-      <ContextMenuTrigger ref={trigger} asChild tabIndex={0} onKeyDown={(event) => {
-        if (event.key !== "ContextMenu" && !(event.shiftKey && event.key === "F10")) return;
-        event.preventDefault();
-        const rect = event.currentTarget.getBoundingClientRect();
-        event.currentTarget.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, clientX: rect.left + 16, clientY: rect.top + 16 }));
-      }}>
-        {children}
-      </ContextMenuTrigger>
-      <ContextMenuContent className="w-52" onCloseAutoFocus={(event) => { if (opening.current) { event.preventDefault(); opening.current = false; } }}>
-        <Items row={row} actions={actions} menu="context" openerRef={trigger} openingRef={opening} />
-      </ContextMenuContent>
-    </ContextMenu>
-  );
+  return <RowContextMenu className="w-52" items={controls => <Items row={row} actions={actions} {...controls} />}>{children}</RowContextMenu>;
 }
 
 /** The same actions from a row's Actions button. */
 export function StudentRowActions({ row, actions }: Props) {
-  const opening = useRef(false);
-  const trigger = useRef<HTMLButtonElement>(null);
-  return (
-    <DropdownMenu>
-      <Tooltip delayDuration={500}>
-        <TooltipTrigger asChild>
-          <DropdownMenuTrigger asChild>
-            <Button ref={trigger} variant="ghost" size="icon-sm" className="text-muted-foreground" aria-label={`Actions for ${row.fullName}`}>
-              <HugeiconsIcon icon={MoreHorizontalIcon} strokeWidth={1.5} />
-            </Button>
-          </DropdownMenuTrigger>
-        </TooltipTrigger>
-        <TooltipContent>Actions</TooltipContent>
-      </Tooltip>
-      <DropdownMenuContent align="end" className="w-52" onCloseAutoFocus={(event) => { if (opening.current) { event.preventDefault(); opening.current = false; } }}>
-        <Items row={row} actions={actions} menu="dropdown" openerRef={trigger} openingRef={opening} />
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
+  return <RowActionsMenu label={`Actions for ${row.fullName}`} className="w-52" items={controls => <Items row={row} actions={actions} {...controls} />} />;
 }

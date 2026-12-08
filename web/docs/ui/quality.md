@@ -16,7 +16,7 @@ Keep the initial surface focused on the frequent task. Reveal less frequent cont
 | Keep visual choices local | Assessments Table/Cards and learning view settings | Switching layout makes no remote read; account preferences and responsive defaults remain distinct |
 | Make filters coherent | Assessments dependent audience filters | Changing the parent clears invalid child selections; filter changes reset paging; clear/reset has predictable scope |
 | Keep editing compact | Assessments Edit/Summary floating sheet | Common changes fit one flow; switching tabs preserves edits; full-editor navigation handles unsaved input |
-| Commit what the user reviewed | Assessment quick edit | One Save commits related values together; no partial success disguised as a failed save |
+| Commit what the user reviewed | Assessment sheet (Edit) | One Save commits related values together; no partial success disguised as a failed save |
 | Protect work | Assessment conflict, reload and discard flows | Failed saves retain input; reload is explicit; pending saves prevent duplicates and unsafe dismissal |
 | Restore the user's place | Assessment menu, sheet and calendar controls | Keyboard and pointer paths reach the same action; closing returns focus to the relevant opener |
 | Show useful facts | Assessment parts, audience, dates and summary | Native status meanings and academy timezone stay accurate; long names remain usable; labels use the central palette |
@@ -38,7 +38,7 @@ Before polishing one screen, lay out the entry, working view, blocked state, con
 
 The existing `web` GitHub Actions job runs `npm test`, including Mones's assessment and label regressions. Relevant examples:
 
-- `src/modules/assessments/components/page.test.tsx`: filters/paging, quick edit, one Save, permissions, dirty edits, focus restoration, labels and failures.
+- `src/modules/assessments/components/page.test.tsx`: filters/paging, the assessment sheet, one Save, permissions, dirty edits, focus restoration, labels and failures.
 - `src/modules/assessments/queries.test.ts`: list response and request contract.
 - `src/modules/assessments/view.test.ts`: view preference behavior.
 - `src/components/shared/assessment/list/return.test.ts`: return navigation context.

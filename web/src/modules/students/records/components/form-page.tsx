@@ -4,7 +4,7 @@ import { useCallback, useState } from "react";
 import { useRouter } from "@/lib/navigation";
 
 import type { AcademyEntry } from "@/modules/academies";
-import { DiscardDialog } from "./discard-dialog";
+import { DiscardChangesDialog } from "@/components/shared/discard-changes";
 import { StudentRecordForm, type FormStatus } from "./form";
 
 /** Full-page student form for the create route. */
@@ -26,7 +26,7 @@ export function StudentFormPage({ academy, title }: { academy: AcademyEntry; tit
         onCancel={() => { if (status.saving) return; if (status.dirty) setConfirming(true); else leave(); }}
         onStatusChange={onStatusChange}
       />
-      <DiscardDialog open={confirming} onOpenChange={setConfirming} onDiscard={leave} />
+      <DiscardChangesDialog open={confirming} onOpenChange={setConfirming} onDiscard={leave} description="Your changes to this student haven’t been saved and will be lost." />
     </main>
   );
 }

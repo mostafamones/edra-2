@@ -4,7 +4,7 @@ import { FloatingSheet, FloatingSheetContent, FloatingSheetDescription, Floating
 import type { AcademyEntry } from "@/modules/academies";
 import type { Schedule, ScheduleSession, ScheduleSlot } from "../queries";
 import type { ScheduleDraft } from "../validation";
-import { DiscardDialog } from "./discard-dialog";
+import { DiscardChangesDialog } from "@/components/shared/discard-changes";
 import { ScheduleForm, type FormStatus } from "./schedule-form";
 
 type Props = {
@@ -60,7 +60,7 @@ export function ScheduleEditSheet({ academy, editing, onClose }: Props) {
           </div>
         </FloatingSheetContent>
       </FloatingSheet>
-      <DiscardDialog open={confirming} onOpenChange={setConfirming} onDiscard={close} />
+      <DiscardChangesDialog open={confirming} onOpenChange={setConfirming} onDiscard={close} description="Your edits to this schedule haven’t been saved and will be lost." />
     </>
   );
 }

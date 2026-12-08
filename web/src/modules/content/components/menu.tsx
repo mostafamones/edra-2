@@ -1,12 +1,9 @@
-import { useRef, type ReactElement, type RefObject } from "react";
+import type { ReactElement } from "react";
+import { RowActionsMenu, RowContextMenu, rowMenuParts, type RowMenuControls } from "@/components/shared/row-menu";
 import Link from "@/components/shared/link";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Archive02Icon, ArchiveRestoreIcon, Edit02Icon, Calendar03Icon, Clock01Icon, Copy01Icon, LinkSquare02Icon, MoreHorizontalIcon, PencilEdit01Icon, ViewIcon } from "@hugeicons/core-free-icons";
+import { Archive02Icon, ArchiveRestoreIcon, Edit02Icon, Calendar03Icon, Clock01Icon, Copy01Icon, LinkSquare02Icon, PencilEdit01Icon, ViewIcon } from "@hugeicons/core-free-icons";
 
-import { Button } from "@/components/ui/button";
-import { ContextMenu, ContextMenuCheckboxItem, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from "@/components/ui/context-menu";
-import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { LabelsSubmenu } from "@/modules/labels";
 import { canEditLesson, type ContentLesson } from "../types";
 import type { ClassifyChange } from "../fields";
@@ -42,12 +39,8 @@ export type LessonMenuActions = {
 type Props = { lesson: ContentLesson; href: string; actions: LessonMenuActions };
 
 /** The one set of actions in both menus: the lesson sheet and editor, its field, type and labels, then publishing, cloning and archiving. */
-function Items({ lesson, href, actions, menu, openerRef, openingRef }: Props & {
-  menu: "context" | "dropdown"; openerRef: RefObject<HTMLElement | null>; openingRef: RefObject<boolean>;
-}) {
-  const Item: typeof ContextMenuItem = menu === "context" ? ContextMenuItem : DropdownMenuItem;
-  const Separator: typeof ContextMenuSeparator = menu === "context" ? ContextMenuSeparator : DropdownMenuSeparator;
-  const CheckboxItem: typeof ContextMenuCheckboxItem = menu === "context" ? ContextMenuCheckboxItem : DropdownMenuCheckboxItem;
+function Items({ lesson, href, actions, menu, openerRef, openingRef }: Props & RowMenuControls) {
+  const { Item, Separator, CheckboxItem } = rowMenuParts(menu);
   const optional = actions.optionalReview?.(lesson);
   const { writable, manager, onClone, onArchive, onRestore, onManageLabels } = actions;
   const archived = lesson.state === "archived";
@@ -97,44 +90,10 @@ function Items({ lesson, href, actions, menu, openerRef, openingRef }: Props & {
 
 /** Right-click (or the Menu key) on a card. */
 export function LessonMenu({ lesson, href, actions, children }: Props & { children: ReactElement }) {
-  const opening = useRef(false);
-  const trigger = useRef<HTMLSpanElement>(null);
-  return (
-    <ContextMenu>
-      <ContextMenuTrigger ref={trigger} asChild tabIndex={0} onKeyDown={(event) => {
-        if (event.key !== "ContextMenu" && !(event.shiftKey && event.key === "F10")) return;
-        event.preventDefault();
-        const rect = event.currentTarget.getBoundingClientRect();
-        event.currentTarget.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, clientX: rect.left + 16, clientY: rect.top + 16 }));
-      }}>
-        {children}
-      </ContextMenuTrigger>
-      <ContextMenuContent onCloseAutoFocus={(event) => { if (opening.current) { event.preventDefault(); opening.current = false; } }}>
-        <Items lesson={lesson} href={href} actions={actions} menu="context" openerRef={trigger} openingRef={opening} />
-      </ContextMenuContent>
-    </ContextMenu>
-  );
+  return <RowContextMenu items={controls => <Items lesson={lesson} href={href} actions={actions} {...controls} />}>{children}</RowContextMenu>;
 }
 
 /** The same actions from a card's Actions button. */
 export function LessonActions({ lesson, href, actions }: Props) {
-  const opening = useRef(false);
-  const trigger = useRef<HTMLButtonElement>(null);
-  return (
-    <DropdownMenu>
-      <Tooltip delayDuration={500}>
-        <TooltipTrigger asChild>
-          <DropdownMenuTrigger asChild>
-            <Button ref={trigger} variant="ghost" size="icon-sm" className="text-muted-foreground hover:text-foreground data-[state=open]:text-foreground" aria-label={`Actions for ${lesson.draft.title}`}>
-              <HugeiconsIcon icon={MoreHorizontalIcon} strokeWidth={1.5} />
-            </Button>
-          </DropdownMenuTrigger>
-        </TooltipTrigger>
-        <TooltipContent>Actions</TooltipContent>
-      </Tooltip>
-      <DropdownMenuContent align="end" className="w-fit" onCloseAutoFocus={(event) => { if (opening.current) { event.preventDefault(); opening.current = false; } }}>
-        <Items lesson={lesson} href={href} actions={actions} menu="dropdown" openerRef={trigger} openingRef={opening} />
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
+  return <RowActionsMenu label={`Actions for ${lesson.draft.title}`} className="w-fit" items={controls => <Items lesson={lesson} href={href} actions={actions} {...controls} />} />;
 }

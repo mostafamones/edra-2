@@ -1,13 +1,11 @@
 import type { ReactNode } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Calendar03Icon, Cancel01Icon } from "@hugeicons/core-free-icons";
+import { Calendar03Icon } from "@hugeicons/core-free-icons";
 
 import { Alert, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
-import { FloatingSheet, FloatingSheetClose, FloatingSheetContent, FloatingSheetHeader, FloatingSheetTitle } from "@/components/ui/floating-sheet";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { TabbedSheet, TabbedSheetPanel } from "@/components/shared/tabbed-sheet";
 import { TapTooltip } from "@/components/shared/tap-tooltip";
 import { TYPE_ICONS } from "@/components/shared/student-overview/results-card";
 import { studentAcademyPath } from "@/lib/routing";
@@ -32,7 +30,7 @@ export type Groups<T> = { academy: { id: string; name: string }; items: T[] | nu
 type ResultItem = LearningHomeData["results"][number];
 type AttendanceItem = LearningHomeData["attendance"][number];
 
-/** Work to do, announced results and finalized attendance in one floating sheet, its tabs as the title like the staff student sheet. */
+/** Work to do, announced results and finalized attendance in the shared tabbed sheet, as the staff entity sheets use. */
 export function RecordsSheet({ todo, results, attendance, tab, onTabChange, open, onOpenChange }: {
   todo: { due: LearningHomeData["due"]; upcoming: LearningHomeData["upcoming"] };
   results: Groups<ResultItem>;
@@ -44,24 +42,14 @@ export function RecordsSheet({ todo, results, attendance, tab, onTabChange, open
   onOpenChange: (open: boolean) => void;
 }) {
   const count = (groups: Groups<unknown>) => groups.reduce((sum, group) => sum + (group.items?.length ?? 0), 0);
+  const tabs = [
+    { value: "todo" as const, label: "To do", count: todo.due.length + todo.upcoming.length },
+    { value: "results" as const, label: "Results", count: count(results) },
+    ...(attendance ? [{ value: "attendance" as const, label: "Attendance", count: count(attendance) }] : []),
+  ];
   return (
-    <FloatingSheet open={open} onOpenChange={onOpenChange}>
-      <FloatingSheetContent className="w-xl gap-0" showCloseButton={false} aria-describedby={undefined}>
-        <Tabs value={tab} onValueChange={(value) => onTabChange(value as RecordsTab)} className="min-h-0 flex-1 gap-0">
-          <FloatingSheetHeader className="shrink-0 flex-row items-center justify-between gap-3 border-b px-6 pt-3 pb-0">
-            <FloatingSheetTitle className="sr-only">My records</FloatingSheetTitle>
-            <TabsList variant="line" className="h-auto gap-5 p-0">
-              <Trigger value="todo" count={todo.due.length + todo.upcoming.length}>To do</Trigger>
-              <Trigger value="results" count={count(results)}>Results</Trigger>
-              {attendance && <Trigger value="attendance" count={count(attendance)}>Attendance</Trigger>}
-            </TabsList>
-            <FloatingSheetClose asChild>
-              <Button type="button" variant="ghost" size="icon-sm" className="mb-2" aria-label="Close">
-                <HugeiconsIcon icon={Cancel01Icon} strokeWidth={1.5} aria-hidden="true" />
-              </Button>
-            </FloatingSheetClose>
-          </FloatingSheetHeader>
-          <TabsContent value="todo" className="min-h-0 flex-1 overflow-y-auto px-6 pt-4 pb-5">
+    <TabbedSheet title="My records" tabs={tabs} tab={tab} onTabChange={onTabChange} open={open} onOpenChange={onOpenChange}>
+          <TabbedSheetPanel value="todo">
             {todo.due.length + todo.upcoming.length ? (
               <ul className="flex flex-col gap-2">
                 {todo.due.map((item) => (
@@ -74,8 +62,8 @@ export function RecordsSheet({ todo, results, attendance, tab, onTabChange, open
                 ))}
               </ul>
             ) : <Empty className="min-h-40 rounded-lg border border-dashed py-8"><EmptyHeader><EmptyTitle className="text-sm font-medium">Nothing to do right now</EmptyTitle></EmptyHeader></Empty>}
-          </TabsContent>
-          <TabsContent value="results" className="min-h-0 flex-1 overflow-y-auto px-6 pt-4 pb-5">
+          </TabbedSheetPanel>
+          <TabbedSheetPanel value="results">
             <Sections groups={results} empty="No results">
               {(item) => (
                 <ItemRow key={`${item.kind}:${item.id}`} href={item.href} title={item.title} icon={<Kind kind={item.kind} />}
@@ -89,9 +77,9 @@ export function RecordsSheet({ todo, results, attendance, tab, onTabChange, open
                 </ItemRow>
               )}
             </Sections>
-          </TabsContent>
+          </TabbedSheetPanel>
           {attendance && (
-            <TabsContent value="attendance" className="min-h-0 flex-1 overflow-y-auto px-6 pt-4 pb-5">
+            <TabbedSheetPanel value="attendance">
               <Sections groups={attendance} empty="No attendance records">
                 {(item) => (
                   <ItemRow key={item.sessionId} title={item.title} badge={<Badge variant={STATUS[item.status].tone} className="ml-auto">{STATUS[item.status].label}</Badge>}
@@ -103,20 +91,9 @@ export function RecordsSheet({ todo, results, attendance, tab, onTabChange, open
                     </>} />
                 )}
               </Sections>
-            </TabsContent>
+            </TabbedSheetPanel>
           )}
-        </Tabs>
-      </FloatingSheetContent>
-    </FloatingSheet>
-  );
-}
-
-function Trigger({ value, count, children }: { value: RecordsTab; count: number; children: ReactNode }) {
-  return (
-    <TabsTrigger value={value} className="h-auto flex-none gap-2 rounded-none px-0 pt-1 pb-3 text-base font-semibold group-data-horizontal/tabs:after:bottom-[-1px]">
-      {children}
-      <Badge variant="secondary" className="tabular-nums">{count}</Badge>
-    </TabsTrigger>
+    </TabbedSheet>
   );
 }
 

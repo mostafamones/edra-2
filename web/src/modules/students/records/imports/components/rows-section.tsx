@@ -13,7 +13,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { Toggle } from "@/components/ui/toggle";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import type { Group, Level, Track } from "@/modules/groups";
-import { DiscardDialog } from "../../components/discard-dialog";
+import { DiscardChangesDialog } from "@/components/shared/discard-changes";
 import { StudentsPagination } from "../../components/table/pagination";
 import type { StudentFormValues, StudentRecordInput } from "../../validation";
 import { FORM_FIELDS, rowFormValues, validateCorrection, type FieldErrors } from "../corrections";
@@ -236,7 +236,8 @@ export function ImportRowsSection({ academyId, sessionId, mode, rowWord, onRemov
         </Alert>
       )}
 
-      {page && page.rows.length === 0 && !query.isError ? (
+      {/* A failed first read has nothing to show beyond its alert; a failed refresh keeps the last loaded page, empty or not. */}
+      {!page && query.isError ? null : page && page.rows.length === 0 ? (
         <RowsEmpty
           rowWord={rowWord}
           mode={mode}
@@ -248,7 +249,7 @@ export function ImportRowsSection({ academyId, sessionId, mode, rowWord, onRemov
       ) : (
         <ImportRowsTable
           rows={page?.rows ?? []}
-          loading={!page && !query.isError}
+          loading={!page}
           fetching={query.isFetching && Boolean(page)}
           mode={mode}
           rowWord={rowWord}
@@ -269,7 +270,7 @@ export function ImportRowsSection({ academyId, sessionId, mode, rowWord, onRemov
           onPageSizeChange={(pageSize) => setParams((current) => ({ ...current, pageSize, pageIndex: 0 }))}
         />
       )}
-      <DiscardDialog open={leaving} onOpenChange={setLeaving} onDiscard={stopCorrecting}
+      <DiscardChangesDialog open={leaving} onOpenChange={setLeaving} onDiscard={stopCorrecting}
         description="Your corrections haven’t been saved and will be lost when you leave correction mode." />
     </div>
   );

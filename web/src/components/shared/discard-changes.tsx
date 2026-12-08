@@ -3,9 +3,9 @@ import {
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 
-/** Confirms leaving a student form that has unsaved changes. */
-export function DiscardDialog({ open, onOpenChange, onDiscard, description = "Your changes to this student haven’t been saved and will be lost." }: {
-  open: boolean; onOpenChange: (open: boolean) => void; onDiscard: () => void; description?: string;
+/** Confirms leaving a form that has unsaved changes; the description names what would be lost. Assessment forms use their own save-aware dialog. */
+export function DiscardChangesDialog({ open, onOpenChange, onDiscard, description }: {
+  open: boolean; onOpenChange: (open: boolean) => void; onDiscard: () => void; description: string;
 }) {
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>

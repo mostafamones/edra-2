@@ -60,6 +60,7 @@ vi.mock("../details", async (original) => ({
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { HEADER_ACTIONS_ID } from "@/components/shared/header-actions";
 import { AssessmentsPage } from "./page";
+import { AssessmentSheet } from "./sheet";
 import type { AssessmentDetails, DetailsResult, QuickValues } from "../details";
 import { assignmentFixture, examFixture } from "../details.fixture";
 
@@ -146,7 +147,7 @@ describe("staff Assessments page", () => {
     const target = link.closest(view === "table" ? "tr" : "li")!;
     fireEvent.contextMenu(target, { button: 2, clientX: 20, clientY: 20 });
     fireEvent.click(await screen.findByRole("menuitem", { name: "Edit" }));
-    const sheet = await screen.findByRole("dialog", { name: "Edit exam" });
+    const sheet = await screen.findByRole("dialog");
     const name = await within(sheet).findByRole("textbox", { name: "Name" });
     expect((name as HTMLInputElement).value).toBe("Term exam");
     await waitFor(() => expect(mocks.examStudents).toHaveBeenCalled());
@@ -166,7 +167,7 @@ describe("staff Assessments page", () => {
     fireEvent.click(within(sheet).getByRole("button", { name: "Save" }));
     await waitFor(() => expect(mocks.saveDetails).toHaveBeenCalledWith(expect.objectContaining({ type: "exam", value: expect.objectContaining({ version: 7 }) }), expect.objectContaining({ title: "Renamed exam", timeLimit: "45", parts: [{ id: "part-1", title: "New part name" }] }), undefined));
     await waitFor(() => expect(listCalls()).toHaveLength(2));
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Edit exam" })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     await waitFor(() => expect(document.activeElement).toBe(target));
   });
 
@@ -179,7 +180,7 @@ describe("staff Assessments page", () => {
     expect(within(menu).getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Edit", "Summary", "Mark", "Labels", "Open editor", "Close", "Archive"]);
     expect(within(menu).getByRole("menuitem", { name: "Open editor" }).getAttribute("href")).toBe("http://app.edra.localhost:3000/science/exams/e1/edit");
     fireEvent.click(within(menu).getByRole("menuitem", { name: "Summary" }));
-    const sheet = await screen.findByRole("dialog", { name: "Edit exam" });
+    const sheet = await screen.findByRole("dialog");
     expect(within(sheet).getByRole("tab", { name: "Summary" }).getAttribute("aria-selected")).toBe("true");
     expect(await within(sheet).findByText("Mona Adel")).toBeTruthy();
     expect(within(sheet).getByRole("columnheader", { name: "Student" })).toBeTruthy();
@@ -191,7 +192,7 @@ describe("staff Assessments page", () => {
     show();
     fireEvent.contextMenu((await screen.findByRole("link", { name: "Term exam" })).closest("tr")!, { button: 2 });
     fireEvent.click(await screen.findByRole("menuitem", { name: "Mark" }));
-    const sheet = await screen.findByRole("dialog", { name: "Edit exam" });
+    const sheet = await screen.findByRole("dialog");
     expect((await within(sheet).findByRole("tab", { name: "Mark" })).getAttribute("aria-selected")).toBe("true");
     expect(await within(sheet).findByText(/Pick a student|Couldn’t load the students/)).toBeTruthy();
   });
@@ -201,7 +202,7 @@ describe("staff Assessments page", () => {
     show();
     fireEvent.contextMenu((await screen.findByRole("link", { name: "Lesson homework" })).closest("tr")!, { button: 2 });
     fireEvent.click(await screen.findByRole("menuitem", { name: "Mark" }));
-    const sheet = await screen.findByRole("dialog", { name: "Edit assignment" });
+    const sheet = await screen.findByRole("dialog");
     await waitFor(() => expect(within(sheet).getByRole("tab", { name: "Summary" }).getAttribute("aria-selected")).toBe("true"));
     expect(within(sheet).queryByRole("tab", { name: "Mark" })).toBeNull();
   });
@@ -251,7 +252,7 @@ describe("staff Assessments page", () => {
     show();
     fireEvent.contextMenu((await screen.findByRole("link", { name: "Term exam" })).closest("tr")!, { button: 2 });
     fireEvent.click(await screen.findByRole("menuitem", { name: "Summary" }));
-    const sheet = await screen.findByRole("dialog", { name: "Edit exam" });
+    const sheet = await screen.findByRole("dialog");
     const list = await within(sheet).findByRole("list", { name: "Parts" });
     expect(within(list.parentElement!).getByRole("heading", { name: "Parts" })).toBeTruthy();
     expect(within(list).getAllByRole("listitem")).toHaveLength(count);
@@ -259,12 +260,23 @@ describe("staff Assessments page", () => {
     expect(list.classList.contains("sm:grid-cols-2")).toBe(twoColumns);
   });
 
+  it("opened alone, as /mark does, names itself after the assessment and View all leads to its workspace", async () => {
+    const onClose = vi.fn();
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><TooltipProvider>
+      <AssessmentSheet academy={{ id: "academy-id", name: "Science", slug: "science", role: "admin" } as never} type="exam" id="e1" tab="summary" opener={null} onClose={onClose} />
+    </TooltipProvider></QueryClientProvider>);
+    const sheet = await screen.findByRole("dialog", { name: examFixture().title });
+    fireEvent.click(await within(sheet).findByRole("button", { name: "View all" }));
+    expect(onClose).toHaveBeenCalled();
+    expect(mocks.push).toHaveBeenCalledWith("http://app.edra.localhost:3000/science/exams/e1");
+  });
+
   it("keeps the sheet usable when scores fail and allows retrying Summary", async () => {
     mocks.examStudents.mockRejectedValueOnce(new Error("Unavailable"));
     show();
     fireEvent.contextMenu((await screen.findByRole("link", { name: "Term exam" })).closest("tr")!, { button: 2 });
     fireEvent.click(await screen.findByRole("menuitem", { name: "Summary" }));
-    const sheet = await screen.findByRole("dialog", { name: "Edit exam" });
+    const sheet = await screen.findByRole("dialog");
     expect(await within(sheet).findByText("Couldn’t load assessment scores.")).toBeTruthy();
     fireEvent.click(within(sheet).getByRole("button", { name: "Retry scores" }));
     expect(await within(sheet).findByText("Mona Adel")).toBeTruthy();
@@ -276,7 +288,7 @@ describe("staff Assessments page", () => {
     show();
     fireEvent.contextMenu((await screen.findByRole("link", { name: title })).closest("tr")!, { button: 2 });
     fireEvent.click(await screen.findByRole("menuitem", { name: "Edit" }));
-    const sheet = await screen.findByRole("dialog", { name: "Edit exam" });
+    const sheet = await screen.findByRole("dialog");
     const input = await within(sheet).findByRole("spinbutton", { name: "Timer" }) as HTMLInputElement;
     const more = within(sheet).getByRole("button", { name: "Increase timer" });
     const less = within(sheet).getByRole("button", { name: "Decrease timer" });
@@ -314,7 +326,7 @@ describe("staff Assessments page", () => {
     const link = await screen.findByRole("link", { name: "Term exam" });
     fireEvent.keyDown(link.closest("tr")!, { key: "F10", shiftKey: true });
     fireEvent.click(await screen.findByRole("menuitem", { name: "Edit" }));
-    const sheet = await screen.findByRole("dialog", { name: "Edit exam" });
+    const sheet = await screen.findByRole("dialog");
     const name = await within(sheet).findByRole("textbox", { name: "Name" });
     fireEvent.change(name, { target: { value: "My unsaved title" } });
     await pickNovemberDate(sheet, "Opens", "12:00");
@@ -327,7 +339,7 @@ describe("staff Assessments page", () => {
       expect.objectContaining({ value: expect.objectContaining({ version: 7 }) }), expect.objectContaining({ title: "My unsaved title" }),
       { opensAt: "2026-11-01T10:00:00.000Z", closesAt: "2026-11-01T11:00:00.000Z" },
     ));
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Edit exam" })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   }, 15000);
 
   it("respects locked audience, timer and parts, and instructor availability permissions", async () => {
@@ -336,7 +348,7 @@ describe("staff Assessments page", () => {
     show();
     fireEvent.contextMenu((await screen.findByRole("link", { name: "Weekly check" })).closest("tr")!, { button: 2 });
     fireEvent.click(await screen.findByRole("menuitem", { name: "Edit" }));
-    const sheet = await screen.findByRole("dialog", { name: "Edit exam" });
+    const sheet = await screen.findByRole("dialog");
     await within(sheet).findByRole("textbox", { name: "Name" });
     expect(within(sheet).getByRole("spinbutton", { name: "Timer" }).hasAttribute("disabled")).toBe(true);
     expect(within(sheet).getByRole("button", { name: "Increase timer" }).hasAttribute("disabled")).toBe(true);
@@ -352,7 +364,7 @@ describe("staff Assessments page", () => {
     show();
     fireEvent.contextMenu((await screen.findByRole("link", { name: "Lesson homework" })).closest("tr")!, { button: 2 });
     fireEvent.click(await screen.findByRole("menuitem", { name: "Edit" }));
-    const sheet = await screen.findByRole("dialog", { name: "Edit assignment" });
+    const sheet = await screen.findByRole("dialog");
     const name = await within(sheet).findByRole("textbox", { name: "Name" });
     expect(within(sheet).getByLabelText("Due date")).toBeTruthy();
     fireEvent.change(name, { target: { value: "My draft" } });
@@ -377,13 +389,13 @@ describe("staff Assessments page", () => {
     show();
     fireEvent.contextMenu((await screen.findByRole("link", { name: "Lesson homework" })).closest("tr")!, { button: 2 });
     fireEvent.click(await screen.findByRole("menuitem", { name: "Edit" }));
-    const sheet = await screen.findByRole("dialog", { name: "Edit assignment" });
+    const sheet = await screen.findByRole("dialog");
     const name = await within(sheet).findByRole("textbox", { name: "Name" });
     fireEvent.change(name, { target: { value: "Possibly saved" } });
     fireEvent.click(within(sheet).getByRole("button", { name: "Save" }));
     await waitFor(() => expect(mocks.saveDetails).toHaveBeenCalledTimes(1));
     fireEvent.click(within(sheet).getByRole("button", { name: "Close" }));
-    expect(screen.getByRole("dialog", { name: "Edit assignment" })).toBeTruthy();
+    expect(screen.getByRole("dialog")).toBeTruthy();
     await act(async () => { finish({ ok: false, code: "unavailable", message: "Connection lost." }); });
     expect(await within(sheet).findByText(/The save could not be confirmed/)).toBeTruthy();
     expect(name.hasAttribute("disabled")).toBe(true);

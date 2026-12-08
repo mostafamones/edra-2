@@ -8,3 +8,4 @@ export type {
 export { loadStudentAttendance, studentAttendanceSummary } from "./student";
 export { attendanceInsights } from "./insights";
 export { useAttendanceMenuCommands } from "./menu-commands";
+export { AttendanceSummary } from "./components/summary";

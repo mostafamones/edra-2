@@ -5,6 +5,7 @@ import { ArrowRight01Icon, AssignmentsIcon, LockIcon, Mortarboard01Icon, Note01I
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { cardVariant, type CardVariant } from "@/components/shared/card-variant";
 import { Separator } from "@/components/ui/separator";
 import { cn } from "@/lib/utils";
 import { useLessonTypes } from "../field-actions";
@@ -22,15 +23,15 @@ const MATERIALS = [
 ] as const;
 
 /** A lesson in one compact card, like the student card: status, type, labels, description, course and material. `meta` ends the facts line. */
-export function LessonDetailsCard({ academyId, lesson, document = lesson.draft, programLabel, labelIds, href, expandLabels, meta: extra, className, ...props }: {
-  academyId: string; lesson: ContentLesson; document?: ContentDocument; programLabel: string; labelIds: string[]; href?: string; expandLabels?: boolean; meta?: ReactNode;
+export function LessonDetailsCard({ academyId, lesson, document = lesson.draft, programLabel, labelIds, href, expandLabels, meta: extra, variant, className, ...props }: {
+  academyId: string; lesson: ContentLesson; document?: ContentDocument; programLabel: string; labelIds: string[]; href?: string; expandLabels?: boolean; meta?: ReactNode; variant?: CardVariant;
 } & Omit<ComponentProps<typeof Card>, "children">) {
   const summary = materialSummary(document.items);
   const prerequisites = document.prerequisites?.length ?? 0;
   const meta = "inline-flex items-center gap-1.5";
   const types = useLessonTypes(academyId).data ?? [];
 
-  return <Card className={cn("gap-2.5 rounded-xl p-4 shadow-none", className)} {...props}>
+  return <Card className={cn("gap-2.5 rounded-xl p-4 shadow-none", cardVariant(variant), className)} {...props}>
     <div className="flex items-center justify-between gap-3">
       <div className="flex min-w-0 items-center gap-2">
         <LessonStatusSquare lesson={lesson} />

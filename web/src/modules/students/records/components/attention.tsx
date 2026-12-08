@@ -15,6 +15,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { cardVariant, type CardVariant } from "@/components/shared/card-variant";
 import { Skeleton } from "@/components/ui/skeleton";
 import { attendanceInsights } from "@/modules/attendance";
 import {
@@ -54,6 +55,7 @@ export function StudentAttention({
   onRestoreAccess,
   onOpen,
   full = false,
+  variant,
 }: {
   student: StudentRecord;
   physical: boolean;
@@ -66,6 +68,7 @@ export function StudentAttention({
   onOpen?: () => void;
   /** The sheet's complete, uncapped list. */
   full?: boolean;
+  variant?: CardVariant;
 }) {
   const headingId = useId();
   const anyPending =
@@ -162,7 +165,7 @@ export function StudentAttention({
   const shown = full ? items : items.slice(0, LIMIT);
 
   return (
-    <Card aria-labelledby={headingId} className={`min-w-0 shrink-0 gap-0 rounded-xl py-0 ${full ? "" : "xl:max-h-[22rem]"}`}>
+    <Card aria-labelledby={headingId} className={`min-w-0 shrink-0 gap-0 rounded-xl py-0 ${cardVariant(variant)} ${full ? "" : "xl:max-h-[22rem]"}`}>
       <div className={`group relative flex items-center justify-between gap-2 border-b px-5 py-4 ${onOpen ? "transition-colors hover:bg-muted/40" : ""}`}>
         <h2 id={headingId} className="font-heading text-base font-semibold">
           {/* The button's overlay makes the whole header clickable while the heading keeps its role. */}

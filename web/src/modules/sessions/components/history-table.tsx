@@ -2,7 +2,8 @@ import { Fragment, useState } from "react";
 import { UnfoldLessIcon, UnfoldMoreIcon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import Link from "@/components/shared/link";
-import { IconArchive, IconArchiveOff, IconChevronDown, IconClipboardList, IconDots } from "@/components/shared/icons";
+import { useOpenSheet } from "@/components/shared/sheet-stack";
+import { IconArchive, IconArchiveOff, IconChevronDown, IconClipboardList, IconDots, IconListDetails } from "@/components/shared/icons";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -108,6 +109,7 @@ function HistoryRow({ session, canManage, staff }: { session: PastSession; canMa
   const names = useOccurrenceNames(session.academyId);
   const href = useCanonicalHref();
   const [changing, setChanging] = useState(false);
+  const openSheet = useOpenSheet();
   const archived = session.sessionArchivedAt !== null;
   const detailsHref = href(`/app/attendance/${session.id}`);
   // A class often carries its group's name; don't repeat it in the audience line.
@@ -148,6 +150,12 @@ function HistoryRow({ session, canManage, staff }: { session: PastSession; canMa
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-fit">
+            {openSheet && (
+              // After the menu returns focus to its trigger, so closing the sheet lands there.
+              <DropdownMenuItem className="whitespace-nowrap" onSelect={() => requestAnimationFrame(() => openSheet({ kind: "session", sessionId: session.id }))}>
+                <IconListDetails />Summary
+              </DropdownMenuItem>
+            )}
             <DropdownMenuItem asChild className="whitespace-nowrap">
               <Link href={detailsHref}><IconClipboardList />View attendance</Link>
             </DropdownMenuItem>

@@ -4,6 +4,7 @@ import { Area, AreaChart, YAxis } from "recharts";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { ArrowRight01Icon } from "@hugeicons/core-free-icons";
 import { Card } from "@/components/ui/card";
+import { cardVariant, type CardVariant } from "@/components/shared/card-variant";
 import { ChartContainer } from "@/components/ui/chart";
 import { Skeleton } from "@/components/ui/skeleton";
 import { rise } from "@/lib/rise";
@@ -31,12 +32,12 @@ export const trendTone = (delta: number): TrendStat["tone"] => (delta > 0 ? "up"
 export const signed = (delta: number) => `${delta > 0 ? "+" : ""}${delta}`;
 
 /** Home-matched headline KPI cards with faint full-bleed trend sparklines. `row` lays them out in one line from `xl`. */
-export function TrendCards({ stats, row = false }: { stats: TrendStat[]; row?: boolean }) {
+export function TrendCards({ stats, row = false, variant }: { stats: TrendStat[]; row?: boolean; variant?: CardVariant }) {
   return (
     <div className={cn("grid auto-rows-fr grid-cols-1 gap-3 sm:grid-cols-2", row && (stats.length === 4 ? "xl:grid-cols-4" : "xl:grid-cols-3"))}>
       {stats.map((stat, index) => (
         // With an odd count (online students) the assessments card leads and spans the full row.
-        <Card key={stat.label} className={`rise-in gap-0 rounded-xl p-0 ${stats.length % 2 && index === 0 ? `sm:col-span-2 ${row ? "xl:col-span-1" : ""}` : ""}`} style={rise(index + 2)}>
+        <Card key={stat.label} className={`rise-in gap-0 rounded-xl p-0 ${cardVariant(variant)} ${stats.length % 2 && index === 0 ? `sm:col-span-2 ${row ? "xl:col-span-1" : ""}` : ""}`} style={rise(index + 2)}>
           {stat.pending ? (
             <div className="flex flex-col gap-2 px-5 pt-4 pb-5" aria-hidden="true">
               <Skeleton className="h-4 w-24" />

@@ -5,6 +5,7 @@ import { ArrowRight01Icon, Call02Icon, Mortarboard01Icon } from "@hugeicons/core
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { cn } from "cn";
+import { cardVariant, type CardVariant } from "@/components/shared/card-variant";
 import type { AcademyEntry } from "@/modules/academies";
 import { formatPhone } from "../validation";
 import type { StudentRecord } from "../types";
@@ -17,11 +18,12 @@ export function StudentCard({
   student,
   level,
   recordHref,
+  variant,
   className,
   ...props
-}: { academy: AcademyEntry; student: StudentRecord; level: string; recordHref?: string } & Omit<ComponentProps<typeof Card>, "children">) {
+}: { academy: AcademyEntry; student: StudentRecord; level: string; recordHref?: string; variant?: CardVariant } & Omit<ComponentProps<typeof Card>, "children">) {
   return (
-    <Card className={cn("gap-2.5 rounded-xl p-4", className)} {...props}>
+    <Card className={cn("gap-2.5 rounded-xl p-4", cardVariant(variant), className)} {...props}>
       <div className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2">
           <h3 dir="auto" className="min-w-0 truncate font-heading text-lg leading-tight font-semibold">{student.fullName}</h3>

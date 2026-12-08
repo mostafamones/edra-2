@@ -16,7 +16,7 @@ import { fetchStudentRecord, StudentRequestError, studentRecordQueryKey, student
 import type { StudentRecord } from "../types";
 import { StudentCodeDialog } from "../../codes/components/dialog";
 import { useStudentCodeSettings } from "../../codes/use-settings";
-import { DiscardDialog } from "./discard-dialog";
+import { DiscardChangesDialog } from "@/components/shared/discard-changes";
 import { FormSkeleton, StudentRecordForm, type FormStatus } from "./form";
 
 type Props = {
@@ -74,7 +74,7 @@ export function StudentEditSheet({ academy, recordId, onClose }: Props) {
           )}
         </FloatingSheetContent>
       </FloatingSheet>
-      <DiscardDialog open={confirming} onOpenChange={setConfirming} onDiscard={close} />
+      <DiscardChangesDialog open={confirming} onOpenChange={setConfirming} onDiscard={close} description="Your changes to this student haven’t been saved and will be lost." />
     </>
   );
 }

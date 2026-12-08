@@ -38,7 +38,7 @@ vi.mock("@/components/ui/sidebar", () => ({ useSidebar: () => ({ setOpenMobile: 
 vi.mock("@/modules/sessions/queries", async (original) => ({ ...(await original<typeof import("@/modules/sessions/queries")>()), fetchLiveSessions: mocks.live }));
 vi.mock("@/modules/staff/queries", async (original) => ({ ...(await original<typeof import("@/modules/staff/queries")>()), fetchTeamMembers: mocks.team }));
 vi.mock("@/modules/concerns/components/panel", () => ({ useConcernPanel: () => ({ openConcern: vi.fn(), startConcern: mocks.startConcern }) }));
-vi.mock("@/modules/assessments", () => ({ useMarkMenuCommands: () => [], MarkSheet: () => null }));
+vi.mock("@/modules/assessments", () => ({ useMarkMenuCommands: () => [], AssessmentSheet: () => null }));
 vi.mock("@/modules/sessions", async (original) => ({ ...(await original<typeof import("@/modules/sessions")>()), StartSessionCommand: function FakeSessionCommand({ onBack, onBusyChange, ref }: { onBack: () => void; onBusyChange: (busy: boolean) => void; ref?: Ref<{ back: () => void }> }) {
   useImperativeHandle(ref, () => ({ back: onBack }));
   return <><button onClick={onBack}>Back to search</button><button onClick={() => onBusyChange(true)}>Start test request</button><button onClick={() => onBusyChange(false)}>Finish test request</button></>;

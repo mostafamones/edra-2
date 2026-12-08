@@ -2,22 +2,16 @@ import Link from "@/components/shared/link";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Cancel01Icon, Search01Icon } from "@hugeicons/core-free-icons";
+import { Search01Icon } from "@hugeicons/core-free-icons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyContent, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Input } from "@/components/ui/input";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import {
-  FloatingSheet,
-  FloatingSheetClose,
-  FloatingSheetContent,
-  FloatingSheetFooter,
-  FloatingSheetHeader,
-  FloatingSheetTitle,
-} from "@/components/ui/floating-sheet";
+import { FloatingSheetFooter } from "@/components/ui/floating-sheet";
+import { TabbedSheet, TabbedSheetPanel } from "@/components/shared/tabbed-sheet";
+import { useSheetLink } from "@/components/shared/sheet-stack";
 import { QueryContent } from "@/components/shared/query-content";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Skeleton } from "@/components/ui/skeleton";
 import { rise } from "@/lib/rise";
 import type { AcademyEntry } from "@/modules/academies";
@@ -30,16 +24,16 @@ import { StudentLessonItem } from "./lesson";
 import { StudentStats } from "./stats";
 import { StudentAttention } from "./attention";
 
-export type ProgressTab = "overview" | "assessments" | "lessons";
+export type StudentSheetTab = "overview" | "assessments" | "lessons";
 
-const TABS: ProgressTab[] = ["overview", "assessments", "lessons"];
-const TAB_LABELS: Record<ProgressTab, string> = { overview: "Overview", assessments: "Assessments", lessons: "Lessons" };
+const TABS: StudentSheetTab[] = ["overview", "assessments", "lessons"];
+const TAB_LABELS: Record<StudentSheetTab, string> = { overview: "Overview", assessments: "Assessments", lessons: "Lessons" };
 
 const PAGE = 24;
 const STATUSES = { all: "All", active: "Available", expired: "Expired", locked: "Locked", revoked: "Revoked" } as const;
 type Status = keyof typeof STATUSES;
 
-/** A student's overview, full assessment records and lesson progress in one floating sheet, with line tabs as its title like the assessment quick edit sheet. Loads its own data (sharing the record page's cache), so it can open from anywhere. */
+/** A student's compact sheet: overview, full assessment records and lesson progress. Loads its own data (sharing the record page's cache), so it can open from anywhere. */
 export function StudentSheet({
   academy,
   recordId,
@@ -49,18 +43,20 @@ export function StudentSheet({
   open,
   onOpenChange,
   onRestoreAccess,
+  opener,
   recordLink = false,
 }: {
   academy: AcademyEntry;
   recordId: string;
   base: string;
-  tab: ProgressTab;
-  onTabChange: (tab: ProgressTab) => void;
+  tab: StudentSheetTab;
+  onTabChange: (tab: StudentSheetTab) => void;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onRestoreAccess?: () => void;
   /** Shows the student's name linking to their record, for sheets opened away from it. */
   recordLink?: boolean;
+  opener?: HTMLElement | null;
 }) {
   const [page, setPage] = useState(0);
   const [search, setSearch] = useState("");
@@ -80,10 +76,7 @@ export function StudentSheet({
   // Hold the overview until every section has its first data, so the cards rise in together instead of landing one by one.
   const overviewReady = Boolean(student) && !learning.isPending && !assessments.isPending && !(physical && attendance.isPending) && !structure.isPending;
   const recordHref = `${base}/students/${recordId}`;
-  // Tabs slide in from the side they sit on relative to the previous tab.
-  const [fromRight, setFromRight] = useState(true);
-  const changeTab = (value: ProgressTab) => { setFromRight(TABS.indexOf(value) > TABS.indexOf(tab)); onTabChange(value); reset(); };
-  const slide = fromRight ? "data-[state=active]:slide-in-from-right-8" : "data-[state=active]:slide-in-from-left-8";
+  const changeTab = (value: StudentSheetTab) => { onTabChange(value); reset(); };
   const assessmentPage = useQuery({ ...studentAssessmentOptions(academyId, recordId, page || 1), enabled: open && tab === "assessments" && page > 0 });
   const learningPage = useQuery({ ...studentLearningOptions(academyId, recordId, page || 1, student ? studentPlacement(student) : ""), enabled: open && tab === "lessons" && page > 0 });
   const total = tab === "overview" ? undefined : tab === "assessments" ? assessments.data?.total : learning.data?.total;
@@ -92,30 +85,10 @@ export function StudentSheet({
   const term = search.trim().toLocaleLowerCase();
   const noun = tab === "assessments" ? "records" : "lessons";
 
+  const tabs = TABS.map(value => ({ value, label: TAB_LABELS[value], count: value === "overview" ? undefined : (value === "assessments" ? assessments : learning).data?.total }));
+
   return (
-    <FloatingSheet open={open} onOpenChange={next => { onOpenChange(next); if (!next) reset(); }}>
-      <FloatingSheetContent className="w-xl gap-0" showCloseButton={false} aria-describedby={undefined}>
-        <Tabs value={tab} onValueChange={value => changeTab(value as ProgressTab)} className="min-h-0 flex-1 gap-0">
-          {/* The tabs are the visible title; the dialog keeps a name for assistive technology. */}
-          <FloatingSheetHeader className="shrink-0 flex-row items-center justify-between gap-3 border-b px-6 pt-3 pb-0">
-            <FloatingSheetTitle className="sr-only">Student progress</FloatingSheetTitle>
-            <TabsList variant="line" className="h-auto gap-5 p-0">
-              {TABS.map(value => {
-                const count = value === "overview" ? undefined : (value === "assessments" ? assessments : learning).data?.total;
-                return (
-                  <TabsTrigger key={value} value={value} className="h-auto flex-none gap-2 rounded-none px-0 pt-1 pb-3 text-base font-semibold group-data-horizontal/tabs:after:bottom-[-1px]">
-                    {TAB_LABELS[value]}
-                    {count !== undefined && <Badge variant="secondary" className="tabular-nums">{count}</Badge>}
-                  </TabsTrigger>
-                );
-              })}
-            </TabsList>
-            <FloatingSheetClose asChild>
-              <Button type="button" variant="ghost" size="icon-sm" className="mb-2" aria-label="Close">
-                <HugeiconsIcon icon={Cancel01Icon} strokeWidth={1.5} aria-hidden="true" />
-              </Button>
-            </FloatingSheetClose>
-          </FloatingSheetHeader>
+    <TabbedSheet opener={opener} title={student?.fullName ?? "Student"} tabs={tabs} tab={tab} onTabChange={changeTab} open={open} onOpenChange={next => { onOpenChange(next); if (!next) reset(); }}>
           {!!total && (
             <div className="shrink-0 px-6 pt-4 pb-1">
               <div className="relative">
@@ -130,21 +103,20 @@ export function StudentSheet({
               </div>
             </div>
           )}
-          {/* The sheet shares the cards' background, so outline them. */}
-          <TabsContent value="overview" className={`min-h-0 flex-1 space-y-4 [&_[data-slot=card]]:ring-1 overflow-y-auto px-6 pt-4 pb-5 duration-200 ease-out data-[state=active]:animate-in data-[state=active]:fade-in-0 ${slide}`}>
+          <TabbedSheetPanel value="overview" className="space-y-4">
             <QueryContent query={record} label="student" isEmpty={() => false} emptyTitle="No student" loading={<OverviewSkeleton />}>
               {student => !overviewReady ? <OverviewSkeleton /> : (
                 <>
-                  <StudentCard className="rise-in" style={rise(1)} academy={academy} student={student} level={structure.data?.levelNames[student.levelId] ?? "Level unavailable"} recordHref={recordLink ? recordHref : undefined} />
-                  <StudentStats physical={physical} attendance={attendance} learning={learning} assessments={assessments} onOpen={changeTab} recordHref={recordHref} />
+                  <StudentCard variant="border" className="rise-in" style={rise(1)} academy={academy} student={student} level={structure.data?.levelNames[student.levelId] ?? "Level unavailable"} recordHref={recordLink ? recordHref : undefined} />
+                  <StudentStats physical={physical} attendance={attendance} learning={learning} assessments={assessments} onOpen={changeTab} recordHref={recordHref} variant="border" />
                   <div className="rise-in" style={rise(6)}>
-                  <StudentAttention student={student} physical={physical} attendance={attendance} learning={learning} assessments={assessments} base={base} onRestoreAccess={onRestoreAccess} full />
+                  <StudentAttention student={student} physical={physical} attendance={attendance} learning={learning} assessments={assessments} base={base} onRestoreAccess={onRestoreAccess} full variant="border" />
                   </div>
                 </>
               )}
             </QueryContent>
-          </TabsContent>
-          <TabsContent value="assessments" className={`min-h-0 flex-1 overflow-y-auto px-6 pt-3 pb-5 duration-200 ease-out data-[state=active]:animate-in data-[state=active]:fade-in-0 ${slide}`}>
+          </TabbedSheetPanel>
+          <TabbedSheetPanel value="assessments" className="pt-3">
               <QueryContent query={page > 0 ? assessmentPage : assessments} label="assessment records" isEmpty={data => !data.total} emptyTitle="No assessment records">
                 {data => {
                   const shown = term ? data.items.filter(item => item.title.toLocaleLowerCase().includes(term)) : data.items;
@@ -157,8 +129,8 @@ export function StudentSheet({
                   ) : <NoMatches label="No matching records" action="Clear search" onClear={() => setSearch("")} />;
                 }}
               </QueryContent>
-          </TabsContent>
-          <TabsContent value="lessons" className={`min-h-0 flex-1 overflow-y-auto px-6 pt-3 pb-5 duration-200 ease-out data-[state=active]:animate-in data-[state=active]:fade-in-0 ${slide}`}>
+          </TabbedSheetPanel>
+          <TabbedSheetPanel value="lessons" className="pt-3">
               <QueryContent query={page > 0 ? learningPage : learning} label="student lessons" isEmpty={data => !data.total} emptyTitle="No published lessons for this placement">
                 {data => {
                   const count = (value: Status) => (value === "all" ? data.lessons.length : data.lessons.filter(lesson => lesson.access.status === value).length);
@@ -182,7 +154,7 @@ export function StudentSheet({
                   );
                 }}
               </QueryContent>
-          </TabsContent>
+          </TabbedSheetPanel>
           {currentTotal > PAGE && (
             <FloatingSheetFooter className="shrink-0 flex-row items-center justify-between border-t px-6 py-3.5">
               <span className="text-xs text-muted-foreground tabular-nums">
@@ -194,9 +166,7 @@ export function StudentSheet({
               </nav>
             </FloatingSheetFooter>
           )}
-        </Tabs>
-      </FloatingSheetContent>
-    </FloatingSheet>
+    </TabbedSheet>
   );
 }
 
@@ -222,6 +192,7 @@ function NoMatches({ label, action, onClear }: { label: string; action: string; 
 }
 
 function AssessmentRecord({ item, base }: { item: StudentAssessmentData["items"][number]; base: string }) {
+  const sheetLink = useSheetLink();
   return (
     <li className="space-y-3 rounded-xl border bg-muted/20 p-4">
       <div className="flex items-start justify-between gap-3">
@@ -235,7 +206,7 @@ function AssessmentRecord({ item, base }: { item: StudentAssessmentData["items"]
             </TooltipTrigger>
             <TooltipContent>{KIND_LABELS[item.kind]}</TooltipContent>
           </Tooltip>
-          <Link dir="auto" className="min-w-0 break-words rounded text-sm font-semibold hover:underline focus-visible:ring-2 focus-visible:ring-ring" href={`${base}/${PATHS[item.kind]}/${item.id}`}>
+          <Link dir="auto" className="min-w-0 break-words rounded text-sm font-semibold hover:underline focus-visible:ring-2 focus-visible:ring-ring" href={`${base}/${PATHS[item.kind]}/${item.id}`} onClick={sheetLink({ kind: "assessment", type: item.kind, id: item.id, tab: "summary" })}>
             {item.title}
           </Link>
         </div>

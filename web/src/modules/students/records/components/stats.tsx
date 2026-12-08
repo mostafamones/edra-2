@@ -1,4 +1,5 @@
 import type { UseQueryResult } from "@tanstack/react-query";
+import type { CardVariant } from "@/components/shared/card-variant";
 import { TrendCards, signed, trendTone as tone, type TrendStat } from "@/components/shared/student-overview/trend-cards";
 import { studentAttendanceSummary } from "@/modules/attendance";
 import {
@@ -23,6 +24,7 @@ export function StudentStats({
   assessments,
   onOpen,
   recordHref,
+  variant,
 }: {
   physical: boolean;
   attendance: UseQueryResult<StudentAttendanceRow[], Error>;
@@ -31,6 +33,7 @@ export function StudentStats({
   onOpen: (tab: "assessments" | "lessons") => void;
   /** Set inside the progress sheet: attendance links to the record page and assessments opens its tab. */
   recordHref?: string;
+  variant?: CardVariant;
 }) {
   const stats: Stat[] = [];
 
@@ -137,5 +140,5 @@ export function StudentStats({
     pending: learning.isPending && !learning.isError,
   });
 
-  return <TrendCards stats={stats.map(stat => ({ ...stat, onClick: stat.tab && (() => onOpen(stat.tab!)) }))} />;
+  return <TrendCards stats={stats.map(stat => ({ ...stat, onClick: stat.tab && (() => onOpen(stat.tab!)) }))} variant={variant} />;
 }

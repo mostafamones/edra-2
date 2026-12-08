@@ -8,6 +8,7 @@ import { StaffSidebar } from "@/modules/navigation/components/staff-sidebar";
 import { ConcernPanelProvider } from "@/modules/concerns";
 import { NotificationCenter } from "@/modules/notifications";
 import { loadStaffAcademy } from "@/routes/-functions/staff";
+import { StaffEntitySheets } from "@/routes/-components/entity-sheets";
 
 function AcademyLayout() {
   const result = Route.useLoaderData();
@@ -21,10 +22,12 @@ function AcademyLayout() {
         <StaffSidebar />
         <BreadcrumbTitleProvider>
           {/* Icon collapse keeps its gap, so the inset needs no extra left margin; this keeps the rail's padding even on both sides. */}
-          <SidebarInset className="min-h-0 overflow-y-auto overscroll-none md:peer-data-[collapsible=icon]:ml-0!">
-            <PortalHeader portal="staff" />
-            <div className="flex flex-1 flex-col"><Outlet /></div>
-          </SidebarInset>
+          <StaffEntitySheets academy={academy}>
+            <SidebarInset className="min-h-0 overflow-y-auto overscroll-none md:peer-data-[collapsible=icon]:ml-0!">
+              <PortalHeader portal="staff" />
+              <div className="flex flex-1 flex-col"><Outlet /></div>
+            </SidebarInset>
+          </StaffEntitySheets>
         </BreadcrumbTitleProvider>
       </SidebarProvider>
       <NotificationCenter />

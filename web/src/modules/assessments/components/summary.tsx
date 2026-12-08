@@ -15,7 +15,6 @@ import { loadMarks } from "@/modules/assignments";
 import { loadExamStudents } from "@/modules/exams";
 import type { AssessmentDetails } from "../details";
 import { assessmentsRootKey } from "../queries";
-import type { AssessmentRow } from "../types";
 import { PART_ICONS, partKindLabel } from "./facts";
 
 const number = new Intl.NumberFormat("en");
@@ -44,12 +43,15 @@ function partRows({ type, value }: AssessmentDetails) {
   }));
 }
 
-type Props = { academyId: string; row: AssessmentRow; details: AssessmentDetails; onViewStudents: () => void };
+type Props = { academyId: string; details: AssessmentDetails; onViewStudents: () => void };
 
 /** One layout for every type: the score spread, the parts as cards, then the top students. */
-export function AssessmentSummary({ academyId, row: { item }, details, onViewStudents }: Props) {
+export function AssessmentSummary({ academyId, details, onViewStudents }: Props) {
+  const { type, value: { id } } = details;
+  // Exams count non-excluded questions only, as the list does.
+  const maxScore = details.type === "exam" ? details.value.effectiveMaxScore : details.value.maxScore;
   // Mounted hidden behind Edit, so students load in the background and the tab opens ready.
-  const query = useQuery({ queryKey: [...assessmentsRootKey(academyId), "summary", item.type, item.id], queryFn: () => loadScored(academyId, details) });
+  const query = useQuery({ queryKey: [...assessmentsRootKey(academyId), "summary", type, id], queryFn: () => loadScored(academyId, details) });
   if (query.isError) return (
     <div role="alert" className="space-y-3 px-6 py-4">
       <p>Couldn’t load assessment scores.</p>
@@ -57,7 +59,7 @@ export function AssessmentSummary({ academyId, row: { item }, details, onViewStu
     </div>
   );
   const loading = query.isPending;
-  const max = Number(item.maxScore);
+  const max = Number(maxScore);
   const shares = loading || max <= 0 ? undefined : query.data!.filter((row) => row.complete).map((row) => (Number(row.total) / max) * 100);
 
   const parts = partRows(details);
@@ -81,7 +83,7 @@ export function AssessmentSummary({ academyId, row: { item }, details, onViewStu
                   </p>
                   <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
                     <HugeiconsIcon icon={PART_ICONS[part.kind ?? "legacy"]} strokeWidth={1.5} className="size-3.5 shrink-0" aria-hidden="true" />
-                    {partKindLabel(item.type, part.kind)}
+                    {partKindLabel(type, part.kind)}
                   </p>
                   <p className="mt-1 flex gap-4 text-xs text-muted-foreground tabular-nums">
                     {part.questions !== null && <span>{number.format(part.questions)} question{part.questions === 1 ? "" : "s"}</span>}
@@ -116,7 +118,7 @@ export function AssessmentSummary({ academyId, row: { item }, details, onViewStu
                     {student.code && <span className="block text-xs text-muted-foreground">{student.code}</span>}
                   </TableCell>
                   <TableCell className="text-right tabular-nums">
-                    {formatScore(student.total)}<span className="text-muted-foreground"> / {formatScore(item.maxScore)}</span>
+                    {formatScore(student.total)}<span className="text-muted-foreground"> / {formatScore(maxScore)}</span>
                     {!student.complete && <span className="block text-xs text-muted-foreground">In progress</span>}
                   </TableCell>
                   <TableCell className="text-right tabular-nums">{max > 0 ? `${percent.format((Number(student.total) / max) * 100)}%` : "—"}</TableCell>

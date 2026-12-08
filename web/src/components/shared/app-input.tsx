@@ -288,7 +288,7 @@ export type DateInputProps = {
   variant?: "sm" | "md" | "lg" | "xl";
 } & Omit<
   React.ButtonHTMLAttributes<HTMLButtonElement>,
-  "onChange" | "type" | "children" | "value"
+  "onChange" | "onSelect" | "type" | "children" | "value"
 >;
 
 export const DateInput = React.forwardRef<HTMLButtonElement, DateInputProps>(

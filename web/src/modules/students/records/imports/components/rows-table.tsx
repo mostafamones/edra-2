@@ -112,7 +112,7 @@ export function ImportRowsTable({ rows, loading, fetching, mode, rowWord, select
     onSelectionChange?.(next);
   };
   return (
-    <div className="min-w-0 overflow-x-auto rounded-lg border">
+    <div className="min-w-0 overflow-x-auto">
       <Table aria-busy={loading || fetching || undefined} className="table-fixed" style={{ minWidth: `${minWidth}rem` }}>
         <colgroup>
           {selectable && <col style={{ width: "3rem" }} />}

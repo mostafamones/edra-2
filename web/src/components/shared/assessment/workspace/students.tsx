@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { IconAlertCircle, IconSearch, IconSearchOff, IconUsers } from "@/components/shared/icons";
 
 import { FilterPopover, type FilterField } from "@/components/shared/filter-popover";
+import { SheetName } from "@/components/shared/sheet-stack";
 import { SortPopover } from "@/components/shared/sort-popover";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -15,7 +16,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useAttemptKey } from "@/lib/attempt-key";
 import { useStudentCodeSettings } from "@/modules/students/codes/use-settings";
-import { StudentsPagination } from "./pagination";
+import { ListPagination } from "@/components/shared/list-pagination";
 
 const PAGE_SIZE = 10;
 
@@ -220,7 +221,7 @@ export function StudentsTable<R extends StudentRow>(props: Props<R>) {
           <EmptyContent><Button size="sm" variant="outline" onClick={clearAll}>Clear search and filters</Button></EmptyContent>
         </Empty>
       ) : (
-        <div className="overflow-x-auto rounded-xl border">
+        <div className="overflow-x-auto">
           <Table>
             <TableHeader>
               <TableRow>
@@ -251,7 +252,7 @@ export function StudentsTable<R extends StudentRow>(props: Props<R>) {
                   )}
                   {showCodes && <TableCell className="font-mono text-muted-foreground">{row.studentCode ?? "—"}</TableCell>}
                   <TableCell>
-                    <span className="font-medium">{row.fullName}</span>
+                    <SheetName request={{ kind: "student", recordId: row.recordId }} className="font-medium">{row.fullName}</SheetName>
                     {badges?.(row)}
                     {row.archived && <Badge variant="secondary" className="ml-2">Archived record</Badge>}
                     {row.groupName && <span className="block text-xs text-muted-foreground">{row.groupName}</span>}
@@ -265,7 +266,7 @@ export function StudentsTable<R extends StudentRow>(props: Props<R>) {
         </div>
       )}
 
-      {rows.length > PAGE_SIZE && <StudentsPagination pageIndex={pageIndex} pageSize={PAGE_SIZE} total={rows.length} onPageChange={setPage} />}
+      {rows.length > PAGE_SIZE && <ListPagination label="Student pages" empty="No students" pageIndex={pageIndex} pageSize={PAGE_SIZE} total={rows.length} onPageChange={setPage} />}
     </div>
   );
 }

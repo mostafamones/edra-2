@@ -80,7 +80,7 @@ function Log({ academy }: { academy: AcademyEntry }) {
   }
   return (
     <div className="flex flex-col gap-3">
-      <div className="overflow-x-auto rounded-lg border">
+      <div className="overflow-x-auto">
         <Table>
           <TableHeader>
             <TableRow>

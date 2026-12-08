@@ -5,7 +5,7 @@ import { useCanonicalHref } from "@/modules/navigation";
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import Link from "@/components/shared/link";
-import { useSearchParams } from "@/lib/navigation";
+import { usePathname, useRouter, useSearchParams } from "@/lib/navigation";
 import { z } from "zod";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import {
@@ -46,7 +46,7 @@ import { StudentCodeDialog, type CodeTarget } from "../../codes/components/dialo
 import { fetchStudentCodes, studentCodeQueryKeys } from "../../codes/queries";
 import { useStudentCodeSettings } from "../../codes/use-settings";
 import { StudentEditSheet } from "./edit-sheet";
-import { StudentSheet, type ProgressTab } from "./student-sheet";
+import { StudentSheet, type StudentSheetTab } from "./student-sheet";
 import { useViewAsStudent } from "@/modules/development";
 import { GroupChangeDialog } from "./group-dialog";
 import { AddStudentMenu } from "./add-menu";
@@ -89,15 +89,21 @@ function StudentsContent({ academy }: { academy: AcademyEntry }) {
   const [params, updateParams] = useListParams(preferences.pageSize ?? DEFAULT_PAGE_SIZE);
   const [editingId, setEditingId] = useState<string | null>(null);
   // The id outlives `open` so the sheet keeps its content while it animates closed.
-  const [watched, setWatched] = useState<string | null>(null);
-  const [watchOpen, setWatchOpen] = useState(false);
-  const [watchTab, setWatchTab] = useState<ProgressTab>("overview");
-  const openStudent = useCallback((row: StudentRecordRow) => { setWatched(row.id); setWatchTab("overview"); setWatchOpen(true); }, []);
+  const [sheet, setSheet] = useState<{ recordId: string; tab: StudentSheetTab; open: boolean } | null>(null);
+  const openSheet = useCallback((recordId: string, tab: StudentSheetTab = "overview") => setSheet({ recordId, tab, open: true }), []);
+  const openStudent = useCallback((row: StudentRecordRow) => openSheet(row.id), [openSheet]);
   const searchParams = useSearchParams();
   const linkedRecord = searchParams.get("record");
+  const router = useRouter();
+  const pathname = usePathname();
+  // `?record=` (search results, command toasts) opens the student's overview, then leaves the URL so choosing the same result again reopens it.
   useEffect(() => {
-    if (linkedRecord && z.guid().safeParse(linkedRecord).success) setEditingId(linkedRecord);
-  }, [linkedRecord]);
+    if (!linkedRecord) return;
+    if (z.guid().safeParse(linkedRecord).success) openSheet(linkedRecord);
+    const rest = new URLSearchParams(searchParams);
+    rest.delete("record");
+    router.replace(rest.size ? `${pathname}?${rest}` : pathname, { scroll: false });
+  }, [linkedRecord, searchParams, router, pathname, openSheet]);
   const [archiveRequest, setArchiveRequest] = useState<ArchiveRequest | null>(null);
   const [groupChange, setGroupChange] = useState<RecordVersion[] | null>(null);
   const [suspensionRequest, setSuspensionRequest] = useState<SuspensionRequest | null>(null);
@@ -181,7 +187,7 @@ function StudentsContent({ academy }: { academy: AcademyEntry }) {
     onApplyLabel: (row, labelId, applied) => void applyToRecord(row.id, labelId, applied),
     onManageLabels: labelManager ? openLabelManager : undefined,
     onOpen: (row) => setEditingId(row.id),
-    onSheet: (row, tab) => { setWatched(row.id); setWatchTab(tab); setWatchOpen(true); },
+    onSheet: (row, tab) => openSheet(row.id, tab),
     recordHref: (row) => href(`/app/students/${row.id}?from=${encodeURIComponent(searchParams.toString())}`),
     onArchive: (row, archive) => setArchiveRequest({ archive, records: [{ id: row.id, version: row.version }], name: row.fullName }),
     onSuspension: (row, suspend) => setSuspensionRequest({
@@ -190,7 +196,7 @@ function StudentsContent({ academy }: { academy: AcademyEntry }) {
     }),
     onCode: codesEnabled ? (row) => setCodeTarget({ id: row.id, fullName: row.fullName, levelId: row.levelId }) : undefined,
     viewAsStudent: (row) => viewAsStudent(row.id),
-  }), [academyId, applyToRecord, canManage, codesEnabled, href, labelManager, openLabelManager, searchParams, viewAsStudent]);
+  }), [academyId, applyToRecord, canManage, codesEnabled, href, labelManager, openLabelManager, openSheet, searchParams, viewAsStudent]);
   const columns = useMemo(() => buildColumns({
     ...rowActions,
     canSelect,
@@ -444,7 +450,7 @@ function StudentsContent({ academy }: { academy: AcademyEntry }) {
 
         <StudentCodeDialog academy={academy} target={codeTarget} onClose={() => setCodeTarget(null)} />
         <StudentEditSheet academy={academy} recordId={editingId} onClose={() => setEditingId(null)} />
-        {watched && <StudentSheet academy={academy} recordId={watched} base={href("/app")} tab={watchTab} onTabChange={setWatchTab} open={watchOpen} onOpenChange={setWatchOpen} recordLink />}
+        {sheet && <StudentSheet academy={academy} recordId={sheet.recordId} base={href("/app")} tab={sheet.tab} onTabChange={tab => setSheet({ ...sheet, tab })} open={sheet.open} onOpenChange={open => setSheet({ ...sheet, open })} recordLink />}
         {canChangeStudentGroups(academy.role) && (
           <GroupChangeDialog
             academyId={academyId}
