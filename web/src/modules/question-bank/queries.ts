@@ -47,6 +47,10 @@ export function invalidateQuestions(client: QueryClient, scope: BankScope, quest
 export const collectionLabel = (collection: Pick<BankCollection, "kind" | "name" | "firstPage">) =>
   collection.kind === "source_section" && collection.firstPage ? `${collection.name} · Page ${collection.firstPage}` : collection.name;
 
+/** Where a saved question came from, for entries without PDF source evidence. */
+export const originLabel = (origin: "pdf" | "assessment" | "json" | undefined) =>
+  origin === "assessment" ? "Saved from an assessment" : origin === "json" ? "Saved from a JSON fixture" : "";
+
 /** A source filename without its extension. */
 export const fileTitle = (file: string) => file.replace(/\.[a-z0-9]{1,5}$/i, "");
 

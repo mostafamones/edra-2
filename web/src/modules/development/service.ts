@@ -233,7 +233,17 @@ function identity(logicalId: string | null, targets: Targets, developerName: str
   return { kind: "student", logicalId, displayName: student?.display_name ?? "Student", role: "student" };
 }
 
-/** Safe display state for the frame and menu entry. Never signs in or changes identity. */
+/**
+ * True for the allowlisted developer, or inside a live preview that developer started. Developer mode
+ * must be configured; production builds never qualify. Academy scope is checked by the database.
+ */
+export async function developerAuthorized(): Promise<boolean> {
+  const context = await activeContext();
+  if (!context?.claims) return false;
+  if (context.control?.live && sessionOfControl(context.control, context.claims)) return true;
+  return context.config.developerIds.has(context.claims.sub);
+}
+
 /** True while the request carries a live preview control that issued its session. */
 export async function previewLive(): Promise<boolean> {
   const context = await activeContext();

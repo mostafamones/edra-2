@@ -12,6 +12,8 @@ import {
   type ReadResult, type StudentDetail, type StudentWorkResult,
 } from "./types";
 import { MAX_AUDIENCE_GROUPS, examDraftSchema } from "./validation";
+import { developerAuthorized } from "@/modules/development/server";
+import { draftTexts, recordImageDigests } from "@/modules/question-bank/digests.server";
 
 /**
  * Exam domain operations shared by staff web actions and the external API. Every operation runs as
@@ -65,19 +67,25 @@ async function studentCommand(run: () => PromiseLike<{ data: unknown; error: Dat
 // ---------------------------------------------------------------------------------------------
 // Preparation and availability.
 
-const createInput = z.object({ academyId: z.guid(), academicYearId: z.guid(), examId: z.guid(), draft: examDraftSchema });
+const createInput = z.object({
+  academyId: z.guid(), academicYearId: z.guid(), examId: z.guid(), draft: examDraftSchema,
+  /** A development JSON fixture; the database also requires a synthetic academy. */
+  origin: z.enum(["assessment", "json"]).optional(),
+});
 
 /** Creates an exam (preparation may be incomplete). `examId` is generated per create action and reused on retry. */
 export async function createExam(input: z.input<typeof createInput>, authority?: Authority | null): Promise<ExamResult> {
   const parsed = createInput.safeParse(input);
   if (!parsed.success) return failure("validation");
-  const { academyId, academicYearId, examId, draft } = parsed.data;
+  const { academyId, academicYearId, examId, draft, origin } = parsed.data;
   if (draft.parts.some((part) => part.id || part.questions.some((question) => question.id || question.choices.some((choice) => choice.id)))) {
     return failure("validation");
   }
   const caller = await academyMember(academyId, authority);
   if (!caller) return failure("forbidden");
-  return examCommand(() => caller.db.rpc("create_exam", {
+  if (origin === "json" && (authority !== undefined || !(await developerAuthorized()))) return failure("forbidden");
+  await recordImageDigests(academyId, draftTexts(draft.parts));
+  return examCommand(() => caller.db.rpc(origin === "json" ? "create_exam_fixture" : "create_exam", {
     p_academy_id: academyId, p_academic_year_id: academicYearId, p_exam_id: examId, p_draft: draftJson(draft),
   }));
 }
@@ -100,6 +108,7 @@ export async function updateExam(input: z.input<typeof updateInput>, authority?:
   const { academyId, examId, expectedVersion, draft, availability } = parsed.data;
   const caller = await academyMember(academyId, authority);
   if (!caller) return failure("forbidden");
+  await recordImageDigests(academyId, draftTexts(draft.parts));
   if (availability) return examCommand(() => caller.db.rpc("save_exam_settings", {
     p_academy_id: academyId, p_exam_id: examId, p_expected_version: expectedVersion, p_draft: draftJson(draft),
     p_opens_at: availability.opensAt as string, p_closes_at: availability.closesAt as string,

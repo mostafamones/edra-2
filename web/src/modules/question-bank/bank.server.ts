@@ -11,7 +11,12 @@ async function manager(academyId: string) {
   const actor = await academyMember(academyId);
   return actor && isAcademyManager(actor.role) ? actor.db : null;
 }
-const denied = { ok: false, message: "You don’t have permission to manage this question bank." } as const;
+/** Any active staff member reads active questions; RLS hides the archive from non-managers. */
+async function reader(academyId: string) {
+  const actor = await academyMember(academyId);
+  return actor ? { db: actor.db, manager: isAcademyManager(actor.role) } : null;
+}
+const denied = { ok: false, message: "You don’t have permission to use this question bank." } as const;
 const loadFailed = { ok: false, message: "Couldn’t load the question bank. Try again." } as const;
 
 export async function loadBankCatalog(academyId: string): Promise<BankResult<BankProgram[]>> {
@@ -23,7 +28,7 @@ export async function loadBankCatalog(academyId: string): Promise<BankResult<Ban
 }
 
 export async function loadCollections(academyId: string): Promise<BankResult<BankCollections>> {
-  const db = await manager(academyId);
+  const db = (await reader(academyId))?.db;
   if (!db) return denied;
   const { data, error } = await db.rpc("get_question_bank_collections", { p_academy_id: academyId });
   const parsed = collectionsSchema.safeParse(data);
@@ -31,8 +36,9 @@ export async function loadCollections(academyId: string): Promise<BankResult<Ban
 }
 
 export async function listBank(academyId: string, filters: BankFilters): Promise<BankResult<BankPage>> {
-  const db = await manager(academyId);
-  if (!db) return denied;
+  const actor = await reader(academyId);
+  if (!actor || (filters.archived && !actor.manager)) return denied;
+  const { db } = actor;
   const { data, error } = await db.rpc("list_question_bank_questions", {
     p_academy_id: academyId, p_collection_id: filters.collectionId as string, p_query: filters.query.trim(), p_offset: filters.offset, p_limit: pageSize, p_archived: filters.archived,
   });
@@ -41,7 +47,7 @@ export async function listBank(academyId: string, filters: BankFilters): Promise
 }
 
 export async function readBank(academyId: string, id: string): Promise<BankResult<BankDetail>> {
-  const db = await manager(academyId);
+  const db = (await reader(academyId))?.db;
   if (!db) return denied;
   const { data, error } = await db.rpc("get_question_bank_question", { p_academy_id: academyId, p_id: id });
   if (!error && data === null) return { ok: false, message: "This question is no longer in the bank." };

@@ -33,7 +33,7 @@ describe("portal navigation manifest", () => {
   });
 
   it("keeps restricted staff sections out of Instructor navigation", () => {
-    for (const href of ["/app/manage/notifications", "/app/manage/integrations", "/app/question-bank"]) {
+    for (const href of ["/app/manage/notifications", "/app/manage/integrations"]) {
       const item = findStaffItem(href);
       expect(item).toBeDefined();
       expect(canViewStaffItem(item!, "instructor")).toBe(false);
@@ -41,6 +41,11 @@ describe("portal navigation manifest", () => {
       expect(canViewStaffItem(item!, "head_admin")).toBe(true);
       expect(canViewStaffItem(item!, "admin")).toBe(true);
     }
+  });
+
+  it("lets every staff role browse the question bank", () => {
+    for (const role of ["owner", "head_admin", "admin", "instructor"] as const) expect(canViewStaffItem(findStaffItem("/app/question-bank")!, role)).toBe(true);
+    expect(canViewStaffItem(findStaffItem("/app/question-bank")!, null)).toBe(false);
   });
 
   it("lets instructors reach coupon generation without granting type-management permissions", () => {

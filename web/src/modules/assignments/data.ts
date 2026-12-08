@@ -13,6 +13,8 @@ import {
   type WorkResult, type WorkStatus,
 } from "./types";
 import { assignmentDraftSchema, MAX_AUDIENCE_GROUPS } from "./validation";
+import { developerAuthorized } from "@/modules/development/server";
+import { draftTexts, recordImageDigests } from "@/modules/question-bank/digests.server";
 
 /**
  * Assignment domain operations shared by staff web actions and the external API. Every operation
@@ -52,7 +54,11 @@ async function command(run: () => PromiseLike<{ data: unknown; error: { code?: s
   }
 }
 
-const createInput = z.object({ academyId: z.guid(), academicYearId: z.guid(), assignmentId: z.guid(), draft: assignmentDraftSchema });
+const createInput = z.object({
+  academyId: z.guid(), academicYearId: z.guid(), assignmentId: z.guid(), draft: assignmentDraftSchema,
+  /** A development JSON fixture; the database also requires a synthetic academy. */
+  origin: z.enum(["assessment", "json"]).optional(),
+});
 
 /**
  * Creates an active assignment (no content or due date needed) and snapshots its recipients.
@@ -61,11 +67,13 @@ const createInput = z.object({ academyId: z.guid(), academicYearId: z.guid(), as
 export async function createAssignment(input: z.input<typeof createInput>, authority?: Authority | null): Promise<AssignmentResult> {
   const parsed = createInput.safeParse(input);
   if (!parsed.success) return failure("validation");
-  const { academyId, academicYearId, assignmentId, draft } = parsed.data;
+  const { academyId, academicYearId, assignmentId, draft, origin } = parsed.data;
   if (draft.parts.some((part) => part.id)) return failure("validation");
   const caller = await academyMember(academyId, authority);
   if (!caller) return failure("forbidden");
-  return command(() => caller.db.rpc("create_assignment", {
+  if (origin === "json" && (authority !== undefined || !(await developerAuthorized()))) return failure("forbidden");
+  await recordImageDigests(academyId, draftTexts(draft.parts));
+  return command(() => caller.db.rpc(origin === "json" ? "create_assignment_fixture" : "create_assignment", {
     p_academy_id: academyId, p_academic_year_id: academicYearId, p_assignment_id: assignmentId, p_draft: draftJson(draft),
   }));
 }
@@ -83,6 +91,7 @@ export async function updateAssignment(input: z.input<typeof updateInput>, autho
   const { academyId, assignmentId, expectedVersion, draft } = parsed.data;
   const caller = await academyMember(academyId, authority);
   if (!caller) return failure("forbidden");
+  await recordImageDigests(academyId, draftTexts(draft.parts));
   return command(() => caller.db.rpc("update_assignment", {
     p_academy_id: academyId, p_assignment_id: assignmentId, p_expected_version: expectedVersion, p_draft: draftJson(draft),
   }));
