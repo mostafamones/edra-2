@@ -8,6 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { DateInput } from "@/components/shared/app-input";
+import { format, parse } from "date-fns";
 import { academyDateTime, academyInstant, ACADEMY_TIME_ZONE, formatAcademyDateTime } from "@/lib/academy-time";
 import { useAcademyScope } from "@/modules/auth";
 import { setExamAvailability } from "../../actions";
@@ -15,6 +17,10 @@ import { examsRootKey } from "../../queries";
 import type { Exam } from "../../types";
 
 const ACTUAL_CLOSE_MS = 2 * 60 * 1000;
+
+// The fields hold academy calendar days (yyyy-MM-dd); the picker works in local calendar dates, so no time zone shifts the day.
+const toDay = (value: string) => value ? parse(value, "yyyy-MM-dd", new Date()) : undefined;
+const fromDay = (date: Date | undefined) => date ? format(date, "yyyy-MM-dd") : "";
 
 /**
  * Owner/Head Admin/Admin: the opening and scheduled closing times, entered in academy time and saved
@@ -95,8 +101,8 @@ export function AvailabilityDialog({ exam }: { exam: Exam }) {
           <Field>
             <FieldLabel htmlFor="exam-opens-date">Opens</FieldLabel>
             <div className="flex gap-2">
-              <Input id="exam-opens-date" type="date" value={values.opensDate} disabled={opened} aria-label="Opening date"
-                onChange={(event) => setValues({ ...values, opensDate: event.target.value })} />
+              <DateInput id="exam-opens-date" value={toDay(values.opensDate)} disabled={opened} aria-label="Opening date"
+                onSelect={(date) => setValues({ ...values, opensDate: fromDay(date) })} />
               <Input type="time" value={values.opensTime} disabled={opened} aria-label="Opening time" className="w-32"
                 onChange={(event) => setValues({ ...values, opensTime: event.target.value })} />
             </div>
@@ -105,8 +111,8 @@ export function AvailabilityDialog({ exam }: { exam: Exam }) {
           <Field>
             <FieldLabel htmlFor="exam-closes-date">Scheduled close</FieldLabel>
             <div className="flex gap-2">
-              <Input id="exam-closes-date" type="date" value={values.closesDate} aria-label="Closing date"
-                onChange={(event) => setValues({ ...values, closesDate: event.target.value })} />
+              <DateInput id="exam-closes-date" value={toDay(values.closesDate)} aria-label="Closing date"
+                onSelect={(date) => setValues({ ...values, closesDate: fromDay(date) })} />
               <Input type="time" value={values.closesTime} aria-label="Closing time" className="w-32"
                 onChange={(event) => setValues({ ...values, closesTime: event.target.value })} />
             </div>
