@@ -68,6 +68,10 @@ npm run dev:academy -- reset --dry-run --project fgbcjlibwgxylfwmocgx --run be8d
 
 An unregistered run or a run belonging to another project is refused. A destructive invocation (`--confirm-run`, `--impact-hash`) always exits 2 without connecting. Execution needs a separately approved brief covering the child-first table list, trigger exceptions, cyclic pointers and backup location. No reset was executed.
 
+## In-place refresh (edra-dev-v8), 2026-12-08
+
+Branch `feat/academy-refresh`. **Pending**: no hosted dry-run, refresh or verification was run by the implementation agent; migration `20261214120000_dev_academy_refresh` is not yet applied to `edra-1`. Prepared coverage: pure recipe, validator and refresh-flow tests (`npm run test:dev-academy`), offline Postgres-parser checks of every new SQL text, and the disposable CI fixtures `edra-dev-v8` and `refresh` in `scripts/db-ci.sh` (no CI result is recorded here). The finish table and staff progress reads exist only where the student progress migration is installed; CI on `main` exercises the absent path.
+
 ## Running it locally
 
 1. From `web/`, `npm run dev` (port 3000). The ignored `web/.env.local` points at `edra-1` and sets `EDRA_DEV_MODE_ENABLED`, `EDRA_DEV_PROJECT_REF`, `EDRA_DEV_DEVELOPER_IDS`, `EDRA_DEV_ACADEMY_ENCRYPTION_KEY` and `SUPABASE_SERVICE_ROLE_KEY`. Developer mode is off in production builds and whenever any of these is missing or mismatched.
