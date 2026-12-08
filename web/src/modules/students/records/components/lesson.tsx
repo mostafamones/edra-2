@@ -1,4 +1,5 @@
 import Link from "@/components/shared/link";
+import { useSheetLink } from "@/components/shared/sheet-stack";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { HugeiconsIcon } from "@hugeicons/react";
@@ -23,6 +24,7 @@ const groups = [
 /** One lesson's access and progress as a card in the student progress sheet; its materials load on first expansion. */
 export function StudentLessonItem({ lesson, academyId, base }: { lesson: StudentLesson; academyId: string; base: string }) {
   const [open, setOpen] = useState(false);
+  const sheetLink = useSheetLink();
   const materials = useQuery({ queryKey: ["content", academyId, "lesson", lesson.id, "published-materials"], queryFn: ({ signal }) => loadStaffLessonMaterials(academyId, lesson.id, signal), enabled: open, staleTime: 60_000 });
   const { status, expiresAt } = lesson.access;
   const completed = lessonCompleted(lesson);
@@ -35,7 +37,7 @@ export function StudentLessonItem({ lesson, academyId, base }: { lesson: Student
         <span className={`flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted ${completed ? "text-chart-2" : "text-muted-foreground"}`}>
           <HugeiconsIcon icon={completed ? Tick02Icon : status === "locked" ? LockKeyIcon : BookOpen01Icon} strokeWidth={1.5} className="size-4" aria-hidden="true" />
         </span>
-        <h3 className="min-w-0 font-sans text-sm font-semibold"><Link dir="auto" className="break-words rounded hover:underline focus-visible:ring-2 focus-visible:ring-ring" href={`${base}/content/${lesson.id}`}>{lesson.title}</Link></h3>
+        <h3 className="min-w-0 font-sans text-sm font-semibold"><Link dir="auto" className="break-words rounded hover:underline focus-visible:ring-2 focus-visible:ring-ring" href={`${base}/content/${lesson.id}`} onClick={sheetLink({ kind: "lesson", lessonId: lesson.id })}>{lesson.title}</Link></h3>
       </div>
       {/* The badge carries the access date, so the card needs no separate access line. */}
       <Badge variant="secondary" className={`shrink-0 ${status === "active" ? "text-chart-2" : status === "expired" || status === "revoked" ? "text-destructive" : ""}`}>

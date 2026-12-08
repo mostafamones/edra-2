@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { SheetName } from "@/components/shared/sheet-stack";
 import { IconChevronLeft, IconChevronRight, IconFilterOff, IconUsers } from "@/components/shared/icons";
 
 import { Badge } from "@/components/ui/badge";
@@ -94,7 +95,7 @@ export function SheetTable({ total, rows, editable, pending, selected, onSelect,
               <TableCell className={editable ? undefined : "pl-4"}>
                 <div className="flex min-h-10 flex-col justify-center gap-0.5">
                   <span className="flex flex-wrap items-center gap-1.5 font-medium">
-                    {entry.fullName}
+                    <SheetName request={{ kind: "student", recordId: entry.annualStudentRecordId }}>{entry.fullName}</SheetName>
                     {entry.origin === "unexpected" && <Badge variant="outline" className="text-[11px] text-muted-foreground">Added</Badge>}
                     {entry.archived && <Badge variant="outline" className="text-[11px] text-muted-foreground">Archived</Badge>}
                   </span>

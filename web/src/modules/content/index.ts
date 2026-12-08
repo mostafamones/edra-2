@@ -2,6 +2,8 @@ export { ContentWorkspacePage } from "./components/workspace";
 export { CouponsPage } from "./coupons/page";
 export { ContentEditorPage } from "./components/editor";
 export { ContentTaughtSection } from "./teaching/section";
+export { LessonSheet } from "./components/sheet";
+export type { LessonSheetTab } from "./components/menu";
 export { taughtRootKey } from "./teaching/types";
 export { ContentTaughtReview } from "./teaching/review";
 export { StudentLearningLesson } from "./student/lesson";

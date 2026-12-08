@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { FloatingSheetFooter } from "@/components/ui/floating-sheet";
 import { TabbedSheet, TabbedSheetPanel } from "@/components/shared/tabbed-sheet";
+import { useSheetLink } from "@/components/shared/sheet-stack";
 import { QueryContent } from "@/components/shared/query-content";
 import { Skeleton } from "@/components/ui/skeleton";
 import { rise } from "@/lib/rise";
@@ -189,6 +190,7 @@ function NoMatches({ label, action, onClear }: { label: string; action: string; 
 }
 
 function AssessmentRecord({ item, base }: { item: StudentAssessmentData["items"][number]; base: string }) {
+  const sheetLink = useSheetLink();
   return (
     <li className="space-y-3 rounded-xl border bg-muted/20 p-4">
       <div className="flex items-start justify-between gap-3">
@@ -202,7 +204,7 @@ function AssessmentRecord({ item, base }: { item: StudentAssessmentData["items"]
             </TooltipTrigger>
             <TooltipContent>{KIND_LABELS[item.kind]}</TooltipContent>
           </Tooltip>
-          <Link dir="auto" className="min-w-0 break-words rounded text-sm font-semibold hover:underline focus-visible:ring-2 focus-visible:ring-ring" href={`${base}/${PATHS[item.kind]}/${item.id}`}>
+          <Link dir="auto" className="min-w-0 break-words rounded text-sm font-semibold hover:underline focus-visible:ring-2 focus-visible:ring-ring" href={`${base}/${PATHS[item.kind]}/${item.id}`} onClick={sheetLink({ kind: "assessment", type: item.kind, id: item.id, tab: "summary" })}>
             {item.title}
           </Link>
         </div>

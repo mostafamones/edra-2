@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import Link from "@/components/shared/link";
-import { IconChevronRight, IconEye, IconPencil, IconPlayerPlay, IconPlayerStop } from "@/components/shared/icons";
+import { useOpenSheet } from "@/components/shared/sheet-stack";
+import { IconChevronRight, IconEye, IconListDetails, IconPencil, IconPlayerPlay, IconPlayerStop } from "@/components/shared/icons";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -113,6 +114,7 @@ function LiveSessionCard({ academy, session, now }: { academy: AcademyEntry; ses
   // Keeps the menu from returning focus to the card, which would blur (and close) the rename field or race the dialog.
   const opening = useRef(false);
   const open = (action: () => void) => { opening.current = true; requestAnimationFrame(action); };
+  const openSheet = useOpenSheet();
   const shown = title ?? session.scheduleTitle;
   return (
     <>
@@ -142,6 +144,7 @@ function LiveSessionCard({ academy, session, now }: { academy: AcademyEntry; ses
           </Card>
         </ContextMenuTrigger>
         <ContextMenuContent onCloseAutoFocus={(event) => { if (opening.current) { event.preventDefault(); opening.current = false; } }}>
+          {openSheet && <ContextMenuItem onSelect={() => open(() => openSheet({ kind: "session", sessionId: session.id }))}><IconListDetails />Summary</ContextMenuItem>}
           <ContextMenuItem asChild><Link href={href(`/app/attendance/${session.id}`)}><IconEye />View attendance</Link></ContextMenuItem>
           {canName && <ContextMenuItem onSelect={() => open(() => setRenaming(true))}><IconPencil />Rename</ContextMenuItem>}
           <ContextMenuSeparator />

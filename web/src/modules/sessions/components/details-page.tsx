@@ -5,7 +5,6 @@ import { IconAlertCircle, IconArchive, IconArchiveOff, IconArrowLeft, IconPlayer
 
 import { useBreadcrumbTitle } from "@/components/shared/breadcrumb-title";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -16,7 +15,7 @@ import { fetchSession, SessionRequestError, sessionQueryKey } from "../queries";
 import type { SessionDetail } from "../types";
 import { ArchiveSessionDialog } from "./archive-dialog";
 import { EndSessionDialog } from "./end-dialog";
-import { SessionFacts } from "./facts";
+import { SessionBadges, SessionFacts } from "./facts";
 import { SessionName, useSessionName } from "./name";
 import { formatClock, formatDayMonth, formatMoment, startedByLabel } from "./format";
 
@@ -115,10 +114,7 @@ function Details({ academy, session }: { academy: AcademyEntry; session: Session
         <div className="flex flex-col gap-1.5">
           <SessionName academy={academy} session={session} />
           <div className="flex flex-wrap items-center gap-2">
-            {live ? <Badge>Live</Badge> : <Badge variant="destructive">Ended</Badge>}
-            {archived && <Badge variant="outline"><IconArchive aria-hidden="true" />Archived</Badge>}
-            <Badge variant="secondary">{session.mandatory ? "Mandatory" : "Optional"}</Badge>
-            <Badge variant="secondary">{session.scheduleKind === "one_off" ? "One-off" : "Weekly"}</Badge>
+            <SessionBadges session={session} />
             <span className="text-sm text-muted-foreground tabular-nums">
               {live ? `Closes ${formatClock(session.autoEndAt)}` : session.endedAt ? `Ended ${formatClock(session.endedAt)}` : null}
             </span>
