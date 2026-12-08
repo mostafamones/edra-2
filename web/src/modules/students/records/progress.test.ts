@@ -1,7 +1,7 @@
 import { QueryClient } from "@tanstack/react-query";
 import { describe, expect, it, vi } from "vitest";
 vi.mock("@/modules/content", () => ({ loadStaffStudentProgress: vi.fn(), loadStaffStudentActivity: vi.fn() }));
-import { backlogHistory, inBacklog, progressOutcome, timeline, type ActivityLesson, type ProgressLesson, type StudentActivity } from "./progress";
+import { progressOutcome, timeline, type ActivityLesson, type ProgressLesson, type StudentActivity } from "./progress";
 import { invalidateStudentProgress, studentActivityKey, studentProgressKey } from "./progress-keys";
 
 const DAY = 86_400_000;
@@ -45,42 +45,7 @@ const lesson = (id: string, published: number, finished: number | null, extra: P
 });
 const activity = (lessons: ActivityLesson[], extra: Partial<StudentActivity> = {}): StudentActivity => ({
   placedAt: at(-30), learningStartedAt: at(-30), truncated: false,
-  backlog: { total: lessons.filter(inBacklog).length, locked: 0, expired: 0, revoked: 0, unavailable: 0 }, lessons, ...extra,
-});
-
-describe("backlogHistory", () => {
-  it("adds four releases with no finishes, then three finishes over nine days leave one", () => {
-    const data = activity([lesson("a", 0, 16), lesson("b", 4, 20), lesson("c", 9, 25), lesson("d", 13, null)]);
-    const { exact, points } = backlogHistory(data, Date.parse(at(30)));
-    expect(exact).toBe(true);
-    expect(points.map(point => point.count)).toEqual([1, 2, 3, 4, 3, 2, 1, 1]);
-    expect(points[3].at).toBe(Date.parse(at(13)));
-    expect(points[6].at - points[4].at).toBe(9 * DAY);
-    expect(points.at(-1)!.count).toBe(data.backlog.total);
-  });
-
-  it("counts a newly eligible lesson from placement, not from its earlier publication", () => {
-    const { points } = backlogHistory(activity([lesson("old", 0, null)], { placedAt: at(10) }), Date.parse(at(20)));
-    expect(points[0]).toEqual({ at: Date.parse(at(10)), count: 1 });
-  });
-
-  it("is inexact for an undated finish, unknown placement or a truncated read, without changing the current count", () => {
-    const undated = lesson("x", 0, null, { viewing: viewing("watched") });
-    expect(backlogHistory(activity([undated, lesson("y", 1, null)]), 0).exact).toBe(false);
-    expect(backlogHistory(activity([lesson("y", 1, null)], { placedAt: null }), 0).exact).toBe(false);
-    expect(backlogHistory(activity([lesson("y", 1, null)], { truncated: true }), 0).exact).toBe(false);
-  });
-
-  it("uses every lesson, not a first page of 24", () => {
-    const many = Array.from({ length: 30 }, (_, index) => lesson(`l${index}`, index, null));
-    const { points } = backlogHistory(activity(many), Date.parse(at(40)));
-    expect(points.at(-1)!.count).toBe(30);
-  });
-
-  it("ignores optional reviews, archived lessons and unmeasurable viewing", () => {
-    const data = activity([lesson("r", 0, null, { regular: false }), lesson("a", 0, null, { state: "archived" }), lesson("u", 0, null, { viewing: viewing("unavailable") })]);
-    expect(backlogHistory(data, 0).points).toEqual([]);
-  });
+  backlog: { total: 0, locked: 0, expired: 0, revoked: 0, unavailable: 0 }, lessons, ...extra,
 });
 
 describe("timeline", () => {

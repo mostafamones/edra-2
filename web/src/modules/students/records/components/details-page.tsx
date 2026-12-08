@@ -36,7 +36,7 @@ import { StandingBadge } from "./standing-badge";
 import { StudentAttendance } from "./attendance";
 import { StudentSheet, type StudentSheetTab } from "./student-sheet";
 import { StudentAssessments } from "./assessments";
-import { StudentOnlineActivity, StudentOnlineTimeline } from "./online-activity";
+import { StudentOnlineTimeline } from "./online-activity";
 import { studentActivityOptions } from "../progress";
 import { SuspensionDialog } from "./suspension-dialog";
 import { ArchiveDialog, type ArchiveRequest } from "./archive-dialog";
@@ -230,7 +230,7 @@ function Details({ academy, recordId, returnQuery }: { academy: AcademyEntry; re
 
             <div className="grid gap-4 xl:grid-cols-3">
               <div className="rise-in [--rise:6] flex min-w-0 flex-col gap-4 xl:col-span-2">
-                {physical ? <StudentAttendance query={attendance} base={base} /> : <StudentOnlineActivity query={activity} base={base} onOpenProgress={() => openProgress("progress")} />}
+                {physical && <StudentAttendance query={attendance} base={base} />}
                 <StudentAssessments base={base} query={assessments} onViewAll={() => openProgress("assessments")} />
               </div>
               {/* A size container: the rail takes the left column's height instead of setting it, so both bottoms line up, and Needs attention can query that height. */}

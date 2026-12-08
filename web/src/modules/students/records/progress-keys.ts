@@ -8,7 +8,7 @@ export const studentProgressKey = (academyId: string, recordId: string, placemen
 export const studentActivityKey = (academyId: string, recordId: string, placement: string) =>
   ["learning", academyId, "staff-student-activity", recordId, placement] as const;
 
-/** Refreshes Progress and Online activity for the affected records only (every record of the academy when none are named). */
+/** Refreshes Progress and the viewing timeline for the affected records only (every record of the academy when none are named). */
 export function invalidateStudentProgress(client: QueryClient, academyId: string, recordIds?: Iterable<string>) {
   const ids = recordIds ? new Set(recordIds) : null;
   return client.invalidateQueries({

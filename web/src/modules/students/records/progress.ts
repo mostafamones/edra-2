@@ -39,45 +39,6 @@ export function progressOutcome(lesson: Pick<ProgressLesson, "attendance" | "vie
   return { label: "No activity recorded", tone: "neutral" };
 }
 
-/** Lessons counted in the current backlog: regular, published, in placement, measurable and not yet watched. */
-export const inBacklog = (lesson: ActivityLesson) =>
-  lesson.regular && lesson.inPlacement && lesson.state === "published" && lesson.viewing.status !== "watched" && lesson.viewing.status !== "unavailable";
-
-export type BacklogHistory = { exact: boolean; points: { at: number; count: number }[] };
-
-/**
- * Backlog over time from actual publications and finishes. A lesson enters when its current explanations were
- * first published, but never before the student's placement or the year's learning start; it leaves at its dated
- * finish. Any unknown date (placement, finish, or lessons beyond the returned bound) makes the history inexact.
- */
-export function backlogHistory(activity: StudentActivity, now: number): BacklogHistory {
-  const floor = Math.max(activity.placedAt ? Date.parse(activity.placedAt) : -Infinity, activity.learningStartedAt ? Date.parse(activity.learningStartedAt) : -Infinity);
-  let exact = !activity.truncated && activity.placedAt !== null;
-  const changes: { at: number; delta: number }[] = [];
-  for (const lesson of activity.lessons) {
-    if (!lesson.regular || !lesson.inPlacement || lesson.state !== "published" || lesson.viewing.status === "unavailable") continue;
-    if (!lesson.enteredAt) { exact = false; continue; }
-    const entered = Math.max(Date.parse(lesson.enteredAt), floor);
-    if (lesson.viewing.status === "watched") {
-      if (!lesson.viewing.finishedAt) { exact = false; continue; }
-      const left = Date.parse(lesson.viewing.finishedAt);
-      // Finished before it applied to this student: never part of their backlog.
-      if (left <= entered) continue;
-      changes.push({ at: entered, delta: 1 }, { at: left, delta: -1 });
-    } else changes.push({ at: entered, delta: 1 });
-  }
-  changes.sort((a, b) => a.at - b.at || b.delta - a.delta);
-  const points: BacklogHistory["points"] = [];
-  let count = 0;
-  for (const change of changes) {
-    count += change.delta;
-    if (points.length && points[points.length - 1].at === change.at) points[points.length - 1].count = count;
-    else points.push({ at: change.at, count });
-  }
-  if (points.length) points.push({ at: Math.max(now, points[points.length - 1].at), count });
-  return { exact, points };
-}
-
 export type TimelineRow = {
   lessonId: string; title: string;
   /** First explanation open, and the current material's dated finish. */
