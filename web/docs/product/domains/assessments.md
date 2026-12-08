@@ -142,14 +142,22 @@ Owners, Head Admins and Admins manage submission availability and archival. Lock
 
 ## Staff Assessments area
 
-Confirmed by the owner, 2026-10-29. Staff discover assignments and exams in one place; each type keeps its own authoring, availability, submission, marking and result rules above.
+Staff discover assignments and exams in one place. The types share an authoring flow and keep their respective availability, submission, marking and result rules above.
 
 - Staff navigation has one destination named Assessments. Student navigation and student assessment pages are unchanged.
 - The list combines both types with a type selector: All, Assignments, Exams. The list shows the active academic year only. One search and the audience filter (program-wide, group-wide) apply across the selected types.
 - Table and Cards controls show the same filtered, sorted and paginated results. Switching views preserves search, filters, ordering and page.
 - Each signed-in user's chosen view is remembered on that browser. Without a saved choice, the default is Table on desktop and Cards on mobile, using the application's existing responsive breakpoint.
-- One Create assessment entry lets staff choose Assignment or Exam, then continues in that type's existing authoring flow.
+- One Create assessment entry lets staff choose Assignment or Exam, then follows the same Basics, Parts and Review steps. The steps show the fields, part types and rules applicable to the selected type.
 - Opening an item enters its existing type-specific workspace, which keeps the shared assessment workspace components and type-specific controls.
+
+## Shared assessment authoring
+
+Assignments and exams use the same question composer and [question bank](question-bank.md#assessment-questions-and-reuse) picker for compatible authored parts. Show attached image thumbnails directly at the prompt or choice that owns them, and let staff open them at a readable size. Preserve the image placement in the student view.
+
+Review includes a read-only student preview in a smaller modal. Scale the normal student layout uniformly, keeping its proportions, wrapping, and the relative size and placement of content and controls. It shows the student-facing question content without staff-only keys, model answers, or private marking data. Preview creates no student work, starts no timer, and records no departures.
+
+Assessment question copies carry the content used by the assessment and keep their own position, marks, exclusions and scoring history. Assignment Answer Sheet and Written Work scoring slots for questions supplied separately remain numbered slots. A slot without authored question content does not create a bank entry. Legacy maximum-only parts remain readable under their existing rules.
 
 ## Labels
 

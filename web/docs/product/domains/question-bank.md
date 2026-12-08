@@ -6,7 +6,7 @@ Confirmed by the owner, 2026-11-22. These are approved product requirements, not
 
 The staff sidebar keeps **Question bank**. Its landing page is the saved-question library. **Import PDF** opens a separate import page from the library; Import does not have a separate sidebar entry. Refine both screens around their respective tasks: browsing saved questions and importing/reviewing new questions.
 
-The existing manager-only access remains: Owners, Head Admins and Admins can use the question bank. This change does not grant access to Instructors, students or parents.
+Active Owners, Head Admins, Admins and Instructors can browse, search and preview active questions in their academy's library and pick them when authorized to edit an assessment's structure. Owners, Head Admins and Admins manage the library, including PDF import, question edits, archived questions, collection and label management, and deletion. Students and parents have no bank access.
 
 ## Collections
 
@@ -31,9 +31,15 @@ Staff can archive questions (singly or in bulk) and restore them. Archived quest
 
 Keep saved question content, confirmed answers, optional written model answers, visuals, source page references and optional curriculum lesson links available. The curriculum and its lessons remain distinct from the question-bank library and collections.
 
-The existing exam **Add from Question Bank** flow continues to add an editable copy under the assessment editor's existing rules. Collection changes do not rewrite questions already copied into assessments.
+PDF import remains an explicit extraction, review and save workflow. Automatic source collections are created when questions are saved. Existing extraction limits, answer review, provider consent, development-only Gemini availability and save safety remain in force.
 
-Import remains an explicit extraction, review and save workflow. Automatic source collections are created when questions are saved, rather than treating extraction as a database save. Existing extraction limits, answer review, provider consent, development-only Gemini availability and save safety remain in force.
+## Assessment questions and reuse
+
+The library and the shared **Add from Question Bank** picker use the same search, collection filters and question preview. The picker shows compatibility with the selected part. Assignments and exams each take an editable copy under their existing assessment rules.
+
+On assessment save, link every complete authored question to a same-academy bank entry, including questions created in the editor or imported from JSON. Reuse an exact match or create a bank entry with assessment or JSON provenance. Backfill links for existing authored questions without changing their content, IDs, recorded work or results. Keep PDF source evidence where it exists. Assessment or JSON questions can exist without a PDF filename, page, crop or source collection.
+
+Exact matching uses the prompt, ordered choices, correct answer or model answer, and the contents and placement of images. Ignore assessment marks and positions, and library metadata such as labels, collections and source references. When an author edits reusable content in an assessment, resolve the changed copy separately on save. Editing a bank entry or its memberships, archiving it, and permanently deleting it leave existing assessment copies intact. Assessment scoring corrections apply to that assessment only.
 
 ## Implementation reference
 

@@ -46,6 +46,12 @@ Preview retains its two-hour authority limit. When it expires, the client stops 
 
 First implementation target: local web development execution against the configured cloud development project. Hosted preview activation is separate work; no production activation is included.
 
+## Assessment JSON fixtures
+
+Authorized developers can load a full Assignment or Exam fixture into a new draft in the synthetic development academy. Use one versioned JSON format with the type, title, instructions, audience, applicable due date or timer, ordered parts, questions, marks, answer data and images. Resolve references against the selected development academy and year. Show validation errors before saving, with locations in the fixture. Saving uses normal assessment rules and the question bank's exact-match and creation behavior. Retrying the same save does not duplicate the assessment or its questions.
+
+The fixture describes what staff author. Loading it does not record student work, marks or results, create lesson attachments, open an exam window or publish learning content. Assignment cohort creation follows the normal first valid audience save.
+
 ## Failure simulator
 
 On 2026-10-28 the owner approved planning failure simulation for all currently implemented web pages, with an explicit coverage checklist. Login and onboarding failure scenarios are deferred for now. This is planning authorization; application implementation belongs in a separate implementation thread.

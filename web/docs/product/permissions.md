@@ -15,6 +15,8 @@ These are intended product permissions. Current source enforces the Owner, Head 
 | Record taught lessons before first attendance finalization | Yes | Yes | Yes | Yes |
 | Archive/restore sessions in an open academic year | Yes | Yes | Yes | Read preserved history only |
 | Prepare assessments; mark/announce complete results | Yes | Yes | Yes | Yes |
+| Browse active question bank questions and use the assessment picker | Yes | Yes | Yes | Yes |
+| Manage the question bank, including PDF imports, collections and archived questions | Yes | Yes | Yes | No |
 | Apply/remove labels on assessments, including archived assessments and closed years | Yes | Yes | Yes | Yes |
 | Create, rename, recolor and delete academy labels | Yes | Yes | Yes | No |
 | Prepare/edit lessons, including working changes to published lessons | Yes | Yes | Yes | Own lessons only; may edit during review and submit changes |
@@ -42,3 +44,5 @@ Concern actions follow the [concern-thread rules](domains/concerns.md): particip
 Role descriptions do not override domain conditions, year closure, tenant isolation, structure locks or academic history. Applying/removing labels on assessments is an explicit organizational-metadata exception to archived/closed-year read-only rules; global label changes update historical uses while preserving academic work and official results. Changing student manual suspension from archived or closed-year records is an explicit academy-profile access-management exception; it does not edit historical participation or reopen its year. Staff administration excludes self-role/self-removal changes. Read [academy](domains/academy.md), [students](domains/students.md), [teaching](domains/teaching.md), [learning](domains/learning.md), [labels](domains/labels.md), [assessments](domains/assessments.md) and [family](domains/family.md) for conditions.
 
 Staff curriculum rows use the lesson’s existing ownership, draft-editing, review, archive and publication permissions. A private planned date is draft metadata. Scheduling publication requires manager authority. Student reads project eligible rows and their ancestors only.
+
+The [question bank](domains/question-bank.md#assessment-questions-and-reuse) resolves or creates reusable questions as part of an authorized assessment save for any assessment author.
