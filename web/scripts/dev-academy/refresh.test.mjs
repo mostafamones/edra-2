@@ -43,7 +43,7 @@ function fakeSql({ runs = [run], identity = {}, impact = {}, guard = {}, lock = 
   };
   return { runSql, queries };
 }
-const planWith = (options = {}, discardExternal) => planRefresh({ runSql: fakeSql(options).runSql, projectRef: PROJECT, slug: "code", referenceDate: "2026-12-07", migrationFiles: [], discardExternal });
+const planWith = (options = {}, discardExternal, discardStudentLinks) => planRefresh({ runSql: fakeSql(options).runSql, projectRef: PROJECT, slug: "code", referenceDate: "2026-12-07", migrationFiles: [], discardExternal, discardStudentLinks });
 
 describe("refresh command line", () => {
   const base = ["refresh", "--project", PROJECT, "--slug", "code", "--reference-date", "2026-12-07"];
@@ -103,6 +103,20 @@ describe("refresh plan", () => {
     assert.match((await planWith({ guard: { ...guard, owned_media: 1 } }, [yt])).refusals.join(), /provider-managed/);
     assert.deepEqual(parseArgs(["refresh", "--project", PROJECT, "--slug", "code", "--reference-date", "2026-12-07", "--dry-run", "--discard-external", yt]).options.discardExternal, [yt]);
     assert.throws(() => parseArgs(["refresh", "--project", PROJECT, "--slug", "code", "--reference-date", "2026-12-07", "--dry-run", "--discard-external", `${yt},${yt}`]), /distinct/);
+  });
+
+  it("drops a real student link only when exactly those accounts are named, never a generated one", async () => {
+    const user = "55555555-5555-4555-8555-555555555555";
+    const link = { user_id: user, profile_id: "66666666-6666-4666-8666-666666666666", name: "The Student", records: 1, generated: false };
+    const impact = { foreign_student_links: 1 };
+    assert.match((await planWith({ impact, guard: { foreign_students: [link] } })).refusals.join(), new RegExp(`--discard-student-link ${user}`));
+    const named = await planWith({ impact, guard: { foreign_students: [link] } }, [], [user]);
+    assert.deepEqual(named.refusals, []);
+    assert.deepEqual(named.discardStudentLinks, [user]);
+    assert.match((await planWith({}, [], [user])).refusals.join(), /not a real account linked as a student/);
+    assert.match((await planWith({ impact, guard: { foreign_students: [{ ...link, generated: true }] } }, [], [user])).refusals.join(), /generated account/);
+    assert.deepEqual(parseArgs(["refresh", "--project", PROJECT, "--slug", "code", "--reference-date", "2026-12-07", "--dry-run", "--discard-student-link", user]).options.discardStudentLinks, [user]);
+    assert.throws(() => parseArgs(["refresh", "--project", PROJECT, "--slug", "code", "--reference-date", "2026-12-07", "--dry-run", "--discard-student-link", "x"]), /user UUIDs/);
   });
 
   it("refuses a non-empty question bank, uploaded media and a developer Owner", async () => {

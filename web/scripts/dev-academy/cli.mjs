@@ -7,17 +7,17 @@
 //   verify   --project REF --run UUID --mode baseline|integrity [--recipe ID] [--reference-date ...] [--seed ...] [--students 20|300] [--env FILE]
 // Without --recipe, create and verify use the recipe a registered run was created with, else the latest recipe.
 //   reset    --project REF --run UUID --dry-run [--env FILE]   (read-only impact report; destructive reset is refused)
-//   refresh  --project REF --slug SLUG --reference-date YYYY-MM-DD (--dry-run | --apply --expect-hash HASH) [--discard-external UUID,...] [--recipe ID] [--env FILE]
+//   refresh  --project REF --slug SLUG --reference-date YYYY-MM-DD (--dry-run | --apply --expect-hash HASH) [--discard-external UUID,...] [--discard-student-link USER_UUID,...] [--recipe ID] [--env FILE]
 // --out writes only inside the gitignored out/ folder.
 import { randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseEnv } from "node:util";
 
 import { createSqlRunner, managementToken, resolveTarget } from "./connection.mjs";
 import { loadKey } from "./credentials.mjs";
-import { createRun, probeDeliveryGuard } from "./create.mjs";
+import { createRun, probeDeliveryGuard, repositoryMigrations } from "./create.mjs";
 import { verifyExamples } from "./examples.mjs";
 import { applyRefresh, currentCounts, planRefresh, recordChanges, REFRESH_RECIPES, studentRecordsSql } from "./refresh.mjs";
 import { inspectRun } from "./inspect.mjs";
@@ -38,7 +38,7 @@ const ALLOWED = {
   inspect: ["--project", "--run", "--env"],
   verify: ["--project", "--run", "--mode", ...SCENARIO_OPTIONS, "--env"],
   reset: ["--project", "--run", "--env", "--dry-run", "--confirm-run", "--impact-hash"],
-  refresh: ["--project", "--slug", "--recipe", "--reference-date", "--dry-run", "--apply", "--expect-hash", "--discard-external", "--env"],
+  refresh: ["--project", "--slug", "--recipe", "--reference-date", "--dry-run", "--apply", "--expect-hash", "--discard-external", "--discard-student-link", "--env"],
 };
 const REQUIRED = {
   create: ["--project", "--run", "--developer"], inspect: ["--project", "--run"], verify: ["--project", "--run", "--mode"], reset: ["--project", "--run"],
@@ -57,7 +57,7 @@ const USAGE = [
   "  verify   --project REF --run UUID --mode baseline|integrity [--recipe ID] [--reference-date YYYY-MM-DD] [--seed TEXT] [--students 20|300] [--env FILE]",
   `  recipes: ${RECIPE_VERSIONS.join(", ")} (default ${DEFAULTS.recipeVersion}; create/verify default to a registered run's recipe)`,
   "  reset    --project REF --run UUID --dry-run [--env FILE]",
-  "  refresh  --project REF --slug SLUG --reference-date YYYY-MM-DD (--dry-run | --apply --expect-hash HASH) [--discard-external UUID,...] [--recipe ID] [--env FILE]",
+  "  refresh  --project REF --slug SLUG --reference-date YYYY-MM-DD (--dry-run | --apply --expect-hash HASH) [--discard-external UUID,...] [--discard-student-link USER_UUID,...] [--recipe ID] [--env FILE]",
 ].join("\n");
 
 class UsageError extends Error {}
@@ -148,6 +148,12 @@ export function parseArgs(argv) {
         options.discardExternal = value.split(",");
         if (!options.discardExternal.every((id) => UUID.test(id)) || new Set(options.discardExternal).size !== options.discardExternal.length) {
           throw new UsageError("--discard-external must be distinct lowercase asset UUIDs separated by commas");
+        }
+        break;
+      case "--discard-student-link":
+        options.discardStudentLinks = value.split(",");
+        if (!options.discardStudentLinks.every((id) => UUID.test(id)) || new Set(options.discardStudentLinks).size !== options.discardStudentLinks.length) {
+          throw new UsageError("--discard-student-link must be distinct lowercase user UUIDs separated by commas");
         }
         break;
       case "--confirm-run":
@@ -353,7 +359,7 @@ async function create(options, env, target, runSql) {
   const loaded = options.academyName ? { ...scenario, academy: { ...scenario.academy, name: options.academyName } } : scenario;
   const result = await createRun({
     target, runSql, key, runId: options.run, developerId: options.developer, scenario: loaded, hash: scenarioHash(scenario), slug,
-    migrationFiles: readdirSync(MIGRATIONS).filter((file) => /^\d+_.+\.sql$/.test(file)),
+    ...repositoryMigrations(MIGRATIONS),
     lockToken: randomUUID(),
     probe: (account) => probeDeliveryGuard(target, env.SEND_SMS_HOOK_SECRET, account),
   });
@@ -408,8 +414,8 @@ function printExamples(scenario, rows = [], slug = "<slug>") {
 async function refresh(options, runSql) {
   const plan = await planRefresh({
     runSql, projectRef: options.project, slug: options.slug, recipe: options.recipe ?? REFRESH_RECIPES[0], referenceDate: options.referenceDate,
-    discardExternal: options.discardExternal ?? [],
-    migrationFiles: readdirSync(MIGRATIONS).filter((file) => /^\d+_.+\.sql$/.test(file)),
+    discardExternal: options.discardExternal ?? [], discardStudentLinks: options.discardStudentLinks ?? [],
+    ...repositoryMigrations(MIGRATIONS),
   });
   console.log(`Refresh ${options.apply ? "apply" : "dry-run"} for academy slug ${options.slug} in project ${options.project}`);
   if (plan.run) {
@@ -445,9 +451,11 @@ async function refresh(options, runSql) {
     console.log(`  - ${g.unregistered_records} of ${g.records} current student record(s) are not linked to a registered account: they are removed, and their IDs and staff URLs stop working`);
     console.log(`  - labels and lesson types return to the defaults; the question bank is empty and no uploaded or provider media exists`);
     for (const x of g.external_media) console.log(`  - external YouTube reference ${x.id} "${x.name}" (video ${x.youtube_id}) on lesson "${x.lesson ?? "?"}": discarded as named by --discard-external; the YouTube video itself is not touched`);
+    for (const x of g.foreign_students ?? []) console.log(`  - real account ${x.user_id} "${x.name ?? "?"}" linked as a student: its academy profile ${x.profile_id} and ${x.records} record(s) are removed as named by --discard-student-link; the Auth user, global profile and other academies are kept`);
     console.log(`Developer membership kept: ${g.developer_role ?? "none (added as Instructor)"}${g.developer_suspended ? ", suspended" : ""}`);
     console.log("Refusals: none");
-    const discard = plan.discardExternal.length ? ` --discard-external ${plan.discardExternal.join(",")}` : "";
+    const discard = (plan.discardExternal.length ? ` --discard-external ${plan.discardExternal.join(",")}` : "")
+      + (plan.discardStudentLinks.length ? ` --discard-student-link ${plan.discardStudentLinks.join(",")}` : "");
     console.log(`Apply with: npm run dev:academy -- refresh --project ${options.project} --slug ${options.slug} --reference-date ${options.referenceDate} --apply --expect-hash ${plan.run.scenario_hash}${discard}`);
     return 0;
   }

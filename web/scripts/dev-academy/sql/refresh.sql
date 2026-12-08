@@ -6,7 +6,7 @@
 -- dry-run refuses here. Any failure aborts the transaction and leaves the previous dataset untouched.
 -- Kept: the academy row (ID, slug, name, icon), its open year, the run, its registered Auth accounts and contacts,
 -- and the developer's membership role. Refused: a non-empty question bank, uploaded or provider-managed media,
--- external YouTube references not named for discard, a developer Owner.
+-- external YouTube references or real student links not named for discard, a developer Owner.
 -- Removed: every other row of the academy, with the same foreign-key walk as delete_academy; plain rows of other
 -- tables that point at them (for example private progress, finish and placement history) go with them.
 do $$
@@ -53,9 +53,20 @@ begin
       and m.user_id is distinct from r.developer_id and m.user_id not in (select user_id from edra_private.dev_accounts where run_id = r.id)) then
     raise exception 'dev-academy: unexpected real staff in this academy';
   end if;
-  if exists (select 1 from public.academy_student_profiles p where p.academy_id = academy and p.user_id is not null
-      and p.user_id not in (select user_id from edra_private.dev_accounts where run_id = r.id and kind = 'student')) then
-    raise exception 'dev-academy: real accounts are linked as students in this academy';
+  -- A real account linked as a student goes (its academy profile and records; never its Auth user or other academies)
+  -- only when the reviewed apply named exactly these accounts, and none is the developer or a generated account.
+  create temp table fx_foreign_links on commit drop as
+  select p.user_id from public.academy_student_profiles p where p.academy_id = academy and p.user_id is not null
+    and p.user_id not in (select user_id from edra_private.dev_accounts where run_id = r.id and kind = 'student' and user_id is not null);
+  if exists (select 1 from fx_foreign_links f where f.user_id::text not in (
+        select jsonb_array_elements_text(coalesce(d->'discardStudentLinks', '[]'::jsonb))))
+    or exists (select 1 from jsonb_array_elements_text(coalesce(d->'discardStudentLinks', '[]'::jsonb)) e(id)
+      where e.id not in (select f.user_id::text from fx_foreign_links f)) then
+    raise exception 'dev-academy: real accounts linked as students differ from the ones named for discard';
+  end if;
+  if exists (select 1 from fx_foreign_links f where f.user_id = r.developer_id
+      or f.user_id in (select user_id from edra_private.dev_accounts where user_id is not null)) then
+    raise exception 'dev-academy: the developer or a generated account is linked as a student outside the run';
   end if;
   if exists (select 1 from public.academy_memberships m join edra_private.dev_accounts a on a.user_id = m.user_id
       where a.run_id = r.id and m.academy_id <> academy)

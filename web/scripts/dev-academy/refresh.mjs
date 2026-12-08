@@ -80,15 +80,24 @@ export function guardSql(runId) {
     'previews', (select count(*) from edra_private.dev_controls c where c.run_id = '${id}'),
     'records', ${n("annual_student_records")},
     'unregistered_records', ${n("annual_student_records", ` and x.id not in (select a.annual_student_record_id from edra_private.dev_accounts a
-      where a.run_id = '${id}' and a.annual_student_record_id is not null)`)}
+      where a.run_id = '${id}' and a.annual_student_record_id is not null)`)},
+    'foreign_students', (select coalesce(jsonb_agg(jsonb_build_object('user_id', p.user_id, 'profile_id', p.id, 'name', f.full_name,
+      'records', (select count(*) from public.annual_student_records x where x.academy_student_profile_id = p.id),
+      'generated', exists (select 1 from edra_private.dev_accounts a where a.user_id = p.user_id) or p.user_id = r.developer_id)
+      order by p.user_id), '[]'::jsonb) from public.academy_student_profiles p join r on p.academy_id = r.academy_id
+      left join public.profiles f on f.id = p.user_id
+      where p.user_id is not null and p.user_id not in (select a.user_id from edra_private.dev_accounts a
+        where a.run_id = '${id}' and a.kind = 'student' and a.user_id is not null))
   ) as result;`;
 }
 
 /**
  * Refusals of a guardSql report. Uploaded or provider-managed media always refuses. An external YouTube reference
  * (only a link; nothing is stored or provisioned) refuses unless `discard` names exactly the references present.
+ * A real account linked as a student refuses unless `discardLinks` names exactly the linked user IDs: its academy
+ * profile and records go with the history; its Auth user, global profile and other academies are untouched.
  */
-export function guardRefusals(guard, discard = []) {
+export function guardRefusals(guard, discard = [], discardLinks = []) {
   const refusals = [];
   const bank = ["bank_questions", "bank_collections", "bank_memberships", "bank_labels"].filter((k) => guard[k] > 0);
   if (bank.length) refusals.push(`the question bank is not empty (${bank.map((k) => `${k.slice(5)} ${guard[k]}`).join(", ")}); a refresh would delete it`);
@@ -98,6 +107,13 @@ export function guardRefusals(guard, discard = []) {
   const stale = discard.filter((id) => !external.includes(id));
   if (unnamed.length) refusals.push(`external YouTube reference(s) ${unnamed.join(", ")} would be removed; with the owner's permission, name them with --discard-external ${external.join(",")}`);
   if (stale.length) refusals.push(`--discard-external names ${stale.join(", ")}, which is not an external YouTube reference of this academy`);
+  const linked = (guard.foreign_students ?? []).map((x) => x.user_id);
+  const unnamedLinks = linked.filter((id) => !discardLinks.includes(id));
+  const staleLinks = discardLinks.filter((id) => !linked.includes(id));
+  const generated = (guard.foreign_students ?? []).filter((x) => x.generated).map((x) => x.user_id);
+  if (unnamedLinks.length) refusals.push(`real account(s) ${unnamedLinks.join(", ")} are linked as students in this academy; with the owner's permission to drop that link and its records, name them with --discard-student-link ${linked.join(",")}`);
+  if (staleLinks.length) refusals.push(`--discard-student-link names ${staleLinks.join(", ")}, which is not a real account linked as a student of this academy`);
+  if (generated.length) refusals.push(`linked student(s) ${generated.join(", ")} are the developer or a generated account; a refresh does not detach them`);
   if (guard.developer_role === "owner") refusals.push("the developer owns this academy; the refresh restores the generated Owner");
   return refusals;
 }
@@ -117,24 +133,25 @@ export function refreshScenario(run, { recipe = REFRESH_RECIPES[0], referenceDat
 }
 
 /** Read-only preflight. Returns {run, scenario, hash, current, refusals, notes}; never writes. */
-export async function planRefresh({ runSql, projectRef, slug, recipe, referenceDate, migrationFiles, discardExternal = [] }) {
+export async function planRefresh({ runSql, projectRef, slug, recipe, referenceDate, migrationFiles, consolidatedMigrations, discardExternal = [], discardStudentLinks = [] }) {
   const refusals = [];
   const preflight = await one(runSql, preflightSql());
   if (!preflight?.registry || !preflight.refresh_registry) {
     return { refusals: ["development refresh migrations are not applied to this project"] };
   }
-  const missing = missingMigrations(preflight.migrations, migrationFiles);
+  const missing = missingMigrations(preflight.migrations, migrationFiles, consolidatedMigrations);
   if (missing.length) refusals.push(`project is missing repository migrations: ${missing.join(", ")}`);
   const runs = await one(runSql, runBySlugSql(projectRef, slug));
   if (runs.length !== 1) return { refusals: [...refusals, runs.length ? "several registered runs own this slug" : `no registered synthetic academy has slug ${slug} in this project`] };
   const run = runs[0];
   // The reset dry-run's ownership, isolation and preview refusals apply unchanged; only a ready run is refreshed.
   const impact = (await runSql(impactSql(run.id)))[0]?.result ?? {};
-  refusals.push(...resetRefusals(impact, projectRef).filter((r) => !r.startsWith("run state")));
+  // Real student links are judged per account by guardRefusals (they may be named for discard).
+  refusals.push(...resetRefusals(impact, projectRef).filter((r) => !r.startsWith("run state") && !r.startsWith("real accounts are linked")));
   if (run.state !== "ready") refusals.push(`run state ${run.state} is not ready`);
   if (run.locked) refusals.push("another create or refresh holds the run lock");
   const guard = await one(runSql, guardSql(run.id));
-  refusals.push(...guardRefusals(guard, discardExternal));
+  refusals.push(...guardRefusals(guard, discardExternal, discardStudentLinks));
 
   let scenario = null;
   try {
@@ -151,7 +168,7 @@ export async function planRefresh({ runSql, projectRef, slug, recipe, referenceD
   const startYear = Number(scenario.config.academicYear.startsOn.slice(0, 4));
   if (identity.years !== 1 || identity.open_year !== startYear) refusals.push(`the academy year (${identity.open_year ?? "none"}) differs from the scenario year ${startYear}`);
   const current = run.scenario_hash === hash;
-  return { run, scenario, hash, current, refusals, preflight, impact, guard, discardExternal, records: identity.records };
+  return { run, scenario, hash, current, refusals, preflight, impact, guard, discardExternal, discardStudentLinks, records: identity.records };
 }
 
 /** Students whose annual record ID changed between two {logicalId: recordId} maps (continuity of student URLs). */
@@ -174,7 +191,7 @@ export async function applyRefresh({ runSql, plan, expectHash, projectRef, partC
   if (expectHash !== plan.run.scenario_hash) throw new Error("--expect-hash differs from the registered scenario hash; repeat the dry-run.");
   const ctx = {
     runId: plan.run.id, lockToken, refreshId, hash: plan.hash, scenario: plan.scenario, expectedHash: expectHash, projectRef,
-    academySlug: plan.run.academy_slug, discardExternal: plan.discardExternal ?? [],
+    academySlug: plan.run.academy_slug, discardExternal: plan.discardExternal ?? [], discardStudentLinks: plan.discardStudentLinks ?? [],
   };
   if (!(await one(runSql, lockReadySql(ctx.runId, lockToken, expectHash)))) {
     throw new Error("The run could not be locked: it changed, is being created or refreshed, or a preview became active.");

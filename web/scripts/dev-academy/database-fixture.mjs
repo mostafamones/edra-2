@@ -136,6 +136,16 @@ function refreshScript() {
   const youtube = "d0e50000-0000-4000-8000-000000000034";
   const ctx = { ...base, lockToken: "d0e50000-0000-4000-8000-000000000011", scenario: target, hash: scenarioHash(target), discardExternal: [youtube] };
   const other = "d0e50000-0000-4000-8000-000000000020";
+  // A real (non-generated) account that linked itself as a student of the academy, with one annual record.
+  const linked = { user: "d0e50000-0000-4000-8000-000000000040", profile: "d0e50000-0000-4000-8000-000000000041", record: "d0e50000-0000-4000-8000-000000000042" };
+  const linkedSql = `insert into public.academy_student_profiles (id, academy_id, created_by, user_id, linked_at)
+values ('${linked.profile}', (select academy_id from refresh_before), '${linked.user}', '${linked.user}', now());
+insert into public.annual_student_records (id, academy_id, academic_year_id, academy_student_profile_id, full_name, student_phone,
+  parent_phone, level_id, track_id, primary_group_id, participation_type, created_by)
+select '${linked.record}', x.academy_id, x.academic_year_id, '${linked.profile}', 'Fixture Real Student', '+201599999990',
+  x.parent_phone, x.level_id, x.track_id, x.primary_group_id, x.participation_type, '${linked.user}'
+from public.annual_student_records x where x.academy_id = (select academy_id from refresh_before) order by x.id limit 1;`;
+  const withLink = `jsonb_set(doc, '{discardStudentLinks}', '["${linked.user}"]')`;
   const dropFixtures = `do $$ declare t text; begin
   for t in select c.relname from pg_class c where c.relnamespace = pg_my_temp_schema() and c.relkind = 'r'
     and (c.relname like 'fx%' or c.relname in ('refresh_report')) loop execute format('drop table pg_temp.%I', t); end loop;
@@ -191,7 +201,8 @@ begin
 end $$;
 create temp table refresh_document on commit drop as select ${jsonLiteral(JSON.parse(refreshDocument(ctx)))} as doc;
 update edra_private.dev_runs set state = 'ready', ready_at = now(), lock_token = null, lock_expires_at = null where id = '${runId}';
--- An unrelated academy that the refresh must not touch.
+-- An unrelated academy that the refresh must not touch, and a real account that is not part of the run.
+insert into auth.users (id, phone, raw_user_meta_data) values ('${linked.user}', '201599999990', '{"full_name":"Fixture Real Student"}');
 insert into public.academies (id, name, created_by, slug, icon, subject) values ('${other}', 'Fixture Other Academy', '${developerId}', 'fixture-other', 'school', 'Math');
 create temp table refresh_before on commit drop as select
   (select academy_id from edra_private.dev_runs where id = '${runId}') as academy_id,
@@ -249,13 +260,17 @@ select '${bank.media}', l.academy_id, l.id, '${developerId}', 'video', 'Fixture 
 from public.content_lessons l where l.academy_id = (select academy_id from refresh_before) order by l.id limit 1;`, "uploaded or provider-managed media exists")}
 ${guarded("youtube", youtubeSql, "external YouTube references differ", `doc - 'discardExternal'`)}
 ${guarded("stale", "", "external YouTube references differ")}
+${guarded("linked", linkedSql, "real accounts linked as students differ")}
+${guarded("stale_link", "", "real accounts linked as students differ", withLink)}
 
 -- The refresh: same academy, slug and accounts; the v8 history verified inside the transaction. The developer
--- was made an Admin and stays one; the external YouTube reference named for discard goes with the history.
+-- was made an Admin and stays one; the external YouTube reference and the real student link named for discard go
+-- with the history, while that account's Auth user and global profile stay.
 ${youtubeSql}
+${linkedSql}
 update public.academy_memberships set role = 'admin' where user_id = '${developerId}' and academy_id = (select academy_id from refresh_before);
 ${dropFixtures}
-${document("doc")}
+${document(withLink)}
 ${refreshBody(ctx)}
 do $$ declare b refresh_before; begin
   select * into b from refresh_before;
@@ -269,6 +284,13 @@ do $$ declare b refresh_before; begin
     raise exception 'development fixture: refreshed accounts are not linked to the new records';
   end if;
   if exists (select 1 from public.content_assets where id = '${youtube}') then raise exception 'development fixture: the named YouTube reference stayed'; end if;
+  if exists (select 1 from public.academy_student_profiles where id = '${linked.profile}' or user_id = '${linked.user}')
+    or exists (select 1 from public.annual_student_records where id = '${linked.record}') then
+    raise exception 'development fixture: the named real student link stayed';
+  end if;
+  if not exists (select 1 from auth.users where id = '${linked.user}') or not exists (select 1 from public.profiles where id = '${linked.user}') then
+    raise exception 'development fixture: refresh removed a real account';
+  end if;
   if pg_temp.academy_rows('${other}') <> b.other_rows then raise exception 'development fixture: refresh touched another academy'; end if;
   if (select role from public.academy_memberships where academy_id = b.academy_id and user_id = '${developerId}') is distinct from 'admin' then
     raise exception 'development fixture: refresh changed the developer membership role';

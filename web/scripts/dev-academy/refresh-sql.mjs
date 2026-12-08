@@ -52,7 +52,8 @@ where id = '${ctx.runId}' and lock_token = '${uuid(ctx.lockToken)}';`;
 /** The refresh document staged for the transaction. */
 export const refreshDocument = (ctx) => JSON.stringify({
   mode: "refresh", lockToken: ctx.lockToken, expectedHash: ctx.expectedHash, scenarioHash: ctx.hash, projectRef: ctx.projectRef,
-  academySlug: ctx.academySlug, discardExternal: ctx.discardExternal ?? [], scenario: ctx.scenario,
+  academySlug: ctx.academySlug, discardExternal: ctx.discardExternal ?? [], discardStudentLinks: ctx.discardStudentLinks ?? [],
+  scenario: ctx.scenario,
 });
 
 /** The refresh transaction for exactly `count` staged pieces. */
