@@ -6,4 +6,4 @@ export type { AssessmentListItem, AssessmentPage, AssessmentType } from "./types
 export { loadStudentAssessments } from "./student";
 export { AssessmentDateTime } from "./components/date-time";
 export { useMarkMenuCommands } from "./menu-commands";
-export { MarkSheet } from "./components/mark-sheet";
+export { AssessmentSheet } from "./components/sheet";

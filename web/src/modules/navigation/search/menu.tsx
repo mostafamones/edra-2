@@ -12,7 +12,7 @@ import { useSidebar } from "@/components/ui/sidebar";
 import { matchCommand, parseArgText, rankChoices, resolveArgs, type ArgValues, type CommandOutcome, type StructuredCommand } from "@/lib/commands";
 import { westernDigits } from "@/lib/phone";
 import { matchesSearch } from "@/lib/search";
-import { MarkSheet, useMarkMenuCommands, type AssessmentListItem } from "@/modules/assessments";
+import { AssessmentSheet, useMarkMenuCommands, type AssessmentListItem } from "@/modules/assessments";
 import { useAttendanceMenuCommands } from "@/modules/attendance";
 import { useAcademyScope, useAuth } from "@/modules/auth";
 import { useConcernMenuCommands } from "@/modules/concerns";
@@ -373,7 +373,7 @@ function Menu({ platform, academies = [], slug, disabled, className }: Props & {
         ]} />
       </Command>}
     </DialogContent>
-  </Dialog>{marking && staffAcademy && <MarkSheet academy={staffAcademy} item={marking} onClose={() => setMarking(null)} />}<form ref={signOutForm} action="/auth/signout" method="post" hidden /></>;
+  </Dialog>{marking && staffAcademy && <AssessmentSheet academy={staffAcademy} type={marking.type} id={marking.id} tab="mark" opener={null} onClose={() => setMarking(null)} />}<form ref={signOutForm} action="/auth/signout" method="post" hidden /></>;
 }
 
 /** Hint buttons act like their key on the focused field, which keeps focus (see Hints). */

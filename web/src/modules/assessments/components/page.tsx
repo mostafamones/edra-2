@@ -30,7 +30,7 @@ import type { AssessmentEditHandler, RowActions, SheetTab } from "./menu";
 import { AssessmentTable } from "./table";
 import { AssessmentToolbar } from "./toolbar";
 import { AssessmentPagination } from "./pagination";
-import { QuickEditSheet } from "./quick-edit";
+import { AssessmentSheet } from "./sheet";
 
 /** `/app/assessments`: every assignment and exam in the academy, as a table or cards. */
 export function AssessmentsPage() {
@@ -202,7 +202,7 @@ function ListContent({ academy }: { academy: AcademyEntry }) {
           <AssessmentPagination params={params} total={data.total} disabled={listQuery.isFetching || listQuery.isPlaceholderData} onChange={update} />
         </div>
       ))}
-      {editing && <QuickEditSheet academy={academy} row={editing.row} tab={editing.tab} opener={editing.opener} onClose={() => setEditing(null)} />}
+      {editing && <AssessmentSheet academy={academy} type={editing.row.item.type} id={editing.row.item.id} tab={editing.tab} opener={editing.opener} onClose={() => setEditing(null)} />}
       <LifecycleDialog academyId={academyId} pending={lifecycle} onClose={() => setLifecycle(null)} />
     </main>
   );
