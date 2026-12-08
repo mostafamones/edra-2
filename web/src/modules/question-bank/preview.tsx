@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Cancel01Icon, CheckmarkCircle02Icon, LinkSquare02Icon } from "@hugeicons/core-free-icons";
+import { RichText } from "@/components/shared/assessment/images/text";
+import { imageIds } from "@/components/shared/assessment/images/tokens";
 import { MathText } from "@/components/shared/math-text";
 import Link from "@/components/shared/link";
 import { SectionHeader } from "@/components/shared/section-header";
@@ -11,7 +13,7 @@ import { staffAcademyHref } from "@/lib/routing";
 import { cn } from "@/lib/utils";
 import { LabelBadges, type Label } from "@/modules/labels";
 import type { BankCollection, BankDetail } from "./bank-contract";
-import { collectionLabel, fileTitle, questionTitle } from "./queries";
+import { collectionLabel, fileTitle, originLabel, questionTitle } from "./queries";
 
 const kindLabels: Record<BankCollection["kind"], string> = {
   topic: "Topics", source_document: "Document", source_section: "Section", custom: "Collections",
@@ -49,21 +51,31 @@ export function QuestionPreview({ detail, collections, labels = [], academySlug,
   const memberships = detail.collections.map(id => byId.get(id)).filter(collection => !!collection);
   const topics = memberships.filter(collection => collection.kind === "topic");
   const applied = labels.filter(label => detail.labels.includes(label.id));
-  const pages = [payload.source.page, ...payload.source.continuationPages];
+  const source = payload.source;
+  const pages = source ? [source.page, ...source.continuationPages] : [];
   return <article className="space-y-7" aria-label={questionTitle(payload.printedNumber)}>
     <div className="space-y-4">
-      <MathText value={payload.prompt} className="block text-base leading-7" />
+      <div className="text-base leading-7"><RichText value={payload.prompt} thumbnails /></div>
       {payload.choices.length > 0 && <ul className="space-y-2">
         {payload.choices.map(choice => {
           const correct = choice.key === payload.answer;
           const body = <>
             <span className={cn("flex size-8 shrink-0 items-center justify-center rounded-md border text-xs font-medium uppercase", correct && "border-primary bg-primary text-primary-foreground")}>{choice.key}</span>
-            <MathText value={choice.text} className="min-w-0 flex-1 leading-normal" />
+            <span className="min-w-0 flex-1 leading-normal"><RichText value={choice.text} /></span>
             {correct && <HugeiconsIcon icon={CheckmarkCircle02Icon} strokeWidth={1.5} className="size-5 shrink-0 text-primary" aria-label="Correct answer" />}
           </>;
           const frame = cn("flex w-full items-center gap-3 rounded-lg border px-3 py-2.5 text-start", correct && "border-primary/50 bg-primary/5");
           return <li key={choice.key}>
-            {onAnswer
+            {onAnswer && imageIds(choice.text).length > 0
+              // Image chips are buttons themselves, so only the letter confirms the answer here.
+              ? <div className={frame}>
+                <button type="button" aria-pressed={correct} aria-label={`Choice ${choice.key}${correct ? ", the confirmed answer" : ""}`}
+                  className="rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50" onClick={() => { if (!correct) onAnswer(choice.key); }}>
+                  <span className={cn("flex size-8 items-center justify-center rounded-md border text-xs font-medium uppercase", correct && "border-primary bg-primary text-primary-foreground")}>{choice.key}</span>
+                </button>
+                <span className="min-w-0 flex-1 leading-normal"><RichText value={choice.text} /></span>
+              </div>
+              : onAnswer
               ? <button type="button" aria-pressed={correct} aria-label={`Choice ${choice.key}${correct ? ", the confirmed answer" : ""}`}
                   className={cn(frame, "outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/50", !correct && "hover:bg-muted/50")}
                   onClick={() => { if (!correct) onAnswer(choice.key); }}>{body}</button>
@@ -93,13 +105,13 @@ export function QuestionPreview({ detail, collections, labels = [], academySlug,
 
     <Block title="Source">
       <div className="rounded-lg border text-sm">
-        <dl className="grid grid-cols-[minmax(0,1fr)_6rem_6rem] divide-x">
-          {[["File", fileTitle(payload.source.file)], [pages.length > 1 ? "Pages" : "Page", pages.join(", ")], ["Q#", payload.printedNumber]].map(([label, value]) =>
+        {source ? <dl className="grid grid-cols-[minmax(0,1fr)_6rem_6rem] divide-x">
+          {[["File", fileTitle(source.file)], [pages.length > 1 ? "Pages" : "Page", pages.join(", ")], ["Q#", payload.printedNumber ?? "—"]].map(([label, value]) =>
             <div key={label} className={cn("min-w-0 space-y-0.5 px-3 py-2.5", label !== "File" && "text-center")}>
               <dt className="text-xs text-muted-foreground">{label}</dt>
               <dd className="break-words font-medium" dir="auto">{value}</dd>
             </div>)}
-        </dl>
+        </dl> : <p className="px-3 py-2.5">{originLabel(detail.origin)}</p>}
         {(payload.section || payload.answerSource || (!topics.length && payload.topic) || detail.lessonId) && <dl className="divide-y border-t px-3">
           {payload.section && <Row label="Section">{payload.section}</Row>}
           {payload.answerSource && <Row label="Answer source">{fileTitle(payload.answerSource.file)} · Page {payload.answerSource.page}</Row>}

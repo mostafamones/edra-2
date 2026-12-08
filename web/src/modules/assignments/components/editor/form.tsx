@@ -82,7 +82,7 @@ function AssignmentFields({ academy, assignment, onSaved, onCancel, onStatusChan
       review={({ editDetails, editPart }) => (
         <ReviewStep levelNames={levelNames} tracks={tracks} groups={groups} onEditDetails={editDetails} onEditPart={editPart} />
       )}
-      partEditor={({ index, select, close }) => <PartEditor locked={locked} index={index} stash={stash} onSelect={select} onClose={close} />}
+      partEditor={({ index, select, close }) => <PartEditor locked={locked} index={index} stash={stash} onSelect={select} onClose={close} academy={academy} />}
       wrap={(children) => <ImagesProvider academyId={academy.id}>{children}</ImagesProvider>}
       onSaved={onSaved} onCancel={onCancel} onStatusChange={onStatusChange}
     />

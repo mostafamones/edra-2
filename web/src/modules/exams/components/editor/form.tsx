@@ -12,7 +12,7 @@ import { newStash, PartEditor, type PartStash } from "@/components/shared/assess
 import { sheetTotal, summarizeSheetPart } from "@/components/shared/assessment/sheet/types";
 import { PartsList } from "@/components/shared/assessment/parts-list";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { isAcademyManager, type AcademyEntry } from "@/modules/academies";
+import type { AcademyEntry } from "@/modules/academies";
 import { AssessmentQuestionPicker } from "@/modules/question-bank/assessment-picker";
 import { createNewExam, saveExam } from "../../actions";
 import { examPermissions } from "../../permissions";
@@ -36,6 +36,8 @@ type Props = {
   onCancel: () => void;
   onStatusChange?: (status: FormStatus) => void;
 };
+
+const BANK_FIT = { choiceKinds: ["question_sheet"], writtenKinds: ["written_work"], maxChoices: PARTS.maxChoices, maxPrompt: 5000, maxChoice: 1000 };
 
 const BASICS_FIELDS = ["title", "instructions", "audience", "levelId", "trackId", "groupIds", "timeLimit", "solutionNotes"];
 
@@ -106,8 +108,8 @@ function ExamFields({ academy, exam, onSaved, onCancel, onStatusChange, context 
         <ReviewStep levelNames={levelNames} tracks={tracks} groups={groups} onEditDetails={editDetails} onEditPart={editPart} />
       )}
       partEditor={({ index, select, close }) => <PartEditor config={PARTS} index={index} locked={structureLocked} stash={stash} onSelect={select} onClose={close}
-        questionPicker={isAcademyManager(academy.role) ? target => <AssessmentQuestionPicker key={index} {...target}
-          academyId={academy.id} academySlug={academy.slug} maxChoices={PARTS.maxChoices} /> : undefined} />}
+        questionPicker={target => <AssessmentQuestionPicker key={index} {...target}
+          academyId={academy.id} academySlug={academy.slug} {...BANK_FIT} />} />}
       wrap={(children) => <ImagesProvider academyId={academy.id}>{children}</ImagesProvider>}
       onSaved={onSaved} onCancel={onCancel} onStatusChange={onStatusChange}
     />
