@@ -115,6 +115,8 @@ function LiveSessionCard({ academy, session, now }: { academy: AcademyEntry; ses
   const opening = useRef(false);
   const open = (action: () => void) => { opening.current = true; requestAnimationFrame(action); };
   const openSheet = useOpenSheet();
+  // The menu item unmounts before the sheet opens, so the title link is the durable element to return focus to.
+  const titleRef = useRef<HTMLAnchorElement>(null);
   const shown = title ?? session.scheduleTitle;
   return (
     <>
@@ -132,7 +134,7 @@ function LiveSessionCard({ academy, session, now }: { academy: AcademyEntry; ses
                 onDone={() => setRenaming(false)} className="text-base font-semibold md:text-base" />
             ) : (
               <span className="flex min-w-0 items-baseline gap-2">
-                <Link href={href(`/app/attendance/${session.id}`)} crumb={`${formatDayMonth(session.startedAt)} - ${shown}`} dir="auto"
+                <Link ref={titleRef} href={href(`/app/attendance/${session.id}`)} crumb={`${formatDayMonth(session.startedAt)} - ${shown}`} dir="auto"
                   className="truncate text-base font-semibold outline-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:ring-2 focus-visible:after:ring-ring/50">
                   {shown}
                 </Link>
@@ -144,7 +146,7 @@ function LiveSessionCard({ academy, session, now }: { academy: AcademyEntry; ses
           </Card>
         </ContextMenuTrigger>
         <ContextMenuContent onCloseAutoFocus={(event) => { if (opening.current) { event.preventDefault(); opening.current = false; } }}>
-          {openSheet && <ContextMenuItem onSelect={() => open(() => openSheet({ kind: "session", sessionId: session.id }))}><IconListDetails />Summary</ContextMenuItem>}
+          {openSheet && <ContextMenuItem onSelect={() => open(() => openSheet({ kind: "session", sessionId: session.id }, titleRef.current ?? undefined))}><IconListDetails />Summary</ContextMenuItem>}
           <ContextMenuItem asChild><Link href={href(`/app/attendance/${session.id}`)}><IconEye />View attendance</Link></ContextMenuItem>
           {canName && <ContextMenuItem onSelect={() => open(() => setRenaming(true))}><IconPencil />Rename</ContextMenuItem>}
           <ContextMenuSeparator />
