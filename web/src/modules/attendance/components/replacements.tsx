@@ -33,7 +33,7 @@ export function ReplacementSection({ sheet }: { sheet: AttendanceSheet }) {
   const canRecord = sheet.permittedActions.edit && !session.archivedAt && attendees.length > 0;
   if (!canRecord && !list.data?.length) return null;
   return (
-    <Card className="gap-0 bg-transparent py-0 shadow-none ring-1">
+    <Card className="gap-0 py-0">
       <CardHeader className="flex items-center border-b py-4">
         <CardTitle><h2 className="text-lg font-bold tracking-tight">Replacements</h2></CardTitle>
         {canRecord && (

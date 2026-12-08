@@ -1,3 +1,4 @@
+import { cardVariant } from "@/components/shared/card-variant";
 import { IconAlertTriangle, IconFileUpload } from "@/components/shared/icons";
 
 import { Button } from "@/components/ui/button";
@@ -25,7 +26,7 @@ export function StudentAssignmentQuestions({ steps, current, doc, answers, confl
   const total = steps.filter((step) => step.question).length;
   const answered = steps.filter((step) => step.question && done(step)).length;
   return (
-    <Card className={cn("h-full gap-0 rounded-b-none border border-b-0 bg-transparent py-0 shadow-none", className)}>
+    <Card className={cn(cardVariant("border"), "h-full gap-0 rounded-b-none border-b-0 py-0", className)}>
       {header && <div className="border-b p-4">{header}</div>}
       <nav aria-label="Questions" className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
         {total > 0 && <p className="text-sm"><span className="font-medium">Answered</span> <span className="text-muted-foreground tabular-nums">{answered} / {total}</span></p>}
