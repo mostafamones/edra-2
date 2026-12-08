@@ -7,6 +7,7 @@
 //   verify   --project REF --run UUID --mode baseline|integrity [--recipe ID] [--reference-date ...] [--seed ...] [--students 20|300] [--env FILE]
 // Without --recipe, create and verify use the recipe a registered run was created with, else the latest recipe.
 //   reset    --project REF --run UUID --dry-run [--env FILE]   (read-only impact report; destructive reset is refused)
+//   refresh  --project REF --slug SLUG --reference-date YYYY-MM-DD (--dry-run | --apply --expect-hash HASH) [--recipe ID] [--env FILE]
 // --out writes only inside the gitignored out/ folder.
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
@@ -17,26 +18,32 @@ import { parseEnv } from "node:util";
 import { createSqlRunner, managementToken, resolveTarget } from "./connection.mjs";
 import { loadKey } from "./credentials.mjs";
 import { createRun, probeDeliveryGuard } from "./create.mjs";
+import { verifyExamples } from "./examples.mjs";
+import { applyRefresh, currentCounts, planRefresh, recordChanges, REFRESH_RECIPES, studentRecordsSql } from "./refresh.mjs";
 import { inspectRun } from "./inspect.mjs";
 import { resetDryRun } from "./reset.mjs";
 import { runRowSql, scenarioHash } from "./registry.mjs";
-import { DEFAULTS, RECIPE_VERSIONS, buildScenario, validateScenario } from "./scenario.mjs";
+import { DEFAULTS, IDENTITY_RECIPES, RECIPE_VERSIONS, buildScenario, validateScenario } from "./scenario.mjs";
 import { isCalendarDate } from "./time.mjs";
-import { MODES, verifyRun } from "./verify.mjs";
+import { expectedCounts, MODES, verifyRun } from "./verify.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const OUT_DIR = resolve(HERE, "out");
 const MIGRATIONS = join(HERE, "../../supabase/migrations");
-const ACTIONS = new Set(["dry-run", "create", "inspect", "verify", "reset"]);
+const ACTIONS = new Set(["dry-run", "create", "inspect", "verify", "reset", "refresh"]);
 const SCENARIO_OPTIONS = ["--recipe", "--reference-date", "--seed", "--students"];
 const ALLOWED = {
-  "dry-run": [...SCENARIO_OPTIONS, "--out"],
+  "dry-run": [...SCENARIO_OPTIONS, "--identity", "--out"],
   create: ["--project", "--run", "--developer", ...SCENARIO_OPTIONS, "--academy-name", "--slug", "--env"],
   inspect: ["--project", "--run", "--env"],
   verify: ["--project", "--run", "--mode", ...SCENARIO_OPTIONS, "--env"],
   reset: ["--project", "--run", "--env", "--dry-run", "--confirm-run", "--impact-hash"],
+  refresh: ["--project", "--slug", "--recipe", "--reference-date", "--dry-run", "--apply", "--expect-hash", "--env"],
 };
-const REQUIRED = { create: ["--project", "--run", "--developer"], inspect: ["--project", "--run"], verify: ["--project", "--run", "--mode"], reset: ["--project", "--run"] };
+const REQUIRED = {
+  create: ["--project", "--run", "--developer"], inspect: ["--project", "--run"], verify: ["--project", "--run", "--mode"], reset: ["--project", "--run"],
+  refresh: ["--project", "--slug", "--reference-date"],
+};
 const KNOWN = new Set(Object.values(ALLOWED).flat());
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const PROJECT = /^[a-z]{20}$/;
@@ -44,12 +51,13 @@ const HEX64 = /^[0-9a-f]{64}$/;
 const RESET_REFUSAL = "Destructive reset is not enabled in this version. It requires a separately approved reset brief with the reviewed child-first table list, trigger exceptions, cyclic pointer handling and encrypted backup location.";
 const USAGE = [
   "Usage: npm run dev:academy -- <action> [options]",
-  "  dry-run  [--recipe ID] [--reference-date YYYY-MM-DD] [--seed TEXT] [--students 20|300] [--out scripts/dev-academy/out/NAME.json]",
+  "  dry-run  [--recipe ID] [--reference-date YYYY-MM-DD] [--seed TEXT] [--students 20|300] [--identity RECIPE] [--out scripts/dev-academy/out/NAME.json]",
   "  create   --project REF --run UUID --developer UUID [--recipe ID] [--reference-date YYYY-MM-DD] [--seed TEXT] [--students 20|300] [--academy-name TEXT] [--slug TEXT] [--env FILE]",
   "  inspect  --project REF --run UUID [--env FILE]",
   "  verify   --project REF --run UUID --mode baseline|integrity [--recipe ID] [--reference-date YYYY-MM-DD] [--seed TEXT] [--students 20|300] [--env FILE]",
   `  recipes: ${RECIPE_VERSIONS.join(", ")} (default ${DEFAULTS.recipeVersion}; create/verify default to a registered run's recipe)`,
   "  reset    --project REF --run UUID --dry-run [--env FILE]",
+  "  refresh  --project REF --slug SLUG --reference-date YYYY-MM-DD (--dry-run | --apply --expect-hash HASH) [--recipe ID] [--env FILE]",
 ].join("\n");
 
 class UsageError extends Error {}
@@ -61,7 +69,7 @@ export function parseArgs(argv) {
   const options = {
     recipe: null, referenceDate: DEFAULTS.referenceDate, seed: DEFAULTS.seed, students: undefined, out: null,
     academyName: null, slug: null, project: null, run: null, developer: null, mode: null, envFile: null,
-    dryRun: false, confirmRun: null, impactHash: null,
+    dryRun: false, confirmRun: null, impactHash: null, identity: null, apply: false, expectHash: null,
   };
   const seen = new Set();
   for (let i = 0; i < rest.length; i++) {
@@ -71,8 +79,8 @@ export function parseArgs(argv) {
     if (seen.has(flag)) throw new UsageError(`${flag} may be given only once`);
     seen.add(flag);
 
-    if (flag === "--dry-run") {
-      options.dryRun = true;
+    if (flag === "--dry-run" || flag === "--apply") {
+      options[flag === "--apply" ? "apply" : "dryRun"] = true;
       continue;
     }
     const value = rest[++i];
@@ -128,6 +136,14 @@ export function parseArgs(argv) {
       case "--env":
         options.envFile = value;
         break;
+      case "--identity":
+        if (!IDENTITY_RECIPES.includes(value)) throw new UsageError(`--identity must be one of ${IDENTITY_RECIPES.join(", ")}`);
+        options.identity = value;
+        break;
+      case "--expect-hash":
+        if (!HEX64.test(value)) throw new UsageError("--expect-hash must be 64 lowercase hex characters");
+        options.expectHash = value;
+        break;
       case "--confirm-run":
         if (!UUID.test(value)) throw new UsageError("--confirm-run must be a lowercase UUID");
         options.confirmRun = value;
@@ -143,6 +159,12 @@ export function parseArgs(argv) {
   for (const flag of REQUIRED[action] ?? []) {
     if (!seen.has(flag)) throw new UsageError(`${flag} is required for ${action}`);
   }
+  if (action === "refresh") {
+    if (options.dryRun === options.apply) throw new UsageError("refresh needs exactly one of --dry-run or --apply");
+    if (options.apply !== Boolean(options.expectHash)) throw new UsageError("--apply needs --expect-hash (the registered hash the dry-run printed), and only --apply takes it");
+    if (options.recipe && !REFRESH_RECIPES.includes(options.recipe)) throw new UsageError(`refresh supports --recipe ${REFRESH_RECIPES.join(", ")} only`);
+  }
+  if (options.identity && (options.recipe ?? DEFAULTS.recipeVersion) !== "edra-dev-v8") throw new UsageError("--identity needs --recipe edra-dev-v8");
   if (action === "reset") {
     if (options.dryRun && (options.confirmRun || options.impactHash)) {
       throw new UsageError("--dry-run cannot be combined with --confirm-run or --impact-hash");
@@ -218,14 +240,15 @@ function summarize(scenario, validation, now) {
     ...scenario.exams.filter((e) => e.kind !== "historical" && e.parts).map((e) => `  ${e.kind}: ${e.title} | ${e.questions.length} questions | ${e.parts.map((p) => p.kind).join(" + ")}`),
     `Patterns: ${tally((s) => s.pattern)}`,
     ...(scenario.students[0].profile ? [`Tiers: ${tally((s) => s.profile.tier)}`] : []),
-    ...(["edra-dev-v4", "edra-dev-v5", "edra-dev-v6", "edra-dev-v7"].includes(config.recipeVersion) ? [
+    ...(["edra-dev-v4", "edra-dev-v5", "edra-dev-v6", "edra-dev-v7", "edra-dev-v8"].includes(config.recipeVersion) ? [
       `Enrollment months: ${tally2(scenario.placements, (p) => new Intl.DateTimeFormat("sv-SE", { timeZone: config.timezone, year: "numeric", month: "2-digit" }).format(new Date(p.enrolledAt)))}`,
       `Group sizes: ${scenario.groups.map((g) => `${g.name}: ${scenario.placements.filter((p) => p.groupId === g.id).length}`).join(", ")}`,
       `Attendance states: ${tally2(scenario.attendancePublications.flatMap((p) => p.items), (i) => i.status)}`,
       `Assignment states: ${tally2(scenario.assignmentResults, (r) => r.state)}`,
       `Exam states: ${tally2(scenario.examResults, (r) => r.state)}`,
     ] : []),
-    ...(["edra-dev-v5", "edra-dev-v6", "edra-dev-v7"].includes(config.recipeVersion) ? [
+    ...(scenario.sessionContent ? curriculumLines(scenario) : []),
+    ...(["edra-dev-v5", "edra-dev-v6", "edra-dev-v7", "edra-dev-v8"].includes(config.recipeVersion) ? [
       `Choice answers: ${tally2([...scenario.assignmentResults, ...scenario.examResults].flatMap((r) => r.answers ?? []).filter((a) => !a.quality), (a) => a.choice === null ? "blank" : a.score > 0 ? "correct" : "incorrect")}`,
       `Assignment question answers: ${scenario.assignmentResults.reduce((n, r) => n + r.answers.length, 0)}`,
       `Online exam attempts: ${scenario.examResults.filter((r) => r.attempt).length} | answers: ${scenario.examResults.reduce((n, r) => n + (r.answers?.length ?? 0), 0)}`,
@@ -238,9 +261,30 @@ function summarize(scenario, validation, now) {
   ].join("\n");
 }
 
+// v8 diagnostics: the curriculum, taught sessions, replacements, access and learning activity, and named examples.
+export function curriculumLines(scenario) {
+  const lib = scenario.library;
+  const tally = (list, pick) => Object.entries(Object.groupBy(list, pick)).map(([k, items]) => `${k} ${items.length}`).join(", ");
+  const placement = new Map(scenario.placements.map((p) => [p.studentId, p]));
+  const finished = new Set(lib.finishes.map((f) => `${f.studentId}:${f.unitId}`));
+  const regular = (levelKey) => lib.units.filter((u) => u.levelKey === levelKey && !u.optionalReview && u.publishedAt);
+  const onlineBacklog = scenario.students.filter((s) => placement.get(s.id).mode === "online-only")
+    .map((s) => regular(placement.get(s.id).levelKey).filter((u) => !finished.has(`${s.id}:${u.id}`)).length);
+  return [
+    `Identity basis ${scenario.config.identityRecipe} | sections ${lib.sections.length} | lessons ${tally(lib.units, (u) => u.state)} | revision lessons ${lib.units.filter((u) => u.type === "revision").length}`,
+    `Assignments by audience: ${tally(scenario.assignments, (a) => a.audience ?? "groups")} | lesson attachments ${lib.units.reduce((n, u) => n + u.items.filter((i) => i.kind === "assessment").length, 0)}`,
+    `Taught sessions ${scenario.sessionContent.length} | replacements ${scenario.replacements.length} (${tally(scenario.replacements, (r) => r.status)})`,
+    `Access grants: ${tally(lib.grants, (g) => (g.revokedAt ? `${g.kind} revoked` : g.kind))} | attendance outcomes ${tally(lib.outcomes, (o) => o.outcome)}`,
+    `Learning activity: video progress ${lib.progress.length} | playback sessions ${lib.opens.length} | first finishes ${lib.finishes.length}`,
+    `Online-only backlog (regular lessons not finished): ${tally(onlineBacklog, (n) => n)}`,
+    "Named examples:",
+    ...(scenario.examples ?? []).map((e) => `  ${e.role} ${e.studentKey} (${e.accountKey}, ${e.mode}) | watched ${e.watched} | partial ${e.partial} | backlog ${e.backlog} | replacements ${e.replacements.length}`),
+  ];
+}
+
 function dryRun(options) {
   try {
-    const scenario = buildScenario(scenarioInputs(options, options.recipe ?? DEFAULTS.recipeVersion));
+    const scenario = buildScenario({ ...scenarioInputs(options, options.recipe ?? DEFAULTS.recipeVersion), ...(options.identity && { identity: options.identity }) });
     const validation = validateScenario(scenario);
     console.log(summarize(scenario, validation, Date.now()));
     if (options.out) {
@@ -270,7 +314,11 @@ const registeredRun = async (runSql, runId) => (await runSql(runRowSql(runId)))[
 
 // An existing run is rebuilt with the recipe it was registered with unless --recipe says otherwise.
 export function buildChecked(options, run) {
-  const scenario = buildScenario(scenarioInputs(options, options.recipe ?? run?.recipe_version ?? DEFAULTS.recipeVersion));
+  const recipe = options.recipe ?? run?.recipe_version ?? DEFAULTS.recipeVersion;
+  // A refreshed run keeps the people of its identity basis.
+  const identity = recipe === "edra-dev-v8" && run?.identity_recipe
+    ? { identity: run.identity_recipe, students: options.students ?? run.student_count } : {};
+  const scenario = buildScenario({ ...scenarioInputs(options, recipe), ...identity });
   const validation = validateScenario(scenario);
   if (!validation.valid) throw new Error(`scenario is invalid (${validation.errors.length} errors)`);
   return scenario;
@@ -329,11 +377,77 @@ async function verify(options, runSql) {
   // A registered run must have been created from exactly these scenario inputs.
   const mismatch = row && row.scenario_hash !== scenarioHash(scenario);
   const problems = mismatch ? [...result.problems, "scenario inputs differ from the registered run"] : result.problems;
-  const ok = result.ok && !mismatch;
+  // Named v8 students against the staff Progress and Online activity reads, where those are installed.
+  const examples = await verifyExamples({ runSql, runId: options.run, scenario });
+  if (scenario.examples) console.log(`Progress examples: ${examples.installed ? (examples.problems.length ? "failed" : "passed") : "skipped (staff progress reads are not installed)"}`);
+  for (const problem of examples.problems) problems.push(problem);
+  const ok = result.ok && !mismatch && examples.problems.length === 0;
   console.log(`Verification (${options.mode}): ${ok ? "passed" : "failed"}`);
   for (const problem of problems) console.log(`  - ${problem}`);
   printCounts(result.report?.counts);
+  printExamples(scenario, examples.rows);
   return ok ? 0 : 1;
+}
+
+// Named students for hand testing; the staff page is /app/<slug>/students/<record id>.
+function printExamples(scenario, rows = [], slug = "<slug>") {
+  if (!scenario.examples) return;
+  console.log("Named examples:");
+  for (const e of scenario.examples) {
+    const record = rows.find((r) => r.accountKey === e.accountKey)?.recordId;
+    console.log(`  ${e.role} ${e.studentKey} account ${e.accountKey} | ${record ? `/app/${slug}/students/${record}` : "record: dev_accounts.annual_student_record_id"} | watched ${e.watched} | backlog ${e.backlog}`);
+  }
+}
+
+async function refresh(options, runSql) {
+  const plan = await planRefresh({
+    runSql, projectRef: options.project, slug: options.slug, recipe: options.recipe ?? REFRESH_RECIPES[0], referenceDate: options.referenceDate,
+    migrationFiles: readdirSync(MIGRATIONS).filter((file) => /^\d+_.+\.sql$/.test(file)),
+  });
+  console.log(`Refresh ${options.apply ? "apply" : "dry-run"} for academy slug ${options.slug} in project ${options.project}`);
+  if (plan.run) {
+    console.log(`Run ${plan.run.id} state ${plan.run.state} | academy ${plan.run.academy_id} "${plan.run.academy_name}"`);
+    console.log(`Registered: recipe ${plan.run.recipe_version} | identity basis ${plan.run.identity_recipe ?? plan.run.recipe_version} | seed ${plan.run.seed} | reference ${plan.run.reference_date} | students ${plan.run.student_count}`);
+    console.log(`Registered scenario hash ${plan.run.scenario_hash}`);
+  }
+  if (plan.scenario) {
+    console.log(`Target:     recipe ${plan.scenario.config.recipeVersion} | identity basis ${plan.scenario.config.identityRecipe} | reference ${plan.scenario.config.referenceDate} | students ${plan.scenario.students.length}`);
+    console.log(`Target scenario hash ${plan.hash}`);
+    console.log(`Schema: lesson finishes ${plan.preflight.finishes ? "installed (loaded)" : "absent (skipped)"} | staff progress reads ${plan.preflight.progress_reads ? "installed" : "absent"}`);
+  }
+  if (plan.refusals.length) {
+    console.log("Refusals:");
+    for (const reason of plan.refusals) console.log(`  - ${reason}`);
+    return 1;
+  }
+  if (plan.current) {
+    console.log("The run already has the target scenario; nothing to do.");
+    return 0;
+  }
+  if (!options.apply) {
+    const before = await currentCounts(runSql, plan.run.id);
+    const after = expectedCounts(plan.scenario);
+    console.log("Counts (current -> after refresh):");
+    for (const name of Object.keys(after)) console.log(`  ${name} ${before?.[name] ?? "-"} -> ${after[name]}`);
+    for (const line of curriculumLines(plan.scenario)) console.log(line);
+    console.log(`Student records kept by account: ${Object.keys(plan.records).length} of ${plan.scenario.students.length} (IDs and staff student URLs unchanged)`);
+    for (const e of plan.scenario.examples ?? []) console.log(`  ${e.role} ${e.accountKey} record ${plan.records[e.accountKey] ?? "(new)"}`);
+    console.log("Refusals: none");
+    console.log(`Apply with: npm run dev:academy -- refresh --project ${options.project} --slug ${options.slug} --reference-date ${options.referenceDate} --apply --expect-hash ${plan.run.scenario_hash}`);
+    return 0;
+  }
+  const result = await applyRefresh({ runSql, plan, expectHash: options.expectHash, projectRef: options.project });
+  console.log(result.status === "current" ? "The run already has the target scenario; nothing to do." : `Refreshed run ${plan.run.id} to ${plan.hash}.`);
+  const report = await verifyRun({ runSql, runId: plan.run.id, scenario: plan.scenario }, "baseline");
+  const examples = await verifyExamples({ runSql, runId: plan.run.id, scenario: plan.scenario });
+  // Identity continuity: every student that had a record keeps the same record ID (and so the same staff URL).
+  const changed = recordChanges(plan.records, (await runSql(studentRecordsSql(plan.run.id)))[0]?.result ?? {});
+  const problems = [...report.problems, ...examples.problems, ...changed.map((key) => `${key} changed its annual record ID`)];
+  console.log(`Student record continuity: ${Object.keys(plan.records).length - changed.length} of ${Object.keys(plan.records).length} unchanged`);
+  console.log(`Baseline verification: ${problems.length ? "failed" : "passed"} | progress examples ${examples.installed ? (examples.problems.length ? "failed" : "passed") : "skipped"}`);
+  for (const problem of problems) console.log(`  - ${problem}`);
+  printExamples(plan.scenario, examples.rows ?? Object.entries(plan.records).map(([accountKey, recordId]) => ({ accountKey, recordId })), plan.run.academy_slug);
+  return problems.length ? 1 : 0;
 }
 
 async function reset(options, runSql) {
@@ -368,6 +482,7 @@ async function cloud(action, options) {
     if (action === "create") return await create(options, env, target, runSql);
     if (action === "inspect") return await inspect(options, runSql);
     if (action === "reset") return await reset(options, runSql);
+    if (action === "refresh") return await refresh(options, runSql);
     return await verify(options, runSql);
   } catch (error) {
     if (error instanceof UsageError) {

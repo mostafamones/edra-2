@@ -91,7 +91,7 @@ describe("staged load", () => {
 
   it("gates staging writes on the run's loading lock", () => {
     for (const sql of [clearPartsSql(CTX), stagePartSql(CTX, 3, "x")]) {
-      assert.match(sql, /state = 'loading'/);
+      assert.match(sql, /state in \('loading', 'ready'\)/);
       assert.match(sql, new RegExp(`lock_token = '${CTX.lockToken}' and lock_expires_at > now\\(\\)`));
     }
     assert.match(stagePartSql(CTX, 3, "x"), /select 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee', 3, \$edra_[0-9a-f]{16}\$x\$edra_/);

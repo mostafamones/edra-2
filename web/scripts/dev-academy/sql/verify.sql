@@ -83,6 +83,20 @@ with run as (
     'content_revocations', (select count(*) from public.content_access_revocations x join public.content_access_grants g on g.id = x.grant_id, run where g.academy_id = run.academy_id),
     'content_video_progress', (select count(*) from edra_private.content_video_progress x join public.annual_student_records r on r.id = x.annual_record_id, run where r.academy_id = run.academy_id),
     'exam_publications', (select count(*) from public.exam_result_publications x, run where x.academy_id = run.academy_id),
+    -- edra-dev-v8 curriculum and learning activity (zero for earlier recipes).
+    'content_sections', (select count(*) from public.content_curriculum_sections x, run where x.academy_id = run.academy_id),
+    'roster_unexpected', (select count(*) from public.session_roster_entries x, run where x.academy_id = run.academy_id and x.origin = 'unexpected'),
+    'taught_sessions', (select count(*) from public.session_content_sets x, run where x.academy_id = run.academy_id),
+    'taught_items', (select count(*) from public.session_content_items x, run where x.academy_id = run.academy_id),
+    'replacements', (select count(*) from public.attendance_replacements x, run where x.academy_id = run.academy_id),
+    'counted_replacements', (select count(*) from public.counted_replacements x, run where x.academy_id = run.academy_id),
+    'attendance_grants', (select count(*) from public.content_access_grants x, run where x.academy_id = run.academy_id and x.kind = 'attendance'),
+    'attendance_outcomes', (select count(*) from edra_private.attendance_learning_outcomes o join public.attendance_effects x on x.id = o.effect_id, run where x.academy_id = run.academy_id),
+    'content_progress_sessions', (select count(*) from edra_private.content_progress_sessions x join public.annual_student_records r on r.id = x.annual_record_id, run where r.academy_id = run.academy_id),
+    -- Present only where the student progress schema is installed; null otherwise.
+    'content_finishes', case when to_regclass('edra_private.content_lesson_finishes') is not null then
+      (xpath('/row/c/text()', query_to_xml(format('select count(*) as c from edra_private.content_lesson_finishes f join public.annual_student_records r on r.id = f.annual_record_id where r.academy_id = %L',
+        (select academy_id from run)), false, true, '')))[1]::text::bigint end,
     'effects', (select count(*) from (
       select x.id from public.attendance_effects x, run where x.academy_id = run.academy_id
       union all select x.id from public.assignment_result_effects x, run where x.academy_id = run.academy_id
@@ -167,7 +181,15 @@ with run as (
         select 1 from public.attendance_effects a where a.id=e.id and a.effect_type='explanation_access'
           and exists(select 1 from edra_private.attendance_learning_outcomes o where o.effect_id=a.id)))) or not exists (
         select 1 from edra_private.dev_effect_suppressions d where d.source_table = e.t and d.effect_id = e.id))
-      then 'a synthetic outbox effect is unsuppressed or processed without an internal learning outcome' end
+      then 'a synthetic outbox effect is unsuppressed or processed without an internal learning outcome' end,
+    case when exists (select 1 from public.session_taught_content t join public.content_revisions v on v.lesson_id = t.lesson_id and v.revision = t.content_revision
+        join public.sessions x on x.id = t.session_id, run
+      where t.academy_id = run.academy_id and v.published_at > x.started_at) then 'a session taught a lesson before it was published' end,
+    case when exists (select 1 from edra_private.content_progress_sessions o join public.annual_student_records r on r.id = o.annual_record_id, run
+      where r.academy_id = run.academy_id and not exists (select 1 from public.content_access_grants g
+        where g.annual_record_id = o.annual_record_id and g.lesson_id = o.lesson_id and g.starts_at <= o.created_at
+          and o.created_at < least(g.expires_at, coalesce((select x.revoked_at from public.content_access_revocations x where x.grant_id = g.id), 'infinity'))))
+      then 'a playback session has no active access' end
   ], null) as value
 ), baseline as (
   select array_remove(array[
@@ -213,7 +235,9 @@ with run as (
       then 'current exams already have work' end,
     case when exists (select 1 from public.exams z, run where z.academy_id = run.academy_id
         and not exists (select 1 from public.exam_closures c where c.exam_id = z.id) and edra_private.exam_issues(z.id) <> '[]'::jsonb)
-      then 'a current exam is not ready to start' end
+      then 'a current exam is not ready to start' end,
+    case when (select count(*) from public.attendance_replacements x, run where x.academy_id = run.academy_id)
+      <> (select count(*) from public.counted_replacements x, run where x.academy_id = run.academy_id) then 'a replacement does not count' end
   ], null) as value
 )
 select jsonb_build_object(

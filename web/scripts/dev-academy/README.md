@@ -131,3 +131,41 @@ Seeds 280-320 students (the count is a keyed draw), 60 of them online-only: no g
 Everything in v6, on a realistic calendar. Weeks run Sunday to Saturday and the history runs through the day before the reference date, so `--reference-date 2026-11-28` covers 16 August to 27 November. Friday is free of regular classes. All sessions use one hall, so no two sessions overlap; the builder refuses a calendar that would. Each group meets once or twice a week at varied times, and twice-weekly days are at least two days apart; Saturday can start in the morning. Some second-of-week sessions are skipped (the teacher excused) and made up the first Friday after as a one-off group schedule. Each level gets an optional one-off revision session on the last Friday of every month. Assignments and exams are set only in weeks whose results finish before the reference date. The library has a lesson and a practice unit per topic, 17 per level, published about every six days.
 
 `create` also accepts `--academy-name TEXT` and `--slug TEXT` (lowercase letters, digits and single hyphens, up to 50 characters; the database still rejects reserved or taken slugs). The defaults remain `Edra Dev Academy` and `edra-dev-<run prefix>`. The name does not change the scenario hash, so baseline verification needs no matching flag.
+
+## Recipe edra-dev-v8: curriculum, taught sessions and learning progress
+
+```bash
+npm run dev:academy -- dry-run --recipe edra-dev-v8 --reference-date 2026-11-27
+npm run dev:academy -- dry-run --recipe edra-dev-v8 --reference-date 2026-12-07 --identity edra-dev-v7   # as a refresh of a v7 run
+```
+
+v7's term calendar, students (280-320, 60 online-only) and answer-level assessments, with the current lesson curriculum:
+
+- Each level's program is a tree of topic sections (Programming Foundations requires lesson order; the others do not), a Revision section and an archived lesson at the root. Every teaching week publishes one lesson 26 hours before its first session; the next two wait in review and draft (with a planned date). One taught lesson has newer draft edits.
+- Every session records its taught lesson (`session_content_sets/items`, saved by the starter during the session); a make-up teaches the skipped session's lesson. The week's **level-wide** assignment is attached to that lesson, so a session's assignment is the one on the lesson it taught. Every second group also has one group project (the rare group-specific work).
+- Monthly level revision sessions teach a Revision-type lesson (two videos, optional review) carrying a cumulative online exam for every enrolled student of the level. The large question bank is not populated or linked.
+- About a third of unexcused absences whose lesson the student did not attend elsewhere are made up in another group's later session that taught the same lesson: the student joins that roster as unexpected, attends, and an official replacement is recorded after both sheets are published.
+- Present/Late attendance at a taught session grants explanation access exactly as the attendance consumer records it (start at the publication, the lesson's access days); outcomes are stored and the effects processed with historical times. Most uncovered absences are caught up online through a next-day staff grant.
+- Online-only students watch the regular lessons in order: most within a lesson or so of publication, many two or three behind, one or two far behind; late joiners catch up in clustered evening sittings and recent joiners have none. In-person students revisit attended lessons, top performers most. There are open-only and partial viewings, replays after a finish, grants that expired unwatched and two revocations.
+- Playback opens are `content_progress_sessions`; first finishes (`edra_private.content_lesson_finishes`, keyed by the release's sorted explanation assets, at the first save reaching 90% unique coverage of every video) are loaded only where the student progress schema is installed and skipped elsewhere.
+- Three named students (`online-on-pace`, `online-far-behind`, `in-person-replacement`) are printed with their expected viewing. `verify` compares them with `staff_student_progress` and `staff_student_activity` where those reads are installed and reports "skipped" otherwise.
+
+`--identity RECIPE` (dry-run only) keeps the names, logins, parent contacts and student total of an earlier recipe with the same seed (v4-v8). Earlier recipes and their hashes are unchanged.
+
+## Refresh an existing synthetic academy in place
+
+`refresh` replaces the history of a registered, ready synthetic academy with `edra-dev-v8`, keeping the run, academy ID, slug, name, its open year, every registered Auth account (logins and stored preview credentials) and each student's annual record and academy profile IDs, so staff student URLs (`/app/<slug>/students/<record id>`) stay valid. The people come from the run's own recipe and seed (its identity basis), so they match the registered accounts exactly. Requires migration `20261214120000_dev_academy_refresh`.
+
+```bash
+# 1. Read-only preflight: target, refusals, counts before -> after, kept record IDs, the exact apply command.
+npm run dev:academy -- refresh --project fgbcjlibwgxylfwmocgx --slug code --reference-date 2026-12-07 --dry-run
+# 2. Apply with the registered hash printed by the dry-run.
+npm run dev:academy -- refresh --project fgbcjlibwgxylfwmocgx --slug code --reference-date 2026-12-07 --apply --expect-hash <registered hash>
+# 3. Read-only verification afterwards (pass the same reference date; seed and identity come from the registry).
+npm run dev:academy -- verify --project fgbcjlibwgxylfwmocgx --run <run id> --mode baseline --recipe edra-dev-v8 --reference-date 2026-12-07 --seed <run seed>
+```
+
+- Refused (exit 1, nothing written) when: the slug is not a registered run of this project; the run is not `ready` or holds a lock; any real (non-generated) staff or student, a generated account in another academy, a storage object or an active preview control exists; the registered accounts, logins, names or parent contacts differ from the scenario; the academy year differs; or repository migrations are missing. A run that already has the target scenario prints "nothing to do" (exit 0).
+- Apply takes the run lock (compare-and-set on the registered hash; preview stays available but must not be active), stages the document, then runs **one transaction**: it repeats every check under the row lock, removes every academy-scoped row except the academy and its year with `delete_academy`'s foreign-key walk (plain rows pointing at them, such as private progress, finish and placement history, go too), re-adds default labels and lesson types, reloads with `load.sql`, verifies the exact baseline counts, integrity and effect suppression, records the refresh in `edra_private.dev_refreshes` and updates the registry. Any failure rolls back everything: the previous dataset stays valid, and the lock and staged pieces are released. A response lost after commit is resolved from the registry.
+- Synthetic effects stay suppressed: parent messages are blocked for registered academies, result and attendance effects are suppressed, and attendance access is recorded directly rather than by the consumer.
+- The disposable CI database job loads v8 and refreshes a v7 academy to v8 in place (lock contention, a failure after the purge rolling back intact, success with unchanged academy/accounts/record IDs and an untouched other academy, and a refused repeat). Hosted refreshes are run by the owner's coordinator after review.

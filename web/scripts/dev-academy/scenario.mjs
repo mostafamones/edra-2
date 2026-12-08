@@ -4,7 +4,9 @@
 import { createHash } from "node:crypto";
 
 import { calendarProblems, planCalendar, sundayWeeks } from "./calendar.mjs";
+import { addCurriculum } from "./curriculum.mjs";
 import { populateLearningContent } from "./learning-content.mjs";
+import { populateProgress } from "./progress.mjs";
 import { addOnlineAssessments, learningGroupSizes } from "./learning-scenario.mjs";
 import { answerContent, populateAnswers } from "./answers.mjs";
 import { programmingContent } from "./assessments.mjs";
@@ -124,18 +126,28 @@ function patternModel(rand, weeks) {
 }
 
 // A registered run is rebuilt with its own recipe; unknown versions are refused, never approximated.
-const RECIPES = { "edra-dev-v1": patternModel, "edra-dev-v2": profileModel, "edra-dev-v3": profileModel, "edra-dev-v4": (rand, weeks) => profileModel(rand, weeks, { repeat: true }), "edra-dev-v5": (rand, weeks) => profileModel(rand, weeks, { repeat: true }), "edra-dev-v6": (rand, weeks) => profileModel(rand, weeks, { repeat: true }), "edra-dev-v7": (rand, weeks) => profileModel(rand, weeks, { repeat: true }) };
+const RECIPES = { "edra-dev-v8": (rand, weeks) => profileModel(rand, weeks, { repeat: true }), "edra-dev-v1": patternModel, "edra-dev-v2": profileModel, "edra-dev-v3": profileModel, "edra-dev-v4": (rand, weeks) => profileModel(rand, weeks, { repeat: true }), "edra-dev-v5": (rand, weeks) => profileModel(rand, weeks, { repeat: true }), "edra-dev-v6": (rand, weeks) => profileModel(rand, weeks, { repeat: true }), "edra-dev-v7": (rand, weeks) => profileModel(rand, weeks, { repeat: true }) };
 // Recipes without content keep the generic placeholder assessments of v1 and v2.
-const CONTENT = { "edra-dev-v7": answerContent, "edra-dev-v6": answerContent, "edra-dev-v5": answerContent, "edra-dev-v4": programmingContent, "edra-dev-v3": programmingContent };
-export const RECIPE_VERSIONS = Object.freeze(Object.keys(RECIPES));
+const CONTENT = { "edra-dev-v8": answerContent, "edra-dev-v7": answerContent, "edra-dev-v6": answerContent, "edra-dev-v5": answerContent, "edra-dev-v4": programmingContent, "edra-dev-v3": programmingContent };
+export const RECIPE_VERSIONS = Object.freeze(Object.keys(RECIPES).sort());
+// v8 can keep the people (names, logins, parent contacts and student total) of an earlier registered run, so a
+// refreshed academy keeps its existing accounts. Only recipes with 280-320 or 300 students qualify.
+export const IDENTITY_RECIPES = Object.freeze(["edra-dev-v4", "edra-dev-v5", "edra-dev-v6", "edra-dev-v7", "edra-dev-v8"]);
+const CURRICULUM = "edra-dev-v8";
 
 export function buildScenario(options = {}) {
   const { recipeVersion, seed, referenceDate } = { ...DEFAULTS, ...options };
-  const learning = ["edra-dev-v6", "edra-dev-v7"].includes(recipeVersion);
-  const rich = ["edra-dev-v4", "edra-dev-v5", "edra-dev-v6", "edra-dev-v7"].includes(recipeVersion);
+  const curriculum = recipeVersion === CURRICULUM;
+  const learning = ["edra-dev-v6", "edra-dev-v7", CURRICULUM].includes(recipeVersion);
+  const rich = ["edra-dev-v4", "edra-dev-v5", "edra-dev-v6", "edra-dev-v7", CURRICULUM].includes(recipeVersion);
   // v7: Sunday-Saturday weeks through the day before the reference date, one hall, make-ups and revisions.
-  const calendar = recipeVersion === "edra-dev-v7";
-  const studentCount = options.students ?? (learning ? 280 + Math.floor(keyedRandom(recipeVersion, seed).unit("student-count") * 41) : rich ? 300 : STUDENT_COUNT);
+  const calendar = recipeVersion === "edra-dev-v7" || curriculum;
+  const identity = curriculum ? options.identity ?? recipeVersion : recipeVersion;
+  if (options.identity !== undefined && (!curriculum || !IDENTITY_RECIPES.includes(identity))) {
+    throw new RangeError(`An identity basis needs ${CURRICULUM} and one of ${IDENTITY_RECIPES.join(", ")}, got ${options.identity}`);
+  }
+  const identityLearning = !["edra-dev-v4", "edra-dev-v5"].includes(identity);
+  const studentCount = options.students ?? (learning ? (identityLearning ? 280 + Math.floor(keyedRandom(identity, seed).unit("student-count") * 41) : 300) : rich ? 300 : STUDENT_COUNT);
   const physicalCount = learning ? studentCount - 60 : studentCount;
   const groupDefs = rich ? GROUPS.flatMap((group) => [20, 25, 30].map((size, i) => ({
     ...group, key: `${group.key}-${i + 1}`, name: `${group.name} ${i + 1}`, size,
@@ -150,6 +162,8 @@ export function buildScenario(options = {}) {
   if (!isCalendarDate(referenceDate)) throw new RangeError(`Reference date must be a real YYYY-MM-DD date, got ${referenceDate}`);
 
   const rand = keyedRandom(recipeVersion, seed);
+  // Names and contacts come from the identity basis; everything else is keyed by this recipe.
+  const idRand = identity === recipeVersion ? rand : keyedRandom(identity, seed);
   if (learning) learningGroupSizes(rand, physicalCount).forEach((size, i) => { groupDefs[i].size = size; });
   const utc = (date, hhmm) => iso(cairoToUtcMs(date, hhmm));
 
@@ -189,9 +203,9 @@ export function buildScenario(options = {}) {
   const contact = (key) => {
     for (let attempt = 0; ; attempt += 1) {
       const k = attempt ? `${key}:retry${attempt}` : key;
-      const displayName = [rand.pick(FIRST_NAMES, `${k}:first`), rand.pick(FATHER_NAMES, `${k}:father`), rand.pick(FAMILY_NAMES, `${k}:family`)].join(" ");
-      const carrier = CARRIER_DIGITS[Math.floor(rand.unit(`${k}:carrier`) * CARRIER_DIGITS.length)];
-      const digits = Array.from({ length: 8 }, (_, i) => Math.floor(rand.unit(`${k}:digit${i}`) * 10)).join("");
+      const displayName = [idRand.pick(FIRST_NAMES, `${k}:first`), idRand.pick(FATHER_NAMES, `${k}:father`), idRand.pick(FAMILY_NAMES, `${k}:family`)].join(" ");
+      const carrier = CARRIER_DIGITS[Math.floor(idRand.unit(`${k}:carrier`) * CARRIER_DIGITS.length)];
+      const digits = Array.from({ length: 8 }, (_, i) => Math.floor(idRand.unit(`${k}:digit${i}`) * 10)).join("");
       const phone = `+201${carrier}${digits}`;
       if (!taken.names.has(displayName) && !taken.phones.has(phone) && normalizeEgyptianPhone(phone) === phone) {
         taken.names.add(displayName);
@@ -211,7 +225,8 @@ export function buildScenario(options = {}) {
   const academy = { id: rand.uuid("academy:edra-dev"), key: "academy:edra-dev", name: "Edra Dev Academy", ...(content && { subject: content.subject }) };
 
   const groups = groupDefs.map(({ key, name, levelKey, track }) => ({ id: rand.uuid(key), key, name, levelKey, track }));
-  const plan = calendar ? planCalendar(rand, groupDefs, weeks, referenceDate, startsOn) : null;
+  // v8 keeps v7's hall timetable for the same seed (its own keys find no free slot for every group).
+  const plan = calendar ? planCalendar(curriculum ? keyedRandom("edra-dev-v7", seed) : rand, groupDefs, weeks, referenceDate, startsOn) : null;
   const schedules = groupDefs.map((def, gi) => ({
     id: rand.uuid(`schedule:${def.key}`),
     key: `schedule:${def.key}`,
@@ -353,7 +368,37 @@ export function buildScenario(options = {}) {
 
   // Assignments: historical physical work every second week; four current items in the last complete week.
   const assignments = [];
-  groups.forEach((group) => {
+  const levelKeys = [...new Set(groups.map((g) => g.levelKey))];
+  // v8: one level-wide assignment per week (attached to that week's lesson), current work per level, and a single
+  // group project per group as the rare group-specific work.
+  if (curriculum) {
+    levelKeys.forEach((levelKey) => {
+      const levelGroups = groups.filter((g) => g.levelKey === levelKey);
+      assessmentWeeks.forEach((weekStart, w) => {
+        // Set just before the week's lesson is published (curriculum.mjs publishes 26 hours before it is first taught).
+        const assignedMs = Math.max(Date.parse(academicYear.startsAt) + 30 * MIN_MS, Math.min(...levelGroups.map((g) => firstSessionMs(g.id, w))) - 27 * 60 * MIN_MS);
+        for (const kind of w === assessmentWeeks.length - 1 ? ["historical", "current"] : ["historical"]) {
+          const key = `assignment:level:${levelKey}:w${pad2(w + 1)}:${kind}`;
+          assignments.push({
+            id: rand.uuid(key), key, kind, audience: "level", levelKey, groupId: null, week: w + 1, deliveryMode: "online",
+            assignedAt: iso(assignedMs), dueAt: utc(addDays(weekStart, 6), "23:59"),
+            ...content.assignment({ key, levelKey, ordinal: Math.floor(w / 2) }),
+          });
+        }
+      });
+    });
+    groups.forEach((group, gi) => {
+      if (gi % 2) return; // every second group has one project
+      const w = 2 + Math.floor(rand.unit(`group-project:${group.key}`) * Math.max(1, assessmentWeeks.length - 4));
+      const key = `assignment:${group.key}:w${pad2(w + 1)}:project`;
+      assignments.push({
+        id: rand.uuid(key), key, kind: "historical", groupId: group.id, week: w + 1, deliveryMode: "physical",
+        assignedAt: at(firstSessionMs(group.id, w)), dueAt: utc(addDays(cairoDate(firstSessionMs(group.id, w)), 3), "23:59"),
+        ...content.assignment({ key, levelKey: group.levelKey, ordinal: 7 + gi }),
+      });
+    });
+  }
+  (curriculum ? [] : groups).forEach((group) => {
     let ordinal = 0;
     assessmentWeeks.forEach((weekStart, w) => {
       const kinds = [];
@@ -380,9 +425,12 @@ export function buildScenario(options = {}) {
   });
 
   const assignmentResults = [];
+  const recipientsOf = (a) => (a.audience === "level"
+    ? students.filter((s) => placementOf.get(s.id).levelKey === a.levelKey && enrollmentOf.get(s.id) <= a.assignedAt)
+    : membersOf(a.groupId, a.assignedAt));
   for (const a of assignments) {
-    const gi = groups.findIndex((g) => g.id === a.groupId);
-    membersOf(a.groupId, a.assignedAt).forEach((student, j) => {
+    const gi = a.audience === "level" ? levelKeys.indexOf(a.levelKey) : groups.findIndex((g) => g.id === a.groupId);
+    recipientsOf(a).forEach((student, j) => {
       const state =
         a.kind === "current"
           ? CURRENT_STATES[(j + gi) % CURRENT_STATES.length]
@@ -472,9 +520,12 @@ export function buildScenario(options = {}) {
     examResults,
   };
 
-  if (learning) addOnlineAssessments(scenario, rand, assessmentWeeks, content);
-  if (["edra-dev-v5", "edra-dev-v6", "edra-dev-v7"].includes(recipeVersion)) populateAnswers(scenario, rand);
-  if (learning) populateLearningContent(scenario, rand);
+  if (curriculum) scenario.config.identityRecipe = identity;
+  if (learning && !curriculum) addOnlineAssessments(scenario, rand, assessmentWeeks, content);
+  if (curriculum) addCurriculum(scenario, rand, content);
+  if (["edra-dev-v5", "edra-dev-v6", "edra-dev-v7", CURRICULUM].includes(recipeVersion)) populateAnswers(scenario, rand);
+  if (learning && !curriculum) populateLearningContent(scenario, rand);
+  if (curriculum) populateProgress(scenario, rand);
   if (calendar) {
     const kindOf = new Map(schedules.map((sc) => [sc.id, sc.kind]));
     const problems = calendarProblems(sessions.map((x) => ({ ...x, recurring: kindOf.get(x.scheduleId) === "recurring" })), cairoWeekday);

@@ -1,7 +1,9 @@
 -- Loads one registered synthetic run's domain records. create.mjs wraps this file in a transaction
 -- after defining:
 --   setting edra.dev_run   the run UUID (transaction-local)
---   pg_temp.fx(doc jsonb)  {lockToken, scenarioHash, academySlug, scenario}
+--   pg_temp.fx(doc jsonb)  {lockToken, scenarioHash, academySlug, scenario, mode?}
+-- mode 'refresh' (refresh.mjs) runs after sql/refresh.sql emptied the run's academy in the same transaction: the
+-- academy row, its year and the registered accounts stay; everything else is loaded again.
 -- Existing constraints and triggers stay active. Historical actor context is transaction-local on
 -- this privileged connection only; the exam helpers are called the way the domain RPCs call them.
 -- Scenario IDs are mapped to run-scoped UUIDs, so two runs never collide.
@@ -28,30 +30,40 @@ do $$
 declare
   d jsonb := (select doc from pg_temp.fx);
   r edra_private.dev_runs%rowtype;
+  refresh boolean := coalesce(d->>'mode', 'create') = 'refresh';
 begin
   select * into r from edra_private.dev_runs where id = current_setting('edra.dev_run')::uuid for update;
-  if not found or r.state <> 'loading' or r.lock_token is distinct from (d->>'lockToken')::uuid
+  if not found or r.state <> (case when refresh then 'ready' else 'loading' end) or r.lock_token is distinct from (d->>'lockToken')::uuid
     or r.lock_expires_at <= now() then
     raise exception 'dev-academy: run is not locked for loading';
   end if;
-  if r.academy_id is not null then raise exception 'dev-academy: run already has an academy'; end if;
-  if r.scenario_hash <> d->>'scenarioHash' then raise exception 'dev-academy: scenario hash mismatch'; end if;
-  if (select count(*) from edra_private.dev_accounts a where a.run_id = r.id and a.state = 'created') <> jsonb_array_length(d->'scenario'->'students') +
+  if refresh then
+    -- refresh.sql checked the registered hash and emptied the academy; its accounts were loaded before.
+    if r.academy_id is null or not exists (select 1 from public.academies a where a.id = r.academy_id) then
+      raise exception 'dev-academy: refresh needs the run''s existing academy';
+    end if;
+  else
+    if r.academy_id is not null then raise exception 'dev-academy: run already has an academy'; end if;
+    if r.scenario_hash <> d->>'scenarioHash' then raise exception 'dev-academy: scenario hash mismatch'; end if;
+  end if;
+  if (select count(*) from edra_private.dev_accounts a where a.run_id = r.id and a.state = any ((case when refresh then array['created', 'loaded'] else array['created'] end))) <> jsonb_array_length(d->'scenario'->'students') +
       (select count(*) from jsonb_array_elements(d->'scenario'->'staff') x where not (x->>'placeholder')::boolean)
-    or exists (select 1 from edra_private.dev_accounts a where a.run_id = r.id and a.state <> 'created') then
+    or exists (select 1 from edra_private.dev_accounts a where a.run_id = r.id and a.state <> all ((case when refresh then array['created', 'loaded'] else array['created'] end))) then
     raise exception 'dev-academy: generated accounts are not all provisioned';
   end if;
   if not exists (select 1 from public.profiles p where p.id = r.developer_id) then
     raise exception 'dev-academy: developer profile is missing';
   end if;
   -- Registered before any domain row, so the suppression triggers see every synthetic effect.
-  update edra_private.dev_runs set academy_id = pg_temp.rid(d->'scenario'->'academy'->>'id'), updated_at = now()
-  where id = r.id;
+  if not refresh then
+    update edra_private.dev_runs set academy_id = pg_temp.rid(d->'scenario'->'academy'->>'id'), updated_at = now()
+    where id = r.id;
+  end if;
 end;
 $$;
 
 create temp table fx_people on commit drop as
-select x->>'id' as sid, x->>'key' as key, x->>'role' as role, x->>'displayName' as name, x->>'phone' as phone,
+select x->>'id' as sid, x->>'key' as key, x->>'accountKey' as account_key, x->>'role' as role, x->>'displayName' as name, x->>'phone' as phone,
   x->>'parentPhone' as parent_phone, a.user_id, x ? 'pattern' as is_student
 from pg_temp.fx, jsonb_array_elements((fx.doc->'scenario'->'staff') || (fx.doc->'scenario'->'students')) x
 join edra_private.dev_accounts a on a.run_id = current_setting('edra.dev_run')::uuid and a.logical_id = x->>'accountKey';
@@ -60,7 +72,10 @@ do $$
 declare
   s jsonb := (select doc->'scenario' from pg_temp.fx);
   v_run uuid := current_setting('edra.dev_run')::uuid;
-  academy uuid := pg_temp.rid(s->'academy'->>'id');
+  refresh boolean := coalesce((select doc->>'mode' from pg_temp.fx), 'create') = 'refresh';
+  -- A refreshed run keeps its academy; a new one uses the scenario's run-scoped ID set by the preflight.
+  academy uuid := (select academy_id from edra_private.dev_runs where id = current_setting('edra.dev_run')::uuid);
+  revision_type uuid;
   year_start timestamptz := (s->'config'->'academicYear'->>'startsAt')::timestamptz;
   reference_at timestamptz := ((s->'config'->>'referenceDate')::date::timestamp at time zone 'Africa/Cairo');
   year_id uuid;
@@ -80,10 +95,14 @@ begin
   end if;
 
   -- Academy, its automatically initialized year, staff and the real developer as Instructor.
-  insert into public.academies (id, name, created_by, slug, icon, subject, created_at, updated_at)
-  values (academy, s->'academy'->>'name', owner_id, (select doc->>'academySlug' from pg_temp.fx), 'school',
-    coalesce(s->'academy'->>'subject', 'Mathematics'),
-    year_start, year_start);
+  if refresh then
+    update public.academies set subject = coalesce(s->'academy'->>'subject', subject) where id = academy;
+  else
+    insert into public.academies (id, name, created_by, slug, icon, subject, created_at, updated_at)
+    values (academy, s->'academy'->>'name', owner_id, (select doc->>'academySlug' from pg_temp.fx), 'school',
+      coalesce(s->'academy'->>'subject', 'Mathematics'),
+      year_start, year_start);
+  end if;
   select y.id into year_id from public.academic_years y where y.academy_id = academy and y.closed_at is null;
   if year_id is null or (select y.start_year from public.academic_years y where y.id = year_id)
     <> extract(year from (s->'config'->'academicYear'->>'startsOn')::date) then
@@ -114,19 +133,25 @@ begin
     year_start, year_start
   from jsonb_array_elements(s->'groups') g;
 
-  -- Students: linked accounts, completed onboarding, one current-year in-person record each.
+  -- Students: linked accounts, completed onboarding, one current-year in-person record each. A refresh reuses the
+  -- record and academy profile IDs the registered account had (refresh.sql), so student URLs stay valid.
+  create temp table if not exists fx_kept_records (logical_id text primary key, record_id uuid not null, profile_id uuid not null) on commit drop;
   create temp table fx_students on commit drop as
   select p.sid, p.user_id, p.name, p.phone, p.parent_phone,
-    pg_temp.rid(pl->>'id') as record_id, pg_temp.rid(p.sid || ':academy-profile') as profile_id,
+    coalesce(k.record_id, pg_temp.rid(pl->>'id')) as record_id, coalesce(k.profile_id, pg_temp.rid(p.sid || ':academy-profile')) as profile_id,
     pg_temp.rid(pl->>'groupId') as group_id, pl->>'levelKey' as level_id,
     pg_temp.track(pl->>'levelKey', pl->>'track') as track_id, (pl->>'enrolledAt')::timestamptz as enrolled_at,
     case when pl->>'mode' = 'online-only' then 'online_only' else 'in_person' end::public.student_participation_type as ptype
   from fx_people p join jsonb_array_elements(s->'placements') pl on pl->>'studentId' = p.sid
+  left join fx_kept_records k on k.logical_id = p.account_key
   where p.is_student;
   if (select count(*) from fx_students) <> (s->'config'->>'studentCount')::integer then raise exception 'dev-academy: placed student count differs from scenario'; end if;
 
+  -- Account-level profiles survive a refresh (they are not academy rows), so they are brought up to date.
   insert into public.student_profiles (user_id, level_id, parent_phone, parent_phone_verified_at, created_at, updated_at)
-  select user_id, level_id, parent_phone, enrolled_at, enrolled_at, enrolled_at from fx_students;
+  select user_id, level_id, parent_phone, enrolled_at, enrolled_at, enrolled_at from fx_students
+  on conflict (user_id) do update set level_id = excluded.level_id, parent_phone = excluded.parent_phone,
+    parent_phone_verified_at = excluded.parent_phone_verified_at, updated_at = excluded.updated_at;
   insert into public.academy_student_profiles (id, academy_id, created_at, created_by, user_id, linked_at)
   select profile_id, academy, enrolled_at, owner_id, user_id, enrolled_at from fx_students;
   insert into public.annual_student_records (id, academy_id, academic_year_id, academy_student_profile_id, full_name,
@@ -180,9 +205,12 @@ begin
     raise exception 'dev-academy: a session did not match its schedule';
   end if;
 
+  -- v8 replacement attendees join another group's session as unexpected, added by the session's starter.
   insert into public.session_roster_entries (academy_id, academic_year_id, session_id, annual_student_record_id, origin,
-    level_id, track_id, primary_group_id, participation_type, created_at)
-  select academy, year_id, se.id, st.record_id, 'expected', st.level_id, st.track_id, st.group_id, 'in_person', se.starts_at
+    level_id, track_id, primary_group_id, participation_type, created_at, added_by, added_by_name)
+  select academy, year_id, se.id, st.record_id, coalesce(r->>'origin', 'expected')::public.session_roster_origin,
+    st.level_id, st.track_id, st.group_id, 'in_person', se.starts_at,
+    case when r->>'origin' = 'unexpected' then se.starter end, case when r->>'origin' = 'unexpected' then se.starter_name end
   from jsonb_array_elements(s->'roster') r
   join fx_sessions se on se.sid = r->>'sessionId'
   join fx_students st on st.sid = r->>'studentId';
@@ -456,8 +484,11 @@ begin
     select z.* into target from public.exams z where z.id = e.exam_id;
     perform edra_private.refresh_exam_qualification(target, e.record_id, e.closes_at);
   end loop;
-  -- Learning library (edra-dev-v6): placeholder videos, attached assignments, access and synthetic watch progress.
-  if s ? 'library' then
+  -- Curriculum (edra-dev-v8): sections, taught sessions, replacements, attendance access and learning activity.
+  if s->'library' ? 'sections' then
+-- @include curriculum.sql
+  -- Learning library (edra-dev-v6, v7): placeholder videos, attached assignments, access and synthetic watch progress.
+  elsif s ? 'library' then
     insert into public.content_programs (id, academy_id, academic_year_id, level_id, track_id)
     select pg_temp.rid('program:' || l), academy, year_id, l, null
     from (select distinct u->>'levelKey' as l from jsonb_array_elements(s->'library'->'units') u) x;
@@ -534,6 +565,7 @@ begin
 
   perform set_config('request.jwt.claims', '', true);
 
+  update edra_private.dev_accounts set annual_student_record_id = null where run_id = v_run and annual_student_record_id is not null;
   update edra_private.dev_accounts a set state = 'loaded', annual_student_record_id = st.record_id, updated_at = now()
   from fx_people p left join fx_students st on st.sid = p.sid
   where a.run_id = v_run and a.user_id = p.user_id;

@@ -1,5 +1,6 @@
 // Invariant checks for a dev-academy scenario. Pure: no I/O.
 
+import { validateCurriculum } from "./curriculum-validation.mjs";
 import { validateLearningScenario } from "./learning-validation.mjs";
 import { validateAnswers } from "./answers-validation.mjs";
 import { FRIDAY } from "./calendar.mjs";
@@ -28,8 +29,8 @@ const ATTENDANCE = new Set(["present", "late", "excused", "absent"]);
 const RESULT_STATES = new Set(["missing", "received_unmarked", "marked_private", "announced", "late_announced", "partially_marked"]);
 const MARKED = new Set(["marked_private", "announced", "late_announced", "partially_marked"]);
 const ANNOUNCED = new Set(["announced", "late_announced"]);
-const LEARNING = new Set(["edra-dev-v6", "edra-dev-v7"]);
-const ANSWERS = new Set(["edra-dev-v5", "edra-dev-v6", "edra-dev-v7"]);
+const LEARNING = new Set(["edra-dev-v6", "edra-dev-v7", "edra-dev-v8"]);
+const ANSWERS = new Set(["edra-dev-v5", "edra-dev-v6", "edra-dev-v7", "edra-dev-v8"]);
 
 export function validateScenario(scenario) {
   const errors = [];
@@ -106,7 +107,7 @@ export function validateScenario(scenario) {
   };
 
   // v7 calendars: groups meet once or twice a week (never on Friday); one-offs are dated make-ups or level revisions.
-  const calendar = scenario.config.recipeVersion === "edra-dev-v7";
+  const calendar = ["edra-dev-v7", "edra-dev-v8"].includes(scenario.config.recipeVersion);
   const levels = new Set([...groups.values()].map((g) => g.levelKey));
   const schedules = byId(scenario.schedules, "schedule");
   for (const schedule of scenario.schedules) {
@@ -143,7 +144,10 @@ export function validateScenario(scenario) {
     const placement = placementOf.get(entry.studentId);
     if (!session) fail(`${entry.key} references an unknown session`);
     if (!students.has(entry.studentId)) fail(`${entry.key} references an unknown student`);
-    if (session && placement && (session.groupId === null ? placement.levelKey !== session.levelKey || placement.mode !== "in-person" : placement.groupId !== session.groupId)) {
+    // A v8 replacement attendee joins another group's session of their level as unexpected.
+    const unexpected = entry.origin === "unexpected" && session?.groupId && placement?.mode === "in-person"
+      && groups.get(session.groupId)?.levelKey === placement.levelKey && placement.groupId !== session.groupId;
+    if (session && placement && !unexpected && (session.groupId === null ? placement.levelKey !== session.levelKey || placement.mode !== "in-person" : placement.groupId !== session.groupId)) {
       fail(`${entry.key} places a student outside the session group`);
     }
     const pair = `${entry.sessionId}:${entry.studentId}`;
@@ -329,6 +333,7 @@ export function validateScenario(scenario) {
   }
 
   if (ANSWERS.has(scenario.config.recipeVersion)) errors.push(...validateAnswers(scenario));
-  if (LEARNING.has(scenario.config.recipeVersion)) errors.push(...validateLearningScenario(scenario));
+  if (scenario.config.recipeVersion === "edra-dev-v8") errors.push(...validateCurriculum(scenario));
+  else if (LEARNING.has(scenario.config.recipeVersion)) errors.push(...validateLearningScenario(scenario));
   return { valid: errors.length === 0, errors };
 }

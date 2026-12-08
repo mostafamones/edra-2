@@ -2,20 +2,16 @@
 // Admin API, loads the domain records in one transaction and marks the run ready after baseline
 // verification. Retries resume the same run's accounts only; nothing is deleted automatically.
 import { createHmac, randomUUID } from "node:crypto";
-import { readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
-
 import { createClient } from "@supabase/supabase-js";
 
 import { sqlLiteral } from "./connection.mjs";
+import { loadScript } from "./load-script.mjs";
 import { decryptSecret, encryptSecret, randomPassword } from "./credentials.mjs";
 import {
   lockRunSql, markCreatedSql, preflightSql, registerRunSql, reserveSql, scenarioAccounts, setStateSql, storeCredentialSql,
 } from "./registry.mjs";
 import { verifyRun } from "./verify.mjs";
 
-const HERE = dirname(fileURLToPath(import.meta.url));
 const one = async (runSql, sql) => (await runSql(sql))[0]?.result;
 
 /** Every repository migration must be applied (by name: older shared-project versions were renumbered). */
@@ -102,8 +98,8 @@ export function splitParts(text, size = LOAD_PART_CHARS) {
   return parts;
 }
 
-// Staging writes succeed only for the lock holder of a run in the loading state.
-const loadingLock = (ctx) => `select 1 from edra_private.dev_runs where id = '${ctx.runId}' and state = 'loading'
+// Staging writes succeed only for the lock holder of a run being loaded (create) or refreshed (a ready run).
+const loadingLock = (ctx) => `select 1 from edra_private.dev_runs where id = '${ctx.runId}' and state in ('loading', 'ready')
     and lock_token = '${ctx.lockToken}' and lock_expires_at > now()`;
 
 export function clearPartsSql(ctx) {
@@ -134,7 +130,7 @@ do $$ begin
 end $$;
 create temp table fx on commit drop as
   select string_agg(part, '' order by seq)::jsonb as doc from edra_private.dev_load_parts where run_id = '${ctx.runId}';
-${readFileSync(join(HERE, "sql/load.sql"), "utf8")}
+${loadScript()}
 delete from edra_private.dev_load_parts where run_id = '${ctx.runId}';
 commit;`;
 }
