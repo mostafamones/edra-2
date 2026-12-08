@@ -8,17 +8,17 @@ import { randomUUID } from "node:crypto";
 
 import { jsonLiteral, sqlLiteral } from "./connection.mjs";
 import { clearPartsSql, missingMigrations, splitParts, stagePartSql } from "./create.mjs";
-import { lockReadySql, refreshDocument, refreshSql, releaseSql } from "./refresh-sql.mjs";
+import { confirmSql, lockReadySql, refreshDocument, refreshSql, releaseSql } from "./refresh-sql.mjs";
 import { refusals as resetRefusals, impactSql } from "./reset.mjs";
 import { scenarioAccounts, scenarioHash, uuid } from "./registry.mjs";
 import { buildScenario, IDENTITY_RECIPES, validateScenario } from "./scenario.mjs";
 import { verificationReport } from "./verify.mjs";
 
-export { lockReadySql, refreshBody, refreshDocument, refreshSql, releaseSql } from "./refresh-sql.mjs";
+export { confirmSql, lockReadySql, refreshBody, refreshDocument, refreshSql, releaseSql } from "./refresh-sql.mjs";
 
 export const REFRESH_RECIPES = Object.freeze(["edra-dev-v8"]);
 export const APPLY_TIMEOUT_MS = 600_000;
-const one = async (runSql, sql) => (await runSql(sql)).at(-1)?.result;
+const one = async (runSql, sql, options) => (await runSql(sql, options)).at(-1)?.result;
 
 /** The registered run that owns an academy slug in this project; read-only. */
 export function runBySlugSql(projectRef, slug) {
@@ -58,6 +58,50 @@ export function identitySql(runId, accounts) {
   ) as result;`;
 }
 
+/**
+ * Work a refresh would destroy or detach that the loader cannot recreate (refused, also under the row lock in
+ * refresh.sql), the developer's membership (kept) and what is lost with the history (disclosed). Read-only.
+ */
+export function guardSql(runId) {
+  const id = uuid(runId);
+  const n = (table, extra = "") => `(select count(*) from public.${table} x, r where x.academy_id = r.academy_id${extra})`;
+  return `with r as (select academy_id, developer_id from edra_private.dev_runs where id = '${id}')
+  select jsonb_build_object(
+    'bank_questions', ${n("question_bank_questions")},
+    'bank_collections', ${n("question_bank_collections")},
+    'bank_memberships', ${n("question_bank_memberships")},
+    'bank_labels', ${n("question_bank_question_labels")},
+    'owned_media', ${n("content_assets", " and not x.placeholder and x.youtube_id is null")},
+    'external_media', (select coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'name', x.name, 'youtube_id', x.youtube_id, 'lesson', l.draft->>'title')
+      order by x.id), '[]'::jsonb) from public.content_assets x join r on x.academy_id = r.academy_id
+      left join public.content_lessons l on l.id = x.lesson_id where x.youtube_id is not null),
+    'developer_role', (select m.role::text from public.academy_memberships m, r where m.academy_id = r.academy_id and m.user_id = r.developer_id),
+    'developer_suspended', (select m.suspended_at is not null from public.academy_memberships m, r where m.academy_id = r.academy_id and m.user_id = r.developer_id),
+    'previews', (select count(*) from edra_private.dev_controls c where c.run_id = '${id}'),
+    'records', ${n("annual_student_records")},
+    'unregistered_records', ${n("annual_student_records", ` and x.id not in (select a.annual_student_record_id from edra_private.dev_accounts a
+      where a.run_id = '${id}' and a.annual_student_record_id is not null)`)}
+  ) as result;`;
+}
+
+/**
+ * Refusals of a guardSql report. Uploaded or provider-managed media always refuses. An external YouTube reference
+ * (only a link; nothing is stored or provisioned) refuses unless `discard` names exactly the references present.
+ */
+export function guardRefusals(guard, discard = []) {
+  const refusals = [];
+  const bank = ["bank_questions", "bank_collections", "bank_memberships", "bank_labels"].filter((k) => guard[k] > 0);
+  if (bank.length) refusals.push(`the question bank is not empty (${bank.map((k) => `${k.slice(5)} ${guard[k]}`).join(", ")}); a refresh would delete it`);
+  if (guard.owned_media > 0) refusals.push(`${guard.owned_media} uploaded or provider-managed media asset(s) would be deleted`);
+  const external = guard.external_media.map((x) => x.id);
+  const unnamed = external.filter((id) => !discard.includes(id));
+  const stale = discard.filter((id) => !external.includes(id));
+  if (unnamed.length) refusals.push(`external YouTube reference(s) ${unnamed.join(", ")} would be removed; with the owner's permission, name them with --discard-external ${external.join(",")}`);
+  if (stale.length) refusals.push(`--discard-external names ${stale.join(", ")}, which is not an external YouTube reference of this academy`);
+  if (guard.developer_role === "owner") refusals.push("the developer owns this academy; the refresh restores the generated Owner");
+  return refusals;
+}
+
 /** The scenario a refresh of this run loads: v8 on the run's own seed, keeping the people of its identity basis. */
 export function refreshScenario(run, { recipe = REFRESH_RECIPES[0], referenceDate }) {
   if (!REFRESH_RECIPES.includes(recipe)) throw new Error(`Refresh supports ${REFRESH_RECIPES.join(", ")} only.`);
@@ -73,7 +117,7 @@ export function refreshScenario(run, { recipe = REFRESH_RECIPES[0], referenceDat
 }
 
 /** Read-only preflight. Returns {run, scenario, hash, current, refusals, notes}; never writes. */
-export async function planRefresh({ runSql, projectRef, slug, recipe, referenceDate, migrationFiles }) {
+export async function planRefresh({ runSql, projectRef, slug, recipe, referenceDate, migrationFiles, discardExternal = [] }) {
   const refusals = [];
   const preflight = await one(runSql, preflightSql());
   if (!preflight?.registry || !preflight.refresh_registry) {
@@ -89,12 +133,14 @@ export async function planRefresh({ runSql, projectRef, slug, recipe, referenceD
   refusals.push(...resetRefusals(impact, projectRef).filter((r) => !r.startsWith("run state")));
   if (run.state !== "ready") refusals.push(`run state ${run.state} is not ready`);
   if (run.locked) refusals.push("another create or refresh holds the run lock");
+  const guard = await one(runSql, guardSql(run.id));
+  refusals.push(...guardRefusals(guard, discardExternal));
 
   let scenario = null;
   try {
     scenario = refreshScenario(run, { recipe, referenceDate });
   } catch (error) {
-    return { run, refusals: [...refusals, error.message], preflight };
+    return { run, refusals: [...refusals, error.message], preflight, guard };
   }
   const hash = scenarioHash(scenario);
   const identity = await one(runSql, identitySql(run.id, scenarioAccounts(scenario, run.id)));
@@ -105,7 +151,7 @@ export async function planRefresh({ runSql, projectRef, slug, recipe, referenceD
   const startYear = Number(scenario.config.academicYear.startsOn.slice(0, 4));
   if (identity.years !== 1 || identity.open_year !== startYear) refusals.push(`the academy year (${identity.open_year ?? "none"}) differs from the scenario year ${startYear}`);
   const current = run.scenario_hash === hash;
-  return { run, scenario, hash, current, refusals, preflight, impact, records: identity.records };
+  return { run, scenario, hash, current, refusals, preflight, impact, guard, discardExternal, records: identity.records };
 }
 
 /** Students whose annual record ID changed between two {logicalId: recordId} maps (continuity of student URLs). */
@@ -128,7 +174,7 @@ export async function applyRefresh({ runSql, plan, expectHash, projectRef, partC
   if (expectHash !== plan.run.scenario_hash) throw new Error("--expect-hash differs from the registered scenario hash; repeat the dry-run.");
   const ctx = {
     runId: plan.run.id, lockToken, refreshId, hash: plan.hash, scenario: plan.scenario, expectedHash: expectHash, projectRef,
-    academySlug: plan.run.academy_slug,
+    academySlug: plan.run.academy_slug, discardExternal: plan.discardExternal ?? [],
   };
   if (!(await one(runSql, lockReadySql(ctx.runId, lockToken, expectHash)))) {
     throw new Error("The run could not be locked: it changed, is being created or refreshed, or a preview became active.");
@@ -143,11 +189,16 @@ export async function applyRefresh({ runSql, plan, expectHash, projectRef, partC
     log(`Staged ${parts.length} piece(s); applying the refresh transaction.`);
     await runSql(refreshSql(ctx, parts.length), { timeoutMs: APPLY_TIMEOUT_MS });
   } catch (error) {
-    // A lost response can hide a committed refresh: the registry decides.
-    const after = await one(runSql, runRowSql(ctx.runId)).catch(() => null);
+    // An error or a lost response (HTTP timeout, gateway error) does not show whether the transaction committed.
+    // The registry decides, read under the run row lock so a transaction still running on the server ends first
+    // (it commits before its server deadline or not at all).
+    const after = await one(runSql, confirmSql(ctx.runId), { timeoutMs: APPLY_TIMEOUT_MS }).catch(() => null);
     if (after?.scenario_hash === plan.hash) return { status: "refreshed", run: after };
+    if (after === null) {
+      // Keep the lock (it expires after 30 minutes) so nothing retries while the outcome is unknown.
+      throw new Error(`${error.message} (outcome unknown until confirmed: repeat the dry-run; it prints "nothing to do" if the refresh committed, or a held lock until it expires)`);
+    }
     await runSql(releaseSql(ctx.runId, lockToken)).catch(() => {});
-    if (after === null) throw new Error(`${error.message} (outcome unknown: inspect the run before retrying)`);
     throw new Error(`${error.message}; the previous dataset is unchanged`);
   }
   const after = await one(runSql, runRowSql(ctx.runId));

@@ -7,7 +7,7 @@
 //   verify   --project REF --run UUID --mode baseline|integrity [--recipe ID] [--reference-date ...] [--seed ...] [--students 20|300] [--env FILE]
 // Without --recipe, create and verify use the recipe a registered run was created with, else the latest recipe.
 //   reset    --project REF --run UUID --dry-run [--env FILE]   (read-only impact report; destructive reset is refused)
-//   refresh  --project REF --slug SLUG --reference-date YYYY-MM-DD (--dry-run | --apply --expect-hash HASH) [--recipe ID] [--env FILE]
+//   refresh  --project REF --slug SLUG --reference-date YYYY-MM-DD (--dry-run | --apply --expect-hash HASH) [--discard-external UUID,...] [--recipe ID] [--env FILE]
 // --out writes only inside the gitignored out/ folder.
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
@@ -38,7 +38,7 @@ const ALLOWED = {
   inspect: ["--project", "--run", "--env"],
   verify: ["--project", "--run", "--mode", ...SCENARIO_OPTIONS, "--env"],
   reset: ["--project", "--run", "--env", "--dry-run", "--confirm-run", "--impact-hash"],
-  refresh: ["--project", "--slug", "--recipe", "--reference-date", "--dry-run", "--apply", "--expect-hash", "--env"],
+  refresh: ["--project", "--slug", "--recipe", "--reference-date", "--dry-run", "--apply", "--expect-hash", "--discard-external", "--env"],
 };
 const REQUIRED = {
   create: ["--project", "--run", "--developer"], inspect: ["--project", "--run"], verify: ["--project", "--run", "--mode"], reset: ["--project", "--run"],
@@ -57,7 +57,7 @@ const USAGE = [
   "  verify   --project REF --run UUID --mode baseline|integrity [--recipe ID] [--reference-date YYYY-MM-DD] [--seed TEXT] [--students 20|300] [--env FILE]",
   `  recipes: ${RECIPE_VERSIONS.join(", ")} (default ${DEFAULTS.recipeVersion}; create/verify default to a registered run's recipe)`,
   "  reset    --project REF --run UUID --dry-run [--env FILE]",
-  "  refresh  --project REF --slug SLUG --reference-date YYYY-MM-DD (--dry-run | --apply --expect-hash HASH) [--recipe ID] [--env FILE]",
+  "  refresh  --project REF --slug SLUG --reference-date YYYY-MM-DD (--dry-run | --apply --expect-hash HASH) [--discard-external UUID,...] [--recipe ID] [--env FILE]",
 ].join("\n");
 
 class UsageError extends Error {}
@@ -143,6 +143,12 @@ export function parseArgs(argv) {
       case "--expect-hash":
         if (!HEX64.test(value)) throw new UsageError("--expect-hash must be 64 lowercase hex characters");
         options.expectHash = value;
+        break;
+      case "--discard-external":
+        options.discardExternal = value.split(",");
+        if (!options.discardExternal.every((id) => UUID.test(id)) || new Set(options.discardExternal).size !== options.discardExternal.length) {
+          throw new UsageError("--discard-external must be distinct lowercase asset UUIDs separated by commas");
+        }
         break;
       case "--confirm-run":
         if (!UUID.test(value)) throw new UsageError("--confirm-run must be a lowercase UUID");
@@ -402,6 +408,7 @@ function printExamples(scenario, rows = [], slug = "<slug>") {
 async function refresh(options, runSql) {
   const plan = await planRefresh({
     runSql, projectRef: options.project, slug: options.slug, recipe: options.recipe ?? REFRESH_RECIPES[0], referenceDate: options.referenceDate,
+    discardExternal: options.discardExternal ?? [],
     migrationFiles: readdirSync(MIGRATIONS).filter((file) => /^\d+_.+\.sql$/.test(file)),
   });
   console.log(`Refresh ${options.apply ? "apply" : "dry-run"} for academy slug ${options.slug} in project ${options.project}`);
@@ -432,8 +439,16 @@ async function refresh(options, runSql) {
     for (const line of curriculumLines(plan.scenario)) console.log(line);
     console.log(`Student records kept by account: ${Object.keys(plan.records).length} of ${plan.scenario.students.length} (IDs and staff student URLs unchanged)`);
     for (const e of plan.scenario.examples ?? []) console.log(`  ${e.role} ${e.accountKey} record ${plan.records[e.accountKey] ?? "(new)"}`);
+    const g = plan.guard;
+    console.log("Replaced with the history (not recoverable after apply):");
+    console.log(`  - all teaching history of the academy, including manual test activity and anything done in ${g.previews} recorded developer preview(s) (the preview log itself stays)`);
+    console.log(`  - ${g.unregistered_records} of ${g.records} current student record(s) are not linked to a registered account: they are removed, and their IDs and staff URLs stop working`);
+    console.log(`  - labels and lesson types return to the defaults; the question bank is empty and no uploaded or provider media exists`);
+    for (const x of g.external_media) console.log(`  - external YouTube reference ${x.id} "${x.name}" (video ${x.youtube_id}) on lesson "${x.lesson ?? "?"}": discarded as named by --discard-external; the YouTube video itself is not touched`);
+    console.log(`Developer membership kept: ${g.developer_role ?? "none (added as Instructor)"}${g.developer_suspended ? ", suspended" : ""}`);
     console.log("Refusals: none");
-    console.log(`Apply with: npm run dev:academy -- refresh --project ${options.project} --slug ${options.slug} --reference-date ${options.referenceDate} --apply --expect-hash ${plan.run.scenario_hash}`);
+    const discard = plan.discardExternal.length ? ` --discard-external ${plan.discardExternal.join(",")}` : "";
+    console.log(`Apply with: npm run dev:academy -- refresh --project ${options.project} --slug ${options.slug} --reference-date ${options.referenceDate} --apply --expect-hash ${plan.run.scenario_hash}${discard}`);
     return 0;
   }
   const result = await applyRefresh({ runSql, plan, expectHash: options.expectHash, projectRef: options.project });

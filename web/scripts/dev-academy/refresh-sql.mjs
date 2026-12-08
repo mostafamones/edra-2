@@ -6,6 +6,9 @@ import { uuid } from "./registry.mjs";
 import { expectedCounts, OPTIONAL_COUNTS } from "./verify.mjs";
 
 const LOCK_MINUTES = 30;
+// The server gives up (and rolls back) before the client's HTTP timeout (refresh.mjs APPLY_TIMEOUT_MS = 600 s), so
+// once the client times out the transaction has either committed already or will not commit.
+export const SERVER_DEADLINE_SECONDS = 540;
 
 /**
  * Everything the refresh transaction runs once pg_temp.fx holds the document: checks and purge, the load, baseline
@@ -15,6 +18,8 @@ export function refreshBody(ctx) {
   const verify = sqlFile("verify.sql").replace("with run as (", "create temp table refresh_report on commit drop as\nwith run as (");
   return `${sqlFile("refresh.sql")}
 ${loadScript()}
+update public.academy_memberships m set role = d.role, suspended_at = d.suspended_at, suspended_by = d.suspended_by
+from pg_temp.fx_developer_membership d where m.academy_id = d.academy_id and m.user_id = d.user_id;
 ${verify}
 do $assert$
 declare report jsonb := (select result from refresh_report); expected jsonb := ${jsonLiteral(expectedCounts(ctx.scenario))}; entry record;
@@ -47,12 +52,16 @@ where id = '${ctx.runId}' and lock_token = '${uuid(ctx.lockToken)}';`;
 /** The refresh document staged for the transaction. */
 export const refreshDocument = (ctx) => JSON.stringify({
   mode: "refresh", lockToken: ctx.lockToken, expectedHash: ctx.expectedHash, scenarioHash: ctx.hash, projectRef: ctx.projectRef,
-  academySlug: ctx.academySlug, scenario: ctx.scenario,
+  academySlug: ctx.academySlug, discardExternal: ctx.discardExternal ?? [], scenario: ctx.scenario,
 });
 
 /** The refresh transaction for exactly `count` staged pieces. */
 export function refreshSql(ctx, count) {
   return `begin;
+set local statement_timeout = '${SERVER_DEADLINE_SECONDS}s';
+select set_config('edra.refresh_deadline', (clock_timestamp() + interval '${SERVER_DEADLINE_SECONDS} seconds')::text, true);
+-- First the run row, so a confirmation read (confirmSql) waits for this transaction to end.
+select 1 from edra_private.dev_runs where id = '${uuid(ctx.runId)}' for update;
 select set_config('edra.dev_run', '${uuid(ctx.runId)}', true);
 do $$ begin
   if (select count(*) <> ${Number(count)} or coalesce(max(seq), -1) <> ${Number(count) - 1}
@@ -69,6 +78,11 @@ do $$ begin
 end $$;
 ${refreshBody(ctx)}
 delete from edra_private.dev_load_parts where run_id = '${ctx.runId}';
+do $$ begin
+  if clock_timestamp() > current_setting('edra.refresh_deadline')::timestamptz then
+    raise exception 'dev-academy: refresh passed its server deadline; rolled back';
+  end if;
+end $$;
 commit;
 select jsonb_build_object('refreshed', true) as result;`;
 }
@@ -89,3 +103,7 @@ export function releaseSql(runId, token) {
   returning jsonb_build_object('released', true, 'parts', (select count(*) from cleared)) as result;`;
 }
 
+
+/** The registered run, read under its row lock: waits until a refresh transaction that is still running ends. */
+export const confirmSql = (runId) => `select to_jsonb(r) - 'lock_token' as result from edra_private.dev_runs r
+  where r.id = '${uuid(runId)}' for update;`;

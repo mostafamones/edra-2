@@ -4,7 +4,9 @@
 --   pg_temp.fx(doc jsonb)  {mode: 'refresh', lockToken, expectedHash, scenarioHash, projectRef, academySlug, scenario}
 -- Every check repeats the dry-run's under the run row lock, so a preview, edit or refresh that started after the
 -- dry-run refuses here. Any failure aborts the transaction and leaves the previous dataset untouched.
--- Kept: the academy row (ID, slug, name, icon), its open year, the run, its registered Auth accounts and contacts.
+-- Kept: the academy row (ID, slug, name, icon), its open year, the run, its registered Auth accounts and contacts,
+-- and the developer's membership role. Refused: a non-empty question bank, uploaded or provider-managed media,
+-- external YouTube references not named for discard, a developer Owner.
 -- Removed: every other row of the academy, with the same foreign-key walk as delete_academy; plain rows of other
 -- tables that point at them (for example private progress, finish and placement history) go with them.
 do $$
@@ -64,6 +66,30 @@ begin
   if exists (select 1 from storage.objects o where position(academy::text in o.name) > 0) then
     raise exception 'dev-academy: storage objects reference this academy';
   end if;
+  -- The purge would delete or detach work the loader cannot recreate: refuse instead (guardSql in refresh.mjs).
+  if exists (select 1 from public.question_bank_questions q where q.academy_id = academy)
+    or exists (select 1 from public.question_bank_collections c where c.academy_id = academy)
+    or exists (select 1 from public.question_bank_memberships m where m.academy_id = academy)
+    or exists (select 1 from public.question_bank_question_labels l where l.academy_id = academy) then
+    raise exception 'dev-academy: the question bank of this academy is not empty';
+  end if;
+  if exists (select 1 from public.content_assets x where x.academy_id = academy and not x.placeholder and x.youtube_id is null) then
+    raise exception 'dev-academy: uploaded or provider-managed media exists in this academy';
+  end if;
+  -- An external YouTube reference is only a link; it goes only when the reviewed apply named exactly these.
+  if exists (select 1 from public.content_assets x where x.academy_id = academy and x.youtube_id is not null
+      and x.id::text not in (select jsonb_array_elements_text(coalesce(d->'discardExternal', '[]'::jsonb))))
+    or exists (select 1 from jsonb_array_elements_text(coalesce(d->'discardExternal', '[]'::jsonb)) e(id) where not exists (
+      select 1 from public.content_assets x where x.academy_id = academy and x.youtube_id is not null and x.id::text = e.id)) then
+    raise exception 'dev-academy: external YouTube references differ from the ones named for discard';
+  end if;
+  if exists (select 1 from public.academy_memberships m where m.academy_id = academy and m.user_id = r.developer_id and m.role = 'owner') then
+    raise exception 'dev-academy: the developer owns this academy';
+  end if;
+  -- The developer keeps their membership role and suspension; load.sql adds them as Instructor, refresh restores this.
+  create temp table fx_developer_membership on commit drop as
+  select m.academy_id, m.user_id, m.role, m.suspended_at, m.suspended_by from public.academy_memberships m
+  where m.academy_id = academy and m.user_id = r.developer_id;
   if exists (select 1 from edra_private.dev_controls c where c.run_id = r.id and c.ended_at is null and c.expires_at > now()) then
     raise exception 'dev-academy: developer preview controls are active';
   end if;

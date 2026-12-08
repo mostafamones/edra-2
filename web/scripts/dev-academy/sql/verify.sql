@@ -199,7 +199,7 @@ with run as (
         and m.academy_id = (select academy_id from run)
       where acc.kind <> 'student' and (m.role is null or m.role::text <> acc.kind)) then 'a generated staff membership role differs' end,
     case when not exists (select 1 from public.academy_memberships m, run
-      where m.academy_id = run.academy_id and m.user_id = run.developer_id and m.role = 'instructor') then 'the developer is not an Instructor of the academy' end,
+      where m.academy_id = run.academy_id and m.user_id = run.developer_id and m.role <> 'owner') then 'the developer is not non-owner staff of the academy' end,
     case when exists (select 1 from public.student_profiles sp join acc on acc.user_id = sp.user_id
       where sp.level_id is null or sp.parent_phone is null or sp.parent_phone_verified_at is null)
       or (select count(*) from public.student_profiles sp join acc on acc.user_id = sp.user_id) <> (select count(*) from acc where kind = 'student')

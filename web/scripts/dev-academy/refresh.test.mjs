@@ -20,26 +20,30 @@ const run = {
 const plan0 = refreshScenario(run, { referenceDate: "2026-12-07" });
 
 // A fake Management API: answers by statement, records every query.
-function fakeSql({ runs = [run], identity = {}, impact = {}, lock = true, apply = "ok", after = null } = {}) {
+function fakeSql({ runs = [run], identity = {}, impact = {}, guard = {}, lock = true, apply = "ok", after = null, confirm = "ok" } = {}) {
   const queries = [];
   const accounts = scenarioAccounts(plan0, RUN);
   const runSql = async (sql) => {
     queries.push(sql);
     if (sql.includes("'refresh_registry'")) return [{ result: { registry: true, refresh_registry: true, migrations: [], finishes: false, progress_reads: false } }];
     if (sql.includes("join edra_private.dev_runs r on r.academy_id = a.id")) return [{ result: runs }];
+    if (sql.includes("'bank_questions'")) return [{ result: { bank_questions: 0, bank_collections: 0, bank_memberships: 0, bank_labels: 0, owned_media: 0, external_media: [], developer_role: "instructor", developer_suspended: false, previews: 2, records: 300, unregistered_records: 0, ...guard } }];
     if (sql.includes("'scoped_tables'")) return [{ result: { run: { id: RUN, state: "ready", project_ref: PROJECT, academy_id: run.academy_id }, child_tables: [], ...impact } }];
     if (sql.includes("'mismatched'")) return [{ result: { registered: accounts.length, expected: accounts.length, mismatched: [], parents_unreserved: 0, open_year: 2026, years: 1, records: { "account:student:01": "33333333-3333-4333-8333-333333333333" }, ...identity } }];
     if (sql.startsWith("update edra_private.dev_runs set lock_token")) return lock ? [{ result: { locked: true } }] : [];
     if (sql.includes("cleared as (\n  delete") || sql.startsWith("with gate")) return [{ result: { locked: true, cleared: 0 } }];
     if (sql.startsWith("insert into edra_private.dev_load_parts")) return [{ result: { seq: 0 } }];
     if (sql.startsWith("begin;")) { if (apply === "ok") return [{ result: { refreshed: true } }]; throw new Error(apply); }
-    if (sql.startsWith("select to_jsonb(r) - 'lock_token'")) return [{ result: after }];
+    if (sql.startsWith("select to_jsonb(r) - 'lock_token'")) {
+      if (sql.includes("for update") && confirm !== "ok") throw new Error(confirm);
+      return [{ result: after }];
+    }
     if (sql.startsWith("with cleared")) return [{ result: { released: true } }];
     throw new Error(`unexpected SQL: ${sql.slice(0, 80)}`);
   };
   return { runSql, queries };
 }
-const planWith = (options = {}) => planRefresh({ runSql: fakeSql(options).runSql, projectRef: PROJECT, slug: "code", referenceDate: "2026-12-07", migrationFiles: [] });
+const planWith = (options = {}, discardExternal) => planRefresh({ runSql: fakeSql(options).runSql, projectRef: PROJECT, slug: "code", referenceDate: "2026-12-07", migrationFiles: [], discardExternal });
 
 describe("refresh command line", () => {
   const base = ["refresh", "--project", PROJECT, "--slug", "code", "--reference-date", "2026-12-07"];
@@ -88,6 +92,27 @@ describe("refresh plan", () => {
     assert.match((await planWith({ identity: { open_year: 2025 } })).refusals.join(), /year/);
   });
 
+  it("discards an external YouTube reference only when exactly those references are named", async () => {
+    const yt = "44444444-4444-4444-8444-444444444444";
+    const guard = { external_media: [{ id: yt, name: "Conditions", youtube_id: "aaaaaaaaaaa", lesson: "Conditions: practice" }] };
+    assert.match((await planWith({ guard })).refusals.join(), new RegExp(`--discard-external ${yt}`));
+    const named = await planWith({ guard }, [yt]);
+    assert.deepEqual(named.refusals, []);
+    assert.deepEqual(named.discardExternal, [yt]);
+    assert.match((await planWith({}, [yt])).refusals.join(), /not an external YouTube reference/);
+    assert.match((await planWith({ guard: { ...guard, owned_media: 1 } }, [yt])).refusals.join(), /provider-managed/);
+    assert.deepEqual(parseArgs(["refresh", "--project", PROJECT, "--slug", "code", "--reference-date", "2026-12-07", "--dry-run", "--discard-external", yt]).options.discardExternal, [yt]);
+    assert.throws(() => parseArgs(["refresh", "--project", PROJECT, "--slug", "code", "--reference-date", "2026-12-07", "--dry-run", "--discard-external", `${yt},${yt}`]), /distinct/);
+  });
+
+  it("refuses a non-empty question bank, uploaded media and a developer Owner", async () => {
+    assert.match((await planWith({ guard: { bank_questions: 2, bank_labels: 1 } })).refusals.join(), /question bank is not empty \(questions 2, labels 1\)/);
+    assert.match((await planWith({ guard: { bank_collections: 1 } })).refusals.join(), /question bank is not empty \(collections 1\)/);
+    assert.match((await planWith({ guard: { owned_media: 3 } })).refusals.join(), /3 uploaded or provider-managed media/);
+    assert.match((await planWith({ guard: { developer_role: "owner" } })).refusals.join(), /developer owns this academy/);
+    assert.deepEqual((await planWith({ guard: { developer_role: "admin", developer_suspended: true } })).refusals, []);
+  });
+
   it("recognizes a run that already has the target scenario", async () => {
     const plan = await planWith({ runs: [{ ...run, scenario_hash: scenarioHash(plan0) }] });
     assert.equal(plan.current, true);
@@ -127,6 +152,19 @@ describe("refresh apply", () => {
     assert.ok(queries.some((q) => q.startsWith("with cleared")));
   });
 
+  it("keeps the lock and reports an unknown outcome when the confirmation cannot be read", async () => {
+    const { result, queries } = await apply({ apply: "The operation was aborted due to timeout", confirm: "fetch failed" });
+    assert.match(result.message, /outcome unknown until confirmed/);
+    assert.ok(!queries.some((q) => q.startsWith("with cleared")));
+  });
+
+  it("confirms under the run row lock before reporting an unchanged dataset", async () => {
+    const { queries } = await apply({ apply: "SQL failed (HTTP 504): gateway timeout", after: run });
+    const confirm = queries.find((q) => q.startsWith("select to_jsonb(r) - 'lock_token'"));
+    assert.match(confirm, /for update;$/);
+    assert.ok(queries.indexOf(confirm) < queries.findIndex((q) => q.startsWith("with cleared")));
+  });
+
   it("treats a lost response as success when the registry has the new scenario", async () => {
     const { result, queries } = await apply({ apply: "This operation was aborted", after: { ...run, scenario_hash: scenarioHash(plan0) } });
     assert.equal(result.status, "refreshed");
@@ -145,6 +183,11 @@ describe("refresh SQL", () => {
     assert.ok(sql.indexOf("session_replication_role = replica") < sql.indexOf("session_replication_role = origin"));
     assert.match(sql, /c\.oid <> 'public\.academic_years'::regclass/);
     assert.match(sql, /c\.relname like 'dev\\_%'/);
+    // The server deadline ends the transaction before the client's timeout; the run row is locked first.
+    assert.ok(sql.indexOf("statement_timeout = '540s'") < sql.indexOf("for update;") && sql.indexOf("for update;") < sql.indexOf("pg_temp.fx"));
+    assert.ok(sql.indexOf("refresh_deadline')::timestamptz") < sql.lastIndexOf("commit;"));
+    assert.ok(sql.indexOf("question bank of this academy is not empty") < sql.indexOf("session_replication_role = replica"));
+    assert.ok(sql.indexOf("fx_developer_membership d") > sql.indexOf("session_replication_role = origin"));
   });
 
   it("detects record ID changes between registered snapshots", () => {
