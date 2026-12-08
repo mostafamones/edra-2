@@ -14,7 +14,8 @@ import { Toggle } from "@/components/ui/toggle";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import type { Group, Level, Track } from "@/modules/groups";
 import { DiscardChangesDialog } from "@/components/shared/discard-changes";
-import { StudentsPagination } from "../../components/table/pagination";
+import { ListPagination } from "@/components/shared/list-pagination";
+import { PAGE_SIZES } from "../../list-params";
 import type { StudentFormValues, StudentRecordInput } from "../../validation";
 import { FORM_FIELDS, rowFormValues, validateCorrection, type FieldErrors } from "../corrections";
 import { DEFAULT_ROW_PARAMS, type ImportRowParams } from "../params";
@@ -262,7 +263,8 @@ export function ImportRowsSection({ academyId, sessionId, mode, rowWord, onRemov
       )}
 
       {page && page.total > 0 && (
-        <StudentsPagination
+        <ListPagination
+          label="Import entry pages" empty="No entries" pageSizes={PAGE_SIZES} className="-mt-1 px-2"
           pageIndex={params.pageIndex}
           pageSize={params.pageSize}
           total={page.total}

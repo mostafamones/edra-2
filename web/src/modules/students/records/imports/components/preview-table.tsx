@@ -3,8 +3,8 @@ import { IconSearch, IconSearchOff, IconTrash } from "@/components/shared/icons"
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
-import { StudentsPagination } from "../../components/table/pagination";
-import type { PageSize } from "../../list-params";
+import { ListPagination } from "@/components/shared/list-pagination";
+import { PAGE_SIZES, type PageSize } from "../../list-params";
 import type { ImportRow } from "../types";
 import { ImportRowsTable } from "./rows-table";
 
@@ -44,7 +44,8 @@ export function ImportPreviewTable({ rows, onRemove, disabled, actions }: { rows
       ) : (
         <ImportRowsTable rows={matches.slice(currentPage * size, (currentPage + 1) * size)} loading={false} fetching={false} mode="preview" rowWord="row" selected={selected} onSelectionChange={setSelected} disabled={disabled} />
       )}
-      {matches.length > 0 && <StudentsPagination pageIndex={currentPage} pageSize={size} total={matches.length} onPageChange={setPage} onPageSizeChange={(value) => { setSize(value); setPage(0); }} />}
+      {matches.length > 0 && <ListPagination label="Import entry pages" empty="No entries" pageSizes={PAGE_SIZES} className="-mt-1 px-2"
+        pageIndex={currentPage} pageSize={size} total={matches.length} onPageChange={setPage} onPageSizeChange={(value) => { setSize(value); setPage(0); }} />}
     </div>
   );
 }
