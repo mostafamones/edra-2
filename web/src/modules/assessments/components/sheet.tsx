@@ -3,8 +3,9 @@ import { useRouter } from "@/lib/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { DiscardDialog } from "@/components/shared/assessment/discard";
-import { MarkingGuard } from "@/components/shared/assessment/marking/guard";
+import { MarkingGuard, type MarkingRequest } from "@/components/shared/assessment/marking/guard";
 import { inStudentList } from "@/components/shared/assessment/marking/sheet";
+import { useLeaveSheets, useSheetGuard } from "@/components/shared/sheet-stack";
 import { TabbedSheet, TabbedSheetPanel } from "@/components/shared/tabbed-sheet";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -36,7 +37,7 @@ export function AssessmentSheet(props: Props) {
   return <MarkingGuard>{(guard) => <Content {...props} guard={guard} />}</MarkingGuard>;
 }
 
-function Content({ academy, type, id, tab: initialTab, opener, onClose, guard }: Props & { guard: (action: () => void) => void }) {
+function Content({ academy, type, id, tab: initialTab, opener, onClose, guard }: Props & { guard: MarkingRequest }) {
   const [tab, setTab] = useState<SheetTab>(initialTab);
   // Mounted on first use, then kept so a student's unsaved marks survive switching tabs.
   const [markOpened, setMarkOpened] = useState(initialTab === "mark");
@@ -44,7 +45,9 @@ function Content({ academy, type, id, tab: initialTab, opener, onClose, guard }:
   const href = useCanonicalHref();
   const router = useRouter();
   const [status, setStatus] = useState<EditStatus>({ dirty: false, busy: false, uncertain: false });
-  const [leaving, setLeaving] = useState<{ href?: string } | null>(null);
+  // `resolve` answers a route change that would drop this sheet.
+  const [leaving, setLeaving] = useState<{ href?: string; resolve?: (leave: boolean) => void } | null>(null);
+  const leaveSheets = useLeaveSheets();
   const details = useQuery({
     queryKey: ["assessment-sheet", academy.id, type, id],
     queryFn: () => loadDetails(academy.id, type, id),
@@ -62,8 +65,11 @@ function Content({ academy, type, id, tab: initialTab, opener, onClose, guard }:
   const route = `/app/${TYPE_ROUTES[type]}/${id}`;
   const fullEditor = href(`${route}/edit`);
   /** Marks saved here change the list's counts and the summary. */
-  function close() {
+  function refreshList() {
     if (markOpened) void queryClient.invalidateQueries({ queryKey: assessmentsRootKey(academy.id) });
+  }
+  function close() {
+    refreshList();
     onClose();
   }
   function changeTab(value: SheetTab) {
@@ -72,6 +78,8 @@ function Content({ academy, type, id, tab: initialTab, opener, onClose, guard }:
     setTab(value);
   }
   function leave(destination?: string) {
+    // The stack's route guard asks once, through `useSheetGuard` below.
+    if (destination && leaveSheets) { leaveSheets(destination, close); return; }
     guard(() => {
       if (status.busy) return;
       if (status.dirty || status.uncertain) { setLeaving({ href: destination }); return; }
@@ -80,6 +88,14 @@ function Content({ academy, type, id, tab: initialTab, opener, onClose, guard }:
     });
   }
   function openFullEditor(event: MouseEvent<HTMLAnchorElement>) { event.preventDefault(); leave(fullEditor); }
+
+  // A route change drops this sheet: marks, then the quick edit, get the same save/discard/busy/uncertain answers as closing.
+  useSheetGuard(markOpened || status.dirty || status.busy || status.uncertain ? () => new Promise<boolean>((resolve) => guard(() => {
+    if (status.busy) { resolve(false); return; }
+    if (status.dirty || status.uncertain) { setLeaving({ resolve }); return; }
+    refreshList();
+    resolve(true);
+  }, () => resolve(false))) : null);
 
   useEffect(() => {
     if (!status.dirty && !status.busy && !status.uncertain) return;
@@ -124,8 +140,14 @@ function Content({ academy, type, id, tab: initialTab, opener, onClose, guard }:
           </>
         )}
       </TabbedSheet>
-      <DiscardDialog noun={type} open={leaving !== null} onOpenChange={(open) => { if (!open) setLeaving(null); }} uncertain={status.uncertain}
-        onDiscard={async () => { const destination = leaving?.href; setLeaving(null); close(); if (destination) router.push(destination); }} />
+      <DiscardDialog noun={type} open={leaving !== null} onOpenChange={(open) => { if (!open) { leaving?.resolve?.(false); setLeaving(null); } }} uncertain={status.uncertain}
+        onDiscard={async () => {
+          const current = leaving;
+          setLeaving(null);
+          if (current?.resolve) { refreshList(); current.resolve(true); return; }
+          close();
+          if (current?.href) router.push(current.href);
+        }} />
     </>
   );
 }

@@ -1,27 +1,29 @@
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 
 type DraftControl = { dirty: boolean; busy: boolean; uncertain: boolean; save: () => Promise<boolean> };
+/** Runs `action` once the student's marking may be left; `cancel` runs if the user stays instead. */
+export type MarkingRequest = (action: () => void, cancel?: () => void) => void;
 const Context = createContext<((control: DraftControl | null) => void) | null>(null);
 
 /** The same guard covers student selection, the close button, Escape and outside dismissal. */
-export function MarkingGuard({ children }: { children: (request: (action: () => void) => void) => ReactNode }) {
+export function MarkingGuard({ children }: { children: (request: MarkingRequest) => ReactNode }) {
   const [control, setControl] = useState<DraftControl | null>(null);
-  const [pending, setPending] = useState<(() => void) | null>(null);
-  const [asking, setAsking] = useState(false);
+  const [pending, setPending] = useState<{ action: () => void; cancel?: () => void } | null>(null);
   const [saving, setSaving] = useState(false);
   const register = useCallback((next: DraftControl | null) => setControl(next), []);
-  const request = (action: () => void) => {
-    if (control?.dirty || control?.busy || control?.uncertain) { setPending(() => action); setAsking(true); }
+  const request: MarkingRequest = (action, cancel) => {
+    if (control?.dirty || control?.busy || control?.uncertain) { pending?.cancel?.(); setPending({ action, cancel }); }
     else action();
   };
-  const finish = () => { const action = pending; setPending(null); setAsking(false); action?.(); };
+  const finish = () => { setPending(null); pending?.action(); };
   return (
     <Context.Provider value={register}>
       {children(request)}
-      <AlertDialog open={asking} onOpenChange={(open) => { if (!saving) setAsking(open); }}>
+      {/* Only Stay and dismissal close it through here; Discard and Save finish instead. */}
+      <AlertDialog open={pending !== null} onOpenChange={(open) => { if (!open && !saving) { pending?.cancel?.(); setPending(null); } }}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Leave this student’s marking?</AlertDialogTitle>
@@ -29,7 +31,7 @@ export function MarkingGuard({ children }: { children: (request: (action: () => 
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={saving}>Stay</AlertDialogCancel>
-            <AlertDialogAction variant="destructive" disabled={saving || control?.busy || control?.uncertain} onClick={finish}>Discard</AlertDialogAction>
+            <Button variant="destructive" disabled={saving || control?.busy || control?.uncertain} onClick={finish}>Discard</Button>
             <Button disabled={saving || control?.busy} onClick={async () => {
               setSaving(true);
               try { if (await control?.save()) finish(); } finally { setSaving(false); }

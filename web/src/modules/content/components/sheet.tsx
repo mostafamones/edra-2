@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState, type MouseEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { HugeiconsIcon } from "@hugeicons/react";
@@ -9,6 +9,7 @@ import { rise } from "@/lib/rise";
 import { DiscardDialog } from "@/components/shared/assessment/discard";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { useLeaveSheets, useSheetGuard } from "@/components/shared/sheet-stack";
 import { TabbedSheet, TabbedSheetPanel, type SheetTabItem } from "@/components/shared/tabbed-sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { loadLesson, saveLesson } from "../actions";
@@ -40,7 +41,12 @@ export function LessonSheet({ academyId, lessonId, tab: initialTab, opener, onCl
   const [saved, setSaved] = useState<{ version: number; draft: ContentDocument } | null>(null);
   const [document, setDocument] = useState<ContentDocument | null>(null);
   const [saving, setSaving] = useState(false), [failed, setFailed] = useState<ContentDocument | null>(null), [error, setError] = useState("");
-  const [focusTick, setFocusTick] = useState(0), [leaving, setLeaving] = useState(false);
+  const [focusTick, setFocusTick] = useState(0);
+  // `resolve` answers a route change that would drop this sheet; without it, confirming closes the sheet.
+  const [leaving, setLeaving] = useState<{ resolve?: (leave: boolean) => void } | null>(null);
+  const pending = useRef<Promise<boolean> | null>(null);
+  const leaveSheets = useLeaveSheets();
+  const page = href(`/app/content/${lessonId}`);
   // The first load, or a change made elsewhere, replaces the local draft. The cache can briefly lag behind our own save.
   if (data && !saving && (!saved || data.lesson.version > saved.version)) { setSaved({ version: data.lesson.version, draft: data.lesson.draft }); setDocument(data.lesson.draft); }
   const closed = !!data?.program.academic_years.closed_at;
@@ -66,7 +72,7 @@ export function LessonSheet({ academyId, lessonId, tab: initialTab, opener, onCl
     } catch (e) { setFailed(sent); setError(e instanceof Error ? e.message : "Could not save the draft."); return false; }
     finally { setSaving(false); }
   }
-  const autosave = useEffectEvent(() => void save());
+  const autosave = useEffectEvent(() => { pending.current = save(); });
   useEffect(() => {
     // A failed draft is retried by the next edit or Retry, not in a loop.
     if (!dirty || !editable || saving || failed === document) return;
@@ -92,8 +98,18 @@ export function LessonSheet({ academyId, lessonId, tab: initialTab, opener, onCl
   // Closing saves what's still pending; if that fails, the draft is only dropped on confirmation.
   async function leave() {
     if (saving) return;
-    if (dirty && editable && !(await save())) { setLeaving(true); return; }
+    if (dirty && editable && !(await save())) { setLeaving({}); return; }
     onClose();
+  }
+  // A route change drops this sheet: as on close, a pending draft is saved first and only dropped on confirmation.
+  useSheetGuard(dirty || saving ? async () => {
+    if (!saving && editable && await save()) return true;
+    return new Promise<boolean>(resolve => setLeaving({ resolve }));
+  } : null);
+  function openPage(event: MouseEvent<HTMLAnchorElement>) {
+    if (!leaveSheets || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    leaveSheets(page, onClose);
   }
 
   const failure = error && <Alert variant="destructive" role="alert"><HugeiconsIcon icon={AlertCircleIcon} strokeWidth={1.5} /><AlertTitle>Couldn’t complete the action</AlertTitle><AlertDescription>{error}</AlertDescription></Alert>;
@@ -112,7 +128,7 @@ export function LessonSheet({ academyId, lessonId, tab: initialTab, opener, onCl
             : <>
               <TabbedSheetPanel value="overview" className="flex flex-col gap-4">
                 {failure}
-                <LessonDetailsCard academyId={academyId} lesson={data.lesson} document={document} programLabel={data.programLabel} labelIds={data.labelIds} href={href(`/app/content/${lessonId}`)} variant="border" className="rise-in" style={rise(1)} />
+                <LessonDetailsCard academyId={academyId} lesson={data.lesson} document={document} programLabel={data.programLabel} labelIds={data.labelIds} href={page} onOpen={openPage} variant="border" className="rise-in" style={rise(1)} />
                 {data.lesson.published_revision > 0 && <LessonStats academyId={academyId} lessonId={lessonId} variant="border" />}
                 <section aria-labelledby="lesson-material" className="flex flex-col gap-2">
                   <h4 id="lesson-material" className="text-sm font-semibold">Material</h4>
@@ -133,6 +149,11 @@ export function LessonSheet({ academyId, lessonId, tab: initialTab, opener, onCl
               </TabbedSheetPanel>
             </>}
     </TabbedSheet>
-    <DiscardDialog noun="lesson" open={leaving} onOpenChange={setLeaving} onDiscard={async () => { setLeaving(false); onClose(); }} />
+    <DiscardDialog noun="lesson" open={leaving !== null} saving={saving} onOpenChange={open => { if (!open) { leaving?.resolve?.(false); setLeaving(null); } }}
+      onDiscard={async () => {
+        if (!leaving?.resolve) { setLeaving(null); onClose(); return; }
+        await pending.current; // An autosave in flight finishes before the page changes.
+        leaving.resolve(true); setLeaving(null);
+      }} />
   </>;
 }
