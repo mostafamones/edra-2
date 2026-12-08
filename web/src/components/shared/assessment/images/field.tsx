@@ -8,6 +8,7 @@ import { RichText } from "./text";
 import { imageIds, imageToken, MAX_QUESTION_IMAGES, splitImages } from "./tokens";
 import { ImageBadge } from "./badge";
 import { useImages } from "./context";
+import { ImageThumbs } from "./thumbs";
 import { ImageViewer } from "./viewer";
 
 type Props = {
@@ -225,6 +226,7 @@ export function ImageTextField({ value, onChange, onBlur, multiline = false, roo
           {placeholder}
         </span>
       )}
+      <ImageThumbs ids={ids} onOpen={setViewing} className="mt-2" />
       {hasMath(current) && <div aria-label="Equation preview" className="mt-2 min-w-0 rounded-md bg-muted/40 p-3"><RichText value={current} /></div>}
       <ImageViewer ids={ids} index={viewing} onIndexChange={setViewing} onRemove={readOnly ? undefined : (imageId) => { remove(imageId); if (ids.length <= 1) setViewing(null); }} />
     </div>

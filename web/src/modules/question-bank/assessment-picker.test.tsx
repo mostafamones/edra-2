@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import type { ComponentProps } from "react";
-import { AssessmentQuestionPicker } from "./assessment-picker";
+import { AssessmentQuestionPicker, partMismatch, questionMismatch } from "./assessment-picker";
 import type { BankPayload } from "./bank-contract";
 import type { SavedBank } from "./saved-bank";
 
@@ -20,7 +20,8 @@ const question: BankPayload = {
   answer: "b", visuals: [{ description: "Graph", page: 2, bounds: { top: 0, bottom: 1, left: 0, right: 1 }, image: "data:image/jpeg;base64,/9j/" }],
 };
 function picker(append: ComponentProps<typeof AssessmentQuestionPicker>["append"], kind = "question_sheet") {
-  return <AssessmentQuestionPicker academyId="academy" academySlug="test" kind={kind} full={false} append={append} maxChoices={4} />;
+  return <AssessmentQuestionPicker academyId="academy" academySlug="test" kind={kind} full={false} append={append}
+    choiceKinds={["question_sheet"]} writtenKinds={["written_work"]} maxChoices={4} maxPrompt={5000} maxChoice={1000} />;
 }
 
 it("copies the confirmed key and uploads the figure before appending the draft", async () => {
@@ -51,4 +52,23 @@ it("keeps the part unchanged on an incompatible selection or a failed figure upl
   fireEvent.click(screen.getByRole("button", { name: "Add to part" }));
   expect(await screen.findByRole("alert")).toBeTruthy();
   expect(append).not.toHaveBeenCalled();
+});
+
+it("reuses authored image tokens without uploading and reports part compatibility", async () => {
+  const image = "12345678-1234-1234-1234-123456789abc";
+  state.question = { ...question, prompt: `Look {{image:${image}}}`, visuals: [], source: null, printedNumber: null };
+  const append = vi.fn(() => true);
+  render(picker(append));
+  fireEvent.click(screen.getByRole("button", { name: "Add to part" }));
+  await waitFor(() => expect(append).toHaveBeenCalledOnce());
+  expect(state.upload).not.toHaveBeenCalled();
+  expect((append.mock.calls[0] as unknown[])[0]).toMatchObject({ prompt: `Look {{image:${image}}}` });
+});
+
+it("explains why a question does not fit the selected part", () => {
+  const fit = { kind: "online_questions", choiceKinds: ["online_questions"], writtenKinds: [], maxChoices: 2, maxPrompt: 2000, maxChoice: 500 };
+  expect(partMismatch(fit, false)).toBe("Not available here");
+  expect(partMismatch(fit, true)).toBeNull();
+  expect(questionMismatch(fit, { ...question, choices: [...question.choices, { key: "c", text: "Third" }] })).toBe("This part allows up to 2 choices.");
+  expect(partMismatch({ ...fit, kind: "written_work", choiceKinds: ["question_sheet"], writtenKinds: ["written_work"] }, true)).toBe("Needs a Question Sheet");
 });

@@ -17,8 +17,8 @@ const all = "all";
 const groups: [BankCollection["kind"], string][] = [["topic", "Topics"], ["source_document", "Source documents"], ["source_section", "Source sections"], ["custom", "Collections"]];
 
 /** Saved-question selection for an assessment part. */
-export function SavedBank({ scope, disabled, onPick }: {
-  scope: BankScope; disabled?: boolean; onPick: (question: BankPayload, close: () => void) => ReactNode;
+export function SavedBank({ scope, disabled, fit, onPick }: {
+  scope: BankScope; disabled?: boolean; fit?: (row: BankSummary) => string | null; onPick: (question: BankPayload, close: () => void) => ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   return <Dialog open={open} onOpenChange={setOpen}>
@@ -27,12 +27,14 @@ export function SavedBank({ scope, disabled, onPick }: {
       <DialogHeader><DialogTitle>Question bank</DialogTitle>
         <DialogDescription className="sr-only">Choose a saved question to copy into this part.</DialogDescription>
       </DialogHeader>
-      {open && <SavedQuestions scope={scope} onPick={onPick} close={() => setOpen(false)} />}
+      {open && <SavedQuestions scope={scope} fit={fit} onPick={onPick} close={() => setOpen(false)} />}
     </DialogContent>
   </Dialog>;
 }
 
-function SavedQuestions({ scope, onPick, close }: { scope: BankScope; onPick: (question: BankPayload, close: () => void) => ReactNode; close: () => void }) {
+function SavedQuestions({ scope, fit, onPick, close }: {
+  scope: BankScope; fit?: (row: BankSummary) => string | null; onPick: (question: BankPayload, close: () => void) => ReactNode; close: () => void;
+}) {
   const browse = useBankBrowse(scope);
   const collections = useQuery(collectionsOptions(scope));
   const [active, setActive] = useState<BankSummary>();
@@ -60,6 +62,6 @@ function SavedQuestions({ scope, onPick, close }: { scope: BankScope; onPick: (q
         </SelectContent>
       </Select>
     </div>
-    <div className="flex max-h-[60svh] min-h-0 flex-col"><QuestionList browse={browse} onOpen={setActive} /></div>
+    <div className="flex max-h-[60svh] min-h-0 flex-col"><QuestionList browse={browse} onOpen={setActive} fit={fit} collections={list} /></div>
   </div>;
 }

@@ -6,6 +6,7 @@ import {
   Archive02Icon, ArchiveRestoreIcon, ArrowLeft01Icon, ArrowRight01Icon, Cancel01Icon,
   Delete02Icon, FileUploadIcon, FolderAddIcon, FolderRemoveIcon, LabelIcon, PencilEdit01Icon, ViewIcon,
 } from "@hugeicons/core-free-icons";
+import { ImagesProvider } from "@/components/shared/assessment/images/context";
 import Link from "@/components/shared/link";
 import { QueryContent } from "@/components/shared/query-content";
 import { ActionBar, ActionBarSeparator } from "@/components/ui/action-bar";
@@ -31,7 +32,7 @@ import { QuestionEditor } from "./editor";
 import { AddToCollection, useMembership } from "./membership";
 import { QuestionPreview } from "./preview";
 import { BankSearch, QuestionList, type GroupBy, type ViewLayout } from "./question-list";
-import { bankDetailOptions, bankKeys, collectionLabel, collectionsOptions, fileTitle, questionTitle, type BankScope } from "./queries";
+import { bankDetailOptions, bankKeys, collectionLabel, collectionsOptions, fileTitle, originLabel, questionTitle, type BankScope } from "./queries";
 import { BankViewOptions, type GroupPreference } from "./view-options";
 
 type ShelfTab = "questions" | "documents" | "topics" | "collections" | "archived";
@@ -85,7 +86,7 @@ function QuestionMenuItems({
 }
 
 /** Saved-question library: shelf directories, searchable scope picker, dual-view grouped questions, and stepper inspector. */
-export function QuestionLibraryPage({ scope }: { scope: BankScope }) {
+export function QuestionLibraryPage({ scope, manage = true }: { scope: BankScope; manage?: boolean }) {
   const importHref = staffAcademyHref(scope.academySlug, "/question-bank/import");
   const collections = useQuery(collectionsOptions(scope));
   const browse = useBankBrowse(scope);
@@ -274,7 +275,7 @@ export function QuestionLibraryPage({ scope }: { scope: BankScope }) {
             <span dir="auto" className="truncate">{collectionLabel(current)}</span>
             <Badge variant="secondary" className="h-5 px-1.5 text-[11px] font-normal tabular-nums">{current.count.toLocaleString()}</Badge>
           </span>
-          {(current.kind === "topic" || current.kind === "custom") && (
+          {manage && (current.kind === "topic" || current.kind === "custom") && (
             <CollectionDialog scope={scope} target={{ kind: current.kind, collection: current }}
               trigger={<Button type="button" variant="ghost" size="icon-xs" aria-label={`Rename ${current.name}`}><HugeiconsIcon icon={PencilEdit01Icon} strokeWidth={1.5} /></Button>} />
           )}
@@ -295,11 +296,11 @@ export function QuestionLibraryPage({ scope }: { scope: BankScope }) {
         <div className="flex flex-wrap items-center gap-2 sm:ms-auto">
           <ButtonGroup>
             <BankViewOptions layout={layout} onLayout={setLayout} groupPref={groupPref} effectiveGroupBy={effectiveGroupBy} onGroupPref={setGroupPref} />
-            <LabelManager academyId={scope.academyId} domain="questions" open={managing.open} opener={managing.opener}
+            {manage && <LabelManager academyId={scope.academyId} domain="questions" open={managing.open} opener={managing.opener}
               onOpenChange={next => setManaging(currentState => next ? { open: next, opener: currentState.opener } : { ...currentState, open: false })}
-              onChanged={() => void client.invalidateQueries({ queryKey: bankKeys.root(scope) })} />
+              onChanged={() => void client.invalidateQueries({ queryKey: bankKeys.root(scope) })} />}
           </ButtonGroup>
-          <Button asChild><Link href={importHref}><HugeiconsIcon icon={FileUploadIcon} strokeWidth={1.5} />Import PDF</Link></Button>
+          {manage && <Button asChild><Link href={importHref}><HugeiconsIcon icon={FileUploadIcon} strokeWidth={1.5} />Import PDF</Link></Button>}
         </div>
       </div>
 
@@ -311,16 +312,16 @@ export function QuestionLibraryPage({ scope }: { scope: BankScope }) {
         labels={labels}
         layout={layout}
         groupBy={effectiveGroupBy}
-        menu={row => renderMenu("context", row)}
-        rowMenu={row => renderMenu("dropdown", row)}
-        onSelect={select}
+        menu={manage ? row => renderMenu("context", row) : undefined}
+        rowMenu={manage ? row => renderMenu("dropdown", row) : undefined}
+        onSelect={manage ? select : undefined}
         onOpen={row => selected.size ? select(row.id, !selected.has(row.id)) : open(row)}
-        emptyAction={<Button asChild size="sm"><Link href={importHref}>Import PDF</Link></Button>}
+        emptyAction={manage ? <Button asChild size="sm"><Link href={importHref}>Import PDF</Link></Button> : undefined}
       />
     </section>
   );
 
-  return <main className="page-shell">
+  return <ImagesProvider academyId={scope.academyId}><main className="page-shell">
     <h1 className="sr-only">{heading}</h1>
 
     <Tabs value={tab} onValueChange={handleTabChange} className="gap-5">
@@ -329,17 +330,17 @@ export function QuestionLibraryPage({ scope }: { scope: BankScope }) {
         <TabsTrigger value="documents" className="flex-none">Documents<TabCount value={docCount} /></TabsTrigger>
         <TabsTrigger value="topics" className="flex-none">Topics<TabCount value={topicCount} /></TabsTrigger>
         <TabsTrigger value="collections" className="flex-none">Collections<TabCount value={customCount} /></TabsTrigger>
-        <TabsTrigger value="archived" className="flex-none">Archived<TabCount value={collections.data?.archived} /></TabsTrigger>
+        {manage && <TabsTrigger value="archived" className="flex-none">Archived<TabCount value={collections.data?.archived} /></TabsTrigger>}
       </TabsList>
 
       <TabsContent value="questions">{questionsView}</TabsContent>
       <TabsContent value="documents">
         <DocumentsShelf query={collections} onChoose={choose}
-          importAction={<Button asChild size="sm"><Link href={importHref}><HugeiconsIcon icon={FileUploadIcon} strokeWidth={1.5} />Import PDF</Link></Button>} />
+          importAction={manage ? <Button asChild size="sm"><Link href={importHref}><HugeiconsIcon icon={FileUploadIcon} strokeWidth={1.5} />Import PDF</Link></Button> : undefined} />
       </TabsContent>
-      <TabsContent value="topics"><CollectionShelf scope={scope} kind="topic" query={collections} onChoose={choose} /></TabsContent>
-      <TabsContent value="collections"><CollectionShelf scope={scope} kind="custom" query={collections} onChoose={choose} /></TabsContent>
-      <TabsContent value="archived">{questionsView}</TabsContent>
+      <TabsContent value="topics"><CollectionShelf scope={scope} kind="topic" query={collections} onChoose={choose} manage={manage} /></TabsContent>
+      <TabsContent value="collections"><CollectionShelf scope={scope} kind="custom" query={collections} onChoose={choose} manage={manage} /></TabsContent>
+      {manage && <TabsContent value="archived">{questionsView}</TabsContent>}
     </Tabs>
 
     <FloatingSheet open={!!active} onOpenChange={next => { if (!next && !pending) open(undefined); }}>
@@ -373,14 +374,14 @@ export function QuestionLibraryPage({ scope }: { scope: BankScope }) {
                     </Tooltip>
                   </div>
                 )}
-                <Button variant="ghost" size="sm" onClick={() => setEditing(true)}>
+                {manage && <Button variant="ghost" size="sm" onClick={() => setEditing(true)}>
                   <HugeiconsIcon icon={PencilEdit01Icon} strokeWidth={1.5} />Edit
-                </Button>
+                </Button>}
               </div>
             )}
           </div>
           {active && <p className="truncate text-sm text-muted-foreground" dir="auto">
-            {[active.file && fileTitle(active.file), active.page && `Page ${active.page}`].filter(Boolean).join(" · ")}
+            {[active.file && fileTitle(active.file), active.page && `Page ${active.page}`].filter(Boolean).join(" · ") || originLabel(active.origin)}
           </p>}
         </FloatingSheetHeader>
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 py-6">
@@ -388,11 +389,11 @@ export function QuestionLibraryPage({ scope }: { scope: BankScope }) {
             {data => editing
               ? <QuestionEditor key={data.id} detail={data} formId="qb-edit" error={editError} pending={pending} onSubmit={changes => void save(data, changes)} />
               : <QuestionPreview detail={data} collections={list} labels={labels} academySlug={scope.academySlug}
-                  onAnswer={pending ? undefined : key => void answer(data, key)}
-                  onRemove={collection => void remove(collection, [data.id])} />}
+                  onAnswer={pending || !manage ? undefined : key => void answer(data, key)}
+                  onRemove={manage ? collection => void remove(collection, [data.id]) : undefined} />}
           </QueryContent>}
         </div>
-        {detail.data && <FloatingSheetFooter className="shrink-0 flex-row items-center gap-2 border-t px-6 py-4">
+        {manage && detail.data && <FloatingSheetFooter className="shrink-0 flex-row items-center gap-2 border-t px-6 py-4">
           {editing ? <>
             <Button variant="ghost" className="ms-auto" disabled={pending} onClick={() => { setEditing(false); setEditError(""); }}>Cancel</Button>
             <Button type="submit" form="qb-edit" disabled={pending}>{pending ? "Saving…" : "Save"}</Button>
@@ -446,7 +447,7 @@ export function QuestionLibraryPage({ scope }: { scope: BankScope }) {
       </AlertDialogContent>
     </AlertDialog>
 
-    {selected.size > 0 && <ActionBar aria-label="Selected questions">
+    {manage && selected.size > 0 && <ActionBar aria-label="Selected questions">
       <span role="status" className="px-2 font-medium tabular-nums">{selected.size} selected</span>
       <ActionBarSeparator />
       <AddToCollection scope={scope} collections={list} questionIds={ids} variant="ghost" label="Collection" onDone={() => setSelected(new Set())} />
@@ -470,5 +471,5 @@ export function QuestionLibraryPage({ scope }: { scope: BankScope }) {
         <HugeiconsIcon icon={Cancel01Icon} strokeWidth={1.5} />
       </Button>
     </ActionBar>}
-  </main>;
+  </main></ImagesProvider>;
 }

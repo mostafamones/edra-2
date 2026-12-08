@@ -9,25 +9,32 @@ import { formatScore } from "../../../score";
 import { formPartMax, type AssignmentFormValues } from "../../../validation";
 import { PART_KIND_LABELS } from "../../shared/labels";
 import { ASSIGNMENT_PARTS } from "./config";
-import { JsonImport } from "./import";
+import { AssessmentQuestionPicker } from "@/modules/question-bank/assessment-picker";
+import { MAX_CHOICES } from "../../../validation";
 
 export type { PartStash };
 
-type Props = { locked: boolean; index: number; stash: PartStash; onSelect: (index: number) => void; onClose: () => void };
+type Props = {
+  locked: boolean; index: number; stash: PartStash; onSelect: (index: number) => void; onClose: () => void;
+  academy: { id: string; slug: string };
+};
+
+/** Bank questions go into a Question Sheet only; Answer Sheet and Written Work slots are numbered and have no prompts. */
+const BANK_FIT = { choiceKinds: ["online_questions"], writtenKinds: [], maxChoices: MAX_CHOICES, maxPrompt: 2000, maxChoice: 500 };
 
 /** One part, edited on its own page. A legacy part only takes a maximum mark; every other part uses the shared editor. */
-export function PartEditor({ locked, index, stash, onSelect, onClose }: Props) {
+export function PartEditor({ locked, index, stash, onSelect, onClose, academy }: Props) {
   const { control } = useFormContext<AssignmentFormValues>();
   const kind = useWatch({ control, name: `parts.${index}.kind` });
   if (kind === "legacy") return <LegacyPart locked={locked} index={index} onSelect={onSelect} onClose={onClose} />;
   return (
     <SharedPartEditor config={ASSIGNMENT_PARTS} locked={locked} index={index} stash={stash} onSelect={onSelect} onClose={onClose}
-      tools={({ kind: value, setQuestions }) => (value === "online_questions" && process.env.NODE_ENV !== "production"
-        ? <JsonImport onImport={(questions) => setQuestions(questions)} /> : null)} />
+      questionPicker={(target) => target.kind === "online_questions"
+        ? <AssessmentQuestionPicker key={index} {...target} {...BANK_FIT} academyId={academy.id} academySlug={academy.slug} /> : null} />
   );
 }
 
-function LegacyPart({ locked, index, onSelect, onClose }: Omit<Props, "stash">) {
+function LegacyPart({ locked, index, onSelect, onClose }: Pick<Props, "locked" | "index" | "onSelect" | "onClose">) {
   const { control, register, formState: { errors } } = useFormContext<AssignmentFormValues>();
   const parts = useWatch({ control, name: "parts" }) ?? [];
   const part = parts[index];

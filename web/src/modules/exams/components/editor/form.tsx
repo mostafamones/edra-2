@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { useFormContext } from "react-hook-form";
 import { IconLock } from "@/components/shared/icons";
 
 import { AudienceFields } from "@/components/shared/assessment/audience";
@@ -11,15 +12,18 @@ import { AssessmentFormShell, type SaveResult } from "@/components/shared/assess
 import { newStash, PartEditor, type PartStash } from "@/components/shared/assessment/parts/editor";
 import { sheetTotal, summarizeSheetPart } from "@/components/shared/assessment/sheet/types";
 import { PartsList } from "@/components/shared/assessment/parts-list";
+import type { Fixture, FixtureContext } from "@/components/shared/assessment/fixture";
+import { FixtureImport } from "@/components/shared/assessment/fixture-import";
+import { useFixtureAccess } from "@/modules/development";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { isAcademyManager, type AcademyEntry } from "@/modules/academies";
+import type { AcademyEntry } from "@/modules/academies";
 import { AssessmentQuestionPicker } from "@/modules/question-bank/assessment-picker";
 import { createNewExam, saveExam } from "../../actions";
 import { examPermissions } from "../../permissions";
 import { examsRootKey } from "../../queries";
 import type { Exam, ExamDraft, ExamPartKind } from "../../types";
 import {
-  emptyExamValues, formErrors, MAX_PARTS, newPart, examDraftSchema, examToValues, valuesToDraft, type FormPart, type ExamFormValues,
+  emptyExamValues, formErrors, MAX_CHOICES, MAX_PARTS, MAX_QUESTIONS, MAX_QUESTIONS_PER_PART, newPart, examDraftSchema, examToValues, valuesToDraft, type FormPart, type ExamFormValues,
 } from "../../validation";
 import { ReviewStep } from "./review";
 import { KIND_LABELS } from "../shared/labels";
@@ -37,6 +41,9 @@ type Props = {
   onStatusChange?: (status: FormStatus) => void;
 };
 
+/** Bank questions fit by type: choice questions in a Question Sheet, written ones in Written Work. */
+const BANK_FIT = { choiceKinds: ["question_sheet"], writtenKinds: ["written_work"], maxChoices: PARTS.maxChoices, maxPrompt: 5000, maxChoice: 1000 };
+
 const BASICS_FIELDS = ["title", "instructions", "audience", "levelId", "trackId", "groupIds", "timeLimit", "solutionNotes"];
 
 const { resolver, parse } = draftValidation<ExamFormValues, ExamDraft>({ check: formErrors, toDraft: valuesToDraft, schema: examDraftSchema });
@@ -51,10 +58,10 @@ export function ExamForm(props: Props) {
   );
 }
 
-async function commit(academyId: string, context: FormContext, base: Exam | undefined, draft: ExamDraft, createId: string): Promise<SaveResult<Exam>> {
+async function commit(academyId: string, context: FormContext, base: Exam | undefined, draft: ExamDraft, createId: string, origin?: "json"): Promise<SaveResult<Exam>> {
   const result = base
     ? await saveExam({ academyId, examId: base.id, expectedVersion: base.version, draft })
-    : await createNewExam({ academyId, academicYearId: context.academicYearId, examId: createId, draft });
+    : await createNewExam({ academyId, academicYearId: context.academicYearId, examId: createId, draft, ...(origin ? { origin } : {}) });
   return result.ok ? { ok: true, entity: result.exam } : { ok: false, message: result.message, conflict: result.code === "exam_conflict", uncertain: result.code === "unavailable" };
 }
 
@@ -65,13 +72,17 @@ function ExamFields({ academy, exam, onSaved, onCancel, onStatusChange, context 
   const permissions = exam ? examPermissions(academy.role, exam) : null;
   const structureLocked = permissions ? !permissions.editStructure : false;
   const targetLocked = permissions ? !permissions.editTarget : false;
+  // Set once a development fixture fills this new draft, so its bank entries record JSON provenance.
+  const origin = useRef<"json" | undefined>(undefined);
+  const fixtures = useFixtureAccess(academy.slug);
 
   return (
     <AssessmentFormShell
       academy={academy} noun="exam" route="exams" entity={exam} locked={structureLocked || targetLocked}
       toValues={toValues} resolver={resolver} parse={parse}
-      commit={(base, draft, createId) => commit(academy.id, context, base, draft, createId)}
+      commit={(base, draft, createId) => commit(academy.id, context, base, draft, createId, origin.current)}
       rootKey={examsRootKey(academy.id)}
+      tools={fixtures && <ExamFixture context={context} onLoaded={() => { origin.current = "json"; }} />}
       savedMessage={(saved) => (saved.ready ? "Exam saved. It’s ready to receive work." : "Exam saved. Finish setup before it can receive work.")}
       basicsFields={BASICS_FIELDS}
       notice={(structureLocked || targetLocked) && (
@@ -106,10 +117,35 @@ function ExamFields({ academy, exam, onSaved, onCancel, onStatusChange, context 
         <ReviewStep levelNames={levelNames} tracks={tracks} groups={groups} onEditDetails={editDetails} onEditPart={editPart} />
       )}
       partEditor={({ index, select, close }) => <PartEditor config={PARTS} index={index} locked={structureLocked} stash={stash} onSelect={select} onClose={close}
-        questionPicker={isAcademyManager(academy.role) ? target => <AssessmentQuestionPicker key={index} {...target}
-          academyId={academy.id} academySlug={academy.slug} maxChoices={PARTS.maxChoices} /> : undefined} />}
+        questionPicker={target => <AssessmentQuestionPicker key={index} {...target} {...BANK_FIT}
+          academyId={academy.id} academySlug={academy.slug} />} />}
       wrap={(children) => <ImagesProvider academyId={academy.id}>{children}</ImagesProvider>}
       onSaved={onSaved} onCancel={onCancel} onStatusChange={onStatusChange}
     />
   );
+}
+
+const EXAM_LIMITS = { maxParts: MAX_PARTS, maxQuestionsPerPart: MAX_QUESTIONS_PER_PART, maxQuestions: MAX_QUESTIONS, maxChoices: MAX_CHOICES, maxPrompt: 5000, maxChoice: 1000, maxInstructions: 5000 };
+
+/** Development only: fills a new exam from a fixture file for review in the normal steps. */
+function ExamFixture({ context, onLoaded }: { context: FormContext; onLoaded: () => void }) {
+  const { setValue } = useFormContext<ExamFormValues>();
+  const fixtureContext: FixtureContext = { type: "exam", limits: EXAM_LIMITS, levels: context.levels, levelNames: context.levelNames, tracks: context.tracks, groups: context.groups };
+  function load(fixture: Fixture, place: (text: string) => string) {
+    const values: Partial<ExamFormValues> = {
+      title: fixture.title, instructions: fixture.instructions, solutionNotes: fixture.solutionNotes, ...fixture.audience,
+      audience: fixture.audience.audience as ExamFormValues["audience"],
+      timeLimit: fixture.timeLimitMinutes === null ? "" : String(fixture.timeLimitMinutes),
+      parts: fixture.parts.map((part): FormPart => ({
+        title: part.title, instructions: part.instructions, kind: part.kind as ExamPartKind,
+        questions: part.questions.map((question) => ({
+          prompt: place(question.prompt), modelAnswer: question.modelAnswer, maxScore: question.maxScore,
+          choices: question.choices.map((choice) => ({ label: place(choice.label), isCorrect: choice.isCorrect })),
+        })),
+      })),
+    };
+    onLoaded();
+    for (const [key, value] of Object.entries(values)) setValue(key as keyof ExamFormValues, value as never, { shouldDirty: true });
+  }
+  return <FixtureImport context={fixtureContext} onLoad={load} />;
 }

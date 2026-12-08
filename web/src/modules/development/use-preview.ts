@@ -80,3 +80,14 @@ export function useLeaveDeletedAcademy() {
     return run("exit", { runId: preview.run.id });
   }, [status.data, run]);
 }
+
+/**
+ * Whether this account may load development fixtures into the academy with this slug: Developer mode is
+ * available and the academy is one of its registered synthetic academies. The server and database check again.
+ */
+export function useFixtureAccess(academySlug: string) {
+  const { data } = usePreviewStatus();
+  if (process.env.NODE_ENV === "production" || !data?.available || !data.run) return false;
+  const slugs = [data.run.academySlug, ...(data.active ? (data.academies ?? []).map((entry) => entry.academySlug) : [])];
+  return slugs.includes(academySlug);
+}

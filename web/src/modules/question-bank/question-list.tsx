@@ -1,3 +1,4 @@
+import { plainText } from "@/components/shared/assessment/images/tokens";
 import { Fragment, useMemo, useState, type ReactNode } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
@@ -134,11 +135,19 @@ function sourceCaption(item: BankSummary, groupBy: GroupBy) {
   return parts.length ? parts.join(" · ") : null;
 }
 
+function FitBadge({ reason }: { reason: string | null }) {
+  return reason
+    ? <Badge variant="outline" className="h-5 font-normal text-muted-foreground">{reason}</Badge>
+    : <Badge variant="secondary" className="h-5 font-normal">Fits this part</Badge>;
+}
+
 /** Paginated question rows or cards with grouping, bulk page selection, and separated async states. */
 export function QuestionList({
   browse, activeId, onOpen, selected, onSelect, emptyAction, collections, labels, menu, rowMenu,
-  layout = "list", groupBy = "page",
+  layout = "list", groupBy = "page", fit,
 }: {
+  /** In the picker: why a row can't be added to the selected part, or null when it can. */
+  fit?: (row: BankSummary) => string | null;
   browse: Browse;
   activeId?: string;
   onOpen: (row: BankSummary) => void;
@@ -203,7 +212,7 @@ export function QuestionList({
           className="flex min-w-0 flex-1 items-center gap-3 rounded-md py-0.5 text-start outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
           <span className="w-7 shrink-0 font-mono text-xs font-medium text-muted-foreground tabular-nums">{number ?? "—"}</span>
           <span className="min-w-0 flex-1 space-y-1">
-            <MathText value={item.prompt} className="line-clamp-2 text-sm leading-6 text-foreground" />
+            <MathText value={plainText(item.prompt)} className="line-clamp-2 text-sm leading-6 text-foreground" />
             {(chips.length > 0 || tags.length > 0) && (
               <span className="flex flex-wrap items-center gap-1.5">
                 {chips.slice(0, 3).map(name => (
@@ -218,6 +227,7 @@ export function QuestionList({
         <div className="flex shrink-0 items-center gap-2">
           {source && <span dir="auto" className="hidden max-w-36 truncate text-xs text-muted-foreground tabular-nums sm:inline">{source}</span>}
           <span className="hidden text-xs text-muted-foreground sm:inline">{item.choice ? "MCQ" : "Written"}</span>
+          {fit && <FitBadge reason={fit(item)} />}
           {renderIndicators(item)}
           {renderActionsMenu(item)}
         </div>
@@ -238,12 +248,13 @@ export function QuestionList({
           <span className="ms-auto shrink-0 text-xs text-muted-foreground">
             {item.choice ? "MCQ" : "Written"}
           </span>
+          {fit && <FitBadge reason={fit(item)} />}
           {renderIndicators(item)}
           {renderActionsMenu(item)}
         </div>
         <button type="button" aria-current={isActive ? "true" : undefined} onClick={() => onOpen(item)}
           className="min-w-0 flex-1 rounded-md text-start outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
-          <MathText value={item.prompt} className="line-clamp-4 text-sm leading-relaxed text-foreground" />
+          <MathText value={plainText(item.prompt)} className="line-clamp-4 text-sm leading-relaxed text-foreground" />
         </button>
         {(chips.length > 0 || tags.length > 0) && (
           <div className="flex flex-wrap items-center gap-1.5 border-t border-border/50 pt-2.5">
