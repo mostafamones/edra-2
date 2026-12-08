@@ -1,3 +1,4 @@
+import { cardVariant } from "@/components/shared/card-variant";
 import Link from "@/components/shared/link";
 import { IconAlertCircle } from "@/components/shared/icons";
 
@@ -44,7 +45,7 @@ export function StudentAssignmentPage({ academy, data }: { academy: StudentAssig
               </section>
             )}
             {assignment.receipt && (
-              <Card className="border bg-transparent shadow-none">
+              <Card className={cardVariant("border")}>
                 <CardHeader><CardTitle>Submission</CardTitle></CardHeader>
                 <CardContent className="flex flex-col gap-3 text-sm">
                   {assignment.result
@@ -59,7 +60,7 @@ export function StudentAssignmentPage({ academy, data }: { academy: StudentAssig
               </Card>
             )}
             {!assignment.receipt && assignment.result && (
-              <Card className="border bg-transparent shadow-none">
+              <Card className={cardVariant("border")}>
                 <CardHeader><CardTitle>Result</CardTitle></CardHeader>
                 <CardContent className="flex flex-col gap-2 text-sm">
                   <p className="text-2xl font-semibold tabular-nums">{assignment.result.total} / {assignment.result.maxScore}</p>
@@ -68,7 +69,7 @@ export function StudentAssignmentPage({ academy, data }: { academy: StudentAssig
               </Card>
             )}
             {lesson && assignment.answerVideos.length > 0 && (
-              <Card className="border bg-transparent shadow-none">
+              <Card className={cardVariant("border")}>
                 <CardHeader><CardTitle>Answer videos</CardTitle></CardHeader>
                 <CardContent>
                   <ul className="flex flex-col gap-2">

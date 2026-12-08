@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider } from "@tanstack/react-router";
+import { SheetStackProvider } from "@/components/shared/sheet-stack";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import type { ContentDetail } from "../data";
 import type { LessonSheetTab } from "./menu";
@@ -10,7 +12,9 @@ const actions = vi.hoisted(() => ({ loadLesson: vi.fn(), loadLessonPanels: vi.fn
 vi.mock("../actions", () => actions);
 vi.mock("../media-actions", () => ({ refreshVideo: vi.fn() }));
 vi.mock("@/modules/auth/components/provider", () => ({ useAuth: () => ({ activeAcademy: { id: "academy" }, user: { id: "author" } }) }));
-vi.mock("@/modules/navigation", () => ({ useCanonicalHref: () => (href: string) => href }));
+// Routed tests use canonical slug hrefs; under a router, `/app/...` would be a legacy document navigation.
+const canonical = vi.hoisted(() => ({ prefix: "/app/" }));
+vi.mock("@/modules/navigation", () => ({ useCanonicalHref: () => (href: string) => href.replace(/^\/app\//, canonical.prefix) }));
 vi.mock("./preview", () => ({ MaterialPreview: () => <button>Preview</button>, ACTION: "" }));
 vi.mock("../progress/staff", () => ({ loadStaffLessonLearning: vi.fn() }));
 vi.mock("../requirements/editor", () => ({ LessonRequirements: () => null }));
@@ -40,7 +44,7 @@ beforeEach(() => {
   actions.changeLesson.mockResolvedValue({ ok: true, value: undefined });
   actions.loadLessonPanels.mockResolvedValue({ history: { ok: true, value: { drafts: [], revisions: [] } } });
 });
-afterEach(cleanup);
+afterEach(() => { cleanup(); canonical.prefix = "/app/"; });
 
 it("saves pending settings on close, then closes", async () => {
   open(detail());
@@ -120,4 +124,55 @@ it("slides a tab in from the side it sits on", async () => {
   expect(screen.getByRole("tabpanel", { name: "History" }).className).toContain("slide-in-from-right-8");
   fireEvent.mouseDown(screen.getByRole("tab", { name: "Overview" }));
   expect(screen.getByRole("tabpanel", { name: "Overview" }).className).toContain("slide-in-from-left-8");
+});
+
+/** The sheet as the staff portal shows it: under the sheet stack on a real route, beside its full page and another one. */
+async function openRouted(data: ContentDetail, at: string, tab: LessonSheetTab = "edit") {
+  actions.loadLesson.mockResolvedValue(data);
+  canonical.prefix = "/magd/";
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const root = createRootRoute({ component: () => <QueryClientProvider client={client}><TooltipProvider><SheetStackProvider render={() => null}><Outlet /></SheetStackProvider></TooltipProvider></QueryClientProvider> });
+  const sheet = () => <LessonSheet academyId="academy" lessonId="lesson" tab={tab} opener={null} onClose={onClose} />;
+  const routeTree = root.addChildren([
+    createRoute({ getParentRoute: () => root, path: "/magd/content", component: () => <><p>Library</p>{sheet()}</> }),
+    createRoute({ getParentRoute: () => root, path: "/magd/content/lesson", component: () => <><p>Lesson page</p>{sheet()}</> }),
+    createRoute({ getParentRoute: () => root, path: "/magd/students", component: () => <p>Students</p> }),
+  ]);
+  const router = createRouter({ routeTree, history: createMemoryHistory({ initialEntries: [at] }) });
+  render(<RouterProvider router={router} />);
+  await screen.findByLabelText("Title");
+  return router;
+}
+
+it("asks before an in-app route change drops a draft that can't be saved, and keeps it on Keep editing", async () => {
+  const router = await openRouted(detail(), "/magd/content");
+  fireEvent.change(screen.getByLabelText("Title"), { target: { value: " " } });
+  act(() => void router.history.push("/magd/students"));
+  fireEvent.click(await screen.findByRole("button", { name: "Keep editing" }));
+  await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+  expect(router.state.location.pathname).toBe("/magd/content");
+  expect((screen.getByLabelText("Title") as HTMLInputElement).value).toBe(" ");
+
+  act(() => void router.history.push("/magd/students"));
+  fireEvent.click(await screen.findByRole("button", { name: "Discard unsaved changes" }));
+  expect(await screen.findByText("Students")).toBeTruthy();
+  expect(actions.saveLesson).not.toHaveBeenCalled();
+});
+
+it("saves a pending draft before Open goes to the full page", async () => {
+  const router = await openRouted(detail(), "/magd/content");
+  fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Renamed" } });
+  fireEvent.mouseDown(screen.getByRole("tab", { name: "Overview" }));
+  fireEvent.click(await screen.findByRole("link", { name: "Open" }));
+  expect(await screen.findByText("Lesson page")).toBeTruthy();
+  expect(router.state.location.pathname).toBe("/magd/content/lesson");
+  expect(actions.saveLesson).toHaveBeenCalledWith(expect.objectContaining({ document: expect.objectContaining({ title: "Renamed" }) }));
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+});
+
+it("closes on Open when its full page is already showing, once the draft is saved", async () => {
+  await openRouted(detail(), "/magd/content/lesson", "overview");
+  fireEvent.click(await screen.findByRole("link", { name: "Open" }));
+  await waitFor(() => expect(onClose).toHaveBeenCalled());
+  expect(screen.getByText("Lesson page")).toBeTruthy();
 });

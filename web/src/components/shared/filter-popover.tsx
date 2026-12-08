@@ -61,7 +61,7 @@ export function FilterPopover({ fields, sections = [], children, iconOnly = fals
           <div className="flex gap-2 sm:ml-auto">
             <PopoverTrigger asChild>
               <Button variant="outline" className="flex-1 sm:flex-none">
-                <HugeiconsIcon icon={FilterIcon} />Filter
+                <HugeiconsIcon strokeWidth={1.5} icon={FilterIcon} />Filter
                 {active > 0 && <Badge variant="secondary" className="px-1.5">{active}</Badge>}
               </Button>
             </PopoverTrigger>
@@ -96,7 +96,7 @@ export function FilterPanel({ fields, sections = [], label = "Filters" }: { fiel
               for (const field of fields) field.onChange(field.defaultValue);
               for (const section of sections) section.onReset();
             }}>
-            <HugeiconsIcon icon={Cancel01Icon} />Reset
+            <HugeiconsIcon strokeWidth={1.5} icon={Cancel01Icon} />Reset
           </Button>
         )}
       </div>

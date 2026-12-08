@@ -49,35 +49,33 @@ export function BookingRegistrationsList({ academy }: { academy: AcademyEntry })
     const pages = Math.ceil(query.data.total / REGISTRATIONS_PAGE_SIZE);
     body = (
       <div className="flex flex-col gap-3">
-        <div className="overflow-hidden rounded-lg bg-card">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Name</TableHead>
-                <TableHead>Mobile</TableHead>
-                <TableHead>Program</TableHead>
-                <TableHead>Group</TableHead>
-                <TableHead>Type</TableHead>
-                <TableHead>Registered</TableHead>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Name</TableHead>
+              <TableHead>Mobile</TableHead>
+              <TableHead>Program</TableHead>
+              <TableHead>Group</TableHead>
+              <TableHead>Type</TableHead>
+              <TableHead>Registered</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {query.data.rows.map((row) => (
+              <TableRow key={row.recordId}>
+                <TableCell className="font-medium">
+                  <Link className="hover:underline" href={staffAcademyPath(academy.slug, `/students?q=${encodeURIComponent(row.studentPhone)}`)}>{row.fullName}</Link>
+                  {row.archived && <Badge variant="secondary" className="ml-2">Archived</Badge>}
+                </TableCell>
+                <TableCell dir="ltr">{row.studentPhone}</TableCell>
+                <TableCell>{[row.levelName, row.trackName].filter(Boolean).join(" · ")}</TableCell>
+                <TableCell>{row.groupName ?? "—"}</TableCell>
+                <TableCell>{PARTICIPATION_LABELS[row.participationType]}</TableCell>
+                <TableCell>{when.format(new Date(row.createdAt))}</TableCell>
               </TableRow>
-            </TableHeader>
-            <TableBody>
-              {query.data.rows.map((row) => (
-                <TableRow key={row.recordId}>
-                  <TableCell className="font-medium">
-                    <Link className="hover:underline" href={staffAcademyPath(academy.slug, `/students?q=${encodeURIComponent(row.studentPhone)}`)}>{row.fullName}</Link>
-                    {row.archived && <Badge variant="secondary" className="ml-2">Archived</Badge>}
-                  </TableCell>
-                  <TableCell dir="ltr">{row.studentPhone}</TableCell>
-                  <TableCell>{[row.levelName, row.trackName].filter(Boolean).join(" · ")}</TableCell>
-                  <TableCell>{row.groupName ?? "—"}</TableCell>
-                  <TableCell>{PARTICIPATION_LABELS[row.participationType]}</TableCell>
-                  <TableCell>{when.format(new Date(row.createdAt))}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
+            ))}
+          </TableBody>
+        </Table>
         {pages > 1 && (
           <div className="flex items-center justify-end gap-2 text-sm">
             <span className="text-muted-foreground">Page {page + 1} of {pages}</span>

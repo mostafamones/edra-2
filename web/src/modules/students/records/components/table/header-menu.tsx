@@ -40,7 +40,7 @@ export function HeaderMenu({ columnId: column, label, sorts, onSortsChange, canH
           aria-label={`${label}${direction ? `, sorted ${direction}${sorts.length > 1 ? `, priority ${index + 1}` : ""}` : ""}. Column options`}
         >
           <span className={cn("truncate", !sort && "text-foreground/70")}>{label}</span>
-          {columnId && <HugeiconsIcon icon={sortIcon} className={sort ? "text-foreground" : "text-muted-foreground/60"} aria-hidden="true" />}
+          {columnId && <HugeiconsIcon strokeWidth={1.5} icon={sortIcon} className={sort ? "text-foreground" : "text-muted-foreground/60"} aria-hidden="true" />}
           {sort && sorts.length > 1 && (
             <span className="rounded-sm bg-muted px-1 text-[0.65rem] leading-4 tabular-nums text-muted-foreground" aria-hidden="true">{index + 1}</span>
           )}
@@ -49,28 +49,28 @@ export function HeaderMenu({ columnId: column, label, sorts, onSortsChange, canH
       <DropdownMenuContent align="start" className="w-56">
         {columnId && (
           <>
-            <DropdownMenuItem onSelect={() => onSortsChange([{ id: columnId, desc: false }])}><HugeiconsIcon icon={ArrowUp02Icon} />Sort ascending</DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => onSortsChange([{ id: columnId, desc: true }])}><HugeiconsIcon icon={ArrowDown02Icon} />Sort descending</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => onSortsChange([{ id: columnId, desc: false }])}><HugeiconsIcon strokeWidth={1.5} icon={ArrowUp02Icon} />Sort ascending</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => onSortsChange([{ id: columnId, desc: true }])}><HugeiconsIcon strokeWidth={1.5} icon={ArrowDown02Icon} />Sort descending</DropdownMenuItem>
             {sort && sorts.length > 1 && (
               <DropdownMenuItem onSelect={() => onSortsChange(sorts.map((item) => (item.id === columnId ? { ...item, desc: !item.desc } : item)))}>
-                <HugeiconsIcon icon={ArrowDataTransferVerticalIcon} />Reverse this sort
+                <HugeiconsIcon strokeWidth={1.5} icon={ArrowDataTransferVerticalIcon} />Reverse this sort
               </DropdownMenuItem>
             )}
             <DropdownMenuSub>
-              <DropdownMenuSubTrigger disabled={!canAdd}><HugeiconsIcon icon={PlayListAddIcon} />Add to existing sort</DropdownMenuSubTrigger>
+              <DropdownMenuSubTrigger disabled={!canAdd}><HugeiconsIcon strokeWidth={1.5} icon={PlayListAddIcon} />Add to existing sort</DropdownMenuSubTrigger>
               <DropdownMenuSubContent>
-                <DropdownMenuItem onSelect={() => onSortsChange([...sorts, { id: columnId, desc: false }])}><HugeiconsIcon icon={ArrowUp02Icon} />Ascending</DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => onSortsChange([...sorts, { id: columnId, desc: true }])}><HugeiconsIcon icon={ArrowDown02Icon} />Descending</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => onSortsChange([...sorts, { id: columnId, desc: false }])}><HugeiconsIcon strokeWidth={1.5} icon={ArrowUp02Icon} />Ascending</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => onSortsChange([...sorts, { id: columnId, desc: true }])}><HugeiconsIcon strokeWidth={1.5} icon={ArrowDown02Icon} />Descending</DropdownMenuItem>
               </DropdownMenuSubContent>
             </DropdownMenuSub>
             {sort && (
-              <DropdownMenuItem onSelect={() => onSortsChange(sorts.filter((item) => item.id !== columnId))}><HugeiconsIcon icon={Cancel01Icon} />Remove sort</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => onSortsChange(sorts.filter((item) => item.id !== columnId))}><HugeiconsIcon strokeWidth={1.5} icon={Cancel01Icon} />Remove sort</DropdownMenuItem>
             )}
             <DropdownMenuSeparator />
           </>
         )}
-        <DropdownMenuItem disabled={!resized} onSelect={onResetWidth}><HugeiconsIcon icon={ArrowHorizontalIcon} />Reset width</DropdownMenuItem>
-        {canHide && <DropdownMenuItem onSelect={onHide}><HugeiconsIcon icon={ViewOffIcon} />Hide column</DropdownMenuItem>}
+        <DropdownMenuItem disabled={!resized} onSelect={onResetWidth}><HugeiconsIcon strokeWidth={1.5} icon={ArrowHorizontalIcon} />Reset width</DropdownMenuItem>
+        {canHide && <DropdownMenuItem onSelect={onHide}><HugeiconsIcon strokeWidth={1.5} icon={ViewOffIcon} />Hide column</DropdownMenuItem>}
       </DropdownMenuContent>
     </DropdownMenu>
   );

@@ -48,7 +48,7 @@ export function ColumnsPopover({ order, visibility, onOrderChange, onVisibilityC
       <Tooltip>
         <TooltipTrigger asChild>
           <PopoverTrigger asChild>
-            <Button variant="outline" size="icon" aria-label={hidden > 0 ? `Columns, ${hidden} hidden` : "Columns"}><HugeiconsIcon icon={Layout3ColumnIcon} /></Button>
+            <Button variant="outline" size="icon" aria-label={hidden > 0 ? `Columns, ${hidden} hidden` : "Columns"}><HugeiconsIcon strokeWidth={1.5} icon={Layout3ColumnIcon} /></Button>
           </PopoverTrigger>
         </TooltipTrigger>
         <TooltipContent>Columns</TooltipContent>
@@ -57,7 +57,7 @@ export function ColumnsPopover({ order, visibility, onOrderChange, onVisibilityC
         <div className="flex items-center justify-between px-4 pt-4 pb-2">
           <p className="font-heading text-sm font-semibold">Columns</p>
           <Button variant="ghost" size="sm" className="-mr-2 h-7 text-muted-foreground" disabled={!customized} onClick={onReset}>
-            <HugeiconsIcon icon={Cancel01Icon} />Reset
+            <HugeiconsIcon strokeWidth={1.5} icon={Cancel01Icon} />Reset
           </Button>
         </div>
         <DndContext
@@ -124,7 +124,7 @@ function ColumnItem({ id, visible, first, last, onVisibleChange, onMove }: ItemP
         aria-label={`Reorder ${COLUMN_LABELS[id]}`}
         className="flex size-6 shrink-0 cursor-grab touch-none items-center justify-center rounded-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 active:cursor-grabbing"
       >
-        <HugeiconsIcon icon={DragDropVerticalIcon} className="size-4" />
+        <HugeiconsIcon strokeWidth={1.5} icon={DragDropVerticalIcon} className="size-4" />
       </button>
       <label htmlFor={checkboxId} className={cn("min-w-0 flex-1 truncate px-1 text-sm", !visible && "text-muted-foreground")}>
         {COLUMN_LABELS[id]}
@@ -132,10 +132,10 @@ function ColumnItem({ id, visible, first, last, onVisibleChange, onMove }: ItemP
       {/* The move buttons stay in the tab order and appear on focus, so keyboard users can still reorder without dragging. */}
       <div className="flex opacity-0 transition-opacity group-hover/column:opacity-100 group-focus-within/column:opacity-100">
         <Button variant="ghost" size="icon-xs" disabled={first} onClick={() => onMove(-1)} aria-label={`Move ${COLUMN_LABELS[id]} left`}>
-          <HugeiconsIcon icon={ArrowUp01Icon} />
+          <HugeiconsIcon strokeWidth={1.5} icon={ArrowUp01Icon} />
         </Button>
         <Button variant="ghost" size="icon-xs" disabled={last} onClick={() => onMove(1)} aria-label={`Move ${COLUMN_LABELS[id]} right`}>
-          <HugeiconsIcon icon={ArrowDown01Icon} />
+          <HugeiconsIcon strokeWidth={1.5} icon={ArrowDown01Icon} />
         </Button>
       </div>
       <Checkbox id={checkboxId} checked={visible} disabled={locked} onCheckedChange={(checked) => onVisibleChange(checked === true)} className="ml-1" />

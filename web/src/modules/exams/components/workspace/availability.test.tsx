@@ -39,6 +39,21 @@ it("picks academy calendar days with the shared date input and saves them in aca
   })));
 });
 
+it("enables Save as soon as a typed closing time makes the window valid, without a blur", async () => {
+  render(<QueryClientProvider client={new QueryClient()}><AvailabilityDialog exam={exam} /></QueryClientProvider>);
+  fireEvent.click(screen.getByRole("button", { name: "Window" }));
+  const dialog = await screen.findByRole("dialog", { name: "Online window" });
+  const closingTime = within(dialog).getByRole("textbox", { name: "Closing time" });
+  const save = within(dialog).getByRole("button", { name: "Save window" }) as HTMLButtonElement;
+  // Opens at 10:00 academy time, so 9 AM closes before it opens.
+  fireEvent.change(closingTime, { target: { value: "9 am" } });
+  expect(save.disabled).toBe(true);
+  fireEvent.change(closingTime, { target: { value: "11 am" } });
+  expect(save.disabled).toBe(false);
+  fireEvent.click(save);
+  await waitFor(() => expect(mocks.setAvailability).toHaveBeenCalledWith(expect.objectContaining({ closesAt: "2026-12-10T09:00:00.000Z" })));
+});
+
 it("locks the opening time once the exam has opened", async () => {
   const opened = { ...exam, serverNow: exam.opensAt! };
   render(<QueryClientProvider client={new QueryClient()}><AvailabilityDialog exam={opened} /></QueryClientProvider>);

@@ -6,7 +6,9 @@ import { SheetName, SheetStackProvider, useOpenSheet, type SheetLayer } from "./
 import { TabbedSheet, TabbedSheetPanel } from "./tabbed-sheet";
 
 const route = vi.hoisted(() => ({ pathname: "/app/students" }));
-vi.mock("@/lib/navigation", () => ({ usePathname: () => route.pathname }));
+vi.mock("@/lib/navigation", () => ({ usePathname: () => route.pathname, useRouter: () => ({ push: vi.fn() }) }));
+// Route guarding is covered with a real router in sheet-stack.router.test.tsx.
+vi.mock("@tanstack/react-router", () => ({ useBlocker: () => ({ status: "idle" }) }));
 
 beforeEach(() => { vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} }); });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); route.pathname = "/app/students"; });

@@ -56,22 +56,22 @@ export function InvitationCard({ row, onRevoke }: {
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="ghost" size="icon-sm" className="absolute top-2 right-2 text-muted-foreground" aria-label={`Actions for ${row.phone}`}>
-              <HugeiconsIcon icon={MoreHorizontalIcon} />
+              <HugeiconsIcon strokeWidth={1.5} icon={MoreHorizontalIcon} />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             <DropdownMenuItem disabled={copied} onClick={(event) => void copyLink(event.currentTarget)} onSelect={(event) => event.preventDefault()}>
-              {copied ? <HugeiconsIcon icon={Tick02Icon} className="text-emerald-500!" /> : <HugeiconsIcon icon={Copy01Icon} />}
+              {copied ? <HugeiconsIcon strokeWidth={1.5} icon={Tick02Icon} className="text-emerald-500!" /> : <HugeiconsIcon strokeWidth={1.5} icon={Copy01Icon} />}
               {copied ? "Copied" : "Copy link"}
             </DropdownMenuItem>
-            <DropdownMenuItem variant="destructive" onSelect={() => onRevoke(row)}><HugeiconsIcon icon={Cancel01Icon} />Revoke</DropdownMenuItem>
+            <DropdownMenuItem variant="destructive" onSelect={() => onRevoke(row)}><HugeiconsIcon strokeWidth={1.5} icon={Cancel01Icon} />Revoke</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       )}
       <div className={cn("flex w-full min-w-0 flex-1 flex-col items-center", !live && "opacity-60")}>
         {!live && <Badge variant="outline" className="absolute top-3 left-3">{STATUS_LABELS[row.status]}</Badge>}
         <div className="flex size-20 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
-          <HugeiconsIcon icon={MailAdd01Icon} className="size-7" aria-hidden="true" />
+          <HugeiconsIcon strokeWidth={1.5} icon={MailAdd01Icon} className="size-7" aria-hidden="true" />
         </div>
         <h3 dir="ltr" className="mt-4 w-full truncate text-base font-semibold tabular-nums text-foreground">{row.phone}</h3>
         <p className="mt-0.5 text-sm text-muted-foreground">{ROLE_LABELS[row.role]}</p>

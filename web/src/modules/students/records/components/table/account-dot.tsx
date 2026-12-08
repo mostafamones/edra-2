@@ -29,7 +29,7 @@ export function AccountDot({ state, manuallySuspended = false }: { state: Online
           >
             {unlinkedSuspended
               ? <HugeiconsIcon icon={UnavailableIcon} strokeWidth={1.5} aria-hidden="true" className="size-3.5 text-destructive" />
-              : <HugeiconsIcon icon={CircleIcon} aria-hidden="true" className={cn("size-2", state === "suspended" ? "text-destructive" : "text-primary")} />}
+              : <HugeiconsIcon strokeWidth={1.5} icon={CircleIcon} aria-hidden="true" className={cn("size-2", state === "suspended" ? "text-destructive" : "text-primary")} />}
           </span>
         </TooltipTrigger>
         <TooltipContent>{label}</TooltipContent>

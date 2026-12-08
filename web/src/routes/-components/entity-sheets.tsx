@@ -22,7 +22,7 @@ function Layer({ academy, layer, close }: { academy: AcademyEntry; layer: SheetL
     case "lesson": return <LessonSheet academyId={academy.id} lessonId={layer.lessonId} tab={pick<LessonSheetTab>(layer.tab, ["overview", "edit", "history"], "overview")} opener={layer.opener} onClose={close} />;
     case "assessment": return <AssessmentSheet academy={academy} type={layer.type} id={layer.id} tab={pick<AssessmentSheetTab>(layer.tab, ["summary", "edit", "mark"], "summary")} opener={layer.opener} onClose={close} />;
     case "session": return <SessionSheet academy={academy} sessionId={layer.sessionId} opener={layer.opener} onClose={close}
-      attendance={<AttendanceSummary academyId={academy.id} sessionId={layer.sessionId} />} lessons={<ContentTaughtSection sessionId={layer.sessionId} />} />;
+      attendance={<AttendanceSummary academyId={academy.id} sessionId={layer.sessionId} />} lessons={<ContentTaughtSection sessionId={layer.sessionId} variant="border" />} />;
   }
 }
 

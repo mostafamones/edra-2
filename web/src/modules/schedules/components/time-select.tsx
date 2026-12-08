@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { cn } from "cn";
 
 import { HugeiconsIcon } from "@hugeicons/react";
@@ -64,13 +64,17 @@ export function TimeSelect({ id, value, onChange, invalid, disabled, ...props }:
     onChange(toValue(next.hour, next.minute, next.pm));
   };
 
+  // The value before typing began, which unparseable text falls back to, as it did when edits only committed on blur.
+  const before = useRef(value);
+  // Typed text reaches the form as soon as it parses, so a Save gated on the value sees the time without a blur first.
+  function type(text: string) {
+    if (draft === null) before.current = value;
+    setDraft(text);
+    const next = text.trim() === "" ? "" : parseTimeInput(text) ?? before.current;
+    if (next !== value) onChange(next);
+  }
+
   function commit() {
-    if (draft === null) return;
-    if (draft.trim() === "") onChange("");
-    else {
-      const parsed = parseTimeInput(draft);
-      if (parsed) onChange(parsed);
-    }
     setDraft(null);
   }
 
@@ -90,7 +94,7 @@ export function TimeSelect({ id, value, onChange, invalid, disabled, ...props }:
             aria-label={props["aria-label"]}
             aria-describedby={props["aria-describedby"]}
             onFocus={(event) => event.currentTarget.select()}
-            onChange={(event) => setDraft(event.target.value)}
+            onChange={(event) => type(event.target.value)}
             onBlur={commit}
             onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); commit(); } }}
           />

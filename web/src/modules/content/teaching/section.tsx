@@ -1,3 +1,5 @@
+import { cardVariant, type CardVariant } from "@/components/shared/card-variant";
+import { cn } from "@/lib/utils";
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { IconArrowRight, IconBooks, IconCheck, IconEdit, IconLoader2, IconLock, IconPlus, IconRefresh, IconX } from "@/components/shared/icons";
@@ -21,18 +23,18 @@ import { LessonSheet } from "../components/sheet";
 import { loadTaught, loadTaughtOptions, saveTaught } from "./actions";
 import { LOCK_LABELS, selection, sameSelection, taughtQueryKey, type TaughtItem, type TaughtSheet } from "./types";
 
-export function ContentTaughtSection({ sessionId }: { sessionId: string }) {
+export function ContentTaughtSection({ sessionId, variant = "filled" }: { sessionId: string; variant?: CardVariant }) {
   const { user } = useAuth();
-  return <AcademyGate>{academy => user && <TaughtContent key={`${user.id}:${academy.id}:${sessionId}`} userId={user.id} academyId={academy.id} sessionId={sessionId} />}</AcademyGate>;
+  return <AcademyGate>{academy => user && <TaughtContent variant={variant} key={`${user.id}:${academy.id}:${sessionId}`} userId={user.id} academyId={academy.id} sessionId={sessionId} />}</AcademyGate>;
 }
 
-function TaughtContent({ userId, academyId, sessionId }: { userId: string; academyId: string; sessionId: string }) {
+function TaughtContent({ userId, academyId, sessionId, variant }: { userId: string; academyId: string; sessionId: string; variant: CardVariant }) {
   const [editing, setEditing] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
   const [viewing, setViewing] = useState<{ lessonId: string; opener: HTMLElement | null } | null>(null);
   const query = useQuery({ queryKey: taughtQueryKey(userId, academyId, sessionId), queryFn: async () => unwrapContent(await loadTaught({ academyId, sessionId })), refetchInterval: 30_000, refetchOnWindowFocus: true, retry: false });
   const sheet = query.data;
-  return <section aria-labelledby="taught-content-heading"><Card className="gap-0 bg-transparent py-0 shadow-none ring-1">
+  return <section aria-labelledby="taught-content-heading"><Card className={cn(cardVariant(variant), "gap-0 py-0")}>
     <CardHeader className="flex items-center border-b py-4">
       <div className="flex flex-1 items-center gap-2.5">
         <CardTitle><h2 id="taught-content-heading" className="text-lg font-bold tracking-tight">Taught lessons</h2></CardTitle>

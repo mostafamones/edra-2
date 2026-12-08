@@ -29,6 +29,8 @@ struct CameraControls: View {
                                 .frame(width: 40, height: 36)
                                 .foregroundStyle(abs(camera.zoom - factor) < 0.25 ? Color.yellow : .white)
                         }
+                        .accessibilityAddTraits(abs(camera.zoom - factor) < 0.25 ? .isSelected : [])
+                        .accessibilityValue("Current zoom \(String(format: "%.1f", Double(camera.zoom)))×")
                     }
                 }
                 .padding(4)

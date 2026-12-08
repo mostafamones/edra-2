@@ -201,7 +201,7 @@ function Sheet({ sheet, syncedAt, channelStatus, peers }: { sheet: AttendanceShe
 
   return (
     <>
-      <Card className="gap-0 bg-transparent py-0 shadow-none ring-1">
+      <Card className="gap-0 py-0">
         <CardHeader className="border-b py-4 items-center flex">
           <div className="flex flex-1 flex-wrap items-center gap-2.5">
             <CardTitle><h2 id="attendance-heading" className="text-lg font-bold tracking-tight">Attendance</h2></CardTitle>

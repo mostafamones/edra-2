@@ -202,7 +202,7 @@ export function StudentsToolbar({ params, onSearch, codesEnabled, onFiltersChang
           value={searchValue}
           onChange={(event) => setDraft(event.target.value)}
         />
-        <InputGroupAddon><HugeiconsIcon icon={Search01Icon} /></InputGroupAddon>
+        <InputGroupAddon><HugeiconsIcon strokeWidth={1.5} icon={Search01Icon} /></InputGroupAddon>
         {searchValue.length > 0 && (
           <InputGroupAddon align="inline-end">
             <InputGroupButton
@@ -211,7 +211,7 @@ export function StudentsToolbar({ params, onSearch, codesEnabled, onFiltersChang
               aria-label="Clear search"
               onClick={clearSearch}
             >
-              <HugeiconsIcon icon={Cancel01Icon} className="size-3.5" aria-hidden="true" />
+              <HugeiconsIcon strokeWidth={1.5} icon={Cancel01Icon} className="size-3.5" aria-hidden="true" />
             </InputGroupButton>
           </InputGroupAddon>
         )}
@@ -221,7 +221,7 @@ export function StudentsToolbar({ params, onSearch, codesEnabled, onFiltersChang
           <Badge key={filter.key} variant="outline" className="h-7 max-w-full gap-1 rounded-md pr-1 pl-2.5 font-normal">
             <span className="truncate">{filter.label}</span>
             <Button variant="ghost" size="icon-xs" className="size-5 rounded-sm" onClick={filter.clear} aria-label={`Remove filter ${filter.label}`}>
-              <HugeiconsIcon icon={Cancel01Icon} />
+              <HugeiconsIcon strokeWidth={1.5} icon={Cancel01Icon} />
             </Button>
           </Badge>
         ))}

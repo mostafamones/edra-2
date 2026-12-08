@@ -85,7 +85,7 @@ export function InviteDialog({ academy, userId }: { academy: AcademyEntry; userI
 
   return (
     <Dialog open={open} onOpenChange={(next) => { if (!submitting) reset(next); }}>
-      <DialogTrigger asChild><Button><HugeiconsIcon icon={UserAdd01Icon} aria-hidden="true" />Invite staff</Button></DialogTrigger>
+      <DialogTrigger asChild><Button><HugeiconsIcon strokeWidth={1.5} icon={UserAdd01Icon} aria-hidden="true" />Invite staff</Button></DialogTrigger>
       <DialogContent className="sm:max-w-md">
           <form onSubmit={(event) => void submit(event)} className="grid gap-5" noValidate>
             <DialogHeader>

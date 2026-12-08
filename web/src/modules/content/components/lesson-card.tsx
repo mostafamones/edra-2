@@ -1,4 +1,4 @@
-import type { ComponentProps, ReactNode } from "react";
+import type { ComponentProps, MouseEvent, ReactNode } from "react";
 import Link from "@/components/shared/link";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { ArrowRight01Icon, AssignmentsIcon, LockIcon, Mortarboard01Icon, Note01Icon } from "@hugeicons/core-free-icons";
@@ -22,9 +22,9 @@ const MATERIALS = [
   { key: "files", icon: KIND_ICONS.document, label: "files" },
 ] as const;
 
-/** A lesson in one compact card, like the student card: status, type, labels, description, course and material. `meta` ends the facts line. */
-export function LessonDetailsCard({ academyId, lesson, document = lesson.draft, programLabel, labelIds, href, expandLabels, meta: extra, variant, className, ...props }: {
-  academyId: string; lesson: ContentLesson; document?: ContentDocument; programLabel: string; labelIds: string[]; href?: string; expandLabels?: boolean; meta?: ReactNode; variant?: CardVariant;
+/** A lesson in one compact card, like the student card: status, type, labels, description, course and material. `meta` ends the facts line; `onOpen` handles the Open link's click. */
+export function LessonDetailsCard({ academyId, lesson, document = lesson.draft, programLabel, labelIds, href, onOpen, expandLabels, meta: extra, variant, className, ...props }: {
+  academyId: string; lesson: ContentLesson; document?: ContentDocument; programLabel: string; labelIds: string[]; href?: string; onOpen?: (event: MouseEvent<HTMLAnchorElement>) => void; expandLabels?: boolean; meta?: ReactNode; variant?: CardVariant;
 } & Omit<ComponentProps<typeof Card>, "children">) {
   const summary = materialSummary(document.items);
   const prerequisites = document.prerequisites?.length ?? 0;
@@ -45,7 +45,7 @@ export function LessonDetailsCard({ academyId, lesson, document = lesson.draft, 
         </div>
       </div>
       {href && <Button asChild variant="outline" size="xs" className="shrink-0">
-        <Link href={href}>Open<HugeiconsIcon icon={ArrowRight01Icon} strokeWidth={1.5} data-icon="inline-end" aria-hidden="true" /></Link>
+        <Link href={href} onClick={onOpen}>Open<HugeiconsIcon icon={ArrowRight01Icon} strokeWidth={1.5} data-icon="inline-end" aria-hidden="true" /></Link>
       </Button>}
     </div>
     {document.description && <p dir="auto" className="line-clamp-2 text-sm text-muted-foreground">{document.description}</p>}

@@ -1,3 +1,4 @@
+import { cardVariant } from "@/components/shared/card-variant";
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { useRouter } from "@/lib/navigation";
 import { IconAlertCircle, IconChevronLeft, IconChevronRight, IconCircleCheck, IconCloudOff, IconDeviceFloppy, IconLoader2 } from "@/components/shared/icons";
@@ -313,7 +314,7 @@ export function StudentAssignmentEditor({ academyId, assignmentId, userId, dueAt
             </Alert>
           )}
           {/* Keyed per step so each move replays the slide from the side being navigated toward. */}
-          <Card key={question?.id ?? part.id} className={cn("border bg-transparent px-5 shadow-none duration-200 ease-out animate-in fade-in-0 motion-reduce:animate-none", forward ? "slide-in-from-end-4" : "slide-in-from-start-4")}>
+          <Card key={question?.id ?? part.id} className={cn(cardVariant("border"), "px-5 duration-200 ease-out animate-in fade-in-0 motion-reduce:animate-none", forward ? "slide-in-from-end-4" : "slide-in-from-start-4")}>
             {part.kind === "file_upload" ? (
               <>
                 {badge && <div className="flex justify-end">{badge}</div>}
@@ -339,7 +340,7 @@ export function StudentAssignmentSkeleton() {
     <div role="status" aria-busy="true" className="grid items-start gap-6 md:grid-cols-[16rem_minmax(0,1fr)]">
       <span className="sr-only">Opening your work</span>
       <aside className={ASIDE}>
-        <Card className="h-full gap-0 border bg-transparent py-0 shadow-none max-md:rounded-b-xl md:rounded-b-none md:border-b-0">
+        <Card className={cn(cardVariant("border"), "h-full gap-0 py-0 max-md:rounded-b-xl md:rounded-b-none md:border-b-0")}>
           <div className="flex flex-col gap-2 border-b p-4"><Skeleton className="h-5 w-3/4" /><Skeleton className="h-4 w-1/2" /></div>
           <div className="flex flex-col gap-4 p-4">
             <Skeleton className="h-4 w-24" />
@@ -350,7 +351,7 @@ export function StudentAssignmentSkeleton() {
         </Card>
       </aside>
       <div className="flex min-w-0 flex-col gap-6">
-        <Card className="gap-4 border bg-transparent px-5 shadow-none">
+        <Card className={cn(cardVariant("border"), "gap-4 px-5")}>
           <Skeleton className="h-5 w-2/3" />
           {Array.from({ length: 4 }, (_, i) => <Skeleton key={i} className="h-11 rounded-lg" />)}
         </Card>
