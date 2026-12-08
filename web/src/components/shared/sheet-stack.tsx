@@ -11,7 +11,7 @@ export type SheetRequest =
 
 export type SheetLayer = SheetRequest & { key: number; opener: HTMLElement | null };
 
-const OpenSheet = createContext<((request: SheetRequest) => void) | null>(null);
+const OpenSheet = createContext<((request: SheetRequest, trigger?: HTMLElement) => void) | null>(null);
 let nextKey = 0;
 
 /**
@@ -24,8 +24,8 @@ export function SheetStackProvider({ render, children }: { render: (layer: Sheet
   const pathname = usePathname();
   const [path, setPath] = useState(pathname);
   if (path !== pathname) { setPath(pathname); setLayers([]); }
-  const open = useCallback((request: SheetRequest) => {
-    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  const open = useCallback((request: SheetRequest, trigger?: HTMLElement) => {
+    const opener = trigger ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
     setLayers(current => [...current, { ...request, key: nextKey++, opener }]);
   }, []);
   return (
@@ -50,7 +50,7 @@ export function useSheetLink() {
   return (request: SheetRequest) => open ? (event: MouseEvent<HTMLAnchorElement>) => {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
-    open(request);
+    open(request, event.currentTarget);
   } : undefined;
 }
 
@@ -58,5 +58,5 @@ export function useSheetLink() {
 export function SheetName({ request, className, children }: { request: SheetRequest; className?: string; children: ReactNode }) {
   const open = useOpenSheet();
   if (!open) return <span dir="auto" className={className}>{children}</span>;
-  return <button type="button" dir="auto" className={cn("rounded text-start outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring", className)} onClick={() => open(request)}>{children}</button>;
+  return <button type="button" dir="auto" className={cn("rounded text-start outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring", className)} onClick={event => open(request, event.currentTarget)}>{children}</button>;
 }

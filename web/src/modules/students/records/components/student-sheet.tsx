@@ -43,6 +43,7 @@ export function StudentSheet({
   open,
   onOpenChange,
   onRestoreAccess,
+  opener,
   recordLink = false,
 }: {
   academy: AcademyEntry;
@@ -55,6 +56,7 @@ export function StudentSheet({
   onRestoreAccess?: () => void;
   /** Shows the student's name linking to their record, for sheets opened away from it. */
   recordLink?: boolean;
+  opener?: HTMLElement | null;
 }) {
   const [page, setPage] = useState(0);
   const [search, setSearch] = useState("");
@@ -86,7 +88,7 @@ export function StudentSheet({
   const tabs = TABS.map(value => ({ value, label: TAB_LABELS[value], count: value === "overview" ? undefined : (value === "assessments" ? assessments : learning).data?.total }));
 
   return (
-    <TabbedSheet title={student?.fullName ?? "Student"} tabs={tabs} tab={tab} onTabChange={changeTab} open={open} onOpenChange={next => { onOpenChange(next); if (!next) reset(); }}>
+    <TabbedSheet opener={opener} title={student?.fullName ?? "Student"} tabs={tabs} tab={tab} onTabChange={changeTab} open={open} onOpenChange={next => { onOpenChange(next); if (!next) reset(); }}>
           {!!total && (
             <div className="shrink-0 px-6 pt-4 pb-1">
               <div className="relative">

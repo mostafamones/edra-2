@@ -18,7 +18,7 @@ export function StaffEntitySheets({ academy, children }: { academy: AcademyEntry
 function Layer({ academy, layer, close }: { academy: AcademyEntry; layer: SheetLayer; close: () => void }) {
   const href = useCanonicalHref();
   switch (layer.kind) {
-    case "student": return <StudentLayer academy={academy} recordId={layer.recordId} tab={pick<StudentSheetTab>(layer.tab, ["overview", "assessments", "lessons"], "overview")} base={href("/app")} close={close} />;
+    case "student": return <StudentLayer academy={academy} recordId={layer.recordId} tab={pick<StudentSheetTab>(layer.tab, ["overview", "assessments", "lessons"], "overview")} base={href("/app")} opener={layer.opener} close={close} />;
     case "lesson": return <LessonSheet academyId={academy.id} lessonId={layer.lessonId} tab={pick<LessonSheetTab>(layer.tab, ["overview", "edit", "history"], "overview")} opener={layer.opener} onClose={close} />;
     case "assessment": return <AssessmentSheet academy={academy} type={layer.type} id={layer.id} tab={pick<AssessmentSheetTab>(layer.tab, ["summary", "edit", "mark"], "summary")} opener={layer.opener} onClose={close} />;
     case "session": return <SessionSheet academy={academy} sessionId={layer.sessionId} opener={layer.opener} onClose={close}
@@ -26,7 +26,7 @@ function Layer({ academy, layer, close }: { academy: AcademyEntry; layer: SheetL
   }
 }
 
-function StudentLayer({ academy, recordId, tab: initial, base, close }: { academy: AcademyEntry; recordId: string; tab: StudentSheetTab; base: string; close: () => void }) {
+function StudentLayer({ academy, recordId, tab: initial, base, opener, close }: { academy: AcademyEntry; recordId: string; tab: StudentSheetTab; base: string; opener: HTMLElement | null; close: () => void }) {
   const [tab, setTab] = useState(initial);
-  return <StudentSheet academy={academy} recordId={recordId} base={base} tab={tab} onTabChange={setTab} open onOpenChange={open => { if (!open) close(); }} recordLink />;
+  return <StudentSheet academy={academy} recordId={recordId} base={base} opener={opener} tab={tab} onTabChange={setTab} open onOpenChange={open => { if (!open) close(); }} recordLink />;
 }

@@ -57,6 +57,15 @@ describe("SheetStackProvider", () => {
     await waitFor(() => expect(document.activeElement).toBe(within(back).getByRole("button", { name: "Open lesson from notes" })));
   });
 
+  it("returns focus to a student name even when a pointer click did not focus the opener", async () => {
+    render(<App />);
+    const name = screen.getByRole("button", { name: "Nour" });
+    fireEvent.click(name);
+    const sheet = await screen.findByRole("dialog", { name: "Student r1" });
+    fireEvent.click(within(sheet).getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(document.activeElement).toBe(name));
+  });
+
   it("drops every layer when the page changes", async () => {
     const view = render(<App />);
     fireEvent.click(screen.getByRole("button", { name: "Nour" }));
