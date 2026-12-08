@@ -9,7 +9,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { LabelsSubmenu } from "@/modules/labels";
 import type { StudentRecordRow } from "../../types";
-import type { ProgressTab } from "../student-sheet";
+import type { StudentSheetTab } from "../student-sheet";
 
 /** What a row's menus can do. */
 export type RowActions = {
@@ -21,7 +21,7 @@ export type RowActions = {
   onManageLabels?: (opener: HTMLElement | null) => void;
   onOpen: (row: StudentRecordRow) => void;
   /** Opens the student sheet on `tab`. */
-  onSheet: (row: StudentRecordRow, tab: ProgressTab) => void;
+  onSheet: (row: StudentRecordRow, tab: StudentSheetTab) => void;
   /** The student's record page. */
   recordHref: (row: StudentRecordRow) => string;
   onArchive: (row: StudentRecordRow, archive: boolean) => void;

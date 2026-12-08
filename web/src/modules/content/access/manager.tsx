@@ -12,7 +12,7 @@ import { AlertCircleIcon, ArrowLeft01Icon, ArrowLeftDoubleIcon, ArrowRight01Icon
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { AcademyEntry } from "@/modules/academies";
 import { useCanonicalHref } from "@/modules/navigation";
-import { StudentSheet, type ProgressTab } from "@/modules/students";
+import { StudentSheet, type StudentSheetTab } from "@/modules/students";
 import { unwrapContent } from "../types";
 import { loadAccessWorkspace } from "./actions";
 import { accessFilterLabels, accessLabels, learningDate, type AccessFilter, type AccessRecord } from "./types";
@@ -32,7 +32,7 @@ export function LessonAccessPanel({ academy, lessonId, userId }: { academy: Acad
   const cache = useQueryClient();
   const href = useCanonicalHref();
   // The id outlives `open` so the sheet keeps its content while it animates closed.
-  const [student, setStudent] = useState<{ id: string; open: boolean; tab: ProgressTab } | null>(null);
+  const [student, setStudent] = useState<{ id: string; open: boolean; tab: StudentSheetTab } | null>(null);
   const [draft, setDraft] = useState(""), [search, setSearch] = useState("");
   // Searches as you type, once typing pauses.
   useEffect(() => { const timer = setTimeout(() => setSearch(draft.trim()), 300); return () => clearTimeout(timer); }, [draft]);

@@ -7,7 +7,7 @@ import { AcademyGate, useAuth } from "@/modules/auth";
 import { HomeConcerns } from "./components/concerns";
 import { HeaderActions } from "@/components/shared/header-actions";
 import { TodayEvents } from "@/modules/calendar";
-import { StudentSheet, type ProgressTab } from "@/modules/students";
+import { StudentSheet, type StudentSheetTab } from "@/modules/students";
 import { homeLiveOptions } from "./queries";
 import { homeOverviewOptions } from "./overview";
 import { HomeView } from "./view";
@@ -23,12 +23,10 @@ function HomeContent({ academy }: { academy: AcademyEntry }) {
   const live = useInfiniteQuery(homeLiveOptions(academy.id));
   const overview = useQuery(homeOverviewOptions(academy.id));
   // The id outlives `open` so the sheet keeps its content while it animates closed.
-  const [watched, setWatched] = useState<string | null>(null);
-  const [open, setOpen] = useState(false);
-  const [tab, setTab] = useState<ProgressTab>("overview");
+  const [sheet, setSheet] = useState<{ recordId: string; tab: StudentSheetTab; open: boolean } | null>(null);
   return <>
     <HeaderActions><TodayEvents academy={academy} /></HeaderActions>
-    <HomeView name={account.name} actions={<QuickActions />} concerns={user && <HomeConcerns scope={{ academyId: academy.id, userId: user.id }} />} academyName={academy.name} base={href("/app")} live={{ ...live, data: live.data?.pages.flatMap(page => page.sessions) }} overview={overview} onOpenStudent={id => { setWatched(id); setTab("overview"); setOpen(true); }} />
-    {watched && <StudentSheet academy={academy} recordId={watched} base={href("/app")} tab={tab} onTabChange={setTab} open={open} onOpenChange={setOpen} recordLink />}
+    <HomeView name={account.name} actions={<QuickActions />} concerns={user && <HomeConcerns scope={{ academyId: academy.id, userId: user.id }} />} academyName={academy.name} base={href("/app")} live={{ ...live, data: live.data?.pages.flatMap(page => page.sessions) }} overview={overview} onOpenStudent={recordId => setSheet({ recordId, tab: "overview", open: true })} />
+    {sheet && <StudentSheet academy={academy} recordId={sheet.recordId} base={href("/app")} tab={sheet.tab} onTabChange={tab => setSheet({ ...sheet, tab })} open={sheet.open} onOpenChange={open => setSheet({ ...sheet, open })} recordLink />}
   </>;
 }

@@ -15,7 +15,7 @@ export {
 } from "./records/imports/actions";
 export { studentsRootKey } from "./records/queries";
 export { StudentSheet } from "./records/components/student-sheet";
-export type { ProgressTab } from "./records/components/student-sheet";
+export type { StudentSheetTab } from "./records/components/student-sheet";
 export { StudentCard } from "./records/components/student-card";
 export type { StandingTier, StandingTrend, StudentStanding } from "./records/standing";
 export type { GroupChangePreview, StudentListResult, StudentRecord, StudentRecordRow } from "./records/types";
