@@ -22,7 +22,9 @@ Current implementation reference; intended rules are in [teaching and attendance
 
 Receipt locking: `start_session` takes a transaction advisory lock on the actor/key, then the schedule row, then (for an unbound key) the year and live session. Backfill covered every stored original-start key; a legacy fallback binds an original start committed by the previous function. **Legacy limit:** opens of an already-live session before the migration were never stored and cannot be recovered; their first use through the corrected function is treated as a fresh request.
 
-Client-safe (`index.ts`): `startSession`, `endSession`, `archiveSession`, `restoreSession` web commands; `fetchLiveSessions`, `fetchSession` and query keys; `LiveSession`, `SessionDetail`, `RosterEntry` types.
+Client-safe (`index.ts`): `startSession`, `endSession`, `archiveSession`, `restoreSession` web commands; `fetchLiveSessions`, `fetchSession` and query keys; `LiveSession`, `SessionDetail`, `RosterEntry` types; `SessionSheet`.
+
+`SessionSheet` (`components/sheet.tsx`) is the session's compact sheet: name, state badges, the page's facts (`SessionFactList`) and the caller-supplied read-only attendance summary on Overview, the taught lessons on Lessons, and an Open session link. Today's sessions and Session History open it from their Summary menu item through the staff sheet stack. Recording attendance, ending and archiving stay on the operational session page; Session History stays its own list.
 
 Server (`server.ts`): `runStartSession({ academyId, scheduleId, startKey }, authority?)` is the start service shared by the `startSession` cookie action and the bearer API (validation, membership, `start_session`, result mapping); `listLiveSessions({ academyId?, cursor?, limit? })` (omit `academyId` to list every academy the caller belongs to; newest first; keyset cursor; limit 1–100, default 50), `getSession(academyId, sessionId)`, `readLiveSessionQuery(searchParams)`.
 

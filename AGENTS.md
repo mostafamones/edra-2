@@ -54,6 +54,10 @@ These rules apply to the entire repository. Also follow `web/AGENTS.md` for the 
 - Use a lowercase conventional type such as `feat`, `fix`, `docs`, `refactor`, `test`, `ci`, or `chore`, and a short lowercase scope identifying the affected application, domain, or component. Keep the summary concise, imperative, and accurate for the final changes in the pull request.
 - Check the title before creating or updating a pull request, and revise it when the final scope changes.
 
+## Owner review of major UI changes
+
+- Major or drastic UI changes, such as a redesigned page, a new visual direction or a substantially different layout or interaction model, require the owner's explicit review before any pull request containing them is opened, including draft pull requests. Present the change for review first; until it is approved, keep it out of every pull request. Concrete fixes within an approved direction and shared existing visuals do not need this separate review.
+
 ## Pull request labels
 
 - Agents MUST apply labels to every pull request they create, including draft pull requests. Draft status does not exempt a PR from labeling. Apply labels during creation where supported; otherwise apply them immediately afterward and verify the labels on GitHub before reporting completion.

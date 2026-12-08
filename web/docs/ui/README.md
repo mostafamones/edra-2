@@ -27,7 +27,10 @@ Use [finished interaction references](quality.md) to carry forward the decisions
 - Existing shadcn primitives first. Do not hand-build equivalent dialogs, selects, menus or inputs. Compose Edra behavior outside `src/components/ui/`; protected primitives, `components.json` and theme tokens retain their approval rules.
 - Hugeicons, stroke width 1.5. Official brand assets are the exception. The migration removed Tabler imports, including the separately approved protected primitive changes; do not reintroduce another general UI icon library.
 - No unsolicited helper paragraphs, subtitles or info icons. Use concise labels. Short-delay action/status tooltips are permitted by the current owner rules and must preserve independent accessible labels. Validation, access restrictions and recovery feedback remain available.
-- Empty datasets and no matching results replace the entire table, including headers and scroll wrapper. Keep relevant controls available.
+- Empty datasets and no matching results replace the entire table, including headers and scroll wrapper. Keep relevant controls available. Tables have no perimeter border, keep distinct row separators, and a failed first read never shows empty headers.
+- Filled cards are the default; border cards (transparent, border, no shadow) are for nested or same-fill surfaces and are chosen with an explicit variant, not descendant selectors.
+- Entities with a details page have a compact sheet on the shared tabbed composition, available from authorized references and stackable; see [patterns](patterns.md). Prefer the app input wrappers and `DateInput`/`DateRangeInput` over native pickers.
+- Major or drastic UI changes need the owner's explicit review before any pull request, including a draft, contains them.
 - Server-side authorization and tenant boundaries remain mandatory, regardless of what a cached screen displays.
 - Domain UI belongs in its module; shared compositions belong in `src/components/shared/`. Reuse the public module API rather than importing another module's internals.
 

@@ -18,6 +18,12 @@ All paths below are relative to `web/src/`.
 | Content editing | `modules/content/components/editor.tsx`, `modules/content/panels.ts` | Reuse saved-versus-local state and shared panel queries; do not turn assessment authoring into a content-editor fork |
 | Search/short command | `modules/navigation/search/menu.tsx`, `modules/sessions/components/command.tsx` | Searchable choices → review → deliberate action; reuse the real command primitive |
 | Academic audience | `components/shared/level-track.tsx`, `modules/sessions/components/audience-filter.tsx` | Reuse dependent selection behavior appropriate to the domain; filters are not enrollment authority |
+| Entity compact sheet | `components/shared/tabbed-sheet.tsx`; `StudentSheet`, `LessonSheet`, `AssessmentSheet`, `SessionSheet`, student `RecordsSheet` | Shared title/tabs/Close/scroll/focus; domains supply data, permissions and save guards. Keep a link to the full page |
+| Stacked references | `components/shared/sheet-stack.tsx`, `routes/-components/entity-sheets.tsx` | `useSheetLink`/`SheetName` open an entity's sheet over the current one in the staff portal; links stay plain where there is no stack |
+| Row actions | `components/shared/row-menu.tsx` | Context menu (Menu key, Shift+F10) and Actions button share one item list and focus handling; items stay in the module |
+| Pagination | `components/shared/list-pagination.tsx` | Range, typed page jump and page buttons; offer Rows per page only where the list has page sizes |
+| Unsaved form exit | `components/shared/discard-changes.tsx` | Name what would be lost; assessment forms keep their save-aware `assessment/discard.tsx` |
+| Dates | `DateInput`, `DateRangeInput` in `components/shared/app-input.tsx` | Instead of native date/range pickers; keep the field's time zone, open-ended and clearing semantics |
 
 ## Page and visual composition
 
@@ -26,6 +32,7 @@ All paths below are relative to `web/src/`.
 - Staff pages already have `HeaderActions`, which portals actions into the site header. Use that slot for the same page family rather than adding duplicate action bars. Test the real header at narrow widths: a mocked portal does not prove the action is visible.
 - Student lists place discovery/filter controls beside the title. Do not force them into a staff-only header slot.
 - Preserve the nearest reviewed family's heading/density and card structure. Current screens disagree on heading weight and nested maximum widths; those details are not yet a universal standard.
+- Cards are filled by default; inside a surface with the same fill (such as a floating sheet), pass the border variant explicitly. Tables have no perimeter border; keep row separators.
 - Keep the primary task visible. Put infrequent row actions in the existing menu/sheet pattern, and destructive actions behind the domain's existing confirmation. Do not introduce an extra confirmation for every ordinary save.
 - At narrow widths, allow labels and action rows to wrap and inputs to shrink. Long Arabic/English names and codes must remain identifiable; don't rely exclusively on hover to reveal essential values. Do not put nested interactive buttons inside a whole-row link.
 

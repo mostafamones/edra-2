@@ -13,8 +13,8 @@ Before coding a new page, compare two plausible compositions in a few lines. Cho
 | User need | Default | Avoid |
 | --- | --- | --- |
 | Compare many records by shared facts | Existing staff table/list family with aligned fields | Cards that hide the facts needed for comparison |
-| Recognize learning content visually | Existing student course cards/list preference | Forcing staff density or treating a loaded page as the catalog |
-| Inspect or change a few properties while preserving place | Existing floating sheet and quick-edit family | Duplicating the complete authoring workspace |
+| Find and open learning content | Student curriculum tree (`modules/learning/components/tree.tsx`), searched and paged on the server | Forcing staff density or treating a loaded page as the catalog |
+| Inspect or change a few properties while preserving place | The entity's compact sheet on the shared `TabbedSheet`, stacked over the current window | Duplicating the complete authoring workspace |
 | Author complex content or complete a long task | Dedicated workspace with domain save rules | A large nested dialog or a sequence of unnecessary confirmations |
 | Choose a filter or local presentation setting | Existing popover/selector | Navigating away or saving remote preferences on every click |
 | Execute a short command | Searchable choices, contextual next step, explicit final action | Making the user traverse a long list with arrows or executing on selection when review is needed |
@@ -68,6 +68,6 @@ The next local iteration prioritizes live work, places roster expectations besid
 
 Home's later operational iteration replaces session history and duplicate navigation with a scoped attention queue, today's plan and enrollment distribution. Counts come from explicit aggregate queries; each actionable statistic opens the corresponding filtered list. Treat this as a candidate under review, not an approved visual baseline. Select information by the admin decision it supports before borrowing a list's visual treatment.
 
-For a dense operational page, inspect Schedules/Attendance. For grouped editable preferences, inspect Account settings. For membership actions, inspect Team. For object authoring, inspect the refined content editor. For student discovery, inspect CourseCard. These choices come from the owner's feedback in [references](references.md), not from a generic preference for cards or tables.
+For a dense operational page, inspect Schedules/Attendance. For grouped editable preferences, inspect Account settings. For membership actions, inspect Team. For object authoring, inspect the refined content editor. For student lessons, inspect the curriculum tree; the Discover CourseCard is retired. These choices come from the owner's feedback in [references](references.md), not from a generic preference for cards or tables.
 
 The transferable quality is low initial complexity with fast contextual actions. Do not apply inline renaming, autosave, a keyboard bar or a floating panel everywhere merely because they work in the editor. First identify the equivalent task and persistence rules. Use the fewest guide sections and source examples needed for that decision; a small change does not require rereading the whole UI archive.
