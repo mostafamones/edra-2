@@ -14,6 +14,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Skeleton } from "@/components/ui/skeleton";
 import { ACADEMY_TIME_ZONE } from "@/lib/academy-time";
 
+import { invalidateStudentProgress } from "@/modules/students/contract";
 import { fetchReplacementCandidates, fetchReplacements, replacementsQueryKey, saveReplacement } from "../replacements";
 import type { AttendanceSheet } from "../types";
 
@@ -96,6 +97,7 @@ function RecordDialog({ sheet, attendees, onClose }: { sheet: AttendanceSheet; a
     onSuccess: () => {
       toast.success("Replacement recorded");
       void client.invalidateQueries({ queryKey: replacementsQueryKey(session.academyId, session.id) });
+      void invalidateStudentProgress(client, session.academyId, [recordId]);
       onClose();
     },
     onError: error => toast.error(error.message),

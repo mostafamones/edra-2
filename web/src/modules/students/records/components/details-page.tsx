@@ -36,6 +36,8 @@ import { StandingBadge } from "./standing-badge";
 import { StudentAttendance } from "./attendance";
 import { StudentSheet, type StudentSheetTab } from "./student-sheet";
 import { StudentAssessments } from "./assessments";
+import { StudentOnlineActivity } from "./online-activity";
+import { studentActivityOptions } from "../progress";
 import { SuspensionDialog } from "./suspension-dialog";
 import { ArchiveDialog, type ArchiveRequest } from "./archive-dialog";
 import { SuspensionStatus } from "./suspension-status";
@@ -73,6 +75,7 @@ function Details({ academy, recordId, returnQuery }: { academy: AcademyEntry; re
   const learning = useQuery({ ...studentLearningOptions(academy.id, recordId, 0, placement), enabled: Boolean(student) });
   const attendance = useQuery({ ...studentAttendanceOptions(academy.id, student?.academicYearId ?? "", recordId), enabled: physical });
   const assessments = useQuery({ ...studentAssessmentOptions(academy.id, recordId), enabled: Boolean(student) });
+  const activity = useQuery({ ...studentActivityOptions(academy.id, recordId, placement), enabled: Boolean(student) && !physical });
   const codesEnabled = useStudentCodeSettings(academy.id).data?.enabled ?? false;
   const codes = useQuery({
     queryKey: [...studentCodeQueryKeys.listCodes(academy.id), [recordId]],
@@ -226,7 +229,7 @@ function Details({ academy, recordId, returnQuery }: { academy: AcademyEntry; re
 
             <div className="grid gap-4 xl:grid-cols-3">
               <div className="rise-in [--rise:6] flex min-w-0 flex-col gap-4 xl:col-span-2">
-                {physical && <StudentAttendance query={attendance} base={base} />}
+                {physical ? <StudentAttendance query={attendance} base={base} /> : <StudentOnlineActivity query={activity} base={base} onOpenProgress={() => openProgress("progress")} />}
                 <StudentAssessments base={base} query={assessments} onViewAll={() => openProgress("assessments")} />
               </div>
               {/* A size container: the rail takes the left column's height instead of setting it, so both bottoms line up, and Needs attention can query that height. */}
@@ -247,7 +250,7 @@ function Details({ academy, recordId, returnQuery }: { academy: AcademyEntry; re
                   codesEnabled={codesEnabled}
                   studentCode={studentCode}
                   onManageCode={codesEnabled && !student.archivedAt ? () => setCodeOpen(true) : undefined}
-                  onViewLessons={() => openProgress("lessons")}
+                  onViewProgress={() => openProgress("progress")}
                 />
               </div>
             </div>

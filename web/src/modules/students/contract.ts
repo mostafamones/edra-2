@@ -3,3 +3,5 @@
  * scanned or typed code identically to the database's `normalize_student_code`).
  */
 export { normalizeStudentCode, STUDENT_CODE_MAX_LENGTH } from "./codes/pattern";
+/** Attendance writes refresh the affected students' Progress and Online activity. */
+export { invalidateStudentProgress } from "./records/progress-keys";

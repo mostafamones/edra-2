@@ -13,7 +13,7 @@ import {
 } from "../overview";
 import { assessmentTrend } from "../results";
 
-type Stat = TrendStat & { tab?: "assessments" | "lessons" };
+type Stat = TrendStat & { tab?: "assessments" | "progress" };
 const KIND_LABELS: Record<string, string> = { assignment: "Assignments", exam: "Exams" };
 
 /** Home-matched headline KPI strip with faint full-bleed trend sparklines. */
@@ -30,7 +30,7 @@ export function StudentStats({
   attendance: UseQueryResult<StudentAttendanceRow[], Error>;
   learning: UseQueryResult<StudentLearningData, Error>;
   assessments: UseQueryResult<StudentAssessmentData, Error>;
-  onOpen: (tab: "assessments" | "lessons") => void;
+  onOpen: (tab: "assessments" | "progress") => void;
   /** Set inside the progress sheet: attendance links to the record page and assessments opens its tab. */
   recordHref?: string;
   variant?: CardVariant;
@@ -113,7 +113,7 @@ export function StudentStats({
     tone: "flat",
     spark: snapshot ? snapshot.lessonSeries : null,
     href: null,
-    tab: "lessons",
+    tab: "progress",
     pending: learning.isPending && !learning.isError,
   });
 
@@ -136,7 +136,7 @@ export function StudentStats({
     tone: expiredUnfinished > 0 ? "down" : "flat",
     spark: snapshot ? snapshot.lessonSeries : null,
     href: null,
-    tab: "lessons",
+    tab: "progress",
     pending: learning.isPending && !learning.isError,
   });
 

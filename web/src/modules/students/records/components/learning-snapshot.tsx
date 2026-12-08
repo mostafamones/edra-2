@@ -29,14 +29,14 @@ export function StudentLearningSnapshot({
   codesEnabled,
   studentCode,
   onManageCode,
-  onViewLessons,
+  onViewProgress,
 }: {
   student: StudentRecord;
   learning: UseQueryResult<StudentLearningData, Error>;
   codesEnabled: boolean;
   studentCode?: string | null;
   onManageCode?: () => void;
-  onViewLessons: () => void;
+  onViewProgress: () => void;
 }) {
   const snapshot = learning.data ? learningSnapshot(learning.data) : null;
   const accessTotal = snapshot ? snapshot.loaded : 0;
@@ -45,8 +45,8 @@ export function StudentLearningSnapshot({
     <Card aria-labelledby="student-snapshot-heading" className="min-h-0 min-w-0 flex-1 gap-0 rounded-xl py-0">
       <div className="flex items-center justify-between gap-2 border-b px-5 py-4">
         <h2 id="student-snapshot-heading" className="font-heading text-base font-semibold">Learning snapshot</h2>
-        <Button variant="outline" size="sm" onClick={onViewLessons}>
-          Lessons
+        <Button variant="outline" size="sm" onClick={onViewProgress}>
+          Progress
           <HugeiconsIcon icon={ArrowRight01Icon} strokeWidth={1.5} aria-hidden="true" />
         </Button>
       </div>

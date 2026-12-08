@@ -1,13 +1,15 @@
 // @vitest-environment jsdom
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 
 const mocks = vi.hoisted(() => ({
   record: vi.fn(),
   learning: vi.fn(),
+  progress: vi.fn(),
+  activity: vi.fn(),
   attendance: vi.fn(),
   assessments: vi.fn(),
   structure: vi.fn(),
@@ -58,6 +60,8 @@ vi.mock("../queries", async importOriginal => {
 vi.mock("@/modules/content", () => ({
   loadStaffStudentLearning: mocks.learning,
   loadStaffLessonMaterials: vi.fn(async () => []),
+  loadStaffStudentProgress: mocks.progress,
+  loadStaffStudentActivity: mocks.activity,
 }));
 vi.mock("@/modules/attendance", async importOriginal => {
   const actual = await importOriginal<typeof import("@/modules/attendance")>();
@@ -144,6 +148,35 @@ beforeEach(() => {
         access: { status: "active", expiresAt: null, grantId: "g1" },
         progress: { completed: 2, total: 2, items: [{ itemId: "i2", completed: true, watchedSeconds: 180, durationSeconds: 180 }] },
       },
+    ],
+  });
+  const viewing = (status: string, finishedAt: string | null = null, firstOpenedAt: string | null = null) =>
+    ({ status, finishedAt, firstOpenedAt, finishes: finishedAt ? [{ at: finishedAt, current: true }] : [] });
+  const session = (sessionId: string, status: string, extra = {}) =>
+    ({ sessionId, title: `Session ${sessionId}`, startedAt: "2026-11-10T10:00:00Z", status, mandatory: true, expected: true, replacementFor: null, replacedBy: null, ...extra });
+  const row = (id: string, title: string, extra: Record<string, unknown>) => ({
+    id, title, state: "published", inPlacement: true, regular: true, publishedAt: "2026-11-01T10:00:00Z",
+    access: { status: "active", expiresAt: null, grantId: null }, progress: { completed: 0, total: 1, items: [] },
+    viewing: viewing("none"), attendance: [], submissions: [], ...extra,
+  });
+  mocks.progress.mockImplementation(async (_academy: string, _record: string, _offset: number, search: string) => {
+    const lessons = [
+      row("lesson-2", "Trigonometry", { attendance: [session("s-1", "absent")], viewing: viewing("partial", null, "2026-11-12T10:00:00Z") }),
+      row("lesson-1", "Algebra Basics", { attendance: [session("s-2", "present")], viewing: viewing("watched", "2026-11-14T10:00:00Z", "2026-11-12T10:00:00Z") }),
+      row("lesson-0", "Old Algebra", { state: "archived", inPlacement: false, regular: false, viewing: viewing("watched") }),
+    ].filter(lesson => lesson.title.toLowerCase().includes(search.toLowerCase()));
+    return { total: lessons.length, lessons };
+  });
+  mocks.activity.mockResolvedValue({
+    placedAt: "2026-09-01T10:00:00Z", learningStartedAt: "2026-09-01T10:00:00Z", truncated: false,
+    backlog: { total: 1, locked: 0, expired: 1, revoked: 0, unavailable: 0 },
+    lessons: [
+      { id: "lesson-2", title: "Trigonometry", state: "published", inPlacement: true, regular: true, enteredAt: "2026-11-01T10:00:00Z",
+        access: { status: "expired", expiresAt: "2026-11-20T10:00:00Z", grantId: "g2" }, viewing: viewing("partial", null, "2026-11-12T10:00:00Z"),
+        expiries: ["2026-11-20T10:00:00Z"], revocations: [] },
+      { id: "lesson-1", title: "Algebra Basics", state: "published", inPlacement: true, regular: true, enteredAt: "2026-10-20T10:00:00Z",
+        access: { status: "active", expiresAt: null, grantId: "g1" }, viewing: viewing("watched", "2026-11-14T10:00:00Z", "2026-11-12T10:00:00Z"),
+        expiries: [], revocations: [] },
     ],
   });
   mocks.attendance.mockResolvedValue([
@@ -295,7 +328,7 @@ describe("StudentDetailsPage", () => {
     expect(within(sheet).queryByText(/^Showing \d+ of/)).toBeNull();
     // Inside the sheet the lessons stat switches tabs instead of leaving it.
     fireEvent.click(within(sheet).getByRole("button", { name: /Lessons completed/ }));
-    expect(within(sheet).getByRole("tab", { name: /Lessons/, selected: true })).toBeTruthy();
+    expect(within(sheet).getByRole("tab", { name: /Progress/, selected: true })).toBeTruthy();
     expect(mocks.record).toHaveBeenCalledTimes(1);
     expect(mocks.assessments).toHaveBeenCalledTimes(1);
     expect(mocks.learning).toHaveBeenCalledTimes(1);
@@ -303,19 +336,30 @@ describe("StudentDetailsPage", () => {
     client.clear();
   });
 
-  it("opens lesson progress in the progress sheet from the snapshot and switches tabs, without refetching", async () => {
+  it("opens Progress from the snapshot with attendance and viewing per lesson, searching every lesson on the server", async () => {
     mocks.record.mockResolvedValue(baseStudent);
     const { client } = renderPage();
 
-    fireEvent.click(await screen.findByRole("button", { name: "Lessons" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Progress" }));
     const sheet = await screen.findByRole("dialog");
-    expect(within(sheet).getByText("Trigonometry")).toBeTruthy();
-    expect(within(sheet).getByText("Algebra Basics")).toBeTruthy();
-    expect(within(sheet).getByRole("tab", { name: /Lessons/, selected: true })).toBeTruthy();
-    fireEvent.click(within(sheet).getByRole("button", { name: /Expired/ }));
-    expect(within(sheet).getByText("Trigonometry")).toBeTruthy();
-    expect(within(sheet).queryByText("Algebra Basics")).toBeNull();
+    expect(within(sheet).getByRole("tab", { name: /Progress/, selected: true })).toBeTruthy();
+    const trig = (await within(sheet).findByRole("link", { name: "Trigonometry" })).closest("li") as HTMLElement;
+    expect(within(trig).getByText("Missed")).toBeTruthy();
+    expect(within(trig).getByText("Absent")).toBeTruthy();
+    expect(within(trig).getByRole("link", { name: "Session s-1" }).getAttribute("href")).toBe("/alpha/attendance/s-1");
+    expect(within(trig).getByText("Opened explanation")).toBeTruthy();
+    const algebra = within(sheet).getByRole("link", { name: "Algebra Basics" }).closest("li") as HTMLElement;
+    expect(within(algebra).getByText("Attended and watched")).toBeTruthy();
+    expect(within(algebra).getByText("Watched explanations")).toBeTruthy();
+    const old = within(sheet).getByRole("link", { name: "Old Algebra" }).closest("li") as HTMLElement;
+    expect(within(old).getByText("Archived")).toBeTruthy();
+    expect(within(old).getByText("Watched · date not recorded")).toBeTruthy();
     expect(mocks.learning).toHaveBeenCalledTimes(1);
+
+    fireEvent.change(within(sheet).getByRole("textbox", { name: "Search lessons" }), { target: { value: "trig" } });
+    await waitFor(() => expect(mocks.progress).toHaveBeenLastCalledWith("acad-1", "rec-1", 0, "trig", expect.anything()));
+    await waitFor(() => expect(within(sheet).queryByRole("link", { name: "Algebra Basics" })).toBeNull());
+    expect(within(sheet).getByRole("link", { name: "Trigonometry" })).toBeTruthy();
 
     // The same sheet switches back to assessment history.
     fireEvent.mouseDown(within(sheet).getByRole("tab", { name: /Assessments/ }));
@@ -372,6 +416,17 @@ describe("StudentDetailsPage", () => {
     expect(screen.queryByText("Group A")).toBeNull();
     expect(screen.queryByRole("heading", { name: "Attendance" })).toBeNull();
     expect(screen.getAllByText("Online account").length).toBeGreaterThan(0);
+
+    // Online activity reads the whole record: backlog count, restrictions and keyboard-readable dated events.
+    const online = (await screen.findByRole("heading", { name: "Online activity" })).closest("#student-online-activity") as HTMLElement;
+    expect(await within(online).findByText("unwatched lesson")).toBeTruthy();
+    expect(within(online).getByText("1 expired")).toBeTruthy();
+    expect(within(online).getByRole("button", { name: /^Algebra Basics: Watched explanations, 14 Nov 2026, 2 days after opening$/ })).toBeTruthy();
+    expect(within(online).getByRole("button", { name: /^Trigonometry: Access expired, 20 Nov 2026$/ })).toBeTruthy();
+    const unwatched = within(online).getByRole("list", { name: "Unwatched lessons" });
+    expect(within(unwatched).getByRole("link", { name: "Trigonometry" })).toBeTruthy();
+    fireEvent.click(within(online).getByRole("button", { name: "Progress" }));
+    expect(await screen.findByRole("tab", { name: /Progress/, selected: true })).toBeTruthy();
 
     // Failed assessment read shows error and prevents false "No flagged items".
     expect(await screen.findByText("Couldn’t load assessments")).toBeTruthy();
