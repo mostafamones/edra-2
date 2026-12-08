@@ -11,23 +11,101 @@ import { QueryContent } from "@/components/shared/query-content";
 import { useSheetLink } from "@/components/shared/sheet-stack";
 import { ACADEMY_TIME_ZONE } from "@/lib/academy-time";
 import { cn } from "@/lib/utils";
-import { backlogHistory, inBacklog, timeline, type StudentActivity, type TimelineMark } from "../progress";
+import { backlogHistory, inBacklog, timeline, type StudentActivity, type TimelineRow } from "../progress";
 
 const DAY = 86_400_000;
-const LANE = 20;
 const date = new Intl.DateTimeFormat("en-GB", { timeZone: ACADEMY_TIME_ZONE, day: "numeric", month: "short", year: "numeric" });
 const month = new Intl.DateTimeFormat("en-GB", { timeZone: ACADEMY_TIME_ZONE, month: "short" });
 const day = new Intl.DateTimeFormat("en-GB", { timeZone: ACADEMY_TIME_ZONE, day: "numeric", month: "short" });
-const MARK_LABELS: Record<TimelineMark["kind"], string> = { opened: "Opened explanation", watched: "Watched explanations", expired: "Access expired", revoked: "Access revoked" };
-const MARK_STYLES: Record<TimelineMark["kind"], string> = {
-  opened: "border-2 border-chart-2 bg-card",
-  watched: "bg-chart-2",
-  expired: "bg-muted-foreground",
-  revoked: "bg-destructive",
-};
 const ACCESS_LABELS = { locked: "Locked", expired: "Expired", revoked: "Revoked" } as const;
 
-/** Online-only records: a calendar-scaled playback timeline and the unwatched backlog. Reads the whole record, not a Progress page. */
+/** Online-only records: every lesson's open-to-finish period on one calendar-scaled line. Reads the whole record. */
+export function StudentOnlineTimeline({ query }: { query: UseQueryResult<StudentActivity, Error> }) {
+  return (
+    <Card id="student-online-timeline" className="gap-4 rounded-xl py-5" aria-labelledby="student-online-timeline-title">
+      <h2 id="student-online-timeline-title" className="px-5 text-sm text-muted-foreground sm:px-6">Viewing timeline</h2>
+      <div className="px-5 sm:px-6">
+        <QueryContent query={query} label="viewing timeline" isEmpty={data => !timeline(data).length} emptyTitle="No online viewing recorded">
+          {data => <Timeline data={data} />}
+        </QueryContent>
+      </div>
+    </Card>
+  );
+}
+
+function Timeline({ data }: { data: StudentActivity }) {
+  const [now] = useState(() => Date.now());
+  const [active, setActive] = useState<string | null>(null);
+  const rows = timeline(data);
+  const starts = rows.map(row => row.opened ?? row.finished ?? row.earlierFinishes[0]);
+  const start = Math.min(...starts, now - 14 * DAY);
+  const x = (at: number) => ((at - start) / (now - start)) * 100;
+
+  return (
+    <TooltipProvider delayDuration={150}>
+      <div className="space-y-1">
+        <ul className="relative h-8" aria-label="Lesson viewing timeline">
+          <li className="absolute inset-x-0 top-1/2 h-0.5 -translate-y-1/2 rounded-full bg-muted-foreground/25" aria-hidden="true" />
+          {rows.map((row, index) => {
+            const from = x(starts[index]);
+            const to = row.opened !== null && row.finished !== null ? x(row.finished) : from;
+            const text = describe(row);
+            return (
+              <li key={row.lessonId}>
+                <Tooltip onOpenChange={open => setActive(open ? row.lessonId : current => current === row.lessonId ? null : current)}>
+                  <TooltipTrigger asChild>
+                    <button type="button" aria-label={text.join(". ")}
+                      onPointerEnter={() => setActive(row.lessonId)} onPointerLeave={() => setActive(current => current === row.lessonId ? null : current)}
+                      className={cn("absolute top-1/2 flex h-4 min-w-1 -translate-y-1/2 items-center border-x-2 border-chart-2 transition-opacity focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                        active && active !== row.lessonId && "opacity-20", active === row.lessonId && "z-10")}
+                      style={{ left: `${from}%`, width: `${to - from}%` }}>
+                      {to > from && <span className="h-1.5 w-full bg-chart-2" aria-hidden="true" />}
+                    </button>
+                  </TooltipTrigger>
+                  <TooltipContent className="max-w-64 space-y-0.5 text-left">
+                    <p dir="auto" className="font-medium">{row.title}</p>
+                    {text.slice(1).map(line => <p key={line}>{line}</p>)}
+                  </TooltipContent>
+                </Tooltip>
+              </li>
+            );
+          })}
+        </ul>
+        <Axis start={start} end={now} x={x} />
+      </div>
+    </TooltipProvider>
+  );
+}
+
+/** The tooltip and accessible label: title first, then dated facts. */
+function describe(row: TimelineRow) {
+  const lines = [row.title];
+  if (row.opened !== null) lines.push(`Opened ${date.format(row.opened)}`);
+  if (row.finished !== null) {
+    const days = row.opened !== null ? Math.round((row.finished - row.opened) / DAY) : null;
+    lines.push(`Watched ${date.format(row.finished)}${days === null ? "" : days === 0 ? " · same day" : ` · ${days} ${days === 1 ? "day" : "days"}`}`);
+  } else lines.push(row.watched ? "Watched · date not recorded" : "Not finished");
+  for (const at of row.earlierFinishes) lines.push(`Earlier material watched ${date.format(at)}`);
+  for (const at of row.expiries) lines.push(`Access expired ${date.format(at)}`);
+  for (const at of row.revocations) lines.push(`Access revoked ${date.format(at)}`);
+  return lines;
+}
+
+function Axis({ start, end, x }: { start: number; end: number; x: (at: number) => number }) {
+  const ticks: { at: number; label: string }[] = [];
+  const first = new Date(start);
+  for (let cursor = Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 1); cursor < end; cursor = Date.UTC(new Date(cursor).getUTCFullYear(), new Date(cursor).getUTCMonth() + 1, 1))
+    ticks.push({ at: cursor, label: month.format(cursor) });
+  // Short ranges get weekly ticks instead of a lone month label.
+  if (ticks.length < 2) { ticks.length = 0; for (let cursor = start + 7 * DAY; cursor < end; cursor += 7 * DAY) ticks.push({ at: cursor, label: day.format(cursor) }); }
+  return (
+    <div className="relative h-4 overflow-hidden text-[11px] text-muted-foreground" aria-hidden="true">
+      {ticks.map(tick => <span key={tick.at} className="absolute top-0 -translate-x-1/2 whitespace-nowrap" style={{ left: `${x(tick.at)}%` }}>{tick.label}</span>)}
+    </div>
+  );
+}
+
+/** Online-only records: the unwatched backlog, its history where every date is known, and the lessons in it. */
 export function StudentOnlineActivity({ query, base, onOpenProgress }: { query: UseQueryResult<StudentActivity, Error>; base: string; onOpenProgress: () => void }) {
   return (
     <Card id="student-online-activity" className="scroll-mt-24 gap-4 rounded-xl py-5" aria-labelledby="student-online-activity-title">
@@ -40,23 +118,17 @@ export function StudentOnlineActivity({ query, base, onOpenProgress }: { query: 
       </div>
       <div className="px-5 sm:px-6">
         <QueryContent query={query} label="online activity" isEmpty={() => false} emptyTitle="No online activity">
-          {data => <Activity data={data} base={base} />}
+          {data => <Backlog data={data} base={base} />}
         </QueryContent>
       </div>
     </Card>
   );
 }
 
-function Activity({ data, base }: { data: StudentActivity; base: string }) {
+function Backlog({ data, base }: { data: StudentActivity; base: string }) {
   const [now] = useState(() => Date.now());
   const sheetLink = useSheetLink();
   const history = backlogHistory(data, now);
-  const firstMark = Math.min(...data.lessons.flatMap(lesson => [lesson.viewing.firstOpenedAt, ...lesson.viewing.finishes.map(finish => finish.at), ...lesson.expiries, ...lesson.revocations])
-    .filter((value): value is string => Boolean(value)).map(value => Date.parse(value)));
-  const start = Math.min(firstMark, history.exact && history.points.length ? history.points[0].at : Infinity, now - 14 * DAY);
-  const range = now - start;
-  const { rows, lanes } = timeline(data, range * 0.03);
-  const x = (at: number) => ((at - start) / range) * 100;
   const restricted = (["locked", "expired", "revoked"] as const).filter(status => data.backlog[status] > 0);
   const backlog = data.lessons.filter(inBacklog).sort((a, b) => (a.enteredAt ?? "").localeCompare(b.enteredAt ?? ""));
 
@@ -75,47 +147,7 @@ function Activity({ data, base }: { data: StudentActivity; base: string }) {
         )}
       </div>
 
-      {rows.length > 0 || history.exact && history.points.length > 0 ? (
-        <TooltipProvider delayDuration={300}>
-          <div className="space-y-2">
-            <Axis start={start} end={now} x={x} />
-            {rows.length > 0 && (
-              <div className="max-h-64 overflow-y-auto overflow-x-hidden">
-                <ul className="relative" style={{ height: lanes * LANE }} aria-label="Lesson playback timeline">
-                  {rows.map(row => (
-                    <li key={row.lessonId} className="absolute inset-x-0" style={{ top: row.lane * LANE, height: LANE }}>
-                      <span className="absolute inset-x-0 top-1/2 h-px bg-muted-foreground/20" aria-hidden="true" />
-                      {row.span && <span className="absolute top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-chart-2/50" style={{ left: `${x(row.span.from)}%`, width: `${Math.max(x(row.span.to) - x(row.span.from), 0.5)}%` }} aria-hidden="true" />}
-                      {row.marks.map((mark, index) => {
-                        const elapsed = mark.kind === "watched" && mark.current && row.span ? Math.round((row.span.to - row.span.from) / DAY) : null;
-                        const text = `${row.title}: ${MARK_LABELS[mark.kind]}${mark.kind === "watched" && !mark.current ? " (earlier material)" : ""}, ${date.format(mark.at)}${elapsed !== null ? `, ${elapsed === 0 ? "same day as opening" : `${elapsed} ${elapsed === 1 ? "day" : "days"} after opening`}` : ""}`;
-                        return (
-                          <Tooltip key={`${mark.kind}:${mark.at}:${index}`}>
-                            <TooltipTrigger asChild>
-                              <button type="button" aria-label={text} className="absolute top-1/2 flex size-4 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none" style={{ left: `${x(mark.at)}%` }}>
-                                <span className={cn("size-2.5 rounded-full", MARK_STYLES[mark.kind])} aria-hidden="true" />
-                              </button>
-                            </TooltipTrigger>
-                            <TooltipContent>{text}</TooltipContent>
-                          </Tooltip>
-                        );
-                      })}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-            {history.exact && history.points.length > 0 && <BacklogLine points={history.points} x={x} />}
-            <ul className="flex flex-wrap gap-x-4 gap-y-1 pt-1 text-xs text-muted-foreground" aria-label="Legend">
-              {(Object.keys(MARK_LABELS) as TimelineMark["kind"][]).map(kind => (
-                <li key={kind} className="flex items-center gap-1.5"><span className={cn("size-2.5 rounded-full", MARK_STYLES[kind])} aria-hidden="true" />{MARK_LABELS[kind]}</li>
-              ))}
-            </ul>
-          </div>
-        </TooltipProvider>
-      ) : (
-        <p className="text-sm text-muted-foreground">No online activity recorded</p>
-      )}
+      {history.exact && history.points.length > 0 && <BacklogLine points={history.points} />}
       {!history.exact && data.backlog.total > 0 && <p className="text-xs text-muted-foreground">Earlier backlog history is incomplete</p>}
 
       {backlog.length > 0 && (
@@ -136,24 +168,13 @@ function Activity({ data, base }: { data: StudentActivity; base: string }) {
   );
 }
 
-function Axis({ start, end, x }: { start: number; end: number; x: (at: number) => number }) {
-  const ticks: { at: number; label: string }[] = [];
-  const first = new Date(start);
-  for (let cursor = Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 1); cursor < end; cursor = Date.UTC(new Date(cursor).getUTCFullYear(), new Date(cursor).getUTCMonth() + 1, 1))
-    ticks.push({ at: cursor, label: month.format(cursor) });
-  // Short ranges get weekly ticks instead of a lone month label.
-  if (ticks.length < 2) { ticks.length = 0; for (let cursor = start + 7 * DAY; cursor < end; cursor += 7 * DAY) ticks.push({ at: cursor, label: day.format(cursor) }); }
-  return (
-    <div className="relative h-5 border-b border-muted-foreground/30 text-[11px] text-muted-foreground" aria-hidden="true">
-      {ticks.map(tick => <span key={tick.at} className="absolute bottom-0 -translate-x-1/2 border-l border-muted-foreground/30 pb-1 pl-0.5 whitespace-nowrap" style={{ left: `${x(tick.at)}%` }}>{tick.label}</span>)}
-    </div>
-  );
-}
-
-function BacklogLine({ points, x }: { points: { at: number; count: number }[]; x: (at: number) => number }) {
+function BacklogLine({ points }: { points: { at: number; count: number }[] }) {
+  const start = points[0].at;
+  const range = Math.max(points[points.length - 1].at - start, DAY);
+  const x = (at: number) => ((at - start) / range) * 100;
   const max = Math.max(1, ...points.map(point => point.count));
   const y = (count: number) => 36 - (count / max) * 32;
-  const path = points.map((point, index) => `${index ? `H${x(point.at)}` : `M${x(point.at)} ${y(0)} V${y(point.count)}`} V${y(point.count)}`).join(" ");
+  const path = points.map((point, index) => `${index ? `H${x(point.at)}` : `M${x(point.at)} ${y(0)}`} V${y(point.count)}`).join(" ");
   const peak = points.reduce((best, point) => point.count > best.count ? point : best, points[0]);
   const last = points[points.length - 1];
   return (

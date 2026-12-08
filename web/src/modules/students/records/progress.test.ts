@@ -84,21 +84,15 @@ describe("backlogHistory", () => {
 });
 
 describe("timeline", () => {
-  it("puts overlapping lessons on separate lanes and keeps close finishes at their own times", () => {
-    const a = lesson("a", 0, 5); const b = lesson("b", 2, 6); const c = lesson("c", 7, 8);
-    const { rows, lanes } = timeline(activity([a, b, c]));
-    expect(rows.map(row => [row.lessonId, row.lane])).toEqual([["a", 0], ["b", 1], ["c", 0]]);
-    expect(lanes).toBe(2);
-    expect(rows.map(row => row.span)).toEqual([[0, 5], [2, 6], [7, 8]].map(([from, to]) => ({ from: Date.parse(at(from)), to: Date.parse(at(to)) })));
-    expect(timeline(activity([a, c]), 3 * DAY).lanes).toBe(2);
+  it("gives each opened lesson one row from open to dated finish, in start order", () => {
+    const rows = timeline(activity([lesson("b", 2, 6), lesson("a", 0, 5), lesson("quiet", 1, null)]));
+    expect(rows.map(row => [row.lessonId, row.opened, row.finished])).toEqual([["a", Date.parse(at(0)), Date.parse(at(5))], ["b", Date.parse(at(2)), Date.parse(at(6))]]);
   });
 
-  it("plots actual expiries and no span without both dates", () => {
-    const undated = lesson("u", 0, null, { viewing: viewing("watched", null, at(1)), expiries: [at(9)] });
-    const { rows } = timeline(activity([undated, lesson("quiet", 0, null)]));
-    expect(rows).toHaveLength(1);
-    expect(rows[0].span).toBeNull();
-    expect(rows[0].marks.map(mark => mark.kind)).toEqual(["opened", "expired"]);
+  it("keeps an undated finish, earlier material and actual expiries without inventing dates", () => {
+    const undated = lesson("u", 0, null, { viewing: { status: "watched", finishedAt: null, firstOpenedAt: at(1), finishes: [{ at: at(2), current: false }] }, expiries: [at(9)] });
+    const [row] = timeline(activity([undated]));
+    expect(row).toMatchObject({ opened: Date.parse(at(1)), finished: null, watched: true, earlierFinishes: [Date.parse(at(2))], expiries: [Date.parse(at(9))] });
   });
 });
 

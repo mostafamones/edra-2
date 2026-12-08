@@ -78,35 +78,25 @@ export function backlogHistory(activity: StudentActivity, now: number): BacklogH
   return { exact, points };
 }
 
-export type TimelineMark = { kind: "opened" | "watched" | "expired" | "revoked"; at: number; current?: boolean };
-export type TimelineRow = { lessonId: string; title: string; marks: TimelineMark[]; span: { from: number; to: number } | null; lane: number };
+export type TimelineRow = {
+  lessonId: string; title: string;
+  /** First explanation open, and the current material's dated finish. */
+  opened: number | null; finished: number | null;
+  watched: boolean; earlierFinishes: number[]; expiries: number[]; revocations: number[];
+};
 
-/**
- * Each lesson's dated playback events and its elapsed open-to-finish span, on lanes: a lesson shares a lane only
- * with lessons whose events end more than `gap` ms before its own begin, so overlapping marks stay separately selectable.
- */
-export function timeline(activity: StudentActivity, gap = 0) {
-  const rows: Omit<TimelineRow, "lane">[] = [];
-  for (const lesson of activity.lessons) {
+/** One row per lesson with a recorded open or finish, ordered by when it starts on the timeline. */
+export function timeline(activity: StudentActivity): TimelineRow[] {
+  const at = (value: string) => Date.parse(value);
+  return activity.lessons.flatMap(lesson => {
     const { viewing } = lesson;
-    const marks: TimelineMark[] = [];
-    const opened = viewing.firstOpenedAt ? Date.parse(viewing.firstOpenedAt) : null;
-    if (opened !== null) marks.push({ kind: "opened", at: opened });
-    for (const finish of viewing.finishes) marks.push({ kind: "watched", at: Date.parse(finish.at), current: finish.current });
-    for (const at of lesson.expiries) marks.push({ kind: "expired", at: Date.parse(at) });
-    for (const at of lesson.revocations) marks.push({ kind: "revoked", at: Date.parse(at) });
-    if (!marks.length) continue;
-    marks.sort((a, b) => a.at - b.at);
-    const finished = viewing.finishedAt ? Date.parse(viewing.finishedAt) : null;
-    rows.push({ lessonId: lesson.id, title: lesson.title, marks, span: opened !== null && finished !== null && finished >= opened ? { from: opened, to: finished } : null });
-  }
-  rows.sort((a, b) => a.marks[0].at - b.marks[0].at || a.title.localeCompare(b.title));
-  const ends: number[] = [];
-  const laned = rows.map(row => {
-    const from = row.marks[0].at; const to = row.marks[row.marks.length - 1].at;
-    let lane = ends.findIndex(end => end + gap < from);
-    if (lane < 0) { lane = ends.length; ends.push(to); } else ends[lane] = to;
-    return { ...row, lane };
-  });
-  return { rows: laned, lanes: ends.length };
+    const opened = viewing.firstOpenedAt ? at(viewing.firstOpenedAt) : null;
+    const finished = viewing.finishedAt ? at(viewing.finishedAt) : null;
+    if (opened === null && !viewing.finishes.length) return [];
+    return [{
+      lessonId: lesson.id, title: lesson.title, opened, finished, watched: viewing.status === "watched",
+      earlierFinishes: viewing.finishes.filter(finish => !finish.current).map(finish => at(finish.at)),
+      expiries: lesson.expiries.map(at), revocations: lesson.revocations.map(at),
+    }];
+  }).sort((a, b) => (a.opened ?? a.finished ?? a.earlierFinishes[0]) - (b.opened ?? b.finished ?? b.earlierFinishes[0]) || a.title.localeCompare(b.title));
 }

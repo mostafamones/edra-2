@@ -36,7 +36,7 @@ import { StandingBadge } from "./standing-badge";
 import { StudentAttendance } from "./attendance";
 import { StudentSheet, type StudentSheetTab } from "./student-sheet";
 import { StudentAssessments } from "./assessments";
-import { StudentOnlineActivity } from "./online-activity";
+import { StudentOnlineActivity, StudentOnlineTimeline } from "./online-activity";
 import { studentActivityOptions } from "../progress";
 import { SuspensionDialog } from "./suspension-dialog";
 import { ArchiveDialog, type ArchiveRequest } from "./archive-dialog";
@@ -209,6 +209,7 @@ function Details({ academy, recordId, returnQuery }: { academy: AcademyEntry; re
               </Card>
               <StudentStats physical={Boolean(physical)} attendance={attendance} learning={learning} assessments={assessments} onOpen={openProgress} />
             </div>
+            {!physical && <div className="rise-in [--rise:5]"><StudentOnlineTimeline query={activity} /></div>}
 
             {(structure.isError || groups.isError || archivedGroups.isError) && (
               <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-destructive">

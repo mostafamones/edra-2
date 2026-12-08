@@ -421,8 +421,15 @@ describe("StudentDetailsPage", () => {
     const online = (await screen.findByRole("heading", { name: "Online activity" })).closest("#student-online-activity") as HTMLElement;
     expect(await within(online).findByText("unwatched lesson")).toBeTruthy();
     expect(within(online).getByText("1 expired")).toBeTruthy();
-    expect(within(online).getByRole("button", { name: /^Algebra Basics: Watched explanations, 14 Nov 2026, 2 days after opening$/ })).toBeTruthy();
-    expect(within(online).getByRole("button", { name: /^Trigonometry: Access expired, 20 Nov 2026$/ })).toBeTruthy();
+    // The viewing timeline is its own row: one segment per opened lesson, labeled with its dated facts.
+    const timelineCard = screen.getByRole("heading", { name: "Viewing timeline" }).closest("#student-online-timeline") as HTMLElement;
+    const algebra = within(timelineCard).getByRole("button", { name: "Algebra Basics. Opened 12 Nov 2026. Watched 14 Nov 2026 · 2 days" });
+    const trig = within(timelineCard).getByRole("button", { name: "Trigonometry. Opened 12 Nov 2026. Not finished. Access expired 20 Nov 2026" });
+    fireEvent.pointerEnter(algebra);
+    expect(trig.className).toContain("opacity-20");
+    expect(algebra.className).not.toContain("opacity-20");
+    fireEvent.pointerLeave(algebra);
+    expect(trig.className).not.toContain("opacity-20");
     const unwatched = within(online).getByRole("list", { name: "Unwatched lessons" });
     expect(within(unwatched).getByRole("link", { name: "Trigonometry" })).toBeTruthy();
     fireEvent.click(within(online).getByRole("button", { name: "Progress" }));
