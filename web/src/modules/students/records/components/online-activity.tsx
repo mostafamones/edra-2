@@ -38,10 +38,12 @@ function Timeline({ data }: { data: StudentActivity }) {
     <TooltipProvider delayDuration={150}>
       <div className="space-y-1">
         <ul className="relative h-8" aria-label="Lesson viewing timeline">
-          <li className="absolute inset-x-0 top-1/2 h-0.5 -translate-y-1/2 rounded-full bg-muted-foreground/25" aria-hidden="true" />
+          <li className="absolute inset-x-0 top-1/2 h-3 -translate-y-1/2 rounded-full bg-muted" aria-hidden="true" />
           {rows.map((row, index) => {
             const from = x(starts[index]);
-            const to = row.opened !== null && row.finished !== null ? x(row.finished) : from;
+            // An unfinished lesson stays open until access ends or today; an undated finish is only its open dot.
+            const close = row.finished ?? (row.watched ? null : Math.min(now, ...[...row.expiries, ...row.revocations].filter(at => at >= starts[index])));
+            const to = close === null ? from : Math.max(from, x(close));
             const text = describe(row);
             return (
               <li key={row.lessonId}>
@@ -49,10 +51,12 @@ function Timeline({ data }: { data: StudentActivity }) {
                   <TooltipTrigger asChild>
                     <button type="button" aria-label={text.join(". ")}
                       onPointerEnter={() => setActive(row.lessonId)} onPointerLeave={() => setActive(current => current === row.lessonId ? null : current)}
-                      className={cn("absolute top-1/2 flex h-4 min-w-1 -translate-y-1/2 items-center border-x-2 border-chart-2 transition-opacity focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                      className={cn("absolute top-1/2 h-3 -translate-y-1/2 rounded-full transition-opacity focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                        row.finished === null ? "bg-chart-2/40" : "bg-chart-2",
                         active && active !== row.lessonId && "opacity-20", active === row.lessonId && "z-10")}
                       style={{ left: `${from}%`, width: `${to - from}%` }}>
-                      {to > from && <span className="h-1.5 w-full bg-chart-2" aria-hidden="true" />}
+                      <Dot at="0%" />
+                      {row.finished !== null && to > from && <Dot at="100%" />}
                     </button>
                   </TooltipTrigger>
                   <TooltipContent className="max-w-64 space-y-0.5 text-left">
@@ -68,6 +72,11 @@ function Timeline({ data }: { data: StudentActivity }) {
       </div>
     </TooltipProvider>
   );
+}
+
+/** A dated moment on a segment: the first open or the finish. */
+function Dot({ at }: { at: string }) {
+  return <span className="absolute top-1/2 size-4 -translate-1/2 rounded-full border-2 border-chart-2 bg-background" style={{ left: at }} aria-hidden="true" />;
 }
 
 /** The tooltip and accessible label: title first, then dated facts. */
