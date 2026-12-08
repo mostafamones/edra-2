@@ -220,7 +220,7 @@ export function StudentsTable<R extends StudentRow>(props: Props<R>) {
           <EmptyContent><Button size="sm" variant="outline" onClick={clearAll}>Clear search and filters</Button></EmptyContent>
         </Empty>
       ) : (
-        <div className="overflow-x-auto rounded-xl border">
+        <div className="overflow-x-auto">
           <Table>
             <TableHeader>
               <TableRow>

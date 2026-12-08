@@ -34,7 +34,7 @@ function Logs({ academyId }: { academyId: string }) {
       <h1 className="text-2xl font-bold tracking-tight">Import logs</h1>
     </div>
     {query.isError && <div role="alert" className="flex items-center gap-3 text-sm">Couldn’t load import logs.<Button variant="outline" size="sm" onClick={() => void query.refetch()}>Retry</Button></div>}
-    {!data && query.isPending ? <Skeleton className="h-72 w-full" /> : data?.logs.length === 0 ? (
+    {!data ? (query.isPending && <Skeleton className="h-72 w-full" />) : data.logs.length === 0 ? (
       <Empty className="min-h-64 rounded-xl border border-dashed border-border bg-card/20 py-20">
         <EmptyHeader className="gap-1">
           <EmptyMedia variant="icon"><History aria-hidden="true" /></EmptyMedia>
@@ -46,10 +46,10 @@ function Logs({ academyId }: { academyId: string }) {
           <ImportMenu academyId={academyId} variant="default" size="sm" />
         </EmptyContent>
       </Empty>
-    ) : <div className="overflow-x-auto rounded-lg border"><Table>
+    ) : <div className="overflow-x-auto"><Table>
       <TableHeader><TableRow><TableHead className="pl-4">Import</TableHead><TableHead>File</TableHead><TableHead>Imported by</TableHead><TableHead>Date</TableHead><TableHead>Status</TableHead><TableHead>Created</TableHead><TableHead>Skipped</TableHead><TableHead>Failed</TableHead></TableRow></TableHeader>
       <TableBody>
-        {data?.logs.map((log) => <TableRow key={log.id}>
+        {data.logs.map((log) => <TableRow key={log.id}>
           <TableCell className="pl-4 font-medium"><Link className="underline-offset-4 hover:underline" href={href(`/app/students/import?format=${log.format}&session=${log.id}`)}>{importTitle(log.importNumber)}</Link></TableCell>
           <TableCell dir="auto">{log.fileName}</TableCell><TableCell dir="auto" className="text-left">{log.importedByName}</TableCell><TableCell>{new Date(log.completedAt ?? log.createdAt).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}</TableCell>
           <TableCell><Badge variant="outline">{STATES[log.state]}</Badge></TableCell>

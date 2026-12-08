@@ -236,7 +236,8 @@ export function ImportRowsSection({ academyId, sessionId, mode, rowWord, onRemov
         </Alert>
       )}
 
-      {page && page.rows.length === 0 && !query.isError ? (
+      {/* A failed first read has nothing to show beyond its alert; a failed refresh keeps the last loaded page, empty or not. */}
+      {!page && query.isError ? null : page && page.rows.length === 0 ? (
         <RowsEmpty
           rowWord={rowWord}
           mode={mode}
@@ -248,7 +249,7 @@ export function ImportRowsSection({ academyId, sessionId, mode, rowWord, onRemov
       ) : (
         <ImportRowsTable
           rows={page?.rows ?? []}
-          loading={!page && !query.isError}
+          loading={!page}
           fetching={query.isFetching && Boolean(page)}
           mode={mode}
           rowWord={rowWord}
