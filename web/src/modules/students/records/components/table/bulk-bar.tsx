@@ -35,7 +35,7 @@ export function BulkBar({ selected, labels, manager, onClear }: Props) {
       {labels}
       {manager?.onChangeGroup && (
         <Button variant="ghost" size="sm" onClick={manager.onChangeGroup}>
-          <HugeiconsIcon icon={FolderEditIcon} />Change group
+          <HugeiconsIcon strokeWidth={1.5} icon={FolderEditIcon} />Change group
         </Button>
       )}
       {manager && manager.suspendable > 0 && manager.unsuspendable === 0 && (
@@ -50,15 +50,15 @@ export function BulkBar({ selected, labels, manager, onClear }: Props) {
       )}
       {manager && manager.archivable > 0 && (
         <Button variant="ghost" size="sm" onClick={manager.onArchive}>
-          <HugeiconsIcon icon={Archive02Icon} />Archive
+          <HugeiconsIcon strokeWidth={1.5} icon={Archive02Icon} />Archive
         </Button>
       )}
       {manager && manager.restorable > 0 && (
         <Button variant="ghost" size="sm" onClick={manager.onRestore}>
-          <HugeiconsIcon icon={RestoreBinIcon} />Restore
+          <HugeiconsIcon strokeWidth={1.5} icon={RestoreBinIcon} />Restore
         </Button>
       )}
-      <Button variant="ghost" size="icon-sm" onClick={onClear} aria-label="Clear selection"><HugeiconsIcon icon={Cancel01Icon} className="text-destructive" /></Button>
+      <Button variant="ghost" size="icon-sm" onClick={onClear} aria-label="Clear selection"><HugeiconsIcon strokeWidth={1.5} icon={Cancel01Icon} className="text-destructive" /></Button>
     </ActionBar>
   );
 }

@@ -125,8 +125,8 @@ export function GroupsBoard({ academy, compact = false, title, selectedId, onOpe
             }] : []),
           ]}>
             {canManage && (compact
-              ? <Button variant="outline" size="icon" aria-label="Create group" onClick={() => setEditing("new")}><HugeiconsIcon icon={Add01Icon} /></Button>
-              : <Button variant="outline" onClick={() => setEditing("new")}><HugeiconsIcon icon={Add01Icon} />Create group</Button>)}
+              ? <Button variant="outline" size="icon" aria-label="Create group" onClick={() => setEditing("new")}><HugeiconsIcon strokeWidth={1.5} icon={Add01Icon} /></Button>
+              : <Button variant="outline" onClick={() => setEditing("new")}><HugeiconsIcon strokeWidth={1.5} icon={Add01Icon} />Create group</Button>)}
           </FilterPopover>
         </div>
       </div>
@@ -139,7 +139,7 @@ export function GroupsBoard({ academy, compact = false, title, selectedId, onOpe
 
       {isError && (
         <Alert variant="destructive">
-          <HugeiconsIcon icon={AlertCircleIcon} />
+          <HugeiconsIcon strokeWidth={1.5} icon={AlertCircleIcon} />
           <AlertTitle>Could not load groups</AlertTitle>
           <AlertDescription className="flex flex-wrap items-center gap-3">
             Check your connection and try again.
@@ -150,7 +150,7 @@ export function GroupsBoard({ academy, compact = false, title, selectedId, onOpe
 
       {data && !data.year && (
         <Alert>
-          <HugeiconsIcon icon={AlertCircleIcon} />
+          <HugeiconsIcon strokeWidth={1.5} icon={AlertCircleIcon} />
           <AlertTitle>No active academic year</AlertTitle>
           <AlertDescription>Groups belong to an academic year. Open one for this academy to start creating groups.</AlertDescription>
         </Alert>
@@ -159,7 +159,7 @@ export function GroupsBoard({ academy, compact = false, title, selectedId, onOpe
       {data?.year && (data.groups.length === 0 ? (
         <Empty className="min-h-64 rounded-xl border border-dashed border-border bg-card/20 py-20">
           <EmptyHeader className="gap-1">
-            <EmptyMedia variant="icon"><HugeiconsIcon icon={UserGroupIcon} aria-hidden="true" /></EmptyMedia>
+            <EmptyMedia variant="icon"><HugeiconsIcon strokeWidth={1.5} icon={UserGroupIcon} aria-hidden="true" /></EmptyMedia>
             <EmptyTitle className="text-xl font-semibold">{showArchived ? "No archived groups" : "No groups yet"}</EmptyTitle>
             <EmptyDescription className="leading-[1.4em]">
               {showArchived
@@ -170,13 +170,13 @@ export function GroupsBoard({ academy, compact = false, title, selectedId, onOpe
           <EmptyContent className="w-full flex-row justify-center gap-2">
             {showArchived
               ? <Button size="sm" variant="outline" onClick={() => setShowArchived(false)}>View active groups</Button>
-              : canManage && <Button size="sm" onClick={() => setEditing("new")}><HugeiconsIcon icon={Add01Icon} />Create group</Button>}
+              : canManage && <Button size="sm" onClick={() => setEditing("new")}><HugeiconsIcon strokeWidth={1.5} icon={Add01Icon} />Create group</Button>}
           </EmptyContent>
         </Empty>
       ) : visibleGroups.length === 0 ? (
         <Empty className="min-h-48 rounded-xl border border-dashed border-border py-14">
           <EmptyHeader className="gap-1">
-            <EmptyMedia variant="icon"><HugeiconsIcon icon={SearchRemoveIcon} aria-hidden="true" /></EmptyMedia>
+            <EmptyMedia variant="icon"><HugeiconsIcon strokeWidth={1.5} icon={SearchRemoveIcon} aria-hidden="true" /></EmptyMedia>
             <EmptyTitle>No matching groups</EmptyTitle>
             <EmptyDescription>Try a different name, or clear the filters to see every group.</EmptyDescription>
           </EmptyHeader>

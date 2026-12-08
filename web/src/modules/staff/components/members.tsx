@@ -145,7 +145,7 @@ function Panel<T>({ query, label, skeleton, empty, children }: {
     <div className="space-y-4">
       {query.isError && (
         <Alert variant="destructive">
-          <HugeiconsIcon icon={AlertCircleIcon} />
+          <HugeiconsIcon strokeWidth={1.5} icon={AlertCircleIcon} />
           <AlertTitle>Couldn’t load {label}</AlertTitle>
           <AlertDescription className="flex flex-wrap items-center gap-3">
             Check your connection and try again.
@@ -162,7 +162,7 @@ function EmptyState({ icon, title, children }: { icon: typeof UserGroupIcon; tit
   return (
     <Empty className="min-h-56 rounded-xl border border-dashed bg-card/20">
       <EmptyHeader>
-        <EmptyMedia variant="icon"><HugeiconsIcon icon={icon} aria-hidden="true" /></EmptyMedia>
+        <EmptyMedia variant="icon"><HugeiconsIcon strokeWidth={1.5} icon={icon} aria-hidden="true" /></EmptyMedia>
         <EmptyTitle>{title}</EmptyTitle>
       </EmptyHeader>
       {children && <EmptyContent>{children}</EmptyContent>}
@@ -186,13 +186,13 @@ function MemberCard({ academy, userId, member, onAction }: {
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="ghost" size="icon-sm" className="absolute top-3 right-3 text-muted-foreground" aria-label={`Actions for ${name}`}>
-              <HugeiconsIcon icon={MoreHorizontalIcon} />
+              <HugeiconsIcon strokeWidth={1.5} icon={MoreHorizontalIcon} />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-fit">
             {choices.length > 0 && <>
               <DropdownMenuSub>
-                <DropdownMenuSubTrigger><HugeiconsIcon icon={SecurityCheckIcon} />Change role</DropdownMenuSubTrigger>
+                <DropdownMenuSubTrigger><HugeiconsIcon strokeWidth={1.5} icon={SecurityCheckIcon} />Change role</DropdownMenuSubTrigger>
                 <DropdownMenuSubContent>
                   {choices.map((role) => <DropdownMenuItem key={role} onSelect={() => onAction({ member, kind: "role", role })}>{ROLE_LABELS[role]}</DropdownMenuItem>)}
                 </DropdownMenuSubContent>
@@ -200,9 +200,9 @@ function MemberCard({ academy, userId, member, onAction }: {
               <DropdownMenuSeparator />
             </>}
             {suspended
-              ? <DropdownMenuItem onSelect={() => onAction({ member, kind: "restore" })}><HugeiconsIcon icon={UserCheck01Icon} />Restore access</DropdownMenuItem>
-              : <DropdownMenuItem onSelect={() => onAction({ member, kind: "suspend" })}><HugeiconsIcon icon={UserBlock01Icon} />Suspend access</DropdownMenuItem>}
-            <DropdownMenuItem variant="destructive" onSelect={() => onAction({ member, kind: "remove" })}><HugeiconsIcon icon={UserMinus01Icon} />Remove</DropdownMenuItem>
+              ? <DropdownMenuItem onSelect={() => onAction({ member, kind: "restore" })}><HugeiconsIcon strokeWidth={1.5} icon={UserCheck01Icon} />Restore access</DropdownMenuItem>
+              : <DropdownMenuItem onSelect={() => onAction({ member, kind: "suspend" })}><HugeiconsIcon strokeWidth={1.5} icon={UserBlock01Icon} />Suspend access</DropdownMenuItem>}
+            <DropdownMenuItem variant="destructive" onSelect={() => onAction({ member, kind: "remove" })}><HugeiconsIcon strokeWidth={1.5} icon={UserMinus01Icon} />Remove</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       )}
@@ -220,7 +220,7 @@ function MemberCard({ academy, userId, member, onAction }: {
         </p>
       </div>
       <div className="flex w-full items-center justify-center gap-1.5 pt-5 text-xs text-muted-foreground">
-        <HugeiconsIcon icon={Call02Icon} className="size-3.5 shrink-0" aria-hidden="true" />
+        <HugeiconsIcon strokeWidth={1.5} icon={Call02Icon} className="size-3.5 shrink-0" aria-hidden="true" />
         {member.profiles.phone ? <span dir="ltr" className="tabular-nums">{member.profiles.phone}</span> : "No phone"}
       </div>
     </Card>

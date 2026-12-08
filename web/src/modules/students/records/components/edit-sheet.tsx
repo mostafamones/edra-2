@@ -140,7 +140,7 @@ function SheetBody({ academy, recordId, onSaved, onCancel, onStatusChange, onBus
         )}
         {record && !archived && codesEnabled && (
           <Button type="button" variant="outline" size="sm" className="mt-2 w-fit" onClick={() => setCodeOpen(true)}>
-            <HugeiconsIcon icon={IdentityCardIcon} data-icon="inline-start" />Student code
+            <HugeiconsIcon strokeWidth={1.5} icon={IdentityCardIcon} data-icon="inline-start" />Student code
           </Button>
         )}
       </FloatingSheetHeader>
@@ -155,7 +155,7 @@ function SheetBody({ academy, recordId, onSaved, onCancel, onStatusChange, onBus
         {query.isError ? (
           <div className="px-6 py-5">
             <Alert variant="destructive">
-              <HugeiconsIcon icon={AlertCircleIcon} />
+              <HugeiconsIcon strokeWidth={1.5} icon={AlertCircleIcon} />
               <AlertTitle>{query.error instanceof StudentRequestError && query.error.status === 404 ? "Student not found" : "Couldn’t load the student"}</AlertTitle>
               <AlertDescription className="flex flex-col items-start gap-3">
                 {query.error instanceof StudentRequestError && query.error.status === 404
@@ -182,7 +182,7 @@ function SheetBody({ academy, recordId, onSaved, onCancel, onStatusChange, onBus
                 <Button type="button" variant="outline" onClick={onCancel} disabled={restoring}>Close</Button>
                 {canArchiveStudentRecords(academy.role) && (
                   <Button type="button" onClick={() => void restore(record)} disabled={restoring}>
-                    <HugeiconsIcon icon={RestoreBinIcon} />{restoring ? "Restoring…" : "Restore student"}
+                    <HugeiconsIcon strokeWidth={1.5} icon={RestoreBinIcon} />{restoring ? "Restoring…" : "Restore student"}
                   </Button>
                 )}
               </>

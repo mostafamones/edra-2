@@ -20,20 +20,20 @@ export function AddStudentMenu({ academyId, canImport }: { academyId: string; ca
     <>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button><HugeiconsIcon icon={UserAdd01Icon} />Add</Button>
+          <Button><HugeiconsIcon strokeWidth={1.5} icon={UserAdd01Icon} />Add</Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-52">
           <DropdownMenuItem asChild>
-            <Link href={href("/app/students/new")}><HugeiconsIcon icon={UserAdd01Icon} />Create a student</Link>
+            <Link href={href("/app/students/new")}><HugeiconsIcon strokeWidth={1.5} icon={UserAdd01Icon} />Create a student</Link>
           </DropdownMenuItem>
           <DropdownMenuItem asChild>
-            <Link href={href("/app/manage/enrollment")}><HugeiconsIcon icon={UserCheck01Icon} />Invite students<HugeiconsIcon icon={Link01Icon} className="ml-auto text-muted-foreground" /></Link>
+            <Link href={href("/app/manage/enrollment")}><HugeiconsIcon strokeWidth={1.5} icon={UserCheck01Icon} />Invite students<HugeiconsIcon strokeWidth={1.5} icon={Link01Icon} className="ml-auto text-muted-foreground" /></Link>
           </DropdownMenuItem>
           {canImport && (
             <>
               <DropdownMenuSeparator />
               <DropdownMenuSub>
-                <DropdownMenuSubTrigger><HugeiconsIcon icon={DatabaseImportIcon} />Import</DropdownMenuSubTrigger>
+                <DropdownMenuSubTrigger><HugeiconsIcon strokeWidth={1.5} icon={DatabaseImportIcon} />Import</DropdownMenuSubTrigger>
                 <DropdownMenuSubContent className="w-44">
                   <DropdownMenuLabel>New Import</DropdownMenuLabel>
                   <DropdownMenuItem onSelect={() => setFormat("csv")}>CSV</DropdownMenuItem>
@@ -41,7 +41,7 @@ export function AddStudentMenu({ academyId, canImport }: { academyId: string; ca
                   <DropdownMenuItem onSelect={() => setFormat("xlsx")}>Excel (.xlsx)</DropdownMenuItem>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem asChild>
-                    <Link href={href("/app/students/imports")}><HugeiconsIcon icon={LeftToRightListBulletIcon} />View logs</Link>
+                    <Link href={href("/app/students/imports")}><HugeiconsIcon strokeWidth={1.5} icon={LeftToRightListBulletIcon} />View logs</Link>
                   </DropdownMenuItem>
                 </DropdownMenuSubContent>
               </DropdownMenuSub>

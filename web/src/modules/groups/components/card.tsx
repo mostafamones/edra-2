@@ -51,19 +51,19 @@ export function GroupCard({ group, levelName, trackName, scheduled, hasStudents,
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" size="icon-sm" className="relative -mr-1.5 -mt-1 text-muted-foreground" aria-label={`Actions for ${group.name}`}>
-                <HugeiconsIcon icon={MoreHorizontalIcon} />
+                <HugeiconsIcon strokeWidth={1.5} icon={MoreHorizontalIcon} />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              {onEdit && <DropdownMenuItem onSelect={onEdit}><HugeiconsIcon icon={PencilEdit02Icon} />Edit group</DropdownMenuItem>}
-              {onRestore && <DropdownMenuItem onSelect={onRestore}><HugeiconsIcon icon={RestoreBinIcon} />Unarchive</DropdownMenuItem>}
+              {onEdit && <DropdownMenuItem onSelect={onEdit}><HugeiconsIcon strokeWidth={1.5} icon={PencilEdit02Icon} />Edit group</DropdownMenuItem>}
+              {onRestore && <DropdownMenuItem onSelect={onRestore}><HugeiconsIcon strokeWidth={1.5} icon={RestoreBinIcon} />Unarchive</DropdownMenuItem>}
               {onArchive && (
                 <>
                   {onEdit && <DropdownMenuSeparator />}
                   <Tooltip open={archiveBlocker ? undefined : false}>
                     <TooltipTrigger asChild>
                       <span className="block">
-                        <DropdownMenuItem variant="destructive" disabled={Boolean(archiveBlocker)} onSelect={onArchive}><HugeiconsIcon icon={Archive02Icon} />Archive</DropdownMenuItem>
+                        <DropdownMenuItem variant="destructive" disabled={Boolean(archiveBlocker)} onSelect={onArchive}><HugeiconsIcon strokeWidth={1.5} icon={Archive02Icon} />Archive</DropdownMenuItem>
                       </span>
                     </TooltipTrigger>
                     <TooltipContent side="left">{archiveBlocker}</TooltipContent>
@@ -79,7 +79,7 @@ export function GroupCard({ group, levelName, trackName, scheduled, hasStudents,
 
       <div className="mt-auto flex items-center justify-between gap-3 border-t border-border/70 px-4 py-2.5 text-xs text-muted-foreground">
         <span className="flex items-center gap-1.5">
-          <HugeiconsIcon icon={UserGroupIcon} className="size-3.5" aria-hidden="true" />
+          <HugeiconsIcon strokeWidth={1.5} icon={UserGroupIcon} className="size-3.5" aria-hidden="true" />
           <span className="font-medium tabular-nums text-foreground">{activeStudents}</span>
           <span aria-hidden="true">/</span>
           {group.capacity === null
@@ -91,7 +91,7 @@ export function GroupCard({ group, levelName, trackName, scheduled, hasStudents,
           <span>Archived {format(new Date(group.archived_at!), "MMM d, yyyy")}</span>
         ) : scheduled ? (
           <Badge variant="secondary" className="gap-1 rounded-md bg-primary/10 font-normal text-primary dark:bg-primary/25 dark:text-primary-foreground">
-            <HugeiconsIcon icon={Calendar03Icon} aria-hidden="true" />Scheduled
+            <HugeiconsIcon strokeWidth={1.5} icon={Calendar03Icon} aria-hidden="true" />Scheduled
           </Badge>
         ) : (
           <span>Not scheduled</span>

@@ -56,9 +56,9 @@ function UploadRow({ academyId, asset, items, disabled, dirty, onAdd, onRefresh 
       {kind === "answer" && <Select value={assessmentId} onValueChange={setAssessment} disabled={disabled || checking}><SelectTrigger aria-label={`Assessment for ${asset.name}`} className="w-full min-w-0 sm:flex-1"><SelectValue placeholder="Choose an attached assessment" /></SelectTrigger><SelectContent>{items.filter(item => item.kind === "assessment").map(item => <SelectItem key={item.id} value={item.id}>{item.title}</SelectItem>)}</SelectContent></Select>}
     </div>
     <div className="flex flex-wrap gap-2">
-      <Button size="sm" disabled={disabled || checking || !usable || (kind === "answer" && !assessment)} onClick={attach}><HugeiconsIcon icon={Add01Icon} aria-hidden="true" />Add to lesson</Button>
+      <Button size="sm" disabled={disabled || checking || !usable || (kind === "answer" && !assessment)} onClick={attach}><HugeiconsIcon strokeWidth={1.5} icon={Add01Icon} aria-hidden="true" />Add to lesson</Button>
       {asset.status === "ready" && !asset.deletion_token && <MaterialPreview academyId={academyId} assetId={asset.id} title={asset.name} document={asset.kind === "document"} />}
-      {asset.status !== "ready" && !asset.deletion_token && <Button variant="outline" size="sm" disabled={disabled || checking} onClick={check}><HugeiconsIcon icon={RefreshIcon} aria-hidden="true" />{checking ? "Checking…" : "Check upload"}</Button>}
+      {asset.status !== "ready" && !asset.deletion_token && <Button variant="outline" size="sm" disabled={disabled || checking} onClick={check}><HugeiconsIcon strokeWidth={1.5} icon={RefreshIcon} aria-hidden="true" />{checking ? "Checking…" : "Check upload"}</Button>}
       {asset.kind === "video" && <DeleteVideo academyId={academyId} assetId={asset.id} name={asset.name} disabled={disabled || checking || dirty} pending={!!asset.deletion_token} onDeleted={onRefresh} />}
     </div>
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
