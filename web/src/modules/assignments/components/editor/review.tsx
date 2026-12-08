@@ -8,6 +8,7 @@ import { formatScore } from "../../score";
 import { formMaxScore, type AssignmentFormValues } from "../../validation";
 import { PART_ISSUE_LABELS } from "../shared/labels";
 import { summarizePart } from "./parts/summary";
+import { AssignmentStudentPreview } from "./student-preview";
 import { describeAudience } from "@/components/shared/assessment/workspace/names";
 
 type Props = {
@@ -52,6 +53,7 @@ export function ReviewStep({ levelNames, tracks, groups, onEditDetails, onEditPa
           })),
         }}
       onEditDetails={onEditDetails} onEditPart={onEditPart}
+      actions={<AssignmentStudentPreview values={values as AssignmentFormValues} />}
     />
   );
 }

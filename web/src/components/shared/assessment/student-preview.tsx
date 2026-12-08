@@ -1,0 +1,55 @@
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { IconEye } from "@/components/shared/icons";
+
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+
+/**
+ * Review's read-only student preview. The student layout renders at this browser's real viewport size, so
+ * breakpoints and wrapping are the ones a student sees, then the whole page is scaled uniformly to fit the
+ * modal. Content comes from the module, built from student-facing data only. Nothing here starts an attempt,
+ * a timer, fullscreen or departure tracking, and nothing is saved: choices made in the preview stay local.
+ */
+export function StudentPreview({ children }: { children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild><Button type="button" variant="outline" size="sm"><IconEye />Student preview</Button></DialogTrigger>
+      <DialogContent className="flex h-[min(85svh,52rem)] w-[calc(100%-2rem)] flex-col gap-3 sm:max-w-5xl">
+        <DialogHeader>
+          <DialogTitle>Student preview</DialogTitle>
+          <DialogDescription className="sr-only">The student view of this assessment, scaled to fit. Nothing is saved.</DialogDescription>
+        </DialogHeader>
+        {open && <ScaledViewport>{children}</ScaledViewport>}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** The viewport a student page lays out in: this window's size, never narrower than a small phone. */
+const viewport = () => ({ width: Math.max(360, window.innerWidth), height: Math.max(560, window.innerHeight) });
+
+export function ScaledViewport({ children }: { children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [size] = useState(viewport);
+  const [scale, setScale] = useState(0);
+  useLayoutEffect(() => {
+    const element = box.current;
+    if (!element) return;
+    const fit = () => setScale(Math.min(element.clientWidth / size.width, element.clientHeight / size.height, 1));
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [size]);
+  return (
+    <div ref={box} className="flex min-h-0 flex-1 items-start justify-center overflow-hidden rounded-md border bg-muted/30">
+      <div style={{ width: size.width * scale, height: size.height * scale }} className="overflow-hidden">
+        <div data-testid="student-viewport" style={{ width: size.width, height: size.height, transform: `scale(${scale})`, transformOrigin: "top left" }}
+          className="overflow-y-auto bg-background text-foreground">
+          {children}
+        </div>
+      </div>
+    </div>
+  );
+}

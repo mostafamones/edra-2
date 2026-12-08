@@ -6,6 +6,7 @@ import { formatScore } from "@/lib/score";
 import type { Group, Track } from "@/modules/groups";
 import { draftIssues, valuesToDraft, type ExamFormValues } from "../../validation";
 import { ISSUE_LABELS, KIND_LABELS } from "../shared/labels";
+import { ExamStudentPreview } from "./student-preview";
 import { describeAudience } from "@/components/shared/assessment/workspace/names";
 
 type Props = {
@@ -49,6 +50,7 @@ export function ReviewStep({ levelNames, tracks, groups, onEditDetails, onEditPa
         ? { ready: true, title: "Ready to receive work", message: "The audience and every part are complete." }
         : { ready: false, title: "Not ready to receive work yet", items }}
       onEditDetails={onEditDetails} onEditPart={onEditPart}
+      actions={<ExamStudentPreview values={values} />}
     />
   );
 }

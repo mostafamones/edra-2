@@ -19,10 +19,12 @@ type Props = {
   status: { ready: true; title: string; message: string } | { ready: false; title: string; items: { label: string; detail: string; onClick?: () => void }[] };
   onEditDetails: () => void;
   onEditPart: (index: number) => void;
+  /** Beside Edit, such as the student preview. */
+  actions?: ReactNode;
 };
 
 /** The last step: the assessment at a glance, and what is still unfinished. Unfinished setup can always be saved. */
-export function ReviewStep({ title, instructions, facts, parts, status, onEditDetails, onEditPart }: Props) {
+export function ReviewStep({ title, instructions, facts, parts, status, onEditDetails, onEditPart, actions }: Props) {
   return (
     <div className="flex flex-col gap-6">
       {status.ready ? (
@@ -57,7 +59,10 @@ export function ReviewStep({ title, instructions, facts, parts, status, onEditDe
             <h2 className="truncate text-xl font-semibold">{title}</h2>
             {instructions && <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{instructions}</p>}
           </div>
-          <Button type="button" variant="ghost" size="sm" onClick={onEditDetails}><IconPencil />Edit</Button>
+          <div className="flex shrink-0 flex-wrap justify-end gap-2">
+            {actions}
+            <Button type="button" variant="ghost" size="sm" onClick={onEditDetails}><IconPencil />Edit</Button>
+          </div>
         </div>
         <dl className="grid grid-cols-2 border-t sm:grid-cols-4 [&>div]:p-4 [&>div:not(:last-child)]:border-r max-sm:[&>div:nth-child(2)]:border-r-0 max-sm:[&>div:nth-child(-n+2)]:border-b">
           {facts.map((fact) => (
