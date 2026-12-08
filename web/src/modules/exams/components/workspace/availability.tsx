@@ -7,7 +7,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
+import { TimeSelect } from "@/modules/schedules";
 import { DateInput } from "@/components/shared/app-input";
 import { format, parse } from "date-fns";
 import { academyDateTime, academyInstant, ACADEMY_TIME_ZONE, formatAcademyDateTime } from "@/lib/academy-time";
@@ -103,8 +103,10 @@ export function AvailabilityDialog({ exam }: { exam: Exam }) {
             <div className="flex gap-2">
               <DateInput id="exam-opens-date" value={toDay(values.opensDate)} disabled={opened} aria-label="Opening date"
                 onSelect={(date) => setValues({ ...values, opensDate: fromDay(date) })} />
-              <Input type="time" value={values.opensTime} disabled={opened} aria-label="Opening time" className="w-32"
-                onChange={(event) => setValues({ ...values, opensTime: event.target.value })} />
+              <div className="w-32 shrink-0">
+                <TimeSelect id="exam-opens-time" value={values.opensTime} disabled={opened} aria-label="Opening time"
+                  onChange={(opensTime) => setValues(current => ({ ...current, opensTime }))} />
+              </div>
             </div>
             {opened && <FieldDescription>The exam has opened, so its opening time is fixed.</FieldDescription>}
           </Field>
@@ -113,8 +115,10 @@ export function AvailabilityDialog({ exam }: { exam: Exam }) {
             <div className="flex gap-2">
               <DateInput id="exam-closes-date" value={toDay(values.closesDate)} aria-label="Closing date"
                 onSelect={(date) => setValues({ ...values, closesDate: fromDay(date) })} />
-              <Input type="time" value={values.closesTime} aria-label="Closing time" className="w-32"
-                onChange={(event) => setValues({ ...values, closesTime: event.target.value })} />
+              <div className="w-32 shrink-0">
+                <TimeSelect id="exam-closes-time" value={values.closesTime} aria-label="Closing time"
+                  onChange={(closesTime) => setValues(current => ({ ...current, closesTime }))} />
+              </div>
             </div>
             <FieldDescription>
               {closesAt ? `Actual closure: ${formatAcademyDateTime(new Date(Date.parse(closesAt) + ACTUAL_CLOSE_MS).toISOString())}. ` : ""}
