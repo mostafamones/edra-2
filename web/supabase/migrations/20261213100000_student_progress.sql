@@ -5,7 +5,7 @@
 --   release reach the saved 90% unique coverage of a known duration. A finish is keyed by the sorted set of
 --   explanation assets, so renaming or reordering the same videos keeps it and replaced material starts new
 --   work while the earlier finish stays in history. public.save_my_content_progress records it only when that
---   accepted save moved the set from unwatched to watched: retries, replays, stale or out-of-order saves and
+--   accepted save moved the set from unwatched to watched (it wraps whichever save signature is installed): retries, replays, stale or out-of-order saves and
 --   publications that change the set never date a finish, and coverage complete before this migration keeps a
 --   watched status with an unknown date. Saves of one record and lesson serialize on an advisory lock, so
 --   concurrent saves of two videos still record the finish.
@@ -57,10 +57,20 @@ language sql stable security definer set search_path = '' as $$
   left join edra_private.content_video_progress w on w.annual_record_id = p_record and w.lesson_id = p_lesson and w.asset_id = x.id;
 $$;
 
-alter function public.save_my_content_progress(uuid, uuid, uuid, integer, numeric, jsonb) rename to save_my_content_progress_before_finish;
-create function public.save_my_content_progress(p_academy_id uuid, p_lesson_id uuid, p_session_id uuid, p_sequence integer,
-  p_position numeric, p_ranges jsonb) returns jsonb
-language plpgsql security definer set search_path = '' as $$
+-- Wrap the installed save, whatever its arguments (the playback-time variant adds p_played_seconds), keeping
+-- its exact argument list, defaults and privileges. Exactly one overload must exist.
+do $wrap$
+declare target regprocedure; names text;
+begin
+  select p.oid::regprocedure into strict target from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'save_my_content_progress';
+  select string_agg(quote_ident(a), ', ' order by o) into names
+    from pg_proc p cross join lateral unnest(p.proargnames) with ordinality x(a, o) where p.oid = target;
+  if names not like 'p_academy_id, p_lesson_id, p_session_id, %' then raise exception 'Unexpected save_my_content_progress arguments: %', names; end if;
+  execute format('alter function %s rename to save_my_content_progress_before_finish', target);
+  execute format($create$
+create function public.save_my_content_progress(%s) returns jsonb
+language plpgsql security definer set search_path = '' as $body$
 declare scope jsonb; record_id uuid; v_assets uuid[]; was_watched boolean; result jsonb;
 begin
   scope := edra_private.learning_student(p_academy_id, p_lesson_id);
@@ -69,13 +79,18 @@ begin
   -- Serialize saves of one record and lesson so each sees the others' committed coverage.
   perform pg_advisory_xact_lock(hashtextextended('lesson-finish:' || record_id || ':' || p_lesson_id, 0));
   was_watched := edra_private.lesson_assets_watched(p_lesson_id, record_id, v_assets);
-  result := public.save_my_content_progress_before_finish(p_academy_id, p_lesson_id, p_session_id, p_sequence, p_position, p_ranges);
+  result := public.save_my_content_progress_before_finish(%s);
   if not was_watched and edra_private.lesson_assets_watched(p_lesson_id, record_id, v_assets) then
     insert into edra_private.content_lesson_finishes(annual_record_id, lesson_id, assets, finished_at)
       values (record_id, p_lesson_id, v_assets, clock_timestamp()) on conflict do nothing;
   end if;
   return result;
-end $$;
+end $body$;
+$create$, pg_get_function_arguments(target), names);
+  execute format('revoke all on function public.save_my_content_progress(%1$s), public.save_my_content_progress_before_finish(%1$s) from public, anon, authenticated',
+    pg_get_function_identity_arguments(target));
+  execute format('grant execute on function public.save_my_content_progress(%s) to authenticated', pg_get_function_identity_arguments(target));
+end $wrap$;
 
 -- Placement time -----------------------------------------------------------------------------------------
 create table edra_private.student_placements (
@@ -266,14 +281,12 @@ begin
 end $$;
 
 revoke all on function edra_private.reject_finish_change(), edra_private.lesson_explanation_assets(jsonb),
-  edra_private.lesson_assets_watched(uuid, uuid, uuid[]), public.save_my_content_progress_before_finish(uuid, uuid, uuid, integer, numeric, jsonb),
+  edra_private.lesson_assets_watched(uuid, uuid, uuid[]),
   edra_private.record_student_placement(), edra_private.staff_progress_record(uuid, uuid),
   edra_private.staff_progress_scope(public.annual_student_records), edra_private.staff_lesson_viewing(uuid, uuid, jsonb),
   edra_private.staff_lesson_document(uuid),
-  public.save_my_content_progress(uuid, uuid, uuid, integer, numeric, jsonb),
   public.staff_student_progress(uuid, uuid, integer, text), public.staff_student_activity(uuid, uuid)
   from public, anon, authenticated;
-grant execute on function public.save_my_content_progress(uuid, uuid, uuid, integer, numeric, jsonb),
-  public.staff_student_progress(uuid, uuid, integer, text), public.staff_student_activity(uuid, uuid) to authenticated;
+grant execute on function public.staff_student_progress(uuid, uuid, integer, text), public.staff_student_activity(uuid, uuid) to authenticated;
 
 commit;

@@ -121,13 +121,18 @@ $$;
 -- Surface: nothing private is browser-callable or readable.
 do $$ declare f text; begin
   foreach f in array array['edra_private.lesson_explanation_assets(jsonb)','edra_private.lesson_assets_watched(uuid,uuid,uuid[])',
-    'public.save_my_content_progress_before_finish(uuid,uuid,uuid,integer,numeric,jsonb)','edra_private.staff_progress_record(uuid,uuid)',
+    (select oid::regprocedure::text from pg_proc where proname='save_my_content_progress_before_finish'),'edra_private.staff_progress_record(uuid,uuid)',
     'edra_private.staff_progress_scope(public.annual_student_records)','edra_private.staff_lesson_viewing(uuid,uuid,jsonb)','edra_private.staff_lesson_document(uuid)'] loop
     if has_function_privilege('anon',f,'execute') or has_function_privilege('authenticated',f,'execute') then raise exception 'Student progress assertion: % grants',f; end if;
   end loop;
-  foreach f in array array['public.staff_student_progress(uuid,uuid,integer,text)','public.staff_student_activity(uuid,uuid)','public.save_my_content_progress(uuid,uuid,uuid,integer,numeric,jsonb)'] loop
+  foreach f in array array['public.staff_student_progress(uuid,uuid,integer,text)','public.staff_student_activity(uuid,uuid)',
+    (select oid::regprocedure::text from pg_proc where proname='save_my_content_progress' and pronamespace='public'::regnamespace)] loop
     if has_function_privilege('anon',f,'execute') or not has_function_privilege('authenticated',f,'execute') then raise exception 'Student progress assertion: % privileges',f; end if;
   end loop;
+  if (select count(*) from pg_proc where proname='save_my_content_progress' and pronamespace='public'::regnamespace)<>1
+    or (select pg_get_function_arguments(oid) from pg_proc where proname='save_my_content_progress' and pronamespace='public'::regnamespace)
+      <>(select pg_get_function_arguments(oid) from pg_proc where proname='save_my_content_progress_before_finish') then
+    raise exception 'Student progress assertion: the save wrapper keeps the original arguments'; end if;
   if has_table_privilege('authenticated','edra_private.content_lesson_finishes','select') or has_table_privilege('authenticated','edra_private.student_placements','select') then
     raise exception 'Student progress assertion: private tables are readable'; end if;
 end $$;
