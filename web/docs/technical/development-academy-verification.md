@@ -70,7 +70,7 @@ An unregistered run or a run belonging to another project is refused. A destruct
 
 ## In-place refresh (edra-dev-v8), 2026-12-08
 
-Branch `feat/academy-refresh`. **Pending**: no hosted dry-run, refresh or verification was run by the implementation agent; migration `20261214120000_dev_academy_refresh` is not yet applied to `edra-1`. Prepared coverage: pure recipe, validator and refresh-flow tests (`npm run test:dev-academy`), offline Postgres-parser checks of every new SQL text, and the disposable CI fixtures `edra-dev-v8` and `refresh` in `scripts/db-ci.sh` (no CI result is recorded here). The finish table and staff progress reads exist only where the student progress migration is installed; CI on `main` exercises the absent path.
+Branch `feat/academy-refresh`. **Pending**: no hosted dry-run, refresh or verification was run by the implementation agent; migration `20261214120000_dev_academy_refresh` is not yet applied to `edra-1`. Prepared coverage: pure recipe, validator and refresh-flow tests (`npm run test:dev-academy`), offline Postgres-parser checks of every new SQL text, and the disposable CI fixtures `edra-dev-v8` and `refresh` in `scripts/db-ci.sh` (no CI result is recorded here). The finish table and staff progress reads exist only where the student progress migration is installed; `db-ci.sh` runs the fixtures on the base schema (reads absent) and again with the pinned student progress migration overlaid on the disposable database (reads installed, named examples compared).
 
 ## Running it locally
 

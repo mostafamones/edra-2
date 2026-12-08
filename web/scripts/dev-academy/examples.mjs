@@ -14,21 +14,24 @@ export const projectionsInstalledSql = `select (to_regprocedure('public.staff_st
   and to_regprocedure('public.staff_student_progress(uuid,uuid,integer,text)') is not null) as result;`;
 
 /** Both reads for each example, as the generated Owner (pages of 24 Progress rows). Rolled back. */
-export function projectionsSql(run, accountKeys) {
+export const projectionsSql = (run, accountKeys) => `begin read only;
+${projectionsQuery(run, accountKeys)}
+rollback;`;
+
+/** The statements of projectionsSql: the Owner's claims (transaction-local), then one jsonb `result`. */
+export function projectionsQuery(run, accountKeys) {
   const keys = accountKeys.map((k) => {
     if (!/^account:student:[a-z0-9-]+$/.test(k)) throw new Error("Unexpected example account key.");
     return `'${k}'`;
   }).join(", ");
-  return `begin read only;
-select set_config('request.jwt.claims', (select jsonb_build_object('sub', a.user_id)::text from edra_private.dev_accounts a
+  return `select set_config('request.jwt.claims', (select jsonb_build_object('sub', a.user_id)::text from edra_private.dev_accounts a
   where a.run_id = '${uuid(run)}' and a.logical_id = 'account:staff:owner'), true);
 select coalesce(jsonb_agg(jsonb_build_object('accountKey', a.logical_id, 'recordId', a.annual_student_record_id,
     'activity', public.staff_student_activity(r.academy_id, a.annual_student_record_id),
     'progress', (select jsonb_agg(public.staff_student_progress(r.academy_id, a.annual_student_record_id, o, '') order by o)
       from generate_series(0, 240, 24) o)) order by a.logical_id), '[]'::jsonb) as result
 from edra_private.dev_accounts a join edra_private.dev_runs r on r.id = a.run_id
-where a.run_id = '${run}' and a.logical_id in (${keys});
-rollback;`;
+where a.run_id = '${run}' and a.logical_id in (${keys});`;
 }
 
 /** Problems between the scenario's named examples and the projections read for them; [] when they agree. */

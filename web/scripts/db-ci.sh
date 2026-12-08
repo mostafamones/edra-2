@@ -92,12 +92,39 @@ fi
 phase "running database suites"
 EDRA_DB_TEST_URL="$conn" EDRA_DB_TEST_TARGET="$project" bash scripts/db-test.sh
 phase "database suites passed"
+# Development academy loaders, each in a rolled-back transaction. v8 and refresh also check the named students
+# against the real staff Progress/Online activity reads where installed, else that they are absent.
+academy_fixtures() {
+  local schema="$1" reads="$2"; shift 2
+  for recipe in "$@"; do
+    node scripts/dev-academy/database-fixture.mjs "$recipe" >"$work/dev-academy.sql"
+    psql "$conn" -X -q -tA -v ON_ERROR_STOP=1 -f "$work/dev-academy.sql" >"$work/dev-academy.log" 2>&1 || {
+      tail -40 "$work/dev-academy.log"
+      exit 1
+    }
+    if [ "$recipe" = edra-dev-v8 ] || [ "$recipe" = refresh ]; then
+      node scripts/dev-academy/database-fixture.mjs examples "$recipe" "$reads" <"$work/dev-academy.log"
+    fi
+    echo "db-ci: $recipe loader and baseline passed on $schema schema (rolled back)"
+  done
+}
+
+# Student progress (finishes, staff Progress/Online activity) may not be on this base yet. Until it is, a second
+# pass overlays its pinned migration on this disposable database only; deployed migrations are unchanged.
+# shortcut: pinned to the feat/student-progress commit; drop the overlay once that migration is on main.
+PROGRESS_MIGRATION=supabase/migrations/20261213100000_student_progress.sql
+PROGRESS_COMMIT=89b890b59065894a3af382b0bc26f083a32e298a
+PROGRESS_SHA256=0d5b841efdc30d1046f49c4edb1301acd6b5d0b59d3deb393766b2a085e96601
+
 phase "verifying development academy loaders (legacy, expanded, answer-level, curriculum, in-place refresh)"
-for recipe in edra-dev-v3 edra-dev-v4 edra-dev-v5 edra-dev-v6 edra-dev-v7 edra-dev-v8 refresh; do
-  node scripts/dev-academy/database-fixture.mjs "$recipe" >"$work/dev-academy.sql"
-  psql "$conn" -X -q -tA -v ON_ERROR_STOP=1 -f "$work/dev-academy.sql" >"$work/dev-academy.log" 2>&1 || {
-    tail -40 "$work/dev-academy.log"
-    exit 1
-  }
-  echo "db-ci: $recipe loader and baseline passed (rolled back)"
-done
+if [ -f "$PROGRESS_MIGRATION" ]; then
+  academy_fixtures "base (student progress included)" installed edra-dev-v3 edra-dev-v4 edra-dev-v5 edra-dev-v6 edra-dev-v7 edra-dev-v8 refresh
+else
+  academy_fixtures "base (no student progress)" absent edra-dev-v3 edra-dev-v4 edra-dev-v5 edra-dev-v6 edra-dev-v7 edra-dev-v8 refresh
+  phase "overlaying pinned student progress migration ${PROGRESS_COMMIT:0:8} (disposable database only)"
+  git fetch --quiet --no-tags --depth=1 origin "$PROGRESS_COMMIT"
+  git show "$PROGRESS_COMMIT:web/$PROGRESS_MIGRATION" >"$work/student-progress.sql"
+  echo "$PROGRESS_SHA256  $work/student-progress.sql" | sha256sum -c --quiet -
+  psql "$conn" -X -q -tA -v ON_ERROR_STOP=1 -f "$work/student-progress.sql"
+  academy_fixtures "student progress overlay" installed edra-dev-v8 refresh
+fi
