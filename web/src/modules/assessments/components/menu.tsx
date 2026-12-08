@@ -1,12 +1,9 @@
-import { useRef, type ReactElement, type RefObject } from "react";
+import type { ReactElement } from "react";
+import { RowActionsMenu, RowContextMenu, rowMenuParts, type RowMenuControls } from "@/components/shared/row-menu";
 import Link from "@/components/shared/link";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Archive02Icon, CheckListIcon, LinkSquare02Icon, LockIcon, MoreHorizontalIcon, PencilEdit01Icon, ViewIcon } from "@hugeicons/core-free-icons";
+import { Archive02Icon, CheckListIcon, LinkSquare02Icon, LockIcon, PencilEdit01Icon, ViewIcon } from "@hugeicons/core-free-icons";
 
-import { Button } from "@/components/ui/button";
-import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from "@/components/ui/context-menu";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { LabelsSubmenu } from "@/modules/labels";
 import type { LifecycleAction } from "../lifecycle";
 import type { AssessmentListItem, AssessmentRow } from "../types";
@@ -25,13 +22,10 @@ export type RowActions = {
 type Props = { row: AssessmentRow; actions: RowActions };
 
 /** The one set of actions in both menus: Edit, Summary, Mark (all in the edit sheet) and Labels, the type's own editor, then Close and Archive. */
-function Items({ row, actions, menu, openerRef, openingRef }: Props & {
-  menu: "context" | "dropdown"; openerRef: RefObject<HTMLElement | null>; openingRef: RefObject<boolean>;
-}) {
+function Items({ row, actions, menu, openerRef, openingRef }: Props & RowMenuControls) {
   const { item } = row;
   const { onEdit, onManageLabels, onLifecycle } = actions;
-  const Item: typeof ContextMenuItem = menu === "context" ? ContextMenuItem : DropdownMenuItem;
-  const Separator: typeof ContextMenuSeparator = menu === "context" ? ContextMenuSeparator : DropdownMenuSeparator;
+  const { Item, Separator } = rowMenuParts(menu);
   const archived = item.status === "archived";
   const open = (tab: SheetTab) => { openingRef.current = true; onEdit(row, openerRef.current, tab); };
   const change = (action: LifecycleAction) => { openingRef.current = true; onLifecycle?.(row, action, openerRef.current); };
@@ -68,44 +62,10 @@ function Items({ row, actions, menu, openerRef, openingRef }: Props & {
 
 /** Right-click (or the Menu key) on a row or card. */
 export function AssessmentMenu({ row, actions, children }: Props & { children: ReactElement }) {
-  const opening = useRef(false);
-  const trigger = useRef<HTMLSpanElement>(null);
-  return (
-    <ContextMenu>
-      <ContextMenuTrigger ref={trigger} asChild tabIndex={0} onKeyDown={(event) => {
-        if (event.key !== "ContextMenu" && !(event.shiftKey && event.key === "F10")) return;
-        event.preventDefault();
-        const rect = event.currentTarget.getBoundingClientRect();
-        event.currentTarget.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, clientX: rect.left + 16, clientY: rect.top + 16 }));
-      }}>
-        {children}
-      </ContextMenuTrigger>
-      <ContextMenuContent onCloseAutoFocus={(event) => { if (opening.current) { event.preventDefault(); opening.current = false; } }}>
-        <Items row={row} actions={actions} menu="context" openerRef={trigger} openingRef={opening} />
-      </ContextMenuContent>
-    </ContextMenu>
-  );
+  return <RowContextMenu items={controls => <Items row={row} actions={actions} {...controls} />}>{children}</RowContextMenu>;
 }
 
 /** The same actions from a row's Actions button. */
 export function AssessmentActions({ row, actions }: Props) {
-  const opening = useRef(false);
-  const trigger = useRef<HTMLButtonElement>(null);
-  return (
-    <DropdownMenu>
-      <Tooltip delayDuration={500}>
-        <TooltipTrigger asChild>
-          <DropdownMenuTrigger asChild>
-            <Button ref={trigger} variant="ghost" size="icon-sm" className="text-muted-foreground hover:text-foreground data-[state=open]:text-foreground" aria-label={`Actions for ${row.item.title}`}>
-              <HugeiconsIcon icon={MoreHorizontalIcon} strokeWidth={1.5} />
-            </Button>
-          </DropdownMenuTrigger>
-        </TooltipTrigger>
-        <TooltipContent>Actions</TooltipContent>
-      </Tooltip>
-      <DropdownMenuContent align="end" onCloseAutoFocus={(event) => { if (opening.current) { event.preventDefault(); opening.current = false; } }}>
-        <Items row={row} actions={actions} menu="dropdown" openerRef={trigger} openingRef={opening} />
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
+  return <RowActionsMenu label={`Actions for ${row.item.title}`} items={controls => <Items row={row} actions={actions} {...controls} />} />;
 }

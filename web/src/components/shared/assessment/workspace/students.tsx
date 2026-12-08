@@ -16,7 +16,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useAttemptKey } from "@/lib/attempt-key";
 import { useStudentCodeSettings } from "@/modules/students/codes/use-settings";
-import { StudentsPagination } from "./pagination";
+import { ListPagination } from "@/components/shared/list-pagination";
 
 const PAGE_SIZE = 10;
 
@@ -266,7 +266,7 @@ export function StudentsTable<R extends StudentRow>(props: Props<R>) {
         </div>
       )}
 
-      {rows.length > PAGE_SIZE && <StudentsPagination pageIndex={pageIndex} pageSize={PAGE_SIZE} total={rows.length} onPageChange={setPage} />}
+      {rows.length > PAGE_SIZE && <ListPagination label="Student pages" empty="No students" pageIndex={pageIndex} pageSize={PAGE_SIZE} total={rows.length} onPageChange={setPage} />}
     </div>
   );
 }

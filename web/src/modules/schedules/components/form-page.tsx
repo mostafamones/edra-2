@@ -3,7 +3,7 @@ import { useCanonicalHref } from "@/modules/navigation";
 import { useCallback, useState, type ReactNode } from "react";
 import { useRouter } from "@/lib/navigation";
 
-import { DiscardDialog } from "./discard-dialog";
+import { DiscardChangesDialog } from "@/components/shared/discard-changes";
 import { ScheduleForm, type FormStatus } from "./schedule-form";
 
 type Props = Omit<React.ComponentProps<typeof ScheduleForm>, "onSaved" | "onCancel" | "onStatusChange" | "variant"> & {
@@ -31,7 +31,7 @@ export function ScheduleFormPage({ title, description, ...formProps }: Props) {
         onCancel={() => { if (status.saving) return; if (status.dirty) setConfirming(true); else leave(); }}
         onStatusChange={onStatusChange}
       />
-      <DiscardDialog open={confirming} onOpenChange={setConfirming} onDiscard={leave} />
+      <DiscardChangesDialog open={confirming} onOpenChange={setConfirming} onDiscard={leave} description="Your edits to this schedule haven’t been saved and will be lost." />
     </main>
   );
 }

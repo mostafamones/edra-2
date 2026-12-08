@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { useAcademyScope } from "@/modules/auth";
 import type { Group, Level, Track } from "@/modules/groups";
-import { DiscardDialog } from "../../components/discard-dialog";
+import { DiscardChangesDialog } from "@/components/shared/discard-changes";
 import { StudentFormFields } from "../../components/fields";
 import type { StudentRecordFailure, StudentRecordField } from "../../types";
 import { studentFormSchema, type StudentFormValues, type StudentRecordInput } from "../../validation";
@@ -71,7 +71,7 @@ export function CorrectionSheet(props: Props) {
           )}
         </SheetContent>
       </Sheet>
-      <DiscardDialog open={confirming} onOpenChange={setConfirming} onDiscard={close} />
+      <DiscardChangesDialog open={confirming} onOpenChange={setConfirming} onDiscard={close} description="Your changes to this student haven’t been saved and will be lost." />
     </>
   );
 }
