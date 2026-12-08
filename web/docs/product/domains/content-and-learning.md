@@ -74,6 +74,10 @@ Keep activity per student annual record, lesson and video asset. Reusing materia
 
 Access duration, answer unlocks, playback restrictions and assessment attempt limits are defined in their own rules.
 
+### Staff viewing history
+
+The staff [Progress tab and Online activity card](../../ui/student-details.md#lesson-progress-and-online-activity) show watching the explanation separately from completing attached assessments. A lesson's explanations are watched once every published explanation video has saved at least 90% unique viewing coverage. A video without measurable coverage has unavailable viewing status. Only accepted saved viewing establishes a finish date. Keep the first recorded finish for the explanation material the student watched. Renaming or reordering the same videos preserves that finish. Replacing or adding explanation material can create new work while the earlier viewing remains in history. Existing records can have known watched status and an unknown finish date.
+
 ## Teaching in sessions
 
 Staff record which released material was taught in a session. A session may cover several lessons, and a lesson may be taught across several sessions or to different groups at different times.
