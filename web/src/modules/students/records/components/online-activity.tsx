@@ -37,7 +37,7 @@ type Span = { row: TimelineRow; from: number; to: number; end: number | null; st
 function span(row: TimelineRow, from: number, now: number): Span {
   if (row.finished !== null || row.watched) return { row, from, to: row.finished ?? from, end: row.finished, state: "completed" };
   const ends = [...row.expiries.map(at => ({ at, state: "expired" as const })), ...row.revocations.map(at => ({ at, state: "revoked" as const }))]
-    .filter(item => item.at >= from).sort((a, b) => a.at - b.at);
+    .filter(item => item.at >= Math.max(from, ...row.extensions)).sort((a, b) => a.at - b.at);
   return ends[0] && ends[0].at <= now ? { row, from, to: ends[0].at, end: ends[0].at, state: ends[0].state } : { row, from, to: now, end: null, state: "open" };
 }
 
@@ -73,7 +73,11 @@ function Timeline({ data, days }: { data: StudentActivity; days: number }) {
                       onPointerEnter={() => setActive(id)} onPointerLeave={() => leave(id)}
                       className={cn("absolute inset-y-0 min-w-6 rounded-full transition-[left,width,opacity] duration-500 ease-out focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none", FILL[item.state],
                         active && active !== id && "opacity-20", active === id && "z-10")}
-                      style={{ left: `${x(item.from)}%`, width: `${x(item.to) - x(item.from)}%` }} />
+                      style={{ left: `${x(item.from)}%`, width: `${x(item.to) - x(item.from)}%` }}>
+                      {item.row.extensions.filter(at => at > item.from && at < item.to).map(at => (
+                        <span key={at} className="absolute inset-y-0 w-0.5 -translate-x-1/2 bg-chart-1" style={{ left: `${((at - item.from) / (item.to - item.from)) * 100}%` }} aria-hidden="true" />
+                      ))}
+                    </button>
                   </HoverCardTrigger>
                   <HoverCardContent side="top" className="w-72 space-y-4">
                     <LessonCard item={item} />
@@ -105,7 +109,8 @@ function LessonCard({ item }: { item: Span }) {
   const endDate = item.state === "open" ? null : item.end;
   const other = [...row.earlierFinishes.map(at => ({ at, label: "Earlier material watched" })),
     ...row.expiries.filter(at => at !== item.end).map(at => ({ at, label: "Access expired" })),
-    ...row.revocations.filter(at => at !== item.end).map(at => ({ at, label: "Access revoked" }))].sort((a, b) => a.at - b.at);
+    ...row.revocations.filter(at => at !== item.end).map(at => ({ at, label: "Access revoked" })),
+    ...row.extensions.map(at => ({ at, label: "Extended 48 hours" }))].sort((a, b) => a.at - b.at);
   return (
     <>
       <div className="space-y-1">
@@ -142,6 +147,7 @@ function describe(row: TimelineRow) {
   for (const at of row.earlierFinishes) lines.push(`Earlier material watched ${date.format(at)}`);
   for (const at of row.expiries) lines.push(`Access expired ${date.format(at)}`);
   for (const at of row.revocations) lines.push(`Access revoked ${date.format(at)}`);
+  for (const at of row.extensions) lines.push(`Extended 48 hours ${date.format(at)}`);
   return lines;
 }
 

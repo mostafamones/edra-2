@@ -41,7 +41,7 @@ const lesson = (id: string, published: number, finished: number | null, extra: P
   id, title: id, state: "published", inPlacement: true, regular: true, enteredAt: at(published),
   access: { status: "active", expiresAt: null, grantId: null },
   viewing: finished === null ? viewing("none") : viewing("watched", at(finished), at(published)),
-  expiries: [], revocations: [], ...extra,
+  expiries: [], revocations: [], extensions: [], ...extra,
 });
 const activity = (lessons: ActivityLesson[], extra: Partial<StudentActivity> = {}): StudentActivity => ({
   placedAt: at(-30), learningStartedAt: at(-30), truncated: false,

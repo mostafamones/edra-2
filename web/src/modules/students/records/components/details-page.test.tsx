@@ -173,10 +173,10 @@ beforeEach(() => {
     lessons: [
       { id: "lesson-2", title: "Trigonometry", state: "published", inPlacement: true, regular: true, enteredAt: "2026-11-01T10:00:00Z",
         access: { status: "expired", expiresAt: "2026-11-20T10:00:00Z", grantId: "g2" }, viewing: viewing("partial", null, "2026-11-12T10:00:00Z"),
-        expiries: ["2026-11-20T10:00:00Z"], revocations: [] },
+        expiries: ["2026-11-20T10:00:00Z"], revocations: [], extensions: [] },
       { id: "lesson-1", title: "Algebra Basics", state: "published", inPlacement: true, regular: true, enteredAt: "2026-10-20T10:00:00Z",
         access: { status: "active", expiresAt: null, grantId: "g1" }, viewing: viewing("watched", "2026-11-14T10:00:00Z", "2026-11-12T10:00:00Z"),
-        expiries: [], revocations: [] },
+        expiries: [], revocations: [], extensions: [] },
     ],
   });
   mocks.attendance.mockResolvedValue([

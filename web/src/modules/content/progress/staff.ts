@@ -63,7 +63,7 @@ const activitySchema = z.object({
   backlog: z.object({ total: z.number(), locked: z.number(), expired: z.number(), revoked: z.number(), unavailable: z.number() }),
   lessons: z.array(z.object({
     id: z.guid(), title: z.string(), state: lessonStateSchema, inPlacement: z.boolean(), regular: z.boolean(), enteredAt: z.string().nullable(),
-    access: accessSchema, viewing: viewingSchema, expiries: z.array(z.string()), revocations: z.array(z.string()),
+    access: accessSchema, viewing: viewingSchema, expiries: z.array(z.string()), revocations: z.array(z.string()), extensions: z.array(z.string()),
   })),
 });
 export type StaffStudentActivity = z.infer<typeof activitySchema>;

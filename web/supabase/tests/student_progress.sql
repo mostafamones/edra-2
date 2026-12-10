@@ -307,6 +307,21 @@ do $$ declare result jsonb; ext jsonb; rev jsonb; begin
   perform pg_temp.check((result->>'placedAt')::timestamptz=(select created_at from public.annual_student_records where id=pg_temp.id('record')),'activity reports the placement time');
 end $$;
 
+-- A staff extension is not a self-serve extension; the student's 48-hour extension after expiry is reported.
+insert into sp_ids(name) values('g4');
+insert into public.content_access_grants(id,academy_id,academic_year_id,annual_record_id,lesson_id,kind,actor_id,issued_at,previous_grant_id,previous_expiry,starts_at,expires_at,duration_seconds) values
+  (pg_temp.id('g4'),pg_temp.id('academy'),pg_temp.id('year'),pg_temp.id('record'),pg_temp.id('ext'),'student_extension',pg_temp.id('student'),now()-interval '1 day',pg_temp.id('g2'),now()-interval '2 days',now()-interval '1 day',now()+interval '1 day',172800);
+update public.content_access_accounts set current_grant_id=pg_temp.id('g4') where lesson_id=pg_temp.id('ext');
+do $$ declare result jsonb; ext jsonb; rev jsonb; begin
+  perform pg_temp.act('owner');
+  result:=public.staff_student_activity(pg_temp.id('academy'),pg_temp.id('record'));
+  select x into ext from jsonb_array_elements(result->'lessons') x where x->>'id'=pg_temp.id('ext')::text;
+  select x into rev from jsonb_array_elements(result->'lessons') x where x->>'id'=pg_temp.id('rev')::text;
+  perform pg_temp.check(jsonb_array_length(ext->'extensions')=1 and (ext->'extensions'->>0)::timestamptz=(select issued_at from public.content_access_grants where id=pg_temp.id('g4'))
+    and rev->'extensions'='[]','only self-serve extensions are reported, at their issue time');
+  perform pg_temp.check(jsonb_array_length(ext->'expiries')=1,'the expiry before a self-serve extension stays on the timeline');
+end $$;
+
 -- Authorization ---------------------------------------------------------------------------------------------
 select pg_temp.act('outsider');
 select pg_temp.fails(format('select public.staff_student_progress(%L,%L)',pg_temp.id('academy'),pg_temp.id('record')),'forbidden');

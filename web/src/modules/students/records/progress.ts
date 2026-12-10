@@ -44,6 +44,8 @@ export type TimelineRow = {
   /** First explanation open, and the current material's dated finish. */
   opened: number | null; finished: number | null;
   watched: boolean; earlierFinishes: number[]; expiries: number[]; revocations: number[];
+  /** When the student used a 48-hour self-serve extension. */
+  extensions: number[];
 };
 
 /** One row per lesson with a recorded open or finish, ordered by when it starts on the timeline. */
@@ -57,7 +59,7 @@ export function timeline(activity: StudentActivity): TimelineRow[] {
     return [{
       lessonId: lesson.id, title: lesson.title, opened, finished, watched: viewing.status === "watched",
       earlierFinishes: viewing.finishes.filter(finish => !finish.current).map(finish => at(finish.at)),
-      expiries: lesson.expiries.map(at), revocations: lesson.revocations.map(at),
+      expiries: lesson.expiries.map(at), revocations: lesson.revocations.map(at), extensions: lesson.extensions.map(at),
     }];
   }).sort((a, b) => (a.opened ?? a.finished ?? a.earlierFinishes[0]) - (b.opened ?? b.finished ?? b.earlierFinishes[0]) || a.title.localeCompare(b.title));
 }
