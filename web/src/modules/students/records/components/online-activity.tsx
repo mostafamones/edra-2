@@ -14,13 +14,13 @@ const day = new Intl.DateTimeFormat("en-GB", { timeZone: ACADEMY_TIME_ZONE, day:
 
 /** Online-only records: every lesson's open-to-finish period on one calendar-scaled line. Reads the whole record. */
 export function StudentOnlineTimeline({ query }: { query: UseQueryResult<StudentActivity, Error> }) {
-  const [range, setRange] = useState<"30" | "60">("30");
+  const [range, setRange] = useState<"30" | "90">("30");
   return (
     <Card id="student-online-timeline" className="gap-4 rounded-xl py-5" aria-labelledby="student-online-timeline-title">
       <div className="flex items-center justify-between gap-3 px-5 sm:px-6">
-        <h2 id="student-online-timeline-title" className="text-sm text-muted-foreground">Viewing timeline</h2>
+        <h2 id="student-online-timeline-title" className="text-sm text-muted-foreground">Online Timeline</h2>
         <Segmented label="Timeline range" value={range} onChange={setRange}
-          options={[{ value: "30" as const, label: "30 days" }, { value: "60" as const, label: "60 days" }]} />
+          options={[{ value: "30" as const, label: "30 days" }, { value: "90" as const, label: "90 days" }]} />
       </div>
       <div className="px-5 sm:px-6">
         <QueryContent query={query} label="viewing timeline" isEmpty={data => !timeline(data).length} emptyTitle="No online viewing recorded">
@@ -52,14 +52,14 @@ function Timeline({ data, days }: { data: StudentActivity; days: number }) {
   const [now] = useState(() => Date.now());
   const [active, setActive] = useState<string | null>(null);
   const start = now - days * DAY;
-  // Periods that end before the window are left out; ones that began earlier are clipped to its edge.
-  const spans = timeline(data).map(row => span(row, row.opened ?? row.finished ?? row.earlierFinishes[0], now)).filter(item => item.to >= start);
-  const x = (at: number) => (Math.max(at - start, 0) / (now - start)) * 100;
+  // Every period stays mounted and only the scale changes, so switching ranges slides them like a zoom; the track clips what falls outside.
+  const spans = timeline(data).map(row => span(row, row.opened ?? row.finished ?? row.earlierFinishes[0], now));
+  const x = (at: number) => ((at - start) / (now - start)) * 100;
   const leave = (id: string) => setActive(current => current === id ? null : current);
 
   return (
     <div className="space-y-1.5">
-      <div className="relative h-5 rounded-full bg-muted">
+      <div className="relative h-3.5 overflow-hidden rounded-full bg-muted">
         {/* Overlapping periods stack in start order; hovering one lifts it and mutes the rest. */}
         <ul className="absolute inset-0.5" aria-label="Lesson viewing timeline">
           {spans.map(item => {
@@ -68,9 +68,10 @@ function Timeline({ data, days }: { data: StudentActivity; days: number }) {
               <li key={id}>
                 <HoverCard openDelay={100} closeDelay={50} onOpenChange={open => open ? setActive(id) : leave(id)}>
                   <HoverCardTrigger asChild>
-                    <button type="button" aria-label={describe(item.row).join(". ")}
+                    {/* Outside the window it stays mounted to slide out, but leaves the tab order and the accessibility tree. */}
+                    <button type="button" aria-label={describe(item.row).join(". ")} tabIndex={item.to < start ? -1 : undefined} aria-hidden={item.to < start || undefined}
                       onPointerEnter={() => setActive(id)} onPointerLeave={() => leave(id)}
-                      className={cn("absolute inset-y-0 min-w-4 rounded-full transition-opacity focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none", FILL[item.state],
+                      className={cn("absolute inset-y-0 min-w-6 rounded-full transition-[left,width,opacity] duration-500 ease-out focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none", FILL[item.state],
                         active && active !== id && "opacity-20", active === id && "z-10")}
                       style={{ left: `${x(item.from)}%`, width: `${x(item.to) - x(item.from)}%` }} />
                   </HoverCardTrigger>
@@ -144,12 +145,20 @@ function describe(row: TimelineRow) {
   return lines;
 }
 
+/** Today and the window's first day at the edges, with weekly (fortnightly when zoomed out) dates between that slide with the zoom. */
 function Axis({ start, end, x }: { start: number; end: number; x: (at: number) => number }) {
+  const step = (end - start > 45 * DAY ? 14 : 7) * DAY;
+  const margin = (end - start) * 0.08;
   const ticks: number[] = [];
-  for (let at = end - 7 * DAY; at > start + 3 * DAY; at -= 7 * DAY) ticks.push(at);
+  for (let at = end - step; at > end - 90 * DAY; at -= step) ticks.push(at);
   return (
     <div className="relative mx-0.5 h-4 overflow-hidden text-[11px] text-muted-foreground" aria-hidden="true">
-      {ticks.map(at => <span key={at} className="absolute top-0 -translate-x-1/2 whitespace-nowrap" style={{ left: `${x(at)}%` }}>{day.format(at)}</span>)}
+      <span className="absolute top-0 left-0 whitespace-nowrap">{day.format(start)}</span>
+      {ticks.map(at => (
+        <span key={at} className={cn("absolute top-0 -translate-x-1/2 whitespace-nowrap transition-[left,opacity] duration-500 ease-out", (at < start + margin || at > end - margin) && "opacity-0")}
+          style={{ left: `${x(at)}%` }}>{day.format(at)}</span>
+      ))}
+      <span className="absolute top-0 right-0 whitespace-nowrap">{day.format(end)}</span>
     </div>
   );
 }

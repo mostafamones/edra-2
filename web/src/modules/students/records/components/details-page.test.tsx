@@ -421,7 +421,7 @@ describe("StudentDetailsPage", () => {
     expect(screen.getAllByText("Online account").length).toBeGreaterThan(0);
 
     // The viewing timeline is its own row: one segment per opened lesson, labeled with its dated facts.
-    const timelineCard = (await screen.findByRole("heading", { name: "Viewing timeline" })).closest("#student-online-timeline") as HTMLElement;
+    const timelineCard = (await screen.findByRole("heading", { name: "Online Timeline" })).closest("#student-online-timeline") as HTMLElement;
     const algebra = await within(timelineCard).findByRole("button", { name: "Algebra Basics. Opened 12 Nov 2026. Watched 14 Nov 2026 · 2 days" });
     const trig = within(timelineCard).getByRole("button", { name: "Trigonometry. Opened 12 Nov 2026. Not finished. Access expired 20 Nov 2026" });
     fireEvent.pointerEnter(algebra);
