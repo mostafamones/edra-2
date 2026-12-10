@@ -9961,7 +9961,11 @@ export type Database = {
         Returns: undefined
       }
       dev_cli_grant_state: {
-        Args: { p_grant_id: string; p_project_ref: string; p_token_hash: string }
+        Args: {
+          p_grant_id: string
+          p_project_ref: string
+          p_token_hash: string
+        }
         Returns: Json
       }
       dev_command_begin: {
@@ -10060,11 +10064,11 @@ export type Database = {
         Returns: Json
       }
       dev_preview_context: { Args: { p_developer_id: string }; Returns: Json }
-      dev_run_targets: { Args: { p_run_id: string }; Returns: Json }
       dev_run_student: {
         Args: { p_record_id: string; p_run_id: string }
         Returns: Json
       }
+      dev_run_targets: { Args: { p_run_id: string }; Returns: Json }
       dev_session_revoked: {
         Args: { p_control_id: string; p_session_id: string }
         Returns: undefined
