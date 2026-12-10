@@ -22,6 +22,7 @@ These rules apply to the entire repository. Also follow `web/AGENTS.md` for the 
 
 - When a task involves changing application data, start at [Agent data editing](web/docs/product/domains/development-tools.md#agent-data-editing) and consult the developer CLI guide for supported operations and usage. Run a data-changing command only when the owner explicitly requests the change, and keep the command within the requested scope.
 - Use the CLI for supported edits to registered synthetic data. If the guide or command is unavailable, or the requested operation is unsupported, report the gap. Use a different write path only when the owner has authorized it.
+- When adding a feature that introduces persisted state needed for development testing, add or extend a reusable developer data script for that state. Support generating synthetic records and enriching existing synthetic records in place where applicable. Document how agents run and verify the scenario through the developer CLI. Small scenario changes should work independently of full-academy recipes.
 
 ## Documentation and planning
 

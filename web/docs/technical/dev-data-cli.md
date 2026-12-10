@@ -1,0 +1,165 @@
+# Developer data CLI
+
+Targeted, persisted edits to one registered synthetic academy in the configured cloud development project, through the running local Edra app. Product rules: [Agent data editing](../product/domains/development-tools.md#agent-data-editing).
+
+**Writes need an explicit owner request.** An agent runs a writing command (any `call` with `--apply`, any `script` with `--apply`) only when the owner asked for that change, and keeps it to the requested scope. Reads, previews and dry runs are always allowed.
+
+## How it works
+
+- `npm run dev:data -- login` opens Edra in the browser. You sign in with your own account (an allowlisted developer) and pick one registered, ready synthetic academy. The browser returns a single-use code to a loopback port on `127.0.0.1`; the CLI redeems it with its PKCE verifier (S256) for an opaque token.
+- The token is stored only in `~/.config/edra/dev-data-cli.json` (`$XDG_CONFIG_HOME/edra/…`), mode `0600`. It is never printed, passed as an argument or read from the environment. The server keeps your access token sealed; browser cookies, refresh tokens and database keys never reach the terminal.
+- A grant lasts at most an hour and never longer than the browser session's current access token. On **every** request the server rechecks: the grant is unrevoked and unexpired, your Auth session still exists, you are still allowlisted (`EDRA_DEV_DEVELOPER_IDS` and the registry) and not a generated account, the run is ready, yours, and in the configured project (`EDRA_DEV_PROJECT_REF`). Logging out, signing out of that browser session or removing developer access ends the grant. Ordinary academy owners and generated preview identities cannot obtain one.
+- The surface exists only when Developer mode is configured (non-production, `EDRA_DEV_MODE_ENABLED=true`, matching project, service key and encryption key) **and** the staff origin is the local `http://app.edra.localhost:300x` app. Tunnel hosts and deployments return 404.
+- The CLI sends typed operations only. Every operation checks that each student is a registered synthetic student of the selected run and every assessment or lesson belongs to its academy. There is no operation that accepts SQL, code or table names.
+
+## Prerequisites
+
+- `web/.env.local` with the Developer mode configuration (see [development tools](../product/domains/development-tools.md#developer-mode)) and your account in `EDRA_DEV_DEVELOPER_IDS`.
+- A registered ready synthetic run (`npm run dev:academy -- inspect …`) and the repository migrations applied to the development project.
+- The local app running: `npm run dev` (from `web/`).
+
+## Commands
+
+Run from `web/`. Output is JSON on stdout; messages go to stderr. Exit codes: `0` ok, `1` refused by Edra, `2` usage, `3` sign-in needed, `4` Edra unreachable.
+
+| Command | Writes | Purpose |
+| --- | --- | --- |
+| `login [--origin http://app.edra.localhost:3000] [--no-open]` | grant only | Browser sign-in and academy selection. With `--no-open`, open the printed URL yourself. |
+| `logout` | grant only | Revoke the grant and delete the local credential. |
+| `status` | no | Granted academy, run, project, open year, levels, your staff role, grant expiry. |
+| `commands [--origin URL]` | no | The operation catalogue: name, whether it writes, description and JSON Schema input. Works before login. |
+| `call <operation> [--input JSON \| --input-file F] [--apply]` | if the operation writes | Run one operation. Writes are refused without `--apply`. |
+| `scripts` | no | List the repository data scripts. |
+| `script <name \| path.mjs> [--param name=value …] [--apply] [--invocation UUID]` | with `--apply` | Run a data script. Without `--apply` writes are previewed or listed, not sent. |
+
+### Operations
+
+`npm run dev:data -- commands` is authoritative (the server publishes it, so new operations appear without a CLI change). Current set:
+
+| Operation | Writes | Path |
+| --- | --- | --- |
+| `context`, `students`, `assignments`, `assignment`, `marks`, `exams`, `exam`, `exam.student`, `lessons`, `progress` | no | Domain reads as you (staff RLS). `students` lists registered synthetic students with `studentRecordId`. `progress` is the staff student-learning read. |
+| `marks.save` | yes | Assignments domain `saveMarks` as you: expected version, idempotency `key`, private marking. Reports `workRecorded`. A part mark that would replace question-level answers is refused with `replaces_answers` unless `replaceAnswers: true`. |
+| `assignment.create` | yes | Assignments domain create as you; `assignmentId` is the create identity, reuse it on retry. |
+| `assignment.work` | yes | Assignments domain `recordWork` as you (expected version). |
+| `fixture.preview` / `fixture.apply` | apply | Named historical paper-exam fixtures (below). |
+| `lesson.preview` / `lesson.create` | create | Published synthetic lesson with placeholder explanation videos and attached assignments of its level, created as the loader creates library lessons, recorded as published by you. |
+| `progress.preview` / `progress.set` | set | One registered student's learning activity for one published lesson of their program: `unopened` (no saved coverage or playback sessions), `partial` (first video opened, 40% watched), `completed` (every video fully watched). Writes the real progress records (`content_video_progress`, `content_progress_sessions`). This schema has no stored lesson finish; completion is derived by the progress reads, and assessment items complete through their own domain commands. |
+
+Ordinary writes (`marks.save`, `assignment.*`) use your current staff permissions in the synthetic academy (you are an Instructor there). Scoped synthetic writes (`fixture.apply`, `lesson.create`, `progress.set`) call one private database function each, which repeats the grant, run and target checks inside its own transaction, refuses a run that is being refreshed (`busy`), replays an identical retry with the same `key` and refuses the same key with different input (`idempotency_conflict`). Every scoped write is recorded in the append-only `edra_private.dev_cli_writes` (developer, grant, run, operation, target, receipt). External deliveries stay suppressed through the existing synthetic-run triggers. Nothing regenerates or refreshes the academy.
+
+### Retries and keys
+
+`call … --apply` adds a `key` when the operation takes one and you did not pass it, and prints it. If the response is lost, the CLI retries the identical request twice; after that, rerun with the printed key (`--input '{…,"key":"<uuid>"}'`). An identical retry returns the original result (`replayed: true`); never reuse a key for a different change. Scripts derive their keys from the invocation ID: rerun a script with `--invocation <uuid>` from its output to replay the writes that completed and continue.
+
+### Errors
+
+`unauthorized` (sign in again: expired, logged out, session ended or access removed), `apply_required`, `invalid_request` (with `issues`), `unsupported_command`, `unregistered_student`, `not_found` (also for another academy's records), `conflict` (stale version; the current row is included, read it again and review before retrying), `replaces_answers`, `busy`, `idempotency_conflict`, domain codes such as `not_recipient` or `year_unavailable`, and fixture codes below.
+
+## Discover and select
+
+```bash
+npm run dev:data -- login
+npm run dev:data -- status
+npm run dev:data -- call students
+npm run dev:data -- call lessons
+npm run dev:data -- call assignments --input '{"state":"active"}'
+npm run dev:data -- call exams
+```
+
+To switch academy, `logout` and `login` again and pick another run.
+
+## Worked example: one student's lesson progress
+
+Pick a student and a published lesson of their level from `call students` and `call lessons`, then preview (no writes):
+
+```bash
+npm run dev:data -- script lesson-progress --param student=<studentRecordId> --param lesson=<lessonId> --param state=partial
+```
+
+When the owner asked for the change, apply it, then adjust it:
+
+```bash
+npm run dev:data -- script lesson-progress --param student=<id> --param lesson=<id> --param state=partial --apply
+npm run dev:data -- script lesson-progress --param student=<id> --param lesson=<id> --param state=completed --apply
+npm run dev:data -- script lesson-progress --param student=<id> --param lesson=<id> --param state=unopened --apply
+```
+
+The result reports `before` and `after` from the staff progress read (`opened`, `watchedSeconds`, `completed` per item), what happened to attached assignments (completed records the work as received through the assignments domain; the other states clear unmarked received work back to expected; marked work is kept and reported), and `otherUnchanged` for a second registered student (`--param compare=<id>` to choose one). Verify in Edra: reload the student's sheet → Learning, or the lesson's progress panel. Single calls work too:
+
+```bash
+npm run dev:data -- call progress --input '{"studentRecordId":"<id>","lessonId":"<id>"}'
+npm run dev:data -- call progress.set --apply --input '{"studentRecordId":"<id>","lessonId":"<id>","state":"completed"}'
+```
+
+## Generating records: a lesson with a complete assignment
+
+```bash
+npm run dev:data -- script lesson-with-assignment --param level=preparatory-3                 # preview
+npm run dev:data -- script lesson-with-assignment --param level=preparatory-3 --param title="Loops recap" --apply
+```
+
+It reuses the dev-academy question bank (`scripts/dev-academy/bank/`) for a written part and choice questions, creates the assignment through the assignments domain, checks it is complete (`ready`), then creates a published lesson with placeholder videos and the assignment attached. Verify: reload the academy's Content page (the lesson is at the end of its level's program root) and the assignment page.
+
+## Assignment marks
+
+```bash
+npm run dev:data -- call marks --input '{"assignmentId":"<id>","studentRecordId":"<id>"}'
+npm run dev:data -- call marks.save --apply --input '{"assignmentId":"<id>","studentRecordId":"<id>","expectedVersion":3,"marks":[{"partId":"<id>","score":"7.5"}]}'
+```
+
+Use the `version` from `marks` as `expectedVersion`. Marks and corrections stay private until announced in Edra; announced results and their history are preserved (a changed mark of an announced result becomes a pending correction). Verify on the assignment's marking page after a reload.
+
+## Paper-exam fixtures
+
+Two named historical states on a closed paper exam (every part Written Work, closure settled) for a registered student who is eligible for it and has no work, attempt or result:
+
+- `paper-exam-unmarked`: accepted physical work, every mark unset.
+- `paper-exam-partial`: accepted physical work with `marks` on a strict, non-empty subset of the Written Work questions (exact decimals within each maximum), the rest unmarked.
+
+`receivedAt` must fall in the original window, at or after the student's enrollment and opening and before actual closure. The work is materialized as the dev-academy loader accepts historical paper work: you are the recorded confirmer, the receipt time is historical, existing exam locks are kept, marks stay private, nothing is announced and official results of other students are untouched.
+
+```bash
+npm run dev:data -- call exam --input '{"examId":"<id>"}'                    # question IDs
+npm run dev:data -- call fixture.preview --input '{"scenario":"paper-exam-partial","examId":"<id>","studentRecordId":"<id>","receivedAt":"2026-11-20T09:00:00+02:00","marks":[{"questionId":"<id>","score":"3"}]}'
+npm run dev:data -- call fixture.apply --apply --input '{…same input…}'
+npm run dev:data -- call exam.student --input '{"examId":"<id>","studentRecordId":"<id>"}'
+```
+
+Refusals: `exam_not_closed`, `not_paper_exam`, `not_eligible`, `invalid_received_at`, `existing_work`, `invalid_marks`, `busy`. Verify on the exam's marking page after a reload.
+
+## Writing a data script
+
+A script is an ES module. Put reusable ones in `scripts/dev-data/scripts/<name>.mjs` (listed by `scripts`, run by name); an ad hoc one can live anywhere under `web/` and run by path. No CLI or server change is needed to add one.
+
+```js
+export const description = "One line for the scripts list";
+export const writes = true;                       // false for read-only scripts
+export const params = {
+  student: { description: "Student record ID", required: true },
+  state: { description: "…", choices: ["a", "b"], default: "a" },
+};
+export default async function run(ctx, params) {
+  // ctx.context: status data (academy, runId, levels, academicYear, staffRole)
+  // ctx.call(operation, input): any catalogue operation; returns data or throws with the error code
+  // ctx.key(label): stable idempotency key for this invocation and label
+  // ctx.apply: false in a dry run; write calls then return their preview (or { planned: true })
+  // ctx.tool("dev-academy", ["dry-run" | "inspect" | "verify", …]): existing read-only tooling
+  // ctx.log(...): progress to stderr
+  return { /* JSON result */ };
+}
+```
+
+Rules: use `ctx.call` for every read and write (never a database client or keys); derive keys with `ctx.key`; read back through the same reads Edra uses and return what changed; check that other students are unaffected when the operation targets one student. Scripts may import pure generators from `scripts/dev-academy/` (names, question bank, scenario helpers) to produce content. `npm run test:dev-data` checks every repository script's exports.
+
+**Persisted state an operation does not cover yet** needs a new typed operation, not SQL from the terminal: add a scoped database function in an ordinary migration (modelled on `dev_lesson_progress`: `edra_private.dev_cli_scope`, registered-student and academy checks, `dev_cli_replay`/`dev_cli_record`, one transaction, effect suppression, no edits to official history) or reuse a domain service, register it in `src/modules/development/cli/commands.ts`, and cover it in `supabase/tests/dev_data_cli.sql`. The CLI and existing scripts pick it up from the catalogue.
+
+## Existing tooling
+
+Full synthetic academy creation, verification, refresh and reset stay under `npm run dev:academy` (see `scripts/dev-academy/README.md`) with their own Management API credentials and approvals; they are separate from this grant. A script may call only the read-only actions through `ctx.tool`: `dry-run` (pure, no credentials) and `inspect`/`verify` (read-only, using your own Management credentials via `--env FILE`; the app server enforces nothing for them). `create`, `refresh` and `reset` are refused from scripts. Editing data never refreshes the academy, and a refresh refuses nothing on account of earlier edits (it replaces the academy's fixture history; the edit audit is kept).
+
+## Verification evidence
+
+- Unit: `npx vitest run src/modules/development/cli` (grant flow, local-only gating, token binding, catalogue, apply gating, replacement guard, conflicts, cross-academy and unregistered refusals, log contents) and `npm run test:dev-data` (CLI helpers, credential file mode, script resolution, tool allowlist, script exports).
+- Database (disposable GitHub Actions instance): `npm run test:db -- dev_data_cli` (grants and every refusal, fixtures, lessons, progress, rollback, audit, suppression) and the `DX1`–`DX3` scenarios in `supabase/tests/concurrency.sh` (concurrent identical retries, competing keys, refresh refusal).
+- Hosted smoke test: with the owner's authorization, through the local app against the development project; record results in the pull request.
