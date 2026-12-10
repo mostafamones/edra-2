@@ -9,6 +9,8 @@ import { uuid } from "./registry.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const MODES = new Set(["baseline", "integrity"]);
+// Counts of schema that only some projects have (null where it is absent).
+export const OPTIONAL_COUNTS = new Set(["content_finishes"]);
 
 /** Exact initial counts implied by a scenario. */
 export function expectedCounts(scenario) {
@@ -60,6 +62,18 @@ export function expectedCounts(scenario) {
       content_grants: scenario.library.grants.length, content_revocations: scenario.library.grants.filter((g) => g.revokedAt).length,
       content_video_progress: scenario.library.progress.length,
     }),
+    ...(scenario.sessionContent && {
+      content_attachments: scenario.library.units.reduce((n, u) => n + u.items.filter((i) => i.kind === "assessment").length, 0),
+      content_sections: scenario.library.sections.length,
+      roster_unexpected: scenario.roster.filter((r) => r.origin === "unexpected").length,
+      taught_sessions: scenario.sessionContent.length,
+      taught_items: scenario.sessionContent.reduce((n, c) => n + c.lessonIds.length, 0),
+      replacements: scenario.replacements.length, counted_replacements: scenario.replacements.length,
+      attendance_grants: scenario.library.grants.filter((g) => g.kind === "attendance").length,
+      attendance_outcomes: scenario.library.outcomes.length,
+      content_progress_sessions: scenario.library.opens.length,
+      content_finishes: scenario.library.finishes.length,
+    }),
   };
 }
 
@@ -85,6 +99,7 @@ export async function verifyRun(ctx, mode) {
   if (mode === "baseline") {
     problems.push(...report.baseline_failures);
     for (const [name, value] of Object.entries(expectedCounts(ctx.scenario))) {
+      if (OPTIONAL_COUNTS.has(name) && counts[name] === null) continue;
       if (counts[name] !== value) problems.push(`${name}: expected ${value}, found ${counts[name]}`);
     }
   }

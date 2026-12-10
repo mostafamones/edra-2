@@ -66,6 +66,10 @@ Generation is a developer command with a read-only dry-run and verification. It 
 
 Provide a **separate destructive reset procedure** for a registered synthetic run. Preserve the real owner's account and all other academies. Review exact run impact before destructive execution; this planning decision does not authorize a reset during planning. Retrying generation must not duplicate accounts or silently destroy data.
 
+## In-place refresh
+
+On 2026-12-08 the owner authorized a versioned curriculum recipe (`edra-dev-v8`) and an in-place refresh of an existing registered synthetic academy, including the one with slug `code`. A refresh keeps the academy ID, slug, run registration, preview availability, every generated login and each student's annual record ID (student URLs), and may reuse the existing students; it replaces only that academy's fixture history, in one transaction that leaves the previous dataset intact on failure. It is refused for real people or data in the academy (including any question-bank content and uploaded media), an active preview, other projects and unregistered academies; the developer keeps their membership role. External effects stay suppressed. The recipe covers the current lesson curriculum, lessons recorded as taught, mostly level-wide assignments attached to taught lessons, replacement attendance, attendance-based access and staff progress evidence (opens, finishes, expiries and revocations). Question-bank population and linking are deferred. Details: `scripts/dev-academy/README.md`.
+
 ## First-run exclusions
 
 No quizzes, replacement matching, prior/closed-year fixtures, lessons, video provisioning, files/media, parent reporting, parent-message delivery, coupons, correction histories or native app implementation. Existing placeholder pages remain placeholders.

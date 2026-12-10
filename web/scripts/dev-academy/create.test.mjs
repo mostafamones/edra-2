@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { describe, it } from "node:test";
+import { fileURLToPath } from "node:url";
 
 import {
-  clearPartsSql, loadDocument, loadSql, missingMigrations, probeDeliveryGuard, signHook, splitParts, stagePartSql,
+  clearPartsSql, loadDocument, loadSql, missingMigrations, probeDeliveryGuard, repositoryMigrations, signHook, splitParts, stagePartSql,
 } from "./create.mjs";
 
 const secretBytes = Buffer.from("0123456789abcdef0123456789abcdef");
@@ -19,6 +20,23 @@ describe("missingMigrations", () => {
   it("reports migrations whose names are not applied and ignores non-migration files", () => {
     const files = ["20250101000000_alpha.sql", "20250202000000_beta.sql", "20250303000000_gamma.sql", "README.md"];
     assert.deepEqual(missingMigrations(["alpha", "beta"], files), ["gamma"]);
+  });
+
+  it("accepts a consolidated baseline only by its name or every original it replays", () => {
+    const files = ["20250101000000_migration_baseline.sql", "20250202000000_later.sql"];
+    const consolidated = { migration_baseline: ["alpha", "beta"] };
+    assert.deepEqual(missingMigrations(["migration_baseline", "later"], files, consolidated), []);
+    assert.deepEqual(missingMigrations(["alpha", "beta", "later"], files, consolidated), []);
+    assert.deepEqual(missingMigrations(["alpha", "later"], files, consolidated), ["migration_baseline"]);
+    assert.deepEqual(missingMigrations(["alpha", "beta"], files, consolidated), ["later"]);
+  });
+
+  it("reads the repository baseline's replayed originals from its section headers", () => {
+    const { migrationFiles, consolidatedMigrations } = repositoryMigrations(fileURLToPath(new URL("../../supabase/migrations", import.meta.url)));
+    assert.ok(migrationFiles.some((file) => file.endsWith("_migration_baseline.sql")));
+    assert.deepEqual(Object.keys(consolidatedMigrations), ["migration_baseline"]);
+    assert.ok(consolidatedMigrations.migration_baseline.includes("foundation"));
+    assert.ok(consolidatedMigrations.migration_baseline.includes("student_standing"));
   });
 });
 
@@ -91,7 +109,7 @@ describe("staged load", () => {
 
   it("gates staging writes on the run's loading lock", () => {
     for (const sql of [clearPartsSql(CTX), stagePartSql(CTX, 3, "x")]) {
-      assert.match(sql, /state = 'loading'/);
+      assert.match(sql, /state in \('loading', 'ready'\)/);
       assert.match(sql, new RegExp(`lock_token = '${CTX.lockToken}' and lock_expires_at > now\\(\\)`));
     }
     assert.match(stagePartSql(CTX, 3, "x"), /select 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee', 3, \$edra_[0-9a-f]{16}\$x\$edra_/);

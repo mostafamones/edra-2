@@ -52,12 +52,13 @@ export const THROTTLE_WAITS_MS = Object.freeze([5_000, 10_000, 20_000, 40_000, 6
 
 export function createSqlRunner(projectRef, { token, fetcher = fetch, waits = THROTTLE_WAITS_MS, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
   const endpoint = `https://api.supabase.com/v1/projects/${projectRef}/database/query`;
-  return async function runSql(query) {
+  // timeoutMs lets a long single transaction (refresh) wait longer than an ordinary query.
+  return async function runSql(query, { timeoutMs = SQL_TIMEOUT_MS } = {}) {
     const send = () => fetcher(endpoint, {
       method: "POST",
       headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
       body: JSON.stringify({ query }),
-      signal: AbortSignal.timeout(SQL_TIMEOUT_MS),
+      signal: AbortSignal.timeout(timeoutMs),
     });
     let response = await send();
     for (const wait of waits) {

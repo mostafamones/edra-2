@@ -5,9 +5,10 @@ import { join } from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-// Lifecycle checks for scripts/db-ci.sh. supabase, docker and psql are fakes on PATH that log their
-// calls, so no Docker, database or GitHub runner is needed. The wrapper runs from a copy of scripts/
-// and supabase/ whose concurrency harness is a stub: fake psql cannot model real races.
+// Lifecycle checks for scripts/db-ci.sh. supabase, docker, psql, git and sha256sum are fakes on PATH that log
+// their calls, so no Docker, database or GitHub runner is needed. The wrapper runs from a copy of scripts/
+// and supabase/ whose concurrency harness is a stub (fake psql cannot model real races) and whose academy
+// fixture skips the staff-read examples verdict (fake psql returns no reads) but generates real loaders.
 const web = join(__dirname, "..");
 // Full runner journeys launch a fake psql process for every SQL suite. Allow for
 // that work on busy runners without changing the default timeout for unit tests.
@@ -44,11 +45,20 @@ beforeEach(() => {
   const copy = join(dir, "web");
   for (const sub of ["scripts", "supabase"]) cpSync(join(web, sub), join(copy, sub), { recursive: true });
   writeFileSync(join(copy, "supabase/tests/concurrency.sh"), `echo "concurrency stub" >>"$FAKE_LOG"\n`);
+  const fixture = join(copy, "scripts/dev-academy/database-fixture.mjs");
+  cpSync(fixture, join(copy, "scripts/dev-academy/database-fixture.real.mjs"));
+  writeFileSync(fixture, `import { appendFileSync, readFileSync } from "node:fs";
+appendFileSync(process.env.FAKE_LOG, \`fixture \${process.argv.slice(2).join(" ")}\\n\`);
+if (process.argv[2] === "examples") readFileSync(0);
+else await import("./database-fixture.real.mjs");
+`);
   wrapper = join(copy, "scripts/db-ci.sh");
   for (const [name, body] of [
     ["psql", fakePsql],
     ["supabase", fakeSupabase],
     ["docker", `#!/usr/bin/env bash\necho "docker $*" >>"$FAKE_LOG"\n`],
+    ["git", `#!/usr/bin/env bash\necho "git $*" >>"$FAKE_LOG"\n[ "$1" != show ] || echo "-- student progress"\n`],
+    ["sha256sum", `#!/usr/bin/env bash\necho "sha256sum $*" >>"$FAKE_LOG"\ncat >/dev/null\n`],
   ]) {
     writeFileSync(join(dir, name), body);
     chmodSync(join(dir, name), 0o755);
@@ -133,6 +143,14 @@ describe("db-ci wrapper", () => {
       expect.stringMatching(new RegExp(`--project-id ${project} --no-backup$`)),
     ]);
     expect(log).toContain("concurrency stub");
+    const recipes = ["edra-dev-v3", "edra-dev-v4", "edra-dev-v5", "edra-dev-v6", "edra-dev-v7", "edra-dev-v8", "refresh"];
+    // Until student progress is on the base, v8 and the refresh repeat with its pinned migration overlaid.
+    const overlay = !existsSync(join(web, "supabase/migrations/20261213100000_student_progress.sql"));
+    expect(lines(log, "fixture ")).toEqual([
+      ...recipes.flatMap((recipe) => [`fixture ${recipe}`, ...(["edra-dev-v8", "refresh"].includes(recipe) ? [`fixture examples ${recipe} ${overlay ? "absent" : "installed"}`] : [])]),
+      ...(overlay ? ["edra-dev-v8", "refresh"].flatMap((recipe) => [`fixture ${recipe}`, `fixture examples ${recipe} installed`]) : []),
+    ]);
+    expect(lines(log, "git ")).toHaveLength(overlay ? 2 : 0);
     expect(log).not.toContain("--all");
     expect(readdirSync(runnerTemp)).toEqual([]);
   }, fullRunnerTimeout);

@@ -2,26 +2,38 @@
 // Admin API, loads the domain records in one transaction and marks the run ready after baseline
 // verification. Retries resume the same run's accounts only; nothing is deleted automatically.
 import { createHmac, randomUUID } from "node:crypto";
-import { readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
-
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { createClient } from "@supabase/supabase-js";
 
 import { sqlLiteral } from "./connection.mjs";
+import { loadScript } from "./load-script.mjs";
 import { decryptSecret, encryptSecret, randomPassword } from "./credentials.mjs";
 import {
   lockRunSql, markCreatedSql, preflightSql, registerRunSql, reserveSql, scenarioAccounts, setStateSql, storeCredentialSql,
 } from "./registry.mjs";
 import { verifyRun } from "./verify.mjs";
 
-const HERE = dirname(fileURLToPath(import.meta.url));
 const one = async (runSql, sql) => (await runSql(sql))[0]?.result;
 
 /** Every repository migration must be applied (by name: older shared-project versions were renumbered). */
-export function missingMigrations(applied, files) {
+// A consolidated baseline (`consolidated[name]` = the originals it replays) also counts as applied on a project created
+// before the consolidation, whose history holds every one of those originals instead.
+export function missingMigrations(applied, files, consolidated = {}) {
   const names = new Set(applied);
-  return files.map((file) => file.match(/^\d+_(.+)\.sql$/)?.[1]).filter((name) => name && !names.has(name));
+  const replayed = (name) => consolidated[name]?.length > 0 && consolidated[name].every((original) => names.has(original));
+  return files.map((file) => file.match(/^\d+_(.+)\.sql$/)?.[1]).filter((name) => name && !names.has(name) && !replayed(name));
+}
+
+/** Repository migration files and, per consolidated baseline, the originals named by its `-- <version>_<name>.sql` sections. */
+export function repositoryMigrations(dir) {
+  const files = readdirSync(dir).filter((file) => /^\d+_.+\.sql$/.test(file));
+  const consolidated = {};
+  for (const file of files) {
+    const sections = [...readFileSync(join(dir, file), "utf8").matchAll(/^-- \d+_(.+)\.sql$/gm)].map((m) => m[1]);
+    if (sections.length) consolidated[file.match(/^\d+_(.+)\.sql$/)[1]] = sections;
+  }
+  return { migrationFiles: files, consolidatedMigrations: consolidated };
 }
 
 /**
@@ -102,8 +114,8 @@ export function splitParts(text, size = LOAD_PART_CHARS) {
   return parts;
 }
 
-// Staging writes succeed only for the lock holder of a run in the loading state.
-const loadingLock = (ctx) => `select 1 from edra_private.dev_runs where id = '${ctx.runId}' and state = 'loading'
+// Staging writes succeed only for the lock holder of a run being loaded (create) or refreshed (a ready run).
+const loadingLock = (ctx) => `select 1 from edra_private.dev_runs where id = '${ctx.runId}' and state in ('loading', 'ready')
     and lock_token = '${ctx.lockToken}' and lock_expires_at > now()`;
 
 export function clearPartsSql(ctx) {
@@ -134,7 +146,7 @@ do $$ begin
 end $$;
 create temp table fx on commit drop as
   select string_agg(part, '' order by seq)::jsonb as doc from edra_private.dev_load_parts where run_id = '${ctx.runId}';
-${readFileSync(join(HERE, "sql/load.sql"), "utf8")}
+${loadScript()}
 delete from edra_private.dev_load_parts where run_id = '${ctx.runId}';
 commit;`;
 }
@@ -153,7 +165,7 @@ async function load(ctx) {
 export async function createRun(ctx, log = console.log) {
   const preflight = await one(ctx.runSql, preflightSql(ctx.developerId));
   if (!preflight?.registry) throw new Error("Development tooling migrations are not applied to this project.");
-  const missing = missingMigrations(preflight.migrations, ctx.migrationFiles);
+  const missing = missingMigrations(preflight.migrations, ctx.migrationFiles, ctx.consolidatedMigrations);
   if (missing.length) throw new Error(`Project is missing repository migrations: ${missing.join(", ")}.`);
   if (!preflight.developer_auth || !preflight.developer_profile) throw new Error("Developer UUID is not an existing user of this project.");
   if (preflight.developer_generated) throw new Error("Developer UUID belongs to a generated account.");
