@@ -52,6 +52,14 @@ Authorized developers can load a full Assignment or Exam fixture into a new draf
 
 The fixture describes what staff author. Loading it does not record student work, marks or results, create lesson attachments, open an exam window or publish learning content. Assignment cohort creation follows the normal first valid audience save.
 
+## Agent data editing
+
+Agents can make targeted changes to persisted synthetic data through a terminal command that calls the running local Edra development app. The developer signs in to Edra in the browser with their own authorized account and grants short-lived access to one registered, ready synthetic academy in the configured cloud development project. The server checks that authority on every command. Developer authorization is separate from staff roles, and student-targeted commands require a registered synthetic student from the selected run.
+
+The first version includes ordinary assignment marking and explicitly named fixture overrides for states that ordinary staff actions cannot create on demand. Ordinary commands use existing domain permissions, validation, version checks and history. A fixture override identifies the scenario and target explicitly, writes a coherent synthetic state within one transaction and preserves existing accepted work and official results. Both command types preserve external delivery suppression. Editing a record does not regenerate or refresh the synthetic academy.
+
+Ship the CLI with a usage guide at `web/docs/technical/dev-data-cli.md`. Link it from this section and `web/docs/README.md` when the CLI ships. Document prerequisites, browser sign-in and sign-out, how to select and verify the academy and find record IDs, every supported command with copy-paste examples, which commands write, what each fixture changes, and how to verify the result in Edra. Cover expired access, stale versions, unsupported operations and safe retries. Keep the guide and CLI help current as commands change. The owner must explicitly request a data change before an agent runs a write command.
+
 ## Failure simulator
 
 On 2026-10-28 the owner approved planning failure simulation for all currently implemented web pages, with an explicit coverage checklist. Login and onboarding failure scenarios are deferred for now. This is planning authorization; application implementation belongs in a separate implementation thread.

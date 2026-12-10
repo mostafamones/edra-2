@@ -18,6 +18,11 @@ These rules apply to the entire repository. Also follow `web/AGENTS.md` for the 
 - Automated GitHub Actions database tests create, migrate, verify, and discard a fresh Supabase instance on the GitHub runner. Use these disposable CI databases for SQL assertions, RLS, constraints, transactions, concurrency, and migration replay. Do not seek, provision, or require a separate cloud test project or branch. This does not authorize local developer stacks, shared-database resets, or changes to shared cloud databases. Hosted integration checks use the configured application development project when relevant and authorized.
 - Repository migration files and Supabase configuration do not imply that a local database exists. Routine non-destructive migrations are pre-approved during authorized implementation; only destructive or hard-to-reverse migrations require explicit owner approval. Preserve verification and history rules in `web/AGENTS.md`.
 
+## Developer data edits
+
+- When a task involves changing application data, start at [Agent data editing](web/docs/product/domains/development-tools.md#agent-data-editing) and consult the developer CLI guide for supported operations and usage. Run a data-changing command only when the owner explicitly requests the change, and keep the command within the requested scope.
+- Use the CLI for supported edits to registered synthetic data. If the guide or command is unavailable, or the requested operation is unsupported, report the gap. Use a different write path only when the owner has authorized it.
+
 ## Documentation and planning
 
 - Deliver requested plans as complete, self-contained copy-paste text in the chat by default, including in Master threads. Do not create or update a plan file unless the owner explicitly requests one. Plans must be usable to start an implementation thread in a different worktree without relying on an uncommitted plan file. An explicitly requested plan file remains unstaged and uncommitted unless the owner explicitly asks to commit it.
