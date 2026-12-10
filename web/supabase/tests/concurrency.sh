@@ -1785,7 +1785,9 @@ DX_PHONE1="+2010$(od -An -N4 -tu4 /dev/urandom | tr -d ' ' | tail -c 9 | sed -e 
 DX_PHONE2="+2011$(od -An -N4 -tu4 /dev/urandom | tr -d ' ' | tail -c 9 | sed -e :a -e 's/^.\{1,7\}$/0&/;ta')"
 psqlx >/dev/null <<SQL
 begin;
+set local session_replication_role = replica;
 update public.annual_student_records set created_at = now() - interval '10 days' where id in ('$DXS1', '$DXS2');
+set local session_replication_role = origin;
 insert into edra_private.dev_contacts (phone, run_id, logical_id, purpose) values ('$DX_PHONE1', '$DX_RUN', 'account:student:dx1', 'login'), ('$DX_PHONE2', '$DX_RUN', 'account:student:dx2', 'login');
 insert into edra_private.dev_accounts (run_id, logical_id, kind, display_name, phone, user_id, annual_student_record_id, credential_ciphertext, state) values
   ('$DX_RUN', 'account:student:dx1', 'student', 'DX1', '$DX_PHONE1', gen_random_uuid(), '$DXS1', 'v1.a.b.c', 'loaded'),

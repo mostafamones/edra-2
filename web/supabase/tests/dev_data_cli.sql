@@ -124,9 +124,12 @@ select pg_temp.act('owner-b');
 insert into cli_ids(name, id) select 'rec-b', (public.create_student_record(pg_temp.id('academy-b'), pg_temp.id('year-b'), 'CLI B student',
   '01072360007', '01107236000', 'preparatory-3', null, null, 'in_person')).id;
 -- Enrolled ten days ago, before the historical exam window.
+-- Fixture backdating only: the record-identity guard (correctly) refuses created_at changes through normal writes.
+set local session_replication_role = replica;
 update public.annual_student_records set created_at = now() - interval '10 days'
 where id in (select id from cli_ids where name like 'rec-%' and name <> 'rec-s4');
 update public.annual_student_records set created_at = now() - interval '2 days' where id = pg_temp.id('rec-s4');
+set local session_replication_role = origin;
 
 insert into edra_private.dev_contacts(phone, run_id, logical_id, purpose) values
   ('+201072361001', pg_temp.id('run'), 'account:student:s1', 'login'), ('+201072361002', pg_temp.id('run'), 'account:student:s2', 'login'),
