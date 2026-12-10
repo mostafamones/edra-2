@@ -370,4 +370,10 @@ select pg_temp.check((select p::text from s2_before) = pg_temp.learning('s2', pg
 update public.content_lessons set state = 'draft' where id = pg_temp.lesson_id();
 select pg_temp.expect_error($$select pg_temp.progress('k9', 's1', pg_temp.lesson_id(), 'partial', true)$$, '%not_published%');
 
+select pg_temp.expect_error($$select public.dev_progress_timeline(pg_temp.id('grant'), pg_temp.h('grant:token'),
+  'abcdefghijklmnopqrst', pg_temp.id('timeline'), pg_temp.id('rec-s1'), array[pg_temp.lesson_id()], true)$$, '%validation%');
+select pg_temp.expect_error($$select public.dev_progress_timeline(pg_temp.id('grant'), pg_temp.h('grant:token'),
+  'abcdefghijklmnopqrst', pg_temp.id('timeline'), pg_temp.id('rec-real'),
+  array[pg_temp.id('l1'), pg_temp.id('l2'), pg_temp.id('l3'), pg_temp.id('l4')], true)$$, '%unregistered_student%');
+
 rollback;

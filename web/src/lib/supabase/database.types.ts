@@ -10064,6 +10064,18 @@ export type Database = {
         Returns: Json
       }
       dev_preview_context: { Args: { p_developer_id: string }; Returns: Json }
+      dev_progress_timeline: {
+        Args: {
+          p_apply: boolean
+          p_grant_id: string
+          p_key: string
+          p_lesson_ids: string[]
+          p_project_ref: string
+          p_record_id: string
+          p_token_hash: string
+        }
+        Returns: Json
+      }
       dev_run_student: {
         Args: { p_record_id: string; p_run_id: string }
         Returns: Json
