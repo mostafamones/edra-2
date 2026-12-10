@@ -420,10 +420,14 @@ describe("StudentDetailsPage", () => {
     expect(screen.queryByRole("heading", { name: "Online activity" })).toBeNull();
     expect(screen.getAllByText("Online account").length).toBeGreaterThan(0);
 
-    // The viewing timeline is its own row: one segment per opened lesson, labeled with its dated facts.
+    // The viewing timeline is its own row: overlapping periods stack into vertical lanes and grow the track.
     const timelineCard = (await screen.findByRole("heading", { name: "Online Timeline" })).closest("#student-online-timeline") as HTMLElement;
     const algebra = await within(timelineCard).findByRole("button", { name: "Algebra Basics. Opened 12 Nov 2026. Watched 14 Nov 2026 · 2 days" });
     const trig = within(timelineCard).getByRole("button", { name: "Trigonometry. Opened 12 Nov 2026. Not finished. Access expired 20 Nov 2026" });
+    const track = within(timelineCard).getByRole("list", { name: "Lesson viewing timeline" }).parentElement as HTMLElement;
+    expect(track.style.height).toBe("27px");
+    expect(algebra.style.top).toBe("0px");
+    expect(trig.style.top).toBe("13px");
     fireEvent.pointerEnter(algebra);
     expect(trig.className).toContain("opacity-20");
     expect(algebra.className).not.toContain("opacity-20");
@@ -433,6 +437,62 @@ describe("StudentDetailsPage", () => {
     // Failed assessment read shows error and prevents false "No flagged items".
     expect(await screen.findByText("Couldn’t load assessments")).toBeTruthy();
     expect(screen.queryByText("No flagged items in loaded records")).toBeNull();
+
+    client.clear();
+    now.mockRestore();
+  });
+
+  it("keeps non-overlapping lessons on one short row, caps overlaps at 3 rows, and aligns single lessons with the middle row", async () => {
+    mocks.record.mockResolvedValue({ ...baseStudent, participationType: "online_only", primaryGroupId: null });
+    const viewing = (status: string, finishedAt: string | null, firstOpenedAt: string | null) =>
+      ({ status, finishedAt, firstOpenedAt, finishes: finishedAt ? [{ at: finishedAt, current: true }] : [] });
+    mocks.activity.mockResolvedValue({
+      placedAt: "2026-09-01T10:00:00Z", learningStartedAt: "2026-09-01T10:00:00Z", truncated: false,
+      backlog: { total: 0, locked: 0, expired: 0, revoked: 0, unavailable: 0 },
+      lessons: [
+        { id: "old-a", title: "Vectors", state: "published", inPlacement: true, regular: true, enteredAt: "2026-09-10T10:00:00Z",
+          access: { status: "active", expiresAt: null, grantId: "g1" }, viewing: viewing("watched", "2026-10-10T10:00:00Z", "2026-10-05T10:00:00Z"),
+          expiries: [], revocations: [], extensions: [] },
+        { id: "old-b", title: "Matrices", state: "published", inPlacement: true, regular: true, enteredAt: "2026-09-10T10:00:00Z",
+          access: { status: "active", expiresAt: null, grantId: "g2" }, viewing: viewing("watched", "2026-10-12T10:00:00Z", "2026-10-06T10:00:00Z"),
+          expiries: [], revocations: [], extensions: [] },
+        { id: "old-c", title: "Conics", state: "published", inPlacement: true, regular: true, enteredAt: "2026-09-10T10:00:00Z",
+          access: { status: "active", expiresAt: null, grantId: "g3" }, viewing: viewing("watched", "2026-10-13T10:00:00Z", "2026-10-07T10:00:00Z"),
+          expiries: [], revocations: [], extensions: [] },
+        { id: "old-d", title: "Complex Numbers", state: "published", inPlacement: true, regular: true, enteredAt: "2026-09-10T10:00:00Z",
+          access: { status: "active", expiresAt: null, grantId: "g4" }, viewing: viewing("watched", "2026-10-14T10:00:00Z", "2026-10-08T10:00:00Z"),
+          expiries: [], revocations: [], extensions: [] },
+        { id: "recent-a", title: "Limits", state: "published", inPlacement: true, regular: true, enteredAt: "2026-11-01T10:00:00Z",
+          access: { status: "active", expiresAt: null, grantId: "g5" }, viewing: viewing("watched", "2026-11-06T10:00:00Z", "2026-11-04T10:00:00Z"),
+          expiries: [], revocations: [], extensions: [] },
+        { id: "recent-b", title: "Derivatives", state: "published", inPlacement: true, regular: true, enteredAt: "2026-11-01T10:00:00Z",
+          access: { status: "active", expiresAt: null, grantId: "g6" }, viewing: viewing("watched", "2026-11-16T10:00:00Z", "2026-11-14T10:00:00Z"),
+          expiries: [], revocations: [], extensions: [] },
+      ],
+    });
+    const now = vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-11-28T12:00:00Z"));
+    const { client } = renderPage();
+
+    const timelineCard = (await screen.findByRole("heading", { name: "Online Timeline" })).closest("#student-online-timeline") as HTMLElement;
+    const limits = await within(timelineCard).findByRole("button", { name: /Limits/ });
+    const derivatives = within(timelineCard).getByRole("button", { name: /Derivatives/ });
+    const track = within(timelineCard).getByRole("list", { name: "Lesson viewing timeline" }).parentElement as HTMLElement;
+    expect(track.style.height).toBe("14px");
+    expect(limits.style.top).toBe("0px");
+    expect(derivatives.style.top).toBe("0px");
+
+    fireEvent.click(within(timelineCard).getByRole("radio", { name: "90 days" }));
+    expect(track.style.height).toBe("40px");
+    const vectors = within(timelineCard).getByRole("button", { name: /Vectors/ });
+    const matrices = within(timelineCard).getByRole("button", { name: /Matrices/ });
+    const conics = within(timelineCard).getByRole("button", { name: /Conics/ });
+    const complex = within(timelineCard).getByRole("button", { name: /Complex Numbers/ });
+    expect(vectors.style.top).toBe("0px");
+    expect(matrices.style.top).toBe("13px");
+    expect(conics.style.top).toBe("26px");
+    expect(["0px", "13px", "26px"]).toContain(complex.style.top);
+    expect(limits.style.top).toBe("13px");
+    expect(derivatives.style.top).toBe("13px");
 
     client.clear();
     now.mockRestore();

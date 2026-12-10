@@ -1,5 +1,5 @@
 import type { UseQueryResult } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Card } from "@/components/ui/card";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
 import { Segmented } from "@/components/shared/segmented";
@@ -48,22 +48,97 @@ const FILL: Record<Span["state"], string> = {
   open: "bg-linear-to-r from-chart-4 from-55% to-chart-4/30",
 };
 
+const TRACK_PAD = 2;
+const LANE_HEIGHT = 10;
+const LANE_GAP = 3;
+const MAX_LANES = 3;
+const MIN_PILL_PX = 24;
+const VISUAL_GAP_PX = 2;
+
+/**
+ * Packs visible spans into overlap clusters (at most 3 lanes per cluster) and centers smaller
+ * clusters vertically inside the track so non-overlapping pills sit on the middle row when 3 rows exist.
+ */
+function packLanes(spans: Span[], start: number, end: number, trackWidth: number) {
+  const minMs = (MIN_PILL_PX / trackWidth) * (end - start);
+  const gapMs = (VISUAL_GAP_PX / trackWidth) * (end - start);
+  const clusters: Array<{ placed: Array<{ id: string; lane: number }>; lanes: number }> = [];
+  let cluster: Span[] = [];
+  let clusterEnd = -Infinity;
+
+  const flush = () => {
+    if (!cluster.length) return;
+    const laneEnds: number[] = [];
+    const placed = cluster.map(item => {
+      let lane = laneEnds.findIndex(laneEnd => laneEnd + gapMs <= item.from);
+      if (lane === -1) {
+        if (laneEnds.length < MAX_LANES) {
+          lane = laneEnds.length;
+          laneEnds.push(0);
+        } else {
+          lane = laneEnds.reduce((best, endAt, index) => (endAt < laneEnds[best] ? index : best), 0);
+        }
+      }
+      laneEnds[lane] = Math.max(laneEnds[lane], item.to, item.from + minMs);
+      return { id: item.row.lessonId, lane };
+    });
+    clusters.push({ placed, lanes: laneEnds.length });
+    cluster = [];
+    clusterEnd = -Infinity;
+  };
+
+  for (const item of spans) {
+    if (item.to < start || item.from > end) continue;
+    if (cluster.length && clusterEnd + gapMs <= item.from) flush();
+    cluster.push(item);
+    clusterEnd = Math.max(clusterEnd, item.to, item.from + minMs);
+  }
+  flush();
+
+  const laneCount = Math.max(1, ...clusters.map(item => item.lanes));
+  const innerHeight = laneCount * LANE_HEIGHT + (laneCount - 1) * LANE_GAP;
+  const tops = new Map<string, number>();
+  for (const group of clusters) {
+    const groupHeight = group.lanes * LANE_HEIGHT + (group.lanes - 1) * LANE_GAP;
+    const offset = (innerHeight - groupHeight) / 2;
+    for (const { id, lane } of group.placed) tops.set(id, offset + lane * (LANE_HEIGHT + LANE_GAP));
+  }
+  return { tops, laneCount, defaultTop: (innerHeight - LANE_HEIGHT) / 2 };
+}
+
 function Timeline({ data, days }: { data: StudentActivity; days: number }) {
   const [now] = useState(() => Date.now());
   const [active, setActive] = useState<string | null>(null);
+  const trackRef = useRef<HTMLDivElement>(null);
+  const [trackWidth, setTrackWidth] = useState(800);
+
+  useEffect(() => {
+    const element = trackRef.current;
+    if (!element) return;
+    const measure = () => { if (element.clientWidth > 0) setTrackWidth(element.clientWidth); };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+
   const start = now - days * DAY;
   // Every period stays mounted and only the scale changes, so switching ranges slides them like a zoom; the track clips what falls outside.
   const spans = timeline(data).map(row => span(row, row.opened ?? row.finished ?? row.earlierFinishes[0], now));
+  const { tops, laneCount, defaultTop } = packLanes(spans, start, now, trackWidth);
+  const trackHeight = TRACK_PAD * 2 + laneCount * LANE_HEIGHT + (laneCount - 1) * LANE_GAP;
   const x = (at: number) => ((at - start) / (now - start)) * 100;
   const leave = (id: string) => setActive(current => current === id ? null : current);
 
   return (
     <div className="space-y-1.5">
-      <div className="relative h-3.5 overflow-hidden rounded-full bg-muted">
-        {/* Overlapping periods stack in start order; hovering one lifts it and mutes the rest. */}
+      <div ref={trackRef} className="relative overflow-hidden rounded-[7px] bg-muted transition-[height] duration-500 ease-out" style={{ height: `${trackHeight}px` }}>
+        {/* Overlapping visible periods stack into up to 3 lanes; hovering one lifts it and mutes the rest. */}
         <ul className="absolute inset-0.5" aria-label="Lesson viewing timeline">
           {spans.map(item => {
             const id = item.row.lessonId;
+            const top = tops.get(id) ?? defaultTop;
             return (
               <li key={id}>
                 <HoverCard openDelay={100} closeDelay={50} onOpenChange={open => open ? setActive(id) : leave(id)}>
@@ -71,9 +146,9 @@ function Timeline({ data, days }: { data: StudentActivity; days: number }) {
                     {/* Outside the window it stays mounted to slide out, but leaves the tab order and the accessibility tree. */}
                     <button type="button" aria-label={describe(item.row).join(". ")} tabIndex={item.to < start ? -1 : undefined} aria-hidden={item.to < start || undefined}
                       onPointerEnter={() => setActive(id)} onPointerLeave={() => leave(id)}
-                      className={cn("absolute inset-y-0 min-w-6 rounded-full transition-[left,width,opacity] duration-500 ease-out focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none", FILL[item.state],
+                      className={cn("absolute min-w-6 rounded-full transition-[left,width,top,opacity] duration-500 ease-out focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none", FILL[item.state],
                         active && active !== id && "opacity-20", active === id && "z-10")}
-                      style={{ left: `${x(item.from)}%`, width: `${x(item.to) - x(item.from)}%` }}>
+                      style={{ left: `${x(item.from)}%`, width: `${x(item.to) - x(item.from)}%`, top: `${top}px`, height: `${LANE_HEIGHT}px` }}>
                       {item.row.extensions.filter(at => at > item.from && at < item.to).map(at => (
                         <span key={at} className="absolute inset-y-0 w-0.5 -translate-x-1/2 bg-chart-1" style={{ left: `${((at - item.from) / (item.to - item.from)) * 100}%` }} aria-hidden="true" />
                       ))}
