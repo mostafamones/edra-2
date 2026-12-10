@@ -1,8 +1,8 @@
 import type { UseQueryResult } from "@tanstack/react-query";
 import { useState } from "react";
 import { Card } from "@/components/ui/card";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
+import { Segmented } from "@/components/shared/segmented";
 import { QueryContent } from "@/components/shared/query-content";
 import { ACADEMY_TIME_ZONE } from "@/lib/academy-time";
 import { cn } from "@/lib/utils";
@@ -14,17 +14,13 @@ const day = new Intl.DateTimeFormat("en-GB", { timeZone: ACADEMY_TIME_ZONE, day:
 
 /** Online-only records: every lesson's open-to-finish period on one calendar-scaled line. Reads the whole record. */
 export function StudentOnlineTimeline({ query }: { query: UseQueryResult<StudentActivity, Error> }) {
-  const [range, setRange] = useState("30");
+  const [range, setRange] = useState<"30" | "60">("30");
   return (
     <Card id="student-online-timeline" className="gap-4 rounded-xl py-5" aria-labelledby="student-online-timeline-title">
       <div className="flex items-center justify-between gap-3 px-5 sm:px-6">
         <h2 id="student-online-timeline-title" className="text-sm text-muted-foreground">Viewing timeline</h2>
-        <Tabs value={range} onValueChange={setRange}>
-          <TabsList aria-label="Timeline range">
-            <TabsTrigger value="30">30 days</TabsTrigger>
-            <TabsTrigger value="60">60 days</TabsTrigger>
-          </TabsList>
-        </Tabs>
+        <Segmented label="Timeline range" value={range} onChange={setRange}
+          options={[{ value: "30" as const, label: "30 days" }, { value: "60" as const, label: "60 days" }]} />
       </div>
       <div className="px-5 sm:px-6">
         <QueryContent query={query} label="viewing timeline" isEmpty={data => !timeline(data).length} emptyTitle="No online viewing recorded">
