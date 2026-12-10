@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Separate-session race tests for staff access, schedule/group/slot, student-record, import,
-# student-code, check-in, attendance-correction, quiz and exam locking, label assignment/deletion, student online-access suspension, scheduled content publication, lesson curriculum placement, concern messaging and concern notifications. Run only through `npm run test:db`, which validates the isolated target and
+# student-code, check-in, attendance-correction, quiz and exam locking, label assignment/deletion, student online-access suspension, scheduled content publication, lesson curriculum placement, concern messaging, concern notifications and developer data CLI fixtures. Run only through `npm run test:db`, which validates the isolated target and
 # exports its connection. Races need real concurrent transactions, so fixtures are committed under a
 # run-specific academy, admin and ids. They are retained: preserved history (sessions, attendance,
 # code ledger) cannot be removed through normal flows. Fresh identities keep reruns collision-free.
@@ -1757,6 +1757,74 @@ psqlx -tA -c "select (select count(*) from public.quiz_attempts where quiz_id = 
 grep -qi deadlock "$OUT"/r1* && fail "the retirement fence deadlocked with quiz work"
 # Scenario 26 still settles the legacy race quiz.
 psqlx >/dev/null -c "$(quiz_fence disable)"
+
+# DX1-DX3. Developer data CLI fixtures, in their own registered synthetic academy (so later scenarios see no
+#     suppression). The exclusive exam lock serializes applications: an identical retry waits and returns the
+#     original receipt, a different key for the same student is refused as existing work, and a refresh holding
+#     the run row refuses the fixture without waiting.
+DX_ACADEMY="$(uuid)"; DX_OWNER="$(uuid)"; DX_DEV="$(uuid)"; DX_SESSION="$(uuid)"; DX_RUN="$(uuid)"; DX_GRANT="$(uuid)"; DX_EXAM="$(uuid)"
+DX_KEY1="$(uuid)"; DX_KEY2="$(uuid)"
+DX_TOKEN_HASH="$(printf '%064x' 7)"
+psqlx >/dev/null <<SQL
+insert into auth.users (id) values ('$DX_OWNER'), ('$DX_DEV');
+insert into auth.sessions (id, user_id, created_at, updated_at) values ('$DX_SESSION', '$DX_DEV', now(), now());
+insert into public.academies (id, name, slug, icon, subject, created_by) values ('$DX_ACADEMY', 'DX $RUN', 'dx-$RUN', 'school', 'Math', '$DX_OWNER');
+update public.academic_years set student_learning_started_at = now(), student_learning_start_source = 'legacy' where academy_id = '$DX_ACADEMY';
+insert into public.academy_memberships (academy_id, user_id, role, created_by) values ('$DX_ACADEMY', '$DX_OWNER', 'owner', '$DX_OWNER'), ('$DX_ACADEMY', '$DX_DEV', 'instructor', '$DX_OWNER');
+insert into public.academy_levels (academy_id, level_id, sort_order) values ('$DX_ACADEMY', 'secondary-1', 10);
+insert into edra_private.dev_developers (user_id) values ('$DX_DEV') on conflict do nothing;
+insert into edra_private.dev_runs (id, project_ref, recipe_version, seed, reference_date, student_count, scenario_hash, developer_id, academy_id, state, ready_at)
+  values ('$DX_RUN', 'abcdefghijklmnopqrst', 'edra-dev-v8', 'dx-$RUN', current_date, 20, repeat('e', 64), '$DX_DEV', '$DX_ACADEMY', 'ready', now());
+SQL
+DX_YEAR="$(psqlx -tA -c "select id from public.academic_years where academy_id = '$DX_ACADEMY'")"
+dx_student() { printf "begin; set local role authenticated; set local request.jwt.claim.sub = '%s'; select id from public.create_student_record('%s','%s','%s','%s','01107236000','secondary-1',null,null,'in_person'); commit;\n" \
+  "$DX_OWNER" "$DX_ACADEMY" "$DX_YEAR" "$1" "$2" | psqlx -tA | grep -E '^[0-9a-f-]{36}$'; }
+DXS1="$(dx_student 'DX one' 01099990001)"; DXS2="$(dx_student 'DX two' 01099990002)"
+[ -n "$DX_YEAR" ] && [ -n "$DXS1" ] && [ -n "$DXS2" ] || fail "could not create the DX academy"
+DX_PHONE1="+2010$(od -An -N4 -tu4 /dev/urandom | tr -d ' ' | tail -c 9 | sed -e :a -e 's/^.\{1,7\}$/0&/;ta')"
+DX_PHONE2="+2011$(od -An -N4 -tu4 /dev/urandom | tr -d ' ' | tail -c 9 | sed -e :a -e 's/^.\{1,7\}$/0&/;ta')"
+psqlx >/dev/null <<SQL
+begin;
+update public.annual_student_records set created_at = now() - interval '10 days' where id in ('$DXS1', '$DXS2');
+insert into edra_private.dev_contacts (phone, run_id, logical_id, purpose) values ('$DX_PHONE1', '$DX_RUN', 'account:student:dx1', 'login'), ('$DX_PHONE2', '$DX_RUN', 'account:student:dx2', 'login');
+insert into edra_private.dev_accounts (run_id, logical_id, kind, display_name, phone, user_id, annual_student_record_id, credential_ciphertext, state) values
+  ('$DX_RUN', 'account:student:dx1', 'student', 'DX1', '$DX_PHONE1', gen_random_uuid(), '$DXS1', 'v1.a.b.c', 'loaded'),
+  ('$DX_RUN', 'account:student:dx2', 'student', 'DX2', '$DX_PHONE2', gen_random_uuid(), '$DXS2', 'v1.a.b.c', 'loaded');
+insert into edra_private.dev_cli_grants (id, developer_id, run_id, project_ref, session_id, redirect_uri, code_challenge, code_hash, code_expires_at,
+  token_hash, sealed_token, exchanged_at, expires_at)
+  values ('$DX_GRANT', '$DX_DEV', '$DX_RUN', 'abcdefghijklmnopqrst', '$DX_SESSION', 'http://127.0.0.1:51234/callback', repeat('c', 43), null, now() + interval '1 minute',
+    '$DX_TOKEN_HASH', 'v1.sealed', now(), now() + interval '50 minutes');
+set local role authenticated; set local request.jwt.claim.sub = '$DX_OWNER';
+select public.create_exam('$DX_ACADEMY','$DX_YEAR','$DX_EXAM','{"title":"DX paper","audience":"level","level_id":"secondary-1","time_limit_minutes":30,"parts":[{"title":"W","kind":"written_work","questions":[{"prompt":"Q1","max_score":"4"},{"prompt":"Q2","max_score":"4"}]}]}');
+reset role;
+update public.exams set opens_at = now() - interval '5 days', closes_at = now() - interval '1 day', actual_closes_at = now() - interval '1 day' + interval '2 minutes' where id = '$DX_EXAM';
+insert into public.exam_closures (exam_id, academy_id, closed_at, settled_at) select id, academy_id, actual_closes_at, actual_closes_at from public.exams where id = '$DX_EXAM';
+commit;
+SQL
+dx_apply() { # $1 key, $2 student record
+  echo "select public.dev_paper_exam_fixture('$DX_GRANT','$DX_TOKEN_HASH','abcdefghijklmnopqrst','$1','paper-exam-unmarked','$DX_EXAM','$2',now() - interval '3 days','[]',true);"
+}
+# DX1. The same request twice at once: the second waits on the exam lock, then replays the receipt.
+hold dx1a dx1b "$(dx_apply "$DX_KEY1" "$DXS1")"
+start dx1b "$(dx_apply "$DX_KEY1" "$DXS1")"
+wait
+expect_ok dx1a "the first fixture application failed"
+expect_ok dx1b "an identical concurrent retry failed instead of replaying"
+grep -q '"replayed": true' "$OUT/dx1b" || fail "the concurrent retry did not replay the original receipt: $(out dx1b)"
+psqlx -tA -c "select count(*) from public.exam_submissions where exam_id = '$DX_EXAM' and annual_student_record_id = '$DXS1'" | grep -qx 1 \
+  || fail "concurrent identical fixtures created more than one submission"
+# DX2. A different key for a student another application holds is refused as existing work.
+hold dx2a dx2b "$(dx_apply "$DX_KEY2" "$DXS2")"
+start dx2b "$(dx_apply "$(uuid)" "$DXS2")"
+wait
+expect_ok dx2a "the fixture holding the exam lock failed"
+expect_rejected dx2b "a second fixture overwrote work applied concurrently" existing_work
+# DX3. A refresh holds the run row: a fixture is refused at once as busy and writes nothing.
+hold dx3a dx3b "select 1 from edra_private.dev_runs where id = '$DX_RUN' for update;"
+start dx3b "$(dx_apply "$(uuid)" "$DXS1")"
+wait
+expect_ok dx3a "the refresh lock holder failed"
+expect_rejected dx3b "a fixture wrote beside a concurrent refresh" busy
 
 # 26. Year closure holds the year row and, through its triggers, the quiz and exam rows; a concurrent worker
 #     settlement and a staff command both queue behind it (year share lock first, then the quiz) and

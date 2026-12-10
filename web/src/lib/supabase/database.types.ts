@@ -9931,6 +9931,39 @@ export type Database = {
         Args: { p_logical_id: string; p_run_id: string }
         Returns: Json
       }
+      dev_cli_grant_exchange: {
+        Args: {
+          p_code_challenge: string
+          p_code_hash: string
+          p_grant_id: string
+          p_redirect_uri: string
+          p_token_hash: string
+        }
+        Returns: Json
+      }
+      dev_cli_grant_open: {
+        Args: {
+          p_code_challenge: string
+          p_code_hash: string
+          p_developer_id: string
+          p_expires_at: string
+          p_grant_id: string
+          p_project_ref: string
+          p_redirect_uri: string
+          p_run_id: string
+          p_sealed_token: string
+          p_session_id: string
+        }
+        Returns: string
+      }
+      dev_cli_grant_revoke: {
+        Args: { p_grant_id: string; p_token_hash: string }
+        Returns: undefined
+      }
+      dev_cli_grant_state: {
+        Args: { p_grant_id: string; p_project_ref: string; p_token_hash: string }
+        Returns: Json
+      }
       dev_command_begin: {
         Args: {
           p_command_id: string
@@ -9982,8 +10015,56 @@ export type Database = {
         Args: { p_phone: string; p_user_id: string }
         Returns: boolean
       }
+      dev_lesson_create: {
+        Args: {
+          p_access_days: number
+          p_apply: boolean
+          p_assignment_ids: string[]
+          p_description: string
+          p_grant_id: string
+          p_key: string
+          p_level_id: string
+          p_project_ref: string
+          p_title: string
+          p_token_hash: string
+          p_videos: Json
+        }
+        Returns: Json
+      }
+      dev_lesson_progress: {
+        Args: {
+          p_apply: boolean
+          p_grant_id: string
+          p_key: string
+          p_lesson_id: string
+          p_project_ref: string
+          p_record_id: string
+          p_state: string
+          p_token_hash: string
+        }
+        Returns: Json
+      }
+      dev_paper_exam_fixture: {
+        Args: {
+          p_apply: boolean
+          p_exam_id: string
+          p_grant_id: string
+          p_key: string
+          p_marks: Json
+          p_project_ref: string
+          p_received_at: string
+          p_record_id: string
+          p_scenario: string
+          p_token_hash: string
+        }
+        Returns: Json
+      }
       dev_preview_context: { Args: { p_developer_id: string }; Returns: Json }
       dev_run_targets: { Args: { p_run_id: string }; Returns: Json }
+      dev_run_student: {
+        Args: { p_record_id: string; p_run_id: string }
+        Returns: Json
+      }
       dev_session_revoked: {
         Args: { p_control_id: string; p_session_id: string }
         Returns: undefined
