@@ -1,7 +1,8 @@
 import type { UseQueryResult } from "@tanstack/react-query";
 import { useState } from "react";
 import { Card } from "@/components/ui/card";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
 import { QueryContent } from "@/components/shared/query-content";
 import { ACADEMY_TIME_ZONE } from "@/lib/academy-time";
 import { cn } from "@/lib/utils";
@@ -9,77 +10,131 @@ import { timeline, type StudentActivity, type TimelineRow } from "../progress";
 
 const DAY = 86_400_000;
 const date = new Intl.DateTimeFormat("en-GB", { timeZone: ACADEMY_TIME_ZONE, day: "numeric", month: "short", year: "numeric" });
-const month = new Intl.DateTimeFormat("en-GB", { timeZone: ACADEMY_TIME_ZONE, month: "short" });
 const day = new Intl.DateTimeFormat("en-GB", { timeZone: ACADEMY_TIME_ZONE, day: "numeric", month: "short" });
 
 /** Online-only records: every lesson's open-to-finish period on one calendar-scaled line. Reads the whole record. */
 export function StudentOnlineTimeline({ query }: { query: UseQueryResult<StudentActivity, Error> }) {
+  const [range, setRange] = useState("30");
   return (
     <Card id="student-online-timeline" className="gap-4 rounded-xl py-5" aria-labelledby="student-online-timeline-title">
-      <h2 id="student-online-timeline-title" className="px-5 text-sm text-muted-foreground sm:px-6">Viewing timeline</h2>
+      <div className="flex items-center justify-between gap-3 px-5 sm:px-6">
+        <h2 id="student-online-timeline-title" className="text-sm text-muted-foreground">Viewing timeline</h2>
+        <Tabs value={range} onValueChange={setRange}>
+          <TabsList aria-label="Timeline range">
+            <TabsTrigger value="30">30 days</TabsTrigger>
+            <TabsTrigger value="60">60 days</TabsTrigger>
+          </TabsList>
+        </Tabs>
+      </div>
       <div className="px-5 sm:px-6">
         <QueryContent query={query} label="viewing timeline" isEmpty={data => !timeline(data).length} emptyTitle="No online viewing recorded">
-          {data => <Timeline data={data} />}
+          {data => <Timeline data={data} days={Number(range)} />}
         </QueryContent>
       </div>
     </Card>
   );
 }
 
-function Timeline({ data }: { data: StudentActivity }) {
+type Span = { row: TimelineRow; from: number; to: number; end: number | null; state: "completed" | "expired" | "revoked" | "open" };
+
+/** Where a lesson's period ends: its dated finish, the access that ended it, or today while it is still open. */
+function span(row: TimelineRow, from: number, now: number): Span {
+  if (row.finished !== null || row.watched) return { row, from, to: row.finished ?? from, end: row.finished, state: "completed" };
+  const ends = [...row.expiries.map(at => ({ at, state: "expired" as const })), ...row.revocations.map(at => ({ at, state: "revoked" as const }))]
+    .filter(item => item.at >= from).sort((a, b) => a.at - b.at);
+  return ends[0] && ends[0].at <= now ? { row, from, to: ends[0].at, end: ends[0].at, state: ends[0].state } : { row, from, to: now, end: null, state: "open" };
+}
+
+const FILL: Record<Span["state"], string> = {
+  completed: "bg-chart-4",
+  expired: "bg-linear-to-r from-chart-4 from-55% to-amber-500",
+  revoked: "bg-linear-to-r from-chart-4 from-55% to-amber-500",
+  open: "bg-linear-to-r from-chart-4 from-55% to-chart-4/30",
+};
+
+function Timeline({ data, days }: { data: StudentActivity; days: number }) {
   const [now] = useState(() => Date.now());
   const [active, setActive] = useState<string | null>(null);
-  const rows = timeline(data);
-  const starts = rows.map(row => row.opened ?? row.finished ?? row.earlierFinishes[0]);
-  const start = Math.min(...starts, now - 14 * DAY);
-  const x = (at: number) => ((at - start) / (now - start)) * 100;
+  const start = now - days * DAY;
+  // Periods that end before the window are left out; ones that began earlier are clipped to its edge.
+  const spans = timeline(data).map(row => span(row, row.opened ?? row.finished ?? row.earlierFinishes[0], now)).filter(item => item.to >= start);
+  const x = (at: number) => (Math.max(at - start, 0) / (now - start)) * 100;
+  const leave = (id: string) => setActive(current => current === id ? null : current);
 
   return (
-    <TooltipProvider delayDuration={150}>
-      <div className="space-y-1">
-        <ul className="relative h-8" aria-label="Lesson viewing timeline">
-          <li className="absolute inset-x-0 top-1/2 h-3 -translate-y-1/2 rounded-full bg-muted" aria-hidden="true" />
-          {rows.map((row, index) => {
-            const from = x(starts[index]);
-            // An unfinished lesson stays open until access ends or today; an undated finish is only its open dot.
-            const close = row.finished ?? (row.watched ? null : Math.min(now, ...[...row.expiries, ...row.revocations].filter(at => at >= starts[index])));
-            const to = close === null ? from : Math.max(from, x(close));
-            const text = describe(row);
+    <div className="space-y-1.5">
+      <div className="relative h-5 rounded-full bg-muted">
+        {/* Overlapping periods stack in start order; hovering one lifts it and mutes the rest. */}
+        <ul className="absolute inset-0.5" aria-label="Lesson viewing timeline">
+          {spans.map(item => {
+            const id = item.row.lessonId;
             return (
-              <li key={row.lessonId}>
-                <Tooltip onOpenChange={open => setActive(open ? row.lessonId : current => current === row.lessonId ? null : current)}>
-                  <TooltipTrigger asChild>
-                    <button type="button" aria-label={text.join(". ")}
-                      onPointerEnter={() => setActive(row.lessonId)} onPointerLeave={() => setActive(current => current === row.lessonId ? null : current)}
-                      className={cn("absolute top-1/2 h-3 -translate-y-1/2 rounded-full transition-opacity focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
-                        row.finished === null ? "bg-chart-2/40" : "bg-chart-2",
-                        active && active !== row.lessonId && "opacity-20", active === row.lessonId && "z-10")}
-                      style={{ left: `${from}%`, width: `${to - from}%` }}>
-                      <Dot at="0%" />
-                      {row.finished !== null && to > from && <Dot at="100%" />}
-                    </button>
-                  </TooltipTrigger>
-                  <TooltipContent className="max-w-64 space-y-0.5 text-left">
-                    <p dir="auto" className="font-medium">{row.title}</p>
-                    {text.slice(1).map(line => <p key={line}>{line}</p>)}
-                  </TooltipContent>
-                </Tooltip>
+              <li key={id}>
+                <HoverCard openDelay={100} closeDelay={50} onOpenChange={open => open ? setActive(id) : leave(id)}>
+                  <HoverCardTrigger asChild>
+                    <button type="button" aria-label={describe(item.row).join(". ")}
+                      onPointerEnter={() => setActive(id)} onPointerLeave={() => leave(id)}
+                      className={cn("absolute inset-y-0 min-w-4 rounded-full transition-opacity focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none", FILL[item.state],
+                        active && active !== id && "opacity-20", active === id && "z-10")}
+                      style={{ left: `${x(item.from)}%`, width: `${x(item.to) - x(item.from)}%` }} />
+                  </HoverCardTrigger>
+                  <HoverCardContent side="top" className="w-72 space-y-4">
+                    <LessonCard item={item} />
+                  </HoverCardContent>
+                </HoverCard>
               </li>
             );
           })}
         </ul>
-        <Axis start={start} end={now} x={x} />
       </div>
-    </TooltipProvider>
+      <Axis start={start} end={now} x={x} />
+    </div>
   );
 }
 
-/** A dated moment on a segment: the first open or the finish. */
-function Dot({ at }: { at: string }) {
-  return <span className="absolute top-1/2 size-4 -translate-1/2 rounded-full border-2 border-chart-2 bg-background" style={{ left: at }} aria-hidden="true" />;
+const STATUS: Record<Span["state"], { label: string; dot: string }> = {
+  completed: { label: "Completed", dot: "bg-chart-4" },
+  expired: { label: "Expired before finishing", dot: "bg-amber-500" },
+  revoked: { label: "Revoked before finishing", dot: "bg-amber-500" },
+  open: { label: "In progress", dot: "bg-chart-4/40" },
+};
+
+/** The hover card: the lesson, its status, and its period drawn as a small open-to-end bar. */
+function LessonCard({ item }: { item: Span }) {
+  const { row } = item;
+  const status = STATUS[item.state];
+  const days = item.end !== null && row.opened !== null ? Math.round((item.end - row.opened) / DAY) : null;
+  const endLabel = item.state === "completed" ? "Watched" : item.state === "expired" ? "Expired" : item.state === "revoked" ? "Revoked" : "Today";
+  const endDate = item.state === "open" ? null : item.end;
+  const other = [...row.earlierFinishes.map(at => ({ at, label: "Earlier material watched" })),
+    ...row.expiries.filter(at => at !== item.end).map(at => ({ at, label: "Access expired" })),
+    ...row.revocations.filter(at => at !== item.end).map(at => ({ at, label: "Access revoked" }))].sort((a, b) => a.at - b.at);
+  return (
+    <>
+      <div className="space-y-1">
+        <p dir="auto" className="font-medium leading-snug">{row.title}</p>
+        <p className="flex items-center gap-1.5 text-xs text-muted-foreground"><span className={cn("size-2 rounded-full", status.dot)} />{status.label}</p>
+      </div>
+      <div className="space-y-2">
+        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+          <span className={cn("h-1.5 flex-1 rounded-full", FILL[item.state])} />
+          {days !== null && <span className="tabular-nums">{days === 0 ? "Same day" : `${days} ${days === 1 ? "day" : "days"}`}</span>}
+        </div>
+        <dl className="grid grid-cols-2 gap-2 text-xs">
+          <div><dt className="text-muted-foreground">Opened</dt><dd className="tabular-nums">{row.opened === null ? "Not recorded" : date.format(row.opened)}</dd></div>
+          <div className="text-right"><dt className="text-muted-foreground">{endLabel}</dt><dd className="tabular-nums">{endDate === null ? item.state === "open" ? "Not finished" : "Not recorded" : date.format(endDate)}</dd></div>
+        </dl>
+      </div>
+      {other.length > 0 && (
+        <ul className="space-y-1 border-t pt-3 text-xs">
+          {other.map(event => <li key={`${event.label}-${event.at}`} className="flex justify-between gap-3"><span className="text-muted-foreground">{event.label}</span><span className="tabular-nums">{date.format(event.at)}</span></li>)}
+        </ul>
+      )}
+    </>
+  );
 }
 
-/** The tooltip and accessible label: title first, then dated facts. */
+/** The accessible label: title first, then dated facts. */
 function describe(row: TimelineRow) {
   const lines = [row.title];
   if (row.opened !== null) lines.push(`Opened ${date.format(row.opened)}`);
@@ -94,15 +149,11 @@ function describe(row: TimelineRow) {
 }
 
 function Axis({ start, end, x }: { start: number; end: number; x: (at: number) => number }) {
-  const ticks: { at: number; label: string }[] = [];
-  const first = new Date(start);
-  for (let cursor = Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 1); cursor < end; cursor = Date.UTC(new Date(cursor).getUTCFullYear(), new Date(cursor).getUTCMonth() + 1, 1))
-    ticks.push({ at: cursor, label: month.format(cursor) });
-  // Short ranges get weekly ticks instead of a lone month label.
-  if (ticks.length < 2) { ticks.length = 0; for (let cursor = start + 7 * DAY; cursor < end; cursor += 7 * DAY) ticks.push({ at: cursor, label: day.format(cursor) }); }
+  const ticks: number[] = [];
+  for (let at = end - 7 * DAY; at > start + 3 * DAY; at -= 7 * DAY) ticks.push(at);
   return (
-    <div className="relative h-4 overflow-hidden text-[11px] text-muted-foreground" aria-hidden="true">
-      {ticks.map(tick => <span key={tick.at} className="absolute top-0 -translate-x-1/2 whitespace-nowrap" style={{ left: `${x(tick.at)}%` }}>{tick.label}</span>)}
+    <div className="relative mx-0.5 h-4 overflow-hidden text-[11px] text-muted-foreground" aria-hidden="true">
+      {ticks.map(at => <span key={at} className="absolute top-0 -translate-x-1/2 whitespace-nowrap" style={{ left: `${x(at)}%` }}>{day.format(at)}</span>)}
     </div>
   );
 }

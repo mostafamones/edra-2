@@ -410,6 +410,8 @@ describe("StudentDetailsPage", () => {
   it("omits group and attendance for online-only students and never claims all-clear when reads fail", async () => {
     mocks.record.mockResolvedValue({ ...baseStudent, participationType: "online_only", primaryGroupId: null });
     mocks.assessments.mockRejectedValue(new Error("Assessments offline"));
+    // The timeline shows the last 30 days, so pin today near the fixture dates.
+    const now = vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-11-28T12:00:00Z"));
     const { client } = renderPage();
 
     expect(await screen.findByRole("heading", { name: "Ali Hassan" })).toBeTruthy();
@@ -433,5 +435,6 @@ describe("StudentDetailsPage", () => {
     expect(screen.queryByText("No flagged items in loaded records")).toBeNull();
 
     client.clear();
+    now.mockRestore();
   });
 });
