@@ -29,6 +29,7 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run test:dev-academy
+      - run: npm run test:dev-data
       - run: npm run build
         env:
           VITE_SUPABASE_URL: http://127.0.0.1:54321

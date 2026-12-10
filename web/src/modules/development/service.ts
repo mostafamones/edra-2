@@ -35,26 +35,26 @@ type Claims = { sub: string; session_id: string };
 
 const fail = (error: PreviewErrorCode, destination?: string): PreviewResult => ({ ok: false, error, ...(destination ? { destination } : {}) });
 
-function adminClient(config: DevelopmentConfig) {
+export function adminClient(config: DevelopmentConfig) {
   return createSupabaseClient(config.url, config.serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
 }
 
 /** Service-role RPC to the private registry adapters; errors surface as exceptions, never as data. */
-async function rpc<T>(config: DevelopmentConfig, name: string, args: Record<string, unknown>): Promise<T> {
+export async function rpc<T>(config: DevelopmentConfig, name: string, args: Record<string, unknown>): Promise<T> {
   const { data, error } = await adminClient(config).rpc(name, args);
   if (error) throw new Error(`Developer mode registry call failed (${error.code ?? "error"}).`);
   return data as T;
 }
 
 /** Payload of a JWT this server just received from Auth or verified with getClaims. */
-function sessionIdOf(accessToken: string) {
+export function sessionIdOf(accessToken: string) {
   const payload = JSON.parse(Buffer.from(accessToken.split(".")[1] ?? "", "base64url").toString("utf8")) as { session_id?: unknown };
   if (typeof payload.session_id !== "string") throw new Error("Session has no id.");
   return payload.session_id;
 }
 
 /** The verified cookie session (password-grade) and the SSR client that writes auth cookies. */
-async function cookieSession() {
+export async function cookieSession() {
   const db = await createClient();
   const { data } = await db.auth.getClaims();
   const claims = data?.claims;
@@ -241,7 +241,7 @@ export async function previewLive(): Promise<boolean> {
 }
 
 type Run = { id: string; academy_slug: string };
-async function registeredRuns(config: DevelopmentConfig, developerId: string) {
+export async function registeredRuns(config: DevelopmentConfig, developerId: string) {
   const result = await rpc<{ allowlisted: boolean; runs: Run[] }>(config, "dev_preview_context", { p_developer_id: developerId });
   return result.allowlisted ? result.runs : [];
 }

@@ -20,6 +20,7 @@ import { Route as ApiStudentsRouteImport } from './routes/api/students'
 import { Route as AppIndexRouteImport } from './routes/app/index'
 import { Route as AppAcademySlugRouteRouteImport } from './routes/app/$academySlug/route'
 import { Route as AuthChatgptRouteImport } from './routes/auth/chatgpt'
+import { Route as AuthDevCliRouteImport } from './routes/auth/dev-cli'
 import { Route as AuthForgotPasswordRouteImport } from './routes/auth/forgot-password'
 import { Route as AuthLoginRouteImport } from './routes/auth/login'
 import { Route as AuthRecoverRouteImport } from './routes/auth/recover'
@@ -61,6 +62,10 @@ import { Route as OnboardingAcademyCreateRouteImport } from './routes/onboarding
 import { Route as OnboardingInstructorJoinRouteImport } from './routes/onboarding/instructor/join'
 import { Route as OnboardingStudentIndexRouteImport } from './routes/onboarding/student/index'
 import { Route as OnboardingStudentJoinRouteImport } from './routes/onboarding/student/join'
+import { Route as ApiDevelopmentCliAuthorizeRouteImport } from './routes/api/development/cli/authorize'
+import { Route as ApiDevelopmentCliCommandsRouteImport } from './routes/api/development/cli/commands'
+import { Route as ApiDevelopmentCliRevokeRouteImport } from './routes/api/development/cli/revoke'
+import { Route as ApiDevelopmentCliTokenRouteImport } from './routes/api/development/cli/token'
 import { Route as ApiSessionsIdAttendanceRouteImport } from './routes/api/sessions/$id/attendance'
 import { Route as ApiStudentsImportsIdRouteImport } from './routes/api/students/imports/$id'
 import { Route as ApiStudentsImportsLogsRouteImport } from './routes/api/students/imports/logs'
@@ -221,6 +226,11 @@ const AppAcademySlugRouteRoute = AppAcademySlugRouteRouteImport.update({
 const AuthChatgptRoute = AuthChatgptRouteImport.update({
   id: '/chatgpt',
   path: '/chatgpt',
+  getParentRoute: () => AuthRouteRoute,
+} as any)
+const AuthDevCliRoute = AuthDevCliRouteImport.update({
+  id: '/dev-cli',
+  path: '/dev-cli',
   getParentRoute: () => AuthRouteRoute,
 } as any)
 const AuthForgotPasswordRoute = AuthForgotPasswordRouteImport.update({
@@ -427,6 +437,28 @@ const OnboardingStudentIndexRoute = OnboardingStudentIndexRouteImport.update({
 const OnboardingStudentJoinRoute = OnboardingStudentJoinRouteImport.update({
   id: '/onboarding/student/join',
   path: '/onboarding/student/join',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiDevelopmentCliAuthorizeRoute =
+  ApiDevelopmentCliAuthorizeRouteImport.update({
+    id: '/api/development/cli/authorize',
+    path: '/api/development/cli/authorize',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiDevelopmentCliCommandsRoute =
+  ApiDevelopmentCliCommandsRouteImport.update({
+    id: '/api/development/cli/commands',
+    path: '/api/development/cli/commands',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiDevelopmentCliRevokeRoute = ApiDevelopmentCliRevokeRouteImport.update({
+  id: '/api/development/cli/revoke',
+  path: '/api/development/cli/revoke',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiDevelopmentCliTokenRoute = ApiDevelopmentCliTokenRouteImport.update({
+  id: '/api/development/cli/token',
+  path: '/api/development/cli/token',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiSessionsIdAttendanceRoute = ApiSessionsIdAttendanceRouteImport.update({
@@ -1078,6 +1110,7 @@ export interface FileRoutesByFullPath {
   '/api/sessions': typeof ApiSessionsRouteWithChildren
   '/api/students': typeof ApiStudentsRouteWithChildren
   '/auth/chatgpt': typeof AuthChatgptRoute
+  '/auth/dev-cli': typeof AuthDevCliRoute
   '/auth/forgot-password': typeof AuthForgotPasswordRoute
   '/auth/login': typeof AuthLoginRoute
   '/auth/recover': typeof AuthRecoverRouteWithChildren
@@ -1121,6 +1154,10 @@ export interface FileRoutesByFullPath {
   '/learn/lessons/': typeof LearnLessonsIndexRoute
   '/learn/profile/': typeof LearnProfileIndexRoute
   '/onboarding/student/': typeof OnboardingStudentIndexRoute
+  '/api/development/cli/authorize': typeof ApiDevelopmentCliAuthorizeRoute
+  '/api/development/cli/commands': typeof ApiDevelopmentCliCommandsRoute
+  '/api/development/cli/revoke': typeof ApiDevelopmentCliRevokeRoute
+  '/api/development/cli/token': typeof ApiDevelopmentCliTokenRoute
   '/api/sessions/$id/attendance': typeof ApiSessionsIdAttendanceRoute
   '/api/students/imports/$id': typeof ApiStudentsImportsIdRouteWithChildren
   '/api/students/imports/logs': typeof ApiStudentsImportsLogsRoute
@@ -1235,6 +1272,7 @@ export interface FileRoutesByTo {
   '/api/sessions': typeof ApiSessionsRouteWithChildren
   '/api/students': typeof ApiStudentsRouteWithChildren
   '/auth/chatgpt': typeof AuthChatgptRoute
+  '/auth/dev-cli': typeof AuthDevCliRoute
   '/auth/forgot-password': typeof AuthForgotPasswordRoute
   '/auth/login': typeof AuthLoginRoute
   '/auth/recover': typeof AuthRecoverRouteWithChildren
@@ -1278,6 +1316,10 @@ export interface FileRoutesByTo {
   '/learn/lessons': typeof LearnLessonsIndexRoute
   '/learn/profile': typeof LearnProfileIndexRoute
   '/onboarding/student': typeof OnboardingStudentIndexRoute
+  '/api/development/cli/authorize': typeof ApiDevelopmentCliAuthorizeRoute
+  '/api/development/cli/commands': typeof ApiDevelopmentCliCommandsRoute
+  '/api/development/cli/revoke': typeof ApiDevelopmentCliRevokeRoute
+  '/api/development/cli/token': typeof ApiDevelopmentCliTokenRoute
   '/api/sessions/$id/attendance': typeof ApiSessionsIdAttendanceRoute
   '/api/students/imports/$id': typeof ApiStudentsImportsIdRouteWithChildren
   '/api/students/imports/logs': typeof ApiStudentsImportsLogsRoute
@@ -1396,6 +1438,7 @@ export interface FileRoutesById {
   '/api/sessions': typeof ApiSessionsRouteWithChildren
   '/api/students': typeof ApiStudentsRouteWithChildren
   '/auth/chatgpt': typeof AuthChatgptRoute
+  '/auth/dev-cli': typeof AuthDevCliRoute
   '/auth/forgot-password': typeof AuthForgotPasswordRoute
   '/auth/login': typeof AuthLoginRoute
   '/auth/recover': typeof AuthRecoverRouteWithChildren
@@ -1439,6 +1482,10 @@ export interface FileRoutesById {
   '/learn/lessons/': typeof LearnLessonsIndexRoute
   '/learn/profile/': typeof LearnProfileIndexRoute
   '/onboarding/student/': typeof OnboardingStudentIndexRoute
+  '/api/development/cli/authorize': typeof ApiDevelopmentCliAuthorizeRoute
+  '/api/development/cli/commands': typeof ApiDevelopmentCliCommandsRoute
+  '/api/development/cli/revoke': typeof ApiDevelopmentCliRevokeRoute
+  '/api/development/cli/token': typeof ApiDevelopmentCliTokenRoute
   '/api/sessions/$id/attendance': typeof ApiSessionsIdAttendanceRoute
   '/api/students/imports/$id': typeof ApiStudentsImportsIdRouteWithChildren
   '/api/students/imports/logs': typeof ApiStudentsImportsLogsRoute
@@ -1558,6 +1605,7 @@ export interface FileRouteTypes {
     | '/api/sessions'
     | '/api/students'
     | '/auth/chatgpt'
+    | '/auth/dev-cli'
     | '/auth/forgot-password'
     | '/auth/login'
     | '/auth/recover'
@@ -1601,6 +1649,10 @@ export interface FileRouteTypes {
     | '/learn/lessons/'
     | '/learn/profile/'
     | '/onboarding/student/'
+    | '/api/development/cli/authorize'
+    | '/api/development/cli/commands'
+    | '/api/development/cli/revoke'
+    | '/api/development/cli/token'
     | '/api/sessions/$id/attendance'
     | '/api/students/imports/$id'
     | '/api/students/imports/logs'
@@ -1715,6 +1767,7 @@ export interface FileRouteTypes {
     | '/api/sessions'
     | '/api/students'
     | '/auth/chatgpt'
+    | '/auth/dev-cli'
     | '/auth/forgot-password'
     | '/auth/login'
     | '/auth/recover'
@@ -1758,6 +1811,10 @@ export interface FileRouteTypes {
     | '/learn/lessons'
     | '/learn/profile'
     | '/onboarding/student'
+    | '/api/development/cli/authorize'
+    | '/api/development/cli/commands'
+    | '/api/development/cli/revoke'
+    | '/api/development/cli/token'
     | '/api/sessions/$id/attendance'
     | '/api/students/imports/$id'
     | '/api/students/imports/logs'
@@ -1875,6 +1932,7 @@ export interface FileRouteTypes {
     | '/api/sessions'
     | '/api/students'
     | '/auth/chatgpt'
+    | '/auth/dev-cli'
     | '/auth/forgot-password'
     | '/auth/login'
     | '/auth/recover'
@@ -1918,6 +1976,10 @@ export interface FileRouteTypes {
     | '/learn/lessons/'
     | '/learn/profile/'
     | '/onboarding/student/'
+    | '/api/development/cli/authorize'
+    | '/api/development/cli/commands'
+    | '/api/development/cli/revoke'
+    | '/api/development/cli/token'
     | '/api/sessions/$id/attendance'
     | '/api/students/imports/$id'
     | '/api/students/imports/logs'
@@ -2054,6 +2116,10 @@ export interface RootRouteChildren {
   OnboardingInstructorJoinRoute: typeof OnboardingInstructorJoinRoute
   OnboardingStudentJoinRoute: typeof OnboardingStudentJoinRoute
   OnboardingStudentIndexRoute: typeof OnboardingStudentIndexRoute
+  ApiDevelopmentCliAuthorizeRoute: typeof ApiDevelopmentCliAuthorizeRoute
+  ApiDevelopmentCliCommandsRoute: typeof ApiDevelopmentCliCommandsRoute
+  ApiDevelopmentCliRevokeRoute: typeof ApiDevelopmentCliRevokeRoute
+  ApiDevelopmentCliTokenRoute: typeof ApiDevelopmentCliTokenRoute
   ApiV1AssignmentsAssignmentIdRoute: typeof ApiV1AssignmentsAssignmentIdRouteWithChildren
   ApiV1ExamsExamIdRoute: typeof ApiV1ExamsExamIdRouteWithChildren
   ApiV1QuizzesQuizIdRoute: typeof ApiV1QuizzesQuizIdRouteWithChildren
@@ -2142,6 +2208,13 @@ declare module '@tanstack/react-router' {
       path: '/chatgpt'
       fullPath: '/auth/chatgpt'
       preLoaderRoute: typeof AuthChatgptRouteImport
+      parentRoute: typeof AuthRouteRoute
+    }
+    '/auth/dev-cli': {
+      id: '/auth/dev-cli'
+      path: '/dev-cli'
+      fullPath: '/auth/dev-cli'
+      preLoaderRoute: typeof AuthDevCliRouteImport
       parentRoute: typeof AuthRouteRoute
     }
     '/auth/forgot-password': {
@@ -2429,6 +2502,34 @@ declare module '@tanstack/react-router' {
       path: '/onboarding/student/join'
       fullPath: '/onboarding/student/join'
       preLoaderRoute: typeof OnboardingStudentJoinRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/development/cli/authorize': {
+      id: '/api/development/cli/authorize'
+      path: '/api/development/cli/authorize'
+      fullPath: '/api/development/cli/authorize'
+      preLoaderRoute: typeof ApiDevelopmentCliAuthorizeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/development/cli/commands': {
+      id: '/api/development/cli/commands'
+      path: '/api/development/cli/commands'
+      fullPath: '/api/development/cli/commands'
+      preLoaderRoute: typeof ApiDevelopmentCliCommandsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/development/cli/revoke': {
+      id: '/api/development/cli/revoke'
+      path: '/api/development/cli/revoke'
+      fullPath: '/api/development/cli/revoke'
+      preLoaderRoute: typeof ApiDevelopmentCliRevokeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/development/cli/token': {
+      id: '/api/development/cli/token'
+      path: '/api/development/cli/token'
+      fullPath: '/api/development/cli/token'
+      preLoaderRoute: typeof ApiDevelopmentCliTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/sessions/$id/attendance': {
@@ -3318,6 +3419,7 @@ const AuthRecoverRouteWithChildren = AuthRecoverRoute._addFileChildren(
 
 interface AuthRouteRouteChildren {
   AuthChatgptRoute: typeof AuthChatgptRoute
+  AuthDevCliRoute: typeof AuthDevCliRoute
   AuthForgotPasswordRoute: typeof AuthForgotPasswordRoute
   AuthLoginRoute: typeof AuthLoginRoute
   AuthRecoverRoute: typeof AuthRecoverRouteWithChildren
@@ -3330,6 +3432,7 @@ interface AuthRouteRouteChildren {
 
 const AuthRouteRouteChildren: AuthRouteRouteChildren = {
   AuthChatgptRoute: AuthChatgptRoute,
+  AuthDevCliRoute: AuthDevCliRoute,
   AuthForgotPasswordRoute: AuthForgotPasswordRoute,
   AuthLoginRoute: AuthLoginRoute,
   AuthRecoverRoute: AuthRecoverRouteWithChildren,
@@ -3776,6 +3879,10 @@ const rootRouteChildren: RootRouteChildren = {
   OnboardingInstructorJoinRoute: OnboardingInstructorJoinRoute,
   OnboardingStudentJoinRoute: OnboardingStudentJoinRoute,
   OnboardingStudentIndexRoute: OnboardingStudentIndexRoute,
+  ApiDevelopmentCliAuthorizeRoute: ApiDevelopmentCliAuthorizeRoute,
+  ApiDevelopmentCliCommandsRoute: ApiDevelopmentCliCommandsRoute,
+  ApiDevelopmentCliRevokeRoute: ApiDevelopmentCliRevokeRoute,
+  ApiDevelopmentCliTokenRoute: ApiDevelopmentCliTokenRoute,
   ApiV1AssignmentsAssignmentIdRoute:
     ApiV1AssignmentsAssignmentIdRouteWithChildren,
   ApiV1ExamsExamIdRoute: ApiV1ExamsExamIdRouteWithChildren,

@@ -1,0 +1,290 @@
+import "@tanstack/react-start/server-only";
+
+import { z } from "zod";
+
+import { academyMember } from "@/lib/supabase/membership";
+import { assignmentAcademy, createAssignment, getAssignment, listAssignments, listMarks, recordWork, saveMarks } from "@/modules/assignments/server";
+import { examAcademy, getExam, getStudent, listExams } from "@/modules/exams/server";
+
+import { adminClient, rpc } from "../service";
+import type { CliContext } from "./grants";
+import { replacedParts, type CliResult } from "./results";
+
+/**
+ * The developer data CLI's typed operation catalogue (docs/technical/dev-data-cli.md). The terminal CLI and data
+ * scripts discover it at runtime, so a new operation needs no CLI change. Reads and ordinary writes run as the
+ * developer through the owning domain services (normal staff permissions, validation, versions and history).
+ * Synthetic-only writes call one scoped private database operation each, which revalidates the grant, run and target
+ * in its own transaction. Every student and assessment ID is checked against the grant's run first. No operation
+ * accepts SQL, code or table names.
+ */
+
+const guid = z.guid();
+const score = z.string().trim().regex(/^\d{1,4}(\.\d{1,2})?$/);
+const paperExam = z.object({
+  scenario: z.enum(["paper-exam-unmarked", "paper-exam-partial"]), examId: guid, studentRecordId: guid,
+  receivedAt: z.iso.datetime({ offset: true }), marks: z.array(z.object({ questionId: guid, score }).strict()).max(300).default([]),
+}).strict();
+const lesson = z.object({
+  levelId: z.string().min(1).max(40), title: z.string().trim().min(1).max(200), description: z.string().max(10000).default(""),
+  accessDays: z.number().int().min(1).max(3650).default(7),
+  videos: z.array(z.object({ title: z.string().trim().min(1).max(250), durationSeconds: z.number().min(1).max(43200) }).strict()).min(1).max(20),
+  assignmentIds: z.array(guid).max(10).default([]),
+}).strict();
+const progress = z.object({ studentRecordId: guid, lessonId: guid, state: z.enum(["unopened", "partial", "completed"]) }).strict();
+const key = { key: guid.describe("Idempotency key: a new UUID per intended change, reused for a retry of the same change.") };
+
+const fail = (error: string, extra: Record<string, unknown> = {}): CliResult => ({ ok: false, error, ...extra });
+const read = <T>(result: { ok: true; data: T } | { ok: false; status: number }): CliResult =>
+  result.ok ? { ok: true, data: result.data } : fail(result.status === 404 ? "not_found" : result.status === 403 ? "forbidden" : result.status === 400 ? "invalid_request" : "unavailable");
+
+async function registeredStudent({ config, grant }: CliContext, recordId: string) {
+  return (await rpc<unknown>(config, "dev_run_student", { p_run_id: grant.runId, p_record_id: recordId })) !== null;
+}
+const ownAssignment = async ({ grant, authority }: CliContext, id: string) => (await assignmentAcademy(id, authority).catch(() => null)) === grant.academyId;
+const ownExam = async ({ grant, authority }: CliContext, id: string) => (await examAcademy(id, authority).catch(() => null)) === grant.academyId;
+
+async function openYear({ grant, authority }: CliContext) {
+  const { data } = await authority.db.from("academic_years").select("id,start_year").eq("academy_id", grant.academyId).is("closed_at", null).maybeSingle();
+  return data;
+}
+async function studentRow(context: CliContext, assignmentId: string, recordId: string) {
+  const list = await listMarks({ academyId: context.grant.academyId, assignmentId, filter: "all", limit: 1000 }, context.authority);
+  if (!list.ok) return list;
+  return { ok: true as const, data: list.data.students.find((student) => student.recordId === recordId) ?? null };
+}
+
+const SCOPED_ERRORS = new Set(["validation", "invalid_marks", "unauthorized", "busy", "not_found", "idempotency_conflict", "unregistered_student",
+  "not_eligible", "invalid_state", "year_unavailable", "exam_not_closed", "not_paper_exam", "invalid_received_at", "existing_work",
+  "invalid_level", "invalid_assessment", "not_published", "no_videos", "progress_unavailable"]);
+
+/** Calls one scoped private operation for this grant; the database revalidates the grant before anything else. */
+async function scoped(context: CliContext, name: string, args: Record<string, unknown>, apply: boolean): Promise<CliResult> {
+  const { config, grant } = context;
+  const { data, error } = await adminClient(config).rpc(name, {
+    p_grant_id: grant.id, p_token_hash: grant.tokenHash, p_project_ref: grant.projectRef, ...args, p_apply: apply,
+  });
+  if (error) {
+    const code = error.code === "P0001" && SCOPED_ERRORS.has(error.message) ? (error.message === "validation" ? "invalid_request" : error.message) : "unavailable";
+    if (apply) log(context, name, { ...args, outcome: code });
+    return fail(code);
+  }
+  if (apply) log(context, name, { ...args, outcome: (data as { replayed?: boolean }).replayed ? "replayed" : "applied" });
+  return { ok: true, data };
+}
+
+type Operation<S extends z.ZodType> = { writes: boolean; description: string; input: S; run: (context: CliContext, input: z.infer<S>) => Promise<CliResult> };
+const op = <S extends z.ZodType>(definition: Operation<S>) => definition as unknown as Operation<z.ZodType>;
+
+export const OPERATIONS: Record<string, Operation<z.ZodType>> = {
+  context: op({
+    writes: false, description: "The granted academy, run, open year, levels and your staff role.", input: z.object({}).strict(),
+    run: async (context) => {
+      const { grant, authority } = context;
+      const [member, year, levels] = await Promise.all([
+        academyMember(grant.academyId, authority), openYear(context),
+        authority.db.from("academy_levels").select("level_id,sort_order").eq("academy_id", grant.academyId).order("sort_order"),
+      ]);
+      return { ok: true, data: {
+        academy: { id: grant.academyId, slug: grant.academySlug, name: grant.academyName }, runId: grant.runId, projectRef: grant.projectRef,
+        academicYear: year ? { id: year.id, startYear: year.start_year } : null, levels: (levels.data ?? []).map((level) => level.level_id),
+        staffRole: member?.role ?? null, expiresAt: grant.expiresAt,
+      } };
+    },
+  }),
+  students: op({
+    writes: false, description: "Registered synthetic students of the run, with their student record IDs.", input: z.object({}).strict(),
+    run: async ({ config, grant }) => {
+      const targets = await rpc<{ students: { logical_id: string; display_name: string; annual_student_record_id: string; participation_type?: string }[] } | null>(config, "dev_run_targets", { p_run_id: grant.runId });
+      return { ok: true, data: (targets?.students ?? []).map((student) => ({ logicalId: student.logical_id, name: student.display_name, studentRecordId: student.annual_student_record_id, participationType: student.participation_type ?? null })) };
+    },
+  }),
+  assignments: op({
+    writes: false, description: "Assignments of the academy, newest first.",
+    input: z.object({ state: z.enum(["active", "closed", "archived"]).nullable().default(null), limit: z.number().int().min(1).max(100).default(50), offset: z.number().int().min(0).default(0) }).strict(),
+    run: async ({ grant, authority }, input) => read(await listAssignments({ academyId: grant.academyId, ...input }, authority)),
+  }),
+  assignment: op({
+    writes: false, description: "One assignment with its parts, questions and version.", input: z.object({ assignmentId: guid }).strict(),
+    run: async (context, { assignmentId }) => (await ownAssignment(context, assignmentId)) ? read(await getAssignment(context.grant.academyId, assignmentId, context.authority)) : fail("not_found"),
+  }),
+  "assignment.create": op({
+    writes: true, description: "Create an assignment through the assignments domain as you. assignmentId is the create identity: reuse it on retry. draft is the staff authoring document (title, instructions, audience, levelId, trackId, groupIds, dueAt, parts).",
+    input: z.object({ assignmentId: guid, draft: z.record(z.string(), z.unknown()) }).strict(),
+    run: async (context, { assignmentId, draft }) => {
+      const year = await openYear(context);
+      if (!year) return fail("year_unavailable");
+      const result = await createAssignment({ academyId: context.grant.academyId, academicYearId: year.id, assignmentId, draft: draft as never }, context.authority);
+      log(context, "assignment.create", { assignmentId, outcome: result.ok ? "saved" : result.code });
+      return result.ok ? { ok: true, data: result.assignment } : fail(result.code);
+    },
+  }),
+  "assignment.work": op({
+    writes: true, description: "Record a registered synthetic student's assignment work status (expected, submitted, late, missing, excused) through the domain.",
+    input: z.object({ assignmentId: guid, studentRecordId: guid, expectedVersion: z.number().int().min(1), status: z.enum(["expected", "submitted", "late", "missing", "excused"]), receivedAt: z.iso.datetime({ offset: true }).nullable().default(null), note: z.string().max(500).default("") }).strict(),
+    run: async (context, input) => {
+      if (!await registeredStudent(context, input.studentRecordId)) return fail("unregistered_student");
+      if (!await ownAssignment(context, input.assignmentId)) return fail("not_found");
+      const result = await recordWork({ academyId: context.grant.academyId, assignmentId: input.assignmentId, recordId: input.studentRecordId, expectedVersion: input.expectedVersion, status: input.status, receivedAt: input.receivedAt, note: input.note }, context.authority);
+      log(context, "assignment.work", { assignmentId: input.assignmentId, studentRecordId: input.studentRecordId, outcome: result.ok ? result.outcome : result.code });
+      if (!result.ok) return fail(result.code);
+      return result.outcome === "conflict" ? fail("conflict", { current: result.student }) : { ok: true, data: result };
+    },
+  }),
+  marks: op({
+    writes: false, description: "A registered synthetic student's current assignment record: work status, marks, answers and version.",
+    input: z.object({ assignmentId: guid, studentRecordId: guid }).strict(),
+    run: async (context, { assignmentId, studentRecordId }) => {
+      if (!await registeredStudent(context, studentRecordId)) return fail("unregistered_student");
+      if (!await ownAssignment(context, assignmentId)) return fail("not_found");
+      const row = await studentRow(context, assignmentId, studentRecordId);
+      return !row.ok ? read(row) : row.data ? { ok: true, data: row.data } : fail("not_recipient");
+    },
+  }),
+  "marks.save": op({
+    writes: true, description: "Save part marks, question answers and/or feedback through the assignments domain with the expected version. replaceAnswers must be true when a part mark replaces question-level entries.",
+    input: z.object({
+      assignmentId: guid, studentRecordId: guid, expectedVersion: z.number().int().min(1), ...key,
+      marks: z.array(z.object({ partId: guid, score: score.nullable(), excusedReason: z.string().trim().min(1).max(500).optional() }).strict()).max(50).default([]),
+      answers: z.array(z.union([
+        z.object({ questionId: guid, choiceId: guid.nullable() }).strict(),
+        z.object({ questionId: guid, score }).strict(),
+        z.object({ questionId: guid, clear: z.literal(true) }).strict(),
+      ])).max(1000).default([]),
+      feedback: z.string().max(5000).optional(),
+      replaceAnswers: z.boolean().default(false),
+    }).strict().refine((input) => input.marks.length > 0 || input.answers.length > 0 || input.feedback !== undefined, "Send marks, answers or feedback."),
+    run: async (context, save) => {
+      const { grant, authority } = context;
+      if (!await registeredStudent(context, save.studentRecordId)) return fail("unregistered_student");
+      if (!await ownAssignment(context, save.assignmentId)) return fail("not_found");
+      const row = await studentRow(context, save.assignmentId, save.studentRecordId);
+      if (!row.ok) return read(row);
+      const replaced = row.data ? replacedParts(row.data, save.marks) : [];
+      // A part mark replaces that part's question-level entries; require explicit intent before writing.
+      if (replaced.length > 0 && !save.replaceAnswers) return fail("replaces_answers", { parts: replaced, current: row.data });
+      const result = await saveMarks({
+        academyId: grant.academyId, assignmentId: save.assignmentId, recordId: save.studentRecordId, code: null, expectedVersion: save.expectedVersion,
+        key: save.key, feedback: save.feedback, marks: save.marks, answers: save.answers,
+      }, authority);
+      log(context, "marks.save", { assignmentId: save.assignmentId, studentRecordId: save.studentRecordId, outcome: result.ok ? result.outcome : result.code });
+      if (!result.ok) return fail(result.code, result.retryAfter ? { retryAfter: result.retryAfter } : {});
+      if (result.outcome === "conflict") return fail("conflict", { current: result.student, key: save.key });
+      return { ok: true, data: { outcome: result.outcome, workRecorded: result.workRecorded, replayed: result.replayed, replacedParts: replaced, key: save.key, student: result.student } };
+    },
+  }),
+  exams: op({
+    writes: false, description: "Closed exams of the academy.",
+    input: z.object({ limit: z.number().int().min(1).max(100).default(25), offset: z.number().int().min(0).default(0) }).strict(),
+    run: async ({ grant, authority }, { limit, offset }) => read(await listExams({ academyId: grant.academyId, phase: "closed", limit, offset }, authority)),
+  }),
+  exam: op({
+    writes: false, description: "One exam with its parts and question IDs.", input: z.object({ examId: guid }).strict(),
+    run: async (context, { examId }) => (await ownExam(context, examId)) ? read(await getExam(context.grant.academyId, examId, context.authority)) : fail("not_found"),
+  }),
+  "exam.student": op({
+    writes: false, description: "A registered synthetic student's exam work, marks and result state (the staff marking read).",
+    input: z.object({ examId: guid, studentRecordId: guid }).strict(),
+    run: async (context, { examId, studentRecordId }) => {
+      if (!await registeredStudent(context, studentRecordId)) return fail("unregistered_student");
+      if (!await ownExam(context, examId)) return fail("not_found");
+      return read(await getStudent(context.grant.academyId, examId, studentRecordId, context.authority));
+    },
+  }),
+  "fixture.preview": op({
+    writes: false, description: "Preview a named historical paper-exam fixture: the exact target and intended state. Writes nothing.", input: paperExam,
+    run: (context, input) => scoped(context, "dev_paper_exam_fixture", paperArgs(input, null), false),
+  }),
+  "fixture.apply": op({
+    writes: true, description: "Apply a named historical paper-exam fixture in one transaction. An identical retry with the same key returns the original receipt.",
+    input: paperExam.extend(key),
+    run: (context, input) => scoped(context, "dev_paper_exam_fixture", paperArgs(input, input.key), true),
+  }),
+  lessons: op({
+    writes: false, description: "Lessons of the academy's open year with state, level and published revision.",
+    input: z.object({ limit: z.number().int().min(1).max(200).default(50), offset: z.number().int().min(0).default(0) }).strict(),
+    run: async (context, { limit, offset }) => {
+      const { grant, authority } = context;
+      const year = await openYear(context);
+      if (!year) return fail("year_unavailable");
+      const programs = await authority.db.from("content_programs").select("id,level_id,track_id").eq("academy_id", grant.academyId).eq("academic_year_id", year.id);
+      const ids = (programs.data ?? []).map((program) => program.id);
+      const lessons = await authority.db.from("content_lessons").select("id,program_id,state,published_revision,draft,created_at")
+        .eq("academy_id", grant.academyId).in("program_id", ids.length ? ids : [grant.academyId]).order("created_at", { ascending: false }).range(offset, offset + limit - 1);
+      if (programs.error || lessons.error) return fail("unavailable");
+      const levelOf = new Map((programs.data ?? []).map((program) => [program.id, program]));
+      return { ok: true, data: (lessons.data ?? []).map((row) => ({
+        id: row.id, title: (row.draft as { title?: string } | null)?.title ?? null, state: row.state, publishedRevision: row.published_revision,
+        levelId: levelOf.get(row.program_id)?.level_id ?? null, trackId: levelOf.get(row.program_id)?.track_id ?? null,
+      })) };
+    },
+  }),
+  "lesson.preview": op({
+    writes: false, description: "Preview a synthetic published lesson with placeholder videos and attached assignments. Writes nothing.", input: lesson,
+    run: (context, input) => scoped(context, "dev_lesson_create", lessonArgs(input, null), false),
+  }),
+  "lesson.create": op({
+    writes: true, description: "Create a published synthetic lesson with placeholder videos and attached assignments of its level.", input: lesson.extend(key),
+    run: (context, input) => scoped(context, "dev_lesson_create", lessonArgs(input, input.key), true),
+  }),
+  progress: op({
+    writes: false, description: "A registered synthetic student's learning progress and access for one lesson (the staff student-learning read).",
+    input: z.object({ studentRecordId: guid, lessonId: guid }).strict(),
+    run: async (context, { studentRecordId, lessonId }) => {
+      if (!await registeredStudent(context, studentRecordId)) return fail("unregistered_student");
+      for (let offset = 0; offset <= 2400; offset += 24) {
+        const { data, error } = await context.authority.db.rpc("staff_student_learning", { p_academy_id: context.grant.academyId, p_record_id: studentRecordId, p_offset: offset });
+        if (error) return fail(error.message === "forbidden" ? "forbidden" : error.message === "not_found" ? "not_found" : "unavailable");
+        const page = data as { total: number; started: number; completed: number; lessons: { id: string }[] };
+        const found = page.lessons.find((row) => row.id === lessonId);
+        if (found) return { ok: true, data: { lesson: found, summary: { total: page.total, started: page.started, completed: page.completed } } };
+        if (offset + 24 >= page.total) break;
+      }
+      return fail("not_found");
+    },
+  }),
+  "progress.preview": op({
+    writes: false, description: "Preview setting a student's lesson progress (unopened, partial or completed). Writes nothing.", input: progress,
+    run: (context, input) => scoped(context, "dev_lesson_progress", progressArgs(input, null), false),
+  }),
+  "progress.set": op({
+    writes: true, description: "Set a registered synthetic student's learning activity for one published lesson: unopened, partial (first video 40%) or completed (all videos).",
+    input: progress.extend(key),
+    run: (context, input) => scoped(context, "dev_lesson_progress", progressArgs(input, input.key), true),
+  }),
+};
+
+function paperArgs(input: z.infer<typeof paperExam>, requestKey: string | null) {
+  return { p_key: requestKey, p_scenario: input.scenario, p_exam_id: input.examId, p_record_id: input.studentRecordId, p_received_at: input.receivedAt,
+    p_marks: input.marks.map((mark) => ({ question_id: mark.questionId, score: mark.score })) };
+}
+function lessonArgs(input: z.infer<typeof lesson>, requestKey: string | null) {
+  return { p_key: requestKey, p_level_id: input.levelId, p_title: input.title, p_description: input.description, p_access_days: input.accessDays,
+    p_videos: input.videos.map((video) => ({ title: video.title, duration_seconds: video.durationSeconds })), p_assignment_ids: input.assignmentIds };
+}
+function progressArgs(input: z.infer<typeof progress>, requestKey: string | null) {
+  return { p_key: requestKey, p_record_id: input.studentRecordId, p_lesson_id: input.lessonId, p_state: input.state };
+}
+
+/** The discoverable catalogue: name, whether it writes, description and JSON Schema of its input. */
+export function catalogue() {
+  return Object.entries(OPERATIONS).map(([name, operation]) => ({
+    name, writes: operation.writes, description: operation.description, input: z.toJSONSchema(operation.input, { io: "input", unrepresentable: "any" }),
+  }));
+}
+
+/** Runs one operation for an authenticated grant. Writes require the CLI's explicit apply flag. */
+export async function runCommand(context: CliContext, command: string, raw: unknown, apply: boolean): Promise<CliResult> {
+  const operation = Object.hasOwn(OPERATIONS, command) ? OPERATIONS[command] : null;
+  if (!operation) return fail("unsupported_command", { commands: Object.keys(OPERATIONS) });
+  if (operation.writes && !apply) return fail("apply_required");
+  const parsed = operation.input.safeParse(raw ?? {});
+  if (!parsed.success) return fail("invalid_request", { issues: parsed.error.issues.map((issue) => ({ path: issue.path.join("."), message: issue.message })) });
+  return operation.run(context, parsed.data);
+}
+
+/** Structured audit line for writes: actor, run and target IDs only, never credentials or content. */
+export function log(context: CliContext, command: string, detail: Record<string, unknown>) {
+  const ids = Object.fromEntries(Object.entries(detail).filter(([name]) => /(_id|Id|outcome|scenario|state)$/.test(name) || name === "p_scenario" || name === "p_state"));
+  console.info("edra.dev_cli.write", { developerId: context.grant.developerId, runId: context.grant.runId, grantId: context.grant.id, command, ...ids });
+}
