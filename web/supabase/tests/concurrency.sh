@@ -1803,8 +1803,10 @@ update public.exams set opens_at = now() - interval '5 days', closes_at = now() 
 insert into public.exam_closures (exam_id, academy_id, closed_at, settled_at) select id, academy_id, actual_closes_at, actual_closes_at from public.exams where id = '$DX_EXAM';
 commit;
 SQL
+# One receipt time for every worker: a retry is identical only with identical input.
+DX_RECEIVED="$(psqlx -tA -c "select (now() - interval '3 days')::text")"
 dx_apply() { # $1 key, $2 student record
-  echo "select public.dev_paper_exam_fixture('$DX_GRANT','$DX_TOKEN_HASH','abcdefghijklmnopqrst','$1','paper-exam-unmarked','$DX_EXAM','$2',now() - interval '3 days','[]',true);"
+  echo "select public.dev_paper_exam_fixture('$DX_GRANT','$DX_TOKEN_HASH','abcdefghijklmnopqrst','$1','paper-exam-unmarked','$DX_EXAM','$2','$DX_RECEIVED','[]',true);"
 }
 # DX1. The same request twice at once: the second waits on the exam lock, then replays the receipt.
 hold dx1a dx1b "$(dx_apply "$DX_KEY1" "$DXS1")"
