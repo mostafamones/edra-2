@@ -16,6 +16,8 @@
     "audit:auth": "node --env-file=.env.local scripts/audit-auth-users.mjs",
     "dev:academy": "node scripts/dev-academy/cli.mjs",
     "test:dev-academy": "node --test scripts/dev-academy/*.test.mjs",
+    "dev:data": "node scripts/dev-data/cli.mjs",
+    "test:dev-data": "node --test scripts/dev-data/*.test.mjs",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
     "test:e2e:attendance": "playwright test --config playwright.attendance.config.ts",
