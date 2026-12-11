@@ -375,5 +375,8 @@ select pg_temp.expect_error($$select public.dev_progress_timeline(pg_temp.id('gr
 select pg_temp.expect_error($$select public.dev_progress_timeline(pg_temp.id('grant'), pg_temp.h('grant:token'),
   'abcdefghijklmnopqrst', pg_temp.id('timeline'), pg_temp.id('rec-real'),
   array[pg_temp.id('l1'), pg_temp.id('l2'), pg_temp.id('l3'), pg_temp.id('l4')], true)$$, '%unregistered_student%');
+select pg_temp.expect_error($$select public.dev_progress_retime(pg_temp.id('grant'), pg_temp.h('grant:token'),
+  'abcdefghijklmnopqrst', pg_temp.id('retime'), pg_temp.id('rec-real'), pg_temp.lesson_id(), clock_timestamp(), true)$$,
+  '%unregistered_student%');
 
 rollback;

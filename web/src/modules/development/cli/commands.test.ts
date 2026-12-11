@@ -49,7 +49,7 @@ describe("catalogue", () => {
       if (entry.writes) expect(Object.keys((entry.input as { properties: object }).properties).some((name) => ["key", "assignmentId"].includes(name))).toBe(true);
     }
     expect(entries.filter((entry) => entry.writes).map((entry) => entry.name).sort())
-      .toEqual(["assignment.create", "assignment.work", "fixture.apply", "lesson.create", "marks.save", "progress-timeline.apply", "progress.set"]);
+      .toEqual(["assignment.create", "assignment.work", "fixture.apply", "lesson.create", "marks.save", "progress-retime.set", "progress-timeline.apply", "progress.set"]);
   });
 });
 

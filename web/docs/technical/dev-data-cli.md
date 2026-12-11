@@ -48,6 +48,7 @@ Run from `web/`. Output is JSON on stdout; messages go to stderr. Exit codes: `0
 | `lesson.preview` / `lesson.create` | create | Published synthetic lesson with placeholder explanation videos and attached assignments of its level, created as the loader creates library lessons, recorded as published by you. |
 | `progress.preview` / `progress.set` | set | One registered student's learning activity for one published lesson of their program: `unopened` (no saved coverage or playback sessions), `partial` (first video opened, 40% watched), `completed` (every video fully watched). Writes video coverage and playback sessions. Use the timeline override to set dated lesson finishes. |
 | `progress-timeline.preview` / `progress-timeline.apply` | apply | Replace playback and current-release finishes on four existing lessons for one registered synthetic student. Record expired unwatched access and a 48-hour self-serve extension. |
+| `progress-retime.preview` / `progress-retime.set` | set | Shift one existing staff-granted access window and its playback dates together. |
 
 Ordinary writes (`marks.save`, `assignment.*`) use your current staff permissions in the synthetic academy (you are an Instructor there). Scoped synthetic writes (`fixture.apply`, `lesson.create`, `progress.set`) call one private database function each, which repeats the grant, run and target checks inside its own transaction, refuses a run that is being refreshed (`busy`), replays an identical retry with the same `key` and refuses the same key with different input (`idempotency_conflict`). Every scoped write is recorded in the append-only `edra_private.dev_cli_writes` (developer, grant, run, operation, target, receipt). External deliveries stay suppressed through the existing synthetic-run triggers. Nothing regenerates or refreshes the academy.
 
@@ -102,6 +103,14 @@ npm run dev:data -- script progress-timeline --param student=<id> --param twoDay
 ```
 
 Use four distinct published lessons in the student's placement. The two completions need existing access windows that cover the requested playback dates. The expired lesson needs no grant or an expired one. The extension lesson needs an expired grant and the student needs an unused annual extension. Add `--apply` to override playback and current-release finishes in place. The script reads back the staff timeline and verifies the new events.
+
+To move an existing lesson's timeline to a different date, preview with:
+
+```bash
+npm run dev:data -- script progress-retime --param student=<id> --param lesson=<lessonId> --param startsAt=2026-09-25T09:00:00+02:00
+```
+
+Add `--apply` to shift the staff grant, opens, progress saves and finish by the same amount. This preserves watch coverage and the access window's duration. It requires a single staff grant without a revocation or extension, and the replacement start must fall on or after publication and enrollment.
 
 ## Generating records: a lesson with a complete assignment
 

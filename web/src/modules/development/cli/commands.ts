@@ -33,6 +33,7 @@ const lesson = z.object({
 }).strict();
 const progress = z.object({ studentRecordId: guid, lessonId: guid, state: z.enum(["unopened", "partial", "completed"]) }).strict();
 const timeline = z.object({ studentRecordId: guid, lessonIds: z.tuple([guid, guid, guid, guid]) }).strict();
+const retime = z.object({ studentRecordId: guid, lessonId: guid, startsAt: z.iso.datetime({ offset: true }) }).strict();
 const key = { key: guid.describe("Idempotency key: a new UUID per intended change, reused for a retry of the same change.") };
 
 const fail = (error: string, extra: Record<string, unknown> = {}): CliResult => ({ ok: false, error, ...extra });
@@ -274,7 +275,21 @@ export const OPERATIONS: Record<string, Operation<z.ZodType>> = {
     input: timeline.extend(key),
     run: (context, input) => scoped(context, "dev_progress_timeline", timelineArgs(input, input.key), true),
   }),
+  "progress-retime.preview": op({
+    writes: false, description: "Preview shifting existing playback and its access window to a different date.",
+    input: retime,
+    run: (context, input) => scoped(context, "dev_progress_retime", retimeArgs(input, null), false),
+  }),
+  "progress-retime.set": op({
+    writes: true, description: "Shift playback and its access window together for one existing synthetic student and lesson.",
+    input: retime.extend(key),
+    run: (context, input) => scoped(context, "dev_progress_retime", retimeArgs(input, input.key), true),
+  }),
 };
+
+function retimeArgs(input: z.infer<typeof retime>, requestKey: string | null) {
+  return { p_key: requestKey, p_record_id: input.studentRecordId, p_lesson_id: input.lessonId, p_starts_at: input.startsAt };
+}
 
 function timelineArgs(input: z.infer<typeof timeline>, requestKey: string | null) {
   return { p_key: requestKey, p_record_id: input.studentRecordId, p_lesson_ids: input.lessonIds };
