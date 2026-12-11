@@ -61,7 +61,7 @@ export function QuestionPreview({ detail, collections, labels = [], academySlug,
           const correct = choice.key === payload.answer;
           const body = <>
             <span className={cn("flex size-8 shrink-0 items-center justify-center rounded-md border text-xs font-medium uppercase", correct && "border-primary bg-primary text-primary-foreground")}>{choice.key}</span>
-            <span className="min-w-0 flex-1 leading-normal"><RichText value={choice.text} /></span>
+            <span className="min-w-0 flex-1 leading-normal"><RichText value={choice.text} thumbnails /></span>
             {correct && <HugeiconsIcon icon={CheckmarkCircle02Icon} strokeWidth={1.5} className="size-5 shrink-0 text-primary" aria-label="Correct answer" />}
           </>;
           const frame = cn("flex w-full items-center gap-3 rounded-lg border px-3 py-2.5 text-start", correct && "border-primary/50 bg-primary/5");
@@ -73,7 +73,8 @@ export function QuestionPreview({ detail, collections, labels = [], academySlug,
                   className="rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50" onClick={() => { if (!correct) onAnswer(choice.key); }}>
                   <span className={cn("flex size-8 items-center justify-center rounded-md border text-xs font-medium uppercase", correct && "border-primary bg-primary text-primary-foreground")}>{choice.key}</span>
                 </button>
-                <span className="min-w-0 flex-1 leading-normal"><RichText value={choice.text} /></span>
+                <span className="min-w-0 flex-1 leading-normal"><RichText value={choice.text} thumbnails /></span>
+                {correct && <HugeiconsIcon icon={CheckmarkCircle02Icon} strokeWidth={1.5} className="size-5 shrink-0 text-primary" aria-label="Correct answer" />}
               </div>
               : onAnswer
               ? <button type="button" aria-pressed={correct} aria-label={`Choice ${choice.key}${correct ? ", the confirmed answer" : ""}`}

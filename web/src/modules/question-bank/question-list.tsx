@@ -4,7 +4,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import {
   AlertCircleIcon, ArrowDown01Icon, ArrowLeft01Icon, ArrowRight01Icon,
   BookOpen01Icon, CheckmarkCircle02Icon, Image01Icon, Layers01Icon,
-  Link04Icon, MoreHorizontalIcon, Search01Icon, Tag01Icon,
+  Link04Icon, MoreHorizontalIcon, Search01Icon, Tag01Icon, ViewIcon,
 } from "@hugeicons/core-free-icons";
 import { MathText } from "@/components/shared/math-text";
 import { QueryContent } from "@/components/shared/query-content";
@@ -136,21 +136,22 @@ function sourceCaption(item: BankSummary, groupBy: GroupBy) {
 }
 
 function FitBadge({ reason }: { reason: string | null }) {
-  return reason
-    ? <Badge variant="outline" className="h-5 font-normal text-muted-foreground">{reason}</Badge>
-    : <Badge variant="secondary" className="h-5 font-normal">Fits this part</Badge>;
+  if (!reason) return null;
+  return <Badge variant="outline" className="h-5 font-normal text-muted-foreground">{reason}</Badge>;
 }
 
 /** Paginated question rows or cards with grouping, bulk page selection, and separated async states. */
 export function QuestionList({
-  browse, activeId, onOpen, selected, onSelect, emptyAction, collections, labels, menu, rowMenu,
-  layout = "list", groupBy = "page", fit,
+  browse, activeId, onOpen, onPreview, selected, onSelect, emptyAction, collections, labels, menu, rowMenu,
+  layout = "list", groupBy = "page", fit, onBroadenSearch,
 }: {
   /** In the picker: why a row can't be added to the selected part, or null when it can. */
   fit?: (row: BankSummary) => string | null;
   browse: Browse;
   activeId?: string;
   onOpen: (row: BankSummary) => void;
+  /** Separate preview button on each row (used in the assessment picker so row clicks toggle selection). */
+  onPreview?: (row: BankSummary) => void;
   selected?: Set<string>;
   onSelect?: (id: string, on: boolean) => void;
   emptyAction?: ReactNode;
@@ -164,6 +165,8 @@ export function QuestionList({
   rowMenu?: (row: BankSummary) => ReactNode;
   layout?: ViewLayout;
   groupBy?: GroupBy;
+  /** Offered on empty search results inside a folder so the user can broaden to the whole bank. */
+  onBroadenSearch?: () => void;
 }) {
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
   const names = useMemo(() => new Map(collections?.map(collection => [collection.id, collection.name])), [collections]);
@@ -201,11 +204,26 @@ export function QuestionList({
     const source = sourceCaption(item, groupBy);
     const isSelected = selected?.has(item.id) ?? false;
     const isActive = item.id === activeId;
+    const mismatch = fit ? fit(item) : null;
+    const previewButton = onPreview && (
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button type="button" variant="ghost" size="icon-xs"
+            aria-label={`Preview ${number ? `question ${number}` : "question"}`}
+            className="shrink-0 text-muted-foreground hover:text-foreground"
+            onClick={() => onPreview(item)}>
+            <HugeiconsIcon icon={ViewIcon} strokeWidth={1.5} />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent>Preview question</TooltipContent>
+      </Tooltip>
+    );
 
     const listBody = (
-      <li className={cn("flex items-center gap-3 px-4 py-2.5 transition-colors hover:bg-muted/40", isActive && "bg-muted/60", isSelected && "bg-primary/[0.04]")}>
+      <li className={cn("flex items-center gap-3 px-4 py-2.5 transition-colors hover:bg-muted/40",
+        isActive && "bg-muted/60", isSelected && "bg-primary/[0.04]", mismatch && "opacity-70")}>
         {onSelect && (
-          <Checkbox checked={isSelected}
+          <Checkbox checked={isSelected} disabled={Boolean(mismatch)}
             aria-label={`Select ${number ? `question ${number}` : "question"}`} onCheckedChange={checked => onSelect(item.id, checked === true)} />
         )}
         <button type="button" aria-current={isActive ? "true" : undefined} onClick={() => onOpen(item)}
@@ -226,9 +244,10 @@ export function QuestionList({
         </button>
         <div className="flex shrink-0 items-center gap-2">
           {source && <span dir="auto" className="hidden max-w-36 truncate text-xs text-muted-foreground tabular-nums sm:inline">{source}</span>}
-          <span className="hidden text-xs text-muted-foreground sm:inline">{item.choice ? "MCQ" : "Written"}</span>
-          {fit && <FitBadge reason={fit(item)} />}
+          <span className="hidden text-xs text-muted-foreground sm:inline">{item.choice ? "Choice" : "Written"}</span>
+          {fit && <FitBadge reason={mismatch} />}
           {renderIndicators(item)}
+          {previewButton}
           {renderActionsMenu(item)}
         </div>
       </li>
@@ -237,19 +256,21 @@ export function QuestionList({
     const cardBody = (
       <li className={cn("flex flex-col gap-3 rounded-xl bg-muted/35 p-4 transition-colors hover:bg-muted/55 dark:bg-card dark:hover:bg-card/85",
         isActive && "bg-muted/65 dark:bg-muted/50",
-        isSelected && "bg-primary/[0.06] ring-2 ring-primary/30")}>
+        isSelected && "bg-primary/[0.06] ring-2 ring-primary/30",
+        mismatch && "opacity-70")}>
         <div className="flex items-center gap-2">
           {onSelect && (
-            <Checkbox checked={isSelected}
+            <Checkbox checked={isSelected} disabled={Boolean(mismatch)}
               aria-label={`Select ${number ? `question ${number}` : "question"}`} onCheckedChange={checked => onSelect(item.id, checked === true)} />
           )}
           {number && <span className="font-mono text-xs font-medium text-muted-foreground tabular-nums">#{number}</span>}
           {source && <span dir="auto" className="min-w-0 truncate text-xs text-muted-foreground tabular-nums">{source}</span>}
           <span className="ms-auto shrink-0 text-xs text-muted-foreground">
-            {item.choice ? "MCQ" : "Written"}
+            {item.choice ? "Choice" : "Written"}
           </span>
-          {fit && <FitBadge reason={fit(item)} />}
+          {fit && <FitBadge reason={mismatch} />}
           {renderIndicators(item)}
+          {previewButton}
           {renderActionsMenu(item)}
         </div>
         <button type="button" aria-current={isActive ? "true" : undefined} onClick={() => onOpen(item)}
@@ -282,7 +303,12 @@ export function QuestionList({
     </div>}
     isEmpty={data => !data.rows.length}
     emptyTitle={browse.filtered ? "No matching questions" : browse.archived ? "No archived questions" : "No saved questions"}
-    emptyAction={browse.filtered ? <Button variant="outline" size="sm" onClick={browse.clear}>Clear filters</Button> : browse.archived ? undefined : emptyAction}>
+    emptyAction={browse.filtered ? (
+      <div className="flex flex-wrap justify-center gap-2">
+        {onBroadenSearch && <Button variant="outline" size="sm" onClick={onBroadenSearch}>Search all questions</Button>}
+        <Button variant="outline" size="sm" onClick={browse.clear}>Clear filters</Button>
+      </div>
+    ) : browse.archived ? undefined : emptyAction}>
     {data => {
       const groups = groupRows(data.rows, groupBy, collections);
       const anyCollapsed = groups.some(group => collapsed.has(group.key));
@@ -308,7 +334,7 @@ export function QuestionList({
               {groups.map(group => {
                 const open = !collapsed.has(group.key);
                 const GroupIcon = group.icon;
-                const groupIds = group.rows.map(r => r.id);
+                const groupIds = group.rows.filter(r => !fit || fit(r) === null).map(r => r.id);
                 const allInGroup = groupIds.length > 0 && groupIds.every(id => selected?.has(id));
                 return <Collapsible key={group.key} asChild open={open} onOpenChange={next => toggle(group.key, next)}>
                   <li className={layout === "list" ? "overflow-hidden rounded-xl bg-muted/35 dark:bg-card" : "space-y-2.5"}>

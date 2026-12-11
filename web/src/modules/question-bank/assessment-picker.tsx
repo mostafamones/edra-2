@@ -1,10 +1,12 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { useImages } from "@/components/shared/assessment/images/context";
 import { imageToken, MAX_QUESTION_IMAGES, questionImageCount } from "@/components/shared/assessment/images/tokens";
 import type { EditorQuestion } from "@/components/shared/assessment/parts/config";
-import { Button } from "@/components/ui/button";
 import { useAcademyScope, useAuth } from "@/modules/auth";
 import type { BankPayload, BankSummary } from "./bank-contract";
+import { bankDetailOptions, questionTitle } from "./queries";
 import { SavedBank } from "./saved-bank";
 
 /** What a part accepts: its type, and the text, choice and image limits of its assessment type. */
@@ -18,7 +20,12 @@ export type PartFit = {
   maxChoice: number;
 };
 
-type Target = PartFit & { full: boolean; append: (question: EditorQuestion) => boolean };
+type Target = PartFit & {
+  partTitle?: string;
+  full: boolean;
+  remaining: number;
+  append: (questions: EditorQuestion[]) => boolean;
+};
 type Props = Target & { academyId: string; academySlug: string };
 
 /** Why a question can't go into this part, or null when it fits. Checks the type only; limits need the full question. */
@@ -41,54 +48,78 @@ export function questionMismatch(fit: PartFit, question: BankPayload) {
   return null;
 }
 
-/** Add from Question Bank for an editable part of an assignment or exam: search, filter, preview, then add a copy. */
-export function AssessmentQuestionPicker({ academyId, academySlug, ...target }: Props) {
+/** Add from Question Bank for an editable part of an assignment or exam: browse folders, multi-select, preview, then add copies in one batch. */
+export function AssessmentQuestionPicker({ academyId, academySlug, partTitle, full, remaining, append, ...fit }: Props) {
   const { user } = useAuth();
-  if (!user) return null;
-  return <SavedBank key={JSON.stringify([academyId, user.id, target.kind])} scope={{ academyId, academySlug, accountId: user.id }}
-    disabled={target.full} fit={(row: BankSummary) => partMismatch(target, row.choice)}
-    onPick={(question, close) => <AddQuestion {...target} question={question} close={close} academyId={academyId} />} />;
-}
-
-function AddQuestion({ question, close, academyId, full, append, ...fit }: Target & {
-  question: BankPayload; close: () => void; academyId: string;
-}) {
-  const [status, setStatus] = useState<"idle" | "adding" | "error">("idle");
+  const queryClient = useQueryClient();
+  const isCurrent = useAcademyScope();
+  const { upload } = useImages();
   const active = useRef(false);
   const pending = useRef(false);
   useLayoutEffect(() => { active.current = true; return () => { active.current = false; }; }, []);
-  const isCurrent = useAcademyScope();
-  const { upload } = useImages();
-  const reason = full ? "This part is full." : questionMismatch(fit, question);
 
-  async function add() {
-    if (pending.current || reason || !isCurrent(academyId)) return;
+  if (!user) return null;
+  const scope = { academyId, academySlug, accountId: user.id };
+
+  async function commit(ids: string[], close: () => void): Promise<string | null> {
+    if (pending.current || ids.length === 0 || !isCurrent(academyId)) return null;
+    if (full || ids.length > remaining) {
+      return remaining <= 0
+        ? "This part is full."
+        : `This part can hold ${remaining} more ${remaining === 1 ? "question" : "questions"}.`;
+    }
     pending.current = true;
-    setStatus("adding");
     try {
+      const details = await Promise.all(ids.map(id => queryClient.ensureQueryData(bankDetailOptions(scope, id))));
+      if (!active.current || !isCurrent(academyId)) return null;
+
+      // Validate every selected question before uploading figures or modifying the part.
+      for (const detail of details) {
+        const reason = questionMismatch(fit, detail.payload);
+        if (reason) return `${questionTitle(detail.payload.printedNumber)}: ${reason}`;
+      }
+
       // Authored images are already stored for this academy and are reused; PDF figures are uploaded once.
-      const files = question.visuals.map((visual, index) => {
-        const bytes = Uint8Array.from(atob(visual.image.split(",")[1]), char => char.charCodeAt(0));
-        return new File([bytes], `question-figure-${index + 1}.jpg`, { type: "image/jpeg" });
-      });
-      const uploads = files.map(upload);
-      const finished = await Promise.all(uploads.map(item => item?.done ?? false));
-      if (!active.current || !isCurrent(academyId)) return;
-      if (!finished.every(Boolean)) throw new Error("Upload failed");
-      const prompt = [question.prompt, ...uploads.map(item => imageToken(item!.id))].join("\n");
-      const choices = question.choices.map(choice => ({ label: choice.text, isCorrect: choice.key === question.answer }));
-      if (!append({ prompt, choices, maxScore: "1", modelAnswer: question.modelAnswer ?? "" })) throw new Error("Part changed");
+      const prepared = await Promise.all(details.map(async detail => {
+        const { payload } = detail;
+        const files = payload.visuals.map((visual, index) => {
+          const bytes = Uint8Array.from(atob(visual.image.split(",")[1]), char => char.charCodeAt(0));
+          return new File([bytes], `question-figure-${index + 1}.jpg`, { type: "image/jpeg" });
+        });
+        const uploads = files.map(upload);
+        const finished = await Promise.all(uploads.map(item => item?.done ?? false));
+        if (!finished.every(Boolean)) throw new Error("upload");
+        const prompt = [payload.prompt, ...uploads.map(item => imageToken(item!.id))].join("\n");
+        const choices = payload.choices.map(choice => ({ label: choice.text, isCorrect: choice.key === payload.answer }));
+        return { prompt, choices, maxScore: "1", modelAnswer: payload.modelAnswer ?? "" } satisfies EditorQuestion;
+      }));
+
+      if (!active.current || !isCurrent(academyId)) return null;
+      if (!append(prepared)) return "Couldn’t add these questions. Check the part and try again.";
+      toast.success(prepared.length === 1 ? "Added 1 question to part" : `Added ${prepared.length} questions to part`);
       close();
-    } catch {
-      if (active.current && isCurrent(academyId)) setStatus("error");
-    } finally { pending.current = false; }
+      return null;
+    } catch (caught) {
+      if (!active.current || !isCurrent(academyId)) return null;
+      if (caught instanceof Error && caught.message === "upload") {
+        return "Couldn’t upload a question figure. Nothing was added; try again.";
+      }
+      return "Couldn’t add the selected questions. Try again.";
+    } finally {
+      pending.current = false;
+    }
   }
 
-  return <div className="sticky bottom-0 flex flex-wrap items-center justify-end gap-2 border-t bg-background pt-3">
-    {reason && <p className="me-auto text-sm text-muted-foreground">{reason}</p>}
-    {status === "error" && <p role="alert" className="me-auto text-sm text-destructive">Couldn’t add this question. Check the part and try again.</p>}
-    <Button type="button" disabled={!!reason || status === "adding"} onClick={() => void add()}>
-      {status === "adding" ? "Adding" : "Add to part"}
-    </Button>
-  </div>;
+  return (
+    <SavedBank
+      key={JSON.stringify([academyId, user.id, fit.kind])}
+      scope={scope}
+      title={partTitle}
+      disabled={full}
+      remaining={remaining}
+      fit={(row: BankSummary) => partMismatch(fit, row.choice)}
+      checkDetail={question => questionMismatch(fit, question)}
+      onCommit={commit}
+    />
+  );
 }
