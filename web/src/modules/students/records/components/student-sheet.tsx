@@ -20,9 +20,9 @@ import { StudentCard } from "./student-card";
 import { fetchStudentRecord, studentRecordQueryKey } from "../queries";
 import { studentAssessmentOptions, studentAttendanceOptions, studentLearningOptions, studentPlacement, type StudentAssessmentData } from "../overview";
 import { KIND_LABELS, PATHS, TYPE_ICONS, WORK_LABELS } from "./assessments";
-import { StudentLessonItem } from "./lesson";
+import { lessonNodeState, StudentLessonItem } from "./lesson";
 import { ProgressEvents } from "./progress-events";
-import { progressOutcome, studentProgressOptions } from "../progress";
+import { progressOutcome, studentProgressOptions, type ProgressLesson } from "../progress";
 import { StudentStats } from "./stats";
 import { StudentAttention } from "./attention";
 
@@ -32,7 +32,6 @@ const TABS: StudentSheetTab[] = ["overview", "assessments", "progress"];
 const TAB_LABELS: Record<StudentSheetTab, string> = { overview: "Overview", assessments: "Assessments", progress: "Progress" };
 
 const PAGE = 24;
-const TONES = { good: "text-chart-2", bad: "text-destructive", neutral: "" };
 
 /** A student's compact sheet: overview, full assessment records and lesson-by-lesson Progress. Loads its own data (sharing the record page's cache), so it can open from anywhere. */
 export function StudentSheet({
@@ -144,25 +143,39 @@ export function StudentSheet({
           </TabbedSheetPanel>
           <TabbedSheetPanel value="progress" className="pt-3">
               <QueryContent query={currentProgress} label="student progress" isEmpty={data => !data.total && !remoteSearch} emptyTitle="No lessons for this record">
-                {data => data.lessons.length ? (
-                  <ul className="space-y-3">
-                    {data.lessons.map(lesson => {
-                      const outcome = progressOutcome(lesson);
-                      return (
-                        <li key={lesson.id} className="min-w-0">
-                          <StudentLessonItem lesson={lesson} academyId={academyId} base={base}
-                            status={<>
-                              {lesson.state === "archived" && <Badge variant="outline">Archived</Badge>}
-                              {lesson.state !== "archived" && !lesson.inPlacement && <Badge variant="outline">Outside placement</Badge>}
-                              <Badge variant="secondary" className={TONES[outcome.tone]}>{outcome.label}</Badge>
-                            </>}>
-                            <ProgressEvents lesson={lesson} base={base} />
-                          </StudentLessonItem>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                ) : <NoMatches label="No matching lessons" action="Clear search" onClear={() => setSearch("")} />}
+                {data => data.lessons.length ? (() => {
+                  const rows = data.lessons.map(lesson => {
+                    const outcome = progressOutcome(lesson);
+                    return { lesson, outcome, node: lessonNodeState(lesson, outcome) };
+                  });
+                  return (
+                    <div className="space-y-5">
+                      {!remoteSearch && <ProgressSummary rows={rows} totalLessons={learning.data?.total ?? data.total} completedLessons={learning.data?.completed} />}
+                      <ol className="min-w-0">
+                        {rows.map(({ lesson, outcome }, index) => (
+                          <li key={lesson.id} className="min-w-0">
+                            <StudentLessonItem
+                              lesson={lesson}
+                              academyId={academyId}
+                              base={base}
+                              outcome={outcome}
+                              isLast={index === rows.length - 1}
+                              nextDone={rows[index + 1]?.node === "done"}
+                              badges={
+                                <>
+                                  {lesson.state === "archived" && <Badge variant="outline">Archived</Badge>}
+                                  {lesson.state !== "archived" && !lesson.inPlacement && <Badge variant="outline">Outside placement</Badge>}
+                                </>
+                              }
+                            >
+                              <ProgressEvents lesson={lesson} base={base} />
+                            </StudentLessonItem>
+                          </li>
+                        ))}
+                      </ol>
+                    </div>
+                  );
+                })() : <NoMatches label="No matching lessons" action="Clear search" onClear={() => setSearch("")} />}
               </QueryContent>
           </TabbedSheetPanel>
           {currentTotal > PAGE && (
@@ -177,6 +190,57 @@ export function StudentSheet({
             </FloatingSheetFooter>
           )}
     </TabbedSheet>
+  );
+}
+
+function ProgressSummary({
+  rows,
+  totalLessons,
+  completedLessons,
+}: {
+  rows: Array<{ lesson: ProgressLesson; node: ReturnType<typeof lessonNodeState> }>;
+  totalLessons: number;
+  completedLessons?: number;
+}) {
+  const counts = { done: 0, partial: 0, attention: 0, locked: 0, idle: 0 };
+  for (const row of rows) counts[row.node] += 1;
+  const total = rows.length;
+  if (!total) return null;
+  const headlineTotal = totalLessons > 0 ? totalLessons : total;
+  const headlineDone = completedLessons ?? counts.done;
+  const headlinePct = headlineTotal > 0 ? Math.round((headlineDone / headlineTotal) * 100) : 0;
+
+  const segments = [
+    { key: "done", count: counts.done, label: "completed", color: "bg-chart-2" },
+    { key: "partial", count: counts.partial, label: "in progress", color: "bg-amber-500" },
+    { key: "attention", count: counts.attention, label: "needs attention", color: "bg-destructive" },
+    { key: "locked", count: counts.locked, label: "locked", color: "bg-muted-foreground/30" },
+  ].filter(segment => segment.count > 0);
+
+  return (
+    <div className="space-y-2.5 rounded-xl border bg-transparent px-4 py-3.5">
+      <div className="flex items-baseline justify-between gap-3">
+        <span className="text-sm font-semibold tabular-nums">
+          {headlineDone} of {headlineTotal} lessons completed
+        </span>
+        <span className="text-xs font-medium tabular-nums text-muted-foreground">{headlinePct}%</span>
+      </div>
+      <div className="flex h-2 w-full overflow-hidden rounded-full bg-muted" role="img" aria-label={`${headlineDone} of ${headlineTotal} lessons completed (${headlinePct}%)`}>
+        {counts.done > 0 && <span className="h-full bg-chart-2 transition-all" style={{ width: `${(counts.done / total) * 100}%` }} />}
+        {counts.partial > 0 && <span className="h-full bg-amber-500 transition-all" style={{ width: `${(counts.partial / total) * 100}%` }} />}
+        {counts.attention > 0 && <span className="h-full bg-destructive transition-all" style={{ width: `${(counts.attention / total) * 100}%` }} />}
+      </div>
+      {segments.length > 0 && (
+        <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 text-xs tabular-nums text-muted-foreground">
+          {segments.map(segment => (
+            <span key={segment.key} className="inline-flex items-center gap-1.5">
+              <span className={`size-2 rounded-full ${segment.color}`} aria-hidden="true" />
+              {segment.count} {segment.label}
+            </span>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }
 
