@@ -100,13 +100,13 @@ export function StudentLessonItem({
 
   const accessExpiredUnfinished = (status === "expired" || status === "revoked") && node !== "done";
   const accessTone = status === "active"
-    ? "text-chart-2"
+    ? "text-primary"
     : accessExpiredUnfinished
       ? "text-destructive"
       : "text-muted-foreground";
 
   const outcomeTone = outcome?.tone === "good"
-    ? "text-chart-2"
+    ? "text-primary"
     : outcome?.tone === "bad"
       ? "text-destructive"
       : "text-muted-foreground";
@@ -118,7 +118,7 @@ export function StudentLessonItem({
         <span
           className={cn(
             "relative z-10 flex size-6 items-center justify-center rounded-full transition-colors",
-            node === "done" && "bg-chart-2 text-background",
+            node === "done" && "bg-primary text-primary-foreground",
             node === "attention" && "bg-destructive/15 text-destructive ring-1 ring-destructive/30",
             node === "partial" && "bg-amber-500/15 text-amber-600 ring-1 ring-amber-500/40 dark:text-amber-400",
             node === "locked" && "bg-muted text-muted-foreground",
@@ -134,7 +134,7 @@ export function StudentLessonItem({
           <span
             className={cn(
               "mt-1 w-0.5 flex-1 rounded-full",
-              node === "done" && nextDone ? "bg-chart-2/40" : "bg-border",
+              node === "done" && nextDone ? "bg-primary/40" : "bg-border",
             )}
           />
         )}
@@ -205,7 +205,7 @@ export function StudentLessonItem({
                 aria-valuetext={count}
                 className={cn(
                   "h-1.5",
-                  node === "done" && "[&_[data-slot=progress-indicator]]:bg-chart-2",
+                  node === "done" && "[&_[data-slot=progress-indicator]]:bg-primary",
                   node === "attention" && "[&_[data-slot=progress-indicator]]:bg-destructive",
                   node === "partial" && "[&_[data-slot=progress-indicator]]:bg-amber-500",
                 )}
@@ -258,11 +258,11 @@ export function StudentLessonItem({
                                       icon={item.completed ? Tick02Icon : group.icon}
                                       size={15}
                                       strokeWidth={1.5}
-                                      className={cn("mt-0.5 shrink-0", item.completed ? "text-chart-2" : "text-muted-foreground")}
+                                      className={cn("mt-0.5 shrink-0", item.completed ? "text-primary" : "text-muted-foreground")}
                                       aria-hidden="true"
                                     />
                                     <span dir="auto" className="min-w-0 flex-1 break-words text-[13px]">{item.title}</span>
-                                    <span className={cn("max-w-28 shrink-0 text-right text-xs tabular-nums", item.completed ? "text-chart-2" : "text-muted-foreground")}>
+                                    <span className={cn("max-w-28 shrink-0 text-right text-xs tabular-nums", item.completed ? "text-primary" : "text-muted-foreground")}>
                                       {state}
                                     </span>
                                   </div>
@@ -272,7 +272,7 @@ export function StudentLessonItem({
                                         value={barPct}
                                         className={cn(
                                           "h-1",
-                                          item.completed && "[&_[data-slot=progress-indicator]]:bg-chart-2",
+                                          item.completed && "[&_[data-slot=progress-indicator]]:bg-primary",
                                           !item.completed && barPct > 0 && "[&_[data-slot=progress-indicator]]:bg-amber-500",
                                         )}
                                       />

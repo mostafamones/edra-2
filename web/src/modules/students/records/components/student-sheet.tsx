@@ -211,7 +211,7 @@ function ProgressSummary({
   const headlinePct = headlineTotal > 0 ? Math.round((headlineDone / headlineTotal) * 100) : 0;
 
   const segments = [
-    { key: "done", count: counts.done, label: "completed", color: "bg-chart-2" },
+    { key: "done", count: counts.done, label: "completed", color: "bg-primary" },
     { key: "partial", count: counts.partial, label: "in progress", color: "bg-amber-500" },
     { key: "attention", count: counts.attention, label: "needs attention", color: "bg-destructive" },
     { key: "locked", count: counts.locked, label: "locked", color: "bg-muted-foreground/30" },
@@ -226,7 +226,7 @@ function ProgressSummary({
         <span className="text-xs font-medium tabular-nums text-muted-foreground">{headlinePct}%</span>
       </div>
       <div className="flex h-2 w-full overflow-hidden rounded-full bg-muted" role="img" aria-label={`${headlineDone} of ${headlineTotal} lessons completed (${headlinePct}%)`}>
-        {counts.done > 0 && <span className="h-full bg-chart-2 transition-all" style={{ width: `${(counts.done / total) * 100}%` }} />}
+        {counts.done > 0 && <span className="h-full bg-primary transition-all" style={{ width: `${(counts.done / total) * 100}%` }} />}
         {counts.partial > 0 && <span className="h-full bg-amber-500 transition-all" style={{ width: `${(counts.partial / total) * 100}%` }} />}
         {counts.attention > 0 && <span className="h-full bg-destructive transition-all" style={{ width: `${(counts.attention / total) * 100}%` }} />}
       </div>
