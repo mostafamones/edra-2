@@ -13,7 +13,6 @@ import { HeaderActions } from "@/components/shared/header-actions";
 import { LateSkeleton } from "@/components/shared/late-skeleton";
 import { useBreadcrumbTitle } from "@/components/shared/breadcrumb-title";
 import { ACADEMY_TIME_ZONE } from "@/lib/academy-time";
-import { rise } from "@/lib/rise";
 import { AcademyGate } from "@/modules/auth";
 import { useCanonicalHref } from "@/modules/navigation";
 import { loadStructure, structureQueryKey, loadGroups, groupListQueryKey } from "@/modules/groups";
@@ -110,7 +109,7 @@ function Details({ academy, recordId, returnQuery }: { academy: AcademyEntry; re
   return (
     <article className="page-shell py-[var(--page-padding-x)]" aria-label="Student record">
       <div className="relative flex flex-col gap-(--page-section-gap)">
-        <LateSkeleton pending={loading} skeleton={<DetailsSkeleton physical={student ? physical : true} />} />
+        <LateSkeleton pending={loading} skeleton={<DetailsSkeleton />} />
         {loading && <span role="status" className="sr-only">Loading student…</span>}
         {record.isError && (
           <div role="alert" className="space-y-3">
@@ -226,7 +225,9 @@ function Details({ academy, recordId, returnQuery }: { academy: AcademyEntry; re
               </Card>
               <StudentStats physical={Boolean(physical)} attendance={attendance} learning={learning} assessments={assessments} onOpen={openProgress} />
             </div>
-            {!physical && <div className="rise-in [--rise:5]"><StudentOnlineTimeline query={activity} /></div>}
+            <div className="rise-in [--rise:5]">
+              {physical ? <StudentAttendance query={attendance} base={base} /> : <StudentOnlineTimeline query={activity} />}
+            </div>
 
             {(structure.isError || groups.isError || archivedGroups.isError) && (
               <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-destructive">
@@ -247,7 +248,6 @@ function Details({ academy, recordId, returnQuery }: { academy: AcademyEntry; re
 
             <div className="grid gap-4 xl:grid-cols-3">
               <div className="rise-in [--rise:6] flex min-w-0 flex-col gap-4 xl:col-span-2">
-                {physical && <StudentAttendance query={attendance} base={base} />}
                 <StudentAssessments base={base} query={assessments} onViewAll={() => openProgress("assessments")} />
               </div>
               {/* A size container: the rail takes the left column's height instead of setting it, so both bottoms line up, and Needs attention can query that height. */}
@@ -314,55 +314,22 @@ function Details({ academy, recordId, returnQuery }: { academy: AcademyEntry; re
   );
 }
 
-/** Mirrors the loaded page: card shells hold pulsing lines (rise-in sits on the shells, since it would replace the pulse animation on a Skeleton). */
-function DetailsSkeleton({ physical }: { physical: boolean }) {
-  const card = "rise-in rounded-xl";
+/** Unified card-block skeleton shared by in-person and online-only records so loading never shifts layout. */
+function DetailsSkeleton() {
   return (
     <div className="flex flex-col gap-(--page-section-gap)" aria-hidden="true">
       <div className="grid gap-3 xl:grid-cols-2">
-        <Card className={`${card} gap-5 p-5 sm:p-6`} style={rise(1)}>
-          <div className="space-y-3">
-            <div className="flex items-center justify-between gap-3"><Skeleton className="h-7 w-48" /><div className="flex gap-1.5"><Skeleton className="size-8" /><Skeleton className="size-8" /></div></div>
-            <div className="flex gap-1.5"><Skeleton className="h-5 w-20 rounded-full" /><Skeleton className="h-5 w-24 rounded-full" /><Skeleton className="h-5 w-16 rounded-full" /></div>
-          </div>
-          <div className="mt-auto grid grid-cols-1 gap-x-5 gap-y-4 sm:grid-cols-2">
-            {[0, 1, 2, 3].map(index => <div key={index} className="flex items-start gap-3"><Skeleton className="size-8 shrink-0 rounded-lg" /><div className="flex-1 space-y-1.5"><Skeleton className="h-3 w-16" /><Skeleton className="h-4 w-32" /></div></div>)}
-          </div>
-          <Skeleton className="h-4 w-36" />
-        </Card>
+        <Skeleton className="h-64 rounded-xl" />
         <div className="grid auto-rows-fr grid-cols-1 gap-3 sm:grid-cols-2">
-          {Array.from({ length: physical ? 4 : 3 }, (_, index) => (
-            <Card key={index} className={`${card} gap-2 px-5 pt-4 pb-5 ${!physical && index === 0 ? "sm:col-span-2" : ""}`} style={rise(index + 2)}>
-              <Skeleton className="h-4 w-24" /><Skeleton className="h-9 w-20" /><Skeleton className="h-3 w-32" />
-            </Card>
-          ))}
+          {[0, 1, 2, 3].map(index => <Skeleton key={index} className="min-h-28 rounded-xl" />)}
         </div>
       </div>
+      <Skeleton className="h-36 rounded-xl" />
       <div className="grid gap-4 xl:grid-cols-3">
-        <div className="flex min-w-0 flex-col gap-4 xl:col-span-2">
-          {physical && (
-            <Card className={`${card} gap-3 px-6 py-5`} style={rise(6)}>
-              <Skeleton className="h-5 w-24" />
-              <div className="flex items-end justify-between"><Skeleton className="h-10 w-40" /><Skeleton className="h-4 w-36" /></div>
-              <Skeleton className="h-4 w-full" />
-              <Skeleton className="h-4 w-64" />
-            </Card>
-          )}
-          <Card className={`${card} flex-1 gap-4 px-6 py-5`} style={rise(6)}>
-            <div className="flex items-start justify-between gap-3"><div className="space-y-3"><Skeleton className="h-5 w-28" /><Skeleton className="h-10 w-48" /></div><div className="flex gap-2"><Skeleton className="h-8 w-20" /><Skeleton className="h-8 w-24" /></div></div>
-            <Skeleton className="h-20 w-full rounded-lg" />
-            <Skeleton className="h-52 w-full rounded-lg xl:h-auto xl:min-h-52 xl:flex-1" />
-          </Card>
-        </div>
-        <div className="flex min-w-0 flex-col gap-4 xl:min-h-[34rem] xl:[contain:size]">
-          <Card className={`${card} shrink-0 gap-0 py-0`} style={rise(7)}>
-            <div className="border-b px-5 py-4"><Skeleton className="h-6 w-36" /></div>
-            <div className="flex items-center gap-3 px-5 py-3"><Skeleton className="size-8 shrink-0 rounded-lg" /><div className="flex-1 space-y-1.5"><Skeleton className="h-4 w-48" /><Skeleton className="h-3 w-32" /></div></div>
-          </Card>
-          <Card className={`${card} min-h-0 flex-1 gap-0 py-0`} style={rise(7)}>
-            <div className="flex items-center justify-between border-b px-5 py-4"><Skeleton className="h-6 w-40" /><Skeleton className="h-8 w-20" /></div>
-            <div className="space-y-4 p-5"><Skeleton className="h-2 w-full rounded-full" /><Skeleton className="h-4 w-3/4" /><Skeleton className="h-4 w-full" /><Skeleton className="h-4 w-full" /><Skeleton className="h-4 w-full" /></div>
-          </Card>
+        <Skeleton className="min-h-[34rem] rounded-xl xl:col-span-2" />
+        <div className="flex min-w-0 flex-col gap-4 xl:min-h-[34rem]">
+          <Skeleton className="h-40 rounded-xl" />
+          <Skeleton className="min-h-60 flex-1 rounded-xl" />
         </div>
       </div>
     </div>
