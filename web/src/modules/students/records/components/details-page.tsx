@@ -108,7 +108,7 @@ function Details({ academy, recordId, returnQuery }: { academy: AcademyEntry; re
 
   return (
     <article className="page-shell py-[var(--page-padding-x)]" aria-label="Student record">
-      <div className="relative flex flex-col gap-(--page-section-gap)">
+      <div className="relative flex flex-col gap-4">
         <LateSkeleton pending={loading} skeleton={<DetailsSkeleton />} />
         {loading && <span role="status" className="sr-only">Loading student…</span>}
         {record.isError && (
@@ -135,7 +135,7 @@ function Details({ academy, recordId, returnQuery }: { academy: AcademyEntry; re
                 <TooltipContent>Student sheet</TooltipContent>
               </Tooltip>
             </HeaderActions>
-            <div className="grid gap-3 xl:grid-cols-2">
+            <div className="grid gap-4 xl:grid-cols-2">
               <Card className="rise-in gap-5 rounded-xl p-5 sm:p-6">
                 <header className="min-w-0 space-y-0.5">
                   <div className="flex items-center justify-between gap-3">
@@ -317,8 +317,8 @@ function Details({ academy, recordId, returnQuery }: { academy: AcademyEntry; re
 /** Unified card-block skeleton shared by in-person and online-only records so loading never shifts layout. */
 function DetailsSkeleton() {
   return (
-    <div className="flex flex-col gap-(--page-section-gap)" aria-hidden="true">
-      <div className="grid gap-3 xl:grid-cols-2">
+    <div className="flex flex-col gap-4" aria-hidden="true">
+      <div className="grid gap-4 xl:grid-cols-2">
         <Skeleton className="h-64 rounded-xl" />
         <div className="grid auto-rows-fr grid-cols-1 gap-3 sm:grid-cols-2">
           {[0, 1, 2, 3].map(index => <Skeleton key={index} className="min-h-28 rounded-xl" />)}
