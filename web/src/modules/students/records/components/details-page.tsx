@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Archive02Icon, Calendar03Icon, File01Icon, IdentityCardIcon, MoreVerticalIcon, PencilEdit02Icon, RestoreBinIcon, UserBlock01Icon, UserCheck01Icon, ViewIcon } from "@hugeicons/core-free-icons";
+import { Archive02Icon, Calendar03Icon, File01Icon, IdentityCardIcon, MoreVerticalIcon, PencilEdit02Icon, RestoreBinIcon, SidebarRight01Icon, UserBlock01Icon, UserCheck01Icon, ViewIcon } from "@hugeicons/core-free-icons";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
@@ -9,6 +9,7 @@ import { Separator } from "@/components/ui/separator";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { HeaderActions } from "@/components/shared/header-actions";
 import { LateSkeleton } from "@/components/shared/late-skeleton";
 import { useBreadcrumbTitle } from "@/components/shared/breadcrumb-title";
 import { ACADEMY_TIME_ZONE } from "@/lib/academy-time";
@@ -119,6 +120,22 @@ function Details({ academy, recordId, returnQuery }: { academy: AcademyEntry; re
         )}
         {student && ready && (
           <>
+            <HeaderActions>
+              <Tooltip delayDuration={350}>
+                <TooltipTrigger asChild>
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    aria-label="Open student sheet"
+                    aria-expanded={progressOpen}
+                    onClick={() => openProgress("overview")}
+                  >
+                    <HugeiconsIcon icon={SidebarRight01Icon} strokeWidth={1.5} aria-hidden="true" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>Student sheet</TooltipContent>
+              </Tooltip>
+            </HeaderActions>
             <div className="grid gap-3 xl:grid-cols-2">
               <Card className="rise-in gap-5 rounded-xl p-5 sm:p-6">
                 <header className="min-w-0 space-y-0.5">

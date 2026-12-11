@@ -516,4 +516,20 @@ describe("StudentDetailsPage", () => {
 
     client.clear();
   });
+
+  it("renders a header action button that opens the student sheet", async () => {
+    const slot = document.createElement("div");
+    slot.id = "header-actions";
+    document.body.append(slot);
+    try {
+      const { client } = renderPage();
+      const button = await within(slot).findByRole("button", { name: "Open student sheet" });
+      fireEvent.click(button);
+      const sheet = await screen.findByRole("dialog");
+      expect(within(sheet).getByRole("tab", { name: /Overview/, selected: true })).toBeTruthy();
+      client.clear();
+    } finally {
+      slot.remove();
+    }
+  });
 });
