@@ -29,10 +29,14 @@ type Props = {
   onResize: (count: number) => void;
   onSnapshot: () => void;
   footer?: ReactNode;
+  /** Question bank picker rendered beside the manual add control. */
+  picker?: ReactNode;
+  /** Jumps the pager to a newly added question index. */
+  jump?: { index: number; seq: number } | null;
 };
 
 /** The marking scheme of one part, laid out as its type says: a pager, numbered rows, or mark ranges. */
-export function QuestionsEditor({ config, partIndex, kind, readOnly, onResize, onSnapshot, footer }: Props) {
+export function QuestionsEditor({ config, partIndex, kind, readOnly, onResize, onSnapshot, footer, picker, jump }: Props) {
   const { control, setValue, formState: { errors } } = useFormContext<FieldValues>();
   const [selection, setSelection] = useState<Set<number>>(new Set());
   const [anchor, setAnchor] = useState<number | null>(null);
@@ -68,8 +72,9 @@ export function QuestionsEditor({ config, partIndex, kind, readOnly, onResize, o
           <EmptyMedia variant="icon"><Icon /></EmptyMedia>
           <EmptyTitle>No {noun === "entry" ? "entries" : "questions"} yet</EmptyTitle>
         </EmptyHeader>
-        <EmptyContent className="flex-row justify-center">
+        <EmptyContent className="flex-row flex-wrap justify-center gap-2">
           <Button type="button" variant="outline" size="sm" onClick={() => add(1)}><IconPlus />Add {noun}</Button>
+          {picker}
           {kind.layout !== "pager" && <Button type="button" variant="outline" size="sm" onClick={() => add(10)}>Add 10</Button>}
         </EmptyContent>
       </Empty>
@@ -78,7 +83,7 @@ export function QuestionsEditor({ config, partIndex, kind, readOnly, onResize, o
 
   if (kind.layout === "pager") {
     return <QuestionPager config={config} partIndex={partIndex} kind={kind} keys={fields.map((field) => field.key)} readOnly={readOnly}
-      onAdd={() => add(1)} onRemove={(position) => { onSnapshot(); remove(position); clear(); }} />;
+      onAdd={() => add(1)} onRemove={(position) => { onSnapshot(); remove(position); clear(); }} picker={picker} jump={jump} />;
   }
   if (kind.layout === "ranges") return <MarkRanges partIndex={partIndex} maxQuestions={config.maxQuestions} onResize={onResize} footer={footer} />;
 

@@ -29,7 +29,7 @@ type Props = {
   onClose: () => void;
   /** Extra tools in the advanced options, such as an import. */
   tools?: (api: { kind: string; setQuestions: (questions: EditorQuestion[]) => void }) => ReactNode;
-  questionPicker?: (api: { kind: string; full: boolean; append: (question: EditorQuestion) => boolean }) => ReactNode;
+  questionPicker?: (api: { kind: string; partTitle: string; full: boolean; remaining: number; append: (questions: EditorQuestion[]) => boolean }) => ReactNode;
 };
 
 /** A question without stored ids: an autosave may already have deleted the original. */
@@ -42,6 +42,7 @@ export function PartEditor({ config, locked, index, stash, onSelect, onClose, to
   const part = parts[index];
   const [history] = useState<{ stack: EditorQuestion[][] }>(() => ({ stack: [] }));
   const [countText, setCountText] = useState<string | null>(null);
+  const [jump, setJump] = useState<{ index: number; seq: number } | null>(null);
   const key = part?.id ?? String(index);
   const questionsPath = `parts.${index}.questions`;
 
@@ -121,6 +122,22 @@ export function PartEditor({ config, locked, index, stash, onSelect, onClose, to
   );
   const pager = kind.layout === "pager";
 
+  const pickerNode = !locked ? questionPicker?.({
+    kind: part.kind,
+    partTitle: part.title?.trim() || `Part ${index + 1}`,
+    full: count >= config.maxQuestions,
+    remaining: Math.max(0, config.maxQuestions - count),
+    append: added => {
+      const current = getValues(`parts.${index}`) as EditorPart | undefined;
+      if (!current || current.id !== part.id || current.kind !== part.kind || added.length === 0 || current.questions.length + added.length > config.maxQuestions) return false;
+      const firstNew = current.questions.length;
+      setCountText(null);
+      setValue(questionsPath, [...current.questions, ...added], { shouldDirty: true });
+      setJump(prev => ({ index: firstNew, seq: (prev?.seq ?? 0) + 1 }));
+      return true;
+    },
+  }) : null;
+
   return (
     <PartFrame index={index} count={parts.length} onSelect={onSelect} onClose={onClose} locked={locked}
       type={(
@@ -151,16 +168,9 @@ export function PartEditor({ config, locked, index, stash, onSelect, onClose, to
       {locked && !readOnly ? (
         <p className="text-sm text-muted-foreground">{countLabel(kind, count)}</p>
       ) : (
-        <QuestionsEditor config={config} partIndex={index} kind={kind} readOnly={readOnly} onResize={resize} onSnapshot={snapshot} footer={total} />
+        <QuestionsEditor config={config} partIndex={index} kind={kind} readOnly={readOnly} onResize={resize} onSnapshot={snapshot}
+          footer={total} picker={pickerNode} jump={jump} />
       )}
-
-      {!locked && questionPicker?.({ kind: part.kind, full: count >= config.maxQuestions, append: question => {
-        const current = getValues(`parts.${index}`) as EditorPart | undefined;
-        if (!current || current.id !== part.id || current.kind !== part.kind || current.questions.length >= config.maxQuestions) return false;
-        setCountText(null);
-        setValue(questionsPath, [...current.questions, question], { shouldDirty: true });
-        return true;
-      } })}
 
       {(locked || pager) && total}
     </PartFrame>

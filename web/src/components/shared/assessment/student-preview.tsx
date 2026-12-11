@@ -26,13 +26,18 @@ export function StudentPreview({ children }: { children: ReactNode }) {
   );
 }
 
-/** The viewport a student page lays out in: this window's size, never narrower than a small phone. */
-const viewport = () => ({ width: Math.max(360, window.innerWidth), height: Math.max(560, window.innerHeight) });
+/** The viewport a student page lays out in: capped at a readable desktop width so wide monitors stay legible. */
+const viewport = () => ({ width: Math.min(1280, Math.max(360, window.innerWidth)), height: Math.max(560, window.innerHeight) });
 
 export function ScaledViewport({ children }: { children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
-  const [size] = useState(viewport);
+  const [size, setSize] = useState(viewport);
   const [scale, setScale] = useState(0);
+  useLayoutEffect(() => {
+    const onResize = () => setSize(viewport());
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
   useLayoutEffect(() => {
     const element = box.current;
     if (!element) return;

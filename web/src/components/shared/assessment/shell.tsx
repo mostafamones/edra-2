@@ -257,7 +257,7 @@ export function AssessmentFormShell<V extends FieldValues & { parts: unknown[] }
     <form id={formId} onSubmit={(event) => void form.handleSubmit(save, showInvalid)(event)} noValidate className="flex flex-col gap-6">
       <fieldset disabled={isSubmitting} className="flex min-w-0 flex-col gap-6">
         {props.notice}
-        {!entity && props.tools && <div className="flex flex-wrap justify-end gap-2">{props.tools}</div>}
+        {!entity && step === "basics" && editingPart === null && props.tools && <div className="flex flex-wrap justify-end gap-2">{props.tools}</div>}
         {/* The tabs stay put; only the content below them animates between steps. */}
         {editingPart === null && <StepTabs steps={STEPS.map((value) => ({ value, label: LABELS[value] }))} value={step} onChange={(value) => go(value as Step)} />}
         <StepPanel stepKey={editingPart === null ? step : `part-${editingPart}`} direction={direction}>

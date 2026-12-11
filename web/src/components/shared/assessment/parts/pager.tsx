@@ -1,5 +1,5 @@
 
-import { Fragment, useState } from "react";
+import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { Controller, useFormContext, useWatch, type FieldValues } from "react-hook-form";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { IconChevronDown, IconChevronLeft, IconChevronRight, IconChevronUp, IconPlus, IconTrash } from "@/components/shared/icons";
@@ -27,10 +27,12 @@ type Props = {
   readOnly: boolean;
   onAdd: () => void;
   onRemove: (index: number) => void;
+  picker?: ReactNode;
+  jump?: { index: number; seq: number } | null;
 };
 
 /** Questions one card at a time: numbered jumps above, back and next below. */
-export function QuestionPager({ config, partIndex, kind, keys, readOnly, onAdd, onRemove }: Props) {
+export function QuestionPager({ config, partIndex, kind, keys, readOnly, onAdd, onRemove, picker, jump }: Props) {
   const { control, formState: { errors } } = useFormContext<FieldValues>();
   const questions = (useWatch({ control, name: `parts.${partIndex}.questions` }) ?? []) as EditorQuestion[];
   const [selected, setSelected] = useState(0);
@@ -50,6 +52,12 @@ export function QuestionPager({ config, partIndex, kind, keys, readOnly, onAdd, 
     setDirection(index < current ? -1 : 1);
     setSelected(index);
   }
+
+  useEffect(() => {
+    if (!jump) return;
+    setDirection(1);
+    setSelected(jump.index);
+  }, [jump]);
 
   return (
     <div className="flex flex-col gap-3">
@@ -103,14 +111,17 @@ export function QuestionPager({ config, partIndex, kind, keys, readOnly, onAdd, 
         </StepPanel>
       </div>
 
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <Button type="button" variant="outline" size="sm" disabled={current === 0} onClick={() => open(current - 1)}><IconChevronLeft />Previous</Button>
         <span className="text-sm text-muted-foreground tabular-nums">{current + 1} / {keys.length}</span>
-        {last && !readOnly ? (
-          <Button type="button" variant="outline" size="sm" disabled={keys.length >= config.maxQuestions} onClick={() => { onAdd(); open(keys.length); }}><IconPlus />Add question</Button>
-        ) : (
-          <Button type="button" variant="outline" size="sm" disabled={last} onClick={() => open(current + 1)}>Next<IconChevronRight /></Button>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {!readOnly && picker}
+          {last && !readOnly ? (
+            <Button type="button" variant="outline" size="sm" disabled={keys.length >= config.maxQuestions} onClick={() => { onAdd(); open(keys.length); }}><IconPlus />Add question</Button>
+          ) : (
+            <Button type="button" variant="outline" size="sm" disabled={last} onClick={() => open(current + 1)}>Next<IconChevronRight /></Button>
+          )}
+        </div>
       </div>
     </div>
   );

@@ -20,30 +20,30 @@ export function FixtureImport({ context, onLoad }: Props) {
   const input = useRef<HTMLInputElement>(null);
   const { upload } = useImages();
   const [issues, setIssues] = useState<FixtureIssue[] | null>(null);
-  const [state, setState] = useState<"idle" | "loading" | "loaded">("idle");
+  const [loading, setLoading] = useState(false);
 
   async function load(file: File) {
-    setState("loading");
+    setLoading(true);
     const result = parseFixture(await file.text(), context);
-    if (!result.ok) { setIssues(result.issues); setState("idle"); return; }
+    if (!result.ok) { setIssues(result.issues); setLoading(false); return; }
     const uploads = result.fixture.images.map((image) => ({ name: image.name, upload: upload(new File([image.bytes as BlobPart], image.name, { type: image.type })) }));
     const done = await Promise.all(uploads.map((entry) => entry.upload?.done ?? false));
     if (!done.every(Boolean)) {
       setIssues([{ path: "images", message: "An image couldn’t be uploaded. Nothing was loaded; try again." }]);
-      setState("idle");
+      setLoading(false);
       return;
     }
     const ids = new Map(uploads.map((entry) => [entry.name, entry.upload!.id]));
     onLoad(result.fixture, (text) => placeImages(text, ids));
-    setState("loaded");
+    setLoading(false);
   }
 
   return (
     <>
       <input ref={input} type="file" accept="application/json,.json" className="hidden" aria-hidden="true" tabIndex={-1}
         onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void load(file); }} />
-      <Button type="button" variant="outline" size="sm" disabled={state !== "idle"} onClick={() => input.current?.click()}>
-        <IconFileImport />{state === "loaded" ? "Fixture loaded" : state === "loading" ? "Loading fixture" : "Import JSON"}
+      <Button type="button" variant="outline" size="sm" disabled={loading} onClick={() => input.current?.click()}>
+        <IconFileImport />{loading ? "Loading…" : "Load fixture"}
       </Button>
       <Dialog open={issues !== null} onOpenChange={(open) => { if (!open) setIssues(null); }}>
         <DialogContent className="max-h-[85svh] overflow-y-auto sm:max-w-lg">
