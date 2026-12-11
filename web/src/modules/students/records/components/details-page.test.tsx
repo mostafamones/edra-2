@@ -497,4 +497,23 @@ describe("StudentDetailsPage", () => {
     client.clear();
     now.mockRestore();
   });
+
+  it("averages announced assignments and exams together in the Assessments stats card", async () => {
+    mocks.assessments.mockResolvedValue({
+      items: [
+        { id: "a1", kind: "assignment", title: "HW 1", work: "submitted", score: "6", max_score: "10", publication: { total: "6", max_score: "10", published_at: "2026-11-10T10:00:00Z" } },
+        { id: "e1", kind: "exam", title: "Midterm", work: "submitted", score: "10", max_score: "10", publication: { total: "10", max_score: "10", published_at: "2026-11-20T10:00:00Z" } },
+      ],
+      hasMore: false,
+    });
+    const { client } = renderPage();
+
+    const card = (await screen.findByText("Assessments · avg")).closest("a") as HTMLElement;
+    expect(within(card).getByText("80%")).toBeTruthy();
+    expect(within(card).getByText("+40 pts")).toBeTruthy();
+    expect(screen.queryByText("Assignments · avg")).toBeNull();
+    expect(screen.queryByText("Exams · avg")).toBeNull();
+
+    client.clear();
+  });
 });
