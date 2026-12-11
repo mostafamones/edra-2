@@ -19,7 +19,6 @@ import { ButtonGroup } from "@/components/ui/button-group";
 import { ContextMenuItem, ContextMenuSeparator } from "@/components/ui/context-menu";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { FloatingSheet, FloatingSheetContent, FloatingSheetFooter, FloatingSheetHeader, FloatingSheetTitle } from "@/components/ui/floating-sheet";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { staffAcademyHref } from "@/lib/routing";
 import { LabelManager, LabelsMenuItems, LabelsSubmenu, labelsQueryKey, useLabels } from "@/modules/labels";
@@ -27,15 +26,16 @@ import { useQuestionActions } from "./actions";
 import type { BankCollection, BankDetail, BankPage, BankSummary, QuestionEdit } from "./bank-contract";
 import { useBankBrowse } from "./browse";
 import { CollectionDialog } from "./collection-dialog";
-import { collectionIcon, CollectionPicker, CollectionShelf, DocumentsShelf } from "./collections";
+import { CollectionPicker } from "./collections";
 import { QuestionEditor } from "./editor";
+import { BankBreadcrumb, DocumentSectionsStrip, FolderGroupGrid, locationEqual, RootFolderStrip, type BankLocation } from "./folders";
 import { AddToCollection, useMembership } from "./membership";
 import { QuestionPreview } from "./preview";
 import { BankSearch, QuestionList, type GroupBy, type ViewLayout } from "./question-list";
 import { bankDetailOptions, bankKeys, collectionLabel, collectionsOptions, fileTitle, originLabel, questionTitle, type BankScope } from "./queries";
 import { BankViewOptions, type GroupPreference } from "./view-options";
 
-type ShelfTab = "questions" | "documents" | "topics" | "collections" | "archived";
+type HistoryEntry = { location: BankLocation; text: string };
 
 const plural = (count: number) => count === 1 ? "question" : `${count} questions`;
 // Open a dialog or popover only after the menu has closed, so its dismissal cannot close the next overlay.
@@ -43,11 +43,6 @@ const afterMenu = (open: () => void) => requestAnimationFrame(open);
 
 const CONTEXT_MENU = { Item: ContextMenuItem, Separator: ContextMenuSeparator };
 const DROPDOWN_MENU = { Item: DropdownMenuItem, Separator: DropdownMenuSeparator };
-
-function TabCount({ value }: { value: number | undefined }) {
-  if (value === undefined) return null;
-  return <span className="ms-1 text-xs font-normal text-muted-foreground tabular-nums">{" "}{value.toLocaleString()}</span>;
-}
 
 /** Shared row actions rendered inside either a ContextMenu or a DropdownMenu without duplicating handlers. */
 function QuestionMenuItems({
@@ -85,12 +80,13 @@ function QuestionMenuItems({
   </>;
 }
 
-/** Saved-question library: shelf directories, searchable scope picker, dual-view grouped questions, and stepper inspector. */
+/** Saved-question library: Drive-style folder browser, searchable scope picker, dual-view grouped questions, and stepper inspector. */
 export function QuestionLibraryPage({ scope, manage = true }: { scope: BankScope; manage?: boolean }) {
   const importHref = staffAcademyHref(scope.academySlug, "/question-bank/import");
   const collections = useQuery(collectionsOptions(scope));
   const browse = useBankBrowse(scope);
-  const [tab, setTab] = useState<ShelfTab>("questions");
+  const [location, setLocation] = useState<BankLocation>({ kind: "root" });
+  const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [layout, setLayout] = useState<ViewLayout>("list");
   const [groupPref, setGroupPref] = useState<GroupPreference>("auto");
   const [active, setActive] = useState<BankSummary>();
@@ -108,14 +104,16 @@ export function QuestionLibraryPage({ scope, manage = true }: { scope: BankScope
   const [managing, setManaging] = useState<{ open: boolean; opener: HTMLElement | null }>({ open: false, opener: null });
 
   const list = collections.data?.collections ?? [];
-  const current = list.find(collection => collection.id === browse.collectionId);
-  const parentDoc = current?.kind === "source_section" && current.parentId ? list.find(c => c.id === current.parentId) : undefined;
+  const current = location.kind === "collection" ? list.find(collection => collection.id === location.id) : undefined;
+  const childSections = current?.kind === "source_document"
+    ? list.filter(collection => collection.kind === "source_section" && collection.parentId === current.id)
+    : [];
   const removable = current && (current.kind === "topic" || current.kind === "custom") ? current : undefined;
-  const heading = browse.archived ? "Archived" : current ? collectionLabel(current) : "All questions";
-
-  const topicCount = collections.data ? list.filter(c => c.kind === "topic").length : undefined;
-  const docCount = collections.data ? list.filter(c => c.kind === "source_document").length : undefined;
-  const customCount = collections.data ? list.filter(c => c.kind === "custom").length : undefined;
+  const heading = location.kind === "archived"
+    ? "Archived"
+    : location.kind === "group"
+      ? (location.group === "sources" ? "Sources" : location.group === "topics" ? "Topics" : "Collections")
+      : current ? collectionLabel(current) : "Question bank";
 
   const effectiveGroupBy: GroupBy = groupPref !== "auto"
     ? groupPref
@@ -127,22 +125,30 @@ export function QuestionLibraryPage({ scope, manage = true }: { scope: BankScope
     setEditError("");
   }
 
-  function choose(collection: BankCollection | null) {
-    browse.setCollection(collection?.id ?? null);
+  function applyLocation(next: BankLocation, nextText?: string) {
+    setLocation(next);
     setSelected(new Set());
-    setTab("questions");
+    if (nextText !== undefined) browse.setText(nextText);
+    if (next.kind === "archived") browse.setArchived();
+    else if (next.kind === "collection") browse.setCollection(next.id);
+    else if (next.kind === "root") browse.setCollection(null);
   }
 
-  function handleTabChange(next: string) {
-    const value = next as ShelfTab;
-    setTab(value);
-    if (value === "archived") {
-      browse.setArchived();
-      setSelected(new Set());
-    } else if (value === "questions" && browse.archived) {
-      browse.setCollection(null);
-      setSelected(new Set());
-    }
+  function navigate(next: BankLocation, options?: { keepSearch?: boolean }) {
+    if (locationEqual(location, next)) return;
+    setHistory(prev => [...prev.slice(-24), { location, text: browse.text }]);
+    applyLocation(next, options?.keepSearch ? undefined : "");
+  }
+
+  function goBack() {
+    const previous = history.at(-1);
+    if (!previous) { applyLocation({ kind: "root" }, ""); return; }
+    setHistory(prev => prev.slice(0, -1));
+    applyLocation(previous.location, previous.text);
+  }
+
+  function chooseCollection(collection: BankCollection | null) {
+    navigate(collection ? { kind: "collection", id: collection.id } : { kind: "root" });
   }
 
   const forget = (ids: string[]) => {
@@ -256,92 +262,113 @@ export function QuestionLibraryPage({ scope, manage = true }: { scope: BankScope
     for (const id of neighborIds ? neighborIds.split(",") : []) void client.prefetchQuery(bankDetailOptions(scope, id));
   }, [neighborIds, client, scope]);
 
-  const questionsView = (
-    <section aria-label="Questions" className="flex min-w-0 flex-col gap-4">
-      {current && !browse.archived && (
-        <div className="flex flex-wrap items-center gap-2 rounded-xl bg-muted/45 px-3 py-2 text-sm dark:bg-muted/35">
-          <Button type="button" variant="ghost" size="xs" className="gap-1 text-muted-foreground" onClick={() => choose(null)}>
-            <HugeiconsIcon icon={ArrowLeft01Icon} strokeWidth={1.5} className="size-3.5" />All questions
-          </Button>
-          {parentDoc && <>
-            <span aria-hidden="true" className="text-muted-foreground">/</span>
-            <Button type="button" variant="ghost" size="xs" className="max-w-52 text-muted-foreground" onClick={() => choose(parentDoc)}>
-              <span dir="auto" className="truncate">{parentDoc.name}</span>
-            </Button>
-          </>}
-          <span aria-hidden="true" className="text-muted-foreground">/</span>
-          <span className="flex min-w-0 items-center gap-1.5 font-medium">
-            <HugeiconsIcon icon={collectionIcon(current.kind)} strokeWidth={1.5} className="size-4 shrink-0 text-muted-foreground" />
-            <span dir="auto" className="truncate">{collectionLabel(current)}</span>
-            <Badge variant="secondary" className="h-5 px-1.5 text-[11px] font-normal tabular-nums">{current.count.toLocaleString()}</Badge>
-          </span>
-          {manage && (current.kind === "topic" || current.kind === "custom") && (
-            <CollectionDialog scope={scope} target={{ kind: current.kind, collection: current }}
-              trigger={<Button type="button" variant="ghost" size="icon-xs" aria-label={`Rename ${current.name}`}><HugeiconsIcon icon={PencilEdit01Icon} strokeWidth={1.5} /></Button>} />
-          )}
-          <Button type="button" variant="ghost" size="xs" className="ms-auto text-muted-foreground" aria-label="Clear collection filter" onClick={() => choose(null)}>
-            <HugeiconsIcon icon={Cancel01Icon} strokeWidth={1.5} />Clear
-          </Button>
-        </div>
-      )}
-
-      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
-        <div className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:items-center">
-          <div className="min-w-0 flex-1 sm:max-w-xs"><BankSearch browse={browse} id="qb-library-search" /></div>
-          {!browse.archived && (
-            <CollectionPicker collections={list} total={collections.data?.total ?? browse.total}
-              activeId={browse.collectionId} disabled={collections.isPending && !collections.data} onChoose={choose} />
-          )}
-        </div>
-        <div className="flex flex-wrap items-center gap-2 sm:ms-auto">
-          <ButtonGroup>
-            <BankViewOptions layout={layout} onLayout={setLayout} groupPref={groupPref} effectiveGroupBy={effectiveGroupBy} onGroupPref={setGroupPref} />
-            {manage && <LabelManager academyId={scope.academyId} domain="questions" open={managing.open} opener={managing.opener}
-              onOpenChange={next => setManaging(currentState => next ? { open: next, opener: currentState.opener } : { ...currentState, open: false })}
-              onChanged={() => void client.invalidateQueries({ queryKey: bankKeys.root(scope) })} />}
-          </ButtonGroup>
-          {manage && <Button asChild><Link href={importHref}><HugeiconsIcon icon={FileUploadIcon} strokeWidth={1.5} />Import PDF</Link></Button>}
-        </div>
-      </div>
-
-      <QuestionList
-        browse={browse}
-        activeId={active?.id}
-        selected={selected}
-        collections={list}
-        labels={labels}
-        layout={layout}
-        groupBy={effectiveGroupBy}
-        menu={manage ? row => renderMenu("context", row) : undefined}
-        rowMenu={manage ? row => renderMenu("dropdown", row) : undefined}
-        onSelect={manage ? select : undefined}
-        onOpen={row => selected.size ? select(row.id, !selected.has(row.id)) : open(row)}
-        emptyAction={manage ? <Button asChild size="sm"><Link href={importHref}>Import PDF</Link></Button> : undefined}
-      />
-    </section>
-  );
+  const showQuestionToolbar = location.kind !== "group";
+  const importButton = manage ? (
+    <Button asChild size="sm"><Link href={importHref}><HugeiconsIcon icon={FileUploadIcon} strokeWidth={1.5} />Import PDF</Link></Button>
+  ) : undefined;
 
   return <ImagesProvider academyId={scope.academyId}><main className="page-shell">
     <h1 className="sr-only">{heading}</h1>
 
-    <Tabs value={tab} onValueChange={handleTabChange} className="gap-5">
-      <TabsList variant="line" aria-label="Library sections" className="w-full justify-start overflow-x-auto border-b">
-        <TabsTrigger value="questions" className="flex-none">Questions<TabCount value={collections.data?.total} /></TabsTrigger>
-        <TabsTrigger value="documents" className="flex-none">Documents<TabCount value={docCount} /></TabsTrigger>
-        <TabsTrigger value="topics" className="flex-none">Topics<TabCount value={topicCount} /></TabsTrigger>
-        <TabsTrigger value="collections" className="flex-none">Collections<TabCount value={customCount} /></TabsTrigger>
-        {manage && <TabsTrigger value="archived" className="flex-none">Archived<TabCount value={collections.data?.archived} /></TabsTrigger>}
-      </TabsList>
+    <div className="flex min-w-0 flex-col gap-5">
+      {location.kind !== "root" && (
+        <BankBreadcrumb
+          location={location}
+          collections={list}
+          canGoBack={history.length > 0}
+          onBack={goBack}
+          onNavigate={next => navigate(next)}
+          trailing={manage && current && (current.kind === "topic" || current.kind === "custom") ? (
+            <CollectionDialog scope={scope} target={{ kind: current.kind, collection: current }}
+              trigger={
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button type="button" variant="ghost" size="icon-xs" aria-label={`Rename ${current.name}`}>
+                      <HugeiconsIcon icon={PencilEdit01Icon} strokeWidth={1.5} />
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent>Rename {current.name}</TooltipContent>
+                </Tooltip>
+              } />
+          ) : undefined}
+        />
+      )}
 
-      <TabsContent value="questions">{questionsView}</TabsContent>
-      <TabsContent value="documents">
-        <DocumentsShelf query={collections} onChoose={choose}
-          importAction={manage ? <Button asChild size="sm"><Link href={importHref}><HugeiconsIcon icon={FileUploadIcon} strokeWidth={1.5} />Import PDF</Link></Button> : undefined} />
-      </TabsContent>
-      <TabsContent value="topics"><CollectionShelf scope={scope} kind="topic" query={collections} onChoose={choose} manage={manage} /></TabsContent>
-      <TabsContent value="collections"><CollectionShelf scope={scope} kind="custom" query={collections} onChoose={choose} manage={manage} /></TabsContent>
-      {manage && <TabsContent value="archived">{questionsView}</TabsContent>}
-    </Tabs>
+      {showQuestionToolbar && (
+        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+          <div className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:items-center">
+            <div className="min-w-0 flex-1 sm:max-w-xs"><BankSearch browse={browse} id="qb-library-search" /></div>
+            {location.kind !== "archived" && (
+              <CollectionPicker collections={list} total={collections.data?.total ?? browse.total}
+                activeId={browse.collectionId} disabled={collections.isPending && !collections.data} onChoose={chooseCollection} />
+            )}
+            {location.kind === "collection" && browse.query && (
+              <Button type="button" variant="ghost" size="sm" className="self-start text-muted-foreground sm:self-auto"
+                onClick={() => navigate({ kind: "root" }, { keepSearch: true })}>
+                Search all questions
+              </Button>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center gap-2 sm:ms-auto">
+            <ButtonGroup>
+              <BankViewOptions layout={layout} onLayout={setLayout} groupPref={groupPref} effectiveGroupBy={effectiveGroupBy} onGroupPref={setGroupPref} />
+              {manage && <LabelManager academyId={scope.academyId} domain="questions" open={managing.open} opener={managing.opener}
+                onOpenChange={next => setManaging(currentState => next ? { open: next, opener: currentState.opener } : { ...currentState, open: false })}
+                onChanged={() => void client.invalidateQueries({ queryKey: bankKeys.root(scope) })} />}
+            </ButtonGroup>
+            {manage && <Button asChild><Link href={importHref}><HugeiconsIcon icon={FileUploadIcon} strokeWidth={1.5} />Import PDF</Link></Button>}
+          </div>
+        </div>
+      )}
+
+      {location.kind === "root" && !browse.query && (
+        <RootFolderStrip
+          collections={list}
+          archivedCount={collections.data?.archived}
+          showArchived={manage}
+          onOpenGroup={group => navigate({ kind: "group", group })}
+          onOpenArchived={() => navigate({ kind: "archived" })}
+        />
+      )}
+
+      {location.kind === "group" ? (
+        <FolderGroupGrid
+          key={location.group}
+          group={location.group}
+          collections={list}
+          scope={scope}
+          manage={manage}
+          onOpenCollection={collection => navigate({ kind: "collection", id: collection.id })}
+          importAction={location.group === "sources" ? importButton : undefined}
+        />
+      ) : (
+        <section aria-label="Questions" className="flex min-w-0 flex-col gap-4">
+          {current?.kind === "source_document" && childSections.length > 0 && !browse.query && (
+            <DocumentSectionsStrip
+              documentName={current.name}
+              sections={childSections}
+              onOpenSection={section => navigate({ kind: "collection", id: section.id })}
+            />
+          )}
+
+          <QuestionList
+            browse={browse}
+            activeId={active?.id}
+            selected={selected}
+            collections={list}
+            labels={labels}
+            layout={layout}
+            groupBy={effectiveGroupBy}
+            menu={manage ? row => renderMenu("context", row) : undefined}
+            rowMenu={manage ? row => renderMenu("dropdown", row) : undefined}
+            onSelect={manage ? select : undefined}
+            onOpen={row => selected.size ? select(row.id, !selected.has(row.id)) : open(row)}
+            onBroadenSearch={location.kind === "collection" && browse.query ? () => navigate({ kind: "root" }, { keepSearch: true }) : undefined}
+            emptyAction={manage ? <Button asChild size="sm"><Link href={importHref}>Import PDF</Link></Button> : undefined}
+          />
+        </section>
+      )}
+    </div>
 
     <FloatingSheet open={!!active} onOpenChange={next => { if (!next && !pending) open(undefined); }}>
       <FloatingSheetContent className="w-xl gap-0" showCloseButton={!pending}>

@@ -46,7 +46,7 @@ const row = (id: string, prompt: string) => ({
 });
 const page = (rows: BankPage["rows"], total = rows.length): { ok: true; data: BankPage } => ({ ok: true, data: { total, rows } });
 
-const switchTab = (name: RegExp) => fireEvent.mouseDown(screen.getByRole("tab", { name }), { button: 0, ctrlKey: false });
+const openFolder = (name: RegExp) => fireEvent.click(screen.getByRole("button", { name }));
 
 function mount(scope = scopeA, client = new QueryClient()) {
   const ui = (value: typeof scope) => <QueryClientProvider client={client}><TooltipProvider><QuestionLibraryPage key={JSON.stringify(value)} scope={value} /></TooltipProvider></QueryClientProvider>;
@@ -64,9 +64,11 @@ it("browses documents and sections, jumps pages, searches on the server, and sep
   fireEvent.click(screen.getByRole("button", { name: "Page 2" }));
   await screen.findByText("Question at 24");
 
-  switchTab(/^Documents/);
-  const docsList = await screen.findByRole("list", { name: "Source documents" });
-  fireEvent.click(within(docsList).getByRole("button", { name: /Exercises/ }));
+  openFolder(/^Sources/);
+  const docsList = await screen.findByRole("list", { name: "Sources" });
+  fireEvent.click(within(docsList).getByRole("button", { name: /Lesson 3 book/ }));
+  const sectionsList = await screen.findByRole("list", { name: "Lesson 3 book sections" });
+  fireEvent.click(within(sectionsList).getByRole("button", { name: /Exercises/ }));
   await waitFor(() => expect(vi.mocked(listQuestionBank).mock.lastCall![0]!.data.filters).toEqual({ collectionId: ids.section, query: "", offset: 0, archived: false }));
   expect(screen.getByRole("button", { name: "Lesson 3 book" })).toBeTruthy();
 
@@ -256,7 +258,7 @@ it("archives selected questions, browses the Archived tab, and deletes only afte
   await waitFor(() => expect(archiveQuestionBankQuestions).toHaveBeenCalledWith({ data: { academyId: scopeA.academyId, questionIds: [ids.q1, ids.q2], archived: true } }));
   await waitFor(() => expect(screen.queryByText("2 selected")).toBeNull());
 
-  switchTab(/^Archived/);
+  openFolder(/^Archived/);
   await waitFor(() => expect(vi.mocked(listQuestionBank).mock.lastCall![0]!.data.filters.archived).toBe(true));
 
   fireEvent.click((await screen.findAllByRole("checkbox", { name: "Select question 1" }))[0]!);
