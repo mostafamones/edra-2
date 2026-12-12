@@ -1,5 +1,6 @@
 import { plainText } from "@/components/shared/assessment/images/tokens";
 import { Fragment, useMemo, useState, type ReactNode } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
   AlertCircleIcon, ArrowDown01Icon, ArrowLeft01Icon, ArrowRight01Icon,
@@ -177,6 +178,7 @@ export function QuestionList({
   // Stores keys whose state differs from `defaultCollapsed`, so toggling works without knowing keys up front.
   const [toggled, setToggled] = useState<Set<string>>(() => new Set());
   const [prevDefault, setPrevDefault] = useState(defaultCollapsed);
+  const reduceMotion = useReducedMotion();
   if (prevDefault !== defaultCollapsed) {
     setPrevDefault(defaultCollapsed);
     setToggled(new Set());
@@ -388,15 +390,27 @@ export function QuestionList({
                       <CollapsibleTrigger className="flex min-w-0 flex-1 items-center gap-2 rounded-md text-start outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
                         {GroupIcon && <HugeiconsIcon icon={GroupIcon} strokeWidth={1.5} className="size-4 shrink-0 text-muted-foreground" />}
                         <span dir="auto" className="min-w-0 truncate">{group.title}</span>{" "}
-                        <HugeiconsIcon icon={ArrowDown01Icon} strokeWidth={1.5} className={cn("size-4 shrink-0 text-muted-foreground transition-transform", !open && "-rotate-90")} />
+                        <HugeiconsIcon icon={ArrowDown01Icon} strokeWidth={1.5} className={cn("size-4 shrink-0 text-muted-foreground transition-transform duration-200", !open && "-rotate-90")} />
                         {group.subtitle && <span className="ms-auto hidden shrink-0 text-xs font-normal text-muted-foreground tabular-nums sm:inline">{group.subtitle}</span>}{" "}
                         <Badge variant="secondary" className={cn("h-5 shrink-0 px-1.5 text-[11px] font-normal tabular-nums", !group.subtitle && "ms-auto")}>{group.rows.length}</Badge>
                       </CollapsibleTrigger>
                     </div>
-                    <CollapsibleContent asChild>
-                      <ul className={layout === "cards" ? "grid gap-3 md:grid-cols-2" : "divide-y divide-border/50"} aria-label={group.title}>
-                        {group.rows.map(row => renderRow(row, group.key))}
-                      </ul>
+                    <CollapsibleContent forceMount>
+                      <AnimatePresence initial={false}>
+                        {open && (
+                          <motion.div
+                            key="content"
+                            initial={reduceMotion ? false : { height: 0, opacity: 0 }}
+                            animate={{ height: "auto", opacity: 1 }}
+                            exit={reduceMotion ? { opacity: 0 } : { height: 0, opacity: 0 }}
+                            transition={{ duration: reduceMotion ? 0 : 0.2, ease: [0.22, 1, 0.36, 1] }}
+                            className="overflow-hidden">
+                            <ul className={layout === "cards" ? "grid gap-3 md:grid-cols-2" : "divide-y divide-border/50"} aria-label={group.title}>
+                              {group.rows.map(row => renderRow(row, group.key))}
+                            </ul>
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
                     </CollapsibleContent>
                   </li>
                 </Collapsible>;

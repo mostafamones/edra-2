@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { motion, useReducedMotion } from "framer-motion";
 import { toast } from "sonner";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
@@ -34,6 +35,7 @@ const GROUP_META: Record<FolderGroup, { label: string; icon: typeof Folder01Icon
 const pluralQuestions = (count: number) => count === 1 ? "1 question" : `${count.toLocaleString()} questions`;
 const pluralItems = (count: number, singular: string, plural: string) => count === 1 ? `1 ${singular}` : `${count.toLocaleString()} ${plural}`;
 const SECTION_PREVIEW_LIMIT = 8;
+const CARD_EASE = [0.22, 1, 0.36, 1] as const;
 
 export function folderGroupOf(kind: BankCollection["kind"]): FolderGroup {
   if (kind === "topic") return "topics";
@@ -142,8 +144,10 @@ function FolderBoxCard({
   return (
     <Card className={cn(
       cardVariant(surface),
-      "group relative h-full gap-0 p-0 transition-colors",
-      !editing && (surface === "border" ? "hover:bg-muted/40" : "hover:bg-muted/50 dark:hover:bg-card/80"),
+      "group relative h-full gap-0 p-0 transition-all duration-150 ease-out",
+      !editing && (surface === "border"
+        ? "hover:-translate-y-0.5 hover:bg-muted/40 hover:shadow-xs active:translate-y-0 active:scale-[0.985]"
+        : "hover:-translate-y-0.5 hover:bg-muted/50 hover:shadow-xs active:translate-y-0 active:scale-[0.985] dark:hover:bg-card/80"),
     )}>
       {editing ? (
         <form className="flex h-full min-h-34 w-full flex-col justify-between gap-3 rounded-xl p-4"
@@ -184,7 +188,7 @@ function FolderBoxCard({
           <button type="button" onClick={onClick}
             className="flex h-full min-h-34 w-full flex-col justify-between gap-4 rounded-xl p-4 text-start outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
             <div className="flex w-full items-start justify-between gap-2">
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-muted/70 text-muted-foreground transition-colors group-hover:text-foreground dark:bg-muted/50">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-muted/70 text-muted-foreground transition-all duration-150 group-hover:scale-105 group-hover:text-foreground dark:bg-muted/50">
                 <HugeiconsIcon icon={icon} strokeWidth={1.5} className="size-5" />
               </span>
               {badge && <Badge variant="secondary" className="h-5 px-1.5 text-[11px] font-normal tabular-nums">{badge}</Badge>}
@@ -228,6 +232,7 @@ export function FolderGroupGrid({
   const [filter, setFilter] = useState("");
   const client = useQueryClient();
   const isCurrent = useAcademyScope();
+  const reduceMotion = useReducedMotion();
   const needle = filter.trim().toLowerCase();
 
   const kind: BankCollection["kind"] = group === "sources" ? "source_document" : group === "topics" ? "topic" : "custom";
@@ -297,13 +302,19 @@ export function FolderGroupGrid({
         </Empty>
       ) : (
         <ul aria-label={GROUP_META[group].label} className={cn("grid gap-3", surface === "border" ? "grid-cols-2 sm:grid-cols-3" : "grid-cols-2 sm:grid-cols-3 lg:grid-cols-4")}>
-          {visible.map(item => {
+          {visible.map((item, index) => {
             const sectionCount = sectionsByDoc.get(item.id)?.length ?? 0;
             const meta = sectionCount > 0
               ? `${pluralQuestions(item.count)} · ${pluralItems(sectionCount, "section", "sections")}`
               : pluralQuestions(item.count);
             return (
-              <li key={item.id} className="min-w-0">
+              <motion.li
+                key={item.id}
+                layout={reduceMotion ? undefined : "position"}
+                initial={reduceMotion ? false : { opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: reduceMotion ? 0 : 0.2, delay: reduceMotion ? 0 : Math.min(index * 0.025, 0.18), ease: CARD_EASE }}
+                className="min-w-0">
                 <FolderBoxCard
                   title={item.name}
                   meta={meta}
@@ -314,7 +325,7 @@ export function FolderGroupGrid({
                     ? nextName => handleRename(item, nextName)
                     : undefined}
                 />
-              </li>
+              </motion.li>
             );
           })}
         </ul>
@@ -333,13 +344,20 @@ export function DocumentSectionsStrip({
   onOpenSection: (section: BankCollection) => void;
 }) {
   const [expanded, setExpanded] = useState(false);
+  const reduceMotion = useReducedMotion();
   if (sections.length === 0) return null;
   const visible = expanded || sections.length <= SECTION_PREVIEW_LIMIT ? sections : sections.slice(0, SECTION_PREVIEW_LIMIT);
   return (
     <div className="flex flex-col gap-2.5">
       <ul aria-label={`${documentName} sections`} className={cn("grid gap-3", surface === "border" ? "grid-cols-2 sm:grid-cols-3" : "grid-cols-2 sm:grid-cols-3 lg:grid-cols-4")}>
-        {visible.map(section => (
-          <li key={section.id} className="min-w-0">
+        {visible.map((section, index) => (
+          <motion.li
+            key={section.id}
+            layout={reduceMotion ? undefined : "position"}
+            initial={reduceMotion ? false : { opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: reduceMotion ? 0 : 0.2, delay: reduceMotion ? 0 : Math.min(index * 0.025, 0.18), ease: CARD_EASE }}
+            className="min-w-0">
             <FolderBoxCard
               title={section.name}
               meta={pluralQuestions(section.count)}
@@ -348,7 +366,7 @@ export function DocumentSectionsStrip({
               surface={surface}
               onClick={() => onOpenSection(section)}
             />
-          </li>
+          </motion.li>
         ))}
       </ul>
       {sections.length > SECTION_PREVIEW_LIMIT && (
