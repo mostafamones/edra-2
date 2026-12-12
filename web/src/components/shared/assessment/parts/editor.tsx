@@ -29,7 +29,7 @@ type Props = {
   onClose: () => void;
   /** Extra tools in the advanced options, such as an import. */
   tools?: (api: { kind: string; setQuestions: (questions: EditorQuestion[]) => void }) => ReactNode;
-  questionPicker?: (api: { kind: string; partTitle: string; full: boolean; remaining: number; append: (questions: EditorQuestion[]) => boolean }) => ReactNode;
+  questionPicker?: (api: { kind: string; partTitle: string; iconOnly?: boolean; full: boolean; remaining: number; append: (questions: EditorQuestion[]) => boolean }) => ReactNode;
 };
 
 /** A question without stored ids: an autosave may already have deleted the original. */
@@ -121,12 +121,12 @@ export function PartEditor({ config, locked, index, stash, onSelect, onClose, to
     </p>
   );
 
-  const pickerNode = !locked ? questionPicker?.({
+  const pickerApi = !locked ? {
     kind: part.kind,
     partTitle: part.title?.trim() || `Part ${index + 1}`,
     full: count >= config.maxQuestions,
     remaining: Math.max(0, config.maxQuestions - count),
-    append: added => {
+    append: (added: EditorQuestion[]) => {
       const current = getValues(`parts.${index}`) as EditorPart | undefined;
       if (!current || current.id !== part.id || current.kind !== part.kind || added.length === 0 || current.questions.length + added.length > config.maxQuestions) return false;
       const firstNew = current.questions.length;
@@ -135,7 +135,9 @@ export function PartEditor({ config, locked, index, stash, onSelect, onClose, to
       setJump(prev => ({ index: firstNew, seq: (prev?.seq ?? 0) + 1 }));
       return true;
     },
-  }) : null;
+  } : null;
+  const pickerNode = pickerApi ? questionPicker?.(pickerApi) : null;
+  const iconPickerNode = pickerApi ? questionPicker?.({ ...pickerApi, iconOnly: true }) : null;
 
   return (
     <PartFrame index={index} count={parts.length} onSelect={onSelect} onClose={onClose} locked={locked}
@@ -168,7 +170,7 @@ export function PartEditor({ config, locked, index, stash, onSelect, onClose, to
         <p className="text-sm text-muted-foreground">{countLabel(kind, count)}</p>
       ) : (
         <QuestionsEditor config={config} partIndex={index} kind={kind} readOnly={readOnly} onResize={resize} onSnapshot={snapshot}
-          footer={total} picker={pickerNode} jump={jump} />
+          footer={total} picker={pickerNode} iconPicker={iconPickerNode} jump={jump} />
       )}
 
       {locked && total}

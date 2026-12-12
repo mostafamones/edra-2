@@ -31,12 +31,14 @@ type Props = {
   footer?: ReactNode;
   /** Question bank picker rendered beside the manual add control. */
   picker?: ReactNode;
+  /** Icon-only question bank trigger for the desktop sidebar header. */
+  iconPicker?: ReactNode;
   /** Jumps the pager to a newly added question index. */
   jump?: { index: number; seq: number } | null;
 };
 
 /** The marking scheme of one part, laid out as its type says: a pager, numbered rows, or mark ranges. */
-export function QuestionsEditor({ config, partIndex, kind, readOnly, onResize, onSnapshot, footer, picker, jump }: Props) {
+export function QuestionsEditor({ config, partIndex, kind, readOnly, onResize, onSnapshot, footer, picker, iconPicker, jump }: Props) {
   const { control, setValue, formState: { errors } } = useFormContext<FieldValues>();
   const [selection, setSelection] = useState<Set<number>>(new Set());
   const [anchor, setAnchor] = useState<number | null>(null);
@@ -86,7 +88,7 @@ export function QuestionsEditor({ config, partIndex, kind, readOnly, onResize, o
       onAdd={() => add(1)}
       onRemove={(position) => { onSnapshot(); remove(position); clear(); }}
       onMove={(from, to) => { if (from === to) return; onSnapshot(); move(from, to); }}
-      footer={footer} picker={picker} jump={jump} />;
+      picker={picker} iconPicker={iconPicker} jump={jump} />;
   }
   if (kind.layout === "ranges") return <MarkRanges partIndex={partIndex} maxQuestions={config.maxQuestions} onResize={onResize} footer={footer} />;
 

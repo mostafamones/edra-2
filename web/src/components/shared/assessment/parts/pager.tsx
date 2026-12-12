@@ -36,8 +36,8 @@ type Props = {
   onAdd: () => void;
   onRemove: (index: number) => void;
   onMove: (from: number, to: number) => void;
-  footer?: ReactNode;
   picker?: ReactNode;
+  iconPicker?: ReactNode;
   jump?: { index: number; seq: number } | null;
 };
 
@@ -83,7 +83,7 @@ function QuestionContextMenu({
  * - Desktop (`lg:`): draggable question outline sidebar on the left with prompt previews and right-click actions, active card on the right.
  * - Narrow screens (`< lg`): compact numbered strip above with right-click context menus.
  */
-export function QuestionPager({ config, partIndex, kind, keys, readOnly, onAdd, onRemove, onMove, footer, picker, jump }: Props) {
+export function QuestionPager({ config, partIndex, kind, keys, readOnly, onAdd, onRemove, onMove, picker, iconPicker, jump }: Props) {
   const { control, formState: { errors } } = useFormContext<FieldValues>();
   const questions = (useWatch({ control, name: `parts.${partIndex}.questions` }) ?? []) as EditorQuestion[];
   const [selected, setSelected] = useState(0);
@@ -130,29 +130,34 @@ export function QuestionPager({ config, partIndex, kind, keys, readOnly, onAdd, 
   }, [jump]);
 
   return (
-    <div className="grid items-start gap-6 lg:grid-cols-[17.5rem_minmax(0,1fr)]">
+    <div className="grid items-start gap-3.5 lg:grid-cols-[17rem_minmax(0,1fr)] lg:items-stretch">
       {/* Desktop draggable outline sidebar */}
-      <aside aria-label="Questions outline" className="hidden lg:sticky lg:top-[calc(var(--header-height,4rem)+1.5rem)] lg:flex lg:flex-col lg:gap-3">
-        <Card className="gap-0 overflow-hidden py-0">
-          <div className="flex items-center justify-between gap-2 border-b px-3.5 py-2.5">
+      <aside aria-label="Questions outline" className="hidden lg:flex lg:h-full lg:flex-col">
+        <Card className="flex h-full flex-col gap-0 overflow-hidden py-0">
+          <div className="flex shrink-0 items-center justify-between gap-2 border-b px-3.5 py-2.5">
             <div className="flex items-center gap-2">
               <span className="text-sm font-medium">Questions</span>
               <Badge variant="secondary" className="h-5 px-1.5 text-[11px] font-normal tabular-nums">{keys.length}</Badge>
             </div>
-            {!readOnly && keys.length < config.maxQuestions && (
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button type="button" size="icon-xs" variant="ghost" aria-label="Add question"
-                    onClick={() => { onAdd(); open(keys.length); }}>
-                    <IconPlus />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>Add question</TooltipContent>
-              </Tooltip>
+            {!readOnly && (
+              <div className="flex items-center gap-0.5">
+                {iconPicker}
+                {keys.length < config.maxQuestions && (
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button type="button" size="icon-xs" variant="ghost" aria-label="Add question"
+                        onClick={() => { onAdd(); open(keys.length); }}>
+                        <IconPlus />
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent>Add question</TooltipContent>
+                  </Tooltip>
+                )}
+              </div>
             )}
           </div>
 
-          <ol className="max-h-[min(58svh,30rem)] divide-y divide-border/40 overflow-y-auto overscroll-contain">
+          <ol className="min-h-0 flex-1 divide-y divide-border/40 overflow-y-auto overscroll-contain">
             {keys.map((key, index) => {
               const question = questions[index];
               const issues = issuesFor(index);
@@ -195,12 +200,7 @@ export function QuestionPager({ config, partIndex, kind, keys, readOnly, onAdd, 
                     type="button"
                     aria-current={active ? "step" : undefined}
                     onClick={() => open(index)}
-                    className="flex w-full items-center gap-2 px-2.5 py-2 text-start outline-none focus-visible:bg-muted/60">
-                    {!readOnly && (
-                      <HugeiconsIcon icon={DragDropVerticalIcon} strokeWidth={1.5}
-                        className="size-3.5 shrink-0 cursor-grab text-muted-foreground/50 transition-colors group-hover:text-muted-foreground"
-                        aria-hidden="true" />
-                    )}
+                    className="flex w-full items-center gap-2.5 px-3 py-2 text-start outline-none focus-visible:bg-muted/60">
                     <span className={cn(
                       "relative flex size-6 shrink-0 items-center justify-center rounded-md text-xs font-medium tabular-nums",
                       active ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground",
@@ -211,7 +211,18 @@ export function QuestionPager({ config, partIndex, kind, keys, readOnly, onAdd, 
                     <span dir="auto" className={cn("min-w-0 flex-1 truncate text-xs", preview ? "text-foreground" : "text-muted-foreground italic")}>
                       {preview || "Untitled question"}
                     </span>
-                    {marks && <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">{marks}m</span>}
+                    <span className="relative flex shrink-0 items-center justify-end">
+                      {marks && (
+                        <span className={cn("text-[11px] text-muted-foreground tabular-nums", !readOnly && "transition-opacity group-hover:opacity-0")}>
+                          {marks}m
+                        </span>
+                      )}
+                      {!readOnly && (
+                        <HugeiconsIcon icon={DragDropVerticalIcon} strokeWidth={1.5}
+                          className="absolute right-0 size-3.5 cursor-grab text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100"
+                          aria-hidden="true" />
+                      )}
+                    </span>
                   </button>
                 </li>
               );
@@ -232,13 +243,6 @@ export function QuestionPager({ config, partIndex, kind, keys, readOnly, onAdd, 
               );
             })}
           </ol>
-
-          {(!readOnly && picker) || footer ? (
-            <div className="flex flex-col gap-2 border-t bg-muted/20 px-3 py-2.5">
-              {!readOnly && picker && <div className="flex flex-col [&>button]:w-full [&>button]:justify-center">{picker}</div>}
-              {footer && <div className="text-center text-xs text-muted-foreground [&>p]:text-center [&>p]:text-xs">{footer}</div>}
-            </div>
-          ) : null}
         </Card>
       </aside>
 
@@ -307,8 +311,6 @@ export function QuestionPager({ config, partIndex, kind, keys, readOnly, onAdd, 
             )}
           </div>
         </div>
-
-        {footer && <div className="lg:hidden">{footer}</div>}
       </div>
     </div>
   );

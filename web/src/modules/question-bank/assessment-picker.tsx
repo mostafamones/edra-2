@@ -22,6 +22,7 @@ export type PartFit = {
 
 type Target = PartFit & {
   partTitle?: string;
+  iconOnly?: boolean;
   full: boolean;
   remaining: number;
   append: (questions: EditorQuestion[]) => boolean;
@@ -49,7 +50,7 @@ export function questionMismatch(fit: PartFit, question: BankPayload) {
 }
 
 /** Add from Question Bank for an editable part of an assignment or exam: browse folders, multi-select, preview, then add copies in one batch. */
-export function AssessmentQuestionPicker({ academyId, academySlug, partTitle, full, remaining, append, ...fit }: Props) {
+export function AssessmentQuestionPicker({ academyId, academySlug, partTitle, iconOnly, full, remaining, append, ...fit }: Props) {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const isCurrent = useAcademyScope();
@@ -115,6 +116,7 @@ export function AssessmentQuestionPicker({ academyId, academySlug, partTitle, fu
       key={JSON.stringify([academyId, user.id, fit.kind])}
       scope={scope}
       title={partTitle}
+      iconOnly={iconOnly}
       disabled={full}
       remaining={remaining}
       fit={(row: BankSummary) => partMismatch(fit, row.choice)}
