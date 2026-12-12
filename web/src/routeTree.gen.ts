@@ -20,6 +20,7 @@ import { Route as ApiStudentsRouteImport } from './routes/api/students'
 import { Route as AppIndexRouteImport } from './routes/app/index'
 import { Route as AppAcademySlugRouteRouteImport } from './routes/app/$academySlug/route'
 import { Route as AuthChatgptRouteImport } from './routes/auth/chatgpt'
+import { Route as AuthDevAgentRouteImport } from './routes/auth/dev-agent'
 import { Route as AuthDevCliRouteImport } from './routes/auth/dev-cli'
 import { Route as AuthForgotPasswordRouteImport } from './routes/auth/forgot-password'
 import { Route as AuthLoginRouteImport } from './routes/auth/login'
@@ -62,6 +63,12 @@ import { Route as OnboardingAcademyCreateRouteImport } from './routes/onboarding
 import { Route as OnboardingInstructorJoinRouteImport } from './routes/onboarding/instructor/join'
 import { Route as OnboardingStudentIndexRouteImport } from './routes/onboarding/student/index'
 import { Route as OnboardingStudentJoinRouteImport } from './routes/onboarding/student/join'
+import { Route as ApiDevelopmentAgentAuthorizeRouteImport } from './routes/api/development/agent/authorize'
+import { Route as ApiDevelopmentAgentCommandsRouteImport } from './routes/api/development/agent/commands'
+import { Route as ApiDevelopmentAgentHandoffRouteImport } from './routes/api/development/agent/handoff'
+import { Route as ApiDevelopmentAgentHealthRouteImport } from './routes/api/development/agent/health'
+import { Route as ApiDevelopmentAgentRevokeRouteImport } from './routes/api/development/agent/revoke'
+import { Route as ApiDevelopmentAgentTokenRouteImport } from './routes/api/development/agent/token'
 import { Route as ApiDevelopmentCliAuthorizeRouteImport } from './routes/api/development/cli/authorize'
 import { Route as ApiDevelopmentCliCommandsRouteImport } from './routes/api/development/cli/commands'
 import { Route as ApiDevelopmentCliRevokeRouteImport } from './routes/api/development/cli/revoke'
@@ -226,6 +233,11 @@ const AppAcademySlugRouteRoute = AppAcademySlugRouteRouteImport.update({
 const AuthChatgptRoute = AuthChatgptRouteImport.update({
   id: '/chatgpt',
   path: '/chatgpt',
+  getParentRoute: () => AuthRouteRoute,
+} as any)
+const AuthDevAgentRoute = AuthDevAgentRouteImport.update({
+  id: '/dev-agent',
+  path: '/dev-agent',
   getParentRoute: () => AuthRouteRoute,
 } as any)
 const AuthDevCliRoute = AuthDevCliRouteImport.update({
@@ -439,6 +451,42 @@ const OnboardingStudentJoinRoute = OnboardingStudentJoinRouteImport.update({
   path: '/onboarding/student/join',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiDevelopmentAgentAuthorizeRoute =
+  ApiDevelopmentAgentAuthorizeRouteImport.update({
+    id: '/api/development/agent/authorize',
+    path: '/api/development/agent/authorize',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiDevelopmentAgentCommandsRoute =
+  ApiDevelopmentAgentCommandsRouteImport.update({
+    id: '/api/development/agent/commands',
+    path: '/api/development/agent/commands',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiDevelopmentAgentHandoffRoute =
+  ApiDevelopmentAgentHandoffRouteImport.update({
+    id: '/api/development/agent/handoff',
+    path: '/api/development/agent/handoff',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiDevelopmentAgentHealthRoute =
+  ApiDevelopmentAgentHealthRouteImport.update({
+    id: '/api/development/agent/health',
+    path: '/api/development/agent/health',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiDevelopmentAgentRevokeRoute =
+  ApiDevelopmentAgentRevokeRouteImport.update({
+    id: '/api/development/agent/revoke',
+    path: '/api/development/agent/revoke',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiDevelopmentAgentTokenRoute =
+  ApiDevelopmentAgentTokenRouteImport.update({
+    id: '/api/development/agent/token',
+    path: '/api/development/agent/token',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiDevelopmentCliAuthorizeRoute =
   ApiDevelopmentCliAuthorizeRouteImport.update({
     id: '/api/development/cli/authorize',
@@ -1110,6 +1158,7 @@ export interface FileRoutesByFullPath {
   '/api/sessions': typeof ApiSessionsRouteWithChildren
   '/api/students': typeof ApiStudentsRouteWithChildren
   '/auth/chatgpt': typeof AuthChatgptRoute
+  '/auth/dev-agent': typeof AuthDevAgentRoute
   '/auth/dev-cli': typeof AuthDevCliRoute
   '/auth/forgot-password': typeof AuthForgotPasswordRoute
   '/auth/login': typeof AuthLoginRoute
@@ -1154,6 +1203,12 @@ export interface FileRoutesByFullPath {
   '/learn/lessons/': typeof LearnLessonsIndexRoute
   '/learn/profile/': typeof LearnProfileIndexRoute
   '/onboarding/student/': typeof OnboardingStudentIndexRoute
+  '/api/development/agent/authorize': typeof ApiDevelopmentAgentAuthorizeRoute
+  '/api/development/agent/commands': typeof ApiDevelopmentAgentCommandsRoute
+  '/api/development/agent/handoff': typeof ApiDevelopmentAgentHandoffRoute
+  '/api/development/agent/health': typeof ApiDevelopmentAgentHealthRoute
+  '/api/development/agent/revoke': typeof ApiDevelopmentAgentRevokeRoute
+  '/api/development/agent/token': typeof ApiDevelopmentAgentTokenRoute
   '/api/development/cli/authorize': typeof ApiDevelopmentCliAuthorizeRoute
   '/api/development/cli/commands': typeof ApiDevelopmentCliCommandsRoute
   '/api/development/cli/revoke': typeof ApiDevelopmentCliRevokeRoute
@@ -1272,6 +1327,7 @@ export interface FileRoutesByTo {
   '/api/sessions': typeof ApiSessionsRouteWithChildren
   '/api/students': typeof ApiStudentsRouteWithChildren
   '/auth/chatgpt': typeof AuthChatgptRoute
+  '/auth/dev-agent': typeof AuthDevAgentRoute
   '/auth/dev-cli': typeof AuthDevCliRoute
   '/auth/forgot-password': typeof AuthForgotPasswordRoute
   '/auth/login': typeof AuthLoginRoute
@@ -1316,6 +1372,12 @@ export interface FileRoutesByTo {
   '/learn/lessons': typeof LearnLessonsIndexRoute
   '/learn/profile': typeof LearnProfileIndexRoute
   '/onboarding/student': typeof OnboardingStudentIndexRoute
+  '/api/development/agent/authorize': typeof ApiDevelopmentAgentAuthorizeRoute
+  '/api/development/agent/commands': typeof ApiDevelopmentAgentCommandsRoute
+  '/api/development/agent/handoff': typeof ApiDevelopmentAgentHandoffRoute
+  '/api/development/agent/health': typeof ApiDevelopmentAgentHealthRoute
+  '/api/development/agent/revoke': typeof ApiDevelopmentAgentRevokeRoute
+  '/api/development/agent/token': typeof ApiDevelopmentAgentTokenRoute
   '/api/development/cli/authorize': typeof ApiDevelopmentCliAuthorizeRoute
   '/api/development/cli/commands': typeof ApiDevelopmentCliCommandsRoute
   '/api/development/cli/revoke': typeof ApiDevelopmentCliRevokeRoute
@@ -1438,6 +1500,7 @@ export interface FileRoutesById {
   '/api/sessions': typeof ApiSessionsRouteWithChildren
   '/api/students': typeof ApiStudentsRouteWithChildren
   '/auth/chatgpt': typeof AuthChatgptRoute
+  '/auth/dev-agent': typeof AuthDevAgentRoute
   '/auth/dev-cli': typeof AuthDevCliRoute
   '/auth/forgot-password': typeof AuthForgotPasswordRoute
   '/auth/login': typeof AuthLoginRoute
@@ -1482,6 +1545,12 @@ export interface FileRoutesById {
   '/learn/lessons/': typeof LearnLessonsIndexRoute
   '/learn/profile/': typeof LearnProfileIndexRoute
   '/onboarding/student/': typeof OnboardingStudentIndexRoute
+  '/api/development/agent/authorize': typeof ApiDevelopmentAgentAuthorizeRoute
+  '/api/development/agent/commands': typeof ApiDevelopmentAgentCommandsRoute
+  '/api/development/agent/handoff': typeof ApiDevelopmentAgentHandoffRoute
+  '/api/development/agent/health': typeof ApiDevelopmentAgentHealthRoute
+  '/api/development/agent/revoke': typeof ApiDevelopmentAgentRevokeRoute
+  '/api/development/agent/token': typeof ApiDevelopmentAgentTokenRoute
   '/api/development/cli/authorize': typeof ApiDevelopmentCliAuthorizeRoute
   '/api/development/cli/commands': typeof ApiDevelopmentCliCommandsRoute
   '/api/development/cli/revoke': typeof ApiDevelopmentCliRevokeRoute
@@ -1605,6 +1674,7 @@ export interface FileRouteTypes {
     | '/api/sessions'
     | '/api/students'
     | '/auth/chatgpt'
+    | '/auth/dev-agent'
     | '/auth/dev-cli'
     | '/auth/forgot-password'
     | '/auth/login'
@@ -1649,6 +1719,12 @@ export interface FileRouteTypes {
     | '/learn/lessons/'
     | '/learn/profile/'
     | '/onboarding/student/'
+    | '/api/development/agent/authorize'
+    | '/api/development/agent/commands'
+    | '/api/development/agent/handoff'
+    | '/api/development/agent/health'
+    | '/api/development/agent/revoke'
+    | '/api/development/agent/token'
     | '/api/development/cli/authorize'
     | '/api/development/cli/commands'
     | '/api/development/cli/revoke'
@@ -1767,6 +1843,7 @@ export interface FileRouteTypes {
     | '/api/sessions'
     | '/api/students'
     | '/auth/chatgpt'
+    | '/auth/dev-agent'
     | '/auth/dev-cli'
     | '/auth/forgot-password'
     | '/auth/login'
@@ -1811,6 +1888,12 @@ export interface FileRouteTypes {
     | '/learn/lessons'
     | '/learn/profile'
     | '/onboarding/student'
+    | '/api/development/agent/authorize'
+    | '/api/development/agent/commands'
+    | '/api/development/agent/handoff'
+    | '/api/development/agent/health'
+    | '/api/development/agent/revoke'
+    | '/api/development/agent/token'
     | '/api/development/cli/authorize'
     | '/api/development/cli/commands'
     | '/api/development/cli/revoke'
@@ -1932,6 +2015,7 @@ export interface FileRouteTypes {
     | '/api/sessions'
     | '/api/students'
     | '/auth/chatgpt'
+    | '/auth/dev-agent'
     | '/auth/dev-cli'
     | '/auth/forgot-password'
     | '/auth/login'
@@ -1976,6 +2060,12 @@ export interface FileRouteTypes {
     | '/learn/lessons/'
     | '/learn/profile/'
     | '/onboarding/student/'
+    | '/api/development/agent/authorize'
+    | '/api/development/agent/commands'
+    | '/api/development/agent/handoff'
+    | '/api/development/agent/health'
+    | '/api/development/agent/revoke'
+    | '/api/development/agent/token'
     | '/api/development/cli/authorize'
     | '/api/development/cli/commands'
     | '/api/development/cli/revoke'
@@ -2116,6 +2206,12 @@ export interface RootRouteChildren {
   OnboardingInstructorJoinRoute: typeof OnboardingInstructorJoinRoute
   OnboardingStudentJoinRoute: typeof OnboardingStudentJoinRoute
   OnboardingStudentIndexRoute: typeof OnboardingStudentIndexRoute
+  ApiDevelopmentAgentAuthorizeRoute: typeof ApiDevelopmentAgentAuthorizeRoute
+  ApiDevelopmentAgentCommandsRoute: typeof ApiDevelopmentAgentCommandsRoute
+  ApiDevelopmentAgentHandoffRoute: typeof ApiDevelopmentAgentHandoffRoute
+  ApiDevelopmentAgentHealthRoute: typeof ApiDevelopmentAgentHealthRoute
+  ApiDevelopmentAgentRevokeRoute: typeof ApiDevelopmentAgentRevokeRoute
+  ApiDevelopmentAgentTokenRoute: typeof ApiDevelopmentAgentTokenRoute
   ApiDevelopmentCliAuthorizeRoute: typeof ApiDevelopmentCliAuthorizeRoute
   ApiDevelopmentCliCommandsRoute: typeof ApiDevelopmentCliCommandsRoute
   ApiDevelopmentCliRevokeRoute: typeof ApiDevelopmentCliRevokeRoute
@@ -2208,6 +2304,13 @@ declare module '@tanstack/react-router' {
       path: '/chatgpt'
       fullPath: '/auth/chatgpt'
       preLoaderRoute: typeof AuthChatgptRouteImport
+      parentRoute: typeof AuthRouteRoute
+    }
+    '/auth/dev-agent': {
+      id: '/auth/dev-agent'
+      path: '/dev-agent'
+      fullPath: '/auth/dev-agent'
+      preLoaderRoute: typeof AuthDevAgentRouteImport
       parentRoute: typeof AuthRouteRoute
     }
     '/auth/dev-cli': {
@@ -2502,6 +2605,48 @@ declare module '@tanstack/react-router' {
       path: '/onboarding/student/join'
       fullPath: '/onboarding/student/join'
       preLoaderRoute: typeof OnboardingStudentJoinRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/development/agent/authorize': {
+      id: '/api/development/agent/authorize'
+      path: '/api/development/agent/authorize'
+      fullPath: '/api/development/agent/authorize'
+      preLoaderRoute: typeof ApiDevelopmentAgentAuthorizeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/development/agent/commands': {
+      id: '/api/development/agent/commands'
+      path: '/api/development/agent/commands'
+      fullPath: '/api/development/agent/commands'
+      preLoaderRoute: typeof ApiDevelopmentAgentCommandsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/development/agent/handoff': {
+      id: '/api/development/agent/handoff'
+      path: '/api/development/agent/handoff'
+      fullPath: '/api/development/agent/handoff'
+      preLoaderRoute: typeof ApiDevelopmentAgentHandoffRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/development/agent/health': {
+      id: '/api/development/agent/health'
+      path: '/api/development/agent/health'
+      fullPath: '/api/development/agent/health'
+      preLoaderRoute: typeof ApiDevelopmentAgentHealthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/development/agent/revoke': {
+      id: '/api/development/agent/revoke'
+      path: '/api/development/agent/revoke'
+      fullPath: '/api/development/agent/revoke'
+      preLoaderRoute: typeof ApiDevelopmentAgentRevokeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/development/agent/token': {
+      id: '/api/development/agent/token'
+      path: '/api/development/agent/token'
+      fullPath: '/api/development/agent/token'
+      preLoaderRoute: typeof ApiDevelopmentAgentTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/development/cli/authorize': {
@@ -3419,6 +3564,7 @@ const AuthRecoverRouteWithChildren = AuthRecoverRoute._addFileChildren(
 
 interface AuthRouteRouteChildren {
   AuthChatgptRoute: typeof AuthChatgptRoute
+  AuthDevAgentRoute: typeof AuthDevAgentRoute
   AuthDevCliRoute: typeof AuthDevCliRoute
   AuthForgotPasswordRoute: typeof AuthForgotPasswordRoute
   AuthLoginRoute: typeof AuthLoginRoute
@@ -3432,6 +3578,7 @@ interface AuthRouteRouteChildren {
 
 const AuthRouteRouteChildren: AuthRouteRouteChildren = {
   AuthChatgptRoute: AuthChatgptRoute,
+  AuthDevAgentRoute: AuthDevAgentRoute,
   AuthDevCliRoute: AuthDevCliRoute,
   AuthForgotPasswordRoute: AuthForgotPasswordRoute,
   AuthLoginRoute: AuthLoginRoute,
@@ -3879,6 +4026,12 @@ const rootRouteChildren: RootRouteChildren = {
   OnboardingInstructorJoinRoute: OnboardingInstructorJoinRoute,
   OnboardingStudentJoinRoute: OnboardingStudentJoinRoute,
   OnboardingStudentIndexRoute: OnboardingStudentIndexRoute,
+  ApiDevelopmentAgentAuthorizeRoute: ApiDevelopmentAgentAuthorizeRoute,
+  ApiDevelopmentAgentCommandsRoute: ApiDevelopmentAgentCommandsRoute,
+  ApiDevelopmentAgentHandoffRoute: ApiDevelopmentAgentHandoffRoute,
+  ApiDevelopmentAgentHealthRoute: ApiDevelopmentAgentHealthRoute,
+  ApiDevelopmentAgentRevokeRoute: ApiDevelopmentAgentRevokeRoute,
+  ApiDevelopmentAgentTokenRoute: ApiDevelopmentAgentTokenRoute,
   ApiDevelopmentCliAuthorizeRoute: ApiDevelopmentCliAuthorizeRoute,
   ApiDevelopmentCliCommandsRoute: ApiDevelopmentCliCommandsRoute,
   ApiDevelopmentCliRevokeRoute: ApiDevelopmentCliRevokeRoute,

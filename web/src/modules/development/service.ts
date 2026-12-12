@@ -91,7 +91,7 @@ const pairOf = (session: Pick<Session, "access_token" | "refresh_token">): Pair 
   ({ access_token: session.access_token, refresh_token: session.refresh_token });
 
 /** Revokes one issued session through the Admin API, refreshing an expired access token first. */
-async function revokeSession(config: DevelopmentConfig, pair: Pair, scope: "local" | "global" = "local") {
+export async function revokeSession(config: DevelopmentConfig, pair: Pair, scope: "local" | "global" = "local") {
   const admin = adminClient(config);
   const { error } = await admin.auth.admin.signOut(pair.access_token, scope);
   if (!error) return;
