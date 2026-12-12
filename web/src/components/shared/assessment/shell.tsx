@@ -42,8 +42,6 @@ type Props<V extends FieldValues & { parts: unknown[] }, D, E extends { id: stri
   /** Setup saves itself unless this is true (work has started); afterwards the form is saved explicitly. */
   locked: boolean;
   notice?: ReactNode;
-  /** Shown in the header of a new form only, such as the development fixture import. */
-  tools?: ReactNode;
   basics: ReactNode;
   preview?: (values: V) => ReactNode;
   parts: (api: { edit: (index: number) => void }) => ReactNode;
@@ -248,7 +246,6 @@ export function AssessmentFormShell<V extends FieldValues & { parts: unknown[] }
           {auto && <span role="status" className="mr-2 hidden items-center gap-1 text-xs text-muted-foreground xl:flex">
             {writing ? <><IconLoader2 className="size-4 animate-spin" />Saving…</> : hasSaved && !dirty && !uncertain ? <><IconCheck className="size-4" />Saved</> : dirty ? "Unsaved" : null}
           </span>}
-          {!entity && props.tools}
           {props.preview?.(values as V)}
           <Button type="button" size="sm" onClick={() => setPanel("review")}>Review</Button>
         </div>

@@ -1,5 +1,4 @@
-import { useRef, useState } from "react";
-import { useFormContext } from "react-hook-form";
+import { useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 
 import { AudienceMenu } from "@/components/shared/assessment/audience";
@@ -12,10 +11,7 @@ import { createNewAssignment, saveAssignment } from "../../actions";
 import { assignmentPermissions } from "../../permissions";
 import { assignmentsRootKey } from "../../queries";
 import type { Assignment, AssignmentDraft } from "../../types";
-import { assignmentFormDefaults, assignmentFormSchema, MAX_CHOICES, MAX_PARTS, MAX_QUESTIONS, type AssignmentFormValues, type FormPart } from "../../validation";
-import type { Fixture, FixtureContext } from "@/components/shared/assessment/fixture";
-import { FixtureImport } from "@/components/shared/assessment/fixture-import";
-import { useFixtureAccess } from "@/modules/development";
+import { assignmentFormDefaults, assignmentFormSchema } from "../../validation";
 import { AudienceCount } from "./count";
 import { DueFields } from "./due";
 import { ImagesProvider } from "@/components/shared/assessment/images/context";
@@ -52,10 +48,10 @@ export function AssignmentForm(props: Props) {
   );
 }
 
-async function commit(academyId: string, context: FormContext, base: Assignment | undefined, draft: AssignmentDraft, createId: string, origin?: "json"): Promise<SaveResult<Assignment>> {
+async function commit(academyId: string, context: FormContext, base: Assignment | undefined, draft: AssignmentDraft, createId: string): Promise<SaveResult<Assignment>> {
   const result = base
     ? await saveAssignment({ academyId, assignmentId: base.id, expectedVersion: base.version, draft })
-    : await createNewAssignment({ academyId, academicYearId: context.academicYearId, assignmentId: createId, draft, ...(origin ? { origin } : {}) });
+    : await createNewAssignment({ academyId, academicYearId: context.academicYearId, assignmentId: createId, draft });
   return result.ok ? { ok: true, entity: result.assignment } : { ok: false, message: result.message, conflict: result.code === "assignment_conflict", uncertain: result.code === "unavailable" };
 }
 
@@ -65,16 +61,12 @@ function AssignmentFields({ academy, assignment, onSaved, onStatusChange, contex
   const locked = assignment ? !assignmentPermissions(academy.role, assignment).editStructure : false;
   // What the part editor set aside while the form is open; it survives moving between parts.
   const [stash] = useState<PartStash>(newStash);
-  // Set once a development fixture fills this new draft, so its bank entries record JSON provenance.
-  const origin = useRef<"json" | undefined>(undefined);
-  const fixtures = useFixtureAccess(academy.slug);
 
   return (
     <AssessmentFormShell
       academy={academy} noun="assignment" route="assignments" entity={assignment} locked={locked}
       toValues={assignmentFormDefaults} resolver={resolver} parse={parse}
-      commit={(base, draft, createId) => commit(academy.id, context, base, draft, createId, origin.current)}
-      tools={fixtures && <AssignmentFixture context={context} onLoaded={() => { origin.current = "json"; }} />}
+      commit={(base, draft, createId) => commit(academy.id, context, base, draft, createId)}
       rootKey={assignmentsRootKey(academy.id)} savedMessage={(_, created) => (created ? "Assignment created." : "Assignment saved.")}
       basicsFields={BASICS_FIELDS}
       preview={(values) => <AssignmentStudentPreview values={values} />}
@@ -93,32 +85,4 @@ function AssignmentFields({ academy, assignment, onSaved, onStatusChange, contex
       onSaved={onSaved} onStatusChange={onStatusChange}
     />
   );
-}
-
-const ASSIGNMENT_LIMITS = { maxParts: MAX_PARTS, maxQuestionsPerPart: MAX_QUESTIONS, maxQuestions: MAX_PARTS * MAX_QUESTIONS, maxChoices: MAX_CHOICES, maxPrompt: 2000, maxChoice: 500, maxInstructions: 10000 };
-const KINDS = { question_sheet: "online_questions", answer_sheet: "answer_sheet", written_work: "file_upload" } as const;
-
-/** Development only: fills a new assignment from a fixture file for review in the normal steps. */
-function AssignmentFixture({ context, onLoaded }: { context: FormContext; onLoaded: () => void }) {
-  const { setValue } = useFormContext<AssignmentFormValues>();
-  const fixtureContext: FixtureContext = { type: "assignment", limits: ASSIGNMENT_LIMITS, levels: context.levels, levelNames: context.levelNames, tracks: context.tracks, groups: context.groups };
-  function load(fixture: Fixture, place: (text: string) => string) {
-    const values: Partial<AssignmentFormValues> = {
-      title: fixture.title, instructions: fixture.instructions,
-      // An assignment always has an audience type; an unset one stays an incomplete level audience.
-      audience: fixture.audience.audience || "level", levelId: fixture.audience.levelId, trackId: fixture.audience.trackId, groupIds: fixture.audience.groupIds,
-      dueDate: fixture.due?.date ?? "", dueTime: fixture.due?.time ?? "23:59",
-      parts: fixture.parts.map((part): FormPart => ({
-        title: part.title, instructions: part.instructions, responseMode: part.responseMode, kind: KINDS[part.kind], maxScore: "",
-        questions: part.questions.map((question) => ({
-          ...(part.responseMode && { modelAnswer: question.modelAnswer }),
-          prompt: place(question.prompt), maxScore: question.maxScore,
-          choices: question.choices.map((choice) => ({ label: place(choice.label), isCorrect: choice.isCorrect })),
-        })),
-      })),
-    };
-    onLoaded();
-    for (const [key, value] of Object.entries(values)) setValue(key as keyof AssignmentFormValues, value as never, { shouldDirty: true });
-  }
-  return <FixtureImport context={fixtureContext} onLoad={load} />;
 }
