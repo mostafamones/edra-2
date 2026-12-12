@@ -92,7 +92,7 @@ export function ModalFolderBreadcrumb({
             {isLast ? (
               <span dir="auto" aria-current="location" className="truncate font-medium text-foreground">{crumb.label}</span>
             ) : (
-              <Button type="button" variant="ghost" size="xs" className="h-7 max-w-44 px-1.5 font-normal text-muted-foreground hover:text-foreground"
+              <Button type="button" variant="ghost" size="xs" className="h-7 min-w-0 max-w-44 shrink px-0 text-sm font-normal text-muted-foreground hover:text-foreground"
                 onClick={() => onSelect(crumb.target)}>
                 <span dir="auto" className="truncate">{crumb.label}</span>
               </Button>
