@@ -52,6 +52,12 @@ Authorized developers can load a full Assignment or Exam fixture into a new draf
 
 The fixture describes what staff author. Loading it does not record student work, marks or results, create lesson attachments, open an exam window or publish learning content. Assignment cohort creation follows the normal first valid audience save.
 
+## Local agent verification
+
+The owner wants trusted agents running on their PC to verify assigned work in the running Edra application. They may use the owner's registered, ready synthetic development academies, including existing academies, and exercise the full staff and student workflows relevant to the task. This includes switching between generated identities, making ordinary product changes, checking persisted outcomes, navigating freely and capturing screenshots for UX and consistency review. Each identity exercises its normal permissions. A task assignment authorizes the synthetic interactions needed to verify that task.
+
+This is the agreed verification scope. Local agent sign-in and checkout selection still need an implementation design. The existing Developer mode restores the owner's session on exit, and the developer CLI grant described below authorizes CLI operations.
+
 ## Agent data editing
 
 Agents can make targeted changes to persisted synthetic data through a terminal command that calls the running local Edra development app. The developer signs in to Edra in the browser with their own authorized account and grants short-lived access to one registered, ready synthetic academy in the configured cloud development project. The server checks that authority on every command. Developer authorization is separate from staff roles, and student-targeted commands require a registered synthetic student from the selected run.
