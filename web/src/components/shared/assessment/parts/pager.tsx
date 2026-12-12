@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { Controller, useFormContext, useWatch, type FieldValues } from "react-hook-form";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { HugeiconsIcon } from "@hugeicons/react";
@@ -91,7 +92,7 @@ export function QuestionPager({ config, partIndex, kind, keys, readOnly, onAdd, 
   const [expanded, setExpanded] = useState(false);
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const [dropIndex, setDropIndex] = useState<number | null>(null);
-  const [overTrash, setOverTrash] = useState(false);
+  const [overSide, setOverSide] = useState<"left" | "right" | null>(null);
   const reduce = useReducedMotion();
   // The count can shrink from the advanced settings; stay on the last remaining question.
   const current = Math.min(selected, keys.length - 1);
@@ -133,8 +134,8 @@ export function QuestionPager({ config, partIndex, kind, keys, readOnly, onAdd, 
   return (
     <div className="grid items-start gap-3.5 lg:grid-cols-[17rem_minmax(0,1fr)] lg:items-stretch">
       {/* Desktop draggable outline sidebar */}
-      <aside aria-label="Questions outline" className="hidden lg:flex lg:h-full lg:flex-col">
-        <Card className="flex h-full flex-col gap-0 overflow-hidden py-0">
+      <aside aria-label="Questions outline" className="hidden lg:sticky lg:top-4 lg:flex lg:h-full lg:max-h-[calc(100svh-17rem)] lg:min-h-64 lg:flex-col">
+        <Card className="flex min-h-0 flex-1 flex-col gap-0 overflow-hidden py-0">
           <div className="flex shrink-0 items-center justify-between gap-2 border-b py-2.5 pr-2 pl-3.5">
             <div className="flex items-center gap-2">
               <span className="text-sm font-medium">Questions</span>
@@ -181,7 +182,7 @@ export function QuestionPager({ config, partIndex, kind, keys, readOnly, onAdd, 
                     if (readOnly || dragIndex === null) return;
                     event.preventDefault();
                     event.dataTransfer.dropEffect = "move";
-                    if (overTrash) setOverTrash(false);
+                    if (overSide !== null) setOverSide(null);
                     if (dropIndex !== index) setDropIndex(index);
                   }}
                   onDrop={(event) => {
@@ -190,9 +191,9 @@ export function QuestionPager({ config, partIndex, kind, keys, readOnly, onAdd, 
                     moveQuestion(dragIndex, index);
                     setDragIndex(null);
                     setDropIndex(null);
-                    setOverTrash(false);
+                    setOverSide(null);
                   }}
-                  onDragEnd={() => { setDragIndex(null); setDropIndex(null); setOverTrash(false); }}
+                  onDragEnd={() => { setDragIndex(null); setDropIndex(null); setOverSide(null); }}
                   className={cn(
                     "group relative transition-colors",
                     active ? "bg-muted/75 dark:bg-muted/50" : "hover:bg-muted/40",
@@ -246,38 +247,56 @@ export function QuestionPager({ config, partIndex, kind, keys, readOnly, onAdd, 
               );
             })}
           </ol>
-
-          {!readOnly && dragIndex !== null && (
-            <div
-              role="region"
-              aria-label="Drop question here to remove"
-              onDragOver={(event) => {
-                event.preventDefault();
-                event.dataTransfer.dropEffect = "move";
-                if (dropIndex !== null) setDropIndex(null);
-                if (!overTrash) setOverTrash(true);
-              }}
-              onDragLeave={() => setOverTrash(false)}
-              onDrop={(event) => {
-                event.preventDefault();
-                const target = dragIndex;
-                setDragIndex(null);
-                setDropIndex(null);
-                setOverTrash(false);
-                if (target !== null) onRemove(target);
-              }}
-              className={cn(
-                "flex shrink-0 items-center justify-center gap-1.5 border-t border-dashed px-3 py-3 text-xs font-medium transition-colors",
-                overTrash
-                  ? "border-destructive bg-destructive/15 text-destructive"
-                  : "border-destructive/40 bg-destructive/5 text-destructive/80",
-              )}>
-              <IconTrash className="size-3.5" aria-hidden="true" />
-              <span>{overTrash ? "Release to remove" : "Drop here to remove"}</span>
-            </div>
-          )}
         </Card>
       </aside>
+
+      {/* Far-left & far-right viewport edge delete zones while dragging */}
+      {!readOnly && dragIndex !== null && typeof document !== "undefined" && createPortal(
+        <>
+          {(["left", "right"] as const).map((side) => {
+            const active = overSide === side;
+            return (
+              <div
+                key={side}
+                role="region"
+                aria-label={`Drop on ${side} edge to remove question`}
+                onDragOver={(event) => {
+                  event.preventDefault();
+                  event.dataTransfer.dropEffect = "move";
+                  if (dropIndex !== null) setDropIndex(null);
+                  if (overSide !== side) setOverSide(side);
+                }}
+                onDragLeave={() => { if (overSide === side) setOverSide(null); }}
+                onDrop={(event) => {
+                  event.preventDefault();
+                  const target = dragIndex;
+                  setDragIndex(null);
+                  setDropIndex(null);
+                  setOverSide(null);
+                  if (target !== null) onRemove(target);
+                }}
+                className={cn(
+                  "fixed inset-y-0 z-50 flex w-24 items-center justify-center transition-all duration-200 sm:w-32",
+                  side === "left"
+                    ? "left-0 bg-gradient-to-r"
+                    : "right-0 bg-gradient-to-l",
+                  active
+                    ? "from-destructive/35 via-destructive/15 to-transparent"
+                    : "from-destructive/18 via-destructive/5 to-transparent",
+                )}>
+                <div className={cn(
+                  "pointer-events-none flex flex-col items-center gap-1.5 rounded-xl px-3 py-2 text-destructive transition-all duration-150",
+                  active ? "scale-105 bg-destructive/15 opacity-100 shadow-sm" : "scale-95 opacity-60",
+                )}>
+                  <IconTrash className="size-5" aria-hidden="true" />
+                  <span className="text-[11px] font-medium whitespace-nowrap">{active ? "Release" : "Remove"}</span>
+                </div>
+              </div>
+            );
+          })}
+        </>,
+        document.body,
+      )}
 
       {/* Main editor column */}
       <div className="flex min-w-0 flex-col gap-3">
