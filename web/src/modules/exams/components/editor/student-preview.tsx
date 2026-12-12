@@ -40,16 +40,16 @@ function ExamPreviewPage({ values }: { values: ExamFormValues }) {
   const answered = (id: string) => Boolean(answers[id]?.choiceId || answers[id]?.text?.trim());
   const done = questions.filter((item) => answered(item.id)).length;
   return (
-    <div className="flex min-h-full flex-col">
+    <div className="flex min-h-full flex-col md:h-full">
       <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center gap-2 border-b bg-background px-4">
         <span className="min-w-0 flex-1 truncate text-sm font-semibold">{values.title?.trim() || "Untitled exam"}</span>
         {values.timeLimit?.trim() && <span className="flex items-center gap-1.5 text-base tabular-nums"><IconClock className="size-5" />{values.timeLimit.trim()}:00</span>}
       </header>
-      <div className="grid flex-1 md:grid-cols-[16rem_minmax(0,1fr)]">
-        <aside className="hidden border-e p-4 md:block">
+      <div className="grid min-h-0 flex-1 md:grid-rows-[minmax(0,1fr)] md:grid-cols-[16rem_minmax(0,1fr)]">
+        <aside className="hidden min-h-0 overflow-y-auto border-e p-4 md:block">
           <StudentExamNavigator questions={questions} currentId={currentId} answered={answered} conflicts={new Set()} flagged={new Set()} onSelect={setCurrentId} />
         </aside>
-        <div className="mx-auto flex w-full max-w-3xl flex-col gap-8 px-5 py-8 md:px-10">
+        <div className="mx-auto flex w-full max-w-3xl flex-col gap-8 px-5 py-8 md:overflow-y-auto md:px-10">
           {question ? (
             <StudentExamQuestionView key={question.id} question={question} part={instructions[question.partId]} value={answers[question.id] ?? blank}
               conflict={undefined} editable progress={`${done} of ${questions.length} answered`}
