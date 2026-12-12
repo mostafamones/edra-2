@@ -5,6 +5,7 @@ export const studentOnboardingCopy = {
     parentNumber: {
       title: "Add a parent's contact",
       description: "Add a parent’s mobile number and confirm it with a code. We’ll use it for performance updates later.",
+      linkDescription: "Add a parent’s mobile number and confirm it with WhatsApp. We’ll use it for performance updates later.",
     },
     level: {
       title: "Choose your level",
@@ -28,6 +29,15 @@ export const studentOnboardingCopy = {
     resend: "Resend code",
     resendIn: (seconds: number) => `Resend in ${seconds}s`,
     sending: "Please wait...",
+  },
+  parentLink: {
+    start: "Share a WhatsApp link with your parent",
+    share: "Share link",
+    shareTitle: "Confirm your number for Edra",
+    copy: "Copy link",
+    copied: "Link copied",
+    copyFailed: "Couldn’t copy the link. Try Share link instead.",
+    waiting: "Waiting for your parent’s message…",
   },
   status: {
     codeSent: "Code sent",
@@ -55,6 +65,10 @@ export const studentOnboardingCopy = {
       invalid_level: "Choose one of the available levels.",
       already_complete: "Your student setup is already complete.",
       unavailable: "Something went wrong. Please try again.",
+      not_authenticated: "Sign in again to continue.",
+      link_expired: "This link has expired. Share a new one.",
+      link_locked: "Too many messages came from a different number. Share a new link.",
+      link_superseded: "This link was replaced. Share a new one.",
     },
   },
   actions: {

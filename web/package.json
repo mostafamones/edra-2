@@ -20,6 +20,7 @@
     "test:dev-data": "node --test scripts/dev-data/*.test.mjs",
     "dev:agent": "node scripts/dev-agent/cli.mjs",
     "test:dev-agent": "node --test scripts/dev-agent/*.test.mjs",
+    "dev:whatsapp-inbound": "node --env-file-if-exists=.env.local scripts/whatsapp-inbound.mjs",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
     "test:e2e:attendance": "playwright test --config playwright.attendance.config.ts",

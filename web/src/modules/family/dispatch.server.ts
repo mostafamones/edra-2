@@ -4,7 +4,7 @@ import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
 
 import { publicEnv } from "@/lib/env/public";
-import { sendTemplate, statusEvents, validSignature, whatsappConfig, type WhatsAppConfig } from "@/lib/messaging/whatsapp";
+import { sendTemplate, statusEvents, whatsappConfig, type WhatsAppConfig } from "@/lib/messaging/whatsapp";
 import type { Database } from "@/lib/supabase/database.types";
 
 import { templateParameters, type MessageContent, type MessageKind } from "./templates";
@@ -60,31 +60,22 @@ export async function runParentMessageDispatch(rounds = 5, limit = 20) {
   return claimed;
 }
 
-/** GET: Meta's subscription handshake. */
-export function webhookVerification(request: Request, config: WhatsAppConfig | null = whatsappConfig()): Response {
-  const url = new URL(request.url);
-  if (!config || url.searchParams.get("hub.mode") !== "subscribe" || url.searchParams.get("hub.verify_token") !== config.verifyToken) {
-    return new Response(null, { status: 403 });
-  }
-  return new Response(url.searchParams.get("hub.challenge") ?? "", { status: 200, headers: { "content-type": "text/plain", "cache-control": "no-store" } });
-}
-
-/** POST: signed status events, each processed once. A failed write answers 500 so Meta redelivers. */
-export async function webhookEvents(request: Request, config: WhatsAppConfig | null = whatsappConfig()): Promise<Response> {
+/**
+ * Webhook consumer: records each message status event once. Returns false when a write failed so the
+ * webhook answers 500 and Meta redelivers. Needs only the service key, not outbound configuration,
+ * so late statuses are still recorded after dispatch is switched off.
+ */
+export async function recordParentMessageStatuses(payload: unknown): Promise<boolean> {
+  const events = statusEvents(payload);
+  if (!events.length) return true;
   const db = serviceDb();
-  if (!config || !db) return new Response(null, { status: 503 });
-  const length = Number(request.headers.get("content-length") ?? "0");
-  if (length > 1_000_000) return new Response(null, { status: 413 });
-  const raw = await request.text();
-  if (raw.length > 1_000_000 || !validSignature(config.appSecret, raw, request.headers.get("x-hub-signature-256"))) return new Response(null, { status: 401 });
-  let payload: unknown;
-  try { payload = JSON.parse(raw); } catch { return new Response(null, { status: 400 }); }
-  for (const event of statusEvents(payload)) {
+  if (!db) return false;
+  for (const event of events) {
     const { error } = await db.rpc("record_parent_message_status", {
       p_event_key: event.eventKey, p_provider_message_id: event.providerMessageId, p_attempt_id: event.attemptId ?? null,
       p_status: event.status, p_error_code: event.errorCode ?? null, p_error_detail: event.errorDetail ?? null,
     } as Database["public"]["Functions"]["record_parent_message_status"]["Args"]);
-    if (error) return new Response(null, { status: 500 });
+    if (error) return false;
   }
-  return new Response(null, { status: 200 });
+  return true;
 }
