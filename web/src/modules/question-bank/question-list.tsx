@@ -6,10 +6,12 @@ import {
   BookOpen01Icon, CheckmarkCircle02Icon, Image01Icon, Layers01Icon,
   Link04Icon, MoreHorizontalIcon, Search01Icon, Tag01Icon, ViewIcon,
 } from "@hugeicons/core-free-icons";
+import { cardVariant } from "@/components/shared/card-variant";
 import { MathText } from "@/components/shared/math-text";
 import { QueryContent } from "@/components/shared/query-content";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "@/components/ui/context-menu";
@@ -143,7 +145,7 @@ function FitBadge({ reason }: { reason: string | null }) {
 /** Paginated question rows or cards with grouping, bulk page selection, and separated async states. */
 export function QuestionList({
   browse, activeId, onOpen, onPreview, selected, onSelect, emptyAction, collections, labels, menu, rowMenu,
-  layout = "list", groupBy = "page", fit, onBroadenSearch,
+  layout = "list", groupBy = "page", defaultCollapsed = false, surface = "filled", fit, onBroadenSearch,
 }: {
   /** In the picker: why a row can't be added to the selected part, or null when it can. */
   fit?: (row: BankSummary) => string | null;
@@ -165,14 +167,26 @@ export function QuestionList({
   rowMenu?: (row: BankSummary) => ReactNode;
   layout?: ViewLayout;
   groupBy?: GroupBy;
+  /** Start every group collapsed (used in All questions). */
+  defaultCollapsed?: boolean;
+  /** Border card wrapper for modal/same-fill surfaces. */
+  surface?: "filled" | "border";
   /** Offered on empty search results inside a folder so the user can broaden to the whole bank. */
   onBroadenSearch?: () => void;
 }) {
-  const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
+  // Stores keys whose state differs from `defaultCollapsed`, so toggling works without knowing keys up front.
+  const [toggled, setToggled] = useState<Set<string>>(() => new Set());
+  const [prevDefault, setPrevDefault] = useState(defaultCollapsed);
+  if (prevDefault !== defaultCollapsed) {
+    setPrevDefault(defaultCollapsed);
+    setToggled(new Set());
+  }
   const names = useMemo(() => new Map(collections?.map(collection => [collection.id, collection.name])), [collections]);
-  const toggle = (key: string, open: boolean) => setCollapsed(previous => {
+  const isOpen = (key: string) => defaultCollapsed ? toggled.has(key) : !toggled.has(key);
+  const toggle = (key: string, open: boolean) => setToggled(previous => {
     const next = new Set(previous);
-    if (open) next.delete(key); else next.add(key);
+    const shouldToggle = defaultCollapsed ? open : !open;
+    if (shouldToggle) next.add(key); else next.delete(key);
     return next;
   });
 
@@ -311,14 +325,20 @@ export function QuestionList({
     ) : browse.archived ? undefined : emptyAction}>
     {data => {
       const groups = groupRows(data.rows, groupBy, collections);
-      const anyCollapsed = groups.some(group => collapsed.has(group.key));
+      const anyCollapsed = groups.some(group => !isOpen(group.key));
       const grouped = groupBy !== "none";
 
       return <div className="flex min-h-0 flex-1 flex-col gap-3">
         {grouped && groups.length > 1 && (
           <div className="flex justify-end px-1">
             <Button type="button" variant="ghost" size="xs" className="h-6 px-2 text-xs text-muted-foreground"
-              onClick={() => setCollapsed(anyCollapsed ? new Set() : new Set(groups.map(g => g.key)))}>
+              onClick={() => {
+                if (anyCollapsed) {
+                  setToggled(defaultCollapsed ? new Set(groups.map(g => g.key)) : new Set());
+                } else {
+                  setToggled(defaultCollapsed ? new Set() : new Set(groups.map(g => g.key)));
+                }
+              }}>
               {anyCollapsed ? "Expand all" : "Collapse all"}
             </Button>
           </div>
@@ -328,11 +348,13 @@ export function QuestionList({
           {!grouped ? (
             layout === "cards"
               ? <ul aria-label="Questions" className="grid gap-3 md:grid-cols-2">{data.rows.map(row => renderRow(row, "all"))}</ul>
-              : <div className="overflow-hidden rounded-xl bg-muted/35 dark:bg-card"><ul aria-label="Questions" className="divide-y divide-border/50">{data.rows.map(row => renderRow(row, "all"))}</ul></div>
+              : surface === "border"
+                ? <Card className={cn(cardVariant("border"), "gap-0 overflow-hidden py-0")}><ul aria-label="Questions" className="divide-y divide-border/50">{data.rows.map(row => renderRow(row, "all"))}</ul></Card>
+                : <div className="overflow-hidden rounded-xl bg-muted/35 dark:bg-card"><ul aria-label="Questions" className="divide-y divide-border/50">{data.rows.map(row => renderRow(row, "all"))}</ul></div>
           ) : (
             <ul aria-label="Questions" className="space-y-4">
               {groups.map(group => {
-                const open = !collapsed.has(group.key);
+                const open = isOpen(group.key);
                 const GroupIcon = group.icon;
                 const groupIds = group.rows.filter(r => !fit || fit(r) === null).map(r => r.id);
                 const allInGroup = groupIds.length > 0 && groupIds.every(id => selected?.has(id));

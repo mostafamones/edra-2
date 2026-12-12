@@ -1,7 +1,9 @@
 import { useState, type ReactNode } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
-  Add01Icon, ArrowLeft01Icon, ArrowRight01Icon, BookOpen01Icon,
+  ArrowRight01Icon, BookOpen01Icon, Cancel01Icon, CheckmarkCircle02Icon,
   Folder01Icon, FolderLibraryIcon, PencilEdit01Icon, Search01Icon, SearchRemoveIcon, Tag01Icon,
 } from "@hugeicons/core-free-icons";
 import { cardVariant } from "@/components/shared/card-variant";
@@ -9,12 +11,14 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Empty, EmptyContent, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
+import { Input } from "@/components/ui/input";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
+import { useAcademyScope } from "@/modules/auth";
+import { renameQuestionBankCollection } from "./bank";
 import type { BankCollection } from "./bank-contract";
-import { CollectionDialog } from "./collection-dialog";
-import { collectionLabel, type BankScope } from "./queries";
+import { bankKeys, type BankScope } from "./queries";
 
 export type FolderGroup = "sources" | "topics" | "collections";
 export type LibraryRootTab = FolderGroup | "all" | "archived";
@@ -41,68 +45,63 @@ export type CollectionCrumb =
   | { label: string; target: { kind: "root"; tab?: FolderGroup } }
   | { label: string; target: { kind: "collection"; id: string } };
 
-/** Builds the folder breadcrumb trail for an open collection (document, section, topic, or custom collection). */
-export function buildCollectionCrumbs(collectionId: string, collections: BankCollection[], includeRoot = true): CollectionCrumb[] {
+/**
+ * Builds the folder breadcrumb trail for an open collection without page numbers.
+ * - Library (`mode: "header"`): `Question bank > Document > Section` (or `Question bank > Topic`).
+ * - Modal (`mode: "modal"`): `Sources > Document > Section` (or `Topics > Topic`), where clicking the first crumb returns to folders.
+ */
+export function buildCollectionCrumbs(collectionId: string, collections: BankCollection[], mode: "header" | "modal" = "header"): CollectionCrumb[] {
   const current = collections.find(c => c.id === collectionId);
-  if (!current) return includeRoot ? [{ label: "Question bank", target: { kind: "root" } }] : [];
+  if (!current) return mode === "header" ? [{ label: "Question bank", target: { kind: "root" } }] : [];
   const group = folderGroupOf(current.kind);
   const parentDoc = current.kind === "source_section" && current.parentId
     ? collections.find(c => c.id === current.parentId)
     : undefined;
 
-  const crumbs: CollectionCrumb[] = [];
-  if (includeRoot) crumbs.push({ label: "Question bank", target: { kind: "root", tab: group } });
-  crumbs.push({ label: GROUP_META[group].label, target: { kind: "root", tab: group } });
+  const crumbs: CollectionCrumb[] = [
+    mode === "header"
+      ? { label: "Question bank", target: { kind: "root", tab: group } }
+      : { label: GROUP_META[group].label, target: { kind: "root", tab: group } },
+  ];
   if (parentDoc) crumbs.push({ label: parentDoc.name, target: { kind: "collection", id: parentDoc.id } });
-  crumbs.push({ label: collectionLabel(current), target: { kind: "collection", id: current.id } });
+  crumbs.push({ label: current.name, target: { kind: "collection", id: current.id } });
   return crumbs;
 }
 
-/** Compact inline breadcrumb bar with Back button (used inside the assessment picker modal). */
+/** Inline clickable breadcrumb bar for the assessment picker modal (no Back button, no page numbers). */
 export function ModalFolderBreadcrumb({
-  collectionId, collections, onBack, onSelect,
+  collectionId, collections, onSelect,
 }: {
   collectionId: string;
   collections: BankCollection[];
-  onBack: () => void;
   onSelect: (target: CollectionCrumb["target"]) => void;
 }) {
-  const crumbs = buildCollectionCrumbs(collectionId, collections, false);
+  const crumbs = buildCollectionCrumbs(collectionId, collections, "modal");
   return (
-    <div className="flex min-w-0 items-center gap-1.5 text-sm">
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button type="button" variant="ghost" size="icon-xs" aria-label="Back" onClick={onBack} className="shrink-0 text-muted-foreground">
-            <HugeiconsIcon icon={ArrowLeft01Icon} strokeWidth={1.5} />
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent>Back</TooltipContent>
-      </Tooltip>
-      <nav aria-label="Folder path" className="flex min-w-0 items-center gap-1 overflow-hidden">
-        {crumbs.map((crumb, index) => {
-          const isLast = index === crumbs.length - 1;
-          return (
-            <span key={`${crumb.label}-${index}`} className="flex min-w-0 items-center gap-1">
-              {index > 0 && <HugeiconsIcon icon={ArrowRight01Icon} strokeWidth={1.5} className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />}
-              {isLast ? (
-                <span dir="auto" aria-current="location" className="truncate font-medium text-foreground">{crumb.label}</span>
-              ) : (
-                <Button type="button" variant="ghost" size="xs" className="h-7 max-w-44 px-1.5 font-normal text-muted-foreground hover:text-foreground"
-                  onClick={() => onSelect(crumb.target)}>
-                  <span dir="auto" className="truncate">{crumb.label}</span>
-                </Button>
-              )}
-            </span>
-          );
-        })}
-      </nav>
-    </div>
+    <nav aria-label="Folder path" className="flex min-w-0 items-center gap-1 overflow-hidden text-sm">
+      {crumbs.map((crumb, index) => {
+        const isLast = index === crumbs.length - 1;
+        return (
+          <span key={`${crumb.label}-${index}`} className="flex min-w-0 items-center gap-1">
+            {index > 0 && <HugeiconsIcon icon={ArrowRight01Icon} strokeWidth={1.5} className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />}
+            {isLast ? (
+              <span dir="auto" aria-current="location" className="truncate font-medium text-foreground">{crumb.label}</span>
+            ) : (
+              <Button type="button" variant="ghost" size="xs" className="h-7 max-w-44 px-1.5 font-normal text-muted-foreground hover:text-foreground"
+                onClick={() => onSelect(crumb.target)}>
+                <span dir="auto" className="truncate">{crumb.label}</span>
+              </Button>
+            )}
+          </span>
+        );
+      })}
+    </nav>
   );
 }
 
-/** Drive-style box folder card: vertical box proportions with icon header and title/meta footer. */
+/** Drive-style box folder card with optional inline renaming for topics and custom collections. */
 function FolderBoxCard({
-  title, meta, badge, icon, surface = "filled", onClick, action,
+  title, meta, badge, icon, surface = "filled", onClick, onRename,
 }: {
   title: string;
   meta: string;
@@ -110,31 +109,104 @@ function FolderBoxCard({
   icon: typeof Folder01Icon;
   surface?: CardSurface;
   onClick: () => void;
-  action?: ReactNode;
+  onRename?: (nextName: string) => Promise<boolean>;
 }) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(title);
+  const [saving, setSaving] = useState(false);
+
+  async function commit() {
+    if (saving || !onRename) return;
+    const trimmed = draft.trim();
+    if (!trimmed || trimmed === title) {
+      setDraft(title);
+      setEditing(false);
+      return;
+    }
+    setSaving(true);
+    const ok = await onRename(trimmed);
+    setSaving(false);
+    if (ok) setEditing(false);
+  }
+
+  function startEdit() {
+    setDraft(title);
+    setEditing(true);
+  }
+
+  function cancelEdit() {
+    setDraft(title);
+    setEditing(false);
+  }
+
   return (
     <Card className={cn(
       cardVariant(surface),
       "group relative h-full gap-0 p-0 transition-colors",
-      surface === "border" ? "hover:bg-muted/40" : "hover:bg-muted/50 dark:hover:bg-card/80",
+      !editing && (surface === "border" ? "hover:bg-muted/40" : "hover:bg-muted/50 dark:hover:bg-card/80"),
     )}>
-      <button type="button" onClick={onClick}
-        className="flex h-full min-h-34 w-full flex-col justify-between gap-4 rounded-xl p-4 text-start outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
-        <div className="flex w-full items-start justify-between gap-2">
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-muted/70 text-muted-foreground transition-colors group-hover:text-foreground dark:bg-muted/50">
-            <HugeiconsIcon icon={icon} strokeWidth={1.5} className="size-5" />
-          </span>
-          {badge && <Badge variant="secondary" className="h-5 px-1.5 text-[11px] font-normal tabular-nums">{badge}</Badge>}
-        </div>
-        <div className="min-w-0 space-y-0.5">
-          <span dir="auto" className="line-clamp-2 text-sm font-medium leading-snug text-foreground">{title}</span>
-          <span className="block truncate text-xs text-muted-foreground tabular-nums">{meta}</span>
-        </div>
-      </button>
-      {action && (
-        <div className="absolute top-3 right-3 lg:opacity-0 lg:transition-opacity lg:group-focus-within:opacity-100 lg:group-hover:opacity-100">
-          {action}
-        </div>
+      {editing ? (
+        <form className="flex h-full min-h-34 w-full flex-col justify-between gap-3 rounded-xl p-4"
+          onSubmit={event => { event.preventDefault(); void commit(); }}>
+          <div className="flex w-full items-start justify-between gap-2">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-muted/70 text-foreground dark:bg-muted/50">
+              <HugeiconsIcon icon={icon} strokeWidth={1.5} className="size-5" />
+            </span>
+            <div className="flex items-center gap-0.5">
+              <Button type="submit" size="icon-xs" variant="ghost" disabled={saving || !draft.trim()} aria-label="Save name">
+                <HugeiconsIcon icon={CheckmarkCircle02Icon} strokeWidth={1.5} />
+              </Button>
+              <Button type="button" size="icon-xs" variant="ghost" disabled={saving} aria-label="Cancel rename" onClick={cancelEdit}>
+                <HugeiconsIcon icon={Cancel01Icon} strokeWidth={1.5} />
+              </Button>
+            </div>
+          </div>
+          <div className="min-w-0 space-y-1">
+            <Input
+              dir="auto"
+              maxLength={120}
+              value={draft}
+              disabled={saving}
+              autoFocus
+              aria-label={`Rename ${title}`}
+              className="h-8 px-2 text-sm"
+              onFocus={event => event.currentTarget.select()}
+              onChange={event => setDraft(event.target.value)}
+              onKeyDown={event => {
+                if (event.key === "Escape") { event.preventDefault(); cancelEdit(); }
+              }}
+            />
+            <span className="block truncate text-xs text-muted-foreground tabular-nums">{meta}</span>
+          </div>
+        </form>
+      ) : (
+        <>
+          <button type="button" onClick={onClick}
+            className="flex h-full min-h-34 w-full flex-col justify-between gap-4 rounded-xl p-4 text-start outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+            <div className="flex w-full items-start justify-between gap-2">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-muted/70 text-muted-foreground transition-colors group-hover:text-foreground dark:bg-muted/50">
+                <HugeiconsIcon icon={icon} strokeWidth={1.5} className="size-5" />
+              </span>
+              {badge && <Badge variant="secondary" className="h-5 px-1.5 text-[11px] font-normal tabular-nums">{badge}</Badge>}
+            </div>
+            <div className="min-w-0 space-y-0.5">
+              <span dir="auto" className="line-clamp-2 text-sm font-medium leading-snug text-foreground">{title}</span>
+              <span className="block truncate text-xs text-muted-foreground tabular-nums">{meta}</span>
+            </div>
+          </button>
+          {onRename && (
+            <div className="absolute top-3 right-3 lg:opacity-0 lg:transition-opacity lg:group-focus-within:opacity-100 lg:group-hover:opacity-100">
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button type="button" size="icon-xs" variant="ghost" aria-label={`Rename ${title}`} onClick={startEdit}>
+                    <HugeiconsIcon icon={PencilEdit01Icon} strokeWidth={1.5} />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>Rename</TooltipContent>
+              </Tooltip>
+            </div>
+          )}
+        </>
       )}
     </Card>
   );
@@ -154,10 +226,11 @@ export function FolderGroupGrid({
   importAction?: ReactNode;
 }) {
   const [filter, setFilter] = useState("");
+  const client = useQueryClient();
+  const isCurrent = useAcademyScope();
   const needle = filter.trim().toLowerCase();
 
   const kind: BankCollection["kind"] = group === "sources" ? "source_document" : group === "topics" ? "topic" : "custom";
-  const noun = group === "sources" ? "document" : group === "topics" ? "topic" : "collection";
   const pluralNoun = group === "sources" ? "documents" : group === "topics" ? "topics" : "collections";
   const Icon = GROUP_META[group].icon;
 
@@ -173,10 +246,20 @@ export function FolderGroupGrid({
     }
   }
 
-  const createTrigger = manage && scope && (kind === "topic" || kind === "custom") ? (
-    <CollectionDialog scope={scope} target={{ kind }}
-      trigger={<Button size="sm" variant="outline"><HugeiconsIcon icon={Add01Icon} strokeWidth={1.5} />New {noun}</Button>} />
-  ) : undefined;
+  async function handleRename(collection: BankCollection, nextName: string): Promise<boolean> {
+    if (!scope) return false;
+    const academyId = scope.academyId;
+    try {
+      const result = await renameQuestionBankCollection({ data: { academyId, id: collection.id, name: nextName } });
+      void client.invalidateQueries({ queryKey: bankKeys.collections(scope) });
+      if (!isCurrent(academyId)) return false;
+      if (!result.ok) { toast.error(result.message); return false; }
+      return true;
+    } catch {
+      if (isCurrent(academyId)) toast.error("Couldn’t rename folder. Try again.");
+      return false;
+    }
+  }
 
   if (items.length === 0) {
     return (
@@ -185,7 +268,7 @@ export function FolderGroupGrid({
           <EmptyMedia variant="icon"><HugeiconsIcon icon={Icon} strokeWidth={1.5} /></EmptyMedia>
           <EmptyTitle>No {pluralNoun} yet</EmptyTitle>
         </EmptyHeader>
-        {(createTrigger || importAction) && <EmptyContent>{createTrigger ?? importAction}</EmptyContent>}
+        {importAction && <EmptyContent>{importAction}</EmptyContent>}
       </Empty>
     );
   }
@@ -194,21 +277,13 @@ export function FolderGroupGrid({
 
   return (
     <div className="flex flex-col gap-4">
-      {(showFilter || createTrigger) && (
-        <div className="flex flex-wrap items-center gap-2.5">
-          {showFilter && items.length > 6 && (
-            <div className="w-full sm:max-w-xs">
-              <InputGroup>
-                <InputGroupAddon><HugeiconsIcon icon={Search01Icon} strokeWidth={1.5} /></InputGroupAddon>
-                <InputGroupInput type="search" aria-label={`Filter ${pluralNoun}`} placeholder={`Filter ${pluralNoun}`} dir="auto"
-                  maxLength={120} value={filter} onChange={event => setFilter(event.target.value)} />
-              </InputGroup>
-            </div>
-          )}
-          <div className="ms-auto flex items-center gap-3">
-            <span className="text-xs text-muted-foreground tabular-nums">{pluralItems(visible.length, noun, pluralNoun)}</span>
-            {createTrigger}
-          </div>
+      {showFilter && items.length > 8 && (
+        <div className="w-full sm:max-w-xs">
+          <InputGroup>
+            <InputGroupAddon><HugeiconsIcon icon={Search01Icon} strokeWidth={1.5} /></InputGroupAddon>
+            <InputGroupInput type="search" aria-label={`Filter ${pluralNoun}`} placeholder={`Filter ${pluralNoun}`} dir="auto"
+              maxLength={120} value={filter} onChange={event => setFilter(event.target.value)} />
+          </InputGroup>
         </div>
       )}
 
@@ -235,19 +310,9 @@ export function FolderGroupGrid({
                   icon={Icon}
                   surface={surface}
                   onClick={() => onOpenCollection(item)}
-                  action={manage && scope && (kind === "topic" || kind === "custom") ? (
-                    <CollectionDialog scope={scope} target={{ kind, collection: item }}
-                      trigger={
-                        <Tooltip>
-                          <TooltipTrigger asChild>
-                            <Button type="button" size="icon-xs" variant="ghost" aria-label={`Rename ${item.name}`}>
-                              <HugeiconsIcon icon={PencilEdit01Icon} strokeWidth={1.5} />
-                            </Button>
-                          </TooltipTrigger>
-                          <TooltipContent>Rename {item.name}</TooltipContent>
-                        </Tooltip>
-                      } />
-                  ) : undefined}
+                  onRename={manage && scope && (kind === "topic" || kind === "custom")
+                    ? nextName => handleRename(item, nextName)
+                    : undefined}
                 />
               </li>
             );
