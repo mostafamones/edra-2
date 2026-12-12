@@ -1,6 +1,6 @@
 # Developer data CLI
 
-Targeted, persisted edits to one registered synthetic academy in the configured cloud development project, through the running local Edra app. Product rules: [Agent data editing](../product/domains/development-tools.md#agent-data-editing).
+Targeted, persisted edits to one registered synthetic academy in the configured cloud development project, through the running local Edra app. Product rules: [Agent data editing](../product/domains/development-tools.md#agent-data-editing). To browse and act in the app as generated identities, use the [local agent CLI](dev-agent-cli.md).
 
 **Writes need an explicit owner request.** An agent runs a writing command (any `call` with `--apply`, any `script` with `--apply`) only when the owner asked for that change, and keeps it to the requested scope. Reads, previews and dry runs are always allowed.
 

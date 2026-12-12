@@ -14,7 +14,7 @@ A person proves they control a WhatsApp number by sending Edra a short-lived, si
 - Completion (`claim_signup_whatsapp_verification`) is single use and only within 30 minutes of verification. A confirmed account for the phone is never touched (`already_registered`). An unconfirmed account that never signed in and has no email — an abandoned code signup or a pre-registration by someone who never proved the phone — is taken over: its sessions and refresh tokens are revoked and its profile name replaced in the claim transaction, and its password and metadata are replaced by the claim holder's. Any other unconfirmed account is refused (`conflict`). If the Auth write fails the claim is released for a retry.
 - Residual risk: whoever sends the message from the phone decides which registration it proves. A person tricked into sending someone else's prefilled message (social engineering) proves that other registration; the message text names the purpose ("Create my Edra account with this number").
 
-## Rules (database: `20261218120000_whatsapp_inbound_verification.sql`)
+## Rules (database: `20261219120000_whatsapp_inbound_verification.sql`)
 
 - Tokens: `EDRA-A-…` (signup) and `EDRA-P-…` (parent), 12 characters from a 32-symbol alphabet (60 bits). The letter binds the purpose; the database matches hash and purpose together. Only SHA-256 hashes of tokens, claims and requester addresses are stored.
 - Ten-minute expiry. A message sent before expiry is accepted for five more minutes while Meta retries delivery.

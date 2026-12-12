@@ -17,7 +17,7 @@ Current inventory checked 2026-10-29. These are configured checks, not proof the
 
 ## Local execution
 
-For live app verification, use a running Edra dev server if available. If none is running, start one with `npm run dev` from `web/`. For fixture preview checks, use the running UI preview or start it with `npm run ui:preview` from `web/`. Local UI Playwright targets port 3101 by default, overridable with `EDRA_UI_PORT`. After verification, leave the server running and the browser open at the reviewed state, and give the owner the URL.
+For live app verification, use a running Edra dev server if available. If none is running, start one with `npm run dev` from `web/`. Agents find the server and its checkout and sign in as generated staff and student identities with the [local agent CLI](../technical/dev-agent-cli.md) (`npm run dev:agent`), following the `test-edra` skill. For fixture preview checks, use the running UI preview or start it with `npm run ui:preview` from `web/`. Local UI Playwright targets port 3101 by default, overridable with `EDRA_UI_PORT`. After verification, leave the server running and the browser open at the reviewed state, and give the owner the URL.
 
 Run repository-required lint/build and relevant tests for implementation without starting app servers. Documentation-only changes need link/content checks. Browser discovery (`--list`) establishes discovery, not passing browser tests.
 

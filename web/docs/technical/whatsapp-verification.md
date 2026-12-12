@@ -31,7 +31,7 @@ The webhook is enabled by the first two values alone; parent-message dispatch (`
 - An unconfirmed account already holding the number (an abandoned code signup or a pre-registration by someone who never proved the number) is taken over by whoever proves the number, with its sessions revoked; a confirmed account is never changed, and an unconfirmed account that has signed in or has an email is refused.
 - Still outbound: password recovery, account phone changes and the parent code option send codes through the Send SMS Hook/Edge Functions. Where Meta rejects authentication messages these fail as before; signup and parent confirmation by link do not depend on them.
 
-Apply migration `20261218120000_whatsapp_inbound_verification.sql` with the matching application build (routine, non-destructive: two new tables and service-role functions). The database functions never write `auth.users` (the Worker does, through the Auth admin API); they only delete the `auth.sessions`/`auth.refresh_tokens` rows of a taken-over unconfirmed account.
+Apply migration `20261219120000_whatsapp_inbound_verification.sql` with the matching application build (routine, non-destructive: two new tables and service-role functions). The database functions never write `auth.users` (the Worker does, through the Auth admin API); they only delete the `auth.sessions`/`auth.refresh_tokens` rows of a taken-over unconfirmed account.
 
 ## Development
 
