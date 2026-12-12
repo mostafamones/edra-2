@@ -226,9 +226,10 @@ export function ImageTextField({ value, onChange, onBlur, multiline = false, roo
   const segments = splitImages(shown.source);
   const math = hasMath(current);
   const showRendered = !focused && math;
-  const surfaceClass = cn(
-    "w-full min-w-0 rounded-md border border-transparent bg-muted/45 px-3 text-base transition-[color,background-color,border-color,box-shadow] outline-none md:text-sm dark:bg-muted/35",
+  const shellClass = cn(
+    "w-full min-w-0 rounded-md border border-transparent bg-muted/45 text-base transition-[color,background-color,border-color,box-shadow] outline-none md:text-sm dark:bg-muted/35",
     !readOnly && "hover:bg-muted/65 dark:hover:bg-muted/50",
+    "focus-within:border-ring focus-within:bg-background focus-within:ring-3 focus-within:ring-ring/50 dark:focus-within:bg-input/30",
     "focus-visible:border-ring focus-visible:bg-background focus-visible:ring-3 focus-visible:ring-ring/50 dark:focus-visible:bg-input/30",
     "aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40",
   );
@@ -248,15 +249,22 @@ export function ImageTextField({ value, onChange, onBlur, multiline = false, roo
           }}
           onFocus={() => enterEdit()}
           className={cn(
-            surfaceClass,
+            shellClass,
             !readOnly && "cursor-text",
-            multiline ? "min-h-16 py-2.5 leading-relaxed break-words whitespace-pre-wrap" : "flex min-h-9 items-center py-1.5",
+            multiline ? "min-h-16 px-3 py-2.5 leading-relaxed break-words whitespace-pre-wrap" : "flex h-9 items-center overflow-x-auto px-3 whitespace-nowrap [scrollbar-width:none]",
             className,
           )}>
           <RichText value={current} />
         </div>
       ) : (
-        <>
+        <div
+          aria-invalid={aria["aria-invalid"]}
+          className={cn(
+            shellClass,
+            "relative",
+            multiline ? "flex min-h-16 flex-col" : "flex h-9 items-center gap-2 px-3",
+            className,
+          )}>
           <div key={shown.version} ref={ref} id={id} role="textbox" aria-multiline={multiline} aria-label={aria["aria-label"]}
             aria-invalid={aria["aria-invalid"]} aria-placeholder={placeholder} aria-readonly={readOnly || undefined} contentEditable={!readOnly} suppressContentEditableWarning
             onInput={input} onPaste={readOnly ? (event) => event.preventDefault() : paste} onKeyDown={readOnly ? undefined : keyDown}
@@ -264,9 +272,8 @@ export function ImageTextField({ value, onChange, onBlur, multiline = false, roo
             onBlur={() => { setFocused(false); onBlur?.(); }}
             onDrop={(event) => event.preventDefault()}
             className={cn(
-              surfaceClass,
-              multiline ? "min-h-16 py-2.5 break-words whitespace-pre-wrap" : "flex h-9 items-center overflow-x-auto py-1 whitespace-pre [scrollbar-width:none]",
-              className,
+              "min-w-0 outline-none",
+              multiline ? "flex-1 px-3 py-2.5 break-words whitespace-pre-wrap" : "flex h-full flex-1 items-center overflow-x-auto whitespace-pre [scrollbar-width:none]",
             )}>
             {segments.map((segment, index) => {
               if (segment.type === "text") return segment.text;
@@ -283,11 +290,19 @@ export function ImageTextField({ value, onChange, onBlur, multiline = false, roo
             </span>
           )}
           {focused && math && (
-            <div aria-label="Equation preview" className="mt-1.5 min-w-0 rounded-md border border-border/60 bg-muted/25 px-3 py-2 text-sm">
-              <RichText value={current} />
-            </div>
+            multiline ? (
+              <div aria-label="Equation preview" onMouseDown={(event) => event.preventDefault()}
+                className="mx-2 mb-2 max-h-24 overflow-y-auto rounded bg-muted/65 px-2.5 py-1.5 text-xs text-foreground/90 dark:bg-muted/50">
+                <RichText value={current} />
+              </div>
+            ) : (
+              <div aria-label="Equation preview" onMouseDown={(event) => event.preventDefault()}
+                className="max-w-[45%] shrink-0 overflow-x-auto rounded bg-muted/65 px-2 py-0.5 text-xs whitespace-nowrap text-foreground/90 [scrollbar-width:none] dark:bg-muted/50">
+                <RichText value={current} />
+              </div>
+            )
           )}
-        </>
+        </div>
       )}
       <ImageThumbs ids={ids} onOpen={setViewing} className="mt-2" />
       <ImageViewer ids={ids} index={viewing} onIndexChange={setViewing} onRemove={readOnly ? undefined : (imageId) => { remove(imageId); if (ids.length <= 1) setViewing(null); }} />
