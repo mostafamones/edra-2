@@ -92,7 +92,7 @@ function SavedQuestions({
     setLocation(next);
     if (nextText !== undefined) browse.setText(nextText);
     if (next.kind === "collection") browse.setCollection(next.id);
-    else if (next.kind === "root") browse.setCollection(null);
+    else if (next.kind === "root" || next.kind === "all") browse.setCollection(null);
   }
 
   function navigate(next: BankLocation, options?: { keepSearch?: boolean }) {
@@ -109,7 +109,7 @@ function SavedQuestions({
   }
 
   function chooseCollection(collection: BankCollection | null) {
-    navigate(collection ? { kind: "collection", id: collection.id } : { kind: "root" });
+    navigate(collection ? { kind: "collection", id: collection.id } : { kind: "all" });
   }
 
   function toggleSelect(id: string, on: boolean) {
@@ -163,7 +163,7 @@ function SavedQuestions({
             />
             {location.kind === "collection" && browse.query && (
               <Button type="button" variant="ghost" size="sm" className="self-start text-muted-foreground sm:self-auto"
-                onClick={() => navigate({ kind: "root" }, { keepSearch: true })}>
+                onClick={() => navigate({ kind: "all" }, { keepSearch: true })}>
                 Search all questions
               </Button>
             )}
@@ -176,14 +176,14 @@ function SavedQuestions({
           "flex min-w-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain px-6 py-4",
           previewing && "hidden lg:flex",
         )}>
-          {location.kind === "root" && !browse.query && (
+          {location.kind === "root" && !browse.query ? (
             <RootFolderStrip
               collections={list}
+              totalCount={collections.data?.total}
+              onOpenAll={() => navigate({ kind: "all" })}
               onOpenGroup={group => navigate({ kind: "group", group })}
             />
-          )}
-
-          {location.kind === "group" ? (
+          ) : location.kind === "group" ? (
             <FolderGroupGrid
               key={location.group}
               group={location.group}
@@ -213,7 +213,7 @@ function SavedQuestions({
                 fit={fit}
                 collections={list}
                 groupBy={effectiveGroupBy}
-                onBroadenSearch={location.kind === "collection" && browse.query ? () => navigate({ kind: "root" }, { keepSearch: true }) : undefined}
+                onBroadenSearch={location.kind === "collection" && browse.query ? () => navigate({ kind: "all" }, { keepSearch: true }) : undefined}
               />
             </>
           )}

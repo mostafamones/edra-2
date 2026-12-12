@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { HugeiconsIcon } from "@hugeicons/react";
@@ -7,6 +7,7 @@ import {
   Delete02Icon, FileUploadIcon, FolderAddIcon, FolderRemoveIcon, LabelIcon, PencilEdit01Icon, ViewIcon,
 } from "@hugeicons/core-free-icons";
 import { ImagesProvider } from "@/components/shared/assessment/images/context";
+import { useBreadcrumbTrail, type BreadcrumbSegment } from "@/components/shared/breadcrumb-title";
 import Link from "@/components/shared/link";
 import { QueryContent } from "@/components/shared/query-content";
 import { ActionBar, ActionBarSeparator } from "@/components/ui/action-bar";
@@ -28,15 +29,14 @@ import { useBankBrowse } from "./browse";
 import { CollectionDialog } from "./collection-dialog";
 import { CollectionPicker } from "./collections";
 import { QuestionEditor } from "./editor";
-import { BankBreadcrumb, DocumentSectionsStrip, FolderGroupGrid, locationEqual, RootFolderStrip, type BankLocation } from "./folders";
+import { buildFolderCrumbs, DocumentSectionsStrip, FolderGroupGrid, locationEqual, RootFolderStrip, type BankLocation } from "./folders";
 import { AddToCollection, useMembership } from "./membership";
 import { QuestionPreview } from "./preview";
 import { BankSearch, QuestionList, type GroupBy, type ViewLayout } from "./question-list";
 import { bankDetailOptions, bankKeys, collectionLabel, collectionsOptions, fileTitle, originLabel, questionTitle, type BankScope } from "./queries";
 import { BankViewOptions, type GroupPreference } from "./view-options";
 
-type HistoryEntry = { location: BankLocation; text: string };
-
+const EMPTY_COLLECTIONS: BankCollection[] = [];
 const plural = (count: number) => count === 1 ? "question" : `${count} questions`;
 // Open a dialog or popover only after the menu has closed, so its dismissal cannot close the next overlay.
 const afterMenu = (open: () => void) => requestAnimationFrame(open);
@@ -86,7 +86,6 @@ export function QuestionLibraryPage({ scope, manage = true }: { scope: BankScope
   const collections = useQuery(collectionsOptions(scope));
   const browse = useBankBrowse(scope);
   const [location, setLocation] = useState<BankLocation>({ kind: "root" });
-  const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [layout, setLayout] = useState<ViewLayout>("list");
   const [groupPref, setGroupPref] = useState<GroupPreference>("auto");
   const [active, setActive] = useState<BankSummary>();
@@ -103,7 +102,7 @@ export function QuestionLibraryPage({ scope, manage = true }: { scope: BankScope
   const labels = useLabels(scope.academyId, "questions").data ?? [];
   const [managing, setManaging] = useState<{ open: boolean; opener: HTMLElement | null }>({ open: false, opener: null });
 
-  const list = collections.data?.collections ?? [];
+  const list = collections.data?.collections ?? EMPTY_COLLECTIONS;
   const current = location.kind === "collection" ? list.find(collection => collection.id === location.id) : undefined;
   const childSections = current?.kind === "source_document"
     ? list.filter(collection => collection.kind === "source_section" && collection.parentId === current.id)
@@ -111,9 +110,11 @@ export function QuestionLibraryPage({ scope, manage = true }: { scope: BankScope
   const removable = current && (current.kind === "topic" || current.kind === "custom") ? current : undefined;
   const heading = location.kind === "archived"
     ? "Archived"
-    : location.kind === "group"
-      ? (location.group === "sources" ? "Sources" : location.group === "topics" ? "Topics" : "Collections")
-      : current ? collectionLabel(current) : "Question bank";
+    : location.kind === "all"
+      ? "All questions"
+      : location.kind === "group"
+        ? (location.group === "sources" ? "Sources" : location.group === "topics" ? "Topics" : "Collections")
+        : current ? collectionLabel(current) : "Question bank";
 
   const effectiveGroupBy: GroupBy = groupPref !== "auto"
     ? groupPref
@@ -131,25 +132,27 @@ export function QuestionLibraryPage({ scope, manage = true }: { scope: BankScope
     if (nextText !== undefined) browse.setText(nextText);
     if (next.kind === "archived") browse.setArchived();
     else if (next.kind === "collection") browse.setCollection(next.id);
-    else if (next.kind === "root") browse.setCollection(null);
+    else if (next.kind === "root" || next.kind === "all") browse.setCollection(null);
   }
 
   function navigate(next: BankLocation, options?: { keepSearch?: boolean }) {
     if (locationEqual(location, next)) return;
-    setHistory(prev => [...prev.slice(-24), { location, text: browse.text }]);
     applyLocation(next, options?.keepSearch ? undefined : "");
   }
 
-  function goBack() {
-    const previous = history.at(-1);
-    if (!previous) { applyLocation({ kind: "root" }, ""); return; }
-    setHistory(prev => prev.slice(0, -1));
-    applyLocation(previous.location, previous.text);
+  function chooseCollection(collection: BankCollection | null) {
+    navigate(collection ? { kind: "collection", id: collection.id } : { kind: "all" });
   }
 
-  function chooseCollection(collection: BankCollection | null) {
-    navigate(collection ? { kind: "collection", id: collection.id } : { kind: "root" });
-  }
+  const headerTrail = useMemo<BreadcrumbSegment[] | null>(() => {
+    if (location.kind === "root") return null;
+    const crumbs = buildFolderCrumbs(location, list);
+    return crumbs.map((crumb, index) => index === crumbs.length - 1
+      ? { label: crumb.label }
+      : { label: crumb.label, onClick: () => navigate(crumb.target) });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location, list]);
+  useBreadcrumbTrail(headerTrail);
 
   const forget = (ids: string[]) => {
     setSelected(previous => new Set([...previous].filter(id => !ids.includes(id))));
@@ -263,6 +266,7 @@ export function QuestionLibraryPage({ scope, manage = true }: { scope: BankScope
   }, [neighborIds, client, scope]);
 
   const showQuestionToolbar = location.kind !== "group";
+  const showingQuestions = location.kind === "all" || location.kind === "collection" || location.kind === "archived" || (location.kind === "root" && Boolean(browse.query));
   const importButton = manage ? (
     <Button asChild size="sm"><Link href={importHref}><HugeiconsIcon icon={FileUploadIcon} strokeWidth={1.5} />Import PDF</Link></Button>
   ) : undefined;
@@ -271,29 +275,6 @@ export function QuestionLibraryPage({ scope, manage = true }: { scope: BankScope
     <h1 className="sr-only">{heading}</h1>
 
     <div className="flex min-w-0 flex-col gap-5">
-      {location.kind !== "root" && (
-        <BankBreadcrumb
-          location={location}
-          collections={list}
-          canGoBack={history.length > 0}
-          onBack={goBack}
-          onNavigate={next => navigate(next)}
-          trailing={manage && current && (current.kind === "topic" || current.kind === "custom") ? (
-            <CollectionDialog scope={scope} target={{ kind: current.kind, collection: current }}
-              trigger={
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button type="button" variant="ghost" size="icon-xs" aria-label={`Rename ${current.name}`}>
-                      <HugeiconsIcon icon={PencilEdit01Icon} strokeWidth={1.5} />
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent>Rename {current.name}</TooltipContent>
-                </Tooltip>
-              } />
-          ) : undefined}
-        />
-      )}
-
       {showQuestionToolbar && (
         <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
           <div className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:items-center">
@@ -302,16 +283,29 @@ export function QuestionLibraryPage({ scope, manage = true }: { scope: BankScope
               <CollectionPicker collections={list} total={collections.data?.total ?? browse.total}
                 activeId={browse.collectionId} disabled={collections.isPending && !collections.data} onChoose={chooseCollection} />
             )}
+            {manage && current && (current.kind === "topic" || current.kind === "custom") && (
+              <CollectionDialog scope={scope} target={{ kind: current.kind, collection: current }}
+                trigger={
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button type="button" variant="ghost" size="icon-sm" aria-label={`Rename ${current.name}`}>
+                        <HugeiconsIcon icon={PencilEdit01Icon} strokeWidth={1.5} />
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent>Rename {current.name}</TooltipContent>
+                  </Tooltip>
+                } />
+            )}
             {location.kind === "collection" && browse.query && (
               <Button type="button" variant="ghost" size="sm" className="self-start text-muted-foreground sm:self-auto"
-                onClick={() => navigate({ kind: "root" }, { keepSearch: true })}>
+                onClick={() => navigate({ kind: "all" }, { keepSearch: true })}>
                 Search all questions
               </Button>
             )}
           </div>
           <div className="flex flex-wrap items-center gap-2 sm:ms-auto">
             <ButtonGroup>
-              <BankViewOptions layout={layout} onLayout={setLayout} groupPref={groupPref} effectiveGroupBy={effectiveGroupBy} onGroupPref={setGroupPref} />
+              {showingQuestions && <BankViewOptions layout={layout} onLayout={setLayout} groupPref={groupPref} effectiveGroupBy={effectiveGroupBy} onGroupPref={setGroupPref} />}
               {manage && <LabelManager academyId={scope.academyId} domain="questions" open={managing.open} opener={managing.opener}
                 onOpenChange={next => setManaging(currentState => next ? { open: next, opener: currentState.opener } : { ...currentState, open: false })}
                 onChanged={() => void client.invalidateQueries({ queryKey: bankKeys.root(scope) })} />}
@@ -321,17 +315,17 @@ export function QuestionLibraryPage({ scope, manage = true }: { scope: BankScope
         </div>
       )}
 
-      {location.kind === "root" && !browse.query && (
+      {location.kind === "root" && !browse.query ? (
         <RootFolderStrip
           collections={list}
+          totalCount={collections.data?.total}
           archivedCount={collections.data?.archived}
           showArchived={manage}
+          onOpenAll={() => navigate({ kind: "all" })}
           onOpenGroup={group => navigate({ kind: "group", group })}
           onOpenArchived={() => navigate({ kind: "archived" })}
         />
-      )}
-
-      {location.kind === "group" ? (
+      ) : location.kind === "group" ? (
         <FolderGroupGrid
           key={location.group}
           group={location.group}
@@ -363,7 +357,7 @@ export function QuestionLibraryPage({ scope, manage = true }: { scope: BankScope
             rowMenu={manage ? row => renderMenu("dropdown", row) : undefined}
             onSelect={manage ? select : undefined}
             onOpen={row => selected.size ? select(row.id, !selected.has(row.id)) : open(row)}
-            onBroadenSearch={location.kind === "collection" && browse.query ? () => navigate({ kind: "root" }, { keepSearch: true }) : undefined}
+            onBroadenSearch={location.kind === "collection" && browse.query ? () => navigate({ kind: "all" }, { keepSearch: true }) : undefined}
             emptyAction={manage ? <Button asChild size="sm"><Link href={importHref}>Import PDF</Link></Button> : undefined}
           />
         </section>
