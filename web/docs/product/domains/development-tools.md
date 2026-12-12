@@ -56,7 +56,7 @@ The fixture describes what staff author. Loading it does not record student work
 
 The owner wants trusted agents running on their PC to verify assigned work in the running Edra application. They may use the owner's registered, ready synthetic development academies, including existing academies, and exercise the full staff and student workflows relevant to the task. This includes switching between generated identities, making ordinary product changes, checking persisted outcomes, navigating freely and capturing screenshots for UX and consistency review. Each identity exercises its normal permissions. A task assignment authorizes the synthetic interactions needed to verify that task.
 
-This is the agreed verification scope. Local agent sign-in and checkout selection still need an implementation design. The existing Developer mode restores the owner's session on exit, and the developer CLI grant described below authorizes CLI operations.
+This is the agreed verification scope. The developer authorizes a local agent runner once in their own browser. The runner opens independent generated-identity sessions in a dedicated agent browser, never the owner's, and finds the running local server and its checkout. Usage guide: [Local agent CLI](../../technical/dev-agent-cli.md). The existing Developer mode restores the owner's session on exit, and the developer CLI grant described below authorizes CLI operations.
 
 ## Agent data editing
 

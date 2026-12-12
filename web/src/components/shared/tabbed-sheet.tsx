@@ -18,7 +18,10 @@ type Props<T extends string> = {
   open?: boolean;
   /** Domains guard closing here (unsaved drafts, pending saves). */
   onOpenChange: (open: boolean) => void;
-  /** Receives focus back on close when the element that opened the sheet (a menu item) is gone. Omit to use the dialog's default. */
+  /**
+   * Receives focus back on close, for example when the element that opened the sheet (a menu item) is gone; null leaves
+   * focus where it is. Omit to return focus to the element that was focused when the sheet opened, such as a table row.
+   */
   opener?: HTMLElement | null;
   /** Header content before Close, such as a save status. */
   status?: ReactNode;
@@ -41,6 +44,17 @@ export function TabbedSheet<T extends string>({ title, tabs, tab, onTabChange, o
     setSlide(order.indexOf(tab) > order.indexOf(previous) ? "data-[state=active]:slide-in-from-right-8" : "data-[state=active]:slide-in-from-left-8");
     setPrevious(tab);
   }
+  // A sheet opened from code has no dialog trigger to return to, so remember what was focused as it opens.
+  const [wasOpen, setWasOpen] = useState(false);
+  const [focused, setFocused] = useState<HTMLElement | null>(null);
+  if (wasOpen !== open) {
+    setWasOpen(open);
+    if (open && typeof document !== "undefined") {
+      const active = document.activeElement;
+      setFocused(active instanceof HTMLElement && active !== document.body ? active : null);
+    }
+  }
+  const returnTo = opener === undefined ? focused : opener;
   return (
     <FloatingSheet open={open} onOpenChange={onOpenChange}>
       <FloatingSheetContent
@@ -50,16 +64,19 @@ export function TabbedSheet<T extends string>({ title, tabs, tab, onTabChange, o
         showCloseButton={false}
         onCloseAutoFocus={event => {
           contentProps?.onCloseAutoFocus?.(event);
-          if (opener === undefined) return;
+          if (opener === undefined && !focused?.isConnected) return;
           event.preventDefault();
-          if (opener?.isConnected) opener.focus({ preventScroll: true });
+          if (returnTo?.isConnected) returnTo.focus({ preventScroll: true });
         }}
       >
         <Tabs value={tab} onValueChange={value => onTabChange(value as T)} className="min-h-0 flex-1 gap-0">
           <FloatingSheetHeader className="shrink-0 flex-row items-center justify-between gap-3 border-b px-6 pt-3 pb-0">
             <FloatingSheetTitle className="sr-only">{title}</FloatingSheetTitle>
-            {/* Line tabs whose active underline sits on the header's bottom border. */}
-            <TabsList variant="line" className="h-auto gap-5 p-0">
+            {/* Line tabs whose active underline sits on the header's bottom border. On narrow screens they scroll
+                sideways instead of pushing Close out of the sheet. Padding, offset by negative margins, keeps the focus
+                ring and the underline inside the scroll area. */}
+            <TabsList variant="line" className="-mx-1 -mt-1 -mb-0.5 h-auto min-w-0 justify-start gap-5 overflow-x-auto overflow-y-hidden p-0 px-1 pt-[3px] pb-px [scrollbar-width:none] group-data-horizontal/tabs:h-auto"
+              onFocus={event => (event.target as HTMLElement).scrollIntoView?.({ block: "nearest", inline: "nearest" })}>
               {tabs.map(item => (
                 <TabsTrigger key={item.value} value={item.value} disabled={item.disabled} className="h-auto flex-none gap-2 rounded-none px-0 pt-1 pb-3 text-base font-semibold group-data-horizontal/tabs:after:bottom-[-1px]">
                   {item.label}
@@ -67,7 +84,7 @@ export function TabbedSheet<T extends string>({ title, tabs, tab, onTabChange, o
                 </TabsTrigger>
               ))}
             </TabsList>
-            <div className="mb-2 flex items-center gap-1">
+            <div className="mb-2 flex shrink-0 items-center gap-1">
               {status}
               <FloatingSheetClose asChild>
                 <Button type="button" variant="ghost" size="icon-sm" aria-label="Close" disabled={closeDisabled}>
