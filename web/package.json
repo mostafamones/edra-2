@@ -18,6 +18,7 @@
     "test:dev-academy": "node --test scripts/dev-academy/*.test.mjs",
     "dev:data": "node scripts/dev-data/cli.mjs",
     "test:dev-data": "node --test scripts/dev-data/*.test.mjs",
+    "dev:whatsapp-inbound": "node --env-file-if-exists=.env.local scripts/whatsapp-inbound.mjs",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
     "test:e2e:attendance": "playwright test --config playwright.attendance.config.ts",

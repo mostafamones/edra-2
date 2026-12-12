@@ -183,3 +183,7 @@ Full synthetic academy creation, verification, refresh and reset stay under `npm
 - Unit: `npx vitest run src/modules/development/cli` (grant flow, local-only gating, token binding, catalogue, apply gating, replacement guard, conflicts, cross-academy and unregistered refusals, log contents) and `npm run test:dev-data` (CLI helpers, credential file mode, script resolution, tool allowlist, script exports).
 - Database (disposable GitHub Actions instance): `npm run test:db -- dev_data_cli` (grants and every refusal, fixtures, lessons, progress, rollback, audit, suppression) and the `DX1`–`DX3` scenarios in `supabase/tests/concurrency.sh` (concurrent identical retries, competing keys, refresh refusal).
 - Hosted smoke test: with the owner's authorization, through the local app against the development project; record results in the pull request.
+
+## Related: inbound WhatsApp verification
+
+Signup and parent-link verification state is created by the flows themselves, not by this CLI. To complete a verification you started in the local app without a phone, deliver a signed inbound message with `npm run dev:whatsapp-inbound` as described in [WhatsApp verification](whatsapp-verification.md#development); the same write-authorization rule applies.
