@@ -36,15 +36,12 @@ function AssignmentPreviewPage({ values }: { values: AssignmentFormValues }) {
   const [answers, setAnswers] = useState<Answers>({});
   const step = steps[current];
   return (
-    <div className="grid gap-4 md:h-full md:grid-cols-[16rem_minmax(0,1fr)] md:grid-rows-[minmax(0,1fr)] md:gap-0">
-      <aside className="min-h-0">
-        <StudentAssignmentQuestions className="md:rounded-none md:border-y-0 md:border-s-0"
-          steps={steps} current={current} doc={doc} answers={answers} conflicts={{}} onSelect={setCurrent} />
-      </aside>
-      <div className="min-h-0 min-w-0 md:overflow-y-auto">
-        <div className="mx-auto flex max-w-3xl flex-col gap-6 px-4 py-6 md:px-8">
-          <h1 className="text-2xl font-semibold tracking-tight">{values.title?.trim() || "Untitled assignment"}</h1>
-          {values.instructions?.trim() && <p className="whitespace-pre-wrap text-sm text-muted-foreground">{values.instructions}</p>}
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-6 md:h-full md:px-8 md:pb-0">
+      <h1 className="text-2xl font-semibold tracking-tight">{values.title?.trim() || "Untitled assignment"}</h1>
+      {values.instructions?.trim() && <p className="whitespace-pre-wrap text-sm text-muted-foreground">{values.instructions}</p>}
+      <div className="grid gap-6 md:min-h-40 md:flex-1 md:grid-rows-[minmax(0,1fr)] md:grid-cols-[16rem_minmax(0,1fr)]">
+        <aside className="min-h-0"><StudentAssignmentQuestions steps={steps} current={current} doc={doc} answers={answers} conflicts={{}} onSelect={setCurrent} /></aside>
+        <div className="flex min-h-0 min-w-0 flex-col gap-6 md:overflow-y-auto md:pb-6">
           {step ? (
             <Card className={cn(cardVariant("border"), "px-5")}>
               <h2 className="text-sm font-medium">{step.part.title}</h2>
