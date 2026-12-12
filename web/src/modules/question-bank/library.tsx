@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { toast } from "sonner";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
   Add01Icon, Archive02Icon, ArchiveRestoreIcon, ArrowDown01Icon, ArrowLeft01Icon, ArrowRight01Icon, BookOpen01Icon, Cancel01Icon,
-  Delete02Icon, File01Icon, FileUploadIcon, FolderAddIcon, FolderLibraryIcon, FolderRemoveIcon, LabelIcon, Layers01Icon, PencilEdit01Icon, Tag01Icon, ViewIcon,
+  Delete02Icon, File01Icon, FileUploadIcon, FolderAddIcon, FolderLibraryIcon, FolderRemoveIcon, LabelIcon, Layers01Icon, PencilEdit01Icon, Tag01Icon, UnfoldLessIcon, UnfoldMoreIcon, ViewIcon,
 } from "@hugeicons/core-free-icons";
 import { ImagesProvider } from "@/components/shared/assessment/images/context";
 import { useBreadcrumbTrail, type BreadcrumbSegment } from "@/components/shared/breadcrumb-title";
@@ -96,6 +96,11 @@ export function QuestionLibraryPage({ scope, manage = true }: { scope: BankScope
   const [navDirection, setNavDirection] = useState<-1 | 0 | 1>(0);
   const [layout, setLayout] = useState<ViewLayout>("list");
   const [groupPref, setGroupPref] = useState<GroupPreference>("auto");
+  const [groupState, setGroupState] = useState<{ canToggle: boolean; anyCollapsed: boolean }>({ canToggle: false, anyCollapsed: false });
+  const [groupToggleSignal, setGroupToggleSignal] = useState<{ expand: boolean; seq: number } | null>(null);
+  const handleGroupStateChange = useCallback((next: { canToggle: boolean; anyCollapsed: boolean }) => {
+    setGroupState(prev => prev.canToggle === next.canToggle && prev.anyCollapsed === next.anyCollapsed ? prev : next);
+  }, []);
   const reduceMotion = useReducedMotion();
   const [active, setActive] = useState<BankSummary>();
   const [editing, setEditing] = useState(false);
@@ -340,7 +345,7 @@ export function QuestionLibraryPage({ scope, manage = true }: { scope: BankScope
     </HeaderActions>
 
     <div className="flex min-w-0 flex-col gap-5">
-      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+      <div className="rise-in flex flex-col gap-2.5 sm:flex-row sm:items-center">
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
           <div className="min-w-0 flex-1 sm:max-w-xs"><BankSearch browse={browse} id="qb-library-search" /></div>
           {rootTab !== "archived" && (
@@ -366,6 +371,18 @@ export function QuestionLibraryPage({ scope, manage = true }: { scope: BankScope
         </div>
         <div className="flex flex-wrap items-center gap-2 lg:ms-auto">
           <ButtonGroup>
+            {showingQuestions && groupState.canToggle && (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button type="button" variant="outline" size="icon"
+                    aria-label={groupState.anyCollapsed ? "Expand all groups" : "Collapse all groups"}
+                    onClick={() => setGroupToggleSignal(prev => ({ expand: groupState.anyCollapsed, seq: (prev?.seq ?? 0) + 1 }))}>
+                    <HugeiconsIcon icon={groupState.anyCollapsed ? UnfoldMoreIcon : UnfoldLessIcon} strokeWidth={1.5} />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>{groupState.anyCollapsed ? "Expand all" : "Collapse all"}</TooltipContent>
+              </Tooltip>
+            )}
             {showingQuestions && <BankViewOptions layout={layout} onLayout={setLayout} groupPref={groupPref} effectiveGroupBy={effectiveGroupBy} onGroupPref={setGroupPref} />}
             {manage && <LabelManager academyId={scope.academyId} domain="questions" open={managing.open} opener={managing.opener}
               onOpenChange={next => setManaging(currentState => next ? { open: next, opener: currentState.opener } : { ...currentState, open: false })}
@@ -424,6 +441,7 @@ export function QuestionLibraryPage({ scope, manage = true }: { scope: BankScope
               key={rootTab}
               group={rootTab}
               collections={list}
+              pending={collections.isPending && !collections.data}
               scope={scope}
               manage={manage}
               surface="filled"
@@ -450,6 +468,8 @@ export function QuestionLibraryPage({ scope, manage = true }: { scope: BankScope
                 layout={layout}
                 groupBy={effectiveGroupBy}
                 defaultCollapsed={rootTab === "all" && !activeCollectionId && !browse.query}
+                groupToggleSignal={groupToggleSignal}
+                onGroupStateChange={handleGroupStateChange}
                 menu={manage ? row => renderMenu("context", row) : undefined}
                 rowMenu={manage ? row => renderMenu("dropdown", row) : undefined}
                 onSelect={manage ? select : undefined}
