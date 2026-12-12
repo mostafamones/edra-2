@@ -1,13 +1,15 @@
 // @vitest-environment jsdom
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 
 const mocks = vi.hoisted(() => ({
   record: vi.fn(),
   learning: vi.fn(),
+  progress: vi.fn(),
+  activity: vi.fn(),
   attendance: vi.fn(),
   assessments: vi.fn(),
   structure: vi.fn(),
@@ -58,6 +60,8 @@ vi.mock("../queries", async importOriginal => {
 vi.mock("@/modules/content", () => ({
   loadStaffStudentLearning: mocks.learning,
   loadStaffLessonMaterials: vi.fn(async () => []),
+  loadStaffStudentProgress: mocks.progress,
+  loadStaffStudentActivity: mocks.activity,
 }));
 vi.mock("@/modules/attendance", async importOriginal => {
   const actual = await importOriginal<typeof import("@/modules/attendance")>();
@@ -144,6 +148,35 @@ beforeEach(() => {
         access: { status: "active", expiresAt: null, grantId: "g1" },
         progress: { completed: 2, total: 2, items: [{ itemId: "i2", completed: true, watchedSeconds: 180, durationSeconds: 180 }] },
       },
+    ],
+  });
+  const viewing = (status: string, finishedAt: string | null = null, firstOpenedAt: string | null = null) =>
+    ({ status, finishedAt, firstOpenedAt, finishes: finishedAt ? [{ at: finishedAt, current: true }] : [] });
+  const session = (sessionId: string, status: string, extra = {}) =>
+    ({ sessionId, title: `Session ${sessionId}`, startedAt: "2026-11-10T10:00:00Z", status, mandatory: true, expected: true, replacementFor: null, replacedBy: null, ...extra });
+  const row = (id: string, title: string, extra: Record<string, unknown>) => ({
+    id, title, state: "published", inPlacement: true, regular: true, publishedAt: "2026-11-01T10:00:00Z",
+    access: { status: "active", expiresAt: null, grantId: null }, progress: { completed: 0, total: 1, items: [] },
+    viewing: viewing("none"), attendance: [], submissions: [], ...extra,
+  });
+  mocks.progress.mockImplementation(async (_academy: string, _record: string, _offset: number, search: string) => {
+    const lessons = [
+      row("lesson-2", "Trigonometry", { attendance: [session("s-1", "absent")], viewing: viewing("partial", null, "2026-11-12T10:00:00Z") }),
+      row("lesson-1", "Algebra Basics", { attendance: [session("s-2", "present")], viewing: viewing("watched", "2026-11-14T10:00:00Z", "2026-11-12T10:00:00Z") }),
+      row("lesson-0", "Old Algebra", { state: "archived", inPlacement: false, regular: false, viewing: viewing("watched") }),
+    ].filter(lesson => lesson.title.toLowerCase().includes(search.toLowerCase()));
+    return { total: lessons.length, lessons };
+  });
+  mocks.activity.mockResolvedValue({
+    placedAt: "2026-09-01T10:00:00Z", learningStartedAt: "2026-09-01T10:00:00Z", truncated: false,
+    backlog: { total: 1, locked: 0, expired: 1, revoked: 0, unavailable: 0 },
+    lessons: [
+      { id: "lesson-2", title: "Trigonometry", state: "published", inPlacement: true, regular: true, enteredAt: "2026-11-01T10:00:00Z",
+        access: { status: "expired", expiresAt: "2026-11-20T10:00:00Z", grantId: "g2" }, viewing: viewing("partial", null, "2026-11-12T10:00:00Z"),
+        expiries: ["2026-11-20T10:00:00Z"], revocations: [], extensions: [] },
+      { id: "lesson-1", title: "Algebra Basics", state: "published", inPlacement: true, regular: true, enteredAt: "2026-10-20T10:00:00Z",
+        access: { status: "active", expiresAt: null, grantId: "g1" }, viewing: viewing("watched", "2026-11-14T10:00:00Z", "2026-11-12T10:00:00Z"),
+        expiries: [], revocations: [], extensions: [] },
     ],
   });
   mocks.attendance.mockResolvedValue([
@@ -295,7 +328,7 @@ describe("StudentDetailsPage", () => {
     expect(within(sheet).queryByText(/^Showing \d+ of/)).toBeNull();
     // Inside the sheet the lessons stat switches tabs instead of leaving it.
     fireEvent.click(within(sheet).getByRole("button", { name: /Lessons completed/ }));
-    expect(within(sheet).getByRole("tab", { name: /Lessons/, selected: true })).toBeTruthy();
+    expect(within(sheet).getByRole("tab", { name: /Progress/, selected: true })).toBeTruthy();
     expect(mocks.record).toHaveBeenCalledTimes(1);
     expect(mocks.assessments).toHaveBeenCalledTimes(1);
     expect(mocks.learning).toHaveBeenCalledTimes(1);
@@ -303,19 +336,30 @@ describe("StudentDetailsPage", () => {
     client.clear();
   });
 
-  it("opens lesson progress in the progress sheet from the snapshot and switches tabs, without refetching", async () => {
+  it("opens Progress from the snapshot with attendance and viewing per lesson, searching every lesson on the server", async () => {
     mocks.record.mockResolvedValue(baseStudent);
     const { client } = renderPage();
 
-    fireEvent.click(await screen.findByRole("button", { name: "Lessons" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Progress" }));
     const sheet = await screen.findByRole("dialog");
-    expect(within(sheet).getByText("Trigonometry")).toBeTruthy();
-    expect(within(sheet).getByText("Algebra Basics")).toBeTruthy();
-    expect(within(sheet).getByRole("tab", { name: /Lessons/, selected: true })).toBeTruthy();
-    fireEvent.click(within(sheet).getByRole("button", { name: /Expired/ }));
-    expect(within(sheet).getByText("Trigonometry")).toBeTruthy();
-    expect(within(sheet).queryByText("Algebra Basics")).toBeNull();
+    expect(within(sheet).getByRole("tab", { name: /Progress/, selected: true })).toBeTruthy();
+    const trig = (await within(sheet).findByRole("link", { name: "Trigonometry" })).closest("li") as HTMLElement;
+    expect(within(trig).getByText("Missed")).toBeTruthy();
+    expect(within(trig).getByText("Absent")).toBeTruthy();
+    expect(within(trig).getByRole("link", { name: "Session s-1" }).getAttribute("href")).toBe("/alpha/attendance/s-1");
+    expect(within(trig).getByText("Opened explanation")).toBeTruthy();
+    const algebra = within(sheet).getByRole("link", { name: "Algebra Basics" }).closest("li") as HTMLElement;
+    expect(within(algebra).getByText("Attended and watched")).toBeTruthy();
+    expect(within(algebra).getByText("Watched explanations")).toBeTruthy();
+    const old = within(sheet).getByRole("link", { name: "Old Algebra" }).closest("li") as HTMLElement;
+    expect(within(old).getByText("Archived")).toBeTruthy();
+    expect(within(old).getByText("Watched · date not recorded")).toBeTruthy();
     expect(mocks.learning).toHaveBeenCalledTimes(1);
+
+    fireEvent.change(within(sheet).getByRole("textbox", { name: "Search lessons" }), { target: { value: "trig" } });
+    await waitFor(() => expect(mocks.progress).toHaveBeenLastCalledWith("acad-1", "rec-1", 0, "trig", expect.anything()));
+    await waitFor(() => expect(within(sheet).queryByRole("link", { name: "Algebra Basics" })).toBeNull());
+    expect(within(sheet).getByRole("link", { name: "Trigonometry" })).toBeTruthy();
 
     // The same sheet switches back to assessment history.
     fireEvent.mouseDown(within(sheet).getByRole("tab", { name: /Assessments/ }));
@@ -366,17 +410,126 @@ describe("StudentDetailsPage", () => {
   it("omits group and attendance for online-only students and never claims all-clear when reads fail", async () => {
     mocks.record.mockResolvedValue({ ...baseStudent, participationType: "online_only", primaryGroupId: null });
     mocks.assessments.mockRejectedValue(new Error("Assessments offline"));
+    // The timeline shows the last 30 days, so pin today near the fixture dates.
+    const now = vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-11-28T12:00:00Z"));
     const { client } = renderPage();
 
     expect(await screen.findByRole("heading", { name: "Ali Hassan" })).toBeTruthy();
     expect(screen.queryByText("Group A")).toBeNull();
     expect(screen.queryByRole("heading", { name: "Attendance" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Online activity" })).toBeNull();
     expect(screen.getAllByText("Online account").length).toBeGreaterThan(0);
+
+    // The viewing timeline is its own row: overlapping periods stack into vertical lanes and grow the track.
+    const timelineCard = (await screen.findByRole("heading", { name: "Online Timeline" })).closest("#student-online-timeline") as HTMLElement;
+    const algebra = await within(timelineCard).findByRole("button", { name: "Algebra Basics. Opened 12 Nov 2026. Watched 14 Nov 2026 · 2 days" });
+    const trig = within(timelineCard).getByRole("button", { name: "Trigonometry. Opened 12 Nov 2026. Not finished. Access expired 20 Nov 2026" });
+    const track = within(timelineCard).getByRole("list", { name: "Lesson viewing timeline" }).parentElement as HTMLElement;
+    expect(track.style.height).toBe("27px");
+    expect(algebra.style.top).toBe("0px");
+    expect(trig.style.top).toBe("13px");
+    fireEvent.pointerEnter(algebra);
+    expect(trig.className).toContain("opacity-20");
+    expect(algebra.className).not.toContain("opacity-20");
+    fireEvent.pointerLeave(algebra);
+    expect(trig.className).not.toContain("opacity-20");
 
     // Failed assessment read shows error and prevents false "No flagged items".
     expect(await screen.findByText("Couldn’t load assessments")).toBeTruthy();
     expect(screen.queryByText("No flagged items in loaded records")).toBeNull();
 
     client.clear();
+    now.mockRestore();
+  });
+
+  it("keeps non-overlapping lessons on one short row, caps overlaps at 3 rows, and aligns single lessons with the middle row", async () => {
+    mocks.record.mockResolvedValue({ ...baseStudent, participationType: "online_only", primaryGroupId: null });
+    const viewing = (status: string, finishedAt: string | null, firstOpenedAt: string | null) =>
+      ({ status, finishedAt, firstOpenedAt, finishes: finishedAt ? [{ at: finishedAt, current: true }] : [] });
+    mocks.activity.mockResolvedValue({
+      placedAt: "2026-09-01T10:00:00Z", learningStartedAt: "2026-09-01T10:00:00Z", truncated: false,
+      backlog: { total: 0, locked: 0, expired: 0, revoked: 0, unavailable: 0 },
+      lessons: [
+        { id: "old-a", title: "Vectors", state: "published", inPlacement: true, regular: true, enteredAt: "2026-09-10T10:00:00Z",
+          access: { status: "active", expiresAt: null, grantId: "g1" }, viewing: viewing("watched", "2026-10-10T10:00:00Z", "2026-10-05T10:00:00Z"),
+          expiries: [], revocations: [], extensions: [] },
+        { id: "old-b", title: "Matrices", state: "published", inPlacement: true, regular: true, enteredAt: "2026-09-10T10:00:00Z",
+          access: { status: "active", expiresAt: null, grantId: "g2" }, viewing: viewing("watched", "2026-10-12T10:00:00Z", "2026-10-06T10:00:00Z"),
+          expiries: [], revocations: [], extensions: [] },
+        { id: "old-c", title: "Conics", state: "published", inPlacement: true, regular: true, enteredAt: "2026-09-10T10:00:00Z",
+          access: { status: "active", expiresAt: null, grantId: "g3" }, viewing: viewing("watched", "2026-10-13T10:00:00Z", "2026-10-07T10:00:00Z"),
+          expiries: [], revocations: [], extensions: [] },
+        { id: "old-d", title: "Complex Numbers", state: "published", inPlacement: true, regular: true, enteredAt: "2026-09-10T10:00:00Z",
+          access: { status: "active", expiresAt: null, grantId: "g4" }, viewing: viewing("watched", "2026-10-14T10:00:00Z", "2026-10-08T10:00:00Z"),
+          expiries: [], revocations: [], extensions: [] },
+        { id: "recent-a", title: "Limits", state: "published", inPlacement: true, regular: true, enteredAt: "2026-11-01T10:00:00Z",
+          access: { status: "active", expiresAt: null, grantId: "g5" }, viewing: viewing("watched", "2026-11-06T10:00:00Z", "2026-11-04T10:00:00Z"),
+          expiries: [], revocations: [], extensions: [] },
+        { id: "recent-b", title: "Derivatives", state: "published", inPlacement: true, regular: true, enteredAt: "2026-11-01T10:00:00Z",
+          access: { status: "active", expiresAt: null, grantId: "g6" }, viewing: viewing("watched", "2026-11-16T10:00:00Z", "2026-11-14T10:00:00Z"),
+          expiries: [], revocations: [], extensions: [] },
+      ],
+    });
+    const now = vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-11-28T12:00:00Z"));
+    const { client } = renderPage();
+
+    const timelineCard = (await screen.findByRole("heading", { name: "Online Timeline" })).closest("#student-online-timeline") as HTMLElement;
+    const limits = await within(timelineCard).findByRole("button", { name: /Limits/ });
+    const derivatives = within(timelineCard).getByRole("button", { name: /Derivatives/ });
+    const track = within(timelineCard).getByRole("list", { name: "Lesson viewing timeline" }).parentElement as HTMLElement;
+    expect(track.style.height).toBe("14px");
+    expect(limits.style.top).toBe("0px");
+    expect(derivatives.style.top).toBe("0px");
+
+    fireEvent.click(within(timelineCard).getByRole("radio", { name: "90 days" }));
+    expect(track.style.height).toBe("40px");
+    const vectors = within(timelineCard).getByRole("button", { name: /Vectors/ });
+    const matrices = within(timelineCard).getByRole("button", { name: /Matrices/ });
+    const conics = within(timelineCard).getByRole("button", { name: /Conics/ });
+    const complex = within(timelineCard).getByRole("button", { name: /Complex Numbers/ });
+    expect(vectors.style.top).toBe("0px");
+    expect(matrices.style.top).toBe("13px");
+    expect(conics.style.top).toBe("26px");
+    expect(["0px", "13px", "26px"]).toContain(complex.style.top);
+    expect(limits.style.top).toBe("13px");
+    expect(derivatives.style.top).toBe("13px");
+
+    client.clear();
+    now.mockRestore();
+  });
+
+  it("averages announced assignments and exams together in the Assessments stats card", async () => {
+    mocks.assessments.mockResolvedValue({
+      items: [
+        { id: "a1", kind: "assignment", title: "HW 1", work: "submitted", score: "6", max_score: "10", publication: { total: "6", max_score: "10", published_at: "2026-11-10T10:00:00Z" } },
+        { id: "e1", kind: "exam", title: "Midterm", work: "submitted", score: "10", max_score: "10", publication: { total: "10", max_score: "10", published_at: "2026-11-20T10:00:00Z" } },
+      ],
+      hasMore: false,
+    });
+    const { client } = renderPage();
+
+    const card = (await screen.findByText("Assessments · avg")).closest("a") as HTMLElement;
+    expect(within(card).getByText("80%")).toBeTruthy();
+    expect(within(card).getByText("+40 pts")).toBeTruthy();
+    expect(screen.queryByText("Assignments · avg")).toBeNull();
+    expect(screen.queryByText("Exams · avg")).toBeNull();
+
+    client.clear();
+  });
+
+  it("renders a header action button that opens the student sheet", async () => {
+    const slot = document.createElement("div");
+    slot.id = "header-actions";
+    document.body.append(slot);
+    try {
+      const { client } = renderPage();
+      const button = await within(slot).findByRole("button", { name: "Open student sheet" });
+      fireEvent.click(button);
+      const sheet = await screen.findByRole("dialog");
+      expect(within(sheet).getByRole("tab", { name: /Overview/, selected: true })).toBeTruthy();
+      client.clear();
+    } finally {
+      slot.remove();
+    }
   });
 });

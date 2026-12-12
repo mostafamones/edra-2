@@ -10064,6 +10064,31 @@ export type Database = {
         Returns: Json
       }
       dev_preview_context: { Args: { p_developer_id: string }; Returns: Json }
+      dev_progress_retime: {
+        Args: {
+          p_apply: boolean
+          p_grant_id: string
+          p_key: string
+          p_lesson_id: string
+          p_project_ref: string
+          p_record_id: string
+          p_starts_at: string
+          p_token_hash: string
+        }
+        Returns: Json
+      }
+      dev_progress_timeline: {
+        Args: {
+          p_apply: boolean
+          p_grant_id: string
+          p_key: string
+          p_lesson_ids: string[]
+          p_project_ref: string
+          p_record_id: string
+          p_token_hash: string
+        }
+        Returns: Json
+      }
       dev_run_student: {
         Args: { p_record_id: string; p_run_id: string }
         Returns: Json
@@ -11688,12 +11713,25 @@ export type Database = {
         }
         Returns: boolean
       }
+      staff_student_activity: {
+        Args: { p_academy_id: string; p_record_id: string }
+        Returns: Json
+      }
       staff_student_assessments: {
         Args: { p_academy_id: string; p_offset?: number; p_record_id: string }
         Returns: Json
       }
       staff_student_learning: {
         Args: { p_academy_id: string; p_offset?: number; p_record_id: string }
+        Returns: Json
+      }
+      staff_student_progress: {
+        Args: {
+          p_academy_id: string
+          p_offset?: number
+          p_record_id: string
+          p_search?: string
+        }
         Returns: Json
       }
       stage_student_import_rows: {

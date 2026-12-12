@@ -32,6 +32,8 @@ const lesson = z.object({
   assignmentIds: z.array(guid).max(10).default([]),
 }).strict();
 const progress = z.object({ studentRecordId: guid, lessonId: guid, state: z.enum(["unopened", "partial", "completed"]) }).strict();
+const timeline = z.object({ studentRecordId: guid, lessonIds: z.tuple([guid, guid, guid, guid]) }).strict();
+const retime = z.object({ studentRecordId: guid, lessonId: guid, startsAt: z.iso.datetime({ offset: true }) }).strict();
 const key = { key: guid.describe("Idempotency key: a new UUID per intended change, reused for a retry of the same change.") };
 
 const fail = (error: string, extra: Record<string, unknown> = {}): CliResult => ({ ok: false, error, ...extra });
@@ -56,7 +58,7 @@ async function studentRow(context: CliContext, assignmentId: string, recordId: s
 
 const SCOPED_ERRORS = new Set(["validation", "invalid_marks", "unauthorized", "busy", "not_found", "idempotency_conflict", "unregistered_student",
   "not_eligible", "invalid_state", "year_unavailable", "exam_not_closed", "not_paper_exam", "invalid_received_at", "existing_work",
-  "invalid_level", "invalid_assessment", "not_published", "no_videos", "progress_unavailable"]);
+  "invalid_level", "invalid_assessment", "not_published", "no_videos", "progress_unavailable", "extension_used", "timeline_window_unavailable"]);
 
 /** Calls one scoped private operation for this grant; the database revalidates the grant before anything else. */
 async function scoped(context: CliContext, name: string, args: Record<string, unknown>, apply: boolean): Promise<CliResult> {
@@ -252,7 +254,46 @@ export const OPERATIONS: Record<string, Operation<z.ZodType>> = {
     input: progress.extend(key),
     run: (context, input) => scoped(context, "dev_lesson_progress", progressArgs(input, input.key), true),
   }),
+  "progress.activity": op({
+    writes: false, description: "Read the staff Online Timeline for a registered synthetic student.",
+    input: z.object({ studentRecordId: guid }).strict(),
+    run: async (context, { studentRecordId }) => {
+      if (!await registeredStudent(context, studentRecordId)) return fail("unregistered_student");
+      const { data, error } = await context.authority.db.rpc("staff_student_activity", {
+        p_academy_id: context.grant.academyId, p_record_id: studentRecordId,
+      });
+      return error ? fail("unavailable") : { ok: true, data };
+    },
+  }),
+  "progress-timeline.preview": op({
+    writes: false, description: "Preview replacing playback on four existing lessons in order: two days, five days, expired unwatched, 48-hour self-serve.",
+    input: timeline,
+    run: (context, input) => scoped(context, "dev_progress_timeline", timelineArgs(input, null), false),
+  }),
+  "progress-timeline.apply": op({
+    writes: true, description: "Replace playback on four existing lessons and record the synthetic student's expired access and self-serve extension.",
+    input: timeline.extend(key),
+    run: (context, input) => scoped(context, "dev_progress_timeline", timelineArgs(input, input.key), true),
+  }),
+  "progress-retime.preview": op({
+    writes: false, description: "Preview shifting existing playback and its access window to a different date.",
+    input: retime,
+    run: (context, input) => scoped(context, "dev_progress_retime", retimeArgs(input, null), false),
+  }),
+  "progress-retime.set": op({
+    writes: true, description: "Shift playback and its access window together for one existing synthetic student and lesson.",
+    input: retime.extend(key),
+    run: (context, input) => scoped(context, "dev_progress_retime", retimeArgs(input, input.key), true),
+  }),
 };
+
+function retimeArgs(input: z.infer<typeof retime>, requestKey: string | null) {
+  return { p_key: requestKey, p_record_id: input.studentRecordId, p_lesson_id: input.lessonId, p_starts_at: input.startsAt };
+}
+
+function timelineArgs(input: z.infer<typeof timeline>, requestKey: string | null) {
+  return { p_key: requestKey, p_record_id: input.studentRecordId, p_lesson_ids: input.lessonIds };
+}
 
 function paperArgs(input: z.infer<typeof paperExam>, requestKey: string | null) {
   return { p_key: requestKey, p_scenario: input.scenario, p_exam_id: input.examId, p_record_id: input.studentRecordId, p_received_at: input.receivedAt,

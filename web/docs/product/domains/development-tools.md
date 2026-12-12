@@ -70,6 +70,8 @@ The first demonstrations generate a published lesson with a complete attached as
 
 Usage guide: [Developer data CLI](../../technical/dev-data-cli.md), covering prerequisites, browser sign-in and sign-out, how to select and verify the academy and find record IDs, every supported command with copy-paste examples, which commands write, what each fixture changes, how to author and run scripts, and how to verify the result in Edra. It covers expired access, stale versions, unsupported operations and safe retries. Keep the guide and CLI help current as commands change. The owner must explicitly request a data change before an agent runs a write command.
 
+When the owner asks to remake a scenario, use a named override to replace the specified fixture state on the existing registered synthetic records. The same record IDs stay available for testing. The override is limited to the selected synthetic data and audited through the CLI.
+
 ## Failure simulator
 
 On 2026-10-28 the owner approved planning failure simulation for all currently implemented web pages, with an explicit coverage checklist. Login and onboarding failure scenarios are deferred for now. This is planning authorization; application implementation belongs in a separate implementation thread.

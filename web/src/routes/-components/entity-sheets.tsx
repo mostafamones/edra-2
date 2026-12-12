@@ -18,7 +18,7 @@ export function StaffEntitySheets({ academy, children }: { academy: AcademyEntry
 function Layer({ academy, layer, close }: { academy: AcademyEntry; layer: SheetLayer; close: () => void }) {
   const href = useCanonicalHref();
   switch (layer.kind) {
-    case "student": return <StudentLayer academy={academy} recordId={layer.recordId} tab={pick<StudentSheetTab>(layer.tab, ["overview", "assessments", "lessons"], "overview")} base={href("/app")} opener={layer.opener} close={close} />;
+    case "student": return <StudentLayer academy={academy} recordId={layer.recordId} tab={pick<StudentSheetTab>(layer.tab === "lessons" ? "progress" : layer.tab, ["overview", "assessments", "progress"], "overview")} base={href("/app")} opener={layer.opener} close={close} />;
     case "lesson": return <LessonSheet academyId={academy.id} lessonId={layer.lessonId} tab={pick<LessonSheetTab>(layer.tab, ["overview", "edit", "history"], "overview")} opener={layer.opener} onClose={close} />;
     case "assessment": return <AssessmentSheet academy={academy} type={layer.type} id={layer.id} tab={pick<AssessmentSheetTab>(layer.tab, ["summary", "edit", "mark"], "summary")} opener={layer.opener} onClose={close} />;
     case "session": return <SessionSheet academy={academy} sessionId={layer.sessionId} opener={layer.opener} onClose={close}

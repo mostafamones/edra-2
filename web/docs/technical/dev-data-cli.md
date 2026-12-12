@@ -4,9 +4,11 @@ Targeted, persisted edits to one registered synthetic academy in the configured 
 
 **Writes need an explicit owner request.** An agent runs a writing command (any `call` with `--apply`, any `script` with `--apply`) only when the owner asked for that change, and keeps it to the requested scope. Reads, previews and dry runs are always allowed.
 
+When the owner asks to remake a scenario on existing synthetic records, use a named override to replace that fixture state in place. Keep the existing record IDs.
+
 ## How it works
 
-- `npm run dev:data -- login` opens Edra in the browser. You sign in with your own account (an allowlisted developer) and pick one registered, ready synthetic academy. The browser returns a single-use code to a loopback port on `127.0.0.1`; the CLI redeems it with its PKCE verifier (S256) for an opaque token.
+- `npm run dev:data -- login` opens Edra in the browser. You sign in with your own account (an allowlisted developer) and pick one registered, ready synthetic academy. The browser returns a single-use code to `http://127.0.0.1:51234/callback`. The CLI redeems it with its PKCE verifier (S256) for an opaque token. If the browser runs on a different machine, forward its local port `51234` to `127.0.0.1:51234` on the CLI host before starting `login --no-open`.
 - The token is stored only in `~/.config/edra/dev-data-cli.json` (`$XDG_CONFIG_HOME/edra/…`), mode `0600`. It is never printed, passed as an argument or read from the environment. The server keeps your access token sealed; browser cookies, refresh tokens and database keys never reach the terminal.
 - A grant lasts at most an hour and never longer than the browser session's current access token. On **every** request the server rechecks: the grant is unrevoked and unexpired, your Auth session still exists, you are still allowlisted (`EDRA_DEV_DEVELOPER_IDS` and the registry) and not a generated account, the run is ready, yours, and in the configured project (`EDRA_DEV_PROJECT_REF`). Logging out, signing out of that browser session or removing developer access ends the grant. Ordinary academy owners and generated preview identities cannot obtain one.
 - The surface exists only when Developer mode is configured (non-production, `EDRA_DEV_MODE_ENABLED=true`, matching project, service key and encryption key) **and** the staff origin is the local `http://app.edra.localhost:300x` app. Tunnel hosts and deployments return 404.
@@ -38,13 +40,15 @@ Run from `web/`. Output is JSON on stdout; messages go to stderr. Exit codes: `0
 
 | Operation | Writes | Path |
 | --- | --- | --- |
-| `context`, `students`, `assignments`, `assignment`, `marks`, `exams`, `exam`, `exam.student`, `lessons`, `progress` | no | Domain reads as you (staff RLS). `students` lists registered synthetic students with `studentRecordId`. `progress` is the staff student-learning read. |
+| `context`, `students`, `assignments`, `assignment`, `marks`, `exams`, `exam`, `exam.student`, `lessons`, `progress`, `progress.activity` | no | Domain reads as you (staff RLS). `students` lists registered synthetic students with `studentRecordId`. `progress` is the staff student-learning read and `progress.activity` reads the Online Timeline. |
 | `marks.save` | yes | Assignments domain `saveMarks` as you: expected version, idempotency `key`, private marking. Reports `workRecorded`. A part mark that would replace question-level answers is refused with `replaces_answers` unless `replaceAnswers: true`. |
 | `assignment.create` | yes | Assignments domain create as you; `assignmentId` is the create identity, reuse it on retry. |
 | `assignment.work` | yes | Assignments domain `recordWork` as you (expected version). |
 | `fixture.preview` / `fixture.apply` | apply | Named historical paper-exam fixtures (below). |
 | `lesson.preview` / `lesson.create` | create | Published synthetic lesson with placeholder explanation videos and attached assignments of its level, created as the loader creates library lessons, recorded as published by you. |
-| `progress.preview` / `progress.set` | set | One registered student's learning activity for one published lesson of their program: `unopened` (no saved coverage or playback sessions), `partial` (first video opened, 40% watched), `completed` (every video fully watched). Writes the real progress records (`content_video_progress`, `content_progress_sessions`). This schema has no stored lesson finish; completion is derived by the progress reads, and assessment items complete through their own domain commands. |
+| `progress.preview` / `progress.set` | set | One registered student's learning activity for one published lesson of their program: `unopened` (no saved coverage or playback sessions), `partial` (first video opened, 40% watched), `completed` (every video fully watched). Writes video coverage and playback sessions. Use the timeline override to set dated lesson finishes. |
+| `progress-timeline.preview` / `progress-timeline.apply` | apply | Replace playback and current-release finishes on four existing lessons for one registered synthetic student. Record expired unwatched access and a 48-hour self-serve extension. |
+| `progress-retime.preview` / `progress-retime.set` | set | Shift one existing staff-granted access window and its playback dates together. |
 
 Ordinary writes (`marks.save`, `assignment.*`) use your current staff permissions in the synthetic academy (you are an Instructor there). Scoped synthetic writes (`fixture.apply`, `lesson.create`, `progress.set`) call one private database function each, which repeats the grant, run and target checks inside its own transaction, refuses a run that is being refreshed (`busy`), replays an identical retry with the same `key` and refuses the same key with different input (`idempotency_conflict`). Every scoped write is recorded in the append-only `edra_private.dev_cli_writes` (developer, grant, run, operation, target, receipt). External deliveries stay suppressed through the existing synthetic-run triggers. Nothing regenerates or refreshes the academy.
 
@@ -91,6 +95,22 @@ The result reports `before` and `after` from the staff progress read (`opened`, 
 npm run dev:data -- call progress --input '{"studentRecordId":"<id>","lessonId":"<id>"}'
 npm run dev:data -- call progress.set --apply --input '{"studentRecordId":"<id>","lessonId":"<id>","state":"completed"}'
 ```
+
+## Overriding an existing student's Online Timeline
+
+```bash
+npm run dev:data -- script progress-timeline --param student=<id> --param twoDays=<lessonId> --param fiveDays=<lessonId> --param expired=<lessonId> --param extension=<lessonId>
+```
+
+Use four distinct published lessons in the student's placement. The two completions need existing access windows that cover the requested playback dates. The expired lesson needs no grant or an expired one. The extension lesson needs an expired grant and the student needs an unused annual extension. Add `--apply` to override playback and current-release finishes in place. The script reads back the staff timeline and verifies the new events.
+
+To move an existing lesson's timeline to a different date, preview with:
+
+```bash
+npm run dev:data -- script progress-retime --param student=<id> --param lesson=<lessonId> --param startsAt=2026-09-25T09:00:00+02:00
+```
+
+Add `--apply` to shift the staff grant, opens, progress saves and finish by the same amount. This preserves watch coverage and the access window's duration. It requires a single staff grant without a revocation or extension, and the replacement start must fall on or after publication and enrollment.
 
 ## Generating records: a lesson with a complete assignment
 
@@ -152,7 +172,7 @@ export default async function run(ctx, params) {
 
 Rules: use `ctx.call` for every read and write (never a database client or keys); derive keys with `ctx.key`; read back through the same reads Edra uses and return what changed; check that other students are unaffected when the operation targets one student. Scripts may import pure generators from `scripts/dev-academy/` (names, question bank, scenario helpers) to produce content. `npm run test:dev-data` checks every repository script's exports.
 
-**Persisted state an operation does not cover yet** needs a new typed operation, not SQL from the terminal: add a scoped database function in an ordinary migration (modelled on `dev_lesson_progress`: `edra_private.dev_cli_scope`, registered-student and academy checks, `dev_cli_replay`/`dev_cli_record`, one transaction, effect suppression, no edits to official history) or reuse a domain service, register it in `src/modules/development/cli/commands.ts`, and cover it in `supabase/tests/dev_data_cli.sql`. The CLI and existing scripts pick it up from the catalogue.
+**Persisted state an operation does not cover yet** needs a typed operation. Add a scoped database function in an ordinary migration using `edra_private.dev_cli_scope`, registered-student and academy checks, `dev_cli_replay`/`dev_cli_record`, one transaction, and effect suppression, or reuse a domain service. Name the exact synthetic fixture state that the operation can replace. Register it in `src/modules/development/cli/commands.ts` and cover it in `supabase/tests/dev_data_cli.sql`. The CLI and existing scripts pick it up from the catalogue.
 
 ## Existing tooling
 

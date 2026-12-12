@@ -55,7 +55,8 @@ export async function gateway(request: Request, downstream: (request: Request) =
     if (platform !== 'staff') return new Response(null, { status: 404 })
     // The consent form posts here and is redirected only to the CLI's loopback callback.
     session.responseHeaders.set('content-security-policy', "frame-ancestors 'none'; form-action 'self' http://127.0.0.1:*; base-uri 'none'")
-    session.responseHeaders.set('referrer-policy', 'no-referrer')
+    // Keep the browser's POST Origin available without exposing the consent URL's query.
+    session.responseHeaders.set('referrer-policy', 'strict-origin')
   }
   if (url.pathname === '/report' || url.pathname.startsWith('/report/')) {
     session.responseHeaders.set('referrer-policy', 'no-referrer')

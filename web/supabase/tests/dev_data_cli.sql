@@ -59,7 +59,8 @@ end $$;
 create temporary table cli_ids(name text primary key, id uuid not null default gen_random_uuid());
 insert into cli_ids(name) values ('dev'), ('dev-b'), ('owner'), ('owner-b'), ('gen-staff'), ('s1'), ('s2'), ('s3'), ('s4'), ('academy'), ('academy-b'),
   ('run'), ('run-b'), ('run-other-dev'), ('session'), ('session-b'), ('owner-session'), ('gen-session'), ('exam'), ('open-exam'), ('mixed-exam'), ('b-exam'),
-  ('work'), ('other-work'), ('grant'), ('owner-grant'), ('gen-grant'), ('k1'), ('k2'), ('k3'), ('k4'), ('k5'), ('k6'), ('k7'), ('k8'), ('k9');
+  ('work'), ('other-work'), ('grant'), ('owner-grant'), ('gen-grant'), ('k1'), ('k2'), ('k3'), ('k4'), ('k5'), ('k6'), ('k7'), ('k8'), ('k9'),
+  ('timeline'), ('retime'), ('l1'), ('l2'), ('l3'), ('l4');
 create function pg_temp.id(label text) returns uuid language sql as $$ select id from pg_temp.cli_ids where name = label $$;
 create function pg_temp.act(label text) returns void language sql as $$ select set_config('request.jwt.claim.sub', pg_temp.id(label)::text, true) $$;
 create function pg_temp.h(label text) returns text language sql as $$ select encode(sha256(convert_to(label, 'utf8')), 'hex') $$;
@@ -369,5 +370,14 @@ select pg_temp.check((select p::text from s2_before) = pg_temp.learning('s2', pg
   and (select rows from s2_before) = (select count(*) from edra_private.content_video_progress where annual_record_id = pg_temp.id('rec-s2')), 'another student is unaffected');
 update public.content_lessons set state = 'draft' where id = pg_temp.lesson_id();
 select pg_temp.expect_error($$select pg_temp.progress('k9', 's1', pg_temp.lesson_id(), 'partial', true)$$, '%not_published%');
+
+select pg_temp.expect_error($$select public.dev_progress_timeline(pg_temp.id('grant'), pg_temp.h('grant:token'),
+  'abcdefghijklmnopqrst', pg_temp.id('timeline'), pg_temp.id('rec-s1'), array[pg_temp.lesson_id()], true)$$, '%validation%');
+select pg_temp.expect_error($$select public.dev_progress_timeline(pg_temp.id('grant'), pg_temp.h('grant:token'),
+  'abcdefghijklmnopqrst', pg_temp.id('timeline'), pg_temp.id('rec-real'),
+  array[pg_temp.id('l1'), pg_temp.id('l2'), pg_temp.id('l3'), pg_temp.id('l4')], true)$$, '%unregistered_student%');
+select pg_temp.expect_error($$select public.dev_progress_retime(pg_temp.id('grant'), pg_temp.h('grant:token'),
+  'abcdefghijklmnopqrst', pg_temp.id('retime'), pg_temp.id('rec-real'), pg_temp.lesson_id(), clock_timestamp(), true)$$,
+  '%unregistered_student%');
 
 rollback;

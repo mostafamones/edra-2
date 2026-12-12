@@ -49,7 +49,7 @@ const data = (over: Partial<LearningHomeData> = {}): LearningHomeData => ({
   ...over,
 } as LearningHomeData);
 const show = (value = data()) => render(<TooltipProvider><LearningHome data={value} /></TooltipProvider>);
-const trendLabels = () => screen.getAllByText(/· 4 weeks|Mandatory attendance|· avg|^Results$|Courses completed|Lessons completed/).map((node) => node.textContent);
+const trendLabels = () => screen.getAllByText(/· 4 weeks|Mandatory attendance|· avg|^Assessments$|Courses completed|Lessons completed/).filter((node) => node.tagName !== "H2").map((node) => node.textContent);
 
 beforeEach(() => {
   nav.search = "";
@@ -134,4 +134,18 @@ it("opens attendance from the card's View all and names each record's academy", 
   // The type is an icon named for screen readers, and the date reads relative to now.
   expect(within(dialog).getByText("Exam").className).toContain("sr-only");
   expect(within(dialog).getByText(/ago$|^in /)).toBeTruthy();
+});
+
+it("averages announced assignments and exams together in the Assessments stats card", () => {
+  show(data({
+    results: [
+      { kind: "assignment", id: "a1", title: "HW 1", total: "6", maxScore: "10", feedback: null, publishedAt: "2030-01-01T10:00:00Z", correctedAt: null, academy: room, href: null },
+      { kind: "exam", id: "e1", title: "Web exam", total: "10", maxScore: "10", feedback: null, publishedAt: "2030-01-02T10:00:00Z", correctedAt: null, academy: web, href: null },
+    ],
+  }));
+  const card = screen.getByText("Assessments · avg").closest("button") as HTMLElement;
+  expect(within(card).getByText("80%")).toBeTruthy();
+  expect(within(card).getByText("+40 pts")).toBeTruthy();
+  expect(screen.queryByText("Assignments · avg")).toBeNull();
+  expect(screen.queryByText("Exams · avg")).toBeNull();
 });
