@@ -2,6 +2,7 @@
 import { useLayoutEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent } from "react";
 import { toast } from "sonner";
 
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { hasMath } from "@/lib/math";
 import { RichText } from "./text";
@@ -262,9 +263,26 @@ export function ImageTextField({ value, onChange, onBlur, multiline = false, roo
           className={cn(
             shellClass,
             "relative",
-            multiline ? "flex min-h-16 flex-col" : "flex h-9 items-center gap-2 px-3",
+            multiline ? "flex min-h-16 flex-col" : "flex h-9 items-center px-3",
             className,
           )}>
+          {focused && math && multiline && (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <div aria-label="Equation preview" onMouseDown={(event) => event.preventDefault()}
+                  className="mx-2 mt-2 max-h-24 overflow-y-auto rounded bg-muted/65 px-2.5 py-1.5 text-xs text-foreground/90 dark:bg-muted/50">
+                  <RichText value={current} />
+                </div>
+              </TooltipTrigger>
+              <TooltipContent side="top" align="start">Preview</TooltipContent>
+            </Tooltip>
+          )}
+          {focused && math && !multiline && (
+            <div aria-label="Equation preview" onMouseDown={(event) => event.preventDefault()}
+              className="pointer-events-none absolute bottom-full left-0 z-20 mb-1.5 max-w-full overflow-x-auto rounded-md border bg-popover px-2.5 py-1 text-sm whitespace-nowrap text-popover-foreground shadow-md [scrollbar-width:none]">
+              <RichText value={current} />
+            </div>
+          )}
           <div key={shown.version} ref={ref} id={id} role="textbox" aria-multiline={multiline} aria-label={aria["aria-label"]}
             aria-invalid={aria["aria-invalid"]} aria-placeholder={placeholder} aria-readonly={readOnly || undefined} contentEditable={!readOnly} suppressContentEditableWarning
             onInput={input} onPaste={readOnly ? (event) => event.preventDefault() : paste} onKeyDown={readOnly ? undefined : keyDown}
@@ -288,19 +306,6 @@ export function ImageTextField({ value, onChange, onBlur, multiline = false, roo
             <span aria-hidden="true" className={cn("pointer-events-none absolute left-3 text-base text-muted-foreground md:text-sm", multiline ? "top-2.5" : "top-1/2 -translate-y-1/2")}>
               {placeholder}
             </span>
-          )}
-          {focused && math && (
-            multiline ? (
-              <div aria-label="Equation preview" onMouseDown={(event) => event.preventDefault()}
-                className="mx-2 mb-2 max-h-24 overflow-y-auto rounded bg-muted/65 px-2.5 py-1.5 text-xs text-foreground/90 dark:bg-muted/50">
-                <RichText value={current} />
-              </div>
-            ) : (
-              <div aria-label="Equation preview" onMouseDown={(event) => event.preventDefault()}
-                className="max-w-[45%] shrink-0 overflow-x-auto rounded bg-muted/65 px-2 py-0.5 text-xs whitespace-nowrap text-foreground/90 [scrollbar-width:none] dark:bg-muted/50">
-                <RichText value={current} />
-              </div>
-            )
           )}
         </div>
       )}
