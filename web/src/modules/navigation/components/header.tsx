@@ -16,7 +16,7 @@ import {
 } from "@/components/ui/breadcrumb";
 import { Separator } from "@/components/ui/separator";
 import { SidebarTrigger } from "@/components/shared/sidebar-trigger";
-import { useBreadcrumbOverride, useBreadcrumbParent } from "@/components/shared/breadcrumb-title";
+import { useBreadcrumbOverride, useBreadcrumbParent, useBreadcrumbTrailValue } from "@/components/shared/breadcrumb-title";
 import { HEADER_ACTIONS_ID } from "@/components/shared/header-actions";
 import { SearchMenu } from "../search/menu";
 import { ConcernLauncher } from "@/modules/concerns";
@@ -29,6 +29,7 @@ export function PortalHeader({ portal, academies = [] }: { portal: "staff" | "st
   const pathname = usePortalPath(portal);
   const override = useBreadcrumbOverride();
   const overrideParent = useBreadcrumbParent();
+  const overrideTrail = useBreadcrumbTrailValue();
   const publicPath = usePathname();
   const homeHref = portal === "staff" ? "/app" : "/learn";
   const homeLabel = "Home";
@@ -70,6 +71,29 @@ export function PortalHeader({ portal, academies = [] }: { portal: "staff" | "st
               <BreadcrumbSeparator />
             </>
           ) : null}
+          {overrideTrail && overrideTrail.length > 0 ? overrideTrail.map((segment, index) => {
+            const isLast = index === overrideTrail.length - 1;
+            return (
+              <Fragment key={`${index}-${segment.label}`}>
+                {index > 0 && <BreadcrumbSeparator />}
+                <BreadcrumbItem className="min-w-0">
+                  {isLast ? (
+                    <BreadcrumbPage dir="auto" className="truncate font-semibold">{segment.label}</BreadcrumbPage>
+                  ) : segment.onClick ? (
+                    <BreadcrumbLink asChild>
+                      <button type="button" dir="auto" className="cursor-pointer truncate" onClick={segment.onClick}>{segment.label}</button>
+                    </BreadcrumbLink>
+                  ) : segment.href ? (
+                    <BreadcrumbLink asChild>
+                      <Link dir="auto" className="truncate" href={segment.href}>{segment.label}</Link>
+                    </BreadcrumbLink>
+                  ) : (
+                    <span dir="auto" className="truncate">{segment.label}</span>
+                  )}
+                </BreadcrumbItem>
+              </Fragment>
+            );
+          }) : <>
           {overrideParent || parentItem ? (
             <>
               <BreadcrumbItem>
@@ -80,6 +104,7 @@ export function PortalHeader({ portal, academies = [] }: { portal: "staff" | "st
             </>
           ) : null}
           <BreadcrumbItem><BreadcrumbPage className="font-semibold">{title}</BreadcrumbPage></BreadcrumbItem>
+          </>}
           </>}
         </BreadcrumbList>
       </Breadcrumb>}

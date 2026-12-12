@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
   Add01Icon, Archive02Icon, ArrowLeft01Icon, ArrowRight01Icon, BookOpen01Icon,
-  Folder01Icon, FolderLibraryIcon, PencilEdit01Icon, Search01Icon, SearchRemoveIcon, Tag01Icon,
+  Folder01Icon, FolderLibraryIcon, Layers01Icon, PencilEdit01Icon, Search01Icon, SearchRemoveIcon, Tag01Icon,
 } from "@hugeicons/core-free-icons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -18,6 +18,7 @@ export type FolderGroup = "sources" | "topics" | "collections";
 
 export type BankLocation =
   | { kind: "root" }
+  | { kind: "all" }
   | { kind: "group"; group: FolderGroup }
   | { kind: "collection"; id: string }
   | { kind: "archived" };
@@ -45,17 +46,7 @@ export function locationEqual(a: BankLocation, b: BankLocation): boolean {
   return true;
 }
 
-/** Breadcrumb trail with Back navigation for Drive-style folder browsing. */
-export function BankBreadcrumb({
-  location, collections, canGoBack, onBack, onNavigate, trailing,
-}: {
-  location: BankLocation;
-  collections: BankCollection[];
-  canGoBack: boolean;
-  onBack: () => void;
-  onNavigate: (next: BankLocation) => void;
-  trailing?: ReactNode;
-}) {
+export function buildFolderCrumbs(location: BankLocation, collections: BankCollection[]): { label: string; target: BankLocation }[] {
   const current = location.kind === "collection" ? collections.find(c => c.id === location.id) : undefined;
   const parentDoc = current?.kind === "source_section" && current.parentId
     ? collections.find(c => c.id === current.parentId)
@@ -65,7 +56,9 @@ export function BankBreadcrumb({
     { label: "Question bank", target: { kind: "root" } },
   ];
 
-  if (location.kind === "archived") {
+  if (location.kind === "all") {
+    crumbs.push({ label: "All questions", target: location });
+  } else if (location.kind === "archived") {
     crumbs.push({ label: "Archived", target: location });
   } else if (location.kind === "group") {
     crumbs.push({ label: GROUP_META[location.group].label, target: location });
@@ -77,6 +70,21 @@ export function BankBreadcrumb({
     }
     crumbs.push({ label: collectionLabel(current), target: location });
   }
+  return crumbs;
+}
+
+/** Breadcrumb trail with Back navigation for Drive-style folder browsing (used inside modals). */
+export function BankBreadcrumb({
+  location, collections, canGoBack, onBack, onNavigate, trailing,
+}: {
+  location: BankLocation;
+  collections: BankCollection[];
+  canGoBack: boolean;
+  onBack: () => void;
+  onNavigate: (next: BankLocation) => void;
+  trailing?: ReactNode;
+}) {
+  const crumbs = buildFolderCrumbs(location, collections);
 
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-1.5 text-sm">
@@ -113,13 +121,15 @@ export function BankBreadcrumb({
   );
 }
 
-/** Compact root folder strip: Sources, Topics, Collections, plus optional Archived destination. */
+/** Drive-style root folder grid: Sources, Topics, Collections, All questions, and optional Archived. */
 export function RootFolderStrip({
-  collections, archivedCount, showArchived, onOpenGroup, onOpenArchived,
+  collections, totalCount, archivedCount, showArchived, onOpenAll, onOpenGroup, onOpenArchived,
 }: {
   collections: BankCollection[];
+  totalCount?: number;
   archivedCount?: number;
   showArchived?: boolean;
+  onOpenAll: () => void;
   onOpenGroup: (group: FolderGroup) => void;
   onOpenArchived?: () => void;
 }) {
@@ -131,6 +141,7 @@ export function RootFolderStrip({
     { key: "sources", label: "Sources", meta: pluralItems(sourceCount, "document", "documents"), icon: BookOpen01Icon, onClick: () => onOpenGroup("sources") },
     { key: "topics", label: "Topics", meta: pluralItems(topicCount, "topic", "topics"), icon: Tag01Icon, onClick: () => onOpenGroup("topics") },
     { key: "collections", label: "Collections", meta: pluralItems(customCount, "collection", "collections"), icon: FolderLibraryIcon, onClick: () => onOpenGroup("collections") },
+    { key: "all", label: "All questions", meta: totalCount !== undefined ? pluralQuestions(totalCount) : "Browse all", icon: Layers01Icon, onClick: onOpenAll },
   ];
   if (showArchived && onOpenArchived) {
     folders.push({
@@ -143,17 +154,17 @@ export function RootFolderStrip({
   }
 
   return (
-    <ul aria-label="Folders" className={cn("grid gap-2.5", showArchived ? "grid-cols-2 lg:grid-cols-4" : "grid-cols-3")}>
+    <ul aria-label="Folders" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
       {folders.map(folder => (
         <li key={folder.key} className="min-w-0">
           <button type="button" onClick={folder.onClick}
-            className="group flex w-full items-center gap-3 rounded-xl bg-muted/40 px-3.5 py-3 text-start transition-colors outline-none hover:bg-muted/70 focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-card dark:hover:bg-card/85">
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-background/85 text-muted-foreground transition-colors group-hover:text-foreground dark:bg-muted/60">
-              <HugeiconsIcon icon={folder.icon} strokeWidth={1.5} className="size-4.5" />
+            className="group flex w-full items-center gap-3.5 rounded-xl bg-muted/40 p-4 text-start transition-colors outline-none hover:bg-muted/70 focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-card dark:hover:bg-card/85">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-background/85 text-muted-foreground transition-colors group-hover:text-foreground dark:bg-muted/60">
+              <HugeiconsIcon icon={folder.icon} strokeWidth={1.5} className="size-5" />
             </span>
             <span className="min-w-0 flex-1">
               <span className="block truncate text-sm font-medium text-foreground">{folder.label}</span>
-              <span className="block truncate text-xs text-muted-foreground tabular-nums">{folder.meta}</span>
+              <span className="mt-0.5 block truncate text-xs text-muted-foreground tabular-nums">{folder.meta}</span>
             </span>
           </button>
         </li>
