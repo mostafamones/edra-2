@@ -3,8 +3,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
-  Archive02Icon, ArchiveRestoreIcon, ArrowLeft01Icon, ArrowRight01Icon, BookOpen01Icon, Cancel01Icon,
-  Delete02Icon, FileUploadIcon, FolderAddIcon, FolderLibraryIcon, FolderRemoveIcon, LabelIcon, Layers01Icon, PencilEdit01Icon, Tag01Icon, ViewIcon,
+  Add01Icon, Archive02Icon, ArchiveRestoreIcon, ArrowDown01Icon, ArrowLeft01Icon, ArrowRight01Icon, BookOpen01Icon, Cancel01Icon,
+  Delete02Icon, File01Icon, FileUploadIcon, FolderAddIcon, FolderLibraryIcon, FolderRemoveIcon, LabelIcon, Layers01Icon, PencilEdit01Icon, Tag01Icon, ViewIcon,
 } from "@hugeicons/core-free-icons";
 import { ImagesProvider } from "@/components/shared/assessment/images/context";
 import { useBreadcrumbTrail, type BreadcrumbSegment } from "@/components/shared/breadcrumb-title";
@@ -99,6 +99,8 @@ export function QuestionLibraryPage({ scope, manage = true }: { scope: BankScope
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
   const [adding, setAdding] = useState<string[] | null>(null);
   const [deleting, setDeleting] = useState<string[] | null>(null);
+  const [creating, setCreating] = useState<"topic" | "custom" | null>(null);
+  const [renamingCurrent, setRenamingCurrent] = useState(false);
   const update = useMembership(scope);
   const actions = useQuestionActions(scope);
   const client = useQueryClient();
@@ -151,7 +153,7 @@ export function QuestionLibraryPage({ scope, manage = true }: { scope: BankScope
 
   const headerTrail = useMemo<BreadcrumbSegment[] | null>(() => {
     if (!activeCollectionId) return null;
-    const crumbs = buildCollectionCrumbs(activeCollectionId, list, true);
+    const crumbs = buildCollectionCrumbs(activeCollectionId, list, "header");
     return crumbs.map((crumb, index) => index === crumbs.length - 1
       ? { label: crumb.label }
       : {
@@ -333,17 +335,14 @@ export function QuestionLibraryPage({ scope, manage = true }: { scope: BankScope
               activeId={browse.collectionId} disabled={collections.isPending && !collections.data} onChoose={chooseCollection} />
           )}
           {manage && current && (current.kind === "topic" || current.kind === "custom") && (
-            <CollectionDialog scope={scope} target={{ kind: current.kind, collection: current }}
-              trigger={
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button type="button" variant="ghost" size="icon-sm" aria-label={`Rename ${current.name}`}>
-                      <HugeiconsIcon icon={PencilEdit01Icon} strokeWidth={1.5} />
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent>Rename {current.name}</TooltipContent>
-                </Tooltip>
-              } />
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button type="button" variant="ghost" size="icon-sm" aria-label={`Rename ${current.name}`} onClick={() => setRenamingCurrent(true)}>
+                  <HugeiconsIcon icon={PencilEdit01Icon} strokeWidth={1.5} />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>Rename {current.name}</TooltipContent>
+            </Tooltip>
           )}
           {activeCollectionId && browse.query && (
             <Button type="button" variant="ghost" size="sm" className="text-muted-foreground"
@@ -359,7 +358,42 @@ export function QuestionLibraryPage({ scope, manage = true }: { scope: BankScope
               onOpenChange={next => setManaging(currentState => next ? { open: next, opener: currentState.opener } : { ...currentState, open: false })}
               onChanged={() => void client.invalidateQueries({ queryKey: bankKeys.root(scope) })} />}
           </ButtonGroup>
-          {manage && <Button asChild><Link href={importHref}><HugeiconsIcon icon={FileUploadIcon} strokeWidth={1.5} />Import PDF</Link></Button>}
+          {manage && (
+            <>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button type="button" variant="outline">
+                    <HugeiconsIcon icon={Add01Icon} strokeWidth={1.5} />New
+                    <HugeiconsIcon icon={ArrowDown01Icon} strokeWidth={1.5} className="size-3.5 text-muted-foreground" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-44">
+                  <DropdownMenuItem onSelect={() => afterMenu(() => setCreating("topic"))}>
+                    <HugeiconsIcon icon={Tag01Icon} strokeWidth={1.5} />Topic
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => afterMenu(() => setCreating("custom"))}>
+                    <HugeiconsIcon icon={FolderLibraryIcon} strokeWidth={1.5} />Collection
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button type="button">
+                    <HugeiconsIcon icon={FileUploadIcon} strokeWidth={1.5} />Import
+                    <HugeiconsIcon icon={ArrowDown01Icon} strokeWidth={1.5} className="size-3.5" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-52">
+                  <DropdownMenuItem asChild>
+                    <Link href={importHref}><HugeiconsIcon icon={BookOpen01Icon} strokeWidth={1.5} />From document (PDF)</Link>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem disabled>
+                    <HugeiconsIcon icon={File01Icon} strokeWidth={1.5} />From JSON file
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </>
+          )}
         </div>
       </div>
 
@@ -393,6 +427,7 @@ export function QuestionLibraryPage({ scope, manage = true }: { scope: BankScope
             labels={labels}
             layout={layout}
             groupBy={effectiveGroupBy}
+            defaultCollapsed={rootTab === "all" && !activeCollectionId && !browse.query}
             menu={manage ? row => renderMenu("context", row) : undefined}
             rowMenu={manage ? row => renderMenu("dropdown", row) : undefined}
             onSelect={manage ? select : undefined}
@@ -492,6 +527,14 @@ export function QuestionLibraryPage({ scope, manage = true }: { scope: BankScope
     </FloatingSheet>
 
     <AddToCollection scope={scope} collections={list} questionIds={adding ?? []} open={!!adding} onOpenChange={next => { if (!next) setAdding(null); }} />
+
+    {manage && creating && (
+      <CollectionDialog scope={scope} target={{ kind: creating }} open onOpenChange={next => { if (!next) setCreating(null); }} />
+    )}
+
+    {manage && current && (current.kind === "topic" || current.kind === "custom") && renamingCurrent && (
+      <CollectionDialog scope={scope} target={{ kind: current.kind, collection: current }} open onOpenChange={next => { if (!next) setRenamingCurrent(false); }} />
+    )}
 
     <AlertDialog open={!!deleting} onOpenChange={next => { if (!next && !pending) setDeleting(null); }}>
       <AlertDialogContent>

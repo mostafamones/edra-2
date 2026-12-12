@@ -13,11 +13,21 @@ import { bankKeys, type BankScope } from "./queries";
 type Target = { kind: "topic" | "custom"; collection?: { id: string; name: string } };
 const nouns = { topic: "topic", custom: "collection" };
 
-/** Creates or renames a Topic or Custom collection. */
-export function CollectionDialog({ scope, target, trigger }: { scope: BankScope; target: Target; trigger: ReactNode }) {
-  const [open, setOpen] = useState(false);
+/** Creates or renames a Topic or Custom collection. Supports either a trigger or controlled open state. */
+export function CollectionDialog({
+  scope, target, trigger, open: controlledOpen, onOpenChange,
+}: {
+  scope: BankScope;
+  target: Target;
+  trigger?: ReactNode;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+}) {
+  const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
+  const open = controlledOpen ?? uncontrolledOpen;
+  const setOpen = onOpenChange ?? setUncontrolledOpen;
   return <Dialog open={open} onOpenChange={setOpen}>
-    <DialogTrigger asChild>{trigger}</DialogTrigger>
+    {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
     <DialogContent className="w-[calc(100%-1rem)] sm:max-w-md">
       {open && <CollectionForm scope={scope} target={target} close={() => setOpen(false)} />}
     </DialogContent>

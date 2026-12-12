@@ -50,6 +50,10 @@ const row = (id: string, prompt: string) => ({
 const page = (rows: BankPage["rows"], total = rows.length): { ok: true; data: BankPage } => ({ ok: true, data: { total, rows } });
 
 const selectSegment = (name: string) => fireEvent.click(screen.getByRole("radio", { name }));
+async function openAll() {
+  selectSegment("All");
+  fireEvent.click(await screen.findByRole("button", { name: /^book\b/ }));
+}
 
 function HeaderTrail() {
   const trail = useBreadcrumbTrailValue();
@@ -84,7 +88,7 @@ it("browses documents and sections, jumps pages, searches on the server, and sep
   vi.mocked(listQuestionBank).mockImplementation(async ({ data }) => data.filters.query === "missing" ? page([])
     : page([row(ids.q1, `Question at ${data.filters.offset}`)], 50));
   mount();
-  selectSegment("All");
+  await openAll();
   await screen.findByText("Question at 0");
 
   fireEvent.click(screen.getByRole("button", { name: "Page 2" }));
@@ -146,7 +150,7 @@ it("previews a question, steps to the next question, and removes one membership 
     } } });
   vi.mocked(setQuestionBankMembership).mockResolvedValue({ ok: true, data: 1 });
   mount();
-  selectSegment("All");
+  await openAll();
   fireEvent.click(await screen.findByRole("button", { name: /Solve for x/ }));
   const preview = within(await screen.findByRole("article", { name: "Question 1" }));
   expect(preview.getByText("Lesson 3 book")).toBeTruthy();
@@ -173,7 +177,7 @@ it("selects questions and adds selected questions to a collection in bulk", asyn
   vi.mocked(listQuestionBank).mockResolvedValue(page([row(ids.q1, "First"), row(ids.q2, "Second")]));
   vi.mocked(setQuestionBankMembership).mockResolvedValue({ ok: true, data: 2 });
   mount();
-  selectSegment("All");
+  await openAll();
   await screen.findByText("First");
   expect(screen.getByRole("button", { name: "Manage labels" })).toBeTruthy();
   for (const box of screen.getAllByRole("checkbox", { name: /^Select question/ })) fireEvent.click(box);
@@ -192,7 +196,7 @@ it("toggles a row's selection instead of opening it while questions are selected
   vi.mocked(loadQuestionBankCollections).mockResolvedValue({ ok: true, data: collections });
   vi.mocked(listQuestionBank).mockResolvedValue(page([row(ids.q1, "First"), row(ids.q2, "Second")]));
   mount();
-  selectSegment("All");
+  await openAll();
   await screen.findByText("First");
   expect(screen.getByRole("button", { name: "Manage labels" })).toBeTruthy();
   fireEvent.click(screen.getAllByRole("checkbox", { name: "Select question 1" })[0]);
@@ -214,7 +218,7 @@ it("never shows a late response from the previous account or academy", async () 
   await waitFor(() => expect(finishA).toBeDefined());
   const scopeB = { academyId: "b0000000-0000-4000-8000-000000000002", academySlug: "other", accountId: "staff-b" };
   rerender(scopeB);
-  selectSegment("All");
+  await openAll();
   await screen.findByText("Academy B question");
   await act(async () => finishA(page([row(ids.q1, "Academy A question")])));
   expect(screen.queryByText("Academy A question")).toBeNull();
@@ -234,9 +238,8 @@ it("switches layout and grouping locally without extra server reads, and confirm
   } } });
   vi.mocked(updateQuestionBankQuestion).mockResolvedValue({ ok: true, data: null });
   mount();
-  selectSegment("All");
+  await openAll();
 
-  expect(await screen.findByRole("button", { name: /^book\b/ })).toBeTruthy();
   expect(screen.queryByText(/QFirst/)).toBeNull();
   expect(within(screen.getByRole("list", { name: "Questions" })).getByText("Algebra")).toBeTruthy();
   expect(screen.getByRole("img", { name: "No answer confirmed" })).toBeTruthy();
@@ -273,7 +276,7 @@ it("clears a confirmed answer from the preview", async () => {
   } } });
   vi.mocked(updateQuestionBankQuestion).mockResolvedValue({ ok: true, data: null });
   mount();
-  selectSegment("All");
+  await openAll();
   fireEvent.click(await screen.findByRole("button", { name: /Pick one/ }));
   fireEvent.click(await screen.findByRole("button", { name: "Clear answer" }));
   await waitFor(() => expect(vi.mocked(updateQuestionBankQuestion).mock.lastCall![0]!.data.changes.answer).toBeNull());
@@ -285,7 +288,7 @@ it("archives selected questions, browses the Archived tab, and deletes only afte
   vi.mocked(archiveQuestionBankQuestions).mockResolvedValue({ ok: true, data: 2 });
   vi.mocked(deleteQuestionBankQuestions).mockResolvedValue({ ok: true, data: 1 });
   mount();
-  selectSegment("All");
+  await openAll();
   await screen.findByText("First");
   expect(screen.getByRole("button", { name: "Manage labels" })).toBeTruthy();
   for (const box of screen.getAllByRole("checkbox", { name: "Select question 1" })) fireEvent.click(box);
@@ -310,7 +313,7 @@ it("shows a question's labels and applies a label to the selected questions at o
   // Held open so the check sees the optimistic row before the refresh.
   vi.mocked(setQuestionBankLabel).mockReturnValue(new Promise(() => {}));
   mount();
-  selectSegment("All");
+  await openAll();
   await screen.findByText("First");
   expect(screen.getByRole("button", { name: "Manage labels" })).toBeTruthy();
   // Only the second row has the label until it is applied to the first.

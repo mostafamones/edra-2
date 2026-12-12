@@ -11,8 +11,8 @@ import type { BankCollection, BankPayload, BankSummary } from "./bank-contract";
 import { useBankBrowse } from "./browse";
 import { DocumentSectionsStrip, FolderGroupGrid, folderGroupOf, ModalFolderBreadcrumb, type PickerRootTab } from "./folders";
 import { QuestionPreview } from "./preview";
-import { BankSearch, QuestionList, type GroupBy } from "./question-list";
-import { bankDetailOptions, collectionLabel, collectionsOptions, type BankScope } from "./queries";
+import { BankSearch, QuestionList } from "./question-list";
+import { bankDetailOptions, collectionsOptions, type BankScope } from "./queries";
 
 export type { BankScope } from "./queries";
 
@@ -24,8 +24,6 @@ const PICKER_TAB_SPECS: { value: PickerRootTab; label: string; icon: typeof Book
   { value: "collections", label: "Collections", icon: FolderLibraryIcon },
   { value: "all", label: "All", icon: Layers01Icon },
 ];
-
-type HistoryEntry = { rootTab: PickerRootTab; collectionId: string | null; text: string };
 
 /** Drive-style saved-question picker modal for an assessment part: segmented box folders, clean navigation, multi-select, and full-width preview. */
 export function SavedBank({
@@ -87,7 +85,6 @@ function SavedQuestions({
   const collections = useQuery(collectionsOptions(scope));
   const [rootTab, setRootTab] = useState<PickerRootTab>("sources");
   const [activeCollectionId, setActiveCollectionId] = useState<string | null>(null);
-  const [history, setHistory] = useState<HistoryEntry[]>([]);
   // Preserve selection order across folders, search, and pagination.
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [previewing, setPreviewing] = useState<BankSummary | undefined>();
@@ -102,14 +99,7 @@ function SavedQuestions({
     ? list.filter(c => c.kind === "source_section" && c.parentId === current.id)
     : EMPTY_COLLECTIONS;
 
-  const effectiveGroupBy: GroupBy = current?.kind === "source_document" || current?.kind === "source_section" ? "page" : "document";
-
-  function pushHistory() {
-    setHistory(prev => [...prev.slice(-24), { rootTab, collectionId: activeCollectionId, text: browse.text }]);
-  }
-
-  function switchRootTab(next: PickerRootTab, options?: { keepSearch?: boolean; record?: boolean }) {
-    if (options?.record) pushHistory();
+  function switchRootTab(next: PickerRootTab, options?: { keepSearch?: boolean }) {
     setActiveCollectionId(null);
     setRootTab(next);
     if (!options?.keepSearch) browse.setText("");
@@ -117,21 +107,10 @@ function SavedQuestions({
   }
 
   function openCollection(collection: BankCollection) {
-    pushHistory();
     setRootTab(folderGroupOf(collection.kind));
     setActiveCollectionId(collection.id);
     browse.setText("");
     browse.setCollection(collection.id);
-  }
-
-  function goBack() {
-    const previous = history.at(-1);
-    if (!previous) { switchRootTab(rootTab); return; }
-    setHistory(prev => prev.slice(0, -1));
-    setRootTab(previous.rootTab);
-    setActiveCollectionId(previous.collectionId);
-    browse.setText(previous.text);
-    browse.setCollection(previous.collectionId);
   }
 
   function toggleSelect(id: string, on: boolean) {
@@ -175,7 +154,7 @@ function SavedQuestions({
   const showingFolders = !activeCollectionId && !browse.query && rootTab !== "all";
   const previewMismatch = previewing && detail.data && checkDetail ? checkDetail(detail.data.payload) : previewing && fit ? fit(previewing) : null;
   const previewSelected = previewing ? selectedSet.has(previewing.id) : false;
-  const backLabel = current ? collectionLabel(current) : browse.query ? "search results" : "questions";
+  const backLabel = current ? current.name : browse.query ? "search results" : "questions";
 
   return (
     <>
@@ -202,9 +181,8 @@ function SavedQuestions({
                 <ModalFolderBreadcrumb
                   collectionId={activeCollectionId}
                   collections={list}
-                  onBack={goBack}
                   onSelect={target => {
-                    if (target.kind === "root") switchRootTab(target.tab ?? rootTab, { record: true });
+                    if (target.kind === "root") switchRootTab(target.tab ?? rootTab);
                     else {
                       const found = list.find(c => c.id === target.id);
                       if (found) openCollection(found);
@@ -226,7 +204,7 @@ function SavedQuestions({
               <div className="min-w-0 flex-1 sm:w-64"><BankSearch browse={browse} id="qb-picker-search" /></div>
               {activeCollectionId && browse.query && (
                 <Button type="button" variant="ghost" size="sm" className="shrink-0 text-muted-foreground"
-                  onClick={() => switchRootTab("all", { keepSearch: true, record: true })}>
+                  onClick={() => switchRootTab("all", { keepSearch: true })}>
                   Search all
                 </Button>
               )}
@@ -279,8 +257,9 @@ function SavedQuestions({
               onPreview={setPreviewing}
               fit={fit}
               collections={list}
-              groupBy={effectiveGroupBy}
-              onBroadenSearch={activeCollectionId && browse.query ? () => switchRootTab("all", { keepSearch: true, record: true }) : undefined}
+              groupBy="none"
+              surface="border"
+              onBroadenSearch={activeCollectionId && browse.query ? () => switchRootTab("all", { keepSearch: true }) : undefined}
             />
           </div>
         )}
