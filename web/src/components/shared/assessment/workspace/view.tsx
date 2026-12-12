@@ -54,13 +54,13 @@ export function WorkspaceView(props: Props) {
   const menuEdit = canEdit && editInMenu ? <DropdownMenuItem asChild><Link href={editHref}><IconPencil />Edit</Link></DropdownMenuItem> : null;
   return (
     <>
-      <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
-        <div className="flex min-w-0 flex-col gap-2">
+      <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+        <div className="flex min-w-0 flex-1 basis-72 flex-col gap-1.5">
           <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-2xl font-bold tracking-tight break-words">{title}</h1>
+            <h1 className="min-w-0 text-xl font-semibold tracking-tight wrap-anywhere">{title}</h1>
             {badge}
           </div>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">{meta}</div>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">{meta}</div>
         </div>
         <div className="flex flex-wrap gap-2">
           {archive}
@@ -88,12 +88,12 @@ export function WorkspaceView(props: Props) {
       )}
       {notices}
 
-      <Tabs value={view} onValueChange={(value) => setView(value as WorkspaceTab)} className="gap-6">
-        <TabsList variant="line" className="w-full justify-start border-b pb-[5px]">
+      <Tabs value={view} onValueChange={(value) => setView(value as WorkspaceTab)} className="min-w-0 gap-4">
+        <TabsList className="self-start">
           <TabsTrigger value="overview" className="flex-none px-3">Overview</TabsTrigger>
           <TabsTrigger value="students" className="flex-none px-3">
             Students
-            <span className="text-xs text-muted-foreground tabular-nums">{studentCount}</span>
+            <span className="rounded-md bg-foreground/5 px-1.5 text-xs text-muted-foreground tabular-nums">{studentCount}</span>
           </TabsTrigger>
         </TabsList>
         <TabsContent value="overview">{overview({ showStudents: () => setView("students") })}</TabsContent>

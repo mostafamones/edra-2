@@ -6,14 +6,12 @@ import { Segmented } from "@/components/shared/segmented";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ChartContainer, ChartTooltip, type ChartConfig } from "@/components/ui/chart";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
-import { Skeleton } from "@/components/ui/skeleton";
 import { markBars, type MarkBar } from "../../../analytics";
 import type { MarkFocus } from "../../../focus";
 import type { Assignment } from "../../../types";
 import { useMarks } from "../../../hooks/use-marks";
 
 type Grouping = "parts" | "questions";
-type Order = "position" | "hardest";
 
 const config = { percent: { label: "Average", color: "var(--chart-2)" } } satisfies ChartConfig;
 const percent = new Intl.NumberFormat("en", { maximumFractionDigits: 0 });
@@ -42,16 +40,15 @@ function BarTooltip({ active, payload }: { active?: boolean; payload?: { payload
  */
 export function MarkAnalytics({ assignment, onSelect }: { assignment: Assignment; onSelect: (target: Pick<MarkFocus, "kind" | "id">) => void }) {
   const { query } = useMarks(assignment);
-  const [grouping, setGrouping] = useState<Grouping>("questions");
-  const [order, setOrder] = useState<Order>("position");
+  const [selected, setGrouping] = useState<Grouping>();
 
   if (!assignment.ready) return null;
-  if (query.isPending) return <Skeleton className="h-80 rounded-xl" />;
-  // A failed load is reported by the Students tab; the chart just stays out of the way.
   if (!query.data) return null;
 
-  const bars = markBars(assignment, query.data.students)[grouping];
-  const shown = order === "hardest" ? [...bars].sort((a, b) => a.percent - b.percent) : bars;
+  const groups = markBars(assignment, query.data.students);
+  if (!groups.questions.length && !groups.parts.length) return null;
+  const grouping = selected ?? (groups.questions.length ? "questions" : "parts");
+  const shown = groups[grouping];
 
   return (
     <Card>
@@ -59,7 +56,7 @@ export function MarkAnalytics({ assignment, onSelect }: { assignment: Assignment
         <CardTitle className="font-medium">Marks by {grouping === "questions" ? "question" : "part"}</CardTitle>
         <CardDescription>Average score as a share of the maximum. Select a bar to see who lost marks.</CardDescription>
         <CardAction className="flex flex-wrap justify-end gap-2">
-          <Segmented label="Group by" value={grouping} onChange={setGrouping}
+          <Segmented<Grouping> label="Group by" value={grouping} onChange={setGrouping}
             options={[{ value: "questions", label: "Questions" }, { value: "parts", label: "Parts" }]} />
         </CardAction>
       </CardHeader>

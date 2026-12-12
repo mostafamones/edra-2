@@ -2,9 +2,9 @@ import { useQuery } from "@tanstack/react-query";
 
 import { SHEET_KIND_ICONS } from "@/components/shared/assessment/sheet/types";
 import { ScoreDistribution } from "@/components/shared/assessment/workspace/distribution";
-import { PartsCard, type PartRow } from "@/components/shared/assessment/workspace/parts";
+import { OverviewContent } from "@/components/shared/assessment/workspace/overview";
+import type { PartRow } from "@/components/shared/assessment/workspace/parts";
 import { StatStrip } from "@/components/shared/assessment/workspace/stats";
-import { TopStudents } from "@/components/shared/assessment/workspace/top";
 import { formatScore, sumScores } from "@/lib/score";
 import type { AcademyEntry } from "@/modules/academies";
 import { loadExamStudents, examStudentsQueryKey } from "../../queries";
@@ -18,6 +18,7 @@ function partRows(exam: Exam): PartRow[] {
   return exam.parts.map((part) => {
     const issues = new Set(exam.issues.filter((issue) => issue.id === part.id || part.questions.some((question) => question.id === issue.id)).map((issue) => ISSUE_LABELS[issue.issue]));
     return {
+      instructions: part.instructions, questions: part.questions,
       id: part.id, position: part.position, title: part.title, Icon: SHEET_KIND_ICONS[part.kind],
       maxScore: sumScores(part.questions.filter((question) => !question.excluded).map((question) => question.maxScore)) ?? "0",
       detail: `${KIND_LABELS[part.kind]} · ${part.questions.length} question${part.questions.length === 1 ? "" : "s"}`,
@@ -26,7 +27,6 @@ function partRows(exam: Exam): PartRow[] {
   });
 }
 
-/** Stats, the spread of scores, then the parts beside the top students: the same page as an assignment. */
 export function ExamOverview({ academy, exam, onViewStudents }: { academy: AcademyEntry; exam: Exam; onViewStudents: () => void }) {
   const query = useQuery({ queryKey: examStudentsQueryKey(academy.id, exam.id), queryFn: () => loadExamStudents(academy.id, exam.id), refetchInterval: 30_000 });
   const loading = query.isPending;
@@ -35,7 +35,7 @@ export function ExamOverview({ academy, exam, onViewStudents }: { academy: Acade
   const max = Number(exam.effectiveMaxScore);
   const shares = max > 0 ? complete.map((row) => (Number(row.result!.total) / max) * 100) : [];
   const average = shares.length > 0 ? shares.reduce((sum, share) => sum + share, 0) / shares.length : null;
-  const scored = loading ? undefined : results.map((row) => ({ id: row.recordId, name: row.fullName, code: row.studentCode, total: row.result!.total, complete: row.result!.complete }));
+  const scored = !query.data ? undefined : results.map((row) => ({ id: row.recordId, name: row.fullName, code: row.studentCode, total: row.result!.total, complete: row.result!.complete }));
   const { counts } = exam;
 
   return (
@@ -47,14 +47,11 @@ export function ExamOverview({ academy, exam, onViewStudents }: { academy: Acade
         { label: "Average", loading, value: average === null ? "—" : `${percent.format(average)}%` },
       ]} />
 
-      {exam.ready && <ScoreDistribution scores={loading ? undefined : shares} />}
-
-      {!exam.ready ? <PartsCard parts={partRows(exam)} /> : (
-        <div className="grid items-stretch gap-4 lg:grid-cols-2">
-          <PartsCard parts={partRows(exam)} />
-          <TopStudents students={scored} maxScore={exam.effectiveMaxScore} onViewAll={onViewStudents} />
-        </div>
-      )}
+      <OverviewContent parts={partRows(exam)} instructions={exam.instructions} ready={exam.ready}
+        students={scored} maxScore={exam.effectiveMaxScore} onViewStudents={onViewStudents}
+        retry={query.isError ? () => void query.refetch() : undefined}>
+        {shares.length > 0 && <ScoreDistribution scores={shares} />}
+      </OverviewContent>
     </div>
   );
 }
