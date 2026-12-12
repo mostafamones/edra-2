@@ -9931,6 +9931,117 @@ export type Database = {
         Args: { p_logical_id: string; p_run_id: string }
         Returns: Json
       }
+      dev_agent_cookie_session: {
+        Args: {
+          p_session_id: string
+          p_user_id: string
+        }
+        Returns: Json
+      }
+      dev_agent_handoff_redeem: {
+        Args: {
+          p_handoff_hash: string
+          p_session_id: string
+        }
+        Returns: Json
+      }
+      dev_agent_runner_exchange: {
+        Args: {
+          p_code_challenge: string
+          p_code_hash: string
+          p_redirect_uri: string
+          p_runner_id: string
+          p_token_hash: string
+        }
+        Returns: Json
+      }
+      dev_agent_runner_open: {
+        Args: {
+          p_code_challenge: string
+          p_code_hash: string
+          p_developer_id: string
+          p_label: string
+          p_project_ref: string
+          p_redirect_uri: string
+          p_runner_id: string
+          p_session_id: string
+        }
+        Returns: string
+      }
+      dev_agent_runner_revoke: {
+        Args: {
+          p_runner_id: string
+          p_token_hash: string
+        }
+        Returns: Json
+      }
+      dev_agent_runner_state: {
+        Args: {
+          p_project_ref: string
+          p_runner_id: string
+          p_token_hash: string
+        }
+        Returns: Json
+      }
+      dev_agent_runs: {
+        Args: {
+          p_project_ref: string
+          p_runner_id: string
+          p_token_hash: string
+        }
+        Returns: Json
+      }
+      dev_agent_session_end: {
+        Args: {
+          p_id: string
+          p_reason: string
+          p_runner_id: string
+          p_token_hash: string
+        }
+        Returns: Json
+      }
+      dev_agent_session_open: {
+        Args: {
+          p_destination: string
+          p_handoff_hash: string
+          p_id: string
+          p_logical_id: string
+          p_minutes: number
+          p_project_ref: string
+          p_receipt: string
+          p_request_id: string
+          p_run_id: string
+          p_runner_id: string
+          p_session_id: string
+          p_token_hash: string
+          p_user_id: string
+        }
+        Returns: Json
+      }
+      dev_agent_session_reissue: {
+        Args: {
+          p_handoff_hash: string
+          p_project_ref: string
+          p_request_id: string
+          p_runner_id: string
+          p_token_hash: string
+        }
+        Returns: Json
+      }
+      dev_agent_session_revoked: {
+        Args: {
+          p_id: string
+        }
+        Returns: undefined
+      }
+      dev_agent_sessions: {
+        Args: {
+          p_project_ref: string
+          p_runner_id: string
+          p_token_hash: string
+        }
+        Returns: Json
+      }
       dev_cli_grant_exchange: {
         Args: {
           p_code_challenge: string
