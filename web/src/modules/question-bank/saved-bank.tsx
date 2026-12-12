@@ -1,11 +1,11 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { ArrowLeft01Icon, BookOpen01Icon, CheckmarkCircle02Icon, FolderLibraryIcon, Layers01Icon, Tag01Icon } from "@hugeicons/core-free-icons";
+import { ArrowLeft01Icon, BookOpen01Icon, Cancel01Icon, CheckmarkCircle02Icon, FolderLibraryIcon, Layers01Icon, Tag01Icon } from "@hugeicons/core-free-icons";
 import { QueryContent } from "@/components/shared/query-content";
 import { Segmented, type Choice } from "@/components/shared/segmented";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import type { BankCollection, BankPayload, BankSummary } from "./bank-contract";
 import { useBankBrowse } from "./browse";
@@ -47,10 +47,16 @@ export function SavedBank({
           <HugeiconsIcon icon={FolderLibraryIcon} strokeWidth={1.5} />Add from Question Bank
         </Button>
       </DialogTrigger>
-      <DialogContent className="flex h-[min(86svh,44rem)] w-[calc(100%-1.5rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-4xl">
-        <DialogHeader className="shrink-0 border-b px-6 py-4 pr-14">
-          <DialogTitle className="truncate">{title ? `Add to ${title}` : "Add from Question Bank"}</DialogTitle>
+      <DialogContent showCloseButton={false} className="flex h-[min(86svh,44rem)] w-[calc(100%-1.5rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-4xl">
+        <DialogHeader className="shrink-0 flex-row items-center justify-between gap-4 border-b px-6 py-3.5">
+          <DialogTitle className="min-w-0 truncate">{title ? `Add to ${title}` : "Add from Question Bank"}</DialogTitle>
           <DialogDescription className="sr-only">Browse folders, select saved questions, and add copies to this part.</DialogDescription>
+          <DialogClose asChild>
+            <Button type="button" variant="ghost" size="icon-sm" className="-me-2 shrink-0">
+              <HugeiconsIcon icon={Cancel01Icon} strokeWidth={1.5} />
+              <span className="sr-only">Close</span>
+            </Button>
+          </DialogClose>
         </DialogHeader>
         {open && (
           <SavedQuestions
