@@ -9,7 +9,7 @@ export const writes = true;
 export const params = {
   level: { description: "Level key, for example preparatory-3; defaults to the academy's first level" },
   title: { description: "Lesson title", default: "Synthetic lesson" },
-  response: { description: "Written work format (slots, typed, upload)", default: "slots" },
+  response: { description: "Written work format (slots, upload)", default: "slots" },
   videos: { description: "Number of placeholder explanation videos (1-5)", default: 2 },
 };
 
@@ -17,7 +17,7 @@ const promptOf = (q) => (q.code ? `${q.prompt}\n\n${q.code}` : q.prompt);
 
 /** A complete assignment draft: the first bank variant's first written part plus three choice questions. */
 export function assignmentDraft(level, response = "slots") {
-  if (!["slots", "typed", "upload"].includes(response)) throw new Error("response must be slots, typed or upload");
+  if (!["slots", "upload"].includes(response)) throw new Error("response must be slots or upload");
   const course = Object.hasOwn(COURSES, level) ? COURSES[level] : null;
   const variant = course ? course.assignments[0][0] : foundations.assignments[0];
   const written = variant.parts[0];

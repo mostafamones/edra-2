@@ -57,7 +57,7 @@ async function command(run: () => PromiseLike<{ data: unknown; error: { code?: s
 }
 
 const createInput = z.object({
-  academyId: z.guid(), academicYearId: z.guid(), assignmentId: z.guid(), draft: assignmentDraftSchema,
+  academyId: z.guid(), academicYearId: z.guid(), assignmentId: z.guid(), draft: assignmentDraftSchema.refine((draft) => !draft.parts.some((part) => part.responseMode === "typed")),
   /** A development JSON fixture; the database also requires a synthetic academy. */
   origin: z.enum(["assessment", "json"]).optional(),
 });

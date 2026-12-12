@@ -116,7 +116,7 @@ Add `--apply` to shift the staff grant, opens, progress saves and finish by the 
 
 ```bash
 npm run dev:data -- script lesson-with-assignment --param level=preparatory-3                 # preview
-npm run dev:data -- script lesson-with-assignment --param level=preparatory-3 --param response=typed
+npm run dev:data -- script lesson-with-assignment --param level=preparatory-3 --param response=upload
 # For an authorized creation, append --apply. Use response=upload for prompted file submissions.
 # Verify the returned assignment ID with the assignment read and inspect parts[0].responseMode and questions.
 npm run dev:data -- script lesson-with-assignment --param level=preparatory-3 --param title="Loops recap" --apply

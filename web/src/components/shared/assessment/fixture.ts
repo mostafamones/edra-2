@@ -24,7 +24,7 @@ import { IMAGE_TYPES, MAX_IMAGE_BYTES, MAX_QUESTION_IMAGES } from "./images/toke
  * }
  *
  * An assignment Answer Sheet question is `{ "marks", "choices": <count>, "answer" }`; assignment Written Work without
- * responseMode uses numbered scoring slots. Set responseMode to "typed" or "upload" on the part
+ * responseMode uses numbered scoring slots. Set responseMode to "upload" on the part
  * for authored prompts and optional model answers.
  */
 
@@ -45,7 +45,7 @@ export type FixtureContext = {
 export type FixtureIssue = { path: string; message: string };
 export type FixtureImage = { name: string; type: string; bytes: Uint8Array };
 export type FixtureQuestion = { prompt: string; maxScore: string; choices: { label: string; isCorrect: boolean }[]; modelAnswer: string };
-export type FixturePart = { responseMode?: "typed" | "upload"; title: string; instructions: string; kind: "question_sheet" | "answer_sheet" | "written_work"; questions: FixtureQuestion[] };
+export type FixturePart = { responseMode?: "upload"; title: string; instructions: string; kind: "question_sheet" | "answer_sheet" | "written_work"; questions: FixtureQuestion[] };
 export type Fixture = {
   type: FixtureType; title: string; instructions: string; solutionNotes: string;
   audience: { audience: "" | "level" | "program" | "groups"; levelId: string; trackId: string; groupIds: string[] };
@@ -70,7 +70,7 @@ const question = z.object({
 const part = z.object({
   title: z.string(),
   instructions: z.string().optional(),
-  responseMode: z.enum(["typed", "upload"]).optional(),
+  responseMode: z.literal("upload").optional(),
   type: z.enum(["question_sheet", "answer_sheet", "written_work"]),
   questions: z.array(question),
 }).strict();

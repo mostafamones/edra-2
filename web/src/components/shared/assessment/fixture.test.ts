@@ -86,8 +86,7 @@ it("requires explicit essay mode for assignment prompts and staff model answers"
   const essay = { type: "written_work", title: "Reasoning", questions: [{ marks: 4, prompt: "Explain.", modelAnswer: "Private" }] };
   const draft = { ...base, images: {}, parts: [essay] };
   expect(parse(draft).ok).toBe(false);
-  for (const responseMode of ["upload", "typed"]) {
-    const result = parse({ ...draft, parts: [{ ...essay, responseMode }] });
-    expect(result.ok && result.fixture.parts[0]).toMatchObject({ responseMode, questions: [{ modelAnswer: "Private" }] });
-  }
+  expect(parse({ ...draft, parts: [{ ...essay, responseMode: "typed" }] }).ok).toBe(false);
+  const result = parse({ ...draft, parts: [{ ...essay, responseMode: "upload" }] });
+  expect(result.ok && result.fixture.parts[0]).toMatchObject({ responseMode: "upload", questions: [{ modelAnswer: "Private" }] });
 });

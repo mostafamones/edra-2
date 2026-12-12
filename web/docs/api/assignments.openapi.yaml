@@ -448,7 +448,7 @@ components:
                   response_mode:
                     type: string
                     enum: [typed, upload]
-                    description: Present on authored essays. Absent for separately supplied work.
+                    description: New essays require upload. The typed value is retained for existing work. Absent for separately supplied work.
                   issues:
                     type: array
                     description: Unresolved configuration; a part with none is complete. Work/marking/result announcement require every part to be complete.
