@@ -1,6 +1,6 @@
 # Local UI review
 
-The owner starts the preview from VS Code with `npm run ui:preview` in `web/`, then opens `http://127.0.0.1:3101/`. Agents use that running instance and must not start/restart it. The UI Playwright configuration starts a preview only in CI.
+Check for a running UI preview (default `http://127.0.0.1:3101/`). Use it if available, or start it with `npm run ui:preview` in `web/`. Leave the preview running and its reviewed state open in the browser for the owner. The UI Playwright configuration starts a preview only in CI.
 
 This is a development-only Vite harness outside the application's routes. It renders the actual Coupons page and VersionHistory component. Vite replaces their action modules and auth context with synthetic fixtures; no database, real account, provider or credentials are needed. Writes return an explicit preview-only error. Nothing is added to the deployed app or its auth routing. Don't import these fixtures from application source.
 

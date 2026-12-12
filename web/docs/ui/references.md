@@ -35,7 +35,7 @@ For future UI review, explicitly ask: could someone understand the first action 
 
 Record: “I am borrowing **[behavior]** from **[file]** because **[task]** has the same need; **[difference]** remains domain-specific.” “Looks like Mones” is not sufficient.
 
-Capture the reference and candidate in the same theme, viewport and realistic data density using the owner's running instance. Compare hierarchy, action visibility, alignment, density, context and recovery. Screenshots should use synthetic or approved non-sensitive data. When no running instance is available, record visual review as pending; do not start a server or substitute a source review for visual evidence.
+Capture the reference and candidate in the same theme, viewport and realistic data density using the local Edra instance. Compare hierarchy, action visibility, alignment, density, context and recovery. Screenshots should use synthetic or approved non-sensitive data. Use a running dev server or start one if needed. Leave the reviewed screen open for the owner.
 
 ## Reference lifecycle
 

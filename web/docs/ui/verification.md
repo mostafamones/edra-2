@@ -17,7 +17,7 @@ Current inventory checked 2026-10-29. These are configured checks, not proof the
 
 ## Local execution
 
-The owner starts app/preview servers from VS Code. Agents must not start or restart them. UI Playwright only starts its server in CI; locally it targets the existing preview on port 3101, overridable with `EDRA_UI_PORT`. If unavailable, report browser verification pending. Do not set `CI` locally to bypass this rule. Inspect other test configs before execution: some launch servers implicitly.
+For live app verification, use a running Edra dev server if available. If none is running, start one with `npm run dev` from `web/`. For fixture preview checks, use the running UI preview or start it with `npm run ui:preview` from `web/`. Local UI Playwright targets port 3101 by default, overridable with `EDRA_UI_PORT`. After verification, leave the server running and the browser open at the reviewed state, and give the owner the URL.
 
 Run repository-required lint/build and relevant tests for implementation without starting app servers. Documentation-only changes need link/content checks. Browser discovery (`--list`) establishes discovery, not passing browser tests.
 

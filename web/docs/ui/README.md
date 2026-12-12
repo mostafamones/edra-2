@@ -12,7 +12,7 @@ Repository skills are available in `.agents/skills/` for Codex and `.claude/skil
 
 Updated 2026-10-29: use [design decisions](decisions.md) to choose the surface and information hierarchy, [annotated references](references.md) to borrow from Mones's flows, and [review](review.md) to evaluate the result. [External research](research.md) explains the reasoning. For a new composition, compare two approaches briefly and state why the chosen one fits the task. Small changes within a proven family only need their relevant difference.
 
-Read only the applicable family and examples after this entry point. The owner runs the app/preview from VS Code: agents must not start or restart servers, including indirectly through tests. Use the running instance; CI may manage its disposable servers. Record visual review as pending when unavailable.
+Read only the applicable family and examples after this entry point. For local verification, check for a running Edra dev server and use it. If none is running, start the app with `npm run dev` from `web/`. Leave the server running and the browser open on the reviewed screen for the owner. Include the local URL in the handoff.
 
 Use [finished interaction references](quality.md) to carry forward the decisions in Mones's assessments and learning flows, and to choose the behavioral evidence a PR needs.
 
