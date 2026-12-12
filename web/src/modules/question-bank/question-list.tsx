@@ -151,11 +151,11 @@ export function QuestionList({
   fit?: (row: BankSummary) => string | null;
   browse: Browse;
   activeId?: string;
-  onOpen: (row: BankSummary) => void;
+  onOpen: (row: BankSummary, shiftKey?: boolean) => void;
   /** Separate preview button on each row (used in the assessment picker so row clicks toggle selection). */
   onPreview?: (row: BankSummary) => void;
   selected?: Set<string>;
-  onSelect?: (id: string, on: boolean) => void;
+  onSelect?: (id: string, on: boolean, shiftKey?: boolean) => void;
   emptyAction?: ReactNode;
   /** Shows each row's topics and collections by name. */
   collections?: BankCollection[];
@@ -234,13 +234,22 @@ export function QuestionList({
     );
 
     const listBody = (
-      <li className={cn("flex items-center gap-3 px-4 py-2.5 transition-colors hover:bg-muted/40",
-        isActive && "bg-muted/60", isSelected && "bg-primary/[0.04]", mismatch && "opacity-70")}>
+      <li
+        onMouseDown={event => { if (event.shiftKey && onSelect) event.preventDefault(); }}
+        className={cn("flex items-center gap-3 px-4 py-2.5 transition-colors hover:bg-muted/40",
+          isActive && "bg-muted/60", isSelected && "bg-primary/[0.04]", mismatch && "opacity-70")}>
         {onSelect && (
           <Checkbox checked={isSelected} disabled={Boolean(mismatch)}
-            aria-label={`Select ${number ? `question ${number}` : "question"}`} onCheckedChange={checked => onSelect(item.id, checked === true)} />
+            aria-label={`Select ${number ? `question ${number}` : "question"}`}
+            onClick={event => {
+              if (event.shiftKey) {
+                event.preventDefault();
+                onSelect(item.id, !isSelected, true);
+              }
+            }}
+            onCheckedChange={checked => onSelect(item.id, checked === true, false)} />
         )}
-        <button type="button" aria-current={isActive ? "true" : undefined} onClick={() => onOpen(item)}
+        <button type="button" aria-current={isActive ? "true" : undefined} onClick={event => onOpen(item, event.shiftKey)}
           className="flex min-w-0 flex-1 items-center gap-3 rounded-md py-0.5 text-start outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
           <span className="w-7 shrink-0 font-mono text-xs font-medium text-muted-foreground tabular-nums">{number ?? "—"}</span>
           <span className="min-w-0 flex-1 space-y-1">

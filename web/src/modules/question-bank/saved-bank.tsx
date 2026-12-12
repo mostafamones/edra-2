@@ -6,6 +6,7 @@ import { QueryContent } from "@/components/shared/query-content";
 import { Segmented, type Choice } from "@/components/shared/segmented";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import type { BankCollection, BankPayload, BankSummary } from "./bank-contract";
 import { useBankBrowse } from "./browse";
@@ -27,11 +28,12 @@ const PICKER_TAB_SPECS: { value: PickerRootTab; label: string; icon: typeof Book
 
 /** Drive-style saved-question picker modal for an assessment part: segmented box folders, clean navigation, multi-select, and full-width preview. */
 export function SavedBank({
-  scope, title, disabled, remaining, fit, checkDetail, onCommit,
+  scope, title, disabled, iconOnly = false, remaining, fit, checkDetail, onCommit,
 }: {
   scope: BankScope;
   title?: string;
   disabled?: boolean;
+  iconOnly?: boolean;
   remaining?: number;
   fit?: (row: BankSummary) => string | null;
   checkDetail?: (question: BankPayload) => string | null;
@@ -40,11 +42,22 @@ export function SavedBank({
   const [open, setOpen] = useState(false);
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button type="button" variant="outline" size="sm" disabled={disabled}>
-          <HugeiconsIcon icon={FolderLibraryIcon} strokeWidth={1.5} />Add from Question Bank
-        </Button>
-      </DialogTrigger>
+      {iconOnly ? (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button type="button" variant="ghost" size="icon-xs" aria-label="Add from Question Bank" disabled={disabled} onClick={() => setOpen(true)}>
+              <HugeiconsIcon icon={FolderLibraryIcon} strokeWidth={1.5} />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>Add from Question Bank</TooltipContent>
+        </Tooltip>
+      ) : (
+        <DialogTrigger asChild>
+          <Button type="button" variant="outline" size="sm" disabled={disabled}>
+            <HugeiconsIcon icon={FolderLibraryIcon} strokeWidth={1.5} />Add from Question Bank
+          </Button>
+        </DialogTrigger>
+      )}
       <DialogContent showCloseButton={false} className="flex h-[min(86svh,44rem)] w-[calc(100%-1.5rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-4xl">
         <DialogHeader className="shrink-0 flex-row items-center justify-between gap-4 border-b px-6 py-3.5">
           <DialogTitle className="min-w-0 truncate">{title ? `Add to ${title}` : "Add from Question Bank"}</DialogTitle>
@@ -87,6 +100,7 @@ function SavedQuestions({
   const [activeCollectionId, setActiveCollectionId] = useState<string | null>(null);
   // Preserve selection order across folders, search, and pagination.
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [anchorId, setAnchorId] = useState<string | null>(null);
   const [previewing, setPreviewing] = useState<BankSummary | undefined>();
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -113,18 +127,32 @@ function SavedQuestions({
     browse.setCollection(collection.id);
   }
 
-  function toggleSelect(id: string, on: boolean) {
+  function toggleSelect(id: string, on: boolean, shiftKey = false) {
     setError(null);
+    const visible = (browse.page.data?.rows ?? []).filter(row => !fit || fit(row) === null);
+    let targetIds = [id];
+    if (shiftKey && anchorId) {
+      const from = visible.findIndex(row => row.id === anchorId);
+      const to = visible.findIndex(row => row.id === id);
+      if (from >= 0 && to >= 0) {
+        const [start, end] = from < to ? [from, to] : [to, from];
+        targetIds = visible.slice(start, end + 1).map(row => row.id);
+      }
+    }
+    setAnchorId(id);
     setSelectedIds(prev => {
       if (on) {
-        if (prev.includes(id)) return prev;
-        if (remaining !== undefined && prev.length >= remaining) {
+        const additions = targetIds.filter(item => !prev.includes(item));
+        if (additions.length === 0) return prev;
+        if (remaining !== undefined && prev.length + additions.length > remaining) {
+          const room = Math.max(0, remaining - prev.length);
           setError(`This part can hold ${remaining} more ${remaining === 1 ? "question" : "questions"}.`);
-          return prev;
+          return room > 0 ? [...prev, ...additions.slice(0, room)] : prev;
         }
-        return [...prev, id];
+        return [...prev, ...additions];
       }
-      return prev.filter(item => item !== id);
+      const removeSet = new Set(targetIds);
+      return prev.filter(item => !removeSet.has(item));
     });
   }
 
@@ -249,10 +277,10 @@ function SavedQuestions({
               browse={browse}
               selected={selectedSet}
               onSelect={toggleSelect}
-              onOpen={row => {
+              onOpen={(row, shiftKey) => {
                 const mismatch = fit ? fit(row) : null;
                 if (mismatch) setPreviewing(row);
-                else toggleSelect(row.id, !selectedSet.has(row.id));
+                else toggleSelect(row.id, !selectedSet.has(row.id), shiftKey);
               }}
               onPreview={setPreviewing}
               fit={fit}
