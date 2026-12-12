@@ -13,7 +13,11 @@ export function AssessmentDetails({ audience, due, timer }: { audience: ReactNod
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-1">
-        {!expanded && !description && !errors.instructions && (
+        {expanded || description || errors.instructions ? (
+          <Textarea aria-label="Description" autoFocus={expanded} rows={1} maxLength={timer ? 5000 : 10000}
+            className="-ml-2 min-h-8 min-w-48 flex-1 resize-none border-transparent bg-transparent px-2 py-1.5 shadow-none dark:bg-transparent"
+            {...register("instructions", { onBlur: () => setExpanded(false) })} />
+        ) : (
           <Button type="button" size="sm" variant="ghost" className="-ml-2 text-muted-foreground" onClick={() => setExpanded(true)}>
             <IconPlus />Add description
           </Button>
@@ -27,10 +31,6 @@ export function AssessmentDetails({ audience, due, timer }: { audience: ReactNod
           <PopoverContent align="start" className="w-auto">{timer}</PopoverContent>
         </Popover>}
       </div>
-      {(expanded || description || errors.instructions) && (
-        <Textarea aria-label="Description" autoFocus={expanded} rows={2} maxLength={timer ? 5000 : 10000}
-          {...register("instructions", { onBlur: () => setExpanded(false) })} />
-      )}
       <FieldError>{errors.instructions?.message ?? errors.timeLimit?.message ?? errors.dueDate?.message ?? errors.dueTime?.message}</FieldError>
     </div>
   );

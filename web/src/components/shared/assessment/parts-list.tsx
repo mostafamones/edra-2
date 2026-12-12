@@ -74,18 +74,21 @@ export function PartsList<P extends { _draftId?: string; title: string; question
             const hasPrompts = part.kind === "online_questions" || part.kind === "question_sheet" || part.kind === "written_work" || part.responseMode;
             return (
               <div key={field.key}>
-                <div className={cn("flex items-center gap-1 px-2 py-1", active && "bg-muted/40")}>
-                  <Button type="button" variant="ghost" size="icon-xs" aria-expanded={!closed} aria-label={`${closed ? "Expand" : "Collapse"} ${title}`}
-                    onClick={() => { const next = new Set(collapsed); if (closed) next.delete(field.key); else next.add(field.key); setCollapsed(next); }}>
-                    {closed ? <IconChevronRight /> : <IconChevronDown />}
-                  </Button>
-                  <button type="button" className={cn("min-w-0 flex-1 truncate py-2 text-left text-sm font-medium", active ? "text-foreground" : "text-muted-foreground")}
+                <div className="flex items-center gap-1 px-1 py-1">
+                  <Button type="button" variant="ghost" aria-expanded={!closed}
+                    className={cn("min-w-0 flex-1 justify-start gap-1 px-2 aria-expanded:bg-transparent aria-expanded:hover:bg-muted",
+                      active ? "text-foreground" : "text-muted-foreground aria-expanded:text-muted-foreground")}
                     onClick={() => {
-                      if (closed) { const next = new Set(collapsed); next.delete(field.key); setCollapsed(next); }
+                      const next = new Set(collapsed);
+                      if (active && !closed) next.add(field.key);
+                      else next.delete(field.key);
+                      setCollapsed(next);
                       if (!active) onEdit(index);
-                      setMobile(false);
-                    }}>{title}</button>
-                  {unfinished && <span aria-label="Unfinished" className="size-1.5 rounded-full bg-destructive" />}
+                    }}>
+                    <span className="truncate">{title}</span>
+                    {closed ? <IconChevronRight className="size-3 text-muted-foreground/60" /> : <IconChevronDown className="size-3 text-muted-foreground/60" />}
+                    {unfinished && <span aria-label="Unfinished" className="ml-auto size-1.5 shrink-0 rounded-full bg-destructive" />}
+                  </Button>
                   {!locked && (
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
