@@ -120,7 +120,6 @@ export function PartEditor({ config, locked, index, stash, onSelect, onClose, to
       Part total <span className="font-semibold tabular-nums">{max === null ? "—" : formatScore(max)}</span> marks
     </p>
   );
-  const pager = kind.layout === "pager";
 
   const pickerNode = !locked ? questionPicker?.({
     kind: part.kind,
@@ -172,7 +171,7 @@ export function PartEditor({ config, locked, index, stash, onSelect, onClose, to
           footer={total} picker={pickerNode} jump={jump} />
       )}
 
-      {(locked || pager) && total}
+      {locked && total}
     </PartFrame>
   );
 }

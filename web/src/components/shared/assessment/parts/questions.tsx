@@ -40,7 +40,7 @@ export function QuestionsEditor({ config, partIndex, kind, readOnly, onResize, o
   const { control, setValue, formState: { errors } } = useFormContext<FieldValues>();
   const [selection, setSelection] = useState<Set<number>>(new Set());
   const [anchor, setAnchor] = useState<number | null>(null);
-  const { fields, remove } = useFieldArray({ control, name: `parts.${partIndex}.questions`, keyName: "key" });
+  const { fields, remove, move } = useFieldArray({ control, name: `parts.${partIndex}.questions`, keyName: "key" });
   const partErrors = (errors.parts as { questions?: { message?: string; root?: { message?: string } } }[] | undefined)?.[partIndex];
   const noun = kind.lesson;
   const room = config.maxQuestions - fields.length;
@@ -83,7 +83,10 @@ export function QuestionsEditor({ config, partIndex, kind, readOnly, onResize, o
 
   if (kind.layout === "pager") {
     return <QuestionPager config={config} partIndex={partIndex} kind={kind} keys={fields.map((field) => field.key)} readOnly={readOnly}
-      onAdd={() => add(1)} onRemove={(position) => { onSnapshot(); remove(position); clear(); }} picker={picker} jump={jump} />;
+      onAdd={() => add(1)}
+      onRemove={(position) => { onSnapshot(); remove(position); clear(); }}
+      onMove={(from, to) => { if (from === to) return; onSnapshot(); move(from, to); }}
+      footer={footer} picker={picker} jump={jump} />;
   }
   if (kind.layout === "ranges") return <MarkRanges partIndex={partIndex} maxQuestions={config.maxQuestions} onResize={onResize} footer={footer} />;
 
