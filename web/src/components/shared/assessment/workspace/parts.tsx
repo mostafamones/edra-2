@@ -1,10 +1,12 @@
 
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
 import { IconAlertTriangle, IconChevronDown, type Icon } from "@/components/shared/icons";
 
 import { RichText } from "../images/text";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
-import { Card, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardAction, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatScore } from "@/lib/score";
 
 export type PartRow = {
@@ -23,16 +25,26 @@ export type PartRow = {
 
 /** The parts as list rows: type, size, marks, and (until setup is finished) what still blocks them. */
 export function PartsCard({ parts }: { parts: PartRow[] }) {
+  const [expanded, setExpanded] = useState(false);
+  const canFold = parts.length > 4 && !parts.some(part => part.issues.length);
+  const visible = canFold && !expanded ? parts.slice(0, 4) : parts;
   return (
     <Card className="min-w-0 gap-0 py-0">
       <CardHeader className="py-3">
         <CardTitle>Parts <span className="ml-1 text-xs font-normal text-muted-foreground">{parts.length}</span></CardTitle>
+        {canFold && (
+          <CardAction>
+            <Button size="xs" variant="ghost" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+              {expanded ? "Show fewer" : `View all ${parts.length}`}
+            </Button>
+          </CardAction>
+        )}
       </CardHeader>
       {parts.length === 0 ? (
         <Empty><EmptyHeader><EmptyTitle>No parts yet</EmptyTitle></EmptyHeader></Empty>
       ) : (
         <ol className="divide-y border-t">
-          {parts.map((part) => <Part key={part.id} part={part} />)}
+          {visible.map((part) => <Part key={part.id} part={part} />)}
         </ol>
       )}
     </Card>

@@ -68,7 +68,7 @@ export function LifecycleActions({ assignment, permissions, edit }: { assignment
     <>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="outline" size="icon" aria-label="More actions"><IconDots /></Button>
+          <Button variant="outline" size="icon-sm" aria-label="More actions"><IconDots /></Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           {edit}

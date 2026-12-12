@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { IconCalendarDue } from "@/components/shared/icons";
-
+import { CalendarClockIcon, UserGroupIcon, Calendar03Icon, ClipboardCheckIcon } from "@hugeicons/core-free-icons";
+import { RecordFact } from "@/components/shared/record-fact";
 import { AssessmentWorkspacePage } from "@/components/shared/assessment/workspace/page";
 import { WorkspaceView } from "@/components/shared/assessment/workspace/view";
 import { Badge } from "@/components/ui/badge";
@@ -19,11 +19,6 @@ import { AssignmentStudents } from "./students/list";
 import { useAudienceNames } from "@/components/shared/assessment/workspace/names";
 import { AudienceFact } from "@/components/shared/assessment/workspace/audience";
 
-/**
- * `/app/assignments/<id>`: one workspace for an assignment: a header (title, state, audience, due date,
- * actions), then an Overview tab (stats, marks chart, parts, top students) and a Students tab (the full
- * student list with result announcement).
- */
 export function AssignmentWorkspace({ id }: { id: string }) {
   return (
     <AssessmentWorkspacePage id={id} noun="assignment" route="assignments" queryKey={assignmentQueryKey} load={loadAssignment}>
@@ -39,23 +34,21 @@ function Workspace({ academy, assignment }: { academy: AcademyEntry; assignment:
 
   return (
     <WorkspaceView
-      noun="assignment" route="assignments" id={assignment.id} title={assignment.title}
+      noun="assignment" route="assignments" id={assignment.id} title={assignment.title} description={assignment.instructions}
       badge={<Badge variant={STATE_BADGE[assignment.state]}>{STATE_LABELS[assignment.state]}</Badge>}
       meta={(
         <>
-          <AudienceFact value={assignment} names={names} suffix={<span className="text-muted-foreground/70">· {AUDIENCE_LABELS[assignment.audience]}</span>} />
-          {assignment.dueAt ? (
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <span className="flex cursor-default items-center gap-1.5">
-                  <IconCalendarDue className="size-4" aria-hidden="true" />Due {formatAcademyDateTime(assignment.dueAt)}
-                </span>
-              </TooltipTrigger>
-              <TooltipContent>Advisory only: nothing closes or is rejected when it passes.</TooltipContent>
-            </Tooltip>
-          ) : (
-            <span className="flex items-center gap-1.5"><IconCalendarDue className="size-4" aria-hidden="true" />No due date</span>
-          )}
+          <RecordFact icon={UserGroupIcon} label="Audience"><AudienceFact value={assignment} names={names} /></RecordFact>
+          <RecordFact icon={CalendarClockIcon} label="Due date">
+            {assignment.dueAt ? (
+              <Tooltip>
+                <TooltipTrigger asChild><time tabIndex={0} dateTime={assignment.dueAt}>{formatAcademyDateTime(assignment.dueAt)}</time></TooltipTrigger>
+                <TooltipContent>Advisory only: nothing closes or is rejected when it passes.</TooltipContent>
+              </Tooltip>
+            ) : "No due date"}
+          </RecordFact>
+          <RecordFact icon={ClipboardCheckIcon} label="Assigned to">{AUDIENCE_LABELS[assignment.audience]}</RecordFact>
+          <RecordFact icon={Calendar03Icon} label="Created">{formatAcademyDateTime(assignment.createdAt)}</RecordFact>
         </>
       )}
       mark={permissions.mark ? <AssignmentMarking assignment={assignment} /> : undefined}
@@ -63,10 +56,9 @@ function Workspace({ academy, assignment }: { academy: AcademyEntry; assignment:
       more={(edit) => <LifecycleActions assignment={assignment} permissions={permissions} edit={edit} />}
       yearOpen={assignment.yearOpen} archived={assignment.state === "archived"} ready={assignment.ready}
       setup="Finish every part’s questions and marks before recording work or marking. Nothing needs to be published."
-      studentCount={String((assignment.currentRequiredCount ?? assignment.recipientCount) + (assignment.optionalEligibleCount ?? 0))}
-      overview={({ showStudents }) => (
-        <AssignmentOverview assignment={assignment} onViewStudents={showStudents}
-          onSelectBar={(target) => { setFocus({ ...target, outcome: "lost" }); showStudents(); }} />
+      overview={(layout) => (
+        <AssignmentOverview assignment={assignment} layout={{ ...layout, showStudents: () => { setFocus(null); layout.showStudents(); } }}
+          onSelectBar={(target) => { setFocus({ ...target, outcome: "lost" }); layout.showStudents(); }} />
       )}
       students={<AssignmentStudents academy={academy} assignment={assignment} focus={focus} onFocusChange={setFocus} />}
     />

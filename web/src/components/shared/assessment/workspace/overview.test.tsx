@@ -12,7 +12,9 @@ const props = {
     issues: ["Missing marks"], maxScore: "4",
     questions: [{ id: "q", position: 1, number: 7, prompt: "What is recursion?", maxScore: "2", excluded: true }],
   }],
-  instructions: "Read carefully", ready: true, students: [], maxScore: "4", onViewStudents: vi.fn(),
+  layout: { identity: "Read carefully", notices: null, showStudents: vi.fn() },
+  stats: [{ target: "parts" as const, label: "Total marks", value: "4", sub: "1 part" }, { label: "Students", value: "1", sub: null }],
+  ready: true, students: [], maxScore: "4",
 };
 
 it("keeps issues visible and discloses question text with original numbering and exclusions", () => {
@@ -34,11 +36,23 @@ it("retains scores and student navigation during a failed refresh", () => {
   fireEvent.click(screen.getByText("Retry"));
   fireEvent.click(screen.getByText("View all"));
   expect(retry).toHaveBeenCalledOnce();
-  expect(props.onViewStudents).toHaveBeenCalledOnce();
+  expect(props.layout.showStudents).toHaveBeenCalledOnce();
 });
 
 it("shows an empty draft without results", () => {
   render(<OverviewContent {...props} parts={[]} ready={false}>Chart</OverviewContent>);
   expect(screen.getByText("No parts yet")).toBeTruthy();
   expect(screen.queryByText("Chart")).toBeNull();
+});
+
+it("links to parts and reveals longer assessments without hiding setup problems", () => {
+  const parts = Array.from({ length: 5 }, (_, i) => ({ ...props.parts[0], id: String(i), title: `Part ${i + 1}`, issues: [] }));
+  const { rerender } = render(<OverviewContent {...props} parts={parts}>{null}</OverviewContent>);
+  expect(screen.getByRole("link", { name: /Total marks/ }).getAttribute("href")).toBe("#assessment-parts");
+  expect(screen.queryByText("Part 5")).toBeNull();
+  fireEvent.click(screen.getByText("View all 5"));
+  expect(screen.getByText("Part 5")).toBeTruthy();
+  fireEvent.click(screen.getByText("Show fewer"));
+  rerender(<OverviewContent {...props} parts={[...parts, props.parts[0]]}>{null}</OverviewContent>);
+  expect(screen.getByText("Missing marks")).toBeTruthy();
 });

@@ -4,7 +4,7 @@ import { SHEET_KIND_ICONS } from "@/components/shared/assessment/sheet/types";
 import { ScoreDistribution } from "@/components/shared/assessment/workspace/distribution";
 import { OverviewContent } from "@/components/shared/assessment/workspace/overview";
 import type { PartRow } from "@/components/shared/assessment/workspace/parts";
-import { StatStrip } from "@/components/shared/assessment/workspace/stats";
+import type { RecordLayout } from "@/components/shared/assessment/workspace/view";
 import { formatScore, sumScores } from "@/lib/score";
 import type { AcademyEntry } from "@/modules/academies";
 import { loadExamStudents, examStudentsQueryKey } from "../../queries";
@@ -27,8 +27,8 @@ function partRows(exam: Exam): PartRow[] {
   });
 }
 
-export function ExamOverview({ academy, exam, onViewStudents }: { academy: AcademyEntry; exam: Exam; onViewStudents: () => void }) {
-  const query = useQuery({ queryKey: examStudentsQueryKey(academy.id, exam.id), queryFn: () => loadExamStudents(academy.id, exam.id), refetchInterval: 30_000 });
+export function ExamOverview({ academy, exam, layout }: { academy: AcademyEntry; exam: Exam; layout: RecordLayout }) {
+  const query = useQuery({ queryKey: examStudentsQueryKey(academy.id, exam.id), queryFn: () => loadExamStudents(academy.id, exam.id) });
   const loading = query.isPending;
   const results = (query.data ?? []).filter((row) => row.result !== null);
   const complete = results.filter((row) => row.result!.complete);
@@ -39,19 +39,17 @@ export function ExamOverview({ academy, exam, onViewStudents }: { academy: Acade
   const { counts } = exam;
 
   return (
-    <div className="flex flex-col gap-4">
-      <StatStrip stats={[
-        { label: "Total marks", value: formatScore(exam.effectiveMaxScore) },
-        { label: "Students", value: number.format(counts.eligible) },
-        { label: "Submitted", value: <>{number.format(counts.submitted)}<span className="text-base font-medium text-muted-foreground"> / {number.format(counts.eligible)}</span></> },
-        { label: "Average", loading, value: average === null ? "—" : `${percent.format(average)}%` },
-      ]} />
-
-      <OverviewContent parts={partRows(exam)} instructions={exam.instructions} ready={exam.ready}
-        students={scored} maxScore={exam.effectiveMaxScore} onViewStudents={onViewStudents}
-        retry={query.isError ? () => void query.refetch() : undefined}>
-        {shares.length > 0 && <ScoreDistribution scores={shares} />}
-      </OverviewContent>
-    </div>
+    <OverviewContent layout={layout} parts={partRows(exam)} ready={exam.ready}
+      stats={[
+        { target: "parts", label: "Total marks", value: formatScore(exam.effectiveMaxScore), sub: exam.effectiveMaxScore !== exam.maxScore
+          ? `${formatScore(exam.maxScore)} authored` : `${exam.parts.length} ${exam.parts.length === 1 ? "part" : "parts"}` },
+        { label: "Students", value: number.format(counts.eligible), sub: `${number.format(counts.inProgress)} in progress` },
+        { label: "Submitted", value: number.format(counts.submitted), sub: `${number.format(counts.announced)} announced` },
+        { label: "Average", pending: loading, value: average === null ? "—" : `${percent.format(average)}%`, sub: average === null ? null : "Completed marks" },
+      ]}
+      students={scored} maxScore={exam.effectiveMaxScore}
+      retry={query.isError ? () => void query.refetch() : undefined}>
+      {shares.length > 0 && <ScoreDistribution scores={shares} />}
+    </OverviewContent>
   );
 }

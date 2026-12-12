@@ -1,21 +1,28 @@
 
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import Link from "@/components/shared/link";
 import { IconAlertCircle, IconDots, IconPencil } from "@/components/shared/icons";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Card } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { SectionHeader } from "@/components/shared/section-header";
 import { useCanonicalHref } from "@/modules/navigation";
 
-export type WorkspaceTab = "overview" | "students";
+export type RecordLayout = {
+  identity: ReactNode;
+  notices: ReactNode;
+  showStudents: () => void;
+};
 
 type Props = {
   noun: string;
   route: string;
   id: string;
   title: string;
+  description: string;
   /** Next to the title: the state or phase badge. */
   badge: ReactNode;
   /** The row of facts under the title: audience, due date, timer. */
@@ -34,44 +41,49 @@ type Props = {
   ready: boolean;
   /** What still blocks setup, shown while the assessment is not ready. */
   setup: ReactNode;
-  /** Further notices of the type, above the tabs. */
+  /** Further notices of the type, below the record. */
   notices?: ReactNode;
-  /** The count beside the Students tab. */
-  studentCount: ReactNode;
-  overview: (api: { showStudents: () => void }) => ReactNode;
+  overview: (api: RecordLayout) => ReactNode;
   students: ReactNode;
 };
 
-/**
- * The workspace every assessment shares: a header (title, state, facts, actions), the read-only and
- * setup notices, then an Overview tab and a Students tab. Types fill the slots.
- */
 export function WorkspaceView(props: Props) {
-  const { noun, route, id, title, badge, meta, mark, canEdit, editInMenu, more, archive, yearOpen, archived, ready, setup, notices, studentCount, overview, students } = props;
+  const { noun, route, id, title, badge, meta, mark, canEdit, editInMenu, more, archive, yearOpen, archived, ready, setup, notices, description, overview, students } = props;
   const href = useCanonicalHref();
-  const [view, setView] = useState<WorkspaceTab>("overview");
+  function showStudents() {
+    const roster = document.getElementById("assessment-students");
+    roster?.focus({ preventScroll: true });
+    roster?.scrollIntoView({ block: "start" });
+  }
   const editHref = href(`/app/${route}/${id}/edit`);
   const menuEdit = canEdit && editInMenu ? <DropdownMenuItem asChild><Link href={editHref}><IconPencil />Edit</Link></DropdownMenuItem> : null;
-  return (
-    <>
-      <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-        <div className="flex min-w-0 flex-1 basis-72 flex-col gap-1.5">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="min-w-0 text-xl font-semibold tracking-tight wrap-anywhere">{title}</h1>
+  const identity = (
+    <Card className="rise-in min-w-0 gap-5 p-5 sm:p-6">
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0 flex-1 basis-44">
+          <h1 dir="auto" className="font-heading text-2xl leading-tight font-semibold tracking-tight wrap-anywhere">{title}</h1>
+          <div className="mt-2 flex flex-wrap items-center gap-1.5">
+            <Badge variant="secondary" className="capitalize">{noun}</Badge>
             {badge}
           </div>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">{meta}</div>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2 *:data-[slot=button]:h-8">
           {archive}
-          {editInMenu ? <>{more?.(menuEdit)}{mark}</> : <>
-            {mark}
-            {more?.(null)}
-            {canEdit && <Button asChild><Link href={editHref}><IconPencil />{ready ? "Edit" : "Continue editing"}</Link></Button>}
-          </>}
+          {more?.(menuEdit)}
+          {mark}
+          {canEdit && !editInMenu && (
+            <Button asChild size="sm" variant={ready ? "outline" : "default"}>
+              <Link href={editHref}><IconPencil />{ready ? "Edit" : "Continue editing"}</Link>
+            </Button>
+          )}
         </div>
       </header>
-
+      {description && <p dir="auto" className="text-sm whitespace-pre-wrap text-muted-foreground wrap-anywhere">{description}</p>}
+      <div className="mt-auto grid gap-x-5 gap-y-4 sm:grid-cols-2">{meta}</div>
+    </Card>
+  );
+  const feedback = (
+    <>
       {!yearOpen && (
         <Alert>
           <IconAlertCircle />
@@ -87,19 +99,17 @@ export function WorkspaceView(props: Props) {
         </Alert>
       )}
       {notices}
-
-      <Tabs value={view} onValueChange={(value) => setView(value as WorkspaceTab)} className="min-w-0 gap-4">
-        <TabsList className="self-start">
-          <TabsTrigger value="overview" className="flex-none px-3">Overview</TabsTrigger>
-          <TabsTrigger value="students" className="flex-none px-3">
-            Students
-            <span className="rounded-md bg-foreground/5 px-1.5 text-xs text-muted-foreground tabular-nums">{studentCount}</span>
-          </TabsTrigger>
-        </TabsList>
-        <TabsContent value="overview">{overview({ showStudents: () => setView("students") })}</TabsContent>
-        <TabsContent value="students">{students}</TabsContent>
-      </Tabs>
     </>
+  );
+  return (
+    <div className="flex min-w-0 flex-col gap-4">
+      {overview({ identity, notices: feedback, showStudents })}
+      <section id="assessment-students" aria-label="Students" tabIndex={-1}
+        className="rise-in min-w-0 scroll-mt-20 space-y-3 rounded-xl [--rise:7] focus-visible:ring-2 focus-visible:ring-ring">
+        <SectionHeader title="Students" size="base" as="h2" unpadded />
+        {students}
+      </section>
+    </div>
   );
 }
 
@@ -107,7 +117,7 @@ export function WorkspaceView(props: Props) {
 export function WorkspaceMenu({ children }: { children: ReactNode }) {
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger asChild><Button variant="outline" size="icon" aria-label="More actions"><IconDots /></Button></DropdownMenuTrigger>
+      <DropdownMenuTrigger asChild><Button variant="outline" size="icon-sm" aria-label="More actions"><IconDots /></Button></DropdownMenuTrigger>
       <DropdownMenuContent align="end">{children}</DropdownMenuContent>
     </DropdownMenu>
   );

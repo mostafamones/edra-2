@@ -37,7 +37,7 @@ export function ArchiveExam({ exam }: { exam: Exam }) {
     <AlertDialog>
       <Tooltip>
         <TooltipTrigger asChild>
-          <AlertDialogTrigger asChild><Button variant="outline" size="icon" aria-label="Archive" disabled={busy}><IconArchive /></Button></AlertDialogTrigger>
+          <AlertDialogTrigger asChild><Button variant="outline" size="icon-sm" aria-label="Archive" disabled={busy}><IconArchive /></Button></AlertDialogTrigger>
         </TooltipTrigger>
         <TooltipContent>Archive</TooltipContent>
       </Tooltip>
