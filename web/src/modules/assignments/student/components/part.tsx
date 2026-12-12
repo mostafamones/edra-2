@@ -42,7 +42,7 @@ export function StudentAssignmentPart({ part, answers, conflicts, onChoose, onRe
                 <h3 id={heading} className="text-sm font-medium text-muted-foreground">Question {question.number}</h3>
                 {badge}
               </div>
-              {question.prompt && <div className="whitespace-pre-wrap text-lg leading-8 font-medium break-words"><RichText value={question.prompt} /></div>}
+              {question.prompt && <div className="whitespace-pre-wrap text-lg leading-8 font-medium break-words"><RichText value={question.prompt} images="full" /></div>}
               {question.id in conflicts && (
                 <Alert>
                   <IconAlertTriangle aria-hidden="true" />
@@ -78,7 +78,7 @@ export function StudentAssignmentPart({ part, answers, conflicts, onChoose, onRe
                     <div key={choice.id} onClick={(event) => { if (!(event.target as HTMLElement).closest("[data-image-id], button")) onChoose(question.id, choice.id); }}
                       className={cn("flex cursor-pointer items-center gap-3 rounded-lg border p-2 transition-colors hover:bg-muted/50", selected && "border-primary/60 bg-primary/5 hover:bg-primary/5")}>
                       {tile}
-                      <span id={`choice-text-${choice.id}`} className="min-w-0 flex-1 whitespace-pre-wrap"><RichText value={choice.label} /></span>
+                      <span id={`choice-text-${choice.id}`} className="min-w-0 flex-1 whitespace-pre-wrap"><RichText value={choice.label} images="full" /></span>
                     </div>
                   );
                 })}

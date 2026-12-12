@@ -15,7 +15,7 @@ export function StudentPreview({ children }: { children: ReactNode }) {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild><Button type="button" variant="outline" size="sm"><IconEye />Student preview</Button></DialogTrigger>
-      <DialogContent className="flex h-[min(85svh,52rem)] w-[calc(100%-2rem)] flex-col gap-3 sm:max-w-5xl">
+      <DialogContent className="flex max-h-[85svh] w-[calc(100%-2rem)] flex-col gap-3 sm:max-w-4xl">
         <DialogHeader>
           <DialogTitle>Student preview</DialogTitle>
           <DialogDescription className="sr-only">The student view of this assessment, scaled to fit. Nothing is saved.</DialogDescription>
@@ -26,8 +26,11 @@ export function StudentPreview({ children }: { children: ReactNode }) {
   );
 }
 
-/** The viewport a student page lays out in: capped at a readable desktop width so wide monitors stay legible. */
-const viewport = () => ({ width: Math.min(1280, Math.max(360, window.innerWidth)), height: Math.max(560, window.innerHeight) });
+/** The 16:9 viewport a student page lays out in, capped at a readable desktop width. */
+const viewport = () => {
+  const width = Math.min(1280, Math.max(360, window.innerWidth));
+  return { width, height: Math.round((width * 9) / 16) };
+};
 
 export function ScaledViewport({ children }: { children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
@@ -48,7 +51,7 @@ export function ScaledViewport({ children }: { children: ReactNode }) {
     return () => observer.disconnect();
   }, [size]);
   return (
-    <div ref={box} className="flex min-h-0 flex-1 items-start justify-center overflow-hidden rounded-md border bg-muted/30">
+    <div ref={box} className="flex aspect-video w-full max-h-[calc(85svh-6rem)] items-center justify-center overflow-hidden rounded-md border bg-muted/30">
       <div style={{ width: size.width * scale, height: size.height * scale }} className="overflow-hidden">
         <div data-testid="student-viewport" style={{ width: size.width, height: size.height, transform: `scale(${scale})`, transformOrigin: "top left" }}
           className="overflow-y-auto bg-background text-foreground">

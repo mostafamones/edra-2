@@ -4,6 +4,7 @@ import { FormProvider, useForm, useWatch, type FieldErrors, type FieldValues, ty
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { IconAlertCircle, IconCheck, IconLoader2 } from "@/components/shared/icons";
+import { HeaderActions } from "@/components/shared/header-actions";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -256,8 +257,8 @@ export function AssessmentFormShell<V extends FieldValues & { parts: unknown[] }
   const body = (
     <form id={formId} onSubmit={(event) => void form.handleSubmit(save, showInvalid)(event)} noValidate className="flex flex-col gap-6">
       <fieldset disabled={isSubmitting} className="flex min-w-0 flex-col gap-6">
+        {!entity && props.tools && <HeaderActions>{props.tools}</HeaderActions>}
         {props.notice}
-        {!entity && step === "basics" && editingPart === null && props.tools && <div className="flex flex-wrap justify-end gap-2">{props.tools}</div>}
         {/* The tabs stay put; only the content below them animates between steps. */}
         {editingPart === null && <StepTabs steps={STEPS.map((value) => ({ value, label: LABELS[value] }))} value={step} onChange={(value) => go(value as Step)} />}
         <StepPanel stepKey={editingPart === null ? step : `part-${editingPart}`} direction={direction}>
