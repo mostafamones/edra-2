@@ -311,11 +311,13 @@ export function QuestionList({
     </ContextMenu> : <Fragment key={key}>{element}</Fragment>;
   };
 
+  const visibleRows = (rows: BankSummary[]) => fit ? rows.filter(row => fit(row) !== "Not available here") : rows;
+
   return <QueryContent query={browse.page} label="questions"
     loading={<div className={layout === "cards" ? "grid gap-3 md:grid-cols-2" : "space-y-2"} aria-hidden="true">
       {Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className={layout === "cards" ? "h-36 rounded-xl" : "h-16 rounded-xl"} />)}
     </div>}
-    isEmpty={data => !data.rows.length}
+    isEmpty={data => !visibleRows(data.rows).length}
     emptyTitle={browse.filtered ? "No matching questions" : browse.archived ? "No archived questions" : "No saved questions"}
     emptyAction={browse.filtered ? (
       <div className="flex flex-wrap justify-center gap-2">
@@ -324,7 +326,8 @@ export function QuestionList({
       </div>
     ) : browse.archived ? undefined : emptyAction}>
     {data => {
-      const groups = groupRows(data.rows, groupBy, collections);
+      const shownRows = visibleRows(data.rows);
+      const groups = groupRows(shownRows, groupBy, collections);
       const anyCollapsed = groups.some(group => !isOpen(group.key));
       const grouped = groupBy !== "none";
 
@@ -347,10 +350,10 @@ export function QuestionList({
         <div className="min-h-0 flex-1 overflow-y-auto">
           {!grouped ? (
             layout === "cards"
-              ? <ul aria-label="Questions" className="grid gap-3 md:grid-cols-2">{data.rows.map(row => renderRow(row, "all"))}</ul>
+              ? <ul aria-label="Questions" className="grid gap-3 md:grid-cols-2">{shownRows.map(row => renderRow(row, "all"))}</ul>
               : surface === "border"
-                ? <Card className={cn(cardVariant("border"), "gap-0 overflow-hidden py-0")}><ul aria-label="Questions" className="divide-y divide-border/50">{data.rows.map(row => renderRow(row, "all"))}</ul></Card>
-                : <div className="overflow-hidden rounded-xl bg-muted/35 dark:bg-card"><ul aria-label="Questions" className="divide-y divide-border/50">{data.rows.map(row => renderRow(row, "all"))}</ul></div>
+                ? <Card className={cn(cardVariant("border"), "gap-0 overflow-hidden py-0")}><ul aria-label="Questions" className="divide-y divide-border/50">{shownRows.map(row => renderRow(row, "all"))}</ul></Card>
+                : <div className="overflow-hidden rounded-xl bg-muted/35 dark:bg-card"><ul aria-label="Questions" className="divide-y divide-border/50">{shownRows.map(row => renderRow(row, "all"))}</ul></div>
           ) : (
             <ul aria-label="Questions" className="space-y-4">
               {groups.map(group => {
