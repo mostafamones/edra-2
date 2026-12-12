@@ -7,6 +7,7 @@ import {
 } from "./bank";
 import type { BankCollections, BankPage } from "./bank-contract";
 import { BreadcrumbTitleProvider, useBreadcrumbTrailValue } from "@/components/shared/breadcrumb-title";
+import { HEADER_ACTIONS_ID } from "@/components/shared/header-actions";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QuestionLibraryPage } from "./library";
 
@@ -48,7 +49,7 @@ const row = (id: string, prompt: string) => ({
 });
 const page = (rows: BankPage["rows"], total = rows.length): { ok: true; data: BankPage } => ({ ok: true, data: { total, rows } });
 
-const openFolder = (name: RegExp) => fireEvent.click(screen.getByRole("button", { name }));
+const selectSegment = (name: string) => fireEvent.click(screen.getByRole("radio", { name }));
 
 function HeaderTrail() {
   const trail = useBreadcrumbTrailValue();
@@ -68,6 +69,7 @@ function mount(scope = scopeA, client = new QueryClient()) {
       <TooltipProvider>
         <BreadcrumbTitleProvider>
           <HeaderTrail />
+          <div id={HEADER_ACTIONS_ID} />
           <QuestionLibraryPage key={JSON.stringify(value)} scope={value} />
         </BreadcrumbTitleProvider>
       </TooltipProvider>
@@ -82,14 +84,13 @@ it("browses documents and sections, jumps pages, searches on the server, and sep
   vi.mocked(listQuestionBank).mockImplementation(async ({ data }) => data.filters.query === "missing" ? page([])
     : page([row(ids.q1, `Question at ${data.filters.offset}`)], 50));
   mount();
-  openFolder(/^All questions/);
+  selectSegment("All");
   await screen.findByText("Question at 0");
 
   fireEvent.click(screen.getByRole("button", { name: "Page 2" }));
   await screen.findByText("Question at 24");
 
-  fireEvent.click(screen.getByRole("button", { name: "Question bank" }));
-  openFolder(/^Sources/);
+  selectSegment("Sources");
   const docsList = await screen.findByRole("list", { name: "Sources" });
   fireEvent.click(within(docsList).getByRole("button", { name: /Lesson 3 book/ }));
   const sectionsList = await screen.findByRole("list", { name: "Lesson 3 book sections" });
@@ -123,7 +124,7 @@ it("shows an empty library separately from a failed read, and retries", async ()
   vi.mocked(loadQuestionBankCollections).mockResolvedValue({ ok: true, data: { total: 0, archived: 0, collections: [] } });
   vi.mocked(listQuestionBank).mockResolvedValueOnce({ ok: false, message: "Couldn’t load the question bank. Try again." }).mockResolvedValueOnce(page([]));
   mount();
-  openFolder(/^All questions/);
+  selectSegment("All");
   expect(await screen.findByText("Couldn’t load questions")).toBeTruthy();
   expect(screen.queryByText("No saved questions")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Retry" }));
@@ -145,7 +146,7 @@ it("previews a question, steps to the next question, and removes one membership 
     } } });
   vi.mocked(setQuestionBankMembership).mockResolvedValue({ ok: true, data: 1 });
   mount();
-  openFolder(/^All questions/);
+  selectSegment("All");
   fireEvent.click(await screen.findByRole("button", { name: /Solve for x/ }));
   const preview = within(await screen.findByRole("article", { name: "Question 1" }));
   expect(preview.getByText("Lesson 3 book")).toBeTruthy();
@@ -172,7 +173,7 @@ it("selects questions and adds selected questions to a collection in bulk", asyn
   vi.mocked(listQuestionBank).mockResolvedValue(page([row(ids.q1, "First"), row(ids.q2, "Second")]));
   vi.mocked(setQuestionBankMembership).mockResolvedValue({ ok: true, data: 2 });
   mount();
-  openFolder(/^All questions/);
+  selectSegment("All");
   await screen.findByText("First");
   expect(screen.getByRole("button", { name: "Manage labels" })).toBeTruthy();
   for (const box of screen.getAllByRole("checkbox", { name: /^Select question/ })) fireEvent.click(box);
@@ -191,7 +192,7 @@ it("toggles a row's selection instead of opening it while questions are selected
   vi.mocked(loadQuestionBankCollections).mockResolvedValue({ ok: true, data: collections });
   vi.mocked(listQuestionBank).mockResolvedValue(page([row(ids.q1, "First"), row(ids.q2, "Second")]));
   mount();
-  openFolder(/^All questions/);
+  selectSegment("All");
   await screen.findByText("First");
   expect(screen.getByRole("button", { name: "Manage labels" })).toBeTruthy();
   fireEvent.click(screen.getAllByRole("checkbox", { name: "Select question 1" })[0]);
@@ -209,11 +210,11 @@ it("never shows a late response from the previous account or academy", async () 
   vi.mocked(listQuestionBank).mockImplementation(({ data }) => data.academyId === scopeA.academyId
     ? new Promise(resolve => { finishA = resolve; }) : Promise.resolve(page([row(ids.q2, "Academy B question")])));
   const { rerender, client } = mount();
-  openFolder(/^All questions/);
+  selectSegment("All");
   await waitFor(() => expect(finishA).toBeDefined());
   const scopeB = { academyId: "b0000000-0000-4000-8000-000000000002", academySlug: "other", accountId: "staff-b" };
   rerender(scopeB);
-  openFolder(/^All questions/);
+  selectSegment("All");
   await screen.findByText("Academy B question");
   await act(async () => finishA(page([row(ids.q1, "Academy A question")])));
   expect(screen.queryByText("Academy A question")).toBeNull();
@@ -233,7 +234,7 @@ it("switches layout and grouping locally without extra server reads, and confirm
   } } });
   vi.mocked(updateQuestionBankQuestion).mockResolvedValue({ ok: true, data: null });
   mount();
-  openFolder(/^All questions/);
+  selectSegment("All");
 
   expect(await screen.findByRole("button", { name: /^book\b/ })).toBeTruthy();
   expect(screen.queryByText(/QFirst/)).toBeNull();
@@ -272,7 +273,7 @@ it("clears a confirmed answer from the preview", async () => {
   } } });
   vi.mocked(updateQuestionBankQuestion).mockResolvedValue({ ok: true, data: null });
   mount();
-  openFolder(/^All questions/);
+  selectSegment("All");
   fireEvent.click(await screen.findByRole("button", { name: /Pick one/ }));
   fireEvent.click(await screen.findByRole("button", { name: "Clear answer" }));
   await waitFor(() => expect(vi.mocked(updateQuestionBankQuestion).mock.lastCall![0]!.data.changes.answer).toBeNull());
@@ -284,7 +285,7 @@ it("archives selected questions, browses the Archived tab, and deletes only afte
   vi.mocked(archiveQuestionBankQuestions).mockResolvedValue({ ok: true, data: 2 });
   vi.mocked(deleteQuestionBankQuestions).mockResolvedValue({ ok: true, data: 1 });
   mount();
-  openFolder(/^All questions/);
+  selectSegment("All");
   await screen.findByText("First");
   expect(screen.getByRole("button", { name: "Manage labels" })).toBeTruthy();
   for (const box of screen.getAllByRole("checkbox", { name: "Select question 1" })) fireEvent.click(box);
@@ -292,8 +293,7 @@ it("archives selected questions, browses the Archived tab, and deletes only afte
   await waitFor(() => expect(archiveQuestionBankQuestions).toHaveBeenCalledWith({ data: { academyId: scopeA.academyId, questionIds: [ids.q1, ids.q2], archived: true } }));
   await waitFor(() => expect(screen.queryByText("2 selected")).toBeNull());
 
-  fireEvent.click(screen.getByRole("button", { name: "Question bank" }));
-  openFolder(/^Archived/);
+  selectSegment("Archived");
   await waitFor(() => expect(vi.mocked(listQuestionBank).mock.lastCall![0]!.data.filters.archived).toBe(true));
 
   fireEvent.click((await screen.findAllByRole("checkbox", { name: "Select question 1" }))[0]!);
@@ -310,7 +310,7 @@ it("shows a question's labels and applies a label to the selected questions at o
   // Held open so the check sees the optimistic row before the refresh.
   vi.mocked(setQuestionBankLabel).mockReturnValue(new Promise(() => {}));
   mount();
-  openFolder(/^All questions/);
+  selectSegment("All");
   await screen.findByText("First");
   expect(screen.getByRole("button", { name: "Manage labels" })).toBeTruthy();
   // Only the second row has the label until it is applied to the first.

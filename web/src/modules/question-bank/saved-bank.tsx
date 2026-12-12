@@ -1,24 +1,33 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { ArrowLeft01Icon, Cancel01Icon, CheckmarkCircle02Icon, FolderLibraryIcon } from "@hugeicons/core-free-icons";
+import { ArrowLeft01Icon, BookOpen01Icon, CheckmarkCircle02Icon, FolderLibraryIcon, Layers01Icon, Tag01Icon } from "@hugeicons/core-free-icons";
 import { QueryContent } from "@/components/shared/query-content";
+import { Segmented, type Choice } from "@/components/shared/segmented";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import type { BankCollection, BankPayload, BankSummary } from "./bank-contract";
 import { useBankBrowse } from "./browse";
-import { CollectionPicker } from "./collections";
-import { BankBreadcrumb, DocumentSectionsStrip, FolderGroupGrid, locationEqual, RootFolderStrip, type BankLocation } from "./folders";
+import { DocumentSectionsStrip, FolderGroupGrid, folderGroupOf, ModalFolderBreadcrumb, type PickerRootTab } from "./folders";
 import { QuestionPreview } from "./preview";
 import { BankSearch, QuestionList, type GroupBy } from "./question-list";
-import { bankDetailOptions, collectionsOptions, questionTitle, type BankScope } from "./queries";
+import { bankDetailOptions, collectionLabel, collectionsOptions, type BankScope } from "./queries";
 
 export type { BankScope } from "./queries";
 
-type HistoryEntry = { location: BankLocation; text: string };
+const EMPTY_COLLECTIONS: BankCollection[] = [];
 
-/** Drive-style saved-question picker modal for an assessment part: browse folders, multi-select, preview, then add in one batch. */
+const PICKER_TAB_SPECS: { value: PickerRootTab; label: string; icon: typeof BookOpen01Icon }[] = [
+  { value: "sources", label: "Sources", icon: BookOpen01Icon },
+  { value: "topics", label: "Topics", icon: Tag01Icon },
+  { value: "collections", label: "Collections", icon: FolderLibraryIcon },
+  { value: "all", label: "All", icon: Layers01Icon },
+];
+
+type HistoryEntry = { rootTab: PickerRootTab; collectionId: string | null; text: string };
+
+/** Drive-style saved-question picker modal for an assessment part: segmented box folders, clean navigation, multi-select, and full-width preview. */
 export function SavedBank({
   scope, title, disabled, remaining, fit, checkDetail, onCommit,
 }: {
@@ -38,7 +47,7 @@ export function SavedBank({
           <HugeiconsIcon icon={FolderLibraryIcon} strokeWidth={1.5} />Add from Question Bank
         </Button>
       </DialogTrigger>
-      <DialogContent className="flex h-[min(86svh,46rem)] w-[calc(100%-1.5rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-5xl">
+      <DialogContent className="flex h-[min(86svh,44rem)] w-[calc(100%-1.5rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-4xl">
         <DialogHeader className="shrink-0 border-b px-6 py-4 pr-14">
           <DialogTitle className="truncate">{title ? `Add to ${title}` : "Add from Question Bank"}</DialogTitle>
           <DialogDescription className="sr-only">Browse folders, select saved questions, and add copies to this part.</DialogDescription>
@@ -70,7 +79,8 @@ function SavedQuestions({
 }) {
   const browse = useBankBrowse(scope);
   const collections = useQuery(collectionsOptions(scope));
-  const [location, setLocation] = useState<BankLocation>({ kind: "root" });
+  const [rootTab, setRootTab] = useState<PickerRootTab>("sources");
+  const [activeCollectionId, setActiveCollectionId] = useState<string | null>(null);
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   // Preserve selection order across folders, search, and pagination.
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -80,36 +90,42 @@ function SavedQuestions({
 
   const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
   const detail = useQuery({ ...bankDetailOptions(scope, previewing?.id ?? ""), enabled: !!previewing });
-  const list = collections.data?.collections ?? [];
-  const current = location.kind === "collection" ? list.find(c => c.id === location.id) : undefined;
+  const list = collections.data?.collections ?? EMPTY_COLLECTIONS;
+  const current = activeCollectionId ? list.find(c => c.id === activeCollectionId) : undefined;
   const childSections = current?.kind === "source_document"
     ? list.filter(c => c.kind === "source_section" && c.parentId === current.id)
-    : [];
+    : EMPTY_COLLECTIONS;
 
   const effectiveGroupBy: GroupBy = current?.kind === "source_document" || current?.kind === "source_section" ? "page" : "document";
 
-  function applyLocation(next: BankLocation, nextText?: string) {
-    setLocation(next);
-    if (nextText !== undefined) browse.setText(nextText);
-    if (next.kind === "collection") browse.setCollection(next.id);
-    else if (next.kind === "root" || next.kind === "all") browse.setCollection(null);
+  function pushHistory() {
+    setHistory(prev => [...prev.slice(-24), { rootTab, collectionId: activeCollectionId, text: browse.text }]);
   }
 
-  function navigate(next: BankLocation, options?: { keepSearch?: boolean }) {
-    if (locationEqual(location, next)) return;
-    setHistory(prev => [...prev.slice(-24), { location, text: browse.text }]);
-    applyLocation(next, options?.keepSearch ? undefined : "");
+  function switchRootTab(next: PickerRootTab, options?: { keepSearch?: boolean; record?: boolean }) {
+    if (options?.record) pushHistory();
+    setActiveCollectionId(null);
+    setRootTab(next);
+    if (!options?.keepSearch) browse.setText("");
+    browse.setCollection(null);
+  }
+
+  function openCollection(collection: BankCollection) {
+    pushHistory();
+    setRootTab(folderGroupOf(collection.kind));
+    setActiveCollectionId(collection.id);
+    browse.setText("");
+    browse.setCollection(collection.id);
   }
 
   function goBack() {
     const previous = history.at(-1);
-    if (!previous) { applyLocation({ kind: "root" }, ""); return; }
+    if (!previous) { switchRootTab(rootTab); return; }
     setHistory(prev => prev.slice(0, -1));
-    applyLocation(previous.location, previous.text);
-  }
-
-  function chooseCollection(collection: BankCollection | null) {
-    navigate(collection ? { kind: "collection", id: collection.id } : { kind: "all" });
+    setRootTab(previous.rootTab);
+    setActiveCollectionId(previous.collectionId);
+    browse.setText(previous.text);
+    browse.setCollection(previous.collectionId);
   }
 
   function toggleSelect(id: string, on: boolean) {
@@ -136,126 +152,135 @@ function SavedQuestions({
     if (message) setError(message);
   }
 
+  const pickerOptions = useMemo<Choice<PickerRootTab>[]>(() => PICKER_TAB_SPECS.map(spec => ({
+    value: spec.value,
+    hint: spec.label,
+    label: (
+      <>
+        <HugeiconsIcon icon={spec.icon} strokeWidth={1.5} className="size-4" aria-hidden="true" />
+        <span className={cn("grid transition-[grid-template-columns,margin-left] duration-200 ease-out motion-reduce:transition-none",
+          rootTab === spec.value ? "ml-1.5 grid-cols-[1fr]" : "grid-cols-[0fr]")}>
+          <span className="overflow-hidden">{spec.label}</span>
+        </span>
+      </>
+    ),
+  })), [rootTab]);
+
+  const showingFolders = !activeCollectionId && !browse.query && rootTab !== "all";
   const previewMismatch = previewing && detail.data && checkDetail ? checkDetail(detail.data.payload) : previewing && fit ? fit(previewing) : null;
   const previewSelected = previewing ? selectedSet.has(previewing.id) : false;
+  const backLabel = current ? collectionLabel(current) : browse.query ? "search results" : "questions";
 
   return (
     <>
-      <div className="flex shrink-0 flex-col gap-2.5 border-b px-6 py-3">
-        {location.kind !== "root" && (
-          <BankBreadcrumb
-            location={location}
-            collections={list}
-            canGoBack={history.length > 0}
-            onBack={goBack}
-            onNavigate={next => navigate(next)}
-          />
-        )}
-        {location.kind !== "group" && (
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-            <div className="min-w-0 flex-1 sm:max-w-sm"><BankSearch browse={browse} id="qb-picker-search" /></div>
-            <CollectionPicker
-              collections={list}
-              total={collections.data?.total ?? browse.total}
-              activeId={browse.collectionId}
-              disabled={collections.isPending && !collections.data}
-              onChoose={chooseCollection}
-            />
-            {location.kind === "collection" && browse.query && (
-              <Button type="button" variant="ghost" size="sm" className="self-start text-muted-foreground sm:self-auto"
-                onClick={() => navigate({ kind: "all" }, { keepSearch: true })}>
-                Search all questions
+      {/* Single, calm toolbar: either Preview header, Folder breadcrumb + search, or Segmented + search */}
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2.5 border-b px-6 py-3">
+        {previewing ? (
+          <>
+            <Button type="button" size="sm" variant="ghost" className="-ms-2 max-w-[65%]" onClick={() => setPreviewing(undefined)}>
+              <HugeiconsIcon icon={ArrowLeft01Icon} strokeWidth={1.5} />
+              <span dir="auto" className="truncate">Back to {backLabel}</span>
+            </Button>
+            {!previewMismatch && (
+              <Button type="button" size="sm" variant={previewSelected ? "secondary" : "outline"}
+                onClick={() => toggleSelect(previewing.id, !previewSelected)}>
+                {previewSelected && <HugeiconsIcon icon={CheckmarkCircle02Icon} strokeWidth={1.5} />}
+                {previewSelected ? "Selected" : "Select question"}
               </Button>
             )}
+          </>
+        ) : (
+          <>
+            {activeCollectionId ? (
+              <div className="min-w-0 flex-1">
+                <ModalFolderBreadcrumb
+                  collectionId={activeCollectionId}
+                  collections={list}
+                  onBack={goBack}
+                  onSelect={target => {
+                    if (target.kind === "root") switchRootTab(target.tab ?? rootTab, { record: true });
+                    else {
+                      const found = list.find(c => c.id === target.id);
+                      if (found) openCollection(found);
+                    }
+                  }}
+                />
+              </div>
+            ) : (
+              <Segmented
+                label="Browse question bank"
+                value={rootTab}
+                options={pickerOptions}
+                hideSelectedHint
+                onChange={next => switchRootTab(next)}
+                className="h-9"
+              />
+            )}
+            <div className="flex w-full items-center gap-2 sm:w-auto">
+              <div className="min-w-0 flex-1 sm:w-64"><BankSearch browse={browse} id="qb-picker-search" /></div>
+              {activeCollectionId && browse.query && (
+                <Button type="button" variant="ghost" size="sm" className="shrink-0 text-muted-foreground"
+                  onClick={() => switchRootTab("all", { keepSearch: true, record: true })}>
+                  Search all
+                </Button>
+              )}
+            </div>
+          </>
+        )}
+      </div>
+
+      {/* Single clean scroll body */}
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 py-5">
+        {previewing ? (
+          <div className="mx-auto max-w-2xl">
+            {previewMismatch && (
+              <p role="status" className="mb-4 rounded-lg border bg-muted/40 px-3.5 py-2.5 text-sm text-muted-foreground">
+                {previewMismatch}
+              </p>
+            )}
+            <QueryContent query={detail} label="question" isEmpty={() => false} emptyTitle="">
+              {data => <QuestionPreview detail={data} collections={list} academySlug={scope.academySlug} />}
+            </QueryContent>
+          </div>
+        ) : showingFolders ? (
+          <FolderGroupGrid
+            key={rootTab}
+            group={rootTab}
+            collections={list}
+            surface="border"
+            showFilter={false}
+            onOpenCollection={openCollection}
+          />
+        ) : (
+          <div className="flex flex-col gap-5">
+            {current?.kind === "source_document" && childSections.length > 0 && !browse.query && (
+              <DocumentSectionsStrip
+                documentName={current.name}
+                sections={childSections}
+                surface="border"
+                onOpenSection={openCollection}
+              />
+            )}
+            <QuestionList
+              browse={browse}
+              selected={selectedSet}
+              onSelect={toggleSelect}
+              onOpen={row => {
+                const mismatch = fit ? fit(row) : null;
+                if (mismatch) setPreviewing(row);
+                else toggleSelect(row.id, !selectedSet.has(row.id));
+              }}
+              onPreview={setPreviewing}
+              fit={fit}
+              collections={list}
+              groupBy={effectiveGroupBy}
+              onBroadenSearch={activeCollectionId && browse.query ? () => switchRootTab("all", { keepSearch: true, record: true }) : undefined}
+            />
           </div>
         )}
       </div>
 
-      <div className="flex min-h-0 flex-1 overflow-hidden">
-        <div className={cn(
-          "flex min-w-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain px-6 py-4",
-          previewing && "hidden lg:flex",
-        )}>
-          {location.kind === "root" && !browse.query ? (
-            <RootFolderStrip
-              collections={list}
-              totalCount={collections.data?.total}
-              onOpenAll={() => navigate({ kind: "all" })}
-              onOpenGroup={group => navigate({ kind: "group", group })}
-            />
-          ) : location.kind === "group" ? (
-            <FolderGroupGrid
-              key={location.group}
-              group={location.group}
-              collections={list}
-              onOpenCollection={collection => navigate({ kind: "collection", id: collection.id })}
-            />
-          ) : (
-            <>
-              {current?.kind === "source_document" && childSections.length > 0 && !browse.query && (
-                <DocumentSectionsStrip
-                  documentName={current.name}
-                  sections={childSections}
-                  onOpenSection={section => navigate({ kind: "collection", id: section.id })}
-                />
-              )}
-              <QuestionList
-                browse={browse}
-                activeId={previewing?.id}
-                selected={selectedSet}
-                onSelect={toggleSelect}
-                onOpen={row => {
-                  const mismatch = fit ? fit(row) : null;
-                  if (mismatch) setPreviewing(row);
-                  else toggleSelect(row.id, !selectedSet.has(row.id));
-                }}
-                onPreview={setPreviewing}
-                fit={fit}
-                collections={list}
-                groupBy={effectiveGroupBy}
-                onBroadenSearch={location.kind === "collection" && browse.query ? () => navigate({ kind: "all" }, { keepSearch: true }) : undefined}
-              />
-            </>
-          )}
-        </div>
-
-        {previewing && (
-          <aside aria-label="Question preview" className="flex min-h-0 w-full flex-col bg-muted/15 lg:w-[26rem] lg:shrink-0 lg:border-s">
-            <div className="flex shrink-0 items-center justify-between gap-2 border-b px-4 py-3">
-              <Button type="button" size="sm" variant="ghost" className="-ms-2 lg:hidden" onClick={() => setPreviewing(undefined)}>
-                <HugeiconsIcon icon={ArrowLeft01Icon} strokeWidth={1.5} />Back to questions
-              </Button>
-              <span className="hidden min-w-0 truncate text-sm font-medium lg:inline" dir="auto">
-                {questionTitle(previewing.printedNumber)}
-              </span>
-              <div className="ms-auto flex items-center gap-1.5">
-                {!previewMismatch && (
-                  <Button type="button" size="xs" variant={previewSelected ? "secondary" : "outline"}
-                    onClick={() => toggleSelect(previewing.id, !previewSelected)}>
-                    {previewSelected && <HugeiconsIcon icon={CheckmarkCircle02Icon} strokeWidth={1.5} />}
-                    {previewSelected ? "Selected" : "Select"}
-                  </Button>
-                )}
-                <Button type="button" size="icon-xs" variant="ghost" aria-label="Close preview" className="hidden lg:inline-flex"
-                  onClick={() => setPreviewing(undefined)}>
-                  <HugeiconsIcon icon={Cancel01Icon} strokeWidth={1.5} />
-                </Button>
-              </div>
-            </div>
-            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4">
-              {previewMismatch && (
-                <p role="status" className="mb-4 rounded-lg border bg-muted/40 px-3 py-2 text-sm text-muted-foreground">
-                  {previewMismatch}
-                </p>
-              )}
-              <QueryContent query={detail} label="question" isEmpty={() => false} emptyTitle="">
-                {data => <QuestionPreview detail={data} collections={list} academySlug={scope.academySlug} />}
-              </QueryContent>
-            </div>
-          </aside>
-        )}
-      </div>
-
+      {/* Fixed footer */}
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t bg-background px-6 py-3.5">
         <div className="min-w-0 flex-1">
           {error ? (
