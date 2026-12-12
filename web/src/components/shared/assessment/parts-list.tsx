@@ -4,9 +4,10 @@ import { toast } from "sonner";
 import { IconPlus, IconChevronDown, IconArrowDown, IconArrowUp, IconChevronRight, IconCopy, IconDots, IconTrash, type Icon } from "@/components/shared/icons";
 
 import { cn } from "@/lib/utils";
-import { identifyDraft } from "./authoring";
+import { detachDraft, identifyDraft } from "./authoring";
 import { OutlineContext } from "./outline";
-import { plainText } from "./images/tokens";
+import { QuestionRows } from "./parts/pager";
+import type { EditorQuestion } from "./parts/config";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import {
@@ -25,18 +26,16 @@ type Props<P> = {
   /** The fewest parts that may remain; removing is disabled at this count. */
   minParts: number;
   summarize: (part: P, index: number) => PartSummary;
-  /** The part types an author can add, each as a button. */
-  kinds: { value: string; label: string; icon: Icon }[];
-  create: (kind: string, position: number) => P;
+  create: (position: number) => P;
   /** A copy without stored ids, so it saves as a new part (an autosave may already have removed the original). */
   detach: (part: P) => P;
   total: (parts: P[]) => string | null;
 };
 
 /** One scroll container for all parts. The active pager supplies its draggable rows and tools. */
-export function PartsList<P extends { title: string; questions: { prompt: string }[]; kind: string; responseMode?: string }>(props: Props<P>) {
-  const { locked, onEdit, maxParts, minParts, summarize, kinds, create, detach, total } = props;
-  const { control, formState: { errors } } = useFormContext<FieldValues>();
+export function PartsList<P extends { _draftId?: string; title: string; questions: EditorQuestion[]; kind: string; responseMode?: string }>(props: Props<P>) {
+  const { locked, onEdit, maxParts, minParts, summarize, create, detach, total } = props;
+  const { control, getValues, setValue, formState: { errors } } = useFormContext<FieldValues>();
   const { fields, append, insert, remove, move } = useFieldArray({ control, name: "parts", keyName: "key" });
   const parts = (useWatch({ control, name: "parts" }) ?? []) as P[];
   const outline = useContext(OutlineContext);
@@ -44,19 +43,28 @@ export function PartsList<P extends { title: string; questions: { prompt: string
   if (!outline) throw new Error("The assessment outline requires a form shell.");
   const { mobile, setMobile, mountRows, mountTools, active: activeIndex, select } = outline;
   const sum = total(parts);
+  const count = parts.reduce((total, part) => total + part.questions.length, 0);
+
+  function addPart() {
+    append(identifyDraft([create(fields.length + 1)])[0], { shouldFocus: false });
+    onEdit(fields.length);
+    setMobile(false);
+  }
 
   function copy(part: P) {
-    return identifyDraft([detach(part)])[0];
+    const copy = detach(part);
+    if (copy.responseMode === "typed") copy.responseMode = "upload";
+    return identifyDraft([copy])[0];
   }
   return (
     <aside aria-label="Questions outline" className="min-w-0 lg:sticky lg:top-4">
-      <Card className="gap-0 overflow-hidden py-0 lg:h-[calc(100svh-12rem)] lg:min-h-64">
-        <div className="flex items-center justify-between border-b py-2 pr-2 pl-3">
+      <Card className="gap-0 overflow-hidden py-0 lg:h-[calc(100svh-14rem)] lg:min-h-64">
+        <div className="flex min-h-12 items-center justify-between border-b py-2 pr-2 pl-3">
           <span className="hidden text-sm font-medium lg:block">Questions</span>
           <Button type="button" className="lg:hidden" size="sm" variant="ghost" aria-expanded={mobile} onClick={() => setMobile(!mobile)}>Questions<IconChevronDown /></Button>
           <div className="flex items-center" ref={mountTools} />
         </div>
-        <div className={cn("min-h-0 overflow-y-auto overscroll-contain max-lg:max-h-64 lg:block lg:flex-1", !mobile && "hidden")}>
+        <div className={cn("min-h-0 overflow-y-auto overscroll-contain max-lg:max-h-64 lg:block lg:flex-1", !mobile && fields.length > 0 && "hidden")}>
           {fields.map((field, index) => {
             const part = parts[index];
             if (!part) return null;
@@ -66,12 +74,12 @@ export function PartsList<P extends { title: string; questions: { prompt: string
             const hasPrompts = part.kind === "online_questions" || part.kind === "question_sheet" || part.kind === "written_work" || part.responseMode;
             return (
               <div key={field.key}>
-                <div className="flex items-center gap-1 px-2 py-1">
+                <div className={cn("flex items-center gap-1 px-2 py-1", active && "bg-muted/40")}>
                   <Button type="button" variant="ghost" size="icon-xs" aria-expanded={!closed} aria-label={`${closed ? "Expand" : "Collapse"} ${title}`}
                     onClick={() => { const next = new Set(collapsed); if (closed) next.delete(field.key); else next.add(field.key); setCollapsed(next); }}>
                     {closed ? <IconChevronRight /> : <IconChevronDown />}
                   </Button>
-                  <button type="button" className={cn("min-w-0 flex-1 truncate py-2 text-left text-sm font-medium", active && "text-primary")}
+                  <button type="button" className={cn("min-w-0 flex-1 truncate py-2 text-left text-sm font-medium", active ? "text-foreground" : "text-muted-foreground")}
                     onClick={() => {
                       if (closed) { const next = new Set(collapsed); next.delete(field.key); setCollapsed(next); }
                       if (!active) onEdit(index);
@@ -99,32 +107,39 @@ export function PartsList<P extends { title: string; questions: { prompt: string
                 <div hidden={closed}>
                   {active ? (
                     <div ref={mountRows} />
-                  ) : hasPrompts && part.questions.map((question, q) => (
-                    <button key={q} type="button" className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-xs hover:bg-muted/50"
-                      onClick={() => { select(index, q); setMobile(false); }}>
-                      <span className="grid size-6 shrink-0 place-items-center rounded-md bg-muted text-muted-foreground">{q + 1}</span>
-                      <span className="truncate">{plainText(question.prompt) || "Untitled question"}</span>
-                    </button>
-                  ))}
+                  ) : hasPrompts && (
+                    <QuestionRows questions={part.questions} keys={part.questions.map((q, i) => q._draftId ?? q.id ?? String(i))}
+                      current={-1} readOnly={locked} open={(q) => select(index, q)}
+                      onMove={(from, to) => {
+                        const next = [...part.questions];
+                        next.splice(to, 0, ...next.splice(from, 1));
+                        setValue(`parts.${index}.questions`, next, { shouldDirty: true });
+                      }}
+                      remove={(q) => {
+                        const removed = part.questions[q];
+                        setValue(`parts.${index}.questions`, part.questions.filter((_, i) => i !== q), { shouldDirty: true });
+                        toast("Question removed", { action: { label: "Undo", onClick: () => {
+                          const live = getValues("parts") as P[];
+                          const position = part._draftId ? live.findIndex((entry) => entry._draftId === part._draftId) : index;
+                          if (!live[position] || live[position].kind !== part.kind || live[position].responseMode !== part.responseMode) return;
+                          const next = [...live[position].questions];
+                          next.splice(q, 0, identifyDraft([detachDraft(removed)])[0]);
+                          setValue(`parts.${position}.questions`, next, { shouldDirty: true });
+                        } } });
+                      }} />
+                  )}
                 </div>
               </div>
             );
           })}
+          {!locked && fields.length < maxParts && (
+            <Button type="button" size="sm" variant="ghost" className="m-2 text-muted-foreground"
+              onClick={addPart}><IconPlus />Add part</Button>
+          )}
         </div>
         <FieldError>{(errors.parts?.message ?? errors.parts?.root?.message) as string | undefined}</FieldError>
         <div className="flex items-center justify-between border-t p-2">
-          {!locked && fields.length < maxParts && (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild><Button type="button" size="sm" variant="ghost"><IconPlus />Add part</Button></DropdownMenuTrigger>
-              <DropdownMenuContent align="start">
-                {kinds.map((kind) => <DropdownMenuItem key={kind.value} onSelect={() => {
-                  append(identifyDraft([create(kind.value, fields.length + 1)])[0], { shouldFocus: false });
-                  onEdit(fields.length);
-                  setMobile(false);
-                }}><kind.icon />{kind.value === "written_work" ? "Essay" : kind.label}</DropdownMenuItem>)}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          )}
+          <span className="pl-1 text-xs text-muted-foreground tabular-nums">{count} {count === 1 ? "question" : "questions"}</span>
           <span className="pr-1 text-xs text-muted-foreground tabular-nums">{sum === null ? "—" : formatScore(sum)} {Number(sum) === 1 ? "mark" : "marks"}</span>
         </div>
       </Card>

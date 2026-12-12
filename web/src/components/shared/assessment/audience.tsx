@@ -1,3 +1,7 @@
+import { IconChevronDown, IconUsers } from "@/components/shared/icons";
+import { Button } from "@/components/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { describeAudience } from "./workspace/names";
 
 import type { ReactNode } from "react";
 import { Controller, useFormContext, useWatch } from "react-hook-form";
@@ -149,5 +153,32 @@ function GroupPicker({ id, options, value, onChange, disabled }: {
         </ComboboxList>
       </ComboboxContent>
     </Combobox>
+  );
+}
+
+export function AudienceMenu(props: Props) {
+  const { control, formState: { errors } } = useFormContext<AudienceValues>();
+  const [audience, levelId, trackId, groupIds] = useWatch({ control, name: ["audience", "levelId", "trackId", "groupIds"] });
+  const label = describeAudience({ audience, levelId, trackId, groupIds }, {
+    levelNames: props.levelNames,
+    trackNames: new Map(props.tracks.map((track) => [track.id, track.name])),
+    groupNames: new Map(props.groups.map((group) => [group.id, group.name])),
+  });
+  const error = errors.audience ?? errors.levelId ?? errors.trackId ?? errors.groupIds;
+  return (
+    <>
+      <Popover>
+        <PopoverTrigger asChild>
+          <Button type="button" size="sm" variant="ghost" aria-label={label ? "Audience, " + label : "Audience"}
+            className="max-w-64 text-muted-foreground" aria-invalid={Boolean(error)}>
+            <IconUsers /><span className="truncate">{label || "Audience"}</span><IconChevronDown />
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent align="start" className="w-96 max-w-[calc(100vw-2rem)]">
+          <AudienceFields {...props} />
+        </PopoverContent>
+      </Popover>
+      <FieldError>{error?.message}</FieldError>
+    </>
   );
 }

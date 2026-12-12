@@ -2,9 +2,9 @@
 
 The create/edit form shared by assignments and exams. Change it here to change both types.
 
-- `shell.tsx`: one mounted editor with a title, an outline, Details and Review sheets, automatic saving until work starts, and error and conflict handling. Modules pass fields, validation and a `commit` function.
+- `shell.tsx`: one mounted editor with a title, an outline, inline details and a floating Review sheet, automatic saving until work starts, and error and conflict handling. Modules pass fields, validation and a `commit` function.
 - `load.tsx`, `edit.tsx`, `page.tsx`: loading the year, levels and groups; loading the entity to edit; the page frame and discard dialog.
-- `basics.tsx`, `audience.tsx`: the Details sheet fields and audience picker.
+- `basics.tsx`, `audience.tsx`: the description, audience dropdown and scheduling controls.
 - `parts-list.tsx`, `review.tsx`, `part-frame.tsx`: the scrollable outline, Review sheet content and part settings dialog.
 - `sheet/`: exam-specific additions to the part editor: the Question Sheet / Written Work types, readiness rules and the editor configuration.
 - `draft-form.ts`: builds the resolver and the quiet autosave check from a module's field checks and draft schema.

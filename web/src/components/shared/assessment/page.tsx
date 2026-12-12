@@ -35,7 +35,7 @@ export function AssessmentFormPage<E extends { id: string }>({ noun, route, titl
   const leave = () => router.push(entity ? href(`/app/${route}/${entity.id}`) : back);
 
   return (
-    <main className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-6">
+    <main className="page-shell">
       <h1 className="sr-only">{title}</h1>
       {children({
         onSaved: (saved) => router.push(href(`/app/${route}/${saved.id}`)),

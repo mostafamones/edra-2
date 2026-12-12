@@ -2,9 +2,9 @@ import { useRef, useState } from "react";
 import { useFormContext } from "react-hook-form";
 import { IconLock } from "@/components/shared/icons";
 
-import { AudienceFields } from "@/components/shared/assessment/audience";
+import { AudienceMenu } from "@/components/shared/assessment/audience";
 import { ImagesProvider } from "@/components/shared/assessment/images/context";
-import { BasicsStep } from "@/components/shared/assessment/basics";
+import { AssessmentDetails } from "@/components/shared/assessment/basics";
 import { draftValidation } from "@/components/shared/assessment/draft-form";
 import { AssessmentFormLoader, type FormContext } from "@/components/shared/assessment/load";
 import type { FormStatus } from "@/components/shared/assessment/page";
@@ -28,7 +28,7 @@ import {
 import { ExamStudentPreview } from "./student-preview";
 import { ReviewStep } from "./review";
 import { KIND_LABELS } from "../shared/labels";
-import { detach, KINDS, PARTS } from "./sheet";
+import { detach, PARTS } from "./sheet";
 import { TimerFields } from "./timer";
 
 export type { FormStatus };
@@ -99,29 +99,20 @@ function ExamFields({ academy, exam, onSaved, onCancel, onStatusChange, context 
         </Alert>
       )}
       basics={(
-        <BasicsStep idPrefix="exam" sections={[
-          {
-            label: "Audience",
-            content: (
-              <AudienceFields idPrefix="exam" groups={groups} levels={levels} tracks={tracks} levelNames={levelNames} disabled={targetLocked}
+        <AssessmentDetails timer={<TimerFields disabled={targetLocked} />} audience={
+          <AudienceMenu idPrefix="exam" groups={groups} levels={levels} tracks={tracks} levelNames={levelNames} disabled={targetLocked}
                 optional />
-            ),
-          },
-          { label: "Timer", content: <TimerFields disabled={targetLocked} /> },
-        ]} />
+        } />
       )}
       parts={({ edit }) => (
         <PartsList<FormPart> locked={structureLocked} onEdit={edit} maxParts={MAX_PARTS} minParts={0}
-          summarize={(part, index) => summarizeSheetPart(part, index, KIND_LABELS)} kinds={KINDS}
-          create={(kind, position) => ({
-            ...newPart(kind as ExamPartKind, position),
-            questions: kind === "written_work" ? [{ prompt: "", modelAnswer: "", maxScore: "1", choices: [] }] : [],
-          })} detach={detach} total={sheetTotal} />
+          summarize={(part, index) => summarizeSheetPart(part, index, KIND_LABELS)}
+          create={(position) => newPart("question_sheet", position)} detach={detach} total={sheetTotal} />
       )}
       review={({ editDetails, editPart }) => (
         <ReviewStep levelNames={levelNames} tracks={tracks} groups={groups} onEditDetails={editDetails} onEditPart={editPart} />
       )}
-      partEditor={({ index }) => <PartEditor config={PARTS} index={index} locked={structureLocked} stash={stash}
+      partEditor={({ index }) => <PartEditor maxParts={MAX_PARTS} config={PARTS} index={index} locked={structureLocked} stash={stash}
         questionPicker={target => <AssessmentQuestionPicker key={index} {...target} {...BANK_FIT}
           academyId={academy.id} academySlug={academy.slug} />} />}
       wrap={(children) => <ImagesProvider academyId={academy.id}>{children}</ImagesProvider>}

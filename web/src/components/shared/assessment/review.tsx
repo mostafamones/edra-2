@@ -1,4 +1,5 @@
 
+import { cardVariant } from "@/components/shared/card-variant";
 import type { ReactNode } from "react";
 import { IconAlertTriangle, IconChevronRight, IconCircleCheck, IconPencil } from "@/components/shared/icons";
 
@@ -55,23 +56,23 @@ export function ReviewStep({ title, instructions, facts, parts, status, onEditDe
         </div>
       </div>
 
-      <Card className="gap-0 py-0">
+      <Card className={cardVariant("border") + " gap-0 py-0"}>
         <div className="flex items-start justify-between gap-4 p-5">
           <div className="min-w-0">
-            <h2 className="truncate text-xl font-semibold">{title}</h2>
+            <h2 className="break-words text-xl font-semibold">{title}</h2>
             {instructions && <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{instructions}</p>}
           </div>
-          <Button type="button" variant="ghost" size="sm" className="shrink-0" onClick={onEditDetails}><IconPencil />Edit details</Button>
+          <Button type="button" variant="ghost" size="sm" className="shrink-0" onClick={onEditDetails}><IconPencil /><span className="max-sm:sr-only">Edit details</span></Button>
         </div>
         <dl className="grid grid-cols-2 border-t sm:grid-cols-4 [&>div]:p-4 [&>div:not(:last-child)]:border-r max-sm:[&>div:nth-child(2)]:border-r-0 max-sm:[&>div:nth-child(-n+2)]:border-b">
           {facts.map((fact) => (
-            <div key={fact.label}><dt className="text-xs text-muted-foreground">{fact.label}</dt><dd className="mt-1 truncate font-medium tabular-nums">{fact.value}</dd></div>
+            <div key={fact.label}><dt className="text-xs text-muted-foreground">{fact.label}</dt><dd className="mt-1 break-words font-medium tabular-nums">{fact.value}</dd></div>
           ))}
         </dl>
       </Card>
 
       {parts.length > 0 && (
-        <Card className="gap-0 py-0">
+        <Card className={cardVariant("border") + " gap-0 py-0"}>
           <ol className="divide-y">
             {parts.map((part, index) => (
               <li key={index}>

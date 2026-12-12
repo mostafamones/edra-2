@@ -43,7 +43,7 @@ export function FixtureImport({ context, onLoad }: Props) {
       <input ref={input} type="file" accept="application/json,.json" className="hidden" aria-hidden="true" tabIndex={-1}
         onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void load(file); }} />
       <Button type="button" variant="outline" size="sm" disabled={loading} onClick={() => input.current?.click()}>
-        <IconFileImport />{loading ? "Loading…" : "Load fixture"}
+        <IconFileImport /><span className="max-sm:sr-only">{loading ? "Loading…" : "Load fixture"}</span>
       </Button>
       <Dialog open={issues !== null} onOpenChange={(open) => { if (!open) setIssues(null); }}>
         <DialogContent className="max-h-[85svh] overflow-y-auto sm:max-w-lg">

@@ -3,7 +3,7 @@ import type { Icon } from "@/components/shared/icons";
 
 /** The editable shape of a question every assessment shares; essays also carry a staff model answer. */
 export type EditorChoice = { id?: string; label: string; isCorrect: boolean };
-export type EditorQuestion = { id?: string; prompt: string; maxScore: string; choices: EditorChoice[]; modelAnswer?: string };
+export type EditorQuestion = { _draftId?: string; id?: string; prompt: string; maxScore: string; choices: EditorChoice[]; modelAnswer?: string };
 export type EditorPart = { _draftId?: string; responseMode?: "typed" | "upload"; id?: string; title: string; instructions: string; kind: string; maxScore?: string; questions: EditorQuestion[] };
 
 /**

@@ -11,7 +11,7 @@ import {
 
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { Field, FieldError } from "@/components/ui/field";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -20,7 +20,7 @@ import { plainText } from "../images/tokens";
 import { OutlineContext } from "../outline";
 import { ChoicesEditor } from "./choices";
 import type { EditorQuestion, KindSpec, PartsConfig } from "./config";
-import { MarksInput } from "./marks";
+
 import { PlainTextField } from "./text";
 
 type QuestionErrors = { prompt?: { message?: string }; maxScore?: { message?: string }; choices?: { message?: string; root?: { message?: string } } } | undefined;
@@ -31,10 +31,11 @@ type Props = {
   kind: KindSpec;
   keys: string[];
   readOnly: boolean;
-  onAdd: () => void;
+
   onRemove: (index: number) => void;
   onMove: (from: number, to: number) => void;
-  iconPicker?: ReactNode;
+
+  questionType?: ReactNode;
 };
 
 /** Context menu shared by desktop sidebar rows and mobile question number boxes. */
@@ -74,16 +75,26 @@ function QuestionContextMenu({
   );
 }
 
-export function QuestionPager({ config, partIndex, kind, keys, readOnly, onAdd, onRemove, onMove, iconPicker }: Props) {
+export function QuestionTools({ iconPicker, full, onAdd }: { iconPicker?: ReactNode; full: boolean; onAdd: () => void }) {
+  const outline = useContext(OutlineContext);
+  return outline?.tools ? createPortal(
+        <>
+          {iconPicker}
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button type="button" size="icon-sm" variant="ghost" aria-label="Add question" disabled={full}
+                onClick={onAdd}><IconPlus /></Button>
+            </TooltipTrigger>
+            <TooltipContent>Add question</TooltipContent>
+          </Tooltip>
+        </>, outline.tools) : null;
+}
+
+export function QuestionPager({ config, partIndex, kind, keys, readOnly, onRemove, onMove, questionType }: Props) {
   const { control, formState: { errors } } = useFormContext<FieldValues>();
   const questions = (useWatch({ control, name: `parts.${partIndex}.questions` }) ?? []) as EditorQuestion[];
   const outline = useContext(OutlineContext);
   const selected = outline?.question ?? 0;
-  const [dragIndex, setDragIndex] = useState<number | null>(null);
-  const [dropIndex, setDropIndex] = useState<number | null>(null);
-  const [overSide, setOverSide] = useState<"left" | "right" | null>(null);
-  const [insetBounds, setInsetBounds] = useState<{ top: number; bottom: number; left: number; right: number } | null>(null);
-
   // The count can shrink from the advanced settings; stay on the last remaining question.
   const current = Math.min(selected, keys.length - 1);
 
@@ -103,6 +114,32 @@ export function QuestionPager({ config, partIndex, kind, keys, readOnly, onAdd, 
     outline?.select(partIndex, index);
   }
 
+  return (
+    <>
+      {rows && createPortal(<QuestionRows {...{ config, kind, questions, keys, readOnly, current, partErrors, open, onMove, remove }} />, rows)}
+
+      <QuestionCard key={keys[current]} questionType={questionType} config={config} kind={kind} partIndex={partIndex} index={current} readOnly={readOnly} onRemove={() => remove(current)} />
+    </>
+  );
+}
+
+export function QuestionRows({ config, kind, questions, keys, readOnly, current, partErrors, open, onMove, remove }: {
+  config?: PartsConfig;
+  kind?: KindSpec;
+  questions: EditorQuestion[];
+  keys: string[];
+  readOnly: boolean;
+  current: number;
+  partErrors?: QuestionErrors[];
+  open: (index: number) => void;
+  onMove: (from: number, to: number) => void;
+  remove: (index: number) => void;
+}) {
+  const [dragIndex, setDragIndex] = useState<number | null>(null);
+  const [dropIndex, setDropIndex] = useState<number | null>(null);
+  const [overSide, setOverSide] = useState<"left" | "right" | null>(null);
+  const [insetBounds, setInsetBounds] = useState<{ top: number; bottom: number; left: number; right: number } | null>(null);
+
   function moveQuestion(from: number, to: number) {
     if (from === to || from < 0 || to < 0 || from >= keys.length || to >= keys.length) return;
     onMove(from, to);
@@ -116,85 +153,75 @@ export function QuestionPager({ config, partIndex, kind, keys, readOnly, onAdd, 
     const error = partErrors?.[index];
     return [...new Set([
       error?.prompt?.message, error?.maxScore?.message, error?.choices?.message ?? error?.choices?.root?.message,
-      ...(question ? config.questionIssues(question, kind) : []),
+      ...(question && config && kind ? config.questionIssues(question, kind) : []),
     ].filter((issue): issue is string => Boolean(issue)))];
   }
 
   return (
     <>
-      {outline?.tools && !readOnly && createPortal(
-        <>
-          {iconPicker}
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button type="button" size="icon-sm" variant="ghost" aria-label="Add question" disabled={keys.length >= config.maxQuestions}
-                onClick={() => { onAdd(); open(keys.length); }}><IconPlus /></Button>
-            </TooltipTrigger>
-            <TooltipContent>Add question</TooltipContent>
-          </Tooltip>
-        </>, outline.tools)}
-      {outline?.rows && createPortal(
-          <ol className="divide-y divide-border/40">
-            {keys.map((key, index) => {
-              const question = questions[index];
-              const issues = issuesFor(index);
-              const flagged = issues.length > 0;
-              const active = index === current;
-              const preview = question?.prompt ? plainText(question.prompt).trim() : "";
-              const marks = question?.maxScore?.trim();
-              const isDropTarget = dropIndex === index && dragIndex !== null && dragIndex !== index;
+      <ol className="divide-y divide-border/40">
+        {keys.map((key, index) => {
+          const question = questions[index];
+          const issues = issuesFor(index);
+          const flagged = issues.length > 0;
+          const active = index === current;
+          const preview = question?.prompt ? plainText(question.prompt).trim() : "";
+          const marks = question?.maxScore?.trim();
+          const isDropTarget = dropIndex === index && dragIndex !== null && dragIndex !== index;
 
-              const row = (
-                <li
-                  draggable={!readOnly}
-                  onDragStart={(event) => {
-                    if (readOnly) return;
-                    const inset = document.querySelector<HTMLElement>("[data-slot='sidebar-inset']");
-                    if (inset) {
-                      const rect = inset.getBoundingClientRect();
-                      setInsetBounds({
-                        top: Math.max(rect.top, 0),
-                        bottom: Math.max(window.innerHeight - rect.bottom, 0),
-                        left: rect.left,
-                        right: Math.max(window.innerWidth - rect.right, 0),
-                      });
-                    } else {
-                      setInsetBounds({ top: 0, bottom: 0, left: 0, right: 0 });
-                    }
-                    setDragIndex(index);
-                    event.dataTransfer.effectAllowed = "move";
-                    event.dataTransfer.setData("text/plain", String(index));
-                  }}
-                  onDragOver={(event) => {
-                    if (readOnly || dragIndex === null) return;
-                    event.preventDefault();
-                    event.dataTransfer.dropEffect = "move";
-                    if (overSide !== null) setOverSide(null);
-                    if (dropIndex !== index) setDropIndex(index);
-                  }}
-                  onDrop={(event) => {
-                    if (readOnly || dragIndex === null) return;
-                    event.preventDefault();
-                    moveQuestion(dragIndex, index);
-                    setDragIndex(null);
-                    setDropIndex(null);
-                    setOverSide(null);
-                  }}
-                  onDragEnd={() => { setDragIndex(null); setDropIndex(null); setOverSide(null); }}
-                  className={cn(
-                    "group relative transition-colors",
-                    active ? "bg-muted/75 dark:bg-muted/50" : "hover:bg-muted/40",
-                    dragIndex === index && "opacity-45",
-                    isDropTarget && "ring-2 ring-primary/70 ring-inset",
-                  )}>
+          const row = (
+            <li
+              draggable={!readOnly}
+              onDragStart={(event) => {
+                if (readOnly) return;
+                const inset = document.querySelector<HTMLElement>("[data-slot='sidebar-inset']");
+                if (inset) {
+                  const rect = inset.getBoundingClientRect();
+                  setInsetBounds({
+                    top: Math.max(rect.top, 0),
+                    bottom: Math.max(window.innerHeight - rect.bottom, 0),
+                    left: rect.left,
+                    right: Math.max(window.innerWidth - rect.right, 0),
+                  });
+                } else {
+                  setInsetBounds({ top: 0, bottom: 0, left: 0, right: 0 });
+                }
+                setDragIndex(index);
+                event.dataTransfer.effectAllowed = "move";
+                event.dataTransfer.setData("text/plain", String(index));
+              }}
+              onDragOver={(event) => {
+                if (readOnly || dragIndex === null) return;
+                event.preventDefault();
+                event.dataTransfer.dropEffect = "move";
+                if (overSide !== null) setOverSide(null);
+                if (dropIndex !== index) setDropIndex(index);
+              }}
+              onDrop={(event) => {
+                if (readOnly || dragIndex === null) return;
+                event.preventDefault();
+                moveQuestion(dragIndex, index);
+                setDragIndex(null);
+                setDropIndex(null);
+                setOverSide(null);
+              }}
+              onDragEnd={() => { setDragIndex(null); setDropIndex(null); setOverSide(null); }}
+              className={cn(
+                "group relative transition-colors",
+                active ? "bg-muted/75 dark:bg-muted/50" : "hover:bg-muted/40",
+                dragIndex === index && "opacity-45",
+                isDropTarget && "ring-2 ring-foreground/40 ring-inset",
+              )}>
+              <Tooltip delayDuration={450}>
+                <TooltipTrigger asChild>
                   <button
                     type="button"
                     aria-current={active ? "step" : undefined}
                     onClick={() => open(index)}
-                    className="flex w-full items-center gap-2.5 px-3 py-2 text-start outline-none focus-visible:bg-muted/60">
+                    className={cn("flex w-full items-center gap-2 px-3 py-2 text-start outline-none focus-visible:bg-muted/60", !readOnly && "cursor-grab active:cursor-grabbing")}>
                     <span className={cn(
                       "relative flex size-6 shrink-0 items-center justify-center rounded-md text-xs font-medium tabular-nums",
-                      active ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground",
+                      active ? "bg-foreground text-background" : "bg-muted text-muted-foreground",
                     )}>
                       {index + 1}
                       {flagged && !active && <span aria-hidden="true" className="absolute -top-0.5 -right-0.5 size-1.5 rounded-full bg-destructive" />}
@@ -204,36 +231,30 @@ export function QuestionPager({ config, partIndex, kind, keys, readOnly, onAdd, 
                     </span>
                     <span className="relative flex shrink-0 items-center justify-end">
                       {marks && (
-                        <span className={cn("text-[11px] text-muted-foreground tabular-nums", !readOnly && "transition-opacity group-hover:opacity-0")}>
+                        <span className="mr-1 text-[11px] text-muted-foreground tabular-nums">
                           {marks}m
                         </span>
                       )}
                       {!readOnly && (
                         <HugeiconsIcon icon={DragDropVerticalIcon} strokeWidth={1.5}
-                          className="absolute right-0 size-3.5 cursor-grab text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100"
+                          className="size-4 cursor-grab text-muted-foreground/65 group-hover:text-foreground"
                           aria-hidden="true" />
                       )}
                     </span>
                   </button>
-                </li>
-              );
+                </TooltipTrigger>
+                {flagged && <TooltipContent side="right" className="max-w-60">{issues.join(" ")}</TooltipContent>}
+              </Tooltip>
+            </li>
+          );
 
-              const withTooltip = flagged ? (
-                <Tooltip delayDuration={450}>
-                  <TooltipTrigger asChild>{row}</TooltipTrigger>
-                  <TooltipContent side="right" className="max-w-60">
-                    <ul className="flex flex-col gap-0.5">{issues.map((issue) => <li key={issue}>{issue}</li>)}</ul>
-                  </TooltipContent>
-                </Tooltip>
-              ) : row;
-
-              return (
-                <QuestionContextMenu key={key} index={index} count={keys.length} readOnly={readOnly} onMove={moveQuestion} onRemove={remove}>
-                  {withTooltip}
-                </QuestionContextMenu>
-              );
-            })}
-          </ol>, outline.rows)}
+          return (
+            <QuestionContextMenu key={key} index={index} count={keys.length} readOnly={readOnly} onMove={moveQuestion} onRemove={remove}>
+              {row}
+            </QuestionContextMenu>
+          );
+        })}
+      </ol>
 
       {/* Subtle red-glow delete zones along the far-left & far-right edges of the sidebar inset while dragging */}
       {!readOnly && dragIndex !== null && insetBounds && typeof document !== "undefined" && createPortal(
@@ -287,13 +308,12 @@ export function QuestionPager({ config, partIndex, kind, keys, readOnly, onAdd, 
         document.querySelector<HTMLElement>("[data-slot='sidebar-inset']") ?? document.body,
       )}
 
-      <QuestionCard key={keys[current]} config={config} kind={kind} partIndex={partIndex} index={current} readOnly={readOnly} onRemove={() => remove(current)} />
     </>
   );
 }
 
 /** A question: its text, the choices with the correct one marked (when its type has them), and its marks. */
-function QuestionCard({ config, kind, partIndex, index, readOnly, onRemove }: { config: PartsConfig; kind: KindSpec; partIndex: number; index: number; readOnly: boolean; onRemove: () => void }) {
+function QuestionCard({ config, kind, partIndex, index, readOnly, onRemove, questionType }: { questionType?: ReactNode; config: PartsConfig; kind: KindSpec; partIndex: number; index: number; readOnly: boolean; onRemove: () => void }) {
   const { control, formState: { errors } } = useFormContext<FieldValues>();
   const path = `parts.${partIndex}.questions.${index}`;
   const question = useWatch({ control, name: path }) as EditorQuestion | undefined;
@@ -307,14 +327,7 @@ function QuestionCard({ config, kind, partIndex, index, readOnly, onRemove }: { 
     </Button>
   );
   return (
-    <Card className="gap-3 p-5">
-      <div className="flex items-center justify-between gap-3">
-        <span className="font-medium">Question {index + 1}</span>
-        <div className="flex items-center gap-2">
-          <span className="text-xs text-muted-foreground">Marks</span>
-          <MarksInput partIndex={partIndex} index={index} noun="question" small disabled={readOnly} />
-        </div>
-      </div>
+    <>
       <Field data-invalid={Boolean(error?.prompt) || undefined}>
         <Controller control={control} name={`${path}.prompt`}
           render={({ field, fieldState }) => (
@@ -323,6 +336,7 @@ function QuestionCard({ config, kind, partIndex, index, readOnly, onRemove }: { 
           )} />
         <FieldError>{error?.prompt?.message}</FieldError>
       </Field>
+      {questionType}
       {kind.choices
         ? <ChoicesEditor config={config} partIndex={partIndex} questionIndex={index} room={room} readOnly={readOnly} trailing={remove || undefined} />
         : <>
@@ -339,6 +353,6 @@ function QuestionCard({ config, kind, partIndex, index, readOnly, onRemove }: { 
             {remove && <div className="flex justify-end">{remove}</div>}
           </>}
       <FieldError>{error?.maxScore?.message ?? error?.choices?.message ?? error?.choices?.root?.message}</FieldError>
-    </Card>
+    </>
   );
 }

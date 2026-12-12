@@ -2,8 +2,8 @@ import { useRef, useState } from "react";
 import { useFormContext } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 
-import { AudienceFields } from "@/components/shared/assessment/audience";
-import { BasicsStep } from "@/components/shared/assessment/basics";
+import { AudienceMenu } from "@/components/shared/assessment/audience";
+import { AssessmentDetails } from "@/components/shared/assessment/basics";
 import { AssessmentFormLoader, type FormContext } from "@/components/shared/assessment/load";
 import type { FormStatus } from "@/components/shared/assessment/page";
 import { AssessmentFormShell, type SaveResult } from "@/components/shared/assessment/shell";
@@ -80,13 +80,10 @@ function AssignmentFields({ academy, assignment, onSaved, onCancel, onStatusChan
       basicsFields={BASICS_FIELDS}
       preview={(values) => <AssignmentStudentPreview values={values} />}
       basics={(
-        <BasicsStep idPrefix="assignment" aside={<DueFields />} sections={[{
-          label: "Audience",
-          content: (
-            <AudienceFields idPrefix="assignment" groups={groups} levels={levels} tracks={tracks} levelNames={levelNames} disabled={locked}
+        <AssessmentDetails due={<DueFields />} audience={
+          <AudienceMenu idPrefix="assignment" groups={groups} levels={levels} tracks={tracks} levelNames={levelNames} disabled={locked}
               count={<AudienceCount academyId={academy.id} academicYearId={academicYearId} />} />
-          ),
-        }]} />
+        } />
       )}
       parts={({ edit }) => <PartsList locked={locked} onEdit={edit} />}
       review={({ editDetails, editPart }) => (

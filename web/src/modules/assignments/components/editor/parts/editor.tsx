@@ -10,7 +10,7 @@ import { formPartMax, type AssignmentFormValues } from "../../../validation";
 import { PART_KIND_LABELS } from "../../shared/labels";
 import { ASSIGNMENT_PARTS } from "./config";
 import { AssessmentQuestionPicker } from "@/modules/question-bank/assessment-picker";
-import { MAX_CHOICES } from "../../../validation";
+import { MAX_CHOICES, MAX_PARTS } from "../../../validation";
 
 export type { PartStash };
 
@@ -28,7 +28,7 @@ export function PartEditor({ locked, index, stash, academy }: Props) {
   const kind = useWatch({ control, name: `parts.${index}.kind` });
   if (kind === "legacy") return <LegacyPart locked={locked} index={index} />;
   return (
-    <SharedPartEditor config={ASSIGNMENT_PARTS} locked={locked} index={index} stash={stash}
+    <SharedPartEditor maxParts={MAX_PARTS} config={ASSIGNMENT_PARTS} locked={locked} index={index} stash={stash}
       questionPicker={(target) => target.kind === "online_questions"
         ? <AssessmentQuestionPicker key={index} {...target} {...BANK_FIT} academyId={academy.id} academySlug={academy.slug} /> : null} />
   );

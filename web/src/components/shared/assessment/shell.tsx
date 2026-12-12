@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { FormProvider, useForm, useWatch, type FieldErrors, type FieldValues, type Resolver } from "react-hook-form";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { IconAlertCircle, IconCheck, IconLoader2, IconSettings } from "@/components/shared/icons";
+import { IconAlertCircle, IconCheck, IconLoader2 } from "@/components/shared/icons";
 import { HeaderActions } from "@/components/shared/header-actions";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -14,7 +14,7 @@ import { useAcademyScope } from "@/modules/auth";
 import { useCanonicalHref } from "@/modules/navigation";
 import { adoptStoredIds, identifyDraft } from "./authoring";
 import { Input } from "@/components/ui/input";
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { FloatingSheet, FloatingSheetContent, FloatingSheetHeader, FloatingSheetTitle } from "@/components/ui/floating-sheet";
 import { OutlineContext } from "./outline";
 import type { FormStatus } from "./page";
 
@@ -37,7 +37,7 @@ type Props<V extends FieldValues & { parts: unknown[] }, D, E extends { id: stri
   /** Every query key of the module starts with this, so one invalidation refreshes lists and details. */
   rootKey: readonly unknown[];
   savedMessage: (entity: E, created: boolean) => string;
-  /** Fields whose validation errors open the details sheet. */
+  /** Fields whose validation errors appear beside the inline fields. */
   basicsFields: readonly string[];
   /** Setup saves itself unless this is true (work has started); afterwards the form is saved explicitly. */
   locked: boolean;
@@ -68,7 +68,7 @@ export function AssessmentFormShell<V extends FieldValues & { parts: unknown[] }
   const [createId] = useState(newUuid);
   const form = useForm<V, unknown, D>({ resolver, defaultValues: useMemo(() => identifyDraft(toValues(entity)) as never, [toValues, entity]) });
   const { formState: { isDirty, isSubmitting } } = form;
-  const [panel, setPanel] = useState<"details" | "review" | null>(null);
+  const [panel, setPanel] = useState<"review" | null>(null);
   const [mobile, setMobile] = useState(false);
   const [selection, setSelection] = useState({ part: 0, question: 0 });
   const [rows, mountRows] = useState<HTMLDivElement | null>(null);
@@ -231,14 +231,13 @@ export function AssessmentFormShell<V extends FieldValues & { parts: unknown[] }
     if ("title" in invalid) {
       setPanel(null);
       requestAnimationFrame(() => document.getElementById("assessment-title")?.focus());
-    } else if (basicsFields.some((field) => field in invalid)) setPanel("details");
+    } else if (basicsFields.some((field) => field in invalid)) setPanel(null);
     else if (part >= 0) {
       const questions = errors?.[part]?.questions;
       select(part, Array.isArray(questions) ? Math.max(0, questions.findIndex(Boolean)) : 0);
     } else setPanel(null);
   }
   const formId = `${noun}-form`;
-  const count = parts.reduce((sum, part) => sum + (part.questions?.length ?? 0), 0);
   const body = (
     <form id={formId} onSubmit={(event) => {
         if (panel !== "review") { event.preventDefault(); return; }
@@ -250,21 +249,22 @@ export function AssessmentFormShell<V extends FieldValues & { parts: unknown[] }
             {writing ? <><IconLoader2 className="size-4 animate-spin" />Saving…</> : hasSaved && !dirty && !uncertain ? <><IconCheck className="size-4" />Saved</> : dirty ? "Unsaved" : null}
           </span>}
           {!entity && props.tools}
-          <Button type="button" size="sm" variant="ghost" aria-label="Details" onClick={() => setPanel("details")}><IconSettings /><span className="hidden md:inline">Details</span></Button>
           {props.preview?.(values as V)}
           <Button type="button" size="sm" onClick={() => setPanel("review")}>Review</Button>
         </div>
       </HeaderActions>
       <fieldset disabled={isSubmitting} className="flex min-w-0 flex-col gap-4">
         {props.notice}
-        <div className="flex items-center gap-3">
-          <Input id="assessment-title" aria-label="Title" maxLength={200} placeholder={`Untitled ${noun}`}
-            className="min-w-0 flex-1 border-transparent bg-transparent px-0 text-xl font-semibold tracking-tight shadow-none md:text-2xl dark:bg-transparent"
-            {...form.register("title" as never)} />
-          <span className="hidden shrink-0 text-sm text-muted-foreground sm:inline">{count} {count === 1 ? "question" : "questions"}</span>
-          <Button type="button" variant="ghost" size="sm" onClick={onCancel}>Cancel</Button>
+        <div className="flex min-w-0 flex-col gap-1">
+          <div className="flex items-center gap-3">
+            <Input id="assessment-title" aria-label="Title" maxLength={200} placeholder={`Untitled ${noun}`}
+              className="min-w-0 flex-1 border-transparent bg-transparent px-0 text-xl font-semibold tracking-tight shadow-none md:text-2xl dark:bg-transparent"
+              {...form.register("title" as never)} />
+            <Button type="button" variant="ghost" size="sm" onClick={onCancel}>Cancel</Button>
+          </div>
+          {form.formState.errors.title && <p role="alert" className="text-sm text-destructive">{String(form.formState.errors.title.message ?? "Enter a title.")}</p>}
+          {props.basics}
         </div>
-        {form.formState.errors.title && <p role="alert" className="text-sm text-destructive">{String(form.formState.errors.title.message ?? "Enter a title.")}</p>}
         <OutlineContext.Provider value={{ mobile, setMobile, active: activePart, question: selection.question, select, rows, mountRows, tools, mountTools }}>
           <div className="grid items-start gap-3 lg:grid-cols-[17rem_minmax(0,1fr)]">
             {props.parts({ edit: select })}
@@ -273,18 +273,18 @@ export function AssessmentFormShell<V extends FieldValues & { parts: unknown[] }
             </div>}
           </div>
         </OutlineContext.Provider>
-        <Sheet open={panel !== null} onOpenChange={(open) => { if (!open) setPanel(null); }}>
-          <SheetContent aria-describedby={undefined} className="w-full gap-0 sm:max-w-xl">
-            <SheetHeader><SheetTitle>{panel === "details" ? "Details" : "Review"}</SheetTitle></SheetHeader>
+        <FloatingSheet open={panel !== null} onOpenChange={(open) => { if (!open) setPanel(null); }}>
+          <FloatingSheetContent aria-describedby={undefined} className="w-xl gap-0">
+            <FloatingSheetHeader><FloatingSheetTitle>Review</FloatingSheetTitle></FloatingSheetHeader>
             <div className="min-h-0 flex-1 overflow-y-auto p-5">
-              {panel === "details" ? props.basics : panel === "review" && props.review({ editDetails: () => setPanel("details"), editPart: select })}
+              {props.review({ editDetails: () => setPanel(null), editPart: select })}
             </div>
             <div className="flex justify-end gap-2 border-t p-4">
               <Button type="button" variant="ghost" onClick={() => setPanel(null)}>Back to editor</Button>
               {panel === "review" && <Button type="submit" form={formId} disabled={isSubmitting || !auto && !isDirty}>{isSubmitting ? "Saving…" : auto ? "Done" : "Save changes"}</Button>}
             </div>
-          </SheetContent>
-        </Sheet>
+          </FloatingSheetContent>
+        </FloatingSheet>
         {formError && (
           <Alert variant="destructive">
             <IconAlertCircle />
