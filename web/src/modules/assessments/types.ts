@@ -1,5 +1,5 @@
-import { ASSIGNMENT_STATES, type AssignmentState, type PartKind } from "@/modules/assignments";
-import { EXAM_PHASES, type ExamPartKind, type ExamPhase } from "@/modules/exams";
+import { ASSIGNMENT_STATES, type AssignmentState, type PartKind } from "@/modules/assignments/types";
+import { EXAM_PHASES, type ExamPartKind, type ExamPhase } from "@/modules/exams/types";
 import type { Label } from "@/modules/labels";
 
 export const ASSESSMENT_TYPES = ["assignment", "exam"] as const;
