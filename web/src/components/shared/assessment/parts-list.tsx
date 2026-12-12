@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 import { detachDraft, identifyDraft } from "./authoring";
 import { OutlineContext } from "./outline";
 import { QuestionRows } from "./parts/pager";
-import type { EditorQuestion } from "./parts/config";
+import { kindOf, type EditorQuestion, type PartsConfig } from "./parts/config";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import {
@@ -20,6 +20,7 @@ import { formatScore } from "@/lib/score";
 export type PartSummary = { title: string; subtitle: string; max: string | null; unfinished: boolean; icon: Icon };
 
 type Props<P> = {
+  config: PartsConfig;
   locked: boolean;
   onEdit: (index: number) => void;
   maxParts: number;
@@ -34,7 +35,7 @@ type Props<P> = {
 
 /** One scroll container for all parts. The active pager supplies its draggable rows and tools. */
 export function PartsList<P extends { _draftId?: string; title: string; questions: EditorQuestion[]; kind: string; responseMode?: string }>(props: Props<P>) {
-  const { locked, onEdit, maxParts, minParts, summarize, create, detach, total } = props;
+  const { config, locked, onEdit, maxParts, minParts, summarize, create, detach, total } = props;
   const { control, getValues, setValue, formState: { errors } } = useFormContext<FieldValues>();
   const { fields, append, insert, remove, move } = useFieldArray({ control, name: "parts", keyName: "key" });
   const parts = (useWatch({ control, name: "parts" }) ?? []) as P[];
@@ -71,13 +72,14 @@ export function PartsList<P extends { _draftId?: string; title: string; question
             const { title, unfinished } = summarize(part, index);
             const active = index === activeIndex;
             const closed = collapsed.has(field.key);
-            const hasPrompts = part.kind === "online_questions" || part.kind === "question_sheet" || part.kind === "written_work" || part.responseMode;
+            const kind = kindOf(config, part.responseMode ? "essay" : part.kind);
+            const hasPrompts = part.kind !== "legacy" && kind.layout === "pager";
             return (
               <div key={field.key} className="border-border/70 not-first:border-t">
-                <div className="flex items-center gap-1 px-1 py-1">
+                <div className={cn("flex items-center gap-1 px-2 py-1.5", active && "bg-muted/30")}>
                   <Button type="button" variant="ghost" aria-expanded={!closed}
-                    className={cn("min-w-0 flex-1 justify-start gap-1 pr-2 pl-3 aria-expanded:bg-transparent aria-expanded:hover:bg-muted",
-                      active ? "text-foreground" : "text-muted-foreground aria-expanded:text-muted-foreground")}
+                    className={cn("h-8 min-w-0 flex-1 justify-start gap-1.5 px-2 aria-expanded:bg-transparent aria-expanded:hover:bg-muted",
+                      active ? "font-semibold" : "font-medium text-foreground/80 aria-expanded:text-foreground/80")}
                     onClick={() => {
                       const next = new Set(collapsed);
                       if (active && !closed) next.add(field.key);
@@ -87,12 +89,12 @@ export function PartsList<P extends { _draftId?: string; title: string; question
                     }}>
                     <span className="truncate">{title}</span>
                     {closed ? <IconChevronRight className="size-3 text-muted-foreground/60" /> : <IconChevronDown className="size-3 text-muted-foreground/60" />}
-                    {unfinished && <span aria-label="Unfinished" className="ml-auto size-1.5 shrink-0 rounded-full bg-destructive" />}
                   </Button>
+                  {unfinished && <span role="img" aria-label="Unfinished" className="mx-1 size-1.5 shrink-0 rounded-full bg-destructive" />}
                   {!locked && (
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
-                        <Button type="button" variant="ghost" size="icon-sm" className="relative z-10" aria-label={`Actions for part ${index + 1}`}><IconDots /></Button>
+                        <Button type="button" variant="ghost" size="icon-sm" className="text-muted-foreground" aria-label={`Actions for part ${index + 1}`}><IconDots /></Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
                         <DropdownMenuItem onSelect={() => { if (!active) onEdit(index); setSettingsOpen(true); }}>
@@ -115,7 +117,7 @@ export function PartsList<P extends { _draftId?: string; title: string; question
                   {active ? (
                     <div ref={mountRows} />
                   ) : hasPrompts && (
-                    <QuestionRows questions={part.questions} keys={part.questions.map((q, i) => q._draftId ?? q.id ?? String(i))}
+                    <QuestionRows config={config} kind={kind} partIndex={index} questions={part.questions} keys={part.questions.map((q, i) => q._draftId ?? q.id ?? String(i))}
                       current={-1} readOnly={locked} open={(q) => select(index, q)}
                       onMove={(from, to) => {
                         const next = [...part.questions];

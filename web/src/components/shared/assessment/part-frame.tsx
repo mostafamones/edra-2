@@ -35,38 +35,43 @@ export function PartFrame({ index, locked, type, advanced, children, pager }: Pr
   const Frame = pager ? Card : "div";
   return (
     <Frame className={pager ? "min-w-0 gap-3 p-4 sm:p-5" : "flex min-w-0 flex-col gap-3"}>
-      <div className="flex min-h-8 flex-wrap items-center gap-2">
-        <Dialog open={outline?.settingsOpen} onOpenChange={outline?.setSettingsOpen}>
-          <DialogTrigger asChild>
-            <Button type="button" size="sm" className="-ml-2 min-w-0 max-w-[55%]" variant="ghost" aria-label="Part settings">
-              <span className="truncate">{part?.title || `Part ${index + 1}`}</span><IconChevronDown className="size-3 text-muted-foreground" />
-            </Button>
-          </DialogTrigger>
-          <DialogContent aria-describedby={undefined} className="max-h-[85svh] overflow-y-auto sm:max-w-2xl">
-            <DialogHeader><DialogTitle>Part settings</DialogTitle></DialogHeader>
-            <div className="grid items-start gap-4 sm:grid-cols-[minmax(0,1fr)_auto]">
-              <Field data-invalid={Boolean(error?.title) || undefined}>
-                <FieldLabel htmlFor="part-title">Part title</FieldLabel>
-                <Input id="part-title" maxLength={200} readOnly={locked} {...register(`parts.${index}.title`)} />
-                <FieldError>{error?.title?.message}</FieldError>
+      <div className="flex min-h-8 min-w-0 items-center gap-2">
+        <div className="flex min-w-0 items-center gap-1 text-sm leading-5">
+          <Dialog open={outline?.settingsOpen} onOpenChange={outline?.setSettingsOpen}>
+            <DialogTrigger asChild>
+              <Button type="button" size="sm" className="min-w-0 shrink gap-1.5 px-2.5 leading-5" variant="ghost" aria-label="Part settings">
+                <span className="truncate">{part?.title || `Part ${index + 1}`}</span><IconChevronDown className="size-3 text-muted-foreground" />
+              </Button>
+            </DialogTrigger>
+            <DialogContent aria-describedby={undefined} className="max-h-[85svh] overflow-y-auto sm:max-w-2xl">
+              <DialogHeader><DialogTitle>Part settings</DialogTitle></DialogHeader>
+              <div className="grid items-start gap-4 sm:grid-cols-[minmax(0,1fr)_auto]">
+                <Field data-invalid={Boolean(error?.title) || undefined}>
+                  <FieldLabel htmlFor="part-title">Part title</FieldLabel>
+                  <Input id="part-title" maxLength={200} readOnly={locked} {...register(`parts.${index}.title`)} />
+                  <FieldError>{error?.title?.message}</FieldError>
+                </Field>
+                {type}
+              </div>
+              {advanced}
+              <Field>
+                <FieldLabel htmlFor="part-instructions">Instructions</FieldLabel>
+                <Textarea id="part-instructions" rows={3} maxLength={5000} readOnly={locked} {...register(`parts.${index}.instructions`)} />
+                <FieldError>{error?.instructions?.message}</FieldError>
               </Field>
-              {type}
-            </div>
-            {advanced}
-            <Field>
-              <FieldLabel htmlFor="part-instructions">Instructions</FieldLabel>
-              <Textarea id="part-instructions" rows={3} maxLength={5000} readOnly={locked} {...register(`parts.${index}.instructions`)} />
-              <FieldError>{error?.instructions?.message}</FieldError>
-            </Field>
-          </DialogContent>
-        </Dialog>
-        {pager && current >= 0 && <>
-          <span className="text-sm text-muted-foreground">/ &nbsp;Q{current + 1}</span>
-          <div className="ml-auto flex items-center gap-2">
+            </DialogContent>
+          </Dialog>
+          {pager && current >= 0 && <>
+            <span aria-hidden="true" className="shrink-0 text-muted-foreground/50">/</span>
+            <span className="shrink-0 px-1.5 text-muted-foreground tabular-nums">Q{current + 1}</span>
+          </>}
+        </div>
+        {pager && current >= 0 && (
+          <div className="ml-auto flex shrink-0 items-center gap-2">
             <span className="hidden text-xs text-muted-foreground sm:inline">Marks</span>
             <MarksInput key={current} partIndex={index} index={current} noun="question" small disabled={locked} />
           </div>
-        </>}
+        )}
       </div>
       <FieldError>{error?.title?.message ?? error?.instructions?.message}</FieldError>
       {children}

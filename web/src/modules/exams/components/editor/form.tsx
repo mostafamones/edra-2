@@ -104,7 +104,7 @@ function ExamFields({ academy, exam, onSaved, onStatusChange, context }: Props &
         } />
       )}
       parts={({ edit }) => (
-        <PartsList<FormPart> locked={structureLocked} onEdit={edit} maxParts={MAX_PARTS} minParts={0}
+        <PartsList<FormPart> config={PARTS} locked={structureLocked} onEdit={edit} maxParts={MAX_PARTS} minParts={0}
           summarize={(part, index) => summarizeSheetPart(part, index, KIND_LABELS)}
           create={(position) => newPart("question_sheet", position)} detach={detach} total={sheetTotal} />
       )}

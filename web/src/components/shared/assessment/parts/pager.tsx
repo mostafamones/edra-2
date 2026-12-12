@@ -91,7 +91,7 @@ export function QuestionTools({ iconPicker, full, onAdd }: { iconPicker?: ReactN
 }
 
 export function QuestionPager({ config, partIndex, kind, keys, readOnly, onRemove, onMove, questionType }: Props) {
-  const { control, formState: { errors } } = useFormContext<FieldValues>();
+  const { control } = useFormContext<FieldValues>();
   const questions = (useWatch({ control, name: `parts.${partIndex}.questions` }) ?? []) as EditorQuestion[];
   const outline = useContext(OutlineContext);
   const selected = outline?.question ?? 0;
@@ -109,32 +109,33 @@ export function QuestionPager({ config, partIndex, kind, keys, readOnly, onRemov
     open(Math.max(0, Math.min(current - Number(index < current), keys.length - 2)));
   }
 
-  const partErrors = (errors.parts as { questions?: QuestionErrors[] }[] | undefined)?.[partIndex]?.questions;
   function open(index: number) {
     outline?.select(partIndex, index);
   }
 
   return (
     <>
-      {rows && createPortal(<QuestionRows {...{ config, kind, questions, keys, readOnly, current, partErrors, open, onMove, remove }} />, rows)}
+      {rows && createPortal(<QuestionRows {...{ config, kind, questions, keys, readOnly, current, partIndex, open, onMove, remove }} />, rows)}
 
       <QuestionCard key={keys[current]} questionType={questionType} config={config} kind={kind} partIndex={partIndex} index={current} readOnly={readOnly} onRemove={() => remove(current)} />
     </>
   );
 }
 
-export function QuestionRows({ config, kind, questions, keys, readOnly, current, partErrors, open, onMove, remove }: {
-  config?: PartsConfig;
-  kind?: KindSpec;
+export function QuestionRows({ config, kind, questions, keys, readOnly, current, partIndex, open, onMove, remove }: {
+  config: PartsConfig;
+  kind: KindSpec;
   questions: EditorQuestion[];
   keys: string[];
   readOnly: boolean;
   current: number;
-  partErrors?: QuestionErrors[];
+  partIndex: number;
   open: (index: number) => void;
   onMove: (from: number, to: number) => void;
   remove: (index: number) => void;
 }) {
+  const { formState: { errors } } = useFormContext<FieldValues>();
+  const partErrors = (errors.parts as { questions?: QuestionErrors[] }[] | undefined)?.[partIndex]?.questions;
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const [dropIndex, setDropIndex] = useState<number | null>(null);
   const [overSide, setOverSide] = useState<"left" | "right" | null>(null);
@@ -153,7 +154,7 @@ export function QuestionRows({ config, kind, questions, keys, readOnly, current,
     const error = partErrors?.[index];
     return [...new Set([
       error?.prompt?.message, error?.maxScore?.message, error?.choices?.message ?? error?.choices?.root?.message,
-      ...(question && config && kind ? config.questionIssues(question, kind) : []),
+      ...(question ? config.questionIssues(question, kind) : []),
     ].filter((issue): issue is string => Boolean(issue)))];
   }
 
@@ -221,7 +222,7 @@ export function QuestionRows({ config, kind, questions, keys, readOnly, current,
                     className={cn("flex w-full items-center gap-2 px-3 py-2 text-start outline-none focus-visible:bg-muted/60", !readOnly && "cursor-grab active:cursor-grabbing")}>
                     <span className="relative w-5 shrink-0 text-center text-xs text-muted-foreground tabular-nums">
                       {index + 1}
-                      {flagged && !active && <span aria-hidden="true" className="absolute -top-0.5 -right-0.5 size-1.5 rounded-full bg-destructive" />}
+                      {flagged && <span role="img" aria-label={issues.join(" ")} className="absolute top-1/2 -left-1.5 size-1.5 -translate-y-1/2 rounded-full bg-destructive" />}
                     </span>
                     <span dir="auto" className={cn("min-w-0 flex-1 truncate text-xs", preview ? "text-foreground" : "text-muted-foreground italic")}>
                       {preview || "Untitled question"}
