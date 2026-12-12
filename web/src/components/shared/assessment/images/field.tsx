@@ -220,6 +220,7 @@ export function ImageTextField({ value, onChange, onBlur, multiline = false, roo
   function enterEdit() {
     if (readOnly) return;
     wantsFocus.current = true;
+    setShown((state) => (state.source === latest.current ? state : { source: latest.current, version: state.version + 1 }));
     setFocused(true);
   }
 
