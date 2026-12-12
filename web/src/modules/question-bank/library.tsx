@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { toast } from "sonner";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
@@ -40,6 +41,8 @@ import { bankDetailOptions, bankKeys, collectionLabel, collectionsOptions, fileT
 import { BankViewOptions, type GroupPreference } from "./view-options";
 
 const EMPTY_COLLECTIONS: BankCollection[] = [];
+const ROOT_TAB_ORDER: LibraryRootTab[] = ["sources", "topics", "collections", "all", "archived"];
+const VIEW_EASE = [0.22, 1, 0.36, 1] as const;
 const plural = (count: number) => count === 1 ? "question" : `${count} questions`;
 // Open a dialog or popover only after the menu has closed, so its dismissal cannot close the next overlay.
 const afterMenu = (open: () => void) => requestAnimationFrame(open);
@@ -90,8 +93,10 @@ export function QuestionLibraryPage({ scope, manage = true }: { scope: BankScope
   const browse = useBankBrowse(scope);
   const [rootTab, setRootTab] = useState<LibraryRootTab>("sources");
   const [activeCollectionId, setActiveCollectionId] = useState<string | null>(null);
+  const [navDirection, setNavDirection] = useState<-1 | 0 | 1>(0);
   const [layout, setLayout] = useState<ViewLayout>("list");
   const [groupPref, setGroupPref] = useState<GroupPreference>("auto");
+  const reduceMotion = useReducedMotion();
   const [active, setActive] = useState<BankSummary>();
   const [editing, setEditing] = useState(false);
   const [editError, setEditError] = useState("");
@@ -130,6 +135,12 @@ export function QuestionLibraryPage({ scope, manage = true }: { scope: BankScope
   }
 
   function switchRootTab(next: LibraryRootTab, options?: { keepSearch?: boolean }) {
+    if (activeCollectionId) setNavDirection(-1);
+    else {
+      const from = ROOT_TAB_ORDER.indexOf(rootTab);
+      const to = ROOT_TAB_ORDER.indexOf(next);
+      setNavDirection(to > from ? 1 : to < from ? -1 : 0);
+    }
     setActiveCollectionId(null);
     setRootTab(next);
     setSelected(new Set());
@@ -139,6 +150,8 @@ export function QuestionLibraryPage({ scope, manage = true }: { scope: BankScope
   }
 
   function openCollection(collection: BankCollection) {
+    const steppingUp = Boolean(current?.parentId && current.parentId === collection.id);
+    setNavDirection(steppingUp ? -1 : 1);
     setRootTab(folderGroupOf(collection.kind));
     setActiveCollectionId(collection.id);
     setSelected(new Set());
@@ -397,46 +410,57 @@ export function QuestionLibraryPage({ scope, manage = true }: { scope: BankScope
         </div>
       </div>
 
-      {showingFolders ? (
-        <FolderGroupGrid
-          key={rootTab}
-          group={rootTab}
-          collections={list}
-          scope={scope}
-          manage={manage}
-          surface="filled"
-          onOpenCollection={openCollection}
-          importAction={rootTab === "sources" ? importButton : undefined}
-        />
-      ) : (
-        <section aria-label="Questions" className="flex min-w-0 flex-col gap-5">
-          {current?.kind === "source_document" && childSections.length > 0 && !browse.query && (
-            <DocumentSectionsStrip
-              documentName={current.name}
-              sections={childSections}
+      <AnimatePresence mode="wait" initial={false} custom={navDirection}>
+        <motion.div
+          key={showingFolders ? `folders:${rootTab}` : `view:${activeCollectionId ?? rootTab}`}
+          custom={navDirection}
+          initial={reduceMotion ? { opacity: 0 } : { opacity: 0, x: navDirection * 14 }}
+          animate={{ opacity: 1, x: 0 }}
+          exit={reduceMotion ? { opacity: 0 } : { opacity: 0, x: navDirection * -10 }}
+          transition={{ duration: reduceMotion ? 0.08 : 0.18, ease: VIEW_EASE }}
+          className="min-w-0">
+          {showingFolders ? (
+            <FolderGroupGrid
+              key={rootTab}
+              group={rootTab}
+              collections={list}
+              scope={scope}
+              manage={manage}
               surface="filled"
-              onOpenSection={openCollection}
+              onOpenCollection={openCollection}
+              importAction={rootTab === "sources" ? importButton : undefined}
             />
-          )}
+          ) : (
+            <section aria-label="Questions" className="flex min-w-0 flex-col gap-5">
+              {current?.kind === "source_document" && childSections.length > 0 && !browse.query && (
+                <DocumentSectionsStrip
+                  documentName={current.name}
+                  sections={childSections}
+                  surface="filled"
+                  onOpenSection={openCollection}
+                />
+              )}
 
-          <QuestionList
-            browse={browse}
-            activeId={active?.id}
-            selected={selected}
-            collections={list}
-            labels={labels}
-            layout={layout}
-            groupBy={effectiveGroupBy}
-            defaultCollapsed={rootTab === "all" && !activeCollectionId && !browse.query}
-            menu={manage ? row => renderMenu("context", row) : undefined}
-            rowMenu={manage ? row => renderMenu("dropdown", row) : undefined}
-            onSelect={manage ? select : undefined}
-            onOpen={row => selected.size ? select(row.id, !selected.has(row.id)) : open(row)}
-            onBroadenSearch={activeCollectionId && browse.query ? () => switchRootTab("all", { keepSearch: true }) : undefined}
-            emptyAction={manage ? <Button asChild size="sm"><Link href={importHref}>Import PDF</Link></Button> : undefined}
-          />
-        </section>
-      )}
+              <QuestionList
+                browse={browse}
+                activeId={active?.id}
+                selected={selected}
+                collections={list}
+                labels={labels}
+                layout={layout}
+                groupBy={effectiveGroupBy}
+                defaultCollapsed={rootTab === "all" && !activeCollectionId && !browse.query}
+                menu={manage ? row => renderMenu("context", row) : undefined}
+                rowMenu={manage ? row => renderMenu("dropdown", row) : undefined}
+                onSelect={manage ? select : undefined}
+                onOpen={row => selected.size ? select(row.id, !selected.has(row.id)) : open(row)}
+                onBroadenSearch={activeCollectionId && browse.query ? () => switchRootTab("all", { keepSearch: true }) : undefined}
+                emptyAction={manage ? <Button asChild size="sm"><Link href={importHref}>Import PDF</Link></Button> : undefined}
+              />
+            </section>
+          )}
+        </motion.div>
+      </AnimatePresence>
     </div>
 
     <FloatingSheet open={!!active} onOpenChange={next => { if (!next && !pending) open(undefined); }}>
