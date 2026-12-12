@@ -9,17 +9,20 @@ const LAYOUTS = { online_questions: "pager", answer_sheet: "rows", file_upload: 
 
 /** What the shared part editor needs to know about assignments: three part types, images in text. */
 export const ASSIGNMENT_PARTS: PartsConfig = {
-  kinds: PART_KINDS.map((value: PartKind) => ({
+  kinds: [...PART_KINDS.map((value: PartKind): PartsConfig["kinds"][number] => ({
     value, label: PART_KIND_LABELS[value], hint: PART_KIND_HINTS[value], icon: PART_KIND_ICONS[value], layout: LAYOUTS[value],
     choices: value !== "file_upload", lesson: value === "online_questions" ? "question" : "entry",
-  })),
+  })), {
+    value: "essay", label: "Essay", hint: "Manually marked responses", icon: PART_KIND_ICONS.file_upload,
+    choices: false, lesson: "question", layout: "pager",
+  }],
   maxQuestions: MAX_QUESTIONS,
   maxChoices: MAX_CHOICES,
   total: (part) => formPartMax(part as FormPart),
   blankChoices: (kind) => (kind.choices ? Array.from({ length: 4 }, () => ({ label: "", isCorrect: false })) : []),
   newChoice: () => ({ label: "", isCorrect: false }),
   blankQuestion: (kind, maxScore) => ({ prompt: "", maxScore, choices: kind.choices ? Array.from({ length: 4 }, () => ({ label: "", isCorrect: false })) : [] }),
-  questionIssues: (question, kind) => (kind.choices ? [...(question.prompt.trim() === "" ? ["Add the question text or an image."] : []), ...choiceIssues(question)] : []),
+  questionIssues: (question, kind) => (kind.choices ? [...(question.prompt.trim() === "" ? ["Add the question text or an image."] : []), ...choiceIssues(question)] : kind.value === "essay" && !question.prompt.trim() ? ["Add the question text or an image."] : []),
   promptPlaceholder: "Question text, or paste an image",
   TextField: ImageTextField,
   imageRoom: (question) => MAX_QUESTION_IMAGES - questionImageCount(question),

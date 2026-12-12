@@ -25,6 +25,7 @@ import type { Exam, ExamDraft, ExamPartKind } from "../../types";
 import {
   emptyExamValues, formErrors, MAX_CHOICES, MAX_PARTS, MAX_QUESTIONS, MAX_QUESTIONS_PER_PART, newPart, examDraftSchema, examToValues, valuesToDraft, type FormPart, type ExamFormValues,
 } from "../../validation";
+import { ExamStudentPreview } from "./student-preview";
 import { ReviewStep } from "./review";
 import { KIND_LABELS } from "../shared/labels";
 import { detach, KINDS, PARTS } from "./sheet";
@@ -85,6 +86,7 @@ function ExamFields({ academy, exam, onSaved, onCancel, onStatusChange, context 
       tools={fixtures && <ExamFixture context={context} onLoaded={() => { origin.current = "json"; }} />}
       savedMessage={(saved) => (saved.ready ? "Exam saved. It’s ready to receive work." : "Exam saved. Finish setup before it can receive work.")}
       basicsFields={BASICS_FIELDS}
+      preview={(values) => <ExamStudentPreview values={values} />}
       notice={(structureLocked || targetLocked) && (
         <Alert>
           <IconLock />
@@ -97,7 +99,7 @@ function ExamFields({ academy, exam, onSaved, onCancel, onStatusChange, context 
         </Alert>
       )}
       basics={(
-        <BasicsStep idPrefix="exam" titlePlaceholder="e.g. Unit 3 exam" sections={[
+        <BasicsStep idPrefix="exam" sections={[
           {
             label: "Audience",
             content: (
@@ -111,12 +113,15 @@ function ExamFields({ academy, exam, onSaved, onCancel, onStatusChange, context 
       parts={({ edit }) => (
         <PartsList<FormPart> locked={structureLocked} onEdit={edit} maxParts={MAX_PARTS} minParts={0}
           summarize={(part, index) => summarizeSheetPart(part, index, KIND_LABELS)} kinds={KINDS}
-          create={(kind, position) => newPart(kind as ExamPartKind, position)} detach={detach} total={sheetTotal} />
+          create={(kind, position) => ({
+            ...newPart(kind as ExamPartKind, position),
+            questions: kind === "written_work" ? [{ prompt: "", modelAnswer: "", maxScore: "1", choices: [] }] : [],
+          })} detach={detach} total={sheetTotal} />
       )}
       review={({ editDetails, editPart }) => (
         <ReviewStep levelNames={levelNames} tracks={tracks} groups={groups} onEditDetails={editDetails} onEditPart={editPart} />
       )}
-      partEditor={({ index, select, close }) => <PartEditor config={PARTS} index={index} locked={structureLocked} stash={stash} onSelect={select} onClose={close}
+      partEditor={({ index }) => <PartEditor config={PARTS} index={index} locked={structureLocked} stash={stash}
         questionPicker={target => <AssessmentQuestionPicker key={index} {...target} {...BANK_FIT}
           academyId={academy.id} academySlug={academy.slug} />} />}
       wrap={(children) => <ImagesProvider academyId={academy.id}>{children}</ImagesProvider>}

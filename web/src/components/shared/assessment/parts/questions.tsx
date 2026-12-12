@@ -33,12 +33,11 @@ type Props = {
   picker?: ReactNode;
   /** Icon-only question bank trigger for the desktop sidebar header. */
   iconPicker?: ReactNode;
-  /** Jumps the pager to a newly added question index. */
-  jump?: { index: number; seq: number } | null;
+  onEssay?: () => void;
 };
 
 /** The marking scheme of one part, laid out as its type says: a pager, numbered rows, or mark ranges. */
-export function QuestionsEditor({ config, partIndex, kind, readOnly, onResize, onSnapshot, footer, picker, iconPicker, jump }: Props) {
+export function QuestionsEditor({ config, partIndex, kind, readOnly, onResize, onSnapshot, footer, picker, iconPicker, onEssay }: Props) {
   const { control, setValue, formState: { errors } } = useFormContext<FieldValues>();
   const [selection, setSelection] = useState<Set<number>>(new Set());
   const [anchor, setAnchor] = useState<number | null>(null);
@@ -74,11 +73,12 @@ export function QuestionsEditor({ config, partIndex, kind, readOnly, onResize, o
           <EmptyMedia variant="icon"><Icon /></EmptyMedia>
           <EmptyTitle>No {noun === "entry" ? "entries" : "questions"} yet</EmptyTitle>
         </EmptyHeader>
-        <EmptyContent className="flex-row flex-wrap justify-center gap-2">
+        {!readOnly && <EmptyContent className="flex-row flex-wrap justify-center gap-2">
           <Button type="button" variant="outline" size="sm" onClick={() => add(1)}><IconPlus />Add {noun}</Button>
+          {onEssay && <Button type="button" variant="outline" size="sm" onClick={onEssay}><IconPlus />Essay</Button>}
           {picker}
           {kind.layout !== "pager" && <Button type="button" variant="outline" size="sm" onClick={() => add(10)}>Add 10</Button>}
-        </EmptyContent>
+        </EmptyContent>}
       </Empty>
     );
   }
@@ -88,7 +88,7 @@ export function QuestionsEditor({ config, partIndex, kind, readOnly, onResize, o
       onAdd={() => add(1)}
       onRemove={(position) => { onSnapshot(); remove(position); clear(); }}
       onMove={(from, to) => { if (from === to) return; onSnapshot(); move(from, to); }}
-      picker={picker} iconPicker={iconPicker} jump={jump} />;
+      iconPicker={iconPicker} />;
   }
   if (kind.layout === "ranges") return <MarkRanges partIndex={partIndex} maxQuestions={config.maxQuestions} onResize={onResize} footer={footer} />;
 

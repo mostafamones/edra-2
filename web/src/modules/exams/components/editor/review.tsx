@@ -6,7 +6,6 @@ import { formatScore } from "@/lib/score";
 import type { Group, Track } from "@/modules/groups";
 import { draftIssues, valuesToDraft, type ExamFormValues } from "../../validation";
 import { ISSUE_LABELS, KIND_LABELS } from "../shared/labels";
-import { ExamStudentPreview } from "./student-preview";
 import { describeAudience } from "@/components/shared/assessment/workspace/names";
 
 type Props = {
@@ -30,6 +29,7 @@ export function ReviewStep({ levelNames, tracks, groups, onEditDetails, onEditPa
   const unfinished = summaries.map((summary, index) => ({ summary, index })).filter((entry) => entry.summary.unfinished);
   const audience = describeAudience(draft, { levelNames, trackNames: new Map(tracks.map((track) => [track.id, track.name])), groupNames: new Map(groups.map((group) => [group.id, group.name])) });
   const items = [
+    ...(!values.title?.trim() ? [{ label: "Title", detail: "Enter a title." }] : []),
     ...examIssues.map((issue) => ({ label: ISSUE_LABELS[issue], detail: "", onClick: issue === "parts" ? undefined : onEditDetails })),
     ...unfinished.map(({ summary, index }) => ({
       label: summary.title, detail: [...new Set(sheetPartIssues(parts[index]).map((issue) => ISSUE_LABELS[issue].toLowerCase()))].join("; "), onClick: () => onEditPart(index),
@@ -50,7 +50,6 @@ export function ReviewStep({ levelNames, tracks, groups, onEditDetails, onEditPa
         ? { ready: true, title: "Ready to receive work", message: "The audience and every part are complete." }
         : { ready: false, title: "Not ready to receive work yet", items }}
       onEditDetails={onEditDetails} onEditPart={onEditPart}
-      actions={<ExamStudentPreview values={values} />}
     />
   );
 }

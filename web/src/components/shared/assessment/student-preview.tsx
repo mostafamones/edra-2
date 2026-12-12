@@ -14,7 +14,7 @@ export function StudentPreview({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild><Button type="button" variant="outline" size="sm"><IconEye />Student preview</Button></DialogTrigger>
+      <DialogTrigger asChild><Button type="button" variant="ghost" size="sm" aria-label="Student preview"><IconEye /><span className="hidden md:inline">Student preview</span></Button></DialogTrigger>
       <DialogContent className="flex max-h-[85svh] w-[calc(100%-2rem)] flex-col gap-3 sm:max-w-4xl">
         <DialogHeader>
           <DialogTitle>Student preview</DialogTitle>

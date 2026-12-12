@@ -19,12 +19,10 @@ type Props = {
   status: { ready: true; title: string; message: string } | { ready: false; title: string; items: { label: string; detail: string; onClick?: () => void }[] };
   onEditDetails: () => void;
   onEditPart: (index: number) => void;
-  /** Beside Edit, such as the student preview. */
-  actions?: ReactNode;
 };
 
-/** The last step: the assessment at a glance, and what is still unfinished. Unfinished setup can always be saved. */
-export function ReviewStep({ title, instructions, facts, parts, status, onEditDetails, onEditPart, actions }: Props) {
+/** Review sheet for the assessment at a glance, and what is still unfinished. Unfinished setup can always be saved. */
+export function ReviewStep({ title, instructions, facts, parts, status, onEditDetails, onEditPart }: Props) {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
@@ -55,7 +53,6 @@ export function ReviewStep({ title, instructions, facts, parts, status, onEditDe
             </Alert>
           )}
         </div>
-        {actions && <div className="flex shrink-0 flex-wrap justify-end gap-2">{actions}</div>}
       </div>
 
       <Card className="gap-0 py-0">
@@ -85,7 +82,7 @@ export function ReviewStep({ title, instructions, facts, parts, status, onEditDe
                     <span className="block truncate font-medium">{part.title}</span>
                     <span className="block text-muted-foreground">{part.subtitle}</span>
                   </span>
-                  <span className="tabular-nums">{part.max === null ? "—" : formatScore(part.max)} marks</span>
+                  <span className="tabular-nums">{part.max === null ? "—" : formatScore(part.max)} {Number(part.max) === 1 ? "mark" : "marks"}</span>
                   {part.unfinished
                     ? <IconAlertTriangle className="size-4 text-destructive" aria-label="Unfinished" />
                     : <IconCircleCheck className="size-4 text-primary" aria-label="Complete" />}

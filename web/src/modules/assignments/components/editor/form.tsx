@@ -22,6 +22,7 @@ import { ImagesProvider } from "@/components/shared/assessment/images/context";
 import { newStash } from "@/components/shared/assessment/parts/editor";
 import { PartEditor, type PartStash } from "./parts/editor";
 import { PartsList } from "./parts/list";
+import { AssignmentStudentPreview } from "./student-preview";
 import { ReviewStep } from "./review";
 
 export type { FormStatus };
@@ -77,8 +78,9 @@ function AssignmentFields({ academy, assignment, onSaved, onCancel, onStatusChan
       tools={fixtures && <AssignmentFixture context={context} onLoaded={() => { origin.current = "json"; }} />}
       rootKey={assignmentsRootKey(academy.id)} savedMessage={(_, created) => (created ? "Assignment created." : "Assignment saved.")}
       basicsFields={BASICS_FIELDS}
+      preview={(values) => <AssignmentStudentPreview values={values} />}
       basics={(
-        <BasicsStep idPrefix="assignment" titlePlaceholder="e.g. Lesson 3 homework" aside={<DueFields />} sections={[{
+        <BasicsStep idPrefix="assignment" aside={<DueFields />} sections={[{
           label: "Audience",
           content: (
             <AudienceFields idPrefix="assignment" groups={groups} levels={levels} tracks={tracks} levelNames={levelNames} disabled={locked}
@@ -90,7 +92,7 @@ function AssignmentFields({ academy, assignment, onSaved, onCancel, onStatusChan
       review={({ editDetails, editPart }) => (
         <ReviewStep levelNames={levelNames} tracks={tracks} groups={groups} onEditDetails={editDetails} onEditPart={editPart} />
       )}
-      partEditor={({ index, select, close }) => <PartEditor locked={locked} index={index} stash={stash} onSelect={select} onClose={close} academy={academy} />}
+      partEditor={({ index }) => <PartEditor locked={locked} index={index} stash={stash} academy={academy} />}
       wrap={(children) => <ImagesProvider academyId={academy.id}>{children}</ImagesProvider>}
       onSaved={onSaved} onCancel={onCancel} onStatusChange={onStatusChange}
     />
@@ -111,8 +113,9 @@ function AssignmentFixture({ context, onLoaded }: { context: FormContext; onLoad
       audience: fixture.audience.audience || "level", levelId: fixture.audience.levelId, trackId: fixture.audience.trackId, groupIds: fixture.audience.groupIds,
       dueDate: fixture.due?.date ?? "", dueTime: fixture.due?.time ?? "23:59",
       parts: fixture.parts.map((part): FormPart => ({
-        title: part.title, instructions: part.instructions, kind: KINDS[part.kind], maxScore: "",
+        title: part.title, instructions: part.instructions, responseMode: part.responseMode, kind: KINDS[part.kind], maxScore: "",
         questions: part.questions.map((question) => ({
+          ...(part.responseMode && { modelAnswer: question.modelAnswer }),
           prompt: place(question.prompt), maxScore: question.maxScore,
           choices: question.choices.map((choice) => ({ label: place(choice.label), isCorrect: choice.isCorrect })),
         })),

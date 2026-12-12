@@ -15,26 +15,26 @@ import { MAX_CHOICES } from "../../../validation";
 export type { PartStash };
 
 type Props = {
-  locked: boolean; index: number; stash: PartStash; onSelect: (index: number) => void; onClose: () => void;
+  locked: boolean; index: number; stash: PartStash;
   academy: { id: string; slug: string };
 };
 
-/** Bank questions go into a Question Sheet only; Answer Sheet and Written Work slots are numbered and have no prompts. */
+/** Keep the assignment picker scoped to choice questions. */
 const BANK_FIT = { choiceKinds: ["online_questions"], writtenKinds: [], maxChoices: MAX_CHOICES, maxPrompt: 2000, maxChoice: 500 };
 
-/** One part, edited on its own page. A legacy part only takes a maximum mark; every other part uses the shared editor. */
-export function PartEditor({ locked, index, stash, onSelect, onClose, academy }: Props) {
+/** A legacy part only takes a maximum mark; every other part uses the shared editor. */
+export function PartEditor({ locked, index, stash, academy }: Props) {
   const { control } = useFormContext<AssignmentFormValues>();
   const kind = useWatch({ control, name: `parts.${index}.kind` });
-  if (kind === "legacy") return <LegacyPart locked={locked} index={index} onSelect={onSelect} onClose={onClose} />;
+  if (kind === "legacy") return <LegacyPart locked={locked} index={index} />;
   return (
-    <SharedPartEditor config={ASSIGNMENT_PARTS} locked={locked} index={index} stash={stash} onSelect={onSelect} onClose={onClose}
+    <SharedPartEditor config={ASSIGNMENT_PARTS} locked={locked} index={index} stash={stash}
       questionPicker={(target) => target.kind === "online_questions"
         ? <AssessmentQuestionPicker key={index} {...target} {...BANK_FIT} academyId={academy.id} academySlug={academy.slug} /> : null} />
   );
 }
 
-function LegacyPart({ locked, index, onSelect, onClose }: Pick<Props, "locked" | "index" | "onSelect" | "onClose">) {
+function LegacyPart({ locked, index }: Pick<Props, "locked" | "index">) {
   const { control, register, formState: { errors } } = useFormContext<AssignmentFormValues>();
   const parts = useWatch({ control, name: "parts" }) ?? [];
   const part = parts[index];
@@ -42,7 +42,7 @@ function LegacyPart({ locked, index, onSelect, onClose }: Pick<Props, "locked" |
   const error = errors.parts?.[index];
   const max = formPartMax(part);
   return (
-    <PartFrame index={index} count={parts.length} onSelect={onSelect} onClose={onClose}
+    <PartFrame index={index} locked={locked}
       type={(
         <Field className="w-auto">
           <FieldLabel>Type</FieldLabel>

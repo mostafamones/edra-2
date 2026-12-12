@@ -7,7 +7,8 @@ import { summarizePart } from "./summary";
 
 type Props = { locked: boolean; onEdit: (index: number) => void };
 
-const KINDS = PART_KINDS.map((value) => ({ value, label: PART_KIND_LABELS[value], icon: PART_KIND_ICONS[value] }));
+const KINDS = [...PART_KINDS.map((value) => ({ value, label: value === "file_upload" ? "File upload only" : value === "online_questions" ? "Multiple choice" : PART_KIND_LABELS[value], icon: PART_KIND_ICONS[value] })),
+  { value: "essay", label: "Essay", icon: PART_KIND_ICONS.file_upload }];
 
 /** A part without stored ids, so it saves as a new part (an autosave may already have removed the original). */
 const withoutIds = (part: FormPart): FormPart => detachDraft(part);
@@ -16,6 +17,8 @@ const withoutIds = (part: FormPart): FormPart => detachDraft(part);
 export function PartsList({ locked, onEdit }: Props) {
   return (
     <SharedPartsList<FormPart> locked={locked} onEdit={onEdit} maxParts={MAX_PARTS} minParts={1} summarize={summarizePart} kinds={KINDS}
-      create={(kind, position) => newPart(`Part ${position}`, kind as (typeof PART_KINDS)[number])} detach={withoutIds} total={formMaxScore} />
+      create={(kind, position) => kind === "essay"
+        ? { ...newPart(`Part ${position}`, "file_upload"), responseMode: "typed", questions: [{ prompt: "", maxScore: "1", modelAnswer: "", choices: [] }] }
+        : newPart(`Part ${position}`, kind as (typeof PART_KINDS)[number])} detach={withoutIds} total={formMaxScore} />
   );
 }
