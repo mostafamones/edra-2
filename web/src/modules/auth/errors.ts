@@ -23,3 +23,23 @@ export function getAuthErrorMessage(error: unknown) {
 
   return knownMessage ?? "We could not complete that request. Please try again.";
 }
+
+const SIGNUP_ERROR_MESSAGES: Record<string, string> = {
+  invalid_request: "Check your details and try again.",
+  cooldown: "Wait a moment before trying again.",
+  rate_limited: "Too many attempts. Try again in an hour.",
+  expired: "This link has expired. Create a new one.",
+  locked: "Too many messages came from a different number. Create a new link.",
+  superseded: "A newer verification replaced this one. Start again.",
+  completed: "This signup is already complete. Sign in instead.",
+  already_registered: "An account already uses this phone number. Sign in instead.",
+  conflict: "We could not create an account for this number. Contact your academy.",
+  weak_password: "Choose a stronger password.",
+  not_found: "Start again to create a new link.",
+  pending: "We have not received your WhatsApp message yet.",
+};
+
+/** Messages for the inbound WhatsApp signup outcomes. */
+export function getSignupErrorMessage(code: string) {
+  return SIGNUP_ERROR_MESSAGES[code] ?? "Account creation is unavailable right now. Please try again.";
+}

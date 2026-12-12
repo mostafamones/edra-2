@@ -35,7 +35,8 @@ export async function student() {
     if ((await listMyStudentAcademies()).length) throw redirect(studentHref());
     return { kind: "join" as const };
   }
-  return { kind: "setup" as const, initialParentPhone: profile?.parent_phone_verified_at ? profile.parent_phone : null };
+  const parentLink = (await import("@/modules/verification/server")).parentLinkAvailable();
+  return { kind: "setup" as const, initialParentPhone: profile?.parent_phone_verified_at ? profile.parent_phone : null, parentLink };
 }
 export async function studentJoin() {
   await claims("/onboarding/student/join");

@@ -14,9 +14,10 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { PhoneInput, TextInput } from "@/components/shared/app-input";
 import { signUp } from "@/modules/auth/client";
 import { useAuthDraft } from "@/modules/auth/components/draft-provider";
-import { getAuthErrorMessage } from "@/modules/auth/errors";
+import { getAuthErrorMessage, getSignupErrorMessage } from "@/modules/auth/errors";
 import { savePendingAuthFlow } from "@/modules/auth/pending-flow";
 import { signUpSchema } from "@/modules/auth/validation";
+import { startSignupVerification } from "@/modules/verification";
 
 import { AuthCardHeading } from "../card-heading";
 import { AuthFormMessage } from "../form-message";
@@ -39,14 +40,29 @@ export function SignupForm({ nextPath = "/" }: { nextPath?: string }) {
 
   async function onSubmit(values: SignUpOutput) {
     setFormError(null);
+    // Inbound-first when enabled: no account exists until the number's owner sends the WhatsApp message.
+    const inbound = await startSignupVerification({ phone: values.phone, fullName: values.fullName });
+    if (inbound.ok) {
+      const inboundSignup = { fullName: values.fullName, challenge: inbound.data };
+      savePendingAuthFlow({ kind: "signup", phone: values.phone, nextPath, method: "whatsapp", inboundSignup });
+      // Password stays in memory only; the challenge also lives in sessionStorage in case mobile reloads the tab.
+      authDraft.updateDraft({ phone: values.phone, password: values.password, signup: inboundSignup });
+      router.push("/auth/verify?mode=signup");
+      return;
+    }
+    if (inbound.error !== "use_code") {
+      setFormError(getSignupErrorMessage(inbound.error));
+      return;
+    }
+
     const { error } = await signUp(values);
     if (error) {
       setFormError(getAuthErrorMessage(error));
       return;
     }
-    savePendingAuthFlow({ kind: "signup", phone: values.phone, nextPath });
+    savePendingAuthFlow({ kind: "signup", phone: values.phone, nextPath, method: "code" });
     // Kept in memory only, so verification can finish with a password session.
-    authDraft.updateDraft({ phone: values.phone, password: values.password });
+    authDraft.updateDraft({ phone: values.phone, password: values.password, signup: null });
     router.push("/auth/verify?mode=signup");
   }
 
