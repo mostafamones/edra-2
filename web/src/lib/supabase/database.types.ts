@@ -8935,6 +8935,92 @@ export type Database = {
           },
         ]
       }
+      whatsapp_inbound_messages: {
+        Row: {
+          challenge_id: string | null
+          message_id: string
+          outcome: string
+          received_at: string
+          sender: string
+        }
+        Insert: {
+          challenge_id?: string | null
+          message_id: string
+          outcome: string
+          received_at?: string
+          sender: string
+        }
+        Update: {
+          challenge_id?: string | null
+          message_id?: string
+          outcome?: string
+          received_at?: string
+          sender?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_inbound_messages_challenge_id_fkey"
+            columns: ["challenge_id"]
+            isOneToOne: false
+            referencedRelation: "whatsapp_verification_challenges"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      whatsapp_verification_challenges: {
+        Row: {
+          attempts: number
+          claim_hash: string | null
+          completed_at: string | null
+          consumed_at: string | null
+          consumed_message_id: string | null
+          created_at: string
+          expires_at: string
+          full_name: string | null
+          id: string
+          phone: string
+          purpose: string
+          requester_hash: string | null
+          superseded_at: string | null
+          token_hash: string
+          user_id: string | null
+        }
+        Insert: {
+          attempts?: number
+          claim_hash?: string | null
+          completed_at?: string | null
+          consumed_at?: string | null
+          consumed_message_id?: string | null
+          created_at?: string
+          expires_at: string
+          full_name?: string | null
+          id?: string
+          phone: string
+          purpose: string
+          requester_hash?: string | null
+          superseded_at?: string | null
+          token_hash: string
+          user_id?: string | null
+        }
+        Update: {
+          attempts?: number
+          claim_hash?: string | null
+          completed_at?: string | null
+          consumed_at?: string | null
+          consumed_message_id?: string | null
+          created_at?: string
+          expires_at?: string
+          full_name?: string | null
+          id?: string
+          phone?: string
+          purpose?: string
+          requester_hash?: string | null
+          superseded_at?: string | null
+          token_hash?: string
+          user_id?: string | null
+        }
+        Relationships: []
+      }
     }
     Views: {
       counted_attendance: {
@@ -9286,6 +9372,10 @@ export type Database = {
         }
         Returns: Json
       }
+      cancel_parent_whatsapp_verification: {
+        Args: { p_id: string; p_user_id: string }
+        Returns: boolean
+      }
       cancel_student_import: {
         Args: { p_session_id: string }
         Returns: undefined
@@ -9438,6 +9528,10 @@ export type Database = {
       }
       claim_parent_messages: {
         Args: { p_allowed_phones?: string[]; p_limit: number }
+        Returns: Json
+      }
+      claim_signup_whatsapp_verification: {
+        Args: { p_claim_hash: string; p_id: string }
         Returns: Json
       }
       complete_concern_media_purge: {
@@ -9607,6 +9701,16 @@ export type Database = {
       }
       consume_api_quota: {
         Args: { p_bucket: string; p_limit: number; p_window_seconds: number }
+        Returns: Json
+      }
+      consume_whatsapp_verification: {
+        Args: {
+          p_message_id: string
+          p_purpose: string
+          p_sender: string
+          p_sent_at: string
+          p_token_hash: string
+        }
         Returns: Json
       }
       content_assessment_options: {
@@ -10878,6 +10982,10 @@ export type Database = {
         }[]
       }
       owns_avatar_object: { Args: { p_name: string }; Returns: boolean }
+      parent_whatsapp_verification_status: {
+        Args: { p_user_id: string }
+        Returns: Json
+      }
       peek_next_student_code: {
         Args: { p_academy_id: string; p_record_id: string }
         Returns: string
@@ -11092,6 +11200,10 @@ export type Database = {
       release_push_subscription: {
         Args: { p_auth: string; p_endpoint: string }
         Returns: undefined
+      }
+      release_signup_whatsapp_verification: {
+        Args: { p_claim_hash: string; p_id: string }
+        Returns: boolean
       }
       remember_attendance_request: {
         Args: {
@@ -11669,6 +11781,10 @@ export type Database = {
         Args: { target_user_id: string }
         Returns: boolean
       }
+      signup_whatsapp_verification_status: {
+        Args: { p_claim_hash: string; p_id: string }
+        Returns: Json
+      }
       staff_can_manage_invitation: {
         Args: {
           actor: string
@@ -11779,6 +11895,10 @@ export type Database = {
         Args: { p_academy_id: string; p_exam_id: string }
         Returns: Json
       }
+      start_parent_whatsapp_verification: {
+        Args: { p_phone: string; p_token_hash: string; p_user_id: string }
+        Returns: Json
+      }
       start_quiz_attempt: { Args: { p_quiz_id: string }; Returns: Json }
       start_session: {
         Args: {
@@ -11790,6 +11910,16 @@ export type Database = {
           outcome: string
           session_id: string
         }[]
+      }
+      start_signup_whatsapp_verification: {
+        Args: {
+          p_claim_hash: string
+          p_full_name: string
+          p_phone: string
+          p_requester_hash: string
+          p_token_hash: string
+        }
+        Returns: Json
       }
       start_student_import: {
         Args: {
