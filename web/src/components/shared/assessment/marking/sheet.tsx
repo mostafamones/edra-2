@@ -5,7 +5,7 @@ import { IconChecklist } from "@/components/shared/icons";
 import { MarkingGuard } from "./guard";
 import { Button } from "@/components/ui/button";
 import { Combobox, ComboboxContent, ComboboxEmpty, ComboboxInput, ComboboxItem, ComboboxList } from "@/components/ui/combobox";
-import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { FloatingSheet, FloatingSheetContent, FloatingSheetHeader, FloatingSheetTitle, FloatingSheetTrigger } from "@/components/ui/floating-sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 
 type Row = { recordId: string; fullName: string; studentCode: string | null };
@@ -99,18 +99,18 @@ export function MarkingSheet<R extends Row>({ unavailable, roster, summary, form
   if (embedded) return <><div className="p-4">{search(embedded)}</div>{chosen}</>;
   if (unavailable) return null;
   return (
-    <MarkingGuard>{(request) => <Sheet open={open} onOpenChange={(value) => { if (value) setOpen(true); else request(() => { setOpen(false); next(); }); }}>
-      <SheetTrigger asChild>
+    <MarkingGuard>{(request) => <FloatingSheet open={open} onOpenChange={(value) => { if (value) setOpen(true); else request(() => { setOpen(false); next(); }); }}>
+      <FloatingSheetTrigger asChild>
         <Button variant="outline"><IconChecklist />Mark</Button>
-      </SheetTrigger>
-      <SheetContent className="gap-0 data-[side=right]:w-full data-[side=right]:sm:max-w-xl"
+      </FloatingSheetTrigger>
+      <FloatingSheetContent className="w-xl gap-0"
         onInteractOutside={(event) => { if (inStudentList(event.target)) event.preventDefault(); }}>
-        <SheetHeader className="gap-3">
-          <SheetTitle>Mark students</SheetTitle>
+        <FloatingSheetHeader className="gap-3">
+          <FloatingSheetTitle>Mark students</FloatingSheetTitle>
           {search(request)}
-        </SheetHeader>
+        </FloatingSheetHeader>
         {chosen}
-      </SheetContent>
-    </Sheet>}</MarkingGuard>
+      </FloatingSheetContent>
+    </FloatingSheet>}</MarkingGuard>
   );
 }
