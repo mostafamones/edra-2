@@ -219,10 +219,7 @@ export function QuestionRows({ config, kind, questions, keys, readOnly, current,
                     aria-current={active ? "step" : undefined}
                     onClick={() => open(index)}
                     className={cn("flex w-full items-center gap-2 px-3 py-2 text-start outline-none focus-visible:bg-muted/60", !readOnly && "cursor-grab active:cursor-grabbing")}>
-                    <span className={cn(
-                      "relative flex size-6 shrink-0 items-center justify-center rounded-md text-xs font-medium tabular-nums",
-                      active ? "bg-foreground text-background" : "bg-muted text-muted-foreground",
-                    )}>
+                    <span className="relative w-5 shrink-0 text-center text-xs text-muted-foreground tabular-nums">
                       {index + 1}
                       {flagged && !active && <span aria-hidden="true" className="absolute -top-0.5 -right-0.5 size-1.5 rounded-full bg-destructive" />}
                     </span>
@@ -231,13 +228,13 @@ export function QuestionRows({ config, kind, questions, keys, readOnly, current,
                     </span>
                     <span className="relative flex shrink-0 items-center justify-end">
                       {marks && (
-                        <span className="mr-1 text-[11px] text-muted-foreground tabular-nums">
+                        <span className={cn("text-[11px] text-muted-foreground tabular-nums", !readOnly && "group-hover:invisible")}>
                           {marks}m
                         </span>
                       )}
                       {!readOnly && (
                         <HugeiconsIcon icon={DragDropVerticalIcon} strokeWidth={1.5}
-                          className="size-4 cursor-grab text-muted-foreground/65 group-hover:text-foreground"
+                          className="absolute right-0 size-4 cursor-grab text-muted-foreground opacity-0 group-hover:opacity-100"
                           aria-hidden="true" />
                       )}
                     </span>

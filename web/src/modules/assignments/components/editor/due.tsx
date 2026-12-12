@@ -6,7 +6,6 @@ import { IconCalendar } from "@/components/shared/icons";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { cn } from "@/lib/utils";
 import type { AssignmentFormValues } from "../../validation";
 
 /** The advisory due date; the time is always 11:59 PM academy time. Nothing is rejected because of it. */
@@ -23,8 +22,8 @@ export function DueFields() {
           return (
             <Popover open={open} onOpenChange={setOpen}>
               <PopoverTrigger asChild>
-                <Button id="assignment-due-date" type="button" size="sm" variant="ghost" aria-label="Due date"
-                  className={cn("justify-start font-normal", !selected && "text-muted-foreground")}>
+                <Button id="assignment-due-date" type="button" size="xs" variant="ghost" aria-label="Due date"
+                  className="justify-start text-muted-foreground">
                   <IconCalendar className="text-muted-foreground" />
                   {selected ? format(selected, "MMM d, yyyy") : "Due date"}
                 </Button>

@@ -38,7 +38,6 @@ type Props = {
   academy: AcademyEntry;
   exam?: Exam;
   onSaved: (exam: Exam) => void;
-  onCancel: () => void;
   onStatusChange?: (status: FormStatus) => void;
 };
 
@@ -66,7 +65,7 @@ async function commit(academyId: string, context: FormContext, base: Exam | unde
   return result.ok ? { ok: true, entity: result.exam } : { ok: false, message: result.message, conflict: result.code === "exam_conflict", uncertain: result.code === "unavailable" };
 }
 
-function ExamFields({ academy, exam, onSaved, onCancel, onStatusChange, context }: Props & { context: FormContext }) {
+function ExamFields({ academy, exam, onSaved, onStatusChange, context }: Props & { context: FormContext }) {
   // What the part editor set aside while the form is open; it survives moving between parts.
   const [stash] = useState<PartStash>(newStash);
   const { levels, tracks, levelNames, groups } = context;
@@ -116,7 +115,7 @@ function ExamFields({ academy, exam, onSaved, onCancel, onStatusChange, context 
         questionPicker={target => <AssessmentQuestionPicker key={index} {...target} {...BANK_FIT}
           academyId={academy.id} academySlug={academy.slug} />} />}
       wrap={(children) => <ImagesProvider academyId={academy.id}>{children}</ImagesProvider>}
-      onSaved={onSaved} onCancel={onCancel} onStatusChange={onStatusChange}
+      onSaved={onSaved} onStatusChange={onStatusChange}
     />
   );
 }

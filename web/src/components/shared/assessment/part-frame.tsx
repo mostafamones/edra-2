@@ -2,6 +2,7 @@
 import { useContext, type ReactNode } from "react";
 import { useFormContext, useWatch, type FieldValues } from "react-hook-form";
 import { OutlineContext } from "./outline";
+import { IconChevronDown } from "@/components/shared/icons";
 import { MarksInput } from "./parts/marks";
 import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -35,10 +36,10 @@ export function PartFrame({ index, locked, type, advanced, children, pager }: Pr
   return (
     <Frame className={pager ? "min-w-0 gap-3 p-4 sm:p-5" : "flex min-w-0 flex-col gap-3"}>
       <div className="flex min-h-8 flex-wrap items-center gap-2">
-        <Dialog>
+        <Dialog open={outline?.settingsOpen} onOpenChange={outline?.setSettingsOpen}>
           <DialogTrigger asChild>
             <Button type="button" size="sm" className="-ml-2 min-w-0 max-w-[55%]" variant="ghost" aria-label="Part settings">
-              <span className="truncate">{part?.title || `Part ${index + 1}`}</span>
+              <span className="truncate">{part?.title || `Part ${index + 1}`}</span><IconChevronDown className="size-3 text-muted-foreground" />
             </Button>
           </DialogTrigger>
           <DialogContent aria-describedby={undefined} className="max-h-[85svh] overflow-y-auto sm:max-w-2xl">

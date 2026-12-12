@@ -22,7 +22,7 @@ function setup(commit: (base: Entity | undefined, draft: Values, id: string) => 
   return render(<QueryClientProvider client={new QueryClient()}><AssessmentFormShell
     academy={academy} noun="test" route="tests" toValues={toValues} parse={parse} resolver={async (values) => ({ values, errors: {} })}
     commit={commit} rootKey={["tests"]} savedMessage={() => "Saved"} basicsFields={["title"]} locked={false}
-    basics={null} parts={() => null} review={() => null} partEditor={() => null} onSaved={vi.fn()} onCancel={vi.fn()}
+    basics={null} parts={() => null} review={() => null} partEditor={() => null} onSaved={vi.fn()}
     onStatusChange={(status) => statuses.push(status)} /></QueryClientProvider>);
 }
 

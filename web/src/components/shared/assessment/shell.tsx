@@ -52,7 +52,6 @@ type Props<V extends FieldValues & { parts: unknown[] }, D, E extends { id: stri
   /** Wraps the whole form, for providers the editors share. */
   wrap?: (children: ReactNode) => ReactNode;
   onSaved: (entity: E) => void;
-  onCancel: () => void;
   onStatusChange?: (status: FormStatus) => void;
 };
 
@@ -60,7 +59,7 @@ type FormError = { title: string; message: string; conflict?: boolean };
 
 /** One draft owner for the outline, active editor and transient panels. */
 export function AssessmentFormShell<V extends FieldValues & { parts: unknown[] }, D, E extends { id: string }>(props: Props<V, D, E>) {
-  const { academy, noun, route, entity, toValues, resolver, parse, commit, rootKey, savedMessage, basicsFields, locked, onSaved, onCancel, onStatusChange } = props;
+  const { academy, noun, route, entity, toValues, resolver, parse, commit, rootKey, savedMessage, basicsFields, locked, onSaved, onStatusChange } = props;
   const queryClient = useQueryClient();
   const isCurrentAcademy = useAcademyScope();
   const href = useCanonicalHref();
@@ -69,6 +68,7 @@ export function AssessmentFormShell<V extends FieldValues & { parts: unknown[] }
   const form = useForm<V, unknown, D>({ resolver, defaultValues: useMemo(() => identifyDraft(toValues(entity)) as never, [toValues, entity]) });
   const { formState: { isDirty, isSubmitting } } = form;
   const [panel, setPanel] = useState<"review" | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [mobile, setMobile] = useState(false);
   const [selection, setSelection] = useState({ part: 0, question: 0 });
   const [rows, mountRows] = useState<HTMLDivElement | null>(null);
@@ -255,17 +255,14 @@ export function AssessmentFormShell<V extends FieldValues & { parts: unknown[] }
       </HeaderActions>
       <fieldset disabled={isSubmitting} className="flex min-w-0 flex-col gap-4">
         {props.notice}
-        <div className="flex min-w-0 flex-col gap-1">
-          <div className="flex items-center gap-3">
-            <Input id="assessment-title" aria-label="Title" maxLength={200} placeholder={`Untitled ${noun}`}
-              className="min-w-0 flex-1 border-transparent bg-transparent px-0 text-xl font-semibold tracking-tight shadow-none md:text-2xl dark:bg-transparent"
-              {...form.register("title" as never)} />
-            <Button type="button" variant="ghost" size="sm" onClick={onCancel}>Cancel</Button>
-          </div>
-          {form.formState.errors.title && <p role="alert" className="text-sm text-destructive">{String(form.formState.errors.title.message ?? "Enter a title.")}</p>}
+        <div className="grid min-w-0 items-center gap-1 sm:grid-cols-[minmax(0,1fr)_auto]">
+          <Input id="assessment-title" aria-label="Title" maxLength={200} placeholder={`Untitled ${noun}`}
+            className="min-w-0 flex-1 border-transparent bg-transparent px-0 text-xl font-semibold tracking-tight shadow-none md:text-2xl dark:bg-transparent"
+            {...form.register("title" as never)} />
+          {form.formState.errors.title && <p role="alert" className="col-span-full text-sm text-destructive">{String(form.formState.errors.title.message ?? "Enter a title.")}</p>}
           {props.basics}
         </div>
-        <OutlineContext.Provider value={{ mobile, setMobile, active: activePart, question: selection.question, select, rows, mountRows, tools, mountTools }}>
+        <OutlineContext.Provider value={{ settingsOpen, setSettingsOpen, mobile, setMobile, active: activePart, question: selection.question, select, rows, mountRows, tools, mountTools }}>
           <div className="grid items-start gap-3 lg:grid-cols-[17rem_minmax(0,1fr)]">
             {props.parts({ edit: select })}
             {activePart >= 0 && <div key={`${activePart}-${parts[activePart]._draftId ?? ""}`} className="min-w-0">

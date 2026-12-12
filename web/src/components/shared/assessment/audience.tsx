@@ -1,4 +1,5 @@
 import { IconChevronDown, IconUsers } from "@/components/shared/icons";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { describeAudience } from "./workspace/names";
@@ -39,13 +40,14 @@ type Props = {
   levelTrackClassName?: string;
   /** A section title to set beside the audience switch, which then keeps its natural width. */
   title?: string;
+  compact?: boolean;
 };
 
 type Option = { value: string; label: string; hint: string };
 type Kind = "none" | "groups" | "program";
 
 /** Who it's for: selected groups, or a level optionally narrowed to one track. */
-export function AudienceFields({ idPrefix, groups, levels, tracks, levelNames, disabled, optional, count, levelTrackClassName, title }: Props) {
+export function AudienceFields({ idPrefix, groups, levels, tracks, levelNames, disabled, optional, count, levelTrackClassName, title, compact }: Props) {
   const { control, setValue, formState: { errors } } = useFormContext<AudienceValues>();
   const [audience, trackId] = useWatch({ control, name: ["audience", "trackId"] });
   const kind: Kind = audience === "" ? "none" : audience === "groups" ? "groups" : "program";
@@ -74,7 +76,7 @@ export function AudienceFields({ idPrefix, groups, levels, tracks, levelNames, d
   const switcher = <Segmented label="Audience" value={kind} options={kinds} onChange={changeKind} disabled={disabled} fill={!title} />;
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className={compact ? "flex flex-col gap-2" : "flex flex-col gap-5"}>
       {title ? <SectionHeader title={title} action={switcher} /> : switcher}
 
       {kind === "groups" && (
@@ -159,23 +161,30 @@ function GroupPicker({ id, options, value, onChange, disabled }: {
 export function AudienceMenu(props: Props) {
   const { control, formState: { errors } } = useFormContext<AudienceValues>();
   const [audience, levelId, trackId, groupIds] = useWatch({ control, name: ["audience", "levelId", "trackId", "groupIds"] });
-  const label = describeAudience({ audience, levelId, trackId, groupIds }, {
+  const groupNames = new Map(props.groups.map((group) => [group.id, group.name]));
+  const selectedGroups = audience === "groups" ? groupIds.map((id) => groupNames.get(id) ?? "Archived group") : [];
+  const label = selectedGroups.length ? `${selectedGroups.length} ${selectedGroups.length === 1 ? "group" : "groups"}` : describeAudience({ audience, levelId, trackId, groupIds }, {
     levelNames: props.levelNames,
     trackNames: new Map(props.tracks.map((track) => [track.id, track.name])),
-    groupNames: new Map(props.groups.map((group) => [group.id, group.name])),
+    groupNames,
   });
   const error = errors.audience ?? errors.levelId ?? errors.trackId ?? errors.groupIds;
   return (
     <>
       <Popover>
-        <PopoverTrigger asChild>
-          <Button type="button" size="sm" variant="ghost" aria-label={label ? "Audience, " + label : "Audience"}
-            className="max-w-64 text-muted-foreground" aria-invalid={Boolean(error)}>
-            <IconUsers /><span className="truncate">{label || "Audience"}</span><IconChevronDown />
-          </Button>
-        </PopoverTrigger>
-        <PopoverContent align="start" className="w-96 max-w-[calc(100vw-2rem)]">
-          <AudienceFields {...props} />
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <PopoverTrigger asChild>
+              <Button type="button" size="xs" variant="ghost" aria-label={label ? "Audience, " + label : "Audience"}
+                className="max-w-64 text-muted-foreground" aria-invalid={Boolean(error)}>
+                <IconUsers /><span className="truncate">{label || "Audience"}</span><IconChevronDown />
+              </Button>
+            </PopoverTrigger>
+          </TooltipTrigger>
+          {selectedGroups.length > 0 && <TooltipContent className="max-w-72">{selectedGroups.join(", ")}</TooltipContent>}
+        </Tooltip>
+        <PopoverContent align="end" className="w-88 max-w-[calc(100vw-2rem)] p-2">
+          <AudienceFields {...props} compact levelTrackClassName="gap-2" />
         </PopoverContent>
       </Popover>
       <FieldError>{error?.message}</FieldError>

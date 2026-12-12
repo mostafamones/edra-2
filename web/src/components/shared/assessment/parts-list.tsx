@@ -1,7 +1,7 @@
 import { useContext, useState } from "react";
 import { useFieldArray, useFormContext, useWatch, type FieldValues } from "react-hook-form";
 import { toast } from "sonner";
-import { IconPlus, IconChevronDown, IconArrowDown, IconArrowUp, IconChevronRight, IconCopy, IconDots, IconTrash, type Icon } from "@/components/shared/icons";
+import { IconSettings, IconPlus, IconChevronDown, IconArrowDown, IconArrowUp, IconChevronRight, IconCopy, IconDots, IconTrash, type Icon } from "@/components/shared/icons";
 
 import { cn } from "@/lib/utils";
 import { detachDraft, identifyDraft } from "./authoring";
@@ -41,7 +41,7 @@ export function PartsList<P extends { _draftId?: string; title: string; question
   const outline = useContext(OutlineContext);
   const [collapsed, setCollapsed] = useState(new Set<string>());
   if (!outline) throw new Error("The assessment outline requires a form shell.");
-  const { mobile, setMobile, mountRows, mountTools, active: activeIndex, select } = outline;
+  const { setSettingsOpen, mobile, setMobile, mountRows, mountTools, active: activeIndex, select } = outline;
   const sum = total(parts);
   const count = parts.reduce((total, part) => total + part.questions.length, 0);
 
@@ -57,8 +57,8 @@ export function PartsList<P extends { _draftId?: string; title: string; question
     return identifyDraft([copy])[0];
   }
   return (
-    <aside aria-label="Questions outline" className="min-w-0 lg:sticky lg:top-4">
-      <Card className="gap-0 overflow-hidden py-0 lg:h-[calc(100svh-14rem)] lg:min-h-64">
+    <aside aria-label="Questions outline" className="min-w-0 lg:sticky lg:top-[calc(var(--header-height,4rem)+1rem)]">
+      <Card className="gap-0 overflow-hidden py-0 lg:h-[calc(100svh-var(--header-height,4rem)-2*var(--page-padding-y)-6.5rem)] lg:min-h-48">
         <div className="flex min-h-12 items-center justify-between border-b py-2 pr-2 pl-3">
           <span className="hidden text-sm font-medium lg:block">Questions</span>
           <Button type="button" className="lg:hidden" size="sm" variant="ghost" aria-expanded={mobile} onClick={() => setMobile(!mobile)}>Questions<IconChevronDown /></Button>
@@ -73,10 +73,10 @@ export function PartsList<P extends { _draftId?: string; title: string; question
             const closed = collapsed.has(field.key);
             const hasPrompts = part.kind === "online_questions" || part.kind === "question_sheet" || part.kind === "written_work" || part.responseMode;
             return (
-              <div key={field.key}>
+              <div key={field.key} className="border-border/70 not-first:border-t">
                 <div className="flex items-center gap-1 px-1 py-1">
                   <Button type="button" variant="ghost" aria-expanded={!closed}
-                    className={cn("min-w-0 flex-1 justify-start gap-1 px-2 aria-expanded:bg-transparent aria-expanded:hover:bg-muted",
+                    className={cn("min-w-0 flex-1 justify-start gap-1 pr-2 pl-3 aria-expanded:bg-transparent aria-expanded:hover:bg-muted",
                       active ? "text-foreground" : "text-muted-foreground aria-expanded:text-muted-foreground")}
                     onClick={() => {
                       const next = new Set(collapsed);
@@ -95,6 +95,10 @@ export function PartsList<P extends { _draftId?: string; title: string; question
                         <Button type="button" variant="ghost" size="icon-sm" className="relative z-10" aria-label={`Actions for part ${index + 1}`}><IconDots /></Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
+                        <DropdownMenuItem onSelect={() => { if (!active) onEdit(index); setSettingsOpen(true); }}>
+                          <IconSettings />Settings
+                        </DropdownMenuItem>
+                        <DropdownMenuSeparator />
                         <DropdownMenuItem disabled={index === 0} onSelect={() => { move(index, index - 1); onEdit(index - 1); }}><IconArrowUp />Move up</DropdownMenuItem>
                         <DropdownMenuItem disabled={index === fields.length - 1} onSelect={() => { move(index, index + 1); onEdit(index + 1); }}><IconArrowDown />Move down</DropdownMenuItem>
                         <DropdownMenuItem disabled={fields.length >= maxParts} onSelect={() => { insert(index + 1, { ...copy(part), title: `${part.title} (copy)`.slice(0, 200) }); onEdit(index + 1); }}><IconCopy />Duplicate</DropdownMenuItem>
@@ -135,8 +139,8 @@ export function PartsList<P extends { _draftId?: string; title: string; question
               </div>
             );
           })}
-          {!locked && fields.length < maxParts && (
-            <Button type="button" size="sm" variant="ghost" className="m-2 text-muted-foreground"
+          {!locked && fields.length < maxParts && parts.every((part) => part.kind === "legacy" || part.questions.length > 0) && (
+            <Button type="button" size="xs" variant="ghost" className="m-2 font-normal text-muted-foreground/80"
               onClick={addPart}><IconPlus />Add part</Button>
           )}
         </div>

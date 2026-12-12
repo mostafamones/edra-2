@@ -32,7 +32,6 @@ type Props = {
   academy: AcademyEntry;
   assignment?: Assignment;
   onSaved: (assignment: Assignment) => void;
-  onCancel: () => void;
   onStatusChange?: (status: FormStatus) => void;
 };
 
@@ -60,7 +59,7 @@ async function commit(academyId: string, context: FormContext, base: Assignment 
   return result.ok ? { ok: true, entity: result.assignment } : { ok: false, message: result.message, conflict: result.code === "assignment_conflict", uncertain: result.code === "unavailable" };
 }
 
-function AssignmentFields({ academy, assignment, onSaved, onCancel, onStatusChange, context }: Props & { context: FormContext }) {
+function AssignmentFields({ academy, assignment, onSaved, onStatusChange, context }: Props & { context: FormContext }) {
   const { academicYearId, levels, tracks, levelNames, groups } = context;
   // Marking started: the structure and audience are read-only, and text details are saved explicitly.
   const locked = assignment ? !assignmentPermissions(academy.role, assignment).editStructure : false;
@@ -91,7 +90,7 @@ function AssignmentFields({ academy, assignment, onSaved, onCancel, onStatusChan
       )}
       partEditor={({ index }) => <PartEditor locked={locked} index={index} stash={stash} academy={academy} />}
       wrap={(children) => <ImagesProvider academyId={academy.id}>{children}</ImagesProvider>}
-      onSaved={onSaved} onCancel={onCancel} onStatusChange={onStatusChange}
+      onSaved={onSaved} onStatusChange={onStatusChange}
     />
   );
 }

@@ -1,6 +1,8 @@
 import { createContext } from "react";
 
 export const OutlineContext = createContext<{
+  settingsOpen: boolean;
+  setSettingsOpen: (open: boolean) => void;
   mobile: boolean;
   setMobile: (open: boolean) => void;
   active: number;
