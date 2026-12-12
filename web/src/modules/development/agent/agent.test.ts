@@ -6,7 +6,7 @@ vi.mock("@tanstack/react-start/server-only", () => ({}));
 
 const api = vi.hoisted(() => ({
   config: vi.fn(),
-  origin: vi.fn((platform: string) => platform === "student" ? "http://learn.edra.localhost:3000" : "http://app.edra.localhost:3000"),
+  origin: vi.fn((platform: string): string => platform === "student" ? "http://learn.edra.localhost:3000" : "http://app.edra.localhost:3000"),
   rpc: vi.fn(),
   cookieSession: vi.fn(),
   revokeSession: vi.fn(),

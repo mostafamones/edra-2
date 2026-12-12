@@ -114,7 +114,7 @@ select public.dev_agent_runner_open(pg_temp.id('r-code'), pg_temp.id('dev'), 'ab
   'http://127.0.0.1:51235/callback', pg_temp.challenge('rcode'), pg_temp.h('r-code:code'));
 select pg_temp.check(public.dev_agent_runner_exchange(pg_temp.id('r-code'), pg_temp.h('r-code:code'), pg_temp.challenge('other'), 'http://127.0.0.1:51235/callback', pg_temp.h('x')) is null, 'wrong verifier');
 select pg_temp.check(public.dev_agent_runner_exchange(pg_temp.id('r-code'), pg_temp.h('r-code:code'), pg_temp.challenge('rcode'), 'http://127.0.0.1:51236/callback', pg_temp.h('x')) is null, 'wrong callback');
-update edra_private.dev_agent_runners set code_expires_at = now() - interval '1 second', created_at = now() - interval '1 minute' where id = pg_temp.id('r-code');
+update edra_private.dev_agent_runners set code_expires_at = now() - interval '1 second', created_at = now() - interval '1 minute', expires_at = now() + interval '29 days' where id = pg_temp.id('r-code');
 select pg_temp.check(public.dev_agent_runner_exchange(pg_temp.id('r-code'), pg_temp.h('r-code:code'), pg_temp.challenge('rcode'), 'http://127.0.0.1:51235/callback', pg_temp.h('x')) is null, 'expired code');
 select pg_temp.check(public.dev_agent_runner_state(pg_temp.id('runner'), pg_temp.h('runner:token'), 'abcdefghijklmnopqrst')->>'developer_id' = pg_temp.id('dev')::text, 'live runner state');
 select pg_temp.check(public.dev_agent_runner_state(pg_temp.id('runner'), pg_temp.h('runner:token'), 'zyxwvutsrqponmlkjihg') is null, 'another project is refused');
