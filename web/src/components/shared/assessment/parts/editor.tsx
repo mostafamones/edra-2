@@ -1,92 +1,111 @@
-import { useEffect, useState, type ReactNode } from "react";
+
+import { useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { useFormContext, useWatch, type FieldValues } from "react-hook-form";
 
+import { IconChevronDown } from "@/components/shared/icons";
+import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { NumberInput } from "@/components/shared/app-input";
 import { Segmented } from "@/components/shared/segmented";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { formatScore } from "@/lib/score";
-import { detachDraft } from "../authoring";
+import { detachDraft, identifyDraft } from "../authoring";
+import { OutlineContext } from "../outline";
 import { PartFrame } from "../part-frame";
 import { countLabel, kindOf, type EditorChoice, type EditorPart, type EditorQuestion, type PartsConfig } from "./config";
+import { convertQuestion } from "./convert";
 import { QuestionsEditor } from "./questions";
 
 /**
- * What the editor set aside while the form is open, per part: the choices a type without them dropped,
+ * What the editor set aside while the form is open, per question: the choices a type without them dropped,
  * and the questions removed from the end. Both come back when the type or the count is changed back.
  */
-export type PartStash = { choices: Map<string, EditorChoice[][]>; removed: Map<string, EditorQuestion[]> };
+export type PartStash = { choices: Map<string, EditorChoice[]>; removed: Map<string, EditorQuestion[]> };
 
 export const newStash = (): PartStash => ({ choices: new Map(), removed: new Map() });
 
 type Props = {
   config: PartsConfig;
+  maxParts: number;
   locked: boolean;
   index: number;
   stash: PartStash;
-  onSelect: (index: number) => void;
-  onClose: () => void;
   /** Extra tools in the advanced options, such as an import. */
   tools?: (api: { kind: string; setQuestions: (questions: EditorQuestion[]) => void }) => ReactNode;
-  questionPicker?: (api: { kind: string; partTitle: string; full: boolean; remaining: number; append: (questions: EditorQuestion[]) => boolean }) => ReactNode;
+  questionPicker?: (api: { kind: string; partTitle: string; iconOnly?: boolean; full: boolean; remaining: number; append: (questions: EditorQuestion[]) => boolean }) => ReactNode;
 };
 
 /** A question without stored ids: an autosave may already have deleted the original. */
 const withoutIds = (question: EditorQuestion): EditorQuestion => detachDraft(question);
 
-/** One part, edited on its own page: title, type and advanced settings, then its questions or entries. */
-export function PartEditor({ config, locked, index, stash, onSelect, onClose, tools, questionPicker }: Props) {
+/** The active part owns structural edits and the undo history for its question list. */
+export function PartEditor({ config, maxParts, locked, index, stash, tools, questionPicker }: Props) {
   const { control, setValue, getValues } = useFormContext<FieldValues>();
   const parts = (useWatch({ control, name: "parts" }) ?? []) as EditorPart[];
   const part = parts[index];
-  const [history] = useState<{ stack: EditorQuestion[][] }>(() => ({ stack: [] }));
+  const history = useRef<{ questions: EditorQuestion[]; selected: number }[]>([]);
   const [countText, setCountText] = useState<string | null>(null);
-  const [jump, setJump] = useState<{ index: number; seq: number } | null>(null);
-  const key = part?.id ?? String(index);
+  const outline = useContext(OutlineContext);
+  const key = part?._draftId ?? part?.id ?? String(index);
   const questionsPath = `parts.${index}.questions`;
 
   /** Remembers the questions before a removal, so Cmd/Ctrl+Z can bring them back. */
   function snapshot() {
-    history.stack.push((getValues(questionsPath) as EditorQuestion[]).map(withoutIds));
-    if (history.stack.length > 20) history.stack.shift();
+    history.current.push({ questions: (getValues(questionsPath) as EditorQuestion[]).map(withoutIds), selected: outline?.question ?? 0 });
+    if (history.current.length > 20) history.current.shift();
   }
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
+      if (locked || document.querySelector('[role="dialog"]')) return;
       if (!(event.metaKey || event.ctrlKey) || event.shiftKey || event.key.toLowerCase() !== "z") return;
       const target = event.target as HTMLElement | null;
       if (target?.closest("input, textarea, [contenteditable=true]")) return;
-      const previous = history.stack.pop();
+      const previous = history.current.pop();
       if (!previous) return;
       event.preventDefault();
       stash.removed.delete(key);
-      setValue(questionsPath, previous, { shouldDirty: true });
-      toast("Removal undone");
+      setValue(questionsPath, identifyDraft(previous.questions), { shouldDirty: true });
+      outline?.select(index, previous.selected);
+      toast("Change undone");
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   });
 
   if (!part) return null;
-  const kind = kindOf(config, part.kind);
+  const kind = kindOf(config, part.responseMode ? "essay" : part.kind);
   const max = config.total(part);
   const count = part.questions.length;
-  const readOnly = locked && config.lockedView === "readonly";
+  const readOnly = locked && (config.lockedView === "readonly" || kind.layout === "pager");
 
   /**
    * Changing the type keeps the entered marks; choices follow the new type's shape. A type without
    * choices sets the previous ones aside, and they come back when the type is switched back.
    */
+  function choicesFor(question: EditorQuestion, target: typeof kind) {
+    const id = question._draftId ?? question.id;
+    if (!target.choices) {
+      if (id && question.choices.length) stash.choices.set(id, detachDraft(question.choices));
+      return [];
+    }
+    if (question.choices.length) return question.choices;
+    return (id && stash.choices.get(id)) || config.blankChoices(target);
+  }
+
   function changeKind(next: string) {
     const target = kindOf(config, next);
+    history.current.length = 0;
     const questions = getValues(questionsPath) as EditorQuestion[];
-    if (!target.choices && questions.some((question) => question.choices.length > 0)) stash.choices.set(key, questions.map((question) => question.choices));
-    const kept = stash.choices.get(key);
-    setValue(`parts.${index}.kind`, next, { shouldDirty: true });
-    setValue(questionsPath, questions.map((question, position) => ({
+    if (config.kinds.some((option) => option.value === "essay")) {
+      setValue(`parts.${index}.responseMode`, next === "essay" ? "upload" : undefined, { shouldDirty: true });
+    }
+    setValue(`parts.${index}.kind`, next === "essay" ? "file_upload" : next, { shouldDirty: true });
+    setValue(questionsPath, identifyDraft(questions.map((question) => ({
       ...question,
-      choices: !target.choices ? [] : question.choices.length > 0 ? question.choices : kept?.[position]?.length ? kept[position] : config.blankChoices(target),
-    })), { shouldDirty: true });
+      choices: choicesFor(question, target),
+    }))), { shouldDirty: true });
   }
 
   /**
@@ -111,39 +130,64 @@ export function PartEditor({ config, locked, index, stash, onSelect, onClose, to
     stash.removed.set(key, removed.slice(needed));
     const marks = (restored.at(-1) ?? questions.at(-1))?.maxScore || "1";
     const blanks = Array.from({ length: needed - restored.length }, () => config.blankQuestion(kind, marks));
-    setValue(questionsPath, [...questions, ...restored, ...blanks], { shouldDirty: true });
+    setValue(questionsPath, [...questions, ...identifyDraft([...restored, ...blanks])], { shouldDirty: true });
+  }
+
+  const questionKinds = config.kinds.filter((option) => option.layout === "pager");
+  const choiceKind = questionKinds.find((option) => option.choices);
+  const partKinds = config.kinds.filter((option) => option.layout !== "pager" || option.choices);
+
+  function changeQuestionType(next: string) {
+    if (locked || next === kind.value || !outline) return;
+    const current = Math.min(outline.question, count - 1);
+    const question = part.questions[current];
+    if (!question) return;
+    const choices = choicesFor(question, kindOf(config, next));
+    const result = convertQuestion(parts, index, current, next, choices, maxParts, config.maxQuestions);
+    if (!result) {
+      toast.error("Part limit reached. Make room for a different question type first.");
+      return;
+    }
+    history.current.length = 0;
+    setValue("parts", identifyDraft(result.parts), { shouldDirty: true });
+    outline.select(result.position, result.selected);
+    if (result.position !== index) toast("Question moved to " + result.parts[result.position].title);
   }
 
   const total = (
     <p className="text-right text-sm">
-      Part total <span className="font-semibold tabular-nums">{max === null ? "—" : formatScore(max)}</span> marks
+      Part total <span className="font-semibold tabular-nums">{max === null ? "—" : formatScore(max)}</span> {Number(max) === 1 ? "mark" : "marks"}
     </p>
   );
-  const pager = kind.layout === "pager";
 
-  const pickerNode = !locked ? questionPicker?.({
+  const pickerApi = !locked ? {
     kind: part.kind,
     partTitle: part.title?.trim() || `Part ${index + 1}`,
     full: count >= config.maxQuestions,
     remaining: Math.max(0, config.maxQuestions - count),
-    append: added => {
+    append: (added: EditorQuestion[]) => {
       const current = getValues(`parts.${index}`) as EditorPart | undefined;
       if (!current || current.id !== part.id || current.kind !== part.kind || added.length === 0 || current.questions.length + added.length > config.maxQuestions) return false;
       const firstNew = current.questions.length;
       setCountText(null);
-      setValue(questionsPath, [...current.questions, ...added], { shouldDirty: true });
-      setJump(prev => ({ index: firstNew, seq: (prev?.seq ?? 0) + 1 }));
+      setValue(questionsPath, [...current.questions, ...identifyDraft(added)], { shouldDirty: true });
+      outline?.select(index, firstNew);
       return true;
     },
-  }) : null;
+  } : null;
+  const pickerNode = pickerApi ? questionPicker?.(pickerApi) : null;
+  const iconPickerNode = pickerApi ? questionPicker?.({ ...pickerApi, iconOnly: true }) : null;
 
   return (
-    <PartFrame index={index} count={parts.length} onSelect={onSelect} onClose={onClose} locked={locked}
+    <PartFrame index={index} locked={locked} pager={kind.layout === "pager"}
       type={(
         <Field className="w-auto">
           <FieldLabel>Type</FieldLabel>
-          <Segmented label="Part type" value={part.kind} disabled={locked} onChange={changeKind} className="h-9"
-            options={config.kinds.map((value) => ({ value: value.value, label: value.label, hint: value.hint }))} />
+          {partKinds.length === 1 ? <span className="flex h-9 items-center text-sm">Questions</span> : (
+            <Segmented label="Part type" value={kind.layout === "pager" ? choiceKind?.value ?? kind.value : kind.value}
+              disabled={locked} onChange={changeKind} className="h-9 max-sm:[&_button]:px-2 max-sm:[&_button]:text-xs"
+              options={partKinds.map((value) => ({ value: value.value, label: value.layout === "pager" ? "Questions" : value.value === "file_upload" ? "Files" : value.label }))} />
+          )}
         </Field>
       )}
       advanced={(
@@ -168,10 +212,28 @@ export function PartEditor({ config, locked, index, stash, onSelect, onClose, to
         <p className="text-sm text-muted-foreground">{countLabel(kind, count)}</p>
       ) : (
         <QuestionsEditor config={config} partIndex={index} kind={kind} readOnly={readOnly} onResize={resize} onSnapshot={snapshot}
-          footer={total} picker={pickerNode} jump={jump} />
+          footer={total} picker={pickerNode} iconPicker={iconPickerNode}
+          questionType={(
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button type="button" disabled={locked} variant="ghost" size="sm" className="-ml-2 self-start" aria-label="Question type">
+                  {kind.choices ? "Multiple choice" : "Essay"}{!locked && <IconChevronDown />}
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start">
+                <DropdownMenuRadioGroup value={kind.value} onValueChange={changeQuestionType}>
+                  {questionKinds.map((option) => (
+                    <DropdownMenuRadioItem key={option.value} value={option.value}>
+                      {option.choices ? "Multiple choice" : "Essay"}
+                    </DropdownMenuRadioItem>
+                  ))}
+                </DropdownMenuRadioGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )} />
       )}
 
-      {(locked || pager) && total}
+      {locked && kind.layout !== "pager" && total}
     </PartFrame>
   );
 }

@@ -32,6 +32,14 @@ export function ReviewStep({ levelNames, tracks, groups, onEditDetails, onEditPa
   );
   const questions = parts.reduce((sum, part) => sum + (part.kind === "legacy" ? 0 : part.questions.length), 0);
 
+  const items = [
+    ...(!values.title?.trim() ? [{ label: "Title", detail: "Enter a title." }] : []),
+    ...((values.audience === "groups" ? !values.groupIds?.length : !values.levelId || (values.audience === "program" && !values.trackId))
+      ? [{ label: "Audience", detail: "Choose an audience.", onClick: onEditDetails }] : []),
+    ...unfinished.map(({ summary, index }) => ({
+      label: summary.title, detail: formPartIssues(parts[index]).map((issue) => PART_ISSUE_LABELS[issue]).join("; "), onClick: () => onEditPart(index),
+    })),
+  ];
   return (
     <SharedReviewStep
       title={values.title?.trim() || "Untitled assignment"} instructions={values.instructions?.trim() ?? ""}
@@ -42,15 +50,9 @@ export function ReviewStep({ levelNames, tracks, groups, onEditDetails, onEditPa
         { label: "Total", value: total === null ? "—" : `${formatScore(total)} marks` },
       ]}
       parts={summaries}
-      status={unfinished.length === 0
+      status={items.length === 0
         ? { ready: true, title: "Ready for marking", message: "Every part is complete." }
-        : {
-          ready: false,
-          title: `${unfinished.length === 1 ? "One part needs" : `${unfinished.length} parts need`} attention before marking`,
-          items: unfinished.map(({ summary, index }) => ({
-            label: summary.title, detail: formPartIssues(parts[index]).map((issue) => PART_ISSUE_LABELS[issue]).join("; "), onClick: () => onEditPart(index),
-          })),
-        }}
+        : { ready: false, title: "Not ready for marking yet", items }}
       onEditDetails={onEditDetails} onEditPart={onEditPart}
     />
   );

@@ -24,6 +24,7 @@ const choice = z.object({ id: z.guid(), position: z.number().int(), label: z.str
 const question = z.object({ id: z.guid(), number: z.number().int(), prompt: z.string(), choices: z.array(choice) });
 const part = z.object({
   id: z.guid(), title: z.string(), instructions: z.string(),
+  responseMode: z.enum(["typed", "upload"]).nullish(),
   kind: z.enum(["online_questions", "answer_sheet", "file_upload"]), questions: z.array(question),
 });
 const file = z.object({
@@ -31,7 +32,7 @@ const file = z.object({
   state: z.enum(["pending", "complete"]), path: z.string(),
 });
 export const editorSchema = z.object({
-  recordId: z.guid(), generation: z.number().int().positive(), version: z.number().int().min(0), answers: z.record(z.string(), z.guid().nullable()),
+  recordId: z.guid(), generation: z.number().int().positive(), version: z.number().int().min(0), answers: z.record(z.string(), z.string().max(10000).nullable()),
   leaseUntil: z.string(), scoringRevision: z.number().int().positive(), parts: z.array(part), files: z.array(file),
 });
 export const claimSchema = z.union([z.object({ busy: z.literal(true) }), editorSchema]);

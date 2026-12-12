@@ -35,6 +35,7 @@ const choiceSchema = z.object({
 const questionSchema = z.object({
   id: z.guid().optional(),
   prompt: z.string().trim().max(2000),
+  modelAnswer: z.string().max(10000).optional(),
   maxScore: z.string().refine(isValidMaxScore, MAX_SCORE_MESSAGE),
   choices: z.array(choiceSchema).max(MAX_CHOICES),
 }).strict();
@@ -42,7 +43,10 @@ const questionSchema = z.object({
 const unique = (ids: (string | undefined)[]) => { const set = ids.filter(Boolean); return new Set(set).size === set.length; };
 
 /** The shape rules of a part's scheme, shared by the draft and the form. Completeness is not checked: drafts may be unfinished. */
-function checkPart(part: { kind: DraftPart["kind"]; maxScore: string; questions: DraftPart["questions"] }, context: z.RefinementCtx) {
+function checkPart(part: { responseMode?: DraftPart["responseMode"]; kind: DraftPart["kind"]; maxScore: string; questions: DraftPart["questions"] }, context: z.RefinementCtx) {
+  if (part.responseMode && part.kind !== "file_upload") {
+    context.addIssue({ code: "custom", path: ["responseMode"], message: "Only essays have a response format." });
+  }
   if (part.kind === null) {
     if (part.questions.length > 0) context.addIssue({ code: "custom", path: ["questions"], message: "A legacy part has no questions." });
     if (!isValidMaxScore(part.maxScore)) context.addIssue({ code: "custom", path: ["maxScore"], message: MAX_SCORE_MESSAGE });
@@ -73,6 +77,7 @@ const partSchema = z.object({
   title: z.string().trim().min(1).max(200),
   instructions: z.string().max(5000),
   kind: z.enum(PART_KINDS).nullable(),
+  responseMode: z.enum(["typed", "upload"]).optional(),
   /** Used only by a legacy (untyped) part; a typed part's maximum is the sum of its questions. */
   maxScore: z.string(),
   questions: z.array(questionSchema).max(MAX_QUESTIONS),
@@ -115,9 +120,10 @@ export type FormPart = {
   title: string;
   instructions: string;
   kind: FormPartKind;
+  responseMode?: DraftPart["responseMode"];
   /** Legacy parts only. */
   maxScore: string;
-  questions: { id?: string; prompt: string; maxScore: string; choices: { id?: string; label: string; isCorrect: boolean }[] }[];
+  questions: { id?: string; prompt: string; modelAnswer?: string; maxScore: string; choices: { id?: string; label: string; isCorrect: boolean }[] }[];
 };
 
 export const assignmentFormSchema = z.object({
@@ -134,9 +140,11 @@ export const assignmentFormSchema = z.object({
     title: z.string().trim().min(1, "Name this part.").max(200, "Use at most 200 characters."),
     instructions: z.string().max(5000, "Use at most 5,000 characters."),
     kind: z.enum([...PART_KINDS, "legacy"]),
+    responseMode: z.enum(["typed", "upload"]).optional(),
     maxScore: z.string(),
     questions: z.array(z.object({
       id: z.string().optional(),
+      modelAnswer: z.string().max(10000).optional(),
       prompt: z.string().trim().max(2000, "Use at most 2,000 characters."),
       maxScore: z.string().trim().refine(isValidMaxScore, MAX_SCORE_MESSAGE),
       choices: z.array(z.object({
@@ -164,9 +172,11 @@ export const assignmentFormSchema = z.object({
   parts: value.parts.map((part): DraftPart => ({
     ...(part.id ? { id: part.id } : {}), title: part.title.trim(), instructions: part.instructions,
     kind: part.kind === "legacy" ? null : part.kind,
+    ...(part.responseMode && { responseMode: part.responseMode }),
     maxScore: part.kind === "legacy" ? part.maxScore.trim() : "0",
     questions: part.kind === "legacy" ? [] : part.questions.map((question) => ({
       ...(question.id ? { id: question.id } : {}), prompt: question.prompt.trim(), maxScore: question.maxScore.trim(),
+      ...(part.responseMode && { modelAnswer: question.modelAnswer ?? "" }),
       choices: part.kind === "file_upload" ? [] : question.choices.map((choice) => ({
         ...(choice.id ? { id: choice.id } : {}), label: choice.label.trim(), isCorrect: choice.isCorrect,
       })),
@@ -198,8 +208,10 @@ export function assignmentFormDefaults(assignment?: Assignment): AssignmentFormV
     dueDate: due?.date ?? "",
     dueTime: due?.time ?? "23:59",
     parts: assignment.parts.map((part): FormPart => ({
+      ...(part.responseMode && { responseMode: part.responseMode }),
       id: part.id, title: part.title, instructions: part.instructions, kind: part.kind ?? "legacy", maxScore: part.maxScore,
       questions: part.questions.map((question) => ({
+        ...(part.responseMode && { modelAnswer: question.modelAnswer ?? "" }),
         id: question.id, prompt: question.prompt, maxScore: question.maxScore,
         choices: question.choices.map((choice) => ({ id: choice.id, label: choice.label, isCorrect: choice.isCorrect })),
       })),

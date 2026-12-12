@@ -14,7 +14,7 @@ export function formPartIssues(part: FormPart): PartIssue[] {
     if (part.questions.some((question) => question.choices.length < 2)) issues.push("choices");
     if (part.questions.some((question) => !question.choices.some((choice) => choice.isCorrect))) issues.push("correct_choice");
   }
-  if (part.kind === "online_questions") {
+  if (part.kind === "online_questions" || part.responseMode) {
     if (part.questions.some((question) => question.prompt.trim() === "")) issues.push("prompt");
     if (part.questions.some((question) => question.choices.some((choice) => choice.label.trim() === ""))) issues.push("choice_text");
   }

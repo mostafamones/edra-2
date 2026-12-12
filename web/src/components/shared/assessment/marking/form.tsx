@@ -7,7 +7,7 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { SheetFooter } from "@/components/ui/sheet";
+import { FloatingSheetFooter } from "@/components/ui/floating-sheet";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useMarkingGuard } from "./guard";
 import { olderVersion, reconcileSnapshot, sameSnapshot, type MarkBaseline, type MarkSnapshot } from "./snapshot";
@@ -193,11 +193,11 @@ export function MarksForm({ baseline: incoming, parts: source, fast: fastOptions
       </div>
 
       {!readOnly && (
-        <SheetFooter className="border-t">
+        <FloatingSheetFooter className="border-t">
           <Button type="button" disabled={busy || review || (!uncertain && (invalid || (nothing && !allowEmpty)))} onClick={() => (confirm ? setAsking(true) : void save())}>
             {busy ? "Saving…" : uncertain ? "Retry original save" : saveLabel}
           </Button>
-        </SheetFooter>
+        </FloatingSheetFooter>
       )}
 
       {confirm && (

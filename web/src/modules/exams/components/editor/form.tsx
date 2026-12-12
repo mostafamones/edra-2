@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { IconLock } from "@/components/shared/icons";
 
-import { AudienceFields } from "@/components/shared/assessment/audience";
+import { AudienceMenu } from "@/components/shared/assessment/audience";
 import { ImagesProvider } from "@/components/shared/assessment/images/context";
-import { BasicsStep } from "@/components/shared/assessment/basics";
+import { AssessmentDetails } from "@/components/shared/assessment/basics";
 import { draftValidation } from "@/components/shared/assessment/draft-form";
 import { AssessmentFormLoader, type FormContext } from "@/components/shared/assessment/load";
 import type { FormStatus } from "@/components/shared/assessment/page";
@@ -17,13 +17,14 @@ import { AssessmentQuestionPicker } from "@/modules/question-bank/assessment-pic
 import { createNewExam, saveExam } from "../../actions";
 import { examPermissions } from "../../permissions";
 import { examsRootKey } from "../../queries";
-import type { Exam, ExamDraft, ExamPartKind } from "../../types";
+import type { Exam, ExamDraft } from "../../types";
 import {
   emptyExamValues, formErrors, MAX_PARTS, newPart, examDraftSchema, examToValues, valuesToDraft, type FormPart, type ExamFormValues,
 } from "../../validation";
+import { ExamStudentPreview } from "./student-preview";
 import { ReviewStep } from "./review";
 import { KIND_LABELS } from "../shared/labels";
-import { detach, KINDS, PARTS } from "./sheet";
+import { detach, PARTS } from "./sheet";
 import { TimerFields } from "./timer";
 
 export type { FormStatus };
@@ -33,10 +34,10 @@ type Props = {
   academy: AcademyEntry;
   exam?: Exam;
   onSaved: (exam: Exam) => void;
-  onCancel: () => void;
   onStatusChange?: (status: FormStatus) => void;
 };
 
+/** Bank questions fit by type: choice questions in a Question Sheet, written ones in Written Work. */
 const BANK_FIT = { choiceKinds: ["question_sheet"], writtenKinds: ["written_work"], maxChoices: PARTS.maxChoices, maxPrompt: 5000, maxChoice: 1000 };
 
 const BASICS_FIELDS = ["title", "instructions", "audience", "levelId", "trackId", "groupIds", "timeLimit", "solutionNotes"];
@@ -60,7 +61,7 @@ async function commit(academyId: string, context: FormContext, base: Exam | unde
   return result.ok ? { ok: true, entity: result.exam } : { ok: false, message: result.message, conflict: result.code === "exam_conflict", uncertain: result.code === "unavailable" };
 }
 
-function ExamFields({ academy, exam, onSaved, onCancel, onStatusChange, context }: Props & { context: FormContext }) {
+function ExamFields({ academy, exam, onSaved, onStatusChange, context }: Props & { context: FormContext }) {
   // What the part editor set aside while the form is open; it survives moving between parts.
   const [stash] = useState<PartStash>(newStash);
   const { levels, tracks, levelNames, groups } = context;
@@ -76,6 +77,7 @@ function ExamFields({ academy, exam, onSaved, onCancel, onStatusChange, context 
       rootKey={examsRootKey(academy.id)}
       savedMessage={(saved) => (saved.ready ? "Exam saved. It’s ready to receive work." : "Exam saved. Finish setup before it can receive work.")}
       basicsFields={BASICS_FIELDS}
+      preview={(values) => <ExamStudentPreview values={values} />}
       notice={(structureLocked || targetLocked) && (
         <Alert>
           <IconLock />
@@ -88,30 +90,24 @@ function ExamFields({ academy, exam, onSaved, onCancel, onStatusChange, context 
         </Alert>
       )}
       basics={(
-        <BasicsStep idPrefix="exam" titlePlaceholder="e.g. Unit 3 exam" sections={[
-          {
-            label: "Audience",
-            content: (
-              <AudienceFields idPrefix="exam" groups={groups} levels={levels} tracks={tracks} levelNames={levelNames} disabled={targetLocked}
+        <AssessmentDetails timer={<TimerFields disabled={targetLocked} />} audience={
+          <AudienceMenu idPrefix="exam" groups={groups} levels={levels} tracks={tracks} levelNames={levelNames} disabled={targetLocked}
                 optional />
-            ),
-          },
-          { label: "Timer", content: <TimerFields disabled={targetLocked} /> },
-        ]} />
+        } />
       )}
       parts={({ edit }) => (
-        <PartsList<FormPart> locked={structureLocked} onEdit={edit} maxParts={MAX_PARTS} minParts={0}
-          summarize={(part, index) => summarizeSheetPart(part, index, KIND_LABELS)} kinds={KINDS}
-          create={(kind, position) => newPart(kind as ExamPartKind, position)} detach={detach} total={sheetTotal} />
+        <PartsList<FormPart> config={PARTS} locked={structureLocked} onEdit={edit} maxParts={MAX_PARTS} minParts={0}
+          summarize={(part, index) => summarizeSheetPart(part, index, KIND_LABELS)}
+          create={(position) => newPart("question_sheet", position)} detach={detach} total={sheetTotal} />
       )}
       review={({ editDetails, editPart }) => (
         <ReviewStep levelNames={levelNames} tracks={tracks} groups={groups} onEditDetails={editDetails} onEditPart={editPart} />
       )}
-      partEditor={({ index, select, close }) => <PartEditor config={PARTS} index={index} locked={structureLocked} stash={stash} onSelect={select} onClose={close}
-        questionPicker={target => <AssessmentQuestionPicker key={index} {...target}
-          academyId={academy.id} academySlug={academy.slug} {...BANK_FIT} />} />}
+      partEditor={({ index }) => <PartEditor maxParts={MAX_PARTS} config={PARTS} index={index} locked={structureLocked} stash={stash}
+        questionPicker={target => <AssessmentQuestionPicker key={index} {...target} {...BANK_FIT}
+          academyId={academy.id} academySlug={academy.slug} />} />}
       wrap={(children) => <ImagesProvider academyId={academy.id}>{children}</ImagesProvider>}
-      onSaved={onSaved} onCancel={onCancel} onStatusChange={onStatusChange}
+      onSaved={onSaved} onStatusChange={onStatusChange}
     />
   );
 }

@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 
-import { AudienceFields } from "@/components/shared/assessment/audience";
-import { BasicsStep } from "@/components/shared/assessment/basics";
+import { AudienceMenu } from "@/components/shared/assessment/audience";
+import { AssessmentDetails } from "@/components/shared/assessment/basics";
 import { AssessmentFormLoader, type FormContext } from "@/components/shared/assessment/load";
 import type { FormStatus } from "@/components/shared/assessment/page";
 import { AssessmentFormShell, type SaveResult } from "@/components/shared/assessment/shell";
@@ -18,6 +18,7 @@ import { ImagesProvider } from "@/components/shared/assessment/images/context";
 import { newStash } from "@/components/shared/assessment/parts/editor";
 import { PartEditor, type PartStash } from "./parts/editor";
 import { PartsList } from "./parts/list";
+import { AssignmentStudentPreview } from "./student-preview";
 import { ReviewStep } from "./review";
 
 export type { FormStatus };
@@ -27,7 +28,6 @@ type Props = {
   academy: AcademyEntry;
   assignment?: Assignment;
   onSaved: (assignment: Assignment) => void;
-  onCancel: () => void;
   onStatusChange?: (status: FormStatus) => void;
 };
 
@@ -55,7 +55,7 @@ async function commit(academyId: string, context: FormContext, base: Assignment 
   return result.ok ? { ok: true, entity: result.assignment } : { ok: false, message: result.message, conflict: result.code === "assignment_conflict", uncertain: result.code === "unavailable" };
 }
 
-function AssignmentFields({ academy, assignment, onSaved, onCancel, onStatusChange, context }: Props & { context: FormContext }) {
+function AssignmentFields({ academy, assignment, onSaved, onStatusChange, context }: Props & { context: FormContext }) {
   const { academicYearId, levels, tracks, levelNames, groups } = context;
   // Marking started: the structure and audience are read-only, and text details are saved explicitly.
   const locked = assignment ? !assignmentPermissions(academy.role, assignment).editStructure : false;
@@ -69,22 +69,20 @@ function AssignmentFields({ academy, assignment, onSaved, onCancel, onStatusChan
       commit={(base, draft, createId) => commit(academy.id, context, base, draft, createId)}
       rootKey={assignmentsRootKey(academy.id)} savedMessage={(_, created) => (created ? "Assignment created." : "Assignment saved.")}
       basicsFields={BASICS_FIELDS}
+      preview={(values) => <AssignmentStudentPreview values={values} />}
       basics={(
-        <BasicsStep idPrefix="assignment" titlePlaceholder="e.g. Lesson 3 homework" aside={<DueFields />} sections={[{
-          label: "Audience",
-          content: (
-            <AudienceFields idPrefix="assignment" groups={groups} levels={levels} tracks={tracks} levelNames={levelNames} disabled={locked}
+        <AssessmentDetails due={<DueFields />} audience={
+          <AudienceMenu idPrefix="assignment" groups={groups} levels={levels} tracks={tracks} levelNames={levelNames} disabled={locked}
               count={<AudienceCount academyId={academy.id} academicYearId={academicYearId} />} />
-          ),
-        }]} />
+        } />
       )}
       parts={({ edit }) => <PartsList locked={locked} onEdit={edit} />}
       review={({ editDetails, editPart }) => (
         <ReviewStep levelNames={levelNames} tracks={tracks} groups={groups} onEditDetails={editDetails} onEditPart={editPart} />
       )}
-      partEditor={({ index, select, close }) => <PartEditor locked={locked} index={index} stash={stash} onSelect={select} onClose={close} academy={academy} />}
+      partEditor={({ index }) => <PartEditor locked={locked} index={index} stash={stash} academy={academy} />}
       wrap={(children) => <ImagesProvider academyId={academy.id}>{children}</ImagesProvider>}
-      onSaved={onSaved} onCancel={onCancel} onStatusChange={onStatusChange}
+      onSaved={onSaved} onStatusChange={onStatusChange}
     />
   );
 }

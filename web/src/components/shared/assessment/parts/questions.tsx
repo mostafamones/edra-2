@@ -1,4 +1,5 @@
-import { useState, type MouseEvent, type ReactNode } from "react";
+
+import { useContext, useState, type MouseEvent, type ReactNode } from "react";
 import { useFieldArray, useFormContext, type FieldValues } from "react-hook-form";
 import { IconArrowBarToDown, IconArrowBarToUp, IconChevronDown, IconPlus, IconTrash, IconX } from "@/components/shared/icons";
 
@@ -14,7 +15,8 @@ import { isValidMaxScore } from "@/lib/score";
 import { countLabel, type KindSpec, type PartsConfig } from "./config";
 import { LetterBoxes } from "./letters";
 import { MarksInput } from "./marks";
-import { QuestionPager } from "./pager";
+import { OutlineContext } from "../outline";
+import { QuestionPager, QuestionTools } from "./pager";
 import { MarkRanges } from "./ranges";
 
 const BULK = [5, 10, 20] as const;
@@ -30,16 +32,17 @@ type Props = {
   footer?: ReactNode;
   /** Question bank picker rendered beside the manual add control. */
   picker?: ReactNode;
-  /** Jumps the pager to a newly added question index. */
-  jump?: { index: number; seq: number } | null;
+  /** Icon-only question bank trigger for the desktop sidebar header. */
+  iconPicker?: ReactNode;
+  questionType?: ReactNode;
 };
 
 /** The marking scheme of one part, laid out as its type says: a pager, numbered rows, or mark ranges. */
-export function QuestionsEditor({ config, partIndex, kind, readOnly, onResize, onSnapshot, footer, picker, jump }: Props) {
+export function QuestionsEditor({ config, partIndex, kind, readOnly, onResize, onSnapshot, footer, picker, iconPicker, questionType }: Props) {
   const { control, setValue, formState: { errors } } = useFormContext<FieldValues>();
   const [selection, setSelection] = useState<Set<number>>(new Set());
   const [anchor, setAnchor] = useState<number | null>(null);
-  const { fields, remove } = useFieldArray({ control, name: `parts.${partIndex}.questions`, keyName: "key" });
+  const { fields, remove, move } = useFieldArray({ control, name: `parts.${partIndex}.questions`, keyName: "key" });
   const partErrors = (errors.parts as { questions?: { message?: string; root?: { message?: string } } }[] | undefined)?.[partIndex];
   const noun = kind.lesson;
   const room = config.maxQuestions - fields.length;
@@ -63,26 +66,38 @@ export function QuestionsEditor({ config, partIndex, kind, readOnly, onResize, o
     }
   }
 
+  const outline = useContext(OutlineContext);
+  const tools = !readOnly && kind.layout === "pager" && (
+    <QuestionTools iconPicker={iconPicker} full={room <= 0} onAdd={() => {
+      add(1);
+      outline?.select(partIndex, fields.length);
+    }} />
+  );
   const Icon = kind.icon;
   if (fields.length === 0) {
     return (
-      <Empty className="border border-dashed">
-        <EmptyHeader>
-          <EmptyMedia variant="icon"><Icon /></EmptyMedia>
-          <EmptyTitle>No {noun === "entry" ? "entries" : "questions"} yet</EmptyTitle>
-        </EmptyHeader>
-        <EmptyContent className="flex-row flex-wrap justify-center gap-2">
-          <Button type="button" variant="outline" size="sm" onClick={() => add(1)}><IconPlus />Add {noun}</Button>
-          {picker}
-          {kind.layout !== "pager" && <Button type="button" variant="outline" size="sm" onClick={() => add(10)}>Add 10</Button>}
-        </EmptyContent>
-      </Empty>
+      <>
+        {tools}
+        <Empty className="border border-dashed">
+          <EmptyHeader>
+            <EmptyMedia variant="icon"><Icon /></EmptyMedia>
+            <EmptyTitle>No {noun === "entry" ? "entries" : "questions"} yet</EmptyTitle>
+          </EmptyHeader>
+          {!readOnly && <EmptyContent className="flex-row flex-wrap justify-center gap-2">
+            <Button type="button" variant="outline" size="sm" onClick={() => add(1)}><IconPlus />Add {noun}</Button>
+            {picker}
+            {kind.layout !== "pager" && <Button type="button" variant="outline" size="sm" onClick={() => add(10)}>Add 10</Button>}
+          </EmptyContent>}
+        </Empty>
+      </>
     );
   }
 
   if (kind.layout === "pager") {
-    return <QuestionPager config={config} partIndex={partIndex} kind={kind} keys={fields.map((field) => field.key)} readOnly={readOnly}
-      onAdd={() => add(1)} onRemove={(position) => { onSnapshot(); remove(position); clear(); }} picker={picker} jump={jump} />;
+    return <>{tools}<QuestionPager questionType={questionType} config={config} partIndex={partIndex} kind={kind} keys={fields.map((field) => field.key)} readOnly={readOnly}
+      onRemove={(position) => { onSnapshot(); remove(position); clear(); }}
+      onMove={(from, to) => { if (from === to) return; onSnapshot(); move(from, to); }}
+      /></>;
   }
   if (kind.layout === "ranges") return <MarkRanges partIndex={partIndex} maxQuestions={config.maxQuestions} onResize={onResize} footer={footer} />;
 

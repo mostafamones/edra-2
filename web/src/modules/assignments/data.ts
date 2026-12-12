@@ -34,9 +34,11 @@ function draftJson(draft: AssignmentDraft): Json {
     due_at: draft.dueAt,
     parts: draft.parts.map((part) => ({
       ...(part.id ? { id: part.id } : {}), title: part.title, instructions: part.instructions, kind: part.kind,
+      ...(part.responseMode && { response_mode: part.responseMode }),
       // Only a legacy part supplies its maximum; a typed part's is derived from its questions by the database.
       ...(part.kind === null ? { max_score: part.maxScore } : {}),
       questions: part.questions.map((question) => ({
+        ...(part.responseMode && { model_answer: question.modelAnswer ?? "" }),
         ...(question.id ? { id: question.id } : {}), prompt: question.prompt, max_score: question.maxScore,
         choices: question.choices.map((choice) => ({ ...(choice.id ? { id: choice.id } : {}), label: choice.label, is_correct: choice.isCorrect })),
       })),
@@ -55,7 +57,7 @@ async function command(run: () => PromiseLike<{ data: unknown; error: { code?: s
 }
 
 const createInput = z.object({
-  academyId: z.guid(), academicYearId: z.guid(), assignmentId: z.guid(), draft: assignmentDraftSchema,
+  academyId: z.guid(), academicYearId: z.guid(), assignmentId: z.guid(), draft: assignmentDraftSchema.refine((draft) => !draft.parts.some((part) => part.responseMode === "typed")),
   /** A development JSON fixture; the database also requires a synthetic academy. */
   origin: z.enum(["assessment", "json"]).optional(),
 });

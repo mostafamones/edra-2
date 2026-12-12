@@ -9,17 +9,20 @@ export const writes = true;
 export const params = {
   level: { description: "Level key, for example preparatory-3; defaults to the academy's first level" },
   title: { description: "Lesson title", default: "Synthetic lesson" },
+  response: { description: "Written work format (slots, upload)", default: "slots" },
   videos: { description: "Number of placeholder explanation videos (1-5)", default: 2 },
 };
 
 const promptOf = (q) => (q.code ? `${q.prompt}\n\n${q.code}` : q.prompt);
 
 /** A complete assignment draft: the first bank variant's first written part plus three choice questions. */
-export function assignmentDraft(level) {
+export function assignmentDraft(level, response = "slots") {
+  if (!["slots", "upload"].includes(response)) throw new Error("response must be slots or upload");
   const course = Object.hasOwn(COURSES, level) ? COURSES[level] : null;
   const variant = course ? course.assignments[0][0] : foundations.assignments[0];
   const written = variant.parts[0];
   const parts = [{
+    ...(response === "slots" ? {} : { responseMode: response }),
     title: written.title, instructions: written.instructions, kind: "file_upload",
     maxScore: String(written.questions.reduce((total, q) => total + q.marks, 0)),
     questions: written.questions.map((q) => ({ prompt: promptOf(q), maxScore: String(q.marks), choices: [] })),
@@ -40,7 +43,7 @@ export default async function run(ctx, params) {
   const count = Number(params.videos);
   if (!Number.isInteger(count) || count < 1 || count > 5) throw new Error("videos must be 1-5");
 
-  const created = await ctx.call("assignment.create", { assignmentId: ctx.key("assignment"), draft: assignmentDraft(level) });
+  const created = await ctx.call("assignment.create", { assignmentId: ctx.key("assignment"), draft: assignmentDraft(level, params.response) });
   const assignment = ctx.apply ? await ctx.call("assignment", { assignmentId: created.id }) : null;
   if (assignment && !assignment.ready) throw new Error(`Assignment ${assignment.id} is not complete`);
   const lesson = await ctx.call("lesson.create", {
