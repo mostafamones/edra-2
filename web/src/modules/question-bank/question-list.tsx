@@ -1,5 +1,5 @@
 import { plainText } from "@/components/shared/assessment/images/tokens";
-import { Fragment, useMemo, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
@@ -8,6 +8,7 @@ import {
   Link04Icon, MoreHorizontalIcon, Search01Icon, Tag01Icon, ViewIcon,
 } from "@hugeicons/core-free-icons";
 import { cardVariant } from "@/components/shared/card-variant";
+import { LateSkeleton } from "@/components/shared/late-skeleton";
 import { MathText } from "@/components/shared/math-text";
 import { QueryContent } from "@/components/shared/query-content";
 import { Badge } from "@/components/ui/badge";
@@ -20,6 +21,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/compon
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { rise } from "@/lib/rise";
 import { cn } from "@/lib/utils";
 import { LabelOverflow, type Label } from "@/modules/labels";
 import { pageSize, type BankCollection, type BankSummary } from "./bank-contract";
@@ -147,6 +149,7 @@ function FitBadge({ reason }: { reason: string | null }) {
 export function QuestionList({
   browse, activeId, onOpen, onPreview, selected, onSelect, emptyAction, collections, labels, menu, rowMenu,
   layout = "list", groupBy = "page", defaultCollapsed = false, surface = "filled", fit, onBroadenSearch,
+  groupToggleSignal, onGroupStateChange,
 }: {
   /** In the picker: why a row can't be added to the selected part, or null when it can. */
   fit?: (row: BankSummary) => string | null;
@@ -174,6 +177,10 @@ export function QuestionList({
   surface?: "filled" | "border";
   /** Offered on empty search results inside a folder so the user can broaden to the whole bank. */
   onBroadenSearch?: () => void;
+  /** External expand/collapse all trigger (controlled from the toolbar button beside View options). */
+  groupToggleSignal?: { expand: boolean; seq: number } | null;
+  /** Reports whether multiple groups are shown and whether any are collapsed. */
+  onGroupStateChange?: (state: { canToggle: boolean; anyCollapsed: boolean }) => void;
 }) {
   // Stores keys whose state differs from `defaultCollapsed`, so toggling works without knowing keys up front.
   const [toggled, setToggled] = useState<Set<string>>(() => new Set());
@@ -191,6 +198,28 @@ export function QuestionList({
     if (shouldToggle) next.add(key); else next.delete(key);
     return next;
   });
+
+  const shownRowsMemo = useMemo(() => {
+    const rows = browse.page.data?.rows ?? [];
+    return fit ? rows.filter(row => fit(row) !== "Not available here") : rows;
+  }, [browse.page.data?.rows, fit]);
+  const groupsMemo = useMemo(() => groupRows(shownRowsMemo, groupBy, collections), [shownRowsMemo, groupBy, collections]);
+  const canToggleGroups = groupBy !== "none" && groupsMemo.length > 1;
+  const anyGroupCollapsed = groupsMemo.some(group => defaultCollapsed ? !toggled.has(group.key) : toggled.has(group.key));
+
+  useEffect(() => {
+    onGroupStateChange?.({ canToggle: canToggleGroups, anyCollapsed: anyGroupCollapsed });
+  }, [canToggleGroups, anyGroupCollapsed, onGroupStateChange]);
+
+  useEffect(() => {
+    if (!groupToggleSignal) return;
+    if (groupToggleSignal.expand) {
+      setToggled(defaultCollapsed ? new Set(groupsMemo.map(g => g.key)) : new Set());
+    } else {
+      setToggled(defaultCollapsed ? new Set() : new Set(groupsMemo.map(g => g.key)));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [groupToggleSignal]);
 
   const renderIndicators = (item: BankSummary) => (
     <span className="flex shrink-0 items-center gap-0.5">
@@ -323,11 +352,17 @@ export function QuestionList({
   };
 
   const visibleRows = (rows: BankSummary[]) => fit ? rows.filter(row => fit(row) !== "Not available here") : rows;
+  const listSkeleton = (
+    <div className={layout === "cards" ? "grid gap-3 md:grid-cols-2" : "space-y-2"} aria-hidden="true">
+      {Array.from({ length: 6 }, (_, i) => (
+        <Skeleton key={i} className={cn("rise-in rounded-xl", layout === "cards" ? "h-36" : "h-16")} style={rise(i + 1)} />
+      ))}
+    </div>
+  );
 
-  return <QueryContent query={browse.page} label="questions"
-    loading={<div className={layout === "cards" ? "grid gap-3 md:grid-cols-2" : "space-y-2"} aria-hidden="true">
-      {Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className={layout === "cards" ? "h-36 rounded-xl" : "h-16 rounded-xl"} />)}
-    </div>}
+  return <div className="relative flex min-h-0 flex-1 flex-col">
+    <LateSkeleton pending={browse.page.isPending && !browse.page.error} skeleton={listSkeleton} />
+    <QueryContent query={browse.page} label="questions" loading={false}
     isEmpty={data => !visibleRows(data.rows).length}
     emptyTitle={browse.filtered ? "No matching questions" : browse.archived ? "No archived questions" : "No saved questions"}
     emptyAction={browse.filtered ? (
@@ -339,25 +374,9 @@ export function QuestionList({
     {data => {
       const shownRows = visibleRows(data.rows);
       const groups = groupRows(shownRows, groupBy, collections);
-      const anyCollapsed = groups.some(group => !isOpen(group.key));
       const grouped = groupBy !== "none";
 
-      return <div className="flex min-h-0 flex-1 flex-col gap-3">
-        {grouped && groups.length > 1 && (
-          <div className="flex justify-end px-1">
-            <Button type="button" variant="ghost" size="xs" className="h-6 px-2 text-xs text-muted-foreground"
-              onClick={() => {
-                if (anyCollapsed) {
-                  setToggled(defaultCollapsed ? new Set(groups.map(g => g.key)) : new Set());
-                } else {
-                  setToggled(defaultCollapsed ? new Set() : new Set(groups.map(g => g.key)));
-                }
-              }}>
-              {anyCollapsed ? "Expand all" : "Collapse all"}
-            </Button>
-          </div>
-        )}
-
+      return <div className="rise-in flex min-h-0 flex-1 flex-col gap-3" style={rise(1)}>
         <div className="min-h-0 flex-1 overflow-y-auto">
           {!grouped ? (
             layout === "cards"
@@ -452,5 +471,6 @@ export function QuestionList({
         )}
       </div>;
     }}
-  </QueryContent>;
+  </QueryContent>
+  </div>;
 }

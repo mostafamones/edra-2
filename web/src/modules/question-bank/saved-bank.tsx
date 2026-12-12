@@ -259,6 +259,7 @@ function SavedQuestions({
             key={rootTab}
             group={rootTab}
             collections={list}
+            pending={collections.isPending && !collections.data}
             surface="border"
             showFilter={false}
             onOpenCollection={openCollection}

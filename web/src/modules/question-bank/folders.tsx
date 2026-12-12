@@ -8,13 +8,16 @@ import {
   Folder01Icon, FolderLibraryIcon, PencilEdit01Icon, Search01Icon, SearchRemoveIcon, Tag01Icon,
 } from "@hugeicons/core-free-icons";
 import { cardVariant } from "@/components/shared/card-variant";
+import { LateSkeleton } from "@/components/shared/late-skeleton";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Empty, EmptyContent, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Input } from "@/components/ui/input";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { rise } from "@/lib/rise";
 import { cn } from "@/lib/utils";
 import { useAcademyScope } from "@/modules/auth";
 import { renameQuestionBankCollection } from "./bank";
@@ -216,12 +219,24 @@ function FolderBoxCard({
   );
 }
 
+/** Mirrors the folder grid layout with staggered rise-in skeleton cards. */
+export function FolderGridSkeleton({ surface = "filled", count = 8 }: { surface?: CardSurface; count?: number }) {
+  return (
+    <div aria-hidden="true" className={cn("grid gap-3", surface === "border" ? "grid-cols-2 sm:grid-cols-3" : "grid-cols-2 sm:grid-cols-3 lg:grid-cols-4")}>
+      {Array.from({ length: count }, (_, index) => (
+        <Skeleton key={index} className="rise-in h-34 rounded-xl" style={rise(Math.min(index + 1, 8))} />
+      ))}
+    </div>
+  );
+}
+
 /** Grid of actual folder box cards for Sources, Topics, or Collections. */
 export function FolderGroupGrid({
-  group, collections, scope, manage = false, surface = "filled", showFilter = true, onOpenCollection, importAction,
+  group, collections, pending = false, scope, manage = false, surface = "filled", showFilter = true, onOpenCollection, importAction,
 }: {
   group: FolderGroup;
   collections: BankCollection[];
+  pending?: boolean;
   scope?: BankScope;
   manage?: boolean;
   surface?: CardSurface;
@@ -266,69 +281,70 @@ export function FolderGroupGrid({
     }
   }
 
-  if (items.length === 0) {
-    return (
-      <Empty className="min-h-48 rounded-xl border border-dashed py-12">
-        <EmptyHeader className="gap-1">
-          <EmptyMedia variant="icon"><HugeiconsIcon icon={Icon} strokeWidth={1.5} /></EmptyMedia>
-          <EmptyTitle>No {pluralNoun} yet</EmptyTitle>
-        </EmptyHeader>
-        {importAction && <EmptyContent>{importAction}</EmptyContent>}
-      </Empty>
-    );
-  }
-
   const visible = needle ? items.filter(item => item.name.toLowerCase().includes(needle)) : items;
 
   return (
-    <div className="flex flex-col gap-4">
-      {showFilter && items.length > 8 && (
-        <div className="w-full sm:max-w-xs">
-          <InputGroup>
-            <InputGroupAddon><HugeiconsIcon icon={Search01Icon} strokeWidth={1.5} /></InputGroupAddon>
-            <InputGroupInput type="search" aria-label={`Filter ${pluralNoun}`} placeholder={`Filter ${pluralNoun}`} dir="auto"
-              maxLength={120} value={filter} onChange={event => setFilter(event.target.value)} />
-          </InputGroup>
-        </div>
-      )}
-
-      {visible.length === 0 ? (
-        <Empty className="min-h-40 rounded-xl border border-dashed py-10">
+    <div className="relative flex flex-col gap-4">
+      <LateSkeleton pending={pending} skeleton={<FolderGridSkeleton surface={surface} count={surface === "border" ? 6 : 8} />} />
+      {pending ? null : items.length === 0 ? (
+        <Empty className="rise-in min-h-48 rounded-xl border border-dashed py-12" style={rise(1)}>
           <EmptyHeader className="gap-1">
-            <EmptyMedia variant="icon"><HugeiconsIcon icon={SearchRemoveIcon} strokeWidth={1.5} /></EmptyMedia>
-            <EmptyTitle>No matching {pluralNoun}</EmptyTitle>
+            <EmptyMedia variant="icon"><HugeiconsIcon icon={Icon} strokeWidth={1.5} /></EmptyMedia>
+            <EmptyTitle>No {pluralNoun} yet</EmptyTitle>
           </EmptyHeader>
-          <EmptyContent><Button variant="outline" size="sm" onClick={() => setFilter("")}>Clear filter</Button></EmptyContent>
+          {importAction && <EmptyContent>{importAction}</EmptyContent>}
         </Empty>
       ) : (
-        <ul aria-label={GROUP_META[group].label} className={cn("grid gap-3", surface === "border" ? "grid-cols-2 sm:grid-cols-3" : "grid-cols-2 sm:grid-cols-3 lg:grid-cols-4")}>
-          {visible.map((item, index) => {
-            const sectionCount = sectionsByDoc.get(item.id)?.length ?? 0;
-            const meta = sectionCount > 0
-              ? `${pluralQuestions(item.count)} · ${pluralItems(sectionCount, "section", "sections")}`
-              : pluralQuestions(item.count);
-            return (
-              <motion.li
-                key={item.id}
-                layout={reduceMotion ? undefined : "position"}
-                initial={reduceMotion ? false : { opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: reduceMotion ? 0 : 0.2, delay: reduceMotion ? 0 : Math.min(index * 0.025, 0.18), ease: CARD_EASE }}
-                className="min-w-0">
-                <FolderBoxCard
-                  title={item.name}
-                  meta={meta}
-                  icon={Icon}
-                  surface={surface}
-                  onClick={() => onOpenCollection(item)}
-                  onRename={manage && scope && (kind === "topic" || kind === "custom")
-                    ? nextName => handleRename(item, nextName)
-                    : undefined}
-                />
-              </motion.li>
-            );
-          })}
-        </ul>
+        <>
+          {showFilter && items.length > 8 && (
+            <div className="rise-in w-full sm:max-w-xs" style={rise(1)}>
+              <InputGroup>
+                <InputGroupAddon><HugeiconsIcon icon={Search01Icon} strokeWidth={1.5} /></InputGroupAddon>
+                <InputGroupInput type="search" aria-label={`Filter ${pluralNoun}`} placeholder={`Filter ${pluralNoun}`} dir="auto"
+                  maxLength={120} value={filter} onChange={event => setFilter(event.target.value)} />
+              </InputGroup>
+            </div>
+          )}
+
+          {visible.length === 0 ? (
+            <Empty className="min-h-40 rounded-xl border border-dashed py-10">
+              <EmptyHeader className="gap-1">
+                <EmptyMedia variant="icon"><HugeiconsIcon icon={SearchRemoveIcon} strokeWidth={1.5} /></EmptyMedia>
+                <EmptyTitle>No matching {pluralNoun}</EmptyTitle>
+              </EmptyHeader>
+              <EmptyContent><Button variant="outline" size="sm" onClick={() => setFilter("")}>Clear filter</Button></EmptyContent>
+            </Empty>
+          ) : (
+            <ul aria-label={GROUP_META[group].label} className={cn("grid gap-3", surface === "border" ? "grid-cols-2 sm:grid-cols-3" : "grid-cols-2 sm:grid-cols-3 lg:grid-cols-4")}>
+              {visible.map((item, index) => {
+                const sectionCount = sectionsByDoc.get(item.id)?.length ?? 0;
+                const meta = sectionCount > 0
+                  ? `${pluralQuestions(item.count)} · ${pluralItems(sectionCount, "section", "sections")}`
+                  : pluralQuestions(item.count);
+                return (
+                  <motion.li
+                    key={item.id}
+                    layout={reduceMotion ? undefined : "position"}
+                    initial={reduceMotion ? false : { opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: reduceMotion ? 0 : 0.24, delay: reduceMotion ? 0 : Math.min(index * 0.03, 0.21), ease: CARD_EASE }}
+                    className="min-w-0">
+                    <FolderBoxCard
+                      title={item.name}
+                      meta={meta}
+                      icon={Icon}
+                      surface={surface}
+                      onClick={() => onOpenCollection(item)}
+                      onRename={manage && scope && (kind === "topic" || kind === "custom")
+                        ? nextName => handleRename(item, nextName)
+                        : undefined}
+                    />
+                  </motion.li>
+                );
+              })}
+            </ul>
+          )}
+        </>
       )}
     </div>
   );
