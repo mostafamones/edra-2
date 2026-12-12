@@ -90,7 +90,10 @@ function ListContent({ academy }: { academy: AcademyEntry }) {
       } finally {
         applying.current -= 1;
         // Refreshing between quick changes would bring back the state before the later ones.
-        if (applying.current === 0) await refreshList();
+        if (applying.current === 0) {
+          void queryClient.invalidateQueries({ queryKey: [...assessmentsRootKey(academyId), "labels"] });
+          await refreshList();
+        }
       }
     },
     onManageLabels: managesLabels ? (opener) => setManaging({ open: true, opener }) : undefined,

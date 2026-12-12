@@ -8,3 +8,4 @@ export { loadStudentAssessments } from "./student";
 export { AssessmentDateTime } from "./components/date-time";
 export { useMarkMenuCommands } from "./menu-commands";
 export { AssessmentSheet } from "./components/sheet";
+export { AssessmentRecordLabels } from "./components/record-labels";

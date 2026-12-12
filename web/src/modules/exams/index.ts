@@ -3,7 +3,7 @@ export {
   savePhysicalAnswers, saveExamMarks, setExamAvailability,
 } from "./actions";
 export { ExamMarking } from "./components/marking/sheet";
-export { loadExam, loadExamStudents, loadExams, examQueryKey, examsRootKey } from "./queries";
+export { loadExam, loadExamStudents, examStudentsQueryKey, loadExams, examQueryKey, examsRootKey } from "./queries";
 export { announceable, examPermissions } from "./permissions";
 export type { ExamPermissions } from "./permissions";
 export { EXAM_AUDIENCES, EXAM_PART_KINDS, EXAM_PHASES } from "./types";
@@ -21,3 +21,5 @@ export type {
 export { StudentExamAnswering } from "./student/components/answering";
 export { setExamJournalAccount, installExamSignOutCleanup } from "./student/answering/cleanup";
 export type { ExamAnsweringLifecycle, ExamAnsweringLifecycleState } from "./student/integration";
+
+export { ExamStudents } from "./components/students/list";

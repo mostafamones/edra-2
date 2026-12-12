@@ -1,7 +1,7 @@
 export { changeAssignment, createNewAssignment, saveAssignment } from "./actions";
 export { AssignmentMarking } from "./components/marking/sheet";
 export {
-  assignmentListQueryKey, assignmentQueryKey, assignmentsRootKey, loadAssignment, loadAssignments, loadAudiencePreview, loadMarks,
+  assignmentListQueryKey, assignmentQueryKey, assignmentsRootKey, loadAssignment, loadAssignments, loadAudiencePreview, loadMarks, marksQueryKey,
   loadRecipients, loadYears, recipientsQueryKey,
 } from "./queries";
 export { assignmentPermissions, isManager } from "./permissions";
@@ -13,3 +13,6 @@ export type {
   AssignmentResult, AssignmentState, AudiencePreview, PartKind,
 } from "./types";
 export { PART_KIND_LABELS, STATE_BADGE, STATE_LABELS } from "./components/shared/labels";
+
+export { AssignmentStudents } from "./components/workspace/students/list";
+export type { MarkFocus } from "./focus";

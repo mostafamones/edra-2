@@ -8,7 +8,7 @@ import { LabelsSubmenu } from "@/modules/labels";
 import type { LifecycleAction } from "../lifecycle";
 import type { AssessmentListItem, AssessmentRow } from "../types";
 
-export type SheetTab = "edit" | "summary" | "mark";
+export type SheetTab = "edit" | "summary" | "questions" | "students" | "mark";
 export type AssessmentEditHandler = (row: AssessmentRow, opener: HTMLElement | null, tab: SheetTab) => void;
 /** What a row or card's menus can do. `onManageLabels` is set only for label managers, `onLifecycle` for academy managers in an open year. */
 export type RowActions = {
@@ -21,7 +21,7 @@ export type RowActions = {
 
 type Props = { row: AssessmentRow; actions: RowActions };
 
-/** The one set of actions in both menus: Edit, Summary, Mark (all in the edit sheet) and Labels, the type's own editor, then Close and Archive. */
+/** The one set of actions in both menus: Edit, Overview, Mark (all in the edit sheet) and Labels, the type's own editor, then Close and Archive. */
 function Items({ row, actions, menu, openerRef, openingRef }: Props & RowMenuControls) {
   const { item } = row;
   const { onEdit, onManageLabels, onLifecycle } = actions;
@@ -34,7 +34,7 @@ function Items({ row, actions, menu, openerRef, openingRef }: Props & RowMenuCon
   return (
     <>
       <Item disabled={archived} onSelect={() => open("edit")}><HugeiconsIcon icon={PencilEdit01Icon} strokeWidth={1.5} />Edit</Item>
-      <Item onSelect={() => open("summary")}><HugeiconsIcon icon={ViewIcon} strokeWidth={1.5} />Summary</Item>
+      <Item onSelect={() => open("summary")}><HugeiconsIcon icon={ViewIcon} strokeWidth={1.5} />Overview</Item>
       {!archived && item.status !== "preparing" && <Item onSelect={() => open("mark")}><HugeiconsIcon icon={CheckListIcon} strokeWidth={1.5} />Mark</Item>}
       {/* Labels are organizational metadata: available on archived and closed-year assessments too. */}
       <LabelsSubmenu menu={menu} academyId={actions.academyId} domain="assessments" applied={item.labels.map((label) => label.id)}

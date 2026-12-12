@@ -5,27 +5,25 @@ import { WorkspaceView } from "./view";
 import { OverviewContent } from "./overview";
 
 vi.mock("@/modules/navigation", () => ({ useCanonicalHref: () => (path: string) => path }));
+const open = vi.hoisted(() => vi.fn());
+vi.mock("@/components/shared/sheet-stack", () => ({ useOpenSheet: () => open }));
 afterEach(cleanup);
 
-it("keeps the roster mounted and moves focus from the student count to the filtered roster", () => {
+it("opens the assessment sheet without mounting a roster on the page", () => {
   render(
     <WorkspaceView noun="exam" route="exams" id="1" title="Algorithms" description="Read carefully"
       badge="Closed" meta="30 min" yearOpen={false} archived={false} canEdit={false} ready setup={null}
       overview={layout => (
-        <OverviewContent layout={layout} parts={[]} ready students={[]} maxScore="10"
+        <OverviewContent layout={layout} parts={[]} ready loaded
           stats={[{ label: "Students", value: "12", sub: null }]}>{null}</OverviewContent>
       )}
-      students={<input aria-label="Search roster" />} />
+      labels="Labels" createdAt="2026-10-01T10:00:00Z" mark={false} />
   );
   expect(screen.getByRole("heading", { name: "Algorithms" })).toBeTruthy();
   expect(screen.getByText("Read-only")).toBeTruthy();
   expect(screen.queryByRole("link", { name: "Edit" })).toBeNull();
-  const roster = screen.getByRole("region", { name: "Students" });
-  roster.scrollIntoView = vi.fn();
-  const search = screen.getByRole("textbox") as HTMLInputElement;
-  fireEvent.change(search, { target: { value: "Sam" } });
-  fireEvent.click(screen.getByRole("button", { name: /Students/ }));
-  expect(document.activeElement).toBe(roster);
-  expect(roster.scrollIntoView).toHaveBeenCalledOnce();
-  expect((screen.getByRole("textbox") as HTMLInputElement).value).toBe("Sam");
+  expect(screen.queryByRole("table")).toBeNull();
+  expect(screen.getByText(/Created /)).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Students" }));
+  expect(open).toHaveBeenCalledWith({ kind: "assessment", type: "exam", id: "1", tab: "students" });
 });

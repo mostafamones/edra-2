@@ -120,7 +120,7 @@ export function QuickEditForm({ academy, initial, onStatus, onCancel, onSaved, f
   return (
     <FormProvider {...form}>
       <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
-        <div className="min-h-0 flex-1 space-y-6 overflow-y-auto p-6">
+        <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-6 pt-4 pb-5">
           {!permissions.edit && <p role="status" className="text-muted-foreground">This assessment is read-only.</p>}
           {problem && <div role="alert" className="space-y-2 rounded-lg border border-destructive/40 p-3 text-destructive">
             <p>{problem.message}</p>
@@ -135,7 +135,7 @@ export function QuickEditForm({ academy, initial, onStatus, onCancel, onSaved, f
           <QuickAudience academyId={academy.id} yearId={record.value.academicYearId} disabled={disabled || !permissions.audience} optional={record.type !== "assignment"} />
           <Separator className="bg-border/70" />
           <section className="space-y-4">
-            <SectionHeader title="Timing" />
+            <SectionHeader unpadded title="Timing" />
             <FieldGroup className="gap-4">
               {record.type === "assignment" ? (
                 <Field orientation="horizontal" className="items-center!" data-invalid={Boolean(errors.dueAt) || undefined}>
@@ -176,7 +176,7 @@ export function QuickEditForm({ academy, initial, onStatus, onCancel, onSaved, f
           </section>
           <Separator className="bg-border/70" />
           <section className="space-y-4">
-            <SectionHeader title="Part Names" action={
+            <SectionHeader unpadded title="Part Names" action={
               <Button type="button" variant="ghost" size="sm" asChild disabled={busy !== null}>
                 <Link href={fullEditor} onClick={onOpenEditor} aria-disabled={busy !== null}>Edit questions<HugeiconsIcon icon={LinkSquare02Icon} strokeWidth={1.5} aria-hidden="true" /></Link>
               </Button>

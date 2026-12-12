@@ -8,3 +8,4 @@ export { canManageLabels } from "./permissions";
 export { labelsQueryKey, loadLabels, useLabels } from "./queries";
 export { labelSchema, sortLabels } from "./validation";
 export type { Label, LabelFailure } from "./types";
+export { RecordLabels } from "./components/record";

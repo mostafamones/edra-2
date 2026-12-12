@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 export type SheetRequest =
   | { kind: "student"; recordId: string; tab?: string }
   | { kind: "lesson"; lessonId: string; tab?: string }
-  | { kind: "assessment"; type: "assignment" | "exam"; id: string; tab?: string }
+  | { kind: "assessment"; type: "assignment" | "exam"; id: string; tab?: string; partId?: string; focus?: import("@/modules/assignments").MarkFocus }
   | { kind: "session"; sessionId: string };
 
 export type SheetLayer = SheetRequest & { key: number; opener: HTMLElement | null };

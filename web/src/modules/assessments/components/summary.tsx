@@ -1,9 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { cn } from "cn";
+import type { MouseEventHandler } from "react";
+import { IconArrowRight, IconExternalLink } from "@/components/shared/icons";
+import { cardVariant } from "@/components/shared/card-variant";
+import { describeAudience, useAudienceNames } from "@/components/shared/assessment/workspace/names";
+import { formatAcademyDateTime } from "@/lib/academy-time";
 
 import { ScoreDistribution } from "@/components/shared/assessment/workspace/distribution";
-import type { TopStudent } from "@/components/shared/assessment/workspace/top";
+
 import { SectionHeader } from "@/components/shared/section-header";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -11,123 +15,132 @@ import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatScore, sumScores } from "@/lib/score";
-import { loadMarks } from "@/modules/assignments";
-import { loadExamStudents } from "@/modules/exams";
+import { loadMarks, marksQueryKey } from "@/modules/assignments";
+import { loadExamStudents, examStudentsQueryKey } from "@/modules/exams";
 import type { AssessmentDetails } from "../details";
-import { assessmentsRootKey } from "../queries";
 import { PART_ICONS, partKindLabel } from "./facts";
 
 const number = new Intl.NumberFormat("en");
 const percent = new Intl.NumberFormat("en", { maximumFractionDigits: 0 });
 const SHOWN = 5;
 
-/** Every type's students with a total so far, in one shape. */
-async function loadScored(academyId: string, details: AssessmentDetails): Promise<TopStudent[]> {
-  if (details.type === "assignment") {
-    const { students } = await loadMarks(academyId, details.value.id);
-    return students.filter((row) => row.total !== null)
-      .map((row) => ({ id: row.recordId, name: row.fullName, code: row.studentCode, total: row.total!, complete: row.marking === "complete" }));
-  }
-  const rows = await loadExamStudents(academyId, details.value.id);
-  return rows.filter((row) => row.result !== null)
-    .map((row) => ({ id: row.recordId, name: row.fullName, code: row.studentCode, total: row.result!.total, complete: row.result!.complete }));
-}
-
 /** Each part's kind, questions and marks, in one shape across types. */
 function partRows({ type, value }: AssessmentDetails) {
   return value.parts.map((part) => ({
-    id: part.id, title: part.title, kind: part.kind,
+    id: part.id, title: part.title, kind: part.kind, essay: "responseMode" in part && !!part.responseMode,
     questions: type === "assignment" && part.kind === null ? null : part.questions.length,
     marks: "maxScore" in part ? part.maxScore
       : sumScores(part.questions.filter((question) => !("excluded" in question && question.excluded)).map((question) => question.maxScore)) ?? "0",
   }));
 }
 
-type Props = { academyId: string; details: AssessmentDetails; onViewStudents: () => void };
+type Props = { academyId: string; details: AssessmentDetails; onViewStudents: () => void; fullPage: string; onOpenPage: MouseEventHandler<HTMLAnchorElement>; onQuestions: (id: string) => void };
 
 /** One layout for every type: the score spread, the parts as cards, then the top students. */
-export function AssessmentSummary({ academyId, details, onViewStudents }: Props) {
+export function AssessmentSummary({ academyId, details, onViewStudents, fullPage, onOpenPage, onQuestions }: Props) {
   const { type, value: { id } } = details;
   // Exams count non-excluded questions only, as the list does.
   const maxScore = details.type === "exam" ? details.value.effectiveMaxScore : details.value.maxScore;
-  // Mounted hidden behind Edit, so students load in the background and the tab opens ready.
-  const query = useQuery({ queryKey: [...assessmentsRootKey(academyId), "summary", type, id], queryFn: () => loadScored(academyId, details) });
-  if (query.isError) return (
-    <div role="alert" className="space-y-3 px-6 py-4">
-      <p>Couldn’t load assessment scores.</p>
-      <Button variant="outline" size="sm" disabled={query.isFetching} onClick={() => void query.refetch()}>Retry scores</Button>
-    </div>
-  );
+  const names = useAudienceNames(academyId);
+  const assignment = useQuery({
+    queryKey: marksQueryKey(academyId, id, "all"), queryFn: () => loadMarks(academyId, id), enabled: type === "assignment", staleTime: 15_000,
+    select: data => data.students.filter(row => row.total !== null).map(row => ({
+      id: row.recordId, name: row.fullName, code: row.studentCode, total: row.total!, complete: row.marking === "complete",
+    })),
+  });
+  const exam = useQuery({
+    queryKey: examStudentsQueryKey(academyId, id), queryFn: () => loadExamStudents(academyId, id), enabled: type === "exam", staleTime: 30_000,
+    select: data => data.filter(row => row.result !== null).map(row => ({
+      id: row.recordId, name: row.fullName, code: row.studentCode, total: row.result!.total, complete: row.result!.complete,
+    })),
+  });
+  const query = type === "assignment" ? assignment : exam;
   const loading = query.isPending;
   const max = Number(maxScore);
-  const shares = loading || max <= 0 ? undefined : query.data!.filter((row) => row.complete).map((row) => (Number(row.total) / max) * 100);
-
+  const shares = max > 0 ? query.data?.filter(row => row.complete).map(row => (Number(row.total) / max) * 100) : [];
   const parts = partRows(details);
-  const scrolls = parts.length >= 3;
   const ranked = [...(query.data ?? [])].sort((a, b) => Number(b.total) - Number(a.total) || a.name.localeCompare(b.name)).slice(0, SHOWN);
 
   return (
-    <div className="flex flex-col gap-4 px-6 py-4">
-      <ScoreDistribution scores={loading ? undefined : shares ?? []} className="bg-muted/50 shadow-none ring-0" />
+    <div className="flex min-w-0 flex-col gap-5">
+      <Card className={`${cardVariant("border")} gap-2 p-4`}>
+        <div className="flex items-center justify-between gap-3">
+          <h2 dir="auto" className="min-w-0 font-heading text-lg font-semibold wrap-anywhere">{details.value.title}</h2>
+          <Button size="xs" variant="outline" asChild><a href={fullPage} onClick={onOpenPage}>Open page<IconExternalLink /></a></Button>
+        </div>
+        {details.value.instructions && <p dir="auto" className="whitespace-pre-wrap text-muted-foreground wrap-anywhere">{details.value.instructions}</p>}
+        <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+          <span>{describeAudience(details.value, names)}</span>
+          <span>{formatScore(maxScore)} marks</span>
+          {details.type === "assignment" && details.value.dueAt && <span>Due {formatAcademyDateTime(details.value.dueAt)}</span>}
+          {details.type === "exam" && details.value.timeLimitMinutes && <span>{details.value.timeLimitMinutes} min</span>}
+        </div>
+      </Card>
       {parts.length > 0 && (
-        <section className="flex flex-col gap-2">
-          <SectionHeader title="Parts" />
-          {/* Three or more scroll sideways across the sheet, the next card peeking in; focusable for keyboard scrolling. */}
-          <ul aria-label="Parts" tabIndex={scrolls ? 0 : undefined}
-            className={scrolls ? "no-scrollbar -mx-6 flex gap-3 overflow-x-auto px-6 outline-none focus-visible:ring-3 focus-visible:ring-ring/50" : cn("grid gap-3", parts.length > 1 && "sm:grid-cols-2")}>
-            {parts.map((part, index) => (
-              <li key={part.id} className={scrolls ? "w-2/5 shrink-0" : undefined}>
-                <Card size="sm" className="h-full gap-1 bg-muted/50 px-4 py-3 shadow-none ring-0">
-                  <p className="flex min-w-0 items-center gap-2 text-sm font-medium">
-                    <span className="text-muted-foreground tabular-nums">{index + 1}.</span><span className="truncate">{part.title}</span>
-                  </p>
-                  <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                    <HugeiconsIcon icon={PART_ICONS[part.kind ?? "legacy"]} strokeWidth={1.5} className="size-3.5 shrink-0" aria-hidden="true" />
-                    {partKindLabel(type, part.kind)}
-                  </p>
-                  <p className="mt-1 flex gap-4 text-xs text-muted-foreground tabular-nums">
-                    {part.questions !== null && <span>{number.format(part.questions)} question{part.questions === 1 ? "" : "s"}</span>}
-                    <span>{formatScore(part.marks)} marks</span>
-                  </p>
-                </Card>
-              </li>
-            ))}
-          </ul>
+        <section className="space-y-2">
+          <SectionHeader unpadded title="Parts" />
+          <Card className={`${cardVariant("border")} gap-0 py-0`}>
+            <ul aria-label="Parts" className="divide-y">
+              {parts.map((part, index) => (
+                <li key={part.id}>
+                  <Button variant="ghost" className="h-auto w-full justify-start gap-3 rounded-none px-4 py-3 text-left" onClick={() => onQuestions(part.id)}>
+                    <HugeiconsIcon icon={PART_ICONS[part.kind ?? "legacy"]} strokeWidth={1.5} aria-hidden="true" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate">{part.title || `Part ${index + 1}`}</span>
+                      <span className="block truncate text-xs font-normal text-muted-foreground">
+                        {part.essay ? "Essay" : partKindLabel(type, part.kind)}
+                        {part.questions !== null && ` · ${number.format(part.questions)} question${part.questions === 1 ? "" : "s"}`}
+                      </span>
+                    </span>
+                    <span className="tabular-nums">{formatScore(part.marks)} marks</span>
+                    <IconArrowRight aria-hidden="true" />
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          </Card>
         </section>
       )}
-      <section className="flex flex-col gap-2">
-        <SectionHeader title="Top students" action={<Button variant="ghost" size="sm" onClick={onViewStudents}>View all</Button>} />
-        {loading ? <Skeleton className="h-24" /> : ranked.length === 0 ? (
-          <Empty className="border py-6"><EmptyHeader><EmptyTitle className="text-sm">No scores yet</EmptyTitle></EmptyHeader></Empty>
-        ) : (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead className="w-10">#</TableHead>
-                <TableHead>Student</TableHead>
-                <TableHead className="text-right">Score</TableHead>
-                <TableHead className="text-right">%</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {ranked.map((student, index) => (
-                <TableRow key={student.id}>
-                  <TableCell className="text-muted-foreground tabular-nums">{index + 1}</TableCell>
-                  <TableCell className="max-w-56">
-                    <span className="block truncate font-medium">{student.name}</span>
-                    {student.code && <span className="block text-xs text-muted-foreground">{student.code}</span>}
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums">
-                    {formatScore(student.total)}<span className="text-muted-foreground"> / {formatScore(maxScore)}</span>
-                    {!student.complete && <span className="block text-xs text-muted-foreground">In progress</span>}
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums">{max > 0 ? `${percent.format((Number(student.total) / max) * 100)}%` : "—"}</TableCell>
+      {query.isError && <div role="alert" className="flex flex-wrap items-center justify-between gap-2">
+        <p>{query.data ? "Couldn’t refresh assessment scores." : "Couldn’t load assessment scores."}</p>
+        <Button variant="outline" size="sm" disabled={query.isFetching} onClick={() => void query.refetch()}>Retry scores</Button>
+      </div>}
+      {!!shares?.length && <ScoreDistribution scores={shares} className={cardVariant("border")} />}
+      {(loading || query.data) && (
+        <section className="flex flex-col gap-2">
+          <SectionHeader unpadded title="Top students" action={<Button variant="ghost" size="sm" onClick={onViewStudents}>View all</Button>} />
+          {loading ? <Skeleton className="h-24" /> : ranked.length === 0 ? (
+            <Empty className="border py-6"><EmptyHeader><EmptyTitle className="text-sm">No scores yet</EmptyTitle></EmptyHeader></Empty>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="w-10">#</TableHead>
+                  <TableHead>Student</TableHead>
+                  <TableHead className="text-right">Score</TableHead>
+                  <TableHead className="text-right">%</TableHead>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        )}
-      </section>
+              </TableHeader>
+              <TableBody>
+                {ranked.map((student, index) => (
+                  <TableRow key={student.id}>
+                    <TableCell className="text-muted-foreground tabular-nums">{index + 1}</TableCell>
+                    <TableCell className="max-w-56">
+                      <span className="block truncate font-medium">{student.name}</span>
+                      {student.code && <span className="block text-xs text-muted-foreground">{student.code}</span>}
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      {formatScore(student.total)}<span className="text-muted-foreground"> / {formatScore(maxScore)}</span>
+                      {!student.complete && <span className="block text-xs text-muted-foreground">In progress</span>}
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums">{max > 0 ? `${percent.format((Number(student.total) / max) * 100)}%` : "—"}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </section>
+      )}
     </div>
   );
 }

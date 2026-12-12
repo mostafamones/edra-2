@@ -115,7 +115,7 @@ export function StudentsTable<R extends StudentRow>(props: Props<R>) {
   if (query.isPending) {
     return <div role="status" aria-label="Loading students" className="flex flex-col gap-2">{[0, 1, 2].map((key) => <Skeleton key={key} className="h-10 rounded-lg" />)}</div>;
   }
-  if (query.isError || !all) {
+  if (!all) {
     return (
       <Alert variant="destructive">
         <IconAlertCircle />
@@ -173,6 +173,12 @@ export function StudentsTable<R extends StudentRow>(props: Props<R>) {
   const empty = all.length === 0;
   return (
     <div className="flex flex-col gap-3">
+      {query.isError && (
+        <Alert variant="destructive">
+          <AlertTitle>Couldn’t refresh students</AlertTitle>
+          <AlertDescription><Button variant="outline" size="sm" onClick={() => void query.refetch()} disabled={query.isFetching}>Retry</Button></AlertDescription>
+        </Alert>
+      )}
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
         <InputGroup className="w-full sm:min-w-0 sm:max-w-lg sm:flex-1">
           <InputGroupInput type="search" placeholder="Search students" aria-label="Search students" value={search} onChange={(event) => setSearch(event.target.value)} />

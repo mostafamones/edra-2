@@ -47,10 +47,10 @@ function Content<E extends { title: string }>({ academy, id, noun, route, queryK
     <main className="page-shell">
       {query.isPending && (
         <div role="status" aria-label={`Loading ${noun}`} className="flex flex-col gap-4">
-          <div className="grid gap-4 xl:grid-cols-2">
+          <div className="grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(16rem,1fr)]">
             <Skeleton className="h-64 rounded-xl" />
-            <div className="grid gap-3 sm:grid-cols-2">
-              {[0, 1, 2, 3].map(index => <Skeleton key={index} className="min-h-28 rounded-xl" />)}
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-1">
+              {[0, 1].map(index => <Skeleton key={index} className="min-h-28 rounded-xl" />)}
             </div>
           </div>
           <Skeleton className="h-56 rounded-xl" />

@@ -1,5 +1,7 @@
+import { AssessmentRecordLabels } from "@/modules/assessments";
+import { formatScore } from "@/lib/score";
 import { ExamTime } from "../shared/time";
-import { CalendarClockIcon, Clock01Icon, UserGroupIcon, Calendar03Icon } from "@hugeicons/core-free-icons";
+import { CalendarClockIcon, Clock01Icon, UserGroupIcon, Calendar03Icon, ClipboardCheckIcon, UserAccountIcon } from "@hugeicons/core-free-icons";
 import { RecordFact } from "@/components/shared/record-fact";
 import { useAudienceNames } from "@/components/shared/assessment/workspace/names";
 import { AudienceFact } from "@/components/shared/assessment/workspace/audience";
@@ -11,9 +13,7 @@ import type { AcademyEntry } from "@/modules/academies";
 import { examPermissions } from "../../permissions";
 import { loadExam, examQueryKey } from "../../queries";
 import type { Exam } from "../../types";
-import { ExamMarking } from "../marking/sheet";
 import { ISSUE_LABELS, PHASE_BADGE, PHASE_HINTS, PHASE_LABELS } from "../shared/labels";
-import { ExamStudents } from "../students/list";
 import { ArchiveExam } from "./archive";
 import { AvailabilityDialog } from "./availability";
 import { ExamOverview } from "./overview";
@@ -36,6 +36,7 @@ function Workspace({ academy, exam }: { academy: AcademyEntry; exam: Exam }) {
   return (
     <WorkspaceView
       noun="exam" route="exams" id={exam.id} title={exam.title} description={exam.instructions}
+      createdAt={exam.createdAt} labels={<AssessmentRecordLabels academy={academy} type="exam" id={exam.id} />}
       badge={(
         <Tooltip>
           <TooltipTrigger asChild><Badge variant={PHASE_BADGE[exam.phase]} tabIndex={0}>{PHASE_LABELS[exam.phase]}</Badge></TooltipTrigger>
@@ -46,11 +47,15 @@ function Workspace({ academy, exam }: { academy: AcademyEntry; exam: Exam }) {
         <>
           <RecordFact icon={UserGroupIcon} label="Audience"><AudienceFact value={exam} names={names} /></RecordFact>
           <RecordFact icon={Clock01Icon} label="Time limit">{exam.timeLimitMinutes ? `${exam.timeLimitMinutes} min` : "Not set"}</RecordFact>
-          <RecordFact icon={Calendar03Icon} label="Opens"><ExamTime value={exam.opensAt} fallback="Not scheduled" /></RecordFact>
-          <RecordFact icon={CalendarClockIcon} label="Closes to new attempts"><ExamTime value={exam.closesAt} fallback="Not scheduled" /></RecordFact>
+          <RecordFact icon={ClipboardCheckIcon} label="Total marks">{formatScore(exam.effectiveMaxScore)}{exam.effectiveMaxScore !== exam.maxScore && ` of ${formatScore(exam.maxScore)} authored`}</RecordFact>
+          <RecordFact icon={UserAccountIcon} label="Students">{exam.counts.eligible} eligible · {exam.counts.inProgress} in progress</RecordFact>
+          {(exam.opensAt || exam.closesAt) && <>
+            <RecordFact icon={Calendar03Icon} label="Opens"><ExamTime value={exam.opensAt} fallback="Not scheduled" /></RecordFact>
+            <RecordFact icon={CalendarClockIcon} label="Closes to new attempts"><ExamTime value={exam.closesAt} fallback="Not scheduled" /></RecordFact>
+          </>}
         </>
       )}
-      mark={permissions.mark ? <ExamMarking academy={academy} exam={exam} /> : undefined}
+      mark={permissions.mark}
       canEdit={permissions.edit} editInMenu={!permissions.editStructure}
       archive={permissions.archive ? <ArchiveExam exam={exam} /> : undefined}
       more={(edit) => (
@@ -62,7 +67,6 @@ function Workspace({ academy, exam }: { academy: AcademyEntry; exam: Exam }) {
       yearOpen={exam.yearOpen} archived={exam.archivedAt !== null} ready={exam.ready}
       setup={<ul className="list-disc pl-4">{[...new Set(exam.issues.map((issue) => ISSUE_LABELS[issue.issue]))].map((label) => <li key={label}>{label}.</li>)}</ul>}
       overview={(layout) => <ExamOverview academy={academy} exam={exam} layout={layout} />}
-      students={<ExamStudents academy={academy} exam={exam} permissions={permissions} />}
     />
   );
 }

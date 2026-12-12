@@ -16,7 +16,7 @@ vi.mock("@/lib/navigation", () => ({
 }));
 vi.mock("@/lib/supabase/client", () => ({ createClient: () => ({
   rpc: mocks.rpc,
-  from: () => ({ select: () => ({ match: async () => ({ data: mocks.catalog, error: null }) }) }),
+  from: (table: string) => ({ select: () => ({ match: async () => ({ data: table === "labels" ? mocks.catalog : [{ label_id: REVISION }], error: null }) }) }),
 }) }));
 vi.mock("../labels", () => ({ setAssessmentLabel: mocks.setLabel }));
 vi.mock("@/modules/labels/actions", () => ({ createLabel: mocks.createLabel, updateLabel: mocks.updateLabel, deleteLabel: mocks.deleteLabel }));
@@ -60,6 +60,7 @@ vi.mock("../details", async (original) => ({
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { HEADER_ACTIONS_ID } from "@/components/shared/header-actions";
 import { AssessmentsPage } from "./page";
+import { AssessmentRecordLabels } from "./record-labels";
 import { AssessmentSheet } from "./sheet";
 import type { AssessmentDetails, DetailsResult, QuickValues } from "../details";
 import { assignmentFixture, examFixture } from "../details.fixture";
@@ -117,6 +118,28 @@ beforeEach(() => {
 afterEach(() => { cleanup(); localStorage.clear(); sessionStorage.clear(); vi.unstubAllGlobals(); });
 
 describe("staff Assessments page", () => {
+  it.each(["assignment", "exam"] as const)("shows and rolls back a rejected %s record label", async type => {
+    const cache = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={cache}><TooltipProvider>
+      <AssessmentRecordLabels academy={{ id: "academy-id", role: "admin" } as never} type={type} id="test-id" />
+    </TooltipProvider></QueryClientProvider>);
+    await screen.findAllByText("Revision");
+    const trigger = await screen.findByRole("button", { name: "Labels" });
+    fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false, pointerType: "mouse" });
+    const revision = await screen.findByRole("menuitemcheckbox", { name: "Revision" });
+    expect(revision.getAttribute("aria-checked")).toBe("true");
+    let reject!: () => void;
+    mocks.setLabel.mockImplementationOnce(() => new Promise(resolve => {
+      reject = () => resolve({ ok: false, code: "validation", message: "Failed" });
+    }));
+    fireEvent.click(revision);
+    await waitFor(() => expect(mocks.setLabel).toHaveBeenCalled());
+    await waitFor(() => expect(revision.getAttribute("aria-checked")).toBe("false"));
+    expect(mocks.setLabel).toHaveBeenCalledWith({ academyId: "academy-id", type, assessmentId: "test-id", labelId: REVISION, applied: false });
+    reject();
+    await waitFor(() => expect(revision.getAttribute("aria-checked")).toBe("true"));
+  });
+
   it("groups Filter and View options and shows the range and per-page control on one-page results", async () => {
     show();
     await screen.findByRole("table");
@@ -150,7 +173,7 @@ describe("staff Assessments page", () => {
     const sheet = await screen.findByRole("dialog");
     const name = await within(sheet).findByRole("textbox", { name: "Name" });
     expect((name as HTMLInputElement).value).toBe("Term exam");
-    await waitFor(() => expect(mocks.examStudents).toHaveBeenCalled());
+    expect(mocks.examStudents).not.toHaveBeenCalled();
     expect(within(sheet).getByRole("textbox", { name: "Part 1" }).closest('[data-slot="field"]')?.getAttribute("data-orientation")).toBe("horizontal");
     const part = within(sheet).getByRole("textbox", { name: "Part 1" }).closest('[data-slot="field"]')!;
     expect(within(part as HTMLElement).getByText("Question Sheet")).toBeTruthy();
@@ -159,7 +182,7 @@ describe("staff Assessments page", () => {
     expect(within(sheet).queryByText(/Cairo/)).toBeNull();
     expect(within(sheet).getByRole("spinbutton", { name: "Timer" })).toBeTruthy();
     expect(within(sheet).getByLabelText("Opens")).toBeTruthy();
-    expect(within(sheet).queryByLabelText(/instructions|question|correct answer/i)).toBeNull();
+    expect(within(within(sheet).getByRole("tabpanel", { name: "Edit" })).queryByLabelText(/instructions|question|correct answer/i)).toBeNull();
     expect(within(sheet).getByRole("link", { name: "Edit questions" }).getAttribute("href")).toBe("http://app.edra.localhost:3000/science/exams/e1/edit");
     fireEvent.change(name, { target: { value: "Renamed exam" } });
     fireEvent.change(within(sheet).getByRole("textbox", { name: "Part 1" }), { target: { value: "New part name" } });
@@ -171,17 +194,17 @@ describe("staff Assessments page", () => {
     await waitFor(() => expect(document.activeElement).toBe(target));
   });
 
-  it("lists Edit, Summary and Open editor from the Actions button, and Summary opens its tab in the edit sheet", async () => {
+  it("lists Edit, Overview and Open editor from the Actions button, and Overview opens its tab in the edit sheet", async () => {
     show();
     await screen.findByRole("table");
     const trigger = screen.getByRole("button", { name: "Actions for Term exam" });
     fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false, pointerType: "mouse" });
     const menu = await screen.findByRole("menu");
-    expect(within(menu).getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Edit", "Summary", "Mark", "Labels", "Open editor", "Close", "Archive"]);
+    expect(within(menu).getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Edit", "Overview", "Mark", "Labels", "Open editor", "Close", "Archive"]);
     expect(within(menu).getByRole("menuitem", { name: "Open editor" }).getAttribute("href")).toBe("http://app.edra.localhost:3000/science/exams/e1/edit");
-    fireEvent.click(within(menu).getByRole("menuitem", { name: "Summary" }));
+    fireEvent.click(within(menu).getByRole("menuitem", { name: "Overview" }));
     const sheet = await screen.findByRole("dialog");
-    expect(within(sheet).getByRole("tab", { name: "Summary" }).getAttribute("aria-selected")).toBe("true");
+    expect(within(sheet).getByRole("tab", { name: "Overview" }).getAttribute("aria-selected")).toBe("true");
     expect(await within(sheet).findByText("Mona Adel")).toBeTruthy();
     expect(within(sheet).getByRole("columnheader", { name: "Student" })).toBeTruthy();
     fireEvent.mouseDown(within(sheet).getByRole("tab", { name: "Edit" }), { button: 0, ctrlKey: false });
@@ -197,20 +220,20 @@ describe("staff Assessments page", () => {
     expect(await within(sheet).findByText(/Pick a student|Couldn’t load the students/)).toBeTruthy();
   });
 
-  it("hides the Mark tab until the assessment is ready, landing a shortcut on Summary", async () => {
+  it("hides the Mark tab until the assessment is ready, landing a shortcut on Overview", async () => {
     mocks.details.mockResolvedValue({ type: "assignment", value: assignmentFixture({ ready: false }) });
     show();
     fireEvent.contextMenu((await screen.findByRole("link", { name: "Lesson homework" })).closest("tr")!, { button: 2 });
     fireEvent.click(await screen.findByRole("menuitem", { name: "Mark" }));
     const sheet = await screen.findByRole("dialog");
-    await waitFor(() => expect(within(sheet).getByRole("tab", { name: "Summary" }).getAttribute("aria-selected")).toBe("true"));
+    await waitFor(() => expect(within(sheet).getByRole("tab", { name: "Overview" }).getAttribute("aria-selected")).toBe("true"));
     expect(within(sheet).queryByRole("tab", { name: "Mark" })).toBeNull();
   });
 
   it("offers no Mark shortcut on an exam still being prepared", async () => {
     show();
     fireEvent.contextMenu((await screen.findByRole("link", { name: "Weekly check" })).closest("tr")!, { button: 2 });
-    await screen.findByRole("menuitem", { name: "Summary" });
+    await screen.findByRole("menuitem", { name: "Overview" });
     expect(screen.queryByRole("menuitem", { name: "Mark" })).toBeNull();
   });
 
@@ -243,39 +266,71 @@ describe("staff Assessments page", () => {
     show();
     fireEvent.contextMenu((await screen.findByRole("link", { name: "Term exam" })).closest("tr")!, { button: 2 });
     const menu = await screen.findByRole("menu");
-    expect(within(menu).getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Edit", "Summary", "Mark", "Labels", "Open editor"]);
+    expect(within(menu).getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Edit", "Overview", "Mark", "Labels", "Open editor"]);
   });
 
-  it.each([[1, false, false], [2, false, true], [3, true, false]])("lays out %i Summary parts", async (count, scrolls, twoColumns) => {
+  it.each([1, 2, 3])("opens a question from %i overview parts", async (count) => {
     const [part] = examFixture().parts;
     mocks.details.mockResolvedValue({ type: "exam", value: examFixture({ parts: Array.from({ length: count }, (_, index) => ({ ...part, id: `part-${index}` })) }) });
     show();
     fireEvent.contextMenu((await screen.findByRole("link", { name: "Term exam" })).closest("tr")!, { button: 2 });
-    fireEvent.click(await screen.findByRole("menuitem", { name: "Summary" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Overview" }));
     const sheet = await screen.findByRole("dialog");
     const list = await within(sheet).findByRole("list", { name: "Parts" });
-    expect(within(list.parentElement!).getByRole("heading", { name: "Parts" })).toBeTruthy();
+    expect(within(sheet).getByRole("heading", { name: "Parts" })).toBeTruthy();
     expect(within(list).getAllByRole("listitem")).toHaveLength(count);
-    expect(list.classList.contains("overflow-x-auto")).toBe(scrolls);
-    expect(list.classList.contains("sm:grid-cols-2")).toBe(twoColumns);
+    fireEvent.click(within(list).getAllByRole("button")[count - 1]);
+    expect(within(sheet).getByRole("tab", { name: "Questions" }).getAttribute("aria-selected")).toBe("true");
+    for (const text of ["Keep the question.", "Excluded", "Correct answer", "Keep model answer."]) {
+      expect(await within(sheet).findByText(text)).toBeTruthy();
+    }
   });
 
-  it("opened alone, as /mark does, names itself after the assessment and View all leads to its workspace", async () => {
+  it("opens the requested part directly and keeps draft edits when switching to Questions", async () => {
+    const [part] = assignmentFixture().parts;
+    mocks.details.mockResolvedValue({ type: "assignment", value: assignmentFixture({ parts: [
+      part, { ...part, id: "p2", position: 2, title: "Short answer", questions: [
+        { ...part.questions[0], id: "q2", prompt: "Describe a closure.", choices: [], modelAnswer: "A function and its lexical environment." },
+      ] },
+    ] }) });
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><TooltipProvider>
+      <AssessmentSheet academy={{ id: "academy-id", role: "admin" } as never} type="assignment" id="a1" tab="questions" partId="p2" onClose={vi.fn()} />
+    </TooltipProvider></QueryClientProvider>);
+    const sheet = await screen.findByRole("dialog", { name: "Lesson homework" });
+    expect(await within(sheet).findByText("Describe a closure.")).toBeTruthy();
+    expect(within(sheet).getByText("A function and its lexical environment.")).toBeTruthy();
+    expect(within(sheet).queryByText("Keep the question.")).toBeNull();
+    const tab = (name: string) => fireEvent.mouseDown(within(sheet).getByRole("tab", { name }), { button: 0, ctrlKey: false });
+    tab("Edit");
+    fireEvent.change(await within(sheet).findByRole("textbox", { name: "Name" }), { target: { value: "Local title" } });
+    tab("Questions");
+    expect(within(sheet).getByText("Describe a closure.")).toBeTruthy();
+    tab("Edit");
+    expect((within(sheet).getByRole("textbox", { name: "Name" }) as HTMLInputElement).value).toBe("Local title");
+  });
+
+  it("opened alone, as /mark does, names itself after the assessment and View all stays in the sheet", async () => {
     const onClose = vi.fn();
     render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><TooltipProvider>
       <AssessmentSheet academy={{ id: "academy-id", name: "Science", slug: "science", role: "admin" } as never} type="exam" id="e1" tab="summary" opener={null} onClose={onClose} />
     </TooltipProvider></QueryClientProvider>);
     const sheet = await screen.findByRole("dialog", { name: examFixture().title });
     fireEvent.click(await within(sheet).findByRole("button", { name: "View all" }));
-    expect(onClose).toHaveBeenCalled();
-    expect(mocks.push).toHaveBeenCalledWith("http://app.edra.localhost:3000/science/exams/e1");
+    expect(onClose).not.toHaveBeenCalled();
+    expect(within(sheet).getByRole("tab", { name: "Students" }).getAttribute("aria-selected")).toBe("true");
+    const search = await within(sheet).findByRole("searchbox", { name: "Search students" });
+    fireEvent.change(search, { target: { value: "Mona" } });
+    for (const name of ["Overview", "Students"]) {
+      fireEvent.mouseDown(within(sheet).getByRole("tab", { name }), { button: 0, ctrlKey: false });
+    }
+    expect((within(sheet).getByRole("searchbox") as HTMLInputElement).value).toBe("Mona");
   });
 
-  it("keeps the sheet usable when scores fail and allows retrying Summary", async () => {
+  it("keeps the sheet usable when scores fail and allows retrying Overview", async () => {
     mocks.examStudents.mockRejectedValueOnce(new Error("Unavailable"));
     show();
     fireEvent.contextMenu((await screen.findByRole("link", { name: "Term exam" })).closest("tr")!, { button: 2 });
-    fireEvent.click(await screen.findByRole("menuitem", { name: "Summary" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Overview" }));
     const sheet = await screen.findByRole("dialog");
     expect(await within(sheet).findByText("Couldn’t load assessment scores.")).toBeTruthy();
     fireEvent.click(within(sheet).getByRole("button", { name: "Retry scores" }));

@@ -39,7 +39,7 @@ type Props = { academy: AcademyEntry; exam: Exam; permissions: ExamPermissions }
 export function ExamStudents({ academy, exam, permissions }: Props) {
   const queryClient = useQueryClient();
   const isCurrentAcademy = useAcademyScope();
-  const query = useQuery({ queryKey: examStudentsQueryKey(academy.id, exam.id), queryFn: () => loadExamStudents(academy.id, exam.id), refetchInterval: 30_000 });
+  const query = useQuery({ queryKey: examStudentsQueryKey(academy.id, exam.id), queryFn: () => loadExamStudents(academy.id, exam.id), staleTime: 30_000, refetchInterval: 30_000 });
   const [marking, setMarking] = useState<string | null>(null);
   const [details, setDetails] = useState<string | null>(null);
   const students = query.data;
