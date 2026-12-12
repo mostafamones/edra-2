@@ -15,7 +15,7 @@ do $$ begin
 end $$;
 create temporary table sa_ids(name text primary key,id uuid not null default gen_random_uuid());
 insert into sa_ids(name) values('owner'),('instructor'),('student'),('inperson'),('other-level'),('outsider'),('academy'),('other-academy'),
-  ('choice'),('written'),('attached'),('lesson'),('video'),('answer-video'),('explanation'),('t1'),('t2'),('t3'),('t4'),('t5'),('t6'),('t7');
+  ('essay'),('choice'),('written'),('attached'),('lesson'),('video'),('answer-video'),('explanation'),('t1'),('t2'),('t3'),('t4'),('t5'),('t6'),('t7');
 grant select on sa_ids to authenticated, service_role;
 create function pg_temp.sid(label text) returns uuid language sql as $$ select id from pg_temp.sa_ids where name=label $$;
 create function pg_temp.act(label text) returns void language plpgsql as $$ begin
@@ -358,6 +358,35 @@ do $$ declare d jsonb; begin
     'name','IMG_0001.HEIC','mime','image/heic','size',2048))->>'fileId' is not null,'HEIC registration accepted');
   perform pg_temp.fails(pg_temp.cmd_sql('written','register','t7',jsonb_build_object('generation',1,'key',gen_random_uuid(),'partId',d#>>'{parts,1,id}',
     'name','anim.gif','mime','image/gif','size',2048)),'validation');
+end $$;
+
+-- Typed essays use the same fenced draft and accepted submission, without a file requirement.
+select pg_temp.act('owner');
+select public.create_assignment(pg_temp.sid('academy'),pg_temp.sid('year'),pg_temp.sid('essay'),jsonb_build_object(
+  'title','Reasoning','audience','level','level_id','secondary-1','parts',jsonb_build_array(
+    jsonb_build_object('title','Essay','kind','file_upload','response_mode','typed','questions',jsonb_build_array(
+      jsonb_build_object('prompt','Explain aliasing','max_score','4','model_answer','Staff only'))))));
+select pg_temp.act('student');
+do $$ declare d jsonb; q text; payload jsonb; begin
+  d := pg_temp.cmd('essay','claim','t1');
+  q := d#>>'{parts,0,questions,0,id}';
+  perform pg_temp.check(d#>>'{parts,0,responseMode}'='typed' and d#>>'{parts,0,questions,0,prompt}'='Explain aliasing'
+    and d::text not like '%Staff only%', 'typed prompt without model answer');
+  payload := jsonb_build_object('generation',1,'version',0,'key',gen_random_uuid());
+  perform pg_temp.fails(pg_temp.cmd_sql('essay','save','t1',payload||jsonb_build_object('answers',jsonb_build_object(q,repeat('a',10001)))),'validation');
+  perform pg_temp.fails(pg_temp.cmd_sql('essay','register','t1',payload||jsonb_build_object('partId',d#>>'{parts,0,id}',
+    'name','work.pdf','mime','application/pdf','size',10)),'validation');
+  perform pg_temp.cmd('essay','save','t1',payload||jsonb_build_object('answers',jsonb_build_object(q,'Same object')));
+  perform pg_temp.check(pg_temp.cmd('essay','read','t1')->'answers'->>q='Same object','essay draft recovery');
+  perform pg_temp.act('instructor');
+  perform pg_temp.check(public.list_assignment_received_files(pg_temp.sid('academy'),pg_temp.sid('essay'),pg_temp.sid('record-student'))->'essays'='{}'::jsonb,'staff cannot see drafts');
+  perform pg_temp.act('student');
+  d := pg_temp.cmd('essay','submit','t1',jsonb_build_object('generation',1,'version',1,'key',gen_random_uuid(),'scoringRevision',1));
+  perform pg_temp.check(d->'receipt' is not null and d->'result'='null'::jsonb,'essay awaits manual marking');
+  perform pg_temp.act('outsider');
+  perform pg_temp.fails(format('select public.list_assignment_received_files(%L,%L,%L)',pg_temp.sid('other-academy'),pg_temp.sid('essay'),pg_temp.sid('record-student')),'not_found');
+  perform pg_temp.act('instructor');
+  perform pg_temp.check(public.list_assignment_received_files(pg_temp.sid('academy'),pg_temp.sid('essay'),pg_temp.sid('record-student'))->'essays'->>q='Same object','accepted essay for marking');
 end $$;
 
 -- Direct table and private function access stays denied.

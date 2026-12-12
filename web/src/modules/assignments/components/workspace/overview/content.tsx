@@ -37,7 +37,7 @@ function partRows(assignment: Assignment): PartRow[] {
     const kind = part.kind ?? "legacy";
     return {
       id: part.id, position: part.position, title: part.title, Icon: PART_KIND_ICONS[kind], maxScore: part.maxScore,
-      detail: `${PART_KIND_LABELS[kind]}${part.kind ? ` · ${countLabel(part.kind, part.questions.length)}` : ""}`,
+      detail: `${part.responseMode ? "Essay" : PART_KIND_LABELS[kind]}${part.kind ? ` · ${countLabel(part.responseMode ? "online_questions" : part.kind, part.questions.length)}` : ""}`,
       issues: part.issues.map((issue) => PART_ISSUE_LABELS[issue]),
     };
   });

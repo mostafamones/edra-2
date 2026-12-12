@@ -445,6 +445,10 @@ components:
                     type: [string, "null"]
                     enum: [online_questions, answer_sheet, file_upload, null]
                     description: The submission type. null is a legacy maximum-only part, markable on paper but never online-ready.
+                  response_mode:
+                    type: string
+                    enum: [typed, upload]
+                    description: Present on authored essays. Absent for separately supplied work.
                   issues:
                     type: array
                     description: Unresolved configuration; a part with none is complete. Work/marking/result announcement require every part to be complete.
@@ -459,6 +463,7 @@ components:
                         id: { type: string, format: uuid }
                         position: { type: integer, description: Display number, 1-based. }
                         prompt: { type: string }
+                        model_answer: { type: string, description: Optional staff-only essay model answer. }
                         max_score: { type: string }
                         choices:
                           type: array

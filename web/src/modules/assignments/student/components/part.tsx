@@ -2,6 +2,7 @@ import { IconAlertTriangle } from "@/components/shared/icons";
 
 import { RichText } from "@/components/shared/assessment/images/text";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -28,6 +29,7 @@ type Props = {
 };
 
 export function StudentAssignmentPart({ part, answers, conflicts, onChoose, onResolve, badge }: Props) {
+  const essay = part.responseMode === "typed";
   const sheet = part.kind === "answer_sheet";
   return (
     <section aria-label={part.title} className="flex flex-col gap-6">
@@ -46,14 +48,25 @@ export function StudentAssignmentPart({ part, answers, conflicts, onChoose, onRe
               {question.id in conflicts && (
                 <Alert>
                   <IconAlertTriangle aria-hidden="true" />
-                  <AlertTitle>Saved answer: {choiceLetter(question, value)} · This device: {choiceLetter(question, conflicts[question.id])}</AlertTitle>
+                  {essay ? (
+                    <>
+                      <AlertTitle>Conflicting answers</AlertTitle>
+                      <AlertDescription className="max-h-52 overflow-y-auto whitespace-pre-wrap wrap-anywhere">
+                        <p><strong>Saved</strong> {value || "Blank"}</p>
+                        <p><strong>This device</strong> {conflicts[question.id] || "Blank"}</p>
+                      </AlertDescription>
+                    </>
+                  ) : <AlertTitle>Saved answer: {choiceLetter(question, value)} · This device: {choiceLetter(question, conflicts[question.id])}</AlertTitle>}
                   <AlertDescription className="flex flex-wrap gap-2">
                     <Button type="button" size="sm" variant="outline" onClick={() => onResolve(question.id, "saved")}>Use saved answer</Button>
                     <Button type="button" size="sm" onClick={() => onResolve(question.id, "mine")}>Use this device’s answer</Button>
                   </AlertDescription>
                 </Alert>
               )}
-              <div role="radiogroup" aria-labelledby={heading} className={sheet ? "flex flex-wrap gap-2" : "flex flex-col gap-2"} onKeyDown={(event) => {
+              {essay ? (
+                <Textarea aria-label={`Answer to question ${question.number}`} className="min-h-44" maxLength={10000}
+                  value={value ?? ""} onChange={(event) => onChoose(question.id, event.target.value || null)} />
+              ) : <div role="radiogroup" aria-labelledby={heading} className={sheet ? "flex flex-wrap gap-2" : "flex flex-col gap-2"} onKeyDown={(event) => {
                 // Typing a choice letter picks it, as in the exam.
                 if (event.metaKey || event.ctrlKey || event.altKey || event.key.length !== 1) return;
                 const chosen = question.choices.find((choice) => letter(choice.position) === event.key.toUpperCase());
@@ -82,12 +95,22 @@ export function StudentAssignmentPart({ part, answers, conflicts, onChoose, onRe
                     </div>
                   );
                 })}
-              </div>
-              {value && <Button type="button" variant="ghost" size="sm" className="self-start" onClick={() => onChoose(question.id, null)}>Clear answer</Button>}
+              </div>}
+              {!essay && value && <Button type="button" variant="ghost" size="sm" className="self-start" onClick={() => onChoose(question.id, null)}>Clear answer</Button>}
             </li>
           );
         })}
       </ol>
     </section>
   );
+}
+
+export function UploadPrompts({ part }: { part: EditorPart }) {
+  if (part.responseMode !== "upload") return null;
+  return <ol className="grid gap-4">{part.questions.map((question) => (
+    <li key={question.id} className="whitespace-pre-wrap wrap-anywhere">
+      <h3 className="mb-2 text-sm text-muted-foreground">Question {question.number}</h3>
+      <RichText value={question.prompt} images="full" />
+    </li>
+  ))}</ol>;
 }

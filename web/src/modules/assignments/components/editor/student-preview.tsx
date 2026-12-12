@@ -6,7 +6,7 @@ import { StudentPreview } from "@/components/shared/assessment/student-preview";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
-import { StudentAssignmentPart } from "../../student/components/part";
+import { StudentAssignmentPart, UploadPrompts } from "../../student/components/part";
 import { assignmentSteps, StudentAssignmentQuestions } from "../../student/components/questions";
 import type { Answers, EditorDocument, EditorPart } from "../../student/types";
 import type { AssignmentFormValues } from "../../validation";
@@ -15,8 +15,9 @@ import type { AssignmentFormValues } from "../../validation";
 export function previewParts(parts: AssignmentFormValues["parts"]): EditorPart[] {
   return parts.flatMap((part, p) => part.kind === "legacy" ? [] : [{
     id: `part-${p}`, title: part.title, instructions: part.instructions, kind: part.kind,
-    questions: part.kind === "file_upload" ? [] : part.questions.map((question, q) => ({
-      id: `question-${p}-${q}`, number: q + 1, prompt: question.prompt,
+    ...(part.responseMode && { responseMode: part.responseMode }),
+    questions: part.kind === "file_upload" && !part.responseMode ? [] : part.questions.map((question, q) => ({
+      id: `question-${p}-${q}`, number: q + 1, prompt: part.kind === "answer_sheet" ? "" : question.prompt,
       choices: question.choices.map((choice, c) => ({ id: `choice-${p}-${q}-${c}`, position: c + 1, label: part.kind === "answer_sheet" ? "" : choice.label })),
     })),
   }]);
@@ -44,6 +45,7 @@ function AssignmentPreviewPage({ values }: { values: AssignmentFormValues }) {
           {step ? (
             <Card className={cn(cardVariant("border"), "px-5")}>
               <h2 className="text-sm font-medium">{step.part.title}</h2>
+              <UploadPrompts part={step.part} />
               {step.question
                 ? <StudentAssignmentPart part={{ ...step.part, questions: [step.question] }} answers={answers} conflicts={{}}
                     onChoose={(questionId, choiceId) => setAnswers((previous) => ({ ...previous, [questionId]: choiceId }))} onResolve={() => undefined} />

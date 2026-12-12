@@ -11,7 +11,7 @@ import type { Answers, EditorDocument, EditorPart } from "../types";
 export type Step = { part: EditorPart; question: EditorPart["questions"][number] | null };
 
 export function assignmentSteps(parts: EditorPart[]): Step[] {
-  return parts.flatMap<Step>((part) => part.kind === "file_upload" || part.questions.length === 0
+  return parts.flatMap<Step>((part) => (part.kind === "file_upload" && part.responseMode !== "typed") || part.questions.length === 0
     ? [{ part, question: null }]
     : part.questions.map((question) => ({ part, question })));
 }

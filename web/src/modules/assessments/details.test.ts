@@ -24,6 +24,16 @@ describe("assessment quick edit", () => {
     expect(assignmentDetailsDraft(legacy, quickValues({ type: "assignment", value: legacy })).parts[0].maxScore).toBe("10.00");
   });
 
+  it("preserves essay mode and marking guidance when only the assignment name changes", () => {
+    const value = assignmentFixture();
+    value.parts[0].kind = "file_upload";
+    value.parts[0].responseMode = "typed";
+    value.parts[0].questions[0] = { ...value.parts[0].questions[0], choices: [], modelAnswer: "Private" };
+    const values = quickValues({ type: "assignment", value });
+    const draft = assignmentDetailsDraft(value, { ...values, title: "Renamed" });
+    expect(draft.parts[0]).toMatchObject({ responseMode: "typed", questions: [{ modelAnswer: "Private" }] });
+  });
+
   it("changes exam details without rewriting question content or removing excluded questions", () => {
     const value = examFixture();
     const values = quickValues({ type: "exam", value });

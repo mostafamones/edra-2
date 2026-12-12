@@ -23,8 +23,9 @@ import { IMAGE_TYPES, MAX_IMAGE_BYTES, MAX_QUESTION_IMAGES } from "./images/toke
  *     "questions": [{ "prompt": "...", "marks": 1, "choices": ["...", "..."], "answer": "B", "modelAnswer": "..." }] }]
  * }
  *
- * An assignment Answer Sheet question is `{ "marks", "choices": <count>, "answer" }`; assignment Written Work is
- * `{ "marks" }` only (numbered scoring slots without question text).
+ * An assignment Answer Sheet question is `{ "marks", "choices": <count>, "answer" }`; assignment Written Work without
+ * responseMode uses numbered scoring slots. Set responseMode to "typed" or "upload" on the part
+ * for authored prompts and optional model answers.
  */
 
 export const FIXTURE_FORMAT = "edra.assessment";
@@ -44,7 +45,7 @@ export type FixtureContext = {
 export type FixtureIssue = { path: string; message: string };
 export type FixtureImage = { name: string; type: string; bytes: Uint8Array };
 export type FixtureQuestion = { prompt: string; maxScore: string; choices: { label: string; isCorrect: boolean }[]; modelAnswer: string };
-export type FixturePart = { title: string; instructions: string; kind: "question_sheet" | "answer_sheet" | "written_work"; questions: FixtureQuestion[] };
+export type FixturePart = { responseMode?: "typed" | "upload"; title: string; instructions: string; kind: "question_sheet" | "answer_sheet" | "written_work"; questions: FixtureQuestion[] };
 export type Fixture = {
   type: FixtureType; title: string; instructions: string; solutionNotes: string;
   audience: { audience: "" | "level" | "program" | "groups"; levelId: string; trackId: string; groupIds: string[] };
@@ -69,6 +70,7 @@ const question = z.object({
 const part = z.object({
   title: z.string(),
   instructions: z.string().optional(),
+  responseMode: z.enum(["typed", "upload"]).optional(),
   type: z.enum(["question_sheet", "answer_sheet", "written_work"]),
   questions: z.array(question),
 }).strict();
@@ -191,7 +193,8 @@ export function parseFixture(text: string, context: FixtureContext): { ok: true;
     if (!entry.title.trim() || entry.title.length > 200) issue(`${base}.title`, "Enter a part title of 1 to 200 characters.");
     if ((entry.instructions ?? "").length > 5000) issue(`${base}.instructions`, "Use at most 5000 characters.");
     if (entry.questions.length > limits.maxQuestionsPerPart) issue(`${base}.questions`, `Use at most ${limits.maxQuestionsPerPart} questions in a part.`);
-    const numbered = context.type === "assignment" && entry.type !== "question_sheet";
+    if (entry.responseMode && (context.type !== "assignment" || entry.type !== "written_work")) issue(`${base}.responseMode`, "Only assignment essays have a response format.");
+    const numbered = context.type === "assignment" && entry.type !== "question_sheet" && !entry.responseMode;
     const questions = entry.questions.map((item, q): FixtureQuestion => {
       const path = `${base}.questions[${q}]`;
       const score = String(item.marks);
@@ -200,7 +203,7 @@ export function parseFixture(text: string, context: FixtureContext): { ok: true;
       if (!numbered && !(item.prompt ?? "").trim()) issue(`${path}.prompt`, "Enter the question text.");
       if ((item.prompt ?? "").length > limits.maxPrompt) issue(`${path}.prompt`, `Use at most ${limits.maxPrompt} characters.`);
       let count = refs(item.prompt ?? "", `${path}.prompt`);
-      if (item.modelAnswer !== undefined && !(context.type === "exam" && entry.type === "written_work")) issue(`${path}.modelAnswer`, "Only exam Written Work questions take a model answer.");
+      if (item.modelAnswer !== undefined && (numbered || entry.type !== "written_work")) issue(`${path}.modelAnswer`, "Only authored essays take a model answer.");
       if ((item.modelAnswer ?? "").length > 10000) issue(`${path}.modelAnswer`, "Use at most 10000 characters.");
       let labels: string[] = [];
       if (entry.type === "written_work") {
@@ -228,7 +231,7 @@ export function parseFixture(text: string, context: FixtureContext): { ok: true;
         choices: labels.map((label, c) => ({ label, isCorrect: c === correct })),
       };
     });
-    return { title: entry.title, instructions: entry.instructions ?? "", kind: entry.type, questions };
+    return { title: entry.title, instructions: entry.instructions ?? "", kind: entry.type, responseMode: entry.responseMode, questions };
   });
   for (const name of images.keys()) if (!used.has(name)) issue(`images.${name}`, "This image is not used by any question.");
 
