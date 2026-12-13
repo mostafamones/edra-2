@@ -1,7 +1,7 @@
 
 import type { ReactNode } from "react";
 import Link from "@/components/shared/link";
-import { IconAlertCircle, IconCalendar, IconChecklist, IconDots, IconPencil } from "@/components/shared/icons";
+import { IconAlertCircle, IconChecklist, IconDots, IconPencil } from "@/components/shared/icons";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -12,7 +12,8 @@ import { HeaderActions } from "@/components/shared/header-actions";
 import { AssessmentSheetButton } from "../sheet-button";
 import { useOpenSheet } from "@/components/shared/sheet-stack";
 import { Separator } from "@/components/ui/separator";
-import { formatAcademyDateTime } from "@/lib/academy-time";
+import { UserAccountIcon } from "@hugeicons/core-free-icons";
+import { RecordFact } from "@/components/shared/record-fact";
 import type { MarkFocus } from "@/modules/assignments";
 import { useCanonicalHref } from "@/modules/navigation";
 
@@ -27,7 +28,8 @@ export type RecordLayout = {
 type Props = {
   noun: "assignment" | "exam";
   labels: ReactNode;
-  createdAt: string;
+  students: ReactNode;
+  schedule?: ReactNode;
   route: string;
   id: string;
   title: string;
@@ -56,7 +58,7 @@ type Props = {
 };
 
 export function WorkspaceView(props: Props) {
-  const { noun, route, id, title, badge, meta, mark, canEdit, editInMenu, more, archive, yearOpen, archived, ready, setup, notices, description, overview, labels, createdAt } = props;
+  const { noun, route, id, title, badge, meta, mark, canEdit, editInMenu, more, archive, yearOpen, archived, ready, setup, notices, description, overview, labels, students, schedule } = props;
   const href = useCanonicalHref();
   const open = useOpenSheet();
   const request = { kind: "assessment", type: noun, id } as const;
@@ -89,15 +91,14 @@ export function WorkspaceView(props: Props) {
         </div>
       </header>
       {description && <p dir="auto" className="text-sm whitespace-pre-wrap text-muted-foreground wrap-anywhere">{description}</p>}
-      <div className="mt-auto grid gap-x-5 gap-y-4 sm:grid-cols-2">{meta}</div>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
-          <IconCalendar className="size-4" aria-hidden="true" />
-          <time dateTime={createdAt}>Created {formatAcademyDateTime(createdAt)}</time>
-        </p>
-        <div className="flex items-center gap-1">
-          <Button size="xs" variant="ghost" onClick={() => showStudents()}>Students</Button>
+      <div className="mt-auto grid gap-x-5 gap-y-4 sm:grid-cols-2">
+        {meta}
+        <div className="relative min-w-0">
+          <RecordFact icon={UserAccountIcon} label="Students">{students}</RecordFact>
+          <Button type="button" variant="ghost" aria-label="Students" onClick={() => showStudents()}
+            className="absolute inset-0 size-full cursor-pointer hover:bg-foreground/5 dark:hover:bg-foreground/5" />
         </div>
+        {schedule}
       </div>
     </Card>
   );

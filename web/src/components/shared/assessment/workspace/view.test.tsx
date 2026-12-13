@@ -17,13 +17,14 @@ it("opens the assessment sheet without mounting a roster on the page", () => {
         <OverviewContent layout={layout} parts={[]} ready loaded
           stats={[{ label: "Students", value: "12", sub: null }]}>{null}</OverviewContent>
       )}
-      labels="Labels" createdAt="2026-10-01T10:00:00Z" mark={false} />
+      labels="Labels" students="12 eligible" mark={false} />
   );
   expect(screen.getByRole("heading", { name: "Algorithms" })).toBeTruthy();
   expect(screen.getByText("Read-only")).toBeTruthy();
   expect(screen.queryByRole("link", { name: "Edit" })).toBeNull();
   expect(screen.queryByRole("table")).toBeNull();
-  expect(screen.getByText(/Created /)).toBeTruthy();
+  expect(screen.queryByText(/Created /)).toBeNull();
+  expect(screen.getByRole("button", { name: "Students" }).parentElement?.textContent).toContain("12 eligible");
   fireEvent.click(screen.getByRole("button", { name: "Students" }));
   expect(open).toHaveBeenCalledWith({ kind: "assessment", type: "exam", id: "1", tab: "students" });
 });

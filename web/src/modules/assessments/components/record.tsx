@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { ClipboardCheckIcon, UserAccountIcon, UserGroupIcon } from "@hugeicons/core-free-icons";
+import { ClipboardCheckIcon, UserGroupIcon } from "@hugeicons/core-free-icons";
 import { AudienceFact } from "@/components/shared/assessment/workspace/audience";
 import { ScoreDistribution, type Breakdown } from "@/components/shared/assessment/workspace/distribution";
 import { useAudienceNames } from "@/components/shared/assessment/workspace/names";
@@ -50,7 +50,7 @@ export function AssessmentRecord({ academy, details, permissions, badge, timing,
   const closeFirst = type === "assignment" && permissions.close && !permissions.archive;
   return (
     <WorkspaceView noun={type} route={TYPE_ROUTES[type]} id={value.id} title={value.title} description={value.instructions}
-      createdAt={value.createdAt} labels={<AssessmentRecordLabels academy={academy} type={type} id={value.id} />}
+      students={students} schedule={schedule} labels={<AssessmentRecordLabels academy={academy} type={type} id={value.id} />}
       badge={badge}
       meta={<>
         <RecordFact icon={UserGroupIcon} label="Audience"><AudienceFact value={value} names={names} /></RecordFact>
@@ -58,8 +58,6 @@ export function AssessmentRecord({ academy, details, permissions, badge, timing,
         <RecordFact icon={ClipboardCheckIcon} label="Total marks">
           {formatScore(max)}{authored && Number(authored) !== Number(max) && ` of ${formatScore(authored)} authored`}
         </RecordFact>
-        <RecordFact icon={UserAccountIcon} label="Students">{students}</RecordFact>
-        {schedule}
       </>}
       mark={permissions.mark} canEdit={permissions.edit} editInMenu={!permissions.editStructure} more={more}
       archive={(permissions.archive || closeFirst) && <>
