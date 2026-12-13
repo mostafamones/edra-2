@@ -1,6 +1,6 @@
 # Feature contract template
 
-Fill this in task notes or the implementation plan before coding. A few concrete lines per item are enough; do not create a second product specification. Plans remain unstaged unless explicitly requested.
+For a new workflow or substantial redesign, select the questions that affect the implementation. Keep answers in task notes. Skip the template for routine refinements. Do not create plan files without an explicit request.
 
 ## Task and source
 

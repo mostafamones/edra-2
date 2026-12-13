@@ -4,7 +4,11 @@ This is a short evidence gate, not a score to game. Apply relevant checks to the
 
 ## Before implementation
 
-Record the task, reference behavior, proposed information order and data ownership in [feature-contract](feature-contract.md). For a new composition, briefly compare two approaches using [decisions](decisions.md). Resolve consequential product ambiguity with the owner; proceed with routine choices covered by the existing family.
+Identify the target surface, reference and behavior to preserve. For a substantial new flow use the relevant [feature questions](feature-contract.md) in task notes. For a new composition, briefly compare two approaches using [decisions](decisions.md). Resolve consequential product ambiguity with the owner; proceed with routine choices covered by the existing family.
+
+## Review twice
+
+First compare composition and task fit against the actual reference. Fix mismatches. Then exercise the result with a different state or entry point. Check what disappeared, moved or became harder to reach. Recheck after each material fix. Use the rows below that address plausible failures. Do not generate a report for each pass.
 
 ## Review the candidate
 

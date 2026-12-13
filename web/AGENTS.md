@@ -54,7 +54,7 @@
 
 ## shadcn and components
 
-- Before implementing web UI, read `docs/ui/README.md`, the applicable pattern and data/cache guidance, and record the feature's acceptance states and verification evidence.
+- For UI work, follow the [Edra UI review loop](docs/ui/README.md). Start with the closest matching surface and read only relevant guidance.
 
 - Use `@hugeicons/react` with `@hugeicons/core-free-icons` for ordinary application UI icons with `strokeWidth={1.5}`. Brand logos use official assets and their brand colors unless a different variant is explicitly specified; the multicolor Google sign-in logo is allowed. Use Hugeicons-compatible types for ordinary icon contracts; brand assets may use a separate image/component. Do not introduce or retain Tabler, Lucide, `react-icons`, or another general UI icon library in application source. Follow the protected-file rules below for shadcn primitives and `components.json`, including icon-library configuration changes.
 - For every new or migrated UI component, first identify the applicable shadcn primitives. If shadcn provides a suitable foundation, agents must use it—either an existing primitive or one added with `npx shadcn@latest add <component>`. Agents must not hand-build an equivalent primitive. If no suitable shadcn primitive exists, explain the gap and ask the owner before creating a custom foundation.
@@ -75,7 +75,8 @@
 
 ## Verification and change safety
 
-- Run `npm run lint`, `npm run typecheck`, `npm run build` (Vite), and relevant tests for implementation changes. Add an appropriate test setup when the first feature needs one.
+- During UI iteration, run focused checks after meaningful changes. Run full lint, typecheck, build and relevant tests once at the [implementation checkpoint](../AGENTS.md#ui-iteration-and-checkpoints). Keep existing verification for non-UI changes.
+- Full verification means `npm run lint`, `npm run typecheck`, `npm run build` (Vite), and relevant tests. Add an appropriate test setup when the first feature needs one.
 - During implementation, run checks appropriate to the changed behavior. Verify database behavior, authorization, tenant isolation, and concurrency through the disposable GitHub Actions database job. Documentation-only and presentation-only changes do not require manual database testing. Hosted integration checks use the configured application development project when relevant and authorized; they do not require a separate cloud test database. Do not manually repeat a passing CI run unless subsequent changes or unresolved concerns justify it.
 - Test security-sensitive paths from an unauthorized and a cross-academy perspective, not only the happy path.
 - Report what was tested, what could not be tested, and why.
