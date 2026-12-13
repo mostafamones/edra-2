@@ -27,6 +27,11 @@ it("keeps issues visible and opens the selected part in the sheet", () => {
   expect(screen.queryByText("What is recursion?")).toBeNull();
 });
 
+it("places Parts below Scores", () => {
+  render(<OverviewContent {...props}><div>Scores</div></OverviewContent>);
+  expect(screen.getByText("Scores").compareDocumentPosition(screen.getByText("Parts"))).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+});
+
 it("retains scores and student navigation during a failed refresh", () => {
   const retry = vi.fn();
   render(<OverviewContent {...props} retry={retry}>Chart</OverviewContent>);

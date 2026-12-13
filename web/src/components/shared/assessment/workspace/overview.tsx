@@ -33,8 +33,8 @@ export function OverviewContent({ parts, layout, stats, loaded, ready, retry, ch
           <Button size="xs" variant="outline" onClick={retry}>Retry</Button>
         </Alert>
       )}
-      <PartsCard parts={parts} onView={layout.showQuestions} />
       {ready && children}
+      <PartsCard parts={parts} onView={layout.showQuestions} />
     </>
   );
 }
