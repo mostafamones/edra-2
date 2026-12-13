@@ -29,6 +29,7 @@ export function ReviewStep({ levelNames, tracks, groups, onEditDetails, onEditPa
   const unfinished = summaries.map((summary, index) => ({ summary, index })).filter((entry) => entry.summary.unfinished);
   const audience = describeAudience(draft, { levelNames, trackNames: new Map(tracks.map((track) => [track.id, track.name])), groupNames: new Map(groups.map((group) => [group.id, group.name])) });
   const items = [
+    ...(!values.title?.trim() ? [{ label: "Title", detail: "Enter a title." }] : []),
     ...examIssues.map((issue) => ({ label: ISSUE_LABELS[issue], detail: "", onClick: issue === "parts" ? undefined : onEditDetails })),
     ...unfinished.map(({ summary, index }) => ({
       label: summary.title, detail: [...new Set(sheetPartIssues(parts[index]).map((issue) => ISSUE_LABELS[issue].toLowerCase()))].join("; "), onClick: () => onEditPart(index),

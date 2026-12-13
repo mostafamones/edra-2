@@ -43,10 +43,10 @@ const assignmentSchema = z.object({
   ready: z.boolean(),
   parts: z.array(z.object({
     id: z.string(), position: z.number().int(), title: z.string(), instructions: z.string(), max_score: z.string(), authored_max_score: z.string().optional(),
-    kind: z.enum(PART_KINDS).nullable(),
+    kind: z.enum(PART_KINDS).nullable(), response_mode: z.enum(["typed", "upload"]).nullish(),
     issues: z.array(z.enum(["maximum", "questions", "choices", "correct_choice", "prompt", "choice_text"])),
     questions: z.array(z.object({
-      id: z.string(), position: z.number().int(), prompt: z.string(), max_score: z.string(), excluded: z.boolean().default(false),
+      id: z.string(), position: z.number().int(), prompt: z.string(), model_answer: z.string().optional(), max_score: z.string(), excluded: z.boolean().default(false),
       choices: z.array(z.object({ id: z.string(), position: z.number().int(), label: z.string(), is_correct: z.boolean() })),
     })),
   })),
@@ -90,8 +90,10 @@ export function toAssignment(value: unknown): Assignment {
     ready: row.ready,
     parts: row.parts.map((part) => ({
       id: part.id, position: part.position, title: part.title, instructions: part.instructions, maxScore: part.max_score,
+      ...(part.response_mode && { responseMode: part.response_mode }),
       kind: part.kind, issues: part.issues, authoredMaxScore: part.authored_max_score ?? part.max_score,
       questions: part.questions.map((question) => ({
+        ...(part.response_mode && { modelAnswer: question.model_answer ?? "" }),
         id: question.id, position: question.position, prompt: question.prompt, maxScore: question.max_score, excluded: question.excluded,
         choices: question.choices.map((choice) => ({ id: choice.id, position: choice.position, label: choice.label, isCorrect: choice.is_correct })),
       })),

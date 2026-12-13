@@ -18,8 +18,8 @@ export function StudentAssignmentSubmit({ doc, answers, dueAt, conflicts, busy, 
   const [open, setOpen] = useState(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const unanswered = doc.parts.filter((part) => part.kind !== "file_upload").flatMap((part) => part.questions).filter((question) => !answers[question.id]).length;
-  const missing = doc.parts.filter((part) => part.kind === "file_upload" && !doc.files.some((file) => file.partId === part.id && file.state === "complete"));
+  const unanswered = doc.parts.filter((part) => part.kind !== "file_upload" || part.responseMode === "typed").flatMap((part) => part.questions).filter((question) => !answers[question.id]).length;
+  const missing = doc.parts.filter((part) => part.kind === "file_upload" && part.responseMode !== "typed" && !doc.files.some((file) => file.partId === part.id && file.state === "complete"));
   const unfinished = doc.files.some((file) => file.state === "pending");
   const [late, setLate] = useState(false);
 

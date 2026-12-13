@@ -1,19 +1,19 @@
 
-import { useState, type ReactNode } from "react";
-import { useFormContext, type FieldValues } from "react-hook-form";
-import { IconArrowLeft, IconChevronDown, IconChevronLeft, IconChevronRight, IconX } from "@/components/shared/icons";
-
+import { useContext, type ReactNode } from "react";
+import { useFormContext, useWatch, type FieldValues } from "react-hook-form";
+import { OutlineContext } from "./outline";
+import { IconChevronDown } from "@/components/shared/icons";
+import { MarksInput } from "./parts/marks";
+import { Card } from "@/components/ui/card";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 
 type Props = {
   index: number;
-  count: number;
-  onSelect: (index: number) => void;
-  onClose: () => void;
+  pager?: boolean;
   /** Title and instructions become read-only. */
   locked?: boolean;
   /** The part-type control, shown beside the title. */
@@ -25,55 +25,56 @@ type Props = {
 
 type PartErrors = { title?: { message?: string }; instructions?: { message?: string } } | undefined;
 
-/** The page one part is edited on: navigation, title, type and advanced options, then the part's own content. */
-export function PartFrame({ index, count, onSelect, onClose, locked, type, advanced, children }: Props) {
-  const { register, formState: { errors } } = useFormContext<FieldValues>();
-  const [open, setOpen] = useState(false);
+/** Part settings stay off the writing surface. */
+export function PartFrame({ index, locked, type, advanced, children, pager }: Props) {
+  const { control, register, formState: { errors } } = useFormContext<FieldValues>();
+  const part = useWatch({ control, name: `parts.${index}` });
   const error = (errors.parts as PartErrors[] | undefined)?.[index];
-
+  const outline = useContext(OutlineContext);
+  const current = Math.min(outline?.question ?? 0, (part?.questions?.length ?? 0) - 1);
+  const Frame = pager ? Card : "div";
   return (
-    <Collapsible open={open} onOpenChange={setOpen} className="flex flex-col gap-6">
-      <div className="flex items-center justify-between gap-3">
-        <Button type="button" variant="ghost" size="sm" className="-ml-2.5" onClick={onClose}><IconArrowLeft />All parts</Button>
-        <div className="flex items-center gap-1">
-          <CollapsibleTrigger asChild>
-            <Button type="button" variant="ghost" size="sm" className="mr-2 text-muted-foreground">
-              Advanced
-              <IconChevronDown aria-hidden="true" data-icon="inline-end" className={open ? "rotate-180 transition-transform" : "transition-transform"} />
-            </Button>
-          </CollapsibleTrigger>
-          <span className="mr-1 text-sm text-muted-foreground tabular-nums">Part {index + 1} of {count}</span>
-          <Button type="button" variant="ghost" size="icon-sm" aria-label="Previous part" disabled={index === 0} onClick={() => onSelect(index - 1)}><IconChevronLeft /></Button>
-          <Button type="button" variant="ghost" size="icon-sm" aria-label="Next part" disabled={index === count - 1} onClick={() => onSelect(index + 1)}><IconChevronRight /></Button>
+    <Frame className={pager ? "min-w-0 gap-3 p-4 sm:p-5" : "flex min-w-0 flex-col gap-3"}>
+      <div className="flex min-h-8 min-w-0 items-center gap-2">
+        <div className="flex min-w-0 items-center gap-1 text-sm leading-5">
+          <Dialog open={outline?.settingsOpen} onOpenChange={outline?.setSettingsOpen}>
+            <DialogTrigger asChild>
+              <Button type="button" size="sm" className="min-w-0 shrink gap-1.5 px-2.5 leading-5" variant="ghost" aria-label="Part settings">
+                <span className="truncate">{part?.title || `Part ${index + 1}`}</span><IconChevronDown className="size-3 text-muted-foreground" />
+              </Button>
+            </DialogTrigger>
+            <DialogContent aria-describedby={undefined} className="max-h-[85svh] overflow-y-auto sm:max-w-2xl">
+              <DialogHeader><DialogTitle>Part settings</DialogTitle></DialogHeader>
+              <div className="grid items-start gap-4 sm:grid-cols-[minmax(0,1fr)_auto]">
+                <Field data-invalid={Boolean(error?.title) || undefined}>
+                  <FieldLabel htmlFor="part-title">Part title</FieldLabel>
+                  <Input id="part-title" maxLength={200} readOnly={locked} {...register(`parts.${index}.title`)} />
+                  <FieldError>{error?.title?.message}</FieldError>
+                </Field>
+                {type}
+              </div>
+              {advanced}
+              <Field>
+                <FieldLabel htmlFor="part-instructions">Instructions</FieldLabel>
+                <Textarea id="part-instructions" rows={3} maxLength={5000} readOnly={locked} {...register(`parts.${index}.instructions`)} />
+                <FieldError>{error?.instructions?.message}</FieldError>
+              </Field>
+            </DialogContent>
+          </Dialog>
+          {pager && current >= 0 && <>
+            <span aria-hidden="true" className="shrink-0 text-muted-foreground/50">/</span>
+            <span className="shrink-0 px-1.5 text-muted-foreground tabular-nums">Q{current + 1}</span>
+          </>}
         </div>
-      </div>
-
-      <div className="flex flex-col gap-4">
-        <div className="flex flex-wrap items-start gap-4">
-          <Field data-invalid={Boolean(error?.title) || undefined} className="min-w-48 flex-1">
-            <FieldLabel htmlFor="part-title">Part title</FieldLabel>
-            <Input id="part-title" maxLength={200} placeholder={`Part ${index + 1}`}
-              readOnly={locked} {...register(`parts.${index}.title`)} aria-invalid={Boolean(error?.title) || undefined} />
-            <FieldError>{error?.title?.message}</FieldError>
-          </Field>
-          {type}
-        </div>
-        <CollapsibleContent className="overflow-hidden data-[state=closed]:animate-collapsible-up data-[state=open]:animate-collapsible-down">
-          <div className="relative flex flex-col gap-4 rounded-lg border bg-muted/20 p-4">
-            <CollapsibleTrigger asChild>
-              <Button type="button" variant="ghost" size="icon-sm" aria-label="Close advanced options" className="absolute top-2 right-2 text-muted-foreground! bg-transparent! hover:text-foreground! hover:bg-accent!"><IconX /></Button>
-            </CollapsibleTrigger>
-            {advanced}
-            <Field data-invalid={Boolean(error?.instructions) || undefined}>
-              <FieldLabel htmlFor="part-instructions">Instructions</FieldLabel>
-              <Textarea id="part-instructions" rows={3} maxLength={5000} readOnly={locked} {...register(`parts.${index}.instructions`)} />
-              <FieldError>{error?.instructions?.message}</FieldError>
-            </Field>
+        {pager && current >= 0 && (
+          <div className="ml-auto flex shrink-0 items-center gap-2">
+            <span className="hidden text-xs text-muted-foreground sm:inline">Marks</span>
+            <MarksInput key={current} partIndex={index} index={current} noun="question" small disabled={locked} />
           </div>
-        </CollapsibleContent>
+        )}
       </div>
-
+      <FieldError>{error?.title?.message ?? error?.instructions?.message}</FieldError>
       {children}
-    </Collapsible>
+    </Frame>
   );
 }

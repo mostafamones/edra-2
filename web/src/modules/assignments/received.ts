@@ -19,6 +19,7 @@ import type { AssignmentFailure } from "./types";
 
 const FILE_URL_SECONDS = 60;
 const files = z.object({
+  essays: z.record(z.string(), z.string().nullable()).default({}),
   submittedAt: z.string().nullable(),
   files: z.array(z.object({ id: z.guid(), partId: z.guid(), name: z.string(), size: z.number(), mime: z.string() })),
 });

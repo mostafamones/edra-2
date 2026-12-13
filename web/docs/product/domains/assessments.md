@@ -58,7 +58,7 @@ An assignment contains one or more ordered parts. Different parts may use differ
 
 - **Question Sheet:** questions and choices are included in Edra. Online students answer them in the app; instructors can enter selections from the corresponding physical work.
 - **Answer Sheet:** questions are supplied separately. Online students or instructors enter selections for the numbered questions configured in Edra.
-- **Written Work:** students supply written answers as documents, photos or physical work, which instructors review and mark manually.
+- **Written Work:** Essay questions present authored prompts and require file uploads for the part. File-only parts keep numbered marking slots for separately supplied questions. Staff mark all of these manually and can also enter marks for physical work. Model answers are optional and private to staff during answering.
 
 Each part has a marking scheme specifying marks per question. The effective part maximum is the sum of its non-excluded question marks; the effective assignment maximum is the sum of its parts. Marks cannot exceed the applicable maximum.
 
@@ -185,7 +185,7 @@ Saving or submitting attached work requires a current or expired, unrevoked expl
 
 ### Answering and drafts
 
-Show the instructions and one part at a time with all of that part's questions, and a part navigator. Question Sheet parts show authored prompts, choices and images; Answer Sheet parts show question numbers and choice letters. Written Work parts accept files only. Excluded questions are skipped without renumbering. No keys, correctness or private marks are shown while drafting.
+Show the instructions and one part at a time with all of that part's questions, and a part navigator. Question Sheet parts show authored prompts, choices and images; Answer Sheet parts show question numbers and choice letters. Essays show the prompts together above the file controls. Separately supplied work keeps its upload controls. Excluded questions are skipped without renumbering. No keys, correctness or private marks are shown while drafting.
 
 Choices autosave. Distinguish pending, saving, saved and failed states. Pending choices and an uncertain save stay on the device for the signed-in account, annual record and assignment until the server acknowledges them, and recover after refresh. Local data never bypasses closure, revocation, suspension, source locks or year closure, and is cleared on sign-out, account change and final submission.
 
@@ -193,11 +193,11 @@ Only one tab or device edits at a time. A second one sees that the assignment is
 
 ### Written Work files
 
-Each Written Work part accepts up to 20 files of up to 8 MB each: PDF, JPEG, PNG, WebP and HEIC/HEIF photos. Files are checked by their content, not their name or browser type. Uploads show individual progress and failures with retry and remove; only files the server has accepted count. A file whose upload did not finish must be removed or selected again. Accepted files stay private; staff open them from the marking view through short-lived links, with PDF, JPEG, PNG and WebP previewed in the browser and HEIC/HEIF downloaded.
+Each file-based Written Work part accepts up to 20 files of up to 8 MB each: PDF, JPEG, PNG, WebP and HEIC/HEIF photos. Files are checked by their content, not their name or browser type. Uploads show individual progress and failures with retry and remove; only files the server has accepted count. A file whose upload did not finish must be removed or selected again. Accepted files stay private; staff open them from the marking view through short-lived links, with PDF, JPEG, PNG and WebP previewed in the browser and HEIC/HEIF downloaded.
 
 ### Submission, results and answer videos
 
-One Submit assignment action opens a confirmation with the unanswered-question count and late status. Blank choices are allowed. Every Written Work part needs at least one accepted file, and unfinished uploads and unresolved answer differences must be dealt with first. Submission is one atomic, retry-safe operation; a lost response recovers the receipt without reopening editing.
+One Submit assignment action opens a confirmation with the unanswered-question count and late status. Blank choices are allowed and count as unanswered. Every file-based Written Work part needs at least one accepted file, and unfinished uploads and unresolved answer differences must be dealt with first. Submission is one atomic, retry-safe operation; a lost response recovers the receipt without reopening editing.
 
 After submission the student sees the receipt (submission time, late status) and, once announced, the official total, maximum and feedback, without submitted answers, files or per-part marks. Fully automatic work announces its result immediately; work with Written Work waits for staff review and announcement.
 

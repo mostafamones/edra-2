@@ -1175,6 +1175,7 @@ export type Database = {
           excluded: boolean
           id: string
           max_score: number
+          model_answer: string
           part_id: string
           position: number
           prompt: string
@@ -1185,6 +1186,7 @@ export type Database = {
           excluded?: boolean
           id?: string
           max_score: number
+          model_answer?: string
           part_id: string
           position: number
           prompt?: string
@@ -1195,6 +1197,7 @@ export type Database = {
           excluded?: boolean
           id?: string
           max_score?: number
+          model_answer?: string
           part_id?: string
           position?: number
           prompt?: string
@@ -1226,6 +1229,7 @@ export type Database = {
           kind: Database["public"]["Enums"]["assignment_part_kind"] | null
           max_score: number
           position: number
+          response_mode: string | null
           title: string
         }
         Insert: {
@@ -1237,6 +1241,7 @@ export type Database = {
           kind?: Database["public"]["Enums"]["assignment_part_kind"] | null
           max_score: number
           position: number
+          response_mode?: string | null
           title: string
         }
         Update: {
@@ -1248,6 +1253,7 @@ export type Database = {
           kind?: Database["public"]["Enums"]["assignment_part_kind"] | null
           max_score?: number
           position?: number
+          response_mode?: string | null
           title?: string
         }
         Relationships: [

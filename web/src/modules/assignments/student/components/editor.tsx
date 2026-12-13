@@ -16,7 +16,7 @@ import { claimAssignmentEditor, readAssignmentEditor, renewAssignmentEditor, sav
 import { blockedMessage } from "../errors";
 import { clearLocalDraft, conflictsAgainst, editorToken, loadLocalDraft, reconcile, storeLocalDraft, type PendingOperation } from "../local";
 import type { Answers, EditorDocument, StudentAssignmentErrorCode, StudentAssignmentFailure } from "../types";
-import { StudentAssignmentPart } from "./part";
+import { StudentAssignmentPart, UploadPrompts } from "./part";
 import { assignmentSteps, StudentAssignmentQuestions } from "./questions";
 import { StudentAssignmentSubmit } from "./submit";
 import { StudentAssignmentWrittenWork } from "./written";
@@ -38,7 +38,7 @@ const ASIDE = "md:sticky md:top-[calc(var(--header-height,4rem)+var(--page-paddi
 
 /** Conflicts only for questions still answerable (an excluded question cannot be resolved or saved). */
 function answerable(conflicts: Answers, doc: EditorDocument): Answers {
-  const ids = new Set(doc.parts.flatMap((part) => part.questions.map((question) => question.id)));
+  const ids = new Set(doc.parts.filter((part) => part.kind !== "file_upload" || part.responseMode === "typed").flatMap((part) => part.questions.map((question) => question.id)));
   return Object.fromEntries(Object.entries(conflicts).filter(([id]) => ids.has(id)));
 }
 
@@ -315,9 +315,10 @@ export function StudentAssignmentEditor({ academyId, assignmentId, userId, dueAt
           )}
           {/* Keyed per step so each move replays the slide from the side being navigated toward. */}
           <Card key={question?.id ?? part.id} className={cn(cardVariant("border"), "px-5 duration-200 ease-out animate-in fade-in-0 motion-reduce:animate-none", forward ? "slide-in-from-end-4" : "slide-in-from-start-4")}>
-            {part.kind === "file_upload" ? (
+            {part.kind === "file_upload" && part.responseMode !== "typed" ? (
               <>
                 {badge && <div className="flex justify-end">{badge}</div>}
+                <UploadPrompts part={part} />
                 <StudentAssignmentWrittenWork part={part} doc={doc} editor={base} inOrder={inOrder} alive={alive} onDocument={applyDoc} onUploading={(delta) => setUploading((count) => count + delta)} onFailure={fail} />
               </>
             ) : (

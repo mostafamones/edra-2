@@ -93,3 +93,13 @@ describe("assignment draft validation", () => {
     expect(assignmentDraftSchema.safeParse(parsed.data).success).toBe(true);
   });
 });
+
+it("round-trips an essay through form and trust-boundary validation without changing numbered work", () => {
+  const part = typed("file_upload", [{ prompt: "Explain.", modelAnswer: "Private", maxScore: "4", choices: [] }]);
+  for (const responseMode of ["typed", "upload"] as const) {
+    const values = { ...assignmentFormDefaults(), title: "Test", levelId: base.levelId, parts: [{ ...part, responseMode }] };
+    const draft = assignmentDraftSchema.parse(assignmentFormSchema.parse(values));
+    expect(draft.parts[0]).toMatchObject({ responseMode, questions: [{ modelAnswer: "Private", prompt: "Explain." }] });
+    expect(assignmentDraftSchema.safeParse({ ...base, parts: [{ ...part, kind: "answer_sheet", responseMode }] }).success).toBe(false);
+  }
+});

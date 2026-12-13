@@ -2,12 +2,14 @@
 import { useLayoutEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent } from "react";
 import { toast } from "sonner";
 
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { hasMath } from "@/lib/math";
 import { RichText } from "./text";
 import { imageIds, imageToken, MAX_QUESTION_IMAGES, splitImages } from "./tokens";
 import { ImageBadge } from "./badge";
 import { useImages } from "./context";
+import { ImageThumbs } from "./thumbs";
 import { ImageViewer } from "./viewer";
 
 type Props = {
@@ -113,8 +115,10 @@ export function ImageTextField({ value, onChange, onBlur, multiline = false, roo
   // The value the DOM currently holds; a different incoming value came from outside.
   const [current, setCurrent] = useState(value);
   const [viewing, setViewing] = useState<number | null>(null);
+  const [focused, setFocused] = useState(false);
   const caret = useRef<number | null>(null);
   const latest = useRef(value);
+  const wantsFocus = useRef(false);
 
   if (value !== current) {
     setCurrent(value);
@@ -123,11 +127,19 @@ export function ImageTextField({ value, onChange, onBlur, multiline = false, roo
 
   useLayoutEffect(() => { latest.current = value; }, [value]);
   useLayoutEffect(() => {
-    if (caret.current === null || !ref.current) return;
-    ref.current.focus();
-    placeCaret(ref.current, caret.current);
-    caret.current = null;
-  }, [shown.version]);
+    if (caret.current !== null && ref.current) {
+      ref.current.focus();
+      placeCaret(ref.current, caret.current);
+      caret.current = null;
+      wantsFocus.current = false;
+      return;
+    }
+    if (wantsFocus.current && ref.current) {
+      wantsFocus.current = false;
+      ref.current.focus();
+      placeCaret(ref.current, latest.current.length);
+    }
+  }, [shown.version, focused]);
 
   /** Re-renders the field with new content (an image added or removed), keeping the caret if given. */
   function replace(next: string, caretAt: number | null = null) {
@@ -194,38 +206,111 @@ export function ImageTextField({ value, onChange, onBlur, multiline = false, roo
 
   function keyDown(event: KeyboardEvent<HTMLDivElement>) {
     if (event.key === "Backspace" && removeBadgeBefore()) return event.preventDefault();
+    if (event.key === "Escape") {
+      event.preventDefault();
+      ref.current?.blur();
+      return;
+    }
     if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
     event.preventDefault();
     if (multiline) document.execCommand("insertLineBreak");
+    else ref.current?.blur();
+  }
+
+  function enterEdit() {
+    if (readOnly) return;
+    wantsFocus.current = true;
+    setShown((state) => (state.source === latest.current ? state : { source: latest.current, version: state.version + 1 }));
+    setFocused(true);
   }
 
   const ids = imageIds(current);
   const segments = splitImages(shown.source);
+  const math = hasMath(current);
+  const showRendered = !focused && math;
+  const shellClass = cn(
+    "w-full min-w-0 rounded-md border border-transparent bg-muted/45 text-base transition-[color,background-color,border-color,box-shadow] outline-none md:text-sm dark:bg-muted/35",
+    !readOnly && "hover:bg-muted/65 dark:hover:bg-muted/50",
+    "focus-within:border-ring focus-within:bg-background focus-within:ring-3 focus-within:ring-ring/50 dark:focus-within:bg-input/30",
+    "focus-visible:border-ring focus-visible:bg-background focus-visible:ring-3 focus-visible:ring-ring/50 dark:focus-visible:bg-input/30",
+    "aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40",
+  );
+
   return (
     <div className="relative w-full">
-      <div key={shown.version} ref={ref} id={id} role="textbox" aria-multiline={multiline} aria-label={aria["aria-label"]}
-        aria-invalid={aria["aria-invalid"]} aria-placeholder={placeholder} aria-readonly={readOnly || undefined} contentEditable={!readOnly} suppressContentEditableWarning
-        onInput={input} onPaste={readOnly ? (event) => event.preventDefault() : paste} onKeyDown={readOnly ? undefined : keyDown} onBlur={onBlur} onDrop={(event) => event.preventDefault()}
-        className={cn(
-          "w-full min-w-0 rounded-md border border-input bg-transparent px-2.5 text-base shadow-xs transition-[color,box-shadow] outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 md:text-sm dark:bg-input/30 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40",
-          multiline ? "min-h-16 py-2 break-words whitespace-pre-wrap" : "flex h-9 items-center overflow-x-auto py-1 whitespace-pre [scrollbar-width:none]",
-          className,
-        )}>
-        {segments.map((segment, index) => {
-          if (segment.type === "text") return segment.text;
-          const position = segments.slice(0, index).filter((entry) => entry.type === "image").length;
-          return [
-            <ImageBadge key={`${segment.id}-${index}`} id={segment.id} number={position + 1} onOpen={() => setViewing(position)} />,
-            SPACER,
-          ];
-        })}
-      </div>
-      {current === "" && placeholder && (
-        <span aria-hidden="true" className={cn("pointer-events-none absolute left-2.5 text-base text-muted-foreground md:text-sm", multiline ? "top-2" : "top-1/2 -translate-y-1/2")}>
-          {placeholder}
-        </span>
+      {showRendered ? (
+        <div
+          id={id}
+          role={readOnly ? undefined : "button"}
+          tabIndex={readOnly ? undefined : 0}
+          aria-label={aria["aria-label"]}
+          aria-invalid={aria["aria-invalid"]}
+          onClick={(event) => {
+            if ((event.target as HTMLElement).closest("[data-image-id], button")) return;
+            enterEdit();
+          }}
+          onFocus={() => enterEdit()}
+          className={cn(
+            shellClass,
+            !readOnly && "cursor-text",
+            multiline ? "min-h-16 px-3 py-2.5 leading-relaxed break-words whitespace-pre-wrap" : "flex h-9 items-center overflow-x-auto px-3 whitespace-nowrap [scrollbar-width:none]",
+            className,
+          )}>
+          <RichText value={current} />
+        </div>
+      ) : (
+        <div
+          aria-invalid={aria["aria-invalid"]}
+          className={cn(
+            shellClass,
+            "relative",
+            multiline ? "flex min-h-16 flex-col" : "flex h-9 items-center px-3",
+            className,
+          )}>
+          {focused && math && multiline && (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <div aria-label="Equation preview" onMouseDown={(event) => event.preventDefault()}
+                  className="mx-2 mt-2 max-h-24 overflow-y-auto rounded bg-muted/65 px-2.5 py-1.5 text-xs text-foreground/90 dark:bg-muted/50">
+                  <RichText value={current} />
+                </div>
+              </TooltipTrigger>
+              <TooltipContent side="top" align="start">Preview</TooltipContent>
+            </Tooltip>
+          )}
+          {focused && math && !multiline && (
+            <div aria-label="Equation preview" onMouseDown={(event) => event.preventDefault()}
+              className="pointer-events-none absolute bottom-full left-0 z-20 mb-1.5 max-w-full overflow-x-auto rounded-md border bg-popover px-2.5 py-1 text-sm whitespace-nowrap text-popover-foreground shadow-md [scrollbar-width:none]">
+              <RichText value={current} />
+            </div>
+          )}
+          <div key={shown.version} ref={ref} id={id} role="textbox" aria-multiline={multiline} aria-label={aria["aria-label"]}
+            aria-invalid={aria["aria-invalid"]} aria-placeholder={placeholder} aria-readonly={readOnly || undefined} contentEditable={!readOnly} suppressContentEditableWarning
+            onInput={input} onPaste={readOnly ? (event) => event.preventDefault() : paste} onKeyDown={readOnly ? undefined : keyDown}
+            onFocus={() => setFocused(true)}
+            onBlur={() => { setFocused(false); onBlur?.(); }}
+            onDrop={(event) => event.preventDefault()}
+            className={cn(
+              "min-w-0 outline-none",
+              multiline ? "flex-1 px-3 py-2.5 break-words whitespace-pre-wrap" : "flex h-full flex-1 items-center overflow-x-auto whitespace-pre [scrollbar-width:none]",
+            )}>
+            {segments.map((segment, index) => {
+              if (segment.type === "text") return segment.text;
+              const position = segments.slice(0, index).filter((entry) => entry.type === "image").length;
+              return [
+                <ImageBadge key={`${segment.id}-${index}`} id={segment.id} number={position + 1} onOpen={() => setViewing(position)} />,
+                SPACER,
+              ];
+            })}
+          </div>
+          {current === "" && placeholder && (
+            <span aria-hidden="true" className={cn("pointer-events-none absolute left-3 text-base text-muted-foreground md:text-sm", multiline ? "top-2.5" : "top-1/2 -translate-y-1/2")}>
+              {placeholder}
+            </span>
+          )}
+        </div>
       )}
-      {hasMath(current) && <div aria-label="Equation preview" className="mt-2 min-w-0 rounded-md bg-muted/40 p-3"><RichText value={current} /></div>}
+      <ImageThumbs ids={ids} onOpen={setViewing} className="mt-2" />
       <ImageViewer ids={ids} index={viewing} onIndexChange={setViewing} onRemove={readOnly ? undefined : (imageId) => { remove(imageId); if (ids.length <= 1) setViewing(null); }} />
     </div>
   );

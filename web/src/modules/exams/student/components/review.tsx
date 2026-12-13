@@ -131,7 +131,7 @@ function ReviewQuestion({ question, part }: { question: StudentExamReviewQuestio
           <h3 id={heading} className="text-lg font-semibold">Question {question.number}</h3>
           {question.excluded && <Badge variant="outline">Excluded</Badge>}
         </div>
-        {question.prompt && <div className="whitespace-pre-wrap leading-7"><RichText value={question.prompt} /></div>}
+        {question.prompt && <div className="whitespace-pre-wrap leading-7"><RichText value={question.prompt} images="full" /></div>}
       </div>
       {question.kind === "question_sheet" ? (
         <div className="flex flex-col gap-2">
@@ -142,7 +142,7 @@ function ReviewQuestion({ question, part }: { question: StudentExamReviewQuestio
               return (
                 <li key={choice.id} className={cn("flex flex-wrap items-start gap-3 rounded-md border p-3", correct && "border-primary")}>
                   <span className="font-medium tabular-nums">{letter(index)}.</span>
-                  <span className="min-w-0 flex-1 whitespace-pre-wrap"><RichText value={choice.label} /></span>
+                  <span className="min-w-0 flex-1 whitespace-pre-wrap"><RichText value={choice.label} images="full" /></span>
                   {(yours || correct) && (
                     <span className="flex shrink-0 flex-wrap gap-1">
                       {yours && <Badge variant="secondary">Your answer</Badge>}
@@ -162,7 +162,7 @@ function ReviewQuestion({ question, part }: { question: StudentExamReviewQuestio
         </Labeled>
       )}
       {question.modelAnswer && (
-        <Labeled title="Model answer"><div className="whitespace-pre-wrap leading-7"><RichText value={question.modelAnswer} /></div></Labeled>
+        <Labeled title="Model answer"><div className="whitespace-pre-wrap leading-7"><RichText value={question.modelAnswer} images="full" /></div></Labeled>
       )}
     </section>
   );
