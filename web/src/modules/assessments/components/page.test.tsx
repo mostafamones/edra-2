@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 
 const mocks = vi.hoisted(() => ({
-  query: "", replace: vi.fn(), push: vi.fn(), rpc: vi.fn(), role: "admin", details: vi.fn(), saveDetails: vi.fn(), examStudents: vi.fn(),
+  query: "", replace: vi.fn(), push: vi.fn(), rpc: vi.fn(), role: "admin", details: vi.fn(), examStudents: vi.fn(),
   catalog: [] as { id: string; name: string; color: string }[], setLabel: vi.fn(), createLabel: vi.fn(), updateLabel: vi.fn(), deleteLabel: vi.fn(),
   setExamAvailability: vi.fn(), archiveExam: vi.fn(),
 }));
@@ -54,7 +54,7 @@ vi.mock("@/modules/groups", async (original) => ({
 }));
 vi.mock("../details", async (original) => ({
   ...await original<typeof import("../details")>(),
-  loadDetails: mocks.details, saveDetails: mocks.saveDetails,
+  loadDetails: mocks.details,
 }));
 
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -62,7 +62,6 @@ import { HEADER_ACTIONS_ID } from "@/components/shared/header-actions";
 import { AssessmentsPage } from "./page";
 import { AssessmentRecordLabels } from "./record-labels";
 import { AssessmentSheet } from "./sheet";
-import type { AssessmentDetails, DetailsResult, QuickValues } from "../details";
 import { assignmentFixture, examFixture } from "../details.fixture";
 
 const row = (type: string, id: string, title: string, status: string, extra: Record<string, unknown> = {}) => ({
@@ -88,19 +87,6 @@ function show() {
 }
 const links = (container: HTMLElement) => within(container).getAllByRole("link").map((link) => [link.textContent, link.getAttribute("href")]);
 
-async function pickNovemberDate(sheet: HTMLElement, label: string, time: string) {
-  const trigger = within(sheet).getByRole("button", { name: label });
-  fireEvent.click(trigger);
-  const picker = await screen.findByRole("dialog", { name: `${label} picker` });
-  fireEvent.change(within(picker).getByRole("combobox", { name: "Choose the Year" }), { target: { value: "2026" } });
-  fireEvent.change(within(picker).getByRole("combobox", { name: "Choose the Month" }), { target: { value: "10" } });
-  fireEvent.click(within(picker).getByRole("button", { name: /November 1st, 2026/ }));
-  await waitFor(() => expect(document.activeElement).toBe(trigger));
-  const field = within(sheet).getByRole("textbox", { name: `${label} time` });
-  fireEvent.change(field, { target: { value: time } });
-  fireEvent.blur(field);
-}
-
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.query = "";
@@ -113,7 +99,6 @@ beforeEach(() => {
   mocks.catalog = CATALOG;
   mocks.setLabel.mockResolvedValue({ ok: true, labelIds: [] });
   mocks.details.mockImplementation(async (_academy: string, type: string, id: string) => ({ type, value: type === "assignment" ? assignmentFixture() : examFixture(id === "e2" ? WEEKLY : {}) }));
-  mocks.saveDetails.mockImplementation(async (record: AssessmentDetails, values: QuickValues, availability?: { opensAt: string | null; closesAt: string | null }) => ({ ok: true, record: { ...record, value: { ...record.value, ...availability, title: values.title, version: record.value.version + 1 } } }));
 });
 afterEach(() => { cleanup(); localStorage.clear(); sessionStorage.clear(); vi.unstubAllGlobals(); });
 
@@ -163,52 +148,29 @@ describe("staff Assessments page", () => {
     expect(mocks.replace).toHaveBeenLastCalledWith("/science/assessments?type=exam&q=lesson&pageSize=12", { scroll: false });
   });
 
-  it.each(["table", "cards"])("opens quick edit from a %s context menu without exposing the full editor", async (view) => {
+  it.each(["table", "cards"])("links directly to the full editor from the %s context menu", async (view) => {
     localStorage.setItem("edra:assessments-view:user-1", view);
     show();
     const link = await screen.findByRole("link", { name: "Term exam" });
     const target = link.closest(view === "table" ? "tr" : "li")!;
     fireEvent.contextMenu(target, { button: 2, clientX: 20, clientY: 20 });
-    fireEvent.click(await screen.findByRole("menuitem", { name: "Edit" }));
-    const sheet = await screen.findByRole("dialog");
-    const name = await within(sheet).findByRole("textbox", { name: "Name" });
-    expect((name as HTMLInputElement).value).toBe("Term exam");
-    expect(mocks.examStudents).not.toHaveBeenCalled();
-    expect(within(sheet).getByRole("textbox", { name: "Part 1" }).closest('[data-slot="field"]')?.getAttribute("data-orientation")).toBe("horizontal");
-    const part = within(sheet).getByRole("textbox", { name: "Part 1" }).closest('[data-slot="field"]')!;
-    expect(within(part as HTMLElement).getByText("Question Sheet")).toBeTruthy();
-    expect(within(sheet).getByRole("button", { name: "Cancel" })).toBeTruthy();
-    expect(within(sheet).getByRole("button", { name: "Close" })).toBeTruthy();
-    expect(within(sheet).queryByText(/Cairo/)).toBeNull();
-    expect(within(sheet).getByRole("spinbutton", { name: "Timer" })).toBeTruthy();
-    expect(within(sheet).getByLabelText("Opens")).toBeTruthy();
-    expect(within(within(sheet).getByRole("tabpanel", { name: "Edit" })).queryByLabelText(/instructions|question|correct answer/i)).toBeNull();
-    expect(within(sheet).getByRole("link", { name: "Edit questions" }).getAttribute("href")).toBe("http://app.edra.localhost:3000/science/exams/e1/edit");
-    fireEvent.change(name, { target: { value: "Renamed exam" } });
-    fireEvent.change(within(sheet).getByRole("textbox", { name: "Part 1" }), { target: { value: "New part name" } });
-    fireEvent.change(within(sheet).getByRole("spinbutton", { name: "Timer" }), { target: { value: "45" } });
-    fireEvent.click(within(sheet).getByRole("button", { name: "Save" }));
-    await waitFor(() => expect(mocks.saveDetails).toHaveBeenCalledWith(expect.objectContaining({ type: "exam", value: expect.objectContaining({ version: 7 }) }), expect.objectContaining({ title: "Renamed exam", timeLimit: "45", parts: [{ id: "part-1", title: "New part name" }] }), undefined));
-    await waitFor(() => expect(listCalls()).toHaveLength(2));
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    await waitFor(() => expect(document.activeElement).toBe(target));
+    expect(await screen.findByRole("menuitem", { name: "Open editor" })).toHaveProperty("href", "http://app.edra.localhost:3000/science/exams/e1/edit");
+    expect(screen.queryByRole("menuitem", { name: "Edit" })).toBeNull();
   });
 
-  it("lists Edit, Overview and Open editor from the Actions button, and Overview opens its tab in the edit sheet", async () => {
+  it("lists Overview and Open editor from the Actions button, and Overview opens its tab in the sheet", async () => {
     show();
     await screen.findByRole("table");
     const trigger = screen.getByRole("button", { name: "Actions for Term exam" });
     fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false, pointerType: "mouse" });
     const menu = await screen.findByRole("menu");
-    expect(within(menu).getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Edit", "Overview", "Mark", "Labels", "Open editor", "Close", "Archive"]);
+    expect(within(menu).getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Overview", "Mark", "Labels", "Open editor", "Close", "Archive"]);
     expect(within(menu).getByRole("menuitem", { name: "Open editor" }).getAttribute("href")).toBe("http://app.edra.localhost:3000/science/exams/e1/edit");
     fireEvent.click(within(menu).getByRole("menuitem", { name: "Overview" }));
     const sheet = await screen.findByRole("dialog");
     expect(within(sheet).getByRole("tab", { name: "Overview" }).getAttribute("aria-selected")).toBe("true");
     expect(await within(sheet).findByText("Mona Adel")).toBeTruthy();
     expect(within(sheet).getByRole("columnheader", { name: "Student" })).toBeTruthy();
-    fireEvent.mouseDown(within(sheet).getByRole("tab", { name: "Edit" }), { button: 0, ctrlKey: false });
-    expect(((await within(sheet).findByRole("textbox", { name: "Name" })) as HTMLInputElement).value).toBe("Term exam");
   });
 
   it("opens the Mark tab from the menu", async () => {
@@ -266,7 +228,7 @@ describe("staff Assessments page", () => {
     show();
     fireEvent.contextMenu((await screen.findByRole("link", { name: "Term exam" })).closest("tr")!, { button: 2 });
     const menu = await screen.findByRole("menu");
-    expect(within(menu).getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Edit", "Overview", "Mark", "Labels", "Open editor"]);
+    expect(within(menu).getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Overview", "Mark", "Labels", "Open editor"]);
   });
 
   it.each([1, 2, 3])("opens a question from %i overview parts", async (count) => {
@@ -286,7 +248,7 @@ describe("staff Assessments page", () => {
     }
   });
 
-  it("opens the requested part directly and keeps draft edits when switching to Questions", async () => {
+  it("opens the requested part directly in Questions without editing controls", async () => {
     const [part] = assignmentFixture().parts;
     mocks.details.mockResolvedValue({ type: "assignment", value: assignmentFixture({ parts: [
       part, { ...part, id: "p2", position: 2, title: "Short answer", questions: [
@@ -300,13 +262,7 @@ describe("staff Assessments page", () => {
     expect(await within(sheet).findByText("Describe a closure.")).toBeTruthy();
     expect(within(sheet).getByText("A function and its lexical environment.")).toBeTruthy();
     expect(within(sheet).queryByText("Keep the question.")).toBeNull();
-    const tab = (name: string) => fireEvent.mouseDown(within(sheet).getByRole("tab", { name }), { button: 0, ctrlKey: false });
-    tab("Edit");
-    fireEvent.change(await within(sheet).findByRole("textbox", { name: "Name" }), { target: { value: "Local title" } });
-    tab("Questions");
-    expect(within(sheet).getByText("Describe a closure.")).toBeTruthy();
-    tab("Edit");
-    expect((within(sheet).getByRole("textbox", { name: "Name" }) as HTMLInputElement).value).toBe("Local title");
+    expect(within(sheet).queryByRole("tab", { name: "Edit" })).toBeNull();
   });
 
   it("opened alone, as /mark does, names itself after the assessment and View all stays in the sheet", async () => {
@@ -335,135 +291,8 @@ describe("staff Assessments page", () => {
     expect(await within(sheet).findByText("Couldn’t load assessment scores.")).toBeTruthy();
     fireEvent.click(within(sheet).getByRole("button", { name: "Retry scores" }));
     expect(await within(sheet).findByText("Mona Adel")).toBeTruthy();
-    fireEvent.mouseDown(within(sheet).getByRole("tab", { name: "Edit" }), { button: 0, ctrlKey: false });
-    expect(await within(sheet).findByRole("textbox", { name: "Name" })).toBeTruthy();
   });
 
-  it.each(["Weekly check", "Term exam"] as const)("steps the %s timer by 30 minutes, by 5 with Shift, and still saves a typed value", async (title) => {
-    show();
-    fireEvent.contextMenu((await screen.findByRole("link", { name: title })).closest("tr")!, { button: 2 });
-    fireEvent.click(await screen.findByRole("menuitem", { name: "Edit" }));
-    const sheet = await screen.findByRole("dialog");
-    const input = await within(sheet).findByRole("spinbutton", { name: "Timer" }) as HTMLInputElement;
-    const more = within(sheet).getByRole("button", { name: "Increase timer" });
-    const less = within(sheet).getByRole("button", { name: "Decrease timer" });
-    const initial = title === "Weekly check" ? 20 : 60;
-    expect(input.type).toBe("text");
-    expect(within(input.closest('[data-slot="input-group"]') as HTMLElement).getByText("minutes")).toBeTruthy();
-    fireEvent.click(more);
-    expect(input.value).toBe(String(initial + 30));
-    expect(document.activeElement).toBe(input);
-    fireEvent.click(more, { shiftKey: true });
-    expect(input.value).toBe(String(initial + 35));
-    fireEvent.click(less);
-    expect(input.value).toBe(String(initial + 5));
-    fireEvent.click(less, { shiftKey: true });
-    expect(input.value).toBe(String(initial));
-    fireEvent.keyDown(input, { key: "ArrowUp" });
-    expect(input.value).toBe(String(initial + 30));
-    fireEvent.keyDown(input, { key: "ArrowDown", shiftKey: true });
-    expect(input.value).toBe(String(initial + 25));
-    fireEvent.change(input, { target: { value: "590" } });
-    fireEvent.click(more);
-    expect(input.value).toBe("600");
-    expect(more.hasAttribute("disabled")).toBe(true);
-    fireEvent.change(input, { target: { value: "2" } });
-    fireEvent.click(less, { shiftKey: true });
-    expect(input.value).toBe("1");
-    expect(less.hasAttribute("disabled")).toBe(true);
-    fireEvent.change(input, { target: { value: "125" } });
-    fireEvent.click(within(sheet).getByRole("button", { name: "Save" }));
-    await waitFor(() => expect(mocks.saveDetails).toHaveBeenCalledWith(expect.objectContaining({ type: "exam" }), expect.objectContaining({ timeLimit: "125" }), undefined));
-  });
-
-  it("saves details and calendar dates together from one Save action", async () => {
-    show();
-    const link = await screen.findByRole("link", { name: "Term exam" });
-    fireEvent.keyDown(link.closest("tr")!, { key: "F10", shiftKey: true });
-    fireEvent.click(await screen.findByRole("menuitem", { name: "Edit" }));
-    const sheet = await screen.findByRole("dialog");
-    const name = await within(sheet).findByRole("textbox", { name: "Name" });
-    fireEvent.change(name, { target: { value: "My unsaved title" } });
-    await pickNovemberDate(sheet, "Opens", "12:00");
-    await pickNovemberDate(sheet, "Closes", "13:00");
-    expect(mocks.saveDetails).not.toHaveBeenCalled();
-    expect((name as HTMLInputElement).value).toBe("My unsaved title");
-    expect(within(sheet).getAllByRole("button", { name: "Save" })).toHaveLength(1);
-    fireEvent.click(within(sheet).getByRole("button", { name: "Save" }));
-    await waitFor(() => expect(mocks.saveDetails).toHaveBeenCalledWith(
-      expect.objectContaining({ value: expect.objectContaining({ version: 7 }) }), expect.objectContaining({ title: "My unsaved title" }),
-      { opensAt: "2026-11-01T10:00:00.000Z", closesAt: "2026-11-01T11:00:00.000Z" },
-    ));
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-  }, 15000);
-
-  it("respects locked audience, timer and parts, and instructor availability permissions", async () => {
-    mocks.role = "instructor";
-    mocks.details.mockResolvedValue({ type: "exam", value: examFixture({ ...WEEKLY, workStartedAt: "now", structureLockedAt: "now" }) });
-    show();
-    fireEvent.contextMenu((await screen.findByRole("link", { name: "Weekly check" })).closest("tr")!, { button: 2 });
-    fireEvent.click(await screen.findByRole("menuitem", { name: "Edit" }));
-    const sheet = await screen.findByRole("dialog");
-    await within(sheet).findByRole("textbox", { name: "Name" });
-    expect(within(sheet).getByRole("spinbutton", { name: "Timer" }).hasAttribute("disabled")).toBe(true);
-    expect(within(sheet).getByRole("button", { name: "Increase timer" }).hasAttribute("disabled")).toBe(true);
-    expect(within(sheet).getByRole("button", { name: "Decrease timer" }).hasAttribute("disabled")).toBe(true);
-    expect(within(sheet).getByRole("textbox", { name: "Part 1" }).hasAttribute("disabled")).toBe(true);
-    expect(within(sheet).getByLabelText("Opens").hasAttribute("disabled")).toBe(true);
-    expect(within(sheet).queryByRole("button", { name: "Save dates" })).toBeNull();
-    expect(within(sheet).getByRole("textbox", { name: "Name" }).hasAttribute("disabled")).toBe(false);
-  });
-
-  it("preserves a stale draft until an explicit reload and confirms unsaved navigation to the full editor", async () => {
-    mocks.saveDetails.mockResolvedValue({ ok: false, code: "assignment_conflict", message: "Changed elsewhere. Review latest." });
-    show();
-    fireEvent.contextMenu((await screen.findByRole("link", { name: "Lesson homework" })).closest("tr")!, { button: 2 });
-    fireEvent.click(await screen.findByRole("menuitem", { name: "Edit" }));
-    const sheet = await screen.findByRole("dialog");
-    const name = await within(sheet).findByRole("textbox", { name: "Name" });
-    expect(within(sheet).getByLabelText("Due date")).toBeTruthy();
-    fireEvent.change(name, { target: { value: "My draft" } });
-    fireEvent.click(within(sheet).getByRole("button", { name: "Save" }));
-    await within(sheet).findByText("Changed elsewhere. Review latest.");
-    expect((name as HTMLInputElement).value).toBe("My draft");
-    expect(mocks.details).toHaveBeenCalledTimes(1);
-    fireEvent.click(within(sheet).getByRole("button", { name: "Reload latest" }));
-    mocks.details.mockResolvedValue({ type: "assignment", value: assignmentFixture({ title: "Latest title", version: 8 }) });
-    fireEvent.click(await screen.findByRole("button", { name: "Discard unsaved changes" }));
-    await waitFor(() => expect((name as HTMLInputElement).value).toBe("Latest title"));
-    fireEvent.change(name, { target: { value: "Another draft" } });
-    fireEvent.click(within(sheet).getByRole("link", { name: "Edit questions" }));
-    expect(mocks.push).not.toHaveBeenCalled();
-    fireEvent.click(await screen.findByRole("button", { name: "Discard unsaved changes" }));
-    expect(mocks.push).toHaveBeenCalledWith("http://app.edra.localhost:3000/science/assignments/a1/edit");
-  });
-
-  it("blocks closing during a save and reconciles an unconfirmed outcome through an explicit reload", async () => {
-    let finish!: (result: DetailsResult) => void;
-    mocks.saveDetails.mockImplementation(() => new Promise<DetailsResult>((resolve) => { finish = resolve; }));
-    show();
-    fireEvent.contextMenu((await screen.findByRole("link", { name: "Lesson homework" })).closest("tr")!, { button: 2 });
-    fireEvent.click(await screen.findByRole("menuitem", { name: "Edit" }));
-    const sheet = await screen.findByRole("dialog");
-    const name = await within(sheet).findByRole("textbox", { name: "Name" });
-    fireEvent.change(name, { target: { value: "Possibly saved" } });
-    fireEvent.click(within(sheet).getByRole("button", { name: "Save" }));
-    await waitFor(() => expect(mocks.saveDetails).toHaveBeenCalledTimes(1));
-    fireEvent.click(within(sheet).getByRole("button", { name: "Close" }));
-    expect(screen.getByRole("dialog")).toBeTruthy();
-    await act(async () => { finish({ ok: false, code: "unavailable", message: "Connection lost." }); });
-    expect(await within(sheet).findByText(/The save could not be confirmed/)).toBeTruthy();
-    expect(name.hasAttribute("disabled")).toBe(true);
-    fireEvent.click(within(sheet).getByRole("button", { name: "Cancel" }));
-    expect((await screen.findByRole("button", { name: "Discard unsaved changes" })).hasAttribute("disabled")).toBe(true);
-    fireEvent.click(screen.getByRole("button", { name: "Keep editing" }));
-    mocks.details.mockResolvedValue({ type: "assignment", value: assignmentFixture({ title: "Possibly saved", version: 8 }) });
-    fireEvent.click(within(sheet).getByRole("button", { name: "Reload latest" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Discard unsaved changes" }));
-    await waitFor(() => expect(name.hasAttribute("disabled")).toBe(false));
-    expect((name as HTMLInputElement).value).toBe("Possibly saved");
-    expect(mocks.saveDetails).toHaveBeenCalledTimes(1);
-  });
   it("shows the same items in the same order in Table and Cards, and switching keeps the URL state", async () => {
     mocks.query = "type=all&q=lesson&sort=title&page=1";
     show();

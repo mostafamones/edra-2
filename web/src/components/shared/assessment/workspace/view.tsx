@@ -8,6 +8,8 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { HeaderActions } from "@/components/shared/header-actions";
+import { AssessmentSheetButton } from "../sheet-button";
 import { useOpenSheet } from "@/components/shared/sheet-stack";
 import { Separator } from "@/components/ui/separator";
 import { formatAcademyDateTime } from "@/lib/academy-time";
@@ -94,7 +96,6 @@ export function WorkspaceView(props: Props) {
           <time dateTime={createdAt}>Created {formatAcademyDateTime(createdAt)}</time>
         </p>
         <div className="flex items-center gap-1">
-          <Button size="xs" variant="ghost" onClick={showOverview}>Overview</Button>
           <Button size="xs" variant="ghost" onClick={() => showStudents()}>Students</Button>
         </div>
       </div>
@@ -121,6 +122,7 @@ export function WorkspaceView(props: Props) {
   );
   return (
     <div className="flex min-w-0 flex-col gap-4">
+      <HeaderActions><AssessmentSheetButton type={noun} id={id} /></HeaderActions>
       {overview({ identity, notices: feedback, showStudents, showQuestions, showOverview })}
     </div>
   );
