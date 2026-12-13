@@ -203,9 +203,7 @@ do $$
 declare c record; rejected boolean := false;
 begin
   select * into c from bank_context;
-  if exists(select 1 from public.question_bank_questions) then raise exception 'Instructor can read manager question bank'; end if;
-  if exists(select 1 from public.question_bank_collections) or exists(select 1 from public.question_bank_memberships)
-    then raise exception 'Instructor can read collections'; end if;
+  -- Instructors may read the active bank since question_bank_reuse; read scope is covered in question_bank_reuse.sql.
   begin perform public.save_question_bank_import(c.academy,'[]'::jsonb,'{}'::jsonb);
   exception when raise_exception then
     if sqlerrm='forbidden' then rejected := true; else raise; end if;
