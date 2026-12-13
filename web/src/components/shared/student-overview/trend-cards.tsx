@@ -32,9 +32,9 @@ export const trendTone = (delta: number): TrendStat["tone"] => (delta > 0 ? "up"
 export const signed = (delta: number) => `${delta > 0 ? "+" : ""}${delta}`;
 
 /** Home-matched headline KPI cards with faint full-bleed trend sparklines. `row` lays them out in one line from `xl`. */
-export function TrendCards({ stats, row = false, variant }: { stats: TrendStat[]; row?: boolean; variant?: CardVariant }) {
+export function TrendCards({ stats, row = false, stacked = false, variant, className }: { stats: TrendStat[]; row?: boolean; stacked?: boolean; variant?: CardVariant; className?: string }) {
   return (
-    <div className={cn("grid auto-rows-fr grid-cols-1 gap-3 sm:grid-cols-2", row && (stats.length === 4 ? "xl:grid-cols-4" : "xl:grid-cols-3"))}>
+    <div className={cn("grid auto-rows-fr grid-cols-1 gap-3 sm:grid-cols-2", stacked && "xl:grid-cols-1", row && (stats.length === 4 ? "xl:grid-cols-4" : "xl:grid-cols-3"), className)}>
       {stats.map((stat, index) => (
         // With an odd count (online students) the assessments card leads and spans the full row.
         <Card key={stat.label} className={`rise-in gap-0 rounded-xl p-0 ${cardVariant(variant)} ${stats.length % 2 && index === 0 ? `sm:col-span-2 ${row ? "xl:col-span-1" : ""}` : ""}`} style={rise(index + 2)}>

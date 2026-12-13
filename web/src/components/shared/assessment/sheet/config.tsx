@@ -1,7 +1,7 @@
 import { ImageTextField } from "../images/field";
 import { MAX_QUESTION_IMAGES, questionImageCount } from "../images/tokens";
 import { choiceIssues, type KindSpec, type PartsConfig } from "../parts/config";
-import { SHEET_KIND_ICONS, sheetPartMax, type SheetKind, type SheetPart } from "./types";
+import { SHEET_KIND_ICONS, type SheetKind } from "./types";
 
 type Options = {
   kindLabels: Record<SheetKind, string>;
@@ -23,7 +23,6 @@ export function sheetParts({ kindLabels, kindHints, maxQuestions, maxChoices }: 
       value, label: kindLabels[value], hint: kindHints[value], icon: SHEET_KIND_ICONS[value], layout: "pager", choices: value === "question_sheet", lesson: "question",
     })),
     maxQuestions, maxChoices,
-    total: (part) => sheetPartMax(part as SheetPart),
     blankChoices: blank,
     newChoice: (index) => ({ label: letter(index), isCorrect: false }),
     blankQuestion: (kind, maxScore) => ({ prompt: "", modelAnswer: "", maxScore, choices: blank(kind) }),
@@ -31,6 +30,5 @@ export function sheetParts({ kindLabels, kindHints, maxQuestions, maxChoices }: 
     promptPlaceholder: "Question text, or paste an image",
     TextField: ImageTextField,
     imageRoom: (question) => MAX_QUESTION_IMAGES - questionImageCount(question),
-    lockedView: "readonly",
   };
 }

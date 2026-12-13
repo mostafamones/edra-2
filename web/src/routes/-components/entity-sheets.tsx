@@ -20,7 +20,7 @@ function Layer({ academy, layer, close }: { academy: AcademyEntry; layer: SheetL
   switch (layer.kind) {
     case "student": return <StudentLayer academy={academy} recordId={layer.recordId} tab={pick<StudentSheetTab>(layer.tab === "lessons" ? "progress" : layer.tab, ["overview", "assessments", "progress"], "overview")} base={href("/app")} opener={layer.opener} close={close} />;
     case "lesson": return <LessonSheet academyId={academy.id} lessonId={layer.lessonId} tab={pick<LessonSheetTab>(layer.tab, ["overview", "edit", "history"], "overview")} opener={layer.opener} onClose={close} />;
-    case "assessment": return <AssessmentSheet academy={academy} type={layer.type} id={layer.id} tab={pick<AssessmentSheetTab>(layer.tab, ["summary", "edit", "mark"], "summary")} opener={layer.opener} onClose={close} />;
+    case "assessment": return <AssessmentSheet academy={academy} type={layer.type} id={layer.id} tab={pick<AssessmentSheetTab>(layer.tab, ["summary", "questions", "students", "mark"], "summary")} partId={layer.partId} focus={layer.focus} opener={layer.opener} onClose={close} />;
     case "session": return <SessionSheet academy={academy} sessionId={layer.sessionId} opener={layer.opener} onClose={close}
       attendance={<AttendanceSummary academyId={academy.id} sessionId={layer.sessionId} />} lessons={<ContentTaughtSection sessionId={layer.sessionId} variant="border" />} />;
   }

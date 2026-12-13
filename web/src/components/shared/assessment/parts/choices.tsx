@@ -1,3 +1,4 @@
+import { useScoringQuestion } from "../scoring";
 
 import type { ReactNode } from "react";
 import { Controller, useFieldArray, useFormContext, useWatch, type FieldValues } from "react-hook-form";
@@ -18,6 +19,8 @@ export function ChoicesEditor({ config, partIndex, questionIndex, room, readOnly
   const name = `parts.${partIndex}.questions.${questionIndex}.choices`;
   const { fields, append, remove } = useFieldArray({ control, name, keyName: "key" });
   const choices = (useWatch({ control, name }) ?? []) as EditorChoice[];
+  const questionId = useWatch({ control, name: `parts.${partIndex}.questions.${questionIndex}.id` });
+  const scored = useScoringQuestion(questionId);
   const Text = config.TextField ?? PlainTextField;
 
   function select(chosen: number) {
@@ -28,7 +31,7 @@ export function ChoicesEditor({ config, partIndex, questionIndex, room, readOnly
     <div className="flex flex-col gap-2">
       <div role="radiogroup" aria-label={`Correct choice for question ${questionIndex + 1}`} className="flex flex-col gap-2">
         {fields.map((field, index) => {
-          const selected = choices[index]?.isCorrect === true;
+          const selected = readOnly && scored ? scored.choices[index]?.isCorrect === true : choices[index]?.isCorrect === true;
           return (
             <div key={field.key} className="group/choice flex items-start gap-2">
               <Button type="button" role="radio" aria-checked={selected} aria-label={`Choice ${letter(index)} is correct`} disabled={readOnly}

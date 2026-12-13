@@ -146,7 +146,7 @@ Every slash command in the search menu and how it behaves today. To request a ch
 
 - **Who:** staff in an academy.
 - **Arguments:** assessment (assignments and exams, labelled by type).
-- **Behaviour:** closes the menu and opens the `AssessmentSheet` on its Mark tab, over the current page. Its Summary tab's View all opens the assessment workspace.
+- **Behaviour:** closes the menu and opens the `AssessmentSheet` on its Mark tab, over the current page. View all on Overview opens Students in the same sheet.
 - **Limits:** it only lists the newest 96 assessments in the open year. Navigating to another page closes the sheet.
 - **Needs update:** [ ]
 - **Change:**

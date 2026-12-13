@@ -7,11 +7,16 @@ import { AssignmentMarks } from "./form";
 const STATE_LABELS: Record<StudentWork["marking"], string> = { unmarked: "Not marked", partial: "Partly marked", complete: "Marked" };
 
 /** The marking flow of the assignment, on the shared sheet. */
-export function AssignmentMarking({ assignment, embedded }: { assignment: Assignment; embedded?: (action: () => void) => void }) {
+export function AssignmentMarking({ assignment, embedded, selectedStudent }: {
+  assignment: Assignment;
+  embedded?: (action: () => void) => void;
+  selectedStudent?: { id: string; seq: number } | null;
+}) {
   const { query, replace } = useMarks(assignment);
   return (
     <MarkingSheet
       embedded={embedded}
+      selectedStudent={selectedStudent}
       roster={{ isPending: query.isPending, isError: query.isError, rows: query.data?.students ?? [] }}
       summary={(row) => (row.total === null ? STATE_LABELS[row.marking] : `${formatScore(row.total)} / ${formatScore(assignment.maxScore)}`)}
       form={(student, { onSaved }) => (

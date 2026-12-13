@@ -1,7 +1,10 @@
 
-import { IconAlertTriangle, type Icon } from "@/components/shared/icons";
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { IconAlertTriangle, IconArrowRight, type Icon } from "@/components/shared/icons";
 
-import { Card, CardHeader, CardTitle } from "@/components/ui/card";
+import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
+import { Card } from "@/components/ui/card";
 import { formatScore } from "@/lib/score";
 
 export type PartRow = {
@@ -17,43 +20,54 @@ export type PartRow = {
 };
 
 /** The parts as list rows: type, size, marks, and (until setup is finished) what still blocks them. */
-export function PartsCard({ parts }: { parts: PartRow[] }) {
+export function PartsCard({ parts, onView }: { parts: PartRow[]; onView: (partId: string) => void }) {
+  const [expanded, setExpanded] = useState(false);
+  const canFold = parts.length > 4 && !parts.some(part => part.issues.length);
+  const visible = canFold && !expanded ? parts.slice(0, 4) : parts;
   return (
-    <Card className="h-full gap-0 pb-0">
-      <CardHeader className="border-b pb-3!">
-        <CardTitle>Parts</CardTitle>
-      </CardHeader>
-      <ol className="flex flex-col divide-y border-b">
-        {parts.map(({ Icon, ...part }) => (
-          <li key={part.id} className="flex flex-col gap-2 px-4 py-3">
-            <div className="flex items-center gap-3">
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
-                <Icon className="size-4.5" aria-hidden="true" />
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium">
-                  <span className="mr-2 text-muted-foreground tabular-nums">{part.position}.</span>{part.title}
-                </p>
-                <p className="truncate text-xs text-muted-foreground">{part.detail}</p>
-              </div>
-              <p className="shrink-0 text-right text-sm tabular-nums">
-                <span className="font-semibold">{formatScore(part.maxScore)}</span>
-                <span className="text-muted-foreground"> marks</span>
-              </p>
-            </div>
-            {part.issues.length > 0 && (
-              <ul className="flex flex-col gap-1 pl-12 text-xs text-amber-600 dark:text-amber-400">
-                {part.issues.map((issue) => (
-                  <li key={issue} className="flex items-center gap-1.5">
-                    <IconAlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />
-                    <span className="first-letter:uppercase">{issue}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </li>
-        ))}
-      </ol>
+    <Card className="flex h-full min-w-0 flex-col gap-0 overflow-hidden py-0">
+      <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-b px-4">
+        <h3 className="text-sm font-medium">
+          Parts <span className="ml-1 text-xs font-normal text-muted-foreground tabular-nums">{parts.length}</span>
+        </h3>
+        {canFold && (
+          <Button size="xs" variant="ghost" className="-mr-1.5 text-muted-foreground" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+            {expanded ? "Show fewer" : `View all ${parts.length}`}
+          </Button>
+        )}
+      </div>
+      {parts.length === 0 ? (
+        <Empty className="my-auto border-0 py-6"><EmptyHeader><EmptyTitle className="text-sm">No parts yet</EmptyTitle></EmptyHeader></Empty>
+      ) : (
+        <ol className="divide-y">
+          {visible.map((part) => <Part key={part.id} part={part} onView={onView} />)}
+        </ol>
+      )}
     </Card>
+  );
+}
+
+function Part({ part, onView }: { part: PartRow; onView: (partId: string) => void }) {
+  return (
+    <li className="text-sm">
+      <Button variant="ghost" onClick={() => onView(part.id)} className="group h-auto min-h-[4.875rem] w-full justify-start gap-3 rounded-none px-4 py-4 text-left whitespace-normal">
+        <part.Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+        <span className="min-w-0 flex-1">
+          <span className="block font-medium wrap-anywhere">{part.title || `Part ${part.position}`}</span>
+          <span className="block font-normal text-xs text-muted-foreground">{part.detail}</span>
+        </span>
+        <span className="shrink-0 tabular-nums">{formatScore(part.maxScore)} marks</span>
+        <IconArrowRight className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+      </Button>
+      {part.issues.length > 0 && (
+        <ul className="space-y-1 px-4 pb-3 text-xs text-destructive">
+          {part.issues.map((issue) => (
+            <li key={issue} className="flex items-center gap-1.5">
+              <IconAlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />{issue}
+            </li>
+          ))}
+        </ul>
+      )}
+    </li>
   );
 }

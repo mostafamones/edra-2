@@ -6,6 +6,7 @@ import { IconArrowBarToDown, IconArrowBarToUp, IconChevronDown, IconPlus, IconTr
 import { NumberInput } from "@/components/shared/app-input";
 import { Button } from "@/components/ui/button";
 import { ButtonGroup } from "@/components/ui/button-group";
+import { cardVariant } from "@/components/shared/card-variant";
 import { Card } from "@/components/ui/card";
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -29,7 +30,7 @@ type Props = {
   /** Sets the part's question count; removed questions are kept aside by the part editor and come back first. */
   onResize: (count: number) => void;
   onSnapshot: () => void;
-  footer?: ReactNode;
+
   /** Question bank picker rendered beside the manual add control. */
   picker?: ReactNode;
   /** Icon-only question bank trigger for the desktop sidebar header. */
@@ -38,7 +39,7 @@ type Props = {
 };
 
 /** The marking scheme of one part, laid out as its type says: a pager, numbered rows, or mark ranges. */
-export function QuestionsEditor({ config, partIndex, kind, readOnly, onResize, onSnapshot, footer, picker, iconPicker, questionType }: Props) {
+export function QuestionsEditor({ config, partIndex, kind, readOnly, onResize, onSnapshot, picker, iconPicker, questionType }: Props) {
   const { control, setValue, formState: { errors } } = useFormContext<FieldValues>();
   const [selection, setSelection] = useState<Set<number>>(new Set());
   const [anchor, setAnchor] = useState<number | null>(null);
@@ -99,7 +100,7 @@ export function QuestionsEditor({ config, partIndex, kind, readOnly, onResize, o
       onMove={(from, to) => { if (from === to) return; onSnapshot(); move(from, to); }}
       /></>;
   }
-  if (kind.layout === "ranges") return <MarkRanges partIndex={partIndex} maxQuestions={config.maxQuestions} onResize={onResize} footer={footer} />;
+  if (kind.layout === "ranges") return <MarkRanges partIndex={partIndex} maxQuestions={config.maxQuestions} onResize={onResize} />;
 
   return (
     <div className="flex flex-col gap-3">
@@ -109,7 +110,7 @@ export function QuestionsEditor({ config, partIndex, kind, readOnly, onResize, o
           onRemove={() => { onSnapshot(); remove(selected); clear(); }}
           onSetMarks={(marks) => { selected.forEach((position) => setValue(`parts.${partIndex}.questions.${position}.maxScore`, marks, { shouldDirty: true, shouldValidate: true })); }} />
       )}
-      <Card className="gap-0 py-0">
+      <Card className={`${cardVariant("border")} gap-0 py-0`}>
         <div className="flex items-center gap-4 border-b bg-muted/40 px-4 py-2 text-xs font-medium text-muted-foreground">
           <span className="w-8 shrink-0 text-center">No.</span>
           <span className="flex-1">{kind.choices ? "Correct answer" : ""}</span>
@@ -136,7 +137,6 @@ export function QuestionsEditor({ config, partIndex, kind, readOnly, onResize, o
             </DropdownMenuContent>
           </DropdownMenu>
         </ButtonGroup>
-        {footer}
       </div>
     </div>
   );

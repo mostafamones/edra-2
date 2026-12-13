@@ -4,6 +4,7 @@ import { FormProvider, useForm, useWatch, type FieldErrors, type FieldValues, ty
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { IconAlertCircle, IconCheck, IconLoader2 } from "@/components/shared/icons";
+import { AssessmentSheetButton } from "./sheet-button";
 import { HeaderActions } from "@/components/shared/header-actions";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -15,7 +16,8 @@ import { useCanonicalHref } from "@/modules/navigation";
 import { adoptStoredIds, identifyDraft } from "./authoring";
 import { Input } from "@/components/ui/input";
 import { FloatingSheet, FloatingSheetContent, FloatingSheetHeader, FloatingSheetTitle } from "@/components/ui/floating-sheet";
-import { OutlineContext } from "./outline";
+import { useSearchParams } from "@/lib/navigation";
+import { OutlineContext, questionLocation } from "./outline";
 import type { FormStatus } from "./page";
 
 /** The outcome of one save, as the shell needs it. Each module maps its own result type onto this. */
@@ -25,7 +27,7 @@ type Props<V extends FieldValues & { parts: unknown[] }, D, E extends { id: stri
   /** The parent re-mounts the form when the academy changes. */
   academy: AcademyEntry;
   /** "assignment" or "exam". */
-  noun: string;
+  noun: "assignment" | "exam";
   /** Route segment of the module, such as "assignments". */
   route: string;
   entity?: E;
@@ -68,7 +70,7 @@ export function AssessmentFormShell<V extends FieldValues & { parts: unknown[] }
   const [panel, setPanel] = useState<"review" | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [mobile, setMobile] = useState(false);
-  const [selection, setSelection] = useState({ part: 0, question: 0 });
+  const target = useSearchParams().get("question");
   const [rows, mountRows] = useState<HTMLDivElement | null>(null);
   const [tools, mountTools] = useState<HTMLDivElement | null>(null);
   const [formError, setFormError] = useState<FormError | null>(null);
@@ -83,7 +85,7 @@ export function AssessmentFormShell<V extends FieldValues & { parts: unknown[] }
   const queued = useRef(false);
   const paused = useRef(false);
   const unresolved = useRef<{ base: E | undefined; draft: D; values: V } | null>(null);
-  const [hasSaved, setHasSaved] = useState(Boolean(entity));
+  const [savedId, setSavedId] = useState(entity?.id);
   const [saved, setSaved] = useState(() => JSON.stringify(form.getValues()));
   const acknowledged = useRef(saved);
   const values = useWatch({ control: form.control });
@@ -137,7 +139,7 @@ export function AssessmentFormShell<V extends FieldValues & { parts: unknown[] }
           return false;
         }
         current.current = result.entity;
-        setHasSaved(true);
+        setSavedId(result.entity.id);
         unresolved.current = null;
         setUncertain(false);
         setFormError(null);
@@ -216,11 +218,13 @@ export function AssessmentFormShell<V extends FieldValues & { parts: unknown[] }
     }
   }
 
-  const parts = (values.parts ?? []) as { questions?: unknown[]; _draftId?: string }[];
+  const parts = (values.parts ?? []) as { questions?: { id?: string }[]; _draftId?: string }[];
+  const [selection, setSelection] = useState(() => ({ target, ...questionLocation(parts, target) }));
+  if (selection.target !== target) setSelection({ target, ...questionLocation(parts, target) });
   const activePart = Math.min(selection.part, parts.length - 1);
   function select(part: number, question = 0) {
     setMobile(false);
-    setSelection({ part, question });
+    setSelection({ target, part, question });
     setPanel(null);
   }
   function showInvalid(invalid: FieldErrors<V>) {
@@ -244,11 +248,12 @@ export function AssessmentFormShell<V extends FieldValues & { parts: unknown[] }
       <HeaderActions>
         <div className="flex items-center gap-1">
           {auto && <span role="status" className="mr-2 hidden items-center gap-1 text-xs text-muted-foreground xl:flex">
-            {writing ? <><IconLoader2 className="size-4 animate-spin" />Saving…</> : hasSaved && !dirty && !uncertain ? <><IconCheck className="size-4" />Saved</> : dirty ? "Unsaved" : null}
+            {writing ? <><IconLoader2 className="size-4 animate-spin" />Saving…</> : savedId && !dirty && !uncertain ? <><IconCheck className="size-4" />Saved</> : dirty ? "Unsaved" : null}
           </span>}
           {props.preview?.(values as V)}
           <Button type="button" size="sm" onClick={() => setPanel("review")}>Review</Button>
         </div>
+        {savedId && <AssessmentSheetButton type={noun} id={savedId} />}
       </HeaderActions>
       <fieldset disabled={isSubmitting} className="flex min-w-0 flex-col gap-4">
         {props.notice}
@@ -259,7 +264,7 @@ export function AssessmentFormShell<V extends FieldValues & { parts: unknown[] }
           {form.formState.errors.title && <p role="alert" className="col-span-full text-sm text-destructive">{String(form.formState.errors.title.message ?? "Enter a title.")}</p>}
           {props.basics}
         </div>
-        <OutlineContext.Provider value={{ settingsOpen, setSettingsOpen, mobile, setMobile, active: activePart, question: selection.question, select, rows, mountRows, tools, mountTools }}>
+        <OutlineContext.Provider value={{ targetId: target, settingsOpen, setSettingsOpen, mobile, setMobile, active: activePart, question: selection.question, select, rows, mountRows, tools, mountTools }}>
           <div className="grid items-start gap-3 lg:grid-cols-[17rem_minmax(0,1fr)]">
             {props.parts({ edit: select })}
             {activePart >= 0 && <div key={`${activePart}-${parts[activePart]._draftId ?? ""}`} className="min-w-0">

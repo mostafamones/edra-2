@@ -2,7 +2,7 @@ import { IconCheck, IconSlash, IconX } from "@/components/shared/icons";
 import { Button } from "@/components/ui/button";
 import { ButtonGroup } from "@/components/ui/button-group";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import type { MarkFocus } from "../../../focus";
+import type { PartQuestionFocus } from "../../../focus";
 
 const OUTCOMES = [
   { value: "lost", label: "Lost marks", Icon: IconX, color: "text-destructive hover:text-destructive" },
@@ -11,7 +11,7 @@ const OUTCOMES = [
 ] as const;
 
 /** Outcome controls for the part or question selected from the graph. */
-export function FocusFilter({ focus, onChange }: { focus: MarkFocus; onChange: (focus: MarkFocus) => void }) {
+export function FocusFilter({ focus, onChange }: { focus: PartQuestionFocus; onChange: (focus: PartQuestionFocus) => void }) {
   return (
     <ButtonGroup aria-label="Marks on selected part or question" className="shrink-0">
       {OUTCOMES.map(({ value, label, Icon, color }) => (

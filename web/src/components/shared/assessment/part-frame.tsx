@@ -1,3 +1,4 @@
+import { QuestionScoring } from "./scoring";
 
 import { useContext, type ReactNode } from "react";
 import { useFormContext, useWatch, type FieldValues } from "react-hook-form";
@@ -32,9 +33,8 @@ export function PartFrame({ index, locked, type, advanced, children, pager }: Pr
   const error = (errors.parts as PartErrors[] | undefined)?.[index];
   const outline = useContext(OutlineContext);
   const current = Math.min(outline?.question ?? 0, (part?.questions?.length ?? 0) - 1);
-  const Frame = pager ? Card : "div";
   return (
-    <Frame className={pager ? "min-w-0 gap-3 p-4 sm:p-5" : "flex min-w-0 flex-col gap-3"}>
+    <Card className="min-w-0 gap-3 p-4 sm:p-5">
       <div className="flex min-h-8 min-w-0 items-center gap-2">
         <div className="flex min-w-0 items-center gap-1 text-sm leading-5">
           <Dialog open={outline?.settingsOpen} onOpenChange={outline?.setSettingsOpen}>
@@ -75,6 +75,7 @@ export function PartFrame({ index, locked, type, advanced, children, pager }: Pr
       </div>
       <FieldError>{error?.title?.message ?? error?.instructions?.message}</FieldError>
       {children}
-    </Frame>
+      {pager && locked && current >= 0 && <QuestionScoring key={part.questions[current].id} id={part.questions[current].id} />}
+    </Card>
   );
 }

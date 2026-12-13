@@ -1,31 +1,22 @@
-import { IconClock } from "@/components/shared/icons";
-
-import { useAudienceNames } from "@/components/shared/assessment/workspace/names";
-import { AudienceFact } from "@/components/shared/assessment/workspace/audience";
+import { sumScores } from "@/lib/score";
+import { useQuery } from "@tanstack/react-query";
+import { SHEET_KIND_ICONS } from "@/components/shared/assessment/sheet/types";
+import type { PartRow } from "@/components/shared/assessment/workspace/parts";
+import { AssessmentRecord } from "@/modules/assessments";
 import { AssessmentWorkspacePage } from "@/components/shared/assessment/workspace/page";
-import { WorkspaceMenu, WorkspaceView } from "@/components/shared/assessment/workspace/view";
+import { WorkspaceMenu } from "@/components/shared/assessment/workspace/view";
 import { Badge } from "@/components/ui/badge";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { formatScore } from "@/lib/score";
 import type { AcademyEntry } from "@/modules/academies";
 import { examPermissions } from "../../permissions";
-import { loadExam, examQueryKey } from "../../queries";
+import { loadExamStudents, examStudentsQueryKey, loadExam, examQueryKey } from "../../queries";
 import type { Exam } from "../../types";
-import { ExamMarking } from "../marking/sheet";
-import { ISSUE_LABELS, PHASE_BADGE, PHASE_HINTS, PHASE_LABELS } from "../shared/labels";
-import { ExamStudents } from "../students/list";
-import { ArchiveExam } from "./archive";
+import { ISSUE_LABELS, KIND_LABELS, PHASE_BADGE, PHASE_HINTS, PHASE_LABELS } from "../shared/labels";
 import { AvailabilityDialog } from "./availability";
-import { ExamOverview } from "./overview";
 
 const ONLINE_NOTE =
   "Students can’t take exams online until student accounts are linked to their academy records. Exams don’t need released content. Physical entry, marking and announcement work now.";
 
-/**
- * `/app/exams/<id>`: one workspace for an exam: a header (title, phase, audience, timer, actions),
- * then an Overview tab (stats, window, parts, questions and key, corrections) and a Students tab
- * (roster and historical participants, marking, announcement and result history).
- */
 export function ExamWorkspace({ id }: { id: string }) {
   return (
     // Phases move with time; refreshing also lets due deadlines settle on read.
@@ -35,41 +26,49 @@ export function ExamWorkspace({ id }: { id: string }) {
   );
 }
 
+const number = new Intl.NumberFormat("en");
+
+function partRows(exam: Exam): PartRow[] {
+  return exam.parts.map((part) => {
+    const issues = new Set(exam.issues.filter((issue) => issue.id === part.id || part.questions.some((question) => question.id === issue.id)).map((issue) => ISSUE_LABELS[issue.issue]));
+    return {
+      id: part.id, position: part.position, title: part.title, Icon: SHEET_KIND_ICONS[part.kind],
+      maxScore: sumScores(part.questions.filter((question) => !question.excluded).map((question) => question.maxScore)) ?? "0",
+      detail: `${KIND_LABELS[part.kind]} · ${part.questions.length} question${part.questions.length === 1 ? "" : "s"}`,
+      issues: [...issues],
+    };
+  });
+}
+
 function Workspace({ academy, exam }: { academy: AcademyEntry; exam: Exam }) {
-  const names = useAudienceNames(academy.id);
+  const query = useQuery({ queryKey: examStudentsQueryKey(academy.id, exam.id), queryFn: () => loadExamStudents(academy.id, exam.id), refetchInterval: 30_000 });
+  const loading = query.isPending;
+  const results = (query.data ?? []).filter((row) => row.result !== null);
+  const complete = results.filter((row) => row.result!.complete);
+  const ranked = query.data
+    ? results.map((row) => ({
+        id: row.recordId, name: row.fullName, code: row.studentCode, total: row.result!.total, complete: row.result!.complete,
+      }))
+    : undefined;
   const permissions = examPermissions(academy.role, exam);
   return (
-    <WorkspaceView
-      noun="exam" route="exams" id={exam.id} title={exam.title}
+    <AssessmentRecord academy={academy} details={{ type: "exam", value: exam }} permissions={permissions}
+      parts={partRows(exam)} loaded={!!query.data} loading={loading} retry={query.isError ? () => void query.refetch() : undefined}
+      totals={complete.map(row => Number(row.result!.total))} ranked={ranked}
+      progress={{ label: "Submitted", value: number.format(exam.counts.submitted), sub: `${number.format(exam.counts.announced)} announced` }}
       badge={(
         <Tooltip>
           <TooltipTrigger asChild><Badge variant={PHASE_BADGE[exam.phase]} tabIndex={0}>{PHASE_LABELS[exam.phase]}</Badge></TooltipTrigger>
           <TooltipContent className="max-w-72">{PHASE_HINTS[exam.phase]} {ONLINE_NOTE}</TooltipContent>
         </Tooltip>
       )}
-      meta={(
-        <>
-          <AudienceFact value={exam} names={names} />
-          <span className="flex items-center gap-1.5"><IconClock className="size-4" aria-hidden="true" />{exam.timeLimitMinutes ? `${exam.timeLimitMinutes} min timer` : "No timer yet"}</span>
-          <span className="tabular-nums">
-            {formatScore(exam.effectiveMaxScore)} marks{exam.effectiveMaxScore !== exam.maxScore ? ` (of ${formatScore(exam.maxScore)} authored)` : ""}
-          </span>
-        </>
-      )}
-      mark={permissions.mark ? <ExamMarking academy={academy} exam={exam} /> : undefined}
-      canEdit={permissions.edit} editInMenu={!permissions.editStructure}
-      archive={permissions.archive ? <ArchiveExam exam={exam} /> : undefined}
-      more={(edit) => (
+      more={(edit, archive) => (
         <>
           {permissions.availability && <AvailabilityDialog key={exam.version} exam={exam} />}
-          {edit && <WorkspaceMenu>{edit}</WorkspaceMenu>}
+          {(edit || archive) && <WorkspaceMenu>{edit}{archive}</WorkspaceMenu>}
         </>
       )}
-      yearOpen={exam.yearOpen} archived={exam.archivedAt !== null} ready={exam.ready}
       setup={<ul className="list-disc pl-4">{[...new Set(exam.issues.map((issue) => ISSUE_LABELS[issue.issue]))].map((label) => <li key={label}>{label}.</li>)}</ul>}
-      studentCount={`${exam.counts.submitted}/${exam.counts.eligible}`}
-      overview={({ showStudents }) => <ExamOverview academy={academy} exam={exam} onViewStudents={showStudents} />}
-      students={<ExamStudents academy={academy} exam={exam} permissions={permissions} />}
     />
   );
 }

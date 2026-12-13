@@ -38,7 +38,10 @@ function EditContent({ academy, examId }: { academy: AcademyEntry; examId: strin
 function FormPage({ title, academy, exam }: { title: string; academy: AcademyEntry; exam?: Exam }) {
   return (
     <AssessmentFormPage noun="exam" route="exams" title={title} entity={exam}>
-      {(handlers) => <div className="flex flex-col gap-8"><ExamForm academy={academy} exam={exam} {...handlers} />{exam && <ExamScoring exam={exam} role={academy.role} />}</div>}
+      {(handlers) => {
+        const form = <ExamForm academy={academy} exam={exam} {...handlers} />;
+        return exam ? <ExamScoring exam={exam} role={academy.role}>{form}</ExamScoring> : form;
+      }}
     </AssessmentFormPage>
   );
 }

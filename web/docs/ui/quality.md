@@ -15,8 +15,8 @@ Keep the initial surface focused on the frequent task. Reveal less frequent cont
 | Preserve context | Assessments URL filters and remembered return query | Open an item and return: relevant search, filters and page survive; switching academy uses the target scope |
 | Keep visual choices local | Assessments Table/Cards | Switching layout makes no remote read; account preferences and responsive defaults remain distinct |
 | Make filters coherent | Assessments dependent audience filters | Changing the parent clears invalid child selections; filter changes reset paging; clear/reset has predictable scope |
-| Keep sheets compact | Assessment summary and full editor | Identify the record, preserve the current context and route detailed changes to the editor |
-| Confirm the reviewed target | Assessment archive dialog | Confirm the intended assessment and respect current role, state and version checks |
+| Keep sheets compact | Assessment Overview and Questions tabs | Identify the record, inspect a question, return to the same context and open the editor on that question for a correction |
+| Confirm the reviewed target | Assessment archive dialog | Confirmation submits the reviewed record version. A stale record cannot silently change the target |
 | Protect work | Assessment conflict, reload and discard flows | Failed saves retain input; reload is explicit; pending saves prevent duplicates and unsafe dismissal |
 | Restore the user's place | Assessment menu, sheet and calendar controls | Keyboard and pointer paths reach the same action; closing returns focus to the relevant opener |
 | Show useful facts | Assessment parts, audience, dates and summary | Native status meanings and academy timezone stay accurate; long names remain usable; labels use the central palette |
@@ -38,7 +38,7 @@ Before polishing one screen, lay out the entry, working view, blocked state, con
 
 The existing `web` GitHub Actions job runs `npm test`, including Mones's assessment and label regressions. Relevant examples:
 
-- `src/modules/assessments/components/page.test.tsx`: filters/paging, the assessment sheet, lifecycle actions, permissions, focus restoration, labels and failures.
+- `src/modules/assessments/components/page.test.tsx`: filters/paging, the assessment sheet, archive confirmation, permissions, focus restoration, labels and failures.
 - `src/modules/assessments/queries.test.ts`: list response and request contract.
 - `src/modules/assessments/view.test.ts`: view preference behavior.
 - `src/components/shared/assessment/list/return.test.ts`: return navigation context.

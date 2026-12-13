@@ -77,7 +77,7 @@ export function AvailabilityDialog({ exam }: { exam: Exam }) {
 
   return (
     <Dialog open={open} onOpenChange={(next) => { setOpen(next); setError(null); }}>
-      <DialogTrigger asChild><Button variant="outline"><IconCalendarClock />{exam.opensAt ? "Window" : "Set window"}</Button></DialogTrigger>
+      <DialogTrigger asChild><Button variant="outline" size="sm"><IconCalendarClock />{exam.opensAt ? "Window" : "Set window"}</Button></DialogTrigger>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Online window</DialogTitle>

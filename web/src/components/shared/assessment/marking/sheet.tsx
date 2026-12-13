@@ -21,6 +21,8 @@ type Props<R extends Row> = {
   form: (row: R, api: { onSaved: () => void }) => ReactNode;
   /** Renders inline in the caller's own sheet, under its guard, without the Mark button and sheet. */
   embedded?: Guard;
+  /** Opens directly on this student (e.g. when navigating from Students tab's Edit/Mark button). */
+  selectedStudent?: { id: string; seq: number } | null;
 };
 
 /** The student list renders in a portal outside the sheet; the sheet must not treat it as outside. */
@@ -39,12 +41,21 @@ export const inStudentList = (target: EventTarget | null) => target instanceof E
  * The marking flow every assessment shares: find a student by name or code, enter their marks, save,
  * and the search is ready for the next student.
  */
-export function MarkingSheet<R extends Row>({ unavailable, roster, summary, form, embedded }: Props<R>) {
+export function MarkingSheet<R extends Row>({ unavailable, roster, summary, form, embedded, selectedStudent }: Props<R>) {
   const [open, setOpen] = useState(false);
-  const [studentId, setStudentId] = useState<string | null>(null);
+  const [studentId, setStudentId] = useState<string | null>(selectedStudent?.id ?? null);
   const [typed, setTyped] = useState("");
   // Re-mounts the search after each save so it is empty and focused for the next student.
   const [round, setRound] = useState(0);
+  // Apply each new student request once, during render, instead of in an effect.
+  const [appliedStudent, setAppliedStudent] = useState(selectedStudent);
+  if (selectedStudent !== appliedStudent) {
+    setAppliedStudent(selectedStudent);
+    if (selectedStudent) {
+      setStudentId(selectedStudent.id);
+      setTyped("");
+    }
+  }
   const student = roster.rows.find((row) => row.recordId === studentId) ?? null;
 
   function next() {

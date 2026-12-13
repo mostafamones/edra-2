@@ -1,22 +1,7 @@
-import type { ReactNode } from "react";
-import { HugeiconsIcon } from "@hugeicons/react";
+import { RecordFact as Fact } from "@/components/shared/record-fact";
 import { Call02Icon, Mortarboard01Icon, UserAccountIcon, UserGroupIcon } from "@hugeicons/core-free-icons";
 import type { StudentRecord } from "../types";
 import { formatPhone } from "../validation";
-
-function Fact({ icon, label, children }: { icon: typeof Call02Icon; label: string; children: ReactNode }) {
-  return (
-    <div className="flex min-w-0 items-start gap-3">
-      <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground">
-        <HugeiconsIcon icon={icon} size={18} strokeWidth={1.5} aria-hidden="true" />
-      </span>
-      <dl className="min-w-0 flex-1 space-y-0.5">
-        <dt className="text-xs text-muted-foreground">{label}</dt>
-        <dd className="min-w-0 break-words text-sm font-medium">{children}</dd>
-      </dl>
-    </div>
-  );
-}
 
 /** Identity facts laid out inside the student overview card. */
 export function StudentFacts({ student, grade, track, group }: { student: StudentRecord; grade: string; track?: string; group?: string }) {

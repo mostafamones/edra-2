@@ -16,7 +16,6 @@ const mocks = vi.hoisted(() => ({
   groups: vi.fn(),
   codes: vi.fn(),
   codeSettings: vi.fn(),
-  labels: vi.fn(),
 }));
 
 vi.mock("@/components/shared/link", () => ({
@@ -39,14 +38,7 @@ vi.mock("@/modules/groups", () => ({
   loadGroups: mocks.groups,
   groupDependencyQueryKey: (id: string) => ["group-deps", id],
 }));
-vi.mock("@/modules/labels", () => ({
-  canManageLabels: () => true,
-  LabelBadges: () => null,
-  LabelOverflow: () => null,
-  LabelManager: () => null,
-  LabelsMenuItems: () => null,
-  useLabels: mocks.labels,
-}));
+vi.mock("@/modules/labels", () => ({ RecordLabels: () => null }));
 vi.mock("../use-labels", () => ({
   useStudentLabels: () => ({ applyToRecord: vi.fn(), definitionChanges: {} }),
 }));
@@ -128,7 +120,6 @@ beforeEach(() => {
     historicalTracks: [{ id: "trk-1", level_id: "lvl-1", name: "Scientific" }],
   });
   mocks.groups.mockResolvedValue({ groups: [{ id: "grp-1", name: "Group A", level_id: "lvl-1", track_id: "trk-1" }] });
-  mocks.labels.mockReturnValue({ data: [], isPending: false, isError: false });
   mocks.codeSettings.mockResolvedValue({ enabled: true, defaultPattern: "S-###", levels: [] });
   mocks.codes.mockResolvedValue({ "rec-1": "S-042" });
   mocks.learning.mockResolvedValue({

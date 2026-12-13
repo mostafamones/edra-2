@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import type { AcademyEntry } from "@/modules/academies";
 import { useAcademyScope } from "@/modules/auth";
 import { announceStudentResults } from "../../../actions";
-import { focusScore, focusTarget, matchesFocus, type MarkFocus } from "../../../focus";
+import { focusScore, focusTarget, matchesFocus, matchesScoreRange, rangeLabel, type MarkFocus } from "../../../focus";
 import { isRequiredNotReceived, requirementLabel } from "../../../eligibility";
 import { useMarks } from "../../../hooks/use-marks";
 import { assignmentPermissions } from "../../../permissions";
@@ -82,13 +82,20 @@ function filters(rows: StudentWork[]): FilterSpec<StudentWork>[] {
   ];
 }
 
-type Props = { academy: AcademyEntry; assignment: Assignment; focus: MarkFocus | null; onFocusChange: (focus: MarkFocus | null) => void };
+type Props = {
+  academy: AcademyEntry;
+  assignment: Assignment;
+  focus: MarkFocus | null;
+  onFocusChange: (focus: MarkFocus | null) => void;
+  /** When inside AssessmentSheet, Edit navigates to the Mark tab for that student instead of stacking a sheet. */
+  onMarkStudent?: (recordId: string) => void;
+};
 
 /**
  * The students of the assignment: work status, marks, totals, and per-student result announcement. A
- * part or question focus (also set from the marks chart) narrows it to who lost or kept those marks.
+ * part, question, or score-range focus (set from the marks chart) narrows it to matching students.
  */
-export function AssignmentStudents({ academy, assignment, focus, onFocusChange }: Props) {
+export function AssignmentStudents({ academy, assignment, focus, onFocusChange, onMarkStudent }: Props) {
   const queryClient = useQueryClient();
   const isCurrentAcademy = useAcademyScope();
   const { query, replace } = useMarks(assignment);
@@ -97,27 +104,47 @@ export function AssignmentStudents({ academy, assignment, focus, onFocusChange }
   const canMark = permissions.mark;
   const students = query.data?.students;
 
-  const target = useMemo(() => (focus ? focusTarget(assignment, focus) : null), [assignment, focus]);
-  const scope = useMemo(() => (focus && target ? {
-    key: focus,
-    match: (row: StudentWork) => matchesFocus(row, focus, target.max),
-    chip: (
-      <Badge variant="secondary" className="max-w-full gap-1 pl-2.5" title={target.title}>
-        <span className="truncate">{target.title}</span>
-        <Button variant="ghost" size="icon-sm" className="size-6" aria-label="Clear part or question filter" onClick={() => onFocusChange(null)}><IconX /></Button>
-      </Badge>
-    ),
-  } : undefined), [focus, target, onFocusChange]);
+  const partFocus = focus && focus.kind !== "range" ? focus : null;
+  const rangeFocus = focus?.kind === "range" ? focus : null;
+  const target = useMemo(() => (partFocus ? focusTarget(assignment, partFocus) : null), [assignment, partFocus]);
+  const maxNum = Number(assignment.maxScore);
+  const scope = useMemo(() => {
+    if (rangeFocus) {
+      const label = `Score ${rangeLabel(rangeFocus)}`;
+      return {
+        key: rangeFocus,
+        match: (row: StudentWork) => matchesScoreRange(row.total, maxNum, row.marking === "complete", rangeFocus),
+        chip: (
+          <Badge variant="secondary" className="max-w-full gap-1 pl-2.5" title={label}>
+            <span className="truncate">{label}</span>
+            <Button variant="ghost" size="icon-sm" className="size-6" aria-label="Clear score range filter" onClick={() => onFocusChange(null)}><IconX /></Button>
+          </Badge>
+        ),
+      };
+    }
+    if (partFocus && target) {
+      return {
+        key: partFocus,
+        match: (row: StudentWork) => matchesFocus(row, partFocus, target.max),
+        chip: (
+          <Badge variant="secondary" className="max-w-full gap-1 pl-2.5" title={target.title}>
+            <span className="truncate">{target.title}</span>
+            <Button variant="ghost" size="icon-sm" className="size-6" aria-label="Clear part or question filter" onClick={() => onFocusChange(null)}><IconX /></Button>
+          </Badge>
+        ),
+      };
+    }
+    return undefined;
+  }, [rangeFocus, partFocus, target, maxNum, onFocusChange]);
 
   const typedParts = new Set(assignment.parts.filter((part) => part.kind !== null).map((part) => part.id));
   const maxScore = formatScore(assignment.maxScore);
   const columns: StudentColumn<StudentWork>[] = [
-    { id: "requirement", head: "Requirement", className: "w-40", cell: (row) => <Badge variant="outline">{requirementLabel(row)}</Badge> },
     { id: "work", head: "Work", className: "w-36", cell: (row) => <Badge variant={WORK_BADGE[row.workStatus]}>{WORK_LABELS[row.workStatus]}</Badge> },
     { id: "result", head: "Result", className: "w-44", cell: (row) => <Badge variant={RESULT_BADGE[row.publicationState]}>{RESULT_LABELS[row.publicationState]}</Badge> },
-    ...(focus && target ? [{
-      id: "focus", className: "w-28 text-right", head: <span title={target.title}>{focus.kind === "part" ? `Part ${target.label.slice(1)}` : `Q ${target.label}`}</span>,
-      cell: (row: StudentWork) => <FocusCell score={focusScore(row, focus)} max={target.max} />,
+    ...(partFocus && target ? [{
+      id: "focus", className: "w-28 text-right", head: <span title={target.title}>{partFocus.kind === "part" ? `Part ${target.label.slice(1)}` : `Q ${target.label}`}</span>,
+      cell: (row: StudentWork) => <FocusCell score={focusScore(row, partFocus)} max={target.max} />,
     }] : []),
     {
       id: "marks", head: "Marks", className: "w-32 text-right tabular-nums",
@@ -156,16 +183,20 @@ export function AssignmentStudents({ academy, assignment, focus, onFocusChange }
       <StudentsTable
         academyId={academy.id}
         query={query} rows={students} filters={filters} sort={SORT} scope={scope} columns={columns} announce={announce}
-        toolbar={focus && target ? <FocusFilter focus={focus} onChange={onFocusChange} /> : undefined}
-        actions={canMark ? (row) => <Button size="sm" variant="ghost" onClick={() => setEditing(row.recordId)}>Edit</Button> : undefined}
+        toolbar={partFocus && target ? <FocusFilter focus={partFocus} onChange={onFocusChange} /> : undefined}
+        actions={canMark ? (row) => <Button size="sm" variant="ghost" onClick={() => onMarkStudent ? onMarkStudent(row.recordId) : setEditing(row.recordId)}>Edit</Button> : undefined}
         emptyText="This assignment has no matching students or recorded work."
-        noMatchText={focus ? (focus.outcome === "unmarked"
-          ? `Every student has a mark on this ${focus.kind}, or no student matches the other filters.`
-          : focus.kind === "part" ? "No student with a mark on this part matches." : "Only students marked question by question on this question are counted.") : undefined}
+        noMatchText={rangeFocus
+          ? `No student scored in ${rangeLabel(rangeFocus)} with these filters.`
+          : partFocus ? (partFocus.outcome === "unmarked"
+            ? `Every student has a mark on this ${partFocus.kind}, or no student matches the other filters.`
+            : partFocus.kind === "part" ? "No student with a mark on this part matches." : "Only students marked question by question on this question are counted.") : undefined}
         onClear={() => onFocusChange(null)}
       />
-      <StudentMarkSheet student={students?.find((row) => row.recordId === editing) ?? null} onClose={() => setEditing(null)}
-        form={(student, { onSaved }) => <AssignmentMarks key={student.recordId} assignment={assignment} student={student} onChanged={replace} onSaved={onSaved} />} />
+      {!onMarkStudent && (
+        <StudentMarkSheet student={students?.find((row) => row.recordId === editing) ?? null} onClose={() => setEditing(null)}
+          form={(student, { onSaved }) => <AssignmentMarks key={student.recordId} assignment={assignment} student={student} onChanged={replace} onSaved={onSaved} />} />
+      )}
     </>
   );
 }

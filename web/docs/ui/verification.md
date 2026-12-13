@@ -18,7 +18,7 @@ Current inventory checked 2026-10-29. These are configured checks, not proof the
 ## Match checks to the change
 
 - **Small visual change.** Inspect the containing surface and diff. Check the affected rendering or interaction when it could regress. A spacing change needs a fit check. A menu move needs a keyboard path and a check that the old trigger is gone. Reuse earlier evidence for unchanged behavior.
-- **Interaction or shared component.** Run the relevant test file, for example `npx vitest run src/components/shared/assessment/shell.test.tsx` from `web/`. Check a second consumer, a realistic failure or an alternate state as appropriate. Recheck affected behavior after fixes.
+- **Interaction or shared component.** Run the relevant test file, for example `npx vitest run src/components/shared/assessment/outline.test.tsx` from `web/`. Check a second consumer, a realistic failure or an alternate state as appropriate. Recheck affected behavior after fixes.
 - **Implementation checkpoint.** Review the accumulated changes. From `web/` run `npm run lint`, `npm run typecheck`, `npm run build` and relevant tests for the batch. Reuse current results when the tested code is unchanged. Follow [worktree rules](../../../AGENTS.md#ui-iteration-and-checkpoints) for commits and pushes. Security and database verification retain their own requirements.
 - **Documentation or skill changes.** Check links, examples and consistency, validate skill metadata, and try representative requests. No application build is required solely for documentation.
 

@@ -2,7 +2,7 @@ import { choiceIssues, type PartsConfig } from "@/components/shared/assessment/p
 import { ImageTextField } from "@/components/shared/assessment/images/field";
 import { MAX_QUESTION_IMAGES, questionImageCount } from "@/components/shared/assessment/images/tokens";
 import { PART_KINDS, type PartKind } from "../../../types";
-import { formPartMax, MAX_CHOICES, MAX_QUESTIONS, type FormPart } from "../../../validation";
+import { MAX_CHOICES, MAX_QUESTIONS } from "../../../validation";
 import { PART_KIND_HINTS, PART_KIND_ICONS, PART_KIND_LABELS } from "../../shared/labels";
 
 const LAYOUTS = { online_questions: "pager", answer_sheet: "rows", file_upload: "ranges" } as const;
@@ -18,7 +18,6 @@ export const ASSIGNMENT_PARTS: PartsConfig = {
   }],
   maxQuestions: MAX_QUESTIONS,
   maxChoices: MAX_CHOICES,
-  total: (part) => formPartMax(part as FormPart),
   blankChoices: (kind) => (kind.choices ? Array.from({ length: 4 }, () => ({ label: "", isCorrect: false })) : []),
   newChoice: () => ({ label: "", isCorrect: false }),
   blankQuestion: (kind, maxScore) => ({ prompt: "", maxScore, choices: kind.choices ? Array.from({ length: 4 }, () => ({ label: "", isCorrect: false })) : [] }),
@@ -26,5 +25,4 @@ export const ASSIGNMENT_PARTS: PartsConfig = {
   promptPlaceholder: "Question text, or paste an image",
   TextField: ImageTextField,
   imageRoom: (question) => MAX_QUESTION_IMAGES - questionImageCount(question),
-  lockedView: "summary",
 };

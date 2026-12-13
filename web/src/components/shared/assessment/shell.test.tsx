@@ -4,10 +4,15 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AcademyEntry } from "@/modules/academies";
 import type { FormStatus } from "./page";
+import { HEADER_ACTIONS_ID } from "@/components/shared/header-actions";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { AssessmentFormShell } from "./shell";
 
+vi.mock("@/lib/navigation", () => ({ useSearchParams: () => new URLSearchParams() }));
 vi.mock("@/modules/auth", () => ({ useAcademyScope: () => () => true }));
 vi.mock("@/modules/navigation", () => ({ useCanonicalHref: () => (value: string) => value }));
+const open = vi.hoisted(() => vi.fn());
+vi.mock("@/components/shared/sheet-stack", () => ({ useOpenSheet: () => open }));
 const academy = { id: "academy" } as AcademyEntry;
 type Values = { title: string; parts: [] };
 type Entity = Values & { id: string; version: number };
@@ -19,11 +24,11 @@ const tick = async () => { await act(async () => { await vi.advanceTimersByTimeA
 
 function setup(commit: (base: Entity | undefined, draft: Values, id: string) => Promise<{ ok: true; entity: Entity }>, statuses: FormStatus[]) {
   vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
-  return render(<QueryClientProvider client={new QueryClient()}><AssessmentFormShell
-    academy={academy} noun="test" route="tests" toValues={toValues} parse={parse} resolver={async (values) => ({ values, errors: {} })}
+  return render(<QueryClientProvider client={new QueryClient()}><TooltipProvider><div id={HEADER_ACTIONS_ID} /><AssessmentFormShell
+    academy={academy} noun="assignment" route="assignments" toValues={toValues} parse={parse} resolver={async (values) => ({ values, errors: {} })}
     commit={commit} rootKey={["tests"]} savedMessage={() => "Saved"} basicsFields={["title"]} locked={false}
     basics={null} parts={() => null} review={() => null} partEditor={() => null} onSaved={vi.fn()}
-    onStatusChange={(status) => statuses.push(status)} /></QueryClientProvider>);
+    onStatusChange={(status) => statuses.push(status)} /></TooltipProvider></QueryClientProvider>);
 }
 
 describe("authoring autosave lifecycle", () => {
@@ -40,6 +45,18 @@ describe("authoring autosave lifecycle", () => {
     expect(screen.queryByText("Saved")).toBeNull();
     await tick();
     expect(commit).toHaveBeenCalledOnce();
+  });
+
+  it("opens the saved record from the header only after the first save", async () => {
+    vi.useFakeTimers();
+    setup(async (_, draft) => ({ ok: true, entity: { ...draft, id: "stored", version: 1 } }), []);
+    expect(screen.queryByLabelText("Open assessment sheet")).toBeNull();
+    fireEvent.change(screen.getByLabelText("Title"), { target: { value: "First" } });
+    await tick();
+    const button = screen.getByLabelText("Open assessment sheet");
+    expect(button.closest("header, #header-actions")).toBeTruthy();
+    fireEvent.click(button);
+    expect(open).toHaveBeenCalledWith({ kind: "assessment", type: "assignment", id: "stored", tab: "summary" }, button);
   });
 
   it("cancels an unsent scheduled save on discard", async () => {

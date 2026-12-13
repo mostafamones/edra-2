@@ -77,7 +77,7 @@ export function AudienceFields({ idPrefix, groups, levels, tracks, levelNames, d
 
   return (
     <div className={compact ? "flex flex-col gap-2" : "flex flex-col gap-5"}>
-      {title ? <SectionHeader title={title} action={switcher} /> : switcher}
+      {title ? <SectionHeader unpadded title={title} action={switcher} /> : switcher}
 
       {kind === "groups" && (
         <Field data-invalid={Boolean(errors.groupIds) || undefined}>
