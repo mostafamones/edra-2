@@ -37,14 +37,17 @@ export type HomeHeaderProps = Readonly<{
 const ROLES: Record<string, string> = { owner: 'Owner', head_admin: 'Head Admin', admin: 'Admin', instructor: 'Instructor' }
 
 /**
- * Home's header: the academy picker (choosing another goes through the shell's unsaved-marks guard) and the account
- * picture, which opens Settings. The picture stays without an academy so Sign out is always reachable.
+ * Home's header: the account picture (start), which opens Settings, and the academy picker (end; choosing another
+ * goes through the shell's unsaved-marks guard). The picture stays without an academy so Sign out is reachable.
  */
 export function HomeHeader({ academies, selectedId, icon, onChoose, avatarUrl, onOpenSettings, platform: { PillMenu } }: HomeHeaderProps) {
   const { top } = useSafeAreaInsets()
   const current = academies.find((a) => a.id === selectedId)
   return (
     <View style={[styles.header, { paddingTop: top + 8 }]}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Settings" hitSlop={8} onPress={onOpenSettings} style={({ pressed }) => pressed && styles.pressed}>
+        <Avatar uri={avatarUrl} size={40} />
+      </Pressable>
       <View style={styles.pill}>
         {current && (
           <PillMenu
@@ -62,9 +65,6 @@ export function HomeHeader({ academies, selectedId, icon, onChoose, avatarUrl, o
           />
         )}
       </View>
-      <Pressable accessibilityRole="button" accessibilityLabel="Settings" hitSlop={8} onPress={onOpenSettings} style={({ pressed }) => pressed && styles.pressed}>
-        <Avatar uri={avatarUrl} size={40} />
-      </Pressable>
     </View>
   )
 }
@@ -72,6 +72,8 @@ export function HomeHeader({ academies, selectedId, icon, onChoose, avatarUrl, o
 export type HomeProps = Readonly<{
   /** The selected academy, for sessions and assignments opened from a task. */
   academy: Academy
+  /** The selected academy's bundled icon, for the staff room. */
+  academyIcon: string
   userId: string | null
   profileStatus: ProfileStatus
   onRetryProfile: () => void
@@ -124,7 +126,7 @@ export function HomeScreen(props: HomeProps) {
   )
 }
 
-function Chats({ chats: model, userId, profileStatus, onRetryProfile, onOpenChat }: HomeProps) {
+function Chats({ chats: model, userId, profileStatus, onRetryProfile, onOpenChat, academyIcon }: HomeProps) {
   const colors = useColors()
   const palette = useHomePalette()
   const { value: chats, status } = useModel(model)
@@ -144,9 +146,9 @@ function Chats({ chats: model, userId, profileStatus, onRetryProfile, onOpenChat
           <Pressable key={chat.id} accessibilityRole="button" accessibilityLabel={chatLabel(chat, userId)} onPress={() => onOpenChat(chat)}
             style={({ pressed }) => [styles.chat, pressed && styles.pressed]}>
             <View style={[styles.face, unread && { borderColor: palette.green }]}>
-              <ChatAvatar chat={chat} userId={userId} ring={colors.grouped} />
+              <ChatAvatar chat={chat} userId={userId} ring={colors.grouped} academyIcon={academyIcon} />
             </View>
-            <Text numberOfLines={1} style={[styles.chatName, { color: colors.label }, unread && styles.semibold]}>{chatName(chat, userId)}</Text>
+            <Text numberOfLines={2} style={[styles.chatName, { color: unread ? colors.label : colors.secondary }, unread && styles.semibold]}>{chatName(chat, userId)}</Text>
           </Pressable>
         )
       })}
@@ -155,7 +157,6 @@ function Chats({ chats: model, userId, profileStatus, onRetryProfile, onOpenChat
 }
 
 function Shortcuts({ sessions, assignments, onShowSessions, onShowAssessments }: HomeProps) {
-  const palette = useHomePalette()
   useModel(sessions)
   useAssignments(assignments)
   // Counts only from complete lists: a first page is not a total.
@@ -164,23 +165,25 @@ function Shortcuts({ sessions, assignments, onShowSessions, onShowAssessments }:
     ? `${assignments.assignments.length} active` : null
   return (
     <View style={styles.pair}>
-      <Shortcut title="Live Sessions" detail={live} icon="calendar-clock" tint={palette.green} fill={palette.softGreen} onPress={onShowSessions} />
-      <Shortcut title="Assessments" detail={active} icon="file-edit" tint={palette.blue} fill={palette.softBlue} onPress={onShowAssessments} />
+      <Shortcut title="Live Sessions" detail={live} icon="calendar-clock" onPress={onShowSessions} />
+      <Shortcut title="Assessments" detail={active} icon="file-edit" onPress={onShowAssessments} />
     </View>
   )
 }
 
-function Shortcut({ title, detail, icon, tint, fill, onPress }: { title: string; detail: string | null; icon: string; tint: string; fill: string; onPress: () => void }) {
+/** A prominent shortcut on the same elevated surface as Home's other tiles, with a restrained green icon. */
+function Shortcut({ title, detail, icon, onPress }: { title: string; detail: string | null; icon: string; onPress: () => void }) {
   const colors = useColors()
+  const palette = useHomePalette()
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={[title, detail].filter(Boolean).join(', ')} onPress={onPress}
-      style={({ pressed }) => [styles.shortcut, { backgroundColor: fill }, pressed && styles.pressed]}>
+      style={({ pressed }) => [styles.shortcut, { backgroundColor: colors.tile }, pressed && styles.pressed]}>
       <View style={styles.line}>
-        <FeatureIcon name={icon} size={26} color={tint} />
-        <FeatureIcon name="arrow-up-right-01" size={18} color={tint} />
+        <FeatureIcon name={icon} size={26} color={palette.green} />
+        <FeatureIcon name="arrow-up-right-01" size={18} color={colors.secondary} />
       </View>
-      <Text numberOfLines={1} style={[styles.shortcutTitle, { color: colors.label }]}>{title}</Text>
-      <Text numberOfLines={1} style={[styles.small, styles.medium, { color: tint }]}>{detail ?? ' '}</Text>
+      <Text numberOfLines={2} style={[styles.shortcutTitle, { color: colors.label }]}>{title}</Text>
+      {!!detail && <Text numberOfLines={2} style={[styles.small, { color: colors.secondary }]}>{detail}</Text>}
     </Pressable>
   )
 }
@@ -208,7 +211,7 @@ function HappeningNow({ sessions: model, onOpenSession, data }: HomeProps & { da
     rows = [
       ...sessions.map((s) => (
         <Row key={s.id} title={s.schedule_title} detail={[sessionDetails(s), `Started ${shortTime(s.started_at)}`].filter(Boolean).join(' · ')}
-          leading={<Stamp text="Live" live tint={palette.green} fill={palette.softGreen} />} onPress={() => onOpenSession(s)} />
+          leading={<Stamp text="Live" live tint={palette.green} fill={colors.fill} />} onPress={() => onOpenSession(s)} />
       )),
       ...planned.map((p) => (
         <Row key={`planned:${p.id}`} title={p.title} detail={[p.location, `${clock(p.startsAt)}–${clock(p.endsAt)}`].filter(Boolean).join(' · ')}
@@ -232,8 +235,8 @@ function Overview({ data }: { data: StaffHome }) {
   const scroll = (direction: 1 | -1) => rail.current?.scrollTo({ x: Math.max(0, offset + direction * step), animated: true })
   return (
     <View>
-      <View style={styles.line}>
-        <Heading title="Academy overview" />
+      <View style={[styles.line, styles.headingRow]}>
+        <Heading title="Academy overview" inline />
         {extent.content > extent.view + 2 && (
           <View style={styles.steps}>
             <StepButton label="Previous statistic" disabled={atStart} onPress={() => scroll(-1)} flip color={colors.secondary} />
@@ -342,9 +345,10 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   )
 }
 
-function Heading({ title }: { title: string }) {
+/** A section heading inset to the tiles' content, slightly muted so the tiles lead. */
+function Heading({ title, inline }: { title: string; inline?: boolean }) {
   const colors = useColors()
-  return <Text accessibilityRole="header" style={[styles.heading, { color: colors.label }]}>{title}</Text>
+  return <Text accessibilityRole="header" style={[styles.heading, inline ? styles.flex : styles.headingRow, { color: colors.label }]}>{title}</Text>
 }
 
 /** A rounded tile of rows separated by hairlines. */
@@ -386,7 +390,7 @@ function Row({ title, detail, leading, trailing, onPress }: { title: string; det
   )
 }
 
-function Stamp({ text, live, tint, fill }: { text: string; live?: boolean; tint: ColorValue; fill?: string }) {
+function Stamp({ text, live, tint, fill }: { text: string; live?: boolean; tint: ColorValue; fill?: ColorValue }) {
   return (
     <View style={[styles.stamp, live && { backgroundColor: fill, borderRadius: 22 }]}>
       {live && <View style={[styles.dot, { backgroundColor: tint }]} />}
@@ -416,39 +420,41 @@ function Pending({ label, bare }: { label: string; bare?: boolean }) {
 }
 
 const styles = StyleSheet.create({
-  header: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingBottom: 10 },
-  pill: { flex: 1, alignItems: 'flex-start' },
-  content: { paddingHorizontal: 16, paddingTop: 3 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingBottom: 12 },
+  pill: { flex: 1, alignItems: 'flex-end' },
+  content: { paddingHorizontal: 16, paddingTop: 4 },
   bleed: { marginHorizontal: -16 },
-  chats: { paddingHorizontal: 16, gap: 11 },
-  chat: { width: 64, alignItems: 'center', gap: 5 },
-  // 48 pt avatar, 2 pt gap, 2 pt unread ring (the concept's green ring).
-  face: { width: 56, height: 56, borderRadius: 28, borderWidth: 2, borderColor: 'transparent', alignItems: 'center', justifyContent: 'center' },
-  chatName: { fontSize: 12, lineHeight: 16, letterSpacing: -0.15 },
-  pair: { flexDirection: 'row', gap: 10, marginTop: 21 },
-  shortcut: { flex: 1, minWidth: 0, padding: 14, borderRadius: 21 },
-  shortcutTitle: { fontSize: 17, lineHeight: 22, fontWeight: '700', letterSpacing: -0.55, marginTop: 14, marginBottom: 2 },
+  chats: { paddingHorizontal: 12, gap: 4 },
+  chat: { width: 84, alignItems: 'center', gap: 6 },
+  // 62 pt avatar, 2 pt gap, 2 pt unread ring.
+  face: { width: 70, height: 70, borderRadius: 35, borderWidth: 2, borderColor: 'transparent', alignItems: 'center', justifyContent: 'center' },
+  chatName: { fontSize: 12, lineHeight: 15, textAlign: 'center', alignSelf: 'stretch' },
+  pair: { flexDirection: 'row', gap: 12, marginTop: 20 },
+  shortcut: { flex: 1, minWidth: 0, padding: 16, borderRadius: 20, gap: 2 },
+  shortcutTitle: { fontSize: 17, lineHeight: 22, fontWeight: '600', marginTop: 16 },
   line: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  heading: { fontSize: 21, lineHeight: 26, fontWeight: '700', letterSpacing: -0.78, marginTop: 24, marginBottom: 10, marginHorizontal: 2 },
-  steps: { flexDirection: 'row', marginTop: 14 },
-  step: { padding: 7 },
+  // Inset to the tiles' row content; 20 pt semibold at 85% so the tiles lead.
+  heading: { fontSize: 20, lineHeight: 25, fontWeight: '600', opacity: 0.85 },
+  headingRow: { marginTop: 28, marginBottom: 10, marginHorizontal: 16 },
+  steps: { flexDirection: 'row', gap: 4 },
+  step: { padding: 6, minWidth: 32, minHeight: 32, alignItems: 'center', justifyContent: 'center' },
   flip: { transform: [{ scaleX: -1 }] },
   stats: { paddingHorizontal: 16, gap: 12 },
-  tile: { borderRadius: 21, overflow: 'hidden' },
-  hairline: { height: StyleSheet.hairlineWidth },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 11, paddingHorizontal: 13, paddingVertical: 14, minHeight: 68 },
-  text: { flex: 1, minWidth: 0, gap: 3 },
-  rowTitle: { fontSize: 15, lineHeight: 20, fontWeight: '600', letterSpacing: -0.3 },
-  small: { fontSize: 13, lineHeight: 17, letterSpacing: -0.15 },
-  medium: { fontWeight: '500' },
+  tile: { borderRadius: 20, overflow: 'hidden' },
+  hairline: { height: StyleSheet.hairlineWidth, marginLeft: 16 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12, minHeight: 64 },
+  text: { flex: 1, minWidth: 0, gap: 2 },
+  rowTitle: { fontSize: 16, lineHeight: 21, fontWeight: '500' },
+  small: { fontSize: 14, lineHeight: 19 },
   semibold: { fontWeight: '600' },
-  footer: { marginTop: 8, marginHorizontal: 4 },
-  stamp: { minWidth: 46, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: 5, gap: 4 },
-  stampText: { fontSize: 12, fontWeight: '600' },
+  flex: { flex: 1 },
+  footer: { marginTop: 8, marginHorizontal: 16 },
+  stamp: { minWidth: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: 5, paddingHorizontal: 8, gap: 5 },
+  stampText: { fontSize: 13, fontWeight: '600', fontVariant: ['tabular-nums'] },
   dot: { width: 6, height: 6, borderRadius: 3 },
   initials: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
-  initialsText: { fontSize: 12, fontWeight: '500' },
-  figure: { fontSize: 14, fontWeight: '600', fontVariant: ['tabular-nums'] },
+  initialsText: { fontSize: 13, fontWeight: '500' },
+  figure: { fontSize: 15, fontWeight: '600', fontVariant: ['tabular-nums'] },
   pending: { paddingVertical: 20, alignItems: 'center' },
   pressed: { opacity: 0.62 },
   disabled: { opacity: 0.3 },

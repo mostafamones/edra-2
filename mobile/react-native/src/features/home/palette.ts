@@ -5,36 +5,30 @@ import { useColorScheme } from 'react-native'
  * secondary text stay the platform's semantic colours (`useColors`); these are the extra tints Home adds.
  */
 const light = {
-  green: '#007941',
+  /** Restrained Edra green for icon accents and links. */
+  green: '#008236',
+  /** The academy staff room circle: Edra brand green (AccentColor). */
+  brand: '#008236',
+  /** Pending outgoing message bubble. */
   softGreen: '#DEF5E7',
-  blue: '#415BB3',
-  softBlue: '#E7EDFF',
   /** Students to watch figures. */
   decline: '#C75629',
   /** Initials fallback behind a missing staff picture (shadcn `muted`). */
   avatar: '#F5F5F5',
   avatarText: '#0A0A0A',
-  /** Overview cards: the web Staff Home stat card (shadcn `card`, `muted-foreground`, emerald/rose deltas). */
-  card: '#FFFFFF',
-  cardText: '#0A0A0A',
+  /** Overview cards: web `muted-foreground` for the sparkline, emerald/rose deltas. */
   cardMuted: '#737373',
-  /** `cardMuted` as RGB, for the sparkline gradient. */
-  cardMutedRgb: '115, 115, 115',
   up: '#007A55',
   down: '#C70036',
 }
 const dark: typeof light = {
-  green: '#68E09C',
+  green: '#30D158',
+  brand: '#026630',
   softGreen: '#153827',
-  blue: '#ADBDFF',
-  softBlue: '#272F4B',
   decline: '#FF997A',
   avatar: '#262626',
   avatarText: '#FAFAFA',
-  card: '#171717',
-  cardText: '#FAFAFA',
   cardMuted: '#A1A1A1',
-  cardMutedRgb: '161, 161, 161',
   up: '#00D492',
   down: '#FF637E',
 }

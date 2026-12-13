@@ -130,6 +130,7 @@ function SignedInShell({ auth, scope, client, selection, services, chrome, sessi
       {body(selected && (
         <HomeScreen
           academy={selected}
+          academyIcon={academyIcon(selected.icon)}
           userId={profile.userId}
           profileStatus={profile.status}
           onRetryProfile={() => void profile.load()}

@@ -7,7 +7,7 @@ import { ControlledFetch, ScriptedAuth } from '../../core/testing.ts'
 import type { LiveSession } from '../sessions/contract.ts'
 import { decodeInbox, decodeStaffHome, type Chat, type StaffHome } from './api.ts'
 import { ConversationModel } from './conversation.ts'
-import { attentionFooter, chatLabel, chatName, chatPeople, homeStats, initials, sparkPoints, upcoming, wallTime, watchRows } from './present.ts'
+import { attentionFooter, chatLabel, chatName, chatPeople, homeStats, initials, monotonePath, sparkPoints, upcoming, wallTime, watchRows } from './present.ts'
 import { AcademyRead } from './read.ts'
 
 const week = (sessions: number, attended: number, counted: number, added = 0) => ({ week: '2026-01-04', sessions, attended, counted, added })
@@ -48,6 +48,16 @@ test('sparklines skip missing weeks and fill the chart margins', () => {
   const points = sparkPoints([0, null, 10, 5], 100, 48)
   assert.deepEqual(points.map((p) => p.x), [0, 50, 100])
   assert.deepEqual(points.map((p) => p.y), [42, 2, 22])
+})
+
+test('sparkline curves are monotone like recharts: smooth, never past a week between its neighbours', () => {
+  assert.equal(monotonePath([{ x: 0, y: 1 }]), '')
+  assert.equal(monotonePath([{ x: 0, y: 1 }, { x: 10, y: 5 }]), 'M0,1L10,5')
+  const path = monotonePath([{ x: 0, y: 40 }, { x: 10, y: 10 }, { x: 20, y: 10 }, { x: 30, y: 30 }])
+  assert.match(path, /^M0,40C/)
+  assert.equal(path.match(/C/g)?.length, 3)
+  const ys = path.slice(1).split(/[CL]/).flatMap((segment) => segment.split(',').filter((_, i) => i % 2 === 1).map(Number))
+  assert.ok(ys.every((y) => y >= 10 && y <= 40), 'control points stay within the data range')
 })
 
 const person = (userId: string, name: string | null) => ({ userId, name, avatarUrl: null })
