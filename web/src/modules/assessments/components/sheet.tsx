@@ -115,7 +115,7 @@ function Content({ academy, type, id, tab: initialTab, partId: initialPart, focu
         <>
           <TabbedSheetPanel value="summary" keepMounted>
             {(overviewOpened || shownTab === "summary") && (
-              <AssessmentSummary academyId={academy.id} details={details.data} fullPage={href(route)}
+              <AssessmentSummary academy={academy} details={details.data} fullPage={href(route)}
                 onOpenPage={event => { event.preventDefault(); leave(href(route)); }}
                 onQuestions={id => { setPartId(id); changeTab("questions"); }}
                 onViewStudents={() => { setFocus(null); changeTab("students"); }} />

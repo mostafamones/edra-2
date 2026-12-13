@@ -28,8 +28,6 @@ export type RecordLayout = {
 type Props = {
   noun: "assignment" | "exam";
   labels: ReactNode;
-  students: ReactNode;
-  schedule?: ReactNode;
   route: string;
   id: string;
   title: string;
@@ -37,7 +35,7 @@ type Props = {
   /** Next to the title: the state or phase badge. */
   badge: ReactNode;
   /** The row of facts under the title: audience, due date, timer. */
-  meta: ReactNode;
+  meta: (onStudents: () => void) => ReactNode;
   /** The marking sheet trigger. */
   mark: boolean;
   canEdit: boolean;
@@ -56,7 +54,7 @@ type Props = {
 };
 
 export function WorkspaceView(props: Props) {
-  const { noun, route, id, title, badge, meta, mark, canEdit, editInMenu, more, yearOpen, archived, ready, setup, notices, description, overview, labels, students, schedule } = props;
+  const { noun, route, id, title, badge, meta, mark, canEdit, editInMenu, more, yearOpen, archived, ready, setup, notices, description, overview, labels } = props;
   const href = useCanonicalHref();
   const open = useOpenSheet();
   const request = { kind: "assessment", type: noun, id } as const;
@@ -89,13 +87,7 @@ export function WorkspaceView(props: Props) {
       </header>
       {description && <p dir="auto" className="text-sm whitespace-pre-wrap text-muted-foreground wrap-anywhere">{description}</p>}
       <div className="mt-auto grid gap-x-5 gap-y-4 sm:grid-cols-2">
-        {meta}
-        <div className="relative min-w-0">
-          <RecordFact icon={UserAccountIcon} label="Students">{students}</RecordFact>
-          <Button type="button" variant="ghost" aria-label="Students" onClick={() => showStudents()}
-            className="absolute inset-0 size-full cursor-pointer hover:bg-foreground/5 dark:hover:bg-foreground/5" />
-        </div>
-        {schedule}
+        {meta(() => showStudents())}
       </div>
     </Card>
   );
@@ -133,5 +125,15 @@ export function WorkspaceMenu({ children }: { children: ReactNode }) {
       <DropdownMenuTrigger asChild><Button variant="outline" size="icon-sm" aria-label="More actions"><IconDots /></Button></DropdownMenuTrigger>
       <DropdownMenuContent align="end">{children}</DropdownMenuContent>
     </DropdownMenu>
+  );
+}
+
+export function StudentsFact({ children, onClick }: { children: ReactNode; onClick: () => void }) {
+  return (
+    <div className="relative min-w-0">
+      <RecordFact icon={UserAccountIcon} label="Students">{children}</RecordFact>
+      <Button type="button" variant="ghost" aria-label="Students" onClick={onClick}
+        className="absolute inset-0 size-full cursor-pointer hover:bg-foreground/5 dark:hover:bg-foreground/5" />
+    </div>
   );
 }

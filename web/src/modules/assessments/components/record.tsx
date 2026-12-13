@@ -1,19 +1,15 @@
 import { useState, type ReactNode } from "react";
-import { ClipboardCheckIcon, UserGroupIcon } from "@hugeicons/core-free-icons";
-import { AudienceFact } from "@/components/shared/assessment/workspace/audience";
 import { ScoreDistribution, type Breakdown } from "@/components/shared/assessment/workspace/distribution";
-import { useAudienceNames } from "@/components/shared/assessment/workspace/names";
 import { OverviewContent } from "@/components/shared/assessment/workspace/overview";
 import type { PartRow } from "@/components/shared/assessment/workspace/parts";
 import { WorkspaceView } from "@/components/shared/assessment/workspace/view";
 import { IconArchive } from "@/components/shared/icons";
-import { RecordFact } from "@/components/shared/record-fact";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
-import { formatScore } from "@/lib/score";
 import type { AcademyEntry } from "@/modules/academies";
 import type { AssessmentDetails } from "../details";
 import { TYPE_ROUTES } from "../types";
 import { LifecycleDialog, type PendingLifecycle } from "./lifecycle";
+import { AssessmentRecordFacts } from "./record-facts";
 import { AssessmentRecordLabels } from "./record-labels";
 
 type Props = {
@@ -21,9 +17,6 @@ type Props = {
   details: AssessmentDetails;
   permissions: { edit: boolean; editStructure: boolean; archive: boolean; mark: boolean; close?: boolean };
   badge: ReactNode;
-  timing: ReactNode;
-  schedule?: ReactNode;
-  students: ReactNode;
   setup: ReactNode;
   more: (edit: ReactNode, archive: ReactNode) => ReactNode;
   parts: PartRow[];
@@ -37,27 +30,19 @@ type Props = {
 
 const percent = new Intl.NumberFormat("en", { maximumFractionDigits: 0 });
 
-export function AssessmentRecord({ academy, details, permissions, badge, timing, schedule, students, setup, more,
+export function AssessmentRecord({ academy, details, permissions, badge, setup, more,
   parts, progress, totals, groups, loaded, loading, retry }: Props) {
   const { type, value } = details;
-  const names = useAudienceNames(academy.id);
   const [pending, setPending] = useState<PendingLifecycle | null>(null);
   const max = details.type === "exam" ? details.value.effectiveMaxScore : details.value.maxScore;
-  const authored = details.type === "exam" ? details.value.maxScore : details.value.authoredMaxScore;
   const scores = Number(max) > 0 ? totals.map(total => total / Number(max) * 100) : [];
   const average = scores.length ? scores.reduce((sum, score) => sum + score, 0) / scores.length : null;
   const closeFirst = type === "assignment" && permissions.close && !permissions.archive;
   return (
     <WorkspaceView noun={type} route={TYPE_ROUTES[type]} id={value.id} title={value.title} description={value.instructions}
-      students={students} schedule={schedule} labels={<AssessmentRecordLabels academy={academy} type={type} id={value.id} />}
+      labels={<AssessmentRecordLabels academy={academy} type={type} id={value.id} />}
       badge={badge}
-      meta={<>
-        <RecordFact icon={UserGroupIcon} label="Audience"><AudienceFact value={value} names={names} /></RecordFact>
-        {timing}
-        <RecordFact icon={ClipboardCheckIcon} label="Total marks">
-          {formatScore(max)}{authored && Number(authored) !== Number(max) && ` of ${formatScore(authored)} authored`}
-        </RecordFact>
-      </>}
+      meta={onStudents => <AssessmentRecordFacts details={details} onStudents={onStudents} />}
       mark={permissions.mark} canEdit={permissions.edit} editInMenu={!permissions.editStructure}
       more={edit => <>
         {more(edit, permissions.archive || closeFirst ? (

@@ -801,7 +801,7 @@ describe("shared assessment record", () => {
   function showRecord(type: "assignment" | "exam", hasActivity = false, role: "admin" | "instructor" = "admin") {
     const details = type === "assignment"
       ? { type, value: assignmentFixture({ hasActivity }) } as const
-      : { type, value: examFixture() } as const;
+      : { type, value: examFixture({ opensAt: "2026-10-01T23:30:00Z", closesAt: "2026-10-04T10:15:00Z" }) } as const;
     const permissions = details.type === "assignment" ? assignmentPermissions(role, details.value) : examPermissions(role, details.value);
     const bar = { id: "p1", label: "P1", title: "Loops", percent: 80, count: 1 };
     return render(<QueryClientProvider client={new QueryClient()}><TooltipProvider>
@@ -818,6 +818,9 @@ describe("shared assessment record", () => {
     showRecord(type);
     expect(screen.getByText("Scores")).toBeTruthy();
     expect(screen.getByText("80%")).toBeTruthy();
+    expect(Array.from(document.querySelectorAll("time"), date => date.textContent)).toEqual(
+      type === "exam" ? ["2 Oct 2026", "4 Oct 2026"] : ["30 Oct 2026"],
+    );
     expect(screen.queryByRole("button", { name: "Archive" })).toBeNull();
     fireEvent.keyDown(screen.getByRole("button", { name: "More actions" }), { key: "Enter" });
     fireEvent.click(await screen.findByRole("menuitem", { name: "Archive" }));

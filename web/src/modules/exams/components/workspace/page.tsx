@@ -3,9 +3,6 @@ import { useQuery } from "@tanstack/react-query";
 import { SHEET_KIND_ICONS } from "@/components/shared/assessment/sheet/types";
 import type { PartRow } from "@/components/shared/assessment/workspace/parts";
 import { AssessmentRecord } from "@/modules/assessments";
-import { ExamTime } from "../shared/time";
-import { CalendarClockIcon, Clock01Icon, Calendar03Icon } from "@hugeicons/core-free-icons";
-import { RecordFact } from "@/components/shared/record-fact";
 import { AssessmentWorkspacePage } from "@/components/shared/assessment/workspace/page";
 import { WorkspaceMenu } from "@/components/shared/assessment/workspace/view";
 import { Badge } from "@/components/ui/badge";
@@ -60,12 +57,6 @@ function Workspace({ academy, exam }: { academy: AcademyEntry; exam: Exam }) {
           <TooltipContent className="max-w-72">{PHASE_HINTS[exam.phase]} {ONLINE_NOTE}</TooltipContent>
         </Tooltip>
       )}
-      timing={<RecordFact icon={Clock01Icon} label="Time limit">{exam.timeLimitMinutes ? `${exam.timeLimitMinutes} min` : "Not set"}</RecordFact>}
-      students={<>{exam.counts.eligible} eligible · {exam.counts.inProgress} in progress</>}
-      schedule={(exam.opensAt || exam.closesAt) && <>
-        <RecordFact icon={Calendar03Icon} label="Opens"><ExamTime value={exam.opensAt} fallback="Not scheduled" /></RecordFact>
-        <RecordFact icon={CalendarClockIcon} label="Closes to new attempts"><ExamTime value={exam.closesAt} fallback="Not scheduled" /></RecordFact>
-      </>}
       more={(edit, archive) => (
         <>
           {permissions.availability && <AvailabilityDialog key={exam.version} exam={exam} />}
