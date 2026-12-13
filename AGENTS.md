@@ -44,9 +44,17 @@ These rules apply to the entire repository. Also follow `web/AGENTS.md` for the 
 - When the owner requests a "commit run", review the current changes, run the relevant verification checks, and create Git commits for the requested scope.
 - Group related changes into focused, coherent commits. Stage each group separately, using partial staging when a file contains changes belonging to different groups. Create as many commits as needed to represent the work clearly.
 - Give each commit a clear subject and a detailed message explaining what changed and why. Include relevant verification results and material limitations.
-- When working in a separate worktree on a non-`main` branch, every completed prompt run that changes files automatically includes reviewing the changes, running relevant verification, committing the authorized task changes, and pushing to that branch's remote. Do not wait for an explicit commit run or another push request. Set the upstream on the first push when needed. Runs with no changes do not require an empty commit.
-- Automatic worktree commits follow the focused-commit, detailed-message, verification and plan-file rules above. Leave unrelated changes untouched and report verification failures or unavailable evidence accurately.
+- On a separate non-`main` worktree, review, verify, commit and push completed work to its branch. Set the upstream on the first push when needed. The UI iteration rule below defines when UI work is complete. Other work keeps the per-prompt cadence. Never create an empty commit.
+- Check the branch, HEAD, index and working diff at the start and again before staging. Other people or agents may be editing the same files. Inspect the staged patch, isolate your own hunks, and leave unrelated changes and staging untouched. If HEAD moves, recheck the combined result. Preserve history and report verification gaps.
 - Outside the automatic worktree workflow, push only when the owner explicitly requests it or invokes "Commit docs" below.
+
+### UI iteration and checkpoints
+
+- Treat related visual feedback as one design iteration across turns. A tweak to spacing, wording, icons, alignment, control placement or a similar refinement stays local and unstaged by default. Keep working from those edits on the next turn. Do not commit or push each tweak, or fold it into an unrelated commit.
+- Review the first implementation against the nearest example serving the same task in the same kind of surface. Fix specific mismatches, then review the changed flow again in context. A correct small edit can survive both passes unchanged. Do not invent extra work, force a redesign or wait for feedback between passes.
+- A checkpoint is an explicit commit, push or wrap-up request, clear acceptance of the batch, PR preparation, or completion of a substantive, self-contained implementation after review. Keep an active design feedback session local until the owner accepts it or asks to wrap up, even if several small changes have accumulated. Another small prompt, a green test, elapsed time or the end of a turn alone does not close an iteration. If the owner asks for continued local iteration, keep it local.
+- At a checkpoint, verify the accumulated scope under the relevant app rules and apply the worktree commit rules above. Group by coherent outcome. Keep major UI review before PRs. While iterating, mention once that edits are local, then report meaningful changes or limitations without repeating a checklist.
+- For web work, use [Edra UI](.agents/skills/edra-ui/SKILL.md) and its [surface references](web/docs/ui/surfaces.md). Agents without skill discovery should read those files directly. For mobile, use native references and verification under `mobile/AGENTS.md`.
 
 ### Commit docs
 
