@@ -5,11 +5,12 @@ import { createServer } from "node:net";
 import { setTimeout } from "node:timers/promises";
 
 const vite = fileURLToPath(new URL("../node_modules/vite/bin/vite.js", import.meta.url));
+const port = Number(process.env.EDRA_E2E_PORT ?? 3100);
 // Refuse an occupied port before sending any readiness request to it.
 const portCheck = createServer();
 await new Promise((resolve, reject) => {
-  portCheck.once("error", () => reject(new Error("Port 3100 is unavailable. Stop the server using it before running test:e2e.")));
-  portCheck.listen(3100, "127.0.0.1", resolve);
+  portCheck.once("error", () => reject(new Error(`Port ${port} is unavailable. Stop the server using it before running test:e2e.`)));
+  portCheck.listen(port, "127.0.0.1", resolve);
 });
 await new Promise((resolve, reject) => portCheck.close((error) => error ? reject(error) : resolve()));
 
@@ -31,7 +32,7 @@ const buildCode = await new Promise((resolve, reject) => {
 });
 if (buildCode !== 0) process.exit(buildCode);
 const server = spawn(process.execPath, [
-  vite, "preview", "--host", "127.0.0.1", "--port", "3100", "--strictPort",
+  vite, "preview", "--host", "127.0.0.1", "--port", String(port), "--strictPort",
 ], { stdio: "inherit", env: serverEnv });
 
 server.on("error", (error) => {
@@ -46,9 +47,9 @@ function loginReady() {
   return new Promise((resolve) => {
     const request = http.get({
       hostname: "127.0.0.1",
-      port: 3100,
+      port,
       path: "/auth/login",
-      headers: { host: "app.edra.localhost:3100" },
+      headers: { host: `app.edra.localhost:${port}` },
     }, (response) => {
       response.resume();
       response.on("end", () => resolve(response.statusCode === 200));
@@ -59,4 +60,4 @@ function loginReady() {
 }
 
 while (!await loginReady()) await setTimeout(250);
-console.log("E2E login ready on port 3100");
+console.log(`E2E login ready on port ${port}`);
