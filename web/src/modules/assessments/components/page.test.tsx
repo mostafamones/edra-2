@@ -65,6 +65,7 @@ import { HEADER_ACTIONS_ID } from "@/components/shared/header-actions";
 import { AssessmentsPage } from "./page";
 import { assignmentPermissions } from "@/modules/assignments";
 import { examPermissions } from "@/modules/exams";
+import { WorkspaceMenu } from "@/components/shared/assessment/workspace/view";
 import { AssessmentRecord } from "./record";
 import { AssessmentRecordLabels } from "./record-labels";
 import { AssessmentSheet } from "./sheet";
@@ -245,7 +246,7 @@ describe("staff Assessments page", () => {
     fireEvent.click(await screen.findByRole("menuitem", { name: "Overview" }));
     const sheet = await screen.findByRole("dialog");
     const list = await within(sheet).findByRole("list", { name: "Parts" });
-    expect(within(sheet).getByRole("heading", { name: "Parts" })).toBeTruthy();
+    expect(within(sheet).queryByRole("heading", { name: "Parts" })).toBeNull();
     expect(within(list).getAllByRole("listitem")).toHaveLength(count);
     fireEvent.click(within(list).getAllByRole("button")[count - 1]);
     expect(within(sheet).getByRole("tab", { name: "Questions" }).getAttribute("aria-selected")).toBe("true");
@@ -804,7 +805,7 @@ describe("shared assessment record", () => {
       <AssessmentRecord academy={{ id: "academy-id", role } as never} details={details} permissions={permissions}
         parts={[]} progress={{ label: "Marked", value: "1", sub: null }} totals={[2]} loaded loading={false}
         groups={type === "assignment" ? { parts: [bar], questions: [] } : undefined}
-        badge="Active" timing="Schedule" students="5" more={() => null} setup={null} />
+        badge="Active" timing="Schedule" students="5" more={(edit, archive) => (edit || archive) && <WorkspaceMenu>{edit}{archive}</WorkspaceMenu>} setup={null} />
     </TooltipProvider></QueryClientProvider>);
   }
 
@@ -814,7 +815,9 @@ describe("shared assessment record", () => {
     showRecord(type);
     expect(screen.getByText("Scores")).toBeTruthy();
     expect(screen.getByText("80%")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Archive" }));
+    expect(screen.queryByRole("button", { name: "Archive" })).toBeNull();
+    fireEvent.keyDown(screen.getByRole("button", { name: "More actions" }), { key: "Enter" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Archive" }));
     const dialog = await screen.findByRole("alertdialog", { name: `Archive this ${type}?` });
     const command = type === "assignment" ? mocks.changeAssignment : mocks.archiveExam;
     expect(command).not.toHaveBeenCalled();
@@ -825,13 +828,14 @@ describe("shared assessment record", () => {
     }));
   });
 
-  it("only offers available score views and waits for closure before archiving active work", () => {
+  it("only offers available score views and waits for closure before archiving active work", async () => {
     showRecord("assignment", true);
     expect(screen.queryByRole("radio", { name: "Questions" })).toBeNull();
     const parts = screen.getByRole("radio", { name: "Parts" });
     fireEvent.click(parts);
     expect(parts.getAttribute("aria-checked")).toBe("true");
-    const archive = screen.getByRole("button", { name: "Archive" });
+    fireEvent.keyDown(screen.getByRole("button", { name: "More actions" }), { key: "Enter" });
+    const archive = await screen.findByRole("menuitem", { name: /Archive.*Close first/ });
     expect(archive.getAttribute("aria-disabled")).toBe("true");
     fireEvent.click(archive);
     expect(screen.queryByRole("alertdialog")).toBeNull();
@@ -839,6 +843,7 @@ describe("shared assessment record", () => {
 
   it("keeps archive hidden for instructors", () => {
     showRecord("assignment", false, "instructor");
+    expect(screen.queryByRole("button", { name: "More actions" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Archive" })).toBeNull();
   });
 });

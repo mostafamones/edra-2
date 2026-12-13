@@ -62,7 +62,7 @@ function Workspace({ academy, assignment }: { academy: AcademyEntry; assignment:
         ) : "No due date"}
       </RecordFact>}
       students={<>{required + optional}{optional > 0 && ` · ${required} required`}</>}
-      more={(edit) => <LifecycleActions assignment={assignment} permissions={permissions} edit={edit} />}
+      more={(edit, archive) => <LifecycleActions assignment={assignment} permissions={permissions} edit={edit} archive={archive} />}
       setup="Finish every part’s questions and marks before recording work or marking. Nothing needs to be published."
     />
   );

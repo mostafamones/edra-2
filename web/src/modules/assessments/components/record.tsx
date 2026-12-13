@@ -8,8 +8,7 @@ import type { PartRow } from "@/components/shared/assessment/workspace/parts";
 import { WorkspaceView } from "@/components/shared/assessment/workspace/view";
 import { IconArchive } from "@/components/shared/icons";
 import { RecordFact } from "@/components/shared/record-fact";
-import { Button } from "@/components/ui/button";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { formatScore } from "@/lib/score";
 import type { AcademyEntry } from "@/modules/academies";
 import type { AssessmentDetails } from "../details";
@@ -26,7 +25,7 @@ type Props = {
   schedule?: ReactNode;
   students: ReactNode;
   setup: ReactNode;
-  more: (edit: ReactNode) => ReactNode;
+  more: (edit: ReactNode, archive: ReactNode) => ReactNode;
   parts: PartRow[];
   progress: { label: string; value: string; sub: string | null; pending?: boolean };
   totals: number[];
@@ -59,18 +58,15 @@ export function AssessmentRecord({ academy, details, permissions, badge, timing,
           {formatScore(max)}{authored && Number(authored) !== Number(max) && ` of ${formatScore(authored)} authored`}
         </RecordFact>
       </>}
-      mark={permissions.mark} canEdit={permissions.edit} editInMenu={!permissions.editStructure} more={more}
-      archive={(permissions.archive || closeFirst) && <>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button variant="outline" size="icon-sm" aria-label="Archive" aria-disabled={!permissions.archive}
-              className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
-              onClick={event => {
-                if (permissions.archive) setPending({ item: { type, id: value.id }, version: value.version, action: "archive", opener: event.currentTarget });
-              }}><IconArchive /></Button>
-          </TooltipTrigger>
-          <TooltipContent>{closeFirst ? "Close this assignment before archiving it." : "Archive"}</TooltipContent>
-        </Tooltip>
+      mark={permissions.mark} canEdit={permissions.edit} editInMenu={!permissions.editStructure}
+      more={edit => <>
+        {more(edit, permissions.archive || closeFirst ? (
+          <DropdownMenuItem variant="destructive" disabled={!permissions.archive}
+            onSelect={() => setPending({ item: { type, id: value.id }, version: value.version, action: "archive", opener: null })}>
+            <IconArchive />Archive
+            {closeFirst && <span className="ml-auto text-xs text-muted-foreground">Close first</span>}
+          </DropdownMenuItem>
+        ) : null)}
         <LifecycleDialog academyId={academy.id} pending={pending} onClose={() => setPending(null)} />
       </>}
       yearOpen={value.yearOpen} archived={value.archivedAt !== null} ready={value.ready} setup={setup}

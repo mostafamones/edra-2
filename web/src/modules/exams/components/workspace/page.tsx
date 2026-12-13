@@ -66,10 +66,10 @@ function Workspace({ academy, exam }: { academy: AcademyEntry; exam: Exam }) {
         <RecordFact icon={Calendar03Icon} label="Opens"><ExamTime value={exam.opensAt} fallback="Not scheduled" /></RecordFact>
         <RecordFact icon={CalendarClockIcon} label="Closes to new attempts"><ExamTime value={exam.closesAt} fallback="Not scheduled" /></RecordFact>
       </>}
-      more={(edit) => (
+      more={(edit, archive) => (
         <>
           {permissions.availability && <AvailabilityDialog key={exam.version} exam={exam} />}
-          {edit && <WorkspaceMenu>{edit}</WorkspaceMenu>}
+          {(edit || archive) && <WorkspaceMenu>{edit}{archive}</WorkspaceMenu>}
         </>
       )}
       setup={<ul className="list-disc pl-4">{[...new Set(exam.issues.map((issue) => ISSUE_LABELS[issue.issue]))].map((label) => <li key={label}>{label}.</li>)}</ul>}

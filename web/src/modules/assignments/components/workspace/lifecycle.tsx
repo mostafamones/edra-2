@@ -31,13 +31,13 @@ const COPY: Record<Action, { title: string; body: string; confirm: string; done:
 
 /** Owner/Head Admin/Admin lifecycle controls in a menu, each confirmed. */
 /** `edit` is the Edit item, first in the menu, once setup is locked. */
-export function LifecycleActions({ assignment, permissions, edit }: { assignment: Assignment; permissions: AssignmentPermissions; edit?: ReactNode }) {
+export function LifecycleActions({ assignment, permissions, edit, archive }: { assignment: Assignment; permissions: AssignmentPermissions; edit?: ReactNode; archive: ReactNode }) {
   const queryClient = useQueryClient();
   const isCurrentAcademy = useAcademyScope();
   const [pending, setPending] = useState<Action | null>(null);
   const [running, setRunning] = useState(false);
   const menu = (["close", "reopen"] as const).filter((action) => permissions[action]);
-  if (menu.length === 0 && !edit) return null;
+  if (menu.length === 0 && !edit && !archive) return null;
 
   async function run(action: Action) {
     const academyId = assignment.academyId;
@@ -72,6 +72,7 @@ export function LifecycleActions({ assignment, permissions, edit }: { assignment
           const Icon = icons[action];
           return <DropdownMenuItem key={action} onSelect={() => setPending(action)}><Icon />{labels[action]}</DropdownMenuItem>;
         })}
+        {archive}
       </WorkspaceMenu>
       <AlertDialog open={pending !== null} onOpenChange={(open) => { if (!open && !running) setPending(null); }}>
         <AlertDialogContent>

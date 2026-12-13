@@ -45,8 +45,6 @@ type Props = {
   editInMenu?: boolean;
   /** The lifecycle menu or dialogs of the type; `edit` is the Edit menu item while `editInMenu`. */
   more?: (edit: ReactNode) => ReactNode;
-  /** Icon-only archive control, leftmost of the actions. */
-  archive?: ReactNode;
   yearOpen: boolean;
   archived: boolean;
   ready: boolean;
@@ -58,7 +56,7 @@ type Props = {
 };
 
 export function WorkspaceView(props: Props) {
-  const { noun, route, id, title, badge, meta, mark, canEdit, editInMenu, more, archive, yearOpen, archived, ready, setup, notices, description, overview, labels, students, schedule } = props;
+  const { noun, route, id, title, badge, meta, mark, canEdit, editInMenu, more, yearOpen, archived, ready, setup, notices, description, overview, labels, students, schedule } = props;
   const href = useCanonicalHref();
   const open = useOpenSheet();
   const request = { kind: "assessment", type: noun, id } as const;
@@ -74,7 +72,6 @@ export function WorkspaceView(props: Props) {
           <h1 dir="auto" className="font-heading text-2xl leading-tight font-semibold tracking-tight wrap-anywhere">{title}</h1>
         </div>
         <div className="flex flex-wrap items-center gap-2 *:data-[slot=button]:h-8">
-          {archive}
           {more?.(menuEdit)}
           {mark && <Button variant="outline" size="sm" onClick={() => open?.({ ...request, tab: "mark" })}><IconChecklist />Mark</Button>}
           {canEdit && !editInMenu && (
