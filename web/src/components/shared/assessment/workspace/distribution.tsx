@@ -81,8 +81,11 @@ export function ScoreDistribution({ scores, className, breakdown, onSelectRange 
               <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={8} interval={0} />
               <YAxis domain={[0, 100]} ticks={[0, 25, 50, 75, 100]} tickFormatter={(value: number) => `${value}%`} tickLine={false} axisLine={false} />
               <ChartTooltip cursor={false} content={<BarTooltip />} />
-              <Bar dataKey="percent" radius={4} maxBarSize={48} className="cursor-pointer"
-                onClick={(_, index) => { const bar = shown[index]; if (bar) breakdown?.onSelect(grouping === "questions" ? "question" : "part", bar.id); }}>
+              <Bar dataKey="percent" radius={4} maxBarSize={48} className="cursor-pointer outline-none"
+                onClick={(entry) => {
+                  const bar = (entry as { payload?: MarkBar } | undefined)?.payload;
+                  if (bar) breakdown?.onSelect(grouping === "questions" ? "question" : "part", bar.id);
+                }}>
                 {shown.map((bar) => <Cell key={bar.id} fill={barColor(bar.percent)} />)}
               </Bar>
             </BarChart>
@@ -103,9 +106,9 @@ export function ScoreDistribution({ scores, className, breakdown, onSelectRange 
               <YAxis allowDecimals={false} tickLine={false} axisLine={false} width={24} />
               <ChartTooltip cursor={false} content={<ChartTooltipContent />} />
               <Bar dataKey="students" fill="var(--color-students)" radius={4} maxBarSize={48}
-                className={onSelectRange ? "cursor-pointer" : undefined}
-                onClick={onSelectRange ? (_, index) => {
-                  const bucket = distribution[index];
+                className={onSelectRange ? "cursor-pointer outline-none" : undefined}
+                onClick={onSelectRange ? (entry) => {
+                  const bucket = (entry as { payload?: { min: number; max: number; students: number } } | undefined)?.payload;
                   if (bucket && bucket.students > 0) onSelectRange(bucket.min, bucket.max);
                 } : undefined} />
             </BarChart>
