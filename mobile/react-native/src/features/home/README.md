@@ -6,7 +6,7 @@ Home replaces Overview as the first tab for the selected academy. Every figure c
 | --- | --- | --- |
 | Header | academies, `GET /api/v1/me` | Settings from the picture (start), academy picker (end; unsaved-marks guard) |
 | Recent chats | `GET /api/v1/academies/{id}/concerns?status=ongoing&limit=20` | The conversation, pushed on Home |
-| Live Sessions / Assessments | live sessions, active assignments | The Sessions / Assessments tab; counts only from complete lists |
+| Live Sessions / Assessments | live sessions, active assignments | The Teaching / Assessments tab; counts only from complete lists |
 | Happening now | live sessions, `today` of `/home` | Live: the session. Planned today (not finished, not live): listed only |
 | Academy overview | `/home` attendance, students, assignments | Not links (no mobile attendance history or student pages yet) |
 | Needs attention | `/home` attention (oldest eight, "Showing n of m") | Finalize attendance: the session. Online submissions: the assignment workspace. Lessons: listed only |

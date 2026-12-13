@@ -17,7 +17,7 @@ import { SettingsScreen } from '../features/home/SettingsScreen.tsx'
 import { Loading, Unavailable } from '../features/sessions/screens/parts.tsx'
 import type { SessionsPlatform } from '../features/sessions/screens/platform.ts'
 import { SessionScreen } from '../features/sessions/screens/SessionScreen.tsx'
-import { SessionsHomeScreen } from '../features/sessions/screens/SessionsHomeScreen.tsx'
+import { TeachingScreen } from '../features/teaching/TeachingScreen.tsx'
 import { StartSessionSheet } from '../features/sessions/screens/StartSessionScreen.tsx'
 import type { AppChrome, AppServices, EdraAppProps } from './contract.ts'
 import type { Chat } from '../features/home/api.ts'
@@ -141,7 +141,7 @@ function SignedInShell({ auth, scope, client, selection, services, chrome, sessi
           onOpenChat={shell.openChat}
           onOpenSession={shell.showSession}
           onOpenAssignment={shell.openAssignment}
-          onShowSessions={() => shell.selectTab('sessions')}
+          onShowSessions={() => shell.selectTab('teaching')}
           onShowAssessments={() => shell.selectTab('assessments')}
           onRefresh={() => Promise.all([shell.foreground(), shell.activeAssignments.load(academies.context)])}
           platform={sessionsPlatform}
@@ -177,12 +177,24 @@ function SignedInShell({ auth, scope, client, selection, services, chrome, sessi
             content: <chrome.Stack root={home} routes={homeRoutes} onPop={shell.popHome} />,
           },
           {
-            key: 'sessions',
-            title: 'Sessions',
+            key: 'teaching',
+            title: 'Teaching',
             icon: 'hugeicons-calendar-clock',
             content: (
               <chrome.Stack
-                root={page('Sessions', <SessionsHomeScreen context={context} sessions={shell.sessions} onOpen={shell.openSession} />, startButton)}
+                root={page('Teaching', selected && context && (
+                  <TeachingScreen
+                    key={`${context.academyId}:${context.epoch}`}
+                    academyName={selected.name}
+                    context={context}
+                    timetable={shell.timetable}
+                    sessions={shell.sessions}
+                    start={shell.start}
+                    onOpenSession={shell.openSession}
+                    onRefresh={() => Promise.all([shell.sessions.load(context), shell.timetable.load(context)])}
+                    platform={sessionsPlatform}
+                  />
+                ), startButton)}
                 routes={shell.sessionsPath.map(({ key, session }) => ({
                   key,
                   element: <SessionScreen key={key} session={session} makeModel={shell.makeSessionModel} platform={sessionsPlatform} />,

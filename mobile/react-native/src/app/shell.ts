@@ -14,6 +14,7 @@ import { decodeInbox, decodeStaffHome, type Chat, type StaffHome } from '../feat
 import { ConversationModel } from '../features/home/conversation.ts'
 import { ProfileModel } from '../features/home/profile.ts'
 import { AcademyRead } from '../features/home/read.ts'
+import { TimetableModel } from '../features/teaching/timetable.ts'
 import { SchedulesModel } from '../features/sessions/schedules.ts'
 import { StartSessionModel } from '../features/sessions/start.ts'
 import type { AppServices, ShellTab } from './contract.ts'
@@ -62,6 +63,8 @@ export class Shell extends Model {
   readonly profile: ProfileModel
   readonly sessions: LiveSessionsModel
   readonly schedules: SchedulesModel
+  /** Every schedule of the selected academy, for Teaching's calendar and agenda. */
+  readonly timetable: TimetableModel
   readonly start: StartSessionModel
   readonly assignments: AssignmentsModel
   /** Home's own active list, so the Assessments tab's status filter never changes the shortcut. */
@@ -95,11 +98,12 @@ export class Shell extends Model {
     const owner = this.academies.ownership
     this.sessions = new LiveSessionsModel({ api: this.api, isCurrent, owner })
     this.schedules = new SchedulesModel({ api: this.api, isCurrent, owner })
+    this.timetable = new TimetableModel({ api: this.api, isCurrent, owner })
     this.start = new StartSessionModel({
       api: this.api,
       isCurrent,
       owner,
-      onStarted: (context) => this.sessions.load(context),
+      onStarted: (context) => Promise.all([this.sessions.load(context), this.timetable.load(context)]).then(() => {}),
       newKey: services.newId,
     })
     const assignmentsEnv = {
@@ -139,9 +143,9 @@ export class Shell extends Model {
     this.changed()
   }
 
-  /** From Home: the Sessions tab with only this session open. */
+  /** From Home or Teaching's agenda: the Teaching tab with only this session open. */
   showSession = (session: LiveSession) => {
-    this.tab = 'sessions'
+    this.tab = 'teaching'
     this.sessionsPath = [this.route(session)]
     this.changed()
   }
@@ -199,7 +203,10 @@ export class Shell extends Model {
     if (length >= this.sessionsPath.length) return
     this.sessionsPath = this.sessionsPath.slice(0, Math.max(0, length))
     this.changed()
-    if (!this.sessionsPath.length) void this.sessions.load(this.academies.context)
+    if (!this.sessionsPath.length) {
+      void this.sessions.load(this.academies.context)
+      void this.timetable.load(this.academies.context)
+    }
   }
 
   /** Home academy choice. Returns a guard to present when the switch would lose unsaved marks; reselecting changes nothing. */
@@ -240,7 +247,7 @@ export class Shell extends Model {
     void this.profile.load()
     if (!(await this.academies.revalidate())) return
     const context = this.academies.context
-    await Promise.all([this.sessions.load(context), this.home.load(context), this.chats.load(context)])
+    await Promise.all([this.sessions.load(context), this.timetable.load(context), this.home.load(context), this.chats.load(context)])
   }
 
   /** The session screen belongs to the account scope and academy selection it was opened in. */
@@ -269,6 +276,7 @@ export class Shell extends Model {
     void this.sessions.load(context)
     // Prefetch the start picker's schedules so it opens already populated.
     if (context) void this.schedules.load(context)
+    void this.timetable.load(context)
     void this.assignments.load(context)
     void this.activeAssignments.load(context)
     void this.home.load(context)

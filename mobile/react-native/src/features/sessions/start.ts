@@ -9,6 +9,8 @@ export interface StartAttempt {
   scheduleId: string
   scheduleTitle: string
   key: string
+  /** Started from Teaching's agenda: open the session on acknowledgment even though the picker is closed. */
+  opens: boolean
 }
 
 export type StartPhase =
@@ -74,14 +76,17 @@ export class StartSessionModel extends Model {
     this.changed()
   }
 
-  /** Starts `schedule`, or retries the unacknowledged start of the same schedule with its key. */
-  async start(schedule: StartableSchedule, academyName: string, context: AcademyContext) {
+  /**
+   * Starts `schedule`, or retries the unacknowledged start of the same schedule with its key. `opens`: started
+   * outside the picker (Teaching's agenda), so the acknowledged session opens directly.
+   */
+  async start(schedule: StartableSchedule, academyName: string, context: AcademyContext, opens = false) {
     if (this.isStarting || !this.isCurrent(context)) return
     const previous = this.attempt
     const attempt: StartAttempt =
       previous && sameContext(previous.context, context) && previous.scheduleId === schedule.id
-        ? previous
-        : { context, academyName, scheduleId: schedule.id, scheduleTitle: schedule.title, key: this.newKey() }
+        ? { ...previous, opens: previous.opens || opens }
+        : { context, academyName, scheduleId: schedule.id, scheduleTitle: schedule.title, key: this.newKey(), opens }
     this.attempt = attempt
     this.phase = { kind: 'starting' }
     this.changed()
@@ -101,7 +106,7 @@ export class StartSessionModel extends Model {
       await this.onStarted(context)
       const session = result.value.session
       if (!this.isCurrent(context) || session.academy_id !== context.academyId) return
-      if (this.isPickerPresented) {
+      if (this.isPickerPresented || attempt.opens) {
         this.isPickerPresented = false
         this.destination = { ...session, academy_name: attempt.academyName }
         this.changed()

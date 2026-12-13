@@ -15,7 +15,7 @@ import { modalRouteOptions, type ShellTabsParamList } from './routes.ts'
 const ShellTabs = createNativeTabsNavigator<ShellTabsParamList>()
 const NativeStack = createNativeStackNavigator()
 const SHELL_ROUTES = {
-  home: 'HomeTab', sessions: 'SessionsTab', assessments: 'AssessmentsTab', students: 'StudentsTab', concerns: 'ConcernsTab',
+  home: 'HomeTab', teaching: 'TeachingTab', assessments: 'AssessmentsTab', students: 'StudentsTab', concerns: 'ConcernsTab',
 } as const
 const ROOT = 'Root'
 

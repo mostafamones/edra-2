@@ -7,7 +7,7 @@ import type { StartSessionModel } from '../start.ts'
 import { deviceTimeZone, groupSchedules, planLines, scheduleDetails } from './format.ts'
 import { useDebounced, useModel } from './hooks.ts'
 import { Badge, Section, Unavailable } from './parts.tsx'
-import type { IconName, SessionsPlatform } from './platform.ts'
+import type { Dialog, IconName, SessionsPlatform } from './platform.ts'
 import { useRefresh } from './SessionsHomeScreen.tsx'
 import { type, useColors } from './theme.ts'
 
@@ -17,6 +17,19 @@ export interface StartSessionProps {
   schedules: SchedulesModel
   start: StartSessionModel
   platform: SessionsPlatform
+}
+
+/** The explicit start (or join) confirmation, shared by the picker and Teaching's agenda. */
+export function startDialog(schedule: StartableSchedule, academyName: string, onConfirm: () => void): Dialog {
+  const live = schedule.live_session_id !== null
+  return {
+    style: 'actionSheet',
+    title: live ? `“${schedule.title}” is live` : `Start “${schedule.title}”?`,
+    message: live
+      ? "Staff already started this session. You'll join the same live session."
+      : `Starts a live session for ${academyName} and captures its roster now. Planned times don't restrict starting.`,
+    actions: [{ title: live ? 'Open live session' : 'Start session', onPress: onConfirm }],
+  }
 }
 
 /** The start picker presented over the shell while `start.isPickerPresented`. */
@@ -45,16 +58,7 @@ export function StartSessionScreen({ academy, context, platform, ...models }: St
   }
 
   const begin = (schedule: StartableSchedule) => void start.start(schedule, academy.name, context)
-  const confirm = (schedule: StartableSchedule) =>
-    platform.present({
-      style: 'actionSheet',
-      title: schedule.live_session_id === null ? `Start “${schedule.title}”?` : `“${schedule.title}” is live`,
-      message:
-        schedule.live_session_id === null
-          ? `Starts a live session for ${academy.name} and captures its roster now. Planned times don't restrict starting.`
-          : "Staff already started this session. You'll join the same live session.",
-      actions: [{ title: schedule.live_session_id === null ? 'Start session' : 'Open live session', onPress: () => begin(schedule) }],
-    })
+  const confirm = (schedule: StartableSchedule) => platform.present(startDialog(schedule, academy.name, () => begin(schedule)))
 
   const notice = start.phase.kind === 'uncertain' || start.phase.kind === 'failed' ? start.phase.message : null
   // Retrying reuses the unacknowledged start's key, so it can't start twice.

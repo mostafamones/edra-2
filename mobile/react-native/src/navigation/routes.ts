@@ -1,6 +1,6 @@
 export type ShellTabsParamList = {
   HomeTab: undefined;
-  SessionsTab: undefined;
+  TeachingTab: undefined;
   AssessmentsTab: undefined;
   StudentsTab: undefined;
   ConcernsTab: undefined;

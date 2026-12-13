@@ -128,7 +128,7 @@ test('tab histories are independent; popping to the root refreshes the live list
   shell.openSession(live('s1'))
   shell.openSession(live('s2'))
   shell.selectTab('assessments')
-  shell.selectTab('sessions')
+  shell.selectTab('teaching')
   assert.deepEqual(shell.sessionsPath.map((r) => r.session.id), ['s1', 's2'])
   const before = count('GET api/v1/academies/a/sessions')
   shell.popSessions(1)
@@ -150,7 +150,7 @@ test('an acknowledged start pushes the server session on Sessions, replacing the
   const context = shell.academies.context!
   await shell.start.start({ id: 'sch', title: 'Physics' } as never, 'Academy a', context)
   await tick()
-  assert.equal(shell.tab, 'sessions')
+  assert.equal(shell.tab, 'teaching')
   assert.deepEqual(shell.sessionsPath.map((r) => r.session.id), ['new'])
   assert.equal(shell.start.destination, null)
   // The same session pushed again is a new screen.
@@ -296,7 +296,7 @@ test('Home opens a session on Sessions with only that session, and an assignment
   shell.openSession(live('s1'))
   shell.openSession(live('s2'))
   shell.showSession(live('s3'))
-  assert.equal(shell.tab, 'sessions')
+  assert.equal(shell.tab, 'teaching')
   assert.deepEqual(shell.sessionsPath.map((r) => r.session.id), ['s3'])
 
   shell.selectTab('home')

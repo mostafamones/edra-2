@@ -5,15 +5,15 @@
 | File | Owns |
 | --- | --- |
 | `EdraApp.tsx` | Entry component: platform access, the `ApiClient`, the shell view (pages, five tabs, Home with Settings and conversations, start picker, switch guard, foreground revalidation) |
-| `shell.ts` | `Shell`: one account scope's models (including Home's overview and chats reads), selected tab, Home/Sessions/Assessments histories, academy-change resets, the unsaved-marks switch guard |
+| `shell.ts` | `Shell`: one account scope's models (including Home's overview and chats reads), selected tab, Home/Teaching/Assessments histories, academy-change resets, the unsaved-marks switch guard |
 | `contract.ts` | What the foundation injects: `AppChrome`, `AppServices`, `EdraAppProps` |
 
 ## Behavior kept from the SwiftUI shell
 
 - `createPlatformAccess()` runs once per process. One `ApiClient` is created per mounted authority and shared by every account scope, so forced refreshes are shared.
-- Each account scope builds new `AcademiesController`, `LiveSessionsModel`, `SchedulesModel`, `StartSessionModel` and `AssignmentsModel`. Their callbacks are bound to that scope: a 401 calls `auth.signOutFrom(scope)`; a 403 reloads the academies. Settings' Sign out calls `auth.signOut()`.
-- The academies load when the shell mounts. Every academy context change, including losing access, selects Home, closes Home conversations (Settings stays), clears the Sessions history, resets the start flow, closes the assessment workspace and loads live sessions, schedules, assignments, the Home overview and chats for the new context. Settings is account-level and stays open. Reselecting the current academy changes nothing.
-- Sessions and Assessments keep separate histories. Popping Sessions back to its root reloads the live list. An acknowledged start selects Sessions and replaces its history with the server's session.
+- Each account scope builds new `AcademiesController`, `LiveSessionsModel`, `SchedulesModel`, `TimetableModel`, `StartSessionModel` and `AssignmentsModel`. Their callbacks are bound to that scope: a 401 calls `auth.signOutFrom(scope)`; a 403 reloads the academies. Settings' Sign out calls `auth.signOut()`.
+- The academies load when the shell mounts. Every academy context change, including losing access, selects Home, closes Home conversations (Settings stays), clears the Teaching history, resets the start flow, closes the assessment workspace and loads live sessions, schedules, the timetable, assignments, the Home overview and chats for the new context. Settings is account-level and stays open. Reselecting the current academy changes nothing.
+- Teaching and Assessments keep separate histories. Popping Teaching back to its root reloads the live list and timetable. An acknowledged start from the picker or the agenda selects Teaching and replaces its history with the server's session.
 - When the app becomes active (`AppState`), access is revalidated, then live sessions, the Home overview and chats reload if the academy is unchanged.
 - Choosing another academy with an unsaved marking draft shows "Save marks before switching academy?" with Save, Discard and Keep editing. Save switches only after an acknowledged save. No action runs if the academy or draft changed while the dialog was open. A dismissal leaves no pending switch.
 - The page header and its academy name, or the Loading academies, Couldn't load academies and No staff access states. The Start session glass button matches `ShellView`.
@@ -21,9 +21,10 @@
 
 ## React Native shell (supersedes the SwiftUI Academy tab for this app)
 
-The owner directed a five-tab shell: Home (initial, replacing Overview), Sessions, Assessments, Students and Concerns. The SwiftUI app keeps its Academy tab as the reference. Teaching and Learning destinations are not built yet; Sessions and Assessments keep working until they are.
+The owner directed a five-tab shell: Home (initial, replacing Overview), Teaching (replacing Sessions), Assessments, Students and Concerns. The SwiftUI app keeps its Academy tab as the reference. Learning is not built yet; Assessments keeps working until it is.
 
-- Home: see `features/home/README.md`. Its header holds the academy picker (through `chooseAcademy` and the switch guard) and the account picture from `GET /api/v1/me`, which opens Settings in Home's stack; the picture stays without an academy so Sign out is always reachable. A chat opens its conversation in Home's stack. A live session or Finalize attendance task selects Sessions with only that session open; an assignment task opens its workspace on Assessments (`Shell.assignment`).
+- Home: see `features/home/README.md`. Its header holds the academy picker (through `chooseAcademy` and the switch guard) and the account picture from `GET /api/v1/me`, which opens Settings in Home's stack; the picture stays without an academy so Sign out is always reachable. A chat opens its conversation in Home's stack. A live session or Finalize attendance task selects Teaching with only that session open; an assignment task opens its workspace on Assessments (`Shell.assignment`).
+- Teaching: see `features/teaching/README.md`. Its large title keeps the academy name and the Start session glass button (the searchable picker); session screens, roster, scanner and finalization are pushed on its stack as before.
 - Settings shows the same name and picture (read-only) and Sign out, and is reachable with zero academies.
 - Students and Concerns show "Coming soon".
 - The five main tabs are icon-only; each keeps its title as the accessibility name. The workspace tabs keep their labels.
