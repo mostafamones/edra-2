@@ -10,9 +10,9 @@ import { useAcademyScope } from "@/modules/auth";
 import { typeRootKey } from "../details";
 import { CLOSE_DELAY_SECONDS, changeLifecycle, type LifecycleAction } from "../lifecycle";
 import { assessmentsRootKey } from "../queries";
-import { TYPE_LABELS, type AssessmentRow, type AssessmentType } from "../types";
+import { TYPE_LABELS, type AssessmentType } from "../types";
 
-export type PendingLifecycle = { row: AssessmentRow; action: LifecycleAction; opener: HTMLElement | null };
+export type PendingLifecycle = { item: { type: AssessmentType; id: string }; version?: number; action: LifecycleAction; opener: HTMLElement | null };
 
 const copy = (type: AssessmentType, action: LifecycleAction) => {
   const noun = TYPE_LABELS[type].toLowerCase();
@@ -30,10 +30,10 @@ export function LifecycleDialog({ academyId, pending, onClose }: { academyId: st
   const isCurrent = useAcademyScope();
   const [running, setRunning] = useState(false);
 
-  async function run({ row: { item }, action }: PendingLifecycle) {
+  async function run({ item, action, version }: PendingLifecycle) {
     setRunning(true);
     try {
-      const result = await changeLifecycle(academyId, item, action);
+      const result = await changeLifecycle(academyId, item, action, version);
       if (!isCurrent(academyId)) return;
       if (!result.ok) { toast.error(result.message); return; }
       toast.success(`${TYPE_LABELS[item.type]} ${action === "close" ? "closing" : "archived"}.`);
@@ -43,6 +43,7 @@ export function LifecycleDialog({ academyId, pending, onClose }: { academyId: st
     } finally {
       // A refusal usually means the row is out of date.
       void queryClient.invalidateQueries({ queryKey: assessmentsRootKey(academyId) });
+      void queryClient.invalidateQueries({ queryKey: ["assessment-sheet", academyId, item.type, item.id] });
       void queryClient.invalidateQueries({ queryKey: typeRootKey(academyId, item.type) });
       setRunning(false);
     }
@@ -58,8 +59,8 @@ export function LifecycleDialog({ academyId, pending, onClose }: { academyId: st
         {pending && (
           <>
             <AlertDialogHeader>
-              <AlertDialogTitle>{pending.action === "close" ? "Close" : "Archive"} this {TYPE_LABELS[pending.row.item.type].toLowerCase()}?</AlertDialogTitle>
-              <AlertDialogDescription>{copy(pending.row.item.type, pending.action)}</AlertDialogDescription>
+              <AlertDialogTitle>{pending.action === "close" ? "Close" : "Archive"} this {TYPE_LABELS[pending.item.type].toLowerCase()}?</AlertDialogTitle>
+              <AlertDialogDescription>{copy(pending.item.type, pending.action)}</AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
               <AlertDialogCancel disabled={running}>Cancel</AlertDialogCancel>

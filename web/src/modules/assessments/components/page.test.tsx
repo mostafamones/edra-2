@@ -7,7 +7,7 @@ import type { ReactNode } from "react";
 const mocks = vi.hoisted(() => ({
   query: "", replace: vi.fn(), push: vi.fn(), rpc: vi.fn(), role: "admin", details: vi.fn(), examStudents: vi.fn(),
   catalog: [] as { id: string; name: string; color: string }[], setLabel: vi.fn(), createLabel: vi.fn(), updateLabel: vi.fn(), deleteLabel: vi.fn(),
-  setExamAvailability: vi.fn(), archiveExam: vi.fn(),
+  setExamAvailability: vi.fn(), archiveExam: vi.fn(), changeAssignment: vi.fn(),
 }));
 vi.mock("@/lib/navigation", () => ({
   usePathname: () => "/science/assessments",
@@ -31,6 +31,9 @@ vi.mock("@/modules/auth", () => {
 vi.mock("@/components/shared/assessment/workspace/names", () => ({
   useAudienceNames: () => ({}),
   describeAudience: (item: { audience: string | null }) => item.audience === null ? "No audience yet" : `Audience ${item.audience}`,
+}));
+vi.mock("@/modules/assignments/actions", async original => ({
+  ...await original<typeof import("@/modules/assignments/actions")>(), changeAssignment: mocks.changeAssignment,
 }));
 vi.mock("@/modules/assignments", async (original) => ({
   ...await original<typeof import("@/modules/assignments")>(),
@@ -60,6 +63,9 @@ vi.mock("../details", async (original) => ({
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { HEADER_ACTIONS_ID } from "@/components/shared/header-actions";
 import { AssessmentsPage } from "./page";
+import { assignmentPermissions } from "@/modules/assignments";
+import { examPermissions } from "@/modules/exams";
+import { AssessmentRecord } from "./record";
 import { AssessmentRecordLabels } from "./record-labels";
 import { AssessmentSheet } from "./sheet";
 import { assignmentFixture, examFixture } from "../details.fixture";
@@ -784,5 +790,55 @@ describe("assessment labels", () => {
     show();
     fireEvent.click(await screen.findByRole("button", { name: "Clear filters" }));
     expect(mocks.replace).toHaveBeenLastCalledWith("/science/assessments", { scroll: false });
+  });
+});
+
+describe("shared assessment record", () => {
+  function showRecord(type: "assignment" | "exam", hasActivity = false, role: "admin" | "instructor" = "admin") {
+    const details = type === "assignment"
+      ? { type, value: assignmentFixture({ hasActivity }) } as const
+      : { type, value: examFixture() } as const;
+    const permissions = details.type === "assignment" ? assignmentPermissions(role, details.value) : examPermissions(role, details.value);
+    const bar = { id: "p1", label: "P1", title: "Loops", percent: 80, count: 1 };
+    return render(<QueryClientProvider client={new QueryClient()}><TooltipProvider>
+      <AssessmentRecord academy={{ id: "academy-id", role } as never} details={details} permissions={permissions}
+        parts={[]} progress={{ label: "Marked", value: "1", sub: null }} totals={[2]} loaded loading={false}
+        groups={type === "assignment" ? { parts: [bar], questions: [] } : undefined}
+        badge="Active" timing="Schedule" students="5" more={() => null} setup={null} />
+    </TooltipProvider></QueryClientProvider>);
+  }
+
+  it.each(["assignment", "exam"] as const)("shows scores and confirms archive against the displayed %s version", async type => {
+    mocks.changeAssignment.mockResolvedValue({ ok: true });
+    mocks.archiveExam.mockResolvedValue({ ok: true });
+    showRecord(type);
+    expect(screen.getByText("Scores")).toBeTruthy();
+    expect(screen.getByText("80%")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Archive" }));
+    const dialog = await screen.findByRole("alertdialog", { name: `Archive this ${type}?` });
+    const command = type === "assignment" ? mocks.changeAssignment : mocks.archiveExam;
+    expect(command).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Archive" }));
+    await waitFor(() => expect(command).toHaveBeenCalledWith({
+      academyId: "academy-id", expectedVersion: 7,
+      ...(type === "assignment" ? { assignmentId: "a1", action: "archive" } : { examId: "e1" }),
+    }));
+  });
+
+  it("only offers available score views and waits for closure before archiving active work", () => {
+    showRecord("assignment", true);
+    expect(screen.queryByRole("radio", { name: "Questions" })).toBeNull();
+    const parts = screen.getByRole("radio", { name: "Parts" });
+    fireEvent.click(parts);
+    expect(parts.getAttribute("aria-checked")).toBe("true");
+    const archive = screen.getByRole("button", { name: "Archive" });
+    expect(archive.getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(archive);
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+  });
+
+  it("keeps archive hidden for instructors", () => {
+    showRecord("assignment", false, "instructor");
+    expect(screen.queryByRole("button", { name: "Archive" })).toBeNull();
   });
 });

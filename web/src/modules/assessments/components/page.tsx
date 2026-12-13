@@ -97,7 +97,7 @@ function ListContent({ academy }: { academy: AcademyEntry }) {
       }
     },
     onManageLabels: managesLabels ? (opener) => setManaging({ open: true, opener }) : undefined,
-    onLifecycle: isManager(academy.role) && year !== ALL ? (row, action, opener) => setLifecycle({ row, action, opener }) : undefined,
+    onLifecycle: isManager(academy.role) && year !== ALL ? (row, action, opener) => setLifecycle({ item: row.item, action, opener }) : undefined,
   };
   const names = useAudienceNames(academyId);
   useEffect(() => { rememberAssessmentList(academy.slug, query); }, [academy.slug, query]);
