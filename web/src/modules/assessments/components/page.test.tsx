@@ -177,7 +177,10 @@ describe("staff Assessments page", () => {
     const sheet = await screen.findByRole("dialog");
     expect(within(sheet).getByRole("tab", { name: "Overview" }).getAttribute("aria-selected")).toBe("true");
     expect(await within(sheet).findByText("Mona Adel")).toBeTruthy();
-    expect(within(sheet).getByRole("columnheader", { name: "Student" })).toBeTruthy();
+    expect(await within(sheet).findByRole("button", { name: "Labels" })).toBeTruthy();
+    expect(within(sheet).getByText("Total marks")).toBeTruthy();
+    expect(within(sheet).getByText("Time limit")).toBeTruthy();
+    expect(within(sheet).getByRole("heading", { name: "Top students" })).toBeTruthy();
   });
 
   it("opens the Mark tab from the menu", async () => {
@@ -805,7 +808,7 @@ describe("shared assessment record", () => {
       <AssessmentRecord academy={{ id: "academy-id", role } as never} details={details} permissions={permissions}
         parts={[]} progress={{ label: "Marked", value: "1", sub: null }} totals={[2]} loaded loading={false}
         groups={type === "assignment" ? { parts: [bar], questions: [] } : undefined}
-        badge="Active" timing="Schedule" students="5" more={(edit, archive) => (edit || archive) && <WorkspaceMenu>{edit}{archive}</WorkspaceMenu>} setup={null} />
+        badge="Active" more={(edit, archive) => (edit || archive) && <WorkspaceMenu>{edit}{archive}</WorkspaceMenu>} setup={null} />
     </TooltipProvider></QueryClientProvider>);
   }
 

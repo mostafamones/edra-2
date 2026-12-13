@@ -4,8 +4,12 @@ import type { MouseEventHandler } from "react";
 import { IconArrowRight, IconExternalLink } from "@/components/shared/icons";
 import { cardVariant } from "@/components/shared/card-variant";
 import { LateSkeleton } from "@/components/shared/late-skeleton";
-import { describeAudience, useAudienceNames } from "@/components/shared/assessment/workspace/names";
-import { formatAcademyDateTime } from "@/lib/academy-time";
+import type { AcademyEntry } from "@/modules/academies";
+import { AssessmentRecordLabels } from "./record-labels";
+import { AssessmentRecordFacts } from "./record-facts";
+import { Badge } from "@/components/ui/badge";
+import { Separator } from "@/components/ui/separator";
+import { TYPE_LABELS } from "../types";
 
 import { ScoreDistribution } from "@/components/shared/assessment/workspace/distribution";
 
@@ -13,14 +17,13 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { rise } from "@/lib/rise";
 import { formatScore, sumScores } from "@/lib/score";
 import { cn } from "@/lib/utils";
 import { loadMarks, marksQueryKey } from "@/modules/assignments";
 import { loadExamStudents, examStudentsQueryKey } from "@/modules/exams";
 import type { AssessmentDetails } from "../details";
-import { PART_ICONS, partKindLabel } from "./facts";
+import { AssessmentStatus, PART_ICONS, partKindLabel } from "./facts";
 
 const number = new Intl.NumberFormat("en");
 const percent = new Intl.NumberFormat("en", { maximumFractionDigits: 0 });
@@ -36,14 +39,14 @@ function partRows({ type, value }: AssessmentDetails) {
   }));
 }
 
-type Props = { academyId: string; details: AssessmentDetails; onViewStudents: () => void; fullPage: string; onOpenPage: MouseEventHandler<HTMLAnchorElement>; onQuestions: (id: string) => void };
+type Props = { academy: AcademyEntry; details: AssessmentDetails; onViewStudents: () => void; fullPage: string; onOpenPage: MouseEventHandler<HTMLAnchorElement>; onQuestions: (id: string) => void };
 
 /** One layout for every type: header card, score spread, then parts (as complete buttons) inline with top students. */
-export function AssessmentSummary({ academyId, details, onViewStudents, fullPage, onOpenPage, onQuestions }: Props) {
+export function AssessmentSummary({ academy, details, onViewStudents, fullPage, onOpenPage, onQuestions }: Props) {
   const { type, value: { id } } = details;
   // Exams count non-excluded questions only, as the list does.
   const maxScore = details.type === "exam" ? details.value.effectiveMaxScore : details.value.maxScore;
-  const names = useAudienceNames(academyId);
+  const academyId = academy.id;
   const assignment = useQuery({
     queryKey: marksQueryKey(academyId, id, "all"), queryFn: () => loadMarks(academyId, id), enabled: type === "assignment", staleTime: 15_000,
     select: data => data.students.filter(row => row.total !== null).map(row => ({
@@ -79,17 +82,22 @@ export function AssessmentSummary({ academyId, details, onViewStudents, fullPage
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      <Card className={cn(cardVariant("border"), "rise-in gap-2 p-4")} style={rise(1)}>
+      <Card className={cn(cardVariant("border"), "rise-in gap-4 p-4")} style={rise(1)}>
         <div className="flex items-center justify-between gap-3">
           <h2 dir="auto" className="min-w-0 font-heading text-lg font-semibold wrap-anywhere">{details.value.title}</h2>
           <Button size="xs" variant="outline" asChild><a href={fullPage} onClick={onOpenPage}>Open page<IconExternalLink /></a></Button>
         </div>
+        <div className="-mt-2 flex min-w-0 flex-wrap items-center gap-1.5">
+          <Badge variant="secondary">{TYPE_LABELS[type]}</Badge>
+          <AssessmentStatus item={details.type === "assignment"
+            ? { type: "assignment", status: details.value.state }
+            : { type: "exam", status: details.value.phase, processingPending: details.value.processingPending }} />
+          <Separator orientation="vertical" className="mx-0.5 h-3.5! self-center!" />
+          <AssessmentRecordLabels academy={academy} type={type} id={id} />
+        </div>
         {details.value.instructions && <p dir="auto" className="whitespace-pre-wrap text-muted-foreground wrap-anywhere">{details.value.instructions}</p>}
-        <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-          <span>{describeAudience(details.value, names)}</span>
-          <span>{formatScore(maxScore)} marks</span>
-          {details.type === "assignment" && details.value.dueAt && <span>Due {formatAcademyDateTime(details.value.dueAt)}</span>}
-          {details.type === "exam" && details.value.timeLimitMinutes && <span>{details.value.timeLimitMinutes} min</span>}
+        <div className="grid gap-x-5 gap-y-4 sm:grid-cols-2">
+          <AssessmentRecordFacts details={details} onStudents={onViewStudents} />
         </div>
       </Card>
 
@@ -107,69 +115,62 @@ export function AssessmentSummary({ academyId, details, onViewStudents, fullPage
       )}
 
       {(parts.length > 0 || showStudents) && (
-        <div className={cn("grid items-start gap-4", showBoth && "sm:grid-cols-2")}>
+        <div className={cn("grid items-stretch gap-4", showBoth && "sm:grid-cols-2")}>
           {parts.length > 0 && (
-            <ul aria-label="Parts" className="rise-in flex min-w-0 flex-col gap-2" style={rise(3)}>
-              {parts.map((part, index) => (
-                <li key={part.id}>
-                  <Button variant="outline" className="group h-auto w-full justify-start gap-3 rounded-xl bg-transparent px-4 py-3 text-left transition-all hover:bg-muted/50"
-                    onClick={() => onQuestions(part.id)}>
-                    <HugeiconsIcon icon={PART_ICONS[part.kind ?? "legacy"]} strokeWidth={1.5} className="size-4 shrink-0 text-muted-foreground transition-colors group-hover:text-foreground" aria-hidden="true" />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate font-medium">{part.title || `Part ${index + 1}`}</span>
-                      <span className="block truncate text-xs font-normal text-muted-foreground">
-                        {part.essay ? "Essay" : partKindLabel(type, part.kind)}
-                        {part.questions !== null && ` · ${number.format(part.questions)} question${part.questions === 1 ? "" : "s"}`}
+            <Card className={cn(cardVariant("border"), "rise-in flex h-full min-w-0 flex-col gap-0 overflow-hidden py-0")} style={rise(3)}>
+              <ul aria-label="Parts" className="flex flex-1 flex-col divide-y">
+                {parts.map((part, index) => (
+                  <li key={part.id} className="flex flex-1">
+                    <Button variant="ghost" className="group h-auto min-h-full w-full justify-start gap-3 rounded-none px-4 py-3 text-left transition-colors hover:bg-muted/50"
+                      onClick={() => onQuestions(part.id)}>
+                      <HugeiconsIcon icon={PART_ICONS[part.kind ?? "legacy"]} strokeWidth={1.5} className="size-4 shrink-0 text-muted-foreground transition-colors group-hover:text-foreground" aria-hidden="true" />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate font-medium">{part.title || `Part ${index + 1}`}</span>
+                        <span className="block truncate text-xs font-normal text-muted-foreground">
+                          {part.essay ? "Essay" : partKindLabel(type, part.kind)}
+                          {part.questions !== null && ` · ${number.format(part.questions)} question${part.questions === 1 ? "" : "s"}`}
+                        </span>
                       </span>
-                    </span>
-                    <span className="shrink-0 text-xs font-normal text-muted-foreground tabular-nums">{formatScore(part.marks)} marks</span>
-                    <IconArrowRight className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
-                  </Button>
-                </li>
-              ))}
-            </ul>
+                      <span className="shrink-0 text-xs font-normal text-muted-foreground tabular-nums">{formatScore(part.marks)} marks</span>
+                      <IconArrowRight className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            </Card>
           )}
 
           {showStudents && (
-            <section aria-label="Top students" className="rise-in min-w-0" style={rise(4)}>
-              <Card className={cn(cardVariant("border"), "gap-0 overflow-hidden py-0")}>
+            <section aria-label="Top students" className="rise-in flex h-full min-w-0 flex-col" style={rise(4)}>
+              <Card className={cn(cardVariant("border"), "flex h-full flex-col gap-0 overflow-hidden py-0")}>
                 <div className="flex items-center justify-between gap-2 border-b px-4 py-2.5">
                   <h3 className="text-sm font-medium">Top students</h3>
                   <Button variant="ghost" size="xs" className="-mr-1.5 text-muted-foreground" onClick={onViewStudents}>View all</Button>
                 </div>
-                <div className="relative min-h-24">
+                <div className="relative flex flex-1 flex-col">
                   <LateSkeleton pending={loading} skeleton={studentsSkeleton} />
                   {!loading && (ranked.length === 0 ? (
-                    <Empty className="border-0 py-6"><EmptyHeader><EmptyTitle className="text-sm">No scores yet</EmptyTitle></EmptyHeader></Empty>
+                    <Empty className="my-auto border-0 py-6"><EmptyHeader><EmptyTitle className="text-sm">No scores yet</EmptyTitle></EmptyHeader></Empty>
                   ) : (
-                    <Table>
-                      <TableHeader>
-                        <TableRow>
-                          <TableHead className="w-8 pl-4">#</TableHead>
-                          <TableHead>Student</TableHead>
-                          <TableHead className="pr-4 text-right">Score</TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {ranked.map((student, index) => (
-                          <TableRow key={student.id}>
-                            <TableCell className="pl-4 text-xs text-muted-foreground tabular-nums">{index + 1}</TableCell>
-                            <TableCell className="max-w-36">
-                              <span className="block truncate font-medium">{student.name}</span>
-                              {student.code && <span className="block truncate text-xs text-muted-foreground">{student.code}</span>}
-                            </TableCell>
-                            <TableCell className="pr-4 text-right tabular-nums">
-                              <span className="block text-xs font-medium">
-                                {formatScore(student.total)}<span className="font-normal text-muted-foreground"> / {formatScore(maxScore)}</span>
-                              </span>
-                              <span className="block text-[11px] text-muted-foreground">
-                                {!student.complete ? "In progress" : max > 0 ? `${percent.format((Number(student.total) / max) * 100)}%` : "—"}
-                              </span>
-                            </TableCell>
-                          </TableRow>
-                        ))}
-                      </TableBody>
-                    </Table>
+                    <ol className="divide-y">
+                      {ranked.map((student, index) => (
+                        <li key={student.id} className="flex items-center gap-3 px-4 py-2.5 text-sm">
+                          <span className="w-4 shrink-0 text-xs text-muted-foreground tabular-nums">{index + 1}</span>
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate font-medium">{student.name}</span>
+                            {student.code && <span className="block truncate text-xs text-muted-foreground">{student.code}</span>}
+                          </span>
+                          <span className="shrink-0 text-right tabular-nums">
+                            <span className="block text-xs font-medium">
+                              {formatScore(student.total)}<span className="font-normal text-muted-foreground"> / {formatScore(maxScore)}</span>
+                            </span>
+                            <span className="block text-[11px] text-muted-foreground">
+                              {!student.complete ? "In progress" : max > 0 ? `${percent.format((Number(student.total) / max) * 100)}%` : "—"}
+                            </span>
+                          </span>
+                        </li>
+                      ))}
+                    </ol>
                   ))}
                 </div>
               </Card>
