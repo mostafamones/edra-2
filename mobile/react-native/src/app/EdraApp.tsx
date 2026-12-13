@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react'
-import { AppState, Pressable, View } from 'react-native'
+import { AppState, View } from 'react-native'
 import { ApiClient } from '../core/api.ts'
 import type { AccountScope } from '../core/ownership.ts'
 import { AccessRoot } from '../features/access/AccessRoot.tsx'
@@ -10,15 +10,17 @@ import type { PlatformAccess } from '../features/access/platformTypes.ts'
 import { AssignmentsScreen } from '../features/assignments/AssignmentsScreen.tsx'
 import { systemConfirm, type AssessmentPlatform } from '../features/assignments/platform.ts'
 import { WorkspaceScreen } from '../features/assignments/WorkspaceScreen.tsx'
-import { Avatar } from '../features/overview/Avatar.tsx'
-import { OverviewScreen } from '../features/overview/OverviewScreen.tsx'
-import { SettingsScreen } from '../features/overview/SettingsScreen.tsx'
+import { ConversationScreen } from '../features/home/ConversationScreen.tsx'
+import { HomeHeader, HomeScreen } from '../features/home/HomeScreen.tsx'
+import { chatName } from '../features/home/present.ts'
+import { SettingsScreen } from '../features/home/SettingsScreen.tsx'
 import { Loading, Unavailable } from '../features/sessions/screens/parts.tsx'
 import type { SessionsPlatform } from '../features/sessions/screens/platform.ts'
 import { SessionScreen } from '../features/sessions/screens/SessionScreen.tsx'
 import { SessionsHomeScreen } from '../features/sessions/screens/SessionsHomeScreen.tsx'
 import { StartSessionSheet } from '../features/sessions/screens/StartSessionScreen.tsx'
 import type { AppChrome, AppServices, EdraAppProps } from './contract.ts'
+import type { Chat } from '../features/home/api.ts'
 import { academyIcon, Shell, type SwitchGuard } from './shell.ts'
 
 let processAccess: PlatformAccess | null = null
@@ -90,58 +92,70 @@ function SignedInShell({ auth, scope, client, selection, services, chrome, sessi
       ],
     })
 
-  /**
-   * A destination's root: its content only while an academy is selected, never a stale one. Overview always shows
-   * its greeting and names the academy in its own picker instead of the subtitle.
-   */
-  const page = (title: string, content: ReactNode, trailing?: (diameter: number) => ReactNode, overview = false) => {
+  /** A destination's root body: its content only while an academy is selected, never a stale one. */
+  const body = (content: ReactNode) => {
     const { state } = academies
-    let body: ReactNode
-    if (state.kind === 'loading' && !academies.academies.length) body = <Loading label="Loading academies…" />
-    else if (state.kind === 'failed') body = <Unavailable title="Couldn't load academies" message={state.message} action="Retry" onAction={() => void academies.load()} />
-    else if (selected) body = content
-    else body = <Unavailable title="No staff access" message="Your account doesn't have active staff access to an academy." />
-    return (
-      <View style={{ flex: 1 }}>
-        {(selected || overview) && <chrome.PageHeader title={title} subtitle={overview ? undefined : selected?.name} trailing={trailing} />}
-        {body}
-      </View>
-    )
+    if (state.kind === 'loading' && !academies.academies.length) return <Loading label="Loading academies…" />
+    if (state.kind === 'failed') return <Unavailable title="Couldn't load academies" message={state.message} action="Retry" onAction={() => void academies.load()} />
+    if (selected) return content
+    return <Unavailable title="No staff access" message="Your account doesn't have active staff access to an academy." />
   }
+
+  const page = (title: string, content: ReactNode, trailing?: (diameter: number) => ReactNode) => (
+    <View style={{ flex: 1 }}>
+      {selected && <chrome.PageHeader title={title} subtitle={selected.name} trailing={trailing} />}
+      {body(content)}
+    </View>
+  )
 
   const startButton = (diameter: number) => (
     <sessionsPlatform.GlassButton icon="hugeicons-add-01" accessibilityLabel="Start session" diameter={diameter} onPress={() => shell.start.presentPicker()} />
   )
 
-  // Without a name (none set, loading, failed, or a server without /api/v1/me) the greeting is just "Hello".
-  const avatar = (diameter: number) => (
-    <Pressable accessibilityRole="button" accessibilityLabel="Settings" hitSlop={8} onPress={shell.openSettings}>
-      <Avatar uri={profile.avatarUrl} size={diameter * 0.85} />
-    </Pressable>
+  // Home's header always keeps the account picture, so Settings and Sign out stay reachable without an academy.
+  const home = (
+    <View style={{ flex: 1 }}>
+      <HomeHeader
+        academies={academies.academies}
+        selectedId={context?.academyId ?? null}
+        icon={(a) => academyIcon(a.icon)}
+        onChoose={(id) => {
+          const guard = shell.chooseAcademy(id)
+          if (guard) presentGuard(guard)
+        }}
+        avatarUrl={profile.avatarUrl}
+        onOpenSettings={shell.openSettings}
+        platform={sessionsPlatform}
+      />
+      {body(selected && (
+        <HomeScreen
+          academy={selected}
+          userId={profile.userId}
+          profileStatus={profile.status}
+          onRetryProfile={() => void profile.load()}
+          home={shell.home}
+          chats={shell.chats}
+          sessions={shell.sessions}
+          assignments={shell.activeAssignments}
+          onOpenChat={shell.openChat}
+          onOpenSession={shell.showSession}
+          onOpenAssignment={shell.openAssignment}
+          onShowSessions={() => shell.selectTab('sessions')}
+          onShowAssessments={() => shell.selectTab('assessments')}
+          onRefresh={() => Promise.all([shell.foreground(), shell.activeAssignments.load(academies.context)])}
+          platform={sessionsPlatform}
+        />
+      ))}
+    </View>
   )
 
-  const overview = page(
-    profile.name ? `Hello, ${profile.name}` : 'Hello',
-    <OverviewScreen
-      academies={academies.academies}
-      selectedId={context?.academyId ?? ''}
-      icon={(a) => academyIcon(a.icon)}
-      onChoose={(id) => {
-        const guard = shell.chooseAcademy(id)
-        if (guard) presentGuard(guard)
-      }}
-      sessions={shell.sessions}
-      assignments={shell.activeAssignments}
-      onOpenSession={shell.showSession}
-      onOpenAssignment={shell.openAssignment}
-      onShowSessions={() => shell.selectTab('sessions')}
-      onShowAssessments={() => shell.selectTab('assessments')}
-      onRefresh={() => Promise.all([shell.foreground(), shell.activeAssignments.load(academies.context)])}
-      platform={sessionsPlatform}
-    />,
-    avatar,
-    true,
-  )
+  const homeRoutes = shell.homePath.map((route) => {
+    if (route.kind === 'settings') {
+      return { key: route.key, element: <SettingsScreen platform={sessionsPlatform} name={profile.name} avatarUrl={profile.avatarUrl} onSignOut={shell.signOut} /> }
+    }
+    const userId = profile.userId ?? ''
+    return { key: route.key, element: <Conversation key={route.key} shell={shell} chat={route.chat} userId={userId} title={chatName(route.chat, userId)} platform={sessionsPlatform} /> }
+  })
 
   const closeAssignment = () => shell.openAssignment(null)
 
@@ -156,16 +170,10 @@ function SignedInShell({ auth, scope, client, selection, services, chrome, sessi
         onSelect={shell.selectTab}
         tabs={[
           {
-            key: 'overview',
-            title: 'Overview',
+            key: 'home',
+            title: 'Home',
             icon: 'hugeicons-home-01',
-            content: (
-              <chrome.Stack
-                root={overview}
-                routes={shell.settingsOpen ? [{ key: 'settings', element: <SettingsScreen platform={sessionsPlatform} name={profile.name} avatarUrl={profile.avatarUrl} onSignOut={shell.signOut} /> }] : NO_ROUTES}
-                onPop={shell.popOverview}
-              />
-            ),
+            content: <chrome.Stack root={home} routes={homeRoutes} onPop={shell.popHome} />,
           },
           {
             key: 'sessions',
@@ -214,6 +222,13 @@ function SignedInShell({ auth, scope, client, selection, services, chrome, sessi
       )}
     </>
   )
+}
+
+/** A conversation route: its model lives as long as the route and belongs to the academy it was opened in. */
+function Conversation({ shell, chat, userId, title, platform }: { shell: Shell; chat: Chat; userId: string; title: string; platform: SessionsPlatform }) {
+  const [model] = useState(() => shell.makeConversation(chat))
+  if (!model) return null
+  return <ConversationScreen model={model} title={title} direct={chat.direct} userId={userId} platform={platform} />
 }
 
 const NO_ROUTES: readonly never[] = []

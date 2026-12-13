@@ -28,6 +28,7 @@ function setup(options: { remembered?: string | null } = {}) {
     academies: [academy('a'), academy('b')],
     status: new Map<string, number>(),
     started: null as LiveSession | null,
+    chats: [] as unknown[],
   }
   const fetch = async (url: string, init: RequestInit) => {
     const path = new URL(url).pathname.replace(/^\//, '')
@@ -40,6 +41,8 @@ function setup(options: { remembered?: string | null } = {}) {
     if (/sessions$/.test(path) && init.method === 'POST') return json({ session: server.started })
     if (path.includes('/schedules')) return json({ schedules: [], next_offset: null, academic_year: null, time_zone: 'Africa/Cairo' })
     if (path.includes('/assignments')) return json({ total: 0, assignments: [] })
+    if (/\/home$/.test(path)) return json({ year: 2026, as_of: 'x', attention_count: 0, students: { total: 3, online: 0, levels: [] }, attention: [], today: [] })
+    if (/\/concerns$/.test(path)) return json({ has_more: false, concerns: server.chats })
     return new Response('{}', { status: 404 })
   }
   let id = 0
@@ -76,7 +79,7 @@ test('mount selects the remembered granted academy and loads every academy-scope
   assert.equal(shell.activeAssignments.state.status, 'loaded')
 })
 
-test("the Assessments tab's status filter leaves Overview's active recap alone", async () => {
+test("the Assessments tab's status filter leaves Home's active list alone", async () => {
   const { shell } = setup({ remembered: 'b' })
   await shell.academies.load()
   await tick()
@@ -85,15 +88,15 @@ test("the Assessments tab's status filter leaves Overview's active recap alone",
   assert.equal(shell.activeAssignments.state.status, 'loaded')
 })
 
-test('the shell opens on Overview', async () => {
+test('the shell opens on Home', async () => {
   const { shell } = setup()
-  assert.equal(shell.tab, 'overview')
+  assert.equal(shell.tab, 'home')
   await shell.academies.load()
   await tick()
-  assert.equal(shell.tab, 'overview')
+  assert.equal(shell.tab, 'home')
 })
 
-test('an academy change returns to Overview, clears academy histories and the start flow; reselection keeps them', async () => {
+test('an academy change returns to Home, clears academy histories and the start flow; reselection keeps them', async () => {
   const { shell, requests } = setup()
   await shell.academies.load()
   await tick()
@@ -108,7 +111,7 @@ test('an academy change returns to Overview, clears academy histories and the st
 
   shell.openSettings()
   assert.equal(shell.chooseAcademy('b'), null)
-  assert.equal(shell.tab, 'overview')
+  assert.equal(shell.tab, 'home')
   assert.deepEqual(shell.sessionsPath, [])
   assert.equal(shell.assignment, null)
   assert.equal(shell.settingsOpen, true, 'Settings is account-level and stays open')
@@ -269,7 +272,7 @@ test('a session screen stops being current when the academy changes or the scope
   assert.equal(next(), false)
 })
 
-test('Settings opens from Overview, a user pop closes it, and Sign out works with zero academies', async () => {
+test('Settings opens from Home, a user pop closes it, and Sign out works with zero academies', async () => {
   const { shell, server, signOuts } = setup()
   server.academies = []
   await shell.academies.load()
@@ -277,16 +280,16 @@ test('Settings opens from Overview, a user pop closes it, and Sign out works wit
   assert.equal(shell.academies.selected, null)
   shell.openSettings()
   assert.equal(shell.settingsOpen, true)
-  shell.popOverview(1)
+  shell.popHome(1)
   assert.equal(shell.settingsOpen, true)
-  shell.popOverview(0)
+  shell.popHome(0)
   assert.equal(shell.settingsOpen, false)
   shell.openSettings()
   shell.signOut()
   assert.deepEqual(signOuts, ['user'])
 })
 
-test('Overview opens a session on Sessions with only that session, and an assignment on Assessments', async () => {
+test('Home opens a session on Sessions with only that session, and an assignment on Assessments', async () => {
   const { shell } = setup()
   await shell.academies.load()
   await tick()
@@ -296,7 +299,7 @@ test('Overview opens a session on Sessions with only that session, and an assign
   assert.equal(shell.tab, 'sessions')
   assert.deepEqual(shell.sessionsPath.map((r) => r.session.id), ['s3'])
 
-  shell.selectTab('overview')
+  shell.selectTab('home')
   shell.openAssignment(summary('as1'))
   assert.equal(shell.tab, 'assessments')
   assert.equal(shell.assignment?.id, 'as1')
@@ -308,4 +311,52 @@ test('Overview opens a session on Sessions with only that session, and an assign
 test('academy icons map like the SwiftUI app', () => {
   assert.equal(academyIcon('science'), 'hugeicons-microscope')
   assert.equal(academyIcon('constructor'), 'hugeicons-school-01')
+})
+
+test('Home loads the overview and recent chats for the selected academy and drops them on a switch', async () => {
+  const { shell, server, requests } = setup()
+  server.chats = [{ id: 'c1', title: 'Exam week', direct: false, pinned: false, unread: 2, unread_mentions: 0, participants: [] }]
+  await shell.academies.load()
+  await tick()
+  assert.ok(requests.includes('GET api/v1/academies/a/home'))
+  assert.ok(requests.includes('GET api/v1/academies/a/concerns'))
+  assert.equal(shell.home.value?.studentsTotal, 3)
+  assert.equal(shell.chats.value?.[0].id, 'c1')
+
+  shell.openChat(shell.chats.value![0])
+  assert.equal(shell.homePath[0].kind, 'conversation')
+  shell.academies.select('b')
+  // The other academy's chat closes and its data is gone before the new load answers.
+  assert.deepEqual(shell.homePath, [])
+  assert.equal(shell.chats.value, null)
+  assert.equal(shell.home.value, null)
+  await tick()
+  assert.ok(requests.includes('GET api/v1/academies/b/home'))
+  assert.equal(shell.home.context?.academyId, 'b')
+})
+
+test('a conversation from another academy selection cannot commit', async () => {
+  const { shell, server } = setup()
+  server.chats = [{ id: 'c1', title: 'Exam week', direct: false, pinned: false, unread: 0, unread_mentions: 0, participants: [] }]
+  await shell.academies.load()
+  await tick()
+  const model = shell.makeConversation(shell.chats.value![0])!
+  const load = model.load()
+  shell.academies.select('b')
+  await load
+  assert.deepEqual(model.messages, [])
+  assert.equal(model.state.kind, 'loading')
+})
+
+test('a 403 on Home reads revalidates academies without signing out', async () => {
+  const { shell, server, count, signOuts } = setup()
+  await shell.academies.load()
+  await tick()
+  const before = count('GET api/v1/academies')
+  server.status.set('api/v1/academies/a/home', 403)
+  await shell.home.load(shell.academies.context)
+  await tick()
+  assert.equal(shell.home.value, null)
+  assert.equal(count('GET api/v1/academies'), before + 1)
+  assert.deepEqual(signOuts, [])
 })

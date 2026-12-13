@@ -8,7 +8,7 @@ import { type, useColors } from '../sessions/screens/theme.ts'
 type Props = { platform: SessionsPlatform; name: string | null; avatarUrl: string | null; onSignOut: () => void }
 
 /**
- * Settings, pushed from the Overview avatar: the account's name and picture (read-only) and Sign out. Profile
+ * Settings, pushed from the Home header picture: the account's name and picture (read-only) and Sign out. Profile
  * editing and notification preferences wait for an approved account API contract.
  */
 export function SettingsScreen({ platform, name, avatarUrl, onSignOut }: Props) {

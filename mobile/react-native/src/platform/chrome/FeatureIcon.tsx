@@ -4,6 +4,7 @@ import { useColors } from '../../features/sessions/screens/theme.ts'
 
 const sources: Record<string, number> = {
   'add-01': require('./icons/add-01.png'),
+  'arrow-up-right-01': require('./icons/arrow-up-right-01.png'),
   'bubble-chat': require('./icons/bubble-chat.png'),
   'book-open-01': require('./icons/book-open-01.png'),
   'calendar-clock': require('./icons/calendar-clock.png'),
@@ -39,6 +40,7 @@ const sources: Record<string, number> = {
 // The same glyphs at the heavier Bold Text stroke (`npm run sync:icons`).
 const boldSources: Record<string, number> = {
   'add-01': require('./icons/bold/add-01.png'),
+  'arrow-up-right-01': require('./icons/bold/arrow-up-right-01.png'),
   'bubble-chat': require('./icons/bold/bubble-chat.png'),
   'book-open-01': require('./icons/bold/book-open-01.png'),
   'calendar-clock': require('./icons/bold/calendar-clock.png'),

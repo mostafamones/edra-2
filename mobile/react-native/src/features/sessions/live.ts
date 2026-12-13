@@ -8,6 +8,8 @@ export type LoadState = { kind: 'idle' } | { kind: 'loading' } | { kind: 'loaded
 export class LiveSessionsModel extends Model {
   state: LoadState = { kind: 'idle' }
   sessions: LiveSession[] = []
+  /** True when the loaded page is the whole live list (no next cursor), so its length is a real count. */
+  complete = false
   context: AcademyContext | null = null
   private generation = 0
 
@@ -23,7 +25,10 @@ export class LiveSessionsModel extends Model {
   }
 
   async load(next: AcademyContext | null) {
-    if (!sameContext(next, this.context)) this.sessions = []
+    if (!sameContext(next, this.context)) {
+      this.sessions = []
+      this.complete = false
+    }
     this.context = next
     const generation = ++this.generation
     if (!next) {
@@ -38,12 +43,14 @@ export class LiveSessionsModel extends Model {
 
     if (result.ok) {
       this.sessions = result.value.sessions
+      this.complete = result.value.next_cursor === null
       this.state = { kind: 'loaded' }
     } else {
       const { error } = result
       if (error.kind === 'unauthenticated') return this.owner.onUnauthenticated()
       if (error.kind === 'forbidden') {
         this.sessions = []
+        this.complete = false
         this.state = { kind: 'idle' }
         this.changed()
         return this.owner.onForbidden()

@@ -9,7 +9,7 @@ import type { SessionsPlatform } from '../features/sessions/screens/platform.ts'
 // What the foundation injects into `EdraApp`. The composition owns every piece of state (selected tab, each
 // tab's history, resets); these components only draw native chrome for it.
 
-export type ShellTab = 'overview' | 'sessions' | 'assessments' | 'students' | 'concerns'
+export type ShellTab = 'home' | 'sessions' | 'assessments' | 'students' | 'concerns'
 
 export type TabsProps = Readonly<{
   tabs: readonly Readonly<{ key: ShellTab; title: string; icon: string; content: ReactNode }>[]

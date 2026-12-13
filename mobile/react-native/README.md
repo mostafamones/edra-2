@@ -96,7 +96,7 @@ Metro serves source code, and its dev tools can execute code in the app. Expose 
 
 ## Device acceptance
 
-Compare the React Native build with the SwiftUI reference on the same iPhone, OS, settings and data. Check the Overview academy picker and independent navigation histories, conditional Scan and Announce tabs, search, keyboard and safe areas, draft and dismiss guards, native glass, gestures, Dynamic Type and VoiceOver. On Android, verify the same workflows, platform navigation and TalkBack. Use physical devices for camera and haptics.
+Compare the React Native build with the SwiftUI reference on the same iPhone, OS, settings and data. Check the Home academy picker, chats, shortcuts, overview cards and independent navigation histories, conditional Scan and Announce tabs, search, keyboard and safe areas, draft and dismiss guards, native glass, gestures, Dynamic Type and VoiceOver. On Android, verify the same workflows, platform navigation and TalkBack. Use physical devices for camera and haptics.
 
 Known iPhone differences include toolbar search on iOS 26.0, and a Sessions sheet search drawer that uses SwiftUI's automatic display mode without an immediate search submit (SDK 58 limits; see `src/platform/chrome/README.md`). iOS 26.1 and later use the native detached search-role tab. Native compilation, Keychain upgrade continuity and device parity require separate verification.
 

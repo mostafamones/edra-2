@@ -1,4 +1,4 @@
-// Run: node --test src/features/overview/*.test.ts
+// Run: node --test src/features/home/*.test.ts
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { ApiClient } from '../../core/api.ts'
@@ -28,6 +28,7 @@ test('loads the own name and picture from /api/v1/me; the picture expires', asyn
   http.respond(0, 200, me())
   await load
   assert.equal(model.status, 'loaded')
+  assert.equal(model.userId, 'u1')
   assert.equal(model.name, 'Mona Adel')
   assert.equal(model.avatarUrl, 'https://x/a.webp?token=t')
   setNow(Date.parse('2026-11-20T13:00:00Z'))

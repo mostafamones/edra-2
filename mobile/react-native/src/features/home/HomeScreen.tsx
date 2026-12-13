@@ -1,0 +1,455 @@
+import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react'
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, type ColorValue } from 'react-native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { FeatureIcon } from '../../platform/chrome/FeatureIcon.tsx'
+import type { Academy } from '../access/academies.ts'
+import type { AssignmentSummary } from '../assignments/api.ts'
+import type { AssignmentsModel } from '../assignments/assignments.ts'
+import { useModel as useAssignments } from '../assignments/ui.tsx'
+import type { LiveSession } from '../sessions/contract.ts'
+import type { LiveSessionsModel } from '../sessions/live.ts'
+import { sessionDetails, shortTime } from '../sessions/screens/format.ts'
+import { useModel } from '../sessions/screens/hooks.ts'
+import type { SessionsPlatform } from '../sessions/screens/platform.ts'
+import { useRefresh } from '../sessions/screens/SessionsHomeScreen.tsx'
+import { useColors } from '../sessions/screens/theme.ts'
+import type { AttentionItem, Chat, StaffHome } from './api.ts'
+import { Avatar } from './Avatar.tsx'
+import { ChatAvatar } from './ChatAvatar.tsx'
+import { useHomePalette } from './palette.ts'
+import { ATTENTION_LABELS, attentionFooter, chatLabel, chatName, clock, homeStats, initials, upcoming, wallTime, watchRows } from './present.ts'
+import type { AcademyRead } from './read.ts'
+import type { ProfileStatus } from './profile.ts'
+import { CARD_WIDTH, StatCard } from './StatCard.tsx'
+
+type Platform = Pick<SessionsPlatform, 'PillMenu' | 'useBottomInset'>
+
+export type HomeHeaderProps = Readonly<{
+  academies: readonly Academy[]
+  selectedId: string | null
+  icon: (academy: Academy) => string
+  onChoose: (academyId: string) => void
+  avatarUrl: string | null
+  onOpenSettings: () => void
+  platform: Platform
+}>
+
+const ROLES: Record<string, string> = { owner: 'Owner', head_admin: 'Head Admin', admin: 'Admin', instructor: 'Instructor' }
+
+/**
+ * Home's header: the academy picker (choosing another goes through the shell's unsaved-marks guard) and the account
+ * picture, which opens Settings. The picture stays without an academy so Sign out is always reachable.
+ */
+export function HomeHeader({ academies, selectedId, icon, onChoose, avatarUrl, onOpenSettings, platform: { PillMenu } }: HomeHeaderProps) {
+  const { top } = useSafeAreaInsets()
+  const current = academies.find((a) => a.id === selectedId)
+  return (
+    <View style={[styles.header, { paddingTop: top + 8 }]}>
+      <View style={styles.pill}>
+        {current && (
+          <PillMenu
+            title={current.name}
+            icon={icon(current)}
+            accessibilityLabel={`Academy, ${current.name}, ${ROLES[current.role] ?? current.role}`}
+            items={academies.map((a) => ({
+              key: a.id,
+              title: a.name,
+              icon: icon(a),
+              checked: a.id === selectedId,
+              // Reselecting the current academy changes nothing (the controller ignores it).
+              onPress: () => onChoose(a.id),
+            }))}
+          />
+        )}
+      </View>
+      <Pressable accessibilityRole="button" accessibilityLabel="Settings" hitSlop={8} onPress={onOpenSettings} style={({ pressed }) => pressed && styles.pressed}>
+        <Avatar uri={avatarUrl} size={40} />
+      </Pressable>
+    </View>
+  )
+}
+
+export type HomeProps = Readonly<{
+  /** The selected academy, for sessions and assignments opened from a task. */
+  academy: Academy
+  userId: string | null
+  profileStatus: ProfileStatus
+  onRetryProfile: () => void
+  home: AcademyRead<StaffHome>
+  chats: AcademyRead<readonly Chat[]>
+  sessions: LiveSessionsModel
+  assignments: AssignmentsModel
+  onOpenChat: (chat: Chat) => void
+  onOpenSession: (session: LiveSession) => void
+  onOpenAssignment: (assignment: AssignmentSummary) => void
+  onShowSessions: () => void
+  onShowAssessments: () => void
+  onRefresh: () => Promise<unknown>
+  platform: Platform
+}>
+
+/** Home for the selected academy: recent chats, the two main shortcuts, then the four sections. */
+export function HomeScreen(props: HomeProps) {
+  const colors = useColors()
+  const refresh = useRefresh(props.onRefresh)
+  const bottom = props.platform.useBottomInset()
+  const { value: data, status } = useModel(props.home)
+  let overview: ReactNode
+  if (!data) {
+    overview = status === 'failed' ? <Tile><RetryRow title="Couldn't load the academy overview" onPress={() => void props.home.load()} /></Tile>
+      : status === 'unsupported' ? <Tile><Note text="The academy overview needs a server update" /></Tile>
+      : <Pending label="Loading academy overview" />
+  } else if (data.year === null) overview = <Tile><Note text="No open academic year" /></Tile>
+  else {
+    overview = (
+      <>
+        <Overview data={data} />
+        <Attention {...props} data={data} />
+        {data.watch && <Watch data={data} />}
+      </>
+    )
+  }
+  return (
+    <ScrollView
+      style={{ backgroundColor: colors.grouped }}
+      contentContainerStyle={[styles.content, { paddingBottom: bottom + 24 }]}
+      contentInsetAdjustmentBehavior="automatic"
+      refreshControl={<RefreshControl {...refresh} />}
+    >
+      <Chats {...props} />
+      <Shortcuts {...props} />
+      <HappeningNow {...props} data={data} />
+      {overview}
+    </ScrollView>
+  )
+}
+
+function Chats({ chats: model, userId, profileStatus, onRetryProfile, onOpenChat }: HomeProps) {
+  const colors = useColors()
+  const palette = useHomePalette()
+  const { value: chats, status } = useModel(model)
+  // Without the caller's id a private chat can't name the other person.
+  if (status === 'unsupported' || profileStatus === 'unsupported' || (chats && !chats.length)) return null
+  if (!chats || !userId) {
+    const failed = status === 'failed' || profileStatus === 'failed'
+    return failed
+      ? <Tile><RetryRow title="Couldn't load chats" onPress={() => { if (!userId) onRetryProfile(); void model.load() }} /></Tile>
+      : <Pending label="Loading chats" />
+  }
+  return (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.bleed} contentContainerStyle={styles.chats}>
+      {chats.map((chat) => {
+        const unread = chat.unread > 0 || chat.unreadMentions > 0
+        return (
+          <Pressable key={chat.id} accessibilityRole="button" accessibilityLabel={chatLabel(chat, userId)} onPress={() => onOpenChat(chat)}
+            style={({ pressed }) => [styles.chat, pressed && styles.pressed]}>
+            <View style={[styles.face, unread && { borderColor: palette.green }]}>
+              <ChatAvatar chat={chat} userId={userId} ring={colors.grouped} />
+            </View>
+            <Text numberOfLines={1} style={[styles.chatName, { color: colors.label }, unread && styles.semibold]}>{chatName(chat, userId)}</Text>
+          </Pressable>
+        )
+      })}
+    </ScrollView>
+  )
+}
+
+function Shortcuts({ sessions, assignments, onShowSessions, onShowAssessments }: HomeProps) {
+  const palette = useHomePalette()
+  useModel(sessions)
+  useAssignments(assignments)
+  // Counts only from complete lists: a first page is not a total.
+  const live = sessions.state.kind === 'loaded' && sessions.complete ? (sessions.sessions.length ? `${sessions.sessions.length} live now` : 'None live') : null
+  const active = assignments.state.status === 'loaded' && !assignments.hasMore
+    ? `${assignments.assignments.length} active` : null
+  return (
+    <View style={styles.pair}>
+      <Shortcut title="Live Sessions" detail={live} icon="calendar-clock" tint={palette.green} fill={palette.softGreen} onPress={onShowSessions} />
+      <Shortcut title="Assessments" detail={active} icon="file-edit" tint={palette.blue} fill={palette.softBlue} onPress={onShowAssessments} />
+    </View>
+  )
+}
+
+function Shortcut({ title, detail, icon, tint, fill, onPress }: { title: string; detail: string | null; icon: string; tint: string; fill: string; onPress: () => void }) {
+  const colors = useColors()
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={[title, detail].filter(Boolean).join(', ')} onPress={onPress}
+      style={({ pressed }) => [styles.shortcut, { backgroundColor: fill }, pressed && styles.pressed]}>
+      <View style={styles.line}>
+        <FeatureIcon name={icon} size={26} color={tint} />
+        <FeatureIcon name="arrow-up-right-01" size={18} color={tint} />
+      </View>
+      <Text numberOfLines={1} style={[styles.shortcutTitle, { color: colors.label }]}>{title}</Text>
+      <Text numberOfLines={1} style={[styles.small, styles.medium, { color: tint }]}>{detail ?? ' '}</Text>
+    </Pressable>
+  )
+}
+
+/** Re-renders each minute so planned sessions leave once they finish. */
+function useMinute() {
+  const [now, setNow] = useState(() => new Date())
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 60_000)
+    return () => clearInterval(timer)
+  }, [])
+  return now
+}
+
+function HappeningNow({ sessions: model, onOpenSession, data }: HomeProps & { data: StaffHome | null }) {
+  const palette = useHomePalette()
+  const colors = useColors()
+  const now = useMinute()
+  const { state, sessions } = useModel(model)
+  const planned = data && data.year !== null ? upcoming(data.today, sessions, wallTime(now)) : []
+  let rows: ReactNode[]
+  if (state.kind === 'failed' && !sessions.length) rows = [<RetryRow key="retry" title="Couldn't load live sessions" onPress={() => void model.load(model.context)} />]
+  else if (state.kind !== 'loaded' && !sessions.length) rows = [<Pending key="pending" label="Loading live sessions" bare />]
+  else {
+    rows = [
+      ...sessions.map((s) => (
+        <Row key={s.id} title={s.schedule_title} detail={[sessionDetails(s), `Started ${shortTime(s.started_at)}`].filter(Boolean).join(' · ')}
+          leading={<Stamp text="Live" live tint={palette.green} fill={palette.softGreen} />} onPress={() => onOpenSession(s)} />
+      )),
+      ...planned.map((p) => (
+        <Row key={`planned:${p.id}`} title={p.title} detail={[p.location, `${clock(p.startsAt)}–${clock(p.endsAt)}`].filter(Boolean).join(' · ')}
+          leading={<Stamp text={clock(p.startsAt)} tint={colors.secondary} />} />
+      )),
+    ]
+    if (!rows.length) rows = [<Note key="none" text="No live or upcoming sessions" />]
+  }
+  return <Section title="Happening now"><Tile>{rows}</Tile></Section>
+}
+
+function Overview({ data }: { data: StaffHome }) {
+  const colors = useColors()
+  const stats = homeStats(data)
+  const rail = useRef<ComponentRef<typeof ScrollView>>(null)
+  const [offset, setOffset] = useState(0)
+  const [extent, setExtent] = useState({ content: 0, view: 0 })
+  const step = CARD_WIDTH + 12
+  const atStart = offset < 2
+  const atEnd = offset + extent.view >= extent.content - 2
+  const scroll = (direction: 1 | -1) => rail.current?.scrollTo({ x: Math.max(0, offset + direction * step), animated: true })
+  return (
+    <View>
+      <View style={styles.line}>
+        <Heading title="Academy overview" />
+        {extent.content > extent.view + 2 && (
+          <View style={styles.steps}>
+            <StepButton label="Previous statistic" disabled={atStart} onPress={() => scroll(-1)} flip color={colors.secondary} />
+            <StepButton label="Next statistic" disabled={atEnd} onPress={() => scroll(1)} color={colors.secondary} />
+          </View>
+        )}
+      </View>
+      <ScrollView
+        ref={rail}
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        snapToInterval={step}
+        decelerationRate="fast"
+        style={styles.bleed}
+        contentContainerStyle={styles.stats}
+        scrollEventThrottle={32}
+        onScroll={(event) => setOffset(event.nativeEvent.contentOffset.x)}
+        onContentSizeChange={(content) => setExtent((e) => ({ ...e, content }))}
+        onLayout={(event) => {
+          const view = event.nativeEvent.layout.width
+          setExtent((e) => ({ ...e, view }))
+        }}
+      >
+        {stats.map((stat) => <StatCard key={stat.label} stat={stat} />)}
+      </ScrollView>
+    </View>
+  )
+}
+
+function StepButton({ label, disabled, onPress, flip, color }: { label: string; disabled: boolean; onPress: () => void; flip?: boolean; color: ColorValue }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled }} disabled={disabled} hitSlop={6} onPress={onPress}
+      style={({ pressed }) => [styles.step, disabled && styles.disabled, pressed && styles.pressed]}>
+      <View style={flip && styles.flip}><FeatureIcon name="chevron-right" size={17} color={color} /></View>
+    </Pressable>
+  )
+}
+
+const ATTENTION_ICONS = { attendance: 'calendar-clock', review: 'book-open-01', assignment: 'file-edit' } as const
+
+function Attention({ data, academy, onOpenSession, onOpenAssignment }: HomeProps & { data: StaffHome }) {
+  const colors = useColors()
+  // Each task opens its real destination; lessons have none in the app yet, so they are listed only.
+  const open = (item: AttentionItem) => {
+    if (item.kind === 'attendance') return () => onOpenSession(seedSession(item, academy))
+    if (item.kind === 'assignment') return () => onOpenAssignment({ id: item.id, title: item.title, dueAt: null, state: 'active', maxScore: '', recipientCount: 0 })
+    return undefined
+  }
+  const footer = attentionFooter(data)
+  return (
+    <Section title="Needs attention">
+      <Tile>
+        {data.attention.length
+          ? data.attention.map((item) => (
+            <Row key={`${item.kind}:${item.id}`} title={item.title}
+              detail={`${ATTENTION_LABELS[item.kind]}${item.kind === 'assignment' ? ` · ${item.amount}` : ''}`}
+              leading={<FeatureIcon name={ATTENTION_ICONS[item.kind]} size={22} color={colors.secondary} />} onPress={open(item)} />
+          ))
+          : <Note text="All caught up" />}
+      </Tile>
+      {footer && <Text style={[styles.small, styles.footer, { color: colors.secondary }]}>{footer}</Text>}
+    </Section>
+  )
+}
+
+/**
+ * An ended session from a Finalize attendance task. The session screen loads everything else from the server by
+ * id (state, archive, permissions); these fields only title it until then.
+ */
+function seedSession(item: AttentionItem, academy: Academy): LiveSession {
+  return {
+    id: item.id, academy_id: academy.id, academy_name: academy.name, schedule_title: item.title, group_name: null, level_name: null,
+    track_name: null, location: null, state: 'ended', started_at: '', started_by_name: null, auto_end_at: '', roster_count: 0,
+  }
+}
+
+function Watch({ data }: { data: StaffHome }) {
+  const colors = useColors()
+  const palette = useHomePalette()
+  const rows = watchRows(data.watch ?? [])
+  return (
+    <Section title="Students to watch">
+      <Tile>
+        {rows.length
+          ? rows.map(({ student, reason, figure }) => (
+            <Row key={student.id} title={student.name} detail={`${reason} · ${student.level}`}
+              leading={(
+                <View style={[styles.initials, { backgroundColor: palette.avatar }]}>
+                  <Text allowFontScaling={false} style={[styles.initialsText, { color: palette.avatarText }]}>{initials(student.name)}</Text>
+                </View>
+              )}
+              trailing={<Text style={[styles.figure, { color: palette.decline }]}>{figure}</Text>} />
+          ))
+          : <Note text="No students to watch" />}
+      </Tile>
+    </Section>
+  )
+}
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <View>
+      <Heading title={title} />
+      {children}
+    </View>
+  )
+}
+
+function Heading({ title }: { title: string }) {
+  const colors = useColors()
+  return <Text accessibilityRole="header" style={[styles.heading, { color: colors.label }]}>{title}</Text>
+}
+
+/** A rounded tile of rows separated by hairlines. */
+function Tile({ children }: { children: ReactNode }) {
+  const colors = useColors()
+  const rows = (Array.isArray(children) ? children : [children]).filter(Boolean)
+  return (
+    <View style={[styles.tile, { backgroundColor: colors.tile }]}>
+      {rows.map((row, i) => (
+        <View key={i}>
+          {i > 0 && <View style={[styles.hairline, { backgroundColor: colors.separator }]} />}
+          {row}
+        </View>
+      ))}
+    </View>
+  )
+}
+
+/** A row; only rows with a destination are buttons and show the chevron. */
+function Row({ title, detail, leading, trailing, onPress }: { title: string; detail?: string; leading?: ReactNode; trailing?: ReactNode; onPress?: () => void }) {
+  const colors = useColors()
+  const content = (
+    <>
+      {leading}
+      <View style={styles.text}>
+        <Text numberOfLines={2} style={[styles.rowTitle, { color: colors.label }]}>{title}</Text>
+        {!!detail && <Text numberOfLines={2} style={[styles.small, { color: colors.secondary }]}>{detail}</Text>}
+      </View>
+      {trailing}
+      {onPress && <FeatureIcon name="chevron-right" size={16} color={colors.secondary} />}
+    </>
+  )
+  const label = [title, detail].filter(Boolean).join(', ')
+  if (!onPress) return <View accessible accessibilityLabel={label} style={styles.row}>{content}</View>
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.fill }]}>
+      {content}
+    </Pressable>
+  )
+}
+
+function Stamp({ text, live, tint, fill }: { text: string; live?: boolean; tint: ColorValue; fill?: string }) {
+  return (
+    <View style={[styles.stamp, live && { backgroundColor: fill, borderRadius: 22 }]}>
+      {live && <View style={[styles.dot, { backgroundColor: tint }]} />}
+      <Text style={[styles.stampText, { color: tint }]}>{text}</Text>
+    </View>
+  )
+}
+
+function RetryRow({ title, onPress }: { title: string; onPress: () => void }) {
+  const colors = useColors()
+  const palette = useHomePalette()
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={`${title}, Retry`} onPress={onPress} style={styles.row}>
+      <Text style={[styles.rowTitle, styles.text, { color: colors.secondary, fontWeight: '400' }]}>{title}</Text>
+      <Text style={[styles.rowTitle, { color: palette.green }]}>Retry</Text>
+    </Pressable>
+  )
+}
+
+function Note({ text }: { text: string }) {
+  const colors = useColors()
+  return <View style={styles.row}><Text style={[styles.rowTitle, { color: colors.secondary, fontWeight: '400' }]}>{text}</Text></View>
+}
+
+function Pending({ label, bare }: { label: string; bare?: boolean }) {
+  return <View style={[bare ? styles.row : styles.pending]} accessible accessibilityLabel={label}><ActivityIndicator /></View>
+}
+
+const styles = StyleSheet.create({
+  header: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingBottom: 10 },
+  pill: { flex: 1, alignItems: 'flex-start' },
+  content: { paddingHorizontal: 16, paddingTop: 3 },
+  bleed: { marginHorizontal: -16 },
+  chats: { paddingHorizontal: 16, gap: 11 },
+  chat: { width: 64, alignItems: 'center', gap: 5 },
+  // 48 pt avatar, 2 pt gap, 2 pt unread ring (the concept's green ring).
+  face: { width: 56, height: 56, borderRadius: 28, borderWidth: 2, borderColor: 'transparent', alignItems: 'center', justifyContent: 'center' },
+  chatName: { fontSize: 12, lineHeight: 16, letterSpacing: -0.15 },
+  pair: { flexDirection: 'row', gap: 10, marginTop: 21 },
+  shortcut: { flex: 1, minWidth: 0, padding: 14, borderRadius: 21 },
+  shortcutTitle: { fontSize: 17, lineHeight: 22, fontWeight: '700', letterSpacing: -0.55, marginTop: 14, marginBottom: 2 },
+  line: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  heading: { fontSize: 21, lineHeight: 26, fontWeight: '700', letterSpacing: -0.78, marginTop: 24, marginBottom: 10, marginHorizontal: 2 },
+  steps: { flexDirection: 'row', marginTop: 14 },
+  step: { padding: 7 },
+  flip: { transform: [{ scaleX: -1 }] },
+  stats: { paddingHorizontal: 16, gap: 12 },
+  tile: { borderRadius: 21, overflow: 'hidden' },
+  hairline: { height: StyleSheet.hairlineWidth },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 11, paddingHorizontal: 13, paddingVertical: 14, minHeight: 68 },
+  text: { flex: 1, minWidth: 0, gap: 3 },
+  rowTitle: { fontSize: 15, lineHeight: 20, fontWeight: '600', letterSpacing: -0.3 },
+  small: { fontSize: 13, lineHeight: 17, letterSpacing: -0.15 },
+  medium: { fontWeight: '500' },
+  semibold: { fontWeight: '600' },
+  footer: { marginTop: 8, marginHorizontal: 4 },
+  stamp: { minWidth: 46, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: 5, gap: 4 },
+  stampText: { fontSize: 12, fontWeight: '600' },
+  dot: { width: 6, height: 6, borderRadius: 3 },
+  initials: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
+  initialsText: { fontSize: 12, fontWeight: '500' },
+  figure: { fontSize: 14, fontWeight: '600', fontVariant: ['tabular-nums'] },
+  pending: { paddingVertical: 20, alignItems: 'center' },
+  pressed: { opacity: 0.62 },
+  disabled: { opacity: 0.3 },
+})

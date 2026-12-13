@@ -4,31 +4,29 @@
 
 | File | Owns |
 | --- | --- |
-| `EdraApp.tsx` | Entry component: platform access, the `ApiClient`, the shell view (pages, five tabs, Overview and Settings, start picker, switch guard, foreground revalidation) |
-| `shell.ts` | `Shell`: one account scope's models, selected tab, Overview/Sessions/Assessments histories, academy-change resets, the unsaved-marks switch guard |
+| `EdraApp.tsx` | Entry component: platform access, the `ApiClient`, the shell view (pages, five tabs, Home with Settings and conversations, start picker, switch guard, foreground revalidation) |
+| `shell.ts` | `Shell`: one account scope's models (including Home's overview and chats reads), selected tab, Home/Sessions/Assessments histories, academy-change resets, the unsaved-marks switch guard |
 | `contract.ts` | What the foundation injects: `AppChrome`, `AppServices`, `EdraAppProps` |
 
 ## Behavior kept from the SwiftUI shell
 
 - `createPlatformAccess()` runs once per process. One `ApiClient` is created per mounted authority and shared by every account scope, so forced refreshes are shared.
 - Each account scope builds new `AcademiesController`, `LiveSessionsModel`, `SchedulesModel`, `StartSessionModel` and `AssignmentsModel`. Their callbacks are bound to that scope: a 401 calls `auth.signOutFrom(scope)`; a 403 reloads the academies. Settings' Sign out calls `auth.signOut()`.
-- The academies load when the shell mounts. Every academy context change, including losing access, selects Overview, clears the Sessions history, resets the start flow, closes the assessment workspace and loads live sessions, schedules and assignments for the new context. Settings is account-level and stays open. Reselecting the current academy changes nothing.
+- The academies load when the shell mounts. Every academy context change, including losing access, selects Home, closes Home conversations (Settings stays), clears the Sessions history, resets the start flow, closes the assessment workspace and loads live sessions, schedules, assignments, the Home overview and chats for the new context. Settings is account-level and stays open. Reselecting the current academy changes nothing.
 - Sessions and Assessments keep separate histories. Popping Sessions back to its root reloads the live list. An acknowledged start selects Sessions and replaces its history with the server's session.
-- When the app becomes active (`AppState`), access is revalidated, then live sessions reload if the academy is unchanged.
+- When the app becomes active (`AppState`), access is revalidated, then live sessions, the Home overview and chats reload if the academy is unchanged.
 - Choosing another academy with an unsaved marking draft shows "Save marks before switching academy?" with Save, Discard and Keep editing. Save switches only after an acknowledged save. No action runs if the academy or draft changed while the dialog was open. A dismissal leaves no pending switch.
 - The page header and its academy name, or the Loading academies, Couldn't load academies and No staff access states. The Start session glass button matches `ShellView`.
 - Late-after minutes are stored per academy through `services.lateDeadlines(academyId)`.
 
 ## React Native shell (supersedes the SwiftUI Academy tab for this app)
 
-The owner directed a five-tab shell for the React Native app: Overview (initial), Sessions, Assessments, Students and Concerns. The SwiftUI app keeps its Academy tab as the reference.
+The owner directed a five-tab shell: Home (initial, replacing Overview), Sessions, Assessments, Students and Concerns. The SwiftUI app keeps its Academy tab as the reference. Teaching and Learning destinations are not built yet; Sessions and Assessments keep working until they are.
 
-- Overview: "Hello, <name>" and the account picture from `GET /api/v1/me` (`ProfileModel`, one per account scope, reloaded on foreground to renew the one-hour picture URL). Without a name it reads "Hello"; without a valid picture, or if it fails to load, the neutral profile icon shows. A 404 marks an older server without the endpoint (`unsupported`); a failed refresh keeps the last name. The avatar opens Settings in Overview's stack. Every granted academy with its role; the current one is checked and choosing another goes through `chooseAcademy` and the switch guard. For the current academy only, its first three live sessions and active assignments from the lists the shell already loads, with links to the full tabs. No counts are shown: those lists are first pages.
-- A session opened from Overview selects Sessions with only that session open. An assignment opens its workspace on Assessments (`Shell.assignment`).
+- Home: see `features/home/README.md`. Its header holds the academy picker (through `chooseAcademy` and the switch guard) and the account picture from `GET /api/v1/me`, which opens Settings in Home's stack; the picture stays without an academy so Sign out is always reachable. A chat opens its conversation in Home's stack. A live session or Finalize attendance task selects Sessions with only that session open; an assignment task opens its workspace on Assessments (`Shell.assignment`).
 - Settings shows the same name and picture (read-only) and Sign out, and is reachable with zero academies.
 - Students and Concerns show "Coming soon".
 - The five main tabs are icon-only; each keeps its title as the accessibility name. The workspace tabs keep their labels.
-- Missing contract: no bounded per-academy recap read, so other academies show only name and role. Add it through an approved API plan.
 
 ## Foundation integration (not changed here)
 
@@ -47,4 +45,4 @@ The owner directed a five-tab shell for the React Native app: Overview (initial)
 
 ## Checks
 
-`node --test src/app/*.test.ts` covers the shell over the real controllers and `ApiClient` with a routed fake fetch: Overview as the initial tab, selection on mount, academy-change resets, independent histories, Overview session/assignment navigation, Settings and zero-academy sign-out, start navigation, 401/403 handling, foreground revalidation, the switch guard, per-academy late deadlines and scope ownership. Native tabs, stacks, VoiceOver, TalkBack and devices are untested until the foundation supplies `AppChrome`.
+`node --test src/app/*.test.ts` covers the shell over the real controllers and `ApiClient` with a routed fake fetch: Home as the initial tab, selection on mount, academy-change resets (including Home reads and conversations), independent histories, Home session/assignment navigation, Settings and zero-academy sign-out, start navigation, 401/403 handling, foreground revalidation, the switch guard, per-academy late deadlines and scope ownership. Native tabs, stacks, VoiceOver, TalkBack and devices are untested until the foundation supplies `AppChrome`.

@@ -10,7 +10,10 @@ import { bindRequestPort } from '../features/sessions/binding.ts'
 import type { LiveSession } from '../features/sessions/contract.ts'
 import { SessionDetailModel } from '../features/sessions/detail.ts'
 import { LiveSessionsModel } from '../features/sessions/live.ts'
-import { ProfileModel } from '../features/overview/profile.ts'
+import { decodeInbox, decodeStaffHome, type Chat, type StaffHome } from '../features/home/api.ts'
+import { ConversationModel } from '../features/home/conversation.ts'
+import { ProfileModel } from '../features/home/profile.ts'
+import { AcademyRead } from '../features/home/read.ts'
 import { SchedulesModel } from '../features/sessions/schedules.ts'
 import { StartSessionModel } from '../features/sessions/start.ts'
 import type { AppServices, ShellTab } from './contract.ts'
@@ -35,18 +38,24 @@ export type SwitchGuard = Readonly<{
 
 export type SessionRoute = Readonly<{ key: string; session: LiveSession }>
 
+/** Home's history: Settings (account-level) and conversations opened from the chats (academy-scoped). */
+export type HomeRoute = Readonly<{ key: string; kind: 'settings' } | { key: string; kind: 'conversation'; chat: Chat }>
+
+/** Recent chats on Home: the newest ongoing concerns and private chats of the selected academy. */
+export const HOME_CHATS = 20
+
 /**
  * One account scope's signed-in shell (port of SwiftUI `SignedInRoot` + `ShellView` state): its models, the
  * selected tab and each tab's history. Built when the scope mounts; nothing carries over.
  */
 export class Shell extends Model {
-  tab: ShellTab = 'overview'
+  tab: ShellTab = 'home'
   /** Session screens belong to the selected academy; they close when the selection changes. */
   sessionsPath: readonly SessionRoute[] = []
   /** The open assessment workspace; it belongs to the selected academy too. */
   assignment: AssignmentSummary | null = null
-  /** Overview's history: Settings (account-level, so an academy change keeps it). */
-  settingsOpen = false
+  /** Home's history. Settings is account-level, so an academy change keeps it; conversations close. */
+  homePath: readonly HomeRoute[] = []
 
   readonly academies: AcademiesController
   /** The account's own name and picture; account-level, so academy changes keep it. */
@@ -55,8 +64,12 @@ export class Shell extends Model {
   readonly schedules: SchedulesModel
   readonly start: StartSessionModel
   readonly assignments: AssignmentsModel
-  /** Overview's own active list, so the Assessments tab's status filter never changes the recap. */
+  /** Home's own active list, so the Assessments tab's status filter never changes the shortcut. */
   readonly activeAssignments: AssignmentsModel
+  /** The web Staff Home projection for the selected academy. */
+  readonly home: AcademyRead<StaffHome>
+  /** Recent chats for the selected academy. */
+  readonly chats: AcademyRead<readonly Chat[]>
 
   private readonly deps: ShellDeps
   private readonly api: ReturnType<typeof bindRequestPort>
@@ -99,6 +112,13 @@ export class Shell extends Model {
     }
     this.assignments = new AssignmentsModel(assignmentsEnv)
     this.activeAssignments = new AssignmentsModel(assignmentsEnv)
+    const read = { api: client, scope, isCurrent, onUnauthenticated, onForbidden: owner.onForbidden }
+    this.home = new AcademyRead({ ...read, path: (id) => `api/v1/academies/${encodeURIComponent(id)}/home`, decode: decodeStaffHome })
+    this.chats = new AcademyRead({
+      ...read,
+      path: (id) => `api/v1/academies/${encodeURIComponent(id)}/concerns?status=ongoing&limit=${HOME_CHATS}`,
+      decode: decodeInbox,
+    })
     // A started (or opened) session: its identity comes from the server acknowledgment.
     this.start.subscribe(() => {
       const destination = this.start.destination
@@ -119,30 +139,59 @@ export class Shell extends Model {
     this.changed()
   }
 
-  /** From Overview: the Sessions tab with only this session open. */
+  /** From Home: the Sessions tab with only this session open. */
   showSession = (session: LiveSession) => {
     this.tab = 'sessions'
     this.sessionsPath = [this.route(session)]
     this.changed()
   }
 
-  /** Opens (or, with null, closes) an assessment workspace; from Overview it also selects Assessments. */
+  /** Opens (or, with null, closes) an assessment workspace; from Home it also selects Assessments. */
   openAssignment = (assignment: AssignmentSummary | null) => {
     if (assignment) this.tab = 'assessments'
     this.assignment = assignment
     this.changed()
   }
 
+  get settingsOpen(): boolean {
+    return this.homePath.some((route) => route.kind === 'settings')
+  }
+
+  /** Settings replaces Home's history (it is the account's own page, opened from the header avatar). */
   openSettings = () => {
-    this.settingsOpen = true
+    this.homePath = [{ key: `settings#${++this.pushes}`, kind: 'settings' }]
     this.changed()
   }
 
-  /** A user pop of the Overview stack (Settings is its only route). */
-  popOverview = (length: number) => {
-    if (length > 0 || !this.settingsOpen) return
-    this.settingsOpen = false
+  /** A chat from Home's recent chats, pushed on Home. */
+  openChat = (chat: Chat) => {
+    this.homePath = [{ key: `chat:${chat.id}#${++this.pushes}`, kind: 'conversation', chat }]
     this.changed()
+  }
+
+  /** A user pop of the Home stack. */
+  popHome = (length: number) => {
+    if (length >= this.homePath.length) return
+    this.homePath = this.homePath.slice(0, Math.max(0, length))
+    this.changed()
+    // Back on Home: unread counts may have changed.
+    if (!this.homePath.length) void this.chats.load(this.academies.context)
+  }
+
+  /** A conversation belongs to the account scope and academy selection it was opened in. */
+  makeConversation = (chat: Chat) => {
+    const context = this.academies.context
+    if (!context) return null
+    return new ConversationModel({
+      api: this.deps.client,
+      scope: this.deps.scope,
+      context,
+      concernId: chat.id,
+      isCurrent: this.academies.isCurrent,
+      onUnauthenticated: () => this.deps.auth.signOutFrom(this.deps.scope),
+      onForbidden: this.academies.ownership.onForbidden,
+      newId: this.deps.services.newId,
+    })
   }
 
   /** A user pop. Back at the root, the session may have ended or been archived meanwhile: refresh the live list. */
@@ -153,7 +202,7 @@ export class Shell extends Model {
     if (!this.sessionsPath.length) void this.sessions.load(this.academies.context)
   }
 
-  /** Overview academy choice. Returns a guard to present when the switch would lose unsaved marks; reselecting changes nothing. */
+  /** Home academy choice. Returns a guard to present when the switch would lose unsaved marks; reselecting changes nothing. */
   chooseAcademy = (academyId: string): SwitchGuard | null => {
     if (this.academies.choose(academyId) !== 'confirm') return null
     const academy = this.academies.pendingAcademy
@@ -184,12 +233,14 @@ export class Shell extends Model {
   }
 
   /**
-   * The app became active: revalidate access (missed changes surface here or as a 403), then refresh live sessions.
-   * The profile reloads alongside, which also renews its one-hour picture URL.
+   * The app became active: revalidate access (missed changes surface here or as a 403), then refresh live sessions
+   * and Home. The profile reloads alongside, which also renews its one-hour picture URL (chats renew theirs).
    */
   foreground = async () => {
     void this.profile.load()
-    if (await this.academies.revalidate()) await this.sessions.load(this.academies.context)
+    if (!(await this.academies.revalidate())) return
+    const context = this.academies.context
+    await Promise.all([this.sessions.load(context), this.home.load(context), this.chats.load(context)])
   }
 
   /** The session screen belongs to the account scope and academy selection it was opened in. */
@@ -205,12 +256,13 @@ export class Shell extends Model {
   }
 
   /**
-   * Switching or losing an academy (suspension, removal) returns to Overview and leaves its screens, which cancels
+   * Switching or losing an academy (suspension, removal) returns to Home and leaves its screens, which cancels
    * their work and drops pending edits, scan confirmations and any unacknowledged start, then loads the new
    * academy's lists.
    */
   private contextChanged(context: AcademyContext | null) {
-    this.tab = 'overview'
+    this.tab = 'home'
+    this.homePath = this.homePath.filter((route) => route.kind === 'settings')
     this.sessionsPath = []
     this.assignment = null
     this.start.reset()
@@ -219,6 +271,8 @@ export class Shell extends Model {
     if (context) void this.schedules.load(context)
     void this.assignments.load(context)
     void this.activeAssignments.load(context)
+    void this.home.load(context)
+    void this.chats.load(context)
     this.changed()
   }
 

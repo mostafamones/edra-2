@@ -9,6 +9,8 @@ export interface LiveSession {
   id: string
   academy_id: string
   academy_name: string
+  /** Optional so sessions seeded from other reads (Home tasks) stay valid; the server always sends it. */
+  schedule_id?: string
   schedule_title: string
   group_name: string | null
   level_name: string | null

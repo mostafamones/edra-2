@@ -3,7 +3,7 @@ import { Model } from '../../core/model.ts'
 import type { AccountScope } from '../../core/ownership.ts'
 
 /** The signed-in account's own display name and picture (`GET /api/v1/me`); either may be null. */
-export type Profile = Readonly<{ name: string | null; avatarUrl: string | null; avatarExpiresAt: number | null }>
+export type Profile = Readonly<{ userId: string; name: string | null; avatarUrl: string | null; avatarExpiresAt: number | null }>
 
 /** `unsupported`: the server has no `/api/v1/me` (404, an older deployment); not an empty profile. */
 export type ProfileStatus = 'loading' | 'loaded' | 'unsupported' | 'failed'
@@ -29,6 +29,11 @@ export class ProfileModel extends Model {
   constructor(deps: ProfileDeps) {
     super()
     this.deps = deps
+  }
+
+  /** The token holder; tells the other person of a private chat apart from the caller. */
+  get userId(): string | null {
+    return this.profile?.userId ?? null
   }
 
   get name(): string | null {
@@ -77,5 +82,5 @@ export function decodeProfile(json: unknown): Profile {
   const avatarUrl = nullable('avatar_url')
   const expires = Date.parse(nullable('avatar_expires_at') ?? '')
   // A URL without a readable expiry is treated as no picture rather than trusted indefinitely.
-  return Object.freeze({ name, avatarUrl: Number.isFinite(expires) ? avatarUrl : null, avatarExpiresAt: Number.isFinite(expires) ? expires : null })
+  return Object.freeze({ userId: me.user_id, name, avatarUrl: Number.isFinite(expires) ? avatarUrl : null, avatarExpiresAt: Number.isFinite(expires) ? expires : null })
 }
