@@ -6,6 +6,8 @@ This is a development-only Vite harness outside the application's routes. It ren
 
 View `curriculum` mounts the real staff content workspace (one program, nested sections; moves persist in memory until reload) and `lessons` mounts the real student My lessons tree at `/lessons`, where Show all and search drive the URL. Other server-function and server-only modules the pages import become stubs that refuse every write, like Start's client build.
 
+View `concerns` mounts the real staff concerns panel and its launcher: a pinned staff room, an unread group chat with replies, reactions and receipts, a private chat and a settled concern. Reads go through a fake browser Supabase client (`supabase.ts`); sends and read receipts persist in memory until reload, and other writes are refused. View `exam` mounts the real student exam answering session over a fixture transport (`exam-api.ts`) with an excluded question, choices and written work; saves and submission persist in memory. State `offline` fails the exam's first save once so the retry is visible.
+
 Use View, State and Theme to inspect the examples. In History, edit the title, open History, retry a failure and close it with Escape. The surrounding title field is a fixture, not a second content editor. The production History panel and its query-options factory are the real components.
 
 - `npm run test:ui:unit`: targeted feature/cache tests.
