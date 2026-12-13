@@ -1,5 +1,5 @@
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { IconChecklist } from "@/components/shared/icons";
 
 import { MarkingGuard } from "./guard";
@@ -47,11 +47,15 @@ export function MarkingSheet<R extends Row>({ unavailable, roster, summary, form
   const [typed, setTyped] = useState("");
   // Re-mounts the search after each save so it is empty and focused for the next student.
   const [round, setRound] = useState(0);
-  useEffect(() => {
-    if (!selectedStudent) return;
-    setStudentId(selectedStudent.id);
-    setTyped("");
-  }, [selectedStudent]);
+  // Apply each new student request once, during render, instead of in an effect.
+  const [appliedStudent, setAppliedStudent] = useState(selectedStudent);
+  if (selectedStudent !== appliedStudent) {
+    setAppliedStudent(selectedStudent);
+    if (selectedStudent) {
+      setStudentId(selectedStudent.id);
+      setTyped("");
+    }
+  }
   const student = roster.rows.find((row) => row.recordId === studentId) ?? null;
 
   function next() {
