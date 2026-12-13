@@ -195,7 +195,6 @@ export const STAFF_GROUPS: readonly NavGroup[] = [
         label: "Question bank",
         href: "/app/question-bank",
         icon: "questionBank",
-        roles: MANAGERS,
       },
       {
         label: "Marking queue",

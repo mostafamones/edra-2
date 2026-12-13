@@ -1,14 +1,19 @@
-import { Fragment, useMemo, useState, type ReactNode } from "react";
+import { plainText } from "@/components/shared/assessment/images/tokens";
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
   AlertCircleIcon, ArrowDown01Icon, ArrowLeft01Icon, ArrowRight01Icon,
   BookOpen01Icon, CheckmarkCircle02Icon, Image01Icon, Layers01Icon,
-  Link04Icon, MoreHorizontalIcon, Search01Icon, Tag01Icon,
+  Link04Icon, MoreHorizontalIcon, Search01Icon, Tag01Icon, ViewIcon,
 } from "@hugeicons/core-free-icons";
+import { cardVariant } from "@/components/shared/card-variant";
+import { LateSkeleton } from "@/components/shared/late-skeleton";
 import { MathText } from "@/components/shared/math-text";
 import { QueryContent } from "@/components/shared/query-content";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "@/components/ui/context-menu";
@@ -16,6 +21,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/compon
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { rise } from "@/lib/rise";
 import { cn } from "@/lib/utils";
 import { LabelOverflow, type Label } from "@/modules/labels";
 import { pageSize, type BankCollection, type BankSummary } from "./bank-contract";
@@ -134,16 +140,26 @@ function sourceCaption(item: BankSummary, groupBy: GroupBy) {
   return parts.length ? parts.join(" · ") : null;
 }
 
+function FitBadge({ reason }: { reason: string | null }) {
+  if (!reason) return null;
+  return <Badge variant="outline" className="h-5 font-normal text-muted-foreground">{reason}</Badge>;
+}
+
 /** Paginated question rows or cards with grouping, bulk page selection, and separated async states. */
 export function QuestionList({
-  browse, activeId, onOpen, selected, onSelect, emptyAction, collections, labels, menu, rowMenu,
-  layout = "list", groupBy = "page",
+  browse, activeId, onOpen, onPreview, selected, onSelect, emptyAction, collections, labels, menu, rowMenu,
+  layout = "list", groupBy = "page", defaultCollapsed = false, surface = "filled", fit, onBroadenSearch,
+  groupToggleSignal, onGroupStateChange,
 }: {
+  /** In the picker: why a row can't be added to the selected part, or null when it can. */
+  fit?: (row: BankSummary) => string | null;
   browse: Browse;
   activeId?: string;
-  onOpen: (row: BankSummary) => void;
+  onOpen: (row: BankSummary, shiftKey?: boolean) => void;
+  /** Separate preview button on each row (used in the assessment picker so row clicks toggle selection). */
+  onPreview?: (row: BankSummary) => void;
   selected?: Set<string>;
-  onSelect?: (id: string, on: boolean) => void;
+  onSelect?: (id: string, on: boolean, shiftKey?: boolean) => void;
   emptyAction?: ReactNode;
   /** Shows each row's topics and collections by name. */
   collections?: BankCollection[];
@@ -155,14 +171,55 @@ export function QuestionList({
   rowMenu?: (row: BankSummary) => ReactNode;
   layout?: ViewLayout;
   groupBy?: GroupBy;
+  /** Start every group collapsed (used in All questions). */
+  defaultCollapsed?: boolean;
+  /** Border card wrapper for modal/same-fill surfaces. */
+  surface?: "filled" | "border";
+  /** Offered on empty search results inside a folder so the user can broaden to the whole bank. */
+  onBroadenSearch?: () => void;
+  /** External expand/collapse all trigger (controlled from the toolbar button beside View options). */
+  groupToggleSignal?: { expand: boolean; seq: number } | null;
+  /** Reports whether multiple groups are shown and whether any are collapsed. */
+  onGroupStateChange?: (state: { canToggle: boolean; anyCollapsed: boolean }) => void;
 }) {
-  const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
+  // Stores keys whose state differs from `defaultCollapsed`, so toggling works without knowing keys up front.
+  const [toggled, setToggled] = useState<Set<string>>(() => new Set());
+  const [prevDefault, setPrevDefault] = useState(defaultCollapsed);
+  const reduceMotion = useReducedMotion();
+  if (prevDefault !== defaultCollapsed) {
+    setPrevDefault(defaultCollapsed);
+    setToggled(new Set());
+  }
   const names = useMemo(() => new Map(collections?.map(collection => [collection.id, collection.name])), [collections]);
-  const toggle = (key: string, open: boolean) => setCollapsed(previous => {
+  const isOpen = (key: string) => defaultCollapsed ? toggled.has(key) : !toggled.has(key);
+  const toggle = (key: string, open: boolean) => setToggled(previous => {
     const next = new Set(previous);
-    if (open) next.delete(key); else next.add(key);
+    const shouldToggle = defaultCollapsed ? open : !open;
+    if (shouldToggle) next.add(key); else next.delete(key);
     return next;
   });
+
+  const shownRowsMemo = useMemo(() => {
+    const rows = browse.page.data?.rows ?? [];
+    return fit ? rows.filter(row => fit(row) !== "Not available here") : rows;
+  }, [browse.page.data?.rows, fit]);
+  const groupsMemo = useMemo(() => groupRows(shownRowsMemo, groupBy, collections), [shownRowsMemo, groupBy, collections]);
+  const canToggleGroups = groupBy !== "none" && groupsMemo.length > 1;
+  const anyGroupCollapsed = groupsMemo.some(group => defaultCollapsed ? !toggled.has(group.key) : toggled.has(group.key));
+
+  useEffect(() => {
+    onGroupStateChange?.({ canToggle: canToggleGroups, anyCollapsed: anyGroupCollapsed });
+  }, [canToggleGroups, anyGroupCollapsed, onGroupStateChange]);
+
+  // Apply each expand/collapse-all request once, during render, instead of in an effect.
+  const [appliedToggleSignal, setAppliedToggleSignal] = useState<typeof groupToggleSignal>(null);
+  if (groupToggleSignal !== appliedToggleSignal) {
+    setAppliedToggleSignal(groupToggleSignal);
+    if (groupToggleSignal) {
+      const allKeys = new Set(groupsMemo.map(g => g.key));
+      setToggled(groupToggleSignal.expand === defaultCollapsed ? allKeys : new Set());
+    }
+  }
 
   const renderIndicators = (item: BankSummary) => (
     <span className="flex shrink-0 items-center gap-0.5">
@@ -192,18 +249,42 @@ export function QuestionList({
     const source = sourceCaption(item, groupBy);
     const isSelected = selected?.has(item.id) ?? false;
     const isActive = item.id === activeId;
+    const mismatch = fit ? fit(item) : null;
+    const previewButton = onPreview && (
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button type="button" variant="ghost" size="icon-xs"
+            aria-label={`Preview ${number ? `question ${number}` : "question"}`}
+            className="shrink-0 text-muted-foreground hover:text-foreground"
+            onClick={() => onPreview(item)}>
+            <HugeiconsIcon icon={ViewIcon} strokeWidth={1.5} />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent>Preview question</TooltipContent>
+      </Tooltip>
+    );
 
     const listBody = (
-      <li className={cn("flex items-center gap-3 px-4 py-2.5 transition-colors hover:bg-muted/40", isActive && "bg-muted/60", isSelected && "bg-primary/[0.04]")}>
+      <li
+        onMouseDown={event => { if (event.shiftKey && onSelect) event.preventDefault(); }}
+        className={cn("flex items-center gap-3 px-4 py-2.5 transition-colors hover:bg-muted/40",
+          isActive && "bg-muted/60", isSelected && "bg-primary/[0.04]", mismatch && "opacity-70")}>
         {onSelect && (
-          <Checkbox checked={isSelected}
-            aria-label={`Select ${number ? `question ${number}` : "question"}`} onCheckedChange={checked => onSelect(item.id, checked === true)} />
+          <Checkbox checked={isSelected} disabled={Boolean(mismatch)}
+            aria-label={`Select ${number ? `question ${number}` : "question"}`}
+            onClick={event => {
+              if (event.shiftKey) {
+                event.preventDefault();
+                onSelect(item.id, !isSelected, true);
+              }
+            }}
+            onCheckedChange={checked => onSelect(item.id, checked === true, false)} />
         )}
-        <button type="button" aria-current={isActive ? "true" : undefined} onClick={() => onOpen(item)}
+        <button type="button" aria-current={isActive ? "true" : undefined} onClick={event => onOpen(item, event.shiftKey)}
           className="flex min-w-0 flex-1 items-center gap-3 rounded-md py-0.5 text-start outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
           <span className="w-7 shrink-0 font-mono text-xs font-medium text-muted-foreground tabular-nums">{number ?? "—"}</span>
           <span className="min-w-0 flex-1 space-y-1">
-            <MathText value={item.prompt} className="line-clamp-2 text-sm leading-6 text-foreground" />
+            <MathText value={plainText(item.prompt)} className="line-clamp-2 text-sm leading-6 text-foreground" />
             {(chips.length > 0 || tags.length > 0) && (
               <span className="flex flex-wrap items-center gap-1.5">
                 {chips.slice(0, 3).map(name => (
@@ -217,8 +298,10 @@ export function QuestionList({
         </button>
         <div className="flex shrink-0 items-center gap-2">
           {source && <span dir="auto" className="hidden max-w-36 truncate text-xs text-muted-foreground tabular-nums sm:inline">{source}</span>}
-          <span className="hidden text-xs text-muted-foreground sm:inline">{item.choice ? "MCQ" : "Written"}</span>
+          <span className="hidden text-xs text-muted-foreground sm:inline">{item.choice ? "Choice" : "Written"}</span>
+          {fit && <FitBadge reason={mismatch} />}
           {renderIndicators(item)}
+          {previewButton}
           {renderActionsMenu(item)}
         </div>
       </li>
@@ -227,23 +310,26 @@ export function QuestionList({
     const cardBody = (
       <li className={cn("flex flex-col gap-3 rounded-xl bg-muted/35 p-4 transition-colors hover:bg-muted/55 dark:bg-card dark:hover:bg-card/85",
         isActive && "bg-muted/65 dark:bg-muted/50",
-        isSelected && "bg-primary/[0.06] ring-2 ring-primary/30")}>
+        isSelected && "bg-primary/[0.06] ring-2 ring-primary/30",
+        mismatch && "opacity-70")}>
         <div className="flex items-center gap-2">
           {onSelect && (
-            <Checkbox checked={isSelected}
+            <Checkbox checked={isSelected} disabled={Boolean(mismatch)}
               aria-label={`Select ${number ? `question ${number}` : "question"}`} onCheckedChange={checked => onSelect(item.id, checked === true)} />
           )}
           {number && <span className="font-mono text-xs font-medium text-muted-foreground tabular-nums">#{number}</span>}
           {source && <span dir="auto" className="min-w-0 truncate text-xs text-muted-foreground tabular-nums">{source}</span>}
           <span className="ms-auto shrink-0 text-xs text-muted-foreground">
-            {item.choice ? "MCQ" : "Written"}
+            {item.choice ? "Choice" : "Written"}
           </span>
+          {fit && <FitBadge reason={mismatch} />}
           {renderIndicators(item)}
+          {previewButton}
           {renderActionsMenu(item)}
         </div>
         <button type="button" aria-current={isActive ? "true" : undefined} onClick={() => onOpen(item)}
           className="min-w-0 flex-1 rounded-md text-start outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
-          <MathText value={item.prompt} className="line-clamp-4 text-sm leading-relaxed text-foreground" />
+          <MathText value={plainText(item.prompt)} className="line-clamp-4 text-sm leading-relaxed text-foreground" />
         </button>
         {(chips.length > 0 || tags.length > 0) && (
           <div className="flex flex-wrap items-center gap-1.5 border-t border-border/50 pt-2.5">
@@ -265,39 +351,45 @@ export function QuestionList({
     </ContextMenu> : <Fragment key={key}>{element}</Fragment>;
   };
 
-  return <QueryContent query={browse.page} label="questions"
-    loading={<div className={layout === "cards" ? "grid gap-3 md:grid-cols-2" : "space-y-2"} aria-hidden="true">
-      {Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className={layout === "cards" ? "h-36 rounded-xl" : "h-16 rounded-xl"} />)}
-    </div>}
-    isEmpty={data => !data.rows.length}
+  const visibleRows = (rows: BankSummary[]) => fit ? rows.filter(row => fit(row) !== "Not available here") : rows;
+  const listSkeleton = (
+    <div className={layout === "cards" ? "grid gap-3 md:grid-cols-2" : "space-y-2"} aria-hidden="true">
+      {Array.from({ length: 6 }, (_, i) => (
+        <Skeleton key={i} className={cn("rise-in rounded-xl", layout === "cards" ? "h-36" : "h-16")} style={rise(i + 1)} />
+      ))}
+    </div>
+  );
+
+  return <div className="relative flex min-h-0 flex-1 flex-col">
+    <LateSkeleton pending={browse.page.isPending && !browse.page.error} skeleton={listSkeleton} />
+    <QueryContent query={browse.page} label="questions" loading={false}
+    isEmpty={data => !visibleRows(data.rows).length}
     emptyTitle={browse.filtered ? "No matching questions" : browse.archived ? "No archived questions" : "No saved questions"}
-    emptyAction={browse.filtered ? <Button variant="outline" size="sm" onClick={browse.clear}>Clear filters</Button> : browse.archived ? undefined : emptyAction}>
+    emptyAction={browse.filtered ? (
+      <div className="flex flex-wrap justify-center gap-2">
+        {onBroadenSearch && <Button variant="outline" size="sm" onClick={onBroadenSearch}>Search all questions</Button>}
+        <Button variant="outline" size="sm" onClick={browse.clear}>Clear filters</Button>
+      </div>
+    ) : browse.archived ? undefined : emptyAction}>
     {data => {
-      const groups = groupRows(data.rows, groupBy, collections);
-      const anyCollapsed = groups.some(group => collapsed.has(group.key));
+      const shownRows = visibleRows(data.rows);
+      const groups = groupRows(shownRows, groupBy, collections);
       const grouped = groupBy !== "none";
 
-      return <div className="flex min-h-0 flex-1 flex-col gap-3">
-        {grouped && groups.length > 1 && (
-          <div className="flex justify-end px-1">
-            <Button type="button" variant="ghost" size="xs" className="h-6 px-2 text-xs text-muted-foreground"
-              onClick={() => setCollapsed(anyCollapsed ? new Set() : new Set(groups.map(g => g.key)))}>
-              {anyCollapsed ? "Expand all" : "Collapse all"}
-            </Button>
-          </div>
-        )}
-
+      return <div className="rise-in flex min-h-0 flex-1 flex-col gap-3" style={rise(1)}>
         <div className="min-h-0 flex-1 overflow-y-auto">
           {!grouped ? (
             layout === "cards"
-              ? <ul aria-label="Questions" className="grid gap-3 md:grid-cols-2">{data.rows.map(row => renderRow(row, "all"))}</ul>
-              : <div className="overflow-hidden rounded-xl bg-muted/35 dark:bg-card"><ul aria-label="Questions" className="divide-y divide-border/50">{data.rows.map(row => renderRow(row, "all"))}</ul></div>
+              ? <ul aria-label="Questions" className="grid gap-3 md:grid-cols-2">{shownRows.map(row => renderRow(row, "all"))}</ul>
+              : surface === "border"
+                ? <Card className={cn(cardVariant("border"), "gap-0 overflow-hidden py-0")}><ul aria-label="Questions" className="divide-y divide-border/50">{shownRows.map(row => renderRow(row, "all"))}</ul></Card>
+                : <div className="overflow-hidden rounded-xl bg-muted/35 dark:bg-card"><ul aria-label="Questions" className="divide-y divide-border/50">{shownRows.map(row => renderRow(row, "all"))}</ul></div>
           ) : (
             <ul aria-label="Questions" className="space-y-4">
               {groups.map(group => {
-                const open = !collapsed.has(group.key);
+                const open = isOpen(group.key);
                 const GroupIcon = group.icon;
-                const groupIds = group.rows.map(r => r.id);
+                const groupIds = group.rows.filter(r => !fit || fit(r) === null).map(r => r.id);
                 const allInGroup = groupIds.length > 0 && groupIds.every(id => selected?.has(id));
                 return <Collapsible key={group.key} asChild open={open} onOpenChange={next => toggle(group.key, next)}>
                   <li className={layout === "list" ? "overflow-hidden rounded-xl bg-muted/35 dark:bg-card" : "space-y-2.5"}>
@@ -317,15 +409,27 @@ export function QuestionList({
                       <CollapsibleTrigger className="flex min-w-0 flex-1 items-center gap-2 rounded-md text-start outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
                         {GroupIcon && <HugeiconsIcon icon={GroupIcon} strokeWidth={1.5} className="size-4 shrink-0 text-muted-foreground" />}
                         <span dir="auto" className="min-w-0 truncate">{group.title}</span>{" "}
-                        <HugeiconsIcon icon={ArrowDown01Icon} strokeWidth={1.5} className={cn("size-4 shrink-0 text-muted-foreground transition-transform", !open && "-rotate-90")} />
+                        <HugeiconsIcon icon={ArrowDown01Icon} strokeWidth={1.5} className={cn("size-4 shrink-0 text-muted-foreground transition-transform duration-200", !open && "-rotate-90")} />
                         {group.subtitle && <span className="ms-auto hidden shrink-0 text-xs font-normal text-muted-foreground tabular-nums sm:inline">{group.subtitle}</span>}{" "}
                         <Badge variant="secondary" className={cn("h-5 shrink-0 px-1.5 text-[11px] font-normal tabular-nums", !group.subtitle && "ms-auto")}>{group.rows.length}</Badge>
                       </CollapsibleTrigger>
                     </div>
-                    <CollapsibleContent asChild>
-                      <ul className={layout === "cards" ? "grid gap-3 md:grid-cols-2" : "divide-y divide-border/50"} aria-label={group.title}>
-                        {group.rows.map(row => renderRow(row, group.key))}
-                      </ul>
+                    <CollapsibleContent forceMount>
+                      <AnimatePresence initial={false}>
+                        {open && (
+                          <motion.div
+                            key="content"
+                            initial={reduceMotion ? false : { height: 0, opacity: 0 }}
+                            animate={{ height: "auto", opacity: 1 }}
+                            exit={reduceMotion ? { opacity: 0 } : { height: 0, opacity: 0 }}
+                            transition={{ duration: reduceMotion ? 0 : 0.2, ease: [0.22, 1, 0.36, 1] }}
+                            className="overflow-hidden">
+                            <ul className={layout === "cards" ? "grid gap-3 md:grid-cols-2" : "divide-y divide-border/50"} aria-label={group.title}>
+                              {group.rows.map(row => renderRow(row, group.key))}
+                            </ul>
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
                     </CollapsibleContent>
                   </li>
                 </Collapsible>;
@@ -367,5 +471,6 @@ export function QuestionList({
         )}
       </div>;
     }}
-  </QueryContent>;
+  </QueryContent>
+  </div>;
 }
