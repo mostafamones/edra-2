@@ -26,7 +26,7 @@ export function PartsCard({ parts, onView }: { parts: PartRow[]; onView: (partId
   const visible = canFold && !expanded ? parts.slice(0, 4) : parts;
   return (
     <Card className="flex h-full min-w-0 flex-col gap-0 overflow-hidden py-0">
-      <div className="flex items-center justify-between gap-2 border-b px-4 py-3">
+      <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-b px-4">
         <h3 className="text-sm font-medium">
           Parts <span className="ml-1 text-xs font-normal text-muted-foreground tabular-nums">{parts.length}</span>
         </h3>
@@ -50,7 +50,7 @@ export function PartsCard({ parts, onView }: { parts: PartRow[]; onView: (partId
 function Part({ part, onView }: { part: PartRow; onView: (partId: string) => void }) {
   return (
     <li className="text-sm">
-      <Button variant="ghost" onClick={() => onView(part.id)} className="group h-auto w-full justify-start gap-3 rounded-none px-4 py-3 text-left whitespace-normal">
+      <Button variant="ghost" onClick={() => onView(part.id)} className="group h-auto min-h-[4.875rem] w-full justify-start gap-3 rounded-none px-4 py-4 text-left whitespace-normal">
         <part.Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
         <span className="min-w-0 flex-1">
           <span className="block font-medium wrap-anywhere">{part.title || `Part ${part.position}`}</span>

@@ -38,7 +38,7 @@ export function OverviewContent({ parts, layout, stats, loaded, ready, retry, to
           <Button size="xs" variant="outline" onClick={retry}>Retry</Button>
         </Alert>
       )}
-      {ready && children && <div className="rise-in" style={rise(2)}>{children}</div>}
+      {ready && children && <div className="rise-in flex flex-1 flex-col" style={rise(2)}>{children}</div>}
       <div className={cn("grid items-stretch gap-4", topStudents && "lg:grid-cols-2")}>
         <div className="rise-in flex min-w-0 flex-col" style={rise(3)}>
           <PartsCard parts={parts} onView={layout.showQuestions} />

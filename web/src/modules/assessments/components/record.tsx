@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { ScoreDistribution, type Breakdown } from "@/components/shared/assessment/workspace/distribution";
 import { OverviewContent } from "@/components/shared/assessment/workspace/overview";
+import { WorkspaceSkeleton } from "@/components/shared/assessment/workspace/page";
 import type { PartRow } from "@/components/shared/assessment/workspace/parts";
 import { TopStudentsCard, type RankedStudent } from "@/components/shared/assessment/workspace/top-students";
 import { WorkspaceView } from "@/components/shared/assessment/workspace/view";
@@ -36,6 +37,7 @@ export function AssessmentRecord({ academy, details, permissions, badge, setup, 
   parts, progress, totals, ranked, groups, loaded, loading, retry }: Props) {
   const { type, value } = details;
   const [pending, setPending] = useState<PendingLifecycle | null>(null);
+  if (loading && !loaded) return <WorkspaceSkeleton label={`Loading ${type}`} />;
   const max = details.type === "exam" ? details.value.effectiveMaxScore : details.value.maxScore;
   const scores = Number(max) > 0 ? totals.map(total => total / Number(max) * 100) : [];
   const average = scores.length ? scores.reduce((sum, score) => sum + score, 0) / scores.length : null;
@@ -65,8 +67,10 @@ export function AssessmentRecord({ academy, details, permissions, badge, setup, 
           stats={[progress, { target: "overview", label: "Average", pending: loading,
             value: average === null ? "—" : `${percent.format(average)}%`, sub: average === null ? null : "Completed marks" }]}>
           {(scores.length > 0 || !!groups?.parts.length || !!groups?.questions.length) && (
-            <ScoreDistribution scores={scores} breakdown={groups && { ...groups,
-              onSelect: (kind, id) => layout.showStudents({ kind, id, outcome: "lost" }) }} />
+            <ScoreDistribution scores={scores}
+              onSelectRange={(min, max) => layout.showStudents({ kind: "range", min, max })}
+              breakdown={groups && { ...groups,
+                onSelect: (kind, id) => layout.showStudents({ kind, id, outcome: "lost" }) }} />
           )}
         </OverviewContent>
       )}

@@ -7,7 +7,6 @@ import { inStudentList } from "@/components/shared/assessment/marking/sheet";
 import { useLeaveSheets, useSheetGuard } from "@/components/shared/sheet-stack";
 import { TabbedSheet, TabbedSheetPanel } from "@/components/shared/tabbed-sheet";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import type { AcademyEntry } from "@/modules/academies";
 import { AssignmentScoring, AssignmentMarking, AssignmentStudents, type MarkFocus } from "@/modules/assignments";
 import { ExamScoring, ExamMarking, ExamStudents, examPermissions } from "@/modules/exams";
@@ -17,7 +16,7 @@ import { assessmentsRootKey } from "../queries";
 import { TYPE_LABELS, TYPE_ROUTES, type AssessmentType } from "../types";
 import type { SheetTab } from "./menu";
 import { AssessmentQuestions } from "./questions";
-import { AssessmentSummary } from "./summary";
+import { AssessmentSummary, OverviewSkeleton } from "./summary";
 
 type Props = { academy: AcademyEntry; type: AssessmentType; id: string; tab: SheetTab; partId?: string; focus?: MarkFocus; opener?: HTMLElement | null; onClose: () => void };
 
@@ -26,9 +25,14 @@ const TAB_LABELS: Record<SheetTab, string> = { summary: "Overview", questions: "
 const isArchived = (details: AssessmentDetails) => details.type === "assignment" ? details.value.state === "archived" : details.value.archivedAt !== null;
 
 /** The owning type's marking flow, inline under the sheet's guard. */
-function MarkTab({ academy, details, guard }: { academy: AcademyEntry; details: AssessmentDetails; guard: (action: () => void) => void }) {
-  if (details.type === "assignment") return <AssignmentMarking assignment={details.value} embedded={guard} />;
-  return <ExamMarking academy={academy} exam={details.value} embedded={guard} />;
+function MarkTab({ academy, details, guard, selectedStudent }: {
+  academy: AcademyEntry;
+  details: AssessmentDetails;
+  guard: (action: () => void) => void;
+  selectedStudent?: { id: string; seq: number } | null;
+}) {
+  if (details.type === "assignment") return <AssignmentMarking assignment={details.value} embedded={guard} selectedStudent={selectedStudent} />;
+  return <ExamMarking academy={academy} exam={details.value} embedded={guard} selectedStudent={selectedStudent} />;
 }
 
 /** An assessment's compact sheet: Overview, Questions, Students and, where permitted, Mark. Opens from the list, the search menu's /mark and stacked references. */
@@ -38,11 +42,10 @@ export function AssessmentSheet(props: Props) {
 
 function Content({ academy, type, id, tab: initialTab, partId: initialPart, focus: initialFocus, opener, onClose, guard }: Props & { guard: MarkingRequest }) {
   const [partId, setPartId] = useState(initialPart);
-  const [focus, setFocus] = useState(initialFocus ?? null);
-  const [studentsOpened, setStudentsOpened] = useState(initialTab === "students");
-  const [overviewOpened, setOverviewOpened] = useState(initialTab === "summary");
+  const [focus, setFocus] = useState<MarkFocus | null>(initialFocus ?? null);
+  const [markStudent, setMarkStudent] = useState<{ id: string; seq: number } | null>(null);
   const [tab, setTab] = useState<SheetTab>(initialTab);
-  // Mounted on first use, then kept so a student's unsaved marks survive switching tabs.
+  const [studentsOpened, setStudentsOpened] = useState(initialTab === "students");
   const [markOpened, setMarkOpened] = useState(initialTab === "mark");
   const queryClient = useQueryClient();
   const href = useCanonicalHref();
@@ -56,12 +59,14 @@ function Content({ academy, type, id, tab: initialTab, partId: initialPart, focu
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   });
+
   const archived = details.data !== undefined && isArchived(details.data);
   const canMark = details.data !== undefined && !archived && detailsPermissions(academy.role, details.data).mark;
   // shortcut: list rows don't carry assignment readiness, so the menu's Mark on an unready assignment lands on Overview; add `ready` to list_assessments to hide it there.
   const shownTab = (tab === "mark" && details.isSuccess && !canMark) ? "summary" : tab;
 
-  const showMark = canMark || (details.isPending && tab === "mark");
+  // Render all tabs upfront while details load so Mark never lags behind the rest of the tab bar.
+  const showMark = details.isPending ? true : canMark;
   const route = `/app/${TYPE_ROUTES[type]}/${id}`;
   /** Marks saved here change the list's counts and the summary. */
   function refreshList() {
@@ -73,9 +78,12 @@ function Content({ academy, type, id, tab: initialTab, partId: initialPart, focu
   }
   function changeTab(value: SheetTab) {
     if (value === "students") setStudentsOpened(true);
-    if (value === "summary") setOverviewOpened(true);
     if (value === "mark") setMarkOpened(true);
     setTab(value);
+  }
+  function openStudentMark(recordId: string) {
+    setMarkStudent(prev => ({ id: recordId, seq: (prev?.seq ?? 0) + 1 }));
+    changeTab("mark");
   }
   function leave(destination?: string) {
     // The stack's route guard asks once, through `useSheetGuard` below.
@@ -107,19 +115,20 @@ function Content({ academy, type, id, tab: initialTab, partId: initialPart, focu
       }}>
       {details.isPending || details.isError ? (
         <>
-          {details.isPending ? <div role="status" aria-label="Loading assessment details" className="space-y-4 px-6 py-4"><Skeleton className="h-10" /><Skeleton className="h-32" /></div>
-            : <div className="flex flex-col gap-3 px-6 py-4"><p role="alert">Couldn’t load assessment details.</p><Button variant="outline" onClick={() => void details.refetch()}>Retry</Button></div>}
+          {details.isPending ? (
+            <div className="px-6 py-4"><OverviewSkeleton label="Loading assessment details" /></div>
+          ) : (
+            <div className="flex flex-col gap-3 px-6 py-4"><p role="alert">Couldn’t load assessment details.</p><Button variant="outline" onClick={() => void details.refetch()}>Retry</Button></div>
+          )}
           <div className="mt-auto flex justify-end px-6 py-4"><Button variant="outline" onClick={() => leave()}>Cancel</Button></div>
         </>
       ) : (
         <>
           <TabbedSheetPanel value="summary" keepMounted>
-            {(overviewOpened || shownTab === "summary") && (
-              <AssessmentSummary academy={academy} details={details.data} fullPage={href(route)}
-                onOpenPage={event => { event.preventDefault(); leave(href(route)); }}
-                onQuestions={id => { setPartId(id); changeTab("questions"); }}
-                onViewStudents={() => { setFocus(null); changeTab("students"); }} />
-            )}
+            <AssessmentSummary academy={academy} details={details.data} fullPage={href(route)}
+              onOpenPage={event => { event.preventDefault(); leave(href(route)); }}
+              onQuestions={part => { setPartId(part); changeTab("questions"); }}
+              onViewStudents={nextFocus => { setFocus(nextFocus ?? null); changeTab("students"); }} />
           </TabbedSheetPanel>
           <TabbedSheetPanel value="questions" className="flex min-h-0 flex-col overflow-hidden p-0">
             {details.data.type === "assignment"
@@ -128,12 +137,12 @@ function Content({ academy, type, id, tab: initialTab, partId: initialPart, focu
           </TabbedSheetPanel>
           <TabbedSheetPanel value="students" keepMounted className="min-w-0">
             {studentsOpened && (details.data.type === "assignment"
-              ? <AssignmentStudents academy={academy} assignment={details.data.value} focus={focus} onFocusChange={setFocus} />
-              : <ExamStudents academy={academy} exam={details.data.value} permissions={examPermissions(academy.role, details.data.value)} />)}
+              ? <AssignmentStudents academy={academy} assignment={details.data.value} focus={focus} onFocusChange={setFocus} onMarkStudent={canMark ? openStudentMark : undefined} />
+              : <ExamStudents academy={academy} exam={details.data.value} permissions={examPermissions(academy.role, details.data.value)} focus={focus} onFocusChange={setFocus} onMarkStudent={canMark ? openStudentMark : undefined} />)}
           </TabbedSheetPanel>
           {canMark && (
             <TabbedSheetPanel value="mark" keepMounted className="flex flex-col overflow-hidden px-2 py-0">
-              {markOpened && <MarkTab academy={academy} details={details.data} guard={guard} />}
+              {markOpened && <MarkTab academy={academy} details={details.data} guard={guard} selectedStudent={markStudent} />}
             </TabbedSheetPanel>
           )}
         </>

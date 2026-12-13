@@ -15,5 +15,6 @@ export type {
 export { PART_KIND_LABELS, STATE_BADGE, STATE_LABELS } from "./components/shared/labels";
 
 export { AssignmentStudents } from "./components/workspace/students/list";
-export type { MarkFocus } from "./focus";
+export { matchesScoreRange, rangeLabel } from "./focus";
+export type { MarkFocus, PartQuestionFocus, RangeFocus } from "./focus";
 export { AssignmentScoring } from "./components/workspace/scoring";

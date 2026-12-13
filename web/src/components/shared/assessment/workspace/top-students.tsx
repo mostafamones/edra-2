@@ -54,7 +54,7 @@ export function TopStudentsCard({
   return (
     <section aria-label="Top students" className={cn("flex h-full min-w-0 flex-col", className)}>
       <Card className={cn(cardVariant(variant), "flex h-full flex-col gap-0 overflow-hidden py-0")}>
-        <div className="flex items-center justify-between gap-2 border-b px-4 py-3">
+        <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-b px-4">
           <h3 className="text-sm font-medium">Top students</h3>
           <Button variant="ghost" size="xs" className="-mr-1.5 text-muted-foreground" onClick={onViewAll}>View all</Button>
         </div>
@@ -65,7 +65,7 @@ export function TopStudentsCard({
           ) : (
             <ol className="divide-y">
               {ranked.map((student, index) => (
-                <li key={student.id} className="flex items-center gap-3 px-4 py-2.5 text-sm">
+                <li key={student.id} className="flex min-h-13 items-center gap-3 px-4 py-2.5 text-sm">
                   <span className="w-4 shrink-0 text-xs text-muted-foreground tabular-nums">{index + 1}</span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-medium">{student.name}</span>

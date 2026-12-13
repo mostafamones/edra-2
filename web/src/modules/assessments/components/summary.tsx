@@ -3,31 +3,42 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import type { MouseEventHandler } from "react";
 import { IconArrowRight, IconExternalLink } from "@/components/shared/icons";
 import { cardVariant } from "@/components/shared/card-variant";
-import { LateSkeleton } from "@/components/shared/late-skeleton";
 import type { AcademyEntry } from "@/modules/academies";
 import { AssessmentRecordLabels } from "./record-labels";
 import { shortDate } from "./record-facts";
 import { Award01Icon, Calendar03Icon, Clock01Icon, UserGroupIcon } from "@hugeicons/core-free-icons";
 import { AudienceFact } from "@/components/shared/assessment/workspace/audience";
 import { useAudienceNames } from "@/components/shared/assessment/workspace/names";
+import { TopStudentsCard } from "@/components/shared/assessment/workspace/top-students";
 
 import { ScoreDistribution } from "@/components/shared/assessment/workspace/distribution";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
 import { rise } from "@/lib/rise";
 import { formatScore, sumScores } from "@/lib/score";
 import { cn } from "@/lib/utils";
-import { loadMarks, marksQueryKey } from "@/modules/assignments";
+import { loadMarks, marksQueryKey, type MarkFocus } from "@/modules/assignments";
 import { loadExamStudents, examStudentsQueryKey } from "@/modules/exams";
 import type { AssessmentDetails } from "../details";
 import { AssessmentStatus, PART_ICONS, partKindLabel } from "./facts";
 
 const number = new Intl.NumberFormat("en");
-const percent = new Intl.NumberFormat("en", { maximumFractionDigits: 0 });
-const SHOWN = 5;
+
+/** Mirrors the Overview tab layout: header card, Scores chart, then Parts beside Top students. */
+export function OverviewSkeleton({ label = "Loading overview" }: { label?: string }) {
+  return (
+    <div role="status" aria-label={label} className="flex min-w-0 flex-col gap-4">
+      <Skeleton className="rise-in h-24 rounded-xl" style={rise(1)} />
+      <Skeleton className="rise-in h-64 rounded-xl" style={rise(2)} />
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Skeleton className="rise-in h-44 rounded-xl" style={rise(3)} />
+        <Skeleton className="rise-in h-44 rounded-xl" style={rise(4)} />
+      </div>
+    </div>
+  );
+}
 
 /** Each part's kind, questions and marks, in one shape across types. */
 function partRows({ type, value }: AssessmentDetails) {
@@ -39,7 +50,14 @@ function partRows({ type, value }: AssessmentDetails) {
   }));
 }
 
-type Props = { academy: AcademyEntry; details: AssessmentDetails; onViewStudents: () => void; fullPage: string; onOpenPage: MouseEventHandler<HTMLAnchorElement>; onQuestions: (id: string) => void };
+type Props = {
+  academy: AcademyEntry;
+  details: AssessmentDetails;
+  onViewStudents: (focus?: MarkFocus) => void;
+  fullPage: string;
+  onOpenPage: MouseEventHandler<HTMLAnchorElement>;
+  onQuestions: (id: string) => void;
+};
 
 /** One layout for every type: header card, score spread, then parts (as complete buttons) inline with top students. */
 export function AssessmentSummary({ academy, details, onViewStudents, fullPage, onOpenPage, onQuestions }: Props) {
@@ -63,25 +81,13 @@ export function AssessmentSummary({ academy, details, onViewStudents, fullPage, 
     })),
   });
   const query = type === "assignment" ? assignment : examQuery;
-  const loading = query.isPending;
+  if (query.isPending && !query.data) return <OverviewSkeleton />;
+
   const max = Number(maxScore);
   const shares = max > 0 ? query.data?.filter(row => row.complete).map(row => (Number(row.total) / max) * 100) : [];
   const parts = partRows(details);
-  const ranked = [...(query.data ?? [])].sort((a, b) => Number(b.total) - Number(a.total) || a.name.localeCompare(b.name)).slice(0, SHOWN);
-  const showStudents = loading || Boolean(query.data);
+  const showStudents = Boolean(query.data);
   const showBoth = parts.length > 0 && showStudents;
-
-  const studentsSkeleton = (
-    <div aria-hidden="true" className="divide-y">
-      {Array.from({ length: 3 }, (_, index) => (
-        <div key={index} className="flex items-center gap-3 px-4 py-2.5">
-          <Skeleton className="rise-in h-4 w-4 rounded" style={rise(index + 1)} />
-          <Skeleton className="rise-in h-4 flex-1 rounded" style={rise(index + 1)} />
-          <Skeleton className="rise-in h-4 w-14 rounded" style={rise(index + 1)} />
-        </div>
-      ))}
-    </div>
-  );
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
@@ -130,7 +136,8 @@ export function AssessmentSummary({ academy, details, onViewStudents, fullPage, 
 
       {!!shares?.length && (
         <div className="rise-in" style={rise(2)}>
-          <ScoreDistribution scores={shares} className={cardVariant("border")} />
+          <ScoreDistribution scores={shares} className={cardVariant("border")}
+            onSelectRange={(min, max) => onViewStudents({ kind: "range", min, max })} />
         </div>
       )}
 
@@ -139,14 +146,14 @@ export function AssessmentSummary({ academy, details, onViewStudents, fullPage, 
           {parts.length > 0 && (
             <section aria-label="Parts" className="rise-in flex h-full min-w-0 flex-col" style={rise(3)}>
               <Card className={cn(cardVariant("border"), "flex h-full flex-col gap-0 overflow-hidden py-0")}>
-                <div className="flex items-center justify-between gap-2 border-b px-4 py-2.5">
+                <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-b px-4">
                   <h3 className="text-sm font-medium">Parts</h3>
                   <span className="text-xs text-muted-foreground tabular-nums">{parts.length}</span>
                 </div>
                 <ol aria-label="Parts" className="divide-y">
                   {parts.map((part, index) => (
                     <li key={part.id}>
-                      <Button variant="ghost" className="group h-auto w-full justify-start gap-3 rounded-none px-4 py-2.5 text-left transition-colors hover:bg-muted/50"
+                      <Button variant="ghost" className="group h-auto min-h-[4.875rem] w-full justify-start gap-3 rounded-none px-4 py-4 text-left transition-colors hover:bg-muted/50"
                         onClick={() => onQuestions(part.id)}>
                         <HugeiconsIcon icon={PART_ICONS[part.kind ?? "legacy"]} strokeWidth={1.5} className="size-4 shrink-0 text-muted-foreground transition-colors group-hover:text-foreground" aria-hidden="true" />
                         <span className="min-w-0 flex-1">
@@ -167,40 +174,7 @@ export function AssessmentSummary({ academy, details, onViewStudents, fullPage, 
           )}
 
           {showStudents && (
-            <section aria-label="Top students" className="rise-in flex h-full min-w-0 flex-col" style={rise(4)}>
-              <Card className={cn(cardVariant("border"), "flex h-full flex-col gap-0 overflow-hidden py-0")}>
-                <div className="flex items-center justify-between gap-2 border-b px-4 py-2.5">
-                  <h3 className="text-sm font-medium">Top students</h3>
-                  <Button variant="ghost" size="xs" className="-mr-1.5 text-muted-foreground" onClick={onViewStudents}>View all</Button>
-                </div>
-                <div className="relative flex flex-1 flex-col">
-                  <LateSkeleton pending={loading} skeleton={studentsSkeleton} />
-                  {!loading && (ranked.length === 0 ? (
-                    <Empty className="my-auto border-0 py-6"><EmptyHeader><EmptyTitle className="text-sm">No scores yet</EmptyTitle></EmptyHeader></Empty>
-                  ) : (
-                    <ol className="divide-y">
-                      {ranked.map((student, index) => (
-                        <li key={student.id} className="flex items-center gap-3 px-4 py-2.5 text-sm">
-                          <span className="w-4 shrink-0 text-xs text-muted-foreground tabular-nums">{index + 1}</span>
-                          <span className="min-w-0 flex-1">
-                            <span className="block truncate font-medium">{student.name}</span>
-                            {student.code && <span className="block truncate text-xs text-muted-foreground">{student.code}</span>}
-                          </span>
-                          <span className="shrink-0 text-right tabular-nums">
-                            <span className="block text-xs font-medium">
-                              {formatScore(student.total)}<span className="font-normal text-muted-foreground"> / {formatScore(maxScore)}</span>
-                            </span>
-                            <span className="block text-[11px] text-muted-foreground">
-                              {!student.complete ? "In progress" : max > 0 ? `${percent.format((Number(student.total) / max) * 100)}%` : "—"}
-                            </span>
-                          </span>
-                        </li>
-                      ))}
-                    </ol>
-                  ))}
-                </div>
-              </Card>
-            </section>
+            <TopStudentsCard students={query.data} maxScore={maxScore} onViewAll={() => onViewStudents()} variant="border" className="rise-in" />
           )}
         </div>
       )}
