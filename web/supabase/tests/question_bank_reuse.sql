@@ -149,8 +149,11 @@ select public.create_exam(pg_temp.s(), pg_temp.year(), 'e1e1dddd-0000-4000-8000-
     pg_temp.mcq('  What is 1 + 1?  ', 1, '4'),
     pg_temp.mcq('What is 1 + 1?', 2),
     pg_temp.mcq('Look {{image:e1e1bbbb-0000-4000-8000-000000000003}} here', 2))))));
--- A retry of the same create replays it and creates nothing.
-select pg_temp.check(public.create_exam(pg_temp.s(), pg_temp.year(), 'e1e1dddd-0000-4000-8000-000000000002', pg_temp.exam_draft('[]'))->>'replayed' = 'true', 'replayed');
+-- A retry of the same create replays it: the stored exam comes back unchanged and nothing new is created
+-- (create_exam returns the existing exam without a replay flag; the entry count is checked below).
+select pg_temp.check(public.create_exam(pg_temp.s(), pg_temp.year(), 'e1e1dddd-0000-4000-8000-000000000002', pg_temp.exam_draft('[]'))->>'id'
+  = 'e1e1dddd-0000-4000-8000-000000000002', 'replay returns the stored exam');
+select pg_temp.check(pg_temp.exam_q('e1e1dddd-0000-4000-8000-000000000002', 4) is not null, 'replay keeps the stored questions');
 reset role;
 do $$
 declare a uuid := 'e1e1dddd-0000-4000-8000-000000000001'; b uuid := 'e1e1dddd-0000-4000-8000-000000000002';
