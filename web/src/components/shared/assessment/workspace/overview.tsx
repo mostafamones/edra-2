@@ -3,6 +3,7 @@ import { TrendCards, type TrendStat } from "@/components/shared/student-overview
 import type { RecordLayout } from "./view";
 import { Alert, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { rise } from "@/lib/rise";
 import { PartsCard, type PartRow } from "./parts";
 
 type Props = {
@@ -20,21 +21,25 @@ export function OverviewContent({ parts, layout, stats, loaded, ready, retry, ch
     <>
       <div className="grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(16rem,1fr)]">
         {layout.identity}
-        <TrendCards stacked stats={stats.map(({ target, ...stat }) => ({
-          ...stat, tone: "flat", spark: null,
-          href: null,
-          onClick: target === "overview" ? layout.showOverview : () => layout.showStudents(),
-        }))} />
+        <div className="rise-in min-w-0" style={rise(1)}>
+          <TrendCards stacked stats={stats.map(({ target, ...stat }) => ({
+            ...stat, tone: "flat", spark: null,
+            href: null,
+            onClick: target === "overview" ? layout.showOverview : () => layout.showStudents(),
+          }))} />
+        </div>
       </div>
       {layout.notices}
       {retry && (
-        <Alert className="flex items-center justify-between">
+        <Alert className="rise-in flex items-center justify-between" style={rise(2)}>
           <AlertTitle>{loaded ? "Couldn’t refresh results" : "Couldn’t load results"}</AlertTitle>
           <Button size="xs" variant="outline" onClick={retry}>Retry</Button>
         </Alert>
       )}
-      {ready && children}
-      <PartsCard parts={parts} onView={layout.showQuestions} />
+      {ready && children && <div className="rise-in" style={rise(2)}>{children}</div>}
+      <div className="rise-in" style={rise(3)}>
+        <PartsCard parts={parts} onView={layout.showQuestions} />
+      </div>
     </>
   );
 }
