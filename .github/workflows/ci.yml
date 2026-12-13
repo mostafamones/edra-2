@@ -11,7 +11,7 @@ defaults:
 
 jobs:
   web:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, arm64, fuckbox]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -38,7 +38,7 @@ jobs:
       - run: npm run test:workers
 
   e2e:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, arm64, fuckbox]
     timeout-minutes: 12
     concurrency:
       group: e2e-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
@@ -52,7 +52,7 @@ jobs:
           cache-dependency-path: web/package-lock.json
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - run: npm run test:e2e
+      - run: EDRA_E2E_PORT=$(node -e "const s=require('net').createServer();s.listen(0,'127.0.0.1',()=>{console.log(s.address().port);s.close()})") npm run test:e2e
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
@@ -64,7 +64,7 @@ jobs:
           if-no-files-found: ignore
 
   ui:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, arm64, fuckbox]
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
@@ -75,7 +75,7 @@ jobs:
           cache-dependency-path: web/package-lock.json
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - run: npm run test:ui
+      - run: EDRA_UI_PORT=$(node -e "const s=require('net').createServer();s.listen(0,'127.0.0.1',()=>{console.log(s.address().port);s.close()})") npm run test:ui
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -112,7 +112,7 @@ jobs:
           if-no-files-found: ignore
 
   edge:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, arm64, fuckbox]
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4

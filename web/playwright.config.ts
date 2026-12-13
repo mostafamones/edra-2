@@ -1,5 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 
+const port = process.env.EDRA_E2E_PORT ?? "3100";
+
 export default defineConfig({
   testDir: "./e2e",
   testMatch: "smoke.spec.ts",
@@ -11,7 +13,7 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   reporter: [["line"], ["html", { open: "never" }]],
   use: {
-    baseURL: "http://app.edra.localhost:3100",
+    baseURL: `http://app.edra.localhost:${port}`,
     storageState: { cookies: [], origins: [] },
     serviceWorkers: "block",
     screenshot: "only-on-failure",
@@ -29,18 +31,19 @@ export default defineConfig({
   webServer: {
     command: "node e2e/server.mjs",
     // The runner probes loopback with the canonical staff Host and warms login.
-    wait: { stdout: /E2E login ready on port 3100/ },
+    wait: { stdout: new RegExp(`E2E login ready on port ${port}`) },
     timeout: 240_000,
     reuseExistingServer: false,
     env: {
       // Keeps the HTTP edra.localhost origins valid, as in the original development-runtime suite.
       NODE_ENV: "development",
-      VITE_EDRA_MARKETING_ORIGIN: "http://edra.localhost:3100",
-      VITE_EDRA_APP_ORIGIN: "http://app.edra.localhost:3100",
-      VITE_EDRA_LEARN_ORIGIN: "http://learn.edra.localhost:3100",
-      EDRA_MARKETING_ORIGIN: "http://edra.localhost:3100",
-      EDRA_APP_ORIGIN: "http://app.edra.localhost:3100",
-      EDRA_LEARN_ORIGIN: "http://learn.edra.localhost:3100",
+      EDRA_E2E_PORT: port,
+      VITE_EDRA_MARKETING_ORIGIN: `http://edra.localhost:${port}`,
+      VITE_EDRA_APP_ORIGIN: `http://app.edra.localhost:${port}`,
+      VITE_EDRA_LEARN_ORIGIN: `http://learn.edra.localhost:${port}`,
+      EDRA_MARKETING_ORIGIN: `http://edra.localhost:${port}`,
+      EDRA_APP_ORIGIN: `http://app.edra.localhost:${port}`,
+      EDRA_LEARN_ORIGIN: `http://learn.edra.localhost:${port}`,
       VITE_EDRA_COOKIE_DOMAIN: "edra.localhost",
       EDRA_DEV_TUNNEL_HOST: "",
       VITE_SUPABASE_URL: "http://127.0.0.1:54321",
