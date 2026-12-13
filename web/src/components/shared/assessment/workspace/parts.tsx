@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { IconAlertTriangle, IconArrowRight, type Icon } from "@/components/shared/icons";
 
 import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
-import { Card, CardAction, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { formatScore } from "@/lib/score";
 
 export type PartRow = {
@@ -25,21 +25,21 @@ export function PartsCard({ parts, onView }: { parts: PartRow[]; onView: (partId
   const canFold = parts.length > 4 && !parts.some(part => part.issues.length);
   const visible = canFold && !expanded ? parts.slice(0, 4) : parts;
   return (
-    <Card className="flex h-full min-w-0 flex-col gap-0 py-0">
-      <CardHeader className="py-3">
-        <CardTitle className="text-sm font-medium">Parts <span className="ml-1 text-xs font-normal text-muted-foreground">{parts.length}</span></CardTitle>
+    <Card className="flex h-full min-w-0 flex-col gap-0 overflow-hidden py-0">
+      <div className="flex items-center justify-between gap-2 border-b px-4 py-3">
+        <h3 className="text-sm font-medium">
+          Parts <span className="ml-1 text-xs font-normal text-muted-foreground tabular-nums">{parts.length}</span>
+        </h3>
         {canFold && (
-          <CardAction>
-            <Button size="xs" variant="ghost" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
-              {expanded ? "Show fewer" : `View all ${parts.length}`}
-            </Button>
-          </CardAction>
+          <Button size="xs" variant="ghost" className="-mr-1.5 text-muted-foreground" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+            {expanded ? "Show fewer" : `View all ${parts.length}`}
+          </Button>
         )}
-      </CardHeader>
+      </div>
       {parts.length === 0 ? (
-        <Empty><EmptyHeader><EmptyTitle>No parts yet</EmptyTitle></EmptyHeader></Empty>
+        <Empty className="my-auto border-0 py-6"><EmptyHeader><EmptyTitle className="text-sm">No parts yet</EmptyTitle></EmptyHeader></Empty>
       ) : (
-        <ol className="divide-y border-t">
+        <ol className="divide-y">
           {visible.map((part) => <Part key={part.id} part={part} onView={onView} />)}
         </ol>
       )}

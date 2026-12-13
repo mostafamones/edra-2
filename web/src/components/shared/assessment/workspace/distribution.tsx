@@ -4,7 +4,7 @@ import { Segmented } from "@/components/shared/segmented";
 import { Bar, Cell, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
 import { IconChartBar } from "@/components/shared/icons";
 
-import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardAction, CardContent, CardHeader } from "@/components/ui/card";
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -59,7 +59,7 @@ export function ScoreDistribution({ scores, className, breakdown }: { scores?: n
   return (
     <Card className={className}>
       <CardHeader className="flex flex-wrap items-center justify-between gap-2">
-        <CardTitle className="text-sm font-medium">{options.length === 1 && grouping !== "distribution" ? `Scores by ${grouping === "parts" ? "part" : "question"}` : "Scores"}</CardTitle>
+        <h3 className="text-sm font-medium">{options.length === 1 && grouping !== "distribution" ? `Scores by ${grouping === "parts" ? "part" : "question"}` : "Scores"}</h3>
         {options.length > 1 && <CardAction>
           <Segmented<Grouping> label="Score view" value={grouping} onChange={setSelected} options={options} className="max-sm:[&_button]:px-2 max-sm:[&_button]:text-xs" />
         </CardAction>}

@@ -54,7 +54,7 @@ export function TopStudentsCard({
   return (
     <section aria-label="Top students" className={cn("flex h-full min-w-0 flex-col", className)}>
       <Card className={cn(cardVariant(variant), "flex h-full flex-col gap-0 overflow-hidden py-0")}>
-        <div className="flex items-center justify-between gap-2 border-b px-4 py-2.5">
+        <div className="flex items-center justify-between gap-2 border-b px-4 py-3">
           <h3 className="text-sm font-medium">Top students</h3>
           <Button variant="ghost" size="xs" className="-mr-1.5 text-muted-foreground" onClick={onViewAll}>View all</Button>
         </div>
