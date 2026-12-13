@@ -1,0 +1,177 @@
+import type { ReactNode } from 'react'
+import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View, type ColorValue } from 'react-native'
+import { FeatureIcon } from '../../platform/chrome/FeatureIcon.tsx'
+import { useColors } from '../sessions/screens/theme.ts'
+import { useTeachingPalette } from './palette.ts'
+
+/** Teaching's views: the order of the switcher. */
+export type TeachingView = 'agenda' | 'groups' | 'schedules' | 'history'
+export const VIEWS: readonly { key: TeachingView; title: string }[] = [
+  { key: 'agenda', title: 'Agenda' },
+  { key: 'groups', title: 'Groups' },
+  { key: 'schedules', title: 'Schedules' },
+  { key: 'history', title: 'History' },
+]
+
+/** The Agenda / Groups / Schedules / History switcher: a segmented control with tab semantics. */
+export function ViewSwitcher({ value, onChange }: { value: TeachingView; onChange: (view: TeachingView) => void }) {
+  const colors = useColors()
+  return (
+    <View accessibilityRole="tablist" style={[styles.segments, { backgroundColor: colors.fill }]}>
+      {VIEWS.map(({ key, title }) => {
+        const selected = key === value
+        return (
+          <Pressable key={key} accessibilityRole="tab" accessibilityState={{ selected }} onPress={() => onChange(key)}
+            style={[styles.segment, selected && [styles.selected, { backgroundColor: colors.tile }]]}>
+            <Text numberOfLines={1} style={[styles.segmentText, { color: colors.label }, selected && styles.strong]}>{title}</Text>
+          </Pressable>
+        )
+      })}
+    </View>
+  )
+}
+
+export function SearchField({ value, onChange, label }: { value: string; onChange: (text: string) => void; label: string }) {
+  const colors = useColors()
+  return (
+    <View style={[styles.search, { backgroundColor: colors.fill }]}>
+      <FeatureIcon name="search-01" size={18} color={colors.secondary} />
+      <TextInput value={value} onChangeText={onChange} placeholder={label} accessibilityLabel={label} placeholderTextColor={colors.secondary as string}
+        autoCorrect={false} autoCapitalize="none" clearButtonMode="while-editing" returnKeyType="search" style={[styles.input, { color: colors.label }]} />
+    </View>
+  )
+}
+
+/** A section title with an optional trailing count. */
+export function SectionTitle({ title, detail, trailing }: { title: string; detail?: string; trailing?: ReactNode }) {
+  const colors = useColors()
+  return (
+    <View style={styles.sectionLine}>
+      <Text accessibilityRole="header" style={[styles.section, { color: colors.label }]}>{title}</Text>
+      {!!detail && <Text style={[styles.small, { color: colors.secondary }]}>{detail}</Text>}
+      {trailing}
+    </View>
+  )
+}
+
+/** Rows on one elevated tile, separated by hairlines. */
+export function Tile({ children }: { children: ReactNode }) {
+  const colors = useColors()
+  const rows = (Array.isArray(children) ? children.flat() : [children]).filter(Boolean)
+  return (
+    <View style={[styles.tile, { backgroundColor: colors.tile }]}>
+      {rows.map((row, i) => (
+        <View key={i}>
+          {i > 0 && <View style={[styles.hairline, { backgroundColor: colors.separator }]} />}
+          {row}
+        </View>
+      ))}
+    </View>
+  )
+}
+
+/** A row; only rows with a destination are buttons and show the chevron. */
+export function Row({ title, detail, extra, leading, trailing, onPress, label }: {
+  title: string; detail?: string | null; extra?: string | null; leading?: ReactNode; trailing?: ReactNode; onPress?: () => void; label?: string
+}) {
+  const colors = useColors()
+  const body = (
+    <>
+      {leading}
+      <View style={styles.text}>
+        <Text numberOfLines={2} style={[styles.title, { color: colors.label }]}>{title}</Text>
+        {!!detail && <Text numberOfLines={2} style={[styles.small, { color: colors.secondary }]}>{detail}</Text>}
+        {!!extra && <Text numberOfLines={2} style={[styles.small, { color: colors.secondary }]}>{extra}</Text>}
+      </View>
+      {trailing}
+      {onPress && <FeatureIcon name="chevron-right" size={16} color={colors.secondary} />}
+    </>
+  )
+  const name = label ?? [title, detail, extra].filter(Boolean).join(', ')
+  if (!onPress) return <View accessible accessibilityLabel={name} style={styles.row}>{body}</View>
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={name} onPress={onPress} style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.fill }]}>
+      {body}
+    </Pressable>
+  )
+}
+
+export function LiveBadge() {
+  const palette = useTeachingPalette()
+  return (
+    <View style={styles.badge} accessible={false}>
+      <View style={[styles.dot, { backgroundColor: palette.accent }]} />
+      <Text style={[styles.badgeText, { color: palette.accent }]}>Live</Text>
+    </View>
+  )
+}
+
+export function Tag({ text, tint }: { text: string; tint: ColorValue }) {
+  return (
+    <View style={styles.tag}>
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: tint, opacity: 0.14, borderRadius: 10 }]} />
+      <Text style={[styles.tagText, { color: tint }]}>{text}</Text>
+    </View>
+  )
+}
+
+export function Empty({ text, action, onAction }: { text: string; action?: string; onAction?: () => void }) {
+  const colors = useColors()
+  const palette = useTeachingPalette()
+  return (
+    <View style={styles.empty}>
+      <Text style={[styles.body, { color: colors.secondary, textAlign: 'center' }]}>{text}</Text>
+      {action && onAction && (
+        <Pressable accessibilityRole="button" onPress={onAction} hitSlop={8}><Text style={[styles.body, styles.strong, { color: palette.accent }]}>{action}</Text></Pressable>
+      )}
+    </View>
+  )
+}
+
+export function Pending({ label }: { label: string }) {
+  return <View style={styles.empty}><ActivityIndicator accessibilityLabel={label} /></View>
+}
+
+/** A full-width button: `prominent` is the Edra green primary action; `destructive` uses the system red. */
+export function ActionButton({ title, onPress, prominent, destructive, disabled, busy }: {
+  title: string; onPress: () => void; prominent?: boolean; destructive?: boolean; disabled?: boolean; busy?: boolean
+}) {
+  const colors = useColors()
+  const palette = useTeachingPalette()
+  return (
+    <Pressable accessibilityRole="button" accessibilityState={{ disabled: !!disabled || !!busy, busy: !!busy }} disabled={disabled || busy} onPress={onPress}
+      style={({ pressed }) => [styles.action, { backgroundColor: prominent ? palette.brand : colors.tile }, (disabled || pressed) && { opacity: disabled ? 0.4 : 0.7 }]}>
+      {busy ? <ActivityIndicator color={prominent ? '#FFFFFF' : undefined} /> : (
+        <Text style={[styles.body, styles.strong, { color: prominent ? '#FFFFFF' : destructive ? colors.red : palette.accent }]}>{title}</Text>
+      )}
+    </Pressable>
+  )
+}
+
+export { hm, WEEKDAYS_SHORT } from './format.ts'
+
+export const styles = StyleSheet.create({
+  segments: { flexDirection: 'row', borderRadius: 22, padding: 3 },
+  segment: { flex: 1, minHeight: 34, borderRadius: 19, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
+  selected: { shadowColor: '#000', shadowOpacity: 0.08, shadowRadius: 4, shadowOffset: { width: 0, height: 1 } },
+  segmentText: { fontSize: 13, fontWeight: '500' },
+  strong: { fontWeight: '600' },
+  search: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 22, paddingHorizontal: 12, minHeight: 42 },
+  input: { flex: 1, fontSize: 16, paddingVertical: 10 },
+  sectionLine: { flexDirection: 'row', alignItems: 'baseline', gap: 8, marginTop: 22, marginBottom: 8, marginHorizontal: 4 },
+  section: { fontSize: 18, lineHeight: 23, fontWeight: '600', flex: 1 },
+  tile: { borderRadius: 18, overflow: 'hidden' },
+  hairline: { height: StyleSheet.hairlineWidth, marginLeft: 16 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12, minHeight: 56 },
+  text: { flex: 1, minWidth: 0, gap: 2 },
+  title: { fontSize: 16, lineHeight: 21, fontWeight: '600' },
+  small: { fontSize: 14, lineHeight: 19 },
+  body: { fontSize: 16, lineHeight: 21 },
+  badge: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  dot: { width: 6, height: 6, borderRadius: 3 },
+  badgeText: { fontSize: 13, fontWeight: '600' },
+  tag: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 10, alignSelf: 'flex-start' },
+  tagText: { fontSize: 12, fontWeight: '600' },
+  empty: { alignItems: 'center', justifyContent: 'center', paddingVertical: 40, gap: 10 },
+  action: { minHeight: 50, borderRadius: 25, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
+})

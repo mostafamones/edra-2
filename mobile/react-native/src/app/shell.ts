@@ -15,6 +15,7 @@ import { ConversationModel } from '../features/home/conversation.ts'
 import { ProfileModel } from '../features/home/profile.ts'
 import { AcademyRead } from '../features/home/read.ts'
 import { TimetableModel } from '../features/teaching/timetable.ts'
+import type { TeachingPage } from '../features/teaching/TeachingPage.tsx'
 import { SchedulesModel } from '../features/sessions/schedules.ts'
 import { StartSessionModel } from '../features/sessions/start.ts'
 import type { AppServices, ShellTab } from './contract.ts'
@@ -37,7 +38,8 @@ export type SwitchGuard = Readonly<{
   discard: () => void
 }>
 
-export type SessionRoute = Readonly<{ key: string; session: LiveSession }>
+/** Teaching's stack: session screens and the pages above the landing screen (groups, schedules). */
+export type SessionRoute = Readonly<{ key: string; session: LiveSession; page?: undefined }> | Readonly<{ key: string; page: TeachingPage; session?: undefined }>
 
 /** Home's history: Settings (account-level) and conversations opened from the chats (academy-scoped). */
 export type HomeRoute = Readonly<{ key: string; kind: 'settings' } | { key: string; kind: 'conversation'; chat: Chat }>
@@ -65,6 +67,10 @@ export class Shell extends Model {
   readonly schedules: SchedulesModel
   /** Every schedule of the selected academy, for Teaching's calendar and agenda. */
   readonly timetable: TimetableModel
+  /** Every schedule including archived ones, for Teaching's Schedules view and schedule pages. */
+  readonly directory: TimetableModel
+  /** What Teaching's views and pages need to read for the selected academy. */
+  readonly teachingDeps: Readonly<{ api: ReturnType<typeof bindRequestPort>; isCurrent: (context: AcademyContext) => boolean; owner: AcademiesController['ownership'] }>
   readonly start: StartSessionModel
   readonly assignments: AssignmentsModel
   /** Home's own active list, so the Assessments tab's status filter never changes the shortcut. */
@@ -99,6 +105,8 @@ export class Shell extends Model {
     this.sessions = new LiveSessionsModel({ api: this.api, isCurrent, owner })
     this.schedules = new SchedulesModel({ api: this.api, isCurrent, owner })
     this.timetable = new TimetableModel({ api: this.api, isCurrent, owner })
+    this.directory = new TimetableModel({ api: this.api, isCurrent, owner, archive: 'all' })
+    this.teachingDeps = Object.freeze({ api: this.api, isCurrent, owner })
     this.start = new StartSessionModel({
       api: this.api,
       isCurrent,
@@ -140,6 +148,12 @@ export class Shell extends Model {
 
   openSession = (session: LiveSession) => {
     this.sessionsPath = [...this.sessionsPath, this.route(session)]
+    this.changed()
+  }
+
+  /** Pushes a Teaching page (group, schedule, schedule editor) on the Teaching stack. */
+  openPage = (page: TeachingPage) => {
+    this.sessionsPath = [...this.sessionsPath, { key: `${page.kind}#${++this.pushes}`, page }]
     this.changed()
   }
 
@@ -277,6 +291,7 @@ export class Shell extends Model {
     // Prefetch the start picker's schedules so it opens already populated.
     if (context) void this.schedules.load(context)
     void this.timetable.load(context)
+    void this.directory.load(context)
     void this.assignments.load(context)
     void this.activeAssignments.load(context)
     void this.home.load(context)

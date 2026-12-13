@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native'
 import type { AddAttendeeModel } from '../attendees.ts'
 import type { AttendanceEntry, AttendanceSheet, AttendanceStatus, LiveSession } from '../contract.ts'
@@ -39,10 +39,12 @@ type Presented =
  * One live session's attendance. The model is created once per presentation and auto-refreshes while the
  * route is focused. Pushed onto the Sessions stack; the stack header shows the title and Finalize button.
  */
-export function SessionScreen({ session, makeModel, platform }: {
+export function SessionScreen({ session, makeModel, platform, lessons }: {
   session: LiveSession
   makeModel: (session: LiveSession) => SessionDetailModel
   platform: SessionsPlatform
+  /** The session's taught lessons (ended sessions opened from History); read only. */
+  lessons?: ReactNode
 }) {
   const [created] = useState(() => makeModel(session))
   const model = useModel(created)
@@ -110,8 +112,9 @@ export function SessionScreen({ session, makeModel, platform }: {
     { key: 'add', title: 'Add attendee', icon: 'hugeicons-user-add-01', disabled: !model.canEdit, onPress: () => present({ kind: 'attendee', model: model.makeAttendees() }) },
     { key: 'divider', divider: true },
     { key: 'late', title: 'Set late deadline', icon: 'hugeicons-clock-01', onPress: () => present({ kind: 'late' }) },
-    // Manual attendance stays; the scanner only exists once the sheet confirms this academy uses student codes.
-    ...(model.sheet?.student_codes_enabled === true
+    // Manual attendance stays; the scanner only exists for a live session the caller may check in to, once the
+    // sheet confirms this academy uses student codes. Ended sessions (History) never scan.
+    ...(model.sheet?.student_codes_enabled === true && model.sheet.session.state === 'live' && model.sheet.permitted_actions.check_in
       ? [{ key: 'scan', title: 'Open scanner', icon: 'hugeicons-scan', onPress: () => present({ kind: 'scanner', model: model.makeScanner() }) }]
       : []),
   ]
@@ -120,7 +123,7 @@ export function SessionScreen({ session, makeModel, platform }: {
   const { state, sheet } = model
   if (state.kind === 'loading') content = <Loading label="Loading attendance…" />
   else if (state.kind === 'failed') content = <Unavailable title="Couldn't load attendance" message={state.message} action="Retry" onAction={() => void model.load()} />
-  else if (sheet) content = <Loaded model={model} sheet={sheet} platform={platform} bottom={bottom} />
+  else if (sheet) content = <Loaded model={model} sheet={sheet} platform={platform} bottom={bottom} lessons={sheet.session.state === 'live' ? null : lessons} />
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
@@ -164,7 +167,7 @@ export function SessionScreen({ session, makeModel, platform }: {
   )
 }
 
-function Loaded({ model, sheet, platform, bottom }: { model: SessionDetailModel; sheet: AttendanceSheet; platform: SessionsPlatform; bottom: number }) {
+function Loaded({ model, sheet, platform, bottom, lessons }: { model: SessionDetailModel; sheet: AttendanceSheet; platform: SessionsPlatform; bottom: number; lessons?: ReactNode }) {
   const colors = useColors()
   const refresh = useRefresh(() => model.load())
   const entries = model.visibleEntries
@@ -218,6 +221,7 @@ function Loaded({ model, sheet, platform, bottom }: { model: SessionDetailModel;
         <FlatList
           data={entries}
           keyExtractor={(e) => e.annual_student_record_id}
+          ListFooterComponent={lessons ? <View style={{ marginTop: 20 }}>{lessons}</View> : undefined}
           renderItem={({ item }) => <EntryRow model={model} entry={item} platform={platform} />}
           ItemSeparatorComponent={() => <View style={{ height: 12 }} />}
           // Clear of the floating menu button.

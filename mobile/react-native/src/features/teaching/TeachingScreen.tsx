@@ -15,7 +15,13 @@ import type { StartSessionModel } from '../sessions/start.ts'
 import { academyNow, agenda, agendaTitle, meetingCount, type AgendaItem, type Day } from './calendar.ts'
 import { CalendarStrip } from './CalendarStrip.tsx'
 import { useTeachingPalette } from './palette.ts'
+import type { PastSession } from './contract.ts'
+import { GroupsView } from './GroupsView.tsx'
+import { HistoryView } from './HistoryView.tsx'
+import type { TeachingDeps } from './models.ts'
+import { SchedulesView } from './SchedulesView.tsx'
 import type { TimetableModel } from './timetable.ts'
+import { ViewSwitcher, type TeachingView } from './ui.tsx'
 
 export type TeachingProps = Readonly<{
   academyName: string
@@ -25,7 +31,16 @@ export type TeachingProps = Readonly<{
   start: StartSessionModel
   onOpenSession: (session: LiveSession) => void
   onRefresh: () => Promise<unknown>
-  platform: Pick<SessionsPlatform, 'present' | 'useBottomInset'>
+  /** Groups, Schedules and History. */
+  deps: TeachingDeps
+  /** Every schedule including archived ones (Schedules view). */
+  directory: TimetableModel
+  onOpenGroup: (groupId: string, name: string) => void
+  onOpenSchedule: (scheduleId: string, title: string) => void
+  onCreateSchedule: () => void
+  /** An ended session from History; its screen loads everything else from the server. */
+  onOpenPast: (session: PastSession) => void
+  platform: Pick<SessionsPlatform, 'present' | 'useBottomInset' | 'PillMenu'>
 }>
 
 /** Re-renders each minute so today and finished meetings follow the clock. */
@@ -57,7 +72,32 @@ export function TeachingScreen(props: TeachingProps) {
   const today: Day | null = clock?.day ?? timetable.today
   const [picked, setPicked] = useState<Day | null>(null)
   const [expanded, setExpanded] = useState(false)
+  const [view, setView] = useState<TeachingView>('agenda')
   const selected = picked ?? today
+  const liveSchedules = new Set<string>([
+    ...live.sessions.flatMap((s) => (s.schedule_id ? [s.schedule_id] : [])),
+    ...props.directory.schedules.flatMap((s) => (s.live_session_id ? [s.id] : [])),
+  ])
+  const switcher = <View style={styles.switcher}><ViewSwitcher value={view} onChange={setView} /></View>
+
+  // Groups, Schedules and History stay mounted under their pushed pages, so search, filters and scroll survive a visit.
+  const others = (
+    <>
+      {view === 'groups' && <GroupsView context={context} deps={props.deps} liveSchedules={liveSchedules} platform={platform} header={null}
+        onOpen={(group) => props.onOpenGroup(group.id, group.name)} />}
+      {view === 'schedules' && <SchedulesView directory={props.directory} liveSchedules={liveSchedules} platform={platform} header={null}
+        onOpen={(schedule) => props.onOpenSchedule(schedule.id, schedule.title)} onCreate={props.onCreateSchedule} />}
+      {view === 'history' && today && zone && <HistoryView context={context} deps={props.deps} timeZone={zone} today={today} platform={platform} header={null} onOpen={props.onOpenPast} />}
+    </>
+  )
+  if (view !== 'agenda') {
+    return (
+      <View style={{ flex: 1, backgroundColor: colors.background }}>
+        {switcher}
+        {view === 'history' && (!today || !zone) ? <View style={styles.center}><ActivityIndicator accessibilityLabel="Loading" /></View> : others}
+      </View>
+    )
+  }
 
   // Without a first answer there is no academy day to show.
   if (timetable.state.kind === 'failed' && !today) {
@@ -77,6 +117,7 @@ export function TeachingScreen(props: TeachingProps) {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
+      {switcher}
       <CalendarStrip selected={selected} today={today} expanded={expanded} onExpand={setExpanded} onSelect={setPicked}
         count={(day) => meetingCount(timetable.schedules, day)} />
       <View style={[styles.hairline, { backgroundColor: colors.separator }]} />
@@ -178,6 +219,7 @@ function Entry({ item, onPress, disabled }: { item: AgendaItem; onPress?: () => 
 
 const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  switcher: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 8 },
   hairline: { height: StyleSheet.hairlineWidth },
   agenda: { paddingHorizontal: 16, paddingTop: 16, gap: 12 },
   dayLine: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 8, marginBottom: 2 },

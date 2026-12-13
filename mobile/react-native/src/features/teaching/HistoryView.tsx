@@ -1,0 +1,116 @@
+import { useEffect, useState, type ReactNode } from 'react'
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { FeatureIcon } from '../../platform/chrome/FeatureIcon.tsx'
+import type { AcademyContext } from '../sessions/port.ts'
+import { useDebounced, useModel } from '../sessions/screens/hooks.ts'
+import type { SessionsPlatform } from '../sessions/screens/platform.ts'
+import { useRefresh } from '../sessions/screens/SessionsHomeScreen.tsx'
+import { useColors } from '../sessions/screens/theme.ts'
+import type { Day } from './calendar.ts'
+import type { HistoryArchive, PastSession } from './contract.ts'
+import { attendance, DATE_PRESETS, historyDays, presetRange, sessionTimes, type DatePreset } from './history.ts'
+import { DEFAULT_HISTORY, HistoryModel, type TeachingDeps } from './models.ts'
+import { Empty, Pending, Row, SearchField, Tag, Tile } from './ui.tsx'
+
+export type HistoryViewProps = Readonly<{
+  context: AcademyContext
+  deps: TeachingDeps
+  timeZone: string
+  today: Day
+  onOpen: (session: PastSession) => void
+  platform: Pick<SessionsPlatform, 'PillMenu' | 'useBottomInset'>
+  header: ReactNode
+}>
+
+const ARCHIVE: Record<HistoryArchive, string> = { active: 'Unarchived', archived: 'Archived', all: 'All sessions' }
+
+/**
+ * Ended sessions by academy day, newest first: search (class, group, grade, track, starter), date and archive
+ * filters, collapsible days. Archived sessions are excluded by default. Opening one shows its attendance, which
+ * staff may still edit and finalize while it is unarchived in an open year; it never reopens or scans.
+ */
+export function HistoryView({ context, deps, timeZone, today, onOpen, platform, header }: HistoryViewProps) {
+  const colors = useColors()
+  const [model] = useState(() => new HistoryModel(context, deps))
+  useModel(model)
+  const [search, setSearch] = useState('')
+  const [preset, setPreset] = useState<DatePreset>('any')
+  const [archive, setArchive] = useState<HistoryArchive>('active')
+  const [folded, setFolded] = useState<ReadonlySet<Day>>(new Set())
+  useEffect(() => void model.load(DEFAULT_HISTORY), [model])
+  useDebounced(`${search}|${preset}|${archive}`, search ? 300 : 0, () => {
+    const next = { search, archive, ...presetRange(preset, today) }
+    const f = model.filter
+    if (f.search !== next.search || f.archive !== next.archive || f.from !== next.from || f.to !== next.to) void model.load(next)
+  })
+  const refresh = useRefresh(() => model.load())
+  const bottom = platform.useBottomInset()
+  const days = historyDays(model.sessions, timeZone, today)
+  const filtered = preset !== 'any' || archive !== 'active' || !!search.trim()
+
+  let body
+  if (!model.sessions.length) {
+    body = model.state.kind === 'failed' ? <Empty text={model.state.message} action="Retry" onAction={() => void model.load()} />
+      : model.state.kind === 'loaded' ? <Empty text={filtered ? 'No matching sessions' : 'No ended sessions yet'} action={filtered ? 'Clear filters' : undefined}
+        onAction={() => { setSearch(''); setPreset('any'); setArchive('active') }} />
+      : <Pending label="Loading history" />
+  } else {
+    body = days.map(({ day, title, sessions }) => {
+      const open = !folded.has(day)
+      return (
+        <View key={day}>
+          <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={`${title}, ${sessions.length} ${sessions.length === 1 ? 'session' : 'sessions'}`}
+            onPress={() => setFolded((f) => { const next = new Set(f); if (open) next.add(day); else next.delete(day); return next })} style={styles.day}>
+            <Text style={[styles.dayTitle, { color: colors.label }]}>{title}</Text>
+            <Text style={[styles.small, { color: colors.secondary }]}>{sessions.length}</Text>
+            <View style={{ transform: [{ rotate: open ? '90deg' : '0deg' }] }}><FeatureIcon name="chevron-right" size={14} color={colors.secondary} /></View>
+          </Pressable>
+          {open && (
+            <Tile>
+              {sessions.map((s) => (
+                <Row key={s.id} title={s.schedule_title}
+                  detail={[s.group_name, s.level_name, s.track_name].filter(Boolean).join(' · ') || null}
+                  extra={`${sessionTimes(s, timeZone)} · ${attendance(s)}`}
+                  trailing={s.session_archived_at ? <Tag text="Archived" tint={colors.orange} /> : null}
+                  onPress={() => onOpen(s)} />
+              ))}
+            </Tile>
+          )}
+        </View>
+      )
+    })
+  }
+
+  return (
+    <ScrollView style={{ flex: 1 }} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled"
+      contentContainerStyle={[styles.content, { paddingBottom: bottom + 24 }]} refreshControl={<RefreshControl {...refresh} />}
+      onScroll={({ nativeEvent: { layoutMeasurement, contentOffset, contentSize } }) => {
+        if (layoutMeasurement.height + contentOffset.y >= contentSize.height - 300 && model.hasMore && !model.loadMoreError) void model.loadMore()
+      }} scrollEventThrottle={200}>
+      {header}
+      <SearchField value={search} onChange={setSearch} label="Class, group or staff" />
+      <View style={styles.filters}>
+        <platform.PillMenu title={DATE_PRESETS[preset]} accessibilityLabel={`Date, ${DATE_PRESETS[preset]}`}
+          items={(Object.keys(DATE_PRESETS) as DatePreset[]).map((k) => ({ key: k, title: DATE_PRESETS[k], checked: preset === k, onPress: () => setPreset(k) }))} />
+        <platform.PillMenu title={ARCHIVE[archive]} accessibilityLabel={`Sessions, ${ARCHIVE[archive]}`}
+          items={(Object.keys(ARCHIVE) as HistoryArchive[]).map((k) => ({ key: k, title: ARCHIVE[k], checked: archive === k, onPress: () => setArchive(k) }))} />
+      </View>
+      {body}
+      {model.isLoadingMore && <ActivityIndicator style={styles.more} />}
+      {model.loadMoreError && (
+        <Pressable accessibilityRole="button" onPress={() => void model.loadMore()} style={styles.more}>
+          <Text style={[styles.small, { color: colors.secondary }]}>Couldn't load more. Retry</Text>
+        </Pressable>
+      )}
+    </ScrollView>
+  )
+}
+
+const styles = StyleSheet.create({
+  content: { paddingHorizontal: 16, paddingTop: 12, gap: 10 },
+  filters: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  day: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, marginTop: 8, paddingHorizontal: 4 },
+  dayTitle: { fontSize: 17, fontWeight: '600', flex: 1 },
+  small: { fontSize: 14 },
+  more: { alignSelf: 'center', paddingVertical: 12 },
+})

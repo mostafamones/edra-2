@@ -27,8 +27,12 @@ export class TimetableModel extends Model {
   private readonly isCurrent: (context: AcademyContext) => boolean
   private readonly owner: Ownership
 
-  constructor(deps: { api: RequestPort; isCurrent: (context: AcademyContext) => boolean; owner: Ownership }) {
+  private readonly archive: 'active' | 'all'
+
+  /** `archive: 'all'` also lists archived schedules (schedule management); the calendar uses active ones only. */
+  constructor(deps: { api: RequestPort; isCurrent: (context: AcademyContext) => boolean; owner: Ownership; archive?: 'active' | 'all' }) {
     super()
+    this.archive = deps.archive ?? 'active'
     this.api = deps.api
     this.isCurrent = deps.isCurrent
     this.owner = deps.owner
@@ -54,7 +58,7 @@ export class TimetableModel extends Model {
     let offset: number | null = 0
     let first: SchedulesPage | null = null
     for (let page = 0; offset !== null && page < MAX_PAGES; page++) {
-      const result: Result<SchedulesPage> = await this.api.get<SchedulesPage>(`api/v1/academies/${next.academyId}/schedules?limit=${PAGE}&offset=${offset}`)
+      const result: Result<SchedulesPage> = await this.api.get<SchedulesPage>(`api/v1/academies/${next.academyId}/schedules?limit=${PAGE}&offset=${offset}${this.archive === 'all' ? '&archive=all' : ''}`)
       if (stale()) return
       if (!result.ok) {
         const { error } = result

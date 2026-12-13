@@ -35,8 +35,12 @@ export interface StartableSchedule {
   audience: 'group' | 'level' | 'program'
   mandatory: boolean
   location: string | null
+  group_id?: string | null
   group_name: string | null
+  /** A group schedule's level is its group's. */
+  level_id?: string | null
   level_name: string | null
+  track_id?: string | null
   track_name: string | null
   /** ISO weekday 1 = Monday; academy-local HH:mm:ss wall-clock times. */
   slots: { weekday: number; starts_at: string; ends_at: string }[]
@@ -47,6 +51,11 @@ export interface StartableSchedule {
   live_session_id: string | null
   /** UI hint; the start command re-checks authority. */
   can_start: boolean
+  /** Set when archived (listed only with `archive=archived|all`); absent on older servers. */
+  archived_at?: string | null
+  /** Permission hints for schedule management; the commands re-check. Absent on older servers (treated as false). */
+  can_edit?: boolean
+  can_archive?: boolean
 }
 
 export interface SchedulesPage {

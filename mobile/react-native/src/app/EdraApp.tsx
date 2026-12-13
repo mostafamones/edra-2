@@ -17,6 +17,8 @@ import { SettingsScreen } from '../features/home/SettingsScreen.tsx'
 import { Loading, Unavailable } from '../features/sessions/screens/parts.tsx'
 import type { SessionsPlatform } from '../features/sessions/screens/platform.ts'
 import { SessionScreen } from '../features/sessions/screens/SessionScreen.tsx'
+import { pastAsSession, TeachingPageScreen } from '../features/teaching/TeachingPage.tsx'
+import { SessionLessons } from '../features/teaching/SessionLessons.tsx'
 import { TeachingScreen } from '../features/teaching/TeachingScreen.tsx'
 import { StartSessionSheet } from '../features/sessions/screens/StartSessionScreen.tsx'
 import type { AppChrome, AppServices, EdraAppProps } from './contract.ts'
@@ -191,13 +193,26 @@ function SignedInShell({ auth, scope, client, selection, services, chrome, sessi
                     sessions={shell.sessions}
                     start={shell.start}
                     onOpenSession={shell.openSession}
-                    onRefresh={() => Promise.all([shell.sessions.load(context), shell.timetable.load(context)])}
+                    onRefresh={() => Promise.all([shell.sessions.load(context), shell.timetable.load(context), shell.directory.load(context)])}
+                    deps={shell.teachingDeps}
+                    directory={shell.directory}
+                    onOpenGroup={(groupId, name) => shell.openPage({ kind: 'group', groupId, name })}
+                    onOpenSchedule={(scheduleId, title) => shell.openPage({ kind: 'schedule', scheduleId, title })}
+                    onCreateSchedule={() => shell.openPage({ kind: 'editor', scheduleId: null })}
+                    onOpenPast={(past) => shell.openSession(pastAsSession(past))}
                     platform={sessionsPlatform}
                   />
                 ), startButton)}
-                routes={shell.sessionsPath.map(({ key, session }) => ({
-                  key,
-                  element: <SessionScreen key={key} session={session} makeModel={shell.makeSessionModel} platform={sessionsPlatform} />,
+                routes={shell.sessionsPath.map((route, index) => ({
+                  key: route.key,
+                  element: route.session
+                    ? <SessionScreen key={route.key} session={route.session} makeModel={shell.makeSessionModel} platform={sessionsPlatform}
+                        lessons={context ? <SessionLessons context={context} deps={shell.teachingDeps} sessionId={route.session.id} /> : undefined} />
+                    : selected && context ? (
+                      <TeachingPageScreen key={route.key} page={route.page} context={context} academy={selected} deps={shell.teachingDeps}
+                        directory={shell.directory} timetable={shell.timetable} sessions={shell.sessions} start={shell.start}
+                        openPage={shell.openPage} close={() => shell.popSessions(index)} platform={sessionsPlatform} />
+                    ) : null,
                 }))}
                 onPop={shell.popSessions}
               />
