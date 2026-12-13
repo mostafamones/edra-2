@@ -10,11 +10,17 @@ import { type, useColors } from './theme.ts'
 
 const NOTICE_MS = 2500
 
-/** Student-code scanner, presented full screen. Preview writes nothing; Confirm checks the student in. */
-export function ScannerScreen({ academyName, sessionTitle, makeAttendees, onClose, platform, ...props }: {
+/**
+ * Student-code scanner: the camera fills the screen (native torch and zoom controls where the device has them)
+ * under the academy, session and check-in count. Recognizing a code writes nothing: every match shows the
+ * student's identity, code and current status with Dismiss and Confirm, and only Confirm checks in.
+ */
+export function ScannerScreen({ academyName, sessionTitle, checkedIn, makeAttendees, onClose, platform, ...props }: {
   model: ScannerModel
   academyName: string
   sessionTitle: string
+  /** "12 of 28 checked in" from the latest sheet; null until it loads. */
+  checkedIn?: string | null
   /** Opens the explicit add-attendee search for a code that isn't on the roster. */
   makeAttendees?: (code: string) => AddAttendeeModel
   onClose: () => void
@@ -59,7 +65,7 @@ export function ScannerScreen({ academyName, sessionTitle, makeAttendees, onClos
   let card = null
   switch (state.kind) {
     case 'scanning':
-      if (!blocked) card = <Text style={[type.body, { color: colors.secondary, textAlign: 'center' }]}>Point the camera at a student card.</Text>
+      card = null
       break
     case 'awaitingDecision':
       card = <Decision model={model} card={state.card} canConfirm />
@@ -100,25 +106,28 @@ export function ScannerScreen({ academyName, sessionTitle, makeAttendees, onClos
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.background }}>
+    <View style={styles.screen}>
       <platform.Header title="Scanner" leading={{ title: 'Close', role: 'cancel', onPress: onClose }} />
-      <ScrollView contentContainerStyle={styles.content} contentInsetAdjustmentBehavior="automatic">
-        <View style={{ gap: 2 }}>
-          <Text accessibilityRole="header" style={[type.title3, { color: colors.label }]}>{sessionTitle}</Text>
-          <Text style={[type.body, { color: colors.secondary }]}>{academyName}</Text>
+      <View style={styles.viewfinder}>
+        {camera}
+        <View style={styles.caption} pointerEvents="none" accessible accessibilityRole="header"
+          accessibilityLabel={[sessionTitle, academyName, checkedIn].filter(Boolean).join(', ')}>
+          <Text numberOfLines={1} style={[type.headline, styles.light]}>{sessionTitle}</Text>
+          <Text numberOfLines={1} style={[type.footnote, styles.dim]}>{[academyName, checkedIn].filter(Boolean).join(' · ')}</Text>
         </View>
-        <View style={[styles.camera, { backgroundColor: colors.tile }]}>
-          {camera}
-          {model.notice && (
-            <View style={styles.noticeSlot} pointerEvents="none">
-              <View style={[styles.notice, { backgroundColor: colors.accent }]} accessibilityLiveRegion="polite">
-                <Text style={[type.subheadline, { fontWeight: '500', color: colors.onAccent }]}>{model.notice}</Text>
-              </View>
+        {model.notice && (
+          <View style={styles.noticeSlot} pointerEvents="none">
+            <View style={[styles.notice, { backgroundColor: colors.accent }]} accessibilityLiveRegion="polite">
+              <Text style={[type.subheadline, { fontWeight: '500', color: colors.onAccent }]}>{model.notice}</Text>
             </View>
-          )}
-        </View>
-        {card}
-      </ScrollView>
+          </View>
+        )}
+        {card && (
+          <ScrollView style={styles.cardSlot} contentContainerStyle={[styles.card, { backgroundColor: colors.background }]} bounces={false}>
+            {card}
+          </ScrollView>
+        )}
+      </View>
       <platform.Sheet visible={!!attendee} onDismiss={closeAttendee}>
         {attendee && <AddAttendeeScreen model={attendee.model} onClose={closeAttendee} platform={platform} />}
       </platform.Sheet>
@@ -127,11 +136,10 @@ export function ScannerScreen({ academyName, sessionTitle, makeAttendees, onClos
 }
 
 function Message({ text }: { text: string }) {
-  const colors = useColors()
-  return <Text style={[type.body, { color: colors.secondary, textAlign: 'center', padding: 24 }]}>{text}</Text>
+  return <Text style={[type.body, styles.dim, { padding: 24 }]}>{text}</Text>
 }
 
-function Decision({ model, card, status, canConfirm, busy, confirmTitle = '✓ Confirm' }: {
+function Decision({ model, card, status, canConfirm, busy, confirmTitle = 'Confirm' }: {
   model: ScannerModel
   card: CodeCard
   status?: string
@@ -145,7 +153,7 @@ function Decision({ model, card, status, canConfirm, busy, confirmTitle = '✓ C
       <StudentCard entry={card.entry} />
       {status && <Text accessibilityLiveRegion="polite" style={[type.footnote, { color: colors.red }]}>{status}</Text>}
       <View style={styles.buttons}>
-        <Button title="✕ Dismiss" large disabled={busy} onPress={() => model.dismiss()} />
+        <Button title="Dismiss" large disabled={busy} onPress={() => model.dismiss()} />
         <Button title={confirmTitle} large prominent busy={busy} disabled={!canConfirm} onPress={() => void model.confirm()} />
       </View>
     </View>
@@ -153,10 +161,16 @@ function Decision({ model, card, status, canConfirm, busy, confirmTitle = '✓ C
 }
 
 const styles = StyleSheet.create({
-  content: { gap: 16, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 32 },
-  camera: { height: 300, borderRadius: 20, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  // The scanner is a dark full-screen surface in both appearances, like the system camera.
+  screen: { flex: 1, backgroundColor: '#000000' },
+  viewfinder: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  caption: { position: 'absolute', top: 12, left: 16, right: 16, alignItems: 'center', gap: 2, paddingVertical: 8, paddingHorizontal: 14, borderRadius: 18, backgroundColor: 'rgba(0,0,0,0.55)' },
+  light: { color: '#FFFFFF', textAlign: 'center' },
+  dim: { color: 'rgba(255,255,255,0.75)', textAlign: 'center' },
+  cardSlot: { position: 'absolute', left: 12, right: 12, bottom: 24, maxHeight: '60%' },
+  card: { padding: 16, borderRadius: 24, gap: 14 },
   center: { alignItems: 'center', gap: 12 },
-  noticeSlot: { position: 'absolute', top: 0, left: 0, right: 0, alignItems: 'center', padding: 10 },
+  noticeSlot: { position: 'absolute', top: 84, left: 0, right: 0, alignItems: 'center', padding: 10 },
   notice: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999 },
   buttons: { flexDirection: 'row', gap: 12 },
   label: { flexDirection: 'row', alignItems: 'center', gap: 8 },

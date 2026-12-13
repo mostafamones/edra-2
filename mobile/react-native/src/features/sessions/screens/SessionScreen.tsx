@@ -1,12 +1,12 @@
-import { useEffect, useState, type ReactNode } from 'react'
-import { FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native'
 import type { AddAttendeeModel } from '../attendees.ts'
 import type { AttendanceEntry, AttendanceSheet, AttendanceStatus, LiveSession } from '../contract.ts'
 import type { RosterFilter, RosterSort, SessionDetailModel } from '../detail.ts'
 import type { ScannerModel } from '../scanner.ts'
 import { AddAttendeeScreen } from './AddAttendeeScreen.tsx'
 import { FinalizeReviewSheet } from './FinalizeReviewSheet.tsx'
-import { shortTime, statusLabel } from './format.ts'
+import { officialLabel, shortTime, statusLabel } from './format.ts'
 import { useMessageDialog, useModel } from './hooks.ts'
 import { LateDeadlineSheet } from './LateDeadlineSheet.tsx'
 import { Banner, Button, describeStudent, Loading, StudentCard, Unavailable } from './parts.tsx'
@@ -157,6 +157,7 @@ export function SessionScreen({ session, makeModel, platform, lessons }: {
             model={presented.model}
             academyName={model.session.academy_name}
             sessionTitle={model.session.schedule_title}
+            checkedIn={sheet ? `${sheet.counts.present + sheet.counts.late} of ${sheet.counts.total} checked in` : null}
             makeAttendees={(code) => model.makeAttendees(code)}
             onClose={close}
             platform={platform}
@@ -190,6 +191,7 @@ function Loaded({ model, sheet, platform, bottom, lessons }: { model: SessionDet
           action={<Button title="Retry" onPress={() => void model.load()} />}
         />
       )}
+      <Summary model={model} sheet={sheet} />
       <View style={styles.pills}>
         <platform.PillMenu
           title={FILTERS[model.filter]}
@@ -240,26 +242,73 @@ function emptyMessage(filter: RosterFilter, rosterSize: number) {
   return `No students marked ${FILTERS[filter]}`
 }
 
+const DOUBLE_TAP_MS = 280
+
+/**
+ * A roster row. A single tap opens the full status picker; it never writes. A double tap on a student who is not
+ * recorded yet marks them Present when the sheet allows edits. Assistive technology gets the same two actions.
+ */
 function EntryRow({ model, entry, platform }: { model: SessionDetailModel; entry: AttendanceEntry; platform: SessionsPlatform }) {
   const saving = model.savingEntries.has(entry.annual_student_record_id)
+  const editable = model.canEdit && !saving
+  const quick = editable && entry.status === 'unknown'
+  const pending = useRef<ReturnType<typeof setTimeout> | null>(null)
+  useEffect(() => () => { if (pending.current) clearTimeout(pending.current) }, [])
+
+  const pick = () => platform.present({
+    style: 'actionSheet',
+    title: entry.full_name,
+    message: `Now ${statusLabel(entry.status)}`,
+    actions: STATUSES.filter((status) => status !== entry.status).map((status) => ({ title: statusLabel(status), onPress: () => void model.changeStatus(status, entry) })),
+  })
+  const markPresent = () => void model.changeStatus('present', entry)
+  const press = () => {
+    if (!editable) return
+    if (quick && pending.current) {
+      clearTimeout(pending.current)
+      pending.current = null
+      return markPresent()
+    }
+    if (!quick) return pick()
+    pending.current = setTimeout(() => {
+      pending.current = null
+      pick()
+    }, DOUBLE_TAP_MS)
+  }
   return (
-    <platform.Menu
+    <Pressable
+      accessibilityRole="button"
       accessibilityLabel={describeStudent(entry, saving)}
-      disabled={!model.canEdit || saving}
-      items={STATUSES.map((status) => ({
-        key: status,
-        title: statusLabel(status),
-        checked: entry.status === status,
-        onPress: () => void model.changeStatus(status, entry),
-      }))}
+      accessibilityHint={editable ? 'Opens the status choices' : undefined}
+      accessibilityState={{ disabled: !editable }}
+      accessibilityActions={quick ? [{ name: 'activate' }, { name: 'markPresent', label: 'Mark present' }] : [{ name: 'activate' }]}
+      onAccessibilityAction={(event) => (event.nativeEvent.actionName === 'markPresent' ? markPresent() : editable && pick())}
+      disabled={!editable}
+      onPress={press}
+      style={({ pressed }) => pressed && { opacity: 0.7 }}
     >
       <StudentCard entry={entry} saving={saving} />
-    </platform.Menu>
+    </Pressable>
+  )
+}
+
+/** Draft counts by status, and whether the official (finalized) attendance matches them. */
+function Summary({ model, sheet }: { model: SessionDetailModel; sheet: AttendanceSheet }) {
+  const colors = useColors()
+  const counts = (['present', 'late', 'absent', 'excused', 'unknown'] as const).filter((s) => sheet.counts[s] > 0)
+    .map((s) => `${sheet.counts[s]} ${s === 'unknown' ? 'not recorded' : statusLabel(s).toLowerCase()}`)
+  const official = officialLabel(model.official ?? 'notFinalized')
+  return (
+    <View style={styles.summary} accessible accessibilityLabel={`${official}. ${counts.join(', ') || 'No students'}`}>
+      <Text style={[type.subheadline, { color: colors.label, fontWeight: '600' }]}>{official}</Text>
+      <Text style={[type.footnote, { color: colors.secondary }]}>{counts.join(' · ') || 'No students'}</Text>
+    </View>
   )
 }
 
 const styles = StyleSheet.create({
-  pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: 16, marginTop: 24, marginBottom: 12 },
+  pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: 16, marginTop: 12, marginBottom: 12 },
+  summary: { paddingHorizontal: 20, marginTop: 16, gap: 2 },
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   fab: { position: 'absolute', right: 20 },
 })
