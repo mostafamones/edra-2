@@ -211,15 +211,15 @@ export function QuestionList({
     onGroupStateChange?.({ canToggle: canToggleGroups, anyCollapsed: anyGroupCollapsed });
   }, [canToggleGroups, anyGroupCollapsed, onGroupStateChange]);
 
-  useEffect(() => {
-    if (!groupToggleSignal) return;
-    if (groupToggleSignal.expand) {
-      setToggled(defaultCollapsed ? new Set(groupsMemo.map(g => g.key)) : new Set());
-    } else {
-      setToggled(defaultCollapsed ? new Set() : new Set(groupsMemo.map(g => g.key)));
+  // Apply each expand/collapse-all request once, during render, instead of in an effect.
+  const [appliedToggleSignal, setAppliedToggleSignal] = useState<typeof groupToggleSignal>(null);
+  if (groupToggleSignal !== appliedToggleSignal) {
+    setAppliedToggleSignal(groupToggleSignal);
+    if (groupToggleSignal) {
+      const allKeys = new Set(groupsMemo.map(g => g.key));
+      setToggled(groupToggleSignal.expand === defaultCollapsed ? allKeys : new Set());
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [groupToggleSignal]);
+  }
 
   const renderIndicators = (item: BankSummary) => (
     <span className="flex shrink-0 items-center gap-0.5">
