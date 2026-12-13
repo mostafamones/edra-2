@@ -240,7 +240,8 @@ select pg_temp.expect_error($s$ select public.set_question_bank_archived(pg_temp
 select pg_temp.expect_error($s$ select public.delete_question_bank_questions(pg_temp.s(), array[current_setting('test.first')::uuid]) $s$, 'forbidden');
 select pg_temp.expect_error($s$ select public.create_question_bank_collection(pg_temp.s(), gen_random_uuid(), 'topic', 'Algebra') $s$, 'forbidden');
 select pg_temp.expect_error($s$ select public.get_question_bank_lessons(pg_temp.s()) $s$, 'forbidden');
-select pg_temp.check((select count(*) from public.question_bank_assessment_links) = 0, 'links are not readable directly');
+-- Links have no grants for authenticated users: direct reads are refused outright.
+select pg_temp.expect_error($s$ select count(*) from public.question_bank_assessment_links $s$, 'permission denied%');
 select pg_temp.as_user('e1e10000-0000-4000-8000-000000000003');
 select pg_temp.expect_error($s$ select public.list_question_bank_questions(pg_temp.s(), null, '', 0, 50, false) $s$, 'forbidden');
 select pg_temp.check((select count(*) from public.question_bank_questions where academy_id = pg_temp.s()) = 0, 'suspended instructor reads nothing');
