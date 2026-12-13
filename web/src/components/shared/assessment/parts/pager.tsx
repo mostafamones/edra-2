@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState, type ReactNode } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import { Controller, useFormContext, useWatch, type FieldValues } from "react-hook-form";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { IconChevronDown, IconChevronLeft, IconChevronRight, IconChevronUp, IconPlus, IconTrash } from "@/components/shared/icons";
@@ -52,11 +52,15 @@ export function QuestionPager({ config, partIndex, kind, keys, readOnly, onAdd, 
     setSelected(index);
   }
 
-  useEffect(() => {
-    if (!jump) return;
-    setDirection(1);
-    setSelected(jump.index);
-  }, [jump]);
+  // Apply each new jump request once, during render, instead of in an effect.
+  const [appliedJump, setAppliedJump] = useState<typeof jump>(null);
+  if (jump !== appliedJump) {
+    setAppliedJump(jump);
+    if (jump) {
+      setDirection(1);
+      setSelected(jump.index);
+    }
+  }
 
   return (
     <div className="flex flex-col gap-3">
