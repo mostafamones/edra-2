@@ -1,4 +1,4 @@
--- Question bank reuse (20261213120000): Instructor reads and denied management, suspended, cross-academy and
+-- Question bank reuse (20261219130000): Instructor reads and denied management, suspended, cross-academy and
 -- non-member callers, exact matching on normal assignment and exam saves (including image contents and PDF
 -- visuals), changed copies, retries, failed saves, bank edits/archive/delete leaving copies intact, locked
 -- structures keeping their links, JSON fixture provenance and the repeatable backfill. Runs in one transaction

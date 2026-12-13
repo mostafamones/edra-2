@@ -1,4 +1,4 @@
-// Links existing authored assessment questions to the question bank (migration 20261213120000).
+// Links existing authored assessment questions to the question bank (migration 20261219130000).
 // Repeatable and non-destructive: it only records image digests and inserts bank entries and links;
 // assessment questions, choices, work and results are never changed.
 //

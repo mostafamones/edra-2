@@ -177,9 +177,10 @@ export function QuestionLibraryPage({ scope, manage = true }: { scope: BankScope
       : {
           label: crumb.label,
           onClick: () => {
-            if (crumb.target.kind === "root") switchRootTab(crumb.target.tab ?? rootTab);
+            const target = crumb.target;
+            if (target.kind === "root") switchRootTab(target.tab ?? rootTab);
             else {
-              const found = list.find(c => c.id === crumb.target.id);
+              const found = list.find(c => c.id === target.id);
               if (found) openCollection(found);
             }
           },
