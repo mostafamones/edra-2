@@ -18,6 +18,8 @@ function LockedPart({ kind }: { kind: string }) {
 it.each(["file_upload", "answer_sheet"])("shows read-only %s entries with marks and no total", kind => {
   render(<LockedPart kind={kind} />);
   expect(screen.getByText("Locked")).toBeTruthy();
+  const settings = screen.getByRole("button", { name: "Part settings" });
+  expect(Boolean(settings.querySelector("svg"))).toBe(kind !== "file_upload");
   expect(screen.getAllByRole("listitem")).toHaveLength(2);
   expect(screen.getByText("8 marks")).toBeTruthy();
   expect(screen.getByText("1 mark")).toBeTruthy();

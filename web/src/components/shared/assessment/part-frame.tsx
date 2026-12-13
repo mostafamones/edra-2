@@ -40,7 +40,8 @@ export function PartFrame({ index, locked, type, advanced, children, pager }: Pr
           <Dialog open={outline?.settingsOpen} onOpenChange={outline?.setSettingsOpen}>
             <DialogTrigger asChild>
               <Button type="button" size="sm" className="min-w-0 shrink gap-1.5 px-2.5 leading-5" variant="ghost" aria-label="Part settings">
-                <span className="truncate">{part?.title || `Part ${index + 1}`}</span><IconChevronDown className="size-3 text-muted-foreground" />
+                <span className="truncate">{part?.title || `Part ${index + 1}`}</span>
+                {(pager || part?.kind !== "file_upload") && <IconChevronDown className="size-3 text-muted-foreground" />}
               </Button>
             </DialogTrigger>
             <DialogContent aria-describedby={undefined} className="max-h-[85svh] overflow-y-auto sm:max-w-2xl">
