@@ -9,8 +9,8 @@ import { TabbedSheet, TabbedSheetPanel } from "@/components/shared/tabbed-sheet"
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { AcademyEntry } from "@/modules/academies";
-import { AssignmentMarking, AssignmentStudents, type MarkFocus } from "@/modules/assignments";
-import { ExamMarking, ExamStudents, examPermissions } from "@/modules/exams";
+import { AssignmentScoring, AssignmentMarking, AssignmentStudents, type MarkFocus } from "@/modules/assignments";
+import { ExamScoring, ExamMarking, ExamStudents, examPermissions } from "@/modules/exams";
 import { useCanonicalHref } from "@/modules/navigation";
 import { detailsPermissions, loadDetails, type AssessmentDetails } from "../details";
 import { assessmentsRootKey } from "../queries";
@@ -91,6 +91,8 @@ function Content({ academy, type, id, tab: initialTab, partId: initialPart, focu
     resolve(true);
   }, () => resolve(false))) : null);
 
+  const openEditor = (questionId: string) => leave(href(`${route}/edit`) + "?question=" + encodeURIComponent(questionId));
+  const questions = details.data && <AssessmentQuestions details={details.data} partId={partId} onPart={setPartId} />;
   const tabs = (["summary", "questions", "students", ...(showMark ? ["mark"] as const : [])] as const).map((value) => ({ value, label: TAB_LABELS[value] }));
 
   return (
@@ -120,7 +122,9 @@ function Content({ academy, type, id, tab: initialTab, partId: initialPart, focu
             )}
           </TabbedSheetPanel>
           <TabbedSheetPanel value="questions" className="flex min-h-0 flex-col overflow-hidden p-0">
-            <AssessmentQuestions details={details.data} partId={partId} onPart={setPartId} />
+            {details.data.type === "assignment"
+              ? <AssignmentScoring role={academy.role} assignment={details.data.value} openEditor={openEditor}>{questions}</AssignmentScoring>
+              : <ExamScoring role={academy.role} exam={details.data.value} openEditor={openEditor}>{questions}</ExamScoring>}
           </TabbedSheetPanel>
           <TabbedSheetPanel value="students" keepMounted className="min-w-0">
             {studentsOpened && (details.data.type === "assignment"

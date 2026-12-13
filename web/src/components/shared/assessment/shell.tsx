@@ -16,7 +16,8 @@ import { useCanonicalHref } from "@/modules/navigation";
 import { adoptStoredIds, identifyDraft } from "./authoring";
 import { Input } from "@/components/ui/input";
 import { FloatingSheet, FloatingSheetContent, FloatingSheetHeader, FloatingSheetTitle } from "@/components/ui/floating-sheet";
-import { OutlineContext } from "./outline";
+import { useSearchParams } from "@/lib/navigation";
+import { OutlineContext, questionLocation } from "./outline";
 import type { FormStatus } from "./page";
 
 /** The outcome of one save, as the shell needs it. Each module maps its own result type onto this. */
@@ -69,7 +70,7 @@ export function AssessmentFormShell<V extends FieldValues & { parts: unknown[] }
   const [panel, setPanel] = useState<"review" | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [mobile, setMobile] = useState(false);
-  const [selection, setSelection] = useState({ part: 0, question: 0 });
+  const target = useSearchParams().get("question");
   const [rows, mountRows] = useState<HTMLDivElement | null>(null);
   const [tools, mountTools] = useState<HTMLDivElement | null>(null);
   const [formError, setFormError] = useState<FormError | null>(null);
@@ -217,11 +218,13 @@ export function AssessmentFormShell<V extends FieldValues & { parts: unknown[] }
     }
   }
 
-  const parts = (values.parts ?? []) as { questions?: unknown[]; _draftId?: string }[];
+  const parts = (values.parts ?? []) as { questions?: { id?: string }[]; _draftId?: string }[];
+  const [selection, setSelection] = useState(() => ({ target, ...questionLocation(parts, target) }));
+  if (selection.target !== target) setSelection({ target, ...questionLocation(parts, target) });
   const activePart = Math.min(selection.part, parts.length - 1);
   function select(part: number, question = 0) {
     setMobile(false);
-    setSelection({ part, question });
+    setSelection({ target, part, question });
     setPanel(null);
   }
   function showInvalid(invalid: FieldErrors<V>) {
@@ -261,7 +264,7 @@ export function AssessmentFormShell<V extends FieldValues & { parts: unknown[] }
           {form.formState.errors.title && <p role="alert" className="col-span-full text-sm text-destructive">{String(form.formState.errors.title.message ?? "Enter a title.")}</p>}
           {props.basics}
         </div>
-        <OutlineContext.Provider value={{ settingsOpen, setSettingsOpen, mobile, setMobile, active: activePart, question: selection.question, select, rows, mountRows, tools, mountTools }}>
+        <OutlineContext.Provider value={{ targetId: target, settingsOpen, setSettingsOpen, mobile, setMobile, active: activePart, question: selection.question, select, rows, mountRows, tools, mountTools }}>
           <div className="grid items-start gap-3 lg:grid-cols-[17rem_minmax(0,1fr)]">
             {props.parts({ edit: select })}
             {activePart >= 0 && <div key={`${activePart}-${parts[activePart]._draftId ?? ""}`} className="min-w-0">

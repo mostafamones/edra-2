@@ -8,6 +8,7 @@ import { HEADER_ACTIONS_ID } from "@/components/shared/header-actions";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AssessmentFormShell } from "./shell";
 
+vi.mock("@/lib/navigation", () => ({ useSearchParams: () => new URLSearchParams() }));
 vi.mock("@/modules/auth", () => ({ useAcademyScope: () => () => true }));
 vi.mock("@/modules/navigation", () => ({ useCanonicalHref: () => (value: string) => value }));
 const open = vi.hoisted(() => vi.fn());

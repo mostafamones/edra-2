@@ -1,3 +1,4 @@
+import { QuestionScoring } from "./scoring";
 
 import { useContext, type ReactNode } from "react";
 import { useFormContext, useWatch, type FieldValues } from "react-hook-form";
@@ -74,6 +75,7 @@ export function PartFrame({ index, locked, type, advanced, children, pager }: Pr
       </div>
       <FieldError>{error?.title?.message ?? error?.instructions?.message}</FieldError>
       {children}
+      {pager && locked && current >= 0 && <QuestionScoring key={part.questions[current].id} id={part.questions[current].id} />}
     </Card>
   );
 }

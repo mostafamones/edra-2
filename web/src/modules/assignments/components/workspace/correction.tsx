@@ -13,7 +13,11 @@ export function CorrectionDialog({ assignment, question, mode, onClose }: Props)
   return <ScoringCorrection question={question} mode={mode} revision={assignment.scoringRevision ?? 1}
     current={() => isCurrent(assignment.academyId)} onClose={onClose}
     
-    refresh={() => queryClient.invalidateQueries({ queryKey: assignmentsRootKey(assignment.academyId) })}
+    refresh={() => Promise.all([
+      queryClient.invalidateQueries({ queryKey: assignmentsRootKey(assignment.academyId) }),
+      queryClient.invalidateQueries({ queryKey: ["assessment-sheet", assignment.academyId, "assignment", assignment.id] }),
+      queryClient.invalidateQueries({ queryKey: ["assessments", assignment.academyId] }),
+    ])}
     run={async (request) => {
       const base = { academyId: assignment.academyId, assignmentId: assignment.id, questionId: request.questionId, expectedScoringRevision: request.expectedScoringRevision, key: request.key };
       return request.mode === "key" ? correctAssignmentKey({ ...base, choiceId: request.choiceId }) : excludeAssignmentQuestion(base);

@@ -1,3 +1,4 @@
+import { QuestionScoring, useScoringQuestion } from "../scoring";
 
 import { useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
@@ -49,6 +50,10 @@ export function PartEditor({ config, maxParts, locked, index, stash, tools, ques
   const history = useRef<{ questions: EditorQuestion[]; selected: number }[]>([]);
   const [countText, setCountText] = useState<string | null>(null);
   const outline = useContext(OutlineContext);
+  const linkedEntry = useRef<HTMLLIElement>(null);
+  useEffect(() => {
+    linkedEntry.current?.scrollIntoView({ block: "center" });
+  }, [outline?.targetId]);
   const key = part?._draftId ?? part?.id ?? String(index);
   const questionsPath = `parts.${index}.questions`;
 
@@ -211,12 +216,14 @@ export function PartEditor({ config, maxParts, locked, index, stash, tools, ques
           </div>
           <ol className="divide-y">
             {part.questions.map((question, position) => {
-              const correct = question.choices.findIndex(choice => choice.isCorrect);
+              const linked = Boolean(question.id && question.id === outline?.targetId);
               return (
-                <li key={question.id ?? question._draftId ?? position} className="flex items-center gap-3 px-4 py-3 text-sm tabular-nums">
+                <li key={question.id ?? question._draftId ?? position} ref={linked ? linkedEntry : null} aria-current={linked || undefined}
+                  className="flex flex-wrap items-center gap-3 px-4 py-3 text-sm tabular-nums aria-current:bg-muted/50">
                   <span>Entry {position + 1}</span>
-                  {kind.choices && <span className="text-muted-foreground">Correct answer {correct < 0 ? "—" : String.fromCharCode(65 + correct)}</span>}
+                  {kind.choices && <EntryAnswer id={question.id} fallback={question.choices.findIndex(choice => choice.isCorrect)} />}
                   <span className="ml-auto font-medium">{formatScore(question.maxScore)} {Number(question.maxScore) === 1 ? "mark" : "marks"}</span>
+                  <QuestionScoring id={question.id} />
                 </li>
               );
             })}
@@ -247,4 +254,9 @@ export function PartEditor({ config, maxParts, locked, index, stash, tools, ques
       )}
     </PartFrame>
   );
+}
+
+function EntryAnswer({ id, fallback }: { id?: string; fallback: number }) {
+  const correct = useScoringQuestion(id)?.choices.findIndex(choice => choice.isCorrect) ?? fallback;
+  return <span className="text-muted-foreground">Correct answer {correct < 0 ? "—" : String.fromCharCode(65 + correct)}</span>;
 }

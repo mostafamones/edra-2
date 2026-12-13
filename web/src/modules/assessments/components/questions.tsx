@@ -1,7 +1,7 @@
 import { RichText } from "@/components/shared/assessment/images/text";
 import { cardVariant } from "@/components/shared/card-variant";
 import { IconCircleCheck } from "@/components/shared/icons";
-import { Badge } from "@/components/ui/badge";
+import { QuestionScoring } from "@/components/shared/assessment/scoring";
 import { Card } from "@/components/ui/card";
 import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -31,7 +31,7 @@ export function AssessmentQuestions({ details, partId, onPart }: Props) {
           <Card key={question.id} className={`${cardVariant("border")} gap-3 p-4`}>
             <div className="flex items-center justify-between gap-2 text-xs font-medium tabular-nums">
               <span>Q{"number" in question ? question.number : question.position}</span>
-              {question.excluded ? <Badge variant="secondary">Excluded</Badge> : <span>{formatScore(question.maxScore)} marks</span>}
+              {!question.excluded && <span>{formatScore(question.maxScore)} marks</span>}
             </div>
             <div dir="auto" className="overflow-x-auto whitespace-pre-wrap wrap-anywhere"><RichText value={question.prompt || "Untitled question"} images="full" /></div>
             {question.choices.length > 0 && (
@@ -49,6 +49,7 @@ export function AssessmentQuestions({ details, partId, onPart }: Props) {
               <h3 className="text-xs font-medium text-muted-foreground">Model answer</h3>
               <div dir="auto" className="overflow-x-auto whitespace-pre-wrap wrap-anywhere"><RichText value={question.modelAnswer} images="thumbnails" /></div>
             </div>}
+            <QuestionScoring key={question.id} id={question.id} />
           </Card>
         ))}
       </div>

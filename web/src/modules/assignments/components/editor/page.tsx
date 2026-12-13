@@ -8,7 +8,10 @@ import { AssignmentScoring } from "../workspace/scoring";
 export function AssignmentFormPage({ title, academy, assignment }: { title: string; academy: AcademyEntry; assignment?: Assignment }) {
   return (
     <AssessmentFormPage noun="assignment" route="assignments" title={title} entity={assignment}>
-      {(handlers) => <div className="flex flex-col gap-8"><AssignmentForm academy={academy} assignment={assignment} {...handlers} />{assignment && <AssignmentScoring assignment={assignment} role={academy.role} />}</div>}
+      {(handlers) => {
+        const form = <AssignmentForm academy={academy} assignment={assignment} {...handlers} />;
+        return assignment ? <AssignmentScoring assignment={assignment} role={academy.role}>{form}</AssignmentScoring> : form;
+      }}
     </AssessmentFormPage>
   );
 }

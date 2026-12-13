@@ -23,3 +23,4 @@ export { setExamJournalAccount, installExamSignOutCleanup } from "./student/answ
 export type { ExamAnsweringLifecycle, ExamAnsweringLifecycleState } from "./student/integration";
 
 export { ExamStudents } from "./components/students/list";
+export { ExamScoring } from "./components/workspace/scoring";
