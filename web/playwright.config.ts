@@ -4,7 +4,7 @@ const port = process.env.EDRA_E2E_PORT ?? "3100";
 
 export default defineConfig({
   testDir: "./e2e",
-  testMatch: "smoke.spec.ts",
+  testMatch: ["smoke.spec.ts", "golden/**/*.spec.ts"],
   timeout: 30_000,
   // Build gets 120 seconds in addition to the original startup and suite budgets.
   globalTimeout: 420_000,
