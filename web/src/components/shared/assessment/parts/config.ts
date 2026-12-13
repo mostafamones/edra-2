@@ -46,7 +46,6 @@ export type PartsConfig = {
   /** The most questions in one part, and choices in one question. */
   maxQuestions: number;
   maxChoices: number;
-  total: (part: EditorPart) => string | null;
   blankChoices: (kind: KindSpec) => EditorChoice[];
   /** A choice added by "Add choice"; `index` is its position. */
   newChoice: (index: number) => EditorChoice;
@@ -59,8 +58,6 @@ export type PartsConfig = {
   TextField?: ComponentType<TextFieldProps>;
   /** Images a question may still take, shared by its text and choices. */
   imageRoom?: (question: EditorQuestion) => number;
-  /** With the structure locked: a count (`summary`) or the questions as read-only cards (`readonly`). */
-  lockedView: "summary" | "readonly";
 };
 
 /** The kind spec of a value; unknown values fall back to the first kind. */

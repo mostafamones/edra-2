@@ -5,8 +5,7 @@ import { PartEditor as SharedPartEditor, type PartStash } from "@/components/sha
 import { Badge } from "@/components/ui/badge";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { formatScore } from "../../../score";
-import { formPartMax, type AssignmentFormValues } from "../../../validation";
+import { type AssignmentFormValues } from "../../../validation";
 import { PART_KIND_LABELS } from "../../shared/labels";
 import { ASSIGNMENT_PARTS } from "./config";
 import { AssessmentQuestionPicker } from "@/modules/question-bank/assessment-picker";
@@ -40,7 +39,6 @@ function LegacyPart({ locked, index }: Pick<Props, "locked" | "index">) {
   const part = parts[index];
   if (!part) return null;
   const error = errors.parts?.[index];
-  const max = formPartMax(part);
   return (
     <PartFrame index={index} locked={locked}
       type={(
@@ -55,9 +53,6 @@ function LegacyPart({ locked, index }: Pick<Props, "locked" | "index">) {
           {...register(`parts.${index}.maxScore`)} aria-invalid={Boolean(error?.maxScore) || undefined} />
         <FieldError>{error?.maxScore?.message}</FieldError>
       </Field>
-      <p className="text-right text-sm">
-        Part total <span className="font-semibold tabular-nums">{max === null ? "—" : formatScore(max)}</span> marks
-      </p>
     </PartFrame>
   );
 }

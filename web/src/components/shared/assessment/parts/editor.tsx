@@ -3,7 +3,8 @@ import { useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { useFormContext, useWatch, type FieldValues } from "react-hook-form";
 
-import { IconChevronDown } from "@/components/shared/icons";
+import { Card } from "@/components/ui/card";
+import { IconChevronDown, IconLock } from "@/components/shared/icons";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { NumberInput } from "@/components/shared/app-input";
@@ -13,7 +14,7 @@ import { formatScore } from "@/lib/score";
 import { detachDraft, identifyDraft } from "../authoring";
 import { OutlineContext } from "../outline";
 import { PartFrame } from "../part-frame";
-import { countLabel, kindOf, type EditorChoice, type EditorPart, type EditorQuestion, type PartsConfig } from "./config";
+import { kindOf, type EditorChoice, type EditorPart, type EditorQuestion, type PartsConfig } from "./config";
 import { convertQuestion } from "./convert";
 import { QuestionsEditor } from "./questions";
 
@@ -76,9 +77,8 @@ export function PartEditor({ config, maxParts, locked, index, stash, tools, ques
 
   if (!part) return null;
   const kind = kindOf(config, part.responseMode ? "essay" : part.kind);
-  const max = config.total(part);
   const count = part.questions.length;
-  const readOnly = locked && (config.lockedView === "readonly" || kind.layout === "pager");
+
 
   /**
    * Changing the type keeps the entered marks; choices follow the new type's shape. A type without
@@ -154,12 +154,6 @@ export function PartEditor({ config, maxParts, locked, index, stash, tools, ques
     if (result.position !== index) toast("Question moved to " + result.parts[result.position].title);
   }
 
-  const total = (
-    <p className="text-right text-sm">
-      Part total <span className="font-semibold tabular-nums">{max === null ? "—" : formatScore(max)}</span> {Number(max) === 1 ? "mark" : "marks"}
-    </p>
-  );
-
   const pickerApi = !locked ? {
     kind: part.kind,
     partTitle: part.title?.trim() || `Part ${index + 1}`,
@@ -208,11 +202,29 @@ export function PartEditor({ config, maxParts, locked, index, stash, tools, ques
           {!locked && tools?.({ kind: part.kind, setQuestions: (questions) => { setCountText(null); setValue(questionsPath, questions, { shouldDirty: true }); } })}
         </div>
       )}>
-      {locked && !readOnly ? (
-        <p className="text-sm text-muted-foreground">{countLabel(kind, count)}</p>
+      {locked && kind.layout !== "pager" ? (
+        <Card className="gap-0 py-0">
+          <div className="flex items-center gap-2 border-b px-4 py-3 text-sm font-medium">
+            {kind.label}
+            <span className="ml-auto flex items-center gap-1.5 text-xs text-muted-foreground"><IconLock className="size-3.5" />Locked</span>
+          </div>
+          <ol className="divide-y">
+            {part.questions.map((question, position) => {
+              const correct = question.choices.findIndex(choice => choice.isCorrect);
+              return (
+                <li key={question.id ?? question._draftId ?? position} className="flex items-center gap-3 px-4 py-3 text-sm tabular-nums">
+                  <span>Entry {position + 1}</span>
+                  {kind.choices && <span className="text-muted-foreground">Correct answer {correct < 0 ? "—" : String.fromCharCode(65 + correct)}</span>}
+                  <span className="ml-auto font-medium">{formatScore(question.maxScore)} {Number(question.maxScore) === 1 ? "mark" : "marks"}</span>
+                </li>
+              );
+            })}
+          </ol>
+          {!count && <p className="p-4 text-sm text-muted-foreground">No entries</p>}
+        </Card>
       ) : (
-        <QuestionsEditor config={config} partIndex={index} kind={kind} readOnly={readOnly} onResize={resize} onSnapshot={snapshot}
-          footer={total} picker={pickerNode} iconPicker={iconPickerNode}
+        <QuestionsEditor config={config} partIndex={index} kind={kind} readOnly={locked} onResize={resize} onSnapshot={snapshot}
+          picker={pickerNode} iconPicker={iconPickerNode}
           questionType={(
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -232,8 +244,6 @@ export function PartEditor({ config, maxParts, locked, index, stash, tools, ques
             </DropdownMenu>
           )} />
       )}
-
-      {locked && kind.layout !== "pager" && total}
     </PartFrame>
   );
 }

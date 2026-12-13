@@ -1,5 +1,5 @@
 
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { useFormContext, useWatch, type FieldValues } from "react-hook-form";
 import { IconArrowBarToDown, IconArrowBarToUp, IconPlus, IconTrash } from "@/components/shared/icons";
 
@@ -25,14 +25,14 @@ function deriveRanges(marks: string[]): Range[] {
   return ranges;
 }
 
-type Props = { partIndex: number; maxQuestions: number; onResize: (count: number) => void; footer?: ReactNode };
+type Props = { partIndex: number; maxQuestions: number; onResize: (count: number) => void };
 
 /**
  * A part's marks as ranges of question numbers, e.g. 1–57 at 1 mark, 58–59 at 1.5. Each
  * range starts after the previous one; editing a range's last number moves the boundary, and the last
  * range's end is the number of questions.
  */
-export function MarkRanges({ partIndex, maxQuestions, onResize, footer }: Props) {
+export function MarkRanges({ partIndex, maxQuestions, onResize }: Props) {
   const { control, setValue, getValues } = useFormContext<FieldValues>();
   const questions = (useWatch({ control, name: `parts.${partIndex}.questions` }) ?? []) as EditorQuestion[];
   const marks = questions.map((question) => question.maxScore.trim());
@@ -136,10 +136,9 @@ export function MarkRanges({ partIndex, maxQuestions, onResize, footer }: Props)
         </ol>
       </Card>
       <div className="flex items-center justify-between gap-3">
-      <Button type="button" variant="outline" size="sm" disabled={(ranges.at(-1)?.end ?? 0) >= maxQuestions} onClick={add}>
-        <IconPlus />Add range
-      </Button>
-      {footer}
+        <Button type="button" variant="outline" size="sm" disabled={(ranges.at(-1)?.end ?? 0) >= maxQuestions} onClick={add}>
+          <IconPlus />Add range
+        </Button>
       </div>
     </div>
   );
