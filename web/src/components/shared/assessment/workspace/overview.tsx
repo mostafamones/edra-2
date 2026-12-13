@@ -4,6 +4,7 @@ import type { RecordLayout } from "./view";
 import { Alert, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { rise } from "@/lib/rise";
+import { cn } from "@/lib/utils";
 import { PartsCard, type PartRow } from "./parts";
 
 type Props = {
@@ -13,16 +14,17 @@ type Props = {
   loaded: boolean;
   ready: boolean;
   retry?: () => void;
+  topStudents?: ReactNode;
   children: ReactNode;
 };
 
-export function OverviewContent({ parts, layout, stats, loaded, ready, retry, children }: Props) {
+export function OverviewContent({ parts, layout, stats, loaded, ready, retry, topStudents, children }: Props) {
   return (
     <>
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(16rem,1fr)]">
+      <div className="grid items-stretch gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(16rem,1fr)]">
         {layout.identity}
-        <div className="rise-in min-w-0" style={rise(1)}>
-          <TrendCards stacked stats={stats.map(({ target, ...stat }) => ({
+        <div className="rise-in flex min-w-0 flex-col" style={rise(1)}>
+          <TrendCards stacked className="h-full" stats={stats.map(({ target, ...stat }) => ({
             ...stat, tone: "flat", spark: null,
             href: null,
             onClick: target === "overview" ? layout.showOverview : () => layout.showStudents(),
@@ -37,8 +39,15 @@ export function OverviewContent({ parts, layout, stats, loaded, ready, retry, ch
         </Alert>
       )}
       {ready && children && <div className="rise-in" style={rise(2)}>{children}</div>}
-      <div className="rise-in" style={rise(3)}>
-        <PartsCard parts={parts} onView={layout.showQuestions} />
+      <div className={cn("grid items-stretch gap-4", topStudents && "lg:grid-cols-2")}>
+        <div className="rise-in flex min-w-0 flex-col" style={rise(3)}>
+          <PartsCard parts={parts} onView={layout.showQuestions} />
+        </div>
+        {topStudents && (
+          <div className="rise-in flex min-w-0 flex-col" style={rise(4)}>
+            {topStudents}
+          </div>
+        )}
       </div>
     </>
   );

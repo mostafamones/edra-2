@@ -59,7 +59,7 @@ export function ScoreDistribution({ scores, className, breakdown }: { scores?: n
   return (
     <Card className={className}>
       <CardHeader className="flex flex-wrap items-center justify-between gap-2">
-        <CardTitle className="font-medium">{options.length === 1 && grouping !== "distribution" ? `Scores by ${grouping === "parts" ? "part" : "question"}` : "Scores"}</CardTitle>
+        <CardTitle className="text-sm font-medium">{options.length === 1 && grouping !== "distribution" ? `Scores by ${grouping === "parts" ? "part" : "question"}` : "Scores"}</CardTitle>
         {options.length > 1 && <CardAction>
           <Segmented<Grouping> label="Score view" value={grouping} onChange={setSelected} options={options} className="max-sm:[&_button]:px-2 max-sm:[&_button]:text-xs" />
         </CardAction>}

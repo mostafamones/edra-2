@@ -45,11 +45,16 @@ function Workspace({ academy, exam }: { academy: AcademyEntry; exam: Exam }) {
   const loading = query.isPending;
   const results = (query.data ?? []).filter((row) => row.result !== null);
   const complete = results.filter((row) => row.result!.complete);
+  const ranked = query.data
+    ? results.map((row) => ({
+        id: row.recordId, name: row.fullName, code: row.studentCode, total: row.result!.total, complete: row.result!.complete,
+      }))
+    : undefined;
   const permissions = examPermissions(academy.role, exam);
   return (
     <AssessmentRecord academy={academy} details={{ type: "exam", value: exam }} permissions={permissions}
       parts={partRows(exam)} loaded={!!query.data} loading={loading} retry={query.isError ? () => void query.refetch() : undefined}
-      totals={complete.map(row => Number(row.result!.total))}
+      totals={complete.map(row => Number(row.result!.total))} ranked={ranked}
       progress={{ label: "Submitted", value: number.format(exam.counts.submitted), sub: `${number.format(exam.counts.announced)} announced` }}
       badge={(
         <Tooltip>

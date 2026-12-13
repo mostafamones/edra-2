@@ -25,9 +25,9 @@ export function PartsCard({ parts, onView }: { parts: PartRow[]; onView: (partId
   const canFold = parts.length > 4 && !parts.some(part => part.issues.length);
   const visible = canFold && !expanded ? parts.slice(0, 4) : parts;
   return (
-    <Card className="min-w-0 gap-0 py-0">
+    <Card className="flex h-full min-w-0 flex-col gap-0 py-0">
       <CardHeader className="py-3">
-        <CardTitle>Parts <span className="ml-1 text-xs font-normal text-muted-foreground">{parts.length}</span></CardTitle>
+        <CardTitle className="text-sm font-medium">Parts <span className="ml-1 text-xs font-normal text-muted-foreground">{parts.length}</span></CardTitle>
         {canFold && (
           <CardAction>
             <Button size="xs" variant="ghost" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>

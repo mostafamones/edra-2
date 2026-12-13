@@ -39,11 +39,16 @@ function Workspace({ academy, assignment }: { academy: AcademyEntry; assignment:
   const students = query.data?.students ?? [];
   const marked = students.filter((row) => row.marking === "complete").length;
   const totals = students.filter((row) => row.marking === "complete" && row.total !== null).map((row) => Number(row.total));
+  const ranked = query.data
+    ? students.filter((row) => row.total !== null).map((row) => ({
+        id: row.recordId, name: row.fullName, code: row.studentCode, total: row.total!, complete: row.marking === "complete",
+      }))
+    : undefined;
 
   return (
     <AssessmentRecord academy={academy} details={{ type: "assignment", value: assignment }} permissions={permissions}
       parts={partRows(assignment)} loaded={!!query.data} loading={loading} retry={query.isError ? () => void query.refetch() : undefined}
-      totals={totals} groups={markBars(assignment, students)}
+      totals={totals} ranked={ranked} groups={markBars(assignment, students)}
       progress={{ label: "Marked", pending: loading, value: query.data ? number.format(marked) : "—",
         sub: query.data ? `${students.filter(row => row.marking === "partial").length} partly marked` : null }}
       badge={<Badge variant={STATE_BADGE[assignment.state]}>{STATE_LABELS[assignment.state]}</Badge>}

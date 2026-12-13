@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import { ScoreDistribution, type Breakdown } from "@/components/shared/assessment/workspace/distribution";
 import { OverviewContent } from "@/components/shared/assessment/workspace/overview";
 import type { PartRow } from "@/components/shared/assessment/workspace/parts";
+import { TopStudentsCard, type RankedStudent } from "@/components/shared/assessment/workspace/top-students";
 import { WorkspaceView } from "@/components/shared/assessment/workspace/view";
 import { IconArchive } from "@/components/shared/icons";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
@@ -22,6 +23,7 @@ type Props = {
   parts: PartRow[];
   progress: { label: string; value: string; sub: string | null; pending?: boolean };
   totals: number[];
+  ranked?: RankedStudent[];
   groups?: Pick<Breakdown, "questions" | "parts">;
   loaded: boolean;
   loading: boolean;
@@ -31,7 +33,7 @@ type Props = {
 const percent = new Intl.NumberFormat("en", { maximumFractionDigits: 0 });
 
 export function AssessmentRecord({ academy, details, permissions, badge, setup, more,
-  parts, progress, totals, groups, loaded, loading, retry }: Props) {
+  parts, progress, totals, ranked, groups, loaded, loading, retry }: Props) {
   const { type, value } = details;
   const [pending, setPending] = useState<PendingLifecycle | null>(null);
   const max = details.type === "exam" ? details.value.effectiveMaxScore : details.value.maxScore;
@@ -57,6 +59,9 @@ export function AssessmentRecord({ academy, details, permissions, badge, setup, 
       yearOpen={value.yearOpen} archived={value.archivedAt !== null} ready={value.ready} setup={setup}
       overview={layout => (
         <OverviewContent layout={layout} parts={parts} ready={value.ready} loaded={loaded} retry={retry}
+          topStudents={value.ready && (ranked !== undefined || loading) ? (
+            <TopStudentsCard students={ranked} maxScore={max} loading={loading} onViewAll={() => layout.showStudents()} />
+          ) : undefined}
           stats={[progress, { target: "overview", label: "Average", pending: loading,
             value: average === null ? "—" : `${percent.format(average)}%`, sub: average === null ? null : "Completed marks" }]}>
           {(scores.length > 0 || !!groups?.parts.length || !!groups?.questions.length) && (
