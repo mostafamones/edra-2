@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import type { CorrectionQuestion } from "./correction";
 
 export type ScoringProps = { children: ReactNode; openEditor?: (id: string) => void };
@@ -23,7 +24,7 @@ export function useScoringQuestion(id?: string) {
   return id ? scoring?.byId.get(id) : undefined;
 }
 
-export function QuestionScoring({ id }: { id?: string }) {
+export function QuestionScoring({ id, compact = false }: { id?: string; compact?: boolean }) {
   const scoring = useContext(Scoring);
   const question = useScoringQuestion(id);
   const [mode, setMode] = useState<"key" | "exclude" | null>(null);
@@ -31,6 +32,30 @@ export function QuestionScoring({ id }: { id?: string }) {
   const { canCorrect, openEditor, dialog } = scoring;
   const history = scoring.history.filter(item => item.questionId === id);
   if (!question.excluded && !canCorrect && !history.length) return null;
+
+  if (compact) {
+    if (question.excluded) return null;
+    if (!canCorrect) return null;
+    return (
+      <div className={cn(
+        "flex items-center gap-0.5 transition-opacity",
+        mode ? "opacity-100" : "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100",
+      )}>
+        {question.choices.length > 0 && (
+          <Button type="button" variant="ghost" size="xs" className="h-6 px-2 text-xs text-muted-foreground hover:text-foreground"
+            onClick={() => openEditor ? openEditor(question.id) : setMode("key")}>
+            Correct key
+          </Button>
+        )}
+        <Button type="button" variant="ghost" size="xs" className="h-6 px-2 text-xs text-muted-foreground hover:text-destructive"
+          onClick={() => setMode("exclude")}>
+          Exclude
+        </Button>
+        {mode && dialog(question, mode, () => setMode(null))}
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-wrap items-center justify-end gap-1">
       {history.map(item => <span className="mr-auto text-xs text-muted-foreground" key={item.revision}>Revision {item.revision} · {item.label}</span>)}

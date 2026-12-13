@@ -257,7 +257,7 @@ describe("staff Assessments page", () => {
     expect(await within(sheet).findByText("Keep the question.")).toBeTruthy();
     expect(within(sheet).getByText("Excluded")).toBeTruthy();
     // Expand the simplified question rows to inspect full choices and model answer.
-    for (const button of within(within(sheet).getByRole("list", { name: "Questions" })).getAllByRole("button")) {
+    for (const button of within(within(sheet).getByRole("list", { name: "Questions" })).getAllByRole("button", { expanded: false })) {
       fireEvent.click(button);
     }
     for (const text of ["Correct answer", "Keep model answer."]) {

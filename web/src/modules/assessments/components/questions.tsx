@@ -59,12 +59,6 @@ export function AssessmentQuestions({ details, partId, onPart }: Props) {
       </div>
 
       <div key={part.id} className="min-h-0 flex-1 space-y-3 overflow-y-auto px-6 pb-5">
-        {part.instructions && (
-          <div dir="auto" className="rise-in whitespace-pre-wrap text-xs text-muted-foreground wrap-anywhere" style={rise(1)}>
-            <RichText value={part.instructions} />
-          </div>
-        )}
-
         {part.questions.length === 0 ? (
           <Empty className="rise-in border py-10" style={rise(1)}><EmptyHeader><EmptyTitle>No questions in this part</EmptyTitle></EmptyHeader></Empty>
         ) : (
@@ -81,30 +75,33 @@ export function AssessmentQuestions({ details, partId, onPart }: Props) {
                 const correctChoice = question.choices.find(choice => choice.isCorrect);
 
                 return (
-                  <li key={question.id} className={cn("transition-colors", expanded && "bg-muted/20")}>
-                    <button
-                      type="button"
-                      aria-expanded={expanded}
-                      onClick={() => toggle(question.id)}
-                      className="group flex w-full items-start gap-3 px-4 py-3 text-start outline-none transition-colors hover:bg-muted/40 focus-visible:bg-muted/50">
-                      <span className={cn(
-                        "mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-md bg-muted text-xs font-medium text-muted-foreground tabular-nums",
-                        question.excluded && "line-through opacity-60",
-                      )}>
-                        {number}
-                      </span>
-
-                      <div className="min-w-0 flex-1">
-                        <div dir="auto" className={cn(
-                          "line-clamp-2 text-sm leading-snug wrap-anywhere",
-                          preview ? "text-foreground" : "italic text-muted-foreground",
-                          question.excluded && "text-muted-foreground line-through",
+                  <li key={question.id} className={cn("group transition-colors", expanded && "bg-muted/20")}>
+                    <div className="flex items-start gap-2 px-4 py-3 transition-colors hover:bg-muted/40">
+                      <button
+                        type="button"
+                        aria-expanded={expanded}
+                        onClick={() => toggle(question.id)}
+                        className="flex min-w-0 flex-1 items-start gap-3 rounded-md text-start outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+                        <span className={cn(
+                          "mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-md bg-muted text-xs font-medium text-muted-foreground tabular-nums",
+                          question.excluded && "line-through opacity-60",
                         )}>
-                          {preview ? <MathText value={preview} /> : "Untitled question"}
-                        </div>
-                      </div>
+                          {number}
+                        </span>
 
-                      <div className="flex shrink-0 items-center gap-2 pt-0.5">
+                        <div className="min-w-0 flex-1">
+                          <div dir="auto" className={cn(
+                            "line-clamp-2 text-sm leading-snug wrap-anywhere",
+                            preview ? "text-foreground" : "italic text-muted-foreground",
+                            question.excluded && "text-muted-foreground line-through",
+                          )}>
+                            {preview ? <MathText value={preview} /> : "Untitled question"}
+                          </div>
+                        </div>
+                      </button>
+
+                      <div className="flex shrink-0 items-center gap-1.5 pt-0.5">
+                        <QuestionScoring key={question.id} id={question.id} compact />
                         {hasImages && (
                           <HugeiconsIcon icon={Image01Icon} strokeWidth={1.5} className="size-3.5 text-muted-foreground" aria-hidden="true" />
                         )}
@@ -118,11 +115,17 @@ export function AssessmentQuestions({ details, partId, onPart }: Props) {
                         ) : (
                           <span className="text-xs text-muted-foreground tabular-nums">{formatScore(question.maxScore)}m</span>
                         )}
-                        <HugeiconsIcon icon={ArrowDown01Icon} strokeWidth={1.5}
-                          className={cn("size-4 text-muted-foreground transition-transform duration-200", expanded && "rotate-180")}
-                          aria-hidden="true" />
+                        <button
+                          type="button"
+                          aria-label={expanded ? `Collapse question ${number}` : `Expand question ${number}`}
+                          onClick={() => toggle(question.id)}
+                          className="flex size-6 items-center justify-center rounded text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50">
+                          <HugeiconsIcon icon={ArrowDown01Icon} strokeWidth={1.5}
+                            className={cn("size-4 transition-transform duration-200", expanded && "rotate-180")}
+                            aria-hidden="true" />
+                        </button>
                       </div>
-                    </button>
+                    </div>
 
                     <AnimatePresence initial={false}>
                       {expanded && (
@@ -173,8 +176,6 @@ export function AssessmentQuestions({ details, partId, onPart }: Props) {
                                 </div>
                               </div>
                             )}
-
-                            <QuestionScoring key={question.id} id={question.id} />
                           </div>
                         </motion.div>
                       )}
