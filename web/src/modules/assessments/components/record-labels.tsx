@@ -11,7 +11,7 @@ import { setAssessmentLabel } from "../labels";
 import { assessmentsRootKey } from "../queries";
 import type { AssessmentType } from "../types";
 
-export function AssessmentRecordLabels({ academy, type, id }: { academy: AcademyEntry; type: AssessmentType; id: string }) {
+export function AssessmentRecordLabels({ academy, type, id, compact }: { academy: AcademyEntry; type: AssessmentType; id: string; compact?: boolean }) {
   const academyId = academy.id;
   const cache = useQueryClient();
   const current = useAcademyScope();
@@ -59,5 +59,5 @@ export function AssessmentRecordLabels({ academy, type, id }: { academy: Academy
   }
   if (query.isPending) return <Skeleton className="h-5 w-16" />;
   if (!query.data) return <Button variant="ghost" size="xs" onClick={() => void query.refetch()}>Retry labels</Button>;
-  return <RecordLabels academy={academy} domain="assessments" labelIds={query.data} onApply={apply} onChanged={refresh} />;
+  return <RecordLabels academy={academy} domain="assessments" compact={compact} labelIds={query.data} onApply={apply} onChanged={refresh} />;
 }

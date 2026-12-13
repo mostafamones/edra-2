@@ -8,7 +8,7 @@ import { ACADEMY_TIME_ZONE } from "@/lib/academy-time";
 import { formatScore } from "@/lib/score";
 import type { AssessmentDetails } from "../details";
 
-const shortDate = new Intl.DateTimeFormat("en-GB", {
+export const shortDate = new Intl.DateTimeFormat("en-GB", {
   timeZone: ACADEMY_TIME_ZONE, day: "numeric", month: "short", year: "numeric",
 });
 

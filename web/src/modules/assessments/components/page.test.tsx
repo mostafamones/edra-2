@@ -177,9 +177,10 @@ describe("staff Assessments page", () => {
     const sheet = await screen.findByRole("dialog");
     expect(within(sheet).getByRole("tab", { name: "Overview" }).getAttribute("aria-selected")).toBe("true");
     expect(await within(sheet).findByText("Mona Adel")).toBeTruthy();
-    expect(await within(sheet).findByRole("button", { name: "Labels" })).toBeTruthy();
-    expect(within(sheet).getByText("Total marks")).toBeTruthy();
-    expect(within(sheet).getByText("Time limit")).toBeTruthy();
+    expect(await within(sheet).findByRole("button", { name: /^Labels/ })).toBeTruthy();
+    expect(within(sheet).queryByText("Total marks")).toBeNull();
+    expect(within(sheet).getByText("60 min")).toBeTruthy();
+    expect(within(sheet).queryByRole("button", { name: "Students" })).toBeNull();
     expect(within(sheet).getByRole("heading", { name: "Top students" })).toBeTruthy();
   });
 
@@ -253,7 +254,13 @@ describe("staff Assessments page", () => {
     expect(within(list).getAllByRole("listitem")).toHaveLength(count);
     fireEvent.click(within(list).getAllByRole("button")[count - 1]);
     expect(within(sheet).getByRole("tab", { name: "Questions" }).getAttribute("aria-selected")).toBe("true");
-    for (const text of ["Keep the question.", "Excluded", "Correct answer", "Keep model answer."]) {
+    expect(await within(sheet).findByText("Keep the question.")).toBeTruthy();
+    expect(within(sheet).getByText("Excluded")).toBeTruthy();
+    // Expand the simplified question rows to inspect full choices and model answer.
+    for (const button of within(within(sheet).getByRole("list", { name: "Questions" })).getAllByRole("button")) {
+      fireEvent.click(button);
+    }
+    for (const text of ["Correct answer", "Keep model answer."]) {
       expect(await within(sheet).findByText(text)).toBeTruthy();
     }
   });
@@ -269,8 +276,10 @@ describe("staff Assessments page", () => {
       <AssessmentSheet academy={{ id: "academy-id", role: "admin" } as never} type="assignment" id="a1" tab="questions" partId="p2" onClose={vi.fn()} />
     </TooltipProvider></QueryClientProvider>);
     const sheet = await screen.findByRole("dialog", { name: "Lesson homework" });
-    expect(await within(sheet).findByText("Describe a closure.")).toBeTruthy();
-    expect(within(sheet).getByText("A function and its lexical environment.")).toBeTruthy();
+    const prompt = await within(sheet).findByText("Describe a closure.");
+    expect(prompt).toBeTruthy();
+    fireEvent.click(prompt.closest("button")!);
+    expect(await within(sheet).findByText("A function and its lexical environment.")).toBeTruthy();
     expect(within(sheet).queryByText("Keep the question.")).toBeNull();
     expect(within(sheet).queryByRole("tab", { name: "Edit" })).toBeNull();
   });

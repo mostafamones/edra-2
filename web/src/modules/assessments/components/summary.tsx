@@ -6,10 +6,10 @@ import { cardVariant } from "@/components/shared/card-variant";
 import { LateSkeleton } from "@/components/shared/late-skeleton";
 import type { AcademyEntry } from "@/modules/academies";
 import { AssessmentRecordLabels } from "./record-labels";
-import { AssessmentRecordFacts } from "./record-facts";
-import { Badge } from "@/components/ui/badge";
-import { Separator } from "@/components/ui/separator";
-import { TYPE_LABELS } from "../types";
+import { shortDate } from "./record-facts";
+import { Award01Icon, Calendar03Icon, Clock01Icon, UserGroupIcon } from "@hugeicons/core-free-icons";
+import { AudienceFact } from "@/components/shared/assessment/workspace/audience";
+import { useAudienceNames } from "@/components/shared/assessment/workspace/names";
 
 import { ScoreDistribution } from "@/components/shared/assessment/workspace/distribution";
 
@@ -47,19 +47,22 @@ export function AssessmentSummary({ academy, details, onViewStudents, fullPage, 
   // Exams count non-excluded questions only, as the list does.
   const maxScore = details.type === "exam" ? details.value.effectiveMaxScore : details.value.maxScore;
   const academyId = academy.id;
+  const names = useAudienceNames(academyId);
+  const due = details.type === "assignment" ? details.value.dueAt : null;
+  const exam = details.type === "exam" ? details.value : null;
   const assignment = useQuery({
     queryKey: marksQueryKey(academyId, id, "all"), queryFn: () => loadMarks(academyId, id), enabled: type === "assignment", staleTime: 15_000,
     select: data => data.students.filter(row => row.total !== null).map(row => ({
       id: row.recordId, name: row.fullName, code: row.studentCode, total: row.total!, complete: row.marking === "complete",
     })),
   });
-  const exam = useQuery({
+  const examQuery = useQuery({
     queryKey: examStudentsQueryKey(academyId, id), queryFn: () => loadExamStudents(academyId, id), enabled: type === "exam", staleTime: 30_000,
     select: data => data.filter(row => row.result !== null).map(row => ({
       id: row.recordId, name: row.fullName, code: row.studentCode, total: row.result!.total, complete: row.result!.complete,
     })),
   });
-  const query = type === "assignment" ? assignment : exam;
+  const query = type === "assignment" ? assignment : examQuery;
   const loading = query.isPending;
   const max = Number(maxScore);
   const shares = max > 0 ? query.data?.filter(row => row.complete).map(row => (Number(row.total) / max) * 100) : [];
@@ -82,22 +85,39 @@ export function AssessmentSummary({ academy, details, onViewStudents, fullPage, 
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      <Card className={cn(cardVariant("border"), "rise-in gap-4 p-4")} style={rise(1)}>
+      <Card className={cn(cardVariant("border"), "rise-in gap-2.5 p-4")} style={rise(1)}>
         <div className="flex items-center justify-between gap-3">
-          <h2 dir="auto" className="min-w-0 font-heading text-lg font-semibold wrap-anywhere">{details.value.title}</h2>
-          <Button size="xs" variant="outline" asChild><a href={fullPage} onClick={onOpenPage}>Open page<IconExternalLink /></a></Button>
+          <div className="flex min-w-0 items-center gap-2">
+            <h2 dir="auto" className="min-w-0 truncate font-heading text-lg leading-tight font-semibold">{details.value.title}</h2>
+            <div className="flex shrink-0 items-center gap-1">
+              <AssessmentStatus item={details.type === "assignment"
+                ? { type: "assignment", status: details.value.state }
+                : { type: "exam", status: details.value.phase, processingPending: details.value.processingPending }} />
+              <AssessmentRecordLabels academy={academy} type={type} id={id} compact />
+            </div>
+          </div>
+          <Button size="xs" variant="outline" className="shrink-0" asChild><a href={fullPage} onClick={onOpenPage}>Open page<IconExternalLink /></a></Button>
         </div>
-        <div className="-mt-2 flex min-w-0 flex-wrap items-center gap-1.5">
-          <Badge variant="secondary">{TYPE_LABELS[type]}</Badge>
-          <AssessmentStatus item={details.type === "assignment"
-            ? { type: "assignment", status: details.value.state }
-            : { type: "exam", status: details.value.phase, processingPending: details.value.processingPending }} />
-          <Separator orientation="vertical" className="mx-0.5 h-3.5! self-center!" />
-          <AssessmentRecordLabels academy={academy} type={type} id={id} />
-        </div>
-        {details.value.instructions && <p dir="auto" className="whitespace-pre-wrap text-muted-foreground wrap-anywhere">{details.value.instructions}</p>}
-        <div className="grid gap-x-5 gap-y-4 sm:grid-cols-2">
-          <AssessmentRecordFacts details={details} onStudents={onViewStudents} />
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
+          <span className="inline-flex min-w-0 items-center gap-1.5">
+            <HugeiconsIcon icon={UserGroupIcon} size={16} strokeWidth={1.5} aria-hidden="true" />
+            <AudienceFact value={details.value} names={names} />
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <HugeiconsIcon icon={Award01Icon} size={16} strokeWidth={1.5} aria-hidden="true" />
+            {formatScore(maxScore)} marks
+          </span>
+          {exam?.timeLimitMinutes ? <span className="inline-flex items-center gap-1.5">
+            <HugeiconsIcon icon={Clock01Icon} size={16} strokeWidth={1.5} aria-hidden="true" />
+            {exam.timeLimitMinutes} min
+          </span> : null}
+          {(due || exam?.opensAt || exam?.closesAt) && <span className="inline-flex items-center gap-1.5">
+            <HugeiconsIcon icon={Calendar03Icon} size={16} strokeWidth={1.5} aria-hidden="true" />
+            {due ? `Due ${shortDate.format(new Date(due))}` : [
+              exam?.opensAt && `Opens ${shortDate.format(new Date(exam.opensAt))}`,
+              exam?.closesAt && `Closes ${shortDate.format(new Date(exam.closesAt))}`,
+            ].filter(Boolean).join(" · ")}
+          </span>}
         </div>
       </Card>
 
