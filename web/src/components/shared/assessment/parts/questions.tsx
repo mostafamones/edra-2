@@ -6,6 +6,7 @@ import { IconArrowBarToDown, IconArrowBarToUp, IconChevronDown, IconPlus, IconTr
 import { NumberInput } from "@/components/shared/app-input";
 import { Button } from "@/components/ui/button";
 import { ButtonGroup } from "@/components/ui/button-group";
+import { cardVariant } from "@/components/shared/card-variant";
 import { Card } from "@/components/ui/card";
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -109,7 +110,7 @@ export function QuestionsEditor({ config, partIndex, kind, readOnly, onResize, o
           onRemove={() => { onSnapshot(); remove(selected); clear(); }}
           onSetMarks={(marks) => { selected.forEach((position) => setValue(`parts.${partIndex}.questions.${position}.maxScore`, marks, { shouldDirty: true, shouldValidate: true })); }} />
       )}
-      <Card className="gap-0 py-0">
+      <Card className={`${cardVariant("border")} gap-0 py-0`}>
         <div className="flex items-center gap-4 border-b bg-muted/40 px-4 py-2 text-xs font-medium text-muted-foreground">
           <span className="w-8 shrink-0 text-center">No.</span>
           <span className="flex-1">{kind.choices ? "Correct answer" : ""}</span>

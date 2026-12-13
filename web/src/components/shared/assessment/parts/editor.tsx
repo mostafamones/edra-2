@@ -3,6 +3,7 @@ import { useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { useFormContext, useWatch, type FieldValues } from "react-hook-form";
 
+import { cardVariant } from "@/components/shared/card-variant";
 import { Card } from "@/components/ui/card";
 import { IconChevronDown, IconLock } from "@/components/shared/icons";
 import { Button } from "@/components/ui/button";
@@ -203,7 +204,7 @@ export function PartEditor({ config, maxParts, locked, index, stash, tools, ques
         </div>
       )}>
       {locked && kind.layout !== "pager" ? (
-        <Card className="gap-0 py-0">
+        <Card className={`${cardVariant("border")} gap-0 py-0`}>
           <div className="flex items-center gap-2 border-b px-4 py-3 text-sm font-medium">
             {kind.label}
             <span className="ml-auto flex items-center gap-1.5 text-xs text-muted-foreground"><IconLock className="size-3.5" />Locked</span>

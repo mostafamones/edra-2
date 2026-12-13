@@ -71,16 +71,17 @@ export function PartsList<P extends { _draftId?: string; title: string; question
             if (!part) return null;
             const { title, unfinished } = summarize(part, index);
             const active = index === activeIndex;
-            const closed = collapsed.has(field.key);
             const kind = kindOf(config, part.responseMode ? "essay" : part.kind);
             const hasPrompts = part.kind !== "legacy" && kind.layout === "pager";
+            const closed = hasPrompts && collapsed.has(field.key);
             return (
               <div key={field.key} className="border-border/70 not-first:border-t">
                 <div className={cn("flex items-center gap-1 px-2 py-1.5", active && "bg-muted/30")}>
-                  <Button type="button" variant="ghost" aria-expanded={!closed}
+                  <Button type="button" variant="ghost" aria-expanded={hasPrompts ? !closed : undefined}
                     className={cn("h-8 min-w-0 flex-1 justify-start gap-1.5 px-2 aria-expanded:bg-transparent aria-expanded:hover:bg-muted",
                       active ? "font-semibold" : "font-medium text-foreground/80 aria-expanded:text-foreground/80")}
                     onClick={() => {
+                      if (!hasPrompts) return onEdit(index);
                       const next = new Set(collapsed);
                       if (active && !closed) next.add(field.key);
                       else next.delete(field.key);
@@ -88,7 +89,7 @@ export function PartsList<P extends { _draftId?: string; title: string; question
                       if (!active) onEdit(index);
                     }}>
                     <span className="truncate">{title}</span>
-                    {closed ? <IconChevronRight className="size-3 text-muted-foreground/60" /> : <IconChevronDown className="size-3 text-muted-foreground/60" />}
+                    {hasPrompts && (closed ? <IconChevronRight className="size-3 text-muted-foreground/60" /> : <IconChevronDown className="size-3 text-muted-foreground/60" />)}
                   </Button>
                   {unfinished && <span role="img" aria-label="Unfinished" className="mx-1 size-1.5 shrink-0 rounded-full bg-destructive" />}
                   {!locked && (

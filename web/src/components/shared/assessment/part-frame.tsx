@@ -32,16 +32,14 @@ export function PartFrame({ index, locked, type, advanced, children, pager }: Pr
   const error = (errors.parts as PartErrors[] | undefined)?.[index];
   const outline = useContext(OutlineContext);
   const current = Math.min(outline?.question ?? 0, (part?.questions?.length ?? 0) - 1);
-  const Frame = pager ? Card : "div";
   return (
-    <Frame className={pager ? "min-w-0 gap-3 p-4 sm:p-5" : "flex min-w-0 flex-col gap-3"}>
+    <Card className="min-w-0 gap-3 p-4 sm:p-5">
       <div className="flex min-h-8 min-w-0 items-center gap-2">
         <div className="flex min-w-0 items-center gap-1 text-sm leading-5">
           <Dialog open={outline?.settingsOpen} onOpenChange={outline?.setSettingsOpen}>
             <DialogTrigger asChild>
               <Button type="button" size="sm" className="min-w-0 shrink gap-1.5 px-2.5 leading-5" variant="ghost" aria-label="Part settings">
-                <span className="truncate">{part?.title || `Part ${index + 1}`}</span>
-                {(pager || part?.kind !== "file_upload") && <IconChevronDown className="size-3 text-muted-foreground" />}
+                <span className="truncate">{part?.title || `Part ${index + 1}`}</span><IconChevronDown className="size-3 text-muted-foreground" />
               </Button>
             </DialogTrigger>
             <DialogContent aria-describedby={undefined} className="max-h-[85svh] overflow-y-auto sm:max-w-2xl">
@@ -76,6 +74,6 @@ export function PartFrame({ index, locked, type, advanced, children, pager }: Pr
       </div>
       <FieldError>{error?.title?.message ?? error?.instructions?.message}</FieldError>
       {children}
-    </Frame>
+    </Card>
   );
 }

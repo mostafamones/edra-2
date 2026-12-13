@@ -18,8 +18,11 @@ function LockedPart({ kind }: { kind: string }) {
 it.each(["file_upload", "answer_sheet"])("shows read-only %s entries with marks and no total", kind => {
   render(<LockedPart kind={kind} />);
   expect(screen.getByText("Locked")).toBeTruthy();
-  const settings = screen.getByRole("button", { name: "Part settings" });
-  expect(Boolean(settings.querySelector("svg"))).toBe(kind !== "file_upload");
+  const card = screen.getByRole("button", { name: "Part settings" }).closest('[data-slot="card"]');
+  expect(card).toBeTruthy();
+  const entries = screen.getByText("8 marks").closest('[data-slot="card"]');
+  expect(entries?.classList.contains("border")).toBe(true);
+  expect(entries?.parentElement?.closest('[data-slot="card"]')).toBe(card);
   expect(screen.getAllByRole("listitem")).toHaveLength(2);
   expect(screen.getByText("8 marks")).toBeTruthy();
   expect(screen.getByText("1 mark")).toBeTruthy();

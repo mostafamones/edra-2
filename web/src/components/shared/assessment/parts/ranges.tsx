@@ -5,6 +5,7 @@ import { IconArrowBarToDown, IconArrowBarToUp, IconPlus, IconTrash } from "@/com
 
 import { NumberInput } from "@/components/shared/app-input";
 import { Button } from "@/components/ui/button";
+import { cardVariant } from "@/components/shared/card-variant";
 import { Card } from "@/components/ui/card";
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { formatScore, isValidMaxScore, sumScores } from "@/lib/score";
@@ -97,7 +98,7 @@ export function MarkRanges({ partIndex, maxQuestions, onResize }: Props) {
           ))}
         </div>
       )}
-      <Card className="gap-0 py-0">
+      <Card className={`${cardVariant("border")} gap-0 py-0`}>
         <div className="grid grid-cols-[1fr_9rem_5rem] items-center gap-4 border-b bg-muted/40 px-4 py-2 text-xs font-medium text-muted-foreground">
           <span>Questions</span>
           <span className="text-center">Marks each</span>
