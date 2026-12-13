@@ -9,8 +9,7 @@ const debugExceptionDomains = {
   'mones.ddns.net': { NSExceptionAllowsInsecureHTTPLoads: true },
 };
 
-/** `keepSigningTeam`: write `ios.appleTeamId` into the project (upgrade identity) instead of leaving it to Expo CLI. */
-module.exports = function withEdraIOS(config, { keepSigningTeam = false } = {}) {
+module.exports = function withEdraIOS(config) {
   config = withInfoPlist(config, (config) => {
     delete config.modResults.NSAppTransportSecurity;
     return config;
@@ -31,14 +30,12 @@ module.exports = function withEdraIOS(config, { keepSigningTeam = false } = {}) 
       // `expo run:ios` passes -allowProvisioningUpdates/-allowProvisioningDeviceRegistration only when it picks
       // the team itself (preferring ios.appleTeamId). A prebuilt team skips that, so a first device build of a
       // new bundle ID fails with "No profiles for ... were found".
-      if (!keepSigningTeam) delete configuration.buildSettings.DEVELOPMENT_TEAM;
+      delete configuration.buildSettings.DEVELOPMENT_TEAM;
       // The Swift app's global tint; `PlatformColor('AccentColor')` resolves the same colour set by name.
       configuration.buildSettings.ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = 'AccentColor';
     }
-    if (!keepSigningTeam) {
-      for (const [, item] of Object.entries(IOSConfig.XcodeUtils.getProjectSection(project))) {
-        delete item.attributes?.TargetAttributes?.[uuid]?.DevelopmentTeam;
-      }
+    for (const [, item] of Object.entries(IOSConfig.XcodeUtils.getProjectSection(project))) {
+      delete item.attributes?.TargetAttributes?.[uuid]?.DevelopmentTeam;
     }
     return config;
   });
