@@ -250,7 +250,7 @@ describe("staff Assessments page", () => {
     fireEvent.click(await screen.findByRole("menuitem", { name: "Overview" }));
     const sheet = await screen.findByRole("dialog");
     const list = await within(sheet).findByRole("list", { name: "Parts" });
-    expect(within(sheet).queryByRole("heading", { name: "Parts" })).toBeNull();
+    expect(within(sheet).getByRole("heading", { name: "Parts" })).toBeTruthy();
     expect(within(list).getAllByRole("listitem")).toHaveLength(count);
     fireEvent.click(within(list).getAllByRole("button")[count - 1]);
     expect(within(sheet).getByRole("tab", { name: "Questions" }).getAttribute("aria-selected")).toBe("true");

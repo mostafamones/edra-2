@@ -137,27 +137,33 @@ export function AssessmentSummary({ academy, details, onViewStudents, fullPage, 
       {(parts.length > 0 || showStudents) && (
         <div className={cn("grid items-stretch gap-4", showBoth && "sm:grid-cols-2")}>
           {parts.length > 0 && (
-            <Card className={cn(cardVariant("border"), "rise-in flex h-full min-w-0 flex-col gap-0 overflow-hidden py-0")} style={rise(3)}>
-              <ul aria-label="Parts" className="flex flex-1 flex-col divide-y">
-                {parts.map((part, index) => (
-                  <li key={part.id} className="flex flex-1">
-                    <Button variant="ghost" className="group h-auto min-h-full w-full justify-start gap-3 rounded-none px-4 py-3 text-left transition-colors hover:bg-muted/50"
-                      onClick={() => onQuestions(part.id)}>
-                      <HugeiconsIcon icon={PART_ICONS[part.kind ?? "legacy"]} strokeWidth={1.5} className="size-4 shrink-0 text-muted-foreground transition-colors group-hover:text-foreground" aria-hidden="true" />
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate font-medium">{part.title || `Part ${index + 1}`}</span>
-                        <span className="block truncate text-xs font-normal text-muted-foreground">
-                          {part.essay ? "Essay" : partKindLabel(type, part.kind)}
-                          {part.questions !== null && ` · ${number.format(part.questions)} question${part.questions === 1 ? "" : "s"}`}
+            <section aria-label="Parts" className="rise-in flex h-full min-w-0 flex-col" style={rise(3)}>
+              <Card className={cn(cardVariant("border"), "flex h-full flex-col gap-0 overflow-hidden py-0")}>
+                <div className="flex items-center justify-between gap-2 border-b px-4 py-2.5">
+                  <h3 className="text-sm font-medium">Parts</h3>
+                  <span className="text-xs text-muted-foreground tabular-nums">{parts.length}</span>
+                </div>
+                <ol aria-label="Parts" className="divide-y">
+                  {parts.map((part, index) => (
+                    <li key={part.id}>
+                      <Button variant="ghost" className="group h-auto w-full justify-start gap-3 rounded-none px-4 py-2.5 text-left transition-colors hover:bg-muted/50"
+                        onClick={() => onQuestions(part.id)}>
+                        <HugeiconsIcon icon={PART_ICONS[part.kind ?? "legacy"]} strokeWidth={1.5} className="size-4 shrink-0 text-muted-foreground transition-colors group-hover:text-foreground" aria-hidden="true" />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm font-medium">{part.title || `Part ${index + 1}`}</span>
+                          <span className="block truncate text-xs font-normal text-muted-foreground">
+                            {part.essay ? "Essay" : partKindLabel(type, part.kind)}
+                            {part.questions !== null && ` · ${number.format(part.questions)} question${part.questions === 1 ? "" : "s"}`}
+                          </span>
                         </span>
-                      </span>
-                      <span className="shrink-0 text-xs font-normal text-muted-foreground tabular-nums">{formatScore(part.marks)} marks</span>
-                      <IconArrowRight className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
-                    </Button>
-                  </li>
-                ))}
-              </ul>
-            </Card>
+                        <span className="shrink-0 text-xs font-normal text-muted-foreground tabular-nums">{formatScore(part.marks)} marks</span>
+                        <IconArrowRight className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+                      </Button>
+                    </li>
+                  ))}
+                </ol>
+              </Card>
+            </section>
           )}
 
           {showStudents && (
