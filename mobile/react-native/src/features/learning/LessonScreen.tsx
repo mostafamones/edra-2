@@ -177,7 +177,14 @@ export function LessonScreen({ model, path, onEdit, onHistory, onAccess, platfor
       <View style={[styles.footer, { paddingBottom: bottom + 10 }]}>
         {model.editable && <platform.GlassButton icon="hugeicons-pencil-edit-02" accessibilityLabel="Edit lesson" diameter={48} onPress={onEdit} />}
         <View style={styles.fill}>
-          <ActionButton title={main.title} prominent={!!main.onPress} disabled={!main.onPress} busy={model.busy} onPress={() => main.onPress?.()} />
+          {main.onPress
+            ? <ActionButton title={main.title} prominent busy={model.busy} onPress={() => main.onPress?.()} />
+            : (
+              // A state, not a dead button: full-contrast text on the tile, announced as text.
+              <View accessible accessibilityRole="text" accessibilityLabel={main.title} style={[styles.state, { backgroundColor: colors.tile, borderColor: colors.separator }]}>
+                <Text variant="title" color={colors.label}>{main.title}</Text>
+              </View>
+            )}
         </View>
         {detail.actions.schedule && detail.state !== 'archived'
           ? <platform.GlassButton icon="hugeicons-calendar-03" accessibilityLabel="Schedule publication" diameter={48} onPress={() => setSheet('schedule')} />
@@ -315,55 +322,67 @@ export function Line({ icon, title, detail, onPress, trailing, danger }: { icon?
  * Managers: schedule the latest saved version at an academy-local (Cairo) date and time, reschedule or cancel. The
  * server's worker publishes; nothing here claims it happened.
  */
+const WEEK = 7 * 86_400_000
+const FIVE_MINUTES = 300_000
+
+/** Cairo wall date and time of an instant ("YYYY-MM-DD", "HH:MM"). */
+function cairo(at: Date) {
+  return {
+    date: at.toLocaleDateString('en-CA', { timeZone: ACADEMY_ZONE }),
+    time: at.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: ACADEMY_ZONE }),
+  }
+}
+
+/**
+ * Managers: schedule, reschedule or cancel publication at an academy-local (Cairo) date and time, as the web's dialog:
+ * a new schedule starts a week out on the next five minutes, the server refuses past times, unsaved edits save first
+ * and the server saves a version when there is none. The server's worker publishes; nothing here claims it happened.
+ */
 function SchedulePage({ model, platform, onClose, onDone }: { model: LessonModel; platform: Platform; onClose: () => void; onDone: (text: string) => void }) {
   const theme = useTheme()
   const colors = useColors()
   useModel(model)
   const schedule = model.publication?.schedule
-  const pending = schedule?.state === 'pending' ? schedule : null
-  const tomorrow = new Date(Date.now() + 86_400_000).toLocaleDateString('en-CA', { timeZone: ACADEMY_ZONE })
-  const [date, setDate] = useState(pending ? new Date(pending.scheduled_for).toLocaleDateString('en-CA', { timeZone: ACADEMY_ZONE }) : tomorrow)
-  const [time, setTime] = useState(pending ? new Date(pending.scheduled_for).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: ACADEMY_ZONE }) : '18:00')
+  const open = schedule?.state === 'pending' || schedule?.state === 'stopped' ? schedule : null
+  const start = cairo(open ? new Date(open.scheduled_for) : new Date(Math.ceil((Date.now() + WEEK) / FIVE_MINUTES) * FIVE_MINUTES))
+  const [date, setDate] = useState(start.date)
+  const [time, setTime] = useState(start.time)
   const [error, setError] = useState<string | null>(null)
   const valid = scheduleInput(date, time)
-  const candidate = model.publication?.candidate
   const close: HeaderProps['leading'] = { title: 'Close', role: 'cancel', onPress: onClose }
   const run = async (outcome: Outcome | null, done: string) => {
     if (!outcome) return
     if (outcome.ok) return onDone(done)
     setError(outcome.message)
   }
+  const submit = async () => {
+    if (!valid) return setError('Enter a date as YYYY-MM-DD and a time as HH:MM.')
+    // A past time is refused by the server (it knows Cairo's offset), with the web's message.
+    setError(null)
+    await run(await model.schedulePublication(valid.date, valid.time), open ? 'Publication rescheduled.' : 'Publication scheduled.')
+  }
   return (
     <View style={[styles.fill, { backgroundColor: theme.canvas }]}>
-      <platform.Header title="Schedule publication" leading={close} />
+      <platform.Header title={open ? 'Reschedule publication' : 'Schedule publication'} leading={close} />
       <ScrollView contentContainerStyle={styles.sheet} keyboardShouldPersistTaps="handled">
         {model.publicationState.kind === 'loading' && !model.publication ? <Pending label="Loading schedule" /> : model.publicationState.kind === 'failed' ? (
           <Notice icon="cloud-off" title={model.publicationState.message} action="Retry" onAction={() => void model.loadPublication()} />
         ) : (
           <>
             {error && <Notice icon="alert-02" tone="warning" title={error} />}
-            <Box>
-              <Line title="Status" detail={pending ? `Scheduled for ${dayTime(pending.scheduled_for, ACADEMY_ZONE)}` : schedule?.state === 'stopped' ? `Stopped${schedule.reason ? ` · ${schedule.reason}` : ''}` : 'Not scheduled'} />
-              <Line title="Version" detail={candidate ? `Saved version ${candidate.lesson_version}` : 'No saved version yet'} />
-            </Box>
-            {!candidate ? (
-              model.detail?.actions.save_version
-                ? <ActionButton title="Save version" busy={model.busy} onPress={async () => run(await model.saveVersion(), 'Version saved.')} />
-                : null
-            ) : (
-              <>
-                <Text variant="label" color={colors.secondary}>Date (Cairo time)</Text>
-                <TextInput value={date} onChangeText={setDate} placeholder="YYYY-MM-DD" accessibilityLabel="Date, YYYY-MM-DD" placeholderTextColor={colors.secondary}
-                  autoCapitalize="none" keyboardType="numbers-and-punctuation" style={[type.field, styles.input, { color: colors.label, backgroundColor: colors.tile, borderColor: colors.separator }]} />
-                <Text variant="label" color={colors.secondary}>Time</Text>
-                <TextInput value={time} onChangeText={setTime} placeholder="HH:MM" accessibilityLabel="Time, 24-hour" placeholderTextColor={colors.secondary}
-                  autoCapitalize="none" keyboardType="numbers-and-punctuation" style={[type.field, styles.input, { color: colors.label, backgroundColor: colors.tile, borderColor: colors.separator }]} />
-                {!valid && <Text variant="small" color={colors.red}>Enter a date as YYYY-MM-DD and a time as HH:MM.</Text>}
-                <ActionButton title={pending ? 'Reschedule' : 'Schedule'} prominent disabled={!valid} busy={model.busy}
-                  onPress={async () => valid && run(await model.schedulePublication(valid.date, valid.time), 'Publication scheduled.')} />
-              </>
+            {open && (
+              <Box>
+                <Line title={open.state === 'stopped' ? 'Publication stopped' : 'Scheduled'} detail={open.state === 'stopped' ? open.reason : `${dayTime(open.scheduled_for, ACADEMY_ZONE)} Cairo`} />
+              </Box>
             )}
-            {pending && (
+            <Text variant="label" color={colors.secondary}>Date (Cairo)</Text>
+            <TextInput value={date} onChangeText={setDate} placeholder="YYYY-MM-DD" accessibilityLabel="Date, YYYY-MM-DD" placeholderTextColor={colors.secondary}
+              autoCapitalize="none" keyboardType="numbers-and-punctuation" style={[type.field, styles.input, { color: colors.label, backgroundColor: colors.tile, borderColor: colors.separator }]} />
+            <Text variant="label" color={colors.secondary}>Time</Text>
+            <TextInput value={time} onChangeText={setTime} placeholder="HH:MM" accessibilityLabel="Time, 24-hour" placeholderTextColor={colors.secondary}
+              autoCapitalize="none" keyboardType="numbers-and-punctuation" style={[type.field, styles.input, { color: colors.label, backgroundColor: colors.tile, borderColor: colors.separator }]} />
+            <ActionButton title={open ? 'Reschedule' : 'Schedule'} prominent disabled={!valid} busy={model.busy} onPress={() => void submit()} />
+            {open && (
               <ActionButton title="Cancel schedule" destructive busy={model.busy} onPress={() => platform.present({
                 style: 'alert', title: 'Cancel the scheduled publication?',
                 actions: [{ title: 'Keep', role: 'cancel' }, { title: 'Cancel schedule', role: 'destructive', onPress: async () => run(await model.cancelPublication(), 'Schedule cancelled.') }],
@@ -397,7 +416,8 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: 16, paddingTop: 8, gap: 10 },
   statusLine: { flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' },
   box: { borderRadius: 20, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth * 2 },
-  hairline: { height: StyleSheet.hairlineWidth, marginLeft: 64 },
+  hairline: { height: StyleSheet.hairlineWidth },
+  state: { minHeight: 50, borderRadius: 25, borderWidth: StyleSheet.hairlineWidth * 2, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
   line: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 11, minHeight: 56 },
   child: { paddingLeft: 30 },
   icon: { width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },

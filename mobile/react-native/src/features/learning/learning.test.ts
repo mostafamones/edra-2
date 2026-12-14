@@ -215,3 +215,118 @@ test('lesson routes share one model per lesson, disposed when no route shows it'
   nav.show('assessments')
   assert.equal(nav.segment, 'assessments')
 })
+
+test('saves are serialized: an edit made during a save is saved next, and saveNow waits for both', async () => {
+  let version = 3
+  const sent: string[] = []
+  let release: (() => void) | null = null
+  const { deps } = port(() => ({ ok: true, value: detail({ version }) }))
+  deps.api.patch = async <T,>(_p: string, body: unknown) => {
+    sent.push((body as { document: { title: string } }).document.title)
+    if (sent.length === 1) await new Promise<void>((r) => { release = r })
+    version += 1
+    return { ok: true, value: { id: 'l1', version } } as Result<T>
+  }
+  const model = new LessonModel(context, 'l1', deps)
+  await model.load()
+  model.setTitle('First')
+  const first = model.saveNow()
+  await tick()
+  model.setTitle('Second')
+  const done = model.saveNow() // Done while the first save is in flight
+  release!()
+  assert.equal(await done, true)
+  assert.equal(await first, false) // the first returned with newer edits still unsaved
+  assert.deepEqual(sent, ['First', 'Second'])
+  assert.equal(model.dirty, false)
+  assert.equal(model.detail?.version, 5)
+  model.dispose()
+})
+
+test('an empty access-day count is invalid, not ignored; a reload restores the stored value', async () => {
+  const { deps, calls } = port(() => ({ ok: true, value: detail() }))
+  const model = new LessonModel(context, 'l1', deps)
+  await model.load()
+  model.setAccessDays(0)
+  assert.equal(await model.saveNow(), false)
+  assert.equal(model.save.kind, 'invalid')
+  assert.equal(calls.filter((c) => c.method === 'PATCH').length, 0)
+  await model.reload()
+  assert.equal(model.draft?.access_days, 7)
+  model.dispose()
+})
+
+test('repeating an unanswered schedule reuses its key; a cancel that lost the race says what happened', async () => {
+  let drop = true
+  let cancelState = 'published'
+  const manager = { ...actions, publish: true, schedule: true }
+  const { deps, calls } = port((method, path, body) => {
+    if (method === 'GET' && path.endsWith('/publication')) return { ok: true, value: { schedule: { generation: 2, state: 'pending', scheduled_for: '2026-12-20T16:00:00Z', next_attempt_at: null, reason: null }, candidate: null } }
+    if (method === 'GET') return { ok: true, value: detail({ actions: manager }) }
+    if ((body as { action?: string }).action === 'schedule' && drop) { drop = false; return { ok: false, error: { kind: 'network' } } }
+    if ((body as { action?: string }).action === 'cancel') return { ok: true, value: { state: cancelState, generation: 2, scheduled_for: 'x' } }
+    return { ok: true, value: { state: 'pending', generation: 3, scheduled_for: 'x' } }
+  })
+  const model = new LessonModel(context, 'l1', deps)
+  await model.load()
+  await model.loadPublication()
+  assert.equal((await model.schedulePublication('2026-12-21', '18:00'))?.ok, false)
+  assert.equal((await model.schedulePublication('2026-12-21', '18:00'))?.ok, true)
+  const schedules = calls.filter((c) => (c.body as { action?: string } | undefined)?.action === 'schedule')
+  assert.equal(schedules[0]!.key, schedules[1]!.key)
+  assert.equal((schedules[0]!.body as { generation: number }).generation, 2)
+  assert.deepEqual(await model.cancelPublication(), { ok: false, message: 'This schedule had already published.', uncertain: false, conflict: false })
+  cancelState = 'cancelled'
+  assert.deepEqual(await model.cancelPublication(), { ok: true })
+  model.dispose()
+})
+
+test('the catalog rereads only after a change, and drops a lesson whose access ended', async () => {
+  let loads = 0
+  const { deps } = port((_m, path) => {
+    if (path.includes('/lessons/')) return { ok: false, error: { kind: 'forbidden' } }
+    loads++
+    return { ok: true, value: { years: [], academic_year: null, manager: false, programs: [], sections: [], lessons: [row('l1'), row('l2')] } }
+  })
+  const catalog = new CatalogModel(context, deps)
+  await catalog.load()
+  await catalog.refreshIfStale()
+  assert.equal(loads, 1)
+  const model = new LessonModel(context, 'l1', deps, null, { onChanged: () => catalog.markStale(), onLost: (id) => catalog.evict(id) })
+  await model.load()
+  assert.deepEqual(catalog.catalog?.lessons.map((l) => l.id), ['l2'])
+  catalog.markStale()
+  await catalog.refreshIfStale()
+  assert.equal(loads, 2)
+  // A read that answers after eviction doesn't bring it back.
+  assert.deepEqual(catalog.catalog?.lessons.map((l) => l.id), ['l2'])
+})
+
+test('only the newest history read commits', async () => {
+  const answers: ((v: Result<unknown>) => void)[] = []
+  const { deps } = port(() => ({ ok: true, value: detail() }))
+  const model = new LessonModel(context, 'l1', deps)
+  await model.load()
+  deps.api.get = <T,>() => new Promise<Result<T>>((r) => answers.push(r as (v: Result<unknown>) => void))
+  const older = model.loadHistory()
+  const newer = model.loadHistory()
+  answers[1]!({ ok: true, value: { drafts: [], revisions: [{ revision: 2, at: 'x', by: null, saved_at: null, title: 'new' }] } })
+  await newer
+  answers[0]!({ ok: true, value: { drafts: [], revisions: [{ revision: 1, at: 'x', by: null, saved_at: null, title: 'old' }] } })
+  await older
+  assert.equal(model.history?.revisions[0]!.revision, 2)
+  model.dispose()
+})
+
+test('a failed upload can be dismissed: it leaves the list and its temporary copy is deleted', async () => {
+  const released: string[] = []
+  const { deps } = port((method) => (method === 'GET' ? { ok: true, value: detail() } : { ok: false, error: { kind: 'rejected', failure: { status: 422, code: 'CONTENT_REJECTED', message: 'Choose a supported document up to 25 MB.' } } }))
+  const model = new LessonModel(context, 'l1', deps, { upload: async () => {}, release: (f) => void released.push(f.uri) })
+  await model.load()
+  await model.uploadDocument({ uri: 'file:///cache/big.zip', name: 'big.zip', mimeType: 'application/zip', bytes: 1 })
+  assert.equal(model.uploads[0]!.message, 'Choose a supported document up to 25 MB.')
+  model.dismissUpload(model.uploads[0]!.assetId)
+  assert.equal(model.uploads.length, 0)
+  assert.deepEqual(released, ['file:///cache/big.zip'])
+  model.dispose()
+})

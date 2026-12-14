@@ -121,6 +121,9 @@ function SignedInShell({ auth, scope, client, selection, services, chrome, sessi
   const learning = useMemo(() => new LearningNavigator(), [context?.academyId, context?.epoch])
   useSyncExternalStore(learning.subscribe, () => learning.version)
   const learningModels = useMemo(() => (context ? new LearningModels(context, shell.teachingDeps, lessonMedia()) : null), [context?.academyId, context?.epoch])
+  // Lesson models live while a route shows them; an academy switch or sign-out stops them all (outside render).
+  useEffect(() => () => learningModels?.dispose(), [learningModels])
+  useEffect(() => learningModels?.lessons.keep(learning.lessonIds), [learningModels, learning, learning.version])
   // An assignment opened from Home shows in the Assessments view.
   useEffect(() => {
     if (shell.assignment) learning.show('assessments')
@@ -309,7 +312,7 @@ function SignedInShell({ auth, scope, client, selection, services, chrome, sessi
             content: (
               <chrome.Stack
                 root={page('Learning', context && learningModels ? (
-                  <LearningScreen context={context} deps={shell.teachingDeps} catalog={learningModels.catalog} navigator={learning} platform={sessionsPlatform}
+                  <LearningScreen key={`${context.academyId}:${context.epoch}`} context={context} deps={shell.teachingDeps} catalog={learningModels.catalog} navigator={learning} platform={sessionsPlatform}
                     assessments={<AssignmentsScreen model={shell.assignments} platform={assessmentPlatform} open={chrome.modalRoutes ? null : shell.assignment} onOpen={shell.openAssignment} />} />
                 ) : null, learning.segment === 'lessons' && selected
                   ? (diameter) => <sessionsPlatform.GlassButton icon="hugeicons-add-01" accessibilityLabel="New lesson" diameter={diameter} onPress={() => learning.push({ kind: 'create' })} />
@@ -325,7 +328,8 @@ function SignedInShell({ auth, scope, client, selection, services, chrome, sessi
                 onPop={(length) => {
                   if (length < learning.path.length) {
                     learning.pop(length)
-                    void learningModels?.catalog.load()
+                    // Back on the list: reread it only if a lesson changed meanwhile.
+                    if (length === 0) void learningModels?.catalog.refreshIfStale()
                   } else closeAssignment()
                 }}
               />

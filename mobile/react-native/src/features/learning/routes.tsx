@@ -19,8 +19,17 @@ export class LearningModels {
   readonly lessons: LessonModels<LessonModel>
 
   constructor(context: AcademyContext, deps: TeachingDeps, media: LessonMedia | null) {
-    this.catalog = new CatalogModel(context, deps)
-    this.lessons = new LessonModels((lessonId) => new LessonModel(context, lessonId, deps, media))
+    const catalog = new CatalogModel(context, deps)
+    this.catalog = catalog
+    this.lessons = new LessonModels((lessonId) => new LessonModel(context, lessonId, deps, media, {
+      onChanged: () => catalog.markStale(),
+      onLost: (id) => catalog.evict(id),
+    }))
+  }
+
+  /** The academy selection or account ended: every lesson model stops (timers, uploads, temporary copies). */
+  dispose() {
+    this.lessons.keep(new Set())
   }
 }
 
@@ -37,11 +46,10 @@ function lessonPath(catalog: CatalogModel, lessonId: string): string | null {
 export function learningRoutes({ context, deps, navigator, models, platform }: {
   context: AcademyContext; deps: TeachingDeps; navigator: LearningNavigator; models: LearningModels; platform: Platform & Pick<SessionsPlatform, 'Menu'>
 }): StackRoutes {
-  models.lessons.keep(navigator.lessonIds)
   return navigator.path.map((route, index) => {
     const done = () => {
       navigator.pop(index)
-      void models.catalog.load()
+      if (index === 0) void models.catalog.refreshIfStale()
     }
     switch (route.kind) {
       case 'lesson':
@@ -74,7 +82,7 @@ export function learningRoutes({ context, deps, navigator, models, platform }: {
           guarded: true,
           element: <CreateRoute key={route.key} context={context} deps={deps} catalog={models.catalog} platform={platform} onCancel={() => navigator.pop(index)}
             onCreated={(lessonId, title) => {
-              void models.catalog.load()
+              models.catalog.markStale()
               navigator.replaceTop({ kind: 'lesson', lessonId, title })
               navigator.push({ kind: 'editor', lessonId })
             }} />,

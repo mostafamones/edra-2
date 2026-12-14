@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { KeyboardAvoidingView, Platform as RNPlatform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native'
+import { useEffect, useRef, useState } from 'react'
+import { BackHandler, KeyboardAvoidingView, Platform as RNPlatform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native'
 import { Notice, Text } from '../../design/components.tsx'
 import { useThemeColors as useColors } from '../../design/colors.ts'
 import { useTheme } from '../../design/theme.ts'
@@ -43,14 +43,30 @@ export function LessonEditor({ model, onDone, platform }: { model: LessonModel; 
   const draft = model.draft
   const save = model.save
 
+  // Done (and Android Back) waits for the active save and any newer edits before leaving.
+  const leaving = useRef(false)
   const done = async () => {
-    if (!model.dirty) return onDone()
-    if (await model.saveNow()) return onDone()
+    if (leaving.current) return
+    leaving.current = true
+    try {
+      if (!model.dirty || (await model.saveNow())) return onDone()
+    } finally {
+      leaving.current = false
+    }
     platform.present({
       style: 'actionSheet', title: 'Discard your changes?', message: model.save.kind === 'saving' ? undefined : 'Your latest edits haven’t been saved.',
       actions: [{ title: 'Discard changes', role: 'destructive', onPress: async () => { await model.reload(); onDone() } }, { title: 'Keep editing', role: 'cancel' }],
     })
   }
+  const latestDone = useRef(done)
+  latestDone.current = done
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      void latestDone.current()
+      return true
+    })
+    return () => sub.remove()
+  }, [])
   const status = save.kind === 'saved' ? 'Saved' : save.kind === 'saving' ? 'Saving…' : save.kind === 'dirty' ? 'Unsaved changes' : 'Not saved'
   const header = (
     <platform.Header title="Lesson editor" leading={{ title: 'Done', onPress: () => void done() }} />
@@ -80,11 +96,26 @@ export function LessonEditor({ model, onDone, platform }: { model: LessonModel; 
           {save.kind === 'conflict' && <Notice icon="alert-02" tone="warning" title={save.message} action="Reload" onAction={() => void model.reload()} />}
           {save.kind === 'failed' && <Notice icon="alert-02" tone="warning" title={save.message} action="Retry" onAction={() => void model.saveNow()} />}
           {save.kind === 'invalid' && <Notice icon="alert-02" tone="warning" title={save.message} />}
-          {model.uploads.map((u) => (
-            <Notice key={u.assetId} icon={u.state === 'failed' ? 'alert-02' : 'upload-04'} tone={u.state === 'failed' ? 'warning' : 'info'}
-              title={u.state === 'failed' ? `${u.name}: ${u.message ?? "Couldn't upload."}` : `Uploading ${u.name}…`}
-              action={u.state === 'failed' ? 'Retry' : 'Cancel'} onAction={() => (u.state === 'failed' ? model.retryUpload(u.assetId) : model.dismissUpload(u.assetId))} />
-          ))}
+          {model.uploads.length > 0 && (
+            <Box>
+              {model.uploads.map((u) => (
+                <Line key={u.assetId} icon={u.state === 'failed' ? 'alert-02' : 'upload-04'} title={u.name}
+                  detail={u.state === 'failed' ? u.message ?? "Couldn't upload." : 'Uploading…'}
+                  trailing={(
+                    <View style={styles.uploadActions}>
+                      {u.state === 'failed' && (
+                        <Pressable accessibilityRole="button" accessibilityLabel={`Retry ${u.name}`} hitSlop={8} onPress={() => model.retryUpload(u.assetId)}>
+                          <Text variant="callout" color={theme.accentText}>Retry</Text>
+                        </Pressable>
+                      )}
+                      <Pressable accessibilityRole="button" accessibilityLabel={u.state === 'failed' ? `Dismiss ${u.name}` : `Cancel ${u.name}`} hitSlop={8} onPress={() => model.dismissUpload(u.assetId)}>
+                        <FeatureIcon name="cancel-01" size={18} color={colors.secondary} />
+                      </Pressable>
+                    </View>
+                  )} />
+              ))}
+            </Box>
+          )}
           <Text variant="small" color={colors.secondary}>{detail.program.label}</Text>
           <Text variant="pageTitle" accessibilityRole="header">{draft.title || 'Untitled lesson'}</Text>
           <View accessibilityRole="tablist" style={[styles.segments, { backgroundColor: colors.fill }]}>
@@ -135,6 +166,11 @@ function Details({ model, readOnly }: { model: LessonModel; readOnly: boolean })
   const colors = useColors()
   const draft = model.draft!
   const [days, setDays] = useState(String(draft.access_days))
+  // A reload (or another source) changes the stored value: the field follows it.
+  useEffect(() => {
+    if ((Number(days) || 0) !== draft.access_days) setDays(draft.access_days ? String(draft.access_days) : '')
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draft.access_days])
   const field = [type.field, styles.input, { color: colors.label, backgroundColor: colors.tile, borderColor: colors.separator }]
   return (
     <View style={styles.form}>
@@ -149,8 +185,8 @@ function Details({ model, readOnly }: { model: LessonModel; readOnly: boolean })
         onChangeText={(text) => {
           const clean = text.replace(/[^0-9]/g, '').slice(0, 5)
           setDays(clean)
-          const n = Number(clean)
-          if (Number.isInteger(n) && n >= 1) model.setAccessDays(n)
+          // An empty or zero value is kept as invalid (not silently ignored), so it can't be left unsaved unnoticed.
+          model.setAccessDays(Number(clean) || 0)
         }} />
       {(!days || Number(days) < 1) && <Text variant="small" color={colors.red}>Enter at least one day of access.</Text>}
       <Box>
@@ -278,4 +314,5 @@ const styles = StyleSheet.create({
   input: { borderRadius: 14, borderWidth: StyleSheet.hairlineWidth * 2, paddingHorizontal: 14, minHeight: 48 },
   area: { minHeight: 120, paddingTop: 12, textAlignVertical: 'top' },
   sheet: { padding: 16, gap: 10 },
+  uploadActions: { flexDirection: 'row', alignItems: 'center', gap: 14 },
 })

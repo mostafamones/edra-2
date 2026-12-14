@@ -141,7 +141,7 @@ export function LessonAccessListPage({ list, title, onOpen, platform }: {
   useModel(list)
   const [search, setSearch] = useState('')
   const [status, setStatus] = useState<LessonAccessStatus | null>(null)
-  useEffect(() => void list.load({ q: '', status: null }), [list])
+  // One read on open (the debounced effect also runs first, immediately, for empty search), then one per change.
   useDebounced(`${search}|${status}`, search ? 300 : 0, () => void list.load({ q: search, status }))
   const at = (iso: string) => dayTime(iso, ACADEMY_ZONE)
   const header = (
@@ -230,7 +230,7 @@ export function CreateLessonPage({ model, catalog, onCancel, onCreated, platform
           <Text variant="label" color={colors.secondary}>Title</Text>
           <TextInput value={title} onChangeText={setTitle} maxLength={200} autoFocus accessibilityLabel="Lesson title" placeholder="Title" placeholderTextColor={colors.secondary}
             style={[type.field, styles.input, { color: colors.label, backgroundColor: colors.tile, borderColor: colors.separator }]} />
-          <SectionTitle gap={10} title="Program" detail={year ? `${year.start_year}–${year.start_year + 1}` : undefined} />
+          <SectionTitle gap={10} title="Program" detail={year ? `${year.start_year}–${year.start_year + 1}${year.closed ? ' · Closed' : ''}` : undefined} />
           {!programs.length ? <Empty text="No programs in this year" /> : (
             <Box>
               {programs.map((p) => (
@@ -261,7 +261,7 @@ const styles = StyleSheet.create({
   shell: { borderLeftWidth: StyleSheet.hairlineWidth * 2, borderRightWidth: StyleSheet.hairlineWidth * 2, overflow: 'hidden' },
   first: { borderTopWidth: StyleSheet.hairlineWidth * 2, borderTopLeftRadius: 20, borderTopRightRadius: 20 },
   last: { borderBottomWidth: StyleSheet.hairlineWidth * 2, borderBottomLeftRadius: 20, borderBottomRightRadius: 20 },
-  hairline: { height: StyleSheet.hairlineWidth, marginLeft: 16 },
+  hairline: { height: StyleSheet.hairlineWidth },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12, minHeight: 56 },
   input: { borderRadius: 14, borderWidth: StyleSheet.hairlineWidth * 2, paddingHorizontal: 14, minHeight: 48 },
 })

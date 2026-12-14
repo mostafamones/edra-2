@@ -84,7 +84,10 @@ function Lessons({ catalog, navigator, platform }: { catalog: CatalogModel; navi
   const sections = data ? catalogSections(data, chosen?.id ?? null, filter, search) : []
   const searching = !!search.trim()
   const year = data?.academic_year
-  const yearLabel = (y: { start_year: number; closed: boolean }) => `${y.start_year}–${y.start_year + 1}${y.closed ? ' · Closed' : ''}`
+  // As the web's year filter: the default year reads Current; others their span, closed ones marked.
+  const defaultYear = data ? (data.years.find((y) => !y.closed) ?? data.years[0])?.id : undefined
+  const span = (y: { start_year: number }) => `${y.start_year}–${y.start_year + 1}`
+  const yearLabel = (y: { id: string; start_year: number; closed: boolean }) => (y.id === defaultYear ? 'Current' : `${span(y)}${y.closed ? ' · closed' : ''}`)
 
   let body: ReactNode
   if (!data) {
@@ -152,7 +155,7 @@ function Lessons({ catalog, navigator, platform }: { catalog: CatalogModel; navi
       {catalog.state.kind === 'failed' && data && (
         <Notice icon="wifi-off-01" title="Couldn't refresh lessons" detail={catalog.state.message} action="Retry" onAction={() => void catalog.load()} />
       )}
-      {year?.closed && <Notice icon="archive-02" title="This academic year is closed. Lessons are read-only." />}
+      {year?.closed && <Notice icon="archive-02" title={`${span(year)} is closed`} detail="Its lessons are read-only." />}
       {body}
     </ScrollView>
   )
@@ -202,7 +205,7 @@ const styles = StyleSheet.create({
   section: { gap: 8 },
   sectionTitle: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 10, marginHorizontal: 4 },
   tile: { borderRadius: 20, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth * 2 },
-  hairline: { height: StyleSheet.hairlineWidth, marginLeft: 76 },
+  hairline: { height: StyleSheet.hairlineWidth },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 12, minHeight: 72 },
   poster: { width: 48, height: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   text: { flex: 1, minWidth: 0, gap: 2 },

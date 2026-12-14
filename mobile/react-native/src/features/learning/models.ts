@@ -17,6 +17,9 @@ const NOT_ALLOWED = "You can't do this for this lesson."
 
 /** A chosen device file for a lesson document upload (bytes go straight to the signed storage URL). */
 export type LessonFile = Readonly<{ uri: string; name: string; mimeType: string | null; bytes: number }>
+/** Notices to the tab: a lesson changed (the catalog rereads later) or its access ended (it leaves the catalog). */
+export type LessonHooks = Readonly<{ onChanged?: () => void; onLost?: (lessonId: string) => void }>
+
 /** Device side of document uploads: the byte transfer and deletion of the picker's temporary copy. */
 export type LessonMedia = Readonly<{ upload(url: string, file: LessonFile, signal: AbortSignal): Promise<void>; release(file: LessonFile): void }>
 
@@ -41,6 +44,8 @@ async function commandFailure(deps: TeachingDeps, error: APIError): Promise<Outc
 export class CatalogModel extends Model {
   state: LoadState = { kind: 'idle' }
   catalog: Catalog | null = null
+  /** A lesson changed since the catalog was read (saved, created, published…): reread when the list shows again. */
+  stale = false
   private generation = 0
   readonly context: AcademyContext
   private readonly deps: TeachingDeps
@@ -51,14 +56,34 @@ export class CatalogModel extends Model {
     this.deps = deps
   }
 
+  markStale() {
+    this.stale = true
+  }
+
+  /** Reloads only when something changed since the last read. */
+  refreshIfStale(): Promise<void> {
+    return this.stale ? this.load() : Promise.resolve()
+  }
+
+  /** Access to a lesson ended: it leaves the list now (a load in flight may still name it, so it is dropped too). */
+  evict(lessonId: string) {
+    if (!this.catalog?.lessons.some((l) => l.id === lessonId)) return
+    this.catalog = { ...this.catalog, lessons: this.catalog.lessons.filter((l) => l.id !== lessonId) }
+    this.evicted.add(lessonId)
+    this.changed()
+  }
+  private readonly evicted = new Set<string>()
+
   async load(yearId: string | null = this.catalog?.academic_year?.id ?? null): Promise<void> {
     const generation = ++this.generation
+    this.stale = false
     this.state = { kind: 'loading' }
     this.changed()
     const result = await this.deps.api.get<Catalog>(`api/v1/academies/${this.context.academyId}/lessons${yearId ? `?year=${yearId}` : ''}`)
     if (generation !== this.generation || !this.deps.isCurrent(this.context)) return
     if (result.ok) {
-      this.catalog = result.value
+      const evicted = this.evicted
+      this.catalog = evicted.size ? { ...result.value, lessons: result.value.lessons.filter((l) => !evicted.has(l.id)) } : result.value
       this.state = { kind: 'loaded' }
     } else {
       const message = await failure(this.deps.owner, result.error)
@@ -137,7 +162,7 @@ export class LessonModel extends Model {
   save: SaveState = { kind: 'saved' }
   busy = false
   /** The unanswered lifecycle command and its key, repeated by Retry. */
-  pendingCommand: { label: string; run: (key: string) => Promise<Result<unknown>>; key: string } | null = null
+  pendingCommand: { label: string; signature: string; run: (key: string) => Promise<Result<unknown>>; key: string; reload: boolean; publication: boolean } | null = null
   history: LessonHistory | null = null
   historyState: LoadState = { kind: 'idle' }
   publication: Publication | null = null
@@ -152,17 +177,30 @@ export class LessonModel extends Model {
   private disposed = false
   private readonly transfers = new Map<string, AbortController>()
   private readonly retryFiles = new Map<string, LessonFile>()
+  private saving: Promise<boolean> | null = null
+  /** Per-read tokens: only the newest history/options/publication/asset read commits. */
+  private readonly reads = new Map<string, number>()
   readonly context: AcademyContext
   readonly lessonId: string
   private readonly deps: TeachingDeps
   private readonly media: LessonMedia | null
+  private readonly hooks: LessonHooks
 
-  constructor(context: AcademyContext, lessonId: string, deps: TeachingDeps, media: LessonMedia | null = null) {
+  constructor(context: AcademyContext, lessonId: string, deps: TeachingDeps, media: LessonMedia | null = null, hooks: LessonHooks = {}) {
     super()
     this.context = context
     this.lessonId = lessonId
     this.deps = deps
     this.media = media
+    this.hooks = hooks
+  }
+
+  /** Starts a read named `name`; the returned check is true only while it is the newest such read and still current. */
+  private read(name: string) {
+    const token = (this.reads.get(name) ?? 0) + 1
+    this.reads.set(name, token)
+    const generation = this.generation
+    return () => this.reads.get(name) === token && this.live(generation)
   }
 
   private get path() {
@@ -198,7 +236,10 @@ export class LessonModel extends Model {
     } else {
       const message = await failure(this.deps.owner, result.error)
       if (!this.live(generation)) return
-      if (result.error.kind === 'forbidden') this.detail = this.draft = null
+      if (result.error.kind === 'forbidden') {
+        this.detail = this.draft = null
+        this.hooks.onLost?.(this.lessonId)
+      }
       this.state = message === null ? { kind: this.detail ? 'loaded' : 'idle' } : { kind: 'failed', message }
     }
     this.changed()
@@ -261,9 +302,22 @@ export class LessonModel extends Model {
   async saveNow(): Promise<boolean> {
     if (this.timer) clearTimeout(this.timer)
     this.timer = null
+    // One save at a time: wait for the active one, then save whatever changed meanwhile.
+    while (this.saving) await this.saving
+    if (this.disposed) return !this.dirty
+    const run = this.saveOnce()
+    this.saving = run
+    try {
+      return await run
+    } finally {
+      if (this.saving === run) this.saving = null
+    }
+  }
+
+  private async saveOnce(): Promise<boolean> {
     const detail = this.detail
     if (!detail || !this.draft || !this.dirty) return !this.dirty
-    if (this.save.kind === 'saving' || this.save.kind === 'conflict') return false
+    if (this.save.kind === 'conflict') return false
     const problem = draftProblem(this.draft)
     if (problem) {
       this.save = { kind: 'invalid', message: problem }
@@ -283,7 +337,8 @@ export class LessonModel extends Model {
       this.saveKey = null
       this.detail = { ...detail, version: result.value.version, changed: true, draft: document }
       this.saved = canonical(document)
-      // Edits made while saving go next.
+      this.hooks.onChanged?.()
+      // Edits made while saving go next (a waiting saveNow saves them straight away).
       this.save = this.dirty ? { kind: 'dirty' } : { kind: 'saved' }
       this.changed()
       if (this.dirty) this.schedule()
@@ -317,55 +372,75 @@ export class LessonModel extends Model {
     const label = { submit: 'Send for review', publish: 'Publish', request_changes: 'Request changes', feedback: 'Send feedback', archive: 'Archive', restore: 'Restore' }[action]
     return this.command(label, async () => {
       if (!(await this.saveNow()) && this.dirty) return null
-      const version = this.detail!.version
-      return (key) => this.deps.api.post(`${this.path}/actions`, { action, version, ...(feedback.trim() ? { feedback: feedback.trim() } : {}) }, { idempotencyKey: key, structuredErrors: true })
+      const body = { action, version: this.detail!.version, ...(feedback.trim() ? { feedback: feedback.trim() } : {}) }
+      return { signature: `actions:${canonical(body)}`, run: (key) => this.deps.api.post(`${this.path}/actions`, body, { idempotencyKey: key, structuredErrors: true }) }
     })
   }
 
-  /** Saves the working draft as a version (before first publication, or for a schedule). */
+  /** Saves the working draft as a version (before first publication). */
   saveVersion() {
     return this.command('Save version', async () => {
       if (!(await this.saveNow()) && this.dirty) return null
-      const version = this.detail!.version
-      return (key) => this.deps.api.post(`${this.path}/versions`, { version }, { idempotencyKey: key, structuredErrors: true })
+      const body = { version: this.detail!.version }
+      return { signature: `versions:${canonical(body)}`, run: (key) => this.deps.api.post(`${this.path}/versions`, body, { idempotencyKey: key, structuredErrors: true }) }
     }, true, !!this.detail?.actions.schedule)
   }
 
   async loadPublication(): Promise<void> {
     if (!this.detail?.actions.schedule) return
-    const generation = this.generation
+    const current = this.read('publication')
     this.publicationState = { kind: 'loading' }
     this.changed()
     const result = await this.deps.api.get<Publication>(`${this.path}/publication`, { structuredErrors: true })
-    if (!this.live(generation)) return
+    if (!current()) return
     if (result.ok) {
       this.publication = result.value
       this.publicationState = { kind: 'loaded' }
     } else {
       const outcome = await commandFailure(this.deps, result.error)
+      if (!current()) return
       this.publicationState = { kind: 'failed', message: outcome.message || "Couldn't load the schedule." }
     }
     this.changed()
   }
 
-  /** Schedules the latest saved version at an academy-local (Cairo) date and time, naming the schedule read. */
+  /**
+   * Schedules publication at an academy-local (Cairo) date and time, naming the schedule generation read (0 when
+   * none), as the web does: unsaved edits save first, and with no saved version the server saves one. The server's
+   * worker publishes; this does not.
+   */
   schedulePublication(date: string, time: string) {
-    const generation = this.publication?.schedule?.generation ?? 0
-    return this.command('Schedule publication', async () =>
-      (key) => this.deps.api.post(`${this.path}/publication`, { action: 'schedule', date, time, generation }, { idempotencyKey: key, structuredErrors: true }), true, true)
+    return this.command('Schedule publication', async () => {
+      if (!(await this.saveNow()) && this.dirty) return null
+      const body = { action: 'schedule', date, time, generation: this.publication?.schedule?.generation ?? 0 }
+      return { signature: `publication:${canonical(body)}`, run: (key) => this.deps.api.post(`${this.path}/publication`, body, { idempotencyKey: key, structuredErrors: true }) }
+    }, false, true)
   }
 
-  cancelPublication() {
+  /** Cancels the schedule read. The worker may have won the race: the answer says what actually happened. */
+  async cancelPublication(): Promise<Outcome | null> {
     const generation = this.publication?.schedule?.generation
-    if (!generation) return Promise.resolve<Outcome | null>(null)
-    return this.command('Cancel schedule', async () =>
-      (key) => this.deps.api.post(`${this.path}/publication`, { action: 'cancel', generation }, { idempotencyKey: key, structuredErrors: true }), true, true)
+    if (!generation) return null
+    let state: string | null = null
+    const outcome = await this.command('Cancel schedule', async () => {
+      const body = { action: 'cancel', generation }
+      return {
+        signature: `publication:${canonical(body)}`,
+        run: async (key) => {
+          const result = await this.deps.api.post<{ state: string }>(`${this.path}/publication`, body, { idempotencyKey: key, structuredErrors: true })
+          if (result.ok) state = result.value.state
+          return result
+        },
+      }
+    }, false, true)
+    if (!outcome?.ok || state === null || state === 'cancelled') return outcome
+    return { ok: false, message: state === 'published' ? 'This schedule had already published.' : 'This schedule changed. Review it and try again.', uncertain: false, conflict: false }
   }
 
   /** Repeats the unanswered command with its original key. */
   retry(): Promise<Outcome | null> {
     const pending = this.pendingCommand
-    return pending ? this.run(pending) : Promise.resolve(null)
+    return pending ? this.run(pending, pending.reload, pending.publication) : Promise.resolve(null)
   }
 
   discardPending() {
@@ -373,20 +448,25 @@ export class LessonModel extends Model {
     this.changed()
   }
 
-  private async command(label: string, prepare: () => Promise<((key: string) => Promise<Result<unknown>>) | null>, reloadAfter = true, publication = false): Promise<Outcome | null> {
+  /**
+   * Runs a command once its preparation (saving first) is done. Repeating the same unanswered command (same
+   * signature: action and body) reuses its Idempotency-Key, so a second tap can't apply it twice.
+   */
+  private async command(label: string, prepare: () => Promise<{ signature: string; run: (key: string) => Promise<Result<unknown>> } | null>, reload = true, publication = false): Promise<Outcome | null> {
     if (this.busy || !this.detail || !this.deps.isCurrent(this.context)) return null
     this.busy = true
     this.changed()
-    const run = await prepare()
+    const prepared = await prepare()
     this.busy = false
-    if (!run) {
+    if (!prepared) {
       this.changed()
       return { ok: false, message: this.save.kind === 'invalid' || this.save.kind === 'failed' || this.save.kind === 'conflict' ? this.save.message : "Save the draft first.", uncertain: false, conflict: this.save.kind === 'conflict' }
     }
-    return this.run({ label, run, key: newKey() }, reloadAfter, publication)
+    const key = this.pendingCommand?.signature === prepared.signature ? this.pendingCommand.key : newKey()
+    return this.run({ label, signature: prepared.signature, run: prepared.run, key, reload, publication }, reload, publication)
   }
 
-  private async run(pending: NonNullable<LessonModel['pendingCommand']>, reloadAfter = true, publication = false): Promise<Outcome | null> {
+  private async run(pending: NonNullable<LessonModel['pendingCommand']>, reload = true, publication = false): Promise<Outcome | null> {
     if (this.busy || !this.deps.isCurrent(this.context)) return null
     const generation = this.generation
     this.busy = true
@@ -397,9 +477,10 @@ export class LessonModel extends Model {
     this.busy = false
     if (result.ok) {
       this.pendingCommand = null
+      this.hooks.onChanged?.()
       this.changed()
       if (publication) await this.loadPublication()
-      if (reloadAfter && !this.dirty) await this.load()
+      if (reload && !this.dirty) await this.load()
       return { ok: true }
     }
     const outcome = await commandFailure(this.deps, result.error)
@@ -413,32 +494,34 @@ export class LessonModel extends Model {
   }
 
   async loadHistory(): Promise<void> {
-    const generation = this.generation
+    const current = this.read('history')
     this.historyState = { kind: 'loading' }
     this.changed()
     const result = await this.deps.api.get<LessonHistory>(`${this.path}/history`)
-    if (!this.live(generation)) return
+    if (!current()) return
     if (result.ok) {
       this.history = result.value
       this.historyState = { kind: 'loaded' }
     } else {
       const message = await failure(this.deps.owner, result.error)
+      if (!current()) return
       this.historyState = message === null ? { kind: 'idle' } : { kind: 'failed', message }
     }
     this.changed()
   }
 
   async loadOptions(): Promise<void> {
-    const generation = this.generation
+    const current = this.read('options')
     this.optionsState = { kind: 'loading' }
     this.changed()
     const result = await this.deps.api.get<{ assessments: AssessmentOption[] }>(`${this.path}/assessment-options`)
-    if (!this.live(generation)) return
+    if (!current()) return
     if (result.ok) {
       this.options = result.value.assessments
       this.optionsState = { kind: 'loaded' }
     } else {
       const message = await failure(this.deps.owner, result.error)
+      if (!current()) return
       this.optionsState = message === null ? { kind: 'idle' } : { kind: 'failed', message }
     }
     this.changed()
@@ -446,9 +529,9 @@ export class LessonModel extends Model {
 
   /** Rereads one upload's state (videos are synchronized with their provider by the server). */
   async refreshAsset(assetId: string): Promise<void> {
-    const generation = this.generation
+    const current = this.read(`asset:${assetId}`)
     const result = await this.deps.api.get<{ id: string; status: string }>(`api/v1/academies/${this.context.academyId}/assets/${assetId}`)
-    if (!this.live(generation) || !result.ok || !this.detail) return
+    if (!current() || !result.ok || !this.detail) return
     this.detail = { ...this.detail, assets: this.detail.assets.map((a) => (a.id === assetId ? { ...a, status: result.value.status } : a)) }
     this.changed()
   }

@@ -105,6 +105,9 @@ function NativeTabsNavigator({
         navStateRequest={{ selectedScreenKey: selected.key, baseProvenance: provenance }}
         rejectStaleNavStateUpdates
         tabBarHidden={tabBarHidden}
+        // Android: the container's own colour shows under the gesture bar while the tab bar is hidden (a pushed
+        // screen); without it the window's default grey shows there.
+        nativeContainerStyle={Platform.OS === "android" ? { backgroundColor: theme.canvas } : undefined}
         colorScheme={Platform.OS === "android" ? (theme.dark ? "dark" : "light") : undefined}
         ios={Platform.OS === "ios" ? { tabBarTintColor: PlatformColor("systemBlue") } : undefined}
         android={selectedRoute !== undefined ? { tabBarRespectsIMEInsets: true } : undefined}
