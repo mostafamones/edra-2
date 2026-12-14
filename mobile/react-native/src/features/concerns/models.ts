@@ -70,7 +70,13 @@ abstract class Owned extends Model {
   constructor(deps: ConcernDeps) {
     super()
     this.deps = deps
-    listeners(deps).add((concernId) => this.evict(concernId))
+  }
+  private readonly onEviction = (id: string | null) => this.evict(id)
+  protected observeAccess() {
+    listeners(this.deps).add(this.onEviction)
+  }
+  protected stopObservingAccess() {
+    listeners(this.deps).delete(this.onEviction)
   }
   /** Which concern a FORBIDDEN from this model means (null: the academy). */
   protected get scopeId(): string | null {
@@ -144,6 +150,7 @@ export class InboxModel extends Owned {
   }
 
   async load(withSettled = this.settledLoaded): Promise<void> {
+    this.observeAccess()
     const generation = ++this.generation
     this.state = { kind: 'loading' }
     this.changed()
@@ -183,14 +190,15 @@ export class SearchModel extends Owned {
   private generation = 0
 
   protected override evict(concernId: string | null) {
-    if (concernId !== null && !this.hits.some((h) => h.concernId === concernId)) return
-    if (concernId === null) this.generation++
+    // A pending search can return a revoked discussion even before its first hit is visible.
+    this.generation++
     this.hits = concernId === null ? [] : this.hits.filter((h) => h.concernId !== concernId)
-    if (concernId === null) this.state = { kind: 'idle' }
+    if (concernId === null || this.state.kind === 'loading') this.state = { kind: 'idle' }
     this.changed()
   }
 
   async search(query: string): Promise<void> {
+    this.observeAccess()
     const q = query.trim().slice(0, 200)
     const generation = ++this.generation
     this.query = q
@@ -357,6 +365,7 @@ export class ThreadModel extends Owned {
 
   async load(): Promise<void> {
     if (this.lost) return
+    this.observeAccess()
     const generation = ++this.generation
     if (!this.messages.length) this.state = { kind: 'loading' }
     this.changed()
@@ -730,6 +739,8 @@ export class ThreadModel extends Owned {
 
   /** Releases device copies of unsent attachments (the conversation closed). Server reservations expire. */
   dispose() {
+    this.stopObservingAccess()
+    this.generation++
     const unsent = this.pending.filter((p) => !this.isLocked(p.id)).map((p) => [p.id, this.inflight.get(p.id)] as const)
     this.stopTransfers()
     for (const p of this.pending) this.deps.media?.release(p.file)

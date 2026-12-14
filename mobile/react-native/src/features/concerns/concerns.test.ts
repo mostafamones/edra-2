@@ -5,7 +5,7 @@ import { AccountScope } from '../../core/ownership.ts'
 import type { InboxRow, Message } from './api.ts'
 import { ApiError } from '../../core/api.ts'
 import { decodeDetail, decodeInboxPage, decodeMessage } from './api.ts'
-import { CreateModel, InboxModel, merge, ThreadModel } from './models.ts'
+import { CreateModel, InboxModel, merge, SearchModel, ThreadModel } from './models.ts'
 import {
   activityPortraits, bubbleLayouts, cornerRadii, decodeMentions, encodeMentions, inboxRows, mentionQuery, messageActions, previewText, rowName, segments, visibleChips,
 } from './present.ts'
@@ -204,4 +204,24 @@ test('overlapping mention names match whole names, longest first', () => {
   assert.deepEqual(encodeMentions('@Mona Adel and @Mona, see this', picks), { body: `<@${KARIM}> and <@${MONA}>, see this`, mentions: [KARIM, MONA] })
   assert.deepEqual(encodeMentions('@Monalisa is not a pick', [{ userId: MONA, name: 'Mona' }]), { body: '@Monalisa is not a pick', mentions: [] })
   assert.deepEqual(encodeMentions('Ask @A.B (x)', [{ userId: MONA, name: 'A.B (x)' }]).mentions, [MONA])
+})
+
+test('revocation invalidates a first search in flight and skips disposed conversations', async () => {
+  let finish!: (value: unknown) => void
+  const delayed = new Promise((resolve) => { finish = resolve })
+  const d = deps((_, path) => path.includes('/search?') ? delayed : failure('forbidden'), [])
+  const search = new SearchModel(d)
+  const pending = search.search('exam')
+  const closed = new ThreadModel(d, 'c')
+  const closing = closed.load()
+  closed.dispose()
+  await closing
+  const active = new ThreadModel(d, 'c')
+  await active.load()
+  assert.equal(active.lost, true)
+  assert.equal(closed.lost, false)
+  finish({ items: [{ concern_id: 'c', title: 'exam', status: 'ongoing', created_at: 'x', message_id: null, body: null, author_name: null }] })
+  await pending
+  assert.deepEqual(search.hits, [])
+  assert.equal(search.state.kind, 'idle')
 })
