@@ -1,6 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" data-title="Normal Distribution" data-primary="#10b981">
 <defs><pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".8" fill="#89ecbe" opacity=".3"/></pattern><radialGradient id="peak" cx=".28" cy=".2" r=".8"><stop stop-color="#eafcf2"/><stop offset=".45" stop-color="#1dd092"/><stop offset="1" stop-color="#006f4c"/></radialGradient><linearGradient id="area" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#89ecbe" stop-opacity="0.55"/><stop offset="0.65" stop-color="#00a270" stop-opacity="0.25"/><stop offset="1" stop-color="#006f4c" stop-opacity="0.05"/></linearGradient><linearGradient id="sigma1" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#eafcf2" stop-opacity="0.5"/><stop offset="1" stop-color="#1dd092" stop-opacity="0.14"/></linearGradient></defs>
 <rect width="200" height="200" fill="url(#dots)"/>
+<g transform="translate(-10 4.7)">
 <g stroke="#89ecbe" stroke-width=".6" opacity=".22">
 <line x1="36" y1="58" x2="184" y2="58"/>
 <line x1="36" y1="90" x2="184" y2="90"/>
@@ -26,4 +27,5 @@
 <circle cx="112" cy="58" r="10.5" fill="url(#peak)"/>
 <path transform="translate(164 44) scale(0.52)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#ffffff" opacity="1"/>
 <path transform="translate(56 72) scale(0.36)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#c3f6dc" opacity="0.9"/>
+</g>
 </svg>

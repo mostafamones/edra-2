@@ -1,6 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" data-title="Renewable Energy" data-primary="#f59e0b">
 <defs><pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".8" fill="#ffc98a" opacity=".3"/></pattern><radialGradient id="glow" cx=".28" cy=".2" r=".8"><stop stop-color="#fff5ea"/><stop offset=".45" stop-color="#f29b00"/><stop offset="1" stop-color="#825100"/></radialGradient><linearGradient id="blade" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffe3c3" stop-opacity="0.45"/><stop offset="1" stop-color="#825100" stop-opacity="0.7"/></linearGradient></defs>
 <rect width="200" height="200" fill="url(#dots)"/>
+<g transform="translate(-18 0)">
 <circle cx="118" cy="100" r="78" fill="none" stroke="#ffc98a" stroke-width=".8" opacity=".2"/>
 <circle cx="118" cy="84" r="56" fill="none" stroke="#ffc98a" stroke-width=".8" stroke-dasharray="3 4" opacity=".32"/>
 <path d="M52 164Q118 152 178 164" fill="none" stroke="#ffe3c3" stroke-width=".9" opacity=".45"/>
@@ -20,4 +21,5 @@
 <circle cx="118" cy="84" r="3.5" fill="#ffffff" opacity=".9"/>
 <path transform="translate(164 42) scale(0.52)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#ffffff" opacity="1"/>
 <path transform="translate(74 134) scale(0.36)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#ffe3c3" opacity="0.85"/>
+</g>
 </svg>

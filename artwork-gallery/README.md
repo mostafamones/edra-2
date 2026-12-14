@@ -58,7 +58,7 @@ artwork-gallery/
 
 ### Style
 
-Match the existing set: a faint 14px dot grid, thin `0.8` strokes for orbits, guides and rings, and one glowing radial-gradient focal object (`cx=".28" cy=".2" r=".8"`, `ink` → `mid` → `deep`). Add a soft halo circle behind it and two or three four-point sparkles. Keep the focal subject recognizable at thumbnail size, and leave the left side of a banner clear for text.
+Match the existing set: a faint 14px dot grid, thin `0.8` strokes for orbits, guides and rings, and one glowing radial-gradient focal object (`cx=".28" cy=".2" r=".8"`, `ink` → `mid` → `deep`). Add a soft halo circle behind it and two or three four-point sparkles. Center the composition around `(100, 100)` inside the `200×200` `viewBox` so it sits centered in the tile variant (the banner layout positions the SVG on the right automatically), and keep the focal subject recognizable at thumbnail size.
 
 ## Using approved artwork
 

@@ -1,6 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" data-title="Purine Molecule" data-primary="#06b6d4">
 <defs><pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".8" fill="#84e5fc" opacity=".3"/></pattern><radialGradient id="atomC" cx=".28" cy=".2" r=".8"><stop stop-color="#e9faff"/><stop offset=".45" stop-color="#00c6e6"/><stop offset="1" stop-color="#00697c"/></radialGradient><radialGradient id="atomN" cx=".28" cy=".2" r=".8"><stop stop-color="#d3d3ff"/><stop offset=".45" stop-color="#a39dff"/><stop offset="1" stop-color="#6358b8"/></radialGradient><radialGradient id="atomO" cx=".28" cy=".2" r=".8"><stop stop-color="#afe9b1"/><stop offset=".45" stop-color="#6ac370"/><stop offset="1" stop-color="#207d2d"/></radialGradient></defs>
 <rect width="200" height="200" fill="url(#dots)"/>
+<g transform="translate(-8 0)">
 <circle cx="108" cy="100" r="82" fill="none" stroke="#84e5fc" stroke-width=".8" opacity=".18"/>
 <polygon points="78,76 108,66 126,92 110,122 78,122 62,98" fill="#00c6e6" fill-opacity=".1"/>
 <polygon points="126,92 154,88 164,114 140,132 110,122" fill="#a39dff" fill-opacity=".1"/>
@@ -38,4 +39,5 @@
 <circle cx="170" cy="64" r="4" fill="#84e5fc"/>
 <path transform="translate(164 152) scale(0.5)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#ffffff" opacity="1"/>
 <path transform="translate(46 38) scale(0.38)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#c0f2fe" opacity="0.9"/>
+</g>
 </svg>

@@ -1,6 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" data-title="Inscribed Tablet" data-primary="#d97706">
 <defs><pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".8" fill="#ffc79d" opacity=".3"/></pattern><radialGradient id="seal" cx=".28" cy=".2" r=".8"><stop stop-color="#fff5ed"/><stop offset=".45" stop-color="#fe922a"/><stop offset="1" stop-color="#8c4a00"/></radialGradient><linearGradient id="stone" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ffc79d" stop-opacity="0.2"/><stop offset="0.5" stop-color="#ca6e00" stop-opacity="0.14"/><stop offset="1" stop-color="#562b00" stop-opacity="0.38"/></linearGradient></defs>
 <rect width="200" height="200" fill="url(#dots)"/>
+<g transform="translate(-8 -2)">
 <circle cx="108" cy="102" r="82" fill="none" stroke="#ffc79d" stroke-width=".8" opacity=".18"/>
 <path d="M62 166V66A46 40 0 0 1 154 66V166Q154 172 148 172H68Q62 172 62 166Z" fill="url(#stone)" stroke="#ffe2cc" stroke-width="1.2"/>
 <line x1="72" y1="82" x2="144" y2="82" stroke="#ffc79d" stroke-width=".8" opacity=".55"/>
@@ -21,4 +22,5 @@
 <circle cx="108" cy="40" r="9.5" fill="url(#seal)"/>
 <path transform="translate(164 46) scale(0.52)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#ffffff" opacity="1"/>
 <path transform="translate(46 148) scale(0.38)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#ffe2cc" opacity="0.9"/>
+</g>
 </svg>

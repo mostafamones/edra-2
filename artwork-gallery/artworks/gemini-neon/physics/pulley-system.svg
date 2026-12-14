@@ -1,6 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" data-title="Compound Pulley" data-primary="#0ea5e9">
 <defs><pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".8" fill="#a7dcff" opacity=".3"/></pattern><radialGradient id="weight" cx=".28" cy=".2" r=".8"><stop stop-color="#eff8ff"/><stop offset=".45" stop-color="#46bdff"/><stop offset="1" stop-color="#006591"/></radialGradient><linearGradient id="wheel" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#d1ecff" stop-opacity="0.35"/><stop offset="1" stop-color="#006591" stop-opacity="0.55"/></linearGradient></defs>
 <rect width="200" height="200" fill="url(#dots)"/>
+<g transform="translate(-4 0)">
 <line x1="68" y1="26" x2="156" y2="26" stroke="#d1ecff" stroke-width="1.6" stroke-linecap="round"/>
 <line x1="104" y1="26" x2="104" y2="54" stroke="#a7dcff" stroke-width="1.2"/>
 <path d="M84 56V118A18 18 0 0 0 120 118V56" fill="none" stroke="#eff8ff" stroke-width="1.2" opacity=".9"/>
@@ -19,4 +20,5 @@
 <circle cx="148" cy="158" r="4.5" fill="#a7dcff" stroke="#ffffff" stroke-width=".8"/>
 <path transform="translate(160 48) scale(0.52)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#ffffff" opacity="1"/>
 <path transform="translate(50 146) scale(0.38)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#d1ecff" opacity="0.9"/>
+</g>
 </svg>

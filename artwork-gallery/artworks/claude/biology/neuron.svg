@@ -1,6 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" data-title="Neuron" data-primary="#6366f1">
 <defs><pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".8" fill="#c9d1ff" opacity=".3"/></pattern><radialGradient id="soma" cx=".28" cy=".2" r=".8"><stop stop-color="#f4f6ff"/><stop offset=".45" stop-color="#9da9ff"/><stop offset="1" stop-color="#4a4cb9"/></radialGradient><linearGradient id="myelin" x2=".8" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#9da9ff"/></linearGradient><radialGradient id="pulse" cx=".28" cy=".2" r=".8"><stop stop-color="#ffffff"/><stop offset=".45" stop-color="#edd877"/><stop offset="1" stop-color="#c6aa00"/></radialGradient></defs>
 <rect width="200" height="200" fill="url(#dots)"/>
+<g transform="translate(-5.2 -6.2)">
 <g fill="none" stroke="#e2e6ff" stroke-linecap="round"><g stroke-width="1.4"><path d="M70 76C60 60 52 52 40 40"/><path d="M66 82C50 80 36 86 24 96"/><path d="M76 72C78 56 84 44 96 30"/><path d="M70 98C60 110 50 118 36 124"/></g>
 <g stroke-width=".8" opacity=".8"><path d="M52 54C46 56 38 60 28 58"/><path d="M40 84C34 76 30 70 22 68"/><path d="M82 52C90 50 98 52 106 46"/><path d="M52 114C50 124 48 132 50 142"/></g>
 <path d="M92 100L170 160" stroke-width="1.4"/><g stroke-width="1"><path d="M170 160C176 160 182 156 186 150"/><path d="M170 160C176 166 180 172 182 180"/><path d="M170 160C166 168 162 174 156 178"/></g></g>
@@ -9,4 +10,5 @@
 <circle cx="157.5" cy="150.4" r="8" fill="#edd877" opacity=".2"/><circle cx="157.5" cy="150.4" r="4" fill="url(#pulse)"/>
 <circle cx="78" cy="88" r="26" fill="#9da9ff" opacity=".12"/><circle cx="78" cy="88" r="16" fill="url(#soma)"/>
 <path transform="translate(150 50) scale(0.55)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#ffffff" opacity="1"/><path transform="translate(30 162) scale(0.35)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#e2e6ff" opacity="1"/>
+</g>
 </svg>

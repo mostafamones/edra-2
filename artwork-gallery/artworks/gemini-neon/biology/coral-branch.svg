@@ -1,6 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" data-title="Coral Polyp" data-primary="#f43f5e">
 <defs><pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".8" fill="#ffc2c4" opacity=".3"/></pattern><radialGradient id="polyp" cx=".28" cy=".2" r=".8"><stop stop-color="#fff4f4"/><stop offset=".45" stop-color="#ff8891"/><stop offset="1" stop-color="#a7213b"/></radialGradient><linearGradient id="branch" x1="0" y1="1" x2="0" y2="0"><stop stop-color="#a7213b"/><stop offset="0.55" stop-color="#e5495f"/><stop offset="1" stop-color="#ffc2c4"/></linearGradient></defs>
 <rect width="200" height="200" fill="url(#dots)"/>
+<g transform="translate(-8 -4)">
 <circle cx="108" cy="104" r="80" fill="none" stroke="#ffc2c4" stroke-width=".8" opacity=".18"/>
 <path d="M54 170Q108 156 164 170" fill="none" stroke="#ffdfe0" stroke-width="1.2" stroke-linecap="round" opacity=".7"/>
 <g fill="none" stroke="url(#branch)" stroke-linecap="round" stroke-linejoin="round">
@@ -25,4 +26,5 @@
 <circle cx="136" cy="34" r="2.2" fill="#ffffff" opacity=".8"/>
 <path transform="translate(166 44) scale(0.52)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#ffffff" opacity="1"/>
 <path transform="translate(48 56) scale(0.36)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#ffdfe0" opacity="0.9"/>
+</g>
 </svg>

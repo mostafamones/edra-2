@@ -1,6 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" data-title="AC Circuits and Resonance" data-primary="#8b5cf6">
 <defs><pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".8" fill="#d5ccff" opacity=".3"/></pattern><radialGradient id="glow" cx=".28" cy=".2" r=".8"><stop stop-color="#f7f5ff"/><stop offset=".45" stop-color="#b4a0ff"/><stop offset="1" stop-color="#6443b2"/></radialGradient></defs>
 <rect width="200" height="200" fill="url(#dots)"/>
+<g transform="translate(-14 0)">
 <circle cx="114" cy="100" r="78" fill="none" stroke="#d5ccff" stroke-width=".8" opacity=".18"/>
 <line x1="56" y1="100" x2="174" y2="100" stroke="#d5ccff" stroke-width=".8" stroke-dasharray="3 3" opacity=".45"/>
 <line x1="114" y1="42" x2="114" y2="158" stroke="#d5ccff" stroke-width=".8" opacity=".3"/>
@@ -14,4 +15,5 @@
 <circle cx="144" cy="100" r="4" fill="#ffffff"/>
 <path transform="translate(162 46) scale(0.5)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#ffffff" opacity="1"/>
 <path transform="translate(62 54) scale(0.36)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#e8e4ff" opacity="0.85"/>
+</g>
 </svg>

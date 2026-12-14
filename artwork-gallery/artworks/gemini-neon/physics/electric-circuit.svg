@@ -1,6 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" data-title="Electric Circuit" data-primary="#eab308">
 <defs><pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".8" fill="#f7cf73" opacity=".3"/></pattern><radialGradient id="glow" cx=".28" cy=".2" r=".8"><stop stop-color="#fef6e5"/><stop offset=".45" stop-color="#dda800"/><stop offset="1" stop-color="#765900"/></radialGradient></defs>
 <rect width="200" height="200" fill="url(#dots)"/>
+<g transform="translate(-14 0)">
 <circle cx="114" cy="100" r="80" fill="none" stroke="#f7cf73" stroke-width=".8" opacity=".18"/>
 <rect x="66" y="48" width="96" height="104" rx="14" fill="none" stroke="#fce6b6" stroke-width="1.2"/>
 <rect x="60" y="84" width="12" height="32" fill="none"/>
@@ -16,4 +17,5 @@
 <path d="M158 128L162 134L166 128" fill="none" stroke="#ffffff" stroke-width="1" stroke-linecap="round"/>
 <path transform="translate(164 42) scale(0.5)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#ffffff" opacity="1"/>
 <path transform="translate(60 148) scale(0.36)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#fce6b6" opacity="0.85"/>
+</g>
 </svg>

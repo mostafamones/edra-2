@@ -1,6 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" data-title="Solar Eclipse" data-primary="#8b5cf6">
 <defs><pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".8" fill="#d5ccff" opacity=".3"/></pattern><radialGradient id="diamond" cx=".28" cy=".2" r=".8"><stop stop-color="#ffffff"/><stop offset=".45" stop-color="#f7f5ff"/><stop offset="1" stop-color="#b4a0ff"/></radialGradient><radialGradient id="corona" cx=".5" cy=".5" r=".5"><stop offset=".55" stop-color="#f7f5ff" stop-opacity=".9"/><stop offset=".75" stop-color="#b4a0ff" stop-opacity=".4"/><stop offset="1" stop-color="#6443b2" stop-opacity="0"/></radialGradient></defs>
 <rect width="200" height="200" fill="url(#dots)"/>
+<g transform="translate(-6 0)">
 <ellipse cx="106" cy="100" rx="86" ry="34" transform="rotate(-24 106 100)" fill="none" stroke="#d5ccff" stroke-width=".8" opacity=".32"/>
 <circle cx="106" cy="100" r="78" fill="none" stroke="#d5ccff" stroke-width=".7" stroke-dasharray="2 5" opacity=".25"/>
 <circle cx="106" cy="100" r="68" fill="url(#corona)"/>
@@ -13,4 +14,5 @@
 <path transform="translate(136 70) scale(1.15)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#ffffff" opacity="1"/>
 <path transform="translate(48 152) scale(0.4)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#e8e4ff" opacity="0.9"/>
 <circle cx="60" cy="48" r="2" fill="#ffffff" opacity=".8"/>
+</g>
 </svg>

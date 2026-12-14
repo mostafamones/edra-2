@@ -1,6 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" data-title="Electrochemistry" data-primary="#0ea5e9">
 <defs><pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".8" fill="#a7dcff" opacity=".3"/></pattern><radialGradient id="glow" cx=".28" cy=".2" r=".8"><stop stop-color="#eff8ff"/><stop offset=".45" stop-color="#46bdff"/><stop offset="1" stop-color="#006591"/></radialGradient><linearGradient id="solA" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#46bdff" stop-opacity="0.55"/><stop offset="1" stop-color="#006591" stop-opacity="0.85"/></linearGradient><linearGradient id="solB" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#c88afd" stop-opacity="0.55"/><stop offset="1" stop-color="#8346b3" stop-opacity="0.85"/></linearGradient></defs>
 <rect width="200" height="200" fill="url(#dots)"/>
+<g transform="translate(-16 0)">
 <circle cx="116" cy="100" r="80" fill="none" stroke="#a7dcff" stroke-width=".8" opacity=".18"/>
 <rect x="64" y="106" width="40" height="46" rx="5" fill="url(#solA)"/>
 <rect x="128" y="106" width="40" height="46" rx="5" fill="url(#solB)"/>
@@ -16,4 +17,5 @@
 <path d="M112 46H120M116 42V50" stroke="#ffffff" stroke-width="1.2" stroke-linecap="round"/>
 <path transform="translate(168 46) scale(0.46)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#ffffff" opacity="1"/>
 <path transform="translate(60 56) scale(0.36)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#d1ecff" opacity="0.85"/>
+</g>
 </svg>

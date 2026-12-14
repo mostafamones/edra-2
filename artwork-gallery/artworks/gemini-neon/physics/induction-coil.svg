@@ -1,6 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" data-title="Electromagnetic Induction" data-primary="#0891b2">
 <defs><pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".8" fill="#93e2fc" opacity=".3"/></pattern><radialGradient id="glow" cx=".28" cy=".2" r=".8"><stop stop-color="#ebfaff"/><stop offset=".45" stop-color="#45c2e7"/><stop offset="1" stop-color="#006881"/></radialGradient><linearGradient id="core" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#93e2fc" stop-opacity="0.28"/><stop offset="1" stop-color="#006881" stop-opacity="0.6"/></linearGradient></defs>
 <rect width="200" height="200" fill="url(#dots)"/>
+<g transform="translate(-14 0)">
 <circle cx="114" cy="100" r="80" fill="none" stroke="#93e2fc" stroke-width=".8" opacity=".18"/>
 <rect x="74" y="54" width="80" height="92" rx="12" fill="url(#core)" stroke="#c7f0ff" stroke-width="1.1"/>
 <rect x="92" y="72" width="44" height="56" rx="6" fill="none" stroke="#93e2fc" stroke-width=".9" opacity=".75"/>
@@ -20,4 +21,5 @@
 <circle cx="114" cy="100" r="12" fill="url(#glow)"/>
 <path transform="translate(164 44) scale(0.5)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#ffffff" opacity="1"/>
 <path transform="translate(60 152) scale(0.36)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#c7f0ff" opacity="0.9"/>
+</g>
 </svg>

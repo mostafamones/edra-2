@@ -1,6 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" data-title="Reproduction and Cell Division" data-primary="#06b6d4">
 <defs><pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".8" fill="#84e5fc" opacity=".3"/></pattern><radialGradient id="glow" cx=".28" cy=".2" r=".8"><stop stop-color="#e9faff"/><stop offset=".45" stop-color="#00c6e6"/><stop offset="1" stop-color="#00697c"/></radialGradient></defs>
 <rect width="200" height="200" fill="url(#dots)"/>
+<g transform="translate(-14 0)">
 <circle cx="114" cy="100" r="78" fill="none" stroke="#84e5fc" stroke-width=".8" opacity=".18"/>
 <path d="M90 64C64 64 56 84 56 100C56 116 64 136 90 136C104 136 108 124 114 124C120 124 124 136 138 136C164 136 172 116 172 100C172 84 164 64 138 64C124 64 120 76 114 76C108 76 104 64 90 64Z" fill="#003f4b" fill-opacity=".4" stroke="#c0f2fe" stroke-width="1.2"/>
 <g stroke="#84e5fc" stroke-width=".8" opacity=".55">
@@ -15,4 +16,5 @@
 <circle cx="152" cy="100" r="11" fill="url(#glow)"/>
 <path transform="translate(164 48) scale(0.48)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#ffffff" opacity="1"/>
 <path transform="translate(62 148) scale(0.36)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#c0f2fe" opacity="0.85"/>
+</g>
 </svg>

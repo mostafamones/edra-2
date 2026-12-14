@@ -1,6 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" data-title="Venn Intersection" data-primary="#14b8a6">
 <defs><pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".8" fill="#89e9d9" opacity=".3"/></pattern><radialGradient id="lens" cx=".28" cy=".2" r=".8"><stop stop-color="#eafbf8"/><stop offset=".45" stop-color="#19ccb8"/><stop offset="1" stop-color="#006d62"/></radialGradient><clipPath id="c1"><circle cx="106" cy="78" r="46"/></clipPath><clipPath id="c2"><circle cx="84" cy="118" r="46"/></clipPath></defs>
 <rect width="200" height="200" fill="url(#dots)"/>
+<g transform="translate(-6 -2)">
 <circle cx="106" cy="102" r="82" fill="none" stroke="#89e9d9" stroke-width=".8" opacity=".2"/>
 <circle cx="106" cy="78" r="46" fill="#19ccb8" fill-opacity=".18" stroke="#c2f4eb" stroke-width="1.2"/>
 <circle cx="84" cy="118" r="46" fill="#67afff" fill-opacity=".18" stroke="#bcdbff" stroke-width="1.2"/>
@@ -13,4 +14,5 @@
 <circle cx="140" cy="124" r="2.2" fill="#d8de95" opacity=".85"/>
 <path transform="translate(164 42) scale(0.55)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#ffffff" opacity="1"/>
 <path transform="translate(46 56) scale(0.38)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#c2f4eb" opacity="0.9"/>
+</g>
 </svg>

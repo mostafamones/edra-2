@@ -1,6 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" data-title="Refracting Telescope" data-primary="#3b82f6">
 <defs><pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".8" fill="#bcd6ff" opacity=".3"/></pattern><radialGradient id="star" cx=".28" cy=".2" r=".8"><stop stop-color="#f2f7ff"/><stop offset=".45" stop-color="#82b2ff"/><stop offset="1" stop-color="#1957ba"/></radialGradient><radialGradient id="lens" cx=".28" cy=".2" r=".8"><stop stop-color="#ffffff"/><stop offset=".45" stop-color="#bcd6ff"/><stop offset="1" stop-color="#3b84fb"/></radialGradient><linearGradient id="tube" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#dbe9ff"/><stop offset="0.45" stop-color="#3b84fb"/><stop offset="1" stop-color="#0b3474"/></linearGradient><linearGradient id="beam" x1="0" y1="1" x2="1" y2="0"><stop stop-color="#bcd6ff" stop-opacity="0.28"/><stop offset="1" stop-color="#f2f7ff" stop-opacity="0"/></linearGradient></defs>
 <rect width="200" height="200" fill="url(#dots)"/>
+<g transform="translate(-33 22)">
 <circle cx="152" cy="54" r="46" fill="none" stroke="#bcd6ff" stroke-width=".8" opacity=".18"/>
 <circle cx="152" cy="54" r="72" fill="none" stroke="#bcd6ff" stroke-width=".8" stroke-dasharray="3 5" opacity=".16"/>
 <polygon points="152,54 114,70 128,96" fill="url(#beam)"/>
@@ -28,4 +29,5 @@
 <path transform="translate(52 56) scale(0.42)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#dbe9ff" opacity="0.9"/>
 <path transform="translate(168 128) scale(0.36)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#ffffff" opacity="0.85"/>
 <circle cx="48" cy="144" r="1.8" fill="#bcd6ff" opacity=".7"/>
+</g>
 </svg>

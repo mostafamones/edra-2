@@ -1,6 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" data-title="Circulatory System" data-primary="#e11d48">
 <defs><pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".8" fill="#ffc2c3" opacity=".3"/></pattern><radialGradient id="glow" cx=".28" cy=".2" r=".8"><stop stop-color="#fff4f4"/><stop offset=".45" stop-color="#ff888f"/><stop offset="1" stop-color="#a72239"/></radialGradient></defs>
 <rect width="200" height="200" fill="url(#dots)"/>
+<g transform="translate(-14 0)">
 <circle cx="114" cy="100" r="80" fill="none" stroke="#ffc2c3" stroke-width=".8" opacity=".18"/>
 <path d="M104 64V48A14 14 0 0 1 132 48V64" fill="none" stroke="#ffdfdf" stroke-width="4" stroke-linecap="round" opacity=".55"/>
 <path d="M104 64V48A14 14 0 0 1 132 48V64" fill="none" stroke="#fff4f4" stroke-width="1.1" stroke-linecap="round"/>
@@ -9,4 +10,5 @@
 <polyline points="54,108 86,108 94,94 104,124 114,82 124,116 132,108 176,108" fill="none" stroke="#ffffff" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
 <path transform="translate(164 48) scale(0.5)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#ffffff" opacity="1"/>
 <path transform="translate(62 148) scale(0.36)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#ffdfdf" opacity="0.85"/>
+</g>
 </svg>

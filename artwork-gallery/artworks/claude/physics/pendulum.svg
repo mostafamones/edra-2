@@ -1,10 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" data-title="Pendulum swing" data-primary="#f59e0b">
 <defs><pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".8" fill="#ffc98a" opacity=".3"/></pattern><radialGradient id="bob" cx=".28" cy=".2" r=".8"><stop stop-color="#fff5ea"/><stop offset=".45" stop-color="#ffc98a"/><stop offset="1" stop-color="#825100"/></radialGradient></defs>
 <rect width="200" height="200" fill="url(#dots)"/>
+<g transform="translate(0 3.5)">
 <g fill="none" stroke="#ffc98a" stroke-width=".8"><path d="M15.1 112.9A120 120 0 0 0 184.9 112.9" stroke-dasharray="2 4"/><path d="M29.3 98.7A100 100 0 0 0 170.7 98.7" opacity=".3"/><path d="M1 127A140 140 0 0 0 199 127" opacity=".2"/></g>
 <g opacity="0.18"><line x1="100" y1="28" x2="26.1" y2="122.6" stroke="#ffe3c3" stroke-width=".8"/><circle cx="26.1" cy="122.6" r="5" fill="#ffc98a"/></g><g opacity="0.3"><line x1="100" y1="28" x2="51.2" y2="137.6" stroke="#ffe3c3" stroke-width=".8"/><circle cx="51.2" cy="137.6" r="6" fill="#ffc98a"/></g><g opacity="0.45"><line x1="100" y1="28" x2="79.2" y2="146.2" stroke="#ffe3c3" stroke-width=".8"/><circle cx="79.2" cy="146.2" r="7" fill="#ffc98a"/></g>
 <line x1="70" y1="28" x2="130" y2="28" stroke="#ffe3c3" stroke-width="1.6" stroke-linecap="round"/><circle cx="100" cy="28" r="3" fill="#ffffff"/>
 <line x1="100" y1="28" x2="156.3" y2="134" stroke="#fff5ea" stroke-width="1.2"/>
 <circle cx="156.3" cy="134" r="26" fill="#ffc98a" opacity=".12"/><circle cx="156.3" cy="134" r="16" fill="url(#bob)"/>
 <path transform="translate(40 52) scale(0.6)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#ffffff" opacity="1"/><path transform="translate(168 64) scale(0.4)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#ffe3c3" opacity="1"/><circle cx="150" cy="40" r="2" fill="#ffffff"/>
+</g>
 </svg>

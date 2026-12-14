@@ -1,6 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" data-title="Glass Hourglass" data-primary="#f59e0b">
 <defs><pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".8" fill="#ffc98a" opacity=".3"/></pattern><radialGradient id="waist" cx=".28" cy=".2" r=".8"><stop stop-color="#fff5ea"/><stop offset=".45" stop-color="#f29b00"/><stop offset="1" stop-color="#825100"/></radialGradient><linearGradient id="sand" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff5ea"/><stop offset="0.5" stop-color="#f29b00"/><stop offset="1" stop-color="#825100"/></linearGradient></defs>
 <rect width="200" height="200" fill="url(#dots)"/>
+<g transform="translate(-6 0)">
 <circle cx="106" cy="100" r="80" fill="none" stroke="#ffc98a" stroke-width=".8" opacity=".2"/>
 <circle cx="106" cy="100" r="64" fill="none" stroke="#ffe3c3" stroke-width=".75" stroke-dasharray="2 4" opacity=".32"/>
 <rect x="66" y="32" width="80" height="7" rx="3.5" fill="#ffc98a" stroke="#fff5ea" stroke-width=".8"/>
@@ -16,4 +17,5 @@
 <circle cx="106" cy="100" r="8.5" fill="url(#waist)"/>
 <path transform="translate(162 42) scale(0.55)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#ffffff" opacity="1"/>
 <path transform="translate(46 152) scale(0.38)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#ffe3c3" opacity="0.9"/>
+</g>
 </svg>

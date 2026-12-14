@@ -1,6 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" data-title="Unit circle" data-primary="#3b82f6">
 <defs><pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".8" fill="#bcd6ff" opacity=".3"/></pattern><radialGradient id="point" cx=".28" cy=".2" r=".8"><stop stop-color="#ffffff"/><stop offset=".45" stop-color="#bcd6ff"/><stop offset="1" stop-color="#1957ba"/></radialGradient><radialGradient id="disc"><stop stop-color="#bcd6ff" stop-opacity=".22"/><stop offset="1" stop-color="#bcd6ff" stop-opacity="0"/></radialGradient></defs>
 <rect width="200" height="200" fill="url(#dots)"/>
+<g transform="translate(-3 -1.2)">
 <g stroke="#bcd6ff" stroke-width=".8" opacity=".35"><path d="M10 100H196M62 46V154"/></g>
 <circle cx="62" cy="100" r="42" fill="url(#disc)" stroke="#dbe9ff" stroke-width=".8"/>
 <path d="M104 58L106 58.4L108 59.6L110 61.5L112 64.1L114 67.4L116 71.3L118 75.8L120 80.7L122 85.9L124 91.5L126 97.1L128 102.9L130 108.5L132 114.1L134 119.3L136 124.2L138 128.7L140 132.6L142 135.9L144 138.5L146 140.4L148 141.6L150 142L152 141.6L154 140.4L156 138.5L158 135.9L160 132.6L162 128.7L164 124.2L166 119.3L168 114.1L170 108.5L172 102.9L174 97.1L176 91.5L178 85.9L180 80.7L182 75.8L184 71.3L186 67.4L188 64.1L190 61.5L192 59.6L194 58.4L196 58" fill="none" stroke="#bcd6ff" stroke-width=".8" opacity=".45"/>
@@ -9,4 +10,5 @@
 <path d="M89 67.8H116.8M89 67.8V100" stroke="#ffffff" stroke-width=".8" stroke-dasharray="2 3" opacity=".7"/>
 <circle cx="116.8" cy="67.8" r="3" fill="#ffffff"/><circle cx="89" cy="67.8" r="12" fill="#bcd6ff" opacity=".15"/><circle cx="89" cy="67.8" r="6.5" fill="url(#point)"/>
 <path transform="translate(170 40) scale(0.55)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#ffffff" opacity="1"/><path transform="translate(34 166) scale(0.35)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#dbe9ff" opacity="1"/>
+</g>
 </svg>

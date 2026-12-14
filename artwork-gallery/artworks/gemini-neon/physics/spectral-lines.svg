@@ -1,6 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" data-title="Atomic Spectra" data-primary="#ec4899">
 <defs><pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".8" fill="#ffbfd7" opacity=".3"/></pattern><radialGradient id="glow" cx=".28" cy=".2" r=".8"><stop stop-color="#fff3f7"/><stop offset=".45" stop-color="#ff81b8"/><stop offset="1" stop-color="#9f2463"/></radialGradient></defs>
 <rect width="200" height="200" fill="url(#dots)"/>
+<g transform="translate(-14 4)">
 <circle cx="114" cy="88" r="66" fill="none" stroke="#ffbfd7" stroke-width=".8" opacity=".22"/>
 <circle cx="114" cy="88" r="46" fill="none" stroke="#ffdde9" stroke-width=".9" opacity=".45"/>
 <circle cx="114" cy="88" r="28" fill="none" stroke="#fff3f7" stroke-width="1" opacity=".7"/>
@@ -17,4 +18,5 @@
 <line x1="152" y1="154" x2="152" y2="168" stroke="#ffdde9" stroke-width="1.6"/>
 <path transform="translate(166 44) scale(0.5)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#ffffff" opacity="1"/>
 <path transform="translate(60 128) scale(0.36)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#ffdde9" opacity="0.85"/>
+</g>
 </svg>

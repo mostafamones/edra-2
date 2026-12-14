@@ -1,9 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" data-title="Steps up" data-primary="#16a34a">
 <defs><pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".8" fill="#9aeba9" opacity=".3"/></pattern><linearGradient id="bar" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ecfcee"/><stop offset="1" stop-color="#00a548"/></linearGradient><radialGradient id="peak" cx=".28" cy=".2" r=".8"><stop stop-color="#ffffff"/><stop offset=".45" stop-color="#caf5d0"/><stop offset="1" stop-color="#00712f"/></radialGradient></defs>
 <rect width="200" height="200" fill="url(#dots)"/>
+<g transform="translate(-4.5 11.5)">
 <path d="M20 165H184" stroke="#9aeba9" stroke-width=".8" opacity=".45"/>
 <rect x="34" y="135" width="18" height="30" rx="5" fill="url(#bar)" opacity="0.4"/><rect x="62" y="115" width="18" height="50" rx="5" fill="url(#bar)" opacity="0.6"/><rect x="90" y="93" width="18" height="72" rx="5" fill="url(#bar)" opacity="0.7"/><rect x="118" y="69" width="18" height="96" rx="5" fill="url(#bar)" opacity="0.9"/><rect x="146" y="41" width="18" height="124" rx="5" fill="url(#bar)" opacity="1"/>
 <path d="M43 128C80 122 110 92 147 40" fill="none" stroke="#caf5d0" stroke-width="1.2" stroke-dasharray="2 4" stroke-linecap="round"/>
 <circle cx="155" cy="30" r="18" fill="#caf5d0" opacity=".14"/><circle cx="155" cy="30" r="9" fill="url(#peak)"/>
 <path transform="translate(48 44) scale(0.55)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#ffffff" opacity="1"/><path transform="translate(184 92) scale(0.35)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#caf5d0" opacity="1"/>
+</g>
 </svg>
