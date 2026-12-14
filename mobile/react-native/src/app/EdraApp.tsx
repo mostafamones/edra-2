@@ -26,6 +26,10 @@ import { StudentForm } from '../features/students/StudentForm.tsx'
 import { StudentProfile } from '../features/students/StudentProfile.tsx'
 import { StudentsNavigator } from '../features/students/navigation.ts'
 import { StudentsScreen } from '../features/students/StudentsScreen.tsx'
+import { ConcernsScreen } from '../features/concerns/ConcernsScreen.tsx'
+import { InboxModel, SearchModel, type ConcernDeps } from '../features/concerns/models.ts'
+import { ConcernsNavigator } from '../features/concerns/navigation.ts'
+import { ConversationRoute, CreateRoute } from '../features/concerns/routes.tsx'
 import { AcademyChooser } from '../features/access/AcademyChooser.tsx'
 import { Text as DSText } from '../design/components.tsx'
 import { Avatar } from '../features/home/Avatar.tsx'
@@ -101,6 +105,14 @@ function SignedInShell({ auth, scope, client, selection, services, chrome, sessi
   // The Students stack and its recents belong to one academy selection.
   const students = useMemo(() => new StudentsNavigator(), [context?.academyId, context?.epoch])
   useSyncExternalStore(students.subscribe, () => students.version)
+  // Concerns belong to one academy selection and the signed-in staff member.
+  const concernDeps = useMemo<ConcernDeps | null>(() => (context && profile.userId ? {
+    api: client, scope, context, isCurrent: academies.isCurrent, onUnauthenticated: () => auth.signOutFrom(scope),
+    onForbidden: () => void academies.load(), newId: services.newId, userId: profile.userId,
+  } : null), [context?.academyId, context?.epoch, profile.userId])
+  const concerns = useMemo(() => new ConcernsNavigator(), [context?.academyId, context?.epoch])
+  useSyncExternalStore(concerns.subscribe, () => concerns.version)
+  const concernModels = useMemo(() => (concernDeps ? { inbox: new InboxModel(concernDeps), search: new SearchModel(concernDeps) } : null), [concernDeps])
   const confirm = assessmentPlatform.confirm ?? systemConfirm
 
   const presentGuard = (guard: SwitchGuard) =>
@@ -200,6 +212,12 @@ function SignedInShell({ auth, scope, client, selection, services, chrome, sessi
       return { key: route.key, element: <SettingsScreen platform={sessionsPlatform} name={profile.name} avatarUrl={profile.avatarUrl} onSignOut={shell.signOut} /> }
     }
     const userId = profile.userId ?? ''
+    // Chats of the selected academy open the full conversation; another academy's private chat keeps the simple view.
+    const chatAcademy = (route.chat as { academyId?: string }).academyId ?? context?.academyId
+    if (concernDeps && chatAcademy === context?.academyId) {
+      return { key: route.key, element: <ConversationRoute key={route.key} deps={concernDeps} platform={sessionsPlatform}
+        conversation={{ id: route.chat.id, name: chatName(route.chat, userId), direct: route.chat.direct, pinned: route.chat.pinned, lastReadSeq: -1 }} /> }
+    }
     return { key: route.key, element: <Conversation key={route.key} shell={shell} chat={route.chat} userId={userId} title={chatName(route.chat, userId)} platform={sessionsPlatform} /> }
   })
 
@@ -302,7 +320,31 @@ function SignedInShell({ auth, scope, client, selection, services, chrome, sessi
               />
             ),
           },
-          { key: 'concerns', title: 'Concerns', icon: 'hugeicons-bubble-chat', content: comingSoon('Concerns') },
+          {
+            key: 'concerns',
+            title: 'Concerns',
+            icon: 'hugeicons-bubble-chat',
+            content: (
+              <chrome.Stack
+                root={page('Concerns', selected && concernModels && profile.userId && (
+                  <ConcernsScreen key={`${context?.academyId}:${context?.epoch}`} inbox={concernModels.inbox} search={concernModels.search} userId={profile.userId}
+                    academyIcon={academyIcon(selected.icon)} platform={sessionsPlatform}
+                    onOpen={(row) => concerns.open({ id: row.id, name: row.name, direct: row.direct, pinned: row.pinned, lastReadSeq: row.lastReadSeq })} />
+                ), selected && ['owner', 'head_admin', 'admin'].includes(selected.role)
+                  ? (diameter) => <sessionsPlatform.GlassButton icon="hugeicons-pencil-edit-02" accessibilityLabel="New concern" diameter={diameter} onPress={() => concerns.openCreate()} />
+                  : undefined)}
+                routes={concernDeps ? concerns.path.map((route, index) => ({
+                  key: route.key,
+                  guarded: route.kind === 'create',
+                  element: route.kind === 'conversation'
+                    ? <ConversationRoute key={route.key} deps={concernDeps} conversation={route.conversation} platform={sessionsPlatform} />
+                    : <CreateRoute key={route.key} deps={concernDeps} platform={sessionsPlatform} onCancel={() => concerns.pop(index)}
+                        onCreated={(conversation) => { concerns.replaceTop(conversation); void concernModels?.inbox.load() }} />,
+                })) : NO_ROUTES}
+                onPop={(length) => { concerns.pop(length); void concernModels?.inbox.load() }}
+              />
+            ),
+          },
         ]}
       />
       {selected && context && (

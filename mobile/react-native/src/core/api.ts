@@ -85,6 +85,15 @@ export class ApiClient {
     return this.perform(path, 'PATCH', encode(body), { 'Idempotency-Key': idempotencyKey }, options)
   }
 
+  /** A naturally repeatable replacement (e.g. a mute preference); no key unless the endpoint asks for one. */
+  async put<T>(path: string, body: unknown, idempotencyKey: string | null, options: RequestOptions<T> = {}): Promise<T> {
+    return this.perform(path, 'PUT', encode(body), idempotencyKey === null ? {} : { 'Idempotency-Key': idempotencyKey }, options)
+  }
+
+  async delete<T>(path: string, idempotencyKey: string | null, options: RequestOptions<T> = {}): Promise<T> {
+    return this.perform(path, 'DELETE', undefined, idempotencyKey === null ? {} : { 'Idempotency-Key': idempotencyKey }, options)
+  }
+
   private async perform<T>(
     path: string,
     method: string,

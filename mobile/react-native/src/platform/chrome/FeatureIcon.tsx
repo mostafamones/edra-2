@@ -4,6 +4,14 @@ import { useColors } from '../../features/sessions/screens/theme.ts'
 
 const sources: Record<string, number> = {
   'add-01': require('./icons/add-01.png'),
+  'arrow-turn-backward': require('./icons/arrow-turn-backward.png'),
+  'arrow-up-02': require('./icons/arrow-up-02.png'),
+  'checkmark-badge-01': require('./icons/checkmark-badge-01.png'),
+  'delete-02': require('./icons/delete-02.png'),
+  'edit-02': require('./icons/edit-02.png'),
+  'file-01': require('./icons/file-01.png'),
+  'notification-off-01': require('./icons/notification-off-01.png'),
+  'user-remove-01': require('./icons/user-remove-01.png'),
   'archive-02': require('./icons/archive-02.png'),
   'archive-arrow-up': require('./icons/archive-arrow-up.png'),
   'link-01': require('./icons/link-01.png'),
@@ -62,6 +70,14 @@ const sources: Record<string, number> = {
 // The same glyphs at the heavier Bold Text stroke (`npm run sync:icons`).
 const boldSources: Record<string, number> = {
   'add-01': require('./icons/bold/add-01.png'),
+  'arrow-turn-backward': require('./icons/bold/arrow-turn-backward.png'),
+  'arrow-up-02': require('./icons/bold/arrow-up-02.png'),
+  'checkmark-badge-01': require('./icons/bold/checkmark-badge-01.png'),
+  'delete-02': require('./icons/bold/delete-02.png'),
+  'edit-02': require('./icons/bold/edit-02.png'),
+  'file-01': require('./icons/bold/file-01.png'),
+  'notification-off-01': require('./icons/bold/notification-off-01.png'),
+  'user-remove-01': require('./icons/bold/user-remove-01.png'),
   'archive-02': require('./icons/bold/archive-02.png'),
   'archive-arrow-up': require('./icons/bold/archive-arrow-up.png'),
   'link-01': require('./icons/bold/link-01.png'),
