@@ -11,7 +11,8 @@ import { Empty, Pending as Loading } from '../teaching/ui.tsx'
 import type { Attachment, Message, Person } from './api.ts'
 import { Composer } from './Composer.tsx'
 import { DetailsSheet } from './DetailsSheet.tsx'
-import { ConversationFaces, Face, personColor } from './Faces.tsx'
+import { ConversationFaces, Face } from './Faces.tsx'
+import { personColor } from './participantColors.ts'
 import { openFile } from '../../platform/services/media.ts'
 import { AttachmentRow, ImageViewer, VoiceNote, type Playback } from './Media.tsx'
 import type { ThreadModel } from './models.ts'
@@ -36,6 +37,7 @@ export function ConversationView({ model, title: initialTitle, direct: initialDi
   const theme = useTheme()
   useModel(model)
   const bottom = platform.useBottomInset()
+  const [composerHeight, setComposerHeight] = useState(bottom + 54)
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null)
   const [replyTo, setReplyTo] = useState<Message | null>(null)
   const [editing, setEditing] = useState<Message | null>(null)
@@ -103,6 +105,7 @@ export function ConversationView({ model, title: initialTitle, direct: initialDi
   const messages = model.messages
   const group = !direct
   const settled = model.settled
+  const floating = RNPlatform.OS === 'ios' && model.writable && !notice && !model.sendError
   const layouts = bubbleLayouts(messages, userId, group)
   const portraits = activityPortraits(messages, detail?.participants ?? [], userId)
   const startEdit = (m: Message) => {
@@ -129,81 +132,88 @@ export function ConversationView({ model, title: initialTitle, direct: initialDi
     <View style={{ flex: 1, backgroundColor: theme.canvas }}>
       {header}
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={RNPlatform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView ref={scroll} style={{ flex: 1 }} contentContainerStyle={styles.thread} keyboardDismissMode="interactive"
-          maintainVisibleContentPosition={{ minIndexForVisible: 1 }}
-          refreshControl={<RefreshControl refreshing={model.refreshing} onRefresh={() => void model.catchUp()} tintColor={theme.muted} />}
-          scrollEventThrottle={64}
-          onScroll={(e) => {
-            const { contentOffset, layoutMeasurement, contentSize } = e.nativeEvent
-            atEnd.current = contentOffset.y + layoutMeasurement.height >= contentSize.height - 80
-          }}
-          onContentSizeChange={() => {
-            const last = messages.at(-1)?.id ?? null
-            if (last !== lastId.current || atEnd.current || model.outgoing) {
-              lastId.current = last
-              scroll.current?.scrollToEnd({ animated: false })
-            }
-          }}>
-          {model.hasMore && (
-            <Pressable accessibilityRole="button" onPress={() => void model.loadEarlier()} disabled={model.loadingEarlier} style={styles.earlier}>
-              {model.loadingEarlier ? <ActivityIndicator /> : <Text variant="callout" color={theme.accentText}>Load earlier messages</Text>}
-            </Pressable>
-          )}
-          {model.earlierError && <View style={styles.noticeBox}><Notice icon="cloud-off" tone="warning" title={model.earlierError} action="Retry" onAction={() => void model.loadEarlier()} /></View>}
-          {!messages.length && <Text variant="small" color={theme.muted} style={styles.center}>No messages yet</Text>}
-          {messages.map((m, i) => {
-            const layout = layouts[i]!
-            const own = m.authorId === userId
-            const width = widths.current.get(m.id) ?? 0
-            const prev = messages[i - 1]
-            const next = messages[i + 1]
-            const radii = cornerRadii(own, layout.joinsPrevious, layout.joinsNext, width,
-              prev ? widths.current.get(prev.id) ?? null : null, next ? widths.current.get(next.id) ?? null : null)
-            return (
-              <View key={m.id}>
-                {layout.timeBreak && <Text variant="caption" color={theme.muted} style={styles.timeBreak}>{breakLabel(m.createdAt)}</Text>}
-                <Bubble message={m} own={own} group={group} layout={layout} radii={radii} nameOf={nameOf} people={people} userId={userId}
-                  readers={portraits.get(m.id) ?? []} canReply={!settled && !m.deletedAt} playback={playback} model={model}
-                  onMeasure={(w) => { if (Math.abs((widths.current.get(m.id) ?? 0) - w) > 0.5) { widths.current.set(m.id, w); setMeasured((n) => n + 1) } }}
-                  onReply={() => { setEditing(null); setReplyTo(m) }} onHold={() => setHeld(m)} onReaders={() => setActivity(m.id)}
-                  onOpen={openAttachment} />
-              </View>
-            )
-          })}
-          {model.outgoing && (
-            <View style={[styles.pending, { alignSelf: 'flex-end' }]}>
-              <View style={[styles.bubble, { backgroundColor: theme.soft, opacity: 0.7 }]}>
-                <Text variant="body">{previewText({ body: model.outgoing.body, deleted: false, media: model.outgoing.attachments.length
-                  ? { count: model.outgoing.attachments.length, voice: model.outgoing.attachments.some((a) => a.kind === 'voice') } : null }, nameOf)}</Text>
-              </View>
-              {model.sending ? <Text variant="caption" color={theme.muted}>Sending…</Text> : model.sendError && (
-                <View style={styles.retryLine}>
-                  <Text variant="caption" color={theme.danger}>{model.sendError.message}</Text>
-                  {model.sendError.uncertain && <Pressable accessibilityRole="button" onPress={() => void model.send()}><Text variant="caption" color={theme.accentText}>Retry</Text></Pressable>}
-                  <Pressable accessibilityRole="button" onPress={() => model.discardOutgoing()}><Text variant="caption" color={theme.muted}>Discard</Text></Pressable>
+        <View style={styles.flex}>
+          <ScrollView ref={scroll} style={styles.flex} contentContainerStyle={[styles.thread, floating && { paddingBottom: composerHeight + 12 }]}
+            scrollIndicatorInsets={floating ? { bottom: composerHeight } : undefined} keyboardDismissMode="interactive"
+            maintainVisibleContentPosition={{ minIndexForVisible: 1 }}
+            refreshControl={<RefreshControl refreshing={model.refreshing} onRefresh={() => void model.catchUp()} tintColor={theme.muted} />}
+            onLayout={() => { if (atEnd.current) scroll.current?.scrollToEnd({ animated: false }) }}
+            scrollEventThrottle={64}
+            onScroll={(e) => {
+              const { contentOffset, layoutMeasurement, contentSize } = e.nativeEvent
+              atEnd.current = contentOffset.y + layoutMeasurement.height >= contentSize.height - 80
+            }}
+            onContentSizeChange={() => {
+              const last = messages.at(-1)?.id ?? null
+              if (last !== lastId.current || atEnd.current || model.outgoing) {
+                lastId.current = last
+                scroll.current?.scrollToEnd({ animated: false })
+              }
+            }}>
+            {model.hasMore && (
+              <Pressable accessibilityRole="button" onPress={() => void model.loadEarlier()} disabled={model.loadingEarlier} style={styles.earlier}>
+                {model.loadingEarlier ? <ActivityIndicator /> : <Text variant="callout" color={theme.accentText}>Load earlier messages</Text>}
+              </Pressable>
+            )}
+            {model.earlierError && <View style={styles.noticeBox}><Notice icon="cloud-off" tone="warning" title={model.earlierError} action="Retry" onAction={() => void model.loadEarlier()} /></View>}
+            {!messages.length && <Text variant="small" color={theme.muted} style={styles.center}>No messages yet</Text>}
+            {messages.map((m, i) => {
+              const layout = layouts[i]!
+              const own = m.authorId === userId
+              const width = widths.current.get(m.id) ?? 0
+              const prev = messages[i - 1]
+              const next = messages[i + 1]
+              const radii = cornerRadii(own, layout.joinsPrevious, layout.joinsNext, width,
+                prev ? widths.current.get(prev.id) ?? null : null, next ? widths.current.get(next.id) ?? null : null)
+              return (
+                <View key={m.id}>
+                  {layout.timeBreak && <Text variant="caption" color={theme.muted} style={styles.timeBreak}>{breakLabel(m.createdAt)}</Text>}
+                  <Bubble message={m} own={own} group={group} layout={layout} radii={radii} nameOf={nameOf} people={people} userId={userId}
+                    readers={portraits.get(m.id) ?? []} canReply={!settled && !m.deletedAt} playback={playback} model={model}
+                    onMeasure={(w) => { if (Math.abs((widths.current.get(m.id) ?? 0) - w) > 0.5) { widths.current.set(m.id, w); setMeasured((n) => n + 1) } }}
+                    onReply={() => { setEditing(null); setReplyTo(m) }} onHold={() => setHeld(m)} onReaders={() => setActivity(m.id)}
+                    onOpen={openAttachment} />
                 </View>
-              )}
-            </View>
+              )
+            })}
+            {model.outgoing && (
+              <View style={[styles.pending, { alignSelf: 'flex-end' }]}>
+                <View style={[styles.bubble, { backgroundColor: theme.soft, opacity: 0.7 }]}>
+                  <Text variant="body">{previewText({ body: model.outgoing.body, deleted: false, media: model.outgoing.attachments.length
+                    ? { count: model.outgoing.attachments.length, voice: model.outgoing.attachments.some((a) => a.kind === 'voice') } : null }, nameOf)}</Text>
+                </View>
+                {model.sending ? <Text variant="caption" color={theme.muted}>Sending…</Text> : model.sendError && (
+                  <View style={styles.retryLine}>
+                    <Text variant="caption" color={theme.danger}>{model.sendError.message}</Text>
+                    {model.sendError.uncertain && <Pressable accessibilityRole="button" onPress={() => void model.send()}><Text variant="caption" color={theme.accentText}>Retry</Text></Pressable>}
+                    <Pressable accessibilityRole="button" onPress={() => model.discardOutgoing()}><Text variant="caption" color={theme.muted}>Discard</Text></Pressable>
+                  </View>
+                )}
+              </View>
+            )}
+          </ScrollView>
+          {notice && <View style={styles.noticeBox}><Notice icon="alert-02" tone="warning" title={notice} action="Dismiss" onAction={() => setNotice(null)} /></View>}
+          {model.sendError && !model.sendError.uncertain && !model.outgoing && (
+            <View style={styles.noticeBox}><Notice icon="alert-02" tone="warning" title={model.sendError.message} /></View>
           )}
-        </ScrollView>
-        {notice && <View style={styles.noticeBox}><Notice icon="alert-02" tone="warning" title={notice} action="Dismiss" onAction={() => setNotice(null)} /></View>}
-        {model.sendError && !model.sendError.uncertain && !model.outgoing && (
-          <View style={styles.noticeBox}><Notice icon="alert-02" tone="warning" title={model.sendError.message} /></View>
-        )}
-        {settled ? (
-          <View style={[styles.settled, { borderColor: theme.border, paddingBottom: bottom + 12 }]}>
-            <View style={styles.settledTitle}>
-              <FeatureIcon name="checkmark-badge-01" size={18} color={theme.accentText} />
-              <Text variant="title">Settled</Text>
+          {settled ? (
+            <View style={[styles.settled, { borderColor: theme.border, paddingBottom: bottom + 12 }]}>
+              <View style={styles.settledTitle}>
+                <FeatureIcon name="checkmark-badge-01" size={18} color={theme.accentText} />
+                <Text variant="title">Settled</Text>
+              </View>
+              {detail?.outcome && <Text variant="small" color={theme.muted}>{detail.outcome}</Text>}
             </View>
-            {detail?.outcome && <Text variant="small" color={theme.muted}>{detail.outcome}</Text>}
-          </View>
-        ) : model.writable ? (
-          <Composer model={model} userId={userId} bottom={bottom} platform={platform} playback={playback}
-            replyTo={replyTo} editing={editing} nameOf={nameOf}
-            onClearContext={() => { setEditing(null); setReplyTo(null) }} onNotice={setNotice}
-            decodeEdit={(m) => decodeMentions(m.body ?? '', nameOf)} />
-        ) : null}
+          ) : model.writable ? (
+            <View pointerEvents="box-none" style={floating ? styles.floating : undefined}
+              onLayout={(e) => setComposerHeight(e.nativeEvent.layout.height)}>
+              <Composer model={model} userId={userId} bottom={bottom} platform={platform} playback={playback}
+                replyTo={replyTo} editing={editing} nameOf={nameOf}
+                onClearContext={() => { setEditing(null); setReplyTo(null) }} onNotice={setNotice}
+                decodeEdit={(m) => decodeMentions(m.body ?? '', nameOf)} />
+            </View>
+          ) : null}
+        </View>
       </KeyboardAvoidingView>
       <platform.Sheet visible={!!held} detent="medium" onDismiss={() => setHeld(null)}>
         {held && <MessageActions message={held} model={model} userId={userId} onClose={() => setHeld(null)} platform={platform}
@@ -305,7 +315,7 @@ function Bubble({ message: m, own, group, layout, radii, nameOf, people, userId,
           style={[styles.bubble, radii, own && m.replyTo && !deleted && styles.replyTop, reacted && styles.reacted, { backgroundColor: own ? theme.soft : theme.dark ? theme.card : theme.fill }]}>
           {layout.showName && <Text variant="label" color={senderColor} style={styles.name}>{nameOf(m.authorId) ?? m.authorName ?? 'Staff'}</Text>}
           {m.replyTo && !deleted && (
-            <View style={[styles.quote, { borderColor: quoteColor, backgroundColor: theme.fill }]}>
+            <View style={[styles.quote, { borderColor: quoteColor, backgroundColor: theme.dark ? theme.fill : theme.card }]}>
               <Text variant="label" color={quoteColor}>{m.replyTo.authorId === userId ? 'You' : nameOf(m.replyTo.authorId) ?? m.replyTo.authorName ?? 'Staff'}</Text>
               <Text variant="small" numberOfLines={2} color={theme.muted}>{previewText({ body: m.replyTo.body, deleted: m.replyTo.deleted, media: m.replyTo.media }, named)}</Text>
             </View>
@@ -319,12 +329,13 @@ function Bubble({ message: m, own, group, layout, radii, nameOf, people, userId,
                 {deleted ? 'Message deleted' : m.body && segments(m.body, named).map((s, k) => (s.kind === 'text' ? s.text
                   : <Text key={k} variant="body" color={personColor(s.userId, theme.dark)} style={styles.mention}>@{s.name}</Text>))}
                 {/* Reserve the timestamp as one unbreakable span in the native line layout. */}
-                <Text variant="caption" color={bidi ? theme.muted : 'transparent'}>{'  ' + time.replaceAll(' ', '\u00a0')}</Text>
+                <Text variant="caption" style={styles.stamp} color={bidi ? theme.muted : 'transparent'}>{'  ' + time.replaceAll(' ', '\u00a0')}</Text>
               </Text>
-              {!bidi && <Text variant="caption" color={theme.muted} style={styles.time}>{time}</Text>}
+              {!bidi && <Text variant="caption" color={theme.muted} style={[styles.stamp, styles.time]}>{time}</Text>}
             </View>
           )}
         </Pressable>
+        {!own && readers.length > 0 && <Readers people={readers} onPress={onReaders} />}
       </View>
       <View style={[styles.footer, (own || !reacted) && styles.ownRow]}>
         {reacted && (
@@ -337,7 +348,7 @@ function Bubble({ message: m, own, group, layout, radii, nameOf, people, userId,
             ))}
           </View>
         )}
-        {readers.length > 0 && <Readers people={readers} onPress={onReaders} />}
+        {own && readers.length > 0 && <Readers people={readers} onPress={onReaders} />}
       </View>
     </Animated.View>
   )
@@ -349,7 +360,7 @@ function Readers({ people, onPress }: { people: Person[]; onPress: () => void })
   return (
     <Pressable style={styles.readers} accessibilityRole="button" accessibilityLabel={`Chat activity: ${people.map((p) => p.name ?? 'Staff').join(', ')}`}
       hitSlop={8} onPress={onPress}>
-      {people.slice(0, READERS_SHOWN).map((p) => <Face key={p.userId} person={p} size={16} />)}
+      {people.slice(0, READERS_SHOWN).map((p) => <Face key={p.userId} person={p} size={14} />)}
       {extra > 0 && <Text variant="caption" color={theme.muted} style={styles.more}>+{extra}</Text>}
     </Pressable>
   )
@@ -440,7 +451,8 @@ function ActionRow({ title, icon, onPress, danger }: { title: string; icon: stri
 
 const styles = StyleSheet.create({
   titleView: { flexDirection: 'row', alignItems: 'center', gap: 10, maxWidth: 260 },
-  thread: { paddingHorizontal: 12, paddingVertical: 12 },
+  floating: { position: 'absolute', left: 0, right: 0, bottom: 0 },
+  thread: { flexGrow: 1, justifyContent: 'flex-end', paddingHorizontal: 12, paddingVertical: 12 },
   earlier: { alignSelf: 'center', padding: 10 },
   center: { textAlign: 'center', paddingVertical: 32 },
   timeBreak: { textAlign: 'center', marginVertical: 12 },
@@ -457,9 +469,10 @@ const styles = StyleSheet.create({
   textLine: { position: 'relative' },
   italic: { fontStyle: 'italic' },
   mention: { fontWeight: '600' },
+  stamp: { fontSize: 11, lineHeight: 14, fontVariant: ['tabular-nums'] },
   time: { position: 'absolute', right: 0, bottom: 1 },
   replyCue: { position: 'absolute', left: -30, top: 0, bottom: 0, justifyContent: 'center' },
-  readers: { flexDirection: 'row', alignItems: 'center', gap: 2, marginTop: 3 },
+  readers: { marginLeft: 'auto', flexDirection: 'row', alignItems: 'center', gap: 2, marginTop: 3 },
   more: { marginLeft: 2 },
   groupReactions: { marginLeft: 44 },
   ownReactions: { marginLeft: 0, marginRight: 8, justifyContent: 'flex-end' },

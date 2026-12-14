@@ -54,11 +54,11 @@ export function AttachmentRow({ attachment: a, onOpen }: { attachment: Attachmen
       </View>
     </>
   )
-  if (!openable) return <View style={[styles.file, { backgroundColor: theme.fill }]} accessible accessibilityLabel={`${a.name}, ${kind}, ${formatBytes(a.bytes)}`}>{content}</View>
+  if (!openable) return <View style={[styles.file, { backgroundColor: theme.dark ? theme.fill : theme.card }]} accessible accessibilityLabel={`${a.name}, ${kind}, ${formatBytes(a.bytes)}`}>{content}</View>
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={`Open ${a.name}, ${kind}, ${formatBytes(a.bytes)}`} disabled={busy}
       onPress={async () => { setBusy(true); try { await onOpen() } finally { setBusy(false) } }}
-      style={({ pressed }) => [styles.file, { backgroundColor: theme.fill, opacity: pressed ? 0.7 : 1 }]}>
+      style={({ pressed }) => [styles.file, { backgroundColor: theme.dark ? theme.fill : theme.card, opacity: pressed ? 0.7 : 1 }]}>
       {content}
     </Pressable>
   )
@@ -146,7 +146,7 @@ export function VoiceNote({ id, durationSeconds, time, playback, load, release, 
             disabled={state.loading} onPress={() => void toggle()} style={styles.play}>
             {state.loading ? <ActivityIndicator size="small" /> : <FeatureIcon name={state.playing ? 'pause' : 'play'} size={state.playing ? 20 : 22} color={state.playing ? theme.text : theme.muted} />}
           </Pressable>
-        ) : <View style={styles.play}><FeatureIcon name="play" size={22} color={theme.border} /></View>}
+        ) : <View style={styles.play} accessible accessibilityLabel="Voice playback unavailable" accessibilityState={{ disabled: true }}><FeatureIcon name="play" size={22} color={theme.muted} /></View>}
         {preview && durationLabel}
         <Pressable style={styles.wave} accessible={false} onLayout={(e) => setWaveWidth(e.nativeEvent.layout.width)} onPress={(e) => seek(e.nativeEvent.locationX)}>
           {bars.map((h, k) => (

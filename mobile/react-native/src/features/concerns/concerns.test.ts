@@ -225,3 +225,14 @@ test('revocation invalidates a first search in flight and skips disposed convers
   assert.deepEqual(search.hits, [])
   assert.equal(search.state.kind, 'idle')
 })
+
+test('light chat avatar fills contrast with white initials at every palette position', async () => {
+  const { personColor } = await import('./participantColors.ts')
+  const { contrast } = await import('../../design/tokens.build.ts')
+  const colors = new Set(Array.from({ length: 16 }, (_, i) => personColor(String(i), false)))
+  assert.equal(colors.size, 8)
+  for (const color of colors) {
+    const [r, g, b] = color.slice(1).match(/../g)!.map((pair) => parseInt(pair, 16))
+    assert.ok(contrast({ r: r!, g: g!, b: b!, a: 1 }, { r: 255, g: 255, b: 255, a: 1 }) >= 4.5, color)
+  }
+})

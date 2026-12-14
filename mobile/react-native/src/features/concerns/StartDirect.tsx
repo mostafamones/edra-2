@@ -5,6 +5,7 @@ import { DIVIDER } from '../../design/divider.ts'
 import { useTheme } from '../../design/theme.ts'
 import { type } from '../../design/type.ts'
 import { useEditorGuard } from '../../design/useEditorGuard.ts'
+import { GlassCapsule } from '../../platform/chrome/Controls'
 import { FeatureIcon } from '../../platform/chrome/FeatureIcon.tsx'
 import { useModel } from '../sessions/screens/hooks.ts'
 import type { SessionsPlatform } from '../sessions/screens/platform.ts'
@@ -77,14 +78,14 @@ export function StartDirect({ model, userId, onStarted, onCancel, platform }: {
         </ScrollView>
         {chosen && (
           <View style={[styles.composer, { paddingBottom: bottom + 8 }]}>
-            <View style={[styles.field, { backgroundColor: theme.fill }]}>
+            <GlassCapsule style={styles.field}>
               <TextInput value={draft} onChangeText={setDraft} placeholder="Message" placeholderTextColor={theme.muted} multiline maxLength={4000} autoFocus
                 accessibilityLabel="Message" style={[type.field, styles.message, { color: theme.text }]} />
               <Pressable accessibilityRole="button" accessibilityLabel="Send" disabled={!ready} onPress={() => void send()}
                 style={[styles.send, { backgroundColor: theme.accent, opacity: ready ? 1 : 0.4 }]}>
                 <FeatureIcon name="arrow-up-02" size={20} color={theme.dark ? '#000000' : theme.onAccent} />
               </Pressable>
-            </View>
+            </GlassCapsule>
           </View>
         )}
       </KeyboardAvoidingView>

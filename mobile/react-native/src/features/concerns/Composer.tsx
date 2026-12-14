@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from 'react-native'
+import { ActivityIndicator, Platform as RNPlatform, Pressable, StyleSheet, TextInput, View } from 'react-native'
 import { Text } from '../../design/components.tsx'
 import { useTheme } from '../../design/theme.ts'
 import { type } from '../../design/type.ts'
+import { GlassCapsule, GlassButton } from '../../platform/chrome/Controls'
 import { FeatureIcon } from '../../platform/chrome/FeatureIcon.tsx'
 import { mediaAvailable, microphoneAccess, pickDocument, pickPhoto, VoiceRecording } from '../../platform/services/media.ts'
 import { useModel } from '../sessions/screens/hooks.ts'
@@ -208,7 +209,7 @@ export function Composer({ model, userId, bottom, platform, playback, replyTo, e
         </View>
       )}
       {(replyTo || editing) && (
-        <View style={[styles.context, { borderColor: theme.accentText }]}>
+        <View style={[styles.context, { backgroundColor: theme.canvas, borderColor: theme.accentText }]}>
           <View style={styles.flex}>
             <Text variant="label" color={theme.accentText}>{editing ? 'Editing' : `Replying to ${nameOf(replyTo!.authorId) ?? 'Staff'}`}</Text>
             <Text variant="small" numberOfLines={1} color={theme.muted}>{previewText({ body: (editing ?? replyTo)!.body, deleted: false,
@@ -221,7 +222,7 @@ export function Composer({ model, userId, bottom, platform, playback, replyTo, e
         </View>
       )}
       {pending.map((p) => (
-        <View key={p.id} style={[styles.context, { borderColor: p.state === 'failed' ? theme.danger : theme.accentText }]}>
+        <View key={p.id} style={[styles.context, { backgroundColor: theme.canvas, borderColor: p.state === 'failed' ? theme.danger : theme.accentText }]}>
           <FeatureIcon name={p.file.kind === 'voice' ? 'mic-01' : p.file.mimeType?.startsWith('image/') ? 'image-01' : 'file-02'} size={20} color={theme.accentText} />
           <View style={styles.flex}>
             <Text variant="callout" numberOfLines={1}>{p.file.kind === 'voice' ? 'Voice note' : p.file.name}</Text>
@@ -244,7 +245,7 @@ export function Composer({ model, userId, bottom, platform, playback, replyTo, e
         </View>
       ))}
       <View style={styles.row}>
-        <View style={[styles.field, { backgroundColor: theme.fill }]}>
+        <GlassCapsule style={styles.field}>
           <TextInput value={draft} onChangeText={setDraft} placeholder={editing ? 'Edit message' : 'Message'} placeholderTextColor={theme.muted} multiline maxLength={4000}
             accessibilityLabel="Message" style={[type.field, styles.input, { color: theme.text }]} />
           {showSend ? (
@@ -257,12 +258,14 @@ export function Composer({ model, userId, bottom, platform, playback, replyTo, e
               <FeatureIcon name="mic-01" size={22} color={theme.muted} />
             </Pressable>
           ) : null}
-        </View>
-        {attachable && (
+        </GlassCapsule>
+        {attachable && (RNPlatform.OS === 'ios' ? (
+          <GlassButton icon="add-01" diameter={46} accessibilityLabel="Attach" onPress={attach} />
+        ) : (
           <Pressable accessibilityRole="button" accessibilityLabel="Attach" onPress={attach} style={[styles.round, { backgroundColor: theme.fill }]}>
             <FeatureIcon name="add-01" size={22} color={theme.accentText} />
           </Pressable>
-        )}
+        ))}
       </View>
     </View>
   )

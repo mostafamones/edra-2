@@ -5,6 +5,7 @@ import { DIVIDER } from '../../design/divider.ts'
 import { useTheme } from '../../design/theme.ts'
 import { type } from '../../design/type.ts'
 import { useEditorGuard } from '../../design/useEditorGuard.ts'
+import { GlassCapsule } from '../../platform/chrome/Controls'
 import { FeatureIcon } from '../../platform/chrome/FeatureIcon.tsx'
 import { useModel } from '../sessions/screens/hooks.ts'
 import type { SessionsPlatform } from '../sessions/screens/platform.ts'
@@ -103,13 +104,13 @@ export function CreateConcern({ model, userId, onCreated, onCancel, platform }: 
             </View>
           )}
           <View style={styles.composer}>
-            <View style={[styles.field, { backgroundColor: theme.fill }]}>
+            <GlassCapsule style={styles.field}>
               <TextInput value={draft} onChangeText={setDraft} placeholder="Opening message" placeholderTextColor={theme.muted} multiline maxLength={4000}
                 accessibilityLabel="Opening message" style={[type.field, styles.message, { color: theme.text }]} />
               <Pressable accessibilityRole="button" accessibilityLabel="Mention someone" hitSlop={8} onPress={() => setDraft((d) => `${d}${d && !d.endsWith(' ') ? ' ' : ''}@`)}>
                 <Text variant="title" color={theme.accentText}>@</Text>
               </Pressable>
-            </View>
+            </GlassCapsule>
             <Pressable accessibilityRole="button" accessibilityLabel="Send" disabled={!ready} onPress={() => void create()}
               style={[styles.send, { backgroundColor: theme.accent, opacity: ready ? 1 : 0.4 }]}>
               <FeatureIcon name="arrow-up-02" size={22} color={theme.dark ? '#000000' : theme.onAccent} />
