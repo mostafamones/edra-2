@@ -120,7 +120,7 @@ export function ScheduleEditor({ context, deps, role, schedule, directory, onCha
           <Field label="Location">
             <TextInput value={draft.location} onChangeText={(location) => set({ location })} accessibilityLabel="Location" maxLength={120} style={[styles.input, { color: colors.label, backgroundColor: colors.tile, borderColor: colors.separator }]} />
           </Field>
-          <SectionTitle title={draft.kind === 'recurring' ? 'Weekly slots' : 'Sessions'} detail={directory.timeZone ? `${(directory.timeZone.split('/').pop() ?? '').replace(/_/g, ' ')} time` : undefined} />
+          <SectionTitle gap={14} title={draft.kind === 'recurring' ? 'Weekly slots' : 'Sessions'} detail={directory.timeZone ? `${(directory.timeZone.split('/').pop() ?? '').replace(/_/g, ' ')} time` : undefined} />
           {draft.items.map((item, index) => (
             <View key={index} style={[styles.item, { backgroundColor: colors.tile, borderColor: colors.separator }]}>
               <View style={styles.pills}>

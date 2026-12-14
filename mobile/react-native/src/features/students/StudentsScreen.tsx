@@ -152,7 +152,7 @@ function StudentRow({ row, first, last, onPress }: { row: DirectoryRow; first: b
 }
 
 const styles = StyleSheet.create({
-  header: { paddingTop: 8, paddingBottom: 4, gap: 12 },
+  header: { paddingTop: 8, paddingBottom: 12, gap: 12 },
   bleed: { marginHorizontal: -16 },
   filters: { flexDirection: 'row', gap: 8, paddingHorizontal: 16 },
   recent: { flexDirection: 'row', gap: 14, paddingHorizontal: 16 },

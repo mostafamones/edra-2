@@ -114,7 +114,7 @@ function OneLineName({ name }: { name: string }) {
   return (
     <View>
       {/* Measures the full name, unconstrained, at the same width and size; never seen or announced. */}
-      <Text variant="pageTitle" style={[styles.name, styles.measure]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+      <Text variant="pageTitle" pointerEvents="none" style={[styles.name, styles.measure]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
         onTextLayout={(e) => setFits(e.nativeEvent.lines.length <= 1)}>{name}</Text>
       <Text variant="pageTitle" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={styles.name}>{fits ? name : short}</Text>
     </View>

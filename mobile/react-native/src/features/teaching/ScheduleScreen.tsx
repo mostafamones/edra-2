@@ -85,7 +85,7 @@ export function ScheduleScreen({ context, academyName, deps, scheduleId, title, 
           <Row title="Audience" detail={audienceText(schedule) || '—'} />
           <Row title="Location" detail={schedule.location ?? '—'} />
         </Tile>
-        <SectionTitle title="Meetings" detail={directory.timeZone ? `${(directory.timeZone.split('/').pop() ?? '').replace(/_/g, ' ')} time` : undefined} />
+        <SectionTitle gap={10} title="Meetings" detail={directory.timeZone ? `${(directory.timeZone.split('/').pop() ?? '').replace(/_/g, ' ')} time` : undefined} />
         <Tile>{meetingLines(schedule).map((line) => <Row key={line} title={line} />)}</Tile>
         {(problem || startNotice) && <Text accessibilityLiveRegion="polite" style={[styles.problem, { color: colors.red }]}>{problem ?? startNotice}</Text>}
         {!archived && (
