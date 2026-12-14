@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { FONTS } from "../design/fonts";
 import { useChromeColors } from "./colors";
 
 /** Photos-style root header: large title, academy name beneath, optional trailing control. */
@@ -30,6 +31,7 @@ export function PageHeader({ title, subtitle, trailing }: { title: string; subti
 const styles = StyleSheet.create({
   header: { paddingHorizontal: 20, paddingBottom: 14, gap: 2 },
   row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
-  title: { fontWeight: "700", flexShrink: 1 },
-  subtitle: { fontSize: 15, fontWeight: "600" },
+  // Approved type scale: Poppins SemiBold page titles, Figtree for the academy line.
+  title: { fontFamily: FONTS.pageTitle, flexShrink: 1 },
+  subtitle: { fontSize: 15, fontFamily: FONTS.bodyMedium },
 });
