@@ -302,7 +302,7 @@ function Bubble({ message: m, own, group, layout, radii, nameOf, people, userId,
           accessibilityActions={deleted ? undefined : [{ name: 'activate', label: 'Reactions and actions' }]}
           onAccessibilityAction={onHold} onLongPress={deleted ? undefined : onHold} delayLongPress={300}
           onLayout={(e) => onMeasure(e.nativeEvent.layout.width)}
-          style={[styles.bubble, radii, own && m.replyTo && !deleted && styles.replyTop, reacted && styles.reacted, { backgroundColor: own ? theme.soft : theme.card }]}>
+          style={[styles.bubble, radii, own && m.replyTo && !deleted && styles.replyTop, reacted && styles.reacted, { backgroundColor: own ? theme.soft : theme.dark ? theme.card : theme.fill }]}>
           {layout.showName && <Text variant="label" color={senderColor} style={styles.name}>{nameOf(m.authorId) ?? m.authorName ?? 'Staff'}</Text>}
           {m.replyTo && !deleted && (
             <View style={[styles.quote, { borderColor: quoteColor, backgroundColor: theme.fill }]}>
@@ -326,7 +326,7 @@ function Bubble({ message: m, own, group, layout, radii, nameOf, people, userId,
           )}
         </Pressable>
       </View>
-      <View style={[styles.footer, own && styles.ownFooter]}>
+      <View style={[styles.footer, (own || !reacted) && styles.ownRow]}>
         {reacted && (
           <View style={[styles.reactions, group && !own && styles.groupReactions, own && styles.ownReactions]}>
             {m.reactions.map((r) => (
@@ -447,8 +447,7 @@ const styles = StyleSheet.create({
   messageRow: { alignSelf: 'stretch' },
   ownRow: { justifyContent: 'flex-end' },
   portrait: { width: 30 },
-  ownFooter: { flexDirection: 'column', alignItems: 'flex-end' },
-  footer: { flexDirection: 'row', alignItems: 'flex-start', flexWrap: 'wrap' },
+  footer: { width: '100%', flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' },
   bubbleLine: { flexDirection: 'row', alignItems: 'flex-end', gap: 6 },
   replyTop: { paddingTop: 12 },
   reacted: { paddingBottom: 15 },
@@ -460,11 +459,12 @@ const styles = StyleSheet.create({
   mention: { fontWeight: '600' },
   time: { position: 'absolute', right: 0, bottom: 1 },
   replyCue: { position: 'absolute', left: -30, top: 0, bottom: 0, justifyContent: 'center' },
-  readers: { marginLeft: 'auto', flexDirection: 'row', alignItems: 'center', gap: 2, marginTop: 3 },
+  readers: { flexDirection: 'row', alignItems: 'center', gap: 2, marginTop: 3 },
   more: { marginLeft: 2 },
   groupReactions: { marginLeft: 44 },
-  ownReactions: { marginLeft: 'auto', marginRight: 8, justifyContent: 'flex-end' },
-  reactions: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginTop: -11, marginLeft: 8, flexShrink: 1 },
+  ownReactions: { marginLeft: 0, marginRight: 8, justifyContent: 'flex-end' },
+  // Keep the pills in normal flow so the next grouped bubble clears their lower edge.
+  reactions: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, transform: [{ translateY: -11 }], marginBottom: -7, marginLeft: 8, flexShrink: 1 },
   reaction: { borderWidth: 1, borderRadius: 12, paddingHorizontal: 7, paddingVertical: 2 },
   pending: { marginTop: 8, gap: 3, maxWidth: '82%' },
   retryLine: { flexDirection: 'row', gap: 12, justifyContent: 'flex-end', flexWrap: 'wrap' },
