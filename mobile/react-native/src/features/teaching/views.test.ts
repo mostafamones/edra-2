@@ -130,6 +130,15 @@ test('history asks the server for ended sessions with the filters and pages by c
   assert.equal(model.hasMore, false)
 })
 
+test('history sends the finalization filter only when one is chosen', async () => {
+  const { api, calls } = fakePort([{ ok: true, value: { sessions: [], next_cursor: null } }, { ok: true, value: { sessions: [], next_cursor: null } }])
+  const model = new HistoryModel(context, { api, isCurrent: () => true, owner: owner().owner })
+  await model.load({ ...DEFAULT_HISTORY, publication: 'pending_corrections' })
+  assert.equal(calls[0].path, 'api/v1/academies/a/sessions?state=ended&limit=50&archive=active&publication=pending_corrections')
+  await model.load(DEFAULT_HISTORY)
+  assert.doesNotMatch(calls[1].path, /publication/)
+})
+
 test('academy reads drop a stale answer and revalidate on 403', async () => {
   let current = true
   const { owner: o, events } = owner()

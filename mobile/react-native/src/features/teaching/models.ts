@@ -1,7 +1,7 @@
 import type { LoadState } from '../sessions/live.ts'
 import { readMessage } from '../sessions/outcome.ts'
 import { Model, sameContext, UNREADABLE_RESPONSE, type AcademyContext, type APIError, type Ownership, type RequestPort } from '../sessions/port.ts'
-import type { HistoryArchive, PastSession, PastSessionsPage, ScheduleInput } from './contract.ts'
+import type { HistoryArchive, HistoryPublication, PastSession, PastSessionsPage, ScheduleInput } from './contract.ts'
 
 export type TeachingDeps = Readonly<{ api: RequestPort; isCurrent: (context: AcademyContext) => boolean; owner: Ownership }>
 
@@ -56,8 +56,8 @@ export class AcademyResource<T> extends Model {
   }
 }
 
-export type HistoryFilter = Readonly<{ search: string; from: string | null; to: string | null; archive: HistoryArchive }>
-export const DEFAULT_HISTORY: HistoryFilter = Object.freeze({ search: '', from: null, to: null, archive: 'active' })
+export type HistoryFilter = Readonly<{ search: string; from: string | null; to: string | null; archive: HistoryArchive; publication: HistoryPublication | null }>
+export const DEFAULT_HISTORY: HistoryFilter = Object.freeze({ search: '', from: null, to: null, archive: 'active', publication: null })
 
 const HISTORY_PAGE = 50
 
@@ -84,8 +84,10 @@ export class HistoryModel extends Model {
   }
 
   private path(cursor: string | null) {
-    const { search, from, to, archive } = this.filter
+    const { search, from, to, archive, publication } = this.filter
     const params = [`state=ended`, `limit=${HISTORY_PAGE}`, `archive=${archive}`]
+    // Sent only when chosen, so the unfiltered History never depends on the publication migration.
+    if (publication) params.push(`publication=${publication}`)
     if (search.trim()) params.push(`q=${encodeURIComponent(search.trim().slice(0, 100))}`)
     if (from) params.push(`from=${from}`)
     if (to) params.push(`to=${to}`)

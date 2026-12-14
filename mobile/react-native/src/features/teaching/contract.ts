@@ -118,7 +118,14 @@ export interface PastSession extends Omit<LiveSession, 'state'> {
   session_archived_by_name: string | null
   /** Present or late on the current sheet; null on an older server. */
   attended_count: number | null
+  /** Attendance finalization state; null or absent before the History publication migration. */
+  publication?: HistoryPublication | null
+  /** How many times attendance was finalized. */
+  publication_count?: number | null
 }
+
+/** The attendance sheet's finalization state, as the web reports it. */
+export type HistoryPublication = 'unpublished' | 'published' | 'pending_corrections'
 
 export interface PastSessionsPage {
   sessions: PastSession[]
