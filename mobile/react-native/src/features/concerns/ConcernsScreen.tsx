@@ -38,7 +38,7 @@ export function ConcernsScreen({ inbox, search, userId, academyIcon, onOpen, pla
   const [settled, setSettled] = useState(false)
   useEffect(() => void inbox.load(), [inbox])
   useDebounced(query, query ? 350 : 0, () => void search.search(query))
-  const refresh = useRefresh(() => inbox.load())
+  const refresh = useRefresh(() => inbox.load(settled || inbox.settledLoaded))
   const bottom = platform.useBottomInset()
   const names = new Map(inbox.rows.flatMap((r) => r.participants.map((p) => [p.userId, p.name] as const)))
   const nameOf = (id: string) => names.get(id) ?? null
@@ -69,8 +69,8 @@ export function ConcernsScreen({ inbox, search, userId, academyIcon, onOpen, pla
           {available.filter((c) => !settled || c === 'unread').map((c) => <ChipButton key={c} title={CHIP[c]} on={shownChips.has(c)} onPress={() => toggle(c)} />)}
         </ScrollView>
       )}
-      {inbox.state.kind === 'failed' && inbox.rows.length > 0 && (
-        <Notice icon="wifi-off-01" title="Couldn't refresh conversations" action="Retry" onAction={() => void inbox.load()}
+      {inbox.state.kind === 'failed' && rows.length > 0 && (
+        <Notice icon="wifi-off-01" title="Couldn't refresh conversations" action="Retry" onAction={() => void inbox.load(settled || inbox.settledLoaded)}
           detail={inbox.loadedAt ? `Last updated ${inbox.loadedAt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : inbox.state.message} />
       )}
     </View>
@@ -97,7 +97,7 @@ export function ConcernsScreen({ inbox, search, userId, academyIcon, onOpen, pla
       keyboardDismissMode="on-drag"
       contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: bottom + 24 }}
       refreshControl={<RefreshControl {...refresh} />}
-      ListEmptyComponent={inbox.state.kind === 'failed' ? <Empty text={inbox.state.message} action="Retry" onAction={() => void inbox.load()} />
+      ListEmptyComponent={inbox.state.kind === 'failed' ? <Empty text={inbox.state.message} action="Retry" onAction={() => void inbox.load(settled || inbox.settledLoaded)} />
         : inbox.state.kind !== 'loaded' ? <Pending label="Loading conversations" />
           : shownChips.size || settled ? <Empty text="No matching conversations" action="Clear filters" onAction={() => { setChips(new Set()); setSettled(false) }} />
             : <Empty text="No conversations yet" />}
@@ -137,6 +137,8 @@ function ConversationRow({ row, first, userId, academyIcon, nameOf, onPress }: {
   const preview = last ? previewText(last, nameOf) : ''
   const text = author && preview ? `${author}: ${preview}` : preview
   const unread = row.unread > 0
+  const secondary = text || (row.status === 'settled' ? 'Settled' : '')
+  const showSecondary = !!secondary || row.unreadMentions > 0 || unread
   return (
     <View>
       {!first && <View style={[DIVIDER, styles.rowDivider, { backgroundColor: theme.border }]} />}
@@ -150,15 +152,17 @@ function ConversationRow({ row, first, userId, academyIcon, nameOf, onPress }: {
             {row.muted && <FeatureIcon name="notification-off-01" size={14} color={theme.muted} />}
             {last && <Text variant="caption" color={unread ? theme.accentText : theme.muted}>{timeLabel(last.createdAt)}</Text>}
           </View>
-          <View style={styles.line}>
-            <Text variant="small" numberOfLines={2} color={unread ? theme.text : theme.muted} style={styles.flex}>{text || (row.status === 'settled' ? 'Settled' : ' ')}</Text>
-            {row.unreadMentions > 0 && <Text variant="callout" color={theme.accentText}>@</Text>}
-            {unread && (
-              <View style={[styles.badge, { backgroundColor: theme.accent }]}>
-                <Text variant="label" color={theme.dark ? '#000000' : theme.onAccent}>{row.unread > 99 ? '99+' : String(row.unread)}</Text>
-              </View>
-            )}
-          </View>
+          {showSecondary && (
+            <View style={styles.line}>
+              <Text variant="small" numberOfLines={2} color={unread ? theme.text : theme.muted} style={styles.flex}>{secondary || ' '}</Text>
+              {row.unreadMentions > 0 && <Text variant="callout" color={theme.accentText}>@</Text>}
+              {unread && (
+                <View style={[styles.badge, { backgroundColor: theme.accent }]}>
+                  <Text variant="label" color={theme.dark ? '#000000' : theme.onAccent}>{row.unread > 99 ? '99+' : String(row.unread)}</Text>
+                </View>
+              )}
+            </View>
+          )}
         </View>
       </Pressable>
     </View>
