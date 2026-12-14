@@ -6,6 +6,7 @@ import { useModel } from '../sessions/screens/hooks.ts'
 import type { SessionsPlatform } from '../sessions/screens/platform.ts'
 import type { StartSessionModel } from '../sessions/start.ts'
 import type { PastSession } from './contract.ts'
+import { GroupEditor } from './GroupEditor.tsx'
 import { GroupScreen } from './GroupScreen.tsx'
 import type { TeachingDeps } from './models.ts'
 import { ScheduleEditor } from './ScheduleEditor.tsx'
@@ -18,6 +19,10 @@ export type TeachingPage =
   | Readonly<{ kind: 'group'; groupId: string; name: string }>
   | Readonly<{ kind: 'schedule'; scheduleId: string; title: string }>
   | Readonly<{ kind: 'editor'; scheduleId: string | null }>
+  | Readonly<{ kind: 'groupEditor'; groupId: string | null; levelId?: string | null }>
+
+/** Editors protect unsaved changes, so their routes leave through the editor's own Cancel, not the back gesture. */
+export const isEditorPage = (page: TeachingPage | undefined) => page?.kind === 'editor' || page?.kind === 'groupEditor'
 
 export type TeachingPageProps = Readonly<{
   page: TeachingPage
@@ -29,8 +34,8 @@ export type TeachingPageProps = Readonly<{
   sessions: LiveSessionsModel
   start: StartSessionModel
   openPage: (page: TeachingPage) => void
-  /** Pops this page (and anything above it). */
-  close: () => void
+  /** Pops this page (and anything above it), plus `below` pages under it. */
+  close: (below?: number) => void
   platform: SessionsPlatform
 }>
 
@@ -45,7 +50,16 @@ export function TeachingPageScreen(props: TeachingPageProps) {
       ...directory.schedules.flatMap((s) => (s.live_session_id ? [s.id] : [])),
     ])
     return <GroupScreen context={context} deps={deps} groupId={page.groupId} name={page.name} liveSchedules={liveSchedules} platform={platform}
-      onOpenSchedule={(scheduleId, title) => openPage({ kind: 'schedule', scheduleId, title })} />
+      onOpenSchedule={(scheduleId, title) => openPage({ kind: 'schedule', scheduleId, title })}
+      onEdit={() => openPage({ kind: 'groupEditor', groupId: page.groupId })} />
+  }
+  if (page.kind === 'groupEditor') {
+    return <GroupEditor context={context} deps={deps} groupId={page.groupId} levelId={page.levelId} platform={platform}
+      onDone={({ createdId, archived }) => {
+        // An archived group's page goes with the editor; a new group opens on its own page.
+        close(archived && page.groupId ? 1 : 0)
+        if (createdId) openPage({ kind: 'group', groupId: createdId, name: 'Group' })
+      }} />
   }
   if (page.kind === 'schedule') {
     return <ScheduleScreen context={context} academyName={academy.name} deps={deps} scheduleId={page.scheduleId} title={page.title} directory={directory}

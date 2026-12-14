@@ -53,8 +53,11 @@ export function ScannerScreen({ academyName, sessionTitle, checkedIn, makeAttend
   } else if (access === 'denied') {
     camera = (
       <View style={styles.center}>
+        <platform.Icon name="hugeicons-camera-off-01" size={34} color="rgba(255,255,255,0.72)" />
         <Message text="Camera access is off. Allow it in Settings to scan student cards." />
         <Button title="Open Settings" prominent onPress={platform.openSettings} />
+        {/* The roster's search marks students without the camera. */}
+        <Button title="Find student manually" onPress={onClose} />
       </View>
     )
   } else {

@@ -19,6 +19,8 @@ export class TimetableModel extends Model {
   /** The academy's calendar day when the server answered. */
   today: string | null = null
   hasOpenYear = true
+  /** When this academy's timetable last loaded, for the offline "Last updated" line. */
+  loadedAt: Date | null = null
   /** True when the page bound stopped the load before the last page. */
   truncated = false
   context: AcademyContext | null = null
@@ -44,6 +46,7 @@ export class TimetableModel extends Model {
       this.timeZone = null
       this.today = null
       this.truncated = false
+      this.loadedAt = null
     }
     this.context = next
     const generation = ++this.generation
@@ -85,6 +88,7 @@ export class TimetableModel extends Model {
     this.timeZone = first!.time_zone
     this.today = first!.today
     this.hasOpenYear = first!.academic_year !== null
+    this.loadedAt = new Date()
     this.state = { kind: 'loaded' }
     this.changed()
   }

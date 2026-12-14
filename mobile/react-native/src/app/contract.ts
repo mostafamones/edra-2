@@ -24,7 +24,13 @@ export type TabsProps = Readonly<{
 export type StackProps = Readonly<{
   root: ReactNode
   /** `modal`: presented full screen over the tabs (only where `AppChrome.modalRoutes`); it draws its own bars. */
-  routes: readonly Readonly<{ key: string; element: ReactNode; modal?: boolean }>[]
+  routes: readonly Readonly<{
+    key: string
+    element: ReactNode
+    modal?: boolean
+    /** An editor with unsaved-work protection: no back button or swipe; the screen's own Cancel decides. */
+    guarded?: boolean
+  }>[]
   onPop: (length: number) => void
 }>
 

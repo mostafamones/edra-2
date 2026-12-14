@@ -1,11 +1,14 @@
 import { useEffect, useState } from 'react'
-import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native'
+import { Text } from '../../design/components.tsx'
+import { FeatureIcon } from '../../platform/chrome/FeatureIcon.tsx'
 import type { AcademyContext } from '../sessions/port.ts'
 import { useModel } from '../sessions/screens/hooks.ts'
 import type { SessionsPlatform } from '../sessions/screens/platform.ts'
 import { useRefresh } from '../sessions/screens/SessionsHomeScreen.tsx'
-import { useColors } from '../sessions/screens/theme.ts'
+import { useThemeColors as useColors } from '../../design/colors.ts'
 import type { Group, GroupsPage } from './contract.ts'
+import { groupEvents } from './groupManagement.ts'
 import { enrollment, gradeSections, groupLabel, meetingSummary } from './groups.ts'
 import { AcademyResource, type TeachingDeps } from './models.ts'
 import { useTeachingPalette } from './palette.ts'
@@ -17,6 +20,8 @@ export type GroupsViewProps = Readonly<{
   /** Live schedule ids, for the Live state of a group's meeting. */
   liveSchedules: ReadonlySet<string>
   onOpen: (group: Group) => void
+  /** Opens the group editor; offered only to people who manage groups. */
+  onCreate?: (levelId: string | null) => void
   platform: Pick<SessionsPlatform, 'PillMenu' | 'useBottomInset'>
   header: React.ReactNode
 }>
@@ -25,11 +30,12 @@ export type GroupsViewProps = Readonly<{
  * The open year's groups by grade: search, grade filter, meetings and active enrollment against capacity.
  * Mounted with the Teaching root, so search, filter and scroll position survive opening a group.
  */
-export function GroupsView({ context, deps, liveSchedules, onOpen, platform, header }: GroupsViewProps) {
+export function GroupsView({ context, deps, liveSchedules, onOpen, onCreate, platform, header }: GroupsViewProps) {
   const colors = useColors()
   const [model] = useState(() => new AcademyResource<GroupsPage>(context, { ...deps, path: (c) => `api/v1/academies/${c.academyId}/groups` }))
   useModel(model)
   useEffect(() => void model.load(), [model])
+  useEffect(() => groupEvents.subscribe(() => void model.load()), [model])
   const [search, setSearch] = useState('')
   const [grade, setGrade] = useState<string | null>(null)
   const refresh = useRefresh(() => model.load())
@@ -70,11 +76,21 @@ export function GroupsView({ context, deps, liveSchedules, onOpen, platform, hea
       contentContainerStyle={[styles.content, { paddingBottom: bottom + 24 }]} refreshControl={<RefreshControl {...refresh} />}>
       {header}
       <SearchField value={search} onChange={setSearch} label="Search groups" />
-      {levels.length > 1 && (
+      {(levels.length > 1 || (onCreate && page?.can_manage && page.academic_year)) && (
         <View style={styles.filters}>
-          <platform.PillMenu title={gradeName} accessibilityLabel={`Grade, ${gradeName}`}
-            items={[{ key: 'all', title: 'All grades', checked: !grade, onPress: () => setGrade(null) },
-              ...levels.map((l) => ({ key: l.id, title: l.name, checked: grade === l.id, onPress: () => setGrade(l.id) }))]} />
+          {levels.length > 1 && (
+            <platform.PillMenu title={gradeName} accessibilityLabel={`Grade, ${gradeName}`}
+              items={[{ key: 'all', title: 'All grades', checked: !grade, onPress: () => setGrade(null) },
+                ...levels.map((l) => ({ key: l.id, title: l.name, checked: grade === l.id, onPress: () => setGrade(l.id) }))]} />
+          )}
+          <View style={{ flex: 1 }} />
+          {onCreate && page?.can_manage && page.academic_year && (
+            <Pressable accessibilityRole="button" accessibilityLabel="New group" onPress={() => onCreate(grade)} hitSlop={6}
+              style={({ pressed }) => [styles.create, { backgroundColor: colors.tile, borderColor: colors.separator, opacity: pressed ? 0.6 : 1 }]}>
+              <FeatureIcon name="add-01" size={18} color={colors.accentText} />
+              <Text variant="callout" color={colors.accentText}>New group</Text>
+            </Pressable>
+          )}
         </View>
       )}
       {body}
@@ -104,7 +120,8 @@ function Seats({ group }: { group: Group }) {
 
 const styles = StyleSheet.create({
   content: { paddingHorizontal: 16, paddingTop: 12, gap: 10 },
-  filters: { flexDirection: 'row', gap: 8 },
+  filters: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  create: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36, paddingHorizontal: 14, borderRadius: 18, borderWidth: StyleSheet.hairlineWidth * 2 },
   seats: { alignItems: 'flex-end', gap: 4, minWidth: 56 },
   count: { fontSize: 15, fontWeight: '600', fontVariant: ['tabular-nums'] },
   meter: { width: 48, height: 4, borderRadius: 2, overflow: 'hidden' },

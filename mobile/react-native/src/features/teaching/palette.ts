@@ -1,9 +1,7 @@
-import { useColorScheme } from 'react-native'
+import { useTheme } from '../../design/theme.ts'
 
-/** Teaching's Edra green tints from the approved reference; everything else uses the platform's semantic colours. */
-const light = { accent: '#008236', brand: '#008236', liveFill: '#DEF5E7' }
-const dark: typeof light = { accent: '#30D158', brand: '#026630', liveFill: '#0B2819' }
-
+/** Teaching's Edra green from the design theme (web tokens): text accent, brand fill, live fill. */
 export function useTeachingPalette() {
-  return useColorScheme() === 'dark' ? dark : light
+  const theme = useTheme()
+  return { accent: theme.accentText, brand: theme.accent, liveFill: theme.soft }
 }

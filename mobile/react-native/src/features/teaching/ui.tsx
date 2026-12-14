@@ -1,7 +1,10 @@
 import type { ReactNode } from 'react'
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View, type ColorValue } from 'react-native'
+import { ActivityIndicator, Pressable, StyleSheet, TextInput, View, type ColorValue } from 'react-native'
+import { Text } from '../../design/components.tsx'
 import { FeatureIcon } from '../../platform/chrome/FeatureIcon.tsx'
-import { useColors } from '../sessions/screens/theme.ts'
+import { useThemeColors as useColors } from '../../design/colors.ts'
+import { useTheme } from '../../design/theme.ts'
+import { type } from '../../design/type.ts'
 import { useTeachingPalette } from './palette.ts'
 
 /** Teaching's views: the order of the switcher. */
@@ -23,7 +26,8 @@ export function ViewSwitcher({ value, onChange }: { value: TeachingView; onChang
         return (
           <Pressable key={key} accessibilityRole="tab" accessibilityState={{ selected }} onPress={() => onChange(key)}
             style={[styles.segment, selected && [styles.selected, { backgroundColor: colors.tile }]]}>
-            <Text numberOfLines={1} style={[styles.segmentText, { color: colors.label }, selected && styles.strong]}>{title}</Text>
+            {/* Shrinks to fit narrow screens and large text rather than hiding a view. */}
+            <Text variant="callout" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} color={colors.label} style={selected ? styles.strong : undefined}>{title}</Text>
           </Pressable>
         )
       })}
@@ -37,7 +41,7 @@ export function SearchField({ value, onChange, label }: { value: string; onChang
     <View style={[styles.search, { backgroundColor: colors.fill }]}>
       <FeatureIcon name="search-01" size={18} color={colors.secondary} />
       <TextInput value={value} onChangeText={onChange} placeholder={label} accessibilityLabel={label} placeholderTextColor={colors.secondary as string}
-        autoCorrect={false} autoCapitalize="none" clearButtonMode="while-editing" returnKeyType="search" style={[styles.input, { color: colors.label }]} />
+        autoCorrect={false} autoCapitalize="none" clearButtonMode="while-editing" returnKeyType="search" style={[type.field, styles.input, { color: colors.label }]} />
     </View>
   )
 }
@@ -45,10 +49,11 @@ export function SearchField({ value, onChange, label }: { value: string; onChang
 /** A section title with an optional trailing count. */
 export function SectionTitle({ title, detail, trailing }: { title: string; detail?: string; trailing?: ReactNode }) {
   const colors = useColors()
+  const theme = useTheme()
   return (
     <View style={styles.sectionLine}>
-      <Text accessibilityRole="header" style={[styles.section, { color: colors.label }]}>{title}</Text>
-      {!!detail && <Text style={[styles.small, { color: colors.secondary }]}>{detail}</Text>}
+      <Text variant="section" accessibilityRole="header" color={theme.heading} style={styles.flex}>{title}</Text>
+      {!!detail && <Text variant="small" color={colors.secondary}>{detail}</Text>}
       {trailing}
     </View>
   )
@@ -59,7 +64,7 @@ export function Tile({ children }: { children: ReactNode }) {
   const colors = useColors()
   const rows = (Array.isArray(children) ? children.flat() : [children]).filter(Boolean)
   return (
-    <View style={[styles.tile, { backgroundColor: colors.tile }]}>
+    <View style={[styles.tile, { backgroundColor: colors.tile, borderColor: colors.separator }]}>
       {rows.map((row, i) => (
         <View key={i}>
           {i > 0 && <View style={[styles.hairline, { backgroundColor: colors.separator }]} />}
@@ -79,9 +84,9 @@ export function Row({ title, detail, extra, leading, trailing, onPress, label }:
     <>
       {leading}
       <View style={styles.text}>
-        <Text numberOfLines={2} style={[styles.title, { color: colors.label }]}>{title}</Text>
-        {!!detail && <Text numberOfLines={2} style={[styles.small, { color: colors.secondary }]}>{detail}</Text>}
-        {!!extra && <Text numberOfLines={2} style={[styles.small, { color: colors.secondary }]}>{extra}</Text>}
+        <Text variant="title" numberOfLines={2}>{title}</Text>
+        {!!detail && <Text variant="small" numberOfLines={2} color={colors.secondary}>{detail}</Text>}
+        {!!extra && <Text variant="small" numberOfLines={2} color={colors.secondary}>{extra}</Text>}
       </View>
       {trailing}
       {onPress && <FeatureIcon name="chevron-right" size={16} color={colors.secondary} />}
@@ -160,7 +165,8 @@ export const styles = StyleSheet.create({
   input: { flex: 1, fontSize: 16, paddingVertical: 10 },
   sectionLine: { flexDirection: 'row', alignItems: 'baseline', gap: 8, marginTop: 22, marginBottom: 8, marginHorizontal: 4 },
   section: { fontSize: 18, lineHeight: 23, fontWeight: '600', flex: 1 },
-  tile: { borderRadius: 18, overflow: 'hidden' },
+  tile: { borderRadius: 20, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth * 2 },
+  flex: { flex: 1, minWidth: 0 },
   hairline: { height: StyleSheet.hairlineWidth, marginLeft: 16 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12, minHeight: 56 },
   text: { flex: 1, minWidth: 0, gap: 2 },

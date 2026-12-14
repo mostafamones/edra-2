@@ -1,8 +1,9 @@
 import { useMemo, useRef } from 'react'
-import { LayoutAnimation, PanResponder, Pressable, StyleSheet, Text, View } from 'react-native'
+import { LayoutAnimation, PanResponder, Pressable, StyleSheet, View } from 'react-native'
+import { Text } from '../../design/components.tsx'
 import { useReduceMotion } from '../../platform/chrome/boldText.ts'
 import { FeatureIcon } from '../../platform/chrome/FeatureIcon.tsx'
-import { useColors } from '../sessions/screens/theme.ts'
+import { useThemeColors as useColors } from '../../design/colors.ts'
 import { addDays, addMonths, dayNumber, fullDay, monthLabel, monthWeeks, sameMonth, week, WEEKDAY_LETTERS, type Day } from './calendar.ts'
 import { useTeachingPalette } from './palette.ts'
 

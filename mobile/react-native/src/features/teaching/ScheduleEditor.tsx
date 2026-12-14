@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native'
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Switch, TextInput, View } from 'react-native'
+import { Text } from '../../design/components.tsx'
 import { FeatureIcon } from '../../platform/chrome/FeatureIcon.tsx'
 import type { StartableSchedule } from '../sessions/contract.ts'
 import type { AcademyContext } from '../sessions/port.ts'
 import { useModel } from '../sessions/screens/hooks.ts'
 import type { SessionsPlatform } from '../sessions/screens/platform.ts'
-import { useColors } from '../sessions/screens/theme.ts'
+import { useThemeColors as useColors } from '../../design/colors.ts'
 import { addDays } from './calendar.ts'
 import type { GroupsPage } from './contract.ts'
 import { groupLabel, shortDate } from './groups.ts'
@@ -14,6 +15,7 @@ import { useTeachingPalette } from './palette.ts'
 import { creatableKinds, draftFrom, draftProblem, inputFrom, TIMES, type Draft } from './schedules.ts'
 import type { TimetableModel } from './timetable.ts'
 import { Pending, SectionTitle, WEEKDAYS_SHORT } from './ui.tsx'
+import { useEditorGuard } from '../../design/useEditorGuard.ts'
 
 export type ScheduleEditorProps = Readonly<{
   context: AcademyContext
@@ -37,7 +39,8 @@ export function ScheduleEditor({ context, deps, role, schedule, directory, onCha
   const palette = useTeachingPalette()
   const today = directory.today ?? new Date().toISOString().slice(0, 10)
   const kinds = creatableKinds(role)
-  const [draft, setDraft] = useState<Draft>(() => draftFrom(schedule, schedule?.kind ?? kinds[kinds.length - 1], today))
+  const [initial] = useState<Draft>(() => draftFrom(schedule, schedule?.kind ?? kinds[kinds.length - 1], today))
+  const [draft, setDraft] = useState<Draft>(initial)
   const set = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }))
   const setItem = (index: number, patch: Partial<Draft['items'][number]>) =>
     setDraft((d) => ({ ...d, items: d.items.map((item, i) => (i === index ? { ...item, ...patch } : item)) }))
@@ -48,6 +51,8 @@ export function ScheduleEditor({ context, deps, role, schedule, directory, onCha
   useModel(commands)
   const [message, setMessage] = useState<string | null>(null)
   const bottom = platform.useBottomInset()
+  // Unsaved edits are protected: the route has no back button or swipe, and Cancel / Android back ask first.
+  const cancel = useEditorGuard({ dirty: JSON.stringify(draft) !== JSON.stringify(initial), busy: commands.busy, onLeave: () => onDone(null), present: platform.present })
 
   const save = async () => {
     const problem = draftProblem(draft)
@@ -80,6 +85,7 @@ export function ScheduleEditor({ context, deps, role, schedule, directory, onCha
   return (
     <View style={{ flex: 1, backgroundColor: colors.grouped }}>
       <platform.Header title={schedule ? 'Edit schedule' : kinds.length > 1 ? 'New schedule' : 'New one-off schedule'}
+        leading={{ title: 'Cancel', role: 'cancel', disabled: commands.busy, onPress: cancel }}
         trailing={{ title: schedule ? 'Save' : 'Create', role: 'confirm', busy: commands.busy, disabled: commands.busy, onPress: () => void save() }} />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, { paddingBottom: bottom + 24 }]}>

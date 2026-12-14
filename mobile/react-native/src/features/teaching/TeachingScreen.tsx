@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native'
+import { Notice, Text } from '../../design/components.tsx'
 import { FeatureIcon } from '../../platform/chrome/FeatureIcon.tsx'
 import type { LiveSession, StartableSchedule } from '../sessions/contract.ts'
 import type { LiveSessionsModel } from '../sessions/live.ts'
@@ -10,7 +11,7 @@ import { Unavailable } from '../sessions/screens/parts.tsx'
 import type { SessionsPlatform } from '../sessions/screens/platform.ts'
 import { useRefresh } from '../sessions/screens/SessionsHomeScreen.tsx'
 import { startDialog } from '../sessions/screens/StartSessionScreen.tsx'
-import { useColors } from '../sessions/screens/theme.ts'
+import { useThemeColors as useColors } from '../../design/colors.ts'
 import type { StartSessionModel } from '../sessions/start.ts'
 import { academyNow, agenda, agendaTitle, meetingCount, type AgendaItem, type Day } from './calendar.ts'
 import { CalendarStrip } from './CalendarStrip.tsx'
@@ -38,6 +39,8 @@ export type TeachingProps = Readonly<{
   onOpenGroup: (groupId: string, name: string) => void
   onOpenSchedule: (scheduleId: string, title: string) => void
   onCreateSchedule: () => void
+  /** Opens the group editor for a new group (optionally in a grade). */
+  onCreateGroup?: (levelId: string | null) => void
   /** An ended session from History; its screen loads everything else from the server. */
   onOpenPast: (session: PastSession) => void
   platform: Pick<SessionsPlatform, 'present' | 'useBottomInset' | 'PillMenu'>
@@ -84,7 +87,7 @@ export function TeachingScreen(props: TeachingProps) {
   const others = (
     <>
       {view === 'groups' && <GroupsView context={context} deps={props.deps} liveSchedules={liveSchedules} platform={platform} header={null}
-        onOpen={(group) => props.onOpenGroup(group.id, group.name)} />}
+        onOpen={(group) => props.onOpenGroup(group.id, group.name)} onCreate={props.onCreateGroup} />}
       {view === 'schedules' && <SchedulesView directory={props.directory} liveSchedules={liveSchedules} platform={platform} header={null}
         onOpen={(schedule) => props.onOpenSchedule(schedule.id, schedule.title)} onCreate={props.onCreateSchedule} />}
       {view === 'history' && today && zone && <HistoryView context={context} deps={props.deps} timeZone={zone} today={today} platform={platform} header={null} onOpen={props.onOpenPast} />}
@@ -130,6 +133,11 @@ export function TeachingScreen(props: TeachingProps) {
           <Text accessibilityRole="header" style={[styles.dayTitle, { color: colors.label }]}>{agendaTitle(selected, today)}</Text>
           {!!zone && zone !== deviceTimeZone() && <Text style={[styles.small, { color: colors.secondary }]}>{zoneName(zone)} time</Text>}
         </View>
+        {timetable.state.kind === 'failed' && (
+          // Offline: the last answer stays readable (read-only) with when it was fetched.
+          <Notice icon="wifi-off-01" title="Couldn't refresh schedules" action="Retry" onAction={() => void model.load(context)}
+            detail={timetable.loadedAt ? `Last updated ${timetable.loadedAt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : null} />
+        )}
         {notice && (
           <View style={[styles.notice, { backgroundColor: colors.fill }]} accessibilityLiveRegion="polite">
             <Text style={[styles.small, styles.flex, { color: colors.label }]}>{notice}</Text>
@@ -152,11 +160,6 @@ export function TeachingScreen(props: TeachingProps) {
             item={item} disabled={start.isStarting}
             onPress={item.kind === 'live' ? () => props.onOpenSession(item.session) : item.startable ? () => confirm(item.occurrence.schedule) : undefined} />
         ))}
-        {timetable.state.kind === 'failed' && (timetable.schedules.length > 0 || live.sessions.length > 0) && (
-          <Pressable accessibilityRole="button" onPress={() => void model.load(context)} style={styles.refreshFailed}>
-            <Text style={[styles.small, { color: colors.secondary }]}>Couldn't refresh schedules. <Text style={[styles.strong, { color: colors.accentText }]}>Retry</Text></Text>
-          </Pressable>
-        )}
         {timetable.truncated && <Text style={[styles.small, styles.refreshFailed, { color: colors.secondary }]}>Some schedules didn't load.</Text>}
       </ScrollView>
     </View>

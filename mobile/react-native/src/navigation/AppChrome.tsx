@@ -55,6 +55,9 @@ export function pageBackground(name: 'systemBackground' | 'systemGroupedBackgrou
   return { headerStyle: { backgroundColor: backgroundColor as unknown as string }, headerShadowVisible: false, contentStyle: { backgroundColor } }
 }
 
+// An editor with unsaved work decides leaving itself (Cancel with a confirmation); Android back is its BackHandler.
+const guardedRouteOptions = { title: '', gestureEnabled: false, headerBackVisible: false } as const
+
 // Pushed Sessions routes (attendance) draw on `systemBackground`.
 const routeOptions = { headerBackButtonDisplayMode: 'minimal', ...pageBackground('systemBackground') } as const
 
@@ -84,8 +87,9 @@ function Stack({ root, routes, onPop }: StackProps) {
       )}
     >
       <NativeStack.Screen name={ROOT} options={{ headerShown: false }}>{() => root}</NativeStack.Screen>
-      {routes.map(({ key, element, modal }) => (
-        <NativeStack.Screen key={key} name={`Route:${key}`} options={modal && Platform.OS === 'ios' ? modalRouteOptions : { title: '' }}>
+      {routes.map(({ key, element, modal, guarded }) => (
+        <NativeStack.Screen key={key} name={`Route:${key}`}
+          options={modal && Platform.OS === 'ios' ? modalRouteOptions : guarded ? guardedRouteOptions : { title: '' }}>
           {() => <RouteContent>{element}</RouteContent>}
         </NativeStack.Screen>
       ))}

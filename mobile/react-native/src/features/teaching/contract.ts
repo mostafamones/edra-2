@@ -23,6 +23,62 @@ export interface Group {
   capacity: number | null
   active_students: number
   meetings: GroupMeeting[]
+  /** Absent on older servers. */
+  notes?: string | null
+  archived_at?: string | null
+  /** The edit version (`expected_updated_at`); absent on older servers, which can't take edits. */
+  updated_at?: string
+}
+
+/** Group create/edit body. */
+export interface GroupInput {
+  name: string
+  level_id: string
+  track_id: string | null
+  capacity: number | null
+  notes: string | null
+}
+
+/** A student directory row (students OpenAPI), without contacts. */
+export interface StudentRow {
+  id: string
+  full_name: string
+  level_id: string
+  level_name: string
+  track_id: string | null
+  track_name: string | null
+  primary_group_id: string | null
+  group_name: string | null
+  participation_type: string
+  archived_at: string | null
+  version: number
+}
+
+export interface StudentPage {
+  academic_year_id: string | null
+  total: number
+  page: number
+  size: number
+  students: StudentRow[]
+}
+
+export type GroupChangeProblem = 'missing' | 'stale' | 'archived' | 'incompatible'
+
+/** POST /students/group-preview: fresh placement of each selected record and what blocks the change. */
+export interface GroupChangePreview {
+  destination: { id: string; name: string; level_name: string; track_name: string | null } | null
+  rows: {
+    id: string
+    full_name: string | null
+    current_group_name: string | null
+    version: number | null
+    archived: boolean
+    problem: GroupChangeProblem | null
+    changes: boolean
+  }[]
+  changed: number
+  unchanged: number
+  problems: Record<GroupChangeProblem, number>
 }
 
 export interface Level {

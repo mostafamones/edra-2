@@ -19,7 +19,7 @@ import { SettingsScreen } from '../features/home/SettingsScreen.tsx'
 import { Loading, Unavailable } from '../features/sessions/screens/parts.tsx'
 import type { SessionsPlatform } from '../features/sessions/screens/platform.ts'
 import { SessionScreen } from '../features/sessions/screens/SessionScreen.tsx'
-import { pastAsSession, TeachingPageScreen } from '../features/teaching/TeachingPage.tsx'
+import { isEditorPage, pastAsSession, TeachingPageScreen } from '../features/teaching/TeachingPage.tsx'
 import { SessionLessons } from '../features/teaching/SessionLessons.tsx'
 import { TeachingScreen } from '../features/teaching/TeachingScreen.tsx'
 import { AcademyChooser } from '../features/access/AcademyChooser.tsx'
@@ -230,19 +230,21 @@ function SignedInShell({ auth, scope, client, selection, services, chrome, sessi
                     onOpenGroup={(groupId, name) => shell.openPage({ kind: 'group', groupId, name })}
                     onOpenSchedule={(scheduleId, title) => shell.openPage({ kind: 'schedule', scheduleId, title })}
                     onCreateSchedule={() => shell.openPage({ kind: 'editor', scheduleId: null })}
+                    onCreateGroup={(levelId) => shell.openPage({ kind: 'groupEditor', groupId: null, levelId })}
                     onOpenPast={(past) => shell.openSession(pastAsSession(past))}
                     platform={sessionsPlatform}
                   />
                 ), startButton)}
                 routes={shell.sessionsPath.map((route, index) => ({
                   key: route.key,
+                  guarded: isEditorPage(route.page),
                   element: route.session
                     ? <SessionScreen key={route.key} session={route.session} makeModel={shell.makeSessionModel} platform={sessionsPlatform}
                         lessons={context ? <SessionLessons context={context} deps={shell.teachingDeps} sessionId={route.session.id} /> : undefined} />
                     : selected && context ? (
                       <TeachingPageScreen key={route.key} page={route.page} context={context} academy={selected} deps={shell.teachingDeps}
                         directory={shell.directory} timetable={shell.timetable} sessions={shell.sessions} start={shell.start}
-                        openPage={shell.openPage} close={() => shell.popSessions(index)} platform={sessionsPlatform} />
+                        openPage={shell.openPage} close={(below = 0) => shell.popSessions(Math.max(0, index - below))} platform={sessionsPlatform} />
                     ) : null,
                 }))}
                 onPop={shell.popSessions}
