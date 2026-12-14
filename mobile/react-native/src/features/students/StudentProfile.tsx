@@ -1,7 +1,9 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { ActivityIndicator, RefreshControl, ScrollView, Share, StyleSheet, View } from 'react-native'
+import { ActivityIndicator, RefreshControl, ScrollView, Share, StyleSheet, TextInput, View } from 'react-native'
 import { Card, Notice, PrimaryButton, Rise, SecondaryButton, Text } from '../../design/components.tsx'
 import { useTheme } from '../../design/theme.ts'
+import { type } from '../../design/type.ts'
+import { clipboardAvailable, copySensitive } from '../../platform/services/clipboard.ts'
 import { FeatureIcon } from '../../platform/chrome/FeatureIcon.tsx'
 import type { AcademyContext } from '../sessions/port.ts'
 import { useModel } from '../sessions/screens/hooks.ts'
@@ -276,23 +278,18 @@ function ManagePage({ context, deps, record, leading, platform, timeZone, open }
   const access = onlineAccess(record)
   const latest = record.latest_suspension_change
   const suspended = record.manually_suspended
-  const changeSuspension = () => platform.present({
-    style: 'alert',
-    title: suspended ? `Restore online access for ${record.full_name}?` : `Suspend online access for ${record.full_name}?`,
-    message: suspended ? undefined : 'Their records stay; they can’t use online learning until restored.',
-    actions: [
-      { title: 'Cancel', role: 'cancel' },
-      {
-        title: suspended ? 'Restore access' : 'Suspend access', role: suspended ? 'default' : 'destructive', onPress: async () => {
-          setMessage(null)
-          const outcome = await commands.setSuspended({ id: record.id, revision: record.suspension_revision }, !suspended, null)
-          if (!outcome) return
-          if (!outcome.ok) setMessage(outcome.message)
-          studentEvents.emit()
-        },
-      },
-    ],
-  })
+  // Suspending or restoring is reviewed in place with an optional reason (at most 500 characters).
+  const [reviewing, setReviewing] = useState(false)
+  const [reason, setReason] = useState('')
+  const changeSuspension = async () => {
+    setMessage(null)
+    const outcome = await commands.setSuspended({ id: record.id, revision: record.suspension_revision }, !suspended, reason.trim() || null)
+    if (!outcome) return
+    if (!outcome.ok) return setMessage(outcome.message)
+    setReviewing(false)
+    setReason('')
+    studentEvents.emit()
+  }
   const archived = !!record.archived_at
   const changeArchive = () => platform.present({
     style: 'alert',
@@ -324,9 +321,20 @@ function ManagePage({ context, deps, record, leading, platform, timeZone, open }
           {latest?.reason && <Field label="Reason" value={latest.reason} />}
           {record.actions.suspend && (
             <ActionLine title={suspended ? 'Restore online access' : 'Suspend online access'} icon={suspended ? 'user-check-01' : 'user-block-01'}
-              tone={suspended ? 'accent' : 'danger'} disabled={commands.busy} onPress={changeSuspension} />
+              tone={suspended ? 'accent' : 'danger'} disabled={commands.busy || reviewing} onPress={() => setReviewing(true)} />
           )}
         </Group>
+        {reviewing && (
+          <View style={styles.review}>
+            <Text variant="title">{suspended ? `Restore online access for ${record.full_name}?` : `Suspend online access for ${record.full_name}?`}</Text>
+            <TextInput value={reason} onChangeText={setReason} placeholder="Reason (optional)" accessibilityLabel="Reason, optional" maxLength={500} multiline
+              placeholderTextColor={theme.muted} style={[type.field, styles.reason, { color: theme.text, backgroundColor: theme.card, borderColor: theme.border }]} />
+            <View style={styles.buttons}>
+              <View style={styles.flex}><SecondaryButton title="Cancel" disabled={commands.busy} onPress={() => { setReviewing(false); setReason('') }} /></View>
+              <View style={styles.flex}><PrimaryButton title={suspended ? 'Restore access' : 'Suspend access'} disabled={commands.busy} onPress={() => void changeSuspension()} /></View>
+            </View>
+          </View>
+        )}
         <SectionTitle title="Student record" trailing={<Badge text={archived ? 'Archived' : 'Active'} tone={archived ? 'muted' : 'good'} />} />
         <Group>
           <Field label="Academic year" value={`${yearLabel(record.academic_year.start_year)}${record.academic_year.closed ? ' · Closed' : ''}`} />
@@ -349,6 +357,7 @@ function ReportPage({ context, deps, record, leading, trailing, timeZone, platfo
   const [commands] = useState(() => new StudentCommands(context, deps))
   useModel(commands)
   const [link, setLink] = useState<ReportLink | null>(null)
+  const [copied, setCopied] = useState(false)
   const [loading, setLoading] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
   const manager = record.actions.manage_parent_report_link
@@ -373,7 +382,10 @@ function ReportPage({ context, deps, record, leading, trailing, timeZone, platfo
           setMessage(null)
           const outcome = await commands.replaceLink(record.id)
           if (!outcome) return
-          if (outcome.ok) return setLink(outcome.value)
+          if (outcome.ok) {
+            setCopied(false)
+            return setLink(outcome.value)
+          }
           setMessage(outcome.message)
           // Not idempotent: after a lost answer, read the link that is current now without clearing the warning.
           if (outcome.uncertain) void show(true)
@@ -387,10 +399,14 @@ function ReportPage({ context, deps, record, leading, trailing, timeZone, platfo
       <ScrollView contentContainerStyle={styles.sheet}>
         <Text variant="callout" color={theme.muted}>{`${record.full_name} · ${yearLabel(record.academic_year.start_year)}`}</Text>
         {message && <Notice icon="alert-02" tone="warning" title={message} />}
+        {copied && <Notice icon="tick-02" title="Link copied" />}
         <Group>
           <ActionLine title="Preview report" onPress={onPreview} />
           {manager && !link && <ActionLine title="Show private link" icon="link-01" disabled={loading} onPress={() => void show()} trailingIcon={loading ? 'clock-01' : undefined} />}
           {manager && link && !link.available && <Field label="Private link" value="Unavailable" />}
+          {manager && link?.available && link.link && clipboardAvailable() && (
+            <ActionLine title="Copy private link" icon="link-01" onPress={() => void copySensitive(link.link!.url).then((ok) => setCopied(ok === true))} />
+          )}
           {manager && link?.available && link.link && (
             <ActionLine title="Share private link" icon="share-08" detail={`Created ${shortDay(link.link.created_at, timeZone)}`}
               onPress={() => void Share.share({ message: link.link!.url })} />
@@ -446,4 +462,6 @@ const styles = StyleSheet.create({
   more: { paddingVertical: 12 },
   sheet: { padding: 16, gap: 14 },
   buttons: { flexDirection: 'row', gap: 10, flexWrap: 'wrap' },
+  review: { gap: 10 },
+  reason: { minHeight: 76, borderRadius: 14, borderWidth: StyleSheet.hairlineWidth * 2, paddingHorizontal: 14, paddingVertical: 12, textAlignVertical: 'top' },
 })

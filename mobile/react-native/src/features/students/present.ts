@@ -183,3 +183,45 @@ export function onlineAccess(record: Pick<StudentRecord, 'online_account' | 'man
 }
 
 export const yearLabel = (startYear: number) => `${startYear}–${String((startYear + 1) % 100).padStart(2, '0')}`
+
+export type AccessUnit = 'hours' | 'days'
+const MAX_HOURS = 2147483647
+const HOUR = 3_600_000
+
+/** A staff extension's additional time in hours: a positive whole number of hours or days, or null. */
+export function extensionHours(amount: string, unit: AccessUnit): number | null {
+  const text = westernDigits(amount).trim()
+  if (!/^\d{1,10}$/.test(text)) return null
+  const hours = Number(text) * (unit === 'days' ? 24 : 1)
+  return hours >= 1 && hours <= MAX_HOURS ? hours : null
+}
+
+/**
+ * The learning-access rule for an extension: added to the current expiry while access is active, otherwise
+ * starting now. Revoked or never-granted access is not extended.
+ */
+export function extensionPreview(access: LessonAccessState, hours: number, now: Date): { from: 'current' | 'now'; end: Date } | null {
+  if ((access.status !== 'active' && access.status !== 'expired') || !access.expires_at) return null
+  const current = new Date(access.expires_at).getTime()
+  const active = access.status === 'active' && current > now.getTime()
+  return { from: active ? 'current' : 'now', end: new Date((active ? current : now.getTime()) + hours * HOUR) }
+}
+
+/** A new grant starts its own period of the lesson's published duration from now. */
+export const grantPreview = (days: number, now: Date) => new Date(now.getTime() + days * 24 * HOUR)
+
+/** Hours of remaining active access a new grant ending at `end` would remove, or null when it doesn't shorten. */
+export function shortenedHours(access: LessonAccessState, end: Date, now: Date): number | null {
+  if (access.status !== 'active' || !access.expires_at) return null
+  const current = new Date(access.expires_at).getTime()
+  if (current <= now.getTime() || current <= end.getTime()) return null
+  return Math.round((current - end.getTime()) / HOUR)
+}
+
+/** 48 → "2 days", 30 → "1 day 6 hours", 5 → "5 hours". */
+export function durationLabel(hours: number): string {
+  const days = Math.floor(hours / 24)
+  const rest = hours % 24
+  const part = (n: number, unit: string) => `${n} ${unit}${n === 1 ? '' : 's'}`
+  return [days ? part(days, 'day') : null, rest || !days ? part(rest, 'hour') : null].filter(Boolean).join(' ')
+}

@@ -6,7 +6,7 @@ import type { ParentReport, StudentRecord } from './contract.ts'
 import { DEFAULT_DIRECTORY, LessonAccessModel, StudentCommands, StudentProfileModel, StudentsDirectory } from './models.ts'
 import { StudentsNavigator } from './navigation.ts'
 import {
-  activityRows, draftFrom, draftProblems, domesticPhone, EMPTY_DRAFT, fieldErrors, filterLessons, formatScore, initials, inputFrom, isGroupCompatible,
+  activityRows, durationLabel, draftFrom, extensionHours, extensionPreview, grantPreview, shortenedHours, draftProblems, domesticPhone, EMPTY_DRAFT, fieldErrors, filterLessons, formatScore, initials, inputFrom, isGroupCompatible,
   normalizePhone, onlineAccess, placementLine, yearStats,
 } from './present.ts'
 
@@ -193,4 +193,29 @@ test('directory pagination stops on an empty page and drops late failures from s
   assert.equal(dir2.loadMoreError, null)
   assert.equal(formatScore(6.5), '6.5')
   assert.equal(formatScore(10), '10')
+})
+
+test('staff extensions add whole hours or days to current access, or start now after expiry', () => {
+  const now = new Date('2026-12-13T14:00:00Z')
+  const active = { status: 'active' as const, expires_at: '2026-12-20T14:00:00Z', grant_id: 'g' }
+  const expired = { status: 'expired' as const, expires_at: '2026-12-10T14:00:00Z', grant_id: 'g' }
+  assert.equal(extensionHours('2', 'days'), 48)
+  assert.equal(extensionHours('٣', 'hours'), 3)
+  for (const bad of ['0', '-1', '1.5', '', 'x', '99999999999']) assert.equal(extensionHours(bad, 'hours'), null)
+  assert.deepEqual(extensionPreview(active, 48, now), { from: 'current', end: new Date('2026-12-22T14:00:00Z') })
+  assert.deepEqual(extensionPreview(expired, 5, now), { from: 'now', end: new Date('2026-12-13T19:00:00Z') })
+  assert.equal(extensionPreview({ status: 'revoked', expires_at: '2026-12-20T14:00:00Z', grant_id: 'g' }, 5, now), null)
+  assert.equal(extensionPreview({ status: 'locked', expires_at: null, grant_id: null }, 5, now), null)
+})
+
+test('a new grant starts its own period and says how much active access it removes', () => {
+  const now = new Date('2026-12-13T14:00:00Z')
+  const end = grantPreview(7, now)
+  assert.equal(end.toISOString(), '2026-12-20T14:00:00.000Z')
+  assert.equal(shortenedHours({ status: 'active', expires_at: '2026-12-25T14:00:00Z', grant_id: 'g' }, end, now), 120)
+  assert.equal(shortenedHours({ status: 'active', expires_at: '2026-12-15T14:00:00Z', grant_id: 'g' }, end, now), null)
+  assert.equal(shortenedHours({ status: 'expired', expires_at: '2026-12-25T14:00:00Z', grant_id: 'g' }, end, now), null)
+  assert.equal(durationLabel(120), '5 days')
+  assert.equal(durationLabel(30), '1 day 6 hours')
+  assert.equal(durationLabel(5), '5 hours')
 })
