@@ -15,7 +15,7 @@ import { dayTime, shortDay } from './format.ts'
 import { LearningAccessPage, LessonAccessPageView } from './LearningAccess.tsx'
 import { StudentCommands, StudentProfileModel } from './models.ts'
 import type { StudentRef } from './navigation.ts'
-import { activityRows, domesticPhone, identityLine, onlineAccess, PARTICIPATION, placementLine, STATUS_LABEL, yearLabel, yearStats } from './present.ts'
+import { activityRows, domesticPhone, formatScore, identityLine, onlineAccess, PARTICIPATION, placementLine, STATUS_LABEL, yearLabel, yearStats } from './present.ts'
 import { ActionLine, Badge, Chip, Field, Group, Initials, useTone, type Tone } from './ui.tsx'
 
 type Platform = Pick<SessionsPlatform, 'Header' | 'Sheet' | 'present' | 'useBottomInset'>
@@ -96,7 +96,7 @@ export function StudentProfile({ context, deps, student, timeZone, onEdit, platf
             : <Pending label="Loading activity" />}
       </ScrollView>
       <platform.Sheet visible={!!sheet} onDismiss={() => setSheet(null)}>
-        {sheet && <SheetPage sheet={sheet} setSheet={setSheet} context={context} deps={deps} record={record} report={report} timeZone={timeZone} onEdit={onEdit} platform={platform} />}
+        {sheet && <SheetPage sheet={sheet} setSheet={setSheet} context={context} deps={deps} record={record} report={report} reportState={model.report.state} onReload={() => void model.load()} timeZone={timeZone} onEdit={onEdit} platform={platform} />}
       </platform.Sheet>
     </View>
   )
@@ -168,7 +168,7 @@ function ReportBody({ report, model, timeZone, tone }: { report: ParentReport; m
                   <Text variant="title" numberOfLines={2}>{r.title}</Text>
                   <Text variant="small" color={theme.muted}>{[shortDay(r.announced_at, timeZone), r.type === 'exam' ? 'Exam' : 'Assignment', r.corrected ? 'Corrected' : null].filter(Boolean).join(' · ')}</Text>
                 </View>
-                <Text variant="callout" color={tone(r.percent >= 50 ? 'good' : 'bad')}>{`${r.score} / ${r.max_score}`}</Text>
+                <Text variant="callout" color={tone(r.percent >= 50 ? 'good' : 'bad')}>{`${formatScore(r.score)} / ${formatScore(r.max_score)}`}</Text>
               </View>
             ))}
           </Group>
@@ -206,9 +206,9 @@ function AttendanceBar({ present, late, absent }: { present: number; late: numbe
   )
 }
 
-function SheetPage({ sheet, setSheet, context, deps, record, report, timeZone, onEdit, platform }: {
+function SheetPage({ sheet, setSheet, context, deps, record, report, reportState, onReload, timeZone, onEdit, platform }: {
   sheet: ProfileSheet; setSheet: (sheet: ProfileSheet | null) => void; context: AcademyContext; deps: TeachingDeps; record: StudentRecord
-  report: ParentReport | null; timeZone: string | null; onEdit: (recordId: string) => void; platform: Platform
+  report: ParentReport | null; reportState: StudentProfileModel['report']['state']; onReload: () => void; timeZone: string | null; onEdit: (recordId: string) => void; platform: Platform
 }) {
   const close = () => setSheet(null)
   const back = 'back' in sheet && sheet.back ? sheet.back : null
@@ -221,10 +221,10 @@ function SheetPage({ sheet, setSheet, context, deps, record, report, timeZone, o
       return <ManagePage context={context} deps={deps} record={record} leading={leading} platform={platform} timeZone={timeZone}
         open={(page) => setSheet({ ...page, back: sheet } as ProfileSheet)} />
     case 'report':
-      return <ReportPage context={context} deps={deps} record={record} leading={leading} trailing={trailing} platform={platform}
+      return <ReportPage context={context} deps={deps} record={record} leading={leading} trailing={trailing} timeZone={timeZone} platform={platform}
         onPreview={() => setSheet({ page: 'preview', back: sheet })} />
     case 'preview':
-      return <PreviewPage report={report} record={record} leading={leading} trailing={trailing} timeZone={timeZone} platform={platform} />
+      return <PreviewPage report={report} reportState={reportState} onReload={onReload} record={record} leading={leading} trailing={trailing} timeZone={timeZone} platform={platform} />
     case 'learning':
       return <LearningAccessPage context={context} deps={deps} record={record} leading={leading} trailing={trailing} timeZone={timeZone} platform={platform}
         onOpen={(lesson) => setSheet({ page: 'lesson', lessonId: lesson.id, title: lesson.title, back: sheet })} />
@@ -342,8 +342,8 @@ function ManagePage({ context, deps, record, leading, platform, timeZone, open }
   )
 }
 
-function ReportPage({ context, deps, record, leading, trailing, platform, onPreview }: {
-  context: AcademyContext; deps: TeachingDeps; record: StudentRecord; leading: BarItemProps; trailing: BarItemProps; platform: Platform; onPreview: () => void
+function ReportPage({ context, deps, record, leading, trailing, timeZone, platform, onPreview }: {
+  context: AcademyContext; deps: TeachingDeps; record: StudentRecord; leading: BarItemProps; trailing: BarItemProps; timeZone: string | null; platform: Platform; onPreview: () => void
 }) {
   const theme = useTheme()
   const [commands] = useState(() => new StudentCommands(context, deps))
@@ -353,9 +353,9 @@ function ReportPage({ context, deps, record, leading, trailing, platform, onPrev
   const [message, setMessage] = useState<string | null>(null)
   const manager = record.actions.manage_parent_report_link
   // The private link is created on its first read, so it is read only when someone asks for it.
-  const show = async () => {
+  const show = async (keepMessage = false) => {
     setLoading(true)
-    setMessage(null)
+    if (!keepMessage) setMessage(null)
     const outcome = await commands.readLink(record.id)
     setLoading(false)
     if (!outcome) return
@@ -375,8 +375,8 @@ function ReportPage({ context, deps, record, leading, trailing, platform, onPrev
           if (!outcome) return
           if (outcome.ok) return setLink(outcome.value)
           setMessage(outcome.message)
-          // Not idempotent: after a lost answer, read the link that is current now.
-          if (outcome.uncertain) void show()
+          // Not idempotent: after a lost answer, read the link that is current now without clearing the warning.
+          if (outcome.uncertain) void show(true)
         },
       },
     ],
@@ -392,7 +392,7 @@ function ReportPage({ context, deps, record, leading, trailing, platform, onPrev
           {manager && !link && <ActionLine title="Show private link" icon="link-01" disabled={loading} onPress={() => void show()} trailingIcon={loading ? 'clock-01' : undefined} />}
           {manager && link && !link.available && <Field label="Private link" value="Unavailable" />}
           {manager && link?.available && link.link && (
-            <ActionLine title="Share private link" icon="share-08" detail={`Created ${shortDay(link.link.created_at, null)}`}
+            <ActionLine title="Share private link" icon="share-08" detail={`Created ${shortDay(link.link.created_at, timeZone)}`}
               onPress={() => void Share.share({ message: link.link!.url })} />
           )}
           {manager && link?.available && <ActionLine title="Replace link" icon="repeat" tone="danger" disabled={commands.busy} onPress={replace} />}
@@ -406,8 +406,8 @@ function ReportPage({ context, deps, record, leading, trailing, platform, onPrev
   )
 }
 
-function PreviewPage({ report, record, leading, trailing, timeZone, platform }: {
-  report: ParentReport | null; record: StudentRecord; leading: BarItemProps; trailing: BarItemProps; timeZone: string | null; platform: Platform
+function PreviewPage({ report, reportState, onReload, record, leading, trailing, timeZone, platform }: {
+  report: ParentReport | null; reportState: StudentProfileModel['report']['state']; onReload: () => void; record: StudentRecord; leading: BarItemProps; trailing: BarItemProps; timeZone: string | null; platform: Platform
 }) {
   const theme = useTheme()
   const tone = useTone()
@@ -422,7 +422,10 @@ function PreviewPage({ report, record, leading, trailing, timeZone, platform }: 
             <Text variant="callout" color={theme.muted}>{[report?.academy.name, report ? yearLabel(report.year.start_year) : null].filter(Boolean).join(' · ')}</Text>
           </View>
         </View>
-        {report ? <ReportBody report={report} timeZone={timeZone} tone={tone} /> : <Pending label="Loading report" />}
+        {report ? <ReportBody report={report} timeZone={timeZone} tone={tone} />
+          : reportState.kind === 'failed'
+            ? <Notice icon="cloud-off" title="Couldn't load the report" detail={reportState.message} action="Retry" onAction={onReload} />
+            : <Pending label="Loading report" />}
       </ScrollView>
     </View>
   )

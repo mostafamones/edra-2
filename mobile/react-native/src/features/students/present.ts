@@ -133,12 +133,12 @@ export function activityRows(latest: readonly ReportActivity[], formatDate: (iso
     return {
       key: `x:${item.type}:${item.id}`, icon: item.type === 'exam' ? 'graduation-cap' : 'file-edit', title: item.title,
       detail: `${formatDate(item.announced_at)} · ${item.type === 'exam' ? 'Exam' : 'Assignment'}${item.corrected ? ' · Corrected' : ''}`,
-      figure: `${score(item.score)} / ${score(item.max_score)}`, tone: item.percent >= 50 ? 'good' : 'bad',
+      figure: `${formatScore(item.score)} / ${formatScore(item.max_score)}`, tone: item.percent >= 50 ? 'good' : 'bad',
     }
   })
 }
 
-const score = (value: number) => (Number.isInteger(value) ? String(value) : value.toFixed(2).replace(/0+$/, '').replace(/\.$/, ''))
+export const formatScore = (value: number) => (Number.isInteger(value) ? String(value) : value.toFixed(2).replace(/0+$/, '').replace(/\.$/, ''))
 
 export type YearStats = {
   attendance: { rate: number; attended: number; counted: number } | null

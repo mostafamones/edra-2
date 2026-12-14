@@ -102,10 +102,12 @@ export class StudentsDirectory extends Model {
     if (result.ok) {
       const seen = new Set(this.rows.map((r) => r.id))
       this.rows = [...this.rows, ...result.value.students.filter((r) => !seen.has(r.id))]
-      this.total = result.value.total
+      this.total = result.value.students.length ? result.value.total : this.rows.length
       this.page += 1
     } else {
-      this.loadMoreError = (await failure(this.deps.owner, result.error)) ?? null
+      const message = (await failure(this.deps.owner, result.error)) ?? null
+      if (generation !== this.generation || !this.deps.isCurrent(this.context)) return
+      this.loadMoreError = message
     }
     this.changed()
   }
@@ -152,8 +154,11 @@ export class StudentProfileModel extends Model {
       this.deps.api.get<ParentReport>(`${this.base}/parent-report`),
     ])
     if (generation !== this.generation || !this.deps.isCurrent(this.context)) return
-    this.record = await this.settle(this.record, record)
-    this.report = await this.settle(this.report, report)
+    const nextRecord = await this.settle(this.record, record)
+    const nextReport = await this.settle(this.report, report)
+    if (generation !== this.generation || !this.deps.isCurrent(this.context)) return
+    this.record = nextRecord
+    this.report = nextReport
     if (report.ok) {
       this.olderAttendance = []
       this.attendanceDone = (report.value.attendance?.history.length ?? 0) < 20
@@ -184,7 +189,9 @@ export class StudentProfileModel extends Model {
       this.olderAttendance = [...this.olderAttendance, ...result.value.items]
       this.attendanceDone = result.value.items.length < 20
     } else {
-      this.attendanceError = (await failure(this.deps.owner, result.error)) ?? null
+      const message = (await failure(this.deps.owner, result.error)) ?? null
+      if (generation !== this.generation || !this.deps.isCurrent(this.context)) return
+      this.attendanceError = message
     }
     this.changed()
   }
@@ -305,6 +312,7 @@ export class StudentLearning extends Model {
       if (generation !== this.generation || !this.deps.isCurrent(this.context)) return
       if (!result.ok) {
         const message = await failure(this.deps.owner, result.error)
+        if (generation !== this.generation || !this.deps.isCurrent(this.context)) return
         this.state = message === null ? { kind: 'idle' } : { kind: 'failed', message }
         return this.changed()
       }
@@ -363,6 +371,7 @@ export class LessonAccessModel extends Model {
       if (generation !== this.generation || !this.deps.isCurrent(this.context)) return
       if (!result.ok) {
         const message = await failure(this.deps.owner, result.error)
+        if (generation !== this.generation || !this.deps.isCurrent(this.context)) return
         this.state = message === null ? { kind: 'idle' } : { kind: 'failed', message }
         return this.changed()
       }

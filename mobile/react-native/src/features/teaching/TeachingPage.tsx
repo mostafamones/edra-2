@@ -39,13 +39,14 @@ export type TeachingPageProps = Readonly<{
   sessions: LiveSessionsModel
   start: StartSessionModel
   openPage: (page: TeachingPage) => void
+  onViewedStudent?: (student: { id: string; name: string }) => void
   /** Pops this page (and anything above it), plus `below` pages under it. */
   close: (below?: number) => void
   platform: SessionsPlatform
 }>
 
 export function TeachingPageScreen(props: TeachingPageProps) {
-  const { page, context, academy, deps, directory, timetable, sessions, start, openPage, close, platform } = props
+  const { page, context, academy, deps, directory, timetable, sessions, start, openPage, onViewedStudent, close, platform } = props
   useModel(sessions)
   useModel(directory)
   const changed = () => void timetable.load(context)
@@ -57,7 +58,11 @@ export function TeachingPageScreen(props: TeachingPageProps) {
     return <GroupScreen context={context} deps={deps} groupId={page.groupId} name={page.name} liveSchedules={liveSchedules} platform={platform}
       onOpenSchedule={(scheduleId, title) => openPage({ kind: 'schedule', scheduleId, title })}
       onEdit={() => openPage({ kind: 'groupEditor', groupId: page.groupId })}
-      onOpenStudent={(student) => openPage({ kind: 'student', student: { id: student.id, name: student.name } })} />
+      onOpenStudent={(student) => {
+        const ref = { id: student.id, name: student.name }
+        onViewedStudent?.(ref)
+        openPage({ kind: 'student', student: ref })
+      }} />
   }
   if (page.kind === 'student') {
     return <StudentProfile context={context} deps={deps} student={page.student} timeZone={timetable.timeZone} platform={platform}

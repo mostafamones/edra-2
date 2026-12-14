@@ -153,8 +153,8 @@ export function LessonAccessPageView({ context, deps, record, lessonId, title, l
         )}
         {canIssue && (status === 'active' || status === 'expired') && (
           <View style={styles.buttons}>
-            <View style={styles.flex}><SecondaryButton title="Extend 1 day" onPress={() => confirm('Extend 1 day', () => model.grant(24), 'Access extended')} /></View>
-            <View style={styles.flex}><SecondaryButton title="Extend 7 days" onPress={() => confirm('Extend 7 days', () => model.grant(168), 'Access extended')} /></View>
+            <View style={styles.flex}><SecondaryButton title="Extend 1 day" disabled={model.busy} onPress={() => confirm('Extend 1 day', () => model.grant(24), 'Access extended')} /></View>
+            <View style={styles.flex}><SecondaryButton title="Extend 7 days" disabled={model.busy} onPress={() => confirm('Extend 7 days', () => model.grant(168), 'Access extended')} /></View>
           </View>
         )}
         {page.manager && status === 'active' && row.access.grant_id && !model.pending && (
@@ -169,7 +169,7 @@ export function LessonAccessPageView({ context, deps, record, lessonId, title, l
                 </View>
               </View>
             </View>
-          ) : <SecondaryButton title="Revoke access" onPress={() => setRevoking(true)} />
+          ) : <SecondaryButton title="Revoke access" disabled={model.busy} onPress={() => setRevoking(true)} />
         )}
         {model.pending && message?.uncertain && <SecondaryButton title="Discard" onPress={() => { model.discardPending(); setMessage(null); void model.load() }} />}
         {model.events.length > 0 && (

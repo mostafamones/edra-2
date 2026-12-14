@@ -257,7 +257,7 @@ function SignedInShell({ auth, scope, client, selection, services, chrome, sessi
                     : selected && context ? (
                       <TeachingPageScreen key={route.key} page={route.page} context={context} academy={selected} deps={shell.teachingDeps}
                         directory={shell.directory} timetable={shell.timetable} sessions={shell.sessions} start={shell.start}
-                        openPage={shell.openPage} close={(below = 0) => shell.popSessions(Math.max(0, index - below))} platform={sessionsPlatform} />
+                        openPage={shell.openPage} onViewedStudent={(student) => students.viewed(student)} close={(below = 0) => shell.popSessions(Math.max(0, index - below))} platform={sessionsPlatform} />
                     ) : null,
                 }))}
                 onPop={shell.popSessions}

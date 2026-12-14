@@ -6,7 +6,7 @@ import type { ParentReport, StudentRecord } from './contract.ts'
 import { DEFAULT_DIRECTORY, LessonAccessModel, StudentCommands, StudentProfileModel, StudentsDirectory } from './models.ts'
 import { StudentsNavigator } from './navigation.ts'
 import {
-  activityRows, draftFrom, draftProblems, domesticPhone, EMPTY_DRAFT, fieldErrors, filterLessons, initials, inputFrom, isGroupCompatible,
+  activityRows, draftFrom, draftProblems, domesticPhone, EMPTY_DRAFT, fieldErrors, filterLessons, formatScore, initials, inputFrom, isGroupCompatible,
   normalizePhone, onlineAccess, placementLine, yearStats,
 } from './present.ts'
 
@@ -158,4 +158,39 @@ test('the Students stack keeps recents newest first without duplicates', () => {
   nav.replaceTop({ kind: 'profile', student: { id: 'c', name: 'C' } })
   assert.deepEqual(nav.path.map((r) => r.kind), ['profile', 'profile'])
   assert.equal(nav.recent[0]!.id, 'c')
+})
+
+test('directory pagination stops on an empty page and drops late failures from stale loads', async () => {
+  let emptyPage2 = true
+  const { api } = port((_m, path) => {
+    if (path.includes('page=2')) {
+      return emptyPage2
+        ? { ok: true, value: { academic_year_id: 'y', total: 60, page: 2, size: 50, students: [] } }
+        : { ok: false, error: { kind: 'forbidden' } }
+    }
+    return { ok: true, value: { academic_year_id: 'y', total: 60, page: 1, size: 50, students: [{ id: 'a' }] } }
+  })
+  const directory = new StudentsDirectory(context, { api, isCurrent: () => true, owner })
+  await directory.load(DEFAULT_DIRECTORY)
+  assert.equal(directory.hasMore, true)
+  await directory.loadMore()
+  assert.equal(directory.hasMore, false)
+
+  // A failure awaiting owner.onForbidden must not overwrite a newer load's clean state.
+  emptyPage2 = false
+  let releaseForbidden: () => void = () => {}
+  const slowOwner = {
+    onUnauthenticated: () => {},
+    onForbidden: () => new Promise<void>((resolve) => { releaseForbidden = resolve }),
+  }
+  const dir2 = new StudentsDirectory(context, { api, isCurrent: () => true, owner: slowOwner })
+  await dir2.load(DEFAULT_DIRECTORY)
+  const pendingMore = dir2.loadMore()
+  await new Promise((r) => setTimeout(r, 0))
+  await dir2.load({ ...DEFAULT_DIRECTORY, search: 'new' })
+  releaseForbidden()
+  await pendingMore
+  assert.equal(dir2.loadMoreError, null)
+  assert.equal(formatScore(6.5), '6.5')
+  assert.equal(formatScore(10), '10')
 })
