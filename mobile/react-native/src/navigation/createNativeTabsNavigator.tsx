@@ -79,6 +79,9 @@ function NativeTabsNavigator({
   const androidAppearance = {
     tabBarBackgroundColor: theme.canvas,
     tabBarItemActiveIndicatorColor: theme.soft,
+    // Material's 32 dp default leaves only 4 dp above/below a 24 dp icon; 44 dp adds plush vertical breathing room closer to iOS.
+    tabBarItemActiveIndicatorHeight: 44,
+    tabBarItemActiveIndicatorWidth: 68,
     tabBarItemRippleColor: theme.fill,
     normal: {
       tabBarItemIconColor: theme.muted,
