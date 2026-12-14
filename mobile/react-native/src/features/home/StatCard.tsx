@@ -1,8 +1,8 @@
 import { useId, useState } from 'react'
-import { StyleSheet, Text, View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
 import Svg, { Defs, G, LinearGradient, Mask, Path, Rect, Stop } from 'react-native-svg'
-import { useColors } from '../sessions/screens/theme.ts'
-import { useHomePalette } from './palette.ts'
+import { Card, Text } from '../../design/components.tsx'
+import { useTheme } from '../../design/theme.ts'
 import { monotonePath, sparkPoints, type Stat } from './present.ts'
 
 export const CARD_WIDTH = 246
@@ -13,20 +13,21 @@ const SPARK_HEIGHT = 48
  * the faint twelve-week sparkline texture behind them. Not a link: the matching mobile destinations don't exist.
  */
 export function StatCard({ stat }: { stat: Stat }) {
-  const colors = useColors()
-  const palette = useHomePalette()
-  const tone = stat.tone === 'up' ? palette.up : stat.tone === 'down' ? palette.down : colors.secondary
+  const theme = useTheme()
+  const tone = stat.tone === 'up' ? theme.accentText : stat.tone === 'down' ? theme.danger : theme.muted
   const label = [stat.label, stat.value, stat.change && `${stat.change} ${stat.versus}`].filter(Boolean).join(', ')
   return (
-    <View accessible accessibilityLabel={label} style={[styles.card, { backgroundColor: colors.tile }]}>
-      {stat.spark && <Spark values={stat.spark} />}
-      <Text style={[styles.label, { color: colors.secondary }]} numberOfLines={1}>{stat.label}</Text>
-      <Text style={[styles.value, { color: colors.label }]} numberOfLines={1}>{stat.value}</Text>
-      <Text style={styles.change} numberOfLines={1}>
-        {stat.change && <Text style={{ color: tone, fontWeight: '500' }}>{stat.change}</Text>}
-        {stat.change && stat.spark && <Text style={{ color: colors.secondary }}> {stat.versus}</Text>}
-      </Text>
-    </View>
+    <Card style={styles.card}>
+      <View accessible accessibilityLabel={label} style={styles.body}>
+        {stat.spark && <Spark values={stat.spark} color={theme.muted} />}
+        <Text variant="small" color={theme.muted} numberOfLines={1}>{stat.label}</Text>
+        <Text variant="number" numberOfLines={1}>{stat.value}</Text>
+        <Text variant="label" color={tone} style={styles.change} numberOfLines={1}>
+          {stat.change ?? ''}
+          {stat.change && stat.spark ? <Text variant="label" color={theme.muted} style={styles.versus}>{` ${stat.versus}`}</Text> : null}
+        </Text>
+      </View>
+    </Card>
   )
 }
 
@@ -35,8 +36,7 @@ export function StatCard({ stat }: { stat: Stat }) {
  * nothing, all masked in from the left (`linear-gradient(to right, transparent, black 45%)`). Missing weeks are
  * skipped so the trend spans the tile.
  */
-function Spark({ values }: { values: readonly (number | null)[] }) {
-  const { cardMuted } = useHomePalette()
+function Spark({ values, color }: { values: readonly (number | null)[]; color: string }) {
   const id = useId().replace(/[^a-zA-Z0-9]/g, '')
   const [width, setWidth] = useState(0)
   const points = width ? sparkPoints(values, width, SPARK_HEIGHT) : []
@@ -48,8 +48,8 @@ function Spark({ values }: { values: readonly (number | null)[] }) {
         <Svg width={width} height={SPARK_HEIGHT}>
           <Defs>
             <LinearGradient id={`fill${id}`} x1="0" y1="0" x2="0" y2="1">
-              <Stop offset="0" stopColor={cardMuted} stopOpacity={0.28} />
-              <Stop offset="1" stopColor={cardMuted} stopOpacity={0} />
+              <Stop offset="0" stopColor={color} stopOpacity={0.28} />
+              <Stop offset="1" stopColor={color} stopOpacity={0} />
             </LinearGradient>
             <LinearGradient id={`fade${id}`} x1="0" y1="0" x2="1" y2="0">
               <Stop offset="0" stopColor="#FFFFFF" stopOpacity={0} />
@@ -61,7 +61,7 @@ function Spark({ values }: { values: readonly (number | null)[] }) {
           </Defs>
           <G mask={`url(#mask${id})`}>
             <Path d={`${line}L${width},${floor}L0,${floor}Z`} fill={`url(#fill${id})`} />
-            <Path d={line} stroke={cardMuted} strokeOpacity={0.7} strokeWidth={1.25} fill="none" />
+            <Path d={line} stroke={color} strokeOpacity={0.7} strokeWidth={1.25} fill="none" />
           </G>
         </Svg>
       )}
@@ -70,10 +70,9 @@ function Spark({ values }: { values: readonly (number | null)[] }) {
 }
 
 const styles = StyleSheet.create({
-  card: { width: CARD_WIDTH, borderRadius: 18, padding: 20, gap: 6, overflow: 'hidden' },
-  // Web: text-sm (14/20), text-3xl semibold tabular (30/36), text-xs (12/16); platform font and tracking.
-  label: { fontSize: 14, lineHeight: 20 },
-  value: { fontSize: 30, lineHeight: 36, fontWeight: '600', fontVariant: ['tabular-nums'] },
-  change: { fontSize: 12, lineHeight: 16, minHeight: 16, fontVariant: ['tabular-nums'] },
+  card: { width: CARD_WIDTH },
+  body: { padding: 20, gap: 6 },
+  change: { minHeight: 16, fontVariant: ['tabular-nums'] },
+  versus: { fontWeight: '400' },
   spark: { position: 'absolute', right: 0, bottom: 0, width: '80%', height: SPARK_HEIGHT },
 })

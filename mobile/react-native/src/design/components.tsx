@@ -130,7 +130,7 @@ export function PrimaryButton({ title, onPress, disabled }: { title: string; onP
   return (
     <Pressable accessibilityRole="button" accessibilityState={{ disabled: !!disabled }} disabled={disabled} onPress={onPress}
       style={({ pressed }) => [styles.button, { backgroundColor: theme.accent, opacity: disabled ? 0.4 : pressed ? 0.75 : 1 }]}>
-      <Text variant="button" color={theme.dark ? '#000000' : theme.onAccent}>{title}</Text>
+      <Text variant="button" color={theme.dark ? '#000000' : theme.onAccent} style={styles.centerText}>{title}</Text>
     </Pressable>
   )
 }
@@ -139,7 +139,7 @@ export function SecondaryButton({ title, onPress }: { title: string; onPress: ()
   const theme = useTheme()
   return (
     <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.button, { backgroundColor: theme.fill, opacity: pressed ? 0.75 : 1 }]}>
-      <Text variant="button" color={theme.accentText}>{title}</Text>
+      <Text variant="button" color={theme.accentText} style={styles.centerText}>{title}</Text>
     </Pressable>
   )
 }

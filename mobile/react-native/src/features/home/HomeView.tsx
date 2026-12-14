@@ -3,6 +3,7 @@ import { Image, Pressable, RefreshControl, ScrollView, StyleSheet, View } from '
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Bone, Card, Notice, Rise, Skeleton, Text } from '../../design/components.tsx'
 import { useTheme, type Theme } from '../../design/theme.ts'
+import { webTokens } from '../../design/tokens.generated.ts'
 import { FeatureIcon } from '../../platform/chrome/FeatureIcon.tsx'
 import type { Academy } from '../access/academies.ts'
 import type { AssignmentSummary } from '../assignments/api.ts'
@@ -191,7 +192,8 @@ function ChatFace({ chat, userId, unread, academyIcon, theme }: { chat: Chat; us
   const people = chat.pinned ? [] : chatPeople(chat, userId)
   let face: ReactNode
   if (chat.pinned) {
-    face = <View style={[styles.circle, { backgroundColor: theme.accent }]}><FeatureIcon name={academyIcon} size={28} color={theme.dark ? '#000000' : '#FFFFFF'} /></View>
+    const primary = theme.dark ? webTokens.dark.primary : webTokens.light.primary
+    face = <View style={[styles.circle, { backgroundColor: primary }]}><FeatureIcon name={academyIcon} size={28} color={theme.onAccent} /></View>
   } else if (people.length === 2) {
     face = (
       <View style={styles.circleBox}>
@@ -432,10 +434,10 @@ function Note({ text }: { text: string }) {
 
 function ChatBones(_props: { theme: Theme }) {
   return (
-    <View style={[styles.bleed, styles.chats]} accessible accessibilityLabel="Loading chats">
+    <View style={[styles.bleed, styles.chats, styles.clip]} accessible accessibilityLabel="Loading chats">
       {[0, 1, 2, 3, 4].map((i) => (
         <View key={i} style={styles.chat}>
-          <View style={styles.faceRing}><Bone style={{ width: FACE, height: FACE, borderRadius: FACE / 2 }} /></View>
+          <View style={[styles.faceRing, styles.clearRing]}><Bone style={{ width: FACE, height: FACE, borderRadius: FACE / 2 }} /></View>
           <Bone style={{ width: 48, height: 10, borderRadius: 6, marginTop: 4 }} />
           <View style={{ height: 13 }} />
         </View>
@@ -475,8 +477,10 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: 16, paddingTop: 4 },
   bleed: { marginHorizontal: -16 },
   chats: { flexDirection: 'row', paddingHorizontal: 12, gap: 6 },
+  clip: { overflow: 'hidden' },
   chat: { width: 78, alignItems: 'center', gap: 5 },
   faceRing: { width: 70, height: 70, borderRadius: 35, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  clearRing: { borderColor: 'transparent' },
   circle: { width: FACE, height: FACE, borderRadius: FACE / 2, alignItems: 'center', justifyContent: 'center' },
   circleBox: { width: FACE, height: FACE },
   ringed: { position: 'absolute', padding: 2, borderRadius: SMALL / 2 + 2 },

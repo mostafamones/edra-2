@@ -46,7 +46,7 @@ export function AcademyChooser({ academies, lost, icon, onChoose, account, onOpe
       </Card>
       <Pressable accessibilityRole="button" accessibilityLabel="Settings" onPress={onOpenSettings} style={styles.account}>
         {account}
-        <FeatureIcon name="more-horizontal" size={22} color={theme.muted} />
+        <FeatureIcon name="settings-01" size={22} color={theme.muted} />
       </Pressable>
     </ScrollView>
   )
