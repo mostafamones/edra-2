@@ -1,7 +1,7 @@
 import { useNavigation } from '@react-navigation/native'
 import type { NativeStackHeaderItem, NativeStackNavigationOptions, NativeStackNavigationProp } from '@react-navigation/native-stack'
 import { useEffect, useLayoutEffect, useRef } from 'react'
-import { ActivityIndicator, Platform, Pressable } from 'react-native'
+import { ActivityIndicator, Platform, Pressable, View } from 'react-native'
 import type { SearchBarCommands } from 'react-native-screens'
 import { HeaderTextButton } from '../chrome/HeaderIconButton'
 import type { BarItem, HeaderProps } from '../features/sessions/screens/platform.ts'
@@ -56,7 +56,8 @@ export function NativeHeader({ title, leading, trailing, search }: HeaderProps) 
     const options: NativeStackNavigationOptions = {
       title,
       headerBackVisible: !leading,
-      headerLeft: leading ? () => <HeaderAction item={leading} /> : undefined,
+      // Android places the title right after headerLeft, so a text action (Cancel, Done) needs its own gap.
+      headerLeft: leading ? () => <View style={{ marginEnd: 20 }}><HeaderAction item={leading} /></View> : undefined,
       headerRight: trailing ? () => <HeaderAction item={trailing} /> : undefined,
       headerSearchBarOptions: showSearch ? {
         ref: searchRef,
