@@ -47,6 +47,7 @@ function inspect(text, subjects, subject) {
   if (!subjects.some((s) => s.id === subject)) problems.push(`Unknown subject "${subject}"`)
   if (/<script\b|\son[a-z]+\s*=/i.test(text)) problems.push('Scripts and event handlers are not allowed')
   if (/<(image|foreignObject)\b/i.test(text)) problems.push('Embedded images and foreignObject are not allowed')
+  if (/&(?!(?:amp|lt|gt|quot|apos|#\d+|#x[0-9a-f]+);)/i.test(text)) problems.push('Unescaped "&" makes the SVG invalid XML; write "and" or "&amp;"')
   if (/<text\b/i.test(text)) problems.push('Draw letters as paths; <text> depends on installed fonts')
   if (/(?:xlink:)?href\s*=\s*"(?!#)/i.test(text) || /url\((?!#)/i.test(text)) problems.push('External references are not allowed')
   if (Buffer.byteLength(text) > MAX_BYTES) problems.push(`Larger than ${MAX_BYTES / 1000} KB`)
