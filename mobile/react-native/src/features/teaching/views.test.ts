@@ -59,7 +59,30 @@ test('schedules split into weekly and one-off and honour status, type, grade and
   assert.deepEqual(scheduleSections(list, { ...f, attendance: 'optional' }).flatMap((s) => s.schedules.map((x) => x.id)), ['Workshop'])
   assert.deepEqual(scheduleSections(list, { ...f, grade: 'g9' }).flatMap((s) => s.schedules.map((x) => x.id)), ['Nine'])
   assert.deepEqual(scheduleSections(list, { ...f, kind: 'one_off', search: 'work' }).flatMap((s) => s.schedules.map((x) => x.id)), ['Workshop'])
-  assert.deepEqual(timing(list[2]), { when: '18 Dec', times: '14:00–15:30' })
+  assert.deepEqual(timing(list[2]), { when: '18 Dec', lines: ['18 Dec'], times: '14:00–15:30' })
+  assert.deepEqual(timing(schedule('Single')), { when: 'Sun', lines: ['Sun'], times: '09:00–10:15' })
+  assert.deepEqual(timing(schedule('Stacked', {
+    slots: [
+      { weekday: 6, starts_at: '16:30:00', ends_at: '18:00:00' },
+      { weekday: 4, starts_at: '16:30:00', ends_at: '18:00:00' },
+      { weekday: 4, starts_at: '19:00:00', ends_at: '20:30:00' },
+    ],
+  })), { when: 'Thu, Sat', lines: ['Thu', 'Sat'], times: 'Multiple times' })
+  assert.deepEqual(timing(schedule('ThreeDays', {
+    slots: [
+      { weekday: 5, starts_at: '10:00:00', ends_at: '11:00:00' },
+      { weekday: 1, starts_at: '10:00:00', ends_at: '11:00:00' },
+      { weekday: 3, starts_at: '10:00:00', ends_at: '11:00:00' },
+    ],
+  })), { when: 'Mon, Wed, Fri', lines: ['Mon', 'Wed', 'Fri'], times: '10:00–11:00' })
+  assert.deepEqual(timing(schedule('MultiOneOff', {
+    kind: 'one_off',
+    slots: [],
+    meetings: [
+      { occurs_on: '2026-12-18', starts_at: '14:00:00', ends_at: '15:30:00' },
+      { occurs_on: '2026-12-20', starts_at: '14:00:00', ends_at: '15:30:00' },
+    ],
+  })), { when: '18 Dec +1', lines: ['18 Dec +1'], times: '14:00–15:30' })
 })
 
 test('the schedule editor mirrors the web rules and sends the bearer shape', () => {

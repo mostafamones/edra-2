@@ -52,11 +52,19 @@ export function SchedulesView({ directory, liveSchedules, onOpen, onCreate, plat
         <SectionTitle title={`${filter.status === 'archived' ? 'Archived · ' : ''}${section.title}`} detail={`${section.schedules.length}`} />
         <Tile>
           {section.schedules.map((s) => {
-            const { when, times } = timing(s)
+            const { when, lines, times } = timing(s)
             const live = liveSchedules.has(s.id) || s.live_session_id !== null
             return (
               <Row key={s.id} title={s.title}
-                leading={<View style={styles.when}><Text numberOfLines={2} style={[styles.whenText, { color: colors.label }]}>{when}</Text></View>}
+                leading={(
+                  <View style={styles.when}>
+                    {lines.map((line) => (
+                      <Text key={line} numberOfLines={s.kind === 'recurring' ? 1 : 2} style={[styles.whenText, { color: colors.label }]}>
+                        {line}
+                      </Text>
+                    ))}
+                  </View>
+                )}
                 detail={[audienceText(s), s.location].filter(Boolean).join(' · ')}
                 extra={[times, s.mandatory ? null : 'Optional'].filter(Boolean).join(' · ')}
                 trailing={live ? <LiveBadge /> : null}
@@ -101,7 +109,7 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: 16, paddingTop: 12, gap: 10 },
   bleed: { marginHorizontal: -16 },
   filters: { paddingHorizontal: 16, gap: 8, paddingVertical: 2 },
-  when: { width: 64 },
-  whenText: { fontSize: 13, fontWeight: '600', fontVariant: ['tabular-nums'] },
+  when: { width: 64, gap: 2 },
+  whenText: { fontSize: 13, lineHeight: 17, fontWeight: '600', fontVariant: ['tabular-nums'], includeFontPadding: false },
   note: { textAlign: 'center', fontSize: 13, paddingVertical: 8 },
 })

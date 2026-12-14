@@ -38,14 +38,14 @@ export function scheduleSections(schedules: readonly StartableSchedule[], f: Sch
 
 const firstMeeting = (s: StartableSchedule) => (s.meetings[0] ? `${s.meetings[0].occurs_on} ${s.meetings[0].starts_at}` : '9999')
 
-/** "Sun, Tue" / "18 Dec" and "09:00–10:15" (or "Multiple times"). */
-export function timing(s: StartableSchedule): { when: string; times: string } {
+/** Leading column lines (one distinct weekday per line for weekly, date for one-off), readable `when`, and `times`. */
+export function timing(s: StartableSchedule): { when: string; lines: string[]; times: string } {
   const items = s.kind === 'recurring' ? s.slots : s.meetings
   const times = new Set(items.map((m) => `${hm(m.starts_at)}–${hm(m.ends_at)}`))
-  const when = s.kind === 'recurring'
-    ? [...new Set(s.slots.map((slot) => slot.weekday))].sort().map((d) => WEEKDAYS_SHORT[d - 1]).join(', ')
-    : s.meetings.length ? `${shortDate(s.meetings[0].occurs_on)}${s.meetings.length > 1 ? ` +${s.meetings.length - 1}` : ''}` : ''
-  return { when, times: times.size === 1 ? [...times][0] : times.size ? 'Multiple times' : '' }
+  const lines = s.kind === 'recurring'
+    ? [...new Set(s.slots.map((slot) => slot.weekday))].sort((a, b) => a - b).map((d) => WEEKDAYS_SHORT[d - 1]).filter(Boolean)
+    : s.meetings.length ? [`${shortDate(s.meetings[0].occurs_on)}${s.meetings.length > 1 ? ` +${s.meetings.length - 1}` : ''}`] : []
+  return { when: lines.join(', '), lines, times: times.size === 1 ? [...times][0] : times.size ? 'Multiple times' : '' }
 }
 
 /** Every meeting as a line: "Sun 09:00–10:15" or "18 Dec 2026 14:00–15:30". */
