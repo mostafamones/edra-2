@@ -9,17 +9,30 @@ import type { Person } from './api.ts'
 /** Two initials, or one on a tiny face (reader portraits) where two can't fit. */
 const initials = (name: string | null, letters = 2) => (name ?? '?').split(/\s+/).filter(Boolean).slice(0, letters).map((p) => [...p][0] ?? '').join('').toUpperCase() || '?'
 
-/** One person's picture, or their initials on the soft accent. */
-export function Face({ person, size }: { person: Pick<Person, 'name' | 'avatarUrl'>; size: number }) {
+// Choose once per identity across the inbox, bubbles, quotes and activity portraits.
+const accents = [
+  ['#93C5FD', '#1D4ED8'], ['#FDBA74', '#9A3412'], ['#C4B5FD', '#6D28D9'],
+  ['#67E8F9', '#0E6475'], ['#F9A8D4', '#A21D62'], ['#86EFAC', '#166534'],
+  ['#FDE68A', '#854D0E'], ['#FDA4AF', '#BE123C'],
+] as const
+
+export function personColor(id: string, dark: boolean) {
+  let hash = 0
+  for (const char of id) hash = (Math.imul(hash, 31) + char.charCodeAt(0)) >>> 0
+  return accents[hash % accents.length]![dark ? 0 : 1]
+}
+
+export function Face({ person, size }: { person: Person; size: number }) {
   const theme = useTheme()
+  const color = personColor(person.userId, theme.dark)
   const [failed, setFailed] = useState<string | null>(null)
   if (person.avatarUrl && failed !== person.avatarUrl) {
     return <Image source={{ uri: person.avatarUrl }} onError={() => setFailed(person.avatarUrl)} accessible={false}
       style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: theme.fill }} />
   }
   return (
-    <View style={[styles.initials, { width: size, height: size, borderRadius: size / 2, backgroundColor: theme.soft }]}>
-      <Text variant="label" allowFontScaling={false} color={theme.accentText} style={{ fontSize: Math.max(9, size * 0.36), lineHeight: Math.max(11, size * 0.44) }}>
+    <View style={[styles.initials, { width: size, height: size, borderRadius: size / 2, backgroundColor: color + (theme.dark ? '29' : '15') }]}>
+      <Text variant="label" allowFontScaling={false} color={color} style={{ fontSize: Math.max(9, size * 0.36), lineHeight: Math.max(11, size * 0.44) }}>
         {initials(person.name, size < 20 ? 1 : 2)}
       </Text>
     </View>

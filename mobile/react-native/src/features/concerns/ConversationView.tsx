@@ -11,7 +11,7 @@ import { Empty, Pending as Loading } from '../teaching/ui.tsx'
 import type { Attachment, Message, Person } from './api.ts'
 import { Composer } from './Composer.tsx'
 import { DetailsSheet } from './DetailsSheet.tsx'
-import { ConversationFaces, Face } from './Faces.tsx'
+import { ConversationFaces, Face, personColor } from './Faces.tsx'
 import { openFile } from '../../platform/services/media.ts'
 import { AttachmentRow, ImageViewer, VoiceNote, type Playback } from './Media.tsx'
 import type { ThreadModel } from './models.ts'
@@ -276,6 +276,11 @@ function Bubble({ message: m, own, group, layout, radii, nameOf, people, userId,
     },
     onPanResponderTerminate: settle,
   })).current
+  const senderColor = personColor(m.authorId, theme.dark)
+  const quoteColor = m.replyTo ? personColor(m.replyTo.authorId, theme.dark) : undefined
+  // In mixed-direction text let the native bidi engine place the time so it cannot cover Arabic text.
+  const bidi = !deleted && /[\u0590-\u08ff]/.test(m.body ?? '')
+  const reacted = m.reactions.length > 0 && !deleted
   const sender = people.get(m.authorId) ?? { userId: m.authorId, name: m.authorName, avatarUrl: null }
   // Mentions read as names, including the viewer's own (never "@You").
   const named = (id: string) => people.get(id)?.name ?? nameOf(id)
@@ -286,54 +291,53 @@ function Bubble({ message: m, own, group, layout, radii, nameOf, people, userId,
     voice ? formatDuration(voice.durationSeconds) : null, clock(m.createdAt), m.editedAt ? 'Edited' : null].filter(Boolean).join(', ')
   const time = `${m.editedAt && !deleted ? 'Edited · ' : ''}${clock(m.createdAt)}`
   return (
-    <Animated.View style={[styles.messageRow, { marginTop: layout.gap === 'small' ? 3 : layout.gap === 'large' ? 12 : 4 }, own ? styles.ownRow : null,
+    <Animated.View style={[styles.messageRow, { marginTop: layout.gap === 'small' ? 3 : layout.gap === 'large' ? 12 : 4 },
       { transform: [{ translateX: drag }] }]} {...pan.panHandlers}>
       <Animated.View pointerEvents="none" style={[styles.replyCue, { opacity: drag.interpolate({ inputRange: [12, REPLY_DISTANCE], outputRange: [0, 1], extrapolate: 'clamp' }) }]}>
         <FeatureIcon name="arrow-turn-backward" size={18} color={theme.accentText} />
       </Animated.View>
-      {group && !own && <View style={styles.portrait}>{layout.showPortrait && <Face person={sender} size={30} />}</View>}
-      <View style={[styles.column, own && { alignItems: 'flex-end' }]}>
-        <View style={styles.bubbleLine}>
-          <Pressable accessibilityRole="text" accessibilityLabel={label} accessibilityHint={deleted ? undefined : 'Hold for reactions and actions'}
-            accessibilityActions={deleted ? undefined : [{ name: 'activate', label: 'Reactions and actions' }]}
-            onAccessibilityAction={onHold} onLongPress={deleted ? undefined : onHold} delayLongPress={300}
-            onLayout={(e) => onMeasure(e.nativeEvent.layout.width)}
-            style={[styles.bubble, radii, { backgroundColor: own ? theme.soft : theme.card }]}>
-            {layout.showName && <Text variant="label" color={theme.accentText} style={styles.name}>{nameOf(m.authorId) ?? m.authorName ?? 'Staff'}</Text>}
-            {m.replyTo && !deleted && (
-              <View style={[styles.quote, { borderColor: theme.accentText, backgroundColor: theme.fill }]}>
-                <Text variant="label" color={theme.accentText}>{m.replyTo.authorId === userId ? 'You' : nameOf(m.replyTo.authorId) ?? m.replyTo.authorName ?? 'Staff'}</Text>
-                <Text variant="small" numberOfLines={2} color={theme.muted}>{previewText({ body: m.replyTo.body, deleted: m.replyTo.deleted, media: m.replyTo.media }, named)}</Text>
-              </View>
-            )}
-            {files.map((a) => <AttachmentRow key={a.id} attachment={a} onOpen={() => onOpen(a)} />)}
-            {voice && <VoiceNote id={voice.id} width={210} durationSeconds={voice.durationSeconds} time={m.body ? null : time} playback={playback}
-              load={(signal) => model.open(voice, signal)} release={(uri) => model.close(uri)} />}
-            {(deleted || m.body || !voice) && (
-              <View style={styles.textLine}>
-                {deleted ? <Text variant="body" color={theme.muted} style={styles.italic}>Message deleted</Text> : m.body ? (
-                  <Text variant="body" style={styles.text}>
-                    {segments(m.body, named).map((s, k) => (s.kind === 'text' ? s.text
-                      : <Text key={k} variant="body" color={theme.accentText} style={styles.mention}>@{s.name}</Text>))}
-                  </Text>
-                ) : null}
-                <Text variant="caption" color={theme.muted} style={styles.time}>{time}</Text>
-              </View>
-            )}
-          </Pressable>
-          {!own && readers.length > 0 && <Readers people={readers} onPress={onReaders} />}
-        </View>
-        {m.reactions.length > 0 && !deleted && (
-          <View style={[styles.reactions, own && { alignSelf: 'flex-end' }]}>
+      <View style={[styles.bubbleLine, own && styles.ownRow]}>
+        {group && !own && <View style={styles.portrait}>{layout.showPortrait && <Face person={sender} size={30} />}</View>}
+        <Pressable accessibilityRole="text" accessibilityLabel={label} accessibilityHint={deleted ? undefined : 'Hold for reactions and actions'}
+          accessibilityActions={deleted ? undefined : [{ name: 'activate', label: 'Reactions and actions' }]}
+          onAccessibilityAction={onHold} onLongPress={deleted ? undefined : onHold} delayLongPress={300}
+          onLayout={(e) => onMeasure(e.nativeEvent.layout.width)}
+          style={[styles.bubble, radii, own && m.replyTo && !deleted && styles.replyTop, reacted && styles.reacted, { backgroundColor: own ? theme.soft : theme.card }]}>
+          {layout.showName && <Text variant="label" color={senderColor} style={styles.name}>{nameOf(m.authorId) ?? m.authorName ?? 'Staff'}</Text>}
+          {m.replyTo && !deleted && (
+            <View style={[styles.quote, { borderColor: quoteColor, backgroundColor: theme.fill }]}>
+              <Text variant="label" color={quoteColor}>{m.replyTo.authorId === userId ? 'You' : nameOf(m.replyTo.authorId) ?? m.replyTo.authorName ?? 'Staff'}</Text>
+              <Text variant="small" numberOfLines={2} color={theme.muted}>{previewText({ body: m.replyTo.body, deleted: m.replyTo.deleted, media: m.replyTo.media }, named)}</Text>
+            </View>
+          )}
+          {files.map((a) => <AttachmentRow key={a.id} attachment={a} onOpen={() => onOpen(a)} />)}
+          {voice && <VoiceNote id={voice.id} width={210} durationSeconds={voice.durationSeconds} time={m.body ? null : time} playback={playback}
+            load={(signal) => model.open(voice, signal)} release={(uri) => model.close(uri)} />}
+          {(deleted || m.body || !voice) && (
+            <View style={styles.textLine}>
+              <Text variant="body" color={deleted ? theme.muted : theme.text} style={deleted && styles.italic}>
+                {deleted ? 'Message deleted' : m.body && segments(m.body, named).map((s, k) => (s.kind === 'text' ? s.text
+                  : <Text key={k} variant="body" color={personColor(s.userId, theme.dark)} style={styles.mention}>@{s.name}</Text>))}
+                {/* Reserve the timestamp as one unbreakable span in the native line layout. */}
+                <Text variant="caption" color={bidi ? theme.muted : 'transparent'}>{'  ' + time.replaceAll(' ', '\u00a0')}</Text>
+              </Text>
+              {!bidi && <Text variant="caption" color={theme.muted} style={styles.time}>{time}</Text>}
+            </View>
+          )}
+        </Pressable>
+      </View>
+      <View style={[styles.footer, own && styles.ownFooter]}>
+        {reacted && (
+          <View style={[styles.reactions, group && !own && styles.groupReactions, own && styles.ownReactions]}>
             {m.reactions.map((r) => (
-              <View key={r.emoji} style={[styles.reaction, { backgroundColor: r.userIds.includes(userId) ? theme.soft : theme.fill }]}
+              <View key={r.emoji} style={[styles.reaction, { borderColor: theme.canvas, backgroundColor: r.userIds.includes(userId) ? theme.soft : theme.fill }]}
                 accessible accessibilityLabel={`${r.emoji} ${r.userIds.length}`}>
                 <Text variant="caption">{`${r.emoji} ${r.userIds.length}`}</Text>
               </View>
             ))}
           </View>
         )}
-        {own && readers.length > 0 && <Readers people={readers} onPress={onReaders} />}
+        {readers.length > 0 && <Readers people={readers} onPress={onReaders} />}
       </View>
     </Animated.View>
   )
@@ -440,24 +444,28 @@ const styles = StyleSheet.create({
   earlier: { alignSelf: 'center', padding: 10 },
   center: { textAlign: 'center', paddingVertical: 32 },
   timeBreak: { textAlign: 'center', marginVertical: 12 },
-  messageRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 6 },
+  messageRow: { alignSelf: 'stretch' },
   ownRow: { justifyContent: 'flex-end' },
   portrait: { width: 30 },
-  column: { maxWidth: '82%', flexShrink: 1 },
-  bubbleLine: { flexDirection: 'row', alignItems: 'flex-end', gap: 4 },
-  bubble: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 18, flexShrink: 1 },
+  ownFooter: { flexDirection: 'column', alignItems: 'flex-end' },
+  footer: { flexDirection: 'row', alignItems: 'flex-start', flexWrap: 'wrap' },
+  bubbleLine: { flexDirection: 'row', alignItems: 'flex-end', gap: 6 },
+  replyTop: { paddingTop: 12 },
+  reacted: { paddingBottom: 15 },
+  bubble: { maxWidth: '82%', paddingHorizontal: 12, paddingVertical: 7, borderRadius: 18, flexShrink: 1 },
   name: { marginBottom: 3 },
   quote: { borderLeftWidth: 3, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 5, marginBottom: 5, gap: 1 },
-  textLine: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'flex-end', columnGap: 8 },
-  text: { flexShrink: 1 },
+  textLine: { position: 'relative' },
   italic: { fontStyle: 'italic' },
   mention: { fontWeight: '600' },
-  time: { marginLeft: 'auto' },
+  time: { position: 'absolute', right: 0, bottom: 1 },
   replyCue: { position: 'absolute', left: -30, top: 0, bottom: 0, justifyContent: 'center' },
-  readers: { flexDirection: 'row', alignItems: 'center', gap: 2, marginTop: 3 },
+  readers: { marginLeft: 'auto', flexDirection: 'row', alignItems: 'center', gap: 2, marginTop: 3 },
   more: { marginLeft: 2 },
-  reactions: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginTop: 3 },
-  reaction: { borderRadius: 11, paddingHorizontal: 7, paddingVertical: 2 },
+  groupReactions: { marginLeft: 44 },
+  ownReactions: { marginLeft: 'auto', marginRight: 8, justifyContent: 'flex-end' },
+  reactions: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginTop: -11, marginLeft: 8, flexShrink: 1 },
+  reaction: { borderWidth: 1, borderRadius: 12, paddingHorizontal: 7, paddingVertical: 2 },
   pending: { marginTop: 8, gap: 3, maxWidth: '82%' },
   retryLine: { flexDirection: 'row', gap: 12, justifyContent: 'flex-end', flexWrap: 'wrap' },
   noticeBox: { paddingHorizontal: 12, paddingBottom: 6 },

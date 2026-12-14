@@ -81,6 +81,7 @@ export function VoiceNote({ id, durationSeconds, time, playback, load, release, 
   const [state, setState] = useState<{ playing: boolean; position: number; loading: boolean; error: string | null }>({ playing: false, position: 0, loading: false, error: null })
   const rate = playback.rate(id)
   const duration = durationSeconds ?? 0
+  const preview = levels !== undefined
   const available = mediaAvailable.playback()
   const bars = waveform(id, levels)
   const [waveWidth, setWaveWidth] = useState(0)
@@ -130,6 +131,7 @@ export function VoiceNote({ id, durationSeconds, time, playback, load, release, 
     }
     player.current.play()
   }
+  const durationLabel = <Text variant="caption" color={theme.muted} style={[styles.tabular, styles.small]}>{formatDuration(state.playing || state.position > 0 ? state.position : duration)}</Text>
   const progress = duration > 0 ? Math.min(1, state.position / duration) : 0
   const seek = (x: number) => {
     if (!player.current || !waveWidth || !duration) return
@@ -145,6 +147,7 @@ export function VoiceNote({ id, durationSeconds, time, playback, load, release, 
             {state.loading ? <ActivityIndicator size="small" /> : <FeatureIcon name={state.playing ? 'pause' : 'play'} size={state.playing ? 20 : 22} color={state.playing ? theme.text : theme.muted} />}
           </Pressable>
         ) : <View style={styles.play}><FeatureIcon name="play" size={22} color={theme.border} /></View>}
+        {preview && durationLabel}
         <Pressable style={styles.wave} accessible={false} onLayout={(e) => setWaveWidth(e.nativeEvent.layout.width)} onPress={(e) => seek(e.nativeEvent.locationX)}>
           {bars.map((h, k) => (
             <View key={k} style={[styles.bar, { height: h, backgroundColor: k < Math.round(progress * BARS) && (state.playing || state.position > 0) ? theme.accentText : theme.muted }]} />
@@ -157,12 +160,10 @@ export function VoiceNote({ id, durationSeconds, time, playback, load, release, 
           </Pressable>
         )}
       </View>
-      <View style={[styles.voiceMeta, !available && styles.voiceMetaWide]}>
-        <Text variant="caption" color={theme.muted} style={[styles.tabular, styles.small]}>
-          {state.playing || state.position > 0 ? formatDuration(state.position) : formatDuration(duration)}
-        </Text>
+      {!preview && <View style={[styles.voiceMeta, !available && styles.voiceMetaWide]}>
+        {durationLabel}
         {time && <Text variant="caption" color={theme.muted} style={[styles.tabular, styles.small]}>{time}</Text>}
-      </View>
+      </View>}
       {state.error && <Text variant="caption" color={theme.danger}>{state.error}</Text>}
     </View>
   )

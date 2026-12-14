@@ -65,7 +65,8 @@ const routeOptions = { headerBackButtonDisplayMode: 'minimal', ...pageBackground
 
 /** Native insets include the tab interface on Android and the controller's safe area on iOS. */
 export function TabBottomArea({ children }: { children: ReactNode }) {
-  return <SafeAreaView style={styles.fill} edges={{ bottom: true }}>{children}</SafeAreaView>
+  const theme = useTheme()
+  return <SafeAreaView style={[styles.fill, { backgroundColor: theme.canvas }]} edges={{ bottom: true }}>{children}</SafeAreaView>
 }
 
 function RouteContent({ children }: { children: ReactNode }) {
