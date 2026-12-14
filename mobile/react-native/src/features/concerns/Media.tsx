@@ -102,12 +102,13 @@ export function VoiceNote({ id, durationSeconds, time, playback, load, release, 
   }, [playback.active, id, state.playing])
 
   const toggle = async () => {
+    if (controller.current || !alive.current) return
     if (state.playing) return player.current?.pause()
     playback.setActive(id)
     if (!player.current) {
       setState((s) => ({ ...s, loading: true, error: null }))
       controller.current = new AbortController()
-      const result = await load(controller.current.signal)
+      const result = await load(controller.current.signal).finally(() => { controller.current = null })
       // Unmounted (or access ended) while downloading: nothing plays, and the copy is not kept.
       if (!alive.current) return void ('uri' in result && release?.(result.uri))
       if ('error' in result) return setState((s) => ({ ...s, loading: false, error: result.error || null }))
@@ -140,7 +141,7 @@ export function VoiceNote({ id, durationSeconds, time, playback, load, release, 
       <View style={styles.voiceLine}>
         {available ? (
           <Pressable accessibilityRole="button" accessibilityLabel={state.playing ? 'Pause voice note' : 'Play voice note'} hitSlop={8}
-            onPress={() => void toggle()} style={styles.play}>
+            disabled={state.loading} onPress={() => void toggle()} style={styles.play}>
             {state.loading ? <ActivityIndicator size="small" /> : <FeatureIcon name={state.playing ? 'pause' : 'play'} size={state.playing ? 20 : 22} color={state.playing ? theme.text : theme.muted} />}
           </Pressable>
         ) : <View style={styles.play}><FeatureIcon name="play" size={22} color={theme.border} /></View>}

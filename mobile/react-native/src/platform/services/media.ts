@@ -186,7 +186,7 @@ const random = () => Math.random().toString(36).slice(2, 10)
 export function concernMedia(client: Pick<ApiClient, 'transfer'>): ConcernMedia | null {
   if (!has('FileSystem')) return null
   cleanOrphans()
-  const remove = (uri: string) => void fs().deleteAsync(uri, { idempotent: true }).catch(() => {})
+  const remove = (uri: string) => fs().deleteAsync(uri, { idempotent: true }).catch(() => {})
   return {
     async upload(url, file, signal) {
       const { createUploadTask, FileSystemUploadType } = fs()
@@ -224,7 +224,7 @@ export function concernMedia(client: Pick<ApiClient, 'transfer'>): ConcernMedia 
             const result = await task.downloadAsync()
             if (!result) throw new Error('cancelled')
             // A refused download leaves the error response in the file.
-            if (result.status < 200 || result.status >= 300) remove(target)
+            if (result.status < 200 || result.status >= 300) await remove(target)
             return result.status
           } finally {
             signal.removeEventListener('abort', cancel)

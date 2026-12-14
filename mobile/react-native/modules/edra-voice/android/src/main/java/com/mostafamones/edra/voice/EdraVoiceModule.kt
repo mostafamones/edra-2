@@ -14,7 +14,7 @@ import java.util.UUID
  * Records into the app cache only; JS deletes the file after sending or discarding. One recording at a time.
  */
 class EdraVoiceModule : Module() {
-  private var recorder: MediaRecorder? = null
+  @Volatile private var recorder: MediaRecorder? = null
   private var file: File? = null
   private var startedAt = 0L
   /** Set when MediaRecorder stopped itself at the maximum duration (the file is complete; stop() must not throw it away). */
@@ -42,7 +42,7 @@ class EdraVoiceModule : Module() {
         r.setMaxDuration(maxSeconds * 1000)
         r.setOutputFile(target.absolutePath)
         r.setOnInfoListener { _, what, _ ->
-          if (what == MediaRecorder.MEDIA_RECORDER_INFO_MAX_DURATION_REACHED) endedAt = SystemClock.elapsedRealtime()
+          if (recorder === r && what == MediaRecorder.MEDIA_RECORDER_INFO_MAX_DURATION_REACHED) endedAt = SystemClock.elapsedRealtime()
         }
         r.prepare()
         r.start()
@@ -69,7 +69,7 @@ class EdraVoiceModule : Module() {
     }
 
     /** True once MediaRecorder reached the maximum duration and stopped on its own. */
-    Function("reachedLimit") { endedAt > 0 }
+    Function("reachedLimit") { recorder != null && endedAt > 0 }
 
     /** Finishes the file; returns its uri and bytes, or null when nothing usable was recorded. */
     AsyncFunction("stop") {
@@ -79,6 +79,7 @@ class EdraVoiceModule : Module() {
       file = null
       // After the automatic stop at the maximum duration the file is already finished.
       val ok = endedAt > 0 || try { r.stop(); true } catch (e: Exception) { false }
+      endedAt = 0L
       r.release()
       if (!ok || target == null || !target.exists() || target.length() == 0L) {
         target?.delete()
@@ -98,6 +99,7 @@ class EdraVoiceModule : Module() {
       r.release()
     }
     recorder = null
+    endedAt = 0L
     file?.delete()
     file = null
   }
