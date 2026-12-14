@@ -1,0 +1,146 @@
+// Pure Learning rules for the companion: labels, filters, material editing and publication timing. The server
+// decides permissions, attachment compatibility and readiness; these only shape what is sent.
+import type { Catalog, DraftItem, LessonAsset, LessonDocument, LessonRow, LessonState } from './contract.ts'
+
+export type LessonFilter = 'all' | 'published' | 'review' | 'draft' | 'archived'
+
+export const STATE_LABEL: Record<LessonState, string> = { draft: 'Draft', review: 'In review', published: 'Published', archived: 'Archived' }
+
+/** The row's status as the web shows it: a published lesson awaiting review reads In review. */
+export const rowStatus = (row: Pick<LessonRow, 'state' | 'in_review'>): LessonState => (row.in_review && row.state !== 'archived' ? 'review' : row.state)
+
+export function matchesFilter(row: Pick<LessonRow, 'state' | 'in_review'>, filter: LessonFilter) {
+  if (filter === 'all') return row.state !== 'archived'
+  if (filter === 'review') return row.in_review && row.state !== 'archived'
+  return row.state === filter
+}
+
+export function materialSummary(m: LessonRow['material']): string {
+  const part = (n: number, one: string, many: string) => (n ? `${n} ${n === 1 ? one : many}` : null)
+  return [part(m.videos, 'video', 'videos'), part(m.documents, 'document', 'documents'), part(m.assessments, 'assessment', 'assessments')]
+    .filter(Boolean).join(' · ') || 'No materials'
+}
+
+export type CatalogSection = { key: string; title: string; lessons: LessonRow[] }
+
+/** Lessons of one program grouped by their section path, in authored order (the server sorts). */
+export function catalogSections(catalog: Catalog, programId: string | null, filter: LessonFilter, search: string): CatalogSection[] {
+  const q = search.trim().toLocaleLowerCase()
+  const rows = catalog.lessons.filter((l) => (!programId || l.program_id === programId) && matchesFilter(l, filter)
+    && (!q || l.title.toLocaleLowerCase().includes(q) || l.section_path.some((s) => s.toLocaleLowerCase().includes(q))))
+  const sections = new Map<string, CatalogSection>()
+  for (const row of rows) {
+    const program = catalog.programs.find((p) => p.id === row.program_id)
+    const where = row.section_path.length ? row.section_path.join(' › ') : 'Lessons'
+    const title = programId ? where : [program ? programLabel(program) : null, where === 'Lessons' ? null : where].filter(Boolean).join(' · ') || where
+    const key = `${row.program_id}|${row.section_path.join('/')}`
+    if (!sections.has(key)) sections.set(key, { key, title, lessons: [] })
+    sections.get(key)!.lessons.push(row)
+  }
+  return [...sections.values()]
+}
+
+export const programLabel = (p: { level_name: string; track_name: string | null }) => (p.track_name ? `${p.level_name} · ${p.track_name}` : p.level_name)
+
+/** Canonical JSON for comparing drafts (unsaved changes). */
+export function canonical(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`
+  if (value && typeof value === 'object') return `{${Object.keys(value).sort().map((k) => `${JSON.stringify(k)}:${canonical((value as Record<string, unknown>)[k])}`).join(',')}}`
+  return JSON.stringify(value)
+}
+
+/** The rows of the material list: top-level items with the documents attached to a video and the answers of an assessment under them. */
+export function materialBlocks(items: readonly DraftItem[]): { item: DraftItem; children: DraftItem[] }[] {
+  const blocks: { item: DraftItem; children: DraftItem[] }[] = []
+  for (const item of items) {
+    const parent = blocks.at(-1)
+    if (item.attached && parent?.item.kind === 'explanation') parent.children.push(item)
+    else if (item.kind === 'answer' && item.assessment_id) {
+      const owner = blocks.find((b) => b.item.kind === 'assessment' && b.item.assessment_id === item.assessment_id)
+      if (owner) owner.children.push(item)
+      else blocks.push({ item, children: [] })
+    } else blocks.push({ item, children: [] })
+  }
+  return blocks
+}
+
+/** The items in stored order for blocks (attached documents right after their video; answers kept as they were). */
+const flatten = (blocks: { item: DraftItem; children: DraftItem[] }[]) => blocks.flatMap((b) => [b.item, ...b.children])
+
+/** Moves a top-level block (with its attached documents and answers) up or down. */
+export function moveBlock(items: readonly DraftItem[], index: number, delta: -1 | 1): DraftItem[] {
+  const blocks = materialBlocks(items)
+  const target = index + delta
+  if (index < 0 || target < 0 || target >= blocks.length) return [...items]
+  ;[blocks[index], blocks[target]] = [blocks[target]!, blocks[index]!]
+  // An attached document may only follow a video: a block moved off its video becomes standalone.
+  return flatten(blocks).map((item, i, all) => (item.attached && !precededByVideo(all, i) ? withoutAttached(item) : item))
+}
+
+function precededByVideo(items: readonly DraftItem[], index: number) {
+  for (let i = index - 1; i >= 0; i--) {
+    if (!items[i]!.attached) return items[i]!.kind === 'explanation'
+  }
+  return false
+}
+
+const withoutAttached = (item: DraftItem): DraftItem => {
+  const { attached: _attached, ...rest } = item
+  return rest
+}
+
+/** Removes an item. Removing an assessment keeps its answers as ordinary material (the web rule); a video's attached documents stay standalone. */
+export function removeItem(items: readonly DraftItem[], id: string): DraftItem[] {
+  const removed = items.find((i) => i.id === id)
+  const kept = items.filter((i) => i.id !== id)
+  return kept.map((item, i, all) => {
+    if (removed?.kind === 'assessment' && item.kind === 'answer' && item.assessment_id === removed.assessment_id) {
+      const { assessment_id: _a, assessment_kind: _k, ...rest } = item
+      return { ...rest, kind: 'document' as const }
+    }
+    return item.attached && !precededByVideo(all, i) ? withoutAttached(item) : item
+  })
+}
+
+/** An uploaded file's item: a video is an explanation, anything else a document. */
+export function itemForAsset(asset: Pick<LessonAsset, 'id' | 'kind' | 'name'>, id: string): DraftItem {
+  return { id, kind: asset.kind === 'video' ? 'explanation' : 'document', title: asset.name.replace(/\.[a-z0-9]{1,5}$/i, '') || asset.name, asset_id: asset.id }
+}
+
+export function draftProblem(draft: LessonDocument): string | null {
+  const title = draft.title.trim()
+  if (!title) return 'Enter a title.'
+  if (title.length > 200) return 'Keep the title to 200 characters or fewer.'
+  if (draft.description.length > 10000) return 'Keep the description to 10,000 characters or fewer.'
+  if (!Number.isInteger(draft.access_days) || draft.access_days < 1) return 'Enter at least one day of access.'
+  if (draft.items.some((i) => !i.title.trim())) return 'Every material needs a title.'
+  return null
+}
+
+/** Readiness the web checks before publishing (the server decides): a ready explanation video and every attached upload ready. */
+export function publishBlockers(draft: LessonDocument, assets: readonly LessonAsset[]): string[] {
+  const byId = new Map(assets.map((a) => [a.id, a]))
+  const out: string[] = []
+  const videos = draft.items.filter((i) => i.kind === 'explanation')
+  if (!videos.some((v) => v.asset_id && byId.get(v.asset_id)?.status === 'ready')) out.push('Add at least one ready explanation video before publishing.')
+  if (draft.items.some((i) => i.asset_id && byId.get(i.asset_id) && byId.get(i.asset_id)!.status !== 'ready')) out.push('Wait until every attached upload is ready before publishing.')
+  return out
+}
+
+export const ASSET_STATUS: Record<string, string> = { uploading: 'Uploading', processing: 'Processing', ready: 'Ready', failed: 'Failed', deleting: 'Deleting' }
+
+/** "YYYY-MM-DD" and "HH:mm" as the web's schedule form; null when either is malformed. */
+export function scheduleInput(date: string, time: string): { date: string; time: string } | null {
+  const d = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date.trim())
+  const t = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(time.trim())
+  if (!d || !t) return null
+  const day = new Date(Date.UTC(+d[1]!, +d[2]! - 1, +d[3]!))
+  if (day.getUTCMonth() !== +d[2]! - 1 || day.getUTCDate() !== +d[3]!) return null
+  return { date: date.trim(), time: time.trim() }
+}
+
+export const formatDuration = (seconds: number | null) => {
+  if (!seconds) return null
+  const s = Math.round(seconds)
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
+}

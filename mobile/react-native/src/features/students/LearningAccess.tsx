@@ -106,7 +106,7 @@ type Review = 'extend' | 'grant' | 'revoke'
  * eligibility and prerequisites; an unanswered action keeps its key for Retry.
  */
 export function LessonAccessPageView({ context, deps, record, lessonId, title, leading, trailing, timeZone, platform }: {
-  context: AcademyContext; deps: TeachingDeps; record: StudentRecord; lessonId: string; title: string
+  context: AcademyContext; deps: TeachingDeps; record: Pick<StudentRecord, 'id' | 'full_name'>; lessonId: string; title: string
   leading: HeaderProps['leading']; trailing: HeaderProps['trailing']; timeZone: string | null; platform: Platform
 }) {
   const theme = useTheme()
@@ -254,7 +254,7 @@ export function LessonAccessPageView({ context, deps, record, lessonId, title, l
   )
 }
 
-function Summary({ title, record, status }: { title: string; record: StudentRecord; status: LessonAccessStatus }) {
+function Summary({ title, record, status }: { title: string; record: Pick<StudentRecord, 'full_name'>; status: LessonAccessStatus }) {
   const theme = useTheme()
   return (
     <View style={styles.summary} accessible accessibilityLabel={`${title}, ${record.full_name}, ${ACCESS_LABEL[status]}`}>

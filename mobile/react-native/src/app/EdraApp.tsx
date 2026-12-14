@@ -30,7 +30,10 @@ import { ConcernsScreen } from '../features/concerns/ConcernsScreen.tsx'
 import { InboxModel, SearchModel, type ConcernDeps } from '../features/concerns/models.ts'
 import { ConcernsNavigator } from '../features/concerns/navigation.ts'
 import { ComposeButton, concernRoutes, ConversationRoute } from '../features/concerns/routes.tsx'
-import { clearDownloads, concernMedia } from '../platform/services/media.ts'
+import { clearDownloads, concernMedia, lessonMedia } from '../platform/services/media.ts'
+import { LearningScreen } from '../features/learning/LearningScreen.tsx'
+import { LearningNavigator } from '../features/learning/navigation.ts'
+import { learningRoutes, LearningModels } from '../features/learning/routes.tsx'
 import { AcademyChooser } from '../features/access/AcademyChooser.tsx'
 import { Text as DSText } from '../design/components.tsx'
 import { Avatar } from '../features/home/Avatar.tsx'
@@ -114,6 +117,14 @@ function SignedInShell({ auth, scope, client, selection, services, chrome, sessi
   // Downloaded attachments are private to one academy selection and session.
   useEffect(() => clearDownloads, [context?.academyId, context?.epoch, profile.userId])
   const concerns = useMemo(() => new ConcernsNavigator(), [context?.academyId, context?.epoch])
+  // Learning (lessons and assessments) belongs to one academy selection too.
+  const learning = useMemo(() => new LearningNavigator(), [context?.academyId, context?.epoch])
+  useSyncExternalStore(learning.subscribe, () => learning.version)
+  const learningModels = useMemo(() => (context ? new LearningModels(context, shell.teachingDeps, lessonMedia()) : null), [context?.academyId, context?.epoch])
+  // An assignment opened from Home shows in the Assessments view.
+  useEffect(() => {
+    if (shell.assignment) learning.show('assessments')
+  }, [learning, shell.assignment])
   useSyncExternalStore(concerns.subscribe, () => concerns.version)
   const concernModels = useMemo(() => (concernDeps ? { inbox: new InboxModel(concernDeps), search: new SearchModel(concernDeps) } : null), [concernDeps])
   const confirm = assessmentPlatform.confirm ?? systemConfirm
@@ -191,7 +202,10 @@ function SignedInShell({ auth, scope, client, selection, services, chrome, sessi
       onOpenSession={shell.showSession}
       onOpenAssignment={shell.openAssignment}
       onShowSessions={shell.showLiveSessions}
-      onShowAssessments={() => shell.selectTab('assessments')}
+      onShowAssessments={() => {
+        learning.show('assessments')
+        shell.selectTab('assessments')
+      }}
       onOpenStudent={(student) => {
         shell.selectTab('students')
         students.openProfile(student)
@@ -236,7 +250,8 @@ function SignedInShell({ auth, scope, client, selection, services, chrome, sessi
       <chrome.Tabs
         selected={shell.tab}
         onSelect={shell.selectTab}
-        barHidden={shell.tab === 'concerns' ? concerns.path.length > 0 : shell.tab === 'home' && shell.homePath.some((route) => route.kind !== 'settings')}
+        barHidden={shell.tab === 'concerns' ? concerns.path.length > 0 : shell.tab === 'assessments' ? learning.path.length > 0
+          : shell.tab === 'home' && shell.homePath.some((route) => route.kind !== 'settings')}
         tabs={[
           {
             key: 'home',
@@ -289,17 +304,30 @@ function SignedInShell({ auth, scope, client, selection, services, chrome, sessi
           },
           {
             key: 'assessments',
-            title: 'Assessments',
-            icon: 'hugeicons-file-edit',
+            title: 'Learning',
+            icon: 'hugeicons-book-open-01',
             content: (
               <chrome.Stack
-                root={page('Assessments', <AssignmentsScreen model={shell.assignments} platform={assessmentPlatform} open={chrome.modalRoutes ? null : shell.assignment} onOpen={shell.openAssignment} />)}
-                routes={chrome.modalRoutes && shell.assignment && context ? [{
-                  key: `assignment:${shell.assignment.id}`,
-                  modal: true,
-                  element: <WorkspaceScreen key={shell.assignment.id} summary={shell.assignment} context={context} parent={shell.assignments} platform={assessmentPlatform} onClose={closeAssignment} />,
-                }] : NO_ROUTES}
-                onPop={closeAssignment}
+                root={page('Learning', context && learningModels ? (
+                  <LearningScreen context={context} deps={shell.teachingDeps} catalog={learningModels.catalog} navigator={learning} platform={sessionsPlatform}
+                    assessments={<AssignmentsScreen model={shell.assignments} platform={assessmentPlatform} open={chrome.modalRoutes ? null : shell.assignment} onOpen={shell.openAssignment} />} />
+                ) : null, learning.segment === 'lessons' && selected
+                  ? (diameter) => <sessionsPlatform.GlassButton icon="hugeicons-add-01" accessibilityLabel="New lesson" diameter={diameter} onPress={() => learning.push({ kind: 'create' })} />
+                  : undefined)}
+                routes={[
+                  ...(context && learningModels ? learningRoutes({ context, deps: shell.teachingDeps, navigator: learning, models: learningModels, platform: sessionsPlatform }) : []),
+                  ...(chrome.modalRoutes && shell.assignment && context ? [{
+                    key: `assignment:${shell.assignment.id}`,
+                    modal: true,
+                    element: <WorkspaceScreen key={shell.assignment.id} summary={shell.assignment} context={context} parent={shell.assignments} platform={assessmentPlatform} onClose={closeAssignment} />,
+                  }] : []),
+                ]}
+                onPop={(length) => {
+                  if (length < learning.path.length) {
+                    learning.pop(length)
+                    void learningModels?.catalog.load()
+                  } else closeAssignment()
+                }}
               />
             ),
           },

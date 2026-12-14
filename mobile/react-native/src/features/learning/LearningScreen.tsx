@@ -1,0 +1,210 @@
+import { useEffect, useState, type ReactNode } from 'react'
+import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native'
+import { Notice, Text } from '../../design/components.tsx'
+import { useThemeColors as useColors } from '../../design/colors.ts'
+import { useTheme } from '../../design/theme.ts'
+import { FeatureIcon } from '../../platform/chrome/FeatureIcon.tsx'
+import type { AcademyContext } from '../sessions/port.ts'
+import { useModel } from '../sessions/screens/hooks.ts'
+import type { SessionsPlatform } from '../sessions/screens/platform.ts'
+import { useRefresh } from '../sessions/screens/SessionsHomeScreen.tsx'
+import type { TeachingDeps } from '../teaching/models.ts'
+import { Empty, Pending, SearchField, Tag } from '../teaching/ui.tsx'
+import type { LessonRow } from './contract.ts'
+import type { CatalogModel } from './models.ts'
+import type { LearningNavigator, LearningSegment } from './navigation.ts'
+import { catalogSections, materialSummary, programLabel, rowStatus, STATE_LABEL, type LessonFilter } from './present.ts'
+
+const FILTERS: { key: LessonFilter; title: string }[] = [
+  { key: 'all', title: 'All' }, { key: 'published', title: 'Published' }, { key: 'review', title: 'In review' }, { key: 'draft', title: 'Draft' },
+  { key: 'archived', title: 'Archived' },
+]
+
+/**
+ * learning.html Learning: Lessons and Assessments. Lessons is the staff curriculum of the newest open year (or a
+ * chosen one): program picker, search, status chips and sections in authored order, each lesson with its materials
+ * and status. Assessments is the existing assignments and marking workflow, unchanged.
+ */
+export function LearningScreen({ context: _context, deps: _deps, catalog, navigator, assessments, platform }: {
+  context: AcademyContext
+  deps: TeachingDeps
+  catalog: CatalogModel
+  navigator: LearningNavigator
+  /** The Assessments view (the assignments list and marking). */
+  assessments: ReactNode
+  platform: Pick<SessionsPlatform, 'PillMenu' | 'useBottomInset'>
+}) {
+  useModel(navigator)
+  return (
+    <View style={styles.fill}>
+      <View style={styles.switch}>
+        <Segments value={navigator.segment} onChange={(s) => navigator.show(s)} />
+      </View>
+      {navigator.segment === 'lessons'
+        ? <Lessons catalog={catalog} navigator={navigator} platform={platform} />
+        : <View style={styles.fill}>{assessments}</View>}
+    </View>
+  )
+}
+
+function Segments({ value, onChange }: { value: LearningSegment; onChange: (s: LearningSegment) => void }) {
+  const colors = useColors()
+  const options: { key: LearningSegment; title: string }[] = [{ key: 'lessons', title: 'Lessons' }, { key: 'assessments', title: 'Assessments' }]
+  return (
+    <View accessibilityRole="tablist" style={[styles.segments, { backgroundColor: colors.fill }]}>
+      {options.map(({ key, title }) => {
+        const selected = key === value
+        return (
+          <Pressable key={key} accessibilityRole="tab" accessibilityState={{ selected }} onPress={() => onChange(key)}
+            style={[styles.segment, selected && [styles.selected, { backgroundColor: colors.tile }]]}>
+            <Text variant="callout" color={selected ? colors.label : colors.secondary}>{title}</Text>
+          </Pressable>
+        )
+      })}
+    </View>
+  )
+}
+
+function Lessons({ catalog, navigator, platform }: { catalog: CatalogModel; navigator: LearningNavigator; platform: Pick<SessionsPlatform, 'PillMenu' | 'useBottomInset'> }) {
+  const theme = useTheme()
+  const colors = useColors()
+  useModel(catalog)
+  const [program, setProgram] = useState<string | null>(null)
+  const [filter, setFilter] = useState<LessonFilter>('all')
+  const [search, setSearch] = useState('')
+  const [folded, setFolded] = useState<ReadonlySet<string>>(new Set())
+  useEffect(() => {
+    if (catalog.state.kind === 'idle') void catalog.load()
+  }, [catalog])
+  const refresh = useRefresh(() => catalog.load())
+  const bottom = platform.useBottomInset()
+  const data = catalog.catalog
+  const programs = data?.programs ?? []
+  const chosen = programs.find((p) => p.id === program) ?? null
+  const sections = data ? catalogSections(data, chosen?.id ?? null, filter, search) : []
+  const searching = !!search.trim()
+  const year = data?.academic_year
+  const yearLabel = (y: { start_year: number; closed: boolean }) => `${y.start_year}–${y.start_year + 1}${y.closed ? ' · Closed' : ''}`
+
+  let body: ReactNode
+  if (!data) {
+    body = catalog.state.kind === 'failed'
+      ? <Empty text={catalog.state.message} action="Retry" onAction={() => void catalog.load()} />
+      : <Pending label="Loading lessons" />
+  } else if (!year) body = <Empty text="No academic year yet" />
+  else if (!sections.length) {
+    body = searching || filter !== 'all' || program
+      ? <Empty text="No matching lessons" action="Clear filters" onAction={() => { setSearch(''); setFilter('all'); setProgram(null) }} />
+      : <Empty text="No lessons yet" />
+  } else {
+    body = sections.map((section) => {
+      const closed = folded.has(section.key) && !searching
+      return (
+        <View key={section.key} style={styles.section}>
+          <Pressable accessibilityRole="button" accessibilityState={{ expanded: !closed }} accessibilityLabel={`${section.title}, ${section.lessons.length} ${section.lessons.length === 1 ? 'lesson' : 'lessons'}`}
+            onPress={() => setFolded((f) => { const n = new Set(f); if (n.has(section.key)) n.delete(section.key); else n.add(section.key); return n })}
+            style={styles.sectionTitle}>
+            <Text variant="section" color={theme.heading} numberOfLines={2} style={styles.shrink}>{section.title}</Text>
+            <FeatureIcon name={closed ? 'chevron-right' : 'arrow-down-01'} size={15} color={colors.secondary} />
+            <View style={styles.fill} />
+            <Text variant="small" color={colors.secondary}>{`${section.lessons.length} ${section.lessons.length === 1 ? 'lesson' : 'lessons'}`}</Text>
+          </Pressable>
+          {!closed && (
+            <View style={[styles.tile, { backgroundColor: colors.tile, borderColor: colors.separator }]}>
+              {section.lessons.map((row, i) => (
+                <View key={row.id}>
+                  {i > 0 && <View style={[styles.hairline, { backgroundColor: colors.separator }]} />}
+                  <LessonRowView row={row} onPress={() => navigator.push({ kind: 'lesson', lessonId: row.id, title: row.title })} />
+                </View>
+              ))}
+            </View>
+          )}
+        </View>
+      )
+    })
+  }
+
+  return (
+    <ScrollView contentContainerStyle={[styles.content, { paddingBottom: bottom + 24 }]} keyboardDismissMode="on-drag"
+      refreshControl={<RefreshControl refreshing={refresh.refreshing} onRefresh={refresh.onRefresh} tintColor={colors.secondary} />}>
+      <SearchField value={search} onChange={setSearch} label="Search lessons" />
+      {data && (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.pills} style={styles.bleed}>
+          {programs.length > 1 && (
+            <platform.PillMenu title={chosen ? programLabel(chosen) : 'All programs'} icon="hugeicons-graduation-cap" accessibilityLabel={`Program, ${chosen ? programLabel(chosen) : 'All programs'}`}
+              items={[{ key: 'all', title: 'All programs', checked: !chosen, onPress: () => setProgram(null) },
+                ...programs.map((p) => ({ key: p.id, title: programLabel(p), checked: p.id === chosen?.id, onPress: () => setProgram(p.id) }))]} />
+          )}
+          {data.years.length > 1 && year && (
+            <platform.PillMenu title={yearLabel(year)} accessibilityLabel={`Academic year, ${yearLabel(year)}`}
+              items={data.years.map((y) => ({ key: y.id, title: yearLabel(y), checked: y.id === year.id, onPress: () => { setProgram(null); void catalog.load(y.id) } }))} />
+          )}
+        </ScrollView>
+      )}
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} style={styles.bleed}>
+        {FILTERS.map((f) => (
+          <Pressable key={f.key} accessibilityRole="button" accessibilityState={{ selected: filter === f.key }} onPress={() => setFilter(f.key)}
+            style={[styles.chip, { backgroundColor: filter === f.key ? theme.soft : theme.fill }]}>
+            <Text variant="callout" color={filter === f.key ? theme.accentText : theme.text}>{f.title}</Text>
+          </Pressable>
+        ))}
+      </ScrollView>
+      {catalog.state.kind === 'failed' && data && (
+        <Notice icon="wifi-off-01" title="Couldn't refresh lessons" detail={catalog.state.message} action="Retry" onAction={() => void catalog.load()} />
+      )}
+      {year?.closed && <Notice icon="archive-02" title="This academic year is closed. Lessons are read-only." />}
+      {body}
+    </ScrollView>
+  )
+}
+
+export function stateTint(state: ReturnType<typeof rowStatus>, colors: ReturnType<typeof useColors>) {
+  return state === 'published' ? colors.green : state === 'review' ? colors.orange : colors.secondary
+}
+
+function LessonRowView({ row, onPress }: { row: LessonRow; onPress: () => void }) {
+  const colors = useColors()
+  const theme = useTheme()
+  const status = rowStatus(row)
+  const summary = materialSummary(row.material)
+  const extra = row.state === 'published' && row.changed ? 'Draft changes not published' : row.schedule?.state === 'pending' ? 'Publication scheduled' : null
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={[row.title, summary, STATE_LABEL[status], extra].filter(Boolean).join(', ')} onPress={onPress}
+      style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.fill }]}>
+      <View style={[styles.poster, { backgroundColor: theme.soft }]}>
+        <FeatureIcon name="book-open-01" size={22} color={theme.accentText} />
+      </View>
+      <View style={styles.text}>
+        <Text variant="title" numberOfLines={2}>{row.title}</Text>
+        <Text variant="small" numberOfLines={1} color={colors.secondary}>{summary}</Text>
+        <View style={styles.tags}>
+          <Tag text={STATE_LABEL[status]} tint={stateTint(status, colors)} />
+          {extra && <Text variant="caption" color={colors.secondary} numberOfLines={1} style={styles.shrink}>{extra}</Text>}
+        </View>
+      </View>
+      <FeatureIcon name="chevron-right" size={16} color={colors.secondary} />
+    </Pressable>
+  )
+}
+
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  shrink: { flexShrink: 1 },
+  switch: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 8 },
+  segments: { flexDirection: 'row', borderRadius: 22, padding: 3 },
+  segment: { flex: 1, minHeight: 36, borderRadius: 19, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
+  selected: { shadowColor: '#000', shadowOpacity: 0.08, shadowRadius: 4, shadowOffset: { width: 0, height: 1 } },
+  content: { paddingHorizontal: 16, paddingTop: 4, gap: 12 },
+  bleed: { marginHorizontal: -16 },
+  pills: { flexDirection: 'row', gap: 8, paddingHorizontal: 16 },
+  chips: { flexDirection: 'row', gap: 8, paddingHorizontal: 16 },
+  chip: { minHeight: 36, paddingHorizontal: 16, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  section: { gap: 8 },
+  sectionTitle: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 10, marginHorizontal: 4 },
+  tile: { borderRadius: 20, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth * 2 },
+  hairline: { height: StyleSheet.hairlineWidth, marginLeft: 76 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 12, minHeight: 72 },
+  poster: { width: 48, height: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  text: { flex: 1, minWidth: 0, gap: 2 },
+  tags: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 },
+})

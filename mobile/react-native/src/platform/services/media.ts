@@ -40,9 +40,9 @@ export async function pickPhoto(): Promise<LocalFile | null> {
   return { uri: asset.uri, name, mimeType: asset.mimeType ?? null, bytes, kind: 'file', durationSeconds: null, temporary: temporary(asset.uri) }
 }
 
-export async function pickDocument(): Promise<LocalFile | null> {
+export async function pickDocument(options: { types?: string[] } = {}): Promise<LocalFile | null> {
   const picker = require('expo-document-picker') as typeof import('expo-document-picker')
-  const result = await picker.getDocumentAsync({ copyToCacheDirectory: true, multiple: false })
+  const result = await picker.getDocumentAsync({ copyToCacheDirectory: true, multiple: false, ...(options.types ? { type: options.types } : {}) })
   const asset = result.canceled ? null : result.assets[0]
   if (!asset) return null
   const bytes = asset.size ?? (await size(asset.uri))
@@ -182,31 +182,45 @@ function cleanOrphans() {
 
 const random = () => Math.random().toString(36).slice(2, 10)
 
+/**
+ * PUTs a device file's bytes to a one-time signed URL (`x-upsert: false`), cancellable. A 409 means the bytes already
+ * arrived on an earlier attempt. The URL is a credential: it is never logged.
+ */
+export async function uploadFile(url: string, file: Pick<LocalFile, 'uri' | 'mimeType'>, signal: AbortSignal): Promise<void> {
+  const { createUploadTask, FileSystemUploadType } = fs()
+  if (signal.aborted) throw new Error('cancelled')
+  const task = createUploadTask(url, file.uri, {
+    httpMethod: 'PUT', uploadType: FileSystemUploadType.BINARY_CONTENT,
+    headers: { 'x-upsert': 'false', 'Content-Type': file.mimeType ?? 'application/octet-stream' },
+  })
+  const cancel = () => void task.cancelAsync().catch(() => {})
+  signal.addEventListener('abort', cancel)
+  try {
+    const result = await task.uploadAsync()
+    if (signal.aborted || !result) throw new Error('cancelled')
+    if (result.status === 409 || (result.status >= 200 && result.status < 300)) return
+    throw new Error(`upload ${result.status}`)
+  } finally {
+    signal.removeEventListener('abort', cancel)
+  }
+}
+
+/** Lesson document uploads: the transfer, and deletion of the picker's temporary copy once it is no longer needed. */
+export function lessonMedia() {
+  if (!has('FileSystem')) return null
+  return {
+    upload: uploadFile,
+    release: (file: { uri: string }) => void fs().deleteAsync(file.uri, { idempotent: true }).catch(() => {}),
+  }
+}
+
 /** The concerns transfer adapter over the API client's bearer. */
 export function concernMedia(client: Pick<ApiClient, 'transfer'>): ConcernMedia | null {
   if (!has('FileSystem')) return null
   cleanOrphans()
   const remove = (uri: string) => fs().deleteAsync(uri, { idempotent: true }).catch(() => {})
   return {
-    async upload(url, file, signal) {
-      const { createUploadTask, FileSystemUploadType } = fs()
-      if (signal.aborted) throw new Error('cancelled')
-      const task = createUploadTask(url, file.uri, {
-        httpMethod: 'PUT', uploadType: FileSystemUploadType.BINARY_CONTENT,
-        headers: { 'x-upsert': 'false', 'Content-Type': file.mimeType ?? 'application/octet-stream' },
-      })
-      const cancel = () => void task.cancelAsync().catch(() => {})
-      signal.addEventListener('abort', cancel)
-      try {
-        const result = await task.uploadAsync()
-        if (signal.aborted || !result) throw new Error('cancelled')
-        // 409: the bytes already arrived on an earlier attempt.
-        if (result.status === 409 || (result.status >= 200 && result.status < 300)) return
-        throw new Error(`upload ${result.status}`)
-      } finally {
-        signal.removeEventListener('abort', cancel)
-      }
-    },
+    upload: uploadFile,
     /** Always an authorized request (access is rechecked per open); each open gets its own private file. */
     async download(path, attachment, signal) {
       const { createDownloadResumable, makeDirectoryAsync } = fs()
