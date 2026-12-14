@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react'
 import {
-  ActivityIndicator, Animated, AppState, KeyboardAvoidingView, PanResponder, Platform as RNPlatform, Pressable, RefreshControl, ScrollView, StyleSheet, View,
+  ActivityIndicator, Animated, AppState, PanResponder, Platform as RNPlatform, Pressable, RefreshControl, ScrollView, StyleSheet, View,
 } from 'react-native'
 import { Notice, Text } from '../../design/components.tsx'
+import { useKeyboardInset } from '../../platform/chrome/useKeyboardInset.ts'
 import { useTheme } from '../../design/theme.ts'
 import { FeatureIcon } from '../../platform/chrome/FeatureIcon.tsx'
 import { useModel } from '../sessions/screens/hooks.ts'
@@ -36,7 +37,9 @@ export function ConversationView({ model, title: initialTitle, direct: initialDi
 }) {
   const theme = useTheme()
   useModel(model)
-  const bottom = platform.useBottomInset()
+  const viewport = useRef<ComponentRef<typeof View>>(null)
+  const keyboard = useKeyboardInset(viewport)
+  const bottom = Math.max(0, platform.useBottomInset() - keyboard)
   const [composerHeight, setComposerHeight] = useState(bottom + 54)
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null)
   const [replyTo, setReplyTo] = useState<Message | null>(null)
@@ -131,7 +134,7 @@ export function ConversationView({ model, title: initialTitle, direct: initialDi
   return (
     <View style={{ flex: 1, backgroundColor: theme.canvas }}>
       {header}
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={RNPlatform.OS === 'ios' ? 'padding' : undefined}>
+      <View ref={viewport} collapsable={false} style={{ flex: 1, paddingBottom: keyboard }}>
         <View style={styles.flex}>
           <ScrollView ref={scroll} style={styles.flex} contentContainerStyle={[styles.thread, floating && { paddingBottom: composerHeight + 12 }]}
             scrollIndicatorInsets={floating ? { bottom: composerHeight } : undefined} keyboardDismissMode="interactive"
@@ -214,7 +217,7 @@ export function ConversationView({ model, title: initialTitle, direct: initialDi
             </View>
           ) : null}
         </View>
-      </KeyboardAvoidingView>
+      </View>
       <platform.Sheet visible={!!held} detent="medium" onDismiss={() => setHeld(null)}>
         {held && <MessageActions message={held} model={model} userId={userId} onClose={() => setHeld(null)} platform={platform}
           readers={(portraits.get(held.id) ?? []).length > 0} onReaders={() => { setActivity(held.id); setHeld(null) }}

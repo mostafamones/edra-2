@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react'
-import { KeyboardAvoidingView, Platform as RNPlatform, Pressable, ScrollView, StyleSheet, Switch, TextInput, View } from 'react-native'
+import { useEffect, useRef, useState, type ComponentRef } from 'react'
+import { Pressable, ScrollView, StyleSheet, Switch, TextInput, View } from 'react-native'
 import { Notice, Text } from '../../design/components.tsx'
 import { DIVIDER } from '../../design/divider.ts'
+import { useKeyboardInset } from '../../platform/chrome/useKeyboardInset.ts'
 import { useTheme } from '../../design/theme.ts'
 import { type } from '../../design/type.ts'
 import { useEditorGuard } from '../../design/useEditorGuard.ts'
@@ -37,7 +38,9 @@ export function CreateConcern({ model, userId, onCreated, onCancel, platform }: 
   const [picks, setPicks] = useState<MentionPick[]>([])
   const [staff, setStaff] = useState<readonly StaffMember[] | string | null>(null)
   useEffect(() => void model.staff().then(setStaff), [model])
-  const bottom = platform.useBottomInset()
+  const viewport = useRef<ComponentRef<typeof View>>(null)
+  const keyboard = useKeyboardInset(viewport)
+  const bottom = Math.max(0, platform.useBottomInset() - keyboard)
   const dirty = !!title.trim() || !!draft.trim() || chosen.size > 0 || wholeTeam
   const cancel = useEditorGuard({ dirty, busy: model.busy, onLeave: onCancel, present: platform.present })
   const others = Array.isArray(staff) ? staff.filter((s) => s.userId !== userId) : []
@@ -54,7 +57,7 @@ export function CreateConcern({ model, userId, onCreated, onCancel, platform }: 
   return (
     <View style={{ flex: 1, backgroundColor: theme.canvas }}>
       <platform.Header title="New concern" leading={{ title: 'Cancel', role: 'cancel', disabled: model.busy, onPress: cancel }} />
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={RNPlatform.OS === 'ios' ? 'padding' : undefined}>
+      <View ref={viewport} collapsable={false} style={{ flex: 1, paddingBottom: keyboard }}>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           {model.error && <Notice icon="alert-02" tone="warning" title={model.error} />}
           <TextInput value={title} onChangeText={setTitle} placeholder="Title" accessibilityLabel="Title" maxLength={120} placeholderTextColor={theme.muted}
@@ -117,7 +120,7 @@ export function CreateConcern({ model, userId, onCreated, onCancel, platform }: 
             </Pressable>
           </View>
         </View>
-      </KeyboardAvoidingView>
+      </View>
     </View>
   )
 }

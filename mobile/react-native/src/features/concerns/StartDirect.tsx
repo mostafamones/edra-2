@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react'
-import { KeyboardAvoidingView, Platform as RNPlatform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native'
+import { useEffect, useRef, useState, type ComponentRef } from 'react'
+import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native'
 import { Notice, Text } from '../../design/components.tsx'
 import { DIVIDER } from '../../design/divider.ts'
+import { useKeyboardInset } from '../../platform/chrome/useKeyboardInset.ts'
 import { useTheme } from '../../design/theme.ts'
 import { type } from '../../design/type.ts'
 import { useEditorGuard } from '../../design/useEditorGuard.ts'
@@ -32,7 +33,9 @@ export function StartDirect({ model, userId, onStarted, onCancel, platform }: {
   const [chosen, setChosen] = useState<StaffMember | null>(null)
   const [draft, setDraft] = useState('')
   useEffect(() => void model.staff().then(setStaff), [model])
-  const bottom = platform.useBottomInset()
+  const viewport = useRef<ComponentRef<typeof View>>(null)
+  const keyboard = useKeyboardInset(viewport)
+  const bottom = Math.max(0, platform.useBottomInset() - keyboard)
   const cancel = useEditorGuard({ dirty: !!draft.trim(), busy: model.busy, onLeave: onCancel, present: platform.present })
   const others = Array.isArray(staff) ? staff.filter((s) => s.userId !== userId) : []
   const shown = others.filter((s) => (s.name ?? '').toLocaleLowerCase().includes(filter.trim().toLocaleLowerCase()))
@@ -45,7 +48,7 @@ export function StartDirect({ model, userId, onStarted, onCancel, platform }: {
   return (
     <View style={{ flex: 1, backgroundColor: theme.canvas }}>
       <platform.Header title="New message" leading={{ title: 'Cancel', role: 'cancel', disabled: model.busy, onPress: cancel }} />
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={RNPlatform.OS === 'ios' ? 'padding' : undefined}>
+      <View ref={viewport} collapsable={false} style={{ flex: 1, paddingBottom: keyboard }}>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           {model.error && <Notice icon="alert-02" tone="warning" title={model.error} />}
           {chosen ? (
@@ -88,7 +91,7 @@ export function StartDirect({ model, userId, onStarted, onCancel, platform }: {
             </GlassCapsule>
           </View>
         )}
-      </KeyboardAvoidingView>
+      </View>
     </View>
   )
 }

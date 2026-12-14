@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState, type ComponentRef, type ReactNode, type RefObject } from 'react'
-import { AppState, Keyboard, LayoutAnimation, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useColorScheme } from 'react-native'
+import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react'
+import { AppState, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useColorScheme } from 'react-native'
+import { useKeyboardInset } from '../../platform/chrome/useKeyboardInset.ts'
 import { choiceLetter, isWrittenWork, markFor, studentStatus, takesAnswers, takesTotal, type Question } from './api.ts'
 import { MarkingModel, MODE_TITLES, NOT_ENTERED, type Entry, type Quick } from './marking.ts'
 import { systemConfirm, type AssessmentPlatform, type BarItem, type IconName } from './platform.ts'
@@ -146,28 +147,6 @@ export function MarkingSheet({ model, platform, onClose }: { model: MarkingModel
       </View>
     </platform.NavigationBar>
   )
-}
-
-/**
- * iOS: how much of `view` the keyboard covers. Measured in the window when the keyboard moves, so the sheet's
- * offset and header count (KeyboardAvoidingView only knows its parent-relative frame). Android resizes the window.
- */
-function useKeyboardInset(view: RefObject<ComponentRef<typeof View> | null>): number {
-  const [inset, setInset] = useState(0)
-  useEffect(() => {
-    if (Platform.OS !== 'ios') return
-    const move = (screenY: number | null, duration: number) =>
-      view.current?.measureInWindow((_x, y, _width, height) => {
-        if (duration > 0) LayoutAnimation.configureNext({ duration, update: { type: 'keyboard', duration } })
-        setInset(screenY === null ? 0 : Math.max(y + height - screenY, 0))
-      })
-    const subs = [
-      Keyboard.addListener('keyboardWillChangeFrame', (e) => move(e.endCoordinates.screenY, e.duration)),
-      Keyboard.addListener('keyboardWillHide', (e) => move(null, e.duration)),
-    ]
-    return () => subs.forEach((s) => s.remove())
-  }, [view])
-  return inset
 }
 
 type FocusProps = (id: string) => { onFocus: () => void; onBlur: () => void }
