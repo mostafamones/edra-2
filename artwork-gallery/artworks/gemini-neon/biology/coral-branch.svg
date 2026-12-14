@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" data-title="Coral Polyp" data-primary="#f43f5e">
+<defs><pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".8" fill="#ffc2c4" opacity=".3"/></pattern><radialGradient id="polyp" cx=".28" cy=".2" r=".8"><stop stop-color="#fff4f4"/><stop offset=".45" stop-color="#ff8891"/><stop offset="1" stop-color="#a7213b"/></radialGradient><linearGradient id="branch" x1="0" y1="1" x2="0" y2="0"><stop stop-color="#a7213b"/><stop offset="0.55" stop-color="#e5495f"/><stop offset="1" stop-color="#ffc2c4"/></linearGradient></defs>
+<rect width="200" height="200" fill="url(#dots)"/>
+<circle cx="108" cy="104" r="80" fill="none" stroke="#ffc2c4" stroke-width=".8" opacity=".18"/>
+<path d="M54 170Q108 156 164 170" fill="none" stroke="#ffdfe0" stroke-width="1.2" stroke-linecap="round" opacity=".7"/>
+<g fill="none" stroke="url(#branch)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M108 164V112C108 92 92 80 78 66" stroke-width="9"/>
+<path d="M108 118C108 94 128 84 144 64" stroke-width="8.5"/>
+<path d="M108 112V62" stroke-width="7.5"/>
+<path d="M94 86C84 86 72 94 64 106" stroke-width="6"/>
+<path d="M126 90C140 90 152 96 160 108" stroke-width="6"/>
+<path d="M108 82C116 70 120 56 122 44" stroke-width="5.5"/>
+</g>
+<g fill="none" stroke="#fff4f4" stroke-width="1" stroke-linecap="round" opacity=".6">
+<path d="M108 160V64M108 114C108 94 92 82 78 66M108 118C108 96 128 84 144 64"/>
+</g>
+<circle cx="108" cy="60" r="18" fill="#ff8891" opacity=".16"/>
+<circle cx="108" cy="60" r="8.5" fill="url(#polyp)"/>
+<circle cx="78" cy="66" r="6" fill="url(#polyp)"/>
+<circle cx="144" cy="64" r="6.5" fill="url(#polyp)"/>
+<circle cx="122" cy="44" r="5" fill="url(#polyp)"/>
+<circle cx="64" cy="106" r="4.5" fill="url(#polyp)"/>
+<circle cx="160" cy="108" r="4.5" fill="url(#polyp)"/>
+<circle cx="94" cy="36" r="3" fill="#fff4f4" opacity=".75"/>
+<circle cx="136" cy="34" r="2.2" fill="#ffffff" opacity=".8"/>
+<path transform="translate(166 44) scale(0.52)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#ffffff" opacity="1"/>
+<path transform="translate(48 56) scale(0.36)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#ffdfe0" opacity="0.9"/>
+</svg>

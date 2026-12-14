@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" data-title="Compound Microscope" data-primary="#14b8a6">
+<defs><pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".8" fill="#89e9d9" opacity=".3"/></pattern><radialGradient id="spec" cx=".28" cy=".2" r=".8"><stop stop-color="#eafbf8"/><stop offset=".45" stop-color="#19ccb8"/><stop offset="1" stop-color="#006d62"/></radialGradient><linearGradient id="arm" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#c2f4eb"/><stop offset="0.55" stop-color="#009f8f"/><stop offset="1" stop-color="#006d62"/></linearGradient></defs>
+<rect width="200" height="200" fill="url(#dots)"/>
+<circle cx="106" cy="100" r="82" fill="none" stroke="#89e9d9" stroke-width=".8" opacity=".18"/>
+<path d="M62 168H154Q160 168 158 162L148 154H72L62 162Q60 168 62 168Z" fill="url(#arm)" stroke="#c2f4eb" stroke-width="1"/>
+<path d="M132 154C152 134 152 88 122 68" fill="none" stroke="url(#arm)" stroke-width="10" stroke-linecap="round"/>
+<path d="M132 154C152 134 152 88 122 68" fill="none" stroke="#eafbf8" stroke-width="1.2" stroke-linecap="round" opacity=".65"/>
+<circle cx="142" cy="112" r="8" fill="#00423b" stroke="#eafbf8" stroke-width="1.2"/>
+<circle cx="142" cy="112" r="3" fill="#eafbf8"/>
+<g transform="translate(106 72) rotate(22)">
+<rect x="-8" y="-36" width="16" height="54" rx="3" fill="url(#arm)" stroke="#eafbf8" stroke-width="1"/>
+<rect x="-10" y="-42" width="20" height="7" rx="2" fill="#89e9d9"/>
+<rect x="-6" y="18" width="12" height="12" rx="2" fill="#19ccb8" stroke="#eafbf8" stroke-width=".9"/>
+<line x1="-3" y1="-30" x2="-3" y2="12" stroke="#ffffff" stroke-width="1.4" stroke-linecap="round" opacity=".45"/>
+</g>
+<rect x="66" y="128" width="58" height="5" rx="2.5" fill="#89e9d9" stroke="#eafbf8" stroke-width=".8"/>
+<polygon points="94,104 82,128 106,128" fill="#eafbf8" opacity=".16"/>
+<circle cx="94" cy="122" r="18" fill="#19ccb8" opacity=".18"/>
+<circle cx="94" cy="122" r="8.5" fill="url(#spec)"/>
+<path d="M84 146Q94 152 104 146" fill="none" stroke="#eafbf8" stroke-width="1.6" stroke-linecap="round"/>
+<path transform="translate(158 42) scale(0.52)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#ffffff" opacity="1"/>
+<path transform="translate(50 74) scale(0.38)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#c2f4eb" opacity="0.9"/>
+</svg>

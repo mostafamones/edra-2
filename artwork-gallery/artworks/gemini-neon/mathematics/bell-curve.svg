@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" data-title="Normal Distribution" data-primary="#10b981">
+<defs><pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".8" fill="#89ecbe" opacity=".3"/></pattern><radialGradient id="peak" cx=".28" cy=".2" r=".8"><stop stop-color="#eafcf2"/><stop offset=".45" stop-color="#1dd092"/><stop offset="1" stop-color="#006f4c"/></radialGradient><linearGradient id="area" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#89ecbe" stop-opacity="0.55"/><stop offset="0.65" stop-color="#00a270" stop-opacity="0.25"/><stop offset="1" stop-color="#006f4c" stop-opacity="0.05"/></linearGradient><linearGradient id="sigma1" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#eafcf2" stop-opacity="0.5"/><stop offset="1" stop-color="#1dd092" stop-opacity="0.14"/></linearGradient></defs>
+<rect width="200" height="200" fill="url(#dots)"/>
+<g stroke="#89ecbe" stroke-width=".6" opacity=".22">
+<line x1="36" y1="58" x2="184" y2="58"/>
+<line x1="36" y1="90" x2="184" y2="90"/>
+<line x1="36" y1="121" x2="184" y2="121"/>
+</g>
+<path d="M36 150.7 L39 150.2 L42 149.5 L45 148.6 L48 147.5 L51 146 L54 144.2 L57 142 L60 139.3 L63 136.1 L66 132.3 L69 128.1 L72 123.2 L75 117.9 L78 112 L81 105.8 L84 99.4 L87 92.8 L90 86.3 L93 80 L96 74.2 L99 69 L102 64.7 L105 61.3 L108 59.1 L111 58.1 L114 58.3 L117 59.7 L120 62.3 L123 66 L126 70.7 L129 76.1 L132 82.1 L135 88.4 L138 95 L141 101.5 L144 107.9 L147 114 L150 119.7 L153 124.9 L156 129.5 L159 133.7 L162 137.2 L165 140.2 L168 142.8 L171 144.8 L174 146.5 L177 147.9 L180 148.9 L183 149.7 L186 150.4 L186 152 L36 152 Z" fill="url(#area)"/>
+<path d="M86 152 L86 95 L88 90.6 L90 86.3 L92 82.1 L94 78 L96 74.2 L98 70.7 L100 67.5 L102 64.7 L104 62.3 L106 60.5 L108 59.1 L110 58.3 L112 58 L114 58.3 L116 59.1 L118 60.5 L120 62.3 L122 64.7 L124 67.5 L126 70.7 L128 74.2 L130 78 L132 82.1 L134 86.3 L136 90.6 L138 95 L138 152 Z" fill="url(#sigma1)"/>
+<g stroke="#c3f6dc" stroke-width=".8" stroke-dasharray="2 3" opacity=".6">
+<line x1="86" y1="95" x2="86" y2="152"/>
+<line x1="138" y1="95" x2="138" y2="152"/>
+<line x1="112" y1="42" x2="112" y2="152"/>
+</g>
+<path d="M36 150.7 L39 150.2 L42 149.5 L45 148.6 L48 147.5 L51 146 L54 144.2 L57 142 L60 139.3 L63 136.1 L66 132.3 L69 128.1 L72 123.2 L75 117.9 L78 112 L81 105.8 L84 99.4 L87 92.8 L90 86.3 L93 80 L96 74.2 L99 69 L102 64.7 L105 61.3 L108 59.1 L111 58.1 L114 58.3 L117 59.7 L120 62.3 L123 66 L126 70.7 L129 76.1 L132 82.1 L135 88.4 L138 95 L141 101.5 L144 107.9 L147 114 L150 119.7 L153 124.9 L156 129.5 L159 133.7 L162 137.2 L165 140.2 L168 142.8 L171 144.8 L174 146.5 L177 147.9 L180 148.9 L183 149.7 L186 150.4" fill="none" stroke="#eafcf2" stroke-width="2" stroke-linecap="round"/>
+<line x1="32" y1="152" x2="188" y2="152" stroke="#c3f6dc" stroke-width="1.2" stroke-linecap="round"/>
+<line x1="60" y1="149" x2="60" y2="156" stroke="#89ecbe" stroke-width="1"/>
+<line x1="86" y1="149" x2="86" y2="156" stroke="#89ecbe" stroke-width="1"/>
+<line x1="112" y1="149" x2="112" y2="156" stroke="#89ecbe" stroke-width="1"/>
+<line x1="138" y1="149" x2="138" y2="156" stroke="#89ecbe" stroke-width="1"/>
+<line x1="164" y1="149" x2="164" y2="156" stroke="#89ecbe" stroke-width="1"/>
+<circle cx="86" cy="95" r="3" fill="#ffffff"/>
+<circle cx="138" cy="95" r="3" fill="#ffffff"/>
+<circle cx="112" cy="58" r="20" fill="#1dd092" opacity=".16"/>
+<circle cx="112" cy="58" r="10.5" fill="url(#peak)"/>
+<path transform="translate(164 44) scale(0.52)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#ffffff" opacity="1"/>
+<path transform="translate(56 72) scale(0.36)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#c3f6dc" opacity="0.9"/>
+</svg>

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" data-title="Titration Drop" data-primary="#22c55e">
+<defs><pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".8" fill="#9aebaa" opacity=".3"/></pattern><radialGradient id="drop" cx=".28" cy=".2" r=".8"><stop stop-color="#ecfcee"/><stop offset=".45" stop-color="#53ce74"/><stop offset="1" stop-color="#007130"/></radialGradient><linearGradient id="col" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ecfcee" stop-opacity="0.8"/><stop offset="0.5" stop-color="#53ce74" stop-opacity="0.65"/><stop offset="1" stop-color="#007130" stop-opacity="0.85"/></linearGradient><linearGradient id="pool" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#94e6ff" stop-opacity="0.45"/><stop offset="1" stop-color="#00758e" stop-opacity="0.12"/></linearGradient></defs>
+<rect width="200" height="200" fill="url(#dots)"/>
+<circle cx="106" cy="116" r="74" fill="none" stroke="#9aebaa" stroke-width=".8" opacity=".18"/>
+<rect x="97" y="20" width="18" height="80" rx="3" fill="#ffffff" fill-opacity=".08" stroke="#caf5d1" stroke-width="1"/>
+<rect x="98.5" y="42" width="15" height="57" fill="url(#col)"/>
+<path d="M98.5 42Q106 46 113.5 42" fill="none" stroke="#ffffff" stroke-width="1.2"/>
+<g stroke="#ecfcee" stroke-width=".8" opacity=".8"><line x1="99" y1="34" x2="106" y2="34"/><line x1="99" y1="42" x2="103" y2="42"/><line x1="99" y1="50" x2="106" y2="50"/><line x1="99" y1="58" x2="103" y2="58"/><line x1="99" y1="66" x2="106" y2="66"/><line x1="99" y1="74" x2="103" y2="74"/><line x1="99" y1="82" x2="106" y2="82"/><line x1="99" y1="90" x2="103" y2="90"/></g>
+<path d="M101 100L104 118H108L111 100Z" fill="#53ce74" fill-opacity=".3" stroke="#caf5d1" stroke-width=".9"/>
+<rect x="91" y="103" width="30" height="5" rx="2.5" fill="#9aebaa" stroke="#ecfcee" stroke-width=".7"/>
+<circle cx="122" cy="105.5" r="3.5" fill="#ecfcee"/>
+<circle cx="106" cy="136" r="18" fill="#53ce74" opacity=".18"/>
+<path d="M106 123C112 131 115 136 115 140A9 9 0 0 1 97 140C97 136 100 131 106 123Z" fill="url(#drop)"/>
+<ellipse cx="106" cy="166" rx="52" ry="12" fill="url(#pool)" stroke="#94e6ff" stroke-width="1.1"/>
+<ellipse cx="106" cy="166" rx="28" ry="6.5" fill="none" stroke="#ecfcee" stroke-width=".9" opacity=".75"/>
+<ellipse cx="106" cy="166" rx="12" ry="3" fill="none" stroke="#ffffff" stroke-width=".9" opacity=".9"/>
+<path transform="translate(154 48) scale(0.55)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#ffffff" opacity="1"/>
+<path transform="translate(54 130) scale(0.38)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#caf5d1" opacity="0.9"/>
+</svg>

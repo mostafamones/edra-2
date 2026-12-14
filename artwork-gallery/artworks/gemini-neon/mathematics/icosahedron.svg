@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" data-title="Icosahedron" data-primary="#8b5cf6">
+<defs><pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".8" fill="#d5ccff" opacity=".3"/></pattern><radialGradient id="core" cx=".28" cy=".2" r=".8"><stop stop-color="#f7f5ff"/><stop offset=".45" stop-color="#b4a0ff"/><stop offset="1" stop-color="#6443b2"/></radialGradient><linearGradient id="faceA" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f7f5ff" stop-opacity="0.32"/><stop offset="1" stop-color="#b4a0ff" stop-opacity="0.12"/></linearGradient><linearGradient id="faceB" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#906bf1" stop-opacity="0.28"/><stop offset="1" stop-color="#6443b2" stop-opacity="0.45"/></linearGradient></defs>
+<rect width="200" height="200" fill="url(#dots)"/>
+<circle cx="106" cy="100" r="80" fill="none" stroke="#d5ccff" stroke-width=".8" opacity=".2"/>
+<polygon points="106,32 164.9,66 106,66" fill="url(#faceA)"/>
+<polygon points="106,32 47.1,66 106,66" fill="url(#faceA)" opacity=".75"/>
+<polygon points="106,66 135.4,117 76.6,117" fill="#d5ccff" fill-opacity=".16"/>
+<polygon points="164.9,134 106,168 135.4,117" fill="url(#faceB)"/>
+<polygon points="106,168 47.1,134 76.6,117" fill="url(#faceB)" opacity=".85"/>
+<polygon points="164.9,66 164.9,134 135.4,117" fill="#b4a0ff" fill-opacity=".18"/>
+<polygon points="47.1,134 47.1,66 76.6,117" fill="#b4a0ff" fill-opacity=".14"/>
+<g fill="none" stroke="#d5ccff" stroke-width=".7" stroke-dasharray="2 4" opacity=".35">
+<line x1="164.9" y1="66" x2="47.1" y2="134"/>
+<line x1="164.9" y1="134" x2="47.1" y2="66"/>
+<line x1="106" y1="32" x2="106" y2="168"/>
+</g>
+<polygon points="106,32 164.9,66 164.9,134 106,168 47.1,134 47.1,66" fill="none" stroke="#e8e4ff" stroke-width="1.2" stroke-linejoin="round"/>
+<polygon points="106,66 135.4,117 76.6,117" fill="none" stroke="#f7f5ff" stroke-width="1.2" stroke-linejoin="round"/>
+<g stroke="#e8e4ff" stroke-width=".9" opacity=".85">
+<line x1="106" y1="32" x2="106" y2="66"/>
+<line x1="164.9" y1="66" x2="106" y2="66"/>
+<line x1="47.1" y1="66" x2="106" y2="66"/>
+<line x1="164.9" y1="66" x2="135.4" y2="117"/>
+<line x1="164.9" y1="134" x2="135.4" y2="117"/>
+<line x1="106" y1="168" x2="135.4" y2="117"/>
+<line x1="106" y1="168" x2="76.6" y2="117"/>
+<line x1="47.1" y1="134" x2="76.6" y2="117"/>
+<line x1="47.1" y1="66" x2="76.6" y2="117"/>
+</g>
+<circle cx="106" cy="32" r="2.6" fill="#e8e4ff"/>
+<circle cx="164.9" cy="66" r="2.6" fill="#e8e4ff"/>
+<circle cx="164.9" cy="134" r="2.6" fill="#e8e4ff"/>
+<circle cx="106" cy="168" r="2.6" fill="#e8e4ff"/>
+<circle cx="47.1" cy="134" r="2.6" fill="#e8e4ff"/>
+<circle cx="47.1" cy="66" r="2.6" fill="#e8e4ff"/>
+<circle cx="106" cy="66" r="3.2" fill="#ffffff"/>
+<circle cx="135.4" cy="117" r="3.2" fill="#ffffff"/>
+<circle cx="76.6" cy="117" r="3.2" fill="#ffffff"/>
+<circle cx="106" cy="100" r="22" fill="#b4a0ff" opacity=".16"/>
+<circle cx="106" cy="100" r="11" fill="url(#core)"/>
+<path transform="translate(164 38) scale(0.52)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#ffffff" opacity="1"/>
+<path transform="translate(44 158) scale(0.38)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#e8e4ff" opacity="0.9"/>
+</svg>

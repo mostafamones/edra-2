@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" data-title="Monarch Wing" data-primary="#f97316">
+<defs><pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".8" fill="#ffc6a9" opacity=".3"/></pattern><radialGradient id="spot" cx=".28" cy=".2" r=".8"><stop stop-color="#fff4ef"/><stop offset=".45" stop-color="#ff8f52"/><stop offset="1" stop-color="#964000"/></radialGradient><linearGradient id="wing" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff4ef" stop-opacity="0.85"/><stop offset="0.5" stop-color="#ff8f52" stop-opacity="0.65"/><stop offset="1" stop-color="#964000" stop-opacity="0.85"/></linearGradient><linearGradient id="hind" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ffc6a9" stop-opacity="0.65"/><stop offset="1" stop-color="#5d2500" stop-opacity="0.8"/></linearGradient></defs>
+<rect width="200" height="200" fill="url(#dots)"/>
+<circle cx="106" cy="102" r="82" fill="none" stroke="#ffc6a9" stroke-width=".8" opacity=".18"/>
+
+        <g transform="translate(106 102) scale(1 1)">
+          <path d="M4 -8C26 -54 74 -58 72 -18C70 10 38 14 6 6Z" fill="url(#wing)" stroke="#fff4ef" stroke-width="1.1"/>
+          <path d="M6 6C38 10 58 34 44 54C30 70 10 48 4 18Z" fill="url(#hind)" stroke="#ffe1d2" stroke-width="1"/>
+          <path d="M8 -2C28 -24 52 -30 66 -20M8 2C30 -8 48 -8 62 -2M8 10C26 24 38 36 42 46" fill="none" stroke="#fff4ef" stroke-width=".75" opacity=".6"/>
+          <circle cx="46" cy="-16" r="10" fill="#ff8f52" opacity=".2"/>
+          <circle cx="46" cy="-16" r="5.5" fill="url(#spot)"/>
+          <circle cx="28" cy="34" r="3.5" fill="#fff4ef" opacity=".85"/>
+        </g>
+
+        <g transform="translate(106 102) scale(-1 1)">
+          <path d="M4 -8C26 -54 74 -58 72 -18C70 10 38 14 6 6Z" fill="url(#wing)" stroke="#fff4ef" stroke-width="1.1"/>
+          <path d="M6 6C38 10 58 34 44 54C30 70 10 48 4 18Z" fill="url(#hind)" stroke="#ffe1d2" stroke-width="1"/>
+          <path d="M8 -2C28 -24 52 -30 66 -20M8 2C30 -8 48 -8 62 -2M8 10C26 24 38 36 42 46" fill="none" stroke="#fff4ef" stroke-width=".75" opacity=".6"/>
+          <circle cx="46" cy="-16" r="10" fill="#ff8f52" opacity=".2"/>
+          <circle cx="46" cy="-16" r="5.5" fill="url(#spot)"/>
+          <circle cx="28" cy="34" r="3.5" fill="#fff4ef" opacity=".85"/>
+        </g>
+<ellipse cx="106" cy="106" rx="4.2" ry="26" fill="#5d2500" stroke="#fff4ef" stroke-width=".9"/>
+<circle cx="106" cy="76" r="5" fill="url(#spot)"/>
+<path d="M104 72C96 54 88 46 80 48M108 72C116 54 124 46 132 48" fill="none" stroke="#ffe1d2" stroke-width="1" stroke-linecap="round"/>
+<circle cx="80" cy="48" r="2" fill="#ffffff"/>
+<circle cx="132" cy="48" r="2" fill="#ffffff"/>
+<path transform="translate(164 38) scale(0.55)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#ffffff" opacity="1"/>
+<path transform="translate(48 160) scale(0.38)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#ffe1d2" opacity="0.9"/>
+</svg>

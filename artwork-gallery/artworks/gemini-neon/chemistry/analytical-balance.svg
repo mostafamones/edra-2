@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" data-title="Analytical Balance" data-primary="#eab308">
+<defs><pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".8" fill="#f7cf73" opacity=".3"/></pattern><radialGradient id="orb" cx=".28" cy=".2" r=".8"><stop stop-color="#fef6e5"/><stop offset=".45" stop-color="#dda800"/><stop offset="1" stop-color="#765900"/></radialGradient><linearGradient id="pan" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fce6b6" stop-opacity="0.65"/><stop offset="1" stop-color="#765900" stop-opacity="0.45"/></linearGradient></defs>
+<rect width="200" height="200" fill="url(#dots)"/>
+<path d="M56 76A58 58 0 0 1 156 76" fill="none" stroke="#f7cf73" stroke-width=".8" stroke-dasharray="2 4" opacity=".35"/>
+<path d="M74 168H138" stroke="#fce6b6" stroke-width="2" stroke-linecap="round"/>
+<path d="M88 168L106 152L124 168Z" fill="#dda800" fill-opacity=".24" stroke="#fce6b6" stroke-width="1"/>
+<line x1="106" y1="62" x2="106" y2="154" stroke="#fce6b6" stroke-width="1.6"/>
+<polygon points="106,52 112,62 106,72 100,62" fill="#fef6e5"/>
+<line x1="56" y1="69" x2="156" y2="57" stroke="#fef6e5" stroke-width="2" stroke-linecap="round"/>
+<circle cx="56" cy="69" r="3" fill="#ffffff"/>
+<circle cx="156" cy="57" r="3" fill="#ffffff"/>
+<path d="M56 69L42 122M56 69L70 122" stroke="#f7cf73" stroke-width=".8" opacity=".75"/>
+<path d="M36 122H76A20 12 0 0 1 36 122Z" fill="url(#pan)" stroke="#fce6b6" stroke-width="1"/>
+<rect x="49" y="106" width="14" height="16" rx="2" fill="#f7cf73" fill-opacity=".35" stroke="#fef6e5" stroke-width=".9"/>
+<path d="M156 57L142 110M156 57L170 110" stroke="#f7cf73" stroke-width=".8" opacity=".75"/>
+<path d="M136 110H176A20 12 0 0 1 136 110Z" fill="url(#pan)" stroke="#fce6b6" stroke-width="1"/>
+<circle cx="156" cy="96" r="22" fill="#dda800" opacity=".16"/>
+<circle cx="156" cy="96" r="12.5" fill="url(#orb)"/>
+<path transform="translate(156 36) scale(0.52)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#ffffff" opacity="1"/>
+<path transform="translate(48 152) scale(0.38)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#fce6b6" opacity="0.9"/>
+</svg>
