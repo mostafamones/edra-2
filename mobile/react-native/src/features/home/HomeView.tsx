@@ -11,7 +11,7 @@ import type { AssignmentsModel } from '../assignments/assignments.ts'
 import { useModel as useAssignments } from '../assignments/ui.tsx'
 import type { LiveSession } from '../sessions/contract.ts'
 import type { LiveSessionsModel } from '../sessions/live.ts'
-import { sessionDetails } from '../sessions/screens/format.ts'
+import { deviceTimeZone, sessionDetails } from '../sessions/screens/format.ts'
 import { useModel } from '../sessions/screens/hooks.ts'
 import type { SessionsPlatform } from '../sessions/screens/platform.ts'
 import { useRefresh } from '../sessions/screens/SessionsHomeScreen.tsx'
@@ -23,6 +23,7 @@ import { ATTENTION_LABELS, attentionFooter, chatLabel, chatName, chatPeople, clo
 import type { ProfileStatus } from './profile.ts'
 import type { AcademyRead } from './read.ts'
 import { CARD_WIDTH, StatCard } from './StatCard.tsx'
+import type { TimetableModel } from '../teaching/timetable.ts'
 
 type Platform = Pick<SessionsPlatform, 'PillMenu' | 'GlassButton' | 'Sheet' | 'Header' | 'useBottomInset'>
 
@@ -57,6 +58,10 @@ export type HomeViewProps = Readonly<{
   onShowSessions: () => void
   onShowAssessments: () => void
   onRefresh: () => Promise<unknown>
+  /** The academy's calendar (its time zone sets "now" and the last-refresh time); the device zone until it loads. */
+  timetable?: TimetableModel
+  /** Opens a student's profile (Students to watch); rows stay plain without it. */
+  onOpenStudent?: (student: { id: string; name: string }) => void
   platform: Platform
 }>
 
@@ -72,7 +77,8 @@ export function HomeView(props: HomeViewProps) {
   const bottom = props.platform.useBottomInset()
   const [bell, setBell] = useState(false)
   const { value: data, status } = useModel(props.home)
-  const updatedAt = useLastLoaded(status, data)
+  const zone = useAcademyZone(props.timetable)
+  const updatedAt = useLastLoaded(status, data, zone)
   const first = !data && (status === 'loading' || status === 'idle')
 
   let overview: ReactNode
@@ -85,7 +91,7 @@ export function HomeView(props: HomeViewProps) {
       <>
         <Rise index={3}><Overview data={data} /></Rise>
         <Rise index={4}><Attention {...props} data={data} /></Rise>
-        {data.watch && <Rise index={5}><Watch data={data} /></Rise>}
+        {data.watch && <Rise index={5}><Watch data={data} onOpenStudent={props.onOpenStudent} /></Rise>}
       </>
     )
   }
@@ -116,13 +122,20 @@ export function HomeView(props: HomeViewProps) {
 }
 
 /** The time of the last successful load, for the offline notice. */
-function useLastLoaded(status: string, value: unknown) {
-  const [at, setAt] = useState<string | null>(null)
+function useLastLoaded(status: string, value: unknown, timeZone: string) {
+  const [at, setAt] = useState<Date | null>(null)
   useEffect(() => {
-    if (status === 'loaded' && value) setAt(new Date().toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }))
+    if (status === 'loaded' && value) setAt(new Date())
   }, [status, value])
-  return at
+  return at ? at.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit', timeZone }) : null
 }
+
+/** The selected academy's IANA zone from its timetable, or the device's until that loads. */
+function useAcademyZone(timetable: TimetableModel | undefined) {
+  useSyncExternalStore(timetable?.subscribe ?? noSubscribe, () => timetable?.timeZone ?? null)
+  return timetable?.timeZone ?? deviceTimeZone()
+}
+const noSubscribe = () => () => {}
 
 /** home-rise.html: profile at the start, then notifications and the academy at the end. */
 function Header({ academies, academy, icon, onChoose, avatarUrl, onOpenSettings, notifications, onBell, platform }: HomeViewProps & { onBell: () => void }) {
@@ -266,11 +279,12 @@ function useMinute() {
   return now
 }
 
-function HappeningNow({ sessions: model, onOpenSession, data }: HomeViewProps & { data: StaffHome | null }) {
+function HappeningNow({ sessions: model, onOpenSession, data, ...props }: HomeViewProps & { data: StaffHome | null }) {
   const theme = useTheme()
   const now = useMinute()
   const { state, sessions } = useModel(model)
-  const planned = data && data.year !== null ? upcoming(data.today, sessions, wallTime(now)) : []
+  const zone = useAcademyZone(props.timetable)
+  const planned = data && data.year !== null ? upcoming(data.today, sessions, wallTime(now, zone)) : []
   let rows: ReactNode[]
   if (state.kind === 'failed' && !sessions.length) rows = [<RetryRow key="retry" title="Couldn't load live sessions" onPress={() => void model.load(model.context)} />]
   else if (state.kind !== 'loaded' && !sessions.length) rows = [<RowBones key="bones" theme={theme} />]
@@ -361,7 +375,7 @@ function Attention({ data, academy, onOpenSession, onOpenAssignment }: HomeViewP
   )
 }
 
-function Watch({ data }: { data: StaffHome }) {
+function Watch({ data, onOpenStudent }: { data: StaffHome; onOpenStudent?: HomeViewProps['onOpenStudent'] }) {
   const theme = useTheme()
   const rows = watchRows(data.watch ?? [])
   return (
@@ -370,6 +384,7 @@ function Watch({ data }: { data: StaffHome }) {
         {rows.length
           ? rows.map(({ student, reason, figure }) => (
             <Row key={student.id} title={student.name} detail={`${reason} · ${student.level}`}
+              onPress={onOpenStudent ? () => onOpenStudent({ id: student.id, name: student.name }) : undefined}
               leading={<View style={[styles.initials, { backgroundColor: theme.soft }]}><Text variant="label" allowFontScaling={false} color={theme.accentText}>{initials(student.name)}</Text></View>}
               trailing={<Text variant="title" color={theme.danger} style={styles.figure}>{figure}</Text>} />
           ))

@@ -1,3 +1,4 @@
+import { newKey } from '../../core/key.ts'
 import { readMessage } from '../sessions/outcome.ts'
 import { Model, UNREADABLE_RESPONSE, type AcademyContext, type APIError, type RequestPort } from '../sessions/port.ts'
 import type { GroupChangePreview, GroupChangeProblem, GroupInput, StudentPage, StudentRow } from './contract.ts'
@@ -65,7 +66,8 @@ export class GroupCommands extends Model {
   }
 
   update(groupId: string, input: GroupInput, expectedUpdatedAt: string) {
-    return this.run((api) => api.patch(`${this.base}/groups/${groupId}`, { ...input, expected_updated_at: expectedUpdatedAt }, { structuredErrors: true }))
+    // PATCH carries an Idempotency-Key; the version check is what keeps a repeat from overwriting a newer edit.
+    return this.run((api) => api.patch(`${this.base}/groups/${groupId}`, { ...input, expected_updated_at: expectedUpdatedAt }, { structuredErrors: true, idempotencyKey: newKey() }))
   }
 
   archive(groupId: string) {
@@ -120,6 +122,8 @@ export class StudentDirectory extends Model {
   rows: readonly StudentRow[] = []
   academicYearId: string | null = null
   total = 0
+  /** Every matching student is in `rows` (false when the page bound stopped first). */
+  complete = false
   message: string | null = null
   private generation = 0
   private readonly deps: TeachingDeps
@@ -131,31 +135,44 @@ export class StudentDirectory extends Model {
     this.deps = deps
   }
 
-  async load(filter: { search?: string; level?: string | null; group?: string | null }): Promise<void> {
+  /**
+   * Loads matching students. `all` follows every page (100 each, at most 20 pages) so a large group's members all
+   * carry versions; `size` reads one small page (the open year's id only).
+   */
+  async load(filter: { search?: string; level?: string | null; group?: string | null }, options: { all?: boolean; size?: 15 | 100 } = {}): Promise<void> {
     const generation = ++this.generation
     this.state = 'loading'
     this.changed()
-    const params = ['status=active', 'size=100']
+    const size = options.size ?? 100
+    const params = ['status=active', `size=${size}`]
     if (filter.search?.trim()) params.push(`q=${encodeURIComponent(filter.search.trim().slice(0, 100))}`)
     if (filter.level) params.push(`level=${encodeURIComponent(filter.level)}`)
     if (filter.group) params.push(`group=${encodeURIComponent(filter.group)}`)
-    const result = await this.deps.api.get<StudentPage>(`api/v1/academies/${this.context.academyId}/students?${params.join('&')}`)
-    if (generation !== this.generation || !this.deps.isCurrent(this.context)) return
-    if (result.ok) {
-      this.rows = result.value.students
+    const rows: StudentRow[] = []
+    for (let page = 1; page <= MAX_PAGES; page++) {
+      const result = await this.deps.api.get<StudentPage>(`api/v1/academies/${this.context.academyId}/students?${params.join('&')}${page > 1 ? `&page=${page}` : ''}`)
+      if (generation !== this.generation || !this.deps.isCurrent(this.context)) return
+      if (!result.ok) {
+        if (result.error.kind === 'unauthenticated') void this.deps.owner.onUnauthenticated()
+        if (result.error.kind === 'forbidden') void this.deps.owner.onForbidden()
+        this.state = 'failed'
+        this.message = messageOf(result.error)
+        return this.changed()
+      }
+      rows.push(...result.value.students)
       this.total = result.value.total
       this.academicYearId = result.value.academic_year_id
-      this.state = 'loaded'
-      this.message = null
-    } else {
-      if (result.error.kind === 'unauthenticated') void this.deps.owner.onUnauthenticated()
-      if (result.error.kind === 'forbidden') void this.deps.owner.onForbidden()
-      this.state = 'failed'
-      this.message = messageOf(result.error)
+      if (!options.all || !result.value.students.length || rows.length >= result.value.total) break
     }
+    this.rows = rows
+    this.complete = rows.length >= this.total
+    this.state = 'loaded'
+    this.message = null
     this.changed()
   }
 }
+
+const MAX_PAGES = 20
 
 /** "Groups changed": a group or placement command succeeded; open group lists and pages reload. */
 export const groupEvents = (() => {

@@ -170,6 +170,7 @@ function SignedInShell({ auth, scope, client, selection, services, chrome, sessi
       onOpenAssignment={shell.openAssignment}
       onShowSessions={shell.showLiveSessions}
       onShowAssessments={() => shell.selectTab('assessments')}
+      timetable={shell.timetable}
       onRefresh={() => Promise.all([shell.foreground(), shell.activeAssignments.load(academies.context), notifications.refresh(academies.context)])}
       platform={sessionsPlatform}
     />

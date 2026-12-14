@@ -50,3 +50,24 @@ test('the bell count and sheet follow the selected academy only', async () => {
   assert.equal(model.unread, 1)
   assert.deepEqual(model.items, [], 'another academy starts empty')
 })
+
+test('a failed refresh or Mark all read keeps the list and says what failed', async () => {
+  let fail = false
+  const api = {
+    get: async (_path: string, options?: { decode?: (value: unknown) => unknown }) => {
+      if (fail) throw new Error('offline')
+      return options?.decode ? options.decode({ items: [raw('1')] }) : { count: 1 }
+    },
+    post: async () => { throw new Error('offline') },
+  }
+  const model = new NotificationsModel({ api: api as never, scope: new AccountScope(), isCurrent: () => true, onUnauthenticated: () => {} })
+  await model.refresh({ academyId: 'a', epoch: 1 })
+  await model.load()
+  fail = true
+  await model.load()
+  assert.equal(model.items.length, 1)
+  assert.equal(model.error, "Couldn't refresh notifications")
+  await model.markAllRead()
+  assert.equal(model.error, "Couldn't mark notifications read")
+  assert.equal(model.unread, 1)
+})

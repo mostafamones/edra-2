@@ -46,6 +46,8 @@ export class NotificationsModel extends Model {
   unread = 0
   items: readonly AppNotification[] = []
   state: 'idle' | 'loading' | 'loaded' | 'failed' = 'idle'
+  /** The last failed sheet action (a refresh with items kept, or Mark all read), until the next attempt. */
+  error: string | null = null
   private context: AcademyContext | null = null
   // The bell count and the sheet's page load independently; each keeps only its newest answer.
   private countGeneration = 0
@@ -75,6 +77,7 @@ export class NotificationsModel extends Model {
       this.items = []
       this.unread = 0
       this.state = 'idle'
+      this.error = null
       this.pageGeneration++
     }
     this.context = context
@@ -95,6 +98,7 @@ export class NotificationsModel extends Model {
     if (!context) return
     const generation = ++this.pageGeneration
     this.state = 'loading'
+    this.error = null
     this.changed()
     try {
       const items = await this.deps.api.get(`${this.base(context)}?limit=50`, { signal: this.deps.scope.signal, decode: decodeNotifications })
@@ -105,6 +109,7 @@ export class NotificationsModel extends Model {
       if (generation !== this.pageGeneration || !this.current(context)) return
       this.failed(error)
       this.state = 'failed'
+      this.error = "Couldn't refresh notifications"
     }
     this.changed()
   }
@@ -113,6 +118,8 @@ export class NotificationsModel extends Model {
   async markAllRead(): Promise<void> {
     const context = this.context
     if (!context || !this.unread) return
+    this.error = null
+    this.changed()
     try {
       await this.deps.api.post(`${this.base(context)}/read`, {}, null, { signal: this.deps.scope.signal })
       if (!this.current(context)) return
@@ -121,7 +128,10 @@ export class NotificationsModel extends Model {
       this.items = this.items.map((item) => ({ ...item, read: true }))
       this.changed()
     } catch (error) {
+      if (!this.current(context)) return
       this.failed(error)
+      this.error = "Couldn't mark notifications read"
+      this.changed()
     }
   }
 }

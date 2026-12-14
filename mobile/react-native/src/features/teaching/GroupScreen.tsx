@@ -56,7 +56,8 @@ export function GroupScreen({ context, deps, groupId, name, liveSchedules, onOpe
   useEffect(() => void groups.load(), [groups])
   useEffect(() => groupEvents.subscribe(() => void groups.load()), [groups])
   const canManage = groups.value?.can_manage === true
-  const refresh = useRefresh(() => model.load())
+  // Refreshing while selecting also rereads the members' versions the move will send.
+  const refresh = useRefresh(() => Promise.all([model.load(), selecting ? members.load({ group: groupId }, { all: true }) : null]))
   const bottom = platform.useBottomInset()
   const detail = model.value
 
@@ -75,7 +76,7 @@ export function GroupScreen({ context, deps, groupId, name, liveSchedules, onOpe
     setSelecting(true)
     setSelected(new Set(first ? [first] : []))
     // Versions for the move come from the directory, read when selection starts.
-    void members.load({ group: group.id })
+    void members.load({ group: group.id }, { all: true })
   }
   const stopSelecting = () => { setSelecting(false); setSelected(new Set()) }
   const toggle = (id: string) => setSelected((current) => { const next = new Set(current); if (next.has(id)) next.delete(id); else next.add(id); return next })
@@ -260,7 +261,11 @@ function PlacementReview({ context, deps, placement, platform, onClose, onDone }
   const [records, setRecords] = useState(placement.records)
   const load = async (target = records) => {
     setMessage(null)
-    if (!year.academicYearId) await year.load({ search: '' })
+    setPreview(null)
+    if (!target.length) return setMessage('None of the selected students can be moved.')
+    if (!year.academicYearId) await year.load({}, { size: 15 })
+    // A failed read is not "no open year": report it with its own retry.
+    if (year.state === 'failed') return setMessage(year.message ?? "Couldn't load the academic year.")
     if (!year.academicYearId) return setMessage('No open academic year.')
     const result = await commands.preview(year.academicYearId, target, placement.groupId)
     if (result.ok) setPreview(result.preview)
@@ -286,7 +291,7 @@ function PlacementReview({ context, deps, placement, platform, onClose, onDone }
   return (
     <View style={{ flex: 1, backgroundColor: theme.canvas }}>
       <platform.Header title={placement.title} leading={{ title: 'Cancel', role: 'cancel', onPress: onClose, disabled: commands.busy }}
-        trailing={{ title: 'Confirm', role: 'confirm', busy: commands.busy, disabled: !preview || !!blocked || commands.busy || !records.length, onPress: () => void confirm() }} />
+        trailing={{ title: 'Confirm', role: 'confirm', busy: commands.busy, disabled: !preview || !!blocked || !preview.changed || commands.busy || !records.length, onPress: () => void confirm() }} />
       <FlatList
         data={preview?.rows ?? []}
         keyExtractor={(row) => row.id}
@@ -295,7 +300,7 @@ function PlacementReview({ context, deps, placement, platform, onClose, onDone }
           <View style={styles.reviewHead}>
             <Text variant="section">To {placement.destination}</Text>
             {preview && <Text variant="small" color={theme.muted}>{`${preview.changed} will move · ${preview.unchanged} already there`}</Text>}
-            {message && <Notice icon="alert-02" tone="warning" title={message} />}
+            {message && <Notice icon="alert-02" tone="warning" title={message} action={records.length ? 'Retry' : undefined} onAction={records.length ? () => void load() : undefined} />}
             {blocked && <Notice icon="alert-02" tone="warning" title="Some students can’t be moved" detail={blocked} action="Remove them" onAction={keepEligible} />}
             {!preview && !message && <Pending label="Checking students" />}
           </View>

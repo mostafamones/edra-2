@@ -48,3 +48,13 @@ export function useBrandFonts(timeoutMs = 1500): boolean {
   }, [timeoutMs])
   return ready
 }
+
+/**
+ * The bundled face for a CSS weight within the variant's family: Poppins variants (titles, numbers, headings) stay
+ * Poppins (Medium or SemiBold); everything else maps to Figtree.
+ */
+export function faceFor(weight: string | number | undefined, family?: string): string {
+  const value = typeof weight === 'number' ? weight : weight === 'bold' ? 700 : weight === 'normal' || weight === undefined ? 400 : Number(weight)
+  if (family?.startsWith('Poppins')) return value >= 600 ? FONTS.pageTitle : FONTS.heading
+  return value >= 600 ? FONTS.bodySemibold : value >= 500 ? FONTS.bodyMedium : FONTS.body
+}

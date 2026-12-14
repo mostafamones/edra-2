@@ -99,7 +99,10 @@ export function GroupEditor({ context, deps, groupId, levelId, onDone, platform 
       <platform.Header title={groupId ? 'Edit group' : 'New group'} leading={{ title: 'Cancel', role: 'cancel', disabled: commands.busy, onPress: cancel }}
         trailing={draft ? { title: groupId ? 'Save' : 'Create', role: 'confirm', busy: commands.busy, disabled: commands.busy || (!!groupId && !dirty), onPress: () => void save() } : undefined} />
       {!draft ? (
-        groups.state.kind === 'failed' ? <Notice icon="cloud-off" title="Couldn't load the group" action="Retry" onAction={() => void groups.load()} /> : <Pending label="Loading group" />
+        groups.state.kind === 'failed' ? <Notice icon="cloud-off" title="Couldn't load the group" detail={groups.state.message} action="Retry" onAction={() => void groups.load()} />
+          // Loaded without it: archived elsewhere or no longer in this academy.
+          : page && groupId && !group ? <Notice icon="alert-02" title="This group is no longer available" action="Close" onAction={() => onDone({})} />
+          : <Pending label="Loading group" />
       ) : (
         <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={[styles.content, { paddingBottom: bottom + 24 }]}>

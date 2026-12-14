@@ -91,3 +91,35 @@ test('group changes notify open lists until they unsubscribe', () => {
   groupEvents.emit()
   assert.equal(heard, 1)
 })
+
+test('a group of more than 100 students loads every page of members with their versions', async () => {
+  const paths: string[] = []
+  const page = (ids: string[], total: number) => ({ ok: true as const, value: { academic_year_id: 'y', total, page: 1, size: 100, students: ids.map((id) => ({ id, version: 2 })) } })
+  const api: RequestPort = {
+    get: async <T,>(path: string) => {
+      paths.push(path)
+      return (path.endsWith('page=2') ? page(['c'], 3) : page(['a', 'b'], 3)) as Result<T>
+    },
+    post: async () => ({ ok: false, error: { kind: 'network' } }),
+    patch: async () => ({ ok: false, error: { kind: 'network' } }),
+  }
+  const directory = new StudentDirectory(context, { api, isCurrent: () => true, owner: owner().owner })
+  await directory.load({ group: 'g1' }, { all: true })
+  assert.deepEqual(paths, ['api/v1/academies/a/students?status=active&size=100&group=g1', 'api/v1/academies/a/students?status=active&size=100&group=g1&page=2'])
+  assert.deepEqual(directory.rows.map((r) => r.id), ['a', 'b', 'c'])
+  assert.equal(directory.complete, true)
+  await directory.load({}, { size: 15 })
+  assert.equal(paths.at(-1), 'api/v1/academies/a/students?status=active&size=15')
+})
+
+test('group edits send an Idempotency-Key UUID', async () => {
+  let key: string | undefined
+  const api: RequestPort = {
+    get: async () => ({ ok: false, error: { kind: 'network' } }),
+    post: async () => ({ ok: false, error: { kind: 'network' } }),
+    patch: async <T,>(_path: string, _body: unknown, options?: { idempotencyKey?: string }) => { key = options?.idempotencyKey; return { ok: true, value: { id: 'g1' } } as Result<T> },
+  }
+  const commands = new GroupCommands(context, { api, isCurrent: () => true, owner: owner().owner })
+  await commands.update('g1', { name: 'A', level_id: 'g10', track_id: null, capacity: null, notes: null }, '2026-12-01T00:00:00Z')
+  assert.match(key ?? '', /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
+})

@@ -2,7 +2,9 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Animated, Easing, Pressable, StyleSheet, Text as NativeText, View, type StyleProp, type TextProps, type TextStyle, type ViewStyle } from 'react-native'
 import { useReduceMotion } from '../platform/chrome/boldText.ts'
 import { FeatureIcon } from '../platform/chrome/FeatureIcon.tsx'
-import { FONTS } from './fonts.ts'
+import { faceFor } from './fonts.ts'
+
+export { faceFor }
 import { RISE, SKELETON_DELAY, SKELETON_FADE } from './motion.ts'
 import { useTheme } from './theme.ts'
 import { type, type TypeVariant } from './type.ts'
@@ -17,15 +19,9 @@ export function Text({ variant = 'body', color, style, ...props }: TextProps & {
   let resolved: TextStyle = flat
   if (flat.fontWeight !== undefined && !flat.fontFamily) {
     const { fontWeight, ...rest } = flat
-    resolved = { ...rest, fontFamily: faceFor(fontWeight) }
+    resolved = { ...rest, fontFamily: faceFor(fontWeight, type[variant].fontFamily) }
   }
   return <NativeText {...props} style={[type[variant], { color: color ?? theme.text }, resolved]} />
-}
-
-/** The bundled Figtree face for a CSS weight. */
-export function faceFor(weight: TextStyle['fontWeight']): string {
-  const value = typeof weight === 'number' ? weight : weight === 'bold' ? 700 : weight === 'normal' || weight === undefined ? 400 : Number(weight)
-  return value >= 600 ? FONTS.bodySemibold : value >= 500 ? FONTS.bodyMedium : FONTS.body
 }
 
 /** A raised surface: the card color with the 1 pt token border, as the web cards. */

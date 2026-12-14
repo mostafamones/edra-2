@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
+import { faceFor } from './fonts.ts'
 import { contrast, generate, hex, oklchToRgba, paletteFrom } from './tokens.build.ts'
 import { themes } from './palette.ts'
 
@@ -30,4 +31,12 @@ test('text and accents stay readable on cards and the canvas in both appearances
     }
   }
   assert.equal(themes.dark.canvas, '#000000')
+})
+
+test('a fontWeight keeps Poppins variants in Poppins and maps body text to Figtree faces', () => {
+  assert.equal(faceFor('600', 'Poppins-Medium'), 'Poppins-SemiBold')
+  assert.equal(faceFor(500, 'Poppins-SemiBold'), 'Poppins-Medium')
+  assert.equal(faceFor('bold', 'Figtree-Regular'), 'Figtree-SemiBold')
+  assert.equal(faceFor('500'), 'Figtree-Medium')
+  assert.equal(faceFor('normal'), 'Figtree-Regular')
 })

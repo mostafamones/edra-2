@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native'
-import { Text } from '../../design/components.tsx'
+import { Notice, Text } from '../../design/components.tsx'
 import type { StartableSchedule } from '../sessions/contract.ts'
 import { useModel } from '../sessions/screens/hooks.ts'
 import type { SessionsPlatform } from '../sessions/screens/platform.ts'
@@ -89,7 +89,9 @@ export function SchedulesView({ directory, liveSchedules, onOpen, onCreate, plat
       </ScrollView>
       {directory.hasOpenYear && <ActionButton title="New schedule" onPress={onCreate} />}
       {body}
-      {directory.state.kind === 'failed' && schedules.length > 0 && <Text style={[styles.note, { color: colors.secondary }]}>Couldn't refresh schedules.</Text>}
+      {directory.state.kind === 'failed' && schedules.length > 0 && (
+        <Notice icon="wifi-off-01" title="Couldn't refresh schedules" detail={directory.state.message} action="Retry" onAction={() => void directory.load()} />
+      )}
     </ScrollView>
   )
 }

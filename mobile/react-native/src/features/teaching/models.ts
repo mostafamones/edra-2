@@ -1,3 +1,4 @@
+import { newKey } from '../../core/key.ts'
 import type { LoadState } from '../sessions/live.ts'
 import { readMessage } from '../sessions/outcome.ts'
 import { Model, sameContext, UNREADABLE_RESPONSE, type AcademyContext, type APIError, type Ownership, type RequestPort } from '../sessions/port.ts'
@@ -164,7 +165,7 @@ export class ScheduleCommands extends Model {
   }
 
   update(scheduleId: string, input: ScheduleInput) {
-    return this.run((api, base) => api.patch<{ id: string }>(`${base}/schedules/${scheduleId}`, input, { structuredErrors: true }))
+    return this.run((api, base) => api.patch<{ id: string }>(`${base}/schedules/${scheduleId}`, input, { structuredErrors: true, idempotencyKey: newKey() }))
   }
 
   archive(scheduleId: string) {

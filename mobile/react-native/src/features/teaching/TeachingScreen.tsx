@@ -163,7 +163,7 @@ export function TeachingScreen(props: TeachingProps) {
         {timetable.state.kind === 'failed' && (
           // Offline: the last answer stays readable (read-only) with when it was fetched.
           <Notice icon="wifi-off-01" title="Couldn't refresh schedules" action="Retry" onAction={() => void model.load(context)}
-            detail={timetable.loadedAt ? `Last updated ${timetable.loadedAt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : null} />
+            detail={timetable.loadedAt ? `Last updated ${timetable.loadedAt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', timeZone: zone ?? undefined })}` : null} />
         )}
         {notice && (
           <View style={[styles.notice, { backgroundColor: colors.fill }]} accessibilityLiveRegion="polite">

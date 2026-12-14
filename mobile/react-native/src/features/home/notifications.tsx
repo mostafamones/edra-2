@@ -46,7 +46,13 @@ export function NotificationsSheet({ model, academyId, onOpen, onClose, platform
     <View style={{ flex: 1, backgroundColor: theme.canvas }}>
       <platform.Header title="Notifications" leading={{ title: 'Close', role: 'cancel', onPress: onClose }}
         trailing={model.unread ? { title: 'Mark all read', onPress: () => void model.markAllRead() } : undefined} />
-      <ScrollView contentContainerStyle={styles.content}>{body}</ScrollView>
+      <ScrollView contentContainerStyle={styles.content}>
+        {model.error && model.items.length > 0 && (
+          <Notice icon="wifi-off-01" title={model.error} action="Retry"
+            onAction={() => void (model.error === "Couldn't mark notifications read" ? model.markAllRead() : model.load())} />
+        )}
+        {body}
+      </ScrollView>
     </View>
   )
 }

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native'
-import { Text } from '../../design/components.tsx'
+import { Notice, Text } from '../../design/components.tsx'
 import { FeatureIcon } from '../../platform/chrome/FeatureIcon.tsx'
 import type { AcademyContext } from '../sessions/port.ts'
 import { useModel } from '../sessions/screens/hooks.ts'
@@ -94,7 +94,9 @@ export function GroupsView({ context, deps, liveSchedules, onOpen, onCreate, pla
         </View>
       )}
       {body}
-      {model.state.kind === 'failed' && page && <Text style={[styles.note, { color: colors.secondary }]}>Couldn't refresh groups.</Text>}
+      {model.state.kind === 'failed' && page && (
+        <Notice icon="wifi-off-01" title="Couldn't refresh groups" detail={model.state.message} action="Retry" onAction={() => void model.load()} />
+      )}
     </ScrollView>
   )
 }
