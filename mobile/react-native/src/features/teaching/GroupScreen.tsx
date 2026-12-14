@@ -183,7 +183,7 @@ export function GroupScreen({ context, deps, groupId, name, liveSchedules, onOpe
         <View style={[styles.bar, { backgroundColor: theme.card, borderColor: theme.border, bottom: bottom + 12 }]}>
           <Text variant="callout" style={styles.flex}>{selected.size ? `${selected.size} selected` : 'Select students'}</Text>
           {members.state === 'loading' ? <Pending label="Loading" /> : selected.size > 0 && (
-            <platform.PillMenu title="Move to" accessibilityLabel={`Move ${selected.size} selected students to`}
+            <platform.PillMenu title="Move to" accessibilityLabel={`Move ${selected.size} selected ${selected.size === 1 ? 'student' : 'students'} to`}
               items={[...destinations.map((g) => ({ key: g.id, title: groupLabel(g), onPress: () => move({ id: g.id, name: groupLabel(g) }) })),
                 { key: 'none', divider: true as const }, { key: 'unassigned', title: 'Unassigned', onPress: () => move({ id: null, name: 'Unassigned' }) }]} />
           )}

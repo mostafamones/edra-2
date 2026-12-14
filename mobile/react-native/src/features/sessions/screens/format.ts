@@ -5,12 +5,13 @@ export { statusLabel } from '../scanner.ts'
 
 const present = (values: (string | null | undefined)[]) => values.filter((v): v is string => !!v)
 
-/** "Nine A · Grade 9 · Science · Room 4" (SessionCard). */
-export const sessionDetails = (s: LiveSession) => present([s.group_name, s.level_name, s.track_name, s.location]).join(' · ')
+/** "Nine A · Room 4", or "Grade 9 · Science · Room 4" without a group (SessionCard). */
+export const sessionDetails = (s: LiveSession) =>
+  present([...(s.group_name ? [s.group_name] : [s.level_name, s.track_name]), s.location]).join(' · ')
 
-/** "Nine A · Grade 9 · Science", or "Grade 9 · Whole level". */
+/** The group ("Nine A"), or the program ("Grade 9 · Science", "Grade 9 · Whole level"). */
 export const audienceLabel = (s: StartableSchedule) =>
-  present([s.group_name, s.level_name, s.audience === 'level' ? 'Whole level' : s.track_name]).join(' · ')
+  s.group_name ?? present([s.level_name, s.audience === 'level' ? 'Whole level' : s.track_name]).join(' · ')
 
 export const scheduleDetails = (s: StartableSchedule) => present([audienceLabel(s), s.location]).join(' · ')
 

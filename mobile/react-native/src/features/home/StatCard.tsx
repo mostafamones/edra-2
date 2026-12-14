@@ -1,28 +1,31 @@
 import { useId, useState } from 'react'
-import { StyleSheet, View } from 'react-native'
+import { StyleSheet, useWindowDimensions, View } from 'react-native'
 import Svg, { Defs, G, LinearGradient, Mask, Path, Rect, Stop } from 'react-native-svg'
 import { Card, Text } from '../../design/components.tsx'
 import { useTheme } from '../../design/theme.ts'
+import { STAT_CARD_WIDTH } from './layout.ts'
 import { monotonePath, sparkPoints, type Stat } from './present.ts'
 
-export const CARD_WIDTH = 246
+export const CARD_WIDTH = STAT_CARD_WIDTH
 const SPARK_HEIGHT = 48
 
 /**
  * A web Staff Home stat tile (`home/components/stats.tsx`): label, figure, change against the prior period, and
  * the faint twelve-week sparkline texture behind them. Not a link: the matching mobile destinations don't exist.
  */
-export function StatCard({ stat }: { stat: Stat }) {
+export function StatCard({ stat, width = CARD_WIDTH }: { stat: Stat; width?: number }) {
   const theme = useTheme()
+  const { fontScale } = useWindowDimensions()
+  const lines = fontScale > 1.2 ? 2 : 1
   const tone = stat.tone === 'up' ? theme.accentText : stat.tone === 'down' ? theme.danger : theme.muted
   const label = [stat.label, stat.value, stat.change && `${stat.change} ${stat.versus}`].filter(Boolean).join(', ')
   return (
-    <Card style={styles.card}>
+    <Card style={[styles.card, { width }]}>
       <View accessible accessibilityLabel={label} style={styles.body}>
         {stat.spark && <Spark values={stat.spark} color={theme.muted} />}
-        <Text variant="small" color={theme.muted} numberOfLines={1}>{stat.label}</Text>
+        <Text variant="small" color={theme.muted} numberOfLines={lines}>{stat.label}</Text>
         <Text variant="number" numberOfLines={1}>{stat.value}</Text>
-        <Text variant="label" color={tone} style={styles.change} numberOfLines={1}>
+        <Text variant="label" color={tone} style={styles.change} numberOfLines={lines}>
           {stat.change ?? ''}
           {stat.change && stat.spark ? <Text variant="label" color={theme.muted} style={styles.versus}>{` ${stat.versus}`}</Text> : null}
         </Text>

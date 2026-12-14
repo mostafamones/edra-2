@@ -74,7 +74,7 @@ export function HistoryView({ context, deps, timeZone, today, onOpen, platform, 
             <Tile>
               {sessions.map((s) => (
                 <Row key={s.id} title={s.schedule_title}
-                  detail={[s.group_name, s.level_name, s.track_name].filter(Boolean).join(' · ') || null}
+                  detail={s.group_name ?? ([s.level_name, s.track_name].filter(Boolean).join(' · ') || null)}
                   extra={`${sessionTimes(s, timeZone)} · ${attendance(s)}`}
                   trailing={<HistoryTags session={s} />}
                   onPress={() => onOpen(s)} />

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native'
 import { Notice, Text } from '../../design/components.tsx'
 import { FeatureIcon } from '../../platform/chrome/FeatureIcon.tsx'
@@ -43,6 +43,8 @@ export type TeachingProps = Readonly<{
   onCreateGroup?: (levelId: string | null) => void
   /** An ended session from History; its screen loads everything else from the server. */
   onOpenPast: (session: PastSession) => void
+  /** Incremented by external Live Sessions shortcuts to return Teaching to today's Agenda. */
+  agendaRequest?: number
   platform: Pick<SessionsPlatform, 'present' | 'useBottomInset' | 'PillMenu'>
 }>
 
@@ -76,6 +78,14 @@ export function TeachingScreen(props: TeachingProps) {
   const [picked, setPicked] = useState<Day | null>(null)
   const [expanded, setExpanded] = useState(false)
   const [view, setView] = useState<TeachingView>('agenda')
+  const lastAgendaRequest = useRef(props.agendaRequest ?? 0)
+  useEffect(() => {
+    const request = props.agendaRequest ?? 0
+    if (request <= lastAgendaRequest.current) return
+    lastAgendaRequest.current = request
+    setView('agenda')
+    setPicked(null)
+  }, [props.agendaRequest])
   const selected = picked ?? today
   const liveSchedules = new Set<string>([
     ...live.sessions.flatMap((s) => (s.schedule_id ? [s.schedule_id] : [])),

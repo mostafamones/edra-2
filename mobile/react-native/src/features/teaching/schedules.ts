@@ -17,7 +17,7 @@ export const DEFAULT_SCHEDULE_FILTER: ScheduleFilter = Object.freeze({ search: '
 export const isFiltered = (f: ScheduleFilter) => f.status !== 'active' || f.kind !== 'all' || f.grade !== null || f.attendance !== 'all'
 
 export const audienceText = (s: StartableSchedule) =>
-  [s.group_name, s.level_name, s.audience === 'level' ? 'Whole grade' : s.track_name].filter(Boolean).join(' · ')
+  s.group_name ?? [s.level_name, s.audience === 'level' ? 'Whole grade' : s.track_name].filter(Boolean).join(' · ')
 
 /** Weekly first, then one-off; one-offs by their first meeting, weekly by title. */
 export function scheduleSections(schedules: readonly StartableSchedule[], f: ScheduleFilter) {

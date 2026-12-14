@@ -74,7 +74,7 @@ export function SchedulesView({ directory, liveSchedules, onOpen, onCreate, plat
       contentContainerStyle={[styles.content, { paddingBottom: bottom + 24 }]} refreshControl={<RefreshControl {...refresh} />}>
       {header}
       <SearchField value={filter.search} onChange={(search) => set({ search })} label="Search schedules" />
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.bleed} contentContainerStyle={styles.filters}>
         <platform.PillMenu title={STATUS[filter.status]} accessibilityLabel={`Status, ${STATUS[filter.status]}`}
           items={(Object.keys(STATUS) as ScheduleFilter['status'][]).map((k) => ({ key: k, title: STATUS[k], checked: filter.status === k, onPress: () => set({ status: k }) }))} />
         <platform.PillMenu title={KINDS[filter.kind]} accessibilityLabel={`Type, ${KINDS[filter.kind]}`}
@@ -96,7 +96,8 @@ export function SchedulesView({ directory, liveSchedules, onOpen, onCreate, plat
 
 const styles = StyleSheet.create({
   content: { paddingHorizontal: 16, paddingTop: 12, gap: 10 },
-  filters: { gap: 8, paddingVertical: 2 },
+  bleed: { marginHorizontal: -16 },
+  filters: { paddingHorizontal: 16, gap: 8, paddingVertical: 2 },
   when: { width: 64 },
   whenText: { fontSize: 13, fontWeight: '600', fontVariant: ['tabular-nums'] },
   note: { textAlign: 'center', fontSize: 13, paddingVertical: 8 },

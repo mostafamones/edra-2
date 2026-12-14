@@ -59,6 +59,8 @@ export class Shell extends Model {
   assignment: AssignmentSummary | null = null
   /** Home's history. Settings is account-level, so an academy change keeps it; conversations close. */
   homePath: readonly HomeRoute[] = []
+  /** Incremented when a Home shortcut explicitly asks Teaching to show today's Agenda. */
+  agendaRequests = 0
 
   readonly academies: AcademiesController
   /** The account's own name and picture; account-level, so academy changes keep it. */
@@ -143,6 +145,14 @@ export class Shell extends Model {
   selectTab = (tab: ShellTab) => {
     if (tab === this.tab) return
     this.tab = tab
+    this.changed()
+  }
+
+  /** Opens Teaching's Agenda root from Home's Live Sessions shortcut without disturbing ordinary tab state. */
+  showLiveSessions = () => {
+    this.tab = 'teaching'
+    this.sessionsPath = []
+    this.agendaRequests += 1
     this.changed()
   }
 

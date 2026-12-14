@@ -168,7 +168,7 @@ function SignedInShell({ auth, scope, client, selection, services, chrome, sessi
       onOpenChat={shell.openChat}
       onOpenSession={shell.showSession}
       onOpenAssignment={shell.openAssignment}
-      onShowSessions={() => shell.selectTab('teaching')}
+      onShowSessions={shell.showLiveSessions}
       onShowAssessments={() => shell.selectTab('assessments')}
       onRefresh={() => Promise.all([shell.foreground(), shell.activeAssignments.load(academies.context), notifications.refresh(academies.context)])}
       platform={sessionsPlatform}
@@ -220,6 +220,7 @@ function SignedInShell({ auth, scope, client, selection, services, chrome, sessi
                     key={`${context.academyId}:${context.epoch}`}
                     academyName={selected.name}
                     context={context}
+                    agendaRequest={shell.agendaRequests}
                     timetable={shell.timetable}
                     sessions={shell.sessions}
                     start={shell.start}

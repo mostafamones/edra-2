@@ -42,8 +42,9 @@ test('plan lines follow the schedule kind', () => {
   )
 })
 
-test('a whole-level audience replaces the track', () => {
-  assert.equal(audienceLabel(schedule({})), 'Nine A · Grade 9 · Science')
+test('the audience shows the group or the track, never both', () => {
+  assert.equal(audienceLabel(schedule({})), 'Nine A')
+  assert.equal(audienceLabel(schedule({ audience: 'program', group_name: null })), 'Grade 9 · Science')
   assert.equal(audienceLabel(schedule({ audience: 'level', group_name: null })), 'Grade 9 · Whole level')
 })
 

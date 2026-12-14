@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ComponentRef, type ReactNode } from 'react'
-import { Image, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native'
+import { Image, Pressable, RefreshControl, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Bone, Card, Notice, Rise, Skeleton, Text } from '../../design/components.tsx'
 import { useTheme, type Theme } from '../../design/theme.ts'
@@ -17,6 +17,7 @@ import type { SessionsPlatform } from '../sessions/screens/platform.ts'
 import { useRefresh } from '../sessions/screens/SessionsHomeScreen.tsx'
 import type { AttentionItem, Chat, Person, StaffHome } from './api.ts'
 import { Avatar } from './Avatar.tsx'
+import { stackShortcuts, statCardWidth } from './layout.ts'
 import { NotificationsSheet, type NotificationsModel } from './notifications.tsx'
 import { ATTENTION_LABELS, attentionFooter, chatLabel, chatName, chatPeople, clock, homeStats, initials, upcoming, wallTime, watchRows } from './present.ts'
 import type { ProfileStatus } from './profile.ts'
@@ -227,22 +228,24 @@ function Face({ person, size, theme }: { person: Person; size: number; theme: Th
 function Shortcuts({ sessions, assignments, onShowSessions, onShowAssessments }: HomeViewProps) {
   useModel(sessions)
   useAssignments(assignments)
+  const { width, fontScale } = useWindowDimensions()
+  const stacked = stackShortcuts(width, fontScale)
   // Counts only from complete lists: a first page is not a total.
   const live = sessions.state.kind === 'loaded' && sessions.complete ? (sessions.sessions.length ? `${sessions.sessions.length} live now` : 'None live') : null
   const active = assignments.state.status === 'loaded' && !assignments.hasMore ? `${assignments.assignments.length} active` : null
   return (
-    <View style={styles.pair}>
-      <Shortcut title="Live Sessions" detail={live} icon="calendar-clock" onPress={onShowSessions} />
-      <Shortcut title="Assessments" detail={active} icon="file-edit" onPress={onShowAssessments} />
+    <View style={[styles.pair, stacked && styles.pairStacked]}>
+      <Shortcut title="Live Sessions" detail={live} icon="calendar-clock" stacked={stacked} onPress={onShowSessions} />
+      <Shortcut title="Assessments" detail={active} icon="file-edit" stacked={stacked} onPress={onShowAssessments} />
     </View>
   )
 }
 
-function Shortcut({ title, detail, icon, onPress }: { title: string; detail: string | null; icon: string; onPress: () => void }) {
+function Shortcut({ title, detail, icon, stacked, onPress }: { title: string; detail: string | null; icon: string; stacked: boolean; onPress: () => void }) {
   const theme = useTheme()
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={[title, detail].filter(Boolean).join(', ')} onPress={onPress} style={({ pressed }) => [styles.flex, pressed && styles.pressed]}>
-      <Card style={styles.shortcut}>
+    <Pressable accessibilityRole="button" accessibilityLabel={[title, detail].filter(Boolean).join(', ')} onPress={onPress} style={({ pressed }) => [!stacked && styles.flex, pressed && styles.pressed]}>
+      <Card style={[styles.shortcut, stacked && styles.shortcutStacked]}>
         <View style={styles.line}>
           <FeatureIcon name={icon} size={26} color={theme.accentText} />
           <FeatureIcon name="arrow-up-right-01" size={18} color={theme.accentText} />
@@ -290,11 +293,13 @@ function HappeningNow({ sessions: model, onOpenSession, data }: HomeViewProps & 
 
 function Overview({ data }: { data: StaffHome }) {
   const theme = useTheme()
+  const { width, fontScale } = useWindowDimensions()
+  const cardWidth = statCardWidth(width, fontScale)
   const stats = homeStats(data)
   const rail = useRef<ComponentRef<typeof ScrollView>>(null)
   const [offset, setOffset] = useState(0)
   const [extent, setExtent] = useState({ content: 0, view: 0 })
-  const step = CARD_WIDTH + 12
+  const step = cardWidth + 12
   const scroll = (direction: 1 | -1) => rail.current?.scrollTo({ x: Math.max(0, offset + direction * step), animated: true })
   return (
     <View>
@@ -310,7 +315,7 @@ function Overview({ data }: { data: StaffHome }) {
       <ScrollView ref={rail} horizontal showsHorizontalScrollIndicator={false} snapToInterval={step} decelerationRate="fast" style={styles.bleed}
         contentContainerStyle={styles.stats} scrollEventThrottle={32} onScroll={(e) => setOffset(e.nativeEvent.contentOffset.x)}
         onContentSizeChange={(content) => setExtent((e) => ({ ...e, content }))} onLayout={(e) => { const view = e.nativeEvent.layout.width; setExtent((x) => ({ ...x, view })) }}>
-        {stats.map((stat) => <StatCard key={stat.label} stat={stat} />)}
+        {stats.map((stat) => <StatCard key={stat.label} stat={stat} width={cardWidth} />)}
       </ScrollView>
     </View>
   )
@@ -471,7 +476,7 @@ function HomeBones({ theme }: { theme: Theme }) {
 
 const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingBottom: 10 },
-  end: { flexDirection: 'row', alignItems: 'center', gap: 10, marginStart: 'auto', flexShrink: 1 },
+  end: { flexDirection: 'row', alignItems: 'center', gap: 10, marginStart: 'auto', flexShrink: 1, minWidth: 0 },
   pill: { flexShrink: 1, minWidth: 0 },
   badge: { position: 'absolute', top: 6, end: 7, width: 10, height: 10, borderRadius: 5, borderWidth: 2 },
   content: { paddingHorizontal: 16, paddingTop: 4 },
@@ -490,8 +495,10 @@ const styles = StyleSheet.create({
   center: { alignItems: 'center', justifyContent: 'center' },
   chatName: { textAlign: 'center', alignSelf: 'stretch' },
   pair: { flexDirection: 'row', gap: 12, marginTop: 20 },
+  pairStacked: { flexDirection: 'column' },
   flex: { flex: 1, minWidth: 0 },
   shortcut: { padding: 14, gap: 2, flex: 1 },
+  shortcutStacked: { flex: 0 },
   shortcutTitle: { marginTop: 14 },
   line: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   headingRow: { marginTop: 26, marginBottom: 10, marginHorizontal: 6 },
