@@ -15,6 +15,8 @@ export function fixtureMedia(uploads: Map<string, FixtureUpload>): ConcernMedia 
   const fs = () => require('expo-file-system/legacy') as typeof import('expo-file-system/legacy')
   const folder = () => `${fs().cacheDirectory}concern-preview/`
   const copies = new Map<string, string>()
+  // Each preview launch starts clean: nothing from an earlier run stays on the device.
+  void fs().deleteAsync(folder(), { idempotent: true }).catch(() => {})
   return {
     async upload(url: string, file: LocalFile) {
       const id = url.replace('fixture://upload/', '')
