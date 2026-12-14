@@ -4,5 +4,6 @@
   { "id": "chemistry", "name": "Chemistry" },
   { "id": "biology", "name": "Biology" },
   { "id": "languages", "name": "Languages" },
+  { "id": "coding", "name": "Coding" },
   { "id": "abstract", "name": "Abstract" }
 ]

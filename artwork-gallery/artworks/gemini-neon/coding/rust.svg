@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" data-title="Rust" data-primary="#ea580c">
+<defs><pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".8" fill="#ffc5b0" opacity=".3"/></pattern><radialGradient id="glow" cx=".28" cy=".2" r=".8"><stop stop-color="#fff4f0"/><stop offset=".45" stop-color="#ff8e63"/><stop offset="1" stop-color="#9e3700"/></radialGradient><linearGradient id="surf" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ff8e63" stop-opacity=".32"/><stop offset="1" stop-color="#9e3700" stop-opacity=".68"/></linearGradient></defs>
+<rect width="200" height="200" fill="url(#dots)"/>
+<circle cx="100" cy="100" r="78" fill="none" stroke="#ffc5b0" stroke-width=".8" opacity=".2"/>
+<line x1="156" y1="100" x2="166" y2="100" stroke="#ffe0d5" stroke-width="7" stroke-linecap="round"/><line x1="148.5" y1="128" x2="157.2" y2="133" stroke="#ffe0d5" stroke-width="7" stroke-linecap="round"/><line x1="128" y1="148.5" x2="133" y2="157.2" stroke="#ffe0d5" stroke-width="7" stroke-linecap="round"/><line x1="100" y1="156" x2="100" y2="166" stroke="#ffe0d5" stroke-width="7" stroke-linecap="round"/><line x1="72" y1="148.5" x2="67" y2="157.2" stroke="#ffe0d5" stroke-width="7" stroke-linecap="round"/><line x1="51.5" y1="128" x2="42.8" y2="133" stroke="#ffe0d5" stroke-width="7" stroke-linecap="round"/><line x1="44" y1="100" x2="34" y2="100" stroke="#ffe0d5" stroke-width="7" stroke-linecap="round"/><line x1="51.5" y1="72" x2="42.8" y2="67" stroke="#ffe0d5" stroke-width="7" stroke-linecap="round"/><line x1="72" y1="51.5" x2="67" y2="42.8" stroke="#ffe0d5" stroke-width="7" stroke-linecap="round"/><line x1="100" y1="44" x2="100" y2="34" stroke="#ffe0d5" stroke-width="7" stroke-linecap="round"/><line x1="128" y1="51.5" x2="133" y2="42.8" stroke="#ffe0d5" stroke-width="7" stroke-linecap="round"/><line x1="148.5" y1="72" x2="157.2" y2="67" stroke="#ffe0d5" stroke-width="7" stroke-linecap="round"/>
+<circle cx="100" cy="100" r="56" fill="url(#surf)" stroke="#ffe0d5" stroke-width="2"/>
+<circle cx="100" cy="100" r="38" fill="none" stroke="#ffc5b0" stroke-width="1" stroke-dasharray="3 4" opacity=".6"/>
+<circle cx="100" cy="100" r="28" fill="#ff8e63" opacity=".28"/>
+<circle cx="100" cy="100" r="18" fill="url(#glow)"/>
+<circle cx="100" cy="100" r="7" fill="#9e3700"/>
+<path transform="translate(156 44) scale(0.48)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#ffffff" opacity="1"/>
+<path transform="translate(42 152) scale(0.36)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#ffe0d5" opacity="0.85"/>
+</svg>
