@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" data-title="Atomic Spectra" data-primary="#ec4899">
+<defs><pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".8" fill="#ffbfd7" opacity=".3"/></pattern><radialGradient id="glow" cx=".28" cy=".2" r=".8"><stop stop-color="#fff3f7"/><stop offset=".45" stop-color="#ff81b8"/><stop offset="1" stop-color="#9f2463"/></radialGradient></defs>
+<rect width="200" height="200" fill="url(#dots)"/>
+<circle cx="114" cy="88" r="66" fill="none" stroke="#ffbfd7" stroke-width=".8" opacity=".22"/>
+<circle cx="114" cy="88" r="46" fill="none" stroke="#ffdde9" stroke-width=".9" opacity=".45"/>
+<circle cx="114" cy="88" r="28" fill="none" stroke="#fff3f7" stroke-width="1" opacity=".7"/>
+<circle cx="114" cy="88" r="22" fill="#ff81b8" opacity=".18"/>
+<circle cx="114" cy="88" r="12" fill="url(#glow)"/>
+<circle cx="148" cy="58" r="4" fill="#ffffff"/>
+<path d="M145 61L134 71" stroke="#ffffff" stroke-width="1.1" stroke-linecap="round"/>
+<path d="M138 71L133 72L134 67" fill="none" stroke="#ffffff" stroke-width="1" stroke-linecap="round"/>
+<rect x="64" y="152" width="102" height="18" rx="4" fill="#63123c" stroke="#ffdde9" stroke-width=".9"/>
+<line x1="78" y1="154" x2="78" y2="168" stroke="#d2d3ff" stroke-width="2"/>
+<line x1="96" y1="154" x2="96" y2="168" stroke="#77f1d2" stroke-width="2.2"/>
+<line x1="118" y1="154" x2="118" y2="168" stroke="#fff3f7" stroke-width="2.5"/>
+<line x1="136" y1="154" x2="136" y2="168" stroke="#ffcc9d" stroke-width="2"/>
+<line x1="152" y1="154" x2="152" y2="168" stroke="#ffdde9" stroke-width="1.6"/>
+<path transform="translate(166 44) scale(0.5)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#ffffff" opacity="1"/>
+<path transform="translate(60 128) scale(0.36)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#ffdde9" opacity="0.85"/>
+</svg>

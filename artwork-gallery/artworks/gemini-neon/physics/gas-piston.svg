@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" data-title="Gas Laws" data-primary="#ea580c">
+<defs><pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".8" fill="#ffc5b0" opacity=".3"/></pattern><radialGradient id="glow" cx=".28" cy=".2" r=".8"><stop stop-color="#fff4f0"/><stop offset=".45" stop-color="#ff8e63"/><stop offset="1" stop-color="#9e3700"/></radialGradient><linearGradient id="cyl" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#ffe0d5" stop-opacity="0.25"/><stop offset="1" stop-color="#9e3700" stop-opacity="0.45"/></linearGradient></defs>
+<rect width="200" height="200" fill="url(#dots)"/>
+<circle cx="116" cy="100" r="78" fill="none" stroke="#ffc5b0" stroke-width=".8" opacity=".18"/>
+<rect x="80" y="54" width="72" height="106" rx="8" fill="url(#cyl)" stroke="#ffe0d5" stroke-width="1.2"/>
+<line x1="116" y1="24" x2="116" y2="80" stroke="#fff4f0" stroke-width="2" stroke-linecap="round"/>
+<path d="M104 34L116 46L128 34" fill="none" stroke="#ffffff" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round" opacity=".85"/>
+<rect x="82" y="80" width="68" height="12" rx="3" fill="#e35404" stroke="#fff4f0" stroke-width="1"/>
+<line x1="88" y1="86" x2="144" y2="86" stroke="#fff4f0" stroke-width=".8" opacity=".6"/>
+<circle cx="116" cy="126" r="28" fill="#ff8e63" opacity=".16"/>
+<circle cx="116" cy="126" r="13" fill="url(#glow)"/>
+<g fill="#fff4f0" stroke="#ffe0d5" stroke-width=".7">
+  <circle cx="96" cy="110" r="3.5"/><circle cx="136" cy="112" r="3"/>
+  <circle cx="98" cy="144" r="3"/><circle cx="138" cy="142" r="3.5"/>
+</g>
+<g stroke="#ffc5b0" stroke-width=".8" stroke-dasharray="2 2" opacity=".7">
+  <line x1="96" y1="110" x2="108" y2="118"/>
+  <line x1="136" y1="112" x2="126" y2="120"/>
+  <line x1="98" y1="144" x2="108" y2="134"/>
+  <line x1="138" y1="142" x2="126" y2="134"/>
+</g>
+<path transform="translate(164 52) scale(0.48)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#ffffff" opacity="1"/>
+<path transform="translate(64 152) scale(0.36)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#ffe0d5" opacity="0.85"/>
+</svg>

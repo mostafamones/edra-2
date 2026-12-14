@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" data-title="Transition Metals" data-primary="#d97706">
+<defs><pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".8" fill="#ffc79d" opacity=".3"/></pattern><radialGradient id="glow" cx=".28" cy=".2" r=".8"><stop stop-color="#fff5ed"/><stop offset=".45" stop-color="#fe922a"/><stop offset="1" stop-color="#8c4a00"/></radialGradient><linearGradient id="facet1" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff5ed" stop-opacity="0.85"/><stop offset="1" stop-color="#fe922a" stop-opacity="0.75"/></linearGradient><linearGradient id="facet2" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ca6e00" stop-opacity="0.8"/><stop offset="1" stop-color="#8c4a00" stop-opacity="0.95"/></linearGradient></defs>
+<rect width="200" height="200" fill="url(#dots)"/>
+<circle cx="116" cy="100" r="78" fill="none" stroke="#ffc79d" stroke-width=".8" opacity=".18"/>
+<circle cx="116" cy="100" r="54" fill="none" stroke="#ffe2cc" stroke-width=".8" stroke-dasharray="3 4" opacity=".4"/>
+<circle cx="116" cy="100" r="34" fill="#fe922a" opacity=".18"/>
+<polygon points="116,44 162,100 116,112" fill="url(#facet1)" stroke="#fff5ed" stroke-width="1"/>
+<polygon points="116,44 70,100 116,112" fill="url(#glow)" stroke="#fff5ed" stroke-width="1"/>
+<polygon points="70,100 116,156 116,112" fill="url(#facet2)" stroke="#ffe2cc" stroke-width="1"/>
+<polygon points="162,100 116,156 116,112" fill="#8c4a00" stroke="#ffe2cc" stroke-width="1"/>
+<circle cx="116" cy="100" r="10" fill="url(#glow)"/>
+<circle cx="70" cy="100" r="4" fill="#fff5ed"/>
+<circle cx="162" cy="100" r="4" fill="#fff5ed"/>
+<circle cx="116" cy="44" r="4" fill="#ffffff"/>
+<circle cx="116" cy="156" r="4" fill="#ffe2cc"/>
+<path transform="translate(164 52) scale(0.52)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#ffffff" opacity="1"/>
+<path transform="translate(64 148) scale(0.36)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#ffe2cc" opacity="0.9"/>
+</svg>

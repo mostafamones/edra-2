@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" data-title="Chemical Equilibrium" data-primary="#14b8a6">
+<defs><pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".8" fill="#89e9d9" opacity=".3"/></pattern><radialGradient id="glow" cx=".28" cy=".2" r=".8"><stop stop-color="#eafbf8"/><stop offset=".45" stop-color="#19ccb8"/><stop offset="1" stop-color="#006d62"/></radialGradient></defs>
+<rect width="200" height="200" fill="url(#dots)"/>
+<circle cx="116" cy="100" r="78" fill="none" stroke="#89e9d9" stroke-width=".8" opacity=".18"/>
+<path d="M72 78A48 48 0 0 1 160 78" fill="none" stroke="#eafbf8" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M153 72L161 79L151 82" fill="none" stroke="#eafbf8" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M160 122A48 48 0 0 1 72 122" fill="none" stroke="#bcdbff" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M79 128L71 121L81 118" fill="none" stroke="#bcdbff" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+<line x1="74" y1="95" x2="158" y2="95" stroke="#c2f4eb" stroke-width="1.2" stroke-linecap="round"/>
+<path d="M150 90L158 95" stroke="#c2f4eb" stroke-width="1.2" stroke-linecap="round"/>
+<line x1="158" y1="105" x2="74" y2="105" stroke="#c2f4eb" stroke-width="1.2" stroke-linecap="round"/>
+<path d="M82 110L74 105" stroke="#c2f4eb" stroke-width="1.2" stroke-linecap="round"/>
+<circle cx="116" cy="100" r="26" fill="#19ccb8" opacity=".18"/>
+<circle cx="116" cy="100" r="14" fill="url(#glow)"/>
+<circle cx="70" cy="100" r="5" fill="#eafbf8"/>
+<circle cx="162" cy="100" r="5" fill="#bcdbff"/>
+<path transform="translate(164 48) scale(0.5)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#ffffff" opacity="1"/>
+<path transform="translate(62 148) scale(0.36)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#c2f4eb" opacity="0.9"/>
+</svg>

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" data-title="Rhetoric and Poetry" data-primary="#c026d3">
+<defs><pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".8" fill="#f8bcff" opacity=".3"/></pattern><radialGradient id="glow" cx=".28" cy=".2" r=".8"><stop stop-color="#fef2ff"/><stop offset=".45" stop-color="#e389ee"/><stop offset="1" stop-color="#883293"/></radialGradient></defs>
+<rect width="200" height="200" fill="url(#dots)"/>
+<circle cx="116" cy="100" r="78" fill="none" stroke="#f8bcff" stroke-width=".8" opacity=".18"/>
+<path d="M84 134C74 106 78 68 92 52C98 46 106 54 100 62" fill="none" stroke="#fef2ff" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M148 134C158 106 154 68 140 52C134 46 126 54 132 62" fill="none" stroke="#fef2ff" stroke-width="1.6" stroke-linecap="round"/>
+<line x1="88" y1="62" x2="144" y2="62" stroke="#fbdcff" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M82 134Q116 154 150 134" fill="none" stroke="#fef2ff" stroke-width="1.8" stroke-linecap="round"/>
+<g stroke="#f8bcff" stroke-width=".85" opacity=".8">
+  <line x1="102" y1="62" x2="102" y2="140"/><line x1="111" y1="62" x2="111" y2="143"/>
+  <line x1="121" y1="62" x2="121" y2="143"/><line x1="130" y1="62" x2="130" y2="140"/>
+</g>
+<circle cx="116" cy="106" r="26" fill="#e389ee" opacity=".2"/>
+<circle cx="116" cy="106" r="13" fill="url(#glow)"/>
+<path transform="translate(164 48) scale(0.5)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#ffffff" opacity="1"/>
+<path transform="translate(60 146) scale(0.36)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#fbdcff" opacity="0.85"/>
+</svg>

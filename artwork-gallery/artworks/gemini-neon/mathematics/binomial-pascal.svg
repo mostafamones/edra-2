@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" data-title="Combinatorics and Binomial" data-primary="#059669">
+<defs><pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".8" fill="#96e9c2" opacity=".3"/></pattern><radialGradient id="glow" cx=".28" cy=".2" r=".8"><stop stop-color="#ecfbf3"/><stop offset=".45" stop-color="#4acc98"/><stop offset="1" stop-color="#006f4d"/></radialGradient></defs>
+<rect width="200" height="200" fill="url(#dots)"/>
+<circle cx="116" cy="100" r="78" fill="none" stroke="#96e9c2" stroke-width=".8" opacity=".18"/>
+<g stroke="#c8f4de" stroke-width=".9" opacity=".65">
+  <line x1="116" y1="54" x2="98" y2="82"/><line x1="116" y1="54" x2="134" y2="82"/>
+  <line x1="98" y1="82" x2="80" y2="110"/><line x1="98" y1="82" x2="116" y2="110"/>
+  <line x1="134" y1="82" x2="116" y2="110"/><line x1="134" y1="82" x2="152" y2="110"/>
+  <line x1="80" y1="110" x2="62" y2="138"/><line x1="80" y1="110" x2="98" y2="138"/>
+  <line x1="116" y1="110" x2="98" y2="138"/><line x1="116" y1="110" x2="134" y2="138"/>
+  <line x1="152" y1="110" x2="134" y2="138"/><line x1="152" y1="110" x2="170" y2="138"/>
+</g>
+<circle cx="116" cy="110" r="24" fill="#4acc98" opacity=".2"/>
+<circle cx="116" cy="110" r="12" fill="url(#glow)"/>
+<g fill="#ecfbf3">
+  <circle cx="116" cy="54" r="5"/>
+  <circle cx="98" cy="82" r="4.5"/><circle cx="134" cy="82" r="4.5"/>
+  <circle cx="80" cy="110" r="4.5"/><circle cx="152" cy="110" r="4.5"/>
+  <circle cx="62" cy="138" r="4"/><circle cx="98" cy="138" r="4.5"/>
+  <circle cx="134" cy="138" r="4.5"/><circle cx="170" cy="138" r="4"/>
+</g>
+<path transform="translate(164 48) scale(0.48)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#ffffff" opacity="1"/>
+<path transform="translate(60 72) scale(0.36)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#c8f4de" opacity="0.85"/>
+</svg>

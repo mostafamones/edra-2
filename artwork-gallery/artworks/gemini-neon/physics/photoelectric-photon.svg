@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" data-title="Photoelectric Effect" data-primary="#06b6d4">
+<defs><pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".8" fill="#84e5fc" opacity=".3"/></pattern><radialGradient id="glow" cx=".28" cy=".2" r=".8"><stop stop-color="#e9faff"/><stop offset=".45" stop-color="#00c6e6"/><stop offset="1" stop-color="#00697c"/></radialGradient><linearGradient id="plate" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#c0f2fe" stop-opacity="0.55"/><stop offset="1" stop-color="#00697c" stop-opacity="0.85"/></linearGradient></defs>
+<rect width="200" height="200" fill="url(#dots)"/>
+<circle cx="114" cy="100" r="78" fill="none" stroke="#84e5fc" stroke-width=".8" opacity=".18"/>
+<path d="M64 142L146 118L154 134L72 158Z" fill="url(#plate)" stroke="#c0f2fe" stroke-width="1.1"/>
+<path d="M58 50Q66 44 70 54T82 66T94 78T106 90T114 106" fill="none" stroke="#d3d3ff" stroke-width="1.4" stroke-linecap="round"/>
+<path d="M108 102L115 108L116 99" fill="none" stroke="#d3d3ff" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+<line x1="114" y1="126" x2="148" y2="66" stroke="#e9faff" stroke-width="1.1" stroke-dasharray="3 3" opacity=".85"/>
+<path d="M140 68L148 66L149 74" fill="none" stroke="#ffffff" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="114" cy="126" r="16" fill="#00c6e6" opacity=".2"/>
+<circle cx="152" cy="58" r="24" fill="#00c6e6" opacity=".18"/>
+<circle cx="152" cy="58" r="13" fill="url(#glow)"/>
+<circle cx="152" cy="58" r="3.5" fill="#ffffff" opacity=".9"/>
+<path transform="translate(168 100) scale(0.45)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#ffffff" opacity="1"/>
+<path transform="translate(68 96) scale(0.36)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#c0f2fe" opacity="0.85"/>
+</svg>

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" data-title="Integration and Area" data-primary="#2563eb">
+<defs><pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".8" fill="#bed5ff" opacity=".3"/></pattern><radialGradient id="glow" cx=".28" cy=".2" r=".8"><stop stop-color="#f3f7ff"/><stop offset=".45" stop-color="#87b0ff"/><stop offset="1" stop-color="#2655bb"/></radialGradient><linearGradient id="area" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#87b0ff" stop-opacity="0.5"/><stop offset="1" stop-color="#2655bb" stop-opacity="0.8"/></linearGradient></defs>
+<rect width="200" height="200" fill="url(#dots)"/>
+<circle cx="116" cy="100" r="78" fill="none" stroke="#bed5ff" stroke-width=".8" opacity=".18"/>
+<path d="M74 146V116C92 78 124 62 154 78V146Z" fill="url(#area)" opacity=".55"/>
+<g fill="none" stroke="#dce8ff" stroke-width=".9" opacity=".8">
+  <rect x="74" y="106" width="16" height="40"/>
+  <rect x="90" y="88" width="16" height="58"/>
+  <rect x="106" y="76" width="16" height="70"/>
+  <rect x="122" y="72" width="16" height="74"/>
+  <rect x="138" y="76" width="16" height="70"/>
+</g>
+<line x1="58" y1="146" x2="174" y2="146" stroke="#bed5ff" stroke-width=".9" opacity=".65"/>
+<path d="M60 132C84 88 118 58 170 84" fill="none" stroke="#f3f7ff" stroke-width="1.6" stroke-linecap="round"/>
+<circle cx="114" cy="74" r="22" fill="#87b0ff" opacity=".2"/>
+<circle cx="114" cy="74" r="11" fill="url(#glow)"/>
+<path transform="translate(166 46) scale(0.48)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#ffffff" opacity="1"/>
+<path transform="translate(62 76) scale(0.36)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#dce8ff" opacity="0.85"/>
+</svg>
