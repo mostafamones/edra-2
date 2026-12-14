@@ -1,12 +1,12 @@
 import { useState, type ReactNode } from 'react'
-import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native'
+import { RefreshControl, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native'
 import { Notice, Text } from '../../design/components.tsx'
 import type { StartableSchedule } from '../sessions/contract.ts'
 import { useModel } from '../sessions/screens/hooks.ts'
 import type { SessionsPlatform } from '../sessions/screens/platform.ts'
 import { useRefresh } from '../sessions/screens/SessionsHomeScreen.tsx'
 import { useThemeColors as useColors } from '../../design/colors.ts'
-import { audienceText, DEFAULT_SCHEDULE_FILTER, isFiltered, scheduleSections, timing, type ScheduleFilter } from './schedules.ts'
+import { DEFAULT_SCHEDULE_FILTER, isFiltered, scheduleDetail, scheduleRowLabel, scheduleSections, timing, type ScheduleFilter } from './schedules.ts'
 import type { TimetableModel } from './timetable.ts'
 import { Empty, LiveBadge, NewButton, Pending, Row, SearchField, SearchRow, SectionTitle, Tile } from './ui.tsx'
 
@@ -31,6 +31,9 @@ export function SchedulesView({ directory, liveSchedules, onOpen, onCreate, plat
   const set = (patch: Partial<ScheduleFilter>) => setFilter((f) => ({ ...f, ...patch }))
   const refresh = useRefresh(() => directory.load())
   const bottom = platform.useBottomInset()
+  const fontScale = Math.max(1, useWindowDimensions().fontScale)
+  const weeklyWidth = Math.round(34 * fontScale)
+  const oneOffWidth = Math.round(64 * fontScale)
   const schedules = directory.schedules
   const grades = [...new Map(schedules.filter((s) => s.level_id).map((s) => [s.level_id!, s.level_name ?? s.level_id!])).entries()]
   const gradeName = filter.grade ? grades.find(([id]) => id === filter.grade)?.[1] ?? 'Grade' : 'All grades'
@@ -57,7 +60,7 @@ export function SchedulesView({ directory, liveSchedules, onOpen, onCreate, plat
             return (
               <Row key={s.id} title={s.title}
                 leading={(
-                  <View style={styles.when}>
+                  <View style={[styles.when, { width: s.kind === 'recurring' ? weeklyWidth : oneOffWidth }]}>
                     {lines.map((line) => (
                       <Text key={line} numberOfLines={s.kind === 'recurring' ? 1 : 2} style={[styles.whenText, { color: colors.label }]}>
                         {line}
@@ -65,10 +68,10 @@ export function SchedulesView({ directory, liveSchedules, onOpen, onCreate, plat
                     ))}
                   </View>
                 )}
-                detail={[audienceText(s), s.location].filter(Boolean).join(' · ')}
+                detail={scheduleDetail(s)}
                 extra={[times, s.mandatory ? null : 'Optional'].filter(Boolean).join(' · ')}
                 trailing={live ? <LiveBadge /> : null}
-                label={[s.title, live ? 'Live' : null, when, times, audienceText(s), s.location, s.mandatory ? 'Mandatory' : 'Optional'].filter(Boolean).join(', ')}
+                label={scheduleRowLabel(s, { when, times, live })}
                 onPress={() => onOpen(s)} />
             )
           })}
@@ -109,7 +112,7 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: 16, paddingTop: 12, gap: 10 },
   bleed: { marginHorizontal: -16 },
   filters: { paddingHorizontal: 16, gap: 8, paddingVertical: 2 },
-  when: { width: 64, gap: 2 },
+  when: { gap: 2 },
   whenText: { fontSize: 13, lineHeight: 17, fontWeight: '600', fontVariant: ['tabular-nums'], includeFontPadding: false },
   note: { textAlign: 'center', fontSize: 13, paddingVertical: 8 },
 })

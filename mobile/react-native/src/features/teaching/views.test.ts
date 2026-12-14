@@ -7,7 +7,7 @@ import type { Group, PastSession } from './contract.ts'
 import { enrollment, gradeSections, matchStudent, meetingSummary } from './groups.ts'
 import { attendance, historyDays, presetRange, sessionTimes } from './history.ts'
 import { AcademyResource, DEFAULT_HISTORY, HistoryModel, ScheduleCommands } from './models.ts'
-import { creatableKinds, draftFrom, draftProblem, inputFrom, scheduleSections, timing, DEFAULT_SCHEDULE_FILTER } from './schedules.ts'
+import { creatableKinds, draftFrom, draftProblem, inputFrom, scheduleDetail, scheduleRowLabel, scheduleSections, timing, DEFAULT_SCHEDULE_FILTER } from './schedules.ts'
 
 const group = (id: string, extra: Partial<Group> = {}): Group => ({
   id, name: id, level_id: 'g10', level_name: 'Grade 10', track_id: null, track_name: null, capacity: 28, active_students: 20, meetings: [], ...extra,
@@ -83,6 +83,72 @@ test('schedules split into weekly and one-off and honour status, type, grade and
       { occurs_on: '2026-12-20', starts_at: '14:00:00', ends_at: '15:30:00' },
     ],
   })), { when: '18 Dec +1', lines: ['18 Dec +1'], times: '14:00–15:30' })
+
+  const matching = schedule('  preparatory   3 a 1 ', {
+    title: '  preparatory   3 a 1 ',
+    group_name: 'Preparatory 3 A 1',
+    level_name: 'Third Preparatory',
+    track_name: 'Science',
+    location: 'Main hall',
+  })
+  assert.equal(scheduleDetail(matching), 'Third Preparatory · Main hall')
+  assert.equal(
+    scheduleRowLabel(matching, { when: 'Thu, Sat', times: 'Multiple times', live: false }),
+    '  preparatory   3 a 1 , Thu, Sat, Multiple times, Third Preparatory, Main hall, Mandatory',
+  )
+
+  const matchingNoLevel = schedule('Preparatory 3 A 1', {
+    group_name: 'Preparatory 3 A 1',
+    level_name: null,
+    location: 'Main hall',
+  })
+  assert.equal(scheduleDetail(matchingNoLevel), 'Main hall')
+  assert.equal(
+    scheduleRowLabel(matchingNoLevel, { when: 'Sat', times: '13:30–15:00', live: false }),
+    'Preparatory 3 A 1, Sat, 13:30–15:00, Main hall, Mandatory',
+  )
+
+  const matchingNoLocation = schedule('Preparatory 3 A 1', {
+    group_name: 'Preparatory 3 A 1',
+    level_name: 'Third Preparatory',
+    location: null,
+  })
+  assert.equal(scheduleDetail(matchingNoLocation), 'Third Preparatory')
+  assert.equal(
+    scheduleRowLabel(matchingNoLocation, { when: 'Sat', times: '13:30–15:00', live: false }),
+    'Preparatory 3 A 1, Sat, 13:30–15:00, Third Preparatory, Mandatory',
+  )
+
+  const matchingNeither = schedule('Preparatory 3 A 1', {
+    group_name: 'Preparatory 3 A 1',
+    level_name: null,
+    location: null,
+  })
+  assert.equal(scheduleDetail(matchingNeither), null)
+  assert.equal(
+    scheduleRowLabel(matchingNeither, { when: 'Sat', times: '13:30–15:00', live: false }),
+    'Preparatory 3 A 1, Sat, 13:30–15:00, Mandatory',
+  )
+
+  const nonMatching = schedule('Algebra', {
+    group_name: '10 A',
+    level_name: 'Grade 10',
+    location: 'Room 2',
+  })
+  assert.equal(scheduleDetail(nonMatching), '10 A · Room 2')
+  assert.equal(
+    scheduleRowLabel(nonMatching, { when: 'Sun', times: '09:00–10:15', live: true }),
+    'Algebra, Live, Sun, 09:00–10:15, 10 A, Room 2, Mandatory',
+  )
+
+  const noGroup = schedule('Revision', {
+    group_id: null,
+    group_name: null,
+    audience: 'level',
+    level_name: 'Third Preparatory',
+    location: 'Hall A',
+  })
+  assert.equal(scheduleDetail(noGroup), 'Third Preparatory · Whole grade · Hall A')
 })
 
 test('the schedule editor mirrors the web rules and sends the bearer shape', () => {

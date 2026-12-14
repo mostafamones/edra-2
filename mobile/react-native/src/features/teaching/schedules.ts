@@ -19,6 +19,27 @@ export const isFiltered = (f: ScheduleFilter) => f.status !== 'active' || f.kind
 export const audienceText = (s: StartableSchedule) =>
   s.group_name ?? [s.level_name, s.audience === 'level' ? 'Whole grade' : s.track_name].filter(Boolean).join(' · ')
 
+const normalizeName = (value: string | null | undefined) => (value ?? '').trim().replace(/\s+/g, ' ').toLowerCase()
+
+const titleMatchesGroup = (s: StartableSchedule) => {
+  const group = normalizeName(s.group_name)
+  return group.length > 0 && normalizeName(s.title) === group
+}
+
+const rowAudience = (s: StartableSchedule) => (titleMatchesGroup(s) ? s.level_name?.trim() || null : audienceText(s) || null)
+
+/** Second line on a schedule row: `level_name` alone (no repeated group/track) when title matches group, plus location. */
+export function scheduleDetail(s: StartableSchedule): string | null {
+  return [rowAudience(s), s.location?.trim() || null].filter(Boolean).join(' · ') || null
+}
+
+/** Accessible row label without repeating a group name that already serves as the schedule title. */
+export function scheduleRowLabel(s: StartableSchedule, opts: { when: string; times: string; live: boolean }): string {
+  return [s.title, opts.live ? 'Live' : null, opts.when, opts.times, rowAudience(s), s.location?.trim() || null, s.mandatory ? 'Mandatory' : 'Optional']
+    .filter(Boolean)
+    .join(', ')
+}
+
 /** Weekly first, then one-off; one-offs by their first meeting, weekly by title. */
 export function scheduleSections(schedules: readonly StartableSchedule[], f: ScheduleFilter) {
   const term = f.search.trim().toLowerCase()
