@@ -52,6 +52,8 @@ export interface SearchBar {
  */
 export interface HeaderProps {
   title: string
+  /** Pushed routes: a custom title (a portrait with the name); `title` stays the accessible screen title. */
+  titleView?: ReactNode
   leading?: BarItem
   trailing?: BarItem
   search?: SearchBar

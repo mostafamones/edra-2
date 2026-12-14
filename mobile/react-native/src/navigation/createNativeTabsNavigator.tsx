@@ -52,10 +52,12 @@ type Props = DefaultNavigatorOptions<
     /** When supplied, the parent owns selection. The router mirrors it for route focus. */
     selectedRoute?: string;
     onSelectRoute?: (name: string) => void;
+    /** Hides the native tab bar (a full-screen pushed route such as a conversation). */
+    tabBarHidden?: boolean;
   };
 
 function NativeTabsNavigator({
-  id, initialRouteName, backBehavior, children, screenOptions, screenListeners, layout, selectedRoute, onSelectRoute,
+  id, initialRouteName, backBehavior, children, screenOptions, screenListeners, layout, selectedRoute, onSelectRoute, tabBarHidden,
 }: Props) {
   const { state, descriptors, navigation, NavigationContent } = useNavigationBuilder<
     TabNavigationState<ParamListBase>,
@@ -102,6 +104,7 @@ function NativeTabsNavigator({
       <Tabs.Host
         navStateRequest={{ selectedScreenKey: selected.key, baseProvenance: provenance }}
         rejectStaleNavStateUpdates
+        tabBarHidden={tabBarHidden}
         colorScheme={Platform.OS === "android" ? (theme.dark ? "dark" : "light") : undefined}
         ios={Platform.OS === "ios" ? { tabBarTintColor: PlatformColor("systemBlue") } : undefined}
         android={selectedRoute !== undefined ? { tabBarRespectsIMEInsets: true } : undefined}

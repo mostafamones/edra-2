@@ -15,6 +15,8 @@ export type TabsProps = Readonly<{
   tabs: readonly Readonly<{ key: ShellTab; title: string; icon: string; content: ReactNode }>[]
   selected: ShellTab
   onSelect: (tab: ShellTab) => void
+  /** Hide the tab bar while a full-screen route (a conversation) is pushed on the selected tab. */
+  barHidden?: boolean
 }>
 
 /**

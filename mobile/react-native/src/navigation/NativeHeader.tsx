@@ -35,7 +35,7 @@ function headerItem(item: BarItem, bold: boolean): NativeStackHeaderItem[] {
   }]
 }
 
-export function NativeHeader({ title, leading, trailing, search }: HeaderProps) {
+export function NativeHeader({ title, titleView, leading, trailing, search }: HeaderProps) {
   const navigation = useNavigation<NativeStackNavigationProp<Record<string, undefined>>>()
   const bold = useBoldText()
   const searchRef = useRef<SearchBarCommands>(null)
@@ -55,6 +55,7 @@ export function NativeHeader({ title, leading, trailing, search }: HeaderProps) 
     }
     const options: NativeStackNavigationOptions = {
       title,
+      headerTitle: titleView ? () => titleView : undefined,
       headerBackVisible: !leading,
       // Android places the title right after headerLeft, so a text action (Cancel, Done) needs its own gap.
       headerLeft: leading ? () => <View style={{ marginEnd: 20 }}><HeaderAction item={leading} /></View> : undefined,
@@ -83,7 +84,7 @@ export function NativeHeader({ title, leading, trailing, search }: HeaderProps) 
     return () => {
       listensToSearch.current = false
     }
-  }, [bold, leading, navigation, onSearchChange, onSearchSubmit, searchPrompt, showSearch, showSearchAlways, title, trailing])
+  }, [bold, leading, navigation, onSearchChange, onSearchSubmit, searchPrompt, showSearch, showSearchAlways, title, titleView, trailing])
 
   useEffect(() => {
     if (searchValue !== undefined && searchRef.current && searchValue !== nativeText.current) {

@@ -23,7 +23,7 @@ const ROOT = 'Root'
 /** A catalog icon declared at the native bar item's point size. */
 export const barIconSource = (name: string, bold = false) => pointSized(Image.resolveAssetSource(featureIconSource(name, bold))!)
 
-function Tabs({ selected, onSelect, tabs }: TabsProps) {
+function Tabs({ selected, onSelect, tabs, barHidden }: TabsProps) {
   const bold = useBoldText()
   return (
     <ShellTabs.Navigator
@@ -34,6 +34,7 @@ function Tabs({ selected, onSelect, tabs }: TabsProps) {
         if (tab) onSelect(tab.key)
       }}
       backBehavior="none"
+      tabBarHidden={barHidden}
     >
       {tabs.map(({ key, title, icon, content }) => (
         <ShellTabs.Screen key={key} name={SHELL_ROUTES[key]} options={{ title, iconOnly: true, icon: barIconSource(icon, bold), testID: `${key}-tab` }}>
