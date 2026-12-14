@@ -119,9 +119,9 @@ export function Composer({ model, userId, bottom, platform, playback, replyTo, e
       })
     }
     playback.setActive(null)
-    const session = new VoiceRecording((seconds) => {
+    const session = new VoiceRecording((seconds, _level, atLimit) => {
       setMode((m) => (m.kind === 'recording' ? { kind: 'recording', seconds } : m))
-      if (seconds >= ATTACHMENT_LIMITS.voiceSeconds) void stop()
+      if (atLimit) void stop()
     })
     recording.current = session
     try {
@@ -230,14 +230,17 @@ export function Composer({ model, userId, bottom, platform, playback, replyTo, e
             </Text>
           </View>
           {p.state === 'uploading' && <ActivityIndicator size="small" />}
-          {p.state === 'failed' && (
+          {p.state === 'failed' && !model.isLocked(p.id) && (
             <Pressable accessibilityRole="button" accessibilityLabel={`Retry ${p.file.name}`} hitSlop={8} onPress={() => model.retryAttachment(p.id)}>
               <Text variant="callout" color={theme.accentText}>Retry</Text>
             </Pressable>
           )}
-          <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${p.file.name}`} hitSlop={8} onPress={() => model.discardAttachment(p.id)}>
-            <FeatureIcon name="cancel-01" size={18} color={theme.muted} />
-          </Pressable>
+          {/* Part of a message waiting for confirmation: kept until it is sent or the message is discarded. */}
+          {!model.isLocked(p.id) && (
+            <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${p.file.name}`} hitSlop={8} onPress={() => model.discardAttachment(p.id)}>
+              <FeatureIcon name="cancel-01" size={18} color={theme.muted} />
+            </Pressable>
+          )}
         </View>
       ))}
       <View style={styles.row}>

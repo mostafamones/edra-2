@@ -47,7 +47,7 @@ export function AttachmentRow({ attachment: a, onOpen }: { attachment: Attachmen
   const kind = kindLabel(a)
   const content = (
     <>
-      {busy ? <ActivityIndicator style={styles.fileIcon} /> : <FeatureIcon name={kind === 'Image' ? 'image-01' : 'file-02'} size={24} color={theme.danger} />}
+      {busy ? <ActivityIndicator style={styles.fileIcon} /> : <FeatureIcon name={kind === 'Image' ? 'image-01' : 'file-02'} size={24} color={kind === 'Image' ? theme.accentText : theme.danger} />}
       <View style={styles.flex}>
         <Text variant="callout" numberOfLines={1}>{a.name}</Text>
         <Text variant="caption" color={theme.muted}>{`${kind} · ${formatBytes(a.bytes)}`}</Text>
@@ -68,9 +68,12 @@ export function AttachmentRow({ attachment: a, onOpen }: { attachment: Attachmen
  * chat.html voice note: a muted filled play glyph, a wide low waveform that fills with progress, and a fixed-width
  * speed control kept per note; duration (or position while playing) and the time sit under the waveform.
  */
-export function VoiceNote({ id, durationSeconds, time, playback, load, levels, width }: {
+export function VoiceNote({ id, durationSeconds, time, playback, load, release, levels, width }: {
   id: string; durationSeconds: number | null; time: string | null; playback: Playback
-  load: (signal: AbortSignal) => Promise<{ uri: string } | { error: string }>; levels?: readonly number[]; width?: number
+  load: (signal: AbortSignal) => Promise<{ uri: string } | { error: string }>
+  /** Deletes the downloaded copy when the note unmounts (closed, scrolled away with the screen, access lost). */
+  release?: (uri: string) => void
+  levels?: readonly number[]; width?: number
 }) {
   const theme = useTheme()
   const player = useRef<VoicePlayer | null>(null)
@@ -82,9 +85,15 @@ export function VoiceNote({ id, durationSeconds, time, playback, load, levels, w
   const bars = waveform(id, levels)
   const [waveWidth, setWaveWidth] = useState(0)
 
+  const source = useRef<string | null>(null)
+  const alive = useRef(true)
   useEffect(() => () => {
+    alive.current = false
     controller.current?.abort()
     player.current?.remove()
+    player.current = null
+    if (source.current) release?.(source.current)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
   useEffect(() => player.current?.setRate(rate), [rate])
   // Another note started: this one pauses where it is.
@@ -99,9 +108,13 @@ export function VoiceNote({ id, durationSeconds, time, playback, load, levels, w
       setState((s) => ({ ...s, loading: true, error: null }))
       controller.current = new AbortController()
       const result = await load(controller.current.signal)
+      // Unmounted (or access ended) while downloading: nothing plays, and the copy is not kept.
+      if (!alive.current) return void ('uri' in result && release?.(result.uri))
       if ('error' in result) return setState((s) => ({ ...s, loading: false, error: result.error || null }))
+      source.current = result.uri
       const p = createVoicePlayer(result.uri)
       p.onStatus(({ playing, currentTime, finished }) => {
+        if (!alive.current) return
         if (finished) {
           p.pause()
           p.seek(0)
@@ -136,12 +149,14 @@ export function VoiceNote({ id, durationSeconds, time, playback, load, levels, w
             <View key={k} style={[styles.bar, { height: h, backgroundColor: k < Math.round(progress * BARS) && (state.playing || state.position > 0) ? theme.accentText : theme.muted }]} />
           ))}
         </Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel={`Playback speed ${rate} times`} hitSlop={6} onPress={() => playback.cycleRate(id)}
-          style={[styles.speed, { backgroundColor: theme.fill }]}>
-          <Text variant="caption" style={styles.tabular}>{`${rate}×`}</Text>
-        </Pressable>
+        {available && (
+          <Pressable accessibilityRole="button" accessibilityLabel={`Playback speed ${rate} times`} hitSlop={6} onPress={() => playback.cycleRate(id)}
+            style={[styles.speed, { backgroundColor: theme.fill }]}>
+            <Text variant="caption" style={styles.tabular}>{`${rate}×`}</Text>
+          </Pressable>
+        )}
       </View>
-      <View style={styles.voiceMeta}>
+      <View style={[styles.voiceMeta, !available && styles.voiceMetaWide]}>
         <Text variant="caption" color={theme.muted} style={[styles.tabular, styles.small]}>
           {state.playing || state.position > 0 ? formatDuration(state.position) : formatDuration(duration)}
         </Text>
@@ -153,10 +168,14 @@ export function VoiceNote({ id, durationSeconds, time, playback, load, levels, w
 }
 
 /** A downloaded photo in the app, with the system sheet to open or save it elsewhere. */
-export function ImageViewer({ uri, attachment, platform, onClose, onNotice }: {
+export function ImageViewer({ uri, attachment, platform, onClose, onNotice, onRelease }: {
   uri: string; attachment: Attachment; platform: Pick<SessionsPlatform, 'Header'>; onClose: () => void; onNotice: (text: string) => void
+  /** The viewer closed or unmounted (dismissed, access lost): its downloaded copy is deleted. */
+  onRelease: () => void
 }) {
   const theme = useTheme()
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => onRelease, [])
   return (
     <View style={{ flex: 1, backgroundColor: theme.canvas }}>
       <platform.Header title={attachment.name} leading={{ title: 'Close', role: 'cancel', onPress: onClose }}
@@ -178,5 +197,6 @@ const styles = StyleSheet.create({
   tabular: { fontVariant: ['tabular-nums'] },
   small: { fontSize: 11, lineHeight: 13 },
   voiceMeta: { flexDirection: 'row', justifyContent: 'space-between', marginLeft: 33, marginRight: 50, marginTop: 1 },
+  voiceMetaWide: { marginRight: 0 },
   image: { flex: 1, margin: 12 },
 })

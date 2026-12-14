@@ -5,6 +5,7 @@ type Native = {
   start(maxSeconds: number): Promise<string>
   level(): number
   elapsed(): number
+  reachedLimit(): boolean
   stop(): Promise<{ uri: string; bytes: number } | null>
   discard(): Promise<void>
 }

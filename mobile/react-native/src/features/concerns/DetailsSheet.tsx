@@ -197,7 +197,9 @@ function HistoryPage({ model, leading, platform }: { model: ThreadModel; leading
     <View style={{ flex: 1, backgroundColor: theme.canvas }}>
       <platform.Header title="History" leading={leading} />
       <ScrollView contentContainerStyle={styles.content}>
-        {items === null ? <Pending label="Loading history" /> : typeof items === 'string' ? <Notice icon="cloud-off" title={items} action="Retry" onAction={() => { setItems(null); void model.history().then(setItems) }} /> : (
+        {items === null ? <Pending label="Loading history" /> : typeof items === 'string' ? <Notice icon="cloud-off" title={items} action="Retry" onAction={() => { setItems(null); void model.history().then(setItems) }} /> : !items.length ? (
+          <Text variant="small" color={theme.muted}>No history yet</Text>
+        ) : (
           <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
             {items.map((h, i) => (
               <View key={h.id}>

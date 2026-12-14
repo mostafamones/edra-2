@@ -159,8 +159,14 @@ test('creation ids survive an uncertain retry of the same input and renew when t
   const bodies: Record<string, unknown>[] = []
   let answer: unknown = failure('network')
   let n = 0
+  const uuid = (k: number) => `00000000-0000-4000-8000-${String(k).padStart(12, '0')}`
   const base = deps(() => answer, [])
-  const d = { ...base, newId: () => `id${++n}`, api: { ...(base.api as object), post: async (_p: string, b: Record<string, unknown>) => { bodies.push(b); if (answer instanceof Error) throw answer; return answer } } as never }
+  const post = async (_p: string, b: Record<string, unknown>, _k: unknown, o?: { decode?: (v: unknown) => unknown }) => {
+    bodies.push(b)
+    if (answer instanceof Error) throw answer
+    return o?.decode ? o.decode(answer) : answer
+  }
+  const d = { ...base, newId: () => uuid(++n), api: { ...(base.api as object), post } as never }
   const create = new CreateModel(d)
   const input = { title: 'T', body: 'B', participantIds: [MONA], wholeTeam: false, mentions: [] }
   await create.create(input)
@@ -168,9 +174,13 @@ test('creation ids survive an uncertain retry of the same input and renew when t
   await create.create({ ...input, title: 'T2' })
   answer = failure('rejected', 'VALIDATION', 422)
   await create.create({ ...input, title: 'T2' })
-  answer = { concern_id: 'done' }
-  assert.equal(await create.create({ ...input, title: 'T2' }), 'done')
-  assert.deepEqual(bodies.map((b) => b.concern_id), ['id1', 'id1', 'id3', 'id3', 'id5'])
+  answer = { concern_id: uuid(5) }
+  assert.equal(await create.create({ ...input, title: 'T2' }), uuid(5))
+  assert.deepEqual(bodies.map((b) => b.concern_id), [uuid(1), uuid(1), uuid(3), uuid(3), uuid(5)])
+  // A response naming another concern is unreadable: the same ids are kept for the retry.
+  answer = { concern_id: uuid(99) }
+  assert.equal(await create.create({ ...input, title: 'T3' }), null)
+  assert.match(create.error ?? '', /confirm/)
 })
 
 test('a retried message the server refuses returns to the composer once; a direct refusal does not duplicate it', async () => {

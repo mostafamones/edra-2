@@ -4,7 +4,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { AccountScope } from '../../src/core/ownership.ts'
-import { DirectModel, InboxModel, ThreadModel, type ConcernDeps, type LocalFile } from '../../src/features/concerns/models.ts'
+import { ApiError } from '../../src/core/api.ts'
+import { DirectModel, InboxModel, SearchModel, ThreadModel, type ConcernDeps, type LocalFile } from '../../src/features/concerns/models.ts'
 import { activityPortraits, bubbleLayouts, inboxRows, rowName, visibleChips } from '../../src/features/concerns/present.ts'
 import { fixtureBackend } from './backend.ts'
 import { FIXTURE_ACADEMY, PEOPLE } from './fixtures.ts'
@@ -103,6 +104,7 @@ const media = (api: ReturnType<typeof fixtureBackend>, released: string[] = []):
     if (u) Object.assign(u, { arrived: true, durationSeconds: file.durationSeconds })
   },
   async download(_path, attachment) { return `file:///fixture/${attachment.id}` },
+  discard() {},
   release(file) { released.push(file.uri) },
 })
 const file = (extra: Partial<LocalFile> = {}): LocalFile => ({ uri: 'file:///cache/plan.png', name: 'plan.png', mimeType: 'image/png', bytes: 2048, kind: 'file', durationSeconds: null, temporary: true, ...extra })
@@ -181,4 +183,175 @@ test('a private chat starts with a text message and continues the existing one w
   assert.ok(fresh && fresh.concernId !== existing.id)
   assert.equal(await direct.start({ userId: d.userId, body: 'Me', mentions: [] }), null)
   assert.equal(direct.error, 'Choose another staff member.')
+})
+
+const exam = async (d: ConcernDeps) => {
+  const inbox = new InboxModel(d)
+  await inbox.load()
+  const row = inbox.rows.find((r) => r.title === 'Grade 9 mock exams')!
+  const thread = new ThreadModel(d, row.id, row.lastReadSeq)
+  await thread.load()
+  return { inbox, row, thread }
+}
+const tick = () => new Promise((r) => setTimeout(r, 0))
+
+test('FORBIDDEN evicts the thread, its inbox row and search hits; NOT_PERMITTED only refuses the command', async () => {
+  const api = fixtureBackend({ latencyMs: 0 })
+  let forbidden = 0
+  const d = { ...deps(api), onForbidden: () => { forbidden++ } }
+  const { inbox, row, thread } = await exam(d)
+  const search = new SearchModel(d)
+  await search.search('Room')
+  assert.ok(search.hits.some((h) => h.concernId === row.id))
+  // Someone else's message: a role refusal, nothing is dropped.
+  const other = thread.messages.find((m) => m.authorId !== d.userId)!
+  const refused = await thread.edit(other.id, 'x', [])
+  assert.equal(refused.ok, false)
+  assert.equal(forbidden, 0)
+  assert.ok(thread.messages.length > 0)
+  api.revoke(row.id)
+  await thread.catchUp()
+  assert.equal(forbidden, 1)
+  assert.equal(thread.messages.length, 0)
+  assert.equal(thread.detail, null)
+  assert.equal(thread.state.kind, 'failed')
+  assert.equal(inbox.rows.some((r) => r.id === row.id), false)
+  assert.equal(search.hits.some((h) => h.concernId === row.id), false)
+  assert.ok(inbox.rows.length > 0) // other conversations stay
+})
+
+test('a FORBIDDEN read receipt evicts too', async () => {
+  const api = fixtureBackend({ latencyMs: 0 })
+  const d = deps(api)
+  const inbox = new InboxModel(d)
+  await inbox.load()
+  const row = inbox.rows.find((r) => r.title === 'Grade 9 mock exams')!
+  api.failNext('POST', /\/read$/, new ApiError('forbidden', 'forbidden', Object.freeze({ status: 403, code: 'FORBIDDEN', message: 'x', requestId: null, retryAfter: null, details: null })))
+  const thread = new ThreadModel(d, row.id, row.lastReadSeq)
+  await thread.load()
+  await tick()
+  assert.equal(thread.state.kind, 'failed')
+  assert.equal(thread.messages.length, 0)
+  assert.equal(inbox.rows.some((r) => r.id === row.id), false)
+})
+
+test('every open is a fresh authorized download; closing, disposing or losing access deletes copies, and a late download is discarded', async () => {
+  const api = fixtureBackend({ latencyMs: 0 })
+  const downloads: string[] = []
+  const discarded: string[] = []
+  let gate: (() => void) | null = null
+  let n = 0
+  const d = {
+    ...deps(api),
+    media: {
+      ...media(api),
+      async download(_p: string, a: { id: string }) {
+        const uri = `file:///open/${++n}-${a.id}`
+        downloads.push(uri)
+        if (n === 3) await new Promise<void>((r) => { gate = r })
+        return uri
+      },
+      discard(uri: string) { discarded.push(uri) },
+    },
+  }
+  const { row, thread } = await exam(d)
+  const voice = thread.messages.flatMap((m) => m.attachments).find((a) => a.kind === 'voice')!
+  const first = await thread.open(voice, new AbortController().signal)
+  const second = await thread.open(voice, new AbortController().signal)
+  assert.equal(downloads.length, 2)
+  assert.notDeepEqual(first, second)
+  thread.close((first as { uri: string }).uri)
+  assert.deepEqual(discarded, [downloads[0]])
+  const late = thread.open(voice, new AbortController().signal)
+  await tick()
+  api.revoke(row.id)
+  await thread.catchUp() // access ends while the third download is in flight
+  assert.ok(discarded.includes(downloads[1]!)) // the open copy went with the access
+  gate!()
+  assert.deepEqual(await late, { error: '' })
+  assert.ok(discarded.includes(downloads[2]!)) // the late file is deleted, not kept
+  assert.deepEqual(await thread.open(voice, new AbortController().signal), { error: '' })
+  assert.equal(downloads.length, 3)
+})
+
+test('dispose aborts uploads, releases files and deletes unsent reservations (again after a late transfer)', async () => {
+  const api = fixtureBackend({ latencyMs: 0 })
+  const released: string[] = []
+  let finish: (() => void) | null = null
+  const base = media(api, released)
+  const d = { ...deps(api), media: { ...base, upload: async (url: string, f: LocalFile, s: AbortSignal) => { await new Promise<void>((r) => { finish = r }); await base.upload(url, f, s) } } }
+  const { thread } = await exam(d)
+  await thread.attach(file())
+  await tick()
+  const id = thread.pending[0]!.id
+  thread.dispose()
+  assert.deepEqual(released, ['file:///cache/plan.png'])
+  finish!()
+  await tick(); await tick()
+  const deletes = api.log.filter((e) => e.method === 'DELETE' && e.path.endsWith(`/attachments/${id}`))
+  assert.equal(deletes.length, 2)
+  assert.equal(api.log.some((e) => e.path.endsWith(`/attachments/${id}/completion`)), false)
+})
+
+test('a failed upload retries with the same attachment id; discard removes it', async () => {
+  const api = fixtureBackend({ latencyMs: 0 })
+  let fail = true
+  const base = media(api)
+  const d = { ...deps(api), media: { ...base, upload: async (url: string, f: LocalFile, s: AbortSignal) => { if (fail) { fail = false; throw new Error('offline') } await base.upload(url, f, s) } } }
+  const { thread } = await exam(d)
+  await thread.attach(file())
+  await tick(); await tick()
+  const p = thread.pending[0]!
+  assert.equal(p.state, 'failed')
+  thread.retryAttachment(p.id)
+  await tick(); await tick(); await tick()
+  assert.equal(thread.pending[0]!.state, 'ready')
+  assert.equal(thread.pending[0]!.id, p.id)
+  assert.equal(api.log.filter((e) => e.method === 'POST' && e.path.endsWith('/attachments')).length, 2)
+})
+
+test('attachments of an unconfirmed send are locked until it is confirmed or discarded; flags never stay set', async () => {
+  const api = fixtureBackend({ latencyMs: 0 })
+  const d = { ...deps(api), media: media(api) }
+  const { thread } = await exam(d)
+  await thread.attach(file())
+  await tick(); await tick(); await tick()
+  api.failNext('POST', /\/messages$/, new ApiError('network'))
+  assert.equal(await thread.send({ body: 'plan', mentions: [], replyToId: null }), 'pending')
+  const id = thread.pending[0]!.id
+  assert.equal(thread.isLocked(id), true)
+  thread.discardAttachment(id)
+  assert.equal(thread.pending.length, 1)
+  assert.equal(await thread.send(), 'sent')
+  assert.equal(thread.pending.length, 0)
+  assert.equal(thread.sending, false)
+  // A reload while refreshing still clears the refresh flag.
+  const refresh = thread.catchUp()
+  const reload = thread.load()
+  await Promise.all([refresh, reload])
+  assert.equal(thread.refreshing, false)
+  assert.equal(thread.busy, false)
+})
+
+test('a private chat keeps its ids for an uncertain retry, reports another academy, and refuses unreadable answers', async () => {
+  const calls: Record<string, unknown>[] = []
+  let answer: unknown = new ApiError('network')
+  let n = 0
+  const uuid = (k: number) => `00000000-0000-4000-8000-${String(k).padStart(12, '7')}`
+  const api = fixtureBackend({ latencyMs: 0 })
+  const d = { ...deps(api), newId: () => uuid(++n), api: { ...api, post: async (_p: string, body: Record<string, unknown>, _k: unknown, o?: { decode?: (v: unknown) => unknown }) => {
+    calls.push(body)
+    if (answer instanceof Error) throw answer
+    return o?.decode ? o.decode(answer) : answer
+  } } as never }
+  const direct = new DirectModel(d)
+  const input = { userId: PEOPLE.omar.user_id, body: 'Hi', mentions: [] }
+  assert.equal(await direct.start(input), null)
+  answer = { concern_id: 'not-a-uuid', academy_id: FIXTURE_ACADEMY }
+  assert.equal(await direct.start(input), null) // unreadable: uncertain, ids kept
+  const other = '11111111-1111-4111-8111-111111111111'
+  answer = { concern_id: uuid(50), academy_id: other }
+  assert.deepEqual(await direct.start(input), { concernId: uuid(50), academyId: other })
+  assert.deepEqual(calls.map((c) => c.concern_id), [uuid(1), uuid(1), uuid(1)])
+  assert.deepEqual(calls.map((c) => c.message_id), [uuid(2), uuid(2), uuid(2)])
 })

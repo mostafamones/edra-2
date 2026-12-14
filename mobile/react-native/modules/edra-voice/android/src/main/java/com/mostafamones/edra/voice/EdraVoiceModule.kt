@@ -17,6 +17,8 @@ class EdraVoiceModule : Module() {
   private var recorder: MediaRecorder? = null
   private var file: File? = null
   private var startedAt = 0L
+  /** Set when MediaRecorder stopped itself at the maximum duration (the file is complete; stop() must not throw it away). */
+  @Volatile private var endedAt = 0L
 
   override fun definition() = ModuleDefinition {
     Name("EdraVoice")
@@ -39,6 +41,9 @@ class EdraVoiceModule : Module() {
         r.setAudioEncodingBitRate(32000)
         r.setMaxDuration(maxSeconds * 1000)
         r.setOutputFile(target.absolutePath)
+        r.setOnInfoListener { _, what, _ ->
+          if (what == MediaRecorder.MEDIA_RECORDER_INFO_MAX_DURATION_REACHED) endedAt = SystemClock.elapsedRealtime()
+        }
         r.prepare()
         r.start()
       } catch (e: Exception) {
@@ -49,6 +54,7 @@ class EdraVoiceModule : Module() {
       recorder = r
       file = target
       startedAt = SystemClock.elapsedRealtime()
+      endedAt = 0L
       "file://${target.absolutePath}"
     }
 
@@ -58,7 +64,12 @@ class EdraVoiceModule : Module() {
       amplitude / 32767.0
     }
 
-    Function("elapsed") { if (recorder == null) 0.0 else (SystemClock.elapsedRealtime() - startedAt) / 1000.0 }
+    Function("elapsed") {
+      if (recorder == null) 0.0 else ((if (endedAt > 0) endedAt else SystemClock.elapsedRealtime()) - startedAt) / 1000.0
+    }
+
+    /** True once MediaRecorder reached the maximum duration and stopped on its own. */
+    Function("reachedLimit") { endedAt > 0 }
 
     /** Finishes the file; returns its uri and bytes, or null when nothing usable was recorded. */
     AsyncFunction("stop") {
@@ -66,7 +77,8 @@ class EdraVoiceModule : Module() {
       val target = file
       recorder = null
       file = null
-      val ok = try { r.stop(); true } catch (e: Exception) { false }
+      // After the automatic stop at the maximum duration the file is already finished.
+      val ok = endedAt > 0 || try { r.stop(); true } catch (e: Exception) { false }
       r.release()
       if (!ok || target == null || !target.exists() || target.length() == 0L) {
         target?.delete()

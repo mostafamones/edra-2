@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react'
 import {
-  ActivityIndicator, AppState, KeyboardAvoidingView, PanResponder, Platform as RNPlatform, Pressable, RefreshControl, ScrollView, StyleSheet, View,
+  ActivityIndicator, Animated, AppState, KeyboardAvoidingView, PanResponder, Platform as RNPlatform, Pressable, RefreshControl, ScrollView, StyleSheet, View,
 } from 'react-native'
 import { Notice, Text } from '../../design/components.tsx'
 import { useTheme } from '../../design/theme.ts'
@@ -12,6 +12,7 @@ import type { Attachment, Message, Person } from './api.ts'
 import { Composer } from './Composer.tsx'
 import { DetailsSheet } from './DetailsSheet.tsx'
 import { ConversationFaces, Face } from './Faces.tsx'
+import { openFile } from '../../platform/services/media.ts'
 import { AttachmentRow, ImageViewer, VoiceNote, type Playback } from './Media.tsx'
 import type { ThreadModel } from './models.ts'
 import {
@@ -50,9 +51,16 @@ export function ConversationView({ model, title: initialTitle, direct: initialDi
   const lastId = useRef<string | null>(null)
   const atEnd = useRef(true)
 
+  // Opens in flight end with the screen; a download that lands afterwards is deleted, not shown.
+  const mounted = useRef(new AbortController())
   useEffect(() => {
+    const opens = new AbortController()
+    mounted.current = opens
     void model.load()
-    return () => model.dispose()
+    return () => {
+      opens.abort()
+      model.dispose()
+    }
   }, [model])
   // Foreground catch-up: apply what changed while away.
   useEffect(() => {
@@ -86,7 +94,7 @@ export function ConversationView({ model, title: initialTitle, direct: initialDi
   )
 
   if (model.state.kind === 'failed') {
-    return <View style={{ flex: 1, backgroundColor: theme.canvas }}>{header}<Empty text={model.state.message} action={model.detail || model.messages.length ? undefined : 'Retry'} onAction={() => void model.load()} /></View>
+    return <View style={{ flex: 1, backgroundColor: theme.canvas }}>{header}<Empty text={model.state.message} action={model.lost ? undefined : 'Retry'} onAction={() => void model.load()} /></View>
   }
   if (model.state.kind === 'loading' && !model.messages.length) {
     return <View style={{ flex: 1, backgroundColor: theme.canvas }}>{header}<Loading label="Loading messages" /></View>
@@ -102,15 +110,18 @@ export function ConversationView({ model, title: initialTitle, direct: initialDi
     setReplyTo(null)
   }
   const openAttachment = async (attachment: Attachment) => {
-    const controller = new AbortController()
-    const result = await model.open(attachment, controller.signal)
+    const signal = mounted.current.signal
+    const result = await model.open(attachment, signal)
+    if (signal.aborted) return
     if ('error' in result) return void (result.error && setNotice(result.error))
+    // The viewer deletes its copy when it closes; the system sheet's copy goes once the sheet returns.
     if (attachment.contentType.startsWith('image/')) return setImage({ uri: result.uri, attachment })
     try {
-      const { openFile } = await import('../../platform/services/media.ts')
       await openFile(result.uri, attachment)
     } catch {
-      setNotice("Couldn't open the attachment.")
+      if (!signal.aborted) setNotice("Couldn't open the attachment.")
+    } finally {
+      model.close(result.uri)
     }
   }
 
@@ -203,7 +214,8 @@ export function ConversationView({ model, title: initialTitle, direct: initialDi
         {activity && <ActivitySheet model={model} messageId={activity} userId={userId} platform={platform} onClose={() => setActivity(null)} />}
       </platform.Sheet>
       <platform.Sheet visible={!!image} onDismiss={() => setImage(null)}>
-        {image && <ImageViewer uri={image.uri} attachment={image.attachment} platform={platform} onClose={() => setImage(null)} onNotice={setNotice} />}
+        {image && <ImageViewer uri={image.uri} attachment={image.attachment} platform={platform} onClose={() => setImage(null)} onNotice={setNotice}
+          onRelease={() => model.close(image.uri)} />}
       </platform.Sheet>
       <platform.Sheet visible={details} onDismiss={() => setDetails(false)}>
         {details && <DetailsSheet model={model} title={title} direct={direct} pinned={pinned} userId={userId} academyIcon={academyIcon} academyName={academyName} platform={platform} onClose={() => setDetails(false)} />}
@@ -239,6 +251,7 @@ export const clock = (iso: string) => new Date(iso).toLocaleTimeString([], { hou
 
 /** A drag must start this far from the leading edge, which belongs to the system back gesture. */
 const EDGE = 28
+const REPLY_DISTANCE = 60
 
 function Bubble({ message: m, own, group, layout, radii, nameOf, people, userId, readers, canReply, playback, model, onMeasure, onReply, onHold, onReaders, onOpen }: {
   message: Message; own: boolean; group: boolean; layout: ReturnType<typeof bubbleLayouts>[number]; radii: Record<string, number>
@@ -251,11 +264,21 @@ function Bubble({ message: m, own, group, layout, radii, nameOf, people, userId,
   // The responder is made once; it reads the latest props through this ref.
   const latest = useRef({ canReply, onReply })
   latest.current = { canReply, onReply }
+  // The bubble follows the finger (up to the reply distance) with the reply arrow fading in, then springs back.
+  const drag = useRef(new Animated.Value(0)).current
+  const settle = () => Animated.spring(drag, { toValue: 0, useNativeDriver: true, bounciness: 6 }).start()
   const pan = useRef(PanResponder.create({
     onMoveShouldSetPanResponder: (e, g) => latest.current.canReply && g.dx > 12 && Math.abs(g.dy) < 10 && e.nativeEvent.pageX - g.dx > EDGE,
-    onPanResponderRelease: (_e, g) => { if (g.dx > 60 && latest.current.canReply) latest.current.onReply() },
+    onPanResponderMove: (_e, g) => drag.setValue(Math.max(0, Math.min(REPLY_DISTANCE + 12, g.dx))),
+    onPanResponderRelease: (_e, g) => {
+      settle()
+      if (g.dx > REPLY_DISTANCE && latest.current.canReply) latest.current.onReply()
+    },
+    onPanResponderTerminate: settle,
   })).current
   const sender = people.get(m.authorId) ?? { userId: m.authorId, name: m.authorName, avatarUrl: null }
+  // Mentions read as names, including the viewer's own (never "@You").
+  const named = (id: string) => people.get(id)?.name ?? nameOf(id)
   const voice = !deleted ? m.attachments.find((a) => a.kind === 'voice') : undefined
   const files = deleted ? [] : m.attachments.filter((a) => a.kind !== 'voice')
   const media = m.attachments.length ? { count: m.attachments.length, voice: !!voice } : null
@@ -263,7 +286,11 @@ function Bubble({ message: m, own, group, layout, radii, nameOf, people, userId,
     voice ? formatDuration(voice.durationSeconds) : null, clock(m.createdAt), m.editedAt ? 'Edited' : null].filter(Boolean).join(', ')
   const time = `${m.editedAt && !deleted ? 'Edited · ' : ''}${clock(m.createdAt)}`
   return (
-    <View style={[styles.messageRow, { marginTop: layout.gap === 'small' ? 3 : layout.gap === 'large' ? 12 : 4 }, own ? styles.ownRow : null]} {...pan.panHandlers}>
+    <Animated.View style={[styles.messageRow, { marginTop: layout.gap === 'small' ? 3 : layout.gap === 'large' ? 12 : 4 }, own ? styles.ownRow : null,
+      { transform: [{ translateX: drag }] }]} {...pan.panHandlers}>
+      <Animated.View pointerEvents="none" style={[styles.replyCue, { opacity: drag.interpolate({ inputRange: [12, REPLY_DISTANCE], outputRange: [0, 1], extrapolate: 'clamp' }) }]}>
+        <FeatureIcon name="arrow-turn-backward" size={18} color={theme.accentText} />
+      </Animated.View>
       {group && !own && <View style={styles.portrait}>{layout.showPortrait && <Face person={sender} size={30} />}</View>}
       <View style={[styles.column, own && { alignItems: 'flex-end' }]}>
         <View style={styles.bubbleLine}>
@@ -276,17 +303,17 @@ function Bubble({ message: m, own, group, layout, radii, nameOf, people, userId,
             {m.replyTo && !deleted && (
               <View style={[styles.quote, { borderColor: theme.accentText, backgroundColor: theme.fill }]}>
                 <Text variant="label" color={theme.accentText}>{m.replyTo.authorId === userId ? 'You' : nameOf(m.replyTo.authorId) ?? m.replyTo.authorName ?? 'Staff'}</Text>
-                <Text variant="small" numberOfLines={2} color={theme.muted}>{previewText({ body: m.replyTo.body, deleted: m.replyTo.deleted, media: m.replyTo.media }, nameOf)}</Text>
+                <Text variant="small" numberOfLines={2} color={theme.muted}>{previewText({ body: m.replyTo.body, deleted: m.replyTo.deleted, media: m.replyTo.media }, named)}</Text>
               </View>
             )}
             {files.map((a) => <AttachmentRow key={a.id} attachment={a} onOpen={() => onOpen(a)} />)}
             {voice && <VoiceNote id={voice.id} width={210} durationSeconds={voice.durationSeconds} time={m.body ? null : time} playback={playback}
-              load={(signal) => model.open(voice, signal)} />}
+              load={(signal) => model.open(voice, signal)} release={(uri) => model.close(uri)} />}
             {(deleted || m.body || !voice) && (
               <View style={styles.textLine}>
                 {deleted ? <Text variant="body" color={theme.muted} style={styles.italic}>Message deleted</Text> : m.body ? (
                   <Text variant="body" style={styles.text}>
-                    {segments(m.body, nameOf).map((s, k) => (s.kind === 'text' ? s.text
+                    {segments(m.body, named).map((s, k) => (s.kind === 'text' ? s.text
                       : <Text key={k} variant="body" color={theme.accentText} style={styles.mention}>@{s.name}</Text>))}
                   </Text>
                 ) : null}
@@ -308,7 +335,7 @@ function Bubble({ message: m, own, group, layout, radii, nameOf, people, userId,
         )}
         {own && readers.length > 0 && <Readers people={readers} onPress={onReaders} />}
       </View>
-    </View>
+    </Animated.View>
   )
 }
 
@@ -426,6 +453,7 @@ const styles = StyleSheet.create({
   italic: { fontStyle: 'italic' },
   mention: { fontWeight: '600' },
   time: { marginLeft: 'auto' },
+  replyCue: { position: 'absolute', left: -30, top: 0, bottom: 0, justifyContent: 'center' },
   readers: { flexDirection: 'row', alignItems: 'center', gap: 2, marginTop: 3 },
   more: { marginLeft: 2 },
   reactions: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginTop: 3 },

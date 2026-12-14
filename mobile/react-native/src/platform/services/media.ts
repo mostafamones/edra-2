@@ -70,9 +70,11 @@ export async function microphoneAccess(): Promise<MicAccess> {
 export class VoiceRecording {
   levels: number[] = []
   private timer: ReturnType<typeof setInterval> | null = null
-  private onTick: (seconds: number, level: number) => void
+  private onTick: (seconds: number, level: number, atLimit: boolean) => void
+  private max = 0
 
-  constructor(onTick: (seconds: number, level: number) => void) {
+  /** `atLimit`: stop now (half a second before the native maximum, or the recorder already stopped itself). */
+  constructor(onTick: (seconds: number, level: number, atLimit: boolean) => void) {
     this.onTick = onTick
   }
 
@@ -81,12 +83,13 @@ export class VoiceRecording {
     const audio = require('expo-audio') as typeof import('expo-audio')
     await audio.setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true })
     await EdraVoice.start(maxSeconds)
+    this.max = maxSeconds
     this.levels = []
     this.timer = setInterval(() => {
       const level = EdraVoice!.level()
       const seconds = EdraVoice!.elapsed()
       this.levels.push(level)
-      this.onTick(seconds, level)
+      this.onTick(seconds, level, seconds >= maxSeconds - 0.5 || EdraVoice!.reachedLimit())
     }, 100)
   }
 
@@ -97,7 +100,7 @@ export class VoiceRecording {
     const result = await EdraVoice?.stop()
     void setAudioPlayback()
     if (!result) return null
-    return { uri: result.uri, name: 'Voice note.ogg', mimeType: 'audio/ogg', bytes: result.bytes, kind: 'voice', durationSeconds: Math.round(seconds * 10) / 10, temporary: true }
+    return { uri: result.uri, name: 'Voice note.ogg', mimeType: 'audio/ogg', bytes: result.bytes, kind: 'voice', durationSeconds: Math.min(this.max, Math.round(seconds * 10) / 10), temporary: true }
   }
 
   async discard(): Promise<void> {
@@ -151,50 +154,96 @@ export async function openFile(uri: string, attachment: Pick<Attachment, 'name' 
   await sharing.shareAsync(uri, { mimeType: attachment.contentType, dialogTitle: attachment.name })
 }
 
-/** Deletes cached downloads (a conversation closed, or the app started). */
+/** Bumped whenever downloads are wiped: a download that finishes later deletes its file instead of keeping it. */
+let downloadEpoch = 0
+
+/** Deletes every downloaded attachment (account or academy change). In-flight downloads discard their result. */
 export function clearDownloads() {
+  downloadEpoch++
   if (!has('FileSystem')) return
   void fs().deleteAsync(folder(), { idempotent: true }).catch(() => {})
 }
 
+let orphansCleaned = false
+
+/**
+ * Once per app process: removes files a crash or kill left behind (downloads, unsent recordings, picker copies).
+ * Only Concerns uses these folders.
+ */
+function cleanOrphans() {
+  if (orphansCleaned) return
+  orphansCleaned = true
+  const cache = fs().cacheDirectory
+  if (!cache) return
+  for (const dir of ['concern-media/', 'voice-notes/', 'DocumentPicker/', 'ImagePicker/']) {
+    void fs().deleteAsync(`${cache}${dir}`, { idempotent: true }).catch(() => {})
+  }
+}
+
+const random = () => Math.random().toString(36).slice(2, 10)
+
 /** The concerns transfer adapter over the API client's bearer. */
 export function concernMedia(client: Pick<ApiClient, 'transfer'>): ConcernMedia | null {
   if (!has('FileSystem')) return null
+  cleanOrphans()
+  const remove = (uri: string) => void fs().deleteAsync(uri, { idempotent: true }).catch(() => {})
   return {
     async upload(url, file, signal) {
-      const { uploadAsync, FileSystemUploadType } = fs()
+      const { createUploadTask, FileSystemUploadType } = fs()
       if (signal.aborted) throw new Error('cancelled')
-      const result = await uploadAsync(url, file.uri, {
+      const task = createUploadTask(url, file.uri, {
         httpMethod: 'PUT', uploadType: FileSystemUploadType.BINARY_CONTENT,
         headers: { 'x-upsert': 'false', 'Content-Type': file.mimeType ?? 'application/octet-stream' },
       })
-      // 409: the bytes already arrived on an earlier attempt.
-      if (result.status === 409 || (result.status >= 200 && result.status < 300)) return
-      throw new Error(`upload ${result.status}`)
+      const cancel = () => void task.cancelAsync().catch(() => {})
+      signal.addEventListener('abort', cancel)
+      try {
+        const result = await task.uploadAsync()
+        if (signal.aborted || !result) throw new Error('cancelled')
+        // 409: the bytes already arrived on an earlier attempt.
+        if (result.status === 409 || (result.status >= 200 && result.status < 300)) return
+        throw new Error(`upload ${result.status}`)
+      } finally {
+        signal.removeEventListener('abort', cancel)
+      }
     },
+    /** Always an authorized request (access is rechecked per open); each open gets its own private file. */
     async download(path, attachment, signal) {
-      const { downloadAsync, makeDirectoryAsync, getInfoAsync } = fs()
+      const { createDownloadResumable, makeDirectoryAsync } = fs()
+      const epoch = downloadEpoch
       await makeDirectoryAsync(folder(), { intermediates: true }).catch(() => {})
       const ext = /\.[A-Za-z0-9]{1,8}$/.exec(attachment.name)?.[0] ?? ''
-      const target = `${folder()}${attachment.id}${ext}`
-      if ((await getInfoAsync(target)).exists) return target
-      const { deleteAsync } = fs()
+      const target = `${folder()}${random()}-${attachment.id}${ext}`
+      const stale = () => signal.aborted || epoch !== downloadEpoch
       try {
         await client.transfer(`${path}?download=1`, async (url, headers) => {
-          const { status } = await downloadAsync(url, target, { headers })
-          // A refused download leaves the error response in the file.
-          if (status < 200 || status >= 300) await deleteAsync(target, { idempotent: true })
-          return status
+          const task = createDownloadResumable(url, target, { headers })
+          const cancel = () => void task.cancelAsync().catch(() => {})
+          signal.addEventListener('abort', cancel)
+          try {
+            const result = await task.downloadAsync()
+            if (!result) throw new Error('cancelled')
+            // A refused download leaves the error response in the file.
+            if (result.status < 200 || result.status >= 300) remove(target)
+            return result.status
+          } finally {
+            signal.removeEventListener('abort', cancel)
+          }
         }, signal)
       } catch (error) {
-        await deleteAsync(target, { idempotent: true }).catch(() => {})
+        remove(target)
         throw error
+      }
+      // Finished after the conversation closed, access ended or the account/academy changed: keep nothing.
+      if (stale()) {
+        remove(target)
+        throw new Error('cancelled')
       }
       return target
     },
+    discard: remove,
     release(file) {
-      if (!file.temporary) return
-      void fs().deleteAsync(file.uri, { idempotent: true }).catch(() => {})
+      if (file.temporary) remove(file.uri)
     },
   }
 }

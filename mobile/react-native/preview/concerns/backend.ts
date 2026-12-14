@@ -15,7 +15,12 @@ export type FixtureUpload = { id: string; name: string; kind: 'file' | 'voice'; 
 
 export function fixtureBackend({ latencyMs = 180, now = Date.now(), me = PEOPLE.me.user_id } = {}): Api & {
   log: FixtureLog; concerns: WireConcern[]; uploads: Map<string, FixtureUpload>
+  /** Tests: the next matching request fails once with this error (a network drop, a refusal). */
+  failNext(method: string, match: RegExp, error: Error): void
+  /** Tests: removes the viewer from a concern, so its routes answer 403 FORBIDDEN. */
+  revoke(concernId: string): void
 } {
+  const failures: { method: string; match: RegExp; error: Error }[] = []
   const concerns = fixtureConcerns(now)
   const log: FixtureLog = []
   /** Reserved attachments; `arrived` is set by the fixture media's upload (no bytes leave the device). */
@@ -217,6 +222,12 @@ export function fixtureBackend({ latencyMs = 180, now = Date.now(), me = PEOPLE.
 
   async function perform<T>(method: string, path: string, body: unknown, options: RequestOptions<T>): Promise<T> {
     log.push({ method, path })
+    const failing = failures.findIndex((f) => f.method === method && f.match.test(path))
+    if (failing >= 0) {
+      const [f] = failures.splice(failing, 1)
+      if (latencyMs) await new Promise((resolve) => setTimeout(resolve, latencyMs))
+      throw f!.error
+    }
     if (latencyMs) await new Promise((resolve) => setTimeout(resolve, latencyMs))
     if (options.signal?.aborted) throw new ApiError('cancelled')
     // A structured clone: callers never share the in-memory objects.
@@ -228,6 +239,11 @@ export function fixtureBackend({ latencyMs = 180, now = Date.now(), me = PEOPLE.
     log,
     concerns,
     uploads,
+    failNext: (method, match, error) => void failures.push({ method, match, error }),
+    revoke(concernId) {
+      const c = concerns.find((x) => x.id === concernId)
+      if (c) c.participants = c.participants.filter((p) => p.user_id !== me)
+    },
     get: (path, options = {}) => perform('GET', path, undefined, options),
     post: (path, body, _key, options = {}) => perform('POST', path, body, options),
     patch: (path, body, _key, options = {}) => perform('PATCH', path, body, options),
@@ -236,6 +252,8 @@ export function fixtureBackend({ latencyMs = 180, now = Date.now(), me = PEOPLE.
   }
 }
 
+/** As the real client reports them: a 403 is `forbidden` (with its code for structured callers), others `rejected`. */
 function refused(status: number, code: string, message: string) {
-  return new ApiError('rejected', message, Object.freeze({ status, code, message, requestId: null, retryAfter: null, details: null }))
+  const failure = Object.freeze({ status, code, message, requestId: null, retryAfter: null, details: null })
+  return status === 403 ? new ApiError('forbidden', 'forbidden', failure) : new ApiError('rejected', message, failure)
 }

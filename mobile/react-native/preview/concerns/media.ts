@@ -25,15 +25,26 @@ export function fixtureMedia(uploads: Map<string, FixtureUpload>): ConcernMedia 
       const u = uploads.get(id)
       if (u) Object.assign(u, { arrived: true, durationSeconds: file.kind === 'voice' ? file.durationSeconds : null })
     },
-    async download(_path, attachment) {
+    /** Each open gets its own copy, as the real adapter downloads a fresh file per open. */
+    async download(_path, attachment, signal) {
       const sample = samples[attachment.id]
+      let from = copies.get(attachment.id)
       if (sample !== undefined) {
         const asset = await Asset.fromModule(sample).downloadAsync()
-        return asset.localUri ?? asset.uri
+        from = asset.localUri ?? asset.uri
       }
-      const copy = copies.get(attachment.id)
-      if (!copy) throw new Error('No local bytes for this fixture attachment.')
-      return copy
+      if (!from) throw new Error('No local bytes for this fixture attachment.')
+      await fs().makeDirectoryAsync(folder(), { intermediates: true }).catch(() => {})
+      const opened = `${folder()}opened-${Math.random().toString(36).slice(2, 10)}-${attachment.id}`
+      await fs().copyAsync({ from, to: opened })
+      if (signal.aborted) {
+        void fs().deleteAsync(opened, { idempotent: true }).catch(() => {})
+        throw new Error('cancelled')
+      }
+      return opened
+    },
+    discard(uri: string) {
+      if (uri.startsWith(`${folder()}opened-`)) void fs().deleteAsync(uri, { idempotent: true }).catch(() => {})
     },
     release(file: LocalFile) {
       if (file.temporary) void fs().deleteAsync(file.uri, { idempotent: true }).catch(() => {})

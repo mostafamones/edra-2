@@ -54,12 +54,30 @@ export class RetryKeys {
   }
 }
 
+/**
+ * Access-loss notices shared by the models of one academy selection: a concern id (that conversation ended for this
+ * person) or null (the whole academy). Each model drops what it cached from it.
+ */
+const evictions = new WeakMap<ConcernDeps, Set<(concernId: string | null) => void>>()
+function listeners(deps: ConcernDeps) {
+  let set = evictions.get(deps)
+  if (!set) evictions.set(deps, (set = new Set()))
+  return set
+}
+
 abstract class Owned extends Model {
   protected readonly deps: ConcernDeps
   constructor(deps: ConcernDeps) {
     super()
     this.deps = deps
+    listeners(deps).add((concernId) => this.evict(concernId))
   }
+  /** Which concern a FORBIDDEN from this model means (null: the academy). */
+  protected get scopeId(): string | null {
+    return null
+  }
+  /** Drops cached data for a concern (or, for null, everything) and invalidates outstanding loads. */
+  protected evict(_concernId: string | null) {}
   protected get base() {
     return `api/v1/academies/${encodeURIComponent(this.deps.context.academyId)}/concerns`
   }
@@ -77,8 +95,10 @@ abstract class Owned extends Model {
       return this.failure(error) ?? "Couldn't load staff."
     }
   }
-  /** Access to this concern (or the academy) ended: drop what was cached from it. */
-  protected lostAccess() {}
+  /** Access to this concern (or the academy) ended: every model of the selection drops what it cached from it. */
+  protected lostAccess() {
+    for (const listener of [...listeners(this.deps)]) listener(this.scopeId)
+  }
 
   /** A message to show, or null when the failure was handled (sign-out, cancelled). */
   protected failure(error: unknown): string | null {
@@ -106,6 +126,22 @@ export class InboxModel extends Owned {
   settledLoaded = false
   loadedAt: Date | null = null
   private generation = 0
+
+  protected override evict(concernId: string | null) {
+    if (concernId === null) {
+      this.generation++
+      this.rows = []
+      this.settledLoaded = false
+      this.loadedAt = null
+      this.state = { kind: 'idle' }
+    } else {
+      // A load already in flight may still list it: its answer is dropped.
+      this.generation++
+      if (this.state.kind === 'loading') this.state = { kind: this.rows.length ? 'loaded' : 'idle' }
+      this.rows = this.rows.filter((r) => r.id !== concernId)
+    }
+    this.changed()
+  }
 
   async load(withSettled = this.settledLoaded): Promise<void> {
     const generation = ++this.generation
@@ -145,6 +181,14 @@ export class SearchModel extends Owned {
   state: Load = { kind: 'idle' }
   query = ''
   private generation = 0
+
+  protected override evict(concernId: string | null) {
+    if (concernId !== null && !this.hits.some((h) => h.concernId === concernId)) return
+    if (concernId === null) this.generation++
+    this.hits = concernId === null ? [] : this.hits.filter((h) => h.concernId !== concernId)
+    if (concernId === null) this.state = { kind: 'idle' }
+    this.changed()
+  }
 
   async search(query: string): Promise<void> {
     const q = query.trim().slice(0, 200)
@@ -191,8 +235,10 @@ export type LocalFile = Readonly<{
 export type ConcernMedia = Readonly<{
   /** PUT the file's bytes to the one-time URL (`x-upsert: false`); a 409 means they already arrived. */
   upload(url: string, file: LocalFile, signal: AbortSignal): Promise<void>
-  /** The attachment's bytes as a private cached file uri. */
+  /** A fresh authorized download into a private file (no cache: access is rechecked on every open). */
   download(path: string, attachment: Attachment, signal: AbortSignal): Promise<string>
+  /** Deletes a downloaded copy once it is no longer shown or played. */
+  discard(uri: string): void
   /** Deletes an app-made temporary file (never a user's original). */
   release(file: LocalFile): void
 }>
@@ -233,11 +279,18 @@ export class ThreadModel extends Owned {
   returned: Readonly<{ body: string; mentions: readonly string[] }> | null = null
   pending: readonly Pending[] = []
   busy = false
+  /** Access ended (FORBIDDEN): the conversation can't be reloaded from here. */
+  lost = false
   private generation = 0
   private readSeq: number
   private readonly keys: RetryKeys
   private readonly uploads = new Map<string, AbortController>()
   private readonly inflight = new Map<string, Promise<void>>()
+  /** Downloads in flight and the private copies currently shown or played (deleted on close, dispose, access loss). */
+  private readonly opening = new Set<AbortController>()
+  private readonly opened = new Set<string>()
+  private refreshToken = 0
+  private earlierToken = 0
 
   /** `lastReadSeq` from the inbox row (when known): nothing is posted unless newer messages arrive. */
   constructor(deps: ConcernDeps, concernId: string, lastReadSeq = -1) {
@@ -264,22 +317,46 @@ export class ThreadModel extends Owned {
     return this.writable && !!this.deps.media && this.pending.length < ATTACHMENT_LIMITS.count
   }
 
-  protected override lostAccess() {
+  protected override get scopeId() {
+    return this.concernId
+  }
+
+  /** Whether a pending attachment belongs to an unconfirmed send (it can't be removed or retried until then). */
+  isLocked(id: string) {
+    return !!this.outgoing?.attachments.some((a) => a.id === id)
+  }
+
+  /** Access to this conversation (or the academy) ended: nothing cached from it survives, and no work resumes. */
+  protected override evict(concernId: string | null) {
+    if (concernId !== null && concernId !== this.concernId) return
     this.generation++
+    this.lost = true
+    this.stopTransfers()
     for (const p of this.pending) this.deps.media?.release(p.file)
-    for (const c of this.uploads.values()) c.abort()
-    this.uploads.clear()
     this.messages = []
     this.detail = null
     this.pending = []
     this.outgoing = null
     this.returned = null
+    this.sendError = null
     this.hasMore = false
-    this.state = { kind: 'failed', message: 'You no longer have access to this conversation.' }
+    this.sending = this.busy = this.refreshing = this.loadingEarlier = false
+    this.earlierError = null
+    this.state = { kind: 'failed', message: LOST }
     this.changed()
   }
 
+  private stopTransfers() {
+    for (const c of this.uploads.values()) c.abort()
+    this.uploads.clear()
+    for (const c of this.opening) c.abort()
+    this.opening.clear()
+    for (const uri of this.opened) this.deps.media?.discard(uri)
+    this.opened.clear()
+  }
+
   async load(): Promise<void> {
+    if (this.lost) return
     const generation = ++this.generation
     if (!this.messages.length) this.state = { kind: 'loading' }
     this.changed()
@@ -311,6 +388,7 @@ export class ThreadModel extends Owned {
   async catchUp(): Promise<void> {
     if (this.state.kind !== 'loaded') return this.load()
     const generation = this.generation
+    const token = ++this.refreshToken
     this.refreshing = true
     this.changed()
     try {
@@ -328,7 +406,8 @@ export class ThreadModel extends Owned {
     } catch (error) {
       if (generation === this.generation && this.current) this.failure(error)
     } finally {
-      if (generation === this.generation && this.current) {
+      // Cleared by whichever refresh is newest, even when a reload advanced the generation meanwhile.
+      if (token === this.refreshToken && this.current) {
         this.refreshing = false
         this.changed()
       }
@@ -339,6 +418,7 @@ export class ThreadModel extends Owned {
     const first = this.messages[0]
     if (!first || !this.hasMore || this.loadingEarlier) return
     const generation = this.generation
+    const token = ++this.earlierToken
     this.loadingEarlier = true
     this.earlierError = null
     this.changed()
@@ -350,7 +430,7 @@ export class ThreadModel extends Owned {
     } catch (error) {
       if (generation === this.generation && this.current) this.earlierError = this.failure(error)
     } finally {
-      if (generation === this.generation && this.current) {
+      if (token === this.earlierToken && this.current) {
         this.loadingEarlier = false
         this.changed()
       }
@@ -368,7 +448,8 @@ export class ThreadModel extends Owned {
     } catch (error) {
       if (!this.current) return
       this.readSeq = previous
-      if (error instanceof ApiError && error.kind === 'unauthenticated') void this.deps.onUnauthenticated()
+      // Access loss (FORBIDDEN) evicts like any other read; other receipt failures stay quiet and retry next time.
+      if (error instanceof ApiError && (error.kind === 'unauthenticated' || (error.kind === 'forbidden' && error.failure?.code !== 'NOT_PERMITTED'))) this.failure(error)
     }
   }
 
@@ -408,7 +489,7 @@ export class ThreadModel extends Owned {
   /** Retries a failed upload with the same attachment id (the reservation is retry-safe). */
   retryAttachment(id: string) {
     const p = this.pending.find((x) => x.id === id)
-    if (!p || p.state !== 'failed' || !this.writable) return
+    if (!p || p.state !== 'failed' || !this.writable || this.isLocked(id)) return
     this.update(id, { state: 'uploading', error: null })
     this.track(id)
   }
@@ -416,14 +497,25 @@ export class ThreadModel extends Owned {
   /** Removes an unsent attachment: the device copy is released and the server reservation discarded. */
   discardAttachment(id: string) {
     const p = this.pending.find((x) => x.id === id)
-    if (!p) return
+    if (!p || this.isLocked(id)) return
+    const upload = this.inflight.get(id)
     this.uploads.get(id)?.abort()
     this.uploads.delete(id)
     this.pending = this.pending.filter((x) => x.id !== id)
     this.deps.media?.release(p.file)
     this.changed()
-    // Best effort: an unsent reservation the server keeps expires on its own.
-    void this.deps.api.delete(`${this.path}/attachments/${id}`, null, this.opts()).catch(() => {})
+    this.deleteReservation(id, upload)
+  }
+
+  /**
+   * Best effort: discards an unsent reservation, again after a cancelled upload settles (native transfers can
+   * finish after cancellation). One the server keeps expires on its own.
+   */
+  private deleteReservation(id: string, upload?: Promise<void>) {
+    if (!this.current) return
+    const remove = () => void this.deps.api.delete(`${this.path}/attachments/${id}`, null, this.opts()).catch(() => {})
+    remove()
+    if (upload) void upload.then(() => this.current && remove())
   }
 
   private update(id: string, change: Partial<Pending>) {
@@ -440,15 +532,17 @@ export class ThreadModel extends Owned {
     const abort = () => controller.abort()
     this.deps.scope.signal.addEventListener('abort', abort)
     const generation = this.generation
-    const live = () => generation === this.generation && this.current && this.pending.some((x) => x.id === id)
+    const live = () => !controller.signal.aborted && generation === this.generation && this.current && this.pending.some((x) => x.id === id)
+    // Discard, dispose and access loss abort every step: the reservation, the byte transfer and the completion.
+    const options = <T>(decode?: (v: unknown) => T) => ({ ...this.opts(decode), signal: controller.signal })
     try {
       const reserved = await this.deps.api.post<{ upload_url?: string | null }>(`${this.path}/attachments`, {
         attachment_id: id, kind: p.file.kind, name: safeName(p.file.name), bytes: p.file.bytes,
-      }, null, this.opts())
+      }, null, options())
       if (!live()) return
       if (reserved.upload_url) await media.upload(reserved.upload_url, p.file, controller.signal)
       if (!live()) return
-      const attachment = await this.deps.api.post(`${this.path}/attachments/${id}/completion`, {}, null, this.opts(decodeAttachment))
+      const attachment = await this.deps.api.post(`${this.path}/attachments/${id}/completion`, {}, null, options(decodeAttachment))
       if (!live()) return
       this.update(id, { state: 'ready', attachment })
     } catch (error) {
@@ -505,7 +599,8 @@ export class ThreadModel extends Owned {
       if (outgoing.body && !message) this.returned = { body: outgoing.body, mentions: outgoing.mentions }
       return 'refused'
     } finally {
-      if (generation === this.generation && this.current) {
+      // Never left set across a reload; an access loss already cleared it.
+      if (this.current) {
         this.sending = false
         this.changed()
       }
@@ -534,14 +629,38 @@ export class ThreadModel extends Owned {
   async open(attachment: Attachment, signal: AbortSignal): Promise<{ uri: string } | { error: string }> {
     const media = this.deps.media
     if (!media) return { error: "Attachments can't be opened here." }
+    if (!this.current || this.state.kind === 'failed') return { error: '' }
+    // Every open is a fresh authorized download, cancelled with the caller, the conversation or access.
+    const controller = new AbortController()
+    const abort = () => controller.abort()
+    signal.addEventListener('abort', abort)
+    this.deps.scope.signal.addEventListener('abort', abort)
+    this.opening.add(controller)
+    const generation = this.generation
     try {
-      return { uri: await media.download(`${this.path}/attachments/${attachment.id}`, attachment, signal) }
+      const uri = await media.download(`${this.path}/attachments/${attachment.id}`, attachment, controller.signal)
+      if (controller.signal.aborted || generation !== this.generation || !this.current) {
+        media.discard(uri)
+        return { error: '' }
+      }
+      this.opened.add(uri)
+      return { uri }
     } catch (error) {
-      if (signal.aborted) return { error: '' }
+      if (controller.signal.aborted || generation !== this.generation) return { error: '' }
       const failure = error instanceof ApiError ? error.failure : null
       if (failure?.status === 404) return { error: "This attachment isn't available." }
       return { error: this.failure(error) ?? "Couldn't open the attachment." }
+    } finally {
+      this.opening.delete(controller)
+      signal.removeEventListener('abort', abort)
+      this.deps.scope.signal.removeEventListener('abort', abort)
     }
+  }
+
+  /** The opened copy is no longer shown or played: delete it. */
+  close(uri: string) {
+    if (!this.opened.delete(uri)) return
+    this.deps.media?.discard(uri)
   }
 
   edit(messageId: string, body: string, mentions: readonly string[]) {
@@ -611,10 +730,11 @@ export class ThreadModel extends Owned {
 
   /** Releases device copies of unsent attachments (the conversation closed). Server reservations expire. */
   dispose() {
-    for (const c of this.uploads.values()) c.abort()
-    this.uploads.clear()
+    const unsent = this.pending.filter((p) => !this.isLocked(p.id)).map((p) => [p.id, this.inflight.get(p.id)] as const)
+    this.stopTransfers()
     for (const p of this.pending) this.deps.media?.release(p.file)
     this.pending = []
+    for (const [id, upload] of unsent) this.deleteReservation(id, upload)
   }
 
   /** A lifecycle command, then the detail and messages reread before it reports (a stale version reloads too). */
@@ -647,7 +767,7 @@ export class ThreadModel extends Owned {
       const message = this.failure(error)
       return { ok: false, message: uncertain ? UNCERTAIN : message ?? '', uncertain }
     } finally {
-      if (generation === this.generation && this.current) {
+      if (this.current) {
         this.busy = false
         this.changed()
       }
@@ -680,10 +800,10 @@ export class CreateModel extends Owned {
     this.error = null
     this.changed()
     try {
-      const result = await this.deps.api.post<{ concern_id: string }>(this.base, { concern_id: ids.concernId, message_id: ids.messageId, ...payload }, null, this.opts())
+      const result = await this.deps.api.post(this.base, { concern_id: ids.concernId, message_id: ids.messageId, ...payload }, null, this.opts(decodeCreated(ids.concernId)))
       if (!this.current) return null
       this.ids = null
-      return result.concern_id
+      return result
     } catch (error) {
       if (!this.current) return null
       const uncertain = uncertainFailure(error)
@@ -719,12 +839,12 @@ export class DirectModel extends Owned {
     this.error = null
     this.changed()
     try {
-      const result = await this.deps.api.post<{ concern_id: string; academy_id: string }>(`${this.base}/direct`, {
+      const result = await this.deps.api.post(`${this.base}/direct`, {
         concern_id: ids.concernId, message_id: ids.messageId, ...payload,
-      }, null, this.opts())
+      }, null, this.opts(decodeDirect))
       if (!this.current) return null
       this.ids = null
-      return { concernId: result.concern_id, academyId: result.academy_id }
+      return result
     } catch (error) {
       if (!this.current) return null
       const uncertain = uncertainFailure(error)
@@ -739,6 +859,23 @@ export class DirectModel extends Owned {
     }
   }
 }
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const field = (value: unknown, key: string) => {
+  const v = value && typeof value === 'object' ? (value as Record<string, unknown>)[key] : undefined
+  if (typeof v !== 'string' || !UUID.test(v)) throw new TypeError(key)
+  return v
+}
+
+/** A created concern is the one this request named (creation is idempotent by that id); anything else is unreadable. */
+const decodeCreated = (expected: string) => (value: unknown) => {
+  const id = field(value, 'concern_id')
+  if (id.toLowerCase() !== expected.toLowerCase()) throw new TypeError('concern_id')
+  return id
+}
+
+/** A private chat: the server may answer with an existing chat, possibly in another shared academy. */
+const decodeDirect = (value: unknown) => ({ concernId: field(value, 'concern_id'), academyId: field(value, 'academy_id') })
 
 /** Ordered by seq without duplicates; a newer copy (higher revision) replaces the older one. */
 export function merge(incoming: readonly Message[], existing: readonly Message[]): readonly Message[] {
