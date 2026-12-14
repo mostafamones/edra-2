@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" data-title="Letterform A" data-primary="#ef4444">
+<defs><pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".8" fill="#ffc3bd" opacity=".3"/></pattern><linearGradient id="glyph" x1="40" y1="40" x2="130" y2="152" gradientUnits="userSpaceOnUse"><stop stop-color="#fff4f3"/><stop offset=".55" stop-color="#ff8a82"/><stop offset="1" stop-color="#e64b49"/></linearGradient><radialGradient id="dot" cx=".28" cy=".2" r=".8"><stop stop-color="#ffffff"/><stop offset=".45" stop-color="#ffdfdc"/><stop offset="1" stop-color="#e64b49"/></radialGradient></defs>
+<rect width="200" height="200" fill="url(#dots)"/>
+<g stroke="#ffc3bd" stroke-width=".8" stroke-dasharray="2 4" opacity=".55"><path d="M10 150H190M10 52H190M10 106H190"/></g>
+<path fill-rule="evenodd" d="M44 150L84 46H102L144 150H122L111 120H74L63 150ZM80 104H105L92.5 70Z" fill="url(#glyph)"/>
+<g fill="#ffdfdc"><rect x="34" y="147" width="40" height="5" rx="1.5"/><rect x="113" y="147" width="40" height="5" rx="1.5"/></g>
+<path d="M24 172C60 160 110 186 176 166" fill="none" stroke="#ffdfdc" stroke-width="1.4" stroke-linecap="round"/>
+<circle cx="164" cy="74" r="16" fill="#ffdfdc" opacity=".14"/><circle cx="164" cy="74" r="9" fill="url(#dot)"/>
+<path d="M164 52V96M142 74H186" stroke="#ffdfdc" stroke-width=".8" opacity=".4"/>
+<path transform="translate(40 30) scale(0.5)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#ffffff" opacity="1"/><path transform="translate(184 132) scale(0.35)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#ffdfdc" opacity="1"/>
+</svg>

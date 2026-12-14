@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" data-title="Atom" data-primary="#14b8c4">
+<defs><pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".8" fill="#c1f2f7" opacity=".3"/></pattern><radialGradient id="nucleus" cx=".28" cy=".2" r=".8"><stop stop-color="#e9fbfc"/><stop offset=".45" stop-color="#86e6ef"/><stop offset="1" stop-color="#006b72"/></radialGradient><radialGradient id="electron" cx=".28" cy=".2" r=".8"><stop stop-color="#ffffff"/><stop offset=".45" stop-color="#c1f2f7"/><stop offset="1" stop-color="#0cc8d5"/></radialGradient></defs>
+<rect width="200" height="200" fill="url(#dots)"/>
+<circle cx="100" cy="100" r="92" fill="none" stroke="#c1f2f7" stroke-width=".8" opacity=".2"/>
+<g fill="none" stroke="#c1f2f7" stroke-width=".8"><g transform="rotate(0 100 100)"><ellipse cx="100" cy="100" rx="78" ry="26"/><circle cx="178" cy="100" r="4.5" fill="url(#electron)" stroke="none"/></g><g transform="rotate(60 100 100)"><ellipse cx="100" cy="100" rx="78" ry="26"/><circle cx="26.7" cy="91.1" r="4.5" fill="url(#electron)" stroke="none"/></g><g transform="rotate(120 100 100)"><ellipse cx="100" cy="100" rx="78" ry="26"/><circle cx="73.3" cy="124.4" r="4.5" fill="url(#electron)" stroke="none"/></g></g>
+<path d="M22 100A78 26 0 0 0 178 100" fill="none" stroke="#e9fbfc" stroke-width="1.2" opacity=".7"/>
+<circle cx="100" cy="100" r="30" fill="#86e6ef" opacity=".1"/><circle cx="100" cy="100" r="18" fill="url(#nucleus)"/>
+<path transform="translate(160 42) scale(0.55)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#ffffff" opacity="1"/><path transform="translate(42 156) scale(0.4)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#c1f2f7" opacity="1"/><circle cx="46" cy="46" r="2" fill="#ffffff"/>
+</svg>

@@ -1,0 +1,8 @@
+[
+  { "id": "physics", "name": "Physics" },
+  { "id": "mathematics", "name": "Mathematics" },
+  { "id": "chemistry", "name": "Chemistry" },
+  { "id": "biology", "name": "Biology" },
+  { "id": "languages", "name": "Languages" },
+  { "id": "abstract", "name": "Abstract" }
+]
