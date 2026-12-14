@@ -203,6 +203,10 @@ describe('structured failures', () => {
 
   test('403 is forbidden for every caller', async () => {
     assert.equal((await failWith(403, errorJSON('FORBIDDEN'), true)).kind, 'forbidden')
+    const refusal = await failWith(403, errorJSON('NOT_PERMITTED'), true)
+    assert.equal(refusal.kind, 'forbidden')
+    assert.equal(refusal.failure?.code, 'NOT_PERMITTED')
+    assert.equal((await failWith(403, errorJSON('NOT_PERMITTED'), false)).failure, null)
   })
 
   test('an unencodable body fails before any request', async () => {
@@ -212,5 +216,24 @@ describe('structured failures', () => {
     const error = await rejection(makeClient(new ScriptedAuth(['t']), fetch).post('x', cyclic, 'k'))
     assert.equal(kind(error), 'server')
     assert.equal(fetch.calls.length, 0)
+  })
+})
+
+describe('transfer (non-JSON bearer downloads)', () => {
+  test('sends the bearer, retries once with a forced refresh after a 401, and maps statuses', async () => {
+    const seen: string[] = []
+    const statuses = [401, 200]
+    await makeClient(new ScriptedAuth(['old', 'new']), new ControlledFetch()).transfer('api/v1/file', async (url, headers) => {
+      seen.push(`${url} ${headers.Authorization}`)
+      return statuses.shift()!
+    })
+    assert.equal(seen.length, 2)
+    assert.match(seen[0]!, /api\/v1\/file Bearer old$/)
+    assert.match(seen[1]!, /Bearer new$/)
+    const client = makeClient(new ScriptedAuth(['t', 't', 't', 't']), new ControlledFetch())
+    assert.equal(kind(await rejection(client.transfer('x', async () => 403))), 'forbidden')
+    const missing = await rejection(client.transfer('x', async () => 404)) as ApiError
+    assert.equal(missing.failure?.status, 404)
+    assert.equal(kind(await rejection(client.transfer('x', async () => { throw new Error('offline') }))), 'network')
   })
 })

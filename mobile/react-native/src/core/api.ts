@@ -24,7 +24,7 @@ export type ApiErrorKind = 'unauthenticated' | 'forbidden' | 'network' | 'server
 
 export class ApiError extends Error {
   readonly kind: ApiErrorKind
-  /** Set only for `rejected`. */
+  /** Set for `rejected`, and for a structured caller's `forbidden` with a stable code. */
   readonly failure: ApiFailure | null
 
   constructor(kind: ApiErrorKind, message: string = kind, failure: ApiFailure | null = null) {
@@ -92,6 +92,38 @@ export class ApiClient {
 
   async delete<T>(path: string, idempotencyKey: string | null, options: RequestOptions<T> = {}): Promise<T> {
     return this.perform(path, 'DELETE', undefined, idempotencyKey === null ? {} : { 'Idempotency-Key': idempotencyKey }, options)
+  }
+
+  /**
+   * A bearer request whose body is not JSON (an attachment downloaded to a file). `run` makes the request to the
+   * absolute URL with the given headers and returns the HTTP status; one forced refresh and retry follow a 401.
+   * Other non-2xx statuses become `rejected` with that status (the download route answers with empty bodies).
+   */
+  async transfer(path: string, run: (url: string, headers: Record<string, string>) => Promise<number>, signal?: AbortSignal): Promise<void> {
+    for (const force of [false, true]) {
+      if (signal?.aborted) throw new ApiError('cancelled')
+      let bearer: string
+      try {
+        bearer = await untilAborted(this.token(force), signal)
+      } catch (error) {
+        if (signal?.aborted) throw new ApiError('cancelled')
+        const kind = error instanceof AuthFailure ? error.kind : 'unavailable'
+        if (kind === 'signedOut') throw new ApiError('unauthenticated')
+        throw new ApiError(kind === 'cancelled' ? 'cancelled' : 'network')
+      }
+      let status: number
+      try {
+        status = await run(joinURL(this.options.origin, path), { Authorization: `Bearer ${bearer}`, 'X-Request-Id': this.options.newId() })
+      } catch {
+        throw new ApiError(signal?.aborted ? 'cancelled' : 'network')
+      }
+      if (status >= 200 && status < 300) return
+      if (status === 401 && !force) continue
+      if (status === 401) throw new ApiError('unauthenticated')
+      if (status === 403) throw new ApiError('forbidden')
+      throw rejected({ status, code: UNCODED_ERROR, message: `Server error (${status}).`, requestId: null, retryAfter: null, details: null })
+    }
+    throw new ApiError('unauthenticated')
   }
 
   private async perform<T>(
@@ -184,7 +216,14 @@ export class ApiClient {
       }
     }
     if (status === 401) throw new ApiError('unauthenticated')
-    if (status === 403) throw new ApiError('forbidden')
+    if (status === 403) {
+      // Still `forbidden` for every caller; structured callers also get the code (a concerns `NOT_PERMITTED` role
+      // refusal is not a loss of access).
+      const envelope = structuredErrors ? errorBody(text) : null
+      throw new ApiError('forbidden', 'forbidden', envelope?.code
+        ? Object.freeze({ status, code: envelope.code, message: envelope.message, requestId: envelope.requestId, retryAfter: null, details: envelope.details })
+        : null)
+    }
 
     const envelope = errorBody(text)
     const message = envelope?.message ?? `Server error (${status}).`
