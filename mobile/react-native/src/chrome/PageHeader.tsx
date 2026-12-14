@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { Platform, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { FONTS } from "../design/fonts";
@@ -16,7 +16,15 @@ export function PageHeader({ title, subtitle, trailing }: { title: string; subti
     <View style={[styles.header, { paddingTop: top + 8 }]}>
       <View style={styles.row}>
         <View style={styles.text}>
-          <Text accessibilityRole="header" numberOfLines={2} style={[styles.title, { fontSize: titleSize, lineHeight: Math.round(titleSize * 1.15), color: colors.label }]}>
+          <Text
+            accessibilityRole="header"
+            numberOfLines={2}
+            style={[
+              styles.title,
+              { fontSize: titleSize, color: colors.label },
+              Platform.OS === "ios" && { lineHeight: Math.round(titleSize * 1.15) },
+            ]}
+          >
             {title}
           </Text>
           {!!subtitle && (
