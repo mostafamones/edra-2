@@ -11,7 +11,9 @@ import { AssignmentsScreen } from '../features/assignments/AssignmentsScreen.tsx
 import { systemConfirm, type AssessmentPlatform } from '../features/assignments/platform.ts'
 import { WorkspaceScreen } from '../features/assignments/WorkspaceScreen.tsx'
 import { ConversationScreen } from '../features/home/ConversationScreen.tsx'
-import { HomeHeader, HomeScreen } from '../features/home/HomeScreen.tsx'
+import { HomeHeader } from '../features/home/HomeScreen.tsx'
+import { HomeView } from '../features/home/HomeView.tsx'
+import { NotificationsModel } from '../features/home/notifications.tsx'
 import { chatName } from '../features/home/present.ts'
 import { SettingsScreen } from '../features/home/SettingsScreen.tsx'
 import { Loading, Unavailable } from '../features/sessions/screens/parts.tsx'
@@ -20,6 +22,9 @@ import { SessionScreen } from '../features/sessions/screens/SessionScreen.tsx'
 import { pastAsSession, TeachingPageScreen } from '../features/teaching/TeachingPage.tsx'
 import { SessionLessons } from '../features/teaching/SessionLessons.tsx'
 import { TeachingScreen } from '../features/teaching/TeachingScreen.tsx'
+import { AcademyChooser } from '../features/access/AcademyChooser.tsx'
+import { Text as DSText } from '../design/components.tsx'
+import { Avatar } from '../features/home/Avatar.tsx'
 import { StartSessionSheet } from '../features/sessions/screens/StartSessionScreen.tsx'
 import type { AppChrome, AppServices, EdraAppProps } from './contract.ts'
 import type { Chat } from '../features/home/api.ts'
@@ -70,6 +75,13 @@ function SignedInShell({ auth, scope, client, selection, services, chrome, sessi
 
   useEffect(() => void academies.load(), [academies])
   useEffect(() => void profile.load(), [profile])
+  // The bell's unread count follows the selected academy and refreshes on foreground.
+  const [notifications] = useState(() => new NotificationsModel({ api: client, scope, isCurrent: academies.isCurrent, onUnauthenticated: () => auth.signOutFrom(scope) }))
+  useEffect(() => void notifications.refresh(academies.context), [notifications, academies.context])
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (next) => next === 'active' && void notifications.refresh())
+    return () => subscription.remove()
+  }, [notifications])
   // Revalidate access whenever the app becomes active again (SwiftUI scenePhase `.active`).
   useEffect(() => {
     let last = AppState.currentState
@@ -100,6 +112,24 @@ function SignedInShell({ auth, scope, client, selection, services, chrome, sessi
     if (state.kind === 'loading' && !academies.academies.length) return <Loading label="Loading academies…" />
     if (state.kind === 'failed') return <Unavailable title="Couldn't load academies" message={state.message} action="Retry" onAction={() => void academies.load()} />
     if (selected) return content
+    if (academies.academies.length) {
+      return (
+        <AcademyChooser
+          academies={academies.academies}
+          lost={academies.lostAcademy}
+          icon={(a) => academyIcon(a.icon)}
+          onChoose={(id) => {
+            const guard = shell.chooseAcademy(id)
+            if (guard) presentGuard(guard)
+          }}
+          account={<><Avatar uri={profile.avatarUrl} size={40} /><DSText variant="body" style={{ flex: 1 }}>{profile.name ?? 'Your account'}</DSText></>}
+          onOpenSettings={() => {
+            shell.selectTab('home')
+            shell.openSettings()
+          }}
+        />
+      )
+    }
     return <Unavailable title="No staff access" message="Your account doesn't have active staff access to an academy." />
   }
 
@@ -114,41 +144,42 @@ function SignedInShell({ auth, scope, client, selection, services, chrome, sessi
     <sessionsPlatform.GlassButton icon="hugeicons-add-01" accessibilityLabel="Start session" diameter={diameter} onPress={() => shell.start.presentPicker()} />
   )
 
-  // Home's header always keeps the account picture, so Settings and Sign out stay reachable without an academy.
-  const home = (
+  // Without a selected academy Home keeps the header (Settings, Sign out) over the academy state or the chooser.
+  const home = selected ? (
+    <HomeView
+      academies={academies.academies}
+      academy={selected}
+      academyIcon={academyIcon(selected.icon)}
+      icon={(a) => academyIcon(a.icon)}
+      onChoose={(id) => {
+        const guard = shell.chooseAcademy(id)
+        if (guard) presentGuard(guard)
+      }}
+      avatarUrl={profile.avatarUrl}
+      onOpenSettings={shell.openSettings}
+      userId={profile.userId}
+      profileStatus={profile.status}
+      onRetryProfile={() => void profile.load()}
+      home={shell.home}
+      chats={shell.chats}
+      notifications={notifications}
+      sessions={shell.sessions}
+      assignments={shell.activeAssignments}
+      onOpenChat={shell.openChat}
+      onOpenSession={shell.showSession}
+      onOpenAssignment={shell.openAssignment}
+      onShowSessions={() => shell.selectTab('teaching')}
+      onShowAssessments={() => shell.selectTab('assessments')}
+      onRefresh={() => Promise.all([shell.foreground(), shell.activeAssignments.load(academies.context), notifications.refresh(academies.context)])}
+      platform={sessionsPlatform}
+    />
+  ) : (
     <View style={{ flex: 1 }}>
-      <HomeHeader
-        academies={academies.academies}
-        selectedId={context?.academyId ?? null}
-        icon={(a) => academyIcon(a.icon)}
-        onChoose={(id) => {
-          const guard = shell.chooseAcademy(id)
-          if (guard) presentGuard(guard)
-        }}
-        avatarUrl={profile.avatarUrl}
-        onOpenSettings={shell.openSettings}
-        platform={sessionsPlatform}
-      />
-      {body(selected && (
-        <HomeScreen
-          academy={selected}
-          academyIcon={academyIcon(selected.icon)}
-          userId={profile.userId}
-          profileStatus={profile.status}
-          onRetryProfile={() => void profile.load()}
-          home={shell.home}
-          chats={shell.chats}
-          sessions={shell.sessions}
-          assignments={shell.activeAssignments}
-          onOpenChat={shell.openChat}
-          onOpenSession={shell.showSession}
-          onOpenAssignment={shell.openAssignment}
-          onShowSessions={() => shell.selectTab('teaching')}
-          onShowAssessments={() => shell.selectTab('assessments')}
-          onRefresh={() => Promise.all([shell.foreground(), shell.activeAssignments.load(academies.context)])}
-          platform={sessionsPlatform}
-        />
-      ))}
+      {!academies.academies.length && (
+        <HomeHeader academies={academies.academies} selectedId={null} icon={(a) => academyIcon(a.icon)} onChoose={() => {}}
+          avatarUrl={profile.avatarUrl} onOpenSettings={shell.openSettings} platform={sessionsPlatform} />
+      )}
+      {body(null)}
     </View>
   )
 

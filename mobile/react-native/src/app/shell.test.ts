@@ -54,7 +54,8 @@ function setup(options: { remembered?: string | null } = {}) {
     signOutFrom: async (s: AccountScope) => void signOuts.push(s === scope && s.isActive ? 'scope' : 'stale'),
   }
   const writes: string[] = []
-  const selection = { read: () => options.remembered ?? null, write: (a: string) => void writes.push(a), clear: () => {} }
+  // Two academies are granted, so a remembered choice selects one (otherwise the account would be asked).
+  const selection = { read: () => (options.remembered === undefined ? 'a' : options.remembered), write: (a: string) => void writes.push(a), clear: () => {} }
   const late = new Map<string, Map<string, number>>()
   const lateDeadlines = (academyId: string): LateAfterStore => {
     const store = late.get(academyId) ?? late.set(academyId, new Map()).get(academyId)!

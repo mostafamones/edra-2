@@ -286,8 +286,21 @@ describe('AcademiesController', () => {
     assert.equal(model.context?.academyId, 'B')
   })
 
+  test('one academy is selected automatically; several without a valid earlier choice ask', async () => {
+    const one = await loaded(['A'])
+    assert.equal(one.model.context?.academyId, 'A')
+    assert.equal(one.model.needsChoice, false)
+    const several = await loaded(['A', 'B'])
+    assert.equal(several.model.context, null)
+    assert.equal(several.model.needsChoice, true)
+    several.model.select('B')
+    assert.equal(several.model.needsChoice, false)
+    assert.equal(several.store.value, 'B')
+  })
+
   test('a selection made during a load is kept and persisted', async () => {
     const { model, fetch, store } = await loaded(['A', 'B'])
+    model.select('A')
     assert.equal(model.context?.academyId, 'A')
     const revalidation = model.load()
     await fetch.waitFor(2)
@@ -313,11 +326,13 @@ describe('AcademiesController', () => {
     await revoked.fetch.waitFor(1)
     revoked.fetch.respond(0, 200, academiesJSON(['A', 'B']))
     await b
-    assert.equal(revoked.model.context?.academyId, 'A')
+    assert.equal(revoked.model.context, null)
+    assert.equal(revoked.model.needsChoice, true)
   })
 
   test('reselecting keeps the context; A → B → A is a new one', async () => {
     const { model, contexts } = await loaded(['A', 'B'])
+    model.select('A')
     const context = model.context!
     model.select('A')
     assert.equal(model.context, context)
@@ -329,7 +344,7 @@ describe('AcademiesController', () => {
     assert.equal(contexts.length, 3)
   })
 
-  test('a revoked selection falls back to a granted academy', async () => {
+  test('a revoked selection falls back to the only granted academy, else asks and names the lost one', async () => {
     const { model, fetch } = await loaded(['A', 'B'])
     model.select('B')
     const before = model.context!
@@ -339,6 +354,18 @@ describe('AcademiesController', () => {
     assert.equal(await revalidated, false)
     assert.equal(model.context?.academyId, 'A')
     assert.equal(model.isCurrent(before), false)
+
+    const many = await loaded(['A', 'B', 'C'])
+    many.model.select('C')
+    const again = many.model.revalidate()
+    await many.fetch.waitFor(2)
+    many.fetch.respond(1, 200, academiesJSON(['A', 'B']))
+    await again
+    assert.equal(many.model.context, null)
+    assert.equal(many.model.needsChoice, true)
+    assert.equal(many.model.lostAcademy, 'Academy C')
+    many.model.select('A')
+    assert.equal(many.model.lostAcademy, null)
   })
 
   test('network failure keeps granted academies; without any it fails', async () => {
@@ -416,6 +443,7 @@ describe('AcademiesController', () => {
   test('switching away from unsaved work waits for a choice', async () => {
     let dirty = true
     const { model } = await loaded(['A', 'B'], { dirty: () => dirty })
+    model.select('A')
     assert.equal(model.choose('A'), 'selected') // reselecting never asks
     assert.equal(model.choose('B'), 'confirm')
     assert.equal(model.context?.academyId, 'A')

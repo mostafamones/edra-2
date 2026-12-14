@@ -1,0 +1,60 @@
+import { useEffect } from 'react'
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native'
+import { CenterState, Notice, Text } from '../../design/components.tsx'
+import { useTheme } from '../../design/theme.ts'
+import { FeatureIcon } from '../../platform/chrome/FeatureIcon.tsx'
+import { useModel } from '../sessions/screens/hooks.ts'
+import type { SessionsPlatform } from '../sessions/screens/platform.ts'
+import type { Chat } from './api.ts'
+import type { AppNotification, NotificationsModel } from './notificationsModel.ts'
+
+export { decodeNotifications, NotificationsModel, type AppNotification, type NotificationsDeps } from './notificationsModel.ts'
+
+const WHAT: Record<string, string> = {
+  concern_added: 'Added you', concern_message: 'New message', concern_mention: 'Mentioned you', concern_settled: 'Settled', concern_reopened: 'Reopened',
+}
+
+/** The bell's sheet: newest notifications; opening one opens its concern. */
+export function NotificationsSheet({ model, academyId, onOpen, onClose, platform }: {
+  model: NotificationsModel; academyId: string; onOpen: (chat: Chat) => void; onClose: () => void; platform: Pick<SessionsPlatform, 'Header'>
+}) {
+  const theme = useTheme()
+  useModel(model)
+  useEffect(() => void model.load(), [model])
+  const open = (item: AppNotification) =>
+    // A concern opened from a notification; the conversation reads everything else from the server.
+    onOpen({ id: item.concernId, academyId, title: item.concernTitle, direct: false, pinned: false, unread: 0, unreadMentions: 0, updatedAt: item.createdAt, participants: [] } as unknown as Chat)
+  let body
+  if (model.state === 'failed' && !model.items.length) body = <Notice icon="cloud-off" title="Couldn't load notifications" action="Retry" onAction={() => void model.load()} />
+  else if (model.state === 'loading' && !model.items.length) body = <ActivityIndicator style={styles.pending} />
+  else if (!model.items.length) body = <CenterState icon="inbox-check" title="You’re all caught up" />
+  else {
+    body = model.items.map((item) => (
+      <Pressable key={item.id} accessibilityRole="button" onPress={() => open(item)}
+        accessibilityLabel={[item.concernTitle, WHAT[item.kind] ?? 'Update', item.actorName, item.body, item.read ? null : 'Unread'].filter(Boolean).join(', ')}
+        style={({ pressed }) => [styles.row, { borderColor: theme.border }, pressed && { backgroundColor: theme.fill }]}>
+        <View style={[styles.dot, { backgroundColor: item.read ? 'transparent' : theme.accent }]} />
+        <View style={styles.text}>
+          <Text variant="title" numberOfLines={1}>{item.concernTitle}</Text>
+          <Text variant="small" color={theme.muted} numberOfLines={2}>{[WHAT[item.kind] ?? 'Update', item.actorName, item.body].filter(Boolean).join(' · ')}</Text>
+        </View>
+        <FeatureIcon name="chevron-right" size={16} color={theme.muted} />
+      </Pressable>
+    ))
+  }
+  return (
+    <View style={{ flex: 1, backgroundColor: theme.canvas }}>
+      <platform.Header title="Notifications" leading={{ title: 'Close', role: 'cancel', onPress: onClose }}
+        trailing={model.unread ? { title: 'Mark all read', onPress: () => void model.markAllRead() } : undefined} />
+      <ScrollView contentContainerStyle={styles.content}>{body}</ScrollView>
+    </View>
+  )
+}
+
+const styles = StyleSheet.create({
+  content: { padding: 16, gap: 8 },
+  pending: { paddingVertical: 40 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 18, borderWidth: StyleSheet.hairlineWidth * 2 },
+  dot: { width: 8, height: 8, borderRadius: 4 },
+  text: { flex: 1, minWidth: 0, gap: 2 },
+})

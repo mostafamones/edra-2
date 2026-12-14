@@ -31,6 +31,13 @@ export class AcademiesController extends Model {
   academies: readonly Academy[] = []
   /** A voluntary switch waiting for Save / Discard / Keep editing. */
   pendingAcademy: Academy | null = null
+  /**
+   * Several academies are granted and none is selected: no valid earlier choice is remembered, so the account
+   * chooses (academy.html). One granted academy, or a still-valid earlier choice, is selected automatically.
+   */
+  needsChoice = false
+  /** The selected academy's name when access to it was removed (states.html), until another is chosen. */
+  lostAcademy: string | null = null
 
   private readonly deps: AcademiesDeps
   private readonly selection: AcademySelection
@@ -77,7 +84,9 @@ export class AcademiesController extends Model {
       const kind = error instanceof ApiError ? error.kind : 'network'
       if (kind === 'unauthenticated') return this.deps.onUnauthenticated()
       if (kind === 'forbidden') {
+        this.noteLoss([])
         this.academies = []
+        this.needsChoice = false
         this.setSelection(null)
         this.state = { kind: 'loaded' }
       } else if (kind === 'cancelled') {
@@ -98,11 +107,15 @@ export class AcademiesController extends Model {
     } catch {}
     if (stale()) return
 
+    this.noteLoss(academies)
     this.academies = academies
-    // Keep a still-granted selection, else the remembered one, else the first. Never restore from cache.
+    // Keep a still-granted selection, else the remembered one, else the only academy; with several and no valid
+    // earlier choice, the account chooses. Never restore from cache.
     const granted = (id: string | null | undefined) => !!id && academies.some((a) => a.id === id)
     const current = this.context?.academyId
-    this.setSelection(granted(current) ? current! : granted(remembered) ? remembered : (academies[0]?.id ?? null))
+    const next = granted(current) ? current! : granted(remembered) ? remembered : academies.length === 1 ? academies[0].id : null
+    this.needsChoice = next === null && academies.length > 1
+    this.setSelection(next)
     this.state = { kind: 'loaded' }
     this.changed()
   }
@@ -145,8 +158,16 @@ export class AcademiesController extends Model {
 
   select(academyId: string): void {
     if (!this.deps.scope.isActive || !this.academies.some((a) => a.id === academyId)) return
+    this.needsChoice = false
+    this.lostAcademy = null
     this.setSelection(academyId)
     this.changed()
+  }
+
+  /** Remembers the selected academy's name when the new grant list no longer includes it. */
+  private noteLoss(next: readonly Academy[]): void {
+    const current = this.selected
+    if (current && !next.some((a) => a.id === current.id)) this.lostAcademy = current.name
   }
 
   private setSelection(academyId: string | null): void {
