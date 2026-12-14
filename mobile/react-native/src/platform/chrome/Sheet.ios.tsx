@@ -7,7 +7,7 @@ import { useState, type ReactNode } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
 import type { BarItem, HeaderProps } from '../../features/sessions/screens/platform.ts'
-import { useColors } from '../../features/sessions/screens/theme.ts'
+import { useTheme } from '../../design/theme.ts'
 import { useSearchText } from './Bars.ios.tsx'
 import { FeatureIcon } from './FeatureIcon.tsx'
 import { FullScreen, SheetContent } from './FullScreen.tsx'
@@ -49,7 +49,8 @@ function SheetBar({ bar, children }: { bar?: HeaderProps; children: ReactNode })
 }
 
 function PageSheet({ visible, detent = 'large', children, onDismiss, dismissDisabled, notifyOnClose, background }: FeatureSheetProps) {
-  const colors = useColors()
+  const theme = useTheme()
+  const surface = background ?? theme.canvas
   const [bar, setBar] = useState<HeaderProps>()
   return (
     <Host style={styles.anchor}>
@@ -65,10 +66,10 @@ function PageSheet({ visible, detent = 'large', children, onDismiss, dismissDisa
           presentationDragIndicator(dismissDisabled ? 'hidden' : 'visible'),
           interactiveDismissDisabled(!!dismissDisabled),
           // One surface behind the bar, the body and the home-indicator inset, instead of the default sheet material around an opaque body.
-          ...(background ? [presentationBackground(background)] : []),
+          presentationBackground(surface),
         ]}>
           <SheetBar bar={bar}>
-            <View style={[styles.fill, { backgroundColor: background ?? colors.background }]}>
+            <View style={[styles.fill, { backgroundColor: surface }]}>
               <SafeAreaProvider>
                 <SheetBarContext.Provider value={setBar}>
                   <SheetContent>{visible && children}</SheetContent>
