@@ -91,7 +91,7 @@ export function ScheduleEditor({ context, deps, role, schedule, directory, onCha
         <ScrollView keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, { paddingBottom: bottom + 24 }]}>
           {message && <Text accessibilityLiveRegion="polite" style={[styles.message, { color: colors.red }]}>{message}</Text>}
           <Field label="Name">
-            <TextInput value={draft.title} onChangeText={(title) => set({ title })} accessibilityLabel="Name" maxLength={100} style={[styles.input, { color: colors.label, backgroundColor: colors.tile }]} />
+            <TextInput value={draft.title} onChangeText={(title) => set({ title })} accessibilityLabel="Name" maxLength={100} style={[styles.input, { color: colors.label, backgroundColor: colors.tile, borderColor: colors.separator }]} />
           </Field>
           {!schedule && kinds.length > 1 && (
             <Field label="Schedule">
@@ -113,16 +113,16 @@ export function ScheduleEditor({ context, deps, role, schedule, directory, onCha
               </View>
             )}
           </Field>
-          <View style={[styles.switchRow, { backgroundColor: colors.tile }]}>
+          <View style={[styles.switchRow, { backgroundColor: colors.tile, borderColor: colors.separator }]}>
             <Text style={[styles.body, { color: colors.label }]}>Mandatory attendance</Text>
             <Switch value={draft.mandatory} onValueChange={(mandatory) => set({ mandatory })} accessibilityLabel="Mandatory attendance" trackColor={{ true: palette.brand }} />
           </View>
           <Field label="Location">
-            <TextInput value={draft.location} onChangeText={(location) => set({ location })} accessibilityLabel="Location" maxLength={120} style={[styles.input, { color: colors.label, backgroundColor: colors.tile }]} />
+            <TextInput value={draft.location} onChangeText={(location) => set({ location })} accessibilityLabel="Location" maxLength={120} style={[styles.input, { color: colors.label, backgroundColor: colors.tile, borderColor: colors.separator }]} />
           </Field>
           <SectionTitle title={draft.kind === 'recurring' ? 'Weekly slots' : 'Sessions'} detail={directory.timeZone ? `${(directory.timeZone.split('/').pop() ?? '').replace(/_/g, ' ')} time` : undefined} />
           {draft.items.map((item, index) => (
-            <View key={index} style={[styles.item, { backgroundColor: colors.tile }]}>
+            <View key={index} style={[styles.item, { backgroundColor: colors.tile, borderColor: colors.separator }]}>
               <View style={styles.pills}>
                 {draft.kind === 'recurring'
                   ? pick('Day', WEEKDAYS_SHORT[item.weekday - 1], WEEKDAYS_SHORT.map((d, i) => ({ key: i + 1, title: d })), item.weekday, (weekday) => setItem(index, { weekday }))
@@ -163,10 +163,10 @@ const styles = StyleSheet.create({
   message: { fontSize: 15, lineHeight: 20 },
   field: { gap: 6 },
   label: { fontSize: 14, fontWeight: '500', marginHorizontal: 4 },
-  input: { minHeight: 46, borderRadius: 14, paddingHorizontal: 14, fontSize: 16 },
+  input: { minHeight: 46, borderRadius: 14, borderWidth: StyleSheet.hairlineWidth * 2, paddingHorizontal: 14, fontSize: 16 },
   pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, flex: 1 },
-  switchRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 52, borderRadius: 14, paddingHorizontal: 14 },
+  switchRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 52, borderRadius: 14, borderWidth: StyleSheet.hairlineWidth * 2, paddingHorizontal: 14 },
   body: { fontSize: 16 },
-  item: { flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 14, padding: 12 },
+  item: { flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 14, borderWidth: StyleSheet.hairlineWidth * 2, padding: 12 },
   add: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', minHeight: 44, paddingHorizontal: 4 },
 })

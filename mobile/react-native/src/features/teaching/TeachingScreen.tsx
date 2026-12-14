@@ -94,19 +94,36 @@ export function TeachingScreen(props: TeachingProps) {
     </>
   )
   if (view !== 'agenda') {
+    const historyWaiting = view === 'history' && (!today || !zone)
     return (
       <View style={{ flex: 1, backgroundColor: colors.background }}>
         {switcher}
-        {view === 'history' && (!today || !zone) ? <View style={styles.center}><ActivityIndicator accessibilityLabel="Loading" /></View> : others}
+        {historyWaiting ? (
+          timetable.state.kind === 'failed'
+            ? <Unavailable title="Couldn't load schedules" message={timetable.state.message} action="Retry" onAction={() => void model.load(context)} />
+            : <View style={styles.center}><ActivityIndicator accessibilityLabel="Loading" /></View>
+        ) : others}
       </View>
     )
   }
 
-  // Without a first answer there is no academy day to show.
+  // Without a first answer there is no academy day to show, but Groups, Schedules and History stay reachable.
   if (timetable.state.kind === 'failed' && !today) {
-    return <Unavailable title="Couldn't load schedules" message={timetable.state.message} action="Retry" onAction={() => void model.load(context)} />
+    return (
+      <View style={{ flex: 1, backgroundColor: colors.background }}>
+        {switcher}
+        <Unavailable title="Couldn't load schedules" message={timetable.state.message} action="Retry" onAction={() => void model.load(context)} />
+      </View>
+    )
   }
-  if (!today || !selected) return <View style={styles.center}><ActivityIndicator accessibilityLabel="Loading schedules" /></View>
+  if (!today || !selected) {
+    return (
+      <View style={{ flex: 1, backgroundColor: colors.background }}>
+        {switcher}
+        <View style={styles.center}><ActivityIndicator accessibilityLabel="Loading schedules" /></View>
+      </View>
+    )
+  }
 
   const items = agenda({ day: selected, today, now: clock?.time ?? '00:00:00', timeZone: zone!, schedules: timetable.schedules, live: live.sessions })
   const begin = (schedule: StartableSchedule) => void start.start(schedule, academyName, context, true)
@@ -198,7 +215,7 @@ function Entry({ item, onPress, disabled }: { item: AgendaItem; onPress?: () => 
         <Text style={[styles.timeText, { color: live ? palette.accent : colors.label }]}>{start}</Text>
         {end && <Text style={[styles.small, { color: colors.secondary }]}>{end}</Text>}
       </View>
-      <View style={[styles.card, { backgroundColor: live ? palette.liveFill : colors.tile }]}>
+      <View style={[styles.card, { backgroundColor: live ? palette.liveFill : colors.tile, borderColor: live ? 'transparent' : colors.separator }]}>
         <View style={[styles.stripe, { backgroundColor: stripe ?? colors.secondary }, !stripe && styles.faint]} />
         <View style={styles.titleLine}>
           <Text numberOfLines={2} style={[styles.title, styles.flex, { color: colors.label }]}>{title}</Text>
@@ -240,7 +257,7 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.6 },
   time: { width: 50, paddingTop: 13 },
   timeText: { fontSize: 14, lineHeight: 19, fontWeight: '600', fontVariant: ['tabular-nums'] },
-  card: { flex: 1, borderRadius: 17, paddingVertical: 13, paddingLeft: 20, paddingRight: 14, gap: 3 },
+  card: { flex: 1, borderRadius: 17, borderWidth: StyleSheet.hairlineWidth * 2, paddingVertical: 13, paddingLeft: 20, paddingRight: 14, gap: 3 },
   stripe: { position: 'absolute', left: 8, top: 14, bottom: 14, width: 3, borderRadius: 2 },
   faint: { opacity: 0.4 },
   titleLine: { flexDirection: 'row', alignItems: 'center', gap: 8 },

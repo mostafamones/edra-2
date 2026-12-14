@@ -26,8 +26,8 @@ export function ViewSwitcher({ value, onChange }: { value: TeachingView; onChang
         return (
           <Pressable key={key} accessibilityRole="tab" accessibilityState={{ selected }} onPress={() => onChange(key)}
             style={[styles.segment, selected && [styles.selected, { backgroundColor: colors.tile }]]}>
-            {/* Shrinks to fit narrow screens and large text rather than hiding a view. */}
-            <Text variant="callout" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} color={colors.label} style={selected ? styles.strong : undefined}>{title}</Text>
+            {/* Compact size + downscaling keeps all four views reachable on narrow screens and with larger text. */}
+            <Text variant="caption" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65} color={colors.label} style={selected ? styles.strong : styles.segmentMedium}>{title}</Text>
           </Pressable>
         )
       })}
@@ -145,7 +145,7 @@ export function ActionButton({ title, onPress, prominent, destructive, disabled,
   const palette = useTeachingPalette()
   return (
     <Pressable accessibilityRole="button" accessibilityState={{ disabled: !!disabled || !!busy, busy: !!busy }} disabled={disabled || busy} onPress={onPress}
-      style={({ pressed }) => [styles.action, { backgroundColor: prominent ? palette.brand : colors.tile }, (disabled || pressed) && { opacity: disabled ? 0.4 : 0.7 }]}>
+      style={({ pressed }) => [styles.action, { backgroundColor: prominent ? palette.brand : colors.tile, borderColor: prominent ? 'transparent' : colors.separator }, (disabled || pressed) && { opacity: disabled ? 0.4 : 0.7 }]}>
       {busy ? <ActivityIndicator color={prominent ? '#FFFFFF' : undefined} /> : (
         <Text style={[styles.body, styles.strong, { color: prominent ? '#FFFFFF' : destructive ? colors.red : palette.accent }]}>{title}</Text>
       )}
@@ -157,9 +157,9 @@ export { hm, WEEKDAYS_SHORT } from './format.ts'
 
 export const styles = StyleSheet.create({
   segments: { flexDirection: 'row', borderRadius: 22, padding: 3 },
-  segment: { flex: 1, minHeight: 34, borderRadius: 19, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
+  segment: { flex: 1, minHeight: 36, borderRadius: 19, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
   selected: { shadowColor: '#000', shadowOpacity: 0.08, shadowRadius: 4, shadowOffset: { width: 0, height: 1 } },
-  segmentText: { fontSize: 13, fontWeight: '500' },
+  segmentMedium: { fontWeight: '500' },
   strong: { fontWeight: '600' },
   search: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 22, paddingHorizontal: 12, minHeight: 42 },
   input: { flex: 1, fontSize: 16, paddingVertical: 10 },
@@ -179,5 +179,5 @@ export const styles = StyleSheet.create({
   tag: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 10, alignSelf: 'flex-start' },
   tagText: { fontSize: 12, fontWeight: '600' },
   empty: { alignItems: 'center', justifyContent: 'center', paddingVertical: 40, gap: 10 },
-  action: { minHeight: 50, borderRadius: 25, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
+  action: { minHeight: 50, borderRadius: 25, borderWidth: StyleSheet.hairlineWidth * 2, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
 })

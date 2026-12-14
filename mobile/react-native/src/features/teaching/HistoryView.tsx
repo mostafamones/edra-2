@@ -1,11 +1,12 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native'
+import { useThemeColors as useColors } from '../../design/colors.ts'
+import { Notice, Text } from '../../design/components.tsx'
 import { FeatureIcon } from '../../platform/chrome/FeatureIcon.tsx'
 import type { AcademyContext } from '../sessions/port.ts'
 import { useDebounced, useModel } from '../sessions/screens/hooks.ts'
 import type { SessionsPlatform } from '../sessions/screens/platform.ts'
 import { useRefresh } from '../sessions/screens/SessionsHomeScreen.tsx'
-import { useColors } from '../sessions/screens/theme.ts'
 import type { Day } from './calendar.ts'
 import type { HistoryArchive, HistoryPublication, PastSession } from './contract.ts'
 import { attendance, DATE_PRESETS, historyDays, presetRange, sessionTimes, type DatePreset } from './history.ts'
@@ -102,6 +103,9 @@ export function HistoryView({ context, deps, timeZone, today, onOpen, platform, 
           items={[{ key: 'any', title: ANY_STATUS, checked: publication === null, onPress: () => setPublication(null) },
             ...(Object.keys(PUBLICATION) as HistoryPublication[]).map((k) => ({ key: k, title: PUBLICATION[k], checked: publication === k, onPress: () => setPublication(k) }))]} />
       </View>
+      {model.state.kind === 'failed' && model.sessions.length > 0 && (
+        <Notice icon="wifi-off-01" title="Couldn't refresh history" action="Retry" onAction={() => void model.load()} />
+      )}
       {body}
       {model.isLoadingMore && <ActivityIndicator style={styles.more} />}
       {model.loadMoreError && (
@@ -117,8 +121,9 @@ export function HistoryView({ context, deps, timeZone, today, onOpen, platform, 
 function HistoryTags({ session }: { session: PastSession }) {
   const colors = useColors()
   const state = session.publication
+  const tint = state === 'published' ? colors.accentText : state === 'pending_corrections' ? colors.orange : colors.secondary
   const tags = [
-    state && state !== 'published' ? <Tag key="publication" text={PUBLICATION[state]} tint={state === 'pending_corrections' ? colors.orange : colors.secondary} /> : null,
+    state ? <Tag key="publication" text={PUBLICATION[state]} tint={tint} /> : null,
     session.session_archived_at ? <Tag key="archived" text="Archived" tint={colors.orange} /> : null,
   ].filter(Boolean)
   return tags.length ? <View style={styles.tags}>{tags}</View> : null
