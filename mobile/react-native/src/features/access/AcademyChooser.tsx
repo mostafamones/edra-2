@@ -1,3 +1,4 @@
+import { DIVIDER } from '../../design/divider.ts'
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Card, Notice, Text } from '../../design/components.tsx'
@@ -56,7 +57,7 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: 20, gap: 18 },
   logo: { alignItems: 'center', marginBottom: 40 },
   title: { marginTop: 8, marginHorizontal: 4 },
-  hairline: { height: StyleSheet.hairlineWidth, marginLeft: 76 },
+  hairline: DIVIDER,
   row: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 16, paddingVertical: 14, minHeight: 76 },
   icon: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center' },
   text: { flex: 1, minWidth: 0, gap: 2 },

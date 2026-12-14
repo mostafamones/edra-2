@@ -9,7 +9,7 @@ import { FONTS } from './fonts.ts'
 export const type = StyleSheet.create({
   pageTitle: { fontFamily: FONTS.pageTitle, fontSize: 28, lineHeight: 36 },
   number: { fontFamily: FONTS.pageTitle, fontSize: 30, lineHeight: 38, fontVariant: ['tabular-nums'] },
-  section: { fontFamily: FONTS.heading, fontSize: 18, lineHeight: 26 },
+  section: { fontFamily: FONTS.heading, fontSize: 18, lineHeight: 24, includeFontPadding: false },
   cardTitle: { fontFamily: FONTS.pageTitle, fontSize: 16, lineHeight: 22 },
   title: { fontFamily: FONTS.bodySemibold, fontSize: 16, lineHeight: 21 },
   body: { fontFamily: FONTS.body, fontSize: 16, lineHeight: 22 },

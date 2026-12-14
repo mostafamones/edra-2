@@ -1,3 +1,4 @@
+import { DIVIDER } from '../../design/divider.ts'
 import type { ReactNode } from 'react'
 import { ActivityIndicator, Pressable, StyleSheet, TextInput, View, type ColorValue } from 'react-native'
 import { Text } from '../../design/components.tsx'
@@ -35,6 +36,28 @@ export function ViewSwitcher({ value, onChange }: { value: TeachingView; onChang
   )
 }
 
+/** Search with an optional compact trailing action (Groups' and Schedules' "+ New"), on one line. */
+export function SearchRow({ children, action }: { children: ReactNode; action?: ReactNode }) {
+  return (
+    <View style={styles.searchRow}>
+      <View style={styles.flex}>{children}</View>
+      {action}
+    </View>
+  )
+}
+
+/** The compact create action beside a search field: Hugeicons plus and "New", named in full for accessibility. */
+export function NewButton({ label, onPress }: { label: string; onPress: () => void }) {
+  const colors = useColors()
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} hitSlop={6}
+      style={({ pressed }) => [styles.newButton, { backgroundColor: colors.fill, opacity: pressed ? 0.6 : 1 }]}>
+      <FeatureIcon name="add-01" size={18} color={colors.accentText} />
+      <Text variant="callout" color={colors.accentText}>New</Text>
+    </Pressable>
+  )
+}
+
 export function SearchField({ value, onChange, label }: { value: string; onChange: (text: string) => void; label: string }) {
   const colors = useColors()
   return (
@@ -47,11 +70,15 @@ export function SearchField({ value, onChange, label }: { value: string; onChang
 }
 
 /** A section title with an optional trailing count. */
-export function SectionTitle({ title, detail, trailing }: { title: string; detail?: string; trailing?: ReactNode }) {
+/**
+ * A section heading 8 pt above its content and ~22 pt below the previous section. `gap` is the parent's flex gap,
+ * when it has one, so the heading's own margins don't stack on it.
+ */
+export function SectionTitle({ title, detail, trailing, gap = 0 }: { title: string; detail?: string; trailing?: ReactNode; gap?: number }) {
   const colors = useColors()
   const theme = useTheme()
   return (
-    <View style={styles.sectionLine}>
+    <View style={[styles.sectionLine, gap ? { marginTop: Math.max(0, SECTION_TOP - gap), marginBottom: SECTION_BOTTOM - gap } : null]}>
       <Text variant="section" accessibilityRole="header" color={theme.heading} style={styles.flex}>{title}</Text>
       {!!detail && <Text variant="small" color={colors.secondary}>{detail}</Text>}
       {trailing}
@@ -155,6 +182,9 @@ export function ActionButton({ title, onPress, prominent, destructive, disabled,
 
 export { hm, WEEKDAYS_SHORT } from './format.ts'
 
+const SECTION_TOP = 22
+const SECTION_BOTTOM = 8
+
 export const styles = StyleSheet.create({
   segments: { flexDirection: 'row', borderRadius: 22, padding: 3 },
   segment: { flex: 1, minHeight: 36, borderRadius: 19, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
@@ -162,12 +192,14 @@ export const styles = StyleSheet.create({
   segmentMedium: { fontWeight: '500' },
   strong: { fontWeight: '600' },
   search: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 22, paddingHorizontal: 12, minHeight: 42 },
+  searchRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  newButton: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 42, paddingHorizontal: 14, borderRadius: 21 },
   input: { flex: 1, fontSize: 16, paddingVertical: 10 },
-  sectionLine: { flexDirection: 'row', alignItems: 'baseline', gap: 8, marginTop: 22, marginBottom: 8, marginHorizontal: 4 },
+  sectionLine: { flexDirection: 'row', alignItems: 'baseline', gap: 8, marginTop: SECTION_TOP, marginBottom: SECTION_BOTTOM, marginHorizontal: 4 },
   section: { fontSize: 18, lineHeight: 23, fontWeight: '600', flex: 1 },
   tile: { borderRadius: 20, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth * 2 },
   flex: { flex: 1, minWidth: 0 },
-  hairline: { height: StyleSheet.hairlineWidth, marginLeft: 16 },
+  hairline: DIVIDER,
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12, minHeight: 56 },
   text: { flex: 1, minWidth: 0, gap: 2 },
   title: { fontSize: 16, lineHeight: 21, fontWeight: '600' },

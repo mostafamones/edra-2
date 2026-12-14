@@ -1,3 +1,4 @@
+import { DIVIDER } from '../../design/divider.ts'
 import { useEffect, useState } from 'react'
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native'
 import { Notice, Text } from '../../design/components.tsx'
@@ -98,7 +99,7 @@ export function StudentsScreen({ context, deps, navigator, platform }: {
           </ScrollView>
         </View>
       )}
-      {model.rows.length > 0 && <SectionTitle title={searching ? 'Results' : 'All students'} detail={String(model.total)} />}
+      {model.rows.length > 0 && <SectionTitle gap={12} title={searching ? 'Results' : 'All students'} detail={String(model.total)} />}
     </View>
   )
 
@@ -161,7 +162,7 @@ const styles = StyleSheet.create({
   rowShell: { overflow: 'hidden', borderLeftWidth: StyleSheet.hairlineWidth * 2, borderRightWidth: StyleSheet.hairlineWidth * 2 },
   first: { borderTopLeftRadius: 20, borderTopRightRadius: 20, borderTopWidth: StyleSheet.hairlineWidth * 2 },
   last: { borderBottomLeftRadius: 20, borderBottomRightRadius: 20, borderBottomWidth: StyleSheet.hairlineWidth * 2 },
-  hairline: { height: StyleSheet.hairlineWidth, marginLeft: 68 },
+  hairline: DIVIDER,
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 11, minHeight: 64 },
   text: { flex: 1, minWidth: 0, gap: 2 },
   more: { paddingVertical: 16 },

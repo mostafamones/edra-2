@@ -1,3 +1,4 @@
+import { DIVIDER } from '../../design/divider.ts'
 import { useEffect, useRef, useState, useSyncExternalStore, type ComponentRef, type ReactNode } from 'react'
 import { Image, Pressable, RefreshControl, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -521,7 +522,7 @@ const styles = StyleSheet.create({
   step: { padding: 6, minWidth: 32, minHeight: 32, alignItems: 'center', justifyContent: 'center' },
   flip: { transform: [{ scaleX: -1 }] },
   stats: { paddingHorizontal: 16, gap: 12 },
-  hairline: { height: StyleSheet.hairlineWidth, marginLeft: 16 },
+  hairline: DIVIDER,
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 13, minHeight: 66 },
   text: { flex: 1, minWidth: 0, gap: 2 },
   live: { minWidth: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: 5, paddingHorizontal: 8, gap: 5, borderRadius: 22 },

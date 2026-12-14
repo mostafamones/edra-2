@@ -14,7 +14,7 @@ export function PageHeader({ title, subtitle, trailing }: { title: string; subti
   return (
     <View style={[styles.header, { paddingTop: top + 8 }]}>
       <View style={styles.row}>
-        <Text accessibilityRole="header" numberOfLines={2} style={[styles.title, { fontSize: 29 * scale, color: colors.label }]}>
+        <Text accessibilityRole="header" numberOfLines={2} style={[styles.title, { fontSize: 29 * scale, lineHeight: Math.round(29 * scale * 1.22), color: colors.label }]}>
           {title}
         </Text>
         {trailing?.(43 * scale)}
@@ -29,9 +29,10 @@ export function PageHeader({ title, subtitle, trailing }: { title: string; subti
 }
 
 const styles = StyleSheet.create({
-  header: { paddingHorizontal: 20, paddingBottom: 14, gap: 2 },
+  header: { paddingHorizontal: 20, paddingBottom: 14 },
   row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
   // Approved type scale: Poppins SemiBold page titles, Figtree for the academy line.
-  title: { fontFamily: FONTS.pageTitle, flexShrink: 1 },
-  subtitle: { fontSize: 15, fontFamily: FONTS.bodyMedium },
+  // Poppins carries tall ascenders: no Android font padding, a tight line height, so the academy sits close beneath.
+  title: { fontFamily: FONTS.pageTitle, flexShrink: 1, includeFontPadding: false },
+  subtitle: { fontSize: 15, lineHeight: 20, fontFamily: FONTS.bodyMedium, includeFontPadding: false, marginTop: 2 },
 });

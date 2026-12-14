@@ -1,3 +1,4 @@
+import { DIVIDER } from '../../design/divider.ts'
 import { useEffect, useState } from 'react'
 import { KeyboardAvoidingView, Platform as RNPlatform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native'
 import { Notice, PrimaryButton, Text } from '../../design/components.tsx'
@@ -14,7 +15,7 @@ import type { Participation, StudentRecord } from './contract.ts'
 import { studentEvents } from './events.ts'
 import { StudentCommands } from './models.ts'
 import {
-  draftFrom, draftProblems, EMPTY_DRAFT, fieldErrors, inputFrom, isGroupCompatible, PARTICIPATION, yearLabel, type DraftField, type StudentDraft,
+  draftFrom, draftProblems, EMPTY_DRAFT, fieldErrors, inputFrom, isGroupCompatible, PARTICIPATION, type DraftField, type StudentDraft,
 } from './present.ts'
 import { Field, Group } from './ui.tsx'
 
@@ -117,7 +118,7 @@ export function StudentForm({ context, deps, recordId, onDone, platform }: {
       <>
         {message && <Notice icon="alert-02" tone="warning" title={message} />}
         {saved && <Notice icon="tick-02" title={saved} />}
-        <SectionTitle title="Student details" />
+        <SectionTitle gap={10} title="Student details" />
         <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
           <Input label="Full name" value={draft.fullName} error={errors.fullName} onChange={(fullName) => set({ fullName })} autoCapitalize="words" textContentType="name" />
           <View style={[styles.hairline, { backgroundColor: theme.border }]} />
@@ -125,7 +126,7 @@ export function StudentForm({ context, deps, recordId, onDone, platform }: {
           <View style={[styles.hairline, { backgroundColor: theme.border }]} />
           <Input label="Guardian mobile" value={draft.parentPhone} error={errors.parentPhone} onChange={(parentPhone) => set({ parentPhone })} keyboardType="phone-pad" textContentType="telephoneNumber" />
         </View>
-        <SectionTitle title="Participation" />
+        <SectionTitle gap={10} title="Participation" />
         {placementEditable ? (
           <View style={[styles.segments, { backgroundColor: theme.fill }]} accessibilityRole="radiogroup">
             {(Object.keys(PARTICIPATION) as Participation[]).map((p) => {
@@ -139,7 +140,7 @@ export function StudentForm({ context, deps, recordId, onDone, platform }: {
             })}
           </View>
         ) : <Group><Field label="Participation" value={PARTICIPATION[draft.participation]} /></Group>}
-        <SectionTitle title="Placement" />
+        <SectionTitle gap={10} title="Placement" />
         {placementEditable ? (
           <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
             <MenuRow platform={platform} label="Grade" value={levelName}
@@ -185,7 +186,6 @@ export function StudentForm({ context, deps, recordId, onDone, platform }: {
         trailing={commands.busy ? { title: 'Saving', busy: true, onPress: () => {} } : undefined} />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={RNPlatform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={[styles.content, { paddingBottom: bottom + 24 }]}>
-          {page?.academic_year && <Text variant="callout" color={theme.muted}>{yearLabel(record?.academic_year.start_year ?? page.academic_year.start_year)}</Text>}
           {body}
         </ScrollView>
       </KeyboardAvoidingView>
@@ -221,7 +221,7 @@ function Input({ label, value, error, onChange, ...props }: {
 const styles = StyleSheet.create({
   content: { padding: 16, gap: 10 },
   card: { borderRadius: 20, borderWidth: StyleSheet.hairlineWidth * 2, overflow: 'hidden' },
-  hairline: { height: StyleSheet.hairlineWidth, marginLeft: 16 },
+  hairline: DIVIDER,
   input: { paddingHorizontal: 16, paddingTop: 10, paddingBottom: 8, gap: 2 },
   text: { paddingVertical: 6, paddingHorizontal: 0, minHeight: 36 },
   segments: { flexDirection: 'row', borderRadius: 22, padding: 3 },

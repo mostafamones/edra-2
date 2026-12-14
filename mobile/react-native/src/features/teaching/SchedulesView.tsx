@@ -8,7 +8,7 @@ import { useRefresh } from '../sessions/screens/SessionsHomeScreen.tsx'
 import { useThemeColors as useColors } from '../../design/colors.ts'
 import { audienceText, DEFAULT_SCHEDULE_FILTER, isFiltered, scheduleSections, timing, type ScheduleFilter } from './schedules.ts'
 import type { TimetableModel } from './timetable.ts'
-import { ActionButton, Empty, LiveBadge, Pending, Row, SearchField, SectionTitle, Tile } from './ui.tsx'
+import { Empty, LiveBadge, NewButton, Pending, Row, SearchField, SearchRow, SectionTitle, Tile } from './ui.tsx'
 
 export type SchedulesViewProps = Readonly<{
   directory: TimetableModel
@@ -73,7 +73,9 @@ export function SchedulesView({ directory, liveSchedules, onOpen, onCreate, plat
     <ScrollView style={{ flex: 1 }} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled"
       contentContainerStyle={[styles.content, { paddingBottom: bottom + 24 }]} refreshControl={<RefreshControl {...refresh} />}>
       {header}
-      <SearchField value={filter.search} onChange={(search) => set({ search })} label="Search schedules" />
+      <SearchRow action={directory.hasOpenYear ? <NewButton label="New schedule" onPress={onCreate} /> : null}>
+        <SearchField value={filter.search} onChange={(search) => set({ search })} label="Search schedules" />
+      </SearchRow>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.bleed} contentContainerStyle={styles.filters}>
         <platform.PillMenu title={STATUS[filter.status]} accessibilityLabel={`Status, ${STATUS[filter.status]}`}
           items={(Object.keys(STATUS) as ScheduleFilter['status'][]).map((k) => ({ key: k, title: STATUS[k], checked: filter.status === k, onPress: () => set({ status: k }) }))} />
@@ -87,7 +89,6 @@ export function SchedulesView({ directory, liveSchedules, onOpen, onCreate, plat
         <platform.PillMenu title={ATTENDANCE[filter.attendance]} accessibilityLabel={`Attendance, ${ATTENDANCE[filter.attendance]}`}
           items={(Object.keys(ATTENDANCE) as ScheduleFilter['attendance'][]).map((k) => ({ key: k, title: ATTENDANCE[k], checked: filter.attendance === k, onPress: () => set({ attendance: k }) }))} />
       </ScrollView>
-      {directory.hasOpenYear && <ActionButton title="New schedule" onPress={onCreate} />}
       {body}
       {directory.state.kind === 'failed' && schedules.length > 0 && (
         <Notice icon="wifi-off-01" title="Couldn't refresh schedules" detail={directory.state.message} action="Retry" onAction={() => void directory.load()} />

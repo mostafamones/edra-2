@@ -75,9 +75,8 @@ export function StudentProfile({ context, deps, student, timeZone, onEdit, platf
         <View style={styles.identity} accessible accessibilityRole="header" accessibilityLabel={[name, placementLine(record), identityLine(record)].join(', ')}>
           <Initials name={name} size={64} />
           <View style={styles.flex}>
-            <Text variant="pageTitle" numberOfLines={3} style={styles.name}>{name}</Text>
-            <Text variant="callout" color={theme.muted}>{placementLine(record)}</Text>
-            <Text variant="callout" color={theme.muted}>{identityLine(record)}</Text>
+            <OneLineName name={name} />
+            <Text variant="callout" color={theme.muted} numberOfLines={1}>{`${record.level_name} · ${PARTICIPATION[record.participation_type]}`}</Text>
           </View>
         </View>
         {(record.archived_at || readOnly) && (
@@ -100,6 +99,24 @@ export function StudentProfile({ context, deps, student, timeZone, onEdit, platf
       <platform.Sheet visible={!!sheet} onDismiss={() => setSheet(null)}>
         {sheet && <SheetPage sheet={sheet} setSheet={setSheet} context={context} deps={deps} record={record} report={report} reportState={model.report.state} onReload={() => void model.load()} timeZone={timeZone} onEdit={onEdit} platform={platform} />}
       </platform.Sheet>
+    </View>
+  )
+}
+
+/**
+ * The full name on one line; when it doesn't fit at the current width and text size, the first two name parts
+ * (still one line, scaling down slightly before truncating). The full name stays in the accessibility label and
+ * in Details.
+ */
+function OneLineName({ name }: { name: string }) {
+  const [fits, setFits] = useState(true)
+  const short = name.split(/\s+/).filter(Boolean).slice(0, 2).join(' ')
+  return (
+    <View>
+      {/* Measures the full name, unconstrained, at the same width and size; never seen or announced. */}
+      <Text variant="pageTitle" style={[styles.name, styles.measure]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+        onTextLayout={(e) => setFits(e.nativeEvent.lines.length <= 1)}>{name}</Text>
+      <Text variant="pageTitle" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={styles.name}>{fits ? name : short}</Text>
     </View>
   )
 }
@@ -314,7 +331,7 @@ function ManagePage({ context, deps, record, leading, platform, timeZone, open }
       <ScrollView contentContainerStyle={styles.sheet}>
         {message && <Notice icon="alert-02" tone="warning" title={message} />}
         {commands.busy && <ActivityIndicator accessibilityLabel="Saving" />}
-        <SectionTitle title="Online access" trailing={<Badge text={access.label} tone={access.tone} />} />
+        <SectionTitle gap={14} title="Online access" trailing={<Badge text={access.label} tone={access.tone} />} />
         <Group>
           <Field label="Account" value={record.online_account === 'not_connected' ? 'Not connected' : 'Linked'} />
           {latest && <Field label={latest.action === 'suspended' ? 'Suspended' : 'Restored'} value={[dayTime(latest.at, timeZone), latest.actor_name].filter(Boolean).join(' · ')} />}
@@ -335,7 +352,7 @@ function ManagePage({ context, deps, record, leading, platform, timeZone, open }
             </View>
           </View>
         )}
-        <SectionTitle title="Student record" trailing={<Badge text={archived ? 'Archived' : 'Active'} tone={archived ? 'muted' : 'good'} />} />
+        <SectionTitle gap={14} title="Student record" trailing={<Badge text={archived ? 'Archived' : 'Active'} tone={archived ? 'muted' : 'good'} />} />
         <Group>
           <Field label="Academic year" value={`${yearLabel(record.academic_year.start_year)}${record.academic_year.closed ? ' · Closed' : ''}`} />
           <ActionLine title="Parent report" icon="file-edit" onPress={() => open({ page: 'report' })} />
@@ -450,7 +467,8 @@ function PreviewPage({ report, reportState, onReload, record, leading, trailing,
 const styles = StyleSheet.create({
   content: { paddingHorizontal: 16, paddingTop: 16, gap: 12 },
   identity: { flexDirection: 'row', alignItems: 'center', gap: 16 },
-  name: { fontSize: 24, lineHeight: 30 },
+  name: { fontSize: 24, lineHeight: 30, includeFontPadding: false },
+  measure: { position: 'absolute', left: 0, right: 0, opacity: 0 },
   flex: { flex: 1, minWidth: 0, gap: 2 },
   badges: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chips: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },

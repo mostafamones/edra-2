@@ -1,3 +1,4 @@
+import { DIVIDER } from '../../../design/divider.ts'
 import { useEffect } from 'react'
 import { ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View } from 'react-native'
 import type { AddAttendeeModel } from '../attendees.ts'
@@ -153,6 +154,6 @@ function CandidateRow({ candidate, chosen, disabled, onPress, platform }: {
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44, paddingHorizontal: 16, paddingVertical: 11 },
-  separator: { height: StyleSheet.hairlineWidth, marginLeft: 16 },
+  separator: DIVIDER,
   footer: { padding: 16, gap: 8, borderTopWidth: StyleSheet.hairlineWidth },
 })

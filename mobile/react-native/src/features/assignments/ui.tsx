@@ -1,3 +1,4 @@
+import { DIVIDER } from '../../design/divider.ts'
 // Small building blocks shared by the Assessments screens, matching the SwiftUI pieces they replace.
 import { useCallback, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { ActivityIndicator, Pressable, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native'
@@ -189,7 +190,7 @@ export const styles = StyleSheet.create({
   section: { marginHorizontal: 16, marginBottom: 20 },
   sectionHeader: { paddingHorizontal: 16, paddingBottom: 6 },
   card: { borderRadius: 10, overflow: 'hidden' },
-  separator: { height: StyleSheet.hairlineWidth, marginLeft: 16 },
+  separator: DIVIDER,
   row: { minHeight: 44, paddingHorizontal: 16, paddingVertical: 11, justifyContent: 'center' },
   loadMore: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
 })

@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native'
+import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native'
 import { Notice, Text } from '../../design/components.tsx'
-import { FeatureIcon } from '../../platform/chrome/FeatureIcon.tsx'
 import type { AcademyContext } from '../sessions/port.ts'
 import { useModel } from '../sessions/screens/hooks.ts'
 import type { SessionsPlatform } from '../sessions/screens/platform.ts'
@@ -12,7 +11,7 @@ import { groupEvents } from './groupManagement.ts'
 import { enrollment, gradeSections, groupLabel, meetingSummary } from './groups.ts'
 import { AcademyResource, type TeachingDeps } from './models.ts'
 import { useTeachingPalette } from './palette.ts'
-import { Empty, Pending, Row, SearchField, SectionTitle, Tile } from './ui.tsx'
+import { Empty, NewButton, Pending, Row, SearchField, SearchRow, SectionTitle, Tile } from './ui.tsx'
 
 export type GroupsViewProps = Readonly<{
   context: AcademyContext
@@ -75,22 +74,14 @@ export function GroupsView({ context, deps, liveSchedules, onOpen, onCreate, pla
     <ScrollView style={{ flex: 1 }} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled"
       contentContainerStyle={[styles.content, { paddingBottom: bottom + 24 }]} refreshControl={<RefreshControl {...refresh} />}>
       {header}
-      <SearchField value={search} onChange={setSearch} label="Search groups" />
-      {(levels.length > 1 || (onCreate && page?.can_manage && page.academic_year)) && (
+      <SearchRow action={onCreate && page?.can_manage && page.academic_year ? <NewButton label="New group" onPress={() => onCreate(grade)} /> : null}>
+        <SearchField value={search} onChange={setSearch} label="Search groups" />
+      </SearchRow>
+      {levels.length > 1 && (
         <View style={styles.filters}>
-          {levels.length > 1 && (
-            <platform.PillMenu title={gradeName} accessibilityLabel={`Grade, ${gradeName}`}
-              items={[{ key: 'all', title: 'All grades', checked: !grade, onPress: () => setGrade(null) },
-                ...levels.map((l) => ({ key: l.id, title: l.name, checked: grade === l.id, onPress: () => setGrade(l.id) }))]} />
-          )}
-          <View style={{ flex: 1 }} />
-          {onCreate && page?.can_manage && page.academic_year && (
-            <Pressable accessibilityRole="button" accessibilityLabel="New group" onPress={() => onCreate(grade)} hitSlop={6}
-              style={({ pressed }) => [styles.create, { backgroundColor: colors.tile, borderColor: colors.separator, opacity: pressed ? 0.6 : 1 }]}>
-              <FeatureIcon name="add-01" size={18} color={colors.accentText} />
-              <Text variant="callout" color={colors.accentText}>New group</Text>
-            </Pressable>
-          )}
+          <platform.PillMenu title={gradeName} accessibilityLabel={`Grade, ${gradeName}`}
+            items={[{ key: 'all', title: 'All grades', checked: !grade, onPress: () => setGrade(null) },
+              ...levels.map((l) => ({ key: l.id, title: l.name, checked: grade === l.id, onPress: () => setGrade(l.id) }))]} />
         </View>
       )}
       {body}
@@ -123,7 +114,6 @@ function Seats({ group }: { group: Group }) {
 const styles = StyleSheet.create({
   content: { paddingHorizontal: 16, paddingTop: 12, gap: 10 },
   filters: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  create: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36, paddingHorizontal: 14, borderRadius: 18, borderWidth: StyleSheet.hairlineWidth * 2 },
   seats: { alignItems: 'flex-end', gap: 4, minWidth: 56 },
   count: { fontSize: 15, fontWeight: '600', fontVariant: ['tabular-nums'] },
   meter: { width: 48, height: 4, borderRadius: 2, overflow: 'hidden' },

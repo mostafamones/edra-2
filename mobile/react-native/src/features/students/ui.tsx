@@ -1,3 +1,4 @@
+import { DIVIDER } from '../../design/divider.ts'
 import type { ReactNode } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 import { useThemeColors } from '../../design/colors.ts'
@@ -98,7 +99,7 @@ export const styles = StyleSheet.create({
   circle: { alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
   badge: { paddingHorizontal: 9, paddingVertical: 3, borderRadius: 10, alignSelf: 'center' },
   group: { borderRadius: 20, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth * 2 },
-  hairline: { height: StyleSheet.hairlineWidth, marginLeft: 16 },
+  hairline: DIVIDER,
   field: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 13, minHeight: 50, flexWrap: 'wrap' },
   value: { flex: 1, textAlign: 'right', minWidth: 120 },
   line: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 13, minHeight: 52 },

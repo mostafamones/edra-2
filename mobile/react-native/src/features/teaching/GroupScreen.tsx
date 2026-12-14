@@ -1,3 +1,4 @@
+import { DIVIDER } from '../../design/divider.ts'
 import { useEffect, useState } from 'react'
 import { FlatList, Pressable, RefreshControl, StyleSheet, View } from 'react-native'
 import { Card, Notice, PrimaryButton, SecondaryButton, Text } from '../../design/components.tsx'
@@ -112,7 +113,7 @@ export function GroupScreen({ context, deps, groupId, name, liveSchedules, onOpe
       )}
       {schedules.length > 0 && (
         <>
-          <SectionTitle title="Schedule" />
+          <SectionTitle gap={12} title="Schedule" />
           <Tile>
             {schedules.map(([scheduleId, title]) => {
               const meetings = group.meetings.filter((m) => m.schedule_id === scheduleId)
@@ -124,7 +125,7 @@ export function GroupScreen({ context, deps, groupId, name, liveSchedules, onOpe
           </Tile>
         </>
       )}
-      <SectionTitle title="Students" detail={String(students.length)} />
+      <SectionTitle gap={12} title="Students" detail={String(students.length)} />
       {students.length > 0 && <SearchField value={search} onChange={setSearch} label="Name or student code" />}
       {model.state.kind === 'failed' && <Notice icon="wifi-off-01" title="Couldn't refresh this group" action="Retry" onAction={() => void model.load()} />}
     </View>
@@ -334,7 +335,7 @@ const styles = StyleSheet.create({
   student: { overflow: 'hidden', borderLeftWidth: StyleSheet.hairlineWidth * 2, borderRightWidth: StyleSheet.hairlineWidth * 2 },
   first: { borderTopLeftRadius: 20, borderTopRightRadius: 20, borderTopWidth: StyleSheet.hairlineWidth * 2 },
   last: { borderBottomLeftRadius: 20, borderBottomRightRadius: 20, borderBottomWidth: StyleSheet.hairlineWidth * 2 },
-  hairline: { height: StyleSheet.hairlineWidth, marginLeft: 64 },
+  hairline: DIVIDER,
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 12, minHeight: 60 },
   initials: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
   bar: { position: 'absolute', left: 16, right: 16, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 22, borderWidth: StyleSheet.hairlineWidth * 2 },

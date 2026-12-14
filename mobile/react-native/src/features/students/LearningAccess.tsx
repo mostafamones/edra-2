@@ -1,3 +1,4 @@
+import { DIVIDER } from '../../design/divider.ts'
 import { useEffect, useState } from 'react'
 import { FlatList, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native'
 import { Notice, PrimaryButton, SecondaryButton, Text } from '../../design/components.tsx'
@@ -39,7 +40,7 @@ export function LearningAccessPage({ context, deps, record, leading, trailing, t
   const lessons = filterLessons(model.lessons, filter, search)
   const header = (
     <View style={styles.head}>
-      <Text variant="callout" color={theme.muted}>{[record.full_name, record.level_name, record.track_name].filter(Boolean).join(' · ')}</Text>
+      <Text variant="callout" color={theme.muted}>{record.full_name}</Text>
       {model.lessons.length > 0 && <SearchField value={search} onChange={setSearch} label="Search lessons" />}
       {model.lessons.length > 0 && (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters} style={styles.bleed}>
@@ -151,7 +152,8 @@ export function LessonAccessPageView({ context, deps, record, lessonId, title, l
     const extension = review === 'extend' && hours ? extensionPreview(row.access, hours, now) : null
     const grantEnd = review === 'grant' ? grantPreview(page.default_days, now) : null
     const shorter = grantEnd ? shortenedHours(row.access, grantEnd, now) : null
-    const current = row.access.status === 'active' && row.access.expires_at ? at(row.access.expires_at) : '—'
+    // An expired grant shows when it ended (extensions then start now); only never-granted or revoked access has none.
+    const current = row.access.expires_at && (row.access.status === 'active' || row.access.status === 'expired') ? at(row.access.expires_at) : '—'
     const ready = review === 'revoke' ? !!reason.trim() : review === 'extend' ? !!extension : true
     const action = review === 'revoke' ? 'Revoke access' : review === 'extend' ? 'Extend access' : 'Grant access'
     const run = async () => {
@@ -181,7 +183,7 @@ export function LessonAccessPageView({ context, deps, record, lessonId, title, l
           </View>
         )}
         <Group>
-          <Field label="Current expiry" value={current} />
+          <Field label={row.access.status === 'expired' ? 'Expired' : 'Current expiry'} value={current} />
           {review === 'revoke' && <Field label="After revocation" value="Revoked" />}
           {review === 'extend' && <Field label="Extend from" value={row.access.status === 'active' ? 'Current expiry' : 'Now'} />}
           {review === 'grant' && <Field label="New grant" value={`${page.default_days} ${page.default_days === 1 ? 'day' : 'days'} from now`} />}
@@ -227,7 +229,7 @@ export function LessonAccessPageView({ context, deps, record, lessonId, title, l
         {model.pending && message?.uncertain && <SecondaryButton title="Discard" onPress={() => { model.discardPending(); setMessage(null); void model.load() }} />}
         {model.events.length > 0 && (
           <>
-            <SectionTitle title="Recent changes" />
+            <SectionTitle gap={14} title="Recent changes" />
             <Group>
               {model.events.map((e) => (
                 <View key={e.id} style={styles.event} accessible>
@@ -258,7 +260,7 @@ function Summary({ title, record, status }: { title: string; record: StudentReco
     <View style={styles.summary} accessible accessibilityLabel={`${title}, ${record.full_name}, ${ACCESS_LABEL[status]}`}>
       <View style={styles.flex}>
         <Text variant="cardTitle" numberOfLines={3}>{title}</Text>
-        <Text variant="small" color={theme.muted}>{[record.full_name, record.level_name].join(' · ')}</Text>
+        <Text variant="small" color={theme.muted}>{record.full_name}</Text>
       </View>
       <Badge text={ACCESS_LABEL[status]} tone={TONE[status]} />
     </View>
@@ -285,7 +287,7 @@ const styles = StyleSheet.create({
   shell: { overflow: 'hidden', borderLeftWidth: StyleSheet.hairlineWidth * 2, borderRightWidth: StyleSheet.hairlineWidth * 2 },
   first: { borderTopLeftRadius: 20, borderTopRightRadius: 20, borderTopWidth: StyleSheet.hairlineWidth * 2 },
   last: { borderBottomLeftRadius: 20, borderBottomRightRadius: 20, borderBottomWidth: StyleSheet.hairlineWidth * 2 },
-  hairline: { height: StyleSheet.hairlineWidth, marginLeft: 16 },
+  hairline: DIVIDER,
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12, minHeight: 64 },
   sheet: { padding: 16, gap: 14 },
   statusLine: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 13 },

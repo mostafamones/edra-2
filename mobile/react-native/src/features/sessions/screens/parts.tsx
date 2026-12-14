@@ -1,3 +1,4 @@
+import { DIVIDER } from '../../../design/divider.ts'
 import { Children, Fragment, type ReactNode } from 'react'
 import { ActivityIndicator, Pressable, StyleSheet, Text, View, type ColorValue, type StyleProp, type ViewStyle } from 'react-native'
 import type { AttendanceEntry, LiveSession } from '../contract.ts'
@@ -206,7 +207,7 @@ export const styles = StyleSheet.create({
   sectionHeader: { paddingHorizontal: 16, paddingBottom: 6 },
   sectionFooter: { paddingHorizontal: 16, paddingTop: 6 },
   group: { borderRadius: 10, overflow: 'hidden' },
-  hairline: { height: StyleSheet.hairlineWidth, marginLeft: 16 },
+  hairline: DIVIDER,
   row: { flexDirection: 'row', alignItems: 'center', minHeight: 44, paddingHorizontal: 16, paddingVertical: 11, gap: 12 },
   capsule: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, overflow: 'hidden' },
 })
