@@ -66,10 +66,12 @@ export function CreateConcern({ model, userId, onCreated, onCancel, platform }: 
               <Switch value={wholeTeam} onValueChange={setWholeTeam} accessibilityLabel="Whole team" />
             </View>
           </View>
-          {!wholeTeam && (staff === null ? <Pending label="Loading staff" /> : typeof staff === 'string' ? <Notice icon="cloud-off" title={staff} /> : (
+          {!wholeTeam && (staff === null ? <Pending label="Loading staff" /> : typeof staff === 'string'
+            ? <Notice icon="cloud-off" title={staff} action="Retry" onAction={() => { setStaff(null); void model.staff().then(setStaff) }} /> : (
             <>
               <SearchField value={filter} onChange={setFilter} label="Search staff" />
-              <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
+              {!shown.length && <Text variant="small" color={theme.muted}>{others.length ? 'No matches' : 'No other staff yet'}</Text>}
+              {shown.length > 0 && <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
                 {shown.map((s, i) => {
                   const on = chosen.has(s.userId)
                   return (
@@ -84,7 +86,7 @@ export function CreateConcern({ model, userId, onCreated, onCancel, platform }: 
                     </View>
                   )
                 })}
-              </View>
+              </View>}
             </>
           ))}
         </ScrollView>

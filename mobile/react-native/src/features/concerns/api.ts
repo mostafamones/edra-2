@@ -70,6 +70,14 @@ export function decodeInboxPage(value: unknown): { rows: readonly InboxRow[]; ha
 
 export type Attachment = Readonly<{ id: string; name: string; contentType: string; bytes: number; kind: 'file' | 'voice'; durationSeconds: number | null }>
 
+export function decodeAttachment(v: unknown): Attachment {
+  const a = obj(v, 'attachment')
+  return Object.freeze({
+    id: str(a, 'id'), name: str(a, 'name'), contentType: str(a, 'content_type'), bytes: num(a, 'bytes'), kind: a.kind === 'voice' ? 'voice' as const : 'file' as const,
+    durationSeconds: typeof a.duration_seconds === 'number' ? a.duration_seconds : null,
+  })
+}
+
 export type Message = Readonly<{
   id: string
   seq: number
@@ -98,11 +106,7 @@ export function decodeMessage(value: unknown): Message {
       const r = obj(v, 'reaction')
       return { emoji: str(r, 'emoji'), userIds: arr(r.user_ids, 'user_ids').map(String) }
     }),
-    attachments: optArr(m, 'attachments').map((v) => {
-      const a = obj(v, 'attachment')
-      return { id: str(a, 'id'), name: str(a, 'name'), contentType: str(a, 'content_type'), bytes: num(a, 'bytes'), kind: a.kind === 'voice' ? 'voice' as const : 'file' as const,
-        durationSeconds: typeof a.duration_seconds === 'number' ? a.duration_seconds : null }
-    }),
+    attachments: optArr(m, 'attachments').map(decodeAttachment),
   })
 }
 

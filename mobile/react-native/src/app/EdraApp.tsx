@@ -29,7 +29,8 @@ import { StudentsScreen } from '../features/students/StudentsScreen.tsx'
 import { ConcernsScreen } from '../features/concerns/ConcernsScreen.tsx'
 import { InboxModel, SearchModel, type ConcernDeps } from '../features/concerns/models.ts'
 import { ConcernsNavigator } from '../features/concerns/navigation.ts'
-import { ConversationRoute, CreateRoute } from '../features/concerns/routes.tsx'
+import { ComposeButton, concernRoutes, ConversationRoute } from '../features/concerns/routes.tsx'
+import { clearDownloads, concernMedia } from '../platform/services/media.ts'
 import { AcademyChooser } from '../features/access/AcademyChooser.tsx'
 import { Text as DSText } from '../design/components.tsx'
 import { Avatar } from '../features/home/Avatar.tsx'
@@ -108,8 +109,10 @@ function SignedInShell({ auth, scope, client, selection, services, chrome, sessi
   // Concerns belong to one academy selection and the signed-in staff member.
   const concernDeps = useMemo<ConcernDeps | null>(() => (context && profile.userId ? {
     api: client, scope, context, isCurrent: academies.isCurrent, onUnauthenticated: () => auth.signOutFrom(scope),
-    onForbidden: () => void academies.load(), newId: services.newId, userId: profile.userId,
+    onForbidden: () => void academies.load(), newId: services.newId, userId: profile.userId, media: concernMedia(client),
   } : null), [context?.academyId, context?.epoch, profile.userId])
+  // Downloaded attachments are private to one academy selection and session.
+  useEffect(() => clearDownloads, [context?.academyId, context?.epoch, profile.userId])
   const concerns = useMemo(() => new ConcernsNavigator(), [context?.academyId, context?.epoch])
   useSyncExternalStore(concerns.subscribe, () => concerns.version)
   const concernModels = useMemo(() => (concernDeps ? { inbox: new InboxModel(concernDeps), search: new SearchModel(concernDeps) } : null), [concernDeps])
@@ -216,6 +219,7 @@ function SignedInShell({ auth, scope, client, selection, services, chrome, sessi
     const chatAcademy = (route.chat as { academyId?: string }).academyId ?? context?.academyId
     if (concernDeps && chatAcademy === context?.academyId) {
       return { key: route.key, element: <ConversationRoute key={route.key} deps={concernDeps} platform={sessionsPlatform}
+        academyIcon={academyIcon(selected?.icon ?? '')} academyName={selected?.name ?? null}
         conversation={{ id: route.chat.id, name: chatName(route.chat, userId), direct: route.chat.direct, pinned: route.chat.pinned, lastReadSeq: -1 }} /> }
     }
     return { key: route.key, element: <Conversation key={route.key} shell={shell} chat={route.chat} userId={userId} title={chatName(route.chat, userId)} platform={sessionsPlatform} /> }
@@ -232,6 +236,7 @@ function SignedInShell({ auth, scope, client, selection, services, chrome, sessi
       <chrome.Tabs
         selected={shell.tab}
         onSelect={shell.selectTab}
+        barHidden={shell.tab === 'concerns' ? concerns.path.length > 0 : shell.tab === 'home' && shell.homePath.some((route) => route.kind !== 'settings')}
         tabs={[
           {
             key: 'home',
@@ -330,17 +335,12 @@ function SignedInShell({ auth, scope, client, selection, services, chrome, sessi
                   <ConcernsScreen key={`${context?.academyId}:${context?.epoch}`} inbox={concernModels.inbox} search={concernModels.search} userId={profile.userId}
                     academyIcon={academyIcon(selected.icon)} platform={sessionsPlatform}
                     onOpen={(row) => concerns.open({ id: row.id, name: row.name, direct: row.direct, pinned: row.pinned, lastReadSeq: row.lastReadSeq })} />
-                ), selected && ['owner', 'head_admin', 'admin'].includes(selected.role)
-                  ? (diameter) => <sessionsPlatform.GlassButton icon="hugeicons-pencil-edit-02" accessibilityLabel="New concern" diameter={diameter} onPress={() => concerns.openCreate()} />
+                ), selected && concernDeps
+                  ? (diameter) => <ComposeButton diameter={diameter} canCreate={['owner', 'head_admin', 'admin'].includes(selected.role)} navigator={concerns} platform={sessionsPlatform} />
                   : undefined)}
-                routes={concernDeps ? concerns.path.map((route, index) => ({
-                  key: route.key,
-                  guarded: route.kind === 'create',
-                  element: route.kind === 'conversation'
-                    ? <ConversationRoute key={route.key} deps={concernDeps} conversation={route.conversation} platform={sessionsPlatform} />
-                    : <CreateRoute key={route.key} deps={concernDeps} platform={sessionsPlatform} onCancel={() => concerns.pop(index)}
-                        onCreated={(conversation) => { concerns.replaceTop(conversation); void concernModels?.inbox.load() }} />,
-                })) : NO_ROUTES}
+                routes={concernDeps && concernModels && selected ? concernRoutes({
+                  navigator: concerns, deps: concernDeps, inbox: concernModels.inbox, academyIcon: academyIcon(selected.icon), academyName: selected.name, platform: sessionsPlatform,
+                }) : NO_ROUTES}
                 onPop={(length) => { concerns.pop(length); void concernModels?.inbox.load() }}
               />
             ),

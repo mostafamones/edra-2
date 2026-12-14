@@ -4,6 +4,13 @@ import { useColors } from '../../features/sessions/screens/theme.ts'
 
 const sources: Record<string, number> = {
   'add-01': require('./icons/add-01.png'),
+  'pin': require('./icons/pin.png'),
+  'file-02': require('./icons/file-02.png'),
+  'image-01': require('./icons/image-01.png'),
+  'mic-01': require('./icons/mic-01.png'),
+  'pause': require('./icons/pause.png'),
+  'play': require('./icons/play.png'),
+  'stop': require('./icons/stop.png'),
   'arrow-turn-backward': require('./icons/arrow-turn-backward.png'),
   'arrow-up-02': require('./icons/arrow-up-02.png'),
   'checkmark-badge-01': require('./icons/checkmark-badge-01.png'),
@@ -70,6 +77,13 @@ const sources: Record<string, number> = {
 // The same glyphs at the heavier Bold Text stroke (`npm run sync:icons`).
 const boldSources: Record<string, number> = {
   'add-01': require('./icons/bold/add-01.png'),
+  'pin': require('./icons/bold/pin.png'),
+  'file-02': require('./icons/bold/file-02.png'),
+  'image-01': require('./icons/bold/image-01.png'),
+  'mic-01': require('./icons/bold/mic-01.png'),
+  'pause': require('./icons/bold/pause.png'),
+  'play': require('./icons/bold/play.png'),
+  'stop': require('./icons/bold/stop.png'),
   'arrow-turn-backward': require('./icons/bold/arrow-turn-backward.png'),
   'arrow-up-02': require('./icons/bold/arrow-up-02.png'),
   'checkmark-badge-01': require('./icons/bold/checkmark-badge-01.png'),

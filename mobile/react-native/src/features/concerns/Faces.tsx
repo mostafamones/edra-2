@@ -6,7 +6,8 @@ import { webTokens } from '../../design/tokens.generated.ts'
 import { FeatureIcon } from '../../platform/chrome/FeatureIcon.tsx'
 import type { Person } from './api.ts'
 
-const initials = (name: string | null) => (name ?? '?').split(/\s+/).filter(Boolean).slice(0, 2).map((p) => [...p][0] ?? '').join('').toUpperCase() || '?'
+/** Two initials, or one on a tiny face (reader portraits) where two can't fit. */
+const initials = (name: string | null, letters = 2) => (name ?? '?').split(/\s+/).filter(Boolean).slice(0, letters).map((p) => [...p][0] ?? '').join('').toUpperCase() || '?'
 
 /** One person's picture, or their initials on the soft accent. */
 export function Face({ person, size }: { person: Pick<Person, 'name' | 'avatarUrl'>; size: number }) {
@@ -19,7 +20,7 @@ export function Face({ person, size }: { person: Pick<Person, 'name' | 'avatarUr
   return (
     <View style={[styles.initials, { width: size, height: size, borderRadius: size / 2, backgroundColor: theme.soft }]}>
       <Text variant="label" allowFontScaling={false} color={theme.accentText} style={{ fontSize: Math.max(9, size * 0.36), lineHeight: Math.max(11, size * 0.44) }}>
-        {initials(person.name)}
+        {initials(person.name, size < 20 ? 1 : 2)}
       </Text>
     </View>
   )

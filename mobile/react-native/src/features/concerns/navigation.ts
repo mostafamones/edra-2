@@ -1,7 +1,7 @@
 import { Model } from '../../core/model.ts'
 
 export type ConversationRef = Readonly<{ id: string; name: string; direct: boolean; pinned: boolean; lastReadSeq: number }>
-export type ConcernRoute = Readonly<{ key: string; kind: 'conversation'; conversation: ConversationRef }> | Readonly<{ key: string; kind: 'create' }>
+export type ConcernRoute = Readonly<{ key: string; kind: 'conversation'; conversation: ConversationRef }> | Readonly<{ key: string; kind: 'create' | 'direct' }>
 
 /** The Concerns tab's stack for one academy selection (made again per selection). */
 export class ConcernsNavigator extends Model {
@@ -18,7 +18,12 @@ export class ConcernsNavigator extends Model {
     this.changed()
   }
 
-  /** Replaces the finished creation with its new conversation. */
+  openDirect() {
+    this.path = [...this.path, { key: `dm:${++this.next}`, kind: 'direct' }]
+    this.changed()
+  }
+
+  /** Replaces the finished creation (a concern or a private chat) with its conversation. */
   replaceTop(conversation: ConversationRef) {
     this.path = [...this.path.slice(0, -1), { key: `c:${conversation.id}:${++this.next}`, kind: 'conversation', conversation }]
     this.changed()

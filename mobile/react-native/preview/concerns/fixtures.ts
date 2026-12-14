@@ -35,6 +35,9 @@ export type WireConcern = {
 
 /** The synthetic voice note bundled with the preview (a generated tone sequence, no speech). */
 export const SAMPLE_VOICE = { id: id(900), seconds: 14 }
+/** Synthetic files bundled with the preview (a drawn seating plan and a one-page timetable). */
+export const SAMPLE_IMAGE = { id: id(802) }
+export const SAMPLE_PDF = { id: id(801) }
 
 const mention = (who: Who) => `<@${PEOPLE[who].user_id}>`
 
@@ -82,11 +85,12 @@ export function fixtureConcerns(now = Date.now()): WireConcern[] {
 
   const exam = thread(100, now, [
     { who: 'salma', at: 190, body: 'Morning all. The Grade 9 mock exams move to next week, Room 2 and Room 3.' },
-    { who: 'salma', at: 189, body: 'Draft timetable attached.', attachments: [{ id: id(801), name: 'Grade 9 mock timetable.pdf', content_type: 'application/pdf', bytes: 254_000, kind: 'file', duration_seconds: null }] },
+    { who: 'salma', at: 189, body: 'Draft timetable attached.', attachments: [{ id: id(801), name: 'Grade 9 mock timetable.pdf', content_type: 'application/pdf', bytes: 716, kind: 'file', duration_seconds: null }] },
     { who: 'omar', at: 120, body: `${mention('salma')} Thursday clashes with the physics lab booking. Can Group B start at 11:00 instead?`, mentions: ['salma'], reply: 1 },
     { who: 'laila', at: 118, body: 'Same for my Thursday group.', reactions: [['👍', ['omar', 'salma']]] },
     { who: 'laila', at: 117, body: 'I can swap them to Wednesday afternoon if that helps the room plan.' },
-    { who: 'karim', at: 80, body: null, attachments: [{ id: SAMPLE_VOICE.id, name: 'Voice note.m4a', content_type: 'audio/mp4', bytes: 112_000, kind: 'voice', duration_seconds: SAMPLE_VOICE.seconds }] },
+    { who: 'karim', at: 80, body: null, attachments: [{ id: SAMPLE_VOICE.id, name: 'Voice note.ogg', content_type: 'audio/ogg', bytes: 448_044, kind: 'voice', duration_seconds: SAMPLE_VOICE.seconds }] },
+    { who: 'omar', at: 60, body: 'Seating for Room 3.', attachments: [{ id: id(802), name: 'Room 3 seating.png', content_type: 'image/png', bytes: 1853, kind: 'file', duration_seconds: null }] },
     { who: 'me', at: 42, body: 'Room 3 is free from 11:00 on Thursday. I will hold it for Group B.', reply: 2, reactions: [['🙏', ['omar']], ['✅', ['salma', 'laila']]] },
     { who: 'me', at: 41, body: 'Done.' },
     { who: 'salma', at: 12, body: `Thanks. ${mention('me')} please share the final room list with the parents' coordinator once it is fixed.`, mentions: ['me'] },

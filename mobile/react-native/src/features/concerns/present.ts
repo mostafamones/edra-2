@@ -34,9 +34,9 @@ export function rowName(row: Pick<InboxRow, 'direct' | 'pinned' | 'title' | 'par
   return row.title
 }
 
-/** The row's faces: the other person of a private chat, otherwise the first two participants. */
+/** The row's faces: the other person of a private chat, otherwise the first two other participants (never the viewer). */
 export const rowFaces = (row: Pick<InboxRow, 'direct' | 'participants'>, userId: string): Person[] =>
-  row.direct ? row.participants.filter((p) => p.userId !== userId).slice(0, 1) : row.participants.slice(0, 2)
+  row.participants.filter((p) => p.userId !== userId).slice(0, row.direct ? 1 : 2)
 
 export type Segment = { kind: 'text'; text: string } | { kind: 'mention'; userId: string; name: string }
 
@@ -161,11 +161,12 @@ export const completeMention = (text: string, pick: MentionPick) => text.replace
 export function encodeMentions(text: string, picks: readonly MentionPick[]): { body: string; mentions: string[] } {
   let body = text
   const mentions: string[] = []
-  for (const pick of picks) {
-    const token = `@${pick.name}`
-    const at = body.indexOf(token)
-    if (at < 0) continue
-    body = body.slice(0, at) + `<@${pick.userId}>` + body.slice(at + token.length)
+  // Longest names first, whole names only: "@Mona Adel" is never read as "@Mona" followed by text.
+  for (const pick of [...picks].sort((x, y) => y.name.length - x.name.length)) {
+    const token = new RegExp(`@${pick.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}])`, 'u')
+    const found = token.exec(body)
+    if (!found) continue
+    body = body.slice(0, found.index) + `<@${pick.userId}>` + body.slice(found.index + found[0].length)
     if (!mentions.includes(pick.userId)) mentions.push(pick.userId)
   }
   return { body: body.trim(), mentions }

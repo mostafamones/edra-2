@@ -1,0 +1,182 @@
+import { useEffect, useRef, useState } from 'react'
+import { ActivityIndicator, Image, Pressable, StyleSheet, View } from 'react-native'
+import { Text } from '../../design/components.tsx'
+import { useTheme } from '../../design/theme.ts'
+import { FeatureIcon } from '../../platform/chrome/FeatureIcon.tsx'
+import { createVoicePlayer, mediaAvailable, openFile, type VoicePlayer } from '../../platform/services/media.ts'
+import type { SessionsPlatform } from '../sessions/screens/platform.ts'
+import type { Attachment } from './api.ts'
+import { formatBytes, formatDuration } from './present.ts'
+
+/** Voice playback shared by a conversation: one active note, and each note's own speed. */
+export type Playback = Readonly<{
+  active: string | null
+  setActive: (id: string | null) => void
+  rate: (id: string) => number
+  cycleRate: (id: string) => void
+}>
+
+const BARS = 36
+
+/**
+ * Decorative bar heights for a received note (the API has no waveform), stable per attachment; a recorded preview
+ * passes its measured input levels instead.
+ */
+export function waveform(seed: string, levels?: readonly number[]): number[] {
+  if (levels?.length) {
+    return Array.from({ length: BARS }, (_, k) => {
+      const from = Math.floor((k * levels.length) / BARS)
+      const to = Math.max(from + 1, Math.floor(((k + 1) * levels.length) / BARS))
+      const peak = Math.max(...levels.slice(from, to))
+      return 3 + Math.round(Math.min(1, Math.sqrt(peak) * 1.4) * 12)
+    })
+  }
+  let h = 0
+  for (const c of seed) h = (h * 31 + c.charCodeAt(0)) >>> 0
+  return Array.from({ length: BARS }, (_, k) => 3 + Math.round(Math.abs(Math.cos(k * 0.75 + (h % 97)) * Math.sin(1 + k * 0.4 + (h % 13))) * 12))
+}
+
+const kindLabel = (a: Pick<Attachment, 'contentType' | 'name'>) =>
+  a.contentType.startsWith('image/') ? 'Image' : a.contentType === 'application/pdf' || /\.pdf$/i.test(a.name) ? 'PDF' : 'File'
+
+/** chat.html file chip: type icon, name, kind and size; opens the file (images in the app). */
+export function AttachmentRow({ attachment: a, onOpen }: { attachment: Attachment; onOpen: () => Promise<void> }) {
+  const theme = useTheme()
+  const [busy, setBusy] = useState(false)
+  const openable = mediaAvailable.open()
+  const kind = kindLabel(a)
+  const content = (
+    <>
+      {busy ? <ActivityIndicator style={styles.fileIcon} /> : <FeatureIcon name={kind === 'Image' ? 'image-01' : 'file-02'} size={24} color={theme.danger} />}
+      <View style={styles.flex}>
+        <Text variant="callout" numberOfLines={1}>{a.name}</Text>
+        <Text variant="caption" color={theme.muted}>{`${kind} · ${formatBytes(a.bytes)}`}</Text>
+      </View>
+    </>
+  )
+  if (!openable) return <View style={[styles.file, { backgroundColor: theme.fill }]} accessible accessibilityLabel={`${a.name}, ${kind}, ${formatBytes(a.bytes)}`}>{content}</View>
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={`Open ${a.name}, ${kind}, ${formatBytes(a.bytes)}`} disabled={busy}
+      onPress={async () => { setBusy(true); try { await onOpen() } finally { setBusy(false) } }}
+      style={({ pressed }) => [styles.file, { backgroundColor: theme.fill, opacity: pressed ? 0.7 : 1 }]}>
+      {content}
+    </Pressable>
+  )
+}
+
+/**
+ * chat.html voice note: a muted filled play glyph, a wide low waveform that fills with progress, and a fixed-width
+ * speed control kept per note; duration (or position while playing) and the time sit under the waveform.
+ */
+export function VoiceNote({ id, durationSeconds, time, playback, load, levels, width }: {
+  id: string; durationSeconds: number | null; time: string | null; playback: Playback
+  load: (signal: AbortSignal) => Promise<{ uri: string } | { error: string }>; levels?: readonly number[]; width?: number
+}) {
+  const theme = useTheme()
+  const player = useRef<VoicePlayer | null>(null)
+  const controller = useRef<AbortController | null>(null)
+  const [state, setState] = useState<{ playing: boolean; position: number; loading: boolean; error: string | null }>({ playing: false, position: 0, loading: false, error: null })
+  const rate = playback.rate(id)
+  const duration = durationSeconds ?? 0
+  const available = mediaAvailable.playback()
+  const bars = waveform(id, levels)
+  const [waveWidth, setWaveWidth] = useState(0)
+
+  useEffect(() => () => {
+    controller.current?.abort()
+    player.current?.remove()
+  }, [])
+  useEffect(() => player.current?.setRate(rate), [rate])
+  // Another note started: this one pauses where it is.
+  useEffect(() => {
+    if (playback.active !== id && state.playing) player.current?.pause()
+  }, [playback.active, id, state.playing])
+
+  const toggle = async () => {
+    if (state.playing) return player.current?.pause()
+    playback.setActive(id)
+    if (!player.current) {
+      setState((s) => ({ ...s, loading: true, error: null }))
+      controller.current = new AbortController()
+      const result = await load(controller.current.signal)
+      if ('error' in result) return setState((s) => ({ ...s, loading: false, error: result.error || null }))
+      const p = createVoicePlayer(result.uri)
+      p.onStatus(({ playing, currentTime, finished }) => {
+        if (finished) {
+          p.pause()
+          p.seek(0)
+          setState((s) => ({ ...s, playing: false, position: 0 }))
+          return
+        }
+        setState((s) => ({ ...s, playing, position: currentTime }))
+      })
+      p.setRate(playback.rate(id))
+      player.current = p
+      setState((s) => ({ ...s, loading: false }))
+    }
+    player.current.play()
+  }
+  const progress = duration > 0 ? Math.min(1, state.position / duration) : 0
+  const seek = (x: number) => {
+    if (!player.current || !waveWidth || !duration) return
+    player.current.seek(Math.max(0, Math.min(1, x / waveWidth)) * duration)
+  }
+
+  return (
+    <View style={width ? { width } : styles.flex}>
+      <View style={styles.voiceLine}>
+        {available ? (
+          <Pressable accessibilityRole="button" accessibilityLabel={state.playing ? 'Pause voice note' : 'Play voice note'} hitSlop={8}
+            onPress={() => void toggle()} style={styles.play}>
+            {state.loading ? <ActivityIndicator size="small" /> : <FeatureIcon name={state.playing ? 'pause' : 'play'} size={state.playing ? 20 : 22} color={state.playing ? theme.text : theme.muted} />}
+          </Pressable>
+        ) : <View style={styles.play}><FeatureIcon name="play" size={22} color={theme.border} /></View>}
+        <Pressable style={styles.wave} accessible={false} onLayout={(e) => setWaveWidth(e.nativeEvent.layout.width)} onPress={(e) => seek(e.nativeEvent.locationX)}>
+          {bars.map((h, k) => (
+            <View key={k} style={[styles.bar, { height: h, backgroundColor: k < Math.round(progress * BARS) && (state.playing || state.position > 0) ? theme.accentText : theme.muted }]} />
+          ))}
+        </Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel={`Playback speed ${rate} times`} hitSlop={6} onPress={() => playback.cycleRate(id)}
+          style={[styles.speed, { backgroundColor: theme.fill }]}>
+          <Text variant="caption" style={styles.tabular}>{`${rate}×`}</Text>
+        </Pressable>
+      </View>
+      <View style={styles.voiceMeta}>
+        <Text variant="caption" color={theme.muted} style={[styles.tabular, styles.small]}>
+          {state.playing || state.position > 0 ? formatDuration(state.position) : formatDuration(duration)}
+        </Text>
+        {time && <Text variant="caption" color={theme.muted} style={[styles.tabular, styles.small]}>{time}</Text>}
+      </View>
+      {state.error && <Text variant="caption" color={theme.danger}>{state.error}</Text>}
+    </View>
+  )
+}
+
+/** A downloaded photo in the app, with the system sheet to open or save it elsewhere. */
+export function ImageViewer({ uri, attachment, platform, onClose, onNotice }: {
+  uri: string; attachment: Attachment; platform: Pick<SessionsPlatform, 'Header'>; onClose: () => void; onNotice: (text: string) => void
+}) {
+  const theme = useTheme()
+  return (
+    <View style={{ flex: 1, backgroundColor: theme.canvas }}>
+      <platform.Header title={attachment.name} leading={{ title: 'Close', role: 'cancel', onPress: onClose }}
+        trailing={mediaAvailable.open() ? { title: 'Share', icon: 'hugeicons-share-08', onPress: () => void openFile(uri, attachment).catch(() => onNotice("Couldn't open the attachment.")) } : undefined} />
+      <Image source={{ uri }} resizeMode="contain" style={styles.image} accessible accessibilityLabel={attachment.name} />
+    </View>
+  )
+}
+
+const styles = StyleSheet.create({
+  flex: { flex: 1, minWidth: 0 },
+  file: { flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 8, marginBottom: 5, minWidth: 200 },
+  fileIcon: { width: 24 },
+  voiceLine: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 30 },
+  play: { width: 27, height: 28, alignItems: 'center', justifyContent: 'center' },
+  wave: { flex: 1, height: 28, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  bar: { width: 2, borderRadius: 2 },
+  speed: { width: 44, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  tabular: { fontVariant: ['tabular-nums'] },
+  small: { fontSize: 11, lineHeight: 13 },
+  voiceMeta: { flexDirection: 'row', justifyContent: 'space-between', marginLeft: 33, marginRight: 50, marginTop: 1 },
+  image: { flex: 1, margin: 12 },
+})

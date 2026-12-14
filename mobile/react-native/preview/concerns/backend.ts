@@ -11,9 +11,15 @@ type Api = Pick<ApiClient, 'get' | 'post' | 'patch' | 'put' | 'delete'>
 export type FixtureLog = { method: string; path: string }[]
 
 /** `latencyMs` makes loading states visible; the tests use 0. */
-export function fixtureBackend({ latencyMs = 180, now = Date.now(), me = PEOPLE.me.user_id } = {}): Api & { log: FixtureLog; concerns: WireConcern[] } {
+export type FixtureUpload = { id: string; name: string; kind: 'file' | 'voice'; bytes: number; contentType: string; durationSeconds: number | null; arrived: boolean }
+
+export function fixtureBackend({ latencyMs = 180, now = Date.now(), me = PEOPLE.me.user_id } = {}): Api & {
+  log: FixtureLog; concerns: WireConcern[]; uploads: Map<string, FixtureUpload>
+} {
   const concerns = fixtureConcerns(now)
   const log: FixtureLog = []
+  /** Reserved attachments; `arrived` is set by the fixture media's upload (no bytes leave the device). */
+  const uploads = new Map<string, FixtureUpload>()
   let revision = 1000
 
   const find = (concernId: string) => {
@@ -55,7 +61,12 @@ export function fixtureBackend({ latencyMs = 180, now = Date.now(), me = PEOPLE.
     const m: WireMessage = {
       id: String(body.message_id), seq: lastSeq(c) + 1, revision: ++revision, author_id: me, author_name: author.name,
       body: typeof body.body === 'string' ? body.body : null, mentions: (body.mentions as string[] | undefined) ?? [], created_at: new Date().toISOString(),
-      edited_at: null, deleted_at: null, reactions: [], attachments: [],
+      edited_at: null, deleted_at: null, reactions: [],
+      attachments: ((body.attachment_ids as string[] | undefined) ?? []).map((aid) => {
+        const u = uploads.get(aid)
+        if (!u?.arrived) throw refused(409, 'ATTACHMENT_UNAVAILABLE', 'This attachment is not ready.')
+        return { id: u.id, name: u.name, content_type: u.contentType, bytes: u.bytes, kind: u.kind, duration_seconds: u.durationSeconds }
+      }),
       reply_to: reply ? { id: reply.id, author_id: reply.author_id, author_name: reply.author_name, body: reply.body, deleted: !!reply.deleted_at, media: null } : null,
     }
     c.messages.push(m)
@@ -91,6 +102,21 @@ export function fixtureBackend({ latencyMs = 180, now = Date.now(), me = PEOPLE.
       }
       return { concern_id: c.id }
     }
+    if (parts[0] === 'direct' && method === 'POST') {
+      const other = String(body.user_id)
+      if (other === me || !Object.values(PEOPLE).some((p) => p.user_id === other)) throw refused(400, 'INVALID_PARTICIPANT', 'Choose another staff member.')
+      let c = concerns.find((x) => x.direct && x.participants.some((p) => p.user_id === other) && x.participants.some((p) => p.user_id === me))
+      if (!c) {
+        c = {
+          id: String(body.concern_id), title: 'Private', status: 'ongoing', created_at: new Date().toISOString(), created_by: me, outcome: null, settled_at: null,
+          settled_by_name: null, muted: false, version: 1, can_manage: false, direct: true, pinned: false, history: [], messages: [],
+          participants: [me, other].map((uid) => ({ user_id: uid, name: Object.values(PEOPLE).find((x) => x.user_id === uid)?.name ?? null, avatar_url: null, suspended: false, last_read_seq: 0, read_at: null })),
+        }
+        concerns.push(c)
+      }
+      const m = message(c, { message_id: body.message_id, body: body.body, mentions: body.mentions })
+      return { concern_id: c.id, academy_id: FIXTURE_ACADEMY, message: m }
+    }
     if (parts[0] === 'staff') return { items: Object.values(PEOPLE).map(({ user_id, name, avatar_url, role }) => ({ user_id, name, avatar_url, role })) }
     if (parts[0] === 'search') {
       const term = (q.get('q') ?? '').toLocaleLowerCase()
@@ -119,6 +145,22 @@ export function fixtureBackend({ latencyMs = 180, now = Date.now(), me = PEOPLE.
       c.muted = body.muted === true
       return { muted: c.muted }
     }
+    if (section === 'attachments' && !target && method === 'POST') {
+      const aid = String(body.attachment_id)
+      const existing = uploads.get(aid)
+      if (!existing) {
+        const name = String(body.name)
+        const contentType = body.kind === 'voice' ? 'audio/ogg' : /\.png$/i.test(name) ? 'image/png' : /\.jpe?g$/i.test(name) ? 'image/jpeg' : /\.pdf$/i.test(name) ? 'application/pdf' : 'application/octet-stream'
+        uploads.set(aid, { id: aid, name, kind: body.kind === 'voice' ? 'voice' : 'file', bytes: Number(body.bytes), contentType, durationSeconds: null, arrived: false })
+      }
+      return { upload_url: existing?.arrived ? null : `fixture://upload/${aid}` }
+    }
+    if (section === 'attachments' && target && action === 'completion') {
+      const u = uploads.get(target)
+      if (!u?.arrived) throw refused(409, 'ATTACHMENT_UNAVAILABLE', 'The upload has not arrived.')
+      return { id: u.id, name: u.name, content_type: u.contentType, bytes: u.bytes, kind: u.kind, duration_seconds: u.durationSeconds }
+    }
+    if (section === 'attachments' && target && method === 'DELETE') return { discarded: uploads.delete(target) }
     if (section === 'messages' && target === 'changes') {
       const after = Number(q.get('after_revision') ?? 0)
       return window(c.messages.filter((m) => m.revision > after), false)
@@ -185,6 +227,7 @@ export function fixtureBackend({ latencyMs = 180, now = Date.now(), me = PEOPLE.
   return {
     log,
     concerns,
+    uploads,
     get: (path, options = {}) => perform('GET', path, undefined, options),
     post: (path, body, _key, options = {}) => perform('POST', path, body, options),
     patch: (path, body, _key, options = {}) => perform('PATCH', path, body, options),

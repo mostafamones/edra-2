@@ -12,10 +12,11 @@ import { useTheme } from '../../src/design/theme'
 import { ConcernsScreen } from '../../src/features/concerns/ConcernsScreen.tsx'
 import { InboxModel, SearchModel, type ConcernDeps } from '../../src/features/concerns/models.ts'
 import { ConcernsNavigator } from '../../src/features/concerns/navigation.ts'
-import { ConversationRoute, CreateRoute } from '../../src/features/concerns/routes.tsx'
+import { ComposeButton, concernRoutes } from '../../src/features/concerns/routes.tsx'
 import { appChrome, featureChrome } from '../../src/navigation'
 import { fixtureBackend } from './backend.ts'
 import { FIXTURE_ACADEMY, PEOPLE } from './fixtures.ts'
+import { fixtureMedia } from './media.ts'
 
 const NO_ROUTES: never[] = []
 
@@ -43,8 +44,11 @@ export default function ConcernsPreview() {
 function Preview() {
   const chrome = appChrome
   const platform = featureChrome.sessions
-  const [deps] = useState<ConcernDeps>(() => ({
-    api: fixtureBackend(),
+  const [deps] = useState<ConcernDeps>(() => {
+    const api = fixtureBackend()
+    return {
+    api,
+    media: fixtureMedia(api.uploads),
     scope: new AccountScope(),
     context: { academyId: FIXTURE_ACADEMY, epoch: 1 },
     isCurrent: () => true,
@@ -52,31 +56,25 @@ function Preview() {
     onForbidden: () => {},
     newId: fixtureId,
     userId: PEOPLE.me.user_id,
-  }))
+    }
+  })
   const navigator = useMemo(() => new ConcernsNavigator(), [])
   useSyncExternalStore(navigator.subscribe, () => navigator.version)
   const [models] = useState(() => ({ inbox: new InboxModel(deps), search: new SearchModel(deps) }))
   const root = (
     <View style={{ flex: 1 }}>
       <chrome.PageHeader title="Concerns" subtitle="Fixture preview"
-        trailing={(diameter) => <platform.GlassButton icon="hugeicons-pencil-edit-02" accessibilityLabel="New concern" diameter={diameter} onPress={() => navigator.openCreate()} />} />
+        trailing={(diameter) => <ComposeButton diameter={diameter} canCreate navigator={navigator} platform={platform} />} />
       <ConcernsScreen inbox={models.inbox} search={models.search} userId={deps.userId} academyIcon="hugeicons-code" platform={platform}
         onOpen={(row) => navigator.open({ id: row.id, name: row.name, direct: row.direct, pinned: row.pinned, lastReadSeq: row.lastReadSeq })} />
     </View>
   )
   return (
-    <chrome.Tabs selected="concerns" onSelect={() => {}} tabs={[{
+    <chrome.Tabs selected="concerns" onSelect={() => {}} barHidden={navigator.path.length > 0} tabs={[{
       key: 'concerns', title: 'Concerns', icon: 'hugeicons-bubble-chat',
       content: (
         <chrome.Stack root={root}
-          routes={navigator.path.length ? navigator.path.map((route, index) => ({
-            key: route.key,
-            guarded: route.kind === 'create',
-            element: route.kind === 'conversation'
-              ? <ConversationRoute key={route.key} deps={deps} conversation={route.conversation} platform={platform} />
-              : <CreateRoute key={route.key} deps={deps} platform={platform} onCancel={() => navigator.pop(index)}
-                  onCreated={(conversation) => { navigator.replaceTop(conversation); void models.inbox.load() }} />,
-          })) : NO_ROUTES}
+          routes={navigator.path.length ? concernRoutes({ navigator, deps, inbox: models.inbox, academyIcon: 'hugeicons-code', academyName: 'Fixture preview', platform }) : NO_ROUTES}
           onPop={(length) => { navigator.pop(length); void models.inbox.load() }} />
       ),
     }]} />

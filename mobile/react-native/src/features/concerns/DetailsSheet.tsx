@@ -5,11 +5,11 @@ import { DIVIDER } from '../../design/divider.ts'
 import { useTheme } from '../../design/theme.ts'
 import { type } from '../../design/type.ts'
 import { FeatureIcon } from '../../platform/chrome/FeatureIcon.tsx'
-import { useModel } from '../sessions/screens/hooks.ts'
+import { useDebounced, useModel } from '../sessions/screens/hooks.ts'
 import type { HeaderProps, SessionsPlatform } from '../sessions/screens/platform.ts'
 import { Pending, SearchField, SectionTitle } from '../teaching/ui.tsx'
-import type { HistoryItem, StaffMember } from './api.ts'
-import { Face } from './Faces.tsx'
+import type { HistoryItem, SearchHit, StaffMember } from './api.ts'
+import { ConversationFaces, Face } from './Faces.tsx'
 import type { CommandOutcome, ThreadModel } from './models.ts'
 import { previewText } from './present.ts'
 
@@ -25,8 +25,8 @@ const HISTORY: Record<string, string> = {
  * ongoing, participating leadership renames, adds and removes staff, and settles with a required outcome;
  * reopening needs a reason. Private chats and the Staff room have no settlement or membership controls.
  */
-export function DetailsSheet({ model, title, direct, pinned, userId, platform, onClose }: {
-  model: ThreadModel; title: string; direct: boolean; pinned: boolean; userId: string; platform: Platform; onClose: () => void
+export function DetailsSheet({ model, title, direct, pinned, userId, academyIcon, academyName, platform, onClose }: {
+  model: ThreadModel; title: string; direct: boolean; pinned: boolean; userId: string; academyIcon: string; academyName: string | null; platform: Platform; onClose: () => void
 }) {
   const theme = useTheme()
   useModel(model)
@@ -34,6 +34,7 @@ export function DetailsSheet({ model, title, direct, pinned, userId, platform, o
   const [message, setMessage] = useState<string | null>(null)
   const detail = model.detail
   const concern = !direct && !pinned
+  const others = (detail?.participants ?? []).filter((p) => p.userId !== userId)
   const manage = concern && !!detail?.canManage
   const ongoing = detail?.status === 'ongoing'
   const back: HeaderProps['leading'] = { title: 'Back', icon: 'chevron-left', onPress: () => { setPage('main'); setMessage(null) } }
@@ -57,11 +58,19 @@ export function DetailsSheet({ model, title, direct, pinned, userId, platform, o
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.canvas }}>
-      <platform.Header title="Details" leading={close} />
+      <platform.Header title={direct ? 'Chat details' : pinned ? 'Room details' : 'Concern details'} leading={close} />
       <ScrollView contentContainerStyle={styles.content}>
-        <View style={styles.titleBlock}>
-          <Text variant="section">{pinned ? 'Staff room' : direct ? title : detail.title}</Text>
-          <Text variant="small" color={theme.muted}>{[detail.status === 'settled' ? 'Settled' : concern ? 'Ongoing' : null, `${detail.participants.length} participants`].filter(Boolean).join(' · ')}</Text>
+        <View style={styles.identity}>
+          <ConversationFaces faces={others.slice(0, direct ? 1 : 2)} pinned={pinned} academyIcon={academyIcon} size={52} />
+          <View style={styles.flex}>
+            <Text variant="section" numberOfLines={2}>{pinned ? 'Staff room' : direct ? others[0]?.name ?? title : detail.title}</Text>
+            <Text variant="small" color={theme.muted}>{direct ? 'Private chat' : [academyName, detail.status === 'settled' ? 'Settled' : pinned ? 'Staff room' : 'Ongoing'].filter(Boolean).join(' · ')}</Text>
+          </View>
+          {manage && ongoing && (
+            <Pressable accessibilityRole="button" accessibilityLabel="Rename concern" hitSlop={8} onPress={() => setPage('rename')}>
+              <FeatureIcon name="pencil-edit-02" size={20} color={theme.accentText} />
+            </Pressable>
+          )}
         </View>
         {message && <Notice icon="alert-02" tone="warning" title={message} />}
         {detail.status === 'settled' && detail.outcome && (
@@ -76,9 +85,9 @@ export function DetailsSheet({ model, title, direct, pinned, userId, platform, o
           <Line title="Search messages" icon="search-01" onPress={() => setPage('search')} />
           <View style={[DIVIDER, { backgroundColor: theme.border }]} />
           <View style={styles.line}>
-            <FeatureIcon name="notification-off-01" size={20} color={theme.muted} />
-            <Text variant="title" style={styles.flex}>Mute messages</Text>
-            <Switch value={detail.muted} disabled={model.busy} accessibilityLabel="Mute messages"
+            <FeatureIcon name={detail.muted ? 'notification-off-01' : 'notification-02'} size={20} color={theme.muted} />
+            <Text variant="title" style={styles.flex}>Mute notifications</Text>
+            <Switch value={detail.muted} disabled={model.busy} accessibilityLabel="Mute notifications"
               onValueChange={async (v) => report(await model.mute(v), () => setMessage(null))} />
           </View>
           {concern && (
@@ -87,16 +96,10 @@ export function DetailsSheet({ model, title, direct, pinned, userId, platform, o
               <Line title="History" icon="clock-01" onPress={() => setPage('history')} />
             </>
           )}
-          {manage && ongoing && (
-            <>
-              <View style={[DIVIDER, { backgroundColor: theme.border }]} />
-              <Line title="Rename" icon="edit-02" onPress={() => setPage('rename')} />
-            </>
-          )}
         </View>
-        <SectionTitle gap={14} title="Participants" detail={String(detail.participants.length)}
-          trailing={manage && ongoing ? <Pressable accessibilityRole="button" accessibilityLabel="Add participants" hitSlop={8} onPress={() => setPage('add')}><FeatureIcon name="user-add-01" size={20} color={theme.accentText} /></Pressable> : undefined} />
-        <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
+        {!direct && <SectionTitle gap={14} title="Participants" detail={String(detail.participants.length)}
+          trailing={manage && ongoing ? <Pressable accessibilityRole="button" accessibilityLabel="Add participants" hitSlop={8} onPress={() => setPage('add')}><FeatureIcon name="user-add-01" size={20} color={theme.accentText} /></Pressable> : undefined} />}
+        {!direct && <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
           {detail.participants.map((p, i) => (
             <View key={p.userId}>
               {i > 0 && <View style={[DIVIDER, { backgroundColor: theme.border }]} />}
@@ -116,7 +119,7 @@ export function DetailsSheet({ model, title, direct, pinned, userId, platform, o
               </View>
             </View>
           ))}
-        </View>
+        </View>}
         {manage && (ongoing
           ? <PrimaryButton title="Settle concern" disabled={model.busy} onPress={() => setPage('settle')} />
           : <PrimaryButton title="Reopen concern" disabled={model.busy} onPress={() => setPage('reopen')} />)}
@@ -158,20 +161,27 @@ function TextPage({ title, label, initial, max, action, leading, busy, message, 
 function SearchPage({ model, userId, leading, platform }: { model: ThreadModel; userId: string; leading: HeaderProps['leading']; platform: Platform }) {
   const theme = useTheme()
   const [q, setQ] = useState('')
+  const [result, setResult] = useState<{ query: string; hits: readonly SearchHit[] | string } | null>(null)
   const names = new Map((model.detail?.participants ?? []).map((p) => [p.userId, p.name]))
   const nameOf = (id: string) => (id === userId ? 'You' : names.get(id) ?? null)
-  const needle = q.trim().toLocaleLowerCase()
-  const hits = needle ? model.messages.filter((m) => !m.deletedAt && previewText({ body: m.body, deleted: false, media: null }, nameOf).toLocaleLowerCase().includes(needle)).reverse() : []
+  const needle = q.trim()
+  useDebounced(needle, needle ? 350 : 0, () => {
+    if (!needle) return setResult(null)
+    void model.search(needle).then((hits) => setResult({ query: needle, hits }))
+  })
+  const current = result?.query === needle ? result.hits : null
   return (
     <View style={{ flex: 1, backgroundColor: theme.canvas }}>
       <platform.Header title="Search messages" leading={leading} />
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <SearchField value={q} onChange={setQ} label="Search loaded messages" />
-        {needle && !hits.length && <Text variant="small" color={theme.muted}>No matches</Text>}
-        {hits.map((m) => (
-          <View key={m.id} style={[styles.card, styles.pad, { backgroundColor: theme.card, borderColor: theme.border }]}>
-            <Text variant="label" color={theme.muted}>{`${nameOf(m.authorId) ?? m.authorName ?? 'Staff'} · ${new Date(m.createdAt).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`}</Text>
-            <Text variant="body">{previewText({ body: m.body, deleted: false, media: null }, nameOf)}</Text>
+        <SearchField value={q} onChange={setQ} label="Search messages" />
+        {needle && current === null && <Pending label="Searching" />}
+        {typeof current === 'string' && current && <Notice icon="cloud-off" title={current} />}
+        {Array.isArray(current) && !current.length && <Text variant="small" color={theme.muted}>No matches</Text>}
+        {Array.isArray(current) && current.map((h) => (
+          <View key={h.messageId!} style={[styles.card, styles.pad, { backgroundColor: theme.card, borderColor: theme.border }]}>
+            <Text variant="label" color={theme.muted}>{`${h.authorName ?? 'Staff'} · ${new Date(h.createdAt).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`}</Text>
+            <Text variant="body">{previewText({ body: h.body, deleted: false, media: null }, nameOf)}</Text>
           </View>
         ))}
       </ScrollView>
@@ -224,7 +234,7 @@ function AddPage({ model, leading, platform, onDone }: { model: ThreadModel; lea
         } }} />
       <ScrollView contentContainerStyle={styles.content}>
         {message && <Notice icon="alert-02" tone="warning" title={message} />}
-        {staff === null ? <Pending label="Loading staff" /> : typeof staff === 'string' ? <Notice icon="cloud-off" title={staff} /> : !options.length ? <Text variant="small" color={theme.muted}>Everyone is already here.</Text> : (
+        {staff === null ? <Pending label="Loading staff" /> : typeof staff === 'string' ? <Notice icon="cloud-off" title={staff} action="Retry" onAction={() => { setStaff(null); void model.staff().then(setStaff) }} /> : !options.length ? <Text variant="small" color={theme.muted}>Everyone is already here.</Text> : (
           <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
             {options.map((s, i) => {
               const on = chosen.has(s.userId)
@@ -249,7 +259,7 @@ function AddPage({ model, leading, platform, onDone }: { model: ThreadModel; lea
 
 const styles = StyleSheet.create({
   content: { padding: 16, gap: 14 },
-  titleBlock: { gap: 2 },
+  identity: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   card: { borderRadius: 20, borderWidth: StyleSheet.hairlineWidth * 2, overflow: 'hidden' },
   pad: { paddingHorizontal: 16, paddingVertical: 12, gap: 3 },
   line: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12, minHeight: 52 },

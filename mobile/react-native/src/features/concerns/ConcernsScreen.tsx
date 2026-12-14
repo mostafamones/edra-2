@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native'
+import { AppState, FlatList, Pressable, RefreshControl, StyleSheet, View } from 'react-native'
 import { Notice, Text } from '../../design/components.tsx'
 import { DIVIDER } from '../../design/divider.ts'
 import { useTheme } from '../../design/theme.ts'
@@ -39,6 +39,11 @@ export function ConcernsScreen({ inbox, search, userId, academyIcon, onOpen, pla
   useEffect(() => void inbox.load(), [inbox])
   useDebounced(query, query ? 350 : 0, () => void search.search(query))
   const refresh = useRefresh(() => inbox.load(settled || inbox.settledLoaded))
+  // Back in the foreground: reread the inbox (unread counts and order may have changed while away).
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => state === 'active' && void inbox.load(inbox.settledLoaded))
+    return () => sub.remove()
+  }, [inbox])
   const bottom = platform.useBottomInset()
   const names = new Map(inbox.rows.flatMap((r) => r.participants.map((p) => [p.userId, p.name] as const)))
   const nameOf = (id: string) => names.get(id) ?? null
@@ -64,10 +69,10 @@ export function ConcernsScreen({ inbox, search, userId, academyIcon, onOpen, pla
         </platform.Menu>
       </View>
       {!searching && (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} style={styles.bleed}>
+        <View style={styles.chips}>
           {settled && <ChipButton title="Settled" on onPress={() => showSettled(false)} />}
           {available.filter((c) => !settled || c === 'unread').map((c) => <ChipButton key={c} title={CHIP[c]} on={shownChips.has(c)} onPress={() => toggle(c)} />)}
-        </ScrollView>
+        </View>
       )}
       {inbox.state.kind === 'failed' && rows.length > 0 && (
         <Notice icon="wifi-off-01" title="Couldn't refresh conversations" action="Retry" onAction={() => void inbox.load(settled || inbox.settledLoaded)}
@@ -148,8 +153,10 @@ function ConversationRow({ row, first, userId, academyIcon, nameOf, onPress }: {
         <ConversationFaces faces={rowFaces(row, userId)} pinned={row.pinned} academyIcon={academyIcon} />
         <View style={styles.flex}>
           <View style={styles.line}>
-            <Text variant="title" numberOfLines={1} style={styles.flex}>{name}</Text>
+            <Text variant="title" numberOfLines={1} style={styles.shrink}>{name}</Text>
+            {row.pinned && <FeatureIcon name="pin" size={14} color={theme.muted} />}
             {row.muted && <FeatureIcon name="notification-off-01" size={14} color={theme.muted} />}
+            <View style={styles.flex} />
             {last && <Text variant="caption" color={unread ? theme.accentText : theme.muted}>{timeLabel(last.createdAt)}</Text>}
           </View>
           {showSecondary && (
@@ -192,12 +199,12 @@ const styles = StyleSheet.create({
   header: { paddingTop: 8, paddingBottom: 8, gap: 12 },
   searchRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   filter: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },
-  bleed: { marginHorizontal: -16 },
-  chips: { flexDirection: 'row', gap: 8, paddingHorizontal: 16 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { minHeight: 36, paddingHorizontal: 16, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, minHeight: 72 },
   rowDivider: { marginLeft: 60 },
   flex: { flex: 1, minWidth: 0 },
+  shrink: { flexShrink: 1, minWidth: 0 },
   line: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   badge: { minWidth: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
   hit: { paddingVertical: 12, gap: 2 },

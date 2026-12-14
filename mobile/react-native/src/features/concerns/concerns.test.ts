@@ -3,8 +3,9 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { AccountScope } from '../../core/ownership.ts'
 import type { InboxRow, Message } from './api.ts'
-import { decodeInboxPage, decodeMessage } from './api.ts'
-import { InboxModel, merge, ThreadModel } from './models.ts'
+import { ApiError } from '../../core/api.ts'
+import { decodeDetail, decodeInboxPage, decodeMessage } from './api.ts'
+import { CreateModel, InboxModel, merge, ThreadModel } from './models.ts'
 import {
   activityPortraits, bubbleLayouts, cornerRadii, decodeMentions, encodeMentions, inboxRows, mentionQuery, messageActions, previewText, rowName, segments, visibleChips,
 } from './present.ts'
@@ -112,4 +113,85 @@ test('the inbox keeps loaded rows when a refresh fails', async () => {
   await inbox.load()
   assert.equal(inbox.rows.length, 1)
   assert.equal(inbox.state.kind, 'failed')
+})
+
+const failure = (kind: 'forbidden' | 'rejected' | 'network', code?: string, status = 403) =>
+  new ApiError(kind, 'x', code ? Object.freeze({ status, code, message: `${code} message`, requestId: null, retryAfter: null, details: null }) : null)
+
+test('NOT_PERMITTED refuses one command; FORBIDDEN (or a bare 403) drops the cached conversation', async () => {
+  const detail = { id: 'c', title: 't', status: 'ongoing', created_at: 'x', created_by: ME, outcome: null, settled_at: null, settled_by_name: null, last_seq: 1, muted: false, version: 1, can_manage: true,
+    participants: [{ user_id: ME, name: 'Me', avatar_url: null, suspended: false, last_read_seq: 1, read_at: null }] }
+  let refusal: Error = failure('forbidden', 'NOT_PERMITTED')
+  let forbidden = 0
+  const d = { ...deps((method, path) => (method === 'PATCH' ? refusal : path.endsWith('/messages') ? { messages: [wire(1)], has_more: false, cursor: 1 } : detail), []), onForbidden: () => { forbidden++ } }
+  const thread = new ThreadModel(d, 'c')
+  await thread.load()
+  const refused = await thread.rename('New')
+  assert.deepEqual(refused, { ok: false, message: 'NOT_PERMITTED message', uncertain: false })
+  assert.equal(forbidden, 0)
+  assert.equal(thread.messages.length, 1)
+  refusal = failure('forbidden')
+  await thread.rename('Newer')
+  assert.equal(forbidden, 1)
+  assert.equal(thread.messages.length, 0)
+  assert.equal(thread.detail, null)
+  assert.equal(thread.state.kind, 'failed')
+})
+
+test('an uncertain command keeps its key for the same retry; a changed payload or a definitive outcome gets a new one', async () => {
+  const keys: unknown[] = []
+  let answer: unknown = failure('network')
+  let n = 0
+  const base = deps(() => answer, [])
+  const d = { ...base, newId: () => `k${++n}`, api: { ...(base.api as object), patch: async (_p: string, _b: unknown, key: string) => { keys.push(key); if (answer instanceof Error) throw answer; return answer } } as never }
+  const thread = new ThreadModel(d, 'c')
+  thread.state = { kind: 'loaded' }
+  await thread.edit('m1', 'a', [])
+  await thread.edit('m1', 'a', [])
+  await thread.edit('m1', 'b', [])
+  answer = failure('rejected', 'VALIDATION', 422)
+  await thread.edit('m1', 'b', [])
+  await thread.edit('m1', 'b', [])
+  assert.deepEqual(keys, ['k1', 'k1', 'k2', 'k2', 'k3'])
+})
+
+test('creation ids survive an uncertain retry of the same input and renew when the input changes or is refused', async () => {
+  const bodies: Record<string, unknown>[] = []
+  let answer: unknown = failure('network')
+  let n = 0
+  const base = deps(() => answer, [])
+  const d = { ...base, newId: () => `id${++n}`, api: { ...(base.api as object), post: async (_p: string, b: Record<string, unknown>) => { bodies.push(b); if (answer instanceof Error) throw answer; return answer } } as never }
+  const create = new CreateModel(d)
+  const input = { title: 'T', body: 'B', participantIds: [MONA], wholeTeam: false, mentions: [] }
+  await create.create(input)
+  await create.create(input)
+  await create.create({ ...input, title: 'T2' })
+  answer = failure('rejected', 'VALIDATION', 422)
+  await create.create({ ...input, title: 'T2' })
+  answer = { concern_id: 'done' }
+  assert.equal(await create.create({ ...input, title: 'T2' }), 'done')
+  assert.deepEqual(bodies.map((b) => b.concern_id), ['id1', 'id1', 'id3', 'id3', 'id5'])
+})
+
+test('a retried message the server refuses returns to the composer once; a direct refusal does not duplicate it', async () => {
+  let answer: unknown = failure('network')
+  const d = deps((method, path) => (method === 'POST' && path.endsWith('/messages') ? answer : {}), [])
+  const thread = new ThreadModel(d, 'c')
+  thread.state = { kind: 'loaded' }
+  thread.detail = decodeDetail({ id: 'c', title: 't', status: 'ongoing', created_at: 'x', created_by: ME, outcome: null, settled_at: null, settled_by_name: null, last_seq: 0, muted: false, version: 1, can_manage: true, participants: [] })
+  assert.equal(await thread.send({ body: `<@${MONA}> hi`, mentions: [MONA], replyToId: null }), 'pending')
+  answer = failure('rejected', 'VALIDATION', 422)
+  assert.equal(await thread.send(), 'refused')
+  assert.deepEqual(thread.returned, { body: `<@${MONA}> hi`, mentions: [MONA] })
+  thread.returned = null
+  assert.equal(await thread.send({ body: 'again', mentions: [], replyToId: null }), 'refused')
+  assert.equal(thread.returned, null)
+})
+
+test('overlapping mention names match whole names, longest first', () => {
+  const KARIM = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc'
+  const picks = [{ userId: MONA, name: 'Mona' }, { userId: KARIM, name: 'Mona Adel' }]
+  assert.deepEqual(encodeMentions('@Mona Adel and @Mona, see this', picks), { body: `<@${KARIM}> and <@${MONA}>, see this`, mentions: [KARIM, MONA] })
+  assert.deepEqual(encodeMentions('@Monalisa is not a pick', [{ userId: MONA, name: 'Mona' }]), { body: '@Monalisa is not a pick', mentions: [] })
+  assert.deepEqual(encodeMentions('Ask @A.B (x)', [{ userId: MONA, name: 'A.B (x)' }]).mentions, [MONA])
 })
