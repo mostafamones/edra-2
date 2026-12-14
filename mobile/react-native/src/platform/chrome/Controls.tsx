@@ -41,7 +41,7 @@ export function Popup({ items, accessibilityLabel, disabled, longPress, children
   const trigger = row?.props.onPress ? cloneElement(row, { onPress: undefined }) : children
   return (
     <Host matchContents={matchContents} style={style}>
-      <DropdownMenu expanded={open && !disabled} onDismissRequest={close} color={colors.background}>
+      <DropdownMenu expanded={open && !disabled} onDismissRequest={close} color={colors.tile}>
         <DropdownMenu.Trigger>
           <RNHostView matchContents={matchContents}>
             <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel}
@@ -78,9 +78,13 @@ export function Pill({ title, accessibilityLabel, items, icon }: PillMenuProps) 
   return (
     <Popup items={items} accessibilityLabel={accessibilityLabel} style={styles.pillHost}>
       <View style={[styles.pill, { backgroundColor: colors.fill, paddingLeft: icon ? 12 : 14 }]}>
-        {icon !== undefined && <FeatureIcon name={icon} size={18} color={colors.label} />}
-        <RNText numberOfLines={1} style={[type.subheadline, styles.pillText, { color: colors.label }]}>{title}</RNText>
-        <View style={styles.down}>
+        {icon !== undefined && (
+          <View style={styles.icon}>
+            <FeatureIcon name={icon} size={18} color={colors.label} />
+          </View>
+        )}
+        <RNText numberOfLines={1} ellipsizeMode="tail" style={[type.subheadline, styles.pillText, { color: colors.label }]}>{title}</RNText>
+        <View style={[styles.icon, styles.down]}>
           <FeatureIcon name="chevron-right" size={12} color={colors.secondary} />
         </View>
       </View>
@@ -91,8 +95,9 @@ export function Pill({ title, accessibilityLabel, items, icon }: PillMenuProps) 
 const styles = StyleSheet.create({
   center: { alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   pillHost: { alignSelf: 'flex-start', maxWidth: '100%' },
-  pill: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 32, paddingRight: 12, borderRadius: 999 },
-  pillText: { fontWeight: '600', flexShrink: 1 },
+  pill: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36, maxWidth: '100%', paddingVertical: 6, paddingRight: 14, borderRadius: 999 },
+  icon: { flexShrink: 0 },
+  pillText: { fontWeight: '600', flexShrink: 1, minWidth: 0 },
   down: { transform: [{ rotate: '90deg' }] },
 })
 

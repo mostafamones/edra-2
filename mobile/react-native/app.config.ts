@@ -9,6 +9,7 @@ const config: ExpoConfig = {
   scheme: "edra",
   version: "0.1.0",
   orientation: "portrait",
+  userInterfaceStyle: "automatic",
   ios: {
     icon: "./assets/Edra.icon",
     userInterfaceStyle: "automatic",
@@ -23,6 +24,7 @@ const config: ExpoConfig = {
   },
   android: {
     package: appId,
+    userInterfaceStyle: "automatic",
     blockedPermissions: [
       "android.permission.RECORD_AUDIO",
       "android.permission.READ_EXTERNAL_STORAGE",

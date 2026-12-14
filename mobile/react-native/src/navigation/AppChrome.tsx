@@ -6,6 +6,7 @@ import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-cont
 import { SafeAreaView } from 'react-native-screens/experimental'
 import type { AppChrome, StackProps, TabsProps } from '../app/contract.ts'
 import { PageHeader } from '../chrome/PageHeader'
+import { useTheme } from '../design/theme.ts'
 import { useBoldText } from '../platform/chrome/boldText.ts'
 import { featureIconSource } from '../platform/chrome/FeatureIcon.tsx'
 import { pointSized } from './barIcon.ts'
@@ -77,9 +78,19 @@ export function useRouteBottomInset() {
 }
 
 function Stack({ root, routes, onPop }: StackProps) {
+  const theme = useTheme()
+  const stackOptions: NativeStackNavigationOptions = Platform.OS === 'ios'
+    ? routeOptions
+    : {
+        ...routeOptions,
+        headerStyle: { backgroundColor: theme.canvas },
+        headerShadowVisible: false,
+        headerTintColor: theme.text,
+        contentStyle: { backgroundColor: theme.canvas },
+      }
   return (
     <NativeStack.Navigator
-      screenOptions={routeOptions}
+      screenOptions={stackOptions}
       layout={({ state, navigation, children }) => (
         <StackState state={state} navigation={navigation} routes={routes} onPop={onPop}>
           {children}

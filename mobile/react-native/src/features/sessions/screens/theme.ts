@@ -1,4 +1,6 @@
-import { DynamicColorIOS, Platform, PlatformColor, StyleSheet, useColorScheme, type ColorValue } from 'react-native'
+import { DynamicColorIOS, Platform, PlatformColor, StyleSheet, type ColorValue } from 'react-native'
+import { useTheme } from '../../../design/theme.ts'
+import { webTokens } from '../../../design/tokens.generated.ts'
 import type { AttendanceStatus } from '../contract.ts'
 
 export interface Colors {
@@ -46,49 +48,29 @@ const ios: Colors = {
   blue: PlatformColor('systemBlue'),
 }
 
-const androidLight: Colors = {
-  label: '#1C1B1F',
-  secondary: '#5F6368',
-  background: '#FFFFFF',
-  grouped: '#F6F7F9',
-  fill: '#F1F2F4',
-  tile: '#F1F2F4',
-  material: '#F1F2F4',
-  separator: '#DADCE0',
-  accent: '#008236',
-  accentText: '#008236',
-  onAccent: '#FFFFFF',
-  red: '#D93025',
-  orange: '#E37400',
-  green: '#1E8E3E',
-  cyan: '#0097A7',
-  blue: '#1A73E8',
-}
-
-const androidDark: Colors = {
-  ...androidLight,
-  label: '#E6E1E5',
-  secondary: '#A8ABB0',
-  background: '#121212',
-  grouped: '#121212',
-  fill: '#24262A',
-  tile: '#1E2023',
-  material: '#24262A',
-  separator: '#3C4043',
-  accent: '#2E9F5B',
-  accentText: '#81C995',
-  red: '#F28B82',
-  orange: '#FDB863',
-  green: '#81C995',
-  cyan: '#78D9EC',
-  blue: '#8AB4F8',
-}
-
-/** Semantic colors: iOS system colors (dark mode and contrast handled natively); Android light/dark pairs. */
+/** Semantic colors: iOS system colors (dark mode and contrast handled natively); shared design tokens on Android. */
 export function useColors(): Colors {
-  const scheme = useColorScheme()
+  const theme = useTheme()
   if (Platform.OS === 'ios') return ios
-  return scheme === 'dark' ? androidDark : androidLight
+  const primary = theme.dark ? webTokens.dark.primary : webTokens.light.primary
+  return {
+    label: theme.text,
+    secondary: theme.muted,
+    background: theme.canvas,
+    grouped: theme.dark ? theme.canvas : theme.fill,
+    fill: theme.fill,
+    tile: theme.card,
+    material: theme.card,
+    separator: theme.border,
+    accent: primary,
+    accentText: theme.accentText,
+    onAccent: theme.onAccent,
+    red: theme.danger,
+    orange: theme.dark ? '#FDB863' : '#9A5B00',
+    green: theme.accentText,
+    cyan: theme.accentText,
+    blue: theme.dark ? '#8AB4F8' : '#1A73E8',
+  }
 }
 
 export function statusTint(status: AttendanceStatus, colors: Colors): ColorValue {

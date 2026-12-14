@@ -1,23 +1,30 @@
-// Android screen bodies: React Native views that follow the iOS layout and copy with Material-like styling.
+// Android screen bodies: React Native views that follow the iOS layout and copy with the shared semantic theme.
 import { useRef, useState, type ComponentRef } from 'react'
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
+import { useTheme } from '../../design/theme.ts'
+import { webTokens } from '../../design/tokens.generated.ts'
 import { NETWORK_MESSAGE } from './auth.ts'
 import { SETUP_INSTRUCTION, type AccessScreenProps } from './platformTypes.ts'
 
-// shortcut: fixed light palette (the foundation's Android values); switch to the shared theme once chosen.
-const palette = {
-  background: '#fef7ff',
-  label: '#1c1b1f',
-  secondaryLabel: '#49454f',
-  fill: '#e8def8',
-  accent: '#6750a4',
-  onAccent: '#ffffff',
-  error: '#b3261e',
-  card: '#ffffff',
+function useAccessPalette() {
+  const theme = useTheme()
+  return {
+    background: theme.canvas,
+    label: theme.text,
+    secondaryLabel: theme.muted,
+    fill: theme.fill,
+    accent: theme.dark ? webTokens.dark.primary : webTokens.light.primary,
+    spinner: theme.accentText,
+    onAccent: theme.onAccent,
+    error: theme.danger,
+    card: theme.card,
+    border: theme.border,
+  }
 }
 
 export function SignInScreen({ auth }: AccessScreenProps['SignIn']) {
+  const palette = useAccessPalette()
   const [phone, setPhone] = useState('')
   const [password, setPassword] = useState('')
   const passwordField = useRef<ComponentRef<typeof TextInput>>(null)
@@ -30,14 +37,14 @@ export function SignInScreen({ auth }: AccessScreenProps['SignIn']) {
   }
 
   return (
-    <SafeAreaView style={styles.screen}>
+    <SafeAreaView style={[styles.screen, { backgroundColor: palette.background }]}>
       <ScrollView contentContainerStyle={styles.form} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
-        <Text style={styles.title} accessibilityRole="header">
+        <Text style={[styles.title, { color: palette.secondaryLabel }]} accessibilityRole="header">
           Sign in
         </Text>
 
         <View style={styles.field}>
-          <Text style={styles.label}>Phone number</Text>
+          <Text style={[styles.label, { color: palette.label }]}>Phone number</Text>
           <TextInput
             value={phone}
             onChangeText={setPhone}
@@ -51,17 +58,17 @@ export function SignInScreen({ auth }: AccessScreenProps['SignIn']) {
             submitBehavior="submit"
             onSubmitEditing={() => passwordField.current?.focus()}
             editable={!signingIn}
-            style={styles.input}
+            style={[styles.input, { backgroundColor: palette.fill, color: palette.label }]}
           />
           {auth.phoneError ? (
-            <Text style={styles.error} accessibilityLiveRegion="polite">
+            <Text style={[styles.error, { color: palette.error }]} accessibilityLiveRegion="polite">
               {auth.phoneError}
             </Text>
           ) : null}
         </View>
 
         <View style={styles.field}>
-          <Text style={styles.label}>Password</Text>
+          <Text style={[styles.label, { color: palette.label }]}>Password</Text>
           <TextInput
             ref={passwordField}
             value={password}
@@ -75,12 +82,12 @@ export function SignInScreen({ auth }: AccessScreenProps['SignIn']) {
             returnKeyType="go"
             onSubmitEditing={submit}
             editable={!signingIn}
-            style={styles.input}
+            style={[styles.input, { backgroundColor: palette.fill, color: palette.label }]}
           />
         </View>
 
         {auth.errorMessage ? (
-          <Text style={styles.error} accessibilityLabel={`Error: ${auth.errorMessage}`} accessibilityLiveRegion="polite">
+          <Text style={[styles.error, { color: palette.error }]} accessibilityLabel={`Error: ${auth.errorMessage}`} accessibilityLiveRegion="polite">
             {auth.errorMessage}
           </Text>
         ) : null}
@@ -92,9 +99,9 @@ export function SignInScreen({ auth }: AccessScreenProps['SignIn']) {
           accessibilityLabel="Sign in"
           accessibilityState={{ disabled: signingIn, busy: signingIn }}
           android_ripple={{ color: '#ffffff33' }}
-          style={styles.button}
+          style={[styles.button, { backgroundColor: palette.accent }]}
         >
-          {signingIn ? <ActivityIndicator color={palette.onAccent} /> : <Text style={styles.buttonText}>Sign in</Text>}
+          {signingIn ? <ActivityIndicator color={palette.onAccent} /> : <Text style={[styles.buttonText, { color: palette.onAccent }]}>Sign in</Text>}
         </Pressable>
       </ScrollView>
     </SafeAreaView>
@@ -102,10 +109,11 @@ export function SignInScreen({ auth }: AccessScreenProps['SignIn']) {
 }
 
 function Progress({ label }: { label: string }) {
+  const palette = useAccessPalette()
   return (
-    <SafeAreaView style={[styles.screen, styles.center]}>
-      <ActivityIndicator color={palette.accent} size="large" />
-      <Text style={styles.progressLabel}>{label}</Text>
+    <SafeAreaView style={[styles.screen, styles.center, { backgroundColor: palette.background }]}>
+      <ActivityIndicator color={palette.spinner} size="large" />
+      <Text style={[styles.progressLabel, { color: palette.secondaryLabel }]}>{label}</Text>
     </SafeAreaView>
   )
 }
@@ -114,34 +122,36 @@ export const RestoringScreen = () => <Progress label="Loading…" />
 export const SigningOutScreen = () => <Progress label="Signing out…" />
 
 export function RestoreFailedScreen({ onRetry }: AccessScreenProps['RestoreFailed']) {
+  const palette = useAccessPalette()
   return (
-    <SafeAreaView style={[styles.screen, styles.center]}>
-      <Text style={styles.unavailableTitle} accessibilityRole="header">
+    <SafeAreaView style={[styles.screen, styles.center, { backgroundColor: palette.background }]}>
+      <Text style={[styles.unavailableTitle, { color: palette.label }]} accessibilityRole="header">
         Couldn't sign you in
       </Text>
-      <Text style={styles.unavailableMessage}>{NETWORK_MESSAGE}</Text>
-      <Pressable onPress={onRetry} accessibilityRole="button" style={[styles.button, styles.retry]}>
-        <Text style={styles.buttonText}>Retry</Text>
+      <Text style={[styles.unavailableMessage, { color: palette.secondaryLabel }]}>{NETWORK_MESSAGE}</Text>
+      <Pressable onPress={onRetry} accessibilityRole="button" style={[styles.button, styles.retry, { backgroundColor: palette.accent }]}>
+        <Text style={[styles.buttonText, { color: palette.onAccent }]}>Retry</Text>
       </Pressable>
     </SafeAreaView>
   )
 }
 
 export function NotConfiguredScreen({ issues }: AccessScreenProps['NotConfigured']) {
+  const palette = useAccessPalette()
   return (
-    <SafeAreaView style={styles.screen}>
+    <SafeAreaView style={[styles.screen, { backgroundColor: palette.background }]}>
       <ScrollView contentContainerStyle={styles.list}>
-        <Text style={styles.navTitle} accessibilityRole="header">
+        <Text style={[styles.navTitle, { color: palette.label }]} accessibilityRole="header">
           Setup needed
         </Text>
-        <Text style={styles.sectionHeader}>App is not configured</Text>
-        <View style={styles.card}>
-          <Text style={styles.row}>{SETUP_INSTRUCTION}</Text>
+        <Text style={[styles.sectionHeader, { color: palette.secondaryLabel }]}>App is not configured</Text>
+        <View style={[styles.card, { backgroundColor: palette.card, borderColor: palette.border }]}>
+          <Text style={[styles.row, { color: palette.label }]}>{SETUP_INSTRUCTION}</Text>
         </View>
-        <Text style={styles.sectionHeader}>Problems</Text>
-        <View style={styles.card}>
+        <Text style={[styles.sectionHeader, { color: palette.secondaryLabel }]}>Problems</Text>
+        <View style={[styles.card, { backgroundColor: palette.card, borderColor: palette.border }]}>
           {issues.map((issue) => (
-            <Text key={issue} style={styles.row}>
+            <Text key={issue} style={[styles.row, { color: palette.label }]}>
               {issue}
             </Text>
           ))}
@@ -152,26 +162,26 @@ export function NotConfiguredScreen({ issues }: AccessScreenProps['NotConfigured
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: palette.background },
+  screen: { flex: 1 },
   center: { alignItems: 'center', justifyContent: 'center', padding: 24 },
   form: { padding: 24, gap: 20 },
-  title: { fontSize: 34, fontWeight: '700', color: palette.secondaryLabel },
+  title: { fontSize: 34, fontWeight: '700' },
   field: { gap: 6 },
-  label: { fontSize: 15, fontWeight: '500', color: palette.label },
-  input: { padding: 12, borderRadius: 10, backgroundColor: palette.fill, fontSize: 17, color: palette.label },
-  error: { fontSize: 13, color: palette.error },
+  label: { fontSize: 15, fontWeight: '500' },
+  input: { padding: 12, borderRadius: 10, fontSize: 17 },
+  error: { fontSize: 13 },
   button: {
-    minHeight: 48, borderRadius: 24, backgroundColor: palette.accent,
+    minHeight: 48, borderRadius: 24,
     alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24, overflow: 'hidden',
   },
-  buttonText: { fontSize: 17, fontWeight: '600', color: palette.onAccent },
-  progressLabel: { marginTop: 12, fontSize: 15, color: palette.secondaryLabel },
-  unavailableTitle: { fontSize: 22, fontWeight: '700', color: palette.label, textAlign: 'center' },
-  unavailableMessage: { marginTop: 8, fontSize: 15, color: palette.secondaryLabel, textAlign: 'center' },
+  buttonText: { fontSize: 17, fontWeight: '600' },
+  progressLabel: { marginTop: 12, fontSize: 15 },
+  unavailableTitle: { fontSize: 22, fontWeight: '700', textAlign: 'center' },
+  unavailableMessage: { marginTop: 8, fontSize: 15, textAlign: 'center' },
   retry: { marginTop: 20 },
   list: { padding: 16, gap: 8 },
-  navTitle: { fontSize: 28, fontWeight: '700', color: palette.label, marginBottom: 8 },
-  sectionHeader: { marginTop: 16, marginHorizontal: 16, fontSize: 13, color: palette.secondaryLabel, textTransform: 'uppercase' },
-  card: { backgroundColor: palette.card, borderRadius: 12, overflow: 'hidden' },
-  row: { paddingHorizontal: 16, paddingVertical: 12, fontSize: 17, color: palette.label },
+  navTitle: { fontSize: 28, fontWeight: '700', marginBottom: 8 },
+  sectionHeader: { marginTop: 16, marginHorizontal: 16, fontSize: 13, textTransform: 'uppercase' },
+  card: { borderRadius: 12, borderWidth: StyleSheet.hairlineWidth * 2, overflow: 'hidden' },
+  row: { paddingHorizontal: 16, paddingVertical: 12, fontSize: 17 },
 })

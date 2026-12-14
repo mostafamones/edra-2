@@ -17,6 +17,7 @@ import { type ImageSourcePropType, Platform, PlatformColor } from "react-native"
 import { Tabs } from "react-native-screens";
 
 import { hasSearchTabs } from "../chrome/platform";
+import { useTheme } from "../design/theme";
 
 /** Route adapter onto react-native-screens' native tabs (UITabBarController / Material bottom navigation). */
 export type NativeTabsOptions = {
@@ -63,6 +64,7 @@ function NativeTabsNavigator({
     NativeTabsOptions,
     Record<string, never>
   >(TabRouter, { id, initialRouteName, backBehavior, children, screenOptions, screenListeners, layout });
+  const theme = useTheme();
   // Last provenance native acknowledged; JS requests build on it so stale ones are rejected.
   const [provenance, setProvenance] = useState(0);
   const focused = state.routes[state.index]!;
@@ -74,11 +76,30 @@ function NativeTabsNavigator({
     }
   }, [focused.key, navigation, selected, state.key]);
 
+  const androidAppearance = {
+    tabBarBackgroundColor: theme.canvas,
+    tabBarItemActiveIndicatorColor: theme.soft,
+    tabBarItemRippleColor: theme.fill,
+    normal: {
+      tabBarItemIconColor: theme.muted,
+      tabBarItemTitleFontColor: theme.muted,
+    },
+    selected: {
+      tabBarItemIconColor: theme.accentText,
+      tabBarItemTitleFontColor: theme.accentText,
+    },
+    focused: {
+      tabBarItemIconColor: theme.accentText,
+      tabBarItemTitleFontColor: theme.accentText,
+    },
+  };
+
   return (
     <NavigationContent>
       <Tabs.Host
         navStateRequest={{ selectedScreenKey: selected.key, baseProvenance: provenance }}
         rejectStaleNavStateUpdates
+        colorScheme={Platform.OS === "android" ? (theme.dark ? "dark" : "light") : undefined}
         ios={Platform.OS === "ios" ? { tabBarTintColor: PlatformColor("systemBlue") } : undefined}
         android={selectedRoute !== undefined ? { tabBarRespectsIMEInsets: true } : undefined}
         onTabSelected={({ nativeEvent }) => {
@@ -113,7 +134,13 @@ function NativeTabsNavigator({
                 automaticallyActivatesSearch: options.activatesSearch,
                 icon: icon && { ...icon, renderingMode: "template" },
               }}
-              android={{ icon, standardAppearance: options.iconOnly ? { tabBarItemLabelVisibilityMode: "unlabeled" } : undefined }}
+              android={{
+                icon,
+                standardAppearance: {
+                  ...androidAppearance,
+                  ...(options.iconOnly ? { tabBarItemLabelVisibilityMode: "unlabeled" as const } : {}),
+                },
+              }}
             >
               {render()}
             </Tabs.Screen>

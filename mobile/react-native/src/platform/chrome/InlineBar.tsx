@@ -8,7 +8,7 @@ function Action({ item }: { item?: BarItem }) {
   const colors = useColors()
   if (!item) return null
   if (item.busy) return <ActivityIndicator accessibilityLabel="In progress" style={styles.action} />
-  const color = item.disabled ? colors.secondary : colors.accent
+  const color = item.disabled ? colors.secondary : colors.accentText
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={item.title} accessibilityState={{ disabled: !!item.disabled }}
       disabled={item.disabled} onPress={item.onPress} style={styles.action}>
@@ -24,9 +24,9 @@ export function Header({ title, leading, trailing, search }: HeaderProps) {
   return (
     <View style={styles.header}>
       <View style={styles.row}>
-        <Action item={leading} />
+        <View style={styles.side}>{leading ? <Action item={leading} /> : null}</View>
         <Text numberOfLines={1} accessibilityRole="header" style={[type.headline, styles.title, { color: colors.label }]}>{title}</Text>
-        <Action item={trailing} />
+        <View style={[styles.side, styles.sideEnd]}>{trailing ? <Action item={trailing} /> : null}</View>
       </View>
       {search && (
         <View style={[styles.search, { backgroundColor: colors.fill }]}>
@@ -66,8 +66,10 @@ export function NavigationBar({ title, leading, trailing, search, children }: Na
 const styles = StyleSheet.create({
   header: { paddingHorizontal: 12, paddingBottom: 6, gap: 6 },
   row: { flexDirection: 'row', alignItems: 'center', minHeight: 48, gap: 8 },
+  side: { minWidth: 64, maxWidth: '38%', alignItems: 'flex-start', justifyContent: 'center' },
+  sideEnd: { alignItems: 'flex-end' },
   title: { flex: 1, textAlign: 'center' },
-  action: { minWidth: 44, minHeight: 44, maxWidth: '40%', paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center' },
+  action: { minWidth: 44, minHeight: 44, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center' },
   search: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 12, paddingLeft: 12 },
   input: { flex: 1, minHeight: 44, paddingRight: 12 },
 })

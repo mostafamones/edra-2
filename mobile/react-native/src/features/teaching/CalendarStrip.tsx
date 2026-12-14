@@ -82,7 +82,7 @@ export function CalendarStrip({ selected, today, expanded, onSelect, onExpand, c
                 accessibilityLabel={`${isToday ? 'Today, ' : ''}${fullDay(day)}, ${n === 0 ? 'nothing planned' : n === 1 ? '1 planned session' : `${n} planned sessions`}`}
                 accessibilityState={{ selected: picked }} style={styles.cell}>
                 <View style={[styles.circle, picked ? { backgroundColor: palette.brand } : isToday && { borderWidth: 1, borderColor: palette.accent }]}>
-                  <Text allowFontScaling={false} style={[styles.date, { color: picked ? '#FFFFFF' : isToday ? palette.accent : colors.label }, (picked || isToday) && styles.strong, other && styles.other]}>
+                  <Text allowFontScaling={false} style={[styles.date, { color: picked ? palette.onBrand : isToday ? palette.accent : colors.label }, (picked || isToday) && styles.strong, other && styles.other]}>
                     {dayNumber(day)}
                   </Text>
                 </View>

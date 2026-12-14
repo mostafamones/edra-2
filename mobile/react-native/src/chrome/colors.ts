@@ -1,6 +1,7 @@
-import { Platform, PlatformColor, useColorScheme } from "react-native";
+import { Platform, PlatformColor } from "react-native";
+import { useTheme } from "../design/theme";
 
-// iOS semantic system colors (light/dark handled natively); Material-like light/dark pairs on Android.
+// iOS semantic system colors (light/dark handled natively); shared semantic design tokens on Android.
 const ios = {
   label: PlatformColor("label"),
   secondaryLabel: PlatformColor("secondaryLabel"),
@@ -8,10 +9,15 @@ const ios = {
   separator: PlatformColor("separator"),
   accent: PlatformColor("systemBlue"),
 };
-const androidLight = { label: "#1c1b1f", secondaryLabel: "#49454f", fill: "#e8def8", separator: "#cac4d0", accent: "#6750a4" };
-const androidDark = { label: "#e6e1e5", secondaryLabel: "#cac4d0", fill: "#4a4458", separator: "#49454f", accent: "#d0bcff" };
 
 export function useChromeColors() {
-  const dark = useColorScheme() === "dark";
-  return Platform.OS === "ios" ? ios : dark ? androidDark : androidLight;
+  const theme = useTheme();
+  if (Platform.OS === "ios") return ios;
+  return {
+    label: theme.text,
+    secondaryLabel: theme.muted,
+    fill: theme.fill,
+    separator: theme.border,
+    accent: theme.accentText,
+  };
 }
