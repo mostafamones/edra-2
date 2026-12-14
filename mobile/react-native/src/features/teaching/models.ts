@@ -7,7 +7,7 @@ import type { HistoryArchive, HistoryPublication, PastSession, PastSessionsPage,
 export type TeachingDeps = Readonly<{ api: RequestPort; isCurrent: (context: AcademyContext) => boolean; owner: Ownership }>
 
 /** Shared failure handling: 401 signs the scope out, 403 revalidates academies; returns the message to show. */
-async function failure(owner: Ownership, error: APIError): Promise<string | null> {
+export async function failure(owner: Ownership, error: APIError): Promise<string | null> {
   if (error.kind === 'unauthenticated') {
     await owner.onUnauthenticated()
     return null

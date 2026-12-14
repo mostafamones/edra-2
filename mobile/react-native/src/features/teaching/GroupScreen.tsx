@@ -21,10 +21,7 @@ export type GroupScreenProps = Readonly<{
   liveSchedules: ReadonlySet<string>
   onOpenSchedule: (scheduleId: string, title: string) => void
   onEdit: () => void
-  /**
-   * Opens a student's record. Not passed until the companion has a student page (next batch), so roster rows stay
-   * plain rows rather than links to nothing.
-   */
+  /** Opens a student's profile; without it roster rows stay plain rows. */
   onOpenStudent?: (student: GroupStudent) => void
   platform: Pick<SessionsPlatform, 'Header' | 'PillMenu' | 'Sheet' | 'present' | 'useBottomInset'>
 }>
@@ -168,12 +165,13 @@ export function GroupScreen({ context, deps, groupId, name, liveSchedules, onOpe
                   accessibilityRole={onOpenStudent ? 'button' : undefined} accessibilityLabel={[item.name, detailText].filter(Boolean).join(', ')}
                   accessibilityActions={canManage ? [{ name: 'longpress', label: 'Select to move' }] : undefined}
                   onAccessibilityAction={(e) => e.nativeEvent.actionName === 'longpress' && startSelecting(item.id)}
-                  style={styles.row}>
+                  style={({ pressed }) => [styles.row, pressed && onOpenStudent && { backgroundColor: theme.fill }]}>
                   <View style={[styles.initials, { backgroundColor: theme.soft }]}><Text variant="label" allowFontScaling={false} color={theme.accentText}>{initials(item.name)}</Text></View>
                   <View style={styles.flex}>
                     <Text variant="title" numberOfLines={2}>{item.name}</Text>
                     {!!detailText && <Text variant="small" color={theme.muted}>{detailText}</Text>}
                   </View>
+                  {onOpenStudent && <FeatureIcon name="chevron-right" size={16} color={theme.muted} />}
                 </Pressable>
               )}
             </View>

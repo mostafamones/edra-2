@@ -6,6 +6,8 @@ import { useModel } from '../sessions/screens/hooks.ts'
 import type { SessionsPlatform } from '../sessions/screens/platform.ts'
 import type { StartSessionModel } from '../sessions/start.ts'
 import type { PastSession } from './contract.ts'
+import { StudentForm } from '../students/StudentForm.tsx'
+import { StudentProfile } from '../students/StudentProfile.tsx'
 import { GroupEditor } from './GroupEditor.tsx'
 import { GroupScreen } from './GroupScreen.tsx'
 import type { TeachingDeps } from './models.ts'
@@ -20,9 +22,12 @@ export type TeachingPage =
   | Readonly<{ kind: 'schedule'; scheduleId: string; title: string }>
   | Readonly<{ kind: 'editor'; scheduleId: string | null }>
   | Readonly<{ kind: 'groupEditor'; groupId: string | null; levelId?: string | null }>
+  /** A student opened from a group roster; their form stays on the Teaching stack too. */
+  | Readonly<{ kind: 'student'; student: { id: string; name: string } }>
+  | Readonly<{ kind: 'studentForm'; recordId: string }>
 
 /** Editors protect unsaved changes, so their routes leave through the editor's own Cancel, not the back gesture. */
-export const isEditorPage = (page: TeachingPage | undefined) => page?.kind === 'editor' || page?.kind === 'groupEditor'
+export const isEditorPage = (page: TeachingPage | undefined) => page?.kind === 'editor' || page?.kind === 'groupEditor' || page?.kind === 'studentForm'
 
 export type TeachingPageProps = Readonly<{
   page: TeachingPage
@@ -51,7 +56,15 @@ export function TeachingPageScreen(props: TeachingPageProps) {
     ])
     return <GroupScreen context={context} deps={deps} groupId={page.groupId} name={page.name} liveSchedules={liveSchedules} platform={platform}
       onOpenSchedule={(scheduleId, title) => openPage({ kind: 'schedule', scheduleId, title })}
-      onEdit={() => openPage({ kind: 'groupEditor', groupId: page.groupId })} />
+      onEdit={() => openPage({ kind: 'groupEditor', groupId: page.groupId })}
+      onOpenStudent={(student) => openPage({ kind: 'student', student: { id: student.id, name: student.name } })} />
+  }
+  if (page.kind === 'student') {
+    return <StudentProfile context={context} deps={deps} student={page.student} timeZone={timetable.timeZone} platform={platform}
+      onEdit={(recordId) => openPage({ kind: 'studentForm', recordId })} />
+  }
+  if (page.kind === 'studentForm') {
+    return <StudentForm context={context} deps={deps} recordId={page.recordId} platform={platform} onDone={() => close()} />
   }
   if (page.kind === 'groupEditor') {
     return <GroupEditor context={context} deps={deps} groupId={page.groupId} levelId={page.levelId} platform={platform}

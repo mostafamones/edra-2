@@ -4,6 +4,14 @@ import { useColors } from '../../features/sessions/screens/theme.ts'
 
 const sources: Record<string, number> = {
   'add-01': require('./icons/add-01.png'),
+  'archive-02': require('./icons/archive-02.png'),
+  'archive-arrow-up': require('./icons/archive-arrow-up.png'),
+  'link-01': require('./icons/link-01.png'),
+  'repeat': require('./icons/repeat.png'),
+  'share-08': require('./icons/share-08.png'),
+  'smart-phone-01': require('./icons/smart-phone-01.png'),
+  'user-block-01': require('./icons/user-block-01.png'),
+  'user-check-01': require('./icons/user-check-01.png'),
   'alert-02': require('./icons/alert-02.png'),
   'arrow-right-double': require('./icons/arrow-right-double.png'),
   'camera-off-01': require('./icons/camera-off-01.png'),
@@ -54,6 +62,14 @@ const sources: Record<string, number> = {
 // The same glyphs at the heavier Bold Text stroke (`npm run sync:icons`).
 const boldSources: Record<string, number> = {
   'add-01': require('./icons/bold/add-01.png'),
+  'archive-02': require('./icons/bold/archive-02.png'),
+  'archive-arrow-up': require('./icons/bold/archive-arrow-up.png'),
+  'link-01': require('./icons/bold/link-01.png'),
+  'repeat': require('./icons/bold/repeat.png'),
+  'share-08': require('./icons/bold/share-08.png'),
+  'smart-phone-01': require('./icons/bold/smart-phone-01.png'),
+  'user-block-01': require('./icons/bold/user-block-01.png'),
+  'user-check-01': require('./icons/bold/user-check-01.png'),
   'alert-02': require('./icons/bold/alert-02.png'),
   'arrow-right-double': require('./icons/bold/arrow-right-double.png'),
   'camera-off-01': require('./icons/bold/camera-off-01.png'),

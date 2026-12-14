@@ -22,6 +22,10 @@ import { SessionScreen } from '../features/sessions/screens/SessionScreen.tsx'
 import { isEditorPage, pastAsSession, TeachingPageScreen } from '../features/teaching/TeachingPage.tsx'
 import { SessionLessons } from '../features/teaching/SessionLessons.tsx'
 import { TeachingScreen } from '../features/teaching/TeachingScreen.tsx'
+import { StudentForm } from '../features/students/StudentForm.tsx'
+import { StudentProfile } from '../features/students/StudentProfile.tsx'
+import { StudentsNavigator } from '../features/students/navigation.ts'
+import { StudentsScreen } from '../features/students/StudentsScreen.tsx'
 import { AcademyChooser } from '../features/access/AcademyChooser.tsx'
 import { Text as DSText } from '../design/components.tsx'
 import { Avatar } from '../features/home/Avatar.tsx'
@@ -94,6 +98,9 @@ function SignedInShell({ auth, scope, client, selection, services, chrome, sessi
 
   const selected = academies.selected
   const context = academies.context
+  // The Students stack and its recents belong to one academy selection.
+  const students = useMemo(() => new StudentsNavigator(), [context?.academyId, context?.epoch])
+  useSyncExternalStore(students.subscribe, () => students.version)
   const confirm = assessmentPlatform.confirm ?? systemConfirm
 
   const presentGuard = (guard: SwitchGuard) =>
@@ -170,6 +177,10 @@ function SignedInShell({ auth, scope, client, selection, services, chrome, sessi
       onOpenAssignment={shell.openAssignment}
       onShowSessions={shell.showLiveSessions}
       onShowAssessments={() => shell.selectTab('assessments')}
+      onOpenStudent={(student) => {
+        shell.selectTab('students')
+        students.openProfile(student)
+      }}
       timetable={shell.timetable}
       onRefresh={() => Promise.all([shell.foreground(), shell.activeAssignments.load(academies.context), notifications.refresh(academies.context)])}
       platform={sessionsPlatform}
@@ -269,7 +280,28 @@ function SignedInShell({ auth, scope, client, selection, services, chrome, sessi
               />
             ),
           },
-          { key: 'students', title: 'Students', icon: 'hugeicons-users', content: comingSoon('Students') },
+          {
+            key: 'students',
+            title: 'Students',
+            icon: 'hugeicons-users',
+            content: (
+              <chrome.Stack
+                root={page('Students', selected && context && (
+                  <StudentsScreen key={`${context.academyId}:${context.epoch}`} context={context} deps={shell.teachingDeps} navigator={students} platform={sessionsPlatform} />
+                ), (diameter) => <sessionsPlatform.GlassButton icon="hugeicons-user-add-01" accessibilityLabel="Add student" diameter={diameter} onPress={() => students.openForm(null)} />)}
+                routes={selected && context ? students.path.map((route, index) => ({
+                  key: route.key,
+                  guarded: route.kind === 'form',
+                  element: route.kind === 'profile'
+                    ? <StudentProfile key={route.key} context={context} deps={shell.teachingDeps} student={route.student} timeZone={shell.timetable.timeZone}
+                        onEdit={(recordId) => students.openForm(recordId)} platform={sessionsPlatform} />
+                    : <StudentForm key={route.key} context={context} deps={shell.teachingDeps} recordId={route.recordId} platform={sessionsPlatform}
+                        onDone={(created) => (created ? students.replaceTop({ kind: 'profile', student: created }) : students.pop(index))} />,
+                })) : NO_ROUTES}
+                onPop={students.pop}
+              />
+            ),
+          },
           { key: 'concerns', title: 'Concerns', icon: 'hugeicons-bubble-chat', content: comingSoon('Concerns') },
         ]}
       />
