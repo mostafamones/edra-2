@@ -10,6 +10,7 @@ import { ApiJoinService, type JoinService } from "./api/invitations.ts";
 import { nativeFetch } from "./api/nativeFetch.ts";
 import { PublicApiClient } from "./api/publicClient.ts";
 import { ApiSetupService, type SetupService } from "./api/studentSetup.ts";
+import { ApiStudentIdsService, type StudentIdsService } from "./api/studentIds.ts";
 import { ProductionRegistrationService } from "./auth/productionRegistration.ts";
 import type { RegistrationService } from "./auth/registration.ts";
 import { SessionController } from "./auth/session.ts";
@@ -60,6 +61,11 @@ export type AppServices = Readonly<{
    * over the scoped bearer client. `null` until public configuration exists.
    */
   academies: AcademiesService | null;
+  /**
+   * The student's academy IDs (docs/id.md) over the scoped bearer client. Online only: read per visit,
+   * never stored. `null` until public configuration exists.
+   */
+  studentIds: StudentIdsService | null;
 }>;
 
 export type InvitationPreviewer = (invitation: InvitationLink, signal?: AbortSignal) => Promise<InvitationPreviewResult>;
@@ -101,6 +107,7 @@ export function appServices(): AppServices {
         })
       : null;
   const academies = api ? new ApiAcademiesService(api) : null;
+  const studentIds = api ? new ApiStudentIdsService(api) : null;
   const setup = api && authority ? new ApiSetupService({ api, accessToken: () => authority.accessToken(false) }) : null;
   const invitations: InvitationServices | null =
     api && publicApi && configuration.status === "configured"
@@ -117,7 +124,7 @@ export function appServices(): AppServices {
   });
   void session.restore();
   void links.start(Linking);
-  shared = Object.freeze({ configuration, session, api, publicApi, links, registration, authHandoff: new AuthHandoff(), setup, invitations, academies });
+  shared = Object.freeze({ configuration, session, api, publicApi, links, registration, authHandoff: new AuthHandoff(), setup, invitations, academies, studentIds });
   return shared;
 }
 
