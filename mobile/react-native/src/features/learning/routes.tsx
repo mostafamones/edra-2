@@ -10,6 +10,8 @@ import { ACADEMY_ZONE, LessonScreen, type Platform } from './LessonScreen.tsx'
 import { CatalogModel, CreateLessonModel, LessonModel, type LessonMedia } from './models.ts'
 import { LessonModels, type LearningNavigator } from './navigation.ts'
 import { programLabel } from './present.ts'
+import { ExamScreen, ExamSheetScreen } from './exams/ExamScreens.tsx'
+import { ExamModels, ExamSheetModel, ExamWorkspace } from './exams/models.ts'
 
 type StackRoutes = readonly Readonly<{ key: string; element: ReactNode; guarded?: boolean }>[]
 
@@ -17,8 +19,10 @@ type StackRoutes = readonly Readonly<{ key: string; element: ReactNode; guarded?
 export class LearningModels {
   readonly catalog: CatalogModel
   readonly lessons: LessonModels<LessonModel>
+  readonly exams: ExamModels
 
   constructor(context: AcademyContext, deps: TeachingDeps, media: LessonMedia | null) {
+    this.exams = new ExamModels((examId) => new ExamWorkspace(context, examId, deps))
     const catalog = new CatalogModel(context, deps)
     this.catalog = catalog
     this.lessons = new LessonModels((lessonId) => new LessonModel(context, lessonId, deps, media, {
@@ -30,6 +34,7 @@ export class LearningModels {
   /** The academy selection or account ended: every lesson model stops (timers, uploads, temporary copies). */
   dispose() {
     this.lessons.keep(new Set())
+    this.exams.dispose()
   }
 }
 
@@ -76,6 +81,18 @@ export function learningRoutes({ context, deps, navigator, models, platform }: {
           element: <LessonAccessPageView key={route.key} context={context} deps={deps} record={route.record} lessonId={route.lessonId} title={route.title}
             leading={undefined} trailing={undefined} timeZone={ACADEMY_ZONE} platform={platform} />,
         }
+      case 'exam':
+        return {
+          key: route.key,
+          element: <ExamRoute key={route.key} models={models} examId={route.examId} platform={platform}
+            onOpenStudent={(student) => navigator.push({ kind: 'examStudent', examId: route.examId, recordId: student.annual_student_record_id, title: student.full_name })} />,
+        }
+      case 'examStudent':
+        return {
+          key: route.key,
+          guarded: true,
+          element: <ExamStudentRoute key={route.key} models={models} deps={deps} examId={route.examId} recordId={route.recordId} platform={platform} onDone={() => navigator.pop(index)} />,
+        }
       case 'create':
         return {
           key: route.key,
@@ -107,4 +124,31 @@ function CreateRoute({ context, deps, catalog, onCancel, onCreated, platform }: 
     if (!catalog.catalog && catalog.state.kind !== 'loading') void catalog.load()
   }, [catalog])
   return <CreateLessonPage model={model} catalog={catalog} onCancel={onCancel} onCreated={onCreated} platform={platform} />
+}
+
+/** Holds the exam's shared workspace while the route is shown. */
+function useExamWorkspace(models: LearningModels, examId: string) {
+  const [handle] = useState(() => models.exams.acquire(examId))
+  useEffect(() => handle.release, [handle])
+  return handle.model
+}
+
+function ExamRoute({ models, examId, onOpenStudent, platform }: {
+  models: LearningModels; examId: string; onOpenStudent: (student: { annual_student_record_id: string; full_name: string }) => void; platform: Platform
+}) {
+  const workspace = useExamWorkspace(models, examId)
+  return <ExamScreen model={workspace} onOpenStudent={onOpenStudent} platform={platform} />
+}
+
+function ExamStudentRoute({ models, deps, examId, recordId, onDone, platform }: {
+  models: LearningModels; deps: TeachingDeps; examId: string; recordId: string; onDone: () => void; platform: Platform
+}) {
+  const workspace = useExamWorkspace(models, examId)
+  const [sheet] = useState(() => new ExamSheetModel(workspace, recordId, deps))
+  useEffect(() => {
+    // Opened directly (no exam route behind it): the sheet needs the exam document too.
+    if (!workspace.exam && workspace.state.kind !== 'loading') void workspace.load()
+    return () => sheet.dispose()
+  }, [workspace, sheet])
+  return <ExamSheetScreen model={sheet} onDone={onDone} platform={platform} />
 }

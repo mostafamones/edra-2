@@ -1,6 +1,6 @@
 import { Model } from '../../core/model.ts'
 
-export type LearningSegment = 'lessons' | 'assessments'
+export type LearningSegment = 'lessons' | 'assessments' | 'exams'
 
 export type LearningRoute =
   | Readonly<{ key: string; kind: 'lesson'; lessonId: string; title: string }>
@@ -9,6 +9,8 @@ export type LearningRoute =
   | Readonly<{ key: string; kind: 'access'; lessonId: string; title: string }>
   | Readonly<{ key: string; kind: 'accessRecord'; lessonId: string; title: string; record: Readonly<{ id: string; full_name: string }> }>
   | Readonly<{ key: string; kind: 'create' }>
+  | Readonly<{ key: string; kind: 'exam'; examId: string; title: string }>
+  | Readonly<{ key: string; kind: 'examStudent'; examId: string; recordId: string; title: string }>
 
 type Without<T> = T extends unknown ? Omit<T, 'key'> : never
 

@@ -11,6 +11,8 @@ import { useRefresh } from '../sessions/screens/SessionsHomeScreen.tsx'
 import type { TeachingDeps } from '../teaching/models.ts'
 import { Empty, Pending, SearchField } from '../teaching/ui.tsx'
 import type { LessonRow } from './contract.ts'
+import { ExamsView } from './exams/ExamScreens.tsx'
+import { ExamListModel } from './exams/models.ts'
 import type { CatalogModel } from './models.ts'
 import type { LearningNavigator, LearningSegment } from './navigation.ts'
 import { catalogSections, materialSummary, programLabel, rowStatus, STATE_LABEL, type LessonFilter } from './present.ts'
@@ -21,11 +23,12 @@ const FILTERS: { key: LessonFilter; title: string }[] = [
 ]
 
 /**
- * learning.html Learning: Lessons and Assessments. Lessons is the staff curriculum of the newest open year (or a
- * chosen one): program picker, search, status chips and sections in authored order, each lesson with its materials
- * and status. Assessments is the existing assignments and marking workflow, unchanged.
+ * learning.html Learning: Lessons, Assignments and Exams. Lessons is the staff curriculum of the newest open year
+ * (or a chosen one): program picker, search, status chips and sections in authored order, each lesson with its
+ * materials and status. Assignments is the existing assignments and marking workflow; Exams lists exams for marking
+ * physical work, Written Work and announcing results.
  */
-export function LearningScreen({ context: _context, deps: _deps, catalog, navigator, assessments, platform }: {
+export function LearningScreen({ context, deps, catalog, navigator, assessments, platform }: {
   context: AcademyContext
   deps: TeachingDeps
   catalog: CatalogModel
@@ -35,6 +38,9 @@ export function LearningScreen({ context: _context, deps: _deps, catalog, naviga
   platform: Pick<SessionsPlatform, 'PillMenu' | 'useBottomInset'>
 }) {
   useModel(navigator)
+  // The exam list lives as long as this academy selection's Learning tab, so switching segments keeps its filters.
+  const [exams] = useState(() => new ExamListModel(context, deps))
+  const bottom = platform.useBottomInset()
   return (
     <View style={styles.fill}>
       <View style={styles.switch}>
@@ -42,14 +48,16 @@ export function LearningScreen({ context: _context, deps: _deps, catalog, naviga
       </View>
       {navigator.segment === 'lessons'
         ? <Lessons catalog={catalog} navigator={navigator} platform={platform} />
-        : <View style={styles.fill}>{assessments}</View>}
+        : navigator.segment === 'exams'
+          ? <ExamsView list={exams} bottom={bottom} onOpen={(exam) => navigator.push({ kind: 'exam', examId: exam.id, title: exam.title })} />
+          : <View style={styles.fill}>{assessments}</View>}
     </View>
   )
 }
 
 function Segments({ value, onChange }: { value: LearningSegment; onChange: (s: LearningSegment) => void }) {
   const colors = useColors()
-  const options: { key: LearningSegment; title: string }[] = [{ key: 'lessons', title: 'Lessons' }, { key: 'assessments', title: 'Assessments' }]
+  const options: { key: LearningSegment; title: string }[] = [{ key: 'lessons', title: 'Lessons' }, { key: 'assessments', title: 'Assignments' }, { key: 'exams', title: 'Exams' }]
   return (
     <View accessibilityRole="tablist" style={[styles.segments, { backgroundColor: colors.fill }]}>
       {options.map(({ key, title }) => {
