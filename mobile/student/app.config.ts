@@ -48,6 +48,16 @@ const config: ExpoConfig = {
     // Keychain/Keystore credentials. Android Auto Backup excludes SecureStore data (its Keystore key
     // can't be restored on another device); no Face ID prompt is used.
     ["expo-secure-store", { faceIDPermission: false, configureAndroidBackup: true }],
+    // QR scanning of academy invitations only: camera, no microphone or audio recording.
+    [
+      "expo-camera",
+      {
+        cameraPermission: "Allow Edra Student to use the camera to scan academy invitation QR codes.",
+        microphonePermission: false,
+        recordAudioAndroid: false,
+        barcodeScannerEnabled: true,
+      },
+    ],
   ],
 };
 
