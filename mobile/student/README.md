@@ -1,6 +1,6 @@
 # Edra Student — React Native
 
-Edra Student is a separate Expo React Native project for iOS and Android. It has its own dependencies, lockfile, app identity, native projects and build lifecycle, independent of the [instructor companion](../react-native/README.md) and `web/`. It includes the bootstrap entry, the [reusable native design system](docs/design-system.md) and the [app infrastructure](docs/infrastructure.md): native stack navigation, deep link intake with pending invitations, secure session lifecycle and the bearer API transport. It also includes [phone and password sign-in](docs/authentication.md), account creation and password recovery over Edra's public onboarding API, [student setup](docs/setup.md) (parent contact and school level) over the bearer API after every sign-in and restore, and [joining an academy](docs/joining.md): invitation preview before sign-in, QR scanning and paste, explicit connection and safe outcomes, with Skip for now leading to a minimal empty landing. Enrollment, the welcome transition, Home and feature screens arrive in later milestones.
+Edra Student is a separate Expo React Native project for iOS and Android. It has its own dependencies, lockfile, app identity, native projects and build lifecycle, independent of the [instructor companion](../react-native/README.md) and `web/`. It includes the bootstrap entry, the [reusable native design system](docs/design-system.md) and the [app infrastructure](docs/infrastructure.md): native stack navigation, deep link intake with pending invitations, secure session lifecycle and the bearer API transport. It also includes [phone and password sign-in](docs/authentication.md), account creation and password recovery over Edra's public onboarding API, [student setup](docs/setup.md) (parent contact and school level) over the bearer API after every sign-in and restore, and [joining an academy](docs/joining.md): invitation preview before sign-in, QR scanning and paste, explicit connection, new and returning enrollment with track and group choices, safe outcomes, the academy welcome and a minimal selected-academy landing (Skip for now leads to the empty landing). Home and feature screens arrive in Phase 3.
 
 ## Toolchain (pinned, matching the instructor companion)
 
@@ -38,7 +38,7 @@ Run everything from `mobile/student`.
 
 ```sh
 npm ci
-npm run check             # typecheck, unit and contract tests, SDK dependency check, production iOS+Android export with sign-in, creation, recovery, setup and their transport, and no developer code
+npm run check             # typecheck, unit and contract tests, SDK dependency check, production iOS+Android export with sign-in, creation, recovery, setup, joining and the academy landing with their transport, and no developer code
 npm run prebuild:verify   # generate ios/ and android/ twice; check identity, settings and reproducibility
 npm run deps:latest       # optional: compare pins with Expo's current online recommendations
 ```
@@ -75,9 +75,9 @@ Signing accounts, TestFlight, App Store and Play distribution are separate, owne
 ## Structure
 
 - `app.config.ts`: app identity (`src/appIdentity.ts`), plugins (`expo-font`, `expo-build-properties`, `expo-dev-client`, `expo-secure-store`), and environment validation at config time.
-- `src/App.tsx`: providers and the root navigator. Production opens the root (session status, sign-in or the signed-in landing); development opens the developer menu ([developer routes](docs/infrastructure.md#developer-routes)).
+- `src/App.tsx`: providers and the root navigator. Production opens the root (session status, sign-in, setup, joining or the academy landing); development opens the developer menu ([developer routes](docs/infrastructure.md#developer-routes)).
 - `src/navigation/`, `src/links/`, `src/auth/`, `src/api/`, `src/core/`, `src/services.tsx`: [app infrastructure](docs/infrastructure.md).
-- `src/screens/RootScreen.tsx`: production root choosing `BootstrapScreen` (session status), sign-in, or student setup and then the signed-in landing; `src/features/auth/`: [sign-in](docs/authentication.md); `src/features/registration/`: [account creation and recovery](docs/authentication.md#account-creation); `src/features/setup/` and `src/api/studentSetup.ts`: [student setup](docs/setup.md); `src/dev/`: development-only routes and component gallery, loaded only in development (`src/dev/developmentScreens.tsx`).
+- `src/screens/RootScreen.tsx`: production root choosing `BootstrapScreen` (session status), sign-in, or student setup and then joining or the academy landing; `src/features/auth/`: [sign-in](docs/authentication.md); `src/features/registration/`: [account creation and recovery](docs/authentication.md#account-creation); `src/features/setup/` and `src/api/studentSetup.ts`: [student setup](docs/setup.md); `src/features/joining/`, `src/features/academy/`, `src/api/invitations.ts` and `src/api/academies.ts`: [joining, enrollment, welcome and the academy landing](docs/joining.md); `src/dev/`: development-only routes, previews and component gallery, loaded only in development (`src/dev/developmentScreens.tsx`).
 - `src/design/`: semantic colors, Poppins/Figtree/system typography, spacing, Hugeicons 1.5, approved artwork banners, and accessible native primitives (see [design-system.md](docs/design-system.md)).
 - `assets/`: bundled fonts, Hugeicons 1.5 SVGs, and approved repo artworks with `ATTRIBUTION.md` and licenses.
 - `src/environment.ts`: public environment validation for Expo config and tests.
