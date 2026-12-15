@@ -53,8 +53,12 @@ Run from `web/`. Output is JSON on stdout; messages go to stderr. Exit codes: `0
 | `progress-retime.preview` / `progress-retime.set` | set | Shift one existing staff-granted access window and its playback dates together. |
 | `artworks`, `sections` | no | The bundled artwork library (id, subject, title, own color) and the open year's curriculum sections with level, track and artwork. |
 | `section-artwork.preview` / `section-artwork.set` | set | Set or clear artwork and color (null keeps the artwork's own) on up to 500 open-year sections of the synthetic academy. Replaces only those sections' artwork and advances each affected program's curriculum revision. |
+| `staff`, `announcements`, `announcement`, `announcement-audience`, `announcement-scope` | no | Registered synthetic staff accounts (`account`, role, `userId`); announcements you can see (by box); one announcement as staff see it; audience search; an instructor's announcement scope. |
+| `announcement.save`, `announcement.correct`, `announcement.withdraw`, `announcement-scope.set` | yes | Announcements domain as you: create (the `announcementId` is the create identity) as a draft, schedule or publish now; correct title/body (`expectedVersion`); withdraw; replace an instructor's grades/groups (management). |
+| `announcement-as.preview` / `announcement-as.apply` | apply | One announcement command as a registered synthetic staff account (`account` from `staff`): `save` (draft, schedule or publish), `correct`, `withdraw`, or `scope` (replace a registered instructor's grades/groups). The same database functions as the app run as that account, so its role and instructor scope apply. Use it for management scenarios: your own role in the synthetic academy is Instructor. |
+| `announcement-activity.preview` / `announcement-activity.set` | set | Set read state and replace the reaction (null removes it) of registered synthetic recipients of one published announcement: students and their parent reports by `studentRecordId`, staff by `account`. Only the named recipients change. |
 
-Ordinary writes (`marks.save`, `assignment.*`, `concern.message`) use your current staff permissions in the synthetic academy (you are an Instructor there). Scoped synthetic writes (`fixture.apply`, `lesson.create`, `progress.set`, `section-artwork.set`) call one private database function each, which repeats the grant, run and target checks inside its own transaction, refuses a run that is being refreshed (`busy`), replays an identical retry with the same `key` and refuses the same key with different input (`idempotency_conflict`). Every scoped write is recorded in the append-only `edra_private.dev_cli_writes` (developer, grant, run, operation, target, receipt). External deliveries stay suppressed through the existing synthetic-run triggers. Nothing regenerates or refreshes the academy.
+Ordinary writes (`marks.save`, `assignment.*`, `concern.message`) use your current staff permissions in the synthetic academy (you are an Instructor there). Scoped synthetic writes (`fixture.apply`, `lesson.create`, `progress.set`, `section-artwork.set`, `announcement-as.apply`, `announcement-activity.set`) call one private database function each, which repeats the grant, run and target checks inside its own transaction, refuses a run that is being refreshed (`busy`), replays an identical retry with the same `key` and refuses the same key with different input (`idempotency_conflict`). Every scoped write is recorded in the append-only `edra_private.dev_cli_writes` (developer, grant, run, operation, target, receipt). External deliveries stay suppressed through the existing synthetic-run triggers. Nothing regenerates or refreshes the academy.
 
 ### Retries and keys
 
@@ -180,6 +184,20 @@ npm run dev:data -- script section-artwork --param clear=yes --apply         # r
 
 Each section gets a stable pick from the chosen subject (`all` by default), so reruns keep the same artwork and neighbouring sections differ. The script reads the sections back and fails if a target lacks its new artwork or another section changed. Verify in Edra under Content: the sections show their tiles in place of the folder. Academy banners are not a fixture: every academy already has one, and generated Owner or Head Admin identities change it on Profile.
 
+## Announcements
+
+The `announcements` script builds the announcement scenarios on the synthetic academy without rebuilding it (dry run first; `--apply` only when the owner asked for the change):
+
+```sh
+npm run dev:data -- script announcements                        # preview: what would be created
+npm run dev:data -- script announcements --param scenario=scope --apply   # only instructor publishing scope
+npm run dev:data -- script announcements --apply --invocation <uuid>      # every scenario; rerun with the same invocation to replay
+```
+
+Acting as the run's registered Owner (or Head Admin/Admin), it assigns the first registered instructor to the first group and clears the second instructor's scope (with and without publishing scope), then creates: a draft; a grade announcement scheduled for tomorrow; an academy-wide announcement to students and parents that is then corrected (edited) and receives several student and parent reactions with mixed read state; a group announcement linked to the most recent session when there is one; a parent-only grade announcement; a staff-only announcement with a staff reaction and one read and one unread staff recipient; overlapping selections (two groups plus two individual students) to students only; an instructor-authored group announcement published as that instructor; and a withdrawn announcement. Announcement ids and keys come from the invocation, so a retried run replays rather than duplicating. It checks each command's resulting state (and, where your own staff role can read an announcement, its recipients, reactions and edit marker) and fails unless every state, the edit and the withdrawal match. Nothing is sent outside Edra: announcements create no WhatsApp, SMS, email or push messages.
+
+Verify in Edra: as the developer, Announcements shows Sent, Drafts and scheduled and Received; preview identities (Developer mode) show the instructor's own announcements only, a student's Notifications (`/notifications` on the student host) and a student's parent report preview with its Announcements section.
+
 ## Writing a data script
 
 A script is an ES module. Put reusable ones in `scripts/dev-data/scripts/<name>.mjs` (listed by `scripts`, run by name); an ad hoc one can live anywhere under `web/` and run by path. No CLI or server change is needed to add one.
@@ -213,7 +231,7 @@ Full synthetic academy creation, verification, refresh and reset stay under `npm
 ## Verification evidence
 
 - Unit: `npx vitest run src/modules/development/cli` (grant flow, local-only gating, token binding, catalogue, apply gating, replacement guard, conflicts, cross-academy and unregistered refusals, log contents) and `npm run test:dev-data` (CLI helpers, credential file mode, script resolution, tool allowlist, script exports).
-- Database (disposable GitHub Actions instance): `npm run test:db -- dev_data_cli` (grants and every refusal, fixtures, lessons, progress, rollback, audit, suppression) and the `DX1`–`DX3` scenarios in `supabase/tests/concurrency.sh` (concurrent identical retries, competing keys, refresh refusal).
+- Database (disposable GitHub Actions instance): `npm run test:db -- announcements` covers the developer announcement functions' grants; `npm run test:db -- dev_data_cli` (grants and every refusal, fixtures, lessons, progress, rollback, audit, suppression) and the `DX1`–`DX3` scenarios in `supabase/tests/concurrency.sh` (concurrent identical retries, competing keys, refresh refusal).
 - Hosted smoke test: with the owner's authorization, through the local app against the development project; record results in the pull request.
 
 ## Related: inbound WhatsApp verification

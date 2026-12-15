@@ -49,10 +49,14 @@ describe("catalogue", () => {
     expect(entries.map((entry) => entry.name)).toEqual(Object.keys(OPERATIONS));
     for (const entry of entries) {
       expect(entry.input).toHaveProperty("type", "object");
-      if (entry.writes) expect(Object.keys((entry.input as { properties: object }).properties).some((name) => ["key", "assignmentId"].includes(name))).toBe(true);
+      // Versioned commands (expectedVersion) refuse a stale retry; announcement-scope.set replaces the whole scope, so a retry is the same write.
+      if (entry.writes && entry.name !== "announcement-scope.set") {
+        expect(Object.keys((entry.input as { properties: object }).properties).some((name) => ["key", "assignmentId", "announcementId", "expectedVersion"].includes(name))).toBe(true);
+      }
     }
     expect(entries.filter((entry) => entry.writes).map((entry) => entry.name).sort())
-      .toEqual(["assignment.create", "assignment.work", "concern.message", "fixture.apply", "lesson.create", "marks.save", "progress-retime.set", "progress-timeline.apply", "progress.set", "section-artwork.set"]);
+      .toEqual(["announcement-activity.set", "announcement-as.apply", "announcement-scope.set", "announcement.correct", "announcement.save", "announcement.withdraw",
+        "assignment.create", "assignment.work", "concern.message", "fixture.apply", "lesson.create", "marks.save", "progress-retime.set", "progress-timeline.apply", "progress.set", "section-artwork.set"]);
   });
 });
 
