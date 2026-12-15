@@ -1,0 +1,163 @@
+import { useEffect, useRef, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { HugeiconsIcon } from "@hugeicons/react";
+import { AlertCircleIcon, Delete02Icon, PencilEdit02Icon, UserGroupIcon } from "@hugeicons/core-free-icons";
+import { cn } from "cn";
+
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { formatAcademyDateTime } from "@/lib/academy-time";
+import { useCanonicalHref } from "@/modules/navigation";
+
+import { fetchReactors, markAnnouncementRead, reactToAnnouncement } from "../actions";
+import { FAILURE_REASONS } from "../errors";
+import { announcementKeys } from "../queries";
+import type { AnnouncementListItem, ReactionSummary } from "../validation";
+import { ClassRow } from "./class-row";
+import { initials, NoteBody } from "./note";
+import { ReactionBar } from "./reactions";
+import { StatusBadge } from "./status";
+
+/**
+ * One announcement as a preview card: author, time, status, title, message, linked class, audience, read progress and
+ * reactions. Edit and Delete (Withdraw once published) appear on hover or focus when the server permits them. Reaction
+ * names load on hover for viewers allowed to see them. A received staff announcement is marked read once it is seen.
+ */
+export function AnnouncementCard({ academyId, userId, item, avatarUrl, onEdit, onRemove }: {
+  academyId: string; userId: string; item: AnnouncementListItem; avatarUrl?: string;
+  onEdit: (item: AnnouncementListItem) => void; onRemove: (item: AnnouncementListItem) => void;
+}) {
+  const client = useQueryClient();
+  const href = useCanonicalHref();
+  const [reactions, setReactions] = useState<ReactionSummary>(item);
+  const [wantNames, setWantNames] = useState(false);
+  const names = useQuery({
+    queryKey: announcementKeys.reactors(userId, academyId, item.id),
+    queryFn: async () => {
+      const result = await fetchReactors({ academyId, id: item.id });
+      if (!result.ok) throw new Error(result.message);
+      return result.data.reduce<Record<string, string[]>>((all, entry) => {
+        (all[entry.emoji] ??= []).push(entry.kind === "parent" ? `${entry.name ?? "Student"} (parent)` : entry.name ?? "Unknown");
+        return all;
+      }, {});
+    },
+    enabled: wantNames && item.canSeeReactors && reactions.reactions.length > 0, staleTime: 30_000, retry: false,
+  });
+  const react = useMutation({
+    mutationFn: async (emoji: string | null) => { const result = await reactToAnnouncement({ academyId, id: item.id, emoji }); if (!result.ok) throw new Error(result.message); return result.data; },
+    onSuccess: (summary) => { setReactions(summary); void client.invalidateQueries({ queryKey: announcementKeys.reactors(userId, academyId, item.id) }); },
+    onError: (error) => toast.error(error.message),
+  });
+
+  // Received staff announcements are marked read once at least half of the card has been on screen.
+  const ref = useRef<HTMLDivElement>(null);
+  const marked = useRef(false);
+  useEffect(() => {
+    const node = ref.current;
+    if (!node || !item.unread || marked.current) return;
+    const observer = new IntersectionObserver((entries) => {
+      if (!entries.some((entry) => entry.isIntersecting) || marked.current) return;
+      marked.current = true;
+      observer.disconnect();
+      void markAnnouncementRead({ academyId, id: item.id }).then((result) => {
+        if (result.ok) void client.invalidateQueries({ queryKey: announcementKeys.unread(userId, academyId) });
+      });
+    }, { threshold: 0.5 });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [item.unread, item.id, academyId, userId, client]);
+
+  const canEdit = item.actions.edit || item.actions.correct;
+  const canRemove = item.actions.delete || item.actions.withdraw;
+  const removeLabel = item.actions.withdraw ? "Withdraw" : "Delete";
+  const when = item.publishedAt ? formatAcademyDateTime(item.publishedAt)
+    : item.scheduledFor ? `Scheduled for ${formatAcademyDateTime(item.scheduledFor)}` : `Updated ${formatAcademyDateTime(item.updatedAt)}`;
+  const recipients = item.recipients;
+  const counted = recipients ? (item.mode === "staff" ? [["staff", "staff"]] as const : [["students", "students"], ["parents", "parent reports"]] as const)
+    .filter(([kind]) => item.mode === "staff" || recipients[kind] > 0) : [];
+  const classHref = item.class?.sessionId ? href(`/app/attendance/${item.class.sessionId}`) : item.class ? href("/app/calendar") : null;
+
+  return (
+    <Card ref={ref} className={cn("group/card relative gap-3 p-5", item.state === "withdrawn" && "opacity-70")}>
+      <div className="flex items-center gap-3 pe-20">
+        <Avatar className="size-9">
+          <AvatarImage src={avatarUrl} alt="" />
+          <AvatarFallback className="text-xs">{initials(item.author.name)}</AvatarFallback>
+        </Avatar>
+        <div className="flex min-w-0 flex-col">
+          <span className="flex min-w-0 items-center gap-2">
+            <span dir="auto" className="truncate text-sm font-medium">{item.author.name ?? "Staff"}</span>
+            {item.unread && <span aria-label="Unread" className="size-2 shrink-0 rounded-full bg-primary" />}
+          </span>
+          <span className="truncate text-xs text-muted-foreground tabular-nums">
+            {when}{item.editedAt && " · Edited"}
+          </span>
+        </div>
+        {item.state !== "published" && <span className="ms-1"><StatusBadge state={item.state} /></span>}
+      </div>
+
+      {(canEdit || canRemove) && (
+        <div className="absolute end-4 top-4 flex items-center gap-0.5 opacity-0 transition-opacity group-hover/card:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100">
+          {canEdit && (
+            <Tooltip delayDuration={500}>
+              <TooltipTrigger asChild>
+                <Button type="button" variant="ghost" size="icon-sm" aria-label={item.actions.correct ? "Edit announcement" : "Edit"} onClick={() => onEdit(item)}>
+                  <HugeiconsIcon icon={PencilEdit02Icon} strokeWidth={1.5} aria-hidden="true" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>Edit</TooltipContent>
+            </Tooltip>
+          )}
+          {canRemove && (
+            <Tooltip delayDuration={500}>
+              <TooltipTrigger asChild>
+                <Button type="button" variant="ghost" size="icon-sm" className="text-muted-foreground hover:text-destructive" aria-label={removeLabel} onClick={() => onRemove(item)}>
+                  <HugeiconsIcon icon={Delete02Icon} strokeWidth={1.5} aria-hidden="true" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>{removeLabel}</TooltipContent>
+            </Tooltip>
+          )}
+        </div>
+      )}
+
+      <div className="flex flex-col gap-1.5">
+        <h3 dir="auto" className="font-heading text-lg leading-snug font-semibold break-words">{item.title}</h3>
+        <div className="text-muted-foreground [&_p]:text-sm"><NoteBody body={item.body} /></div>
+      </div>
+
+      {item.state === "failed" && (
+        <p role="alert" className="flex items-start gap-2 text-sm text-destructive">
+          <HugeiconsIcon icon={AlertCircleIcon} strokeWidth={1.5} className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          {FAILURE_REASONS[item.failure ?? "validation"] ?? FAILURE_REASONS.validation}
+        </p>
+      )}
+      {item.class && <ClassRow linked={item.class} href={classHref} />}
+
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 pt-1">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+          <span className="flex min-w-0 items-center gap-1.5">
+            <HugeiconsIcon icon={UserGroupIcon} strokeWidth={1.5} className="size-3.5 shrink-0" aria-hidden="true" />
+            <span dir="auto" className="truncate">{item.mode === "staff" ? "All staff" : item.audience}</span>
+            {item.delivery && item.delivery !== "both" && <Badge variant="outline" className="h-5 px-1.5 text-[11px] font-normal">{item.delivery === "students" ? "Students" : "Parents"}</Badge>}
+          </span>
+          {counted.map(([kind, label]) => (
+            <span key={kind} className="tabular-nums">
+              {recipients!.read ? `${recipients!.read[kind]}/${recipients![kind]} ${label} read` : `${recipients![kind]} ${label}`}
+            </span>
+          ))}
+        </div>
+        {(reactions.reactions.length > 0 || item.actions.react) && (
+          <div onPointerEnter={() => setWantNames(true)} onFocus={() => setWantNames(true)}>
+            <ReactionBar summary={reactions} names={names.data} pending={react.isPending}
+              onReact={item.actions.react ? (emoji) => react.mutate(emoji) : undefined} />
+          </div>
+        )}
+      </div>
+    </Card>
+  );
+}

@@ -15,8 +15,10 @@ import { emojiSchema, QUICK_REACTIONS, type ReactionSummary } from "../validatio
  * replaces it, choosing the same one removes it. Without `onReact` the bar is read-only (staff report preview,
  * withdrawn content). Counts never carry identities.
  */
-export function ReactionBar({ summary, onReact, pending, className }: {
+export function ReactionBar({ summary, onReact, pending, className, names }: {
   summary: ReactionSummary;
+  /** Who reacted with each emoji, for viewers allowed to see identities. */
+  names?: Record<string, string[]>;
   onReact?: (emoji: string | null) => void;
   pending?: boolean;
   className?: string;
@@ -34,7 +36,8 @@ export function ReactionBar({ summary, onReact, pending, className }: {
       {summary.reactions.map((reaction) => {
         const mine = summary.myReaction === reaction.emoji;
         const label = `${reaction.emoji} ${reaction.count}${mine ? ", your reaction" : ""}`;
-        return onReact ? (
+        const who = names?.[reaction.emoji];
+        const chip = onReact ? (
           <button key={reaction.emoji} type="button" disabled={pending} aria-pressed={mine} aria-label={label}
             onClick={() => choose(reaction.emoji)}
             className={cn("inline-flex h-7 items-center gap-1 rounded-full border px-2.5 text-sm tabular-nums transition-colors disabled:opacity-60",
@@ -42,10 +45,16 @@ export function ReactionBar({ summary, onReact, pending, className }: {
             <span aria-hidden="true">{reaction.emoji}</span><span aria-hidden="true" className="text-xs text-muted-foreground">{reaction.count}</span>
           </button>
         ) : (
-          <span key={reaction.emoji} aria-label={label} className="inline-flex h-7 items-center gap-1 rounded-full bg-muted px-2.5 text-sm tabular-nums">
+          <span key={reaction.emoji} aria-label={label} tabIndex={names?.[reaction.emoji]?.length ? 0 : undefined} className="inline-flex h-7 items-center gap-1 rounded-full bg-muted px-2.5 text-sm tabular-nums">
             <span aria-hidden="true">{reaction.emoji}</span><span aria-hidden="true" className="text-xs text-muted-foreground">{reaction.count}</span>
           </span>
         );
+        return who?.length ? (
+          <Tooltip key={reaction.emoji} delayDuration={300}>
+            <TooltipTrigger asChild>{chip}</TooltipTrigger>
+            <TooltipContent className="max-w-64">{who.join(", ")}</TooltipContent>
+          </Tooltip>
+        ) : chip;
       })}
       {onReact && (
         <Popover open={open} onOpenChange={setOpen}>

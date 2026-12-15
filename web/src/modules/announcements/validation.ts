@@ -92,11 +92,9 @@ export const staffAnnouncementSchema = z.object({
 }).extend(reactionsSchema.shape);
 export type StaffAnnouncement = z.infer<typeof staffAnnouncementSchema>;
 
-export const listItemSchema = z.object({
-  id: z.string(), state: z.enum(STATES), mode: z.enum(["students", "staff"]), delivery: z.enum(DELIVERIES).nullable(), title: z.string(),
-  authorName: z.string().nullable(), mine: z.boolean(), publishedAt: z.string().nullable(), scheduledFor: z.string().nullable(),
-  updatedAt: z.string(), failure: z.string().nullable(), editedAt: z.string().nullable(), audience: z.string().nullable(),
-  recipients: z.number().int().nullable(), unread: z.boolean().nullable(), sortAt: z.string(),
+/** A list card: the full staff projection with the audience summary, unread state (received box) and keyset value. */
+export const listItemSchema = staffAnnouncementSchema.extend({
+  audience: z.string().nullable(), unread: z.boolean().nullable(), sortAt: z.string(),
 });
 export type AnnouncementListItem = z.infer<typeof listItemSchema>;
 export const listPageSchema = z.object({ items: z.array(listItemSchema) });

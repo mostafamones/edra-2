@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Add01Icon, AlertCircleIcon, Mail01Icon, Megaphone01Icon, NoteEditIcon, Search01Icon, SentIcon } from "@hugeicons/core-free-icons";
 import { cn } from "cn";
@@ -7,24 +8,25 @@ import { cn } from "cn";
 import { FilterPopover } from "@/components/shared/filter-popover";
 import { HeaderActions } from "@/components/shared/header-actions";
 import { Segmented } from "@/components/shared/segmented";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyContent, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
-import { formatAcademyDateTime } from "@/lib/academy-time";
 import { useRouter, useSearchParams, usePathname } from "@/lib/navigation";
 import type { AcademyEntry } from "@/modules/academies";
+import { resolveProfileAvatars } from "@/modules/account/browser";
 import { AcademyGate, useAuth } from "@/modules/auth";
 
-import { fetchAnnouncements, fetchStaffContext, fetchUnread } from "../actions";
+import { deleteAnnouncement, fetchAnnouncements, fetchStaffContext, fetchUnread, withdrawAnnouncement } from "../actions";
 import { announcementKeys } from "../queries";
 import { nextCursor, type AnnouncementListItem, type Box, type Cursor, type StaffAnnouncement } from "../validation";
+import { AnnouncementCard } from "./card";
 import { AnnouncementComposer, type ComposerPrefill } from "./composer";
 import { prefillFromSearch } from "./prefill";
-import { AnnouncementSheet } from "./sheet";
-import { StatusBadge } from "./status";
 
 const PAGE = 25;
 const BOX_VIEWS: { value: Box; label: string; icon: typeof SentIcon }[] = [
@@ -58,7 +60,7 @@ function Content({ academy }: { academy: AcademyEntry }) {
     const timer = setTimeout(() => setQuery(text.trim()), 250);
     return () => clearTimeout(timer);
   }, [text, query]);
-  const [openId, setOpenId] = useState<string | null>(search.get("id"));
+  const [removing, setRemoving] = useState<AnnouncementListItem | null>(null);
   const [composing, setComposing] = useState<Composing | null>(null);
 
   const context = useQuery({
@@ -103,7 +105,23 @@ function Content({ academy }: { academy: AcademyEntry }) {
   const clearFilters = () => { setStatus("all"); setText(""); setQuery(""); };
   const compose = () => setComposing({ editing: null, prefill: null, correcting: false });
   const canCreate = context.data?.canPublish ?? false;
-  const openItem = (id: string) => setOpenId(id);
+  // Author pictures of the loaded cards, signed once for the page (memory only, one hour).
+  const avatarPaths = [...new Set(items.flatMap((item) => item.author.avatarPath ?? []))].sort();
+  const avatars = useQuery({
+    queryKey: ["announcement-avatars", userId, avatarPaths],
+    queryFn: () => resolveProfileAvatars(avatarPaths),
+    enabled: avatarPaths.length > 0, staleTime: 30 * 60_000, retry: false,
+  });
+  const remove = useMutation({
+    mutationFn: async (item: AnnouncementListItem) => {
+      const input = { academyId: academy.id, id: item.id, expectedVersion: item.version };
+      const result = item.actions.withdraw ? await withdrawAnnouncement(input) : await deleteAnnouncement(input);
+      if (!result.ok) throw new Error(result.message);
+      return item.actions.withdraw ? "Announcement withdrawn" : "Announcement deleted";
+    },
+    onSuccess: (message) => { setRemoving(null); toast.success(message); void refresh(); },
+    onError: (error) => { setRemoving(null); toast.error(error.message); void refresh(); },
+  });
 
   return (
     <main className="page-shell min-w-0">
@@ -140,7 +158,7 @@ function Content({ academy }: { academy: AcademyEntry }) {
       </div>
 
       {list.isPending ? (
-        <div role="status" aria-label="Loading announcements" className="flex flex-col gap-2">{[0, 1, 2, 3].map((key) => <Skeleton key={key} className="h-12" />)}</div>
+        <div role="status" aria-label="Loading announcements" className="flex flex-col gap-2">{[0, 1, 2, 3].map((key) => <Skeleton key={key} className="h-44 rounded-xl" />)}</div>
       ) : list.isError && !list.data ? (
         <Alert variant="destructive">
           <HugeiconsIcon icon={AlertCircleIcon} strokeWidth={1.5} />
@@ -163,7 +181,11 @@ function Content({ academy }: { academy: AcademyEntry }) {
         </Empty>
       ) : (
         <div className="flex flex-col gap-3">
-          <AnnouncementTable items={items} box={box} onOpen={openItem} />
+          {items.map((item) => (
+            <AnnouncementCard key={item.id} academyId={academy.id} userId={userId} item={item} avatarUrl={avatars.data?.[item.author.avatarPath ?? ""]}
+              onEdit={(target) => setComposing({ editing: target, prefill: null, correcting: target.actions.correct })}
+              onRemove={setRemoving} />
+          ))}
           {list.hasNextPage && (
             <Button variant="outline" size="sm" className="self-center" disabled={list.isFetchingNextPage} onClick={() => void list.fetchNextPage()}>
               {list.isFetchingNextPage ? "Loading…" : "Load more"}
@@ -172,12 +194,20 @@ function Content({ academy }: { academy: AcademyEntry }) {
         </div>
       )}
 
-      {openId && (
-        <AnnouncementSheet key={openId} academy={academy} userId={userId} id={openId}
-          onClose={() => { setOpenId(null); if (search.get("id")) router.replace(pathname); }}
-          onEdit={(announcement) => { setOpenId(null); setComposing({ editing: announcement, prefill: null, correcting: false }); }}
-          onCorrect={(announcement) => { setOpenId(null); setComposing({ editing: announcement, prefill: null, correcting: true }); }} />
-      )}
+      <AlertDialog open={removing !== null} onOpenChange={(open) => { if (!open && !remove.isPending) setRemoving(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{removing?.actions.withdraw ? "Withdraw this announcement?" : "Delete this announcement?"}</AlertDialogTitle>
+            <AlertDialogDescription>{removing?.actions.withdraw ? "Recipients will no longer see it." : "This can’t be undone."}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={remove.isPending}>Keep</AlertDialogCancel>
+            <AlertDialogAction variant="destructive" disabled={remove.isPending} onClick={(event) => { event.preventDefault(); if (removing) remove.mutate(removing); }}>
+              {remove.isPending ? "Working…" : removing?.actions.withdraw ? "Withdraw" : "Delete"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       {composing && context.data && (
         <AnnouncementComposer academy={academy} userId={userId} context={context.data} editing={composing.editing} prefill={composing.prefill}
           correcting={composing.correcting} onClose={() => setComposing(null)}
@@ -186,49 +216,8 @@ function Content({ academy }: { academy: AcademyEntry }) {
             void refresh();
             setBox(saved.state === "published" || saved.state === "withdrawn" ? "sent" : "drafts");
             setStatus("all");
-            setOpenId(saved.id);
           }} />
       )}
     </main>
-  );
-}
-
-function AnnouncementTable({ items, box, onOpen }: { items: AnnouncementListItem[]; box: Box; onOpen: (id: string) => void }) {
-  return (
-    <div className="overflow-x-auto">
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>Title</TableHead>
-            <TableHead className="max-md:hidden">Audience</TableHead>
-            <TableHead className="max-sm:hidden">Author</TableHead>
-            <TableHead>{box === "drafts" ? "Scheduled" : "Published"}</TableHead>
-            {box !== "received" && <TableHead>Status</TableHead>}
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {items.map((item) => (
-            <TableRow key={item.id} className="cursor-pointer" onClick={() => onOpen(item.id)}>
-              <TableCell className="max-w-80">
-                <button type="button" className="flex min-w-0 items-center gap-2 text-start outline-none focus-visible:underline" onClick={(event) => { event.stopPropagation(); onOpen(item.id); }}>
-                  {item.unread && <span aria-label="Unread" className="size-2 shrink-0 rounded-full bg-primary" />}
-                  <span dir="auto" className={cn("truncate", item.unread ? "font-semibold" : "font-medium")}>{item.title}</span>
-                  {item.editedAt && <span className="shrink-0 text-xs text-muted-foreground">Edited</span>}
-                </button>
-              </TableCell>
-              <TableCell className="max-w-64 max-md:hidden">
-                <span dir="auto" className="block truncate text-muted-foreground">{item.mode === "staff" ? "Staff" : item.audience}</span>
-                {item.recipients !== null && <span className="text-xs text-muted-foreground tabular-nums">{item.recipients} recipients</span>}
-              </TableCell>
-              <TableCell className="max-sm:hidden"><span dir="auto" className="block max-w-40 truncate">{item.authorName}</span></TableCell>
-              <TableCell className="whitespace-nowrap text-sm text-muted-foreground tabular-nums">
-                {item.publishedAt ? formatAcademyDateTime(item.publishedAt) : item.scheduledFor ? formatAcademyDateTime(item.scheduledFor) : "—"}
-              </TableCell>
-              {box !== "received" && <TableCell><StatusBadge state={item.state} /></TableCell>}
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-    </div>
   );
 }
