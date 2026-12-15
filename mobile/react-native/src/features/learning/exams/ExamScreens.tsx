@@ -7,9 +7,10 @@ import { type } from '../../../design/type.ts'
 import { FeatureIcon } from '../../../platform/chrome/FeatureIcon.tsx'
 import { useDebounced, useModel } from '../../sessions/screens/hooks.ts'
 import { useRefresh } from '../../sessions/screens/SessionsHomeScreen.tsx'
-import { Empty, Pending, SearchField } from '../../teaching/ui.tsx'
+import { ActionButton, Empty, Pending, SearchField } from '../../teaching/ui.tsx'
 import { Box, Line, type Platform } from '../LessonScreen.tsx'
 import type { ExamStudent, ExamSummary } from './contract.ts'
+import { examEvents } from './events.ts'
 import type { ExamListModel, ExamOutcome, ExamSheetModel, ExamWorkspace } from './models.ts'
 import {
   announceable, choiceLetter, decimal, filterStudents, markProblem, PHASE_FILTERS, PHASE_LABEL, physicalEditable, scoreLine, WORK_FILTERS, WORK_LABEL,
@@ -48,13 +49,14 @@ function Chips<K extends string>({ options, value, onChange, label }: { options:
 }
 
 /** Learning › Exams: the academy's exams with phase chips and title search, newest first; rows open the workspace. */
-export function ExamsView({ list, onOpen, bottom }: { list: ExamListModel; onOpen: (exam: ExamSummary) => void; bottom: number }) {
+export function ExamsView({ list, onOpen, onCreate, bottom }: { list: ExamListModel; onOpen: (exam: ExamSummary) => void; onCreate: () => void; bottom: number }) {
   const colors = useColors()
   useModel(list)
   const [search, setSearch] = useState(list.search)
   useEffect(() => {
     if (list.state.kind === 'idle') void list.load()
   }, [list])
+  useEffect(() => examEvents.subscribe(() => void list.load()), [list])
   useDebounced(search, search ? 300 : 0, () => {
     if (search !== list.search) void list.load({ search })
   })
@@ -74,6 +76,7 @@ export function ExamsView({ list, onOpen, bottom }: { list: ExamListModel; onOpe
         <View style={styles.head}>
           <SearchField value={search} onChange={setSearch} label="Search exams" />
           <Chips options={PHASE_FILTERS} value={list.filter} label="Phase" onChange={(filter) => void list.load({ filter })} />
+          <ActionButton title="New exam" onPress={onCreate} />
         </View>
       )}
       ListEmptyComponent={empty}
@@ -111,7 +114,7 @@ export function ExamsView({ list, onOpen, bottom }: { list: ExamListModel; onOpe
  * by name or code, and announcement. A long press starts selection of announceable rows; Announce reviews several
  * students first and announces one directly. Rows open the marking sheet.
  */
-export function ExamScreen({ model, onOpenStudent, platform }: { model: ExamWorkspace; onOpenStudent: (student: ExamStudent) => void; platform: Platform }) {
+export function ExamScreen({ model, onOpenStudent, onEdit, platform }: { model: ExamWorkspace; onOpenStudent: (student: ExamStudent) => void; onEdit: () => void; platform: Platform }) {
   const colors = useColors()
   const theme = useTheme()
   useModel(model)
@@ -137,7 +140,9 @@ export function ExamScreen({ model, onOpenStudent, platform }: { model: ExamWork
     setMessage(outcome.ok ? null : outcome)
     if (outcome.ok || !outcome.uncertain) { setReviewing(false); setSelected(null) }
   }
-  const header = <platform.Header title={exam?.title ?? 'Exam'} trailing={selected ? { title: 'Cancel', onPress: () => setSelected(null) } : undefined} />
+  const editable = !!exam && exam.year_open && !exam.archived_at
+  const header = <platform.Header title={exam?.title ?? 'Exam'}
+    trailing={selected ? { title: 'Cancel', onPress: () => setSelected(null) } : editable ? { title: 'Edit exam', icon: 'hugeicons-pencil-edit-02', onPress: onEdit } : undefined} />
   if (!exam) {
     return (
       <View style={[styles.fill, { backgroundColor: theme.canvas }]}>

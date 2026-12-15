@@ -7,6 +7,7 @@ import { Model, UNREADABLE_RESPONSE, type AcademyContext, type APIError, type Re
 import type { LoadState } from '../../sessions/live.ts'
 import { failure, type TeachingDeps } from '../../teaching/models.ts'
 import type { AnnounceAnswer, Exam, ExamPage, ExamStudent, StudentCommandAnswer, StudentDetail } from './contract.ts'
+import { examEvents } from './events.ts'
 import { marksBody, marksFrom, physicalBody, physicalFrom, type PhaseFilter } from './present.ts'
 
 export type ExamOutcome =
@@ -193,6 +194,7 @@ export class ExamWorkspace extends Model {
       this.keys.settle(signature)
       this.changed()
       void this.load()
+      examEvents.emit()
       return { ok: true }
     }
     const outcome = await commandFailure(this.deps, result.error)

@@ -5,6 +5,8 @@ import type { RequestPort, Result } from '../../sessions/port.ts'
 import type { Exam, ExamStudent, StudentDetail } from './contract.ts'
 import { ExamListModel, ExamModels, ExamSheetModel, ExamWorkspace } from './models.ts'
 import { announceable, filterStudents, markProblem, marksBody, physicalBody, workState } from './present.ts'
+import { draftBody, draftFromExam, draftProblems, ExamEditorModel, newPart, zonedInstant, zonedParts } from './editor.ts'
+import { examEvents } from './events.ts'
 
 const context = { academyId: 'a', epoch: 1 }
 const owner = { onUnauthenticated: () => {}, onForbidden: () => {} }
@@ -27,7 +29,8 @@ const student = (extra: Partial<ExamStudent> = {}): ExamStudent => ({
 })
 const accepted = { id: 's1', source: 'physical' as const, reason: 'physical', submitted_at: '2026-12-15T10:00:00Z', scoring_revision: 1 }
 const exam = (extra: Partial<Exam> = {}): Exam => ({
-  id: 'e1', title: 'Unit test', phase: 'closed', version: 3, scoring_revision: 1, year_open: true, ready: true, archived_at: null,
+  id: 'e1', academic_year_id: 'y1', title: 'Unit test', instructions: '', solution_notes: '', audience: 'level', level_id: 'g9', track_id: null, group_ids: [],
+  time_limit_minutes: 30, work_started_at: null, structure_locked_at: null, issues: [], phase: 'closed', version: 3, scoring_revision: 1, year_open: true, ready: true, archived_at: null,
   opens_at: null, closes_at: null, actual_closes_at: null, max_score: '12.00', effective_max_score: '12.00', question_count: 3, fully_automatic: false,
   counts: { eligible: 2, started: 1, in_progress: 0, submitted: 1, announced: 0 },
   parts: [
@@ -217,4 +220,82 @@ test('exam workspaces are shared by routes and disposed a tick after the last ro
   await tick()
   assert.equal(models.peek('e1'), null)
   assert.equal(made, 1)
+})
+
+test('exam drafts keep stored ids, normalize the audience and refuse what the web refuses', () => {
+  const draft = draftFromExam(exam())
+  const body = draftBody({ ...draft, audience: 'groups', group_ids: ['g1'], level_id: 'g9', track_id: 't1' })
+  assert.equal(body.level_id, null)
+  assert.equal(body.track_id, null)
+  assert.deepEqual(body.group_ids, ['g1'])
+  assert.equal(body.parts[0]!.id, 'p1')
+  assert.equal(body.parts[0]!.questions[0]!.id, 'q1')
+  assert.deepEqual(body.parts[0]!.questions[0]!.choices[0], { id: 'c1', label: 'x', is_correct: true })
+  assert.equal(body.parts[1]!.questions[0]!.choices.length, 0)
+  const fresh = newPart('question_sheet')
+  assert.equal('id' in draftBody({ ...draft, parts: [fresh] }).parts[0]!, false)
+  assert.deepEqual(draftProblems({ ...draft, title: ' ' }), ['Enter a title.'])
+  assert.deepEqual(draftProblems({ ...draft, audience: 'program', track_id: null }), ['Choose a track.'])
+  assert.deepEqual(draftProblems({ ...draft, time_limit_minutes: 601 }), ['The timer is 1 to 600 minutes.'])
+  const two = { ...fresh, questions: [{ ...fresh.questions[0]!, choices: [{ label: 'a', is_correct: true }, { label: 'b', is_correct: true }] }] }
+  assert.deepEqual(draftProblems({ ...draft, parts: [two] }), ['Choose a single correct answer.'])
+  assert.deepEqual(draftProblems({ ...draft, parts: [{ ...fresh, questions: [{ ...fresh.questions[0]!, max_score: '0' }] }] }), ['Enter marks above 0 and up to 1000, with at most two decimals.'])
+})
+
+test('academy-local window times become UTC instants across daylight saving', () => {
+  assert.equal(zonedInstant('2026-12-20', '08:00', 'Africa/Cairo'), '2026-12-20T06:00:00Z')
+  assert.equal(zonedInstant('2026-07-01', '08:00', 'Africa/Cairo'), '2026-07-01T05:00:00Z')
+  assert.equal(zonedInstant('2026-02-30', '08:00', 'Africa/Cairo'), null)
+  assert.equal(zonedInstant('2026-12-20', '24:00', 'Africa/Cairo'), null)
+  assert.deepEqual(zonedParts('2026-12-20T06:00:00Z', 'Africa/Cairo'), { date: '2026-12-20', time: '08:00' })
+})
+
+test('a new exam is created with one client id across an unanswered retry, then saved against its version', async () => {
+  let createAnswer: Result<unknown> = { ok: false, error: { kind: 'network' } }
+  let patchAnswer: Result<unknown> = { ok: true, value: exam({ version: 2, title: 'Fractions 2' }) }
+  const { api, calls } = port((method) => (method === 'POST' ? createAnswer : patchAnswer))
+  let emitted = 0
+  const off = examEvents.subscribe(() => emitted++)
+  const editor = new ExamEditorModel(context, { api, isCurrent: () => true, owner }, { yearId: 'y1' })
+  assert.equal(await editor.save(), null) // no title yet: nothing is sent
+  editor.edit((d) => ({ ...d, title: 'Fractions', audience: 'level', level_id: 'g9', time_limit_minutes: 30 }))
+  assert.deepEqual(await editor.save(), { ok: false, message: "Couldn't confirm the change. Retry sends the same request.", uncertain: true, conflict: false })
+  createAnswer = { ok: true, value: exam({ version: 1, title: 'Fractions' }) }
+  assert.deepEqual(await editor.save(), { ok: true })
+  const creates = calls.filter((c) => c.method === 'POST')
+  assert.equal(creates.length, 2)
+  assert.equal((creates[0]!.body as { exam_id: string }).exam_id, (creates[1]!.body as { exam_id: string }).exam_id)
+  assert.equal((creates[0]!.body as { academic_year_id: string }).academic_year_id, 'y1')
+  assert.equal(editor.isNew, false)
+  assert.equal(editor.dirty, false)
+  editor.edit((d) => ({ ...d, title: 'Fractions 2' }))
+  assert.deepEqual(await editor.save(), { ok: true })
+  const patch = calls.find((c) => c.method === 'PATCH')!
+  assert.equal(patch.path, 'api/v1/exams/e1')
+  assert.equal((patch.body as { expected_version: number }).expected_version, 1)
+  patchAnswer = { ok: false, error: { kind: 'rejected', failure: { status: 409, code: 'EXAM_CONFLICT', message: 'Someone else changed this exam first.' } } }
+  editor.edit((d) => ({ ...d, title: 'Fractions 3' }))
+  assert.deepEqual(await editor.save(), { ok: false, message: 'Someone else changed this exam first.', uncertain: false, conflict: true })
+  assert.equal(editor.draft.title, 'Fractions 3')
+  assert.equal(emitted, 2)
+  off()
+})
+
+test('window and archive commands reuse their key until answered and need saved preparation', async () => {
+  let answer: Result<unknown> = { ok: false, error: { kind: 'network' } }
+  const { api, calls } = port((method) => (method === 'GET' ? { ok: true, value: exam({ version: 4 }) } : answer))
+  const editor = new ExamEditorModel(context, { api, isCurrent: () => true, owner }, { examId: 'e1' })
+  await editor.load()
+  await editor.setWindow('2026-12-20T06:00:00Z', '2026-12-20T08:00:00Z')
+  answer = { ok: true, value: exam({ version: 5, opens_at: '2026-12-20T06:00:00Z', closes_at: '2026-12-20T08:00:00Z' }) }
+  assert.deepEqual(await editor.setWindow('2026-12-20T06:00:00Z', '2026-12-20T08:00:00Z'), { ok: true })
+  const posts = calls.filter((c) => c.path.endsWith('/availability'))
+  assert.deepEqual(posts[0]!.body, { expected_version: 4, opens_at: '2026-12-20T06:00:00Z', closes_at: '2026-12-20T08:00:00Z' })
+  assert.equal(posts[0]!.key, posts[1]!.key)
+  editor.edit((d) => ({ ...d, title: 'Changed' }))
+  assert.equal(await editor.setWindow(null, null), null)
+  answer = { ok: false, error: { kind: 'forbidden' } }
+  const refused = await editor.archive()
+  assert.equal(refused?.ok, false)
+  assert.equal(calls.at(-1)!.path, 'api/v1/exams/e1/archive')
 })

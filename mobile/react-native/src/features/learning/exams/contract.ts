@@ -41,7 +41,18 @@ export interface ExamPart { id: string; position: number; title: string; instruc
 
 export interface Exam {
   id: string
+  academic_year_id: string
   title: string
+  instructions: string
+  solution_notes: string
+  audience: 'level' | 'program' | 'groups' | null
+  level_id: string | null
+  track_id: string | null
+  group_ids: string[]
+  time_limit_minutes: number | null
+  work_started_at: string | null
+  structure_locked_at: string | null
+  issues: { scope: 'exam' | 'part' | 'question'; id: string; issue: string }[]
   phase: ExamPhase
   version: number
   scoring_revision: number
