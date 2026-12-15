@@ -99,7 +99,9 @@ do $$ begin
     'only this academy''s uploads are returned; avatars and other academies are left');
   perform pg_temp.check(exists (select 1 from edra_private.dev_runs where id = 'dededede-0000-4000-8000-0000000000e1'
     and academy_id = 'dededede-aaaa-4aaa-8aaa-aaaaaaaaaaaa'), 'Developer mode registry kept');
-  perform pg_temp.check((select count(*) = 3 from public.profiles where id::text like 'de%'), 'accounts kept');
+  -- Count this suite's own accounts: CI seeds committed accounts with random ids, which may also start with "de".
+  perform pg_temp.check((select count(*) = 3 from public.profiles where id in ('de111111-1111-4111-8111-111111111111',
+    'de222222-2222-4222-8222-222222222222', 'de333333-3333-4333-8333-333333333333')), 'accounts kept');
 end $$;
 
 rollback;
