@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { StyleSheet } from "react-native";
+import { Share, StyleSheet } from "react-native";
 
 import { normalizeEgyptianPhone } from "../auth/phone.ts";
 import { Button } from "../design/index.ts";
@@ -8,6 +8,7 @@ import { SignedInScreen } from "../features/auth/SignedInScreen.tsx";
 import { rootContent } from "../features/auth/rootContent.ts";
 import { SignInForm } from "../features/auth/signInForm.ts";
 import type { AuthHandoff } from "../features/registration/handoff.ts";
+import { SetupHost } from "../features/setup/SetupHost.tsx";
 import { useModel, useServices } from "../services.tsx";
 import { BootstrapScreen } from "./BootstrapScreen.tsx";
 
@@ -17,13 +18,14 @@ export type AccountFlowLinks = Readonly<{
 }>;
 
 /**
- * The production entry. Shows session restoration, sign-in or the signed-in landing from the session state.
- * The pending invitation stays in secure storage throughout; sign-in and sign-out never clear it.
+ * The production entry. Shows session restoration, sign-in, or for a signed-in account student setup
+ * routed by the trusted setup status (after every sign-in and every restore), then the signed-in landing.
+ * The pending invitation stays in secure storage throughout; sign-in, setup and sign-out never clear it.
  * `flows` opens account creation and recovery; pass it only when a registration service is bound.
  */
 export function RootScreen({ onOpenDeveloperHub, flows }: { onOpenDeveloperHub?: () => void; flows?: AccountFlowLinks }) {
-  const { session, authHandoff } = useServices();
-  const { state, signingIn } = useModel(session);
+  const { session, authHandoff, setup } = useServices();
+  const { state, signingIn, scope } = useModel(session);
   const developerMenu = onOpenDeveloperHub ? (
     <Button label="Developer menu" variant="ghost" size="sm" onPress={onOpenDeveloperHub} style={styles.developer} />
   ) : null;
@@ -38,8 +40,13 @@ export function RootScreen({ onOpenDeveloperHub, flows }: { onOpenDeveloperHub?:
           submit={(phone, password) => session.signIn(phone, password)}
         />
       );
-    case "signedIn":
-      return <SignedInScreen onSignOut={() => void session.signOut()} footer={developerMenu} />;
+    case "signedIn": {
+      const signOut = () => void session.signOut();
+      // Milestone 07 renders `postSetupDestination(next, links.pending !== null)` here (joining or Home).
+      const landing = () => <SignedInScreen onSignOut={signOut} footer={developerMenu} />;
+      if (!setup || !scope) return landing();
+      return <SetupHost service={setup} scope={scope} share={shareLink} onSignOut={signOut} complete={landing} footer={developerMenu} />;
+    }
     case "status":
       return <BootstrapScreen onOpenDeveloperHub={onOpenDeveloperHub} />;
   }
@@ -90,6 +97,11 @@ export function SessionSignIn({
       onVerifyNumber={verifyNumber}
     />
   );
+}
+
+/** The system share sheet (including Copy) for a parent's WhatsApp link. */
+export async function shareLink(link: string): Promise<void> {
+  await Share.share({ message: link });
 }
 
 const styles = StyleSheet.create({

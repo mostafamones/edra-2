@@ -5,6 +5,7 @@ import { Linking } from "react-native";
 import { STUDENT_SCHEME } from "./appIdentity.ts";
 import { ApiClient } from "./api/client.ts";
 import { PublicApiClient } from "./api/publicClient.ts";
+import { ApiSetupService, type SetupService } from "./api/studentSetup.ts";
 import { ProductionRegistrationService } from "./auth/productionRegistration.ts";
 import type { RegistrationService } from "./auth/registration.ts";
 import { SessionController } from "./auth/session.ts";
@@ -39,6 +40,11 @@ export type AppServices = Readonly<{
   registration: RegistrationService | null;
   /** Phone and notice hand-off between sign-in and the creation and recovery flows (memory only). */
   authHandoff: AuthHandoff;
+  /**
+   * Global student setup over the scoped bearer client (docs/setup.md). `null` until public configuration
+   * exists (no account can be signed in then).
+   */
+  setup: SetupService | null;
 }>;
 
 let shared: AppServices | null = null;
@@ -70,10 +76,11 @@ export function appServices(): AppServices {
           newId: randomUUID,
         })
       : null;
+  const setup = api && authority ? new ApiSetupService({ api, accessToken: () => authority.accessToken(false) }) : null;
   const links = new LinkIntake(new PendingInvitationStore(secureItems), { scheme: STUDENT_SCHEME });
   void session.restore();
   void links.start(Linking);
-  shared = Object.freeze({ configuration, session, api, publicApi, links, registration, authHandoff: new AuthHandoff() });
+  shared = Object.freeze({ configuration, session, api, publicApi, links, registration, authHandoff: new AuthHandoff(), setup });
   return shared;
 }
 
