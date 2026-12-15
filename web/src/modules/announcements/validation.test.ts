@@ -6,7 +6,7 @@ const G = "11111111-1111-4111-8111-111111111111";
 
 describe("announcement input", () => {
   it("keeps staff announcements separate from student audiences", () => {
-    const base = { title: "Staff meeting", body: "At 5", class: null };
+    const base = { title: "Staff meeting", body: "At 5", records: [], publishOn: null };
     expect(announcementInputSchema.safeParse({ ...base, mode: "staff", delivery: null, targets: [{ kind: "staff" }] }).success).toBe(true);
     expect(announcementInputSchema.safeParse({ ...base, mode: "staff", delivery: null, targets: [{ kind: "staff" }, { kind: "group", id: G }] }).success).toBe(false);
     expect(announcementInputSchema.safeParse({ ...base, mode: "students", delivery: "both", targets: [{ kind: "staff" }] }).success).toBe(false);
@@ -15,7 +15,7 @@ describe("announcement input", () => {
   });
 
   it("requires a title, a non-blank body and at least one target", () => {
-    const valid = { title: "Room change", body: "Room 4", mode: "students", delivery: "students", targets: [{ kind: "group", id: G }], class: null };
+    const valid = { title: "Room change", body: "Room 4", mode: "students", delivery: "students", targets: [{ kind: "group", id: G }], records: [], publishOn: null };
     expect(announcementInputSchema.safeParse(valid).success).toBe(true);
     expect(announcementInputSchema.safeParse({ ...valid, title: "  " }).success).toBe(false);
     expect(announcementInputSchema.safeParse({ ...valid, body: "\n\n" }).success).toBe(false);

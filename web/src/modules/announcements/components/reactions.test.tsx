@@ -38,7 +38,7 @@ describe("AnnouncementNoteView", () => {
         context: { level: "Grade 10", group: "Physics B" }, author: { name: "Huda Salem", avatarPath: null },
         publishedAt: "2026-12-15T10:00:00Z", editedAt: "2026-12-15T11:00:00Z", title: "Room change for today",
         body: "<b>Room 4</b>\n\nBring your workbook.",
-        class: { title: "Physics", startsAt: "2026-12-15T15:00:00Z", endsAt: "2026-12-15T16:30:00Z", sessionId: null, scheduleId: "s", occursOn: "2026-12-15", available: true },
+        records: [{ kind: "session", id: "s", label: "Physics" }],
       }}
       reactions={summary} /></TooltipProvider>);
     expect(screen.getByRole("heading", { name: "Room change for today" })).toBeTruthy();

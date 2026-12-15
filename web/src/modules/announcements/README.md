@@ -1,14 +1,17 @@
 # Announcements
 
 Product authority: [announcements](../../../docs/product/domains/announcements.md). Bearer contract:
-[announcements OpenAPI](../../../docs/api/announcements.openapi.yaml). Schema: `supabase/migrations/20261223120000_announcements.sql` (list search: `20261223140000_announcement_list_search.sql`; list cards: `20261224120000_announcement_list_cards.sql`);
+[announcements OpenAPI](../../../docs/api/announcements.openapi.yaml). Schema: `supabase/migrations/20261223120000_announcements.sql` (list search: `20261223140000_announcement_list_search.sql`; list cards: `20261224120000_announcement_list_cards.sql`; records and publication holds:
+`20261224150000_announcement_records.sql`);
 developer CLI operations: `20261223130000_dev_announcements.sql`.
 
 ## Data and authority
 
 - `announcements` (lifecycle draft → scheduled → published → withdrawn, plus `failed` with a `failure` reason; frozen
-  recipient counts; one optional linked class: a session id, or a schedule id + occurrence date + start time, with its
-  title and times captured), `announcement_targets` (the selected audience, labelled; ids are checked against the
+  recipient counts; an optional publication hold, `publish_on_*`, naming one attached lesson or assessment that is not
+  released yet; the legacy linked-class columns are no longer written), `announcement_records` (up to 10 referenced
+  sessions, schedules, lessons, assignments and exams with the label saved for recipients; staff read them live through
+  the concern record projection), `announcement_targets` (the selected audience, labelled; ids are checked against the
   academy and year when saved), `announcement_recipients` (one row per announcement × kind × student record / parent
   report (record) / staff account, created only in the publication transaction; only `read_at` may change, forward),
   `announcement_reactions` (one per recipient, only while published), `announcement_revisions` (previous published text,
@@ -26,7 +29,8 @@ developer CLI operations: `20261223130000_dev_announcements.sql`.
   `parent_report_record` on every call) and `get_staff_parent_announcement` (staff preview: read-only, never marks read).
   Their projection has aggregate reactions and the viewer's own only. Reaction identities: `list_announcement_reactors`
   for the author, management and staff recipients of a staff announcement.
-- Scheduled publication: `run_due_announcements(limit)` (service role) claims due rows with `for update skip locked` and
+- Scheduled publication: `run_due_announcements(limit)` (service role) first turns held drafts whose record is now
+  released (`announcement_record_released`) into schedules due now, as the account that saved them, then claims due rows with `for update skip locked` and
   publishes each in a subtransaction as the account that scheduled it; a refusal marks it `failed` with the reason, an
   unexpected error leaves it for the next run. The Worker cron (`src/server.ts`, every minute) calls
   `scheduled.server.ts` beside the notification and parent message dispatchers; each is independent.

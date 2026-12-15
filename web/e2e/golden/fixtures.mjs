@@ -162,9 +162,13 @@ export const fixtures = {
   "rpc:list_announcements": guarded(() => ({ items: [] })),
   "rpc:announcement_class_prefill": guarded(({ args }) => args.p_session_id ? {
     target: { kind: "group", id: "20000000-0000-4000-8000-000000000001", label: "Physics B" },
-    class: { sessionId: args.p_session_id },
-    linked: { title: "Physics", startsAt: "2026-12-15T15:00:00Z", endsAt: "2026-12-15T16:30:00Z", sessionId: args.p_session_id, scheduleId: null, occursOn: null, available: true },
+    records: [{ kind: "session", id: args.p_session_id, label: "Physics", info: "Physics B", at: "2026-12-15T15:00:00Z", destination: args.p_session_id, pending: false }],
   } : null),
+  "rpc:announcement_record_search": guarded(({ args }) => ({ hasMore: false, items: [
+    { kind: "content_lesson", id: "40000000-0000-4000-8000-000000000001", label: "Waves and sound", info: "draft", level: LEVELS[0].name, destination: "40000000-0000-4000-8000-000000000001", pending: true },
+    { kind: "exam", id: "40000000-0000-4000-8000-000000000002", label: "Waves quiz", info: LEVELS[0].name, level: LEVELS[0].name, destination: "40000000-0000-4000-8000-000000000002", assessment: "exam", pending: true },
+    { kind: "schedule", id: "40000000-0000-4000-8000-000000000003", label: "Physics B weekly", info: "Room 1", destination: "40000000-0000-4000-8000-000000000003", pending: false },
+  ].filter((item) => item.label.toLowerCase().includes(String(args.p_query ?? "").toLowerCase())) })),
   "rpc:search_announcement_audience": guarded(({ args }) => [
     { kind: "level", id: LEVELS[0].id, label: LEVELS[0].name, detail: "3 students" },
     { kind: "group", id: "20000000-0000-4000-8000-000000000001", label: "Physics B", detail: LEVELS[0].name },

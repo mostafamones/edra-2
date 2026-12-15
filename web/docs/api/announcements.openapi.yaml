@@ -87,7 +87,7 @@ paths:
         "400": { $ref: "#/components/responses/Error" }
         "403": { description: "FORBIDDEN, NOT_PERMITTED (academy/staff-wide as instructor), NO_ANNOUNCEMENT_SCOPE, AUDIENCE_REJECTED", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "409": { description: YEAR_CLOSED, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
-        "422": { description: "TARGET_UNAVAILABLE (unknown or other-academy id), CLASS_UNAVAILABLE, NO_RECIPIENTS", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "422": { description: "TARGET_UNAVAILABLE (unknown or other-academy id), RECORD_RELEASED, NO_RECIPIENTS; 409 RECORD_UNAVAILABLE", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
   /api/v1/academies/{academyId}/announcements/context:
     parameters: [{ $ref: "#/components/parameters/AcademyId" }]
     get:
@@ -312,7 +312,7 @@ components:
             code:
               type: string
               enum: [INVALID_REQUEST, UNAUTHENTICATED, AMBIGUOUS_AUTHENTICATION, FORBIDDEN, NOT_FOUND, NOT_PERMITTED, YEAR_CLOSED, THROTTLED, INTERNAL,
-                ANNOUNCEMENT_STALE, ANNOUNCEMENT_STATE, ANNOUNCEMENT_WITHDRAWN, NO_ANNOUNCEMENT_SCOPE, AUDIENCE_REJECTED, TARGET_UNAVAILABLE, CLASS_UNAVAILABLE, NO_RECIPIENTS]
+                ANNOUNCEMENT_STALE, ANNOUNCEMENT_STATE, ANNOUNCEMENT_WITHDRAWN, NO_ANNOUNCEMENT_SCOPE, AUDIENCE_REJECTED, TARGET_UNAVAILABLE, RECORD_UNAVAILABLE, RECORD_RELEASED, NO_RECIPIENTS]
             message: { type: string }
             request_id: { type: string }
     Target:
@@ -321,10 +321,12 @@ components:
       properties:
         kind: { type: string, enum: [academy, level, group, session, class, assignment, exam, student, staff] }
         id: { type: [string, "null"], description: "Level id for level; record UUID for group, session, class (schedule), assignment, exam and student (annual student record); null for academy and staff" }
-    ClassInput:
-      oneOf:
-        - { type: object, required: [session_id], properties: { session_id: { type: string, format: uuid } } }
-        - { type: object, required: [schedule_id, date, starts_at], properties: { schedule_id: { type: string, format: uuid }, date: { type: string, format: date }, starts_at: { type: string, pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$", description: Academy-local start time of that occurrence } } }
+    RecordRef:
+      type: object
+      required: [kind, id]
+      properties:
+        kind: { type: string, enum: [session, schedule, assignment, exam, content_lesson] }
+        id: { type: string, format: uuid }
     AnnouncementInput:
       type: object
       required: [title, body, mode, targets]
@@ -334,7 +336,11 @@ components:
         mode: { type: string, enum: [students, staff], description: "staff: targets must be [{kind: staff}] (management only)" }
         delivery: { type: [string, "null"], enum: [students, parents, both, null], description: Required for students mode }
         targets: { type: array, minItems: 1, maxItems: 100, items: { $ref: "#/components/schemas/Target" } }
-        class: { oneOf: [{ $ref: "#/components/schemas/ClassInput" }, { type: "null" }] }
+        records: { type: array, maxItems: 10, items: { $ref: "#/components/schemas/RecordRef" }, description: Distinct academy records referenced by the announcement }
+        publish_on:
+          type: [object, "null"]
+          description: "One attached lesson, assignment or exam students cannot see yet (students mode, action draft only). The draft publishes once it is released: a lesson's first publication, an attached assessment's lesson publication, or a standalone exam's opening."
+          properties: { kind: { type: string, enum: [assignment, exam, content_lesson] }, id: { type: string, format: uuid } }
     Counts:
       type: object
       properties: { students: { type: integer }, parents: { type: integer, description: Parent reports }, staff: { type: integer } }
@@ -343,16 +349,18 @@ components:
       properties:
         reactions: { type: array, items: { type: object, properties: { emoji: { type: string }, count: { type: integer } } } }
         my_reaction: { type: [string, "null"] }
-    LinkedClass:
-      type: [object, "null"]
+    Record:
+      type: object
+      description: A referenced record resolved for the reader. A null label means unavailable (removed or no longer readable).
       properties:
-        title: { type: string }
-        starts_at: { type: string, format: date-time }
-        ends_at: { type: [string, "null"], format: date-time }
-        session_id: { type: [string, "null"] }
-        schedule_id: { type: [string, "null"] }
-        occurs_on: { type: [string, "null"], format: date }
-        available: { type: boolean, description: False when the class was archived or deleted; the announcement stays }
+        kind: { type: string }
+        id: { type: string }
+        label: { type: [string, "null"] }
+        info: { type: [string, "null"] }
+        level: { type: [string, "null"] }
+        at: { type: [string, "null"], format: date-time }
+        destination: { type: [string, "null"] }
+        pending: { type: boolean, description: A lesson or assessment students cannot see yet }
     Announcement:
       allOf:
         - $ref: "#/components/schemas/Reactions"
@@ -378,7 +386,8 @@ components:
             failure: { type: [string, "null"], enum: [author_unavailable, not_permitted, no_scope, audience_rejected, target_unavailable, no_recipients, year_closed, validation, null] }
             failed_at: { type: [string, "null"], format: date-time }
             targets: { type: array, items: { type: object, properties: { kind: { type: string }, id: { type: [string, "null"] }, label: { type: string } } } }
-            class: { $ref: "#/components/schemas/LinkedClass" }
+            records: { type: array, items: { $ref: "#/components/schemas/Record" } }
+            publish_on: { type: [object, "null"], properties: { kind: { type: string }, id: { type: string } } }
             manages: { type: boolean }
             recipients:
               type: [object, "null"]

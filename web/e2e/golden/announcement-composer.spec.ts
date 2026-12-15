@@ -35,13 +35,41 @@ for (const width of [1440]) {
   });
 }
 
-test("a composer opened for a session links the class in the message and preselects its group", async ({ page }) => {
+test("a composer opened for a session attaches the session and preselects its group", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await signIn(page, `/${alpha.slug}/announcements?compose=1&session=30000000-0000-4000-8000-000000000001`);
   const composer = page.getByRole("dialog", { name: "New announcement" });
-  await expect(composer.getByText("Physics B")).toBeVisible();
+  await expect(composer.getByText("Physics B", { exact: true })).toBeVisible();
   await expect(composer.getByText("Physics", { exact: true })).toBeVisible();
   await composer.screenshot({ path: "/tmp/wa-shots/attach.png" });
-  await composer.getByRole("button", { name: "Detach class" }).click();
+  await composer.getByRole("button", { name: "Remove Physics" }).click();
   await expect(composer.getByText("Physics", { exact: true })).toHaveCount(0);
+});
+
+test("an attached unpublished lesson can hold the announcement until it publishes", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signIn(page, `/${alpha.slug}/announcements`);
+  await page.getByRole("button", { name: "New", exact: true }).click();
+  const composer = page.getByRole("dialog", { name: "New announcement" });
+  await composer.getByRole("combobox", { name: "Audience" }).click();
+  await page.getByRole("option", { name: /Physics B/ }).click();
+  await composer.getByLabel("Title").fill("New lesson");
+  await composer.getByLabel("Message").fill("Waves and sound is ready.");
+  await composer.getByRole("button", { name: "Attach record" }).click();
+  await page.getByRole("option", { name: /Waves and sound/ }).click();
+  await expect(composer.getByText("Waves and sound", { exact: true })).toBeVisible();
+  await expect(composer.getByRole("button", { name: "Schedule" })).toBeVisible();
+  await composer.getByRole("combobox", { name: /When to publish/ }).click();
+  await page.getByRole("option", { name: "On publish" }).click();
+  await expect(composer.getByRole("button", { name: "Schedule" })).toHaveCount(0);
+  await expect(composer.getByRole("button", { name: "Publish" })).toHaveCount(0);
+  await expect(composer.getByRole("button", { name: "Save draft" })).toHaveCount(1);
+  await composer.screenshot({ path: "/tmp/wa-shots/hold.png" });
+  await composer.getByRole("combobox", { name: /When to publish/ }).click();
+  await page.getByRole("option", { name: "Now" }).click();
+  await expect(composer.getByRole("button", { name: "Publish" })).toBeVisible();
+  await composer.getByRole("button", { name: "Attach record" }).click();
+  await page.getByRole("option", { name: /Physics B weekly/ }).click();
+  await expect(composer.getByRole("combobox", { name: /When to publish/ })).toHaveCount(1);
+  await composer.screenshot({ path: "/tmp/wa-shots/records.png" });
 });

@@ -42,7 +42,7 @@ export default async function run(ctx, { scenario }) {
   const receipts = {};
   const save = async (name, author, announcement, action = "publish", scheduledFor = null) => {
     ids[name] = ctx.key(`announcement:${name}`);
-    receipts[name] = await as(`save:${name}`, author, "save", { announcementId: ids[name], announcement: { mode: "students", delivery: "both", class: null, ...announcement }, action, scheduledFor });
+    receipts[name] = await as(`save:${name}`, author, "save", { announcementId: ids[name], announcement: { mode: "students", delivery: "both", records: [], publishOn: null, ...announcement }, action, scheduledFor });
   };
 
   await save("draft", manager, { title: "Draft: end-of-term trip", body: body("Details to follow."), targets: [{ kind: "academy" }] }, "draft");
@@ -50,7 +50,7 @@ export default async function run(ctx, { scenario }) {
   await save("academy", manager, { title: "Welcome back", body: body("Classes resume this week."), targets: [{ kind: "academy" }] });
   await save("group", manager, {
     title: "Room change for today", body: body("Today's class moves to Room 4."), targets: [{ kind: "group", id: groupA.id }],
-    class: sessions[0] ? { sessionId: sessions[0].id } : null,
+    records: sessions[0] ? [{ kind: "session", id: sessions[0].id }] : [],
   });
   await save("parents", manager, { title: "Parent meeting", body: body("Parents are invited on Thursday."), delivery: "parents", targets: [{ kind: "level", id: levels[0].id }] });
   await save("staff", manager, { title: "Staff meeting", body: body("Staff meeting at 5 PM."), mode: "staff", delivery: null, targets: [{ kind: "staff" }] });

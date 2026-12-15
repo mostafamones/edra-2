@@ -11,19 +11,19 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { formatAcademyDateTime } from "@/lib/academy-time";
-import { useCanonicalHref } from "@/modules/navigation";
+import { RecordCard } from "@/components/shared/records/card";
+import { recordKey } from "@/components/shared/records/model";
 
 import { fetchReactors, markAnnouncementRead, reactToAnnouncement } from "../actions";
 import { FAILURE_REASONS } from "../errors";
 import { announcementKeys } from "../queries";
 import type { AnnouncementListItem, ReactionSummary } from "../validation";
-import { ClassRow } from "./class-row";
 import { initials, NoteBody } from "./note";
 import { ReactionBar } from "./reactions";
 import { StatusBadge } from "./status";
 
 /**
- * One announcement as a preview card: author, time, status, title, message, linked class, audience, read progress and
+ * One announcement as a preview card: author, time, status, title, message, attached records, audience, read progress and
  * reactions. Edit and Delete (Withdraw once published) appear on hover or focus when the server permits them. Reaction
  * names load on hover for viewers allowed to see them. A received staff announcement is marked read once it is seen.
  */
@@ -32,7 +32,6 @@ export function AnnouncementCard({ academyId, userId, item, avatarUrl, onEdit, o
   onEdit: (item: AnnouncementListItem) => void; onRemove: (item: AnnouncementListItem) => void;
 }) {
   const client = useQueryClient();
-  const href = useCanonicalHref();
   const [reactions, setReactions] = useState<ReactionSummary>(item);
   const [wantNames, setWantNames] = useState(false);
   const names = useQuery({
@@ -74,12 +73,13 @@ export function AnnouncementCard({ academyId, userId, item, avatarUrl, onEdit, o
   const canEdit = item.actions.edit || item.actions.correct;
   const canRemove = item.actions.delete || item.actions.withdraw;
   const removeLabel = item.actions.withdraw ? "Withdraw" : "Delete";
+  const holding = item.publishOn ? item.records.find((record) => recordKey(record) === recordKey(item.publishOn!)) : undefined;
   const when = item.publishedAt ? formatAcademyDateTime(item.publishedAt)
-    : item.scheduledFor ? `Scheduled for ${formatAcademyDateTime(item.scheduledFor)}` : `Updated ${formatAcademyDateTime(item.updatedAt)}`;
+    : item.scheduledFor ? `Scheduled for ${formatAcademyDateTime(item.scheduledFor)}`
+    : holding ? `Publishes with ${holding.label ?? "its record"}` : `Updated ${formatAcademyDateTime(item.updatedAt)}`;
   const recipients = item.recipients;
   const counted = recipients ? (item.mode === "staff" ? [["staff", "staff"]] as const : [["students", "students"], ["parents", "parent reports"]] as const)
     .filter(([kind]) => item.mode === "staff" || recipients[kind] > 0) : [];
-  const classHref = item.class?.sessionId ? href(`/app/attendance/${item.class.sessionId}`) : item.class ? href("/app/calendar") : null;
 
   return (
     <Card ref={ref} className={cn("group/card relative gap-3 p-5", item.state === "withdrawn" && "opacity-70")}>
@@ -136,7 +136,11 @@ export function AnnouncementCard({ academyId, userId, item, avatarUrl, onEdit, o
           {FAILURE_REASONS[item.failure ?? "validation"] ?? FAILURE_REASONS.validation}
         </p>
       )}
-      {item.class && <ClassRow linked={item.class} href={classHref} />}
+      {item.records.length > 0 && (
+        <ul aria-label="Attached records" className="flex flex-col gap-1.5">
+          {item.records.map((record) => <li key={recordKey(record)} className="min-w-0"><RecordCard academyId={academyId} record={record} variant="inline" /></li>)}
+        </ul>
+      )}
 
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 pt-1">
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">

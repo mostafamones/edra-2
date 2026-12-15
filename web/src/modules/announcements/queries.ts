@@ -1,3 +1,7 @@
+import { useEffect, useState } from "react";
+import { useInfiniteQuery } from "@tanstack/react-query";
+
+import { fetchRecordOptions } from "./actions";
 import type { Box } from "./validation";
 
 /**
@@ -22,3 +26,24 @@ export const studentNoteKeys = {
   list: (academy: string | null) => ["student-notes", "list", academy] as const,
   unread: ["student-notes", "unread"] as const,
 };
+
+const RECORD_SEARCH_DEBOUNCE_MS = 250;
+/** Records to attach in the composer, debounced and paged like the concern record search. */
+export function useRecordOptions(userId: string, academyId: string, input: string, enabled = true) {
+  const text = input.trim().slice(0, 100);
+  const [query, setQuery] = useState("");
+  useEffect(() => {
+    const timer = setTimeout(() => setQuery(text), RECORD_SEARCH_DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, [text]);
+  return useInfiniteQuery({
+    queryKey: [...announcementKeys.root(userId, academyId), "records", text] as const,
+    enabled: enabled && text === query, initialPageParam: 0, retry: false, staleTime: 30_000,
+    queryFn: async ({ pageParam }) => {
+      const result = await fetchRecordOptions({ academyId, query: text, offset: pageParam });
+      if (!result.ok) throw new Error(result.message);
+      return result.data;
+    },
+    getNextPageParam: (last, _pages, offset) => last.hasMore ? offset + last.items.length : undefined,
+  });
+}

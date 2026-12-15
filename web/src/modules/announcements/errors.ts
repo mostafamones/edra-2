@@ -7,6 +7,8 @@ export const ANNOUNCEMENT_ERRORS = {
   audience_rejected: "Part of this audience is outside the grades and groups assigned to you.",
   target_unavailable: "Part of this audience is no longer available. Review the audience.",
   class_unavailable: "This class is no longer available.",
+  record_unavailable: "An attached record is no longer available. Remove it and try again.",
+  record_released: "Students can already see this record. Choose Now instead of On publish.",
   no_recipients: "This audience has no recipients.",
   year_closed: "The academic year is closed.",
   author_unavailable: "The author is no longer active in this academy.",

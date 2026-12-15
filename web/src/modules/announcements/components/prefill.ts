@@ -4,13 +4,13 @@ import type { ComposerPrefill } from "./composer";
 /** A class to announce about: a started session, or one occurrence of a schedule (academy-local date and start time). */
 export type ComposeTarget = { sessionId: string } | { scheduleId: string; date: string; time: string };
 
-/** The linked class and its audience for a target, or null when the class is not available to this academy's open year. */
+/** The class's session or schedule as a record and its audience, or null when it is not in this academy's open year. */
 export async function prefillFor(academyId: string, target: ComposeTarget): Promise<ComposerPrefill | null> {
   const result = await fetchClassPrefill("sessionId" in target
     ? { academyId, sessionId: target.sessionId }
     : { academyId, scheduleId: target.scheduleId, date: target.date, time: target.time });
   if (!result.ok || !result.data) return null;
-  return { targets: [result.data.target], class: result.data.class, linked: result.data.linked };
+  return { targets: [result.data.target], records: result.data.records };
 }
 
 /** `?compose&session=<id>` or `?compose&schedule=<id>&date=YYYY-MM-DD&time=HH:mm` (shared links): the class and its audience, or null. */

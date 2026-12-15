@@ -59,7 +59,7 @@ export type ApiErrorCode =
   | "NO_ANNOUNCEMENT_SCOPE"
   | "AUDIENCE_REJECTED"
   | "TARGET_UNAVAILABLE"
-  | "CLASS_UNAVAILABLE"
+  | "RECORD_RELEASED"
   | "NO_RECIPIENTS"
   | "INTERNAL";
 
@@ -118,7 +118,7 @@ const STATUS: Record<ApiErrorCode, number> = {
   NO_ANNOUNCEMENT_SCOPE: 403,
   AUDIENCE_REJECTED: 403,
   TARGET_UNAVAILABLE: 422,
-  CLASS_UNAVAILABLE: 422,
+  RECORD_RELEASED: 422,
   NO_RECIPIENTS: 422,
   INTERNAL: 500,
 };
@@ -178,7 +178,7 @@ const MESSAGES: Record<ApiErrorCode, string> = {
   NO_ANNOUNCEMENT_SCOPE: "No announcement audience is assigned to you. An academy manager assigns grades and groups.",
   AUDIENCE_REJECTED: "Part of the audience is outside your assigned grades and groups. Nothing was published.",
   TARGET_UNAVAILABLE: "Part of the audience is not available in this academy's open year.",
-  CLASS_UNAVAILABLE: "The linked class is not available in this academy's open year.",
+  RECORD_RELEASED: "Students can already see the publication record, so it cannot hold the announcement.",
   NO_RECIPIENTS: "This audience has no recipients.",
   INTERNAL: "Something went wrong. Retry with the same Idempotency-Key.",
 };

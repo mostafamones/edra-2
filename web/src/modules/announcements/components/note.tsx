@@ -6,7 +6,7 @@ import { formatAcademyDateTime } from "@/lib/academy-time";
 import { AcademyIcon } from "@/modules/navigation";
 
 import type { AnnouncementNote, ReactionSummary } from "../validation";
-import { ClassRow } from "./class-row";
+import { NoteRecords } from "./records";
 import { ReactionBar } from "./reactions";
 
 export const initials = (name: string | null | undefined) =>
@@ -23,17 +23,16 @@ export function NoteBody({ body }: { body: string }) {
 
 /**
  * The shared-note presentation of one announcement, as students and parents see it: academy banner, the viewer's
- * own grade or group, author, publication time, title, body, reactions and the linked class. Staff previews use it
+ * own grade or group, author, publication time, title, body, reactions and attached records. Staff previews use it
  * read-only. It never shows the audience or other recipients.
  */
-export function AnnouncementNoteView({ note, reactions = { reactions: [], myReaction: null }, onReact, reacting, classHref, footer }: {
-  note: Pick<AnnouncementNote, "academy" | "context" | "publishedAt" | "editedAt" | "title" | "body" | "class"> & {
+export function AnnouncementNoteView({ note, reactions = { reactions: [], myReaction: null }, onReact, reacting, footer }: {
+  note: Pick<AnnouncementNote, "academy" | "context" | "publishedAt" | "editedAt" | "title" | "body" | "records"> & {
     author: AnnouncementNote["author"] & { avatarUrl?: string | null };
   };
   reactions?: ReactionSummary;
   onReact?: (emoji: string | null) => void;
   reacting?: boolean;
-  classHref?: string | null;
   footer?: ReactNode;
 }) {
   const context = [note.context?.level, note.context?.group].filter(Boolean).join(" · ");
@@ -60,7 +59,7 @@ export function AnnouncementNoteView({ note, reactions = { reactions: [], myReac
         <NoteBody body={note.body} />
       </div>
       {(reactions.reactions.length > 0 || onReact) && <ReactionBar summary={reactions} onReact={onReact} pending={reacting} />}
-      {note.class && <ClassRow linked={note.class} href={classHref} />}
+      <NoteRecords records={note.records} />
       {footer}
     </article>
   );

@@ -4,10 +4,11 @@ import { z } from "zod";
 
 import { cookieAuthority, type Authority, type Db } from "@/lib/supabase/authority";
 import { createClient } from "@/lib/supabase/server";
+import { recordLinkSchema } from "@/components/shared/records/model";
 
 import { announcementFailure, failureFromDatabase, type AnnouncementResult } from "./errors";
 import {
-  announcementInputSchema, audienceCountsSchema, classInputSchema, classSchema, audienceInputSchema, audienceOptionSchema, BOXES, cursorSchema, emojiSchema, listPageSchema,
+  announcementInputSchema, audienceCountsSchema, audienceInputSchema, audienceOptionSchema, BOXES, cursorSchema, emojiSchema, listPageSchema,
   notePageSchema, openedSchema, reactionsSchema, reactorSchema, scopeInputSchema, scopeSchema, staffAnnouncementSchema, staffContextSchema,
   TARGET_KINDS, type AnnouncementInput,
 } from "./validation";
@@ -41,11 +42,11 @@ async function call<T>(authority: Authority | null | undefined, run: (db: Db) =>
 
 const rpc = (db: Db, name: string, args: Record<string, unknown>) => (db.rpc as unknown as (name: string, args: Record<string, unknown>) => PromiseLike<Rpc>)(name, args);
 
-/** Composer input as the database expects it: targets as { kind, id }, the class as its identifiers. */
+/** Composer input as the database expects it: targets and records as { kind, id }. */
 const dbInput = (input: AnnouncementInput | z.infer<typeof audienceInputSchema>) => ({
   mode: input.mode, delivery: input.mode === "staff" ? null : input.delivery,
   targets: input.targets.map((target) => ({ kind: target.kind, id: target.id ?? null })),
-  ...("class" in input ? { class: input.class } : {}),
+  ...("records" in input ? { records: input.records, publishOn: input.publishOn } : {}),
 });
 
 const academyInput = z.object({ academyId: guid });
@@ -282,10 +283,9 @@ const prefillInput = academyInput.extend({
 });
 const prefillSchema = z.object({
   target: z.object({ kind: z.enum(["session", "class", "group", "level"]), id: z.string(), label: z.string() }),
-  class: classInputSchema,
-  linked: classSchema.unwrap(),
+  records: z.array(recordLinkSchema),
 }).nullable();
-/** The class and audience for a composer opened from a session or a schedule occurrence, or null. */
+/** The session or schedule as a record, and its audience, for a composer opened from it, or null. */
 export async function classPrefill(value: unknown, authority?: Authority | null) {
   const input = prefillInput.safeParse(value);
   if (!input.success) return { ok: true as const, data: null };
@@ -293,4 +293,15 @@ export async function classPrefill(value: unknown, authority?: Authority | null)
   return call(authority, (db) => rpc(db, "announcement_class_prefill", {
     p_academy_id: academyId, p_session_id: sessionId, p_schedule_id: scheduleId, p_date: date, p_time: time,
   }), prefillSchema);
+}
+
+const recordSearchInput = academyInput.extend({ query: z.string().max(100).default(""), offset: z.number().int().min(0).max(10_000).default(0) });
+const recordPageSchema = z.object({ items: z.array(recordLinkSchema), hasMore: z.boolean() });
+/** Records the caller can attach: this academy's open-year sessions, schedules and assessments and its lessons. */
+export async function searchRecords(value: unknown, authority?: Authority | null) {
+  const input = recordSearchInput.safeParse(value);
+  if (!input.success) return announcementFailure("validation");
+  return call(authority, (db) => rpc(db, "announcement_record_search", {
+    p_academy_id: input.data.academyId, p_query: input.data.query.trim(), p_offset: input.data.offset,
+  }), recordPageSchema);
 }

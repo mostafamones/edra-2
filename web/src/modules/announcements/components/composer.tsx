@@ -2,9 +2,11 @@ import { useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { ArrowLeft01Icon, Calendar03Icon, CalendarRemove01Icon, Cancel01Icon, Clock01Icon, ViewIcon } from "@hugeicons/core-free-icons";
+import { ArrowLeft01Icon, Attachment01Icon, Cancel01Icon, Clock01Icon, ViewIcon } from "@hugeicons/core-free-icons";
 
 import { DateInput } from "@/components/shared/app-input";
+import { RecordCard } from "@/components/shared/records/card";
+import { addRecord, recordKey, type RecordLink } from "@/components/shared/records/model";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
@@ -14,7 +16,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { academyDateTime, academyInstant, formatAcademyDateTime } from "@/lib/academy-time";
+import { academyDateTime, academyInstant } from "@/lib/academy-time";
 import type { AcademyEntry } from "@/modules/academies";
 import { useAccountProfile } from "@/modules/account/browser";
 import { TimeSelect } from "@/modules/schedules";
@@ -22,14 +24,21 @@ import { TimeSelect } from "@/modules/schedules";
 import { correctAnnouncement, fetchAudienceCounts, saveAnnouncement } from "../actions";
 import { announcementKeys } from "../queries";
 import {
-  ANNOUNCEMENT_BODY_MAX, ANNOUNCEMENT_TITLE_MAX, type AudienceCounts, type ClassInput, type Delivery, type LinkedClass, type Mode,
-  type StaffAnnouncement, type StaffContext, type Target,
+  ANNOUNCEMENT_BODY_MAX, ANNOUNCEMENT_RECORD_KINDS, ANNOUNCEMENT_RECORDS_MAX, ANNOUNCEMENT_TITLE_MAX, PUBLISH_ON_KINDS, type AnnouncementRecordRef,
+  type AudienceCounts, type Delivery, type Mode, type PublishOn, type StaffAnnouncement, type StaffContext, type Target,
 } from "../validation";
 import { AudiencePicker } from "./audience";
 import { AnnouncementNoteView } from "./note";
+import { AnnouncementRecordPicker } from "./record-picker";
 
-/** Prefilled context from a session or schedule occurrence: the linked class and its audience. */
-export type ComposerPrefill = { targets: Target[]; class: ClassInput; linked: NonNullable<LinkedClass> };
+/** Prefilled context from a session or schedule occurrence: that record and its audience. */
+export type ComposerPrefill = { targets: Target[]; records: RecordLink[] };
+
+const attachable = (record: RecordLink): record is RecordLink & { kind: AnnouncementRecordRef["kind"] } =>
+  (ANNOUNCEMENT_RECORD_KINDS as readonly string[]).includes(record.kind);
+/** A lesson or assessment students cannot see yet can hold the announcement until it is released. */
+const holdable = (record: RecordLink): record is RecordLink & { kind: PublishOn["kind"] } =>
+  Boolean(record.pending) && (PUBLISH_ON_KINDS as readonly string[]).includes(record.kind);
 type Action = "draft" | "schedule" | "publish";
 
 /** Recipient counts as one line: "32 students · 32 parent reports" or "12 staff". */
@@ -58,14 +67,8 @@ export function AnnouncementComposer({ academy, userId, context, editing, prefil
     : prefill?.targets ?? []);
   const [title, setTitle] = useState(editing?.title ?? "");
   const [body, setBody] = useState(editing?.body ?? "");
-  const [linked, setLinked] = useState<{ input: ClassInput; view: NonNullable<LinkedClass> } | null>(() => {
-    if (prefill) return { input: prefill.class, view: prefill.linked };
-    const current = editing?.class;
-    if (!current) return null;
-    const input: ClassInput = current.sessionId ? { sessionId: current.sessionId }
-      : { scheduleId: current.scheduleId!, date: current.occursOn!, startsAt: academyDateTime(current.startsAt).time };
-    return { input, view: current };
-  });
+  const [records, setRecords] = useState<RecordLink[]>(editing?.records ?? prefill?.records ?? []);
+  const [holdOn, setHoldOn] = useState<PublishOn | null>(editing?.publishOn ?? null);
   const initialSchedule = editing?.scheduledFor ? academyDateTime(editing.scheduledFor) : null;
   const [scheduling, setScheduling] = useState(Boolean(initialSchedule));
   const [date, setDate] = useState(initialSchedule?.date ?? "");
@@ -89,13 +92,21 @@ export function AnnouncementComposer({ academy, userId, context, editing, prefil
     enabled: !correcting && audienceTargets.length > 0, retry: false, staleTime: 15_000,
   });
   const total = counts.data ? counts.data.students + counts.data.parents + counts.data.staff : 0;
+  // Only a lesson or assessment still attached, in a student announcement, can hold it.
+  const publishOn = mode === "students" && holdOn && records.some((record) => recordKey(record) === recordKey(holdOn)) ? holdOn : null;
+  const recordRefs = records.filter(attachable).map(({ kind, id }) => ({ kind, id }));
+  const removeRecord = (record: RecordLink) => {
+    setRecords((current) => current.filter((item) => recordKey(item) !== recordKey(record)));
+    if (holdOn && recordKey(holdOn) === recordKey(record)) setHoldOn(null);
+  };
   const broad = mode === "staff" || targets.some((target) => target.kind === "academy") || total > BROAD;
 
   const noteView = useMemo(() => ({
     academy: { name: academy.name, slug: academy.slug, icon: academy.icon, bannerArtwork: academy.bannerArtwork ?? null, bannerColor: academy.bannerColor ?? null },
     context: null, author: { name: editing?.author.name ?? account.name ?? "You", avatarPath: null, avatarUrl: account.avatarUrl }, publishedAt: new Date().toISOString(), editedAt: null,
-    title: title.trim() || "Title", body: body.trim() || "Message", class: mode === "staff" ? null : linked?.view ?? null,
-  }), [academy, editing, account.name, account.avatarUrl, title, body, linked, mode]);
+    title: title.trim() || "Title", body: body.trim() || "Message",
+    records: records.filter(attachable).flatMap((record) => record.label ? [{ kind: record.kind, id: record.id, label: record.label }] : []),
+  }), [academy, editing, account.name, account.avatarUrl, title, body, records]);
 
   function validate(action: Action | "correct") {
     const next: Record<string, string> = {};
@@ -107,7 +118,7 @@ export function AnnouncementComposer({ academy, userId, context, editing, prefil
       if (!at) next.schedule = "Choose a date and time.";
       else if (Date.parse(at) < Date.now() + 60_000) next.schedule = "Choose a time in the future.";
     }
-    if ((action === "publish" || action === "schedule") && counts.data && total === 0) next.audience = "This audience has no recipients.";
+    if ((action === "publish" || action === "schedule" || publishOn) && counts.data && total === 0) next.audience = "This audience has no recipients.";
     if (Object.keys(next).length) setPreview(false);
     setErrors(next);
     return Object.keys(next).length === 0;
@@ -122,10 +133,11 @@ export function AnnouncementComposer({ academy, userId, context, editing, prefil
       const result = await saveAnnouncement({
         academyId: academy.id, id: editing?.id ?? createId.current, expectedVersion: editing?.version ?? null, action,
         scheduledFor: action === "schedule" ? academyInstant(date, time) : null,
-        input: { title: title.trim(), body, mode, delivery: mode === "staff" ? null : delivery, targets: audienceTargets, class: mode === "staff" ? null : linked?.input ?? null },
+        input: { title: title.trim(), body, mode, delivery: mode === "staff" ? null : delivery, targets: audienceTargets, records: recordRefs, publishOn },
       });
       if (!result.ok) { toast.error(result.message); return; }
-      toast.success(action === "publish" ? "Announcement published" : action === "schedule" ? "Announcement scheduled" : "Draft saved");
+      toast.success(action === "publish" ? "Announcement published" : action === "schedule" ? "Announcement scheduled"
+        : publishOn ? "Draft saved. It publishes when its record does." : "Draft saved");
       onSaved(result.data);
     } catch {
       toast.error("Couldn’t reach Edra. Check your connection and try again.");
@@ -194,33 +206,32 @@ export function AnnouncementComposer({ academy, userId, context, editing, prefil
                   onChange={(event) => { setBody(event.target.value); setErrors((current) => ({ ...current, body: "" })); }}
                   className="min-h-44 resize-none rounded-none border-0 border-t border-border bg-transparent px-0 py-3 leading-relaxed focus-visible:bg-transparent" />
                 {errors.body && <p role="alert" className="pb-3 text-sm text-destructive">{errors.body}</p>}
-                {!correcting && mode === "students" && linked && (
-                  <div className="pb-3">
-                    <div className="flex w-fit max-w-full items-center gap-2.5 rounded-md border bg-background/60 py-1.5 ps-2 pe-1">
-                      <span className="flex size-7 shrink-0 items-center justify-center rounded bg-primary/10 text-primary">
-                        <HugeiconsIcon icon={linked.view.available ? Calendar03Icon : CalendarRemove01Icon} strokeWidth={1.5} className="size-4" aria-hidden="true" />
-                      </span>
-                      <span className="flex min-w-0 flex-col leading-tight">
-                        <span dir="auto" className="truncate text-sm font-medium">{linked.view.title}</span>
-                        <span className="truncate text-xs text-muted-foreground tabular-nums">
-                          {linked.view.available ? formatAcademyDateTime(linked.view.startsAt) : "Class unavailable"}
-                        </span>
-                      </span>
-                      <Tooltip delayDuration={500}>
-                        <TooltipTrigger asChild>
-                          <Button type="button" variant="ghost" size="icon-xs" className="shrink-0 text-muted-foreground" aria-label="Detach class" disabled={busy} onClick={() => setLinked(null)}>
-                            <HugeiconsIcon icon={Cancel01Icon} strokeWidth={1.5} aria-hidden="true" />
-                          </Button>
-                        </TooltipTrigger>
-                        <TooltipContent>Detach</TooltipContent>
-                      </Tooltip>
-                    </div>
-                  </div>
+                {!correcting && records.length > 0 && (
+                  <ul aria-label="Attached records" className="flex flex-col gap-1.5 pb-3">
+                    {records.map((record) => {
+                      const holds = publishOn !== null && recordKey(publishOn) === recordKey(record);
+                      return (
+                        <li key={recordKey(record)} className="min-w-0">
+                          <RecordCard academyId={academy.id} record={record} variant="inline" className="bg-transparent p-2.5" onRemove={() => removeRecord(record)}
+                            accessory={mode === "students" && holdable(record) ? (
+                              <Select value={holds ? "publish" : "now"} disabled={busy}
+                                onValueChange={(value) => { if (value === "publish") setHoldOn({ kind: record.kind, id: record.id }); else if (holds) setHoldOn(null); }}>
+                                <SelectTrigger size="sm" aria-label={`When to publish, ${record.label ?? "record"}`} className="shrink-0 gap-1.5 border-0 bg-transparent text-muted-foreground hover:bg-muted"><SelectValue /></SelectTrigger>
+                                <SelectContent align="end">
+                                  <SelectItem value="now">Now</SelectItem>
+                                  <SelectItem value="publish">On publish</SelectItem>
+                                </SelectContent>
+                              </Select>
+                            ) : undefined} />
+                        </li>
+                      );
+                    })}
+                  </ul>
                 )}
               </div>
             </div>
           )}
-          {scheduling && !correcting && (
+          {scheduling && !correcting && !publishOn && (
             <div className="mt-4 flex flex-wrap items-center gap-2">
               <DateInput aria-label="Publish date" value={date || null} containerClassName="min-w-36 flex-1" disabled={busy}
                 onSelect={(value) => setDate(value ? `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, "0")}-${String(value.getDate()).padStart(2, "0")}` : "")} />
@@ -233,14 +244,34 @@ export function AnnouncementComposer({ academy, userId, context, editing, prefil
           {correcting ? (
             <Button type="button" className="ms-auto" disabled={busy} onClick={() => void correct()}>{pending === "correct" ? "Saving…" : "Save correction"}</Button>
           ) : <>
-            <Button type="button" variant="ghost" className="me-auto text-muted-foreground" disabled={busy}
-              onClick={() => { setScheduling(!scheduling); setErrors((current) => ({ ...current, schedule: "" })); }}>
-              <HugeiconsIcon icon={scheduling ? ArrowLeft01Icon : Clock01Icon} strokeWidth={1.5} aria-hidden="true" className="max-[360px]:hidden" />{scheduling ? "Back" : "Schedule"}
-            </Button>
-            {!scheduling && <Button type="button" variant="secondary" disabled={busy} onClick={() => void submit("draft")}>{pending === "draft" ? "Saving…" : "Save draft"}</Button>}
-            <Button type="button" disabled={busy || (targets.length > 0 && !counts.data)} onClick={() => void submit(scheduling ? "schedule" : "publish")}>
-              {scheduling ? pending === "schedule" ? "Scheduling…" : "Schedule" : pending === "publish" ? "Publishing…" : "Publish"}
-            </Button>
+            <div className="me-auto flex items-center gap-1">
+              <Tooltip delayDuration={500}>
+                <AnnouncementRecordPicker userId={userId} academyId={academy.id} chosen={records}
+                  onPick={(record) => setRecords((current) => addRecord(current, record, ANNOUNCEMENT_RECORDS_MAX))}>
+                  <TooltipTrigger asChild>
+                    <Button type="button" variant="ghost" size="icon" className="text-muted-foreground" aria-label="Attach record"
+                      disabled={busy || records.length >= ANNOUNCEMENT_RECORDS_MAX}>
+                      <HugeiconsIcon icon={Attachment01Icon} strokeWidth={1.5} aria-hidden="true" />
+                    </Button>
+                  </TooltipTrigger>
+                </AnnouncementRecordPicker>
+                <TooltipContent>Attach record</TooltipContent>
+              </Tooltip>
+              {!publishOn && (
+                <Button type="button" variant="ghost" className="text-muted-foreground" disabled={busy}
+                  onClick={() => { setScheduling(!scheduling); setErrors((current) => ({ ...current, schedule: "" })); }}>
+                  <HugeiconsIcon icon={scheduling ? ArrowLeft01Icon : Clock01Icon} strokeWidth={1.5} aria-hidden="true" className="max-[360px]:hidden" />{scheduling ? "Back" : "Schedule"}
+                </Button>
+              )}
+            </div>
+            {publishOn ? (
+              <Button type="button" disabled={busy || (targets.length > 0 && !counts.data)} onClick={() => void submit("draft")}>{pending === "draft" ? "Saving…" : "Save draft"}</Button>
+            ) : <>
+              {!scheduling && <Button type="button" variant="secondary" disabled={busy} onClick={() => void submit("draft")}>{pending === "draft" ? "Saving…" : "Save draft"}</Button>}
+              <Button type="button" disabled={busy || (targets.length > 0 && !counts.data)} onClick={() => void submit(scheduling ? "schedule" : "publish")}>
+                {scheduling ? pending === "schedule" ? "Scheduling…" : "Schedule" : pending === "publish" ? "Publishing…" : "Publish"}
+              </Button>
+            </>}
           </>}
         </div>
       </DialogContent>

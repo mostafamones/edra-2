@@ -28,6 +28,7 @@ const reactorsFn = createServerFn({ method: "POST" }).validator(input).handler(a
 const unreadFn = createServerFn({ method: "POST" }).validator(input).handler(async ({ data }) => (await server()).unreadCount(data.value));
 const scopeFn = createServerFn({ method: "POST" }).validator(input).handler(async ({ data }) => (await server()).getScope(data.value));
 const prefillFn = createServerFn({ method: "POST" }).validator(input).handler(async ({ data }) => (await server()).classPrefill(data.value));
+const recordsFn = createServerFn({ method: "POST" }).validator(input).handler(async ({ data }) => (await server()).searchRecords(data.value));
 const saveFn = createServerFn({ method: "POST" }).validator(input).handler(async ({ data }) => (await server()).saveAnnouncement(data.value));
 const cancelFn = createServerFn({ method: "POST" }).validator(input).handler(async ({ data }) => (await server()).cancelSchedule(data.value));
 const deleteFn = createServerFn({ method: "POST" }).validator(input).handler(async ({ data }) => (await server()).deleteAnnouncement(data.value));
@@ -46,6 +47,7 @@ export const fetchReactors = (value: In<"listReactors">) => reactorsFn({ data: {
 export const fetchUnread = (value: In<"unreadCount">) => unreadFn({ data: { value } }) as Out<"unreadCount">;
 export const fetchScope = (value: In<"getScope">) => scopeFn({ data: { value } }) as Out<"getScope">;
 export const fetchClassPrefill = (value: In<"classPrefill">) => prefillFn({ data: { value } }) as Out<"classPrefill">;
+export const fetchRecordOptions = (value: In<"searchRecords">) => recordsFn({ data: { value } }) as Out<"searchRecords">;
 export const saveAnnouncement = (value: In<"saveAnnouncement">) => saveFn({ data: { value } }) as Out<"saveAnnouncement">;
 export const cancelAnnouncementSchedule = (value: In<"cancelSchedule">) => cancelFn({ data: { value } }) as Out<"cancelSchedule">;
 export const deleteAnnouncement = (value: In<"deleteAnnouncement">) => deleteFn({ data: { value } }) as Out<"deleteAnnouncement">;

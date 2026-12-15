@@ -1,5 +1,5 @@
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Calendar03Icon } from "@hugeicons/core-free-icons";
+import { Link01Icon } from "@hugeicons/core-free-icons";
 import { cn } from "cn";
 
 import { formatAcademyDateTime } from "@/lib/academy-time";
@@ -25,7 +25,7 @@ export function NoteList<T extends NoteItem>({ items, onOpen, showRead = true, a
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <span className="flex min-w-0 items-center gap-2">
                   <span dir="auto" className={cn("truncate text-sm", unread ? "font-semibold" : "font-medium")}>{item.title}</span>
-                  {item.class && <HugeiconsIcon icon={Calendar03Icon} strokeWidth={1.5} className="size-3.5 shrink-0 text-muted-foreground" aria-label="Linked class" />}
+                  {item.records.length > 0 && <HugeiconsIcon icon={Link01Icon} strokeWidth={1.5} className="size-3.5 shrink-0 text-muted-foreground" aria-label="Attached records" />}
                 </span>
                 <span dir="auto" className="line-clamp-1 text-sm text-muted-foreground">{item.preview}</span>
                 <span className="text-xs text-muted-foreground tabular-nums">

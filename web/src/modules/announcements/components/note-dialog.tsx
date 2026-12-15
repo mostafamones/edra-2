@@ -10,7 +10,7 @@ import { Empty, EmptyContent, EmptyHeader, EmptyMedia, EmptyTitle } from "@/comp
 import { Skeleton } from "@/components/ui/skeleton";
 
 import type { AnnouncementResult } from "../errors";
-import type { AnnouncementNote, OpenedNote, ReactionSummary } from "../validation";
+import type { OpenedNote, ReactionSummary } from "../validation";
 import { AnnouncementNoteView } from "./note";
 
 /**
@@ -18,7 +18,7 @@ import { AnnouncementNoteView } from "./note";
  * it through `open` (which marks it read for an authorized recipient; the staff preview passes a read-only reader).
  * A withdrawn or unavailable announcement shows that state instead of content. Nothing is kept after closing.
  */
-export function NoteDialog({ openKey, open, react, onClose, onChanged, classHref }: {
+export function NoteDialog({ openKey, open, react, onClose, onChanged }: {
   /** Identity of the opened announcement (null when closed); it scopes the read so a late response cannot leak into another. */
   openKey: string | null;
   open: () => Promise<AnnouncementResult<OpenedNote>>;
@@ -26,7 +26,6 @@ export function NoteDialog({ openKey, open, react, onClose, onChanged, classHref
   react?: (emoji: string | null) => Promise<AnnouncementResult<ReactionSummary>>;
   onClose: () => void;
   onChanged?: () => void;
-  classHref?: (note: AnnouncementNote) => string | null;
 }) {
   const query = useQuery({
     queryKey: ["announcement-note", openKey],
@@ -64,7 +63,7 @@ export function NoteDialog({ openKey, open, react, onClose, onChanged, classHref
           </Empty>
         ) : note ? (
           <AnnouncementNoteView note={note} reactions={reactions ?? note} reacting={reaction.isPending}
-            onReact={react ? (emoji) => reaction.mutate(emoji) : undefined} classHref={classHref?.(note)} />
+            onReact={react ? (emoji) => reaction.mutate(emoji) : undefined} />
         ) : (
           <Empty>
             <EmptyHeader>

@@ -26,13 +26,13 @@ const N = "22222222-2222-4222-8222-222222222222";
 const K = "33333333-3333-4333-8333-333333333333";
 const auth = { authorization: "Bearer aaa.bbb.ccc" };
 const json = (body: unknown, headers: Record<string, string> = {}) => ({ headers: { ...auth, "content-type": "application/json", ...headers }, body: JSON.stringify(body) });
-const draft = { title: "Room change", body: "Room 4", mode: "students", delivery: "both", targets: [{ kind: "group", id: K }], class: null };
+const draft = { title: "Room change", body: "Room 4", mode: "students", delivery: "both", targets: [{ kind: "group", id: K }], records: [], publishOn: null };
 
 const staffRow = {
   id: N, state: "published", mode: "students", delivery: "both", title: "Room change", body: "Room 4", version: 2, revision: 1,
   author: { id: "u", name: "Ms Huda", avatarPath: null }, createdAt: "2026-12-15T10:00:00Z", updatedAt: "2026-12-15T10:00:00Z",
   scheduledFor: null, publishedAt: "2026-12-15T10:00:00Z", editedAt: null, editedBy: null, withdrawnAt: null, withdrawnBy: null,
-  failure: null, failedAt: null, targets: [{ kind: "group", id: K, label: "Physics B" }], class: null, manages: true,
+  failure: null, failedAt: null, targets: [{ kind: "group", id: K, label: "Physics B" }], records: [], publishOn: null, manages: true,
   recipients: { students: 2, parents: 2, staff: 0, read: { students: 1, parents: 0, staff: 0 } }, received: false, canSeeReactors: true,
   revisions: [], actions: { edit: false, delete: false, cancelSchedule: false, correct: true, withdraw: true, react: false },
   reactions: [{ emoji: "👍", count: 2 }], myReaction: null,

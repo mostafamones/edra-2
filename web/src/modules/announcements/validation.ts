@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { recordLinkSchema } from "@/components/shared/records/model";
+
 /** Limits the database enforces. */
 export const ANNOUNCEMENT_TITLE_MAX = 150;
 export const ANNOUNCEMENT_BODY_MAX = 5000;
@@ -28,12 +30,15 @@ export const targetSchema = z.object({
   : value.kind === "level" ? Boolean(value.id) : guid.safeParse(value.id).success);
 export type Target = z.infer<typeof targetSchema>;
 
-/** An upcoming class (schedule occurrence) or a started session. */
-export const classInputSchema = z.union([
-  z.object({ sessionId: guid }).strict(),
-  z.object({ scheduleId: guid, date: z.iso.date(), startsAt: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/) }).strict(),
-]);
-export type ClassInput = z.infer<typeof classInputSchema>;
+/** Academy records an announcement can reference, at most 10. */
+export const ANNOUNCEMENT_RECORD_KINDS = ["session", "schedule", "assignment", "exam", "content_lesson"] as const;
+export const ANNOUNCEMENT_RECORDS_MAX = 10;
+/** Records that can hold an announcement until students can see them ("On publish"). */
+export const PUBLISH_ON_KINDS = ["assignment", "exam", "content_lesson"] as const;
+export const recordRefSchema = z.object({ kind: z.enum(ANNOUNCEMENT_RECORD_KINDS), id: guid });
+export type AnnouncementRecordRef = z.infer<typeof recordRefSchema>;
+export const publishOnSchema = z.object({ kind: z.enum(PUBLISH_ON_KINDS), id: guid });
+export type PublishOn = z.infer<typeof publishOnSchema>;
 
 const modeShape = (value: { mode: Mode; delivery: Delivery | null; targets: Target[] }) => value.mode === "staff"
   ? value.targets.every((target) => target.kind === "staff")
@@ -45,8 +50,12 @@ export const announcementInputSchema = z.object({
   mode: z.enum(["students", "staff"]),
   delivery: z.enum(DELIVERIES).nullable(),
   targets: z.array(targetSchema).min(1).max(ANNOUNCEMENT_TARGETS_MAX),
-  class: classInputSchema.nullable(),
-}).refine(modeShape);
+  records: z.array(recordRefSchema).max(ANNOUNCEMENT_RECORDS_MAX).default([]),
+  publishOn: publishOnSchema.nullable().default(null),
+}).refine(modeShape)
+  .refine((value) => new Set(value.records.map((record) => `${record.kind}:${record.id.toLowerCase()}`)).size === value.records.length)
+  .refine((value) => !value.publishOn || (value.mode === "students"
+    && value.records.some((record) => record.kind === value.publishOn!.kind && record.id.toLowerCase() === value.publishOn!.id.toLowerCase())));
 export type AnnouncementInput = z.infer<typeof announcementInputSchema>;
 
 export const audienceInputSchema = z.object({
@@ -65,11 +74,9 @@ export const reactionsSchema = z.object({
 });
 export type ReactionSummary = z.infer<typeof reactionsSchema>;
 
-export const classSchema = z.object({
-  title: z.string(), startsAt: z.string(), endsAt: z.string().nullable(), sessionId: z.string().nullable(), scheduleId: z.string().nullable(),
-  occursOn: z.string().nullable(), available: z.boolean(),
-}).nullable();
-export type LinkedClass = z.infer<typeof classSchema>;
+/** What students and parents see of a referenced record: the label stored when the announcement was saved. */
+export const noteRecordSchema = z.object({ kind: z.enum(ANNOUNCEMENT_RECORD_KINDS), id: z.string(), label: z.string() });
+export type NoteRecord = z.infer<typeof noteRecordSchema>;
 
 const counts = z.object({ students: z.number().int(), parents: z.number().int(), staff: z.number().int() });
 
@@ -82,7 +89,8 @@ export const staffAnnouncementSchema = z.object({
   editedAt: z.string().nullable(), editedBy: z.string().nullable(), withdrawnAt: z.string().nullable(), withdrawnBy: z.string().nullable(),
   failure: z.string().nullable(), failedAt: z.string().nullable(),
   targets: z.array(z.object({ kind: z.enum(TARGET_KINDS), id: z.string().nullable(), label: z.string() })),
-  class: classSchema,
+  records: z.array(recordLinkSchema),
+  publishOn: z.object({ kind: z.enum(PUBLISH_ON_KINDS), id: z.string() }).nullable(),
   manages: z.boolean(),
   recipients: counts.extend({ read: counts.nullable() }).nullable(),
   received: z.boolean(),
@@ -132,7 +140,7 @@ export const noteSchema = z.object({
   academy: z.object({ name: z.string(), slug: z.string().nullable(), icon: z.string().nullable(), bannerArtwork: z.string().nullable(), bannerColor: z.string().nullable() }),
   context: z.object({ level: z.string().optional(), group: z.string().optional() }).nullable(),
   author: z.object({ name: z.string().nullable(), avatarPath: z.string().nullable() }),
-  class: classSchema,
+  records: z.array(noteRecordSchema),
   read: z.boolean().nullable(),
 }).extend(reactionsSchema.shape);
 export type AnnouncementNote = z.infer<typeof noteSchema>;
@@ -141,7 +149,7 @@ export type OpenedNote = z.infer<typeof openedSchema>;
 
 export const noteItemSchema = z.object({
   id: z.string(), title: z.string(), preview: z.string(), publishedAt: z.string(), editedAt: z.string().nullable(),
-  authorName: z.string().nullable(), read: z.boolean().nullable(), class: classSchema,
+  authorName: z.string().nullable(), read: z.boolean().nullable(), records: z.array(noteRecordSchema),
 });
 export type NoteItem = z.infer<typeof noteItemSchema>;
 export const notePageSchema = z.object({ items: z.array(noteItemSchema), unread: z.number().int().optional() });

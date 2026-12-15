@@ -8,8 +8,6 @@ import { Alert, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
-import { academyDateTime } from "@/lib/academy-time";
-import { useCanonicalHref } from "@/modules/navigation";
 
 import { fetchStudentNotes, openStudentNote, reactStudentNote } from "../actions";
 import { studentNoteKeys } from "../queries";
@@ -26,7 +24,6 @@ type Item = NonNullable<StudentNoteGroup["items"]>[number];
  */
 export function StudentNotifications() {
   const client = useQueryClient();
-  const href = useCanonicalHref();
   const [filter, setFilter] = useState<Filter>("all");
   const query = useQuery({ queryKey: studentNoteKeys.list(null), queryFn: () => fetchStudentNotes({}), staleTime: 0 });
   const [opened, setOpened] = useState<Item | null>(null);
@@ -64,8 +61,7 @@ export function StudentNotifications() {
         open={() => openStudentNote({ academySlug: opened!.academySlug, id: opened!.id })}
         react={opened ? (emoji) => reactStudentNote({ academySlug: opened.academySlug, id: opened.id, emoji }) : undefined}
         onClose={() => setOpened(null)}
-        onChanged={() => { void client.invalidateQueries({ queryKey: studentNoteKeys.root }); }}
-        classHref={(note) => note.class ? `${href("/learn/calendar")}?${new URLSearchParams({ date: academyDateTime(note.class.startsAt).date, ...(opened && multiple ? { academy: opened.academySlug } : {}) })}` : null} />
+        onChanged={() => { void client.invalidateQueries({ queryKey: studentNoteKeys.root }); }} />
     </main>
   );
 }
