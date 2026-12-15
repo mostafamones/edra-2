@@ -148,8 +148,8 @@ function ParentStep({
           error={flow.phoneError ?? undefined}
           disabled={busy}
           keyboardType="phone-pad"
-          textContentType="telephoneNumber"
-          autoComplete="tel"
+          textContentType="none"
+          autoComplete="off"
           autoCorrect={false}
           maxLength={20}
           returnKeyType="go"
