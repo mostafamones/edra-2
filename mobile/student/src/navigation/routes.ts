@@ -33,6 +33,7 @@ export type RootStackParamList = {
   DevSetupScenarios: undefined;
   /** A preview scenario id from `PREVIEW_SETUP.scenarios`; no account data. */
   DevSetup: { scenario: PreviewSetupScenario };
+  DevCamera: undefined;
   DevJoinScenarios: undefined;
   /** A preview scenario id from `PREVIEW_JOIN.scenarios`; no account data or tokens. */
   DevJoin: { scenario: PreviewJoinScenario };
@@ -45,7 +46,7 @@ export type NavigationTarget = { [K in RouteName]: undefined extends RootStackPa
   : { name: K; params: RootStackParamList[K] } }[RouteName];
 
 export const PRODUCTION_ROUTES = ["Bootstrap", "CreateAccount", "RecoverPassword", "ScanInvitation"] as const satisfies readonly RouteName[];
-export const DEVELOPMENT_ROUTES = ["DevHub", "DevGallery", "DevRouteProbe", "DevInvitation", "DevSignIn", "DevCreateAccount", "DevRecoverPassword", "DevSetupScenarios", "DevSetup", "DevJoinScenarios", "DevJoin"] as const satisfies readonly RouteName[];
+export const DEVELOPMENT_ROUTES = ["DevHub", "DevGallery", "DevRouteProbe", "DevInvitation", "DevSignIn", "DevCreateAccount", "DevRecoverPassword", "DevSetupScenarios", "DevSetup", "DevCamera", "DevJoinScenarios", "DevJoin"] as const satisfies readonly RouteName[];
 
 /** Production always launches the root (bootstrap); development builds open the developer hub. */
 export function initialRoute(isDev: boolean): RouteName {

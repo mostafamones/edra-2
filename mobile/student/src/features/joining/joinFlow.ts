@@ -37,6 +37,8 @@ export type JoinFlowDependencies = Readonly<{
   scope: AccountScope;
   /** The pending invitation this flow resolves. A newer invitation gets a new flow. */
   invitation: PendingInvitation;
+  /** Publish the destination before clearing the invitation unmounts the host. */
+  onConnected?: (joined: JoinedAcademy) => void;
   /** Clears the pending invitation only if it is still this one. */
   clear: (invitation: PendingInvitation) => Promise<void>;
 }>;
@@ -104,6 +106,10 @@ export class JoinFlow extends Model {
     if (this.phase === "failed") void this.resolve();
   }
 
+  get pendingConfirmation(): boolean {
+    return this.sent?.intent === "connect" && this.phase === "review";
+  }
+
   /** Explicitly connect the reviewed record (`existing`). */
   async confirm(): Promise<void> {
     const state = this.state;
@@ -122,7 +128,7 @@ export class JoinFlow extends Model {
 
   /** "Not me" on the reviewed record: staff guidance; nothing is sent or created. */
   dispute(disputed: boolean): void {
-    if (this.phase !== "review" || this.busy) return;
+    if (this.phase !== "review" || this.busy || this.pendingConfirmation) return;
     this.disputed = disputed;
     this.error = null;
     this.changed();
@@ -241,6 +247,7 @@ export class JoinFlow extends Model {
         this.state = state;
         this.joined = { academy: state.academy, alreadyConnected: source === "resolve" && this.sent === null };
         this.phase = "connected";
+        this.deps.onConnected?.(this.joined);
         this.sent = null;
         void this.deps.clear(this.deps.invitation);
         break;
@@ -269,11 +276,8 @@ export class JoinFlow extends Model {
         this.error = JOIN_MESSAGES.resolveFailed;
         break;
       case "setup_required":
-        this.phase = "setup";
-        break;
       case "unverified":
-        this.phase = "blocked";
-        this.error = JOIN_MESSAGES.phoneUnverified;
+        this.phase = "setup";
         break;
     }
     this.changed();

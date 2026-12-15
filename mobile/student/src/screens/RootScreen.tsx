@@ -64,6 +64,7 @@ export function RootScreen({
           key={invitationKey(pending)}
           invitation={pending}
           preview={invitations.preview}
+          onScan={onScanInvitation}
           signIn={signIn}
           onCreateAccount={flows?.onCreateAccount}
           onCancel={() => void links.clearIfPending(pending)}
@@ -115,6 +116,7 @@ export function invitationKey(invitation: PendingInvitation): string {
 function SignedOutEntry({
   invitation,
   preview,
+  onScan,
   signIn,
   onCreateAccount,
   onCancel,
@@ -122,6 +124,7 @@ function SignedOutEntry({
 }: {
   invitation: PendingInvitation;
   preview: InvitationPreviewer;
+  onScan: () => void;
   signIn: ReactNode;
   onCreateAccount?: () => void;
   onCancel: () => void;
@@ -134,7 +137,7 @@ function SignedOutEntry({
     return () => model.dispose();
   }, [model]);
   if (signingIn) return <>{signIn}</>;
-  return <SignedOutInvitation model={model} onSignIn={() => setSigningIn(true)} onCreateAccount={onCreateAccount} onCancel={onCancel} footer={footer} />;
+  return <SignedOutInvitation model={model} onScan={onScan} onSignIn={() => setSigningIn(true)} onCreateAccount={onCreateAccount} onCancel={onCancel} footer={footer} />;
 }
 
 /**

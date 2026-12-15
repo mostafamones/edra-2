@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import type { AccountScope } from "../../core/scope.ts";
 import { bookingFormUrl } from "../../links/deepLinks.ts";
@@ -44,8 +44,9 @@ export function JoiningRoot(props: JoiningRootProps) {
   const [connected, setConnected] = useState(false);
   const [pasting, setPasting] = useState(false);
 
-  const notice =
-    lastEvent?.type === "invalidInvitation" ? JOIN_MESSAGES.invalidLink : lastEvent?.type === "storageFailed" ? JOIN_MESSAGES.storageFailed : null;
+  const [initialSequence] = useState(lastEvent?.sequence ?? 0);
+  const event = lastEvent && lastEvent.sequence > initialSequence ? lastEvent : null;
+  const notice = event?.type === "invalidInvitation" ? JOIN_MESSAGES.invalidLink : event?.type === "storageFailed" ? JOIN_MESSAGES.storageFailed : null;
   const paste = () => setPasting(true);
   const sheet = <PasteInvitationSheet visible={pasting} onClose={() => setPasting(false)} accept={(text) => links.accept(text)} />;
 
@@ -113,19 +114,13 @@ type JoinHostProps = {
 
 /** One `JoinFlow` per account and invitation: a newer invitation or another account gets a new flow. */
 function JoinHost({ scope, invitation, invitations, clear, onJoined, onSetupRequired, onScan, onPaste, openUrl, enrollment, onSignOut, footer }: JoinHostProps) {
-  const [flow] = useState(() => new JoinFlow({ join: invitations.join, preview: invitations.preview, scope, invitation, clear }));
-  const { phase, joined } = useModel(flow);
-  const reported = useRef(false);
+  const [flow] = useState(() => new JoinFlow({
+    join: invitations.join, preview: invitations.preview, scope, invitation, clear, onConnected: onJoined,
+  }));
   useEffect(() => {
     flow.start();
     return () => flow.dispose();
   }, [flow]);
-  useEffect(() => {
-    if (phase === "connected" && joined && !reported.current) {
-      reported.current = true;
-      onJoined(joined);
-    }
-  }, [phase, joined, onJoined]);
 
   const bookingForm = bookingFormUrl(invitations.origin, invitation);
   return (

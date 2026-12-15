@@ -1,6 +1,6 @@
 # Joining an academy
 
-After [student setup](setup.md), a student joins an academy from an invitation: a validated link opened from the OS, a scanned QR code or a pasted link. The academy is previewed before sign-in, the trusted service decides the path, and only an explicit confirmation connects. Bound to the student onboarding contract (`web/docs/api/student-onboarding.md#joining-an-academy` and `student-onboarding.openapi.yaml`, web commit `903da232`). Product rules: the owner-approved student specification (`mobile/docs/student/screens.md`, Authentication and joining, steps 1, 4, 5 and 7, with `join.png`, `scan-invite.png`, `invitation.png` and `empty.png`), not yet on this branch.
+After [student setup](setup.md), a student joins an academy from an invitation: a validated link opened from the OS, a scanned QR code or a pasted link. The academy is previewed before sign-in, the trusted service decides the path, and only an explicit confirmation connects. Bound to the student onboarding contract (`web/docs/api/student-onboarding.md#joining-an-academy` and `student-onboarding.openapi.yaml`, web commit `9b73e9a7`). Product rules: the owner-approved student specification (`mobile/docs/student/screens.md`, Authentication and joining, steps 1, 4, 5 and 7, with `join.png`, `scan-invite.png`, `invitation.png` and `empty.png`), not yet on this branch.
 
 ## Invitations in
 
@@ -44,10 +44,10 @@ Skip lasts for the account's signed-in session (memory only). An invalid or unke
 | `staff_help` (`archived`, `conflict`, `details` = mismatch), `level_unavailable`, `closed`, `unavailable` | Safe exit with staff contact guidance; nothing was created, no way around it |
 | `form` | First-time booking: **Open booking form** opens `{configured origin}/invite/booking/{token}` built by the app (`bookingFormUrl`), never a scanned URL |
 | `invalid` | Error; the invitation is cleared |
-| `setup_required` | **Continue setup** remounts setup to re-read the trusted status (never automatic, so a disagreement can't loop) |
-| `unverified`, `403 ACCOUNT_PHONE_UNVERIFIED`, `403 STUDENT_ACCOUNT_REQUIRED` | Blocked with **Sign out** |
+| `setup_required`, `unverified` | **Continue setup** remounts setup to re-read the trusted status (never automatic, so a disagreement can't loop) |
+| `403 ACCOUNT_PHONE_UNVERIFIED`, `403 STUDENT_ACCOUNT_REQUIRED` | Blocked with **Sign out** |
 
-Every joining screen offers **Scan another** / **Paste link** (replacement) and a close button (cancel, clears the invitation only if it is still the same one, `clearIfPending`).
+While an existing-record connection has an unknown outcome, the student can retry or sign out and keep the invitation. Otherwise the joining screen offers **Scan another** / **Paste link** (replacement) and a close button (cancel, clears the invitation only if it is still the same one, `clearIfPending`).
 
 `POST …/completion` carries the reference, the intent and the unchanged `confirmation` (validated as 64 hex characters; for enrollment, UUID or `null` track and group) and nothing else; the contract takes no `Idempotency-Key`. Only `result: connected` is success. A lost answer or `5xx` keeps the reviewed record and **Try again** repeats the identical request; the outcome is never assumed. `409 ENTRY_CHANGED` shows `details.state` with `Your academy record changed. Check the details again.` and the next Connect uses its new confirmation. `group_full`, `invalid_choice` and `changed` after a completion resolve again and keep `lastChoice`. The invitation is cleared after `connected` or `invalid` only; retryable and exit states keep it until the student cancels.
 
@@ -61,6 +61,8 @@ Every joining screen offers **Scan another** / **Paste link** (replacement) and 
 `expo-camera` `58.0.15` (pinned; `npx expo install` chose the SDK 58 version) provides `CameraView` QR decoding (`barcodeTypes: ["qr"]`) on iOS and Android. The config plugin sets `NSCameraUsageDescription`, no microphone description, `android.permission.CAMERA` and no `RECORD_AUDIO` (still removed via `blockedPermissions`); `npm run prebuild:verify` checks all four. The scanner asks once when undetermined; denied offers **Allow camera** or, when the system won't ask again, **Open Settings**, plus **Paste invite link**. A mount error says the camera is unavailable. Scanning pauses while the paste sheet is open, the route is covered or the app is inactive; each unrecognised value is reported once, compared only in memory and never logged.
 
 ## Development preview
+
+**Camera preview** under **Joining preview** opens the native scanner. A recognized scan or paste opens a synthetic existing record. The preview keeps the scanned invitation in memory only and never contacts a service.
 
 **Joining preview** in the developer menu lists scenarios (signed-out preview and invalid, join options and skip, existing with or without a code, a record that changes before confirming, a lost confirmation, already connected, enrollment handoff, archived, conflicting and mismatched records, closed, level not offered, first-time booking, invalid, a failed resolution). They run the production screens over `PreviewJoinService` (`src/dev/previewJoin.ts`), a preview account scope and a separate in-memory `LinkIntake` seeded with the synthetic sample invite. Scan receives the sample instead of opening the camera, and the booking form is never opened. Nothing reaches a service, the session or the real pending invitation. `npm run export:verify` fails if any scenario label, the preview academy, origin or code ships in a production bundle, and requires the joining endpoints and screens.
 

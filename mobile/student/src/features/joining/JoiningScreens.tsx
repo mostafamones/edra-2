@@ -96,12 +96,14 @@ function HeroClose({ label, onPress, disabled }: { label: string; onPress: () =>
  */
 export function SignedOutInvitation({
   model,
+  onScan,
   onSignIn,
   onCreateAccount,
   onCancel,
   footer,
 }: {
   model: InvitationPreviewModel;
+  onScan?: () => void;
   onSignIn: () => void;
   onCreateAccount?: () => void;
   onCancel: () => void;
@@ -124,7 +126,10 @@ export function SignedOutInvitation({
       }
     >
       {state.status === "failed" && state.error === "invalid" ? (
-        <InlineFeedback tone="danger" title={JOIN_MESSAGES.invalid} />
+        <>
+          <InlineFeedback tone="danger" title={JOIN_MESSAGES.invalid} />
+          {onScan ? <Button label="Scan another" variant="ghost" leadingIcon="qr-code" onPress={onScan} /> : null}
+        </>
       ) : (
         <InvitationHeading preview={preview} loading={state.status === "loading"} />
       )}
@@ -178,6 +183,7 @@ export type JoinScreenProps = {
 export function JoinScreen({ flow, onCancel, onScan, onPaste, onOpenBookingForm, enrollment, onContinueSetup, onSignOut, footer }: JoinScreenProps) {
   const state = useModel(flow);
   const { phase, busy, error, notice } = state;
+  const locked = busy || state.pendingConfirmation;
   const preview = readyPreview(state.preview);
   useAnnounce(error);
   useAnnounce(notice);
@@ -186,18 +192,21 @@ export function JoinScreen({ flow, onCancel, onScan, onPaste, onOpenBookingForm,
 
   const replace = (
     <View style={styles.replace}>
-      <Button label="Scan another" variant="ghost" size="sm" leadingIcon="qr-code" onPress={onScan} disabled={busy} />
-      <Button label="Paste link" variant="ghost" size="sm" leadingIcon="link-01" onPress={onPaste} disabled={busy} />
+      <Button label="Scan another" variant="ghost" size="sm" leadingIcon="qr-code" onPress={onScan} disabled={locked} />
+      <Button label="Paste link" variant="ghost" size="sm" leadingIcon="link-01" onPress={onPaste} disabled={locked} />
     </View>
   );
   const scaffold = (children: ReactNode, actions?: ReactNode) => (
     <AuthScaffold
       leading={<AuthWordmark />}
-      trailing={<HeroClose label="Cancel invitation" onPress={onCancel} disabled={busy} />}
+      trailing={<HeroClose label="Cancel invitation" onPress={onCancel} disabled={locked} />}
       {...heroArtwork(preview)}
       actions={actions}
     >
       <InvitationHeading preview={preview} loading={state.preview.status === "loading"} name={state.academyName} />
+      {phase === "review" && state.preview.status === "failed" ? (
+        <InlineFeedback tone="warning" title={JOIN_MESSAGES.previewFailed} actionLabel="Try again" onAction={() => flow.retry()} />
+      ) : null}
       {notice ? <InlineFeedback tone="info" title={notice} /> : null}
       {children}
       {footer}
@@ -245,7 +254,11 @@ export function JoinScreen({ flow, onCancel, onScan, onPaste, onOpenBookingForm,
         </>,
         <>
           <Button label={error ? "Try again" : "Connect"} fullWidth loading={busy} onPress={() => void flow.confirm()} />
-          <Button label="This isn't me" variant="ghost" fullWidth disabled={busy} onPress={() => flow.dispute(true)} />
+          {state.pendingConfirmation && !busy ? (
+            <Button label="Sign out" variant="ghost" fullWidth onPress={onSignOut} />
+          ) : (
+            <Button label="This isn't me" variant="ghost" fullWidth disabled={locked} onPress={() => flow.dispute(true)} />
+          )}
         </>,
       );
     }

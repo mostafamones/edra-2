@@ -45,6 +45,7 @@ const MARKERS = [
   PREVIEW_JOIN.academy,
   PREVIEW_JOIN.origin,
   "Joining preview",
+  "Camera preview",
   "PRV-0042",
 ];
 // Strings the production flow must ship (sign-in, account creation, recovery and setup), so the export is known
