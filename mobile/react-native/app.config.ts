@@ -35,7 +35,9 @@ const config: ExpoConfig = {
     "expo-dev-client",
     ["expo-camera", {
       cameraPermission: "Edra uses the camera to scan student cards for attendance.",
-      microphonePermission: false,
+      // The iOS microphone string is shared with voice notes (`false` would delete it and recording would crash);
+      // the scanner itself never records (no RECORD_AUDIO from this plugin).
+      microphonePermission: "Edra records voice notes you send in conversations.",
       recordAudioAndroid: false,
     }],
     ["expo-secure-store", { faceIDPermission: false }],

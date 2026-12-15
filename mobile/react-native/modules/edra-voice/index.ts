@@ -8,11 +8,14 @@ type Native = {
   reachedLimit(): boolean
   stop(): Promise<{ uri: string; bytes: number } | null>
   discard(): Promise<void>
+  /** iOS: a playable PCM copy (`<file>.caf`) of an Ogg or WebM Opus note, which AVPlayer can't play itself. */
+  playable?(uri: string): Promise<{ uri: string; seconds?: number }>
 }
 
 /**
- * Android 10+: Opus-in-Ogg voice recording into the app cache (the server accepts Opus in WebM or Ogg only). Null on
- * iOS and in builds without the module: the composer then offers no microphone.
+ * Opus voice notes in the formats the server accepts (Ogg or WebM Opus): recording Ogg Opus into the app cache on
+ * Android 10+ (MediaRecorder) and iOS (AVAudioEngine with the system Opus encoder), and on iOS a decoded copy for
+ * playback. Null in builds without the module: the composer then offers no microphone.
  */
 export const EdraVoice: Native | null = (() => {
   const native = requireOptionalNativeModule<Native>('EdraVoice')
