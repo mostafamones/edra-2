@@ -6,7 +6,7 @@ import { Button, SPACING, Text, useTheme } from "../../design/index.ts";
 
 /**
  * Signed in without bound services (an unconfigured build, which can't normally hold a session): confirms
- * the account and offers sign-out. Configured builds continue to setup, joining and the academy landing.
+ * the account and offers sign-out. Configured builds continue to setup, joining and Home.
  */
 export function SignedInScreen({ onSignOut, footer }: { onSignOut: () => void; footer?: ReactNode }) {
   const { colors } = useTheme();

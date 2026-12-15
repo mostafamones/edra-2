@@ -1,11 +1,9 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import type { InvitationPreview } from "../../api/invitationPreview.ts";
 import type { JoinRecord } from "../../api/invitations.ts";
 import {
-  ArtworkBanner,
   Button,
   Hairline,
   Icon,
@@ -353,50 +351,6 @@ export function JoinOptionsScreen({
 }
 
 /**
- * The minimal landing for an account with no academy (after Skip for now): no tabs, ID, academy filter or
- * search; the first-academy actions and sign-out remain. Home arrives in a later phase.
- */
-export function EmptyLanding({
-  onScan,
-  onPaste,
-  onSignOut,
-  notice,
-  footer,
-  now = new Date(),
-}: {
-  onScan: () => void;
-  onPaste: () => void;
-  onSignOut: () => void;
-  notice?: string | null;
-  footer?: ReactNode;
-  now?: Date;
-}) {
-  const { colors } = useTheme();
-  const insets = useSafeAreaInsets();
-  const date = now.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" });
-  return (
-    <View style={[styles.landing, { backgroundColor: colors.background, paddingTop: insets.top + SPACING.sm, paddingBottom: insets.bottom + SPACING.lg }]}>
-      <View style={styles.landingHeader}>
-        <Text variant="title">Edra</Text>
-        <Button label="Sign out" variant="ghost" size="sm" onPress={onSignOut} />
-      </View>
-      <Text variant="caption" tone="muted">
-        {date}
-      </Text>
-      <View style={styles.landingBody}>
-        <ArtworkBanner artwork="languages/open-book" variant="tile" style={styles.landingArt} accessibilityLabel="" />
-        <Text variant="section" accessibilityRole="header" style={styles.center}>
-          Join your first academy
-        </Text>
-        <IntakeNotice message={notice ?? null} />
-        <JoinChoices onScan={onScan} onPaste={onPaste} />
-      </View>
-      {footer}
-    </View>
-  );
-}
-
-/**
  * Paste an invitation link. The text is only parsed (never fetched or opened); an Edra invitation on the
  * configured origin or the app scheme replaces the pending invitation.
  */
@@ -477,8 +431,4 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth * 2,
   },
   choiceLabel: { flex: 1 },
-  landing: { flex: 1, paddingHorizontal: LAYOUT.screenInset + SPACING.xs, gap: SPACING.xs },
-  landingHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: LAYOUT.minTapTarget },
-  landingBody: { flex: 1, justifyContent: "center", gap: SPACING.lg, width: "100%", maxWidth: 480, alignSelf: "center" },
-  landingArt: { width: 200, alignSelf: "center", borderRadius: RADII.xl },
 });

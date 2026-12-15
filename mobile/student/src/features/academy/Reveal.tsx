@@ -4,7 +4,7 @@ import { Animated, Easing, type StyleProp, type ViewStyle } from "react-native";
 import { WELCOME_MOTION, stageDelay, type LandingStage } from "./motion.ts";
 
 /**
- * One staged section of the landing. When `enabled` (only right after the welcome, without reduced motion)
+ * One staged section of Home. When `enabled` (only right after the welcome, without reduced motion)
  * it fades and rises into its final place; its layout box is final from the first frame. Otherwise it
  * renders as is.
  */

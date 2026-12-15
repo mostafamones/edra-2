@@ -5,7 +5,7 @@ import type { SetupStep } from "../../api/studentSetup.ts";
  * - `invitation`: a pending invitation goes to joining, whether or not an academy is already connected.
  * - `joinOptions`: no academy and no invitation: Scan QR code, Paste invite link, Skip for now.
  * - `home`: at least one connected academy.
- * `JoiningRoot` renders these (docs/joining.md); `home` is the selected academy landing.
+ * `JoiningRoot` renders these (docs/joining.md); `home` is Home (docs/home.md).
  */
 export type PostSetupDestination = "invitation" | "joinOptions" | "home";
 
