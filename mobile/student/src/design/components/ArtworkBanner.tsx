@@ -56,8 +56,8 @@ export function ArtworkBanner({
 
   return (
     <View
-      accessible={Boolean(accessibilityLabel)}
-      accessibilityLabel={accessibilityLabel}
+      accessible={!children && Boolean(accessibilityLabel)}
+      accessibilityLabel={children ? undefined : accessibilityLabel}
       style={[
         styles.container,
         variant === "banner" ? { minHeight } : styles.tile,
@@ -105,7 +105,7 @@ const styles = StyleSheet.create({
     end: -6,
     top: "-9%",
     height: "118%",
-    aspectRatio: 1,
+    width: "48%",
     opacity: 0.95,
   },
   tileArtwork: {
