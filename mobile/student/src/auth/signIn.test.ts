@@ -3,7 +3,8 @@ import { test } from "node:test";
 
 import { classifySignInError } from "./classify.ts";
 import { isOrdinarySession, jwtClaims } from "./jwt.ts";
-import { sessionKey } from "./localSignOut.ts";
+import { passwordSignIn } from "./passwordSignIn.ts";
+import { serialMutations, sessionKey } from "./localSignOut.ts";
 
 const auth = (name: string, extra: object = {}) => ({ __isAuthError: true, name, ...extra });
 
@@ -37,4 +38,22 @@ test("claims decode UTF-8 and keep the session key derivation", () => {
   assert.equal(jwtClaims("a.%%%.c"), null);
   assert.equal(sessionKey(JSON.stringify({ access_token: token({ session_id: "s-1" }), refresh_token: "r" })), "session:s-1");
   assert.equal(sessionKey(JSON.stringify({ access_token: "x", refresh_token: "r" })), "refresh:r");
+});
+
+test("a restricted password response is cleared before a queued sign-in can store its session", async () => {
+  const events: string[] = [];
+  const signIn = passwordSignIn(serialMutations(), async ({ phone }) => {
+    events.push(phone);
+    const method = phone === "first" ? "recovery" : "password";
+    return { error: null, data: { session: { access_token: token({ amr: [{ method }] }), user: { id: phone } } } };
+  }, async () => {
+    await Promise.resolve();
+    events.push("cleared");
+    return true;
+  });
+  const rejected = assert.rejects(signIn("first", "test"), { kind: "other" });
+  const accepted = signIn("next", "test");
+  await rejected;
+  assert.deepEqual(await accepted, { userId: "next" });
+  assert.deepEqual(events, ["first", "cleared", "next"]);
 });
