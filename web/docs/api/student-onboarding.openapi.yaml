@@ -69,7 +69,7 @@ paths:
               additionalProperties: false
               required: [phone, first_name, last_name]
               properties:
-                phone: { type: string, description: Egyptian mobile in any common form, normalized to +201XXXXXXXXX }
+                phone: { type: string, description: "Egyptian mobile in any common form, normalized to +201XXXXXXXXX" }
                 first_name: { type: string, minLength: 1, maxLength: 50 }
                 last_name: { type: string, minLength: 1, maxLength: 50 }
       responses:
@@ -82,7 +82,7 @@ paths:
                 required: [id, claim, phone, link, expires_at, retry_at]
                 properties:
                   id: { type: string, format: uuid }
-                  claim: { type: string, description: 43-character secret; never persist, log or put in a URL }
+                  claim: { type: string, description: "43-character secret. Never persist, log or put in a URL" }
                   phone: { type: string }
                   link: { type: string, format: uri }
                   expires_at: { type: string, format: date-time }
@@ -180,8 +180,8 @@ paths:
                   expires_at: { type: string, format: date-time }
         "400": { $ref: "#/components/responses/Error" }
         "422": { description: INVALID_CODE, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
-        "429": { description: THROTTLED (per phone, per network or by Auth; see Retry-After), content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
-        "503": { description: SERVICE_UNAVAILABLE; retry later while the code is valid, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "429": { description: "THROTTLED (per phone, per network or by Auth). See Retry-After.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "503": { description: "SERVICE_UNAVAILABLE. Retry while the code is valid. Request a new code if the retry returns INVALID_CODE.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
   /api/v1/auth/recovery/password:
     post:
       tags: [Recovery]
@@ -222,9 +222,9 @@ paths:
         "401": { description: "RECOVERY_EXPIRED (expired, forged, replaced, already used, claimed by a concurrent request, or revoked)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "422": { description: WEAK_PASSWORD; the ticket stays usable, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "429": { description: THROTTLED by Auth; retry with the same ticket after Retry-After, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
-        "500": { description: INTERNAL; outcome unknown, treat the ticket as used, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "500": { description: "INTERNAL. The outcome is unknown. Treat the ticket as used.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "502": { description: SIGN_OUT_INCOMPLETE with details.password_changed true; the ticket is used, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
-        "503": { description: SERVICE_UNAVAILABLE; outcome unknown, treat the ticket as used, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "503": { description: "SERVICE_UNAVAILABLE. The outcome is unknown. Treat the ticket as used.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
   /api/v1/student/setup:
     get:
       tags: [Setup]
@@ -448,7 +448,7 @@ paths:
                       banner_color: { type: [string, "null"], description: Hex tint or null for the artwork's own color }
                   year: { oneOf: [{ type: object, properties: { start_year: { type: integer } } }, { type: "null" }] }
         "400": { $ref: "#/components/responses/Error" }
-        "404": { description: INVITATION_INVALID (malformed, foreign, revoked or replaced link), content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "404": { description: "INVITATION_INVALID (malformed, foreign, revoked or replaced link)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "503": { $ref: "#/components/responses/Error" }
   /api/v1/student/invitations/resolution:
     post:
@@ -472,10 +472,11 @@ paths:
         `group_id` (null only when `group_optional`). Inside the completion transaction, under its locks, the
         database checks that the intent still fits and that the account, academy, open year, matched record or
         returning identity, account level and shown record details still produce the same `confirmation`.
-        Otherwise nothing is saved and `409 ENTRY_CHANGED` returns the fresh resolution (with its new
+        A mismatch saves nothing and `409 ENTRY_CHANGED` returns the fresh resolution (with its new
         `confirmation`) in `details.state`. `200` returns the outcome: only `result: connected` is success;
         `group_full`, `invalid_choice`, `closed` and others are retryable states. A retry after a lost response
-        answers `connected` without a second record, whatever confirmation it carries.
+        answers `connected` without a second record, whatever confirmation it carries. The record lock does
+        not prevent concurrent group or track renames or a change to the academy’s code visibility setting.
       requestBody:
         required: true
         content:

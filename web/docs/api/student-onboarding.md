@@ -51,8 +51,8 @@ Recovery is separate from ordinary sessions and never yields application access.
 1. Request a code with Supabase: `supabase.auth.signInWithOtp({ phone, options: { channel: "sms", shouldCreateUser: false } })`. Do not call `verifyOtp` in the app.
 2. `POST /api/v1/auth/recovery/verification` with `{ phone, code }`. `200` returns an opaque `recovery_ticket` (prefix `rcv1.`) and `expires_at` (ten minutes). A newer ticket for the same account replaces an unused older one.
    - `422 INVALID_CODE`: let the student retry or request a new code.
-   - `429 THROTTLED`: too many attempts for this phone or from this network. Wait `Retry-After` seconds.
-   - `503 SERVICE_UNAVAILABLE`: retry later with the same code while it is valid.
+   - `429 THROTTLED`: wait `Retry-After` seconds. The 15-minute limits allow five attempts per phone and twenty per requester. Attempts from other networks count toward the same phone limit and can temporarily prevent recovery.
+   - `503 SERVICE_UNAVAILABLE`: retry while the code is valid. Verification may already have consumed the code before the service became unavailable. If the retry returns `INVALID_CODE`, request a new code.
 3. `POST /api/v1/auth/recovery/password` with `{ recovery_ticket, password }`. A ticket changes the password at most once. Send one request at a time and wait for its answer.
    - `200`: the password changed and every session of the account, including this device's ordinary session, was revoked. Clear local account data and sign in with the new password.
    - `422 WEAK_PASSWORD`: the password is too weak or matches the current one. Choose another; the ticket stays valid until it expires.
@@ -127,7 +127,7 @@ Accept a scanned QR value or pasted text and send it as `{ "link": "<url>" }`; t
 - `{ "intent": "connect", "confirmation": <from existing> }` for `existing`, or
 - `{ "intent": "enroll", "confirmation": <from enroll>, "track_id": <uuid|null>, "group_id": <uuid|null> }` for `enroll`.
 
-`confirmation` is the opaque value from the resolution the student reviewed; send it back unchanged and never build one. The database checks the intent and the confirmation inside the completion transaction, under its locks, so a different record, returning identity, year, level or changed record details than the ones shown is never linked or enrolled, even when staff change it at the same moment. In that case nothing is saved and `409 ENTRY_CHANGED` returns the fresh resolution in `details.state`, with its own `confirmation`; show it and ask again. `200` returns the outcome: only `result: connected` is success. The database also rechecks the link, account, availability, capacity and conflicts.
+Send the opaque `confirmation` from the reviewed resolution unchanged. The database checks the intent and confirmation inside the completion transaction. A mismatch returns `409 ENTRY_CHANGED` without saving anything. Show the fresh resolution from `details.state` and ask again with its new `confirmation`. The matched record stays locked through completion. A group or track name or the academy’s code visibility setting can still change concurrently. `200` returns the outcome: only `result: connected` is success. The database also rechecks the link, account, availability, capacity and conflicts.
 
 Retries: a lost response or repeated tap is safe. Repeat the same completion; once joined it answers `connected` without another record, whatever confirmation it carries. Never assume success or failure from a timeout.
 
