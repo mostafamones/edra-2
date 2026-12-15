@@ -57,17 +57,17 @@ for (const width of WIDTHS) {
       await openStaff(page, width);
       await page.getByRole("button", { name: "Artwork for Unit 2 · Collections" }).click();
       const picker = page.getByRole("dialog");
-      await expect(picker.getByRole("radio", { name: "Atom" })).toHaveAttribute("aria-checked", "true");
+      await expect(picker.getByRole("radio", { name: "Atom", exact: true })).toHaveAttribute("aria-checked", "true");
       expect(await fitsWidth(page)).toBe(true);
       expect((await accessibility(page)).violations).toEqual([]);
       await page.screenshot({ path: info.outputPath(`section-artwork-${width}.png`) });
-      await picker.getByRole("radio", { name: "Circular motion" }).click();
+      await picker.getByRole("radio", { name: "Circular motion", exact: true }).click();
       await expect(picker).toBeHidden();
       expect(await moves(page)).toContainEqual(expect.objectContaining({ kind: "artwork", sectionId: id(101), artwork: "physics/orbit", color: null }));
       await row(page, "Unit 1 · Basics").click({ button: "right" });
       await page.getByRole("menuitem", { name: "Add artwork" }).click();
       await expect(page.getByRole("dialog")).toBeVisible();
-      await expect(page.getByRole("dialog").getByRole("radio", { name: "None" })).toHaveAttribute("aria-checked", "true");
+      await expect(page.getByRole("dialog").getByRole("radio", { name: "None", exact: true })).toHaveAttribute("aria-checked", "true");
     });
 
     test("collapses a section and keeps its count", async ({ page }) => {
