@@ -1,0 +1,41 @@
+{
+  "name": "edra-student",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "index.ts",
+  "scripts": {
+    "start": "expo start --dev-client",
+    "start:lan": "expo start --dev-client --lan",
+    "ios": "expo run:ios --device",
+    "ios:release": "expo run:ios --device --configuration Release --no-bundler",
+    "android": "expo run:android",
+    "android:release": "expo run:android --variant release --no-bundler",
+    "prebuild": "expo prebuild --clean --no-install",
+    "prebuild:verify": "node scripts/verify-prebuild.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test 'src/**/*.test.ts'",
+    "deps:check": "EXPO_OFFLINE=1 expo install --check",
+    "deps:latest": "expo install --check",
+    "check": "npm run typecheck && npm test && npm run deps:check && expo export --platform all --output-dir .export-check --no-minify && rm -rf .export-check",
+    "native:check": "node scripts/native-client.mjs check",
+    "native:save": "node scripts/native-client.mjs save"
+  },
+  "dependencies": {
+    "expo": "58.0.26",
+    "expo-build-properties": "58.0.12",
+    "expo-dev-client": "58.0.21",
+    "expo-status-bar": "58.0.5",
+    "react": "19.3.0",
+    "react-native": "0.88.1",
+    "react-native-safe-area-context": "5.11.1"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.5",
+    "@types/react": "19.3.0",
+    "typescript": "6.0.3"
+  },
+  "engines": {
+    "node": "^22.18.0"
+  }
+}

@@ -1,0 +1,96 @@
+// Regenerates ios/ and android/ twice from app.config.ts, checks the Edra Student identity and
+// platform settings in the generated projects, and fails if the two generations differ.
+//   node scripts/verify-prebuild.mjs
+// Runs on Linux or macOS without CocoaPods or Gradle (prebuild uses --no-install).
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { readFileSync, readdirSync, statSync } from "node:fs";
+import { join, relative } from "node:path";
+
+const APP_ID = "com.mostafamones.edra.student";
+const SCHEME = "edra-student";
+const INSTRUCTOR_IDS = ["com.mostafamones.edra.rn", "edra-rn"];
+const failures = [];
+
+function prebuild() {
+  execFileSync("npx", ["expo", "prebuild", "--clean", "--no-install", "--platform", "all"], {
+    stdio: ["ignore", "ignore", "inherit"],
+    env: { ...process.env, CI: "1", EXPO_NO_GIT_STATUS: "1" },
+  });
+}
+
+function files(dir) {
+  return readdirSync(dir).flatMap((name) => {
+    const path = join(dir, name);
+    return statSync(path).isDirectory() ? files(path) : [path];
+  });
+}
+
+// expo-dev-client adds an Xcode build phase with a random object ID on each run; number IDs by first use.
+function canonical(path) {
+  const content = readFileSync(path);
+  if (!path.endsWith(".pbxproj")) return content;
+  const ids = new Map();
+  return content.toString("utf8").replace(/\b[0-9A-F]{24}\b/g, (id) => {
+    if (!ids.has(id)) ids.set(id, `OBJECT${ids.size}`);
+    return ids.get(id);
+  });
+}
+
+function treeHash() {
+  const hash = createHash("sha256");
+  for (const path of [...files("ios"), ...files("android")].sort()) {
+    hash.update(relative(".", path)).update("\0").update(canonical(path)).update("\0");
+  }
+  return hash.digest("hex");
+}
+
+function expect(label, ok) {
+  console.log(`${ok ? "ok  " : "FAIL"} ${label}`);
+  if (!ok) failures.push(label);
+}
+
+prebuild();
+const first = treeHash();
+prebuild();
+const second = treeHash();
+expect(`prebuild is reproducible (${first.slice(0, 12)})`, first === second);
+
+const iosProject = readdirSync("ios").find((name) => name.endsWith(".xcodeproj")).replace(".xcodeproj", "");
+const pbxproj = readFileSync(join("ios", `${iosProject}.xcodeproj`, "project.pbxproj"), "utf8");
+const infoPlist = readFileSync(join("ios", iosProject, "Info.plist"), "utf8");
+const podfileProps = JSON.parse(readFileSync(join("ios", "Podfile.properties.json"), "utf8"));
+const bundleIds = new Set([...pbxproj.matchAll(/PRODUCT_BUNDLE_IDENTIFIER = "?([^";]+)"?;/g)].map((m) => m[1]));
+
+expect(`iOS bundle identifier is ${APP_ID}`, bundleIds.size === 1 && bundleIds.has(APP_ID));
+expect("iOS display name is Edra Student", infoPlist.includes("<string>Edra Student</string>"));
+expect(`iOS URL scheme includes ${SCHEME}`, infoPlist.includes(`<string>${SCHEME}</string>`));
+expect("iOS deployment target is 17.0", podfileProps["ios.deploymentTarget"] === "17.0");
+expect("iOS project has no signing team", !pbxproj.includes("DEVELOPMENT_TEAM"));
+expect("iOS has no arbitrary loads", !/NSAllowsArbitraryLoads<\/key>\s*<true\/>/.test(infoPlist));
+
+const gradle = readFileSync(join("android", "app", "build.gradle"), "utf8");
+const manifest = readFileSync(join("android", "app", "src", "main", "AndroidManifest.xml"), "utf8");
+const strings = readFileSync(join("android", "app", "src", "main", "res", "values", "strings.xml"), "utf8");
+
+expect(`Android applicationId is ${APP_ID}`, gradle.includes(`applicationId '${APP_ID}'`));
+expect(`Android namespace is ${APP_ID}`, gradle.includes(`namespace '${APP_ID}'`));
+expect("Android app name is Edra Student", strings.includes(">Edra Student</string>"));
+expect(`Android intent filter handles ${SCHEME}`, manifest.includes(`android:scheme="${SCHEME}"`));
+expect("Android main manifest disallows cleartext", manifest.includes('android:usesCleartextTraffic="false"'));
+for (const permission of ["RECORD_AUDIO", "READ_EXTERNAL_STORAGE", "WRITE_EXTERNAL_STORAGE", "SYSTEM_ALERT_WINDOW"]) {
+  expect(
+    `Android removes ${permission}`,
+    new RegExp(`android\\.permission\\.${permission}"\\s+tools:node="remove"`).test(manifest),
+  );
+}
+
+const generated = [...files("ios"), ...files("android")].filter((p) => /\.(pbxproj|plist|gradle|xml|json|properties)$/.test(p));
+const leaks = generated.filter((p) => INSTRUCTOR_IDS.some((id) => readFileSync(p, "utf8").includes(id)));
+expect("no instructor identifiers in generated projects", leaks.length === 0);
+
+if (failures.length) {
+  console.error(`\n${failures.length} prebuild check(s) failed.`);
+  process.exit(1);
+}
+console.log("\nPrebuild configuration verified.");
