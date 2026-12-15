@@ -53,6 +53,14 @@ export type ApiErrorCode =
   | "ATTACHMENT_TOO_LARGE"
   | "UNSUPPORTED_MEDIA"
   | "VOICE_TOO_LONG"
+  | "ANNOUNCEMENT_STALE"
+  | "ANNOUNCEMENT_STATE"
+  | "ANNOUNCEMENT_WITHDRAWN"
+  | "NO_ANNOUNCEMENT_SCOPE"
+  | "AUDIENCE_REJECTED"
+  | "TARGET_UNAVAILABLE"
+  | "CLASS_UNAVAILABLE"
+  | "NO_RECIPIENTS"
   | "INTERNAL";
 
 const STATUS: Record<ApiErrorCode, number> = {
@@ -104,6 +112,14 @@ const STATUS: Record<ApiErrorCode, number> = {
   ATTACHMENT_TOO_LARGE: 422,
   UNSUPPORTED_MEDIA: 422,
   VOICE_TOO_LONG: 422,
+  ANNOUNCEMENT_STALE: 409,
+  ANNOUNCEMENT_STATE: 409,
+  ANNOUNCEMENT_WITHDRAWN: 409,
+  NO_ANNOUNCEMENT_SCOPE: 403,
+  AUDIENCE_REJECTED: 403,
+  TARGET_UNAVAILABLE: 422,
+  CLASS_UNAVAILABLE: 422,
+  NO_RECIPIENTS: 422,
   INTERNAL: 500,
 };
 
@@ -156,6 +172,14 @@ const MESSAGES: Record<ApiErrorCode, string> = {
   ATTACHMENT_TOO_LARGE: "Files can be up to 25 MB.",
   UNSUPPORTED_MEDIA: "This voice note could not be checked.",
   VOICE_TOO_LONG: "Voice notes can be up to 5 minutes.",
+  ANNOUNCEMENT_STALE: "This announcement changed. Read it again (version) and retry.",
+  ANNOUNCEMENT_STATE: "This announcement is not in a state that allows this action.",
+  ANNOUNCEMENT_WITHDRAWN: "This announcement was withdrawn.",
+  NO_ANNOUNCEMENT_SCOPE: "No announcement audience is assigned to you. An academy manager assigns grades and groups.",
+  AUDIENCE_REJECTED: "Part of the audience is outside your assigned grades and groups. Nothing was published.",
+  TARGET_UNAVAILABLE: "Part of the audience is not available in this academy's open year.",
+  CLASS_UNAVAILABLE: "The linked class is not available in this academy's open year.",
+  NO_RECIPIENTS: "This audience has no recipients.",
   INTERNAL: "Something went wrong. Retry with the same Idempotency-Key.",
 };
 
