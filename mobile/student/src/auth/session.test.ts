@@ -243,20 +243,58 @@ test("an observed sign-out during a user sign-out is the same transition", async
   assert.equal(cleanups, 1);
 });
 
-test("a cleanup that signs out again does not deadlock", async () => {
+test("a cleanup that requests a sign-out does not deadlock", async () => {
   const { authority, emit } = fakeAuthority(async () => ({ userId: "u1" }));
   const session = new SessionController(authority);
   await session.restore();
-  let nested: Promise<void> | null = null;
-  session.onAccountEnd(async () => {
-    nested = session.signOut();
-    await nested;
+  let requested = false;
+  session.onAccountEnd(async (_scope, requests) => {
+    requests.signOut();
+    requested = true;
   });
   emit({ userId: "u2" });
   await settle();
   await settle();
-  assert.ok(nested);
+  assert.ok(requested);
   assert.equal(session.state, "signedOut", "the newer sign-out supersedes the account change");
+  assert.equal(session.scope, null);
+});
+
+test("an external sign-out during an async cleanup resolves only once signed out is exposed", async () => {
+  const { authority, emit } = fakeAuthority(async () => ({ userId: "u1" }));
+  const session = new SessionController(authority);
+  await session.restore();
+  const gate = deferred();
+  const started = deferred();
+  session.onAccountEnd(async () => {
+    started.resolve();
+    await gate.promise;
+  });
+  emit({ userId: "u2" });
+  await started.promise;
+  let resolved = false;
+  const signingOut = session.signOut().then(() => (resolved = true));
+  await settle();
+  assert.equal(resolved, false, "the cleanup is still running");
+  gate.resolve();
+  await signingOut;
+  assert.equal(session.state, "signedOut");
+});
+
+test("a stale identity of the signed-out account cannot bring it back", async () => {
+  const { authority, emit } = fakeAuthority(async () => ({ userId: "u1" }));
+  const signOut = deferred();
+  authority.signOut = () => signOut.promise;
+  const session = new SessionController(authority);
+  await session.restore();
+  const signingOut = session.signOut();
+  emit({ userId: "u1" }); // a refresh event queued before the credentials were cleared
+  assert.equal(session.state, "ending");
+  signOut.resolve();
+  await signingOut;
+  emit({ userId: "u1" }); // delivered after the sign-out was exposed
+  await settle();
+  assert.equal(session.state, "signedOut");
   assert.equal(session.scope, null);
 });
 

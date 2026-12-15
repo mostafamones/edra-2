@@ -1,11 +1,24 @@
 /**
  * Local sign-out over supabase-js without racing its storage. The SDK's `signOut({ scope: "local" })`
- * removes the stored session under its auth lock before it revokes the refresh token. It returns an
- * error (or throws) without removing it in a few cases: an unclassified error loading the session, a lock
- * timeout or a storage failure. Only then does this remove the session itself, under the same lock, and
- * only if the stored session is still the one being signed out: a session written since (another sign-in)
- * is never deleted.
+ * removes whatever session is stored when it takes its auth lock, then revokes it. So the caller must run
+ * this inside the authority's mutation queue (`serialMutations`): nothing else may store a session between
+ * the snapshot taken here and the SDK's removal. The SDK returns an error (or throws) without removing the
+ * session in a few cases: an unclassified error loading the session, a lock timeout or a storage failure.
+ * Only then does this remove the session itself, under the same lock, and only if the stored session is
+ * still the one being signed out: a session written since is never deleted.
  */
+
+/** Runs authority mutations one at a time, in call order. A failed mutation doesn't block the next. */
+export type SerialMutations = <T>(work: () => Promise<T>) => Promise<T>;
+
+export function serialMutations(): SerialMutations {
+  let tail: Promise<unknown> = Promise.resolve();
+  return (work) => {
+    const run = tail.then(work, work);
+    tail = run.catch(() => {});
+    return run;
+  };
+}
 
 export type LocalSignOutDeps = {
   /** `client.auth.signOut({ scope: "local" })`. May resolve with `{ error }` or throw. */

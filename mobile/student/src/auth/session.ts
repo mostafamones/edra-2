@@ -17,9 +17,12 @@ export type SessionState = "unconfigured" | "restoring" | "restoreFailed" | "end
 /**
  * Account-scoped cleanup (caches, pending inputs). Runs after the scope ends and before the next account or
  * the signed-out state is exposed; cleanups run one at a time and failures are ignored. A cleanup must
- * settle; it may start a session transition but awaiting one from inside a cleanup resolves immediately.
+ * settle. It requests a sign-out through `requests`, which never waits: the controller's own `signOut()`
+ * resolves only after this cleanup finishes, so awaiting it from inside a cleanup never settles.
  */
-export type AccountCleanup = (scope: AccountScope) => void | Promise<void>;
+export type AccountCleanup = (scope: AccountScope, requests: CleanupRequests) => void | Promise<void>;
+
+export type CleanupRequests = Readonly<{ signOut: () => void }>;
 
 type Target = { kind: "signedOut"; clearCredentials: boolean } | { kind: "account"; identity: SessionIdentity };
 
@@ -43,7 +46,12 @@ export class SessionController extends Model {
   private queue: Promise<void> = Promise.resolve();
   /** The newest transition that hasn't been exposed yet. */
   private pending: { target: Target; done: Promise<void> } | null = null;
-  private cleaningUp = 0;
+  /**
+   * Set by a sign-out that clears credentials. Until an account is established again, observed identities
+   * are stale (an SDK event queued before the clear), so they can't bring the signed-out account back.
+   */
+  private credentialsCleared = false;
+  private readonly requests: CleanupRequests = { signOut: () => void this.signOut() };
 
   constructor(authority: AuthAuthority | null) {
     super();
@@ -91,7 +99,7 @@ export class SessionController extends Model {
   signOut(): Promise<void> {
     if (!this.authority) return Promise.resolve();
     const pending = this.pending;
-    if (pending?.target.kind === "signedOut" && pending.target.clearCredentials) return this.settled(pending.done);
+    if (pending?.target.kind === "signedOut" && pending.target.clearCredentials) return settled(pending.done);
     return this.transition({ kind: "signedOut", clearCredentials: true });
   }
 
@@ -124,6 +132,7 @@ export class SessionController extends Model {
 
   private observed(identity: SessionIdentity | null): void {
     if (this.state === "unconfigured" || this.state === "restoring") return;
+    if (identity && this.credentialsCleared) return;
     const desired = identity?.userId ?? null;
     if (desired === null && this.state === "restoreFailed") return; // Credentials kept; Retry decides.
     const target = this.pending?.target;
@@ -141,6 +150,7 @@ export class SessionController extends Model {
 
   private transition(target: Target): Promise<void> {
     const generation = ++this.generation;
+    this.credentialsCleared = target.kind === "signedOut" ? this.credentialsCleared || target.clearCredentials : false;
     const ended = this.endScope();
     if (this.state !== "ending") {
       this.state = "ending";
@@ -167,12 +177,7 @@ export class SessionController extends Model {
     const done = this.queue.then(run, run);
     this.queue = done.catch(() => {});
     this.pending = { target, done };
-    return this.settled(done);
-  }
-
-  /** Awaiting a transition from inside a cleanup would wait on itself; such callers don't wait. */
-  private settled(done: Promise<void>): Promise<void> {
-    return this.cleaningUp > 0 ? Promise.resolve() : done.catch(() => {});
+    return settled(done);
   }
 
   private endScope(): AccountScope | null {
@@ -184,15 +189,12 @@ export class SessionController extends Model {
 
   private async runCleanups(scope: AccountScope | null): Promise<void> {
     if (!scope) return;
-    this.cleaningUp += 1;
-    try {
-      for (const cleanup of [...this.cleanups]) {
-        try {
-          await cleanup(scope);
-        } catch {}
-      }
-    } finally {
-      this.cleaningUp -= 1;
+    for (const cleanup of [...this.cleanups]) {
+      try {
+        await cleanup(scope, this.requests);
+      } catch {}
     }
   }
 }
+
+const settled = (done: Promise<void>): Promise<void> => done.catch(() => {});

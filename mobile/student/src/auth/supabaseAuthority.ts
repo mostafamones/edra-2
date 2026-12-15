@@ -6,7 +6,7 @@ import { AppState } from "react-native";
 import type { PublicConfiguration } from "../environment.ts";
 import { AuthFailure, type AuthAuthority, type SessionIdentity } from "./authority.ts";
 import { classifySessionError } from "./classify.ts";
-import { localSignOut } from "./localSignOut.ts";
+import { localSignOut, serialMutations } from "./localSignOut.ts";
 import { chunkedSecureStorage, deviceOnlyItems } from "./secureStorage.ts";
 
 /** Student-only Keychain/Keystore key; independent of the instructor companion's `edra-auth-session`. */
@@ -56,6 +56,10 @@ export function createSupabaseAuthority(configuration: PublicConfiguration): Aut
 
   const identity = (value: Session | null): SessionIdentity | null => (value ? { userId: value.user.id } : null);
 
+  // Every method that stores or removes a session (sign-out now, sign-in when it lands) runs through this
+  // queue, so no session, not even a new one for the same user, is stored while a sign-out is in progress.
+  const mutate = serialMutations();
+
   return {
     async restoreSession() {
       return identity(await session(false))!;
@@ -66,7 +70,7 @@ export function createSupabaseAuthority(configuration: PublicConfiguration): Aut
     async signOut() {
       // The SDK removes the stored session under its lock. Only when it reports an error, or throws, is the
       // same session removed here, under the same lock, never a session another sign-in wrote since.
-      await localSignOut({
+      await mutate(() => localSignOut({
         signOut: () => client.auth.signOut({ scope: "local" }),
         withLock: (work) => processLock(STORAGE_LOCK, LOCK_TIMEOUT_MS, work),
         read: () => storage.getItem(SESSION_STORAGE_KEY),
@@ -75,7 +79,7 @@ export function createSupabaseAuthority(configuration: PublicConfiguration): Aut
           await storage.removeItem(`${SESSION_STORAGE_KEY}-user`);
           await storage.removeItem(`${SESSION_STORAGE_KEY}-code-verifier`);
         },
-      });
+      }));
     },
     onIdentityChange(listener) {
       // Defer: supabase-js holds its auth lock while notifying, and listeners may call back into it.
