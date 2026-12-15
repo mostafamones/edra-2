@@ -82,6 +82,7 @@ export type ApiErrorCode =
   | "DELIVERY_FAILED"
   | "INVITATION_INVALID"
   | "ENTRY_CHANGED"
+  | "LEARNING_UNAVAILABLE"
   | "SERVICE_UNAVAILABLE"
   | "INTERNAL";
 
@@ -163,6 +164,7 @@ const STATUS: Record<ApiErrorCode, number> = {
   DELIVERY_FAILED: 502,
   INVITATION_INVALID: 404,
   ENTRY_CHANGED: 409,
+  LEARNING_UNAVAILABLE: 403,
   SERVICE_UNAVAILABLE: 503,
   INTERNAL: 500,
 };
@@ -245,6 +247,7 @@ const MESSAGES: Record<ApiErrorCode, string> = {
   DELIVERY_FAILED: "The WhatsApp code could not be sent. Try again.",
   INVITATION_INVALID: "This invitation is not valid. Check the link or ask the academy for a new one.",
   ENTRY_CHANGED: "The joining state changed since it was shown. Nothing was saved; show details.state and confirm again.",
+  LEARNING_UNAVAILABLE: "Learning in this academy is not available to you right now (details.reason). Contact the academy.",
   SERVICE_UNAVAILABLE: "The service is temporarily unavailable. Retry later.",
   INTERNAL: "Something went wrong. Retry with the same Idempotency-Key.",
 };

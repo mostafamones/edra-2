@@ -3,6 +3,7 @@ import { cookies } from "@/lib/server/request";
 import { requestCache } from "@/lib/server/request";
 
 import { z } from "zod";
+import type { Db } from "@/lib/supabase/authority";
 import { createClient } from "@/lib/supabase/server";
 
 import { PENDING_STUDENT_INVITE_COOKIE, parsePendingStudentEntry, type PendingStudentEntry } from "./pending";
@@ -38,13 +39,15 @@ const academyLinkSchema = studentAcademySchema.shape.academy.pick({ id: true, na
 /** A connected academy and whether the student's current year allows online learning there. */
 export type StudentAcademyLink = z.infer<typeof academyLinkSchema>;
 
-/** Academies the signed-in account is connected to, for student navigation. Read once per request. */
-export const listMyStudentAcademies = requestCache(async (): Promise<StudentAcademyLink[]> => {
-  const db = await createClient();
+/** Academies the given caller's client is connected to; the student bearer API passes its verified client. */
+export async function readStudentAcademies(db: Pick<Db, "rpc">): Promise<StudentAcademyLink[]> {
   const { data, error } = await db.rpc("list_my_student_academies");
   if (error) throw error;
   return academyLinkSchema.array().parse(data);
-});
+}
+
+/** Academies the signed-in account is connected to, for student navigation. Read once per request. */
+export const listMyStudentAcademies = requestCache(async (): Promise<StudentAcademyLink[]> => readStudentAcademies((await createClient()) as unknown as Db));
 
 /** The signed-in account's view of one connected academy, or null when not connected. */
 export async function getMyStudentAcademy(slug: string): Promise<StudentAcademy | null> {
