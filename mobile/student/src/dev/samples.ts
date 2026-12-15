@@ -57,3 +57,41 @@ export const PREVIEW_REGISTRATION = {
   /** Never a real number: the preview never opens the link. */
   whatsappNumber: "200000000000",
 } as const;
+
+/**
+ * Student setup preview (development only, never contacting a service). The starting state is chosen from
+ * the setup preview list; outcomes follow the last four digits of the parent number or the code typed.
+ */
+export const PREVIEW_SETUP = {
+  /** Starting states listed by the setup preview. */
+  scenarios: {
+    fresh: "New student: WhatsApp link or code",
+    codeOnly: "Code only (links turned off)",
+    interruptedLink: "Interrupted WhatsApp link",
+    interruptedCode: "Interrupted parent code",
+    level: "Parent verified: choose a level",
+    levelRetry: "Level answer lost once",
+    loadFails: "Setup status fails once",
+    staff: "Staff account",
+    done: "Setup already complete",
+  },
+  /** Parent number suffixes. Any other number verifies once its link is shared (or with the valid code). */
+  parentPhones: {
+    "1111": "wait before a new challenge",
+    "2222": "too many challenges",
+    "3333": "no connection",
+    "4444": "message from another number locks the link",
+    "5555": "the link expires",
+    "6666": "the code isn't delivered",
+    "7777": "the number can't receive WhatsApp",
+    "9999": "status checks fail twice",
+  },
+  /** The preview account's own number: using it as the parent number is refused. */
+  accountPhone: "+201009990000",
+  validCode: "246810",
+  endedCode: "000000",
+  /** Never a real number: the preview never opens or sends the link. */
+  whatsappNumber: "200000000001",
+} as const;
+
+export type PreviewSetupScenario = keyof typeof PREVIEW_SETUP.scenarios;

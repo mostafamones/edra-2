@@ -5,7 +5,7 @@
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 
-import { PREVIEW_REGISTRATION, PREVIEW_SIGN_IN_PASSWORDS, SAMPLE_BOOKING_TOKEN, SAMPLE_STUDENT_TOKEN } from "../src/dev/samples.ts";
+import { PREVIEW_REGISTRATION, PREVIEW_SETUP, PREVIEW_SIGN_IN_PASSWORDS, SAMPLE_BOOKING_TOKEN, SAMPLE_STUDENT_TOKEN } from "../src/dev/samples.ts";
 
 const dir = process.argv[2];
 if (!dir) {
@@ -21,6 +21,12 @@ const MARKERS = [
   ...Object.values(PREVIEW_REGISTRATION.passwords),
   ...Object.values(PREVIEW_REGISTRATION.signupPhones),
   "EDRA-A-PREVIEW",
+  "EDRA-PREVIEW-",
+  ...Object.values(PREVIEW_SETUP.scenarios),
+  ...Object.values(PREVIEW_SETUP.parentPhones),
+  PREVIEW_SETUP.accountPhone,
+  "preview-student",
+  "Setup preview",
   "Expire link (preview)",
   "Create account preview",
   "Recovery preview",
@@ -29,7 +35,7 @@ const MARKERS = [
   "Via OS",
   "Sign-in preview",
 ];
-// Strings the production flow must ship (sign-in, account creation and recovery), so the export is known
+// Strings the production flow must ship (sign-in, account creation, recovery and setup), so the export is known
 // to include them.
 const REQUIRED = [
   "Welcome back",
@@ -42,6 +48,12 @@ const REQUIRED = [
   "api/v1/student/signup/verifications",
   "api/v1/auth/recovery/verification",
   "api/v1/auth/recovery/password",
+  // Student setup over the scoped bearer client.
+  "Choose your level",
+  "Finish setup",
+  "Share WhatsApp link",
+  "Send WhatsApp code",
+  "api/v1/student/setup",
 ];
 
 function files(path) {
@@ -72,5 +84,5 @@ if (failures.length) {
   process.exit(1);
 }
 console.log(
-  `✓ ${bundles.length} production bundles contain no development screens or sample links (${MARKERS.length} markers) and include the sign-in, account creation and recovery flows with their production transport`,
+  `✓ ${bundles.length} production bundles contain no development screens or sample links (${MARKERS.length} markers) and include the sign-in, account creation, recovery and student setup flows with their production transport`,
 );
