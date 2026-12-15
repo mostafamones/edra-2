@@ -4,7 +4,9 @@
 -- moves); lifecycle (private drafts, schedules, cancellation, scheduled revalidation, correction history, withdrawal);
 -- reactions (replace/remove, aggregate-only recipient shapes, identities for permitted staff); student, parent and
 -- staff preview access (staff-only and parent-only isolation, replaced/revoked links, archival); no concern
--- notifications are created. Only the disposable GitHub Actions database. Everything rolls back.
+-- notifications are created; records (attach, refuse unknown, frozen once published) and publication holds (an unopened
+-- exam holds a draft and publishes it as the saver once it opens; a released record cannot hold). Only the disposable
+-- GitHub Actions database. Everything rolls back.
 begin;
 
 create function public.edra_test_start_fixture_year() returns trigger language plpgsql as $fixture$
@@ -54,9 +56,11 @@ insert into ids(name) values ('owner'),('admin'),('inst'),('inst2'),('owner-b'),
 grant select, insert on pg_temp.ids to authenticated, anon;
 create function pg_temp.id(label text) returns uuid language sql as $$ select id from pg_temp.ids where name = label $$;
 create function pg_temp.act(label text) returns void language sql as $$ select set_config('request.jwt.claim.sub', coalesce(pg_temp.id(label)::text, ''), true) $$;
-create function pg_temp.input(title text, targets jsonb, delivery text default 'both', mode text default 'students', class jsonb default null) returns jsonb
+create function pg_temp.input(title text, targets jsonb, delivery text default 'both', mode text default 'students', records jsonb default '[]',
+  publish_on jsonb default null) returns jsonb
 language sql as $$ select jsonb_build_object('title', title, 'body', 'Body of ' || title, 'mode', mode, 'delivery', case when mode = 'staff' then null else delivery end,
-  'targets', targets, 'class', class) $$;
+  'targets', targets, 'records', records, 'publishOn', publish_on) $$;
+create function pg_temp.r(kind text, id uuid) returns jsonb language sql as $$ select jsonb_build_object('kind', kind, 'id', id) $$;
 create function pg_temp.t(kind text, label text default null) returns jsonb language sql as $$
   select jsonb_build_object('kind', kind, 'id', case when kind in ('academy','staff') then null when kind = 'level' then label else pg_temp.id(label)::text end) $$;
 create function pg_temp.recipients(p_label text, p_kind text) returns bigint language sql security definer as $$
@@ -343,16 +347,57 @@ select pg_temp.check(public.run_due_announcements(50) = '{"published":0,"failed"
 reset role;
 select pg_temp.check(pg_temp.recipients('a-sched','student') = 3, 'scheduled recipients resolve when it publishes');
 
--- Linked classes: an upcoming occurrence of a recurring schedule prefills its group and links by date and start time.
+-- Records: a class prefill offers its schedule as a record; saved records keep their label; unknown records are refused.
 select pg_temp.act('admin');
 set local role authenticated;
 select set_config('test.sched', public.create_schedule(pg_temp.id('academy'),pg_temp.id('year'),'Physics B weekly','recurring','group',pg_temp.id('gb'),null,null,true,'Room 1',
   (select jsonb_agg(jsonb_build_object('weekday',d,'startsAt','17:00','endsAt','18:30')) from generate_series(1,7) d),'[]')::text, true);
 select pg_temp.check(public.announcement_class_prefill(pg_temp.id('academy'),null,current_setting('test.sched')::uuid,(now() at time zone 'Africa/Cairo')::date,'17:00')
   #>> '{target,kind}' = 'group', 'class prefill selects the group');
+select pg_temp.check(public.announcement_class_prefill(pg_temp.id('academy'),null,current_setting('test.sched')::uuid,(now() at time zone 'Africa/Cairo')::date,'17:00')
+  #>> '{records,0,kind}' = 'schedule', 'class prefill offers the schedule record');
 select pg_temp.check(public.save_announcement(pg_temp.id('academy'),gen_random_uuid(),null, pg_temp.input('With class', jsonb_build_array(pg_temp.t('group','gb')), 'both', 'students',
-  jsonb_build_object('scheduleId',current_setting('test.sched'),'date',(now() at time zone 'Africa/Cairo')::date,'startsAt','17:00')),'draft',null) #>> '{class,title}' = 'Physics B weekly',
-  'an upcoming class links');
+  jsonb_build_array(pg_temp.r('schedule',current_setting('test.sched')::uuid))),'draft',null) #>> '{records,0,kind}' = 'schedule', 'a schedule attaches');
+select pg_temp.expect_error($s$ select public.save_announcement(pg_temp.id('academy'),gen_random_uuid(),null, pg_temp.input('Unknown record',
+  jsonb_build_array(pg_temp.t('group','gb')),'both','students',jsonb_build_array(pg_temp.r('session',gen_random_uuid()))),'draft',null) $s$, 'record_unavailable');
+select pg_temp.expect_error($s$ select public.save_announcement(pg_temp.id('academy'),gen_random_uuid(),null, pg_temp.input('Unsupported record kind',
+  jsonb_build_array(pg_temp.t('group','gb')),'both','students',jsonb_build_array(pg_temp.r('group',pg_temp.id('ga')))),'draft',null) $s$, 'validation');
+select pg_temp.check(jsonb_array_length(public.announcement_record_search(pg_temp.id('academy'),'Physics B weekly',0)->'items') >= 1, 'record search finds the schedule');
+reset role;
+
+-- Publication: a standalone exam that has not opened holds a draft until it opens, then publishes as the saver.
+insert into ids(name) values ('ex'),('a-hold');
+insert into public.exams(id,academy_id,academic_year_id,title,audience,level_id,time_limit_minutes,max_score,question_count,created_by,updated_by)
+  values(pg_temp.id('ex'),pg_temp.id('academy'),pg_temp.id('year'),'Exam ex','level','secondary-1',30,20,1,pg_temp.id('owner'),pg_temp.id('owner'));
+update public.exams set opens_at = now() + interval '1 day', closes_at = now() + interval '2 days', actual_closes_at = now() + interval '2 days 2 minutes'
+  where id = pg_temp.id('ex');
+select pg_temp.act('admin');
+set local role authenticated;
+select pg_temp.check((public.announcement_record_search(pg_temp.id('academy'),'Exam ex',0) #>> '{items,0,pending}')::boolean, 'an unopened exam is pending');
+select pg_temp.expect_error($s$ select public.save_announcement(pg_temp.id('academy'),gen_random_uuid(),null, pg_temp.input('Held publish',
+  jsonb_build_array(pg_temp.t('group','gb')),'both','students',jsonb_build_array(pg_temp.r('exam',pg_temp.id('ex'))),pg_temp.r('exam',pg_temp.id('ex'))),'publish',null) $s$, 'validation');
+select pg_temp.expect_error($s$ select public.save_announcement(pg_temp.id('academy'),gen_random_uuid(),null, pg_temp.input('Held staff',
+  jsonb_build_array(pg_temp.t('staff')),'both','staff',jsonb_build_array(pg_temp.r('exam',pg_temp.id('ex'))),pg_temp.r('exam',pg_temp.id('ex'))),'draft',null) $s$, 'validation');
+select pg_temp.check(public.save_announcement(pg_temp.id('academy'),pg_temp.id('a-hold'),null, pg_temp.input('Exam opens',
+  jsonb_build_array(pg_temp.t('group','gb')),'both','students',jsonb_build_array(pg_temp.r('exam',pg_temp.id('ex'))),pg_temp.r('exam',pg_temp.id('ex'))),'draft',null)
+  #>> '{publishOn,kind}' = 'exam', 'an unopened exam holds the draft');
+reset role;
+set local role service_role;
+select pg_temp.check(public.run_due_announcements(50) = '{"published":0,"failed":0}'::jsonb, 'a held draft waits');
+reset role;
+select pg_temp.check(pg_temp.state('a-hold') = 'draft', 'still a draft before the exam opens');
+update public.exams set opens_at = now() - interval '1 minute' where id = pg_temp.id('ex');
+set local role service_role;
+select pg_temp.check(public.run_due_announcements(50) = '{"published":1,"failed":0}'::jsonb, 'publishes once the exam opens');
+reset role;
+select pg_temp.check(pg_temp.state('a-hold') = 'published' and pg_temp.recipients('a-hold','student') > 0
+  and (select published_by from public.announcements where id = pg_temp.id('a-hold')) = pg_temp.id('admin')
+  and (select publish_on_id from public.announcements where id = pg_temp.id('a-hold')) is null, 'published as the saver; hold cleared');
+select pg_temp.expect_error($s$ delete from public.announcement_records where announcement_id = pg_temp.id('a-hold') $s$, 'announcement_history');
+select pg_temp.act('admin');
+set local role authenticated;
+select pg_temp.expect_error($s$ select public.save_announcement(pg_temp.id('academy'),gen_random_uuid(),null, pg_temp.input('Already open',
+  jsonb_build_array(pg_temp.t('group','gb')),'both','students',jsonb_build_array(pg_temp.r('exam',pg_temp.id('ex'))),pg_temp.r('exam',pg_temp.id('ex'))),'draft',null) $s$, 'record_released');
 reset role;
 
 -- Suspended and removed staff lose access.
