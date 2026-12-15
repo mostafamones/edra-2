@@ -9,6 +9,16 @@ import { isInvitationToken, type InvitationKind, type InvitationLink } from "./d
  */
 export type PendingInvitation = Readonly<InvitationLink & { receivedAt: number }>;
 
+const receiptKeys = new WeakMap<PendingInvitation, number>();
+let nextReceipt = 0;
+
+/** A fresh React key per delivery, even for identical links received in the same millisecond. */
+export function invitationKey(invitation: PendingInvitation): number {
+  const key = receiptKeys.get(invitation) ?? ++nextReceipt;
+  receiptKeys.set(invitation, key);
+  return key;
+}
+
 /** Matches the web's pending student invite cookie lifetime (30 days). */
 export const PENDING_INVITATION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 export const PENDING_INVITATION_KEY = "edra-student-pending-invitation";

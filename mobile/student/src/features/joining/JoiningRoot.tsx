@@ -3,7 +3,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import type { AccountScope } from "../../core/scope.ts";
 import { bookingFormUrl } from "../../links/deepLinks.ts";
 import type { LinkIntake } from "../../links/intake.ts";
-import type { PendingInvitation } from "../../links/pendingInvitation.ts";
+import { invitationKey, type PendingInvitation } from "../../links/pendingInvitation.ts";
 import { useModel, type InvitationServices } from "../../services.tsx";
 import { SignedInScreen } from "../auth/SignedInScreen.tsx";
 import { postSetupDestination } from "../setup/destination.ts";
@@ -60,11 +60,11 @@ export function JoiningRoot(props: JoiningRootProps) {
   } else if (pending && invitations) {
     content = (
       <JoinHost
-        key={`${pending.kind}:${pending.receivedAt}:${pending.token.slice(0, 8)}`}
+        key={invitationKey(pending)}
         scope={scope}
         invitation={pending}
         invitations={invitations}
-        clear={(invitation) => links.clearIfPending(invitation)}
+        clear={(invitation, reason) => links.clearIfPending(invitation, reason)}
         onJoined={setJoined}
         onSetupRequired={onSetupRequired}
         onScan={openScanner}
@@ -101,7 +101,7 @@ type JoinHostProps = {
   scope: AccountScope;
   invitation: PendingInvitation;
   invitations: InvitationServices;
-  clear: (invitation: PendingInvitation) => Promise<void>;
+  clear: (invitation: PendingInvitation, reason?: "invalid") => Promise<void>;
   onJoined: (joined: JoinedAcademy) => void;
   onSetupRequired: () => void;
   onScan: () => void;

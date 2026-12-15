@@ -40,7 +40,7 @@ export type JoinFlowDependencies = Readonly<{
   /** Publish the destination before clearing the invitation unmounts the host. */
   onConnected?: (joined: JoinedAcademy) => void;
   /** Clears the pending invitation only if it is still this one. */
-  clear: (invitation: PendingInvitation) => Promise<void>;
+  clear: (invitation: PendingInvitation, reason?: "invalid") => Promise<void>;
 }>;
 
 /**
@@ -252,7 +252,7 @@ export class JoinFlow extends Model {
         void this.deps.clear(this.deps.invitation);
         break;
       case "invalid":
-        void this.deps.clear(this.deps.invitation);
+        void this.deps.clear(this.deps.invitation, "invalid");
       // falls through
       case "staff_help":
       case "level_unavailable":

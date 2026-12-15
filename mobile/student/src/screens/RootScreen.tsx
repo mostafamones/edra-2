@@ -11,7 +11,7 @@ import { SignedOutInvitation } from "../features/joining/JoiningScreens.tsx";
 import { JoiningRoot } from "../features/joining/JoiningRoot.tsx";
 import { InvitationPreviewModel } from "../features/joining/invitationPreviewModel.ts";
 import type { AuthHandoff } from "../features/registration/handoff.ts";
-import type { PendingInvitation } from "../links/pendingInvitation.ts";
+import { invitationKey, type PendingInvitation } from "../links/pendingInvitation.ts";
 import { SetupHost } from "../features/setup/SetupHost.tsx";
 import { useModel, useServices, type InvitationPreviewer } from "../services.tsx";
 import { BootstrapScreen } from "./BootstrapScreen.tsx";
@@ -102,11 +102,6 @@ export function RootScreen({
     case "status":
       return <BootstrapScreen onOpenDeveloperHub={onOpenDeveloperHub} />;
   }
-}
-
-/** A stable identity for one received invitation (never the whole token). */
-export function invitationKey(invitation: PendingInvitation): string {
-  return `${invitation.kind}:${invitation.receivedAt}:${invitation.token.slice(0, 8)}`;
 }
 
 /**
