@@ -31,6 +31,8 @@ async function commandFailure(deps: TeachingDeps, error: APIError): Promise<Exam
     }
     return { ok: false, message: error.failure.message, uncertain: false, conflict: code === 'EXAM_CONFLICT' || code === 'IDEMPOTENCY_CONFLICT' }
   }
+  // A 403 on a command refuses this action (role, window); it is not lost membership, so the academy stays.
+  if (error.kind === 'forbidden') return { ok: false, message: "You can't do this for this exam.", uncertain: false, conflict: false }
   return { ok: false, message: (await failure(deps.owner, error)) ?? '', uncertain: false, conflict: false }
 }
 
@@ -257,21 +259,24 @@ export class ExamSheetModel extends Model {
   }
   get dirty() { return this.physicalDirty || this.marksDirty }
 
-  async load(): Promise<void> {
+  /** Reads the student's row and detail; true only when this read committed. */
+  async load(): Promise<boolean> {
     const generation = ++this.generation
     if (!this.student) this.state = { kind: 'loading' }
     this.changed()
     const result = await this.deps.api.get<StudentDetail>(this.path)
-    if (!this.live(generation)) return
+    if (!this.live(generation)) return false
     if (!result.ok) {
       const message = await failure(this.deps.owner, result.error)
-      if (!this.live(generation)) return
+      if (!this.live(generation)) return false
       this.state = message === null ? { kind: this.student ? 'loaded' : 'idle' } : { kind: 'failed', message }
-      return this.changed()
+      this.changed()
+      return false
     }
     this.apply(result.value)
     this.state = { kind: 'loaded' }
     this.changed()
+    return true
   }
 
   private apply(value: StudentDetail) {
@@ -315,6 +320,11 @@ export class ExamSheetModel extends Model {
     if (!this.live(generation)) return null
     if (result.ok) {
       this.keys.settle(signature)
+      // The answered row (with the new draft or work version) applies at once; the reread below refreshes the rest.
+      if (result.value.student) {
+        this.student = result.value.student
+        this.workspace.replaceStudent(result.value.student)
+      }
       after?.(result.value)
       // Reread the detail so marks, scores and history reflect the server (also refreshes the workspace row).
       void this.load()
@@ -340,13 +350,17 @@ export class ExamSheetModel extends Model {
       (key) => this.deps.api.patch<StudentCommandAnswer>(`${this.path}/physical-answers`, body, { idempotencyKey: key, structuredErrors: true }))
   }
 
-  /** Records the received physical work as final (it never announces). Unsaved answers are saved first. */
+  /**
+   * Records the received physical work as final (it never announces). Unsaved answers are saved first; the draft
+   * version is then read fresh, and nothing is confirmed if that read fails.
+   */
   async confirm(): Promise<ExamOutcome | null> {
+    if (this.busy) return null
     if (this.physicalDirty) {
       const saved = await this.savePhysical()
       if (!saved || !saved.ok) return saved
-      await this.load()
     }
+    if (!(await this.load())) return { ok: false, message: "Couldn't refresh this student's work. Nothing was confirmed; try again.", uncertain: false, conflict: false }
     const student = this.student
     if (!student) return null
     const body = { expected_version: student.physical_draft?.version ?? 0 }

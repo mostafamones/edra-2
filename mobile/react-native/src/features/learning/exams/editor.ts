@@ -3,9 +3,9 @@
 // rules only keep the draft well formed (ids kept for existing parts, questions and choices) and the commands
 // retry-safe (the create id and each command's Idempotency-Key survive an unanswered attempt).
 import { newKey } from '../../../core/key.ts'
-import { Model, UNREADABLE_RESPONSE, type AcademyContext, type APIError } from '../../sessions/port.ts'
-import type { LoadState } from '../../sessions/live.ts'
-import { failure, type TeachingDeps } from '../../teaching/models.ts'
+import type { AcademyContext } from '../../sessions/port.ts'
+import type { TeachingDeps } from '../../teaching/models.ts'
+import { DraftEditor } from './authoring.ts'
 import type { Exam } from './contract.ts'
 import { examEvents } from './events.ts'
 
@@ -108,150 +108,43 @@ export function zonedParts(iso: string, zone: string): { date: string; time: str
   return { date: `${parts.year}-${parts.month}-${parts.day}`, time: `${parts.hour}:${parts.minute}` }
 }
 
-export type EditorOutcome = { ok: true } | { ok: false; message: string; uncertain: boolean; conflict: boolean }
+export type { EditorOutcome } from './authoring.ts'
 
-const isUncertain = (error: APIError) =>
-  error.kind === 'network' || error.kind === 'cancelled'
-  || (error.kind === 'rejected' && (error.failure.status === 429 || error.failure.status >= 500 || error.failure.code === UNREADABLE_RESPONSE))
+const sameInstant = (a: string | null, b: string | null) => (a === null || b === null ? a === b : Date.parse(a) === Date.parse(b))
 
 /**
- * One exam's preparation. A new exam is created on the first save with a client id kept until the create is
- * answered; later saves send the version read. Window and archive are managers' commands (the server decides).
+ * One exam's preparation (see DraftEditor): a new exam is created on the first save with a client id kept until the
+ * create is answered; later saves send the version read. Window and archive are managers' commands on saved
+ * preparation (the server decides).
  */
-export class ExamEditorModel extends Model {
-  state: LoadState = { kind: 'idle' }
-  exam: Exam | null = null
-  draft: ExamDraft
-  saved: string
-  busy: 'save' | 'window' | 'archive' | null = null
-  private examId: string
-  private created: boolean
-  private keys = new Map<string, string>()
-  private disposed = false
-  private readonly context: AcademyContext
-  private readonly deps: TeachingDeps
-  private readonly yearId: string | null
+export class ExamEditorModel extends DraftEditor<Exam, ExamDraft> {
+  protected readonly noun = 'exam'
+  protected readonly conflictCode = 'EXAM_CONFLICT'
 
   constructor(context: AcademyContext, deps: TeachingDeps, existing: { examId: string } | { yearId: string }) {
-    super()
-    this.context = context
-    this.deps = deps
-    this.created = 'examId' in existing
-    this.examId = 'examId' in existing ? existing.examId : newKey()
-    this.yearId = 'yearId' in existing ? existing.yearId : null
-    this.draft = structuredClone(EMPTY_DRAFT)
-    this.saved = JSON.stringify(draftBody(this.draft))
-    if (!this.created) this.state = { kind: 'loaded' }
+    super(context, deps, 'examId' in existing ? { id: existing.examId } : existing, () => examEvents.emit())
+    this.init()
   }
 
-  get id() { return this.examId }
-  get isNew() { return !this.created }
-  get dirty() { return JSON.stringify(draftBody(this.draft)) !== this.saved }
-  get problems() { return draftProblems(this.draft) }
+  get exam() { return this.doc }
   /** Structure edits are refused once answers or marks exist; the target and timer once work starts. */
-  get locked() { return { structure: !!this.exam?.structure_locked_at, target: !!this.exam?.work_started_at } }
+  get locked() { return { structure: !!this.doc?.structure_locked_at, target: !!this.doc?.work_started_at } }
 
-  private live() { return !this.disposed && this.deps.isCurrent(this.context) }
-
-  async load(): Promise<void> {
-    if (!this.created) return
-    this.state = { kind: 'loading' }
-    this.changed()
-    const result = await this.deps.api.get<Exam>(`api/v1/exams/${this.examId}`)
-    if (!this.live()) return
-    if (!result.ok) {
-      const message = await failure(this.deps.owner, result.error)
-      if (!this.live()) return
-      this.state = message === null ? { kind: 'idle' } : { kind: 'failed', message }
-      return this.changed()
-    }
-    this.apply(result.value)
-    this.state = { kind: 'loaded' }
-    this.changed()
-  }
-
-  private apply(exam: Exam) {
-    this.exam = exam
-    this.examId = exam.id
-    this.draft = draftFromExam(exam)
-    this.saved = JSON.stringify(draftBody(this.draft))
-  }
-
-  edit(change: (draft: ExamDraft) => ExamDraft) {
-    this.draft = change(structuredClone(this.draft))
-    this.changed()
-  }
-
-  private key(signature: string) {
-    let key = this.keys.get(signature)
-    if (!key) this.keys.set(signature, (key = newKey()))
-    return key
-  }
-
-  private async outcome(error: APIError): Promise<EditorOutcome & { ok: false }> {
-    if (isUncertain(error)) return { ok: false, message: "Couldn't confirm the change. Retry sends the same request.", uncertain: true, conflict: false }
-    if (error.kind === 'rejected') {
-      const fields = (error.failure.details as { fields?: { message?: string }[] } | undefined)?.fields
-      return { ok: false, message: fields?.[0]?.message ?? error.failure.message, uncertain: false, conflict: error.failure.code === 'EXAM_CONFLICT' }
-    }
-    return { ok: false, message: (await failure(this.deps.owner, error)) ?? '', uncertain: false, conflict: false }
-  }
-
-  /** Creates the exam (first save) or saves preparation against the version read. */
-  async save(): Promise<EditorOutcome | null> {
-    if (this.busy || this.problems.length) return null
-    const draft = draftBody(this.draft)
-    this.busy = 'save'
-    this.changed()
-    const result = this.created
-      ? await this.deps.api.patch<Exam>(`api/v1/exams/${this.examId}`, { expected_version: this.exam!.version, draft }, { structuredErrors: true, idempotencyKey: this.key(`save:${this.exam!.version}:${JSON.stringify(draft)}`) })
-      : await this.deps.api.post<Exam>(`api/v1/academies/${this.context.academyId}/exams`, { exam_id: this.examId, academic_year_id: this.yearId, draft }, { structuredErrors: true })
-    this.busy = null
-    if (!this.live()) return null
-    if (result.ok) {
-      this.created = true
-      this.keys.clear()
-      this.apply(result.value)
-      this.changed()
-      examEvents.emit()
-      return { ok: true }
-    }
-    const outcome = await this.outcome(result.error)
-    this.changed()
-    return outcome
-  }
+  protected empty() { return structuredClone(EMPTY_DRAFT) }
+  protected fromDoc(doc: Exam) { return draftFromExam(doc) }
+  protected body(draft: ExamDraft) { return draftBody(draft) }
+  protected problemsOf(draft: ExamDraft) { return draftProblems(draft) }
+  protected docPath(id: string) { return `api/v1/exams/${id}` }
+  protected createPath() { return `api/v1/academies/${this.context.academyId}/exams` }
+  protected createBody(id: string, yearId: string | null, draft: Record<string, unknown>) { return { exam_id: id, academic_year_id: yearId, draft } }
 
   /** Managers: sets (both instants) or clears (both null) the window against the version read. */
-  async setWindow(opensAt: string | null, closesAt: string | null): Promise<EditorOutcome | null> {
-    if (this.busy || !this.exam || this.dirty) return null
-    const body = { expected_version: this.exam.version, opens_at: opensAt, closes_at: closesAt }
-    return this.command('window', `api/v1/exams/${this.examId}/availability`, body)
+  setWindow(opensAt: string | null, closesAt: string | null) {
+    return this.command('window', `api/v1/exams/${this.docId}/availability`, { opens_at: opensAt, closes_at: closesAt },
+      (doc) => sameInstant(doc.opens_at, opensAt) && sameInstant(doc.closes_at, closesAt))
   }
 
-  async archive(): Promise<EditorOutcome | null> {
-    if (this.busy || !this.exam) return null
-    return this.command('archive', `api/v1/exams/${this.examId}/archive`, { expected_version: this.exam.version })
+  archive() {
+    return this.command('archive', `api/v1/exams/${this.docId}/archive`, {}, (doc) => !!doc.archived_at)
   }
-
-  private async command(busy: 'window' | 'archive', path: string, body: Record<string, unknown>): Promise<EditorOutcome | null> {
-    this.busy = busy
-    this.changed()
-    const signature = `${busy}:${JSON.stringify(body)}`
-    const result = await this.deps.api.post<Exam>(path, body, { structuredErrors: true, idempotencyKey: this.key(signature) })
-    this.busy = null
-    if (!this.live()) return null
-    if (result.ok) {
-      this.keys.delete(signature)
-      this.apply(result.value)
-      this.changed()
-      examEvents.emit()
-      return { ok: true }
-    }
-    const outcome = await this.outcome(result.error)
-    if (!outcome.uncertain) this.keys.delete(signature)
-    this.changed()
-    return outcome
-  }
-
-  dispose() { this.disposed = true }
 }

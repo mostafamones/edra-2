@@ -30,13 +30,14 @@ export function ExamEditor({ model, structure, manager, onDone, platform }: {
   useEffect(() => {
     if (model.state.kind === 'idle') void model.load()
   }, [model])
-  const [outcome, setOutcome] = useState<EditorOutcome | null>(null)
   const [choice, setChoice] = useState<Choice | null>(null)
+  const outcome = model.outcome
   const exam = model.exam
   const window0 = exam?.opens_at && exam.closes_at ? { opens: zonedParts(exam.opens_at, ACADEMY_ZONE), closes: zonedParts(exam.closes_at, ACADEMY_ZONE) } : null
   const [win, setWin] = useState({ od: window0?.opens.date ?? '', ot: window0?.opens.time ?? '', cd: window0?.closes.date ?? '', ct: window0?.closes.time ?? '' })
+  // The fields follow the stored window, including a cleared one.
   useEffect(() => {
-    if (window0) setWin({ od: window0.opens.date, ot: window0.opens.time, cd: window0.closes.date, ct: window0.closes.time })
+    setWin(window0 ? { od: window0.opens.date, ot: window0.opens.time, cd: window0.closes.date, ct: window0.closes.time } : { od: '', ot: '', cd: '', ct: '' })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [exam?.opens_at, exam?.closes_at])
   const leave = useRef(() => {})
@@ -51,16 +52,15 @@ export function ExamEditor({ model, structure, manager, onDone, platform }: {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => { leave.current(); return true })
     return () => sub.remove()
   }, [])
-  const run = async (command: () => Promise<EditorOutcome | null>) => {
-    const result = await command()
-    if (result) setOutcome(result.ok ? null : result)
-  }
+  const run = (command: () => Promise<EditorOutcome | null>) => void command()
   const draft = model.draft
   const readOnly = !!exam && (!!exam.archived_at || !exam.year_open)
   const { structure: structureLocked, target: targetLocked } = model.locked
   const header = (
     <platform.Header title={model.isNew ? 'New exam' : 'Edit exam'} leading={{ title: 'Done', onPress: () => leave.current() }}
-      trailing={readOnly ? undefined : { title: 'Save', role: 'confirm', busy: model.busy === 'save', disabled: !!model.busy || model.problems.length > 0 || (!model.dirty && !model.isNew), onPress: () => void run(() => model.save()) }} />
+      trailing={readOnly ? undefined : model.pending
+        ? { title: 'Retry', role: 'confirm', busy: !!model.busy, disabled: !!model.busy, onPress: () => run(() => model.retry()) }
+        : { title: 'Save', role: 'confirm', busy: model.busy === 'save', disabled: !!model.busy || model.problems.length > 0 || (!model.dirty && !model.isNew), onPress: () => run(() => model.save()) }} />
   )
   if (model.state.kind !== 'loaded') {
     return (
@@ -88,8 +88,10 @@ export function ExamEditor({ model, structure, manager, onDone, platform }: {
       {header}
       <KeyboardAvoidingView style={styles.fill} behavior={RNPlatform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={[styles.content, { paddingBottom: platform.useBottomInset() + 32 }]} keyboardShouldPersistTaps="handled">
-          {outcome && !outcome.ok && <Notice icon="alert-02" tone="warning" title={outcome.message} action={outcome.conflict ? 'Reload' : outcome.uncertain ? 'Retry' : undefined}
-            onAction={outcome.conflict ? () => { setOutcome(null); void model.load() } : outcome.uncertain ? () => void run(() => model.save()) : undefined} />}
+          {outcome && !outcome.ok && <Notice icon="alert-02" tone="warning" title={outcome.message}
+            detail={outcome.conflict && model.dirty ? 'Reloading keeps your unsaved edits on top of the latest version.' : undefined}
+            action={outcome.conflict ? 'Reload latest' : outcome.uncertain && model.pending ? 'Retry' : undefined}
+            onAction={outcome.conflict ? () => void model.rebase() : outcome.uncertain ? () => run(() => model.retry()) : undefined} />}
           {model.problems.length > 0 && model.dirty && <Notice icon="alert-02" tone="warning" title={model.problems[0]!} />}
           {exam && !exam.ready && !model.dirty && <Notice icon="clock-01" title={`Not ready: ${exam.issues.length} ${exam.issues.length === 1 ? 'item' : 'items'} to finish`} />}
           {readOnly && <Notice icon="archive-02" title={exam?.archived_at ? 'This exam is archived.' : 'This academic year is closed.'} />}
@@ -185,13 +187,13 @@ export function ExamEditor({ model, structure, manager, onDone, platform }: {
               </View>
               {(win.od || win.cd) && !windowValid && <Text variant="small" color={colors.red}>Enter an opening before the closing, as dates and 24-hour times.</Text>}
               <View style={styles.row}>
-                <View style={styles.flex}><SecondaryButton title={model.busy === 'window' ? 'Saving…' : 'Save window'} disabled={!windowValid || !!model.busy || model.dirty} onPress={() => void run(() => model.setWindow(opensAt, closesAt))} /></View>
-                {window0 && exam.phase !== 'open' && <View style={styles.flex}><SecondaryButton title="Clear window" disabled={!!model.busy || model.dirty} onPress={() => void run(() => model.setWindow(null, null))} /></View>}
+                <View style={styles.flex}><SecondaryButton title={model.busy === 'window' ? 'Saving…' : 'Save window'} disabled={!windowValid || !!model.busy || model.dirty} onPress={() => run(() => model.setWindow(opensAt, closesAt))} /></View>
+                {window0 && exam.phase !== 'open' && <View style={styles.flex}><SecondaryButton title="Clear window" disabled={!!model.busy || model.dirty} onPress={() => run(() => model.setWindow(null, null))} /></View>}
               </View>
               <Box>
                 <Line icon="archive-02" title="Archive exam" danger onPress={() => platform.present({
                   style: 'alert', title: 'Archive this exam?', message: 'Work and results stay; the exam becomes read-only.',
-                  actions: [{ title: 'Cancel', role: 'cancel' }, { title: 'Archive', role: 'destructive', onPress: () => void run(() => model.archive()) }],
+                  actions: [{ title: 'Cancel', role: 'cancel' }, { title: 'Archive', role: 'destructive', onPress: () => run(() => model.archive()) }],
                 })} />
               </Box>
             </>

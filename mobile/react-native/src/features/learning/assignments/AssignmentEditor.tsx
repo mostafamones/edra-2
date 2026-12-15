@@ -32,8 +32,8 @@ export function AssignmentEditor({ model, structure, manager, onDone, platform }
   useEffect(() => {
     if (model.state.kind === 'idle') void model.load()
   }, [model])
-  const [outcome, setOutcome] = useState<EditorOutcome | null>(null)
   const [choice, setChoice] = useState<Choice | null>(null)
+  const outcome = model.outcome
   const due0 = model.draft.due_at ? zonedParts(model.draft.due_at, ACADEMY_ZONE) : { date: '', time: '' }
   const [due, setDue] = useState(due0)
   useEffect(() => {
@@ -51,17 +51,17 @@ export function AssignmentEditor({ model, structure, manager, onDone, platform }
     const sub = BackHandler.addEventListener('hardwareBackPress', () => { leave.current(); return true })
     return () => sub.remove()
   }, [])
-  const run = async (command: () => Promise<EditorOutcome | null>) => {
-    const result = await command()
-    if (result) setOutcome(result.ok ? null : result)
-  }
+  const run = (command: () => Promise<EditorOutcome | null>) => void command()
   const doc = model.doc
-  const readOnly = !!doc && (doc.state === 'archived' || !doc.year_open)
   const locked = model.structureLocked
+  // Once work exists or it is closed, only managers may still save (text details); others see it read-only.
+  const readOnly = !!doc && (doc.state === 'archived' || !doc.year_open || (locked && !manager))
   const dueProblem = (due.date || due.time) && !zonedInstant(due.date, due.time, ACADEMY_ZONE) ? 'Enter the due date as YYYY-MM-DD and a 24-hour time.' : null
   const header = (
     <platform.Header title={model.isNew ? 'New assignment' : 'Edit assignment'} leading={{ title: 'Done', onPress: () => leave.current() }}
-      trailing={readOnly ? undefined : { title: 'Save', role: 'confirm', busy: model.busy === 'save', disabled: !!model.busy || model.problems.length > 0 || !!dueProblem || (!model.dirty && !model.isNew), onPress: () => void run(() => model.save()) }} />
+      trailing={readOnly ? undefined : model.pending
+        ? { title: 'Retry', role: 'confirm', busy: !!model.busy, disabled: !!model.busy, onPress: () => run(() => model.retry()) }
+        : { title: 'Save', role: 'confirm', busy: model.busy === 'save', disabled: !!model.busy || model.problems.length > 0 || !!dueProblem || (!model.dirty && !model.isNew), onPress: () => run(() => model.save()) }} />
   )
   if (model.state.kind !== 'loaded') {
     return (
@@ -91,12 +91,14 @@ export function AssignmentEditor({ model, structure, manager, onDone, platform }
       {header}
       <KeyboardAvoidingView style={styles.fill} behavior={RNPlatform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={[styles.content, { paddingBottom: platform.useBottomInset() + 32 }]} keyboardShouldPersistTaps="handled">
-          {outcome && !outcome.ok && <Notice icon="alert-02" tone="warning" title={outcome.message} action={outcome.conflict ? 'Reload' : outcome.uncertain ? 'Retry' : undefined}
-            onAction={outcome.conflict ? () => { setOutcome(null); void model.load() } : outcome.uncertain ? () => void run(() => model.save()) : undefined} />}
+          {outcome && !outcome.ok && <Notice icon="alert-02" tone="warning" title={outcome.message}
+            detail={outcome.conflict && model.dirty ? 'Reloading keeps your unsaved edits on top of the latest version.' : undefined}
+            action={outcome.conflict ? 'Reload latest' : outcome.uncertain && model.pending ? 'Retry' : undefined}
+            onAction={outcome.conflict ? () => void model.rebase() : outcome.uncertain ? () => run(() => model.retry()) : undefined} />}
           {model.problems.length > 0 && model.dirty && <Notice icon="alert-02" tone="warning" title={model.problems[0]!} />}
           {doc && !doc.ready && !model.dirty && <Notice icon="clock-01" title="Not ready: finish every part’s questions and answers" />}
           {readOnly && <Notice icon="archive-02" title={doc?.state === 'archived' ? 'This assignment is archived.' : 'This academic year is closed.'} />}
-          {locked && !readOnly && <Notice icon="square-lock-02" title="Students have work or the assignment is closed, so its parts and audience can’t change." />}
+          {locked && <Notice icon="square-lock-02" title={manager ? 'Students have work or the assignment is closed, so its parts and audience can’t change.' : 'Students have work or the assignment is closed. Only managers can change it.'} />}
 
           <Text variant="label" color={colors.secondary}>Title</Text>
           <TextInput value={draft.title} editable={!readOnly} maxLength={200} onChangeText={(title) => edit((d) => ({ ...d, title }))} accessibilityLabel="Title" placeholder="Title" placeholderTextColor={colors.secondary} style={field} />
@@ -142,7 +144,7 @@ export function AssignmentEditor({ model, structure, manager, onDone, platform }
                     <TextInput value={q.prompt} editable={!disabled} maxLength={2000} multiline accessibilityLabel={`Question ${qi + 1} prompt`} placeholder="Question" placeholderTextColor={colors.secondary}
                       onChangeText={(prompt) => setPart(part.key, (p) => ({ ...p, questions: p.questions.map((x) => (x.key === q.key ? { ...x, prompt } : x)) }))} style={[...field, styles.area]} />
                   )}
-                  {part.kind === 'file_upload' ? (
+                  {part.kind === 'file_upload' ? !part.response_mode ? null : (
                     <TextInput value={q.model_answer} editable={!disabled} maxLength={10000} multiline accessibilityLabel={`Entry ${qi + 1} model answer`} placeholder="Model answer" placeholderTextColor={colors.secondary}
                       onChangeText={(model_answer) => setPart(part.key, (p) => ({ ...p, questions: p.questions.map((x) => (x.key === q.key ? { ...x, model_answer } : x)) }))} style={[...field, styles.area]} />
                   ) : q.choices.map((c, ci) => (
@@ -183,12 +185,12 @@ export function AssignmentEditor({ model, structure, manager, onDone, platform }
             <Box>
               {doc.state === 'active' && <Line icon="square-lock-02" title="Close assignment" onPress={() => platform.present({
                 style: 'alert', title: 'Close this assignment?', message: 'Received work can still be marked and announced; no new physical work.',
-                actions: [{ title: 'Cancel', role: 'cancel' }, { title: 'Close', onPress: () => void run(() => model.lifecycle('close')) }],
+                actions: [{ title: 'Cancel', role: 'cancel' }, { title: 'Close', onPress: () => run(() => model.lifecycle('close')) }],
               })} />}
-              {doc.state === 'closed' && <Line icon="repeat" title="Reopen assignment" onPress={() => void run(() => model.lifecycle('reopen'))} />}
+              {doc.state === 'closed' && <Line icon="repeat" title="Reopen assignment" onPress={() => run(() => model.lifecycle('reopen'))} />}
               <Line icon="archive-02" title="Archive assignment" danger onPress={() => platform.present({
                 style: 'alert', title: 'Archive this assignment?', message: 'Work and results stay; the assignment becomes read-only.',
-                actions: [{ title: 'Cancel', role: 'cancel' }, { title: 'Archive', role: 'destructive', onPress: () => void run(() => model.lifecycle('archive')) }],
+                actions: [{ title: 'Cancel', role: 'cancel' }, { title: 'Archive', role: 'destructive', onPress: () => run(() => model.lifecycle('archive')) }],
               })} />
             </Box>
           )}

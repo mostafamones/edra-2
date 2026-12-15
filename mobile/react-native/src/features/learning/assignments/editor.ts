@@ -2,9 +2,9 @@
 // local edits and the create/save/lifecycle commands. The server validates readiness, locks, roles and versions;
 // these rules keep the draft well formed (stored ids kept, legacy parts sent unchanged) and the commands retry-safe.
 import { newKey } from '../../../core/key.ts'
-import { Model, UNREADABLE_RESPONSE, type AcademyContext, type APIError } from '../../sessions/port.ts'
-import type { LoadState } from '../../sessions/live.ts'
-import { failure, type TeachingDeps } from '../../teaching/models.ts'
+import type { AcademyContext } from '../../sessions/port.ts'
+import type { TeachingDeps } from '../../teaching/models.ts'
+import { DraftEditor } from '../exams/authoring.ts'
 
 export type PartKind = 'online_questions' | 'answer_sheet' | 'file_upload'
 export const PART_LABEL: Record<PartKind, string> = { online_questions: 'Online questions', answer_sheet: 'Answer sheet', file_upload: 'Essay' }
@@ -99,136 +99,33 @@ export function draftProblems(draft: AssignmentDraft): string[] {
   return [...new Set(out)]
 }
 
-export type EditorOutcome = { ok: true } | { ok: false; message: string; uncertain: boolean; conflict: boolean }
+export type { EditorOutcome } from '../exams/authoring.ts'
 
-const isUncertain = (error: APIError) =>
-  error.kind === 'network' || error.kind === 'cancelled'
-  || (error.kind === 'rejected' && (error.failure.status === 429 || error.failure.status >= 500 || error.failure.code === UNREADABLE_RESPONSE))
+const LIFECYCLE: Record<'close' | 'reopen' | 'archive', string> = { close: 'closed', reopen: 'active', archive: 'archived' }
 
-/** One assignment's preparation: create on first save (client id kept across an unanswered retry), then versioned saves. */
-export class AssignmentEditorModel extends Model {
-  state: LoadState = { kind: 'idle' }
-  doc: AssignmentDoc | null = null
-  draft: AssignmentDraft = EMPTY_DRAFT()
-  saved: string
-  busy: 'save' | 'state' | null = null
-  private assignmentId: string
-  private created: boolean
-  private keys = new Map<string, string>()
-  private disposed = false
-  private readonly context: AcademyContext
-  private readonly deps: TeachingDeps
-  private readonly yearId: string | null
-  private readonly onChanged: () => void
+/** One assignment's preparation (see DraftEditor): created on the first save, then versioned saves and managers' lifecycle. */
+export class AssignmentEditorModel extends DraftEditor<AssignmentDoc, AssignmentDraft> {
+  protected readonly noun = 'assignment'
+  protected readonly conflictCode = 'ASSIGNMENT_CONFLICT'
 
   constructor(context: AcademyContext, deps: TeachingDeps, existing: { assignmentId: string } | { yearId: string }, onChanged: () => void = () => {}) {
-    super()
-    this.context = context
-    this.deps = deps
-    this.onChanged = onChanged
-    this.created = 'assignmentId' in existing
-    this.assignmentId = 'assignmentId' in existing ? existing.assignmentId : newKey()
-    this.yearId = 'yearId' in existing ? existing.yearId : null
-    this.saved = this.created ? '' : JSON.stringify(draftBody(this.draft))
-    if (!this.created) this.state = { kind: 'loaded' }
+    super(context, deps, 'assignmentId' in existing ? { id: existing.assignmentId } : existing, onChanged)
+    this.init()
   }
 
-  get id() { return this.assignmentId }
-  get isNew() { return !this.created }
-  get dirty() { return JSON.stringify(draftBody(this.draft)) !== this.saved }
-  get problems() { return draftProblems(this.draft) }
-  /** Structure and target lock once a recipient has activity; text details stay editable for managers. */
+  /** Structure and target lock once a recipient has activity or the assignment is closed (text stays for managers). */
   get structureLocked() { return !!this.doc?.has_activity || this.doc?.state === 'closed' }
 
-  private live() { return !this.disposed && this.deps.isCurrent(this.context) }
+  protected empty() { return EMPTY_DRAFT() }
+  protected fromDoc(doc: AssignmentDoc) { return draftFromDoc(doc) }
+  protected body(draft: AssignmentDraft) { return draftBody(draft) }
+  protected problemsOf(draft: AssignmentDraft) { return draftProblems(draft) }
+  protected docPath(id: string) { return `api/v1/assignments/${id}` }
+  protected createPath() { return `api/v1/academies/${this.context.academyId}/assignments` }
+  protected createBody(id: string, yearId: string | null, draft: Record<string, unknown>) { return { assignment_id: id, academic_year_id: yearId, draft } }
 
-  async load(): Promise<void> {
-    if (!this.created) return
-    this.state = { kind: 'loading' }
-    this.changed()
-    const result = await this.deps.api.get<AssignmentDoc>(`api/v1/assignments/${this.assignmentId}`)
-    if (!this.live()) return
-    if (!result.ok) {
-      const message = await failure(this.deps.owner, result.error)
-      if (!this.live()) return
-      this.state = message === null ? { kind: 'idle' } : { kind: 'failed', message }
-      return this.changed()
-    }
-    this.apply(result.value)
-    this.state = { kind: 'loaded' }
-    this.changed()
+  /** Managers: close, reopen or archive against the version read (saved preparation only). */
+  lifecycle(action: 'close' | 'reopen' | 'archive') {
+    return this.command('state', `api/v1/assignments/${this.docId}/state`, { action }, (doc) => doc.state === LIFECYCLE[action])
   }
-
-  private apply(doc: AssignmentDoc) {
-    this.doc = doc
-    this.assignmentId = doc.id
-    this.draft = draftFromDoc(doc)
-    this.saved = JSON.stringify(draftBody(this.draft))
-  }
-
-  edit(change: (draft: AssignmentDraft) => AssignmentDraft) {
-    this.draft = change(structuredClone(this.draft))
-    this.changed()
-  }
-
-  private key(signature: string) {
-    let key = this.keys.get(signature)
-    if (!key) this.keys.set(signature, (key = newKey()))
-    return key
-  }
-
-  private async outcome(error: APIError): Promise<EditorOutcome & { ok: false }> {
-    if (isUncertain(error)) return { ok: false, message: "Couldn't confirm the change. Retry sends the same request.", uncertain: true, conflict: false }
-    if (error.kind === 'rejected') return { ok: false, message: error.failure.message, uncertain: false, conflict: error.failure.code === 'ASSIGNMENT_CONFLICT' }
-    return { ok: false, message: (await failure(this.deps.owner, error)) ?? '', uncertain: false, conflict: false }
-  }
-
-  async save(): Promise<EditorOutcome | null> {
-    if (this.busy || this.problems.length) return null
-    const draft = draftBody(this.draft)
-    this.busy = 'save'
-    this.changed()
-    const result = this.created
-      ? await this.deps.api.patch<AssignmentDoc>(`api/v1/assignments/${this.assignmentId}`, { expected_version: this.doc!.version, draft },
-        { structuredErrors: true, idempotencyKey: this.key(`save:${this.doc!.version}:${JSON.stringify(draft)}`) })
-      : await this.deps.api.post<AssignmentDoc>(`api/v1/academies/${this.context.academyId}/assignments`, { assignment_id: this.assignmentId, academic_year_id: this.yearId, draft }, { structuredErrors: true })
-    this.busy = null
-    if (!this.live()) return null
-    if (result.ok) {
-      this.created = true
-      this.keys.clear()
-      this.apply(result.value)
-      this.changed()
-      this.onChanged()
-      return { ok: true }
-    }
-    const outcome = await this.outcome(result.error)
-    this.changed()
-    return outcome
-  }
-
-  /** Managers: close, reopen or archive against the version read (saved changes only). */
-  async lifecycle(action: 'close' | 'reopen' | 'archive'): Promise<EditorOutcome | null> {
-    if (this.busy || !this.doc || this.dirty) return null
-    const body = { expected_version: this.doc.version, action }
-    const signature = `state:${JSON.stringify(body)}`
-    this.busy = 'state'
-    this.changed()
-    const result = await this.deps.api.post<AssignmentDoc>(`api/v1/assignments/${this.assignmentId}/state`, body, { structuredErrors: true, idempotencyKey: this.key(signature) })
-    this.busy = null
-    if (!this.live()) return null
-    if (result.ok) {
-      this.keys.delete(signature)
-      this.apply(result.value)
-      this.changed()
-      this.onChanged()
-      return { ok: true }
-    }
-    const outcome = await this.outcome(result.error)
-    if (!outcome.uncertain) this.keys.delete(signature)
-    this.changed()
-    return outcome
-  }
-
-  dispose() { this.disposed = true }
 }

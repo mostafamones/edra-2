@@ -75,7 +75,7 @@ test('a new assignment keeps its client id across an unanswered create, then sav
   assert.equal(changed, 2)
 })
 
-test('lifecycle actions reuse their key until answered, need saved changes, and lock structure once work exists', async () => {
+test('lifecycle retries the exact command and key, refuses dirty drafts visibly, and locks structure once work exists', async () => {
   let answer: Result<unknown> = { ok: false, error: { kind: 'network' } }
   const { api, calls } = port((method) => (method === 'GET' ? { ok: true, value: doc({ has_activity: true }) } : answer))
   const editor = new AssignmentEditorModel(context, { api, isCurrent: () => true, owner }, { assignmentId: 'as1' })
@@ -83,12 +83,45 @@ test('lifecycle actions reuse their key until answered, need saved changes, and 
   assert.equal(editor.structureLocked, true)
   await editor.lifecycle('close')
   answer = { ok: true, value: doc({ state: 'closed', version: 2 }) }
-  assert.deepEqual(await editor.lifecycle('close'), { ok: true })
+  assert.deepEqual(await editor.retry(), { ok: true })
   const posts = calls.filter((c) => c.path.endsWith('/state'))
   assert.deepEqual(posts[0]!.body, { expected_version: 1, action: 'close' })
+  assert.deepEqual(posts[1]!.body, posts[0]!.body)
   assert.equal(posts[0]!.key, posts[1]!.key)
+  assert.equal(calls.some((c) => c.method === 'PATCH'), false)
   editor.edit((d) => ({ ...d, title: 'x' }))
-  assert.equal(await editor.lifecycle('archive'), null)
+  assert.deepEqual(await editor.lifecycle('archive'), { ok: false, message: 'Save or discard your changes first.', uncertain: false, conflict: false })
+  assert.equal(calls.filter((c) => c.path.endsWith('/state')).length, 2)
+})
+
+test('a replayed lifecycle command whose first attempt landed reconciles from the server copy', async () => {
+  let stored = doc({ version: 1 })
+  let answer: Result<unknown> = { ok: false, error: { kind: 'network' } }
+  const { api } = port((method) => (method === 'GET' ? { ok: true, value: stored } : answer))
+  const editor = new AssignmentEditorModel(context, { api, isCurrent: () => true, owner }, { assignmentId: 'as1' })
+  await editor.load()
+  await editor.lifecycle('archive')
+  stored = doc({ version: 2, state: 'archived', archived_at: '2030-01-02T00:00:00Z' })
+  answer = { ok: false, error: { kind: 'rejected', failure: { status: 409, code: 'ASSIGNMENT_CONFLICT', message: 'Someone changed it.' } } }
+  assert.deepEqual(await editor.retry(), { ok: true })
+  assert.equal(editor.doc!.state, 'archived')
+  // Without the effect on the server, the conflict is reported honestly.
+  stored = doc({ version: 3, state: 'archived' })
+  answer = { ok: false, error: { kind: 'network' } }
+  await editor.lifecycle('reopen')
+  answer = { ok: false, error: { kind: 'rejected', failure: { status: 409, code: 'ASSIGNMENT_CONFLICT', message: 'Someone changed it.' } } }
+  assert.deepEqual(await editor.retry(), { ok: false, message: 'Someone changed it.', uncertain: false, conflict: true })
+})
+
+test('a refused save (403) is reported for the action without revalidating the academy', async () => {
+  let forbidden = 0
+  const { api } = port((method) => (method === 'GET' ? { ok: true, value: doc() } : { ok: false, error: { kind: 'forbidden' } }))
+  const editor = new AssignmentEditorModel(context, { api, isCurrent: () => true, owner: { ...owner, onForbidden: () => { forbidden++ } } }, { assignmentId: 'as1' })
+  await editor.load()
+  editor.edit((d) => ({ ...d, title: 'Changed' }))
+  assert.deepEqual(await editor.save(), { ok: false, message: "You can't do this for this assignment.", uncertain: false, conflict: false })
+  assert.equal(forbidden, 0)
+  assert.equal(editor.draft.title, 'Changed')
 })
 
 test('an editor read for another academy selection never commits', async () => {

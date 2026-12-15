@@ -153,6 +153,18 @@ function CreateRoute({ context, deps, catalog, onCancel, onCreated, platform }: 
   return <CreateLessonPage model={model} catalog={catalog} onCancel={onCancel} onCreated={onCreated} platform={platform} />
 }
 
+/**
+ * Whether this person is an academy manager, from the Lessons catalog: loaded here when the editor is reached first
+ * (through Assignments, Exams or Home), and followed so the controls appear once it answers.
+ */
+function useManager(models: LearningModels) {
+  useModel(models.catalog)
+  useEffect(() => {
+    if (!models.catalog.catalog && models.catalog.state.kind !== 'loading') void models.catalog.load()
+  }, [models.catalog])
+  return !!models.catalog.catalog?.manager
+}
+
 /** Holds the exam's shared workspace while the route is shown. */
 function useExamWorkspace(models: LearningModels, examId: string) {
   const [handle] = useState(() => models.exams.acquire(examId))
@@ -175,6 +187,7 @@ function ExamEditorRoute({ context, deps, models, examId, onDone, platform }: {
   useModel(structure)
   useEffect(() => void structure.load(), [structure])
   const year = structure.value?.academic_year?.id ?? null
+  const manager = useManager(models)
   const [model, setModel] = useState<ExamEditorModel | null>(() => (examId ? new ExamEditorModel(context, deps, { examId }) : null))
   useEffect(() => {
     if (!model && year) setModel(new ExamEditorModel(context, deps, { yearId: year }))
@@ -185,7 +198,7 @@ function ExamEditorRoute({ context, deps, models, examId, onDone, platform }: {
       : structure.value && !year ? <Empty text="No open academic year" /> : <Pending label="Loading" />
     return <EditorShell platform={platform} onDone={onDone}>{body}</EditorShell>
   }
-  return <ExamEditor model={model} structure={structure.value} manager={!!models.catalog.catalog?.manager} onDone={onDone} platform={platform} />
+  return <ExamEditor model={model} structure={structure.value} manager={manager} onDone={onDone} platform={platform} />
 }
 
 function ExamStudentRoute({ models, deps, examId, recordId, onDone, platform }: {
@@ -209,6 +222,7 @@ function AssignmentEditorRoute({ context, deps, models, assignmentId, onDone, pl
   useModel(structure)
   useEffect(() => void structure.load(), [structure])
   const year = structure.value?.academic_year?.id ?? null
+  const manager = useManager(models)
   const changed = () => assignmentEvents.emit()
   const [model, setModel] = useState<AssignmentEditorModel | null>(() => (assignmentId ? new AssignmentEditorModel(context, deps, { assignmentId }, changed) : null))
   useEffect(() => {
@@ -221,7 +235,7 @@ function AssignmentEditorRoute({ context, deps, models, assignmentId, onDone, pl
       : structure.value && !year ? <Empty text="No open academic year" /> : <Pending label="Loading" />
     return <EditorShell platform={platform} onDone={onDone} title="New assignment">{body}</EditorShell>
   }
-  return <AssignmentEditor model={model} structure={structure.value} manager={!!models.catalog.catalog?.manager} onDone={onDone} platform={platform} />
+  return <AssignmentEditor model={model} structure={structure.value} manager={manager} onDone={onDone} platform={platform} />
 }
 
 function EditorShell({ platform, onDone, title = 'New exam', children }: { platform: Platform; onDone: () => void; title?: string; children: ReactNode }) {
