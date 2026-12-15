@@ -30,8 +30,10 @@ test('phones follow the web rule and display in the domestic form', () => {
   assert.equal(normalizePhone('0131234567'), null)
   assert.equal(domesticPhone('+201012345678'), '010 1234 5678')
   assert.equal(initials('Laila  Hassan Omar'), 'LH')
-  assert.equal(placementLine({ level_name: 'Grade 10', track_name: 'Science', group_name: null }), 'Grade 10 · Science · Unassigned')
+  assert.equal(placementLine({ level_name: 'Grade 10', track_name: 'Science', group_name: null }), 'Grade 10 · Science')
   assert.equal(placementLine({ level_name: 'Grade 10', track_name: 'Science', group_name: 'Group A' }), 'Grade 10 · Group A')
+  // No group is never spelled out (no placeholder, no stray separator).
+  assert.equal(placementLine({ level_name: 'Grade 10', track_name: null, group_name: null }), 'Grade 10')
 })
 
 test('the form requires a name, Egyptian phones, a grade and the track when the grade has tracks', () => {

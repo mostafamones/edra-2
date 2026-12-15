@@ -59,7 +59,7 @@ export function StudentsScreen({ context, deps, navigator, platform }: {
   const open = (student: StudentRef) => navigator.openProfile(student)
   const label = (value: string | null, names: Record<string, string>, all: string) => (value ? names[value] ?? all : all)
   const levelNames = Object.fromEntries(levels.map((l) => [l.id, l.name]))
-  const groupNames: Record<string, string> = { none: 'Unassigned', ...Object.fromEntries((structure.value?.groups ?? []).map((g) => [g.id, g.name])) }
+  const groupNames: Record<string, string> = { none: 'No group', ...Object.fromEntries((structure.value?.groups ?? []).map((g) => [g.id, g.name])) }
 
   const header = (
     <View style={styles.header}>
@@ -74,7 +74,7 @@ export function StudentsScreen({ context, deps, navigator, platform }: {
         )}
         <platform.PillMenu title={label(filter.group, groupNames, 'All groups')} accessibilityLabel={`Group, ${label(filter.group, groupNames, 'All groups')}`}
           items={[{ key: 'all', title: 'All groups', checked: !filter.group, onPress: () => set({ group: null }) },
-            { key: 'none', title: 'Unassigned', checked: filter.group === 'none', onPress: () => set({ group: 'none' }) },
+            { key: 'none', title: 'No group', checked: filter.group === 'none', onPress: () => set({ group: 'none' }) },
             ...groups.map((g) => ({ key: g.id, title: g.name, checked: filter.group === g.id, onPress: () => set({ group: g.id }) }))]} />
         <platform.PillMenu title={filter.type ? PARTICIPATION[filter.type] : 'Any type'} accessibilityLabel={`Participation, ${filter.type ? PARTICIPATION[filter.type] : 'Any type'}`}
           items={[{ key: 'any', title: 'Any type', checked: !filter.type, onPress: () => set({ type: null }) },

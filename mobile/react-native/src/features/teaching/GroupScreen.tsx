@@ -27,12 +27,13 @@ export type GroupScreenProps = Readonly<{
   platform: Pick<SessionsPlatform, 'Header' | 'PillMenu' | 'Sheet' | 'present' | 'useBottomInset'>
 }>
 
-type Placement = { title: string; records: { id: string; version: number }[]; groupId: string | null; destination: string }
+/** `heading` names where the students go (\u201cTo Group B\u201d) or what leaves (\u201cFrom Group A\u201d when removing from the group). */
+type Placement = { title: string; records: { id: string; version: number }[]; groupId: string | null; heading: string }
 
 /**
  * managegroups.html: a group's enrollment against capacity, its schedules and its active roster, searchable by name or
  * code. Managers edit the group, add students from the grade, and select students (long press, or Move students) to
- * move them to another group or Unassigned. Every placement is previewed first; conflicts are shown, never
+ * move them to another group or remove them from it. Every placement is previewed first; conflicts are shown, never
  * overwritten.
  */
 export function GroupScreen({ context, deps, groupId, name, liveSchedules, onOpenSchedule, onEdit, onOpenStudent, platform }: GroupScreenProps) {
@@ -79,13 +80,16 @@ export function GroupScreen({ context, deps, groupId, name, liveSchedules, onOpe
   const stopSelecting = () => { setSelecting(false); setSelected(new Set()) }
   const toggle = (id: string) => setSelected((current) => { const next = new Set(current); if (next.has(id)) next.delete(id); else next.add(id); return next })
   const destinations = (groups.value?.groups ?? []).filter((g) => g.id !== group.id && g.level_id === group.level_id)
-  const move = (target: { id: string | null; name: string }) => {
+  const move = (target: { id: string; name: string } | null) => {
     const versions = new Map(members.rows.map((row) => [row.id, row.version]))
     const records = [...selected].flatMap((id) => (versions.has(id) ? [{ id, version: versions.get(id)! }] : []))
     if (records.length !== selected.size) {
       return platform.present({ style: 'alert', title: 'Couldn’t read these students', message: 'Pull to refresh the group and select them again.', actions: [{ title: 'OK' }] })
     }
-    setPlacement({ title: `Move ${records.length} ${records.length === 1 ? 'student' : 'students'}`, records, groupId: target.id, destination: target.name })
+    const count = `${records.length} ${records.length === 1 ? 'student' : 'students'}`
+    setPlacement(target
+      ? { title: `Move ${count}`, records, groupId: target.id, heading: `To ${target.name}` }
+      : { title: `Remove ${count}`, records, groupId: null, heading: `From ${groupLabel(group)}` })
   }
   const remaining = group.capacity ? group.capacity - group.active_students : null
 
@@ -185,13 +189,13 @@ export function GroupScreen({ context, deps, groupId, name, liveSchedules, onOpe
           {members.state === 'loading' ? <Pending label="Loading" /> : selected.size > 0 && (
             <platform.PillMenu title="Move to" accessibilityLabel={`Move ${selected.size} selected ${selected.size === 1 ? 'student' : 'students'} to`}
               items={[...destinations.map((g) => ({ key: g.id, title: groupLabel(g), onPress: () => move({ id: g.id, name: groupLabel(g) }) })),
-                { key: 'none', divider: true as const }, { key: 'unassigned', title: 'Unassigned', onPress: () => move({ id: null, name: 'Unassigned' }) }]} />
+                { key: 'none', divider: true as const }, { key: 'remove', title: 'Remove from group', destructive: true, onPress: () => move(null) }]} />
           )}
         </View>
       )}
       <platform.Sheet visible={adding} onDismiss={() => setAdding(false)}>
         {adding && <AddStudents context={context} deps={deps} group={group} members={students} platform={platform} onClose={() => setAdding(false)}
-          onReview={(records) => { setAdding(false); setPlacement({ title: `Add ${records.length} ${records.length === 1 ? 'student' : 'students'}`, records, groupId: group.id, destination: groupLabel(group) }) }} />}
+          onReview={(records) => { setAdding(false); setPlacement({ title: `Add ${records.length} ${records.length === 1 ? 'student' : 'students'}`, records, groupId: group.id, heading: `To ${groupLabel(group)}` }) }} />}
       </platform.Sheet>
       <platform.Sheet visible={!!placement} onDismiss={() => setPlacement(null)}>
         {placement && <PlacementReview context={context} deps={deps} placement={placement} platform={platform}
@@ -230,14 +234,14 @@ function AddStudents({ context, deps, group, members, platform, onClose, onRevie
               ListEmptyComponent={<Empty text={search ? 'No matching students' : 'No other students in this grade'} />}
               renderItem={({ item }) => {
                 const checked = picked.has(item.id)
-                const where = [item.track_name, item.group_name ?? 'Unassigned'].filter(Boolean).join(' · ')
+                const where = [item.track_name, item.group_name].filter(Boolean).join(' · ')
                 return (
-                  <Pressable accessibilityRole="checkbox" accessibilityState={{ checked }} accessibilityLabel={`${item.full_name}, ${where}`} onPress={() => toggle(item)}
+                  <Pressable accessibilityRole="checkbox" accessibilityState={{ checked }} accessibilityLabel={[item.full_name, where].filter(Boolean).join(', ')} onPress={() => toggle(item)}
                     style={({ pressed }) => [styles.row, styles.pickRow, { borderColor: theme.border, backgroundColor: pressed ? theme.fill : theme.card }]}>
                     <FeatureIcon name={checked ? 'checkmark-square-02' : 'square'} size={24} color={checked ? theme.accentText : theme.muted} />
                     <View style={styles.flex}>
                       <Text variant="title" numberOfLines={2}>{item.full_name}</Text>
-                      <Text variant="small" color={theme.muted}>{where}</Text>
+                      {!!where && <Text variant="small" color={theme.muted}>{where}</Text>}
                     </View>
                   </Pressable>
                 )
@@ -258,6 +262,8 @@ function PlacementReview({ context, deps, placement, platform, onClose, onDone }
   const [preview, setPreview] = useState<GroupChangePreview | null>(null)
   const [message, setMessage] = useState<string | null>(null)
   const [records, setRecords] = useState(placement.records)
+  const removing = placement.groupId === null
+  const outcome = (changes: boolean) => (changes ? (removing ? 'Will leave' : 'Will move') : (removing ? 'Not in a group' : 'Already there'))
   const load = async (target = records) => {
     setMessage(null)
     setPreview(null)
@@ -297,8 +303,8 @@ function PlacementReview({ context, deps, placement, platform, onClose, onDone }
         contentContainerStyle={styles.sheetList}
         ListHeaderComponent={(
           <View style={styles.reviewHead}>
-            <Text variant="section">To {placement.destination}</Text>
-            {preview && <Text variant="small" color={theme.muted}>{`${preview.changed} will move · ${preview.unchanged} already there`}</Text>}
+            <Text variant="section">{placement.heading}</Text>
+            {preview && <Text variant="small" color={theme.muted}>{removing ? `${preview.changed} will leave · ${preview.unchanged} not in a group` : `${preview.changed} will move · ${preview.unchanged} already there`}</Text>}
             {message && <Notice icon="alert-02" tone="warning" title={message} action={records.length ? 'Retry' : undefined} onAction={records.length ? () => void load() : undefined} />}
             {blocked && <Notice icon="alert-02" tone="warning" title="Some students can’t be moved" detail={blocked} action="Remove them" onAction={keepEligible} />}
             {!preview && !message && <Pending label="Checking students" />}
@@ -306,13 +312,13 @@ function PlacementReview({ context, deps, placement, platform, onClose, onDone }
         )}
         renderItem={({ item }) => (
           <View style={[styles.row, styles.pickRow, { borderColor: theme.border, backgroundColor: theme.card }]} accessible
-            accessibilityLabel={[item.full_name ?? 'Missing student', item.current_group_name ?? 'Unassigned', item.problem ? 'Blocked' : item.changes ? 'Will move' : 'Already there'].join(', ')}>
+            accessibilityLabel={[item.full_name ?? 'Missing student', item.current_group_name, item.problem ? 'Blocked' : outcome(item.changes)].filter(Boolean).join(', ')}>
             <View style={styles.flex}>
               <Text variant="title">{item.full_name ?? 'Missing student'}</Text>
-              <Text variant="small" color={theme.muted}>{`Now ${item.current_group_name ?? 'Unassigned'}`}</Text>
+              {item.current_group_name && <Text variant="small" color={theme.muted}>{`Now ${item.current_group_name}`}</Text>}
             </View>
             <Text variant="label" color={item.problem ? theme.danger : item.changes ? theme.accentText : theme.muted}>
-              {item.problem ? PROBLEM_LABELS[item.problem] : item.changes ? 'Will move' : 'Already there'}
+              {item.problem ? PROBLEM_LABELS[item.problem] : outcome(item.changes)}
             </Text>
           </View>
         )}

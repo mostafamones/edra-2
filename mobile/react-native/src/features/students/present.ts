@@ -12,9 +12,9 @@ export const ACCESS_LABEL: Record<LessonAccessStatus, string> = { active: 'Activ
 export const initials = (name: string) =>
   name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => [...part][0] ?? '').join('').toUpperCase()
 
-/** "Grade 10 · Group A" (the group names the track), or "Grade 10 · Science · Unassigned" without a group. */
+/** "Grade 10 · Group A" (the group names the track), or "Grade 10 · Science" without a group. */
 export function placementLine(row: Pick<DirectoryRow, 'level_name' | 'track_name' | 'group_name'>): string {
-  return row.group_name ? `${row.level_name} · ${row.group_name}` : [row.level_name, row.track_name, 'Unassigned'].filter(Boolean).join(' · ')
+  return (row.group_name ? [row.level_name, row.group_name] : [row.level_name, row.track_name]).filter(Boolean).join(' · ')
 }
 
 /** The profile's second line: participation and the current code while the academy uses codes. */

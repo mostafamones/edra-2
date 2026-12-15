@@ -265,7 +265,7 @@ function DetailsPage({ record, leading, platform, onEdit }: { record: StudentRec
           <Field label="Name" value={record.full_name} />
           {record.student_codes.enabled && <Field label="Code" value={record.student_codes.code ?? 'None'} />}
           <Field label="Program" value={[record.level_name, record.track_name].filter(Boolean).join(' · ')} />
-          <Field label="Group" value={record.group_name ?? 'Unassigned'} />
+          {record.group_name && <Field label="Group" value={record.group_name} />}
           <Field label="Participation" value={PARTICIPATION[record.participation_type]} />
         </Group>
         <Group>

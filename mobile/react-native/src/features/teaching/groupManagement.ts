@@ -74,7 +74,7 @@ export class GroupCommands extends Model {
     return this.run((api) => api.post(`${this.base}/groups/${groupId}/archive`, {}, { structuredErrors: true }))
   }
 
-  /** Fresh placement of `records` and what blocks moving them to `groupId` (null: Unassigned). */
+  /** Fresh placement of `records` and what blocks moving them to `groupId` (null: removes them from their group). */
   async preview(academicYearId: string, records: readonly { id: string; version: number }[], groupId: string | null): Promise<{ ok: true; preview: GroupChangePreview } | { ok: false; message: string }> {
     const result = await this.deps.api.post<GroupChangePreview>(`${this.base}/students/group-preview`, { academic_year_id: academicYearId, records, group_id: groupId }, { structuredErrors: true })
     if (!this.deps.isCurrent(this.context)) return { ok: false, message: 'The academy changed.' }
