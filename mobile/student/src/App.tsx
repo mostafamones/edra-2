@@ -1,6 +1,6 @@
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
-import { ThemeProvider } from "./design/index.ts";
+import { SheetHost, ThemeProvider } from "./design/index.ts";
 import { RootNavigator } from "./navigation/RootNavigator.tsx";
 import { ServicesProvider, appServices } from "./services.tsx";
 
@@ -9,7 +9,9 @@ export default function App() {
     <SafeAreaProvider>
       <ServicesProvider services={appServices()}>
         <ThemeProvider>
-          <RootNavigator />
+          <SheetHost>
+            <RootNavigator />
+          </SheetHost>
         </ThemeProvider>
       </ServicesProvider>
     </SafeAreaProvider>

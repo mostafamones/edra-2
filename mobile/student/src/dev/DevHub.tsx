@@ -62,19 +62,11 @@ export function DevHub({ navigation }: RootScreenProps<"DevHub">) {
             leadingIcon="add-01"
             showDivider
             onPress={() => void links.receive(sample.url)}
-            trailing={
-              <View accessible={false} style={styles.osAction}>
-                <Text
-                  variant="label"
-                  style={{ color: colors.primary }}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Open ${sample.label} through the system`}
-                  onPress={() => void Linking.openURL(sample.url).catch(() => {})}
-                >
-                  Via OS
-                </Text>
-              </View>
-            }
+            trailingAction={{
+              label: "Via OS",
+              accessibilityLabel: `Open ${sample.label} through the system`,
+              onPress: () => void Linking.openURL(sample.url).catch(() => {}),
+            }}
           />
         ))}
       </Section>
@@ -113,5 +105,4 @@ const styles = StyleSheet.create({
   content: { paddingBottom: SPACING.xxl },
   section: { marginTop: SPACING.lg },
   sectionTitle: { paddingHorizontal: LAYOUT.screenInset, paddingBottom: SPACING.xs },
-  osAction: { minHeight: LAYOUT.minTapTarget, justifyContent: "center", paddingLeft: SPACING.sm },
 });

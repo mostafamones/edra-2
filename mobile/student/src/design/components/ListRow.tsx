@@ -21,6 +21,11 @@ export type ListRowProps = {
   disabled?: boolean;
   accessibilityLabel?: string;
   accessibilityHint?: string;
+  /**
+   * A secondary text action beside the row, separate from the row's own press: its own button for
+   * VoiceOver/TalkBack and its own tap target, never nested inside the row's pressable.
+   */
+  trailingAction?: Readonly<{ label: string; onPress: () => void; accessibilityLabel?: string }>;
 };
 
 /**
@@ -41,6 +46,7 @@ export function ListRow({
   disabled = false,
   accessibilityLabel,
   accessibilityHint,
+  trailingAction,
 }: ListRowProps) {
   const { colors } = useTheme();
 
@@ -90,26 +96,53 @@ export function ListRow({
     </View>
   );
 
+  const main = onPress ? (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel ?? [title, subtitle, trailingTitle, trailingSubtitle].filter(Boolean).join(", ")}
+      accessibilityHint={accessibilityHint}
+      accessibilityState={{ disabled }}
+      style={({ pressed }) => [
+        styles.pressable,
+        trailingAction ? styles.mainWithAction : null,
+        pressed && !disabled ? { backgroundColor: colors.surfaceMuted } : null,
+        disabled ? styles.disabled : null,
+      ]}
+    >
+      {content}
+    </Pressable>
+  ) : (
+    <View style={[styles.pressable, trailingAction ? styles.mainWithAction : null, disabled ? styles.disabled : null]}>
+      {content}
+    </View>
+  );
+
   return (
     <View>
-      {onPress ? (
-        <Pressable
-          onPress={onPress}
-          disabled={disabled}
-          accessibilityRole="button"
-          accessibilityLabel={accessibilityLabel ?? [title, subtitle, trailingTitle, trailingSubtitle].filter(Boolean).join(", ")}
-          accessibilityHint={accessibilityHint}
-          accessibilityState={{ disabled }}
-          style={({ pressed }) => [
-            styles.pressable,
-            pressed && !disabled ? { backgroundColor: colors.surfaceMuted } : null,
-            disabled ? styles.disabled : null,
-          ]}
-        >
-          {content}
-        </Pressable>
+      {trailingAction ? (
+        <View style={styles.withAction}>
+          {main}
+          <Pressable
+            onPress={trailingAction.onPress}
+            disabled={disabled}
+            accessibilityRole="button"
+            accessibilityLabel={trailingAction.accessibilityLabel ?? trailingAction.label}
+            accessibilityState={{ disabled }}
+            style={({ pressed }) => [
+              styles.action,
+              pressed && !disabled ? { backgroundColor: colors.surfaceMuted } : null,
+              disabled ? styles.disabled : null,
+            ]}
+          >
+            <Text variant="label" tone="primary" style={styles.actionLabel}>
+              {trailingAction.label}
+            </Text>
+          </Pressable>
+        </View>
       ) : (
-        <View style={[styles.pressable, disabled ? styles.disabled : null]}>{content}</View>
+        main
       )}
       {showDivider ? <Hairline /> : null}
     </View>
@@ -125,6 +158,24 @@ const styles = StyleSheet.create({
   },
   disabled: {
     opacity: 0.5,
+  },
+  withAction: {
+    flexDirection: "row",
+    alignItems: "stretch",
+  },
+  mainWithAction: {
+    flex: 1,
+    paddingEnd: SPACING.xs,
+  },
+  action: {
+    minWidth: LAYOUT.minTapTarget,
+    minHeight: LAYOUT.minTapTarget,
+    justifyContent: "center",
+    paddingStart: SPACING.sm,
+    paddingEnd: LAYOUT.screenInset,
+  },
+  actionLabel: {
+    textAlign: "right",
   },
   row: {
     flexDirection: "row",

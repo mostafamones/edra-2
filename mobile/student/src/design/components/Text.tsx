@@ -1,4 +1,5 @@
-import { Text as RNText, type TextProps as RNTextProps } from "react-native";
+import type { Ref } from "react";
+import { Text as RNText, type HostInstance, type TextProps as RNTextProps } from "react-native";
 
 import { useTheme } from "../theme.tsx";
 import { HEADING_ROLES, TYPOGRAPHY, type TypographyRole } from "../tokens/typography.ts";
@@ -6,6 +7,8 @@ import { HEADING_ROLES, TYPOGRAPHY, type TypographyRole } from "../tokens/typogr
 export type TextTone = "default" | "muted" | "primary" | "destructive" | "onBanner";
 
 export type TextProps = RNTextProps & {
+  /** The native text, e.g. to move accessibility focus to it. */
+  ref?: Ref<HostInstance>;
   variant?: TypographyRole;
   tone?: TextTone;
 };
