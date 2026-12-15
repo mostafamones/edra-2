@@ -347,7 +347,7 @@ Web: `RecordPicker` (one search across all types) is shared by the composer, con
 `RecordCard` uses `inline` for messages and settings. The `strip` variant shows the title, available level and a type icon or lesson artwork. `concern_record_json` supplies shared lesson artwork (including nearest section inheritance) and uniform assessment levels for search, settings and chat. `RecordIcon` renders the same tile throughout. Assessments without a single level fall back to their type. Cards open the
 entity sheet through the academy `SheetStackProvider` (which now wraps the panel) in the active academy, else the
 record's page in its own academy; unavailable cards open nothing. `ConcernRecordStrip` sits under the panel header:
-two cards share the width equally. Three or more use `min(17rem, 85%)` cards with snap scrolling, arrows and an `n / total` position. The strip collapses to a count.
+one or two cards fill the width, sharing it equally. Three or more use `min(17rem, 85%)` cards with snap scrolling, arrows and an `n / total` position. The strip collapses to a count.
 `ConcernRecordSettings` (inside settings for participating management while ongoing) edits a draft of linked records, offers
 records from the conversation, and saves through `updateLinks` with the uncertain-retry attempt pattern. Live:
 `links` broadcasts refetch records and history; focus also refetches records. Message records reflect the thread

@@ -798,6 +798,14 @@ describe("floating concern panel consumers", () => {
     expect(strip.getAllByText("Exam")).toHaveLength(2);
   });
 
+  it("stretches a single linked record across the strip", async () => {
+    state.links = [{ kind: "exam", id: "Exam A", label: "Exam A" }];
+    mount(); await openChat();
+    const strip = within(await screen.findByRole("region", { name: "Linked records" }));
+    expect(strip.queryByRole("button", { name: "Next record" })).toBeNull();
+    expect(strip.getByRole("listitem").classList.contains("flex-1")).toBe(true);
+  });
+
   it("returns from record settings to chat and displays only the linked titles, levels and lesson artwork", async () => {
     state.links = [
       { kind: "assignment", id: "assignment", destination: "assignment", label: "Homework", at: stamp },

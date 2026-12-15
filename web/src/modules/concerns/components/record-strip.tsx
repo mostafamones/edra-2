@@ -56,7 +56,7 @@ export function ConcernRecordStrip({ scope, concernId, active }: { scope: Concer
     <ul ref={strip} aria-label={count} tabIndex={paginated ? 0 : undefined} onScroll={paginated ? measure : undefined}
       onKeyDown={!paginated ? undefined : (event) => { if (event.key === "ArrowRight" || event.key === "ArrowLeft") { event.preventDefault(); step(event.key === "ArrowRight" ? 1 : -1); } }}
       className="flex snap-x snap-proximity scroll-px-3.5 gap-2.5 overflow-x-auto overscroll-x-contain px-3.5 pt-1 pb-1 outline-none [scrollbar-width:none] focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-scrollbar]:hidden">
-      {records.map((record) => <li key={recordKey(record)} className={records.length === 2 ? "h-[3.375rem] min-w-0 flex-1" : "h-[3.375rem] w-[min(17rem,85%)] shrink-0 snap-start last:snap-end"}>
+      {records.map((record) => <li key={recordKey(record)} className={!paginated ? "h-[3.375rem] min-w-0 flex-1" : "h-[3.375rem] w-[min(17rem,85%)] shrink-0 snap-start last:snap-end"}>
         <RecordCard academyId={scope.academyId} record={record} variant="strip" />
       </li>)}
     </ul>
