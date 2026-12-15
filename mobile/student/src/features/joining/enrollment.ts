@@ -109,7 +109,8 @@ export class EnrollmentDraft extends Model {
       if (wanted.trackId !== undefined && previous) this.notice = ENROLLMENT_MESSAGES.trackGone;
       this.trackId = undefined;
     }
-    this.step = this.trackId === undefined ? "track" : "group";
+    const reviewingTracks = previous && !sent && this.step === "track" && needsTrack(offer);
+    this.step = this.trackId === undefined || reviewingTracks ? "track" : "group";
     this.group = this.reconcileGroup(wanted.group, previous);
     this.changed();
   }

@@ -133,6 +133,8 @@ export class AcademyLandingModel extends Model {
     }
     const preferred = result.value.find((academy) => academy.id === this.preferredId);
     this.selectedId = (preferred ?? result.value[0]!).id;
+    if (!preferred && this.preferredId !== null) this.deps.onSelect?.(this.selectedId);
+    this.preferredId = this.selectedId;
     this.phase = "ready";
     void this.loadDetail(this.selectedId);
   }

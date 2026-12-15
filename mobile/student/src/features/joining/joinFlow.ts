@@ -120,7 +120,7 @@ export class JoinFlow extends Model {
   }
 
   retry(): void {
-    if (this.disposed || this.busy) return;
+    if (this.disposed || this.busy || this.sent || this.refreshing) return;
     if (this.preview.status === "failed") void this.loadPreview();
     if (this.phase === "failed") void this.resolve();
   }
@@ -146,11 +146,12 @@ export class JoinFlow extends Model {
    */
   async enroll(choice: EnrollmentChoice | null = this.draft.choice): Promise<void> {
     const state = this.state;
-    if (this.phase !== "enroll" || state?.result !== "enroll" || this.busy || !choice) return;
+    if (this.phase !== "enroll" || state?.result !== "enroll" || this.busy) return;
     if (this.sent?.intent === "enroll") {
       await this.complete(this.sent);
       return;
     }
+    if (!choice) return;
     this.lastChoice = choice;
     await this.complete({ intent: "enroll", confirmation: state.confirmation, ...choice });
   }
@@ -183,7 +184,8 @@ export class JoinFlow extends Model {
       this.preview = { status: "ready", preview: result.value };
     } else if (result.error === "cancelled") {
       return;
-    } else if (result.error === "invalid") {
+    } else if (result.error === "invalid" && !this.state && this.phase === "resolving") {
+      // A public preview must never override an authenticated offer or an outstanding completion.
       this.preview = { status: "failed", error: "invalid" };
       this.resolution.cancel();
       this.apply({ result: "invalid", academy: null }, "resolve");
@@ -271,7 +273,8 @@ export class JoinFlow extends Model {
       case "enroll":
         this.state = state;
         this.phase = "enroll";
-        this.draft.sync(state, this.draft.choice ?? this.lastChoice);
+        this.draft.sync(state, null);
+        if (this.draft.notice) this.notice = null;
         break;
       case "connected": {
         this.state = state;
