@@ -268,16 +268,17 @@ select pg_temp.check(jsonb_array_length(public.concern_links(pg_temp.id('academy
 reset role;
 
 -- A configured group audience may span several levels.
-insert into cr_ids(name) values ('g2'),('uniform'),('mixed');
+insert into cr_ids(name) values ('g2'),('g3'),('uniform'),('mixed');
 insert into public.academy_levels(academy_id,level_id,sort_order) values (pg_temp.id('academy'),'preparatory-2',8);
 insert into public.groups(id,academy_id,academic_year_id,level_id,name) values
- (pg_temp.id('g2'),pg_temp.id('academy'),pg_temp.id('content-year'),'preparatory-2','Physics C');
+ (pg_temp.id('g2'),pg_temp.id('academy'),pg_temp.id('content-year'),'preparatory-2','Physics C'),
+ (pg_temp.id('g3'),pg_temp.id('academy'),pg_temp.id('content-year'),'preparatory-3','Physics D');
 select pg_temp.act('owner');
 set local role authenticated;
 select public.create_exam(pg_temp.id('academy'),pg_temp.id('content-year'),pg_temp.id('uniform'),
-  jsonb_build_object('title','Single audience','audience','groups','group_ids',jsonb_build_array(pg_temp.id('g1')),'parts','[]'::jsonb));
+  jsonb_build_object('title','Single audience','audience','groups','group_ids',jsonb_build_array(pg_temp.id('g3')),'parts','[]'::jsonb));
 select public.create_exam(pg_temp.id('academy'),pg_temp.id('content-year'),pg_temp.id('mixed'),
-  jsonb_build_object('title','Mixed audience','audience','groups','group_ids',jsonb_build_array(pg_temp.id('g1'),pg_temp.id('g2')),'parts','[]'::jsonb));
+  jsonb_build_object('title','Mixed audience','audience','groups','group_ids',jsonb_build_array(pg_temp.id('g3'),pg_temp.id('g2')),'parts','[]'::jsonb));
 select pg_temp.check(public.concern_record_search(pg_temp.id('academy'),null,'Single audience',0)->'items'->0->>'level'
   = (select name from public.global_levels where id = 'preparatory-3'), 'group audience resolves a shared level');
 select pg_temp.check((select e->>'level' is null and e->>'info' is null
