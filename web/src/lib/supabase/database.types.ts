@@ -65,6 +65,8 @@ export type Database = {
       }
       academies: {
         Row: {
+          banner_artwork: string
+          banner_color: string | null
           created_at: string
           created_by: string
           icon: string
@@ -77,6 +79,8 @@ export type Database = {
           whatsapp: string | null
         }
         Insert: {
+          banner_artwork?: string
+          banner_color?: string | null
           created_at?: string
           created_by: string
           icon: string
@@ -89,6 +93,8 @@ export type Database = {
           whatsapp?: string | null
         }
         Update: {
+          banner_artwork?: string
+          banner_color?: string | null
           created_at?: string
           created_by?: string
           icon?: string
@@ -3394,6 +3400,8 @@ export type Database = {
       content_curriculum_sections: {
         Row: {
           academy_id: string
+          artwork: string | null
+          artwork_color: string | null
           created_at: string
           created_by: string | null
           id: string
@@ -3403,6 +3411,8 @@ export type Database = {
         }
         Insert: {
           academy_id: string
+          artwork?: string | null
+          artwork_color?: string | null
           created_at?: string
           created_by?: string | null
           id: string
@@ -3412,6 +3422,8 @@ export type Database = {
         }
         Update: {
           academy_id?: string
+          artwork?: string | null
+          artwork_color?: string | null
           created_at?: string
           created_by?: string | null
           id?: string
@@ -11911,6 +11923,17 @@ export type Database = {
           p_lesson_id: string
           p_optional: boolean
           p_program_id: string
+        }
+        Returns: Json
+      }
+      set_curriculum_section_artwork: {
+        Args: {
+          p_academy_id: string
+          p_artwork: string
+          p_color: string
+          p_expected_revision: number
+          p_program_id: string
+          p_section_id: string
         }
         Returns: Json
       }
