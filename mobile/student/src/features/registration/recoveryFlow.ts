@@ -1,6 +1,7 @@
 import { normalizeEgyptianPhone } from "../../auth/phone.ts";
 import {
   CODE_RESEND_SECONDS,
+  parseTime,
   type CodeError,
   type RecoveryCompleteError,
   type RecoveryGrant,
@@ -26,7 +27,16 @@ export type RecoveryFocus = "phone" | "code" | "password" | "confirm" | null;
 /** The flow finished: continue on the sign-in screen with the phone and a notice. */
 export type RecoveryOutcome = Readonly<{ phone: string; notice: string; warning: boolean }>;
 
-export type RecoveryDependencies = Readonly<{ service: RegistrationService; clock?: Clock; initialPhone?: string }>;
+export type RecoveryDependencies = Readonly<{
+  service: RegistrationService;
+  clock?: Clock;
+  initialPhone?: string;
+  /**
+   * The password changed and the server revoked the account's sessions: clear any local account data
+   * (the session's sign-out). Never touches the pending invitation.
+   */
+  onPasswordChanged?: () => void | Promise<void>;
+}>;
 
 async function settle<T, E extends string>(run: () => Promise<ServiceResult<T, E>>, fallback: E): Promise<ServiceResult<T, E>> {
   try {
@@ -38,10 +48,11 @@ async function settle<T, E extends string>(run: () => Promise<ServiceResult<T, E
 
 /**
  * Forgotten-password recovery, isolated from the student session. A verified code yields an opaque grant
- * held only here (the trusted service owns the recovery session, as the web keeps it server-side); it is
- * never stored, never given to the auth authority and never signs the student in. Setting the password
- * signs out every session of the account, so the student signs in again with the new password. Leaving
- * the flow discards an unused grant.
+ * held only here (the service keeps the single-use recovery ticket in memory); it is never stored, never
+ * given to the auth authority and never signs the student in. Setting the password signs out every session
+ * of the account, so the student signs in again with the new password. Leaving the flow discards an unused
+ * grant. An unanswered password update is reported as unknown and can be repeated with the same grant; if
+ * the repeat finds the ticket used, the password may have changed and the student is sent to sign in.
  */
 export class RecoveryFlow extends Model {
   step: RecoveryStep = "phone";
@@ -65,6 +76,10 @@ export class RecoveryFlow extends Model {
   resendAt: number | null = null;
 
   private grant: RecoveryGrant | null = null;
+  /** A password update was sent with the current grant and its outcome is unknown. */
+  private uncertain = false;
+  private controller = new AbortController();
+  private readonly onPasswordChanged: RecoveryDependencies["onPasswordChanged"];
   private disposed = false;
   private epoch = 0;
   private readonly service: RegistrationService;
@@ -73,6 +88,7 @@ export class RecoveryFlow extends Model {
   constructor(deps: RecoveryDependencies) {
     super();
     this.service = deps.service;
+    this.onPasswordChanged = deps.onPasswordChanged;
     this.clock = deps.clock ?? systemClock;
     this.phone = deps.initialPhone ?? "";
   }
@@ -122,7 +138,8 @@ export class RecoveryFlow extends Model {
     const epoch = this.epoch;
     this.busy = true;
     this.changed();
-    const result = await settle(() => this.service.requestRecoveryCode(phone), "network" as CodeError);
+    const signal = this.controller.signal;
+    const result = await settle(() => this.service.requestRecoveryCode(phone, { signal }), "network" as CodeError);
     if (epoch !== this.epoch) return null;
     this.busy = false;
     if (!result.ok) {
@@ -147,7 +164,8 @@ export class RecoveryFlow extends Model {
     this.formError = null;
     this.notice = null;
     this.changed();
-    const result = await settle(() => this.service.requestRecoveryCode(phone), "network" as CodeError);
+    const signal = this.controller.signal;
+    const result = await settle(() => this.service.requestRecoveryCode(phone, { signal }), "network" as CodeError);
     if (epoch !== this.epoch) return;
     this.busy = false;
     if (result.ok) {
@@ -174,7 +192,8 @@ export class RecoveryFlow extends Model {
     const phone = this.verifyingPhone;
     this.busy = true;
     this.changed();
-    const result = await settle(() => this.service.verifyRecoveryCode({ phone, code: this.code }), "network" as CodeError);
+    const signal = this.controller.signal;
+    const result = await settle(() => this.service.verifyRecoveryCode({ phone, code: this.code }, { signal }), "network" as CodeError);
     if (epoch !== this.epoch) {
       // Cancelled while verifying: a late grant is withdrawn, never kept.
       if (result.ok) void this.service.discardRecovery(result.value).catch(() => {});
@@ -193,6 +212,7 @@ export class RecoveryFlow extends Model {
       return null;
     }
     this.grant = result.value;
+    this.uncertain = false;
     this.step = "password";
     this.changed();
     return "password";
@@ -216,14 +236,23 @@ export class RecoveryFlow extends Model {
     const epoch = this.epoch;
     const grant = this.grant;
     const phone = this.verifyingPhone;
+    const expiresAt = grant.expiresAt ? parseTime(grant.expiresAt) : null;
+    const signal = this.controller.signal;
     this.busy = true;
     this.changed();
-    const result = await settle(() => this.service.completeRecovery(grant, this.password), "network" as RecoveryCompleteError);
+    const result: ServiceResult<{ otherSessionsSignedOut: boolean }, RecoveryCompleteError> =
+      expiresAt !== null && this.clock.now() >= expiresAt && !this.uncertain
+        ? { ok: false, error: "session_expired" }
+        : await settle(() => this.service.completeRecovery(grant, this.password, { signal }), "network" as RecoveryCompleteError);
     if (epoch !== this.epoch) return null;
     this.busy = false;
     if (result.ok) {
       this.grant = null;
+      this.uncertain = false;
       this.clearSecrets();
+      void Promise.resolve()
+        .then(() => this.onPasswordChanged?.())
+        .catch(() => {});
       this.step = "done";
       this.outcome = result.value.otherSessionsSignedOut
         ? { phone, notice: REGISTRATION_MESSAGES.passwordUpdated, warning: false }
@@ -232,6 +261,26 @@ export class RecoveryFlow extends Model {
       return null;
     }
     const error = result.error;
+    if (error === "outcome_unknown") {
+      // The same grant may be sent again: it answers `session_expired` if this one applied.
+      this.uncertain = true;
+      this.formError = recoveryCompleteMessage(error);
+      this.changed();
+      return null;
+    }
+    if (error === "session_expired" && this.uncertain) {
+      // The earlier unanswered update most likely changed the password and revoked the ticket.
+      this.grant = null;
+      this.uncertain = false;
+      this.clearSecrets();
+      void Promise.resolve()
+        .then(() => this.onPasswordChanged?.())
+        .catch(() => {});
+      this.step = "done";
+      this.outcome = { phone, notice: REGISTRATION_MESSAGES.passwordMaybeChanged, warning: true };
+      this.changed();
+      return null;
+    }
     if (error === "session_expired") {
       // The grant is gone: request a new code (immediately allowed).
       this.grant = null;
@@ -242,7 +291,7 @@ export class RecoveryFlow extends Model {
       this.changed();
       return null;
     }
-    if (error === "weak_password" || error === "same_password") {
+    if (error === "weak_password") {
       this.passwordError = recoveryCompleteMessage(error);
       this.confirmPassword = "";
       this.changed();
@@ -272,6 +321,9 @@ export class RecoveryFlow extends Model {
 
   private discard(): void {
     this.epoch += 1;
+    this.controller.abort();
+    this.controller = new AbortController();
+    this.uncertain = false;
     const grant = this.grant;
     this.grant = null;
     if (grant) void this.service.discardRecovery(grant).catch(() => {});

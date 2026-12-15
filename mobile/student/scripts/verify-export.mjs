@@ -38,6 +38,10 @@ const REQUIRED = [
   "Create a new link",
   "Recovery code",
   "Update password",
+  // The bound production registration transport (public onboarding API).
+  "api/v1/student/signup/verifications",
+  "api/v1/auth/recovery/verification",
+  "api/v1/auth/recovery/password",
 ];
 
 function files(path) {
@@ -68,5 +72,5 @@ if (failures.length) {
   process.exit(1);
 }
 console.log(
-  `✓ ${bundles.length} production bundles contain no development screens or sample links (${MARKERS.length} markers) and include the sign-in, account creation and recovery flows`,
+  `✓ ${bundles.length} production bundles contain no development screens or sample links (${MARKERS.length} markers) and include the sign-in, account creation and recovery flows with their production transport`,
 );

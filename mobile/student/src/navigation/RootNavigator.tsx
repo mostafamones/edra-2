@@ -97,7 +97,12 @@ export function RootNavigator() {
           {({ navigation }: RootScreenProps<"RecoverPassword">) =>
             registration ? (
               <RecoveryHost
-                deps={{ service: registration }}
+                deps={{
+                  service: registration,
+                  // The server revoked every session of the account; clear any local one too. The pending
+                  // invitation is device intent and stays.
+                  onPasswordChanged: () => (session.state === "authenticated" ? session.signOut() : undefined),
+                }}
                 handoff={authHandoff}
                 navigation={navigation}
                 onExit={() => navigation.goBack()}

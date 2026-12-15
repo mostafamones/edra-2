@@ -4,9 +4,12 @@ import { Linking } from "react-native";
 
 import { STUDENT_SCHEME } from "./appIdentity.ts";
 import { ApiClient } from "./api/client.ts";
+import { PublicApiClient } from "./api/publicClient.ts";
+import { ProductionRegistrationService } from "./auth/productionRegistration.ts";
 import type { RegistrationService } from "./auth/registration.ts";
 import { SessionController } from "./auth/session.ts";
 import { createSupabaseAuthority, secureItems } from "./auth/supabaseAuthority.ts";
+import { transientAuthFactory } from "./auth/transientAuth.ts";
 import { bundledConfiguration } from "./config.ts";
 import type { EnvironmentResult } from "./environment.ts";
 import { LinkIntake } from "./links/intake.ts";
@@ -23,11 +26,15 @@ export type AppServices = Readonly<{
   session: SessionController;
   /** `null` until public configuration exists. */
   api: ApiClient | null;
+  /**
+   * Credential-free transport for public endpoints (signup, recovery, signed-out invitation preview).
+   * Never carries the student's token. `null` until public configuration exists.
+   */
+  publicApi: PublicApiClient | null;
   links: LinkIntake;
   /**
-   * Account creation and password recovery through the trusted web service. `null` until the native
-   * transport for those contracts is bound (see docs/authentication.md#integration); while it is, sign-in
-   * offers neither flow and production stays on sign-in only.
+   * Account creation and password recovery over the public onboarding API and an isolated Supabase client
+   * (docs/authentication.md#integration). `null` only in unconfigured builds, which offer neither flow.
    */
   registration: RegistrationService | null;
   /** Phone and notice hand-off between sign-in and the creation and recovery flows (memory only). */
@@ -51,12 +58,22 @@ export function appServices(): AppServices {
           onUnauthenticated: (scope) => void session.signOutFrom(scope),
         })
       : null;
+  const publicApi =
+    configuration.status === "configured"
+      ? new PublicApiClient({ origin: configuration.configuration.apiOrigin, fetch: (url, init) => fetch(url, init), newId: randomUUID })
+      : null;
+  const registration: RegistrationService | null =
+    publicApi && configuration.status === "configured"
+      ? new ProductionRegistrationService({
+          api: publicApi,
+          transientAuth: transientAuthFactory(configuration.configuration, randomUUID),
+          newId: randomUUID,
+        })
+      : null;
   const links = new LinkIntake(new PendingInvitationStore(secureItems), { scheme: STUDENT_SCHEME });
   void session.restore();
   void links.start(Linking);
-  // No trusted registration transport exists yet; bind it here once the web contracts are deployed.
-  const registration: RegistrationService | null = null;
-  shared = Object.freeze({ configuration, session, api, links, registration, authHandoff: new AuthHandoff() });
+  shared = Object.freeze({ configuration, session, api, publicApi, links, registration, authHandoff: new AuthHandoff() });
   return shared;
 }
 

@@ -50,7 +50,7 @@ export const PREVIEW_REGISTRATION = {
   expiredCode: "000000",
   passwords: {
     weak: "preview-weak",
-    same: "preview-same",
+    unknown: "preview-unknown",
     recoveryExpired: "preview-expire",
     othersRemain: "preview-others",
   },

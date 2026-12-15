@@ -75,8 +75,8 @@ test("a prefill sets the number and notice; the next submit clears the notice", 
 
 test("the development preview service is deterministic and never succeeds without the message", async () => {
   const service = new PreviewRegistrationService({ delayMs: 0, now: () => Date.parse("2026-12-15T10:00:00Z") });
-  assert.deepEqual(await service.startSignup({ phone: "+201000000000", fullName: "A B" }), { ok: false, error: "use_code" });
-  const started = await service.startSignup({ phone: "+201001234567", fullName: "A B" });
+  assert.deepEqual(await service.startSignup({ phone: "+201000000000", firstName: "A", lastName: "B" }), { ok: false, error: "use_code" });
+  const started = await service.startSignup({ phone: "+201001234567", firstName: "A", lastName: "B" });
   assert.ok(started.ok);
   const { id, claim, link } = started.value;
   assert.ok(isWhatsAppLink(link));
