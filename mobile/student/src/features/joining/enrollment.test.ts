@@ -161,7 +161,9 @@ test("enrolling sends the reviewed confirmation with the drafted choice, and a l
   await flow.enroll();
   assert.equal(flow.phase, "enroll");
   assert.equal(flow.error, JOIN_MESSAGES.network);
-  await flow.enroll();
+  assert.equal(flow.pendingEnrollment, true);
+  await flow.enroll({ trackId: SCIENCE, groupId: B });
+  assert.equal(flow.pendingEnrollment, false);
   const intents = calls.filter((call) => call.op === "complete").map((call) => call.intent);
   assert.deepEqual(intents, [
     { intent: "enroll", confirmation: FIRST, trackId: SCIENCE, groupId: A },
@@ -188,6 +190,7 @@ test("a full group refreshes the offer in place, keeping the track and naming th
   unsubscribe();
   assert.equal(shownWhileRefreshing, true, "the offer stays on screen while it refreshes");
   assert.equal(flow.phase, "enroll");
+  assert.equal(flow.pendingEnrollment, false);
   assert.equal(flow.draft.trackId, SCIENCE);
   assert.equal(flow.draft.group, null);
   assert.equal(flow.draft.notice, ENROLLMENT_MESSAGES.groupFilled("Group A"));
@@ -210,4 +213,26 @@ test("ENTRY_CHANGED during enrollment shows the fresh offer and confirms only wi
   await flow.enroll();
   assert.deepEqual(calls.at(-1)?.intent, { intent: "enroll", confirmation: SECOND, trackId: SCIENCE, groupId: A });
   assert.equal(calls.filter((call) => call.op === "resolve").length, 1, "no redundant resolution");
+});
+
+test("retrying a failed group refresh preserves a newer draft choice", async () => {
+  const { flow } = harness(
+    [
+      { ok: true, value: enrollState([group(A, "Group A", 1), group(B, "Group B", null)]) },
+      { ok: false, error: "network" },
+      { ok: true, value: enrollState([group(A, "Group A", 0, true), group(B, "Group B", null)], SECOND) },
+    ],
+    [{ ok: true, value: { result: "group_full", academy: ACADEMY } }],
+  );
+  flow.start();
+  await flush();
+  flow.draft.chooseGroup({ kind: "group", id: A });
+  await flow.enroll();
+  await flush();
+  assert.equal(flow.phase, "failed");
+  flow.draft.chooseGroup({ kind: "group", id: B });
+  flow.retry();
+  await flush();
+  assert.deepEqual(flow.draft.choice, { trackId: SCIENCE, groupId: B });
+  assert.equal(flow.draft.notice, null);
 });
