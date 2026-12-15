@@ -194,7 +194,7 @@ export function decodeCodeState(json: unknown): ParentCodeState {
 }
 
 /** Maps a transport error to a setup failure by status and stable code, never by message. */
-export function setupFailureOf(error: unknown): { error: SetupFailure; retryAfter?: number } {
+export function setupFailureOf(error: unknown, body?: "phone"): { error: SetupFailure; retryAfter?: number } {
   if (!(error instanceof ApiError)) return { error: "network" };
   const failure = error.failure;
   switch (error.kind) {
@@ -221,7 +221,7 @@ export function setupFailureOf(error: unknown): { error: SetupFailure; retryAfte
         ...(retryAfter !== undefined ? { retryAfter } : {}),
       };
     case "INVALID_REQUEST":
-      return { error: "invalid_phone" };
+      return { error: body === "phone" ? "invalid_phone" : "unavailable" };
     case "SAME_PHONE":
       return { error: "same_phone" };
     case "SETUP_COMPLETE":
@@ -271,6 +271,7 @@ export class ApiSetupService implements SetupService {
     // Not repeated automatically: a new link supersedes the previous one.
     return settle(() =>
       this.deps.api.post(`${ROOT}/parent-verifications`, { phone }, this.deps.api.newIdempotencyKey(), { ...call, decode: decodeParentLink }),
+      "phone",
     );
   }
 
@@ -291,6 +292,7 @@ export class ApiSetupService implements SetupService {
   sendParentCode(phone: string, call: SetupCall): Promise<SetupResult<ParentCodeChallenge>> {
     return settle(() =>
       this.deps.api.post(`${ROOT}/parent-codes`, { phone }, this.deps.api.newIdempotencyKey(), { ...call, decode: decodeCodeChallenge }),
+      "phone",
     );
   }
 
@@ -343,11 +345,11 @@ export class ApiSetupService implements SetupService {
   }
 }
 
-async function settle<T>(run: () => Promise<T>): Promise<SetupResult<T>> {
+async function settle<T>(run: () => Promise<T>, body?: "phone"): Promise<SetupResult<T>> {
   try {
     return { ok: true, value: await run() };
   } catch (error) {
-    return { ok: false, ...setupFailureOf(error) };
+    return { ok: false, ...setupFailureOf(error, body) };
   }
 }
 

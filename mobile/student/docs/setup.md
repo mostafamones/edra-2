@@ -1,6 +1,6 @@
 # Student setup
 
-After every sign-in and every session restore, the production root reads the student's global setup status and routes by it: verify a parent contact, choose the school level, then continue to joining or Home. Setup is bound to the scoped bearer API of the student onboarding contract (`web/docs/api/student-onboarding.md#student-setup` and `student-onboarding.openapi.yaml`, web commit `5419aac3`). Product rules: the owner-approved student specification (`mobile/docs/student/screens.md`, Authentication and joining, step 3, with the parent and level examples), not yet on this branch.
+After every sign-in and every session restore, the production root reads the student's global setup status and routes by it: verify a parent contact, choose the school level, then continue to joining or Home. Setup is bound to the scoped bearer API of the student onboarding contract (`web/docs/api/student-onboarding.md#student-setup` and `student-onboarding.openapi.yaml`, web commit `903da232`). Product rules: the owner-approved student specification (`mobile/docs/student/screens.md`, Authentication and joining, step 3, with the parent and level examples), not yet on this branch.
 
 ## Routing
 

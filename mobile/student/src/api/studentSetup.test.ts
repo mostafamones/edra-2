@@ -216,6 +216,7 @@ test("parent code refusals distinguish an incorrect code from an ended one, and 
     assert.deepEqual(await service.verifyParentCode(ID, "123456", { scope }), { ok: false, error });
   }
   const send: Array<[Response, object]> = [
+    [failure(400, "INVALID_REQUEST"), { error: "invalid_phone" }],
     [failure(502, "DELIVERY_FAILED"), { error: "delivery_failed" }],
     [failure(422, "UNSUPPORTED_RECIPIENT"), { error: "unsupported_recipient" }],
     [failure(422, "SAME_PHONE"), { error: "same_phone" }],
@@ -230,12 +231,13 @@ test("parent code refusals distinguish an incorrect code from an ended one, and 
 
 test("choosing the level puts only the level id; repeats are safe and refusals map", async () => {
   const { service, requests, scope } = harness({
-    "PUT api/v1/student/setup/level": [json(200, { level_id: "secondary-2" }), failure(409, "PROFILE_INCOMPLETE")],
+    "PUT api/v1/student/setup/level": [json(200, { level_id: "secondary-2" }), failure(409, "PROFILE_INCOMPLETE"), failure(400, "INVALID_REQUEST")],
   });
   assert.deepEqual(await service.chooseLevel("secondary-2", { scope }), { ok: true, value: null });
   assert.deepEqual(requests[0]!.body, { level_id: "secondary-2" });
   assert.equal(requests[0]!.method, "PUT");
   assert.deepEqual(await service.chooseLevel("secondary-2", { scope }), { ok: false, error: "profile_incomplete" });
+  assert.deepEqual(await service.chooseLevel("secondary-2", { scope }), { ok: false, error: "unavailable" });
 });
 
 test("the account phone comes from the access token's phone claim, normalized", async () => {

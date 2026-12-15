@@ -120,7 +120,7 @@ export class StudentSetupFlow extends Model {
   private active = false;
   private started = false;
   private disposed = false;
-  private checking = false;
+  private checkingEpoch: number | null = null;
   private failures = 0;
   private timer: unknown = null;
   /** Bumped when the parent challenge changes; results for an older challenge are ignored. */
@@ -511,6 +511,7 @@ export class StudentSetupFlow extends Model {
       if (!this.methods.includes("code")) this.methods = [...this.methods, "code"];
       return this.sendCode(phone);
     }
+    this.schedule(PARENT_POLL_MS);
     return this.failed(result.error, result.retryAfter);
   }
 
@@ -585,16 +586,16 @@ export class StudentSetupFlow extends Model {
   /** One link status check, then the next is scheduled while still waiting and active. */
   private async check(): Promise<void> {
     const link = this.link;
-    if (!link || !this.active || this.checking || this.parentStep !== "link" || this.linkState !== "waiting") return;
+    if (!link || !this.active || this.checkingEpoch === this.epoch || this.parentStep !== "link" || this.linkState !== "waiting") return;
     this.cancelTimer();
     if (link.expiresAt !== null && this.clock.now() > link.expiresAt + SIGNUP_DELIVERY_GRACE_MS) {
       this.endLink("expired");
       return;
     }
     const epoch = this.epoch;
-    this.checking = true;
+    this.checkingEpoch = epoch;
     const result = await this.deps.service.readParentLink(this.call());
-    this.checking = false;
+    if (this.checkingEpoch === epoch) this.checkingEpoch = null;
     if (epoch !== this.epoch || this.ignored(result) || this.linkState !== "waiting") return;
     if (!result.ok) {
       if (result.error === "student_required") return this.enter("blocked");
@@ -706,7 +707,7 @@ export class StudentSetupFlow extends Model {
     this.resendAt = null;
     this.offline = false;
     this.failures = 0;
-    this.checking = false;
+    this.checkingEpoch = null;
     this.parentStep = "phone";
     this.phoneError = null;
   }
