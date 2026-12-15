@@ -27,6 +27,7 @@ export function AssignmentEditor({ model, structure, manager, onDone, platform }
   model: AssignmentEditorModel; structure: GroupsPage | null; manager: boolean; onDone: () => void; platform: Platform
 }) {
   const theme = useTheme()
+  const bottom = platform.useBottomInset()
   const colors = useColors()
   useModel(model)
   useEffect(() => {
@@ -37,8 +38,8 @@ export function AssignmentEditor({ model, structure, manager, onDone, platform }
   const due0 = model.draft.due_at ? zonedParts(model.draft.due_at, ACADEMY_ZONE) : { date: '', time: '' }
   const [due, setDue] = useState(due0)
   useEffect(() => {
-    setDue(model.doc?.due_at ? zonedParts(model.doc.due_at, ACADEMY_ZONE) : { date: '', time: '' })
-  }, [model.doc?.due_at, model.doc?.version])
+    setDue(model.draft.due_at ? zonedParts(model.draft.due_at, ACADEMY_ZONE) : { date: '', time: '' })
+  }, [model.draft.due_at])
   const leave = useRef(() => {})
   leave.current = () => {
     if (!model.dirty) return onDone()
@@ -90,14 +91,14 @@ export function AssignmentEditor({ model, structure, manager, onDone, platform }
     <View style={[styles.fill, { backgroundColor: theme.canvas }]}>
       {header}
       <KeyboardAvoidingView style={styles.fill} behavior={RNPlatform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView contentContainerStyle={[styles.content, { paddingBottom: platform.useBottomInset() + 32 }]} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={[styles.content, { paddingBottom: bottom + 32 }]} keyboardShouldPersistTaps="handled">
           {outcome && !outcome.ok && <Notice icon="alert-02" tone="warning" title={outcome.message}
             detail={outcome.conflict && model.dirty ? 'Reloading keeps your unsaved edits on top of the latest version.' : undefined}
             action={outcome.conflict ? 'Reload latest' : outcome.uncertain && model.pending ? 'Retry' : undefined}
             onAction={outcome.conflict ? () => void model.rebase() : outcome.uncertain ? () => run(() => model.retry()) : undefined} />}
           {model.problems.length > 0 && model.dirty && <Notice icon="alert-02" tone="warning" title={model.problems[0]!} />}
           {doc && !doc.ready && !model.dirty && <Notice icon="clock-01" title="Not ready: finish every part’s questions and answers" />}
-          {readOnly && <Notice icon="archive-02" title={doc?.state === 'archived' ? 'This assignment is archived.' : 'This academic year is closed.'} />}
+          {doc && (doc.state === 'archived' || !doc.year_open) && <Notice icon="archive-02" title={doc?.state === 'archived' ? 'This assignment is archived.' : 'This academic year is closed.'} />}
           {locked && <Notice icon="square-lock-02" title={manager ? 'Students have work or the assignment is closed, so its parts and audience can’t change.' : 'Students have work or the assignment is closed. Only managers can change it.'} />}
 
           <Text variant="label" color={colors.secondary}>Title</Text>

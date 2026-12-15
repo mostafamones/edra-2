@@ -247,6 +247,7 @@ export function ExamScreen({ model, onOpenStudent, onEdit, platform }: { model: 
 export function ExamSheetScreen({ model, onDone, platform }: { model: ExamSheetModel; onDone: () => void; platform: Platform }) {
   const colors = useColors()
   const theme = useTheme()
+  const bottom = platform.useBottomInset()
   useModel(model)
   useModel(model.workspace)
   useEffect(() => {
@@ -296,7 +297,7 @@ export function ExamSheetScreen({ model, onDone, platform }: { model: ExamSheetM
     <View style={[styles.fill, { backgroundColor: theme.canvas }]}>
       {header}
       <KeyboardAvoidingView style={styles.fill} behavior={RNPlatform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView contentContainerStyle={[styles.content, { paddingBottom: platform.useBottomInset() + 32 }]} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={[styles.content, { paddingBottom: bottom + 32 }]} keyboardShouldPersistTaps="handled">
           <View style={styles.meta}>
             <Status text={WORK_LABEL[state]} tint={workTint(state, colors)} />
             <Text variant="small" color={colors.secondary} numberOfLines={2} style={styles.shrink}>

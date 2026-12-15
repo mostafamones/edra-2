@@ -25,6 +25,7 @@ export function ExamEditor({ model, structure, manager, onDone, platform }: {
   model: ExamEditorModel; structure: GroupsPage | null; manager: boolean; onDone: () => void; platform: Platform
 }) {
   const theme = useTheme()
+  const bottom = platform.useBottomInset()
   const colors = useColors()
   useModel(model)
   useEffect(() => {
@@ -87,7 +88,7 @@ export function ExamEditor({ model, structure, manager, onDone, platform }: {
     <View style={[styles.fill, { backgroundColor: theme.canvas }]}>
       {header}
       <KeyboardAvoidingView style={styles.fill} behavior={RNPlatform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView contentContainerStyle={[styles.content, { paddingBottom: platform.useBottomInset() + 32 }]} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={[styles.content, { paddingBottom: bottom + 32 }]} keyboardShouldPersistTaps="handled">
           {outcome && !outcome.ok && <Notice icon="alert-02" tone="warning" title={outcome.message}
             detail={outcome.conflict && model.dirty ? 'Reloading keeps your unsaved edits on top of the latest version.' : undefined}
             action={outcome.conflict ? 'Reload latest' : outcome.uncertain && model.pending ? 'Retry' : undefined}
