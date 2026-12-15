@@ -1,0 +1,388 @@
+openapi: 3.1.0
+info:
+  title: Edra student lessons API (native)
+  version: "1.0.0"
+  description: |
+    Read-only lesson library, unit page and lesson detail for the native student app. Shares the response conventions
+    of `student-onboarding.openapi.yaml` (snake_case JSON, `Cache-Control: no-store`, `X-Request-Id`,
+    `{error: {code, message, request_id, details?}}`, CORS only for configured browser origins). The consumption
+    guide is [student lessons for native clients](student-lessons.md); product rules are
+    [learning access](../product/domains/learning-access.md) and
+    [lessons and learning releases](../product/domains/content-and-learning.md#student-experience).
+
+    **Credentials.** Every operation needs `Authorization: Bearer <Supabase access token>` from an ordinary
+    phone + password session of a student account. Missing, invalid, expired, revoked and recovery (phone-code)
+    sessions answer `401 UNAUTHENTICATED`; bearer + cookie answers `400 AMBIGUOUS_AUTHENTICATION`; an account with
+    any staff membership answers `403 STUDENT_ACCOUNT_REQUIRED`. The student and annual record always come from the
+    token; ids in the path only select among the caller's own connected academies and visible content.
+
+    **Authority.** Each read runs as the caller through the same database reads as the student web portal. They
+    apply the academy's open, started year, the caller's own non-suspended current record, offering availability,
+    publication, grade-wide or matching-track audience and the requested scope before anything is projected.
+    Hidden lessons, other tracks, drafts and empty sections never appear, and upcoming first publications carry only
+    title, place and scheduled time.
+
+    **Not included.** No playback credentials, provider ids, document links, progress writes, coupon redemption or
+    extension activation; those are separate operations. Item `available` flags and lesson states describe what the
+    server would currently allow, but every later playback, document or assessment request is authorized again.
+
+    **Retries.** All operations are reads and safe to repeat. Throttling uses the per-user API quota
+    (`429 THROTTLED` with `Retry-After`).
+
+    **Deployment.** Source contract only. Artwork needs migration `20261227120000`; without it artwork is `null`
+    and everything else still works. Source support is not deployment.
+servers:
+  - url: http://learn.edra.localhost:3000
+    description: Local development (the student origin)
+  - url: "{studentOrigin}"
+    description: Deployed student origin (the value of EDRA_LEARN_ORIGIN)
+    variables:
+      studentOrigin:
+        default: https://learn.example.invalid
+security:
+  - studentToken: []
+tags:
+  - name: Lessons
+paths:
+  /api/v1/student/lessons:
+    get:
+      tags: [Lessons]
+      summary: Lesson library across connected academies
+      description: |
+        One group per connected academy (or only `academy_id`), in the academy selector's order. Entries follow
+        authored curriculum order: a `unit` per top-level curriculum section and a `lesson` per lesson placed at a
+        program root. Grade-wide programs come before the track program. Each academy is read independently:
+        `status: unavailable` means learning is not possible there now (see `access`; `access: active` with
+        `unavailable` means the database refused the read, for example an unavailable offering), and `failed` means
+        that academy could not be read while the others are still valid.
+      parameters:
+        - $ref: "#/components/parameters/Show"
+        - { name: academy_id, in: query, required: false, description: Only this connected academy, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Library
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [scope, academies]
+                properties:
+                  scope: { $ref: "#/components/schemas/Scope" }
+                  academies:
+                    type: array
+                    items:
+                      allOf:
+                        - $ref: "#/components/schemas/AcademyRef"
+                        - type: object
+                          required: [status, artwork, truncated, entries]
+                          properties:
+                            status: { type: string, enum: [ok, unavailable, failed] }
+                            artwork: { $ref: "#/components/schemas/Artwork" }
+                            truncated: { $ref: "#/components/schemas/Truncated" }
+                            entries:
+                              type: array
+                              items:
+                                oneOf: [{ $ref: "#/components/schemas/UnitSummary" }, { $ref: "#/components/schemas/LessonRow" }]
+                                discriminator: { propertyName: kind }
+        "400": { description: "INVALID_REQUEST (bad `show` or `academy_id`), AMBIGUOUS_AUTHENTICATION", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { description: STUDENT_ACCOUNT_REQUIRED, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "404": { description: NOT_FOUND (`academy_id` is not a connected academy), content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "429": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /api/v1/student/academies/{academyId}/units/{unitId}:
+    get:
+      tags: [Lessons]
+      summary: Unit page
+      description: |
+        The unit's banner data and progress, its nested sections and lesson rows in tree order, and `expand`, the
+        section ids to open by default (the path to the Continue lesson and, in Show all, to the spotlight lesson:
+        the next upcoming first publication, otherwise the newest publication of the last seven days). Use the
+        same `show` as the library that linked here. A unit with no lesson visible in that scope, a nested section
+        and a root lesson id answer `404` like an unknown id.
+      parameters:
+        - $ref: "#/components/parameters/AcademyId"
+        - { name: unitId, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: "#/components/parameters/Show"
+      responses:
+        "200":
+          description: Unit
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [scope, academy, truncated, unit, expand, children]
+                properties:
+                  scope: { $ref: "#/components/schemas/Scope" }
+                  academy:
+                    allOf:
+                      - $ref: "#/components/schemas/AcademyRef"
+                      - { type: object, required: [artwork], properties: { artwork: { $ref: "#/components/schemas/Artwork" } } }
+                  truncated: { $ref: "#/components/schemas/Truncated" }
+                  unit: { $ref: "#/components/schemas/UnitSummary" }
+                  expand: { type: array, items: { type: string, format: uuid } }
+                  children: { type: array, items: { $ref: "#/components/schemas/UnitNode" } }
+        "400": { description: "INVALID_REQUEST (bad `show`), AMBIGUOUS_AUTHENTICATION", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/LearningUnavailable" }
+        "404": { description: NOT_FOUND (academy not connected, or unit not visible), content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "429": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /api/v1/student/academies/{academyId}/lessons/{lessonId}:
+    get:
+      tags: [Lessons]
+      summary: Lesson detail (metadata)
+      description: |
+        A published lesson the caller may see (held, or eligible in Show all): state, access and expiry, lesson
+        prerequisites, its ordered material and related work with availability, the caller's progress and its place
+        (ancestor sections and the Next lesson in authored order). Material titles are shown even while locked, as
+        on the web portal; media and documents stay behind their own authorization. Upcoming, draft, archived,
+        other-track and other-academy lessons answer `404`.
+      parameters:
+        - $ref: "#/components/parameters/AcademyId"
+        - { name: lessonId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Lesson
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [academy, lesson, place]
+                properties:
+                  academy: { $ref: "#/components/schemas/AcademyRef" }
+                  lesson: { $ref: "#/components/schemas/LessonDetail" }
+                  place:
+                    type: object
+                    required: [path, next]
+                    properties:
+                      path: { type: array, items: { $ref: "#/components/schemas/SectionRef" } }
+                      next: { oneOf: [{ $ref: "#/components/schemas/LessonRef" }, { type: "null" }] }
+        "400": { description: AMBIGUOUS_AUTHENTICATION, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/LearningUnavailable" }
+        "404": { description: NOT_FOUND (academy not connected, or lesson not visible), content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "429": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+components:
+  securitySchemes:
+    studentToken: { type: http, scheme: bearer, bearerFormat: JWT, description: Supabase access token of an ordinary (phone + password) student session }
+  parameters:
+    AcademyId: { name: academyId, in: path, required: true, description: A connected academy (`GET /api/v1/student/academies`), schema: { type: string, format: uuid } }
+    Show:
+      name: show
+      in: query
+      required: false
+      description: "`mine` (default): published lessons with active or expired, unrevoked access from any source. `all` (Show all): adds every eligible publication and upcoming first publications."
+      schema: { type: string, enum: [mine, all], default: mine }
+  responses:
+    Error: { description: Error, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    LearningUnavailable:
+      description: |
+        STUDENT_ACCOUNT_REQUIRED, or LEARNING_UNAVAILABLE with `details.reason`: `suspended`, `not_started` or
+        `no_current_year` from the academy's access, or `unavailable` when the database refused the read (for
+        example the offering is unavailable or access changed since the academy list was read). Keep the academy's
+        ID and records surfaces; clear protected lesson data for that academy.
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: "#/components/schemas/Error"
+              - type: object
+                properties:
+                  error:
+                    type: object
+                    properties:
+                      details:
+                        type: object
+                        properties: { reason: { type: string, enum: [suspended, not_started, no_current_year, unavailable] } }
+  schemas:
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code:
+              type: string
+              enum: [INVALID_REQUEST, UNAUTHENTICATED, AMBIGUOUS_AUTHENTICATION, STUDENT_ACCOUNT_REQUIRED, LEARNING_UNAVAILABLE, NOT_FOUND, THROTTLED,
+                SERVICE_UNAVAILABLE, INTERNAL]
+            message: { type: string }
+            request_id: { type: string }
+            details: {}
+    Scope: { type: string, enum: [mine, all] }
+    Truncated:
+      type: boolean
+      description: True when the academy's visible curriculum exceeds 2,000 lessons; only the first 2,000 in authored order were read.
+    AcademyRef:
+      type: object
+      required: [id, name, slug, access]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        slug: { type: string }
+        access: { type: string, enum: [active, suspended, not_started, no_current_year] }
+    Artwork:
+      description: |
+        A catalog artwork id from Edra's bundled vector library and an optional `#rrggbb` tint (`null` keeps the
+        artwork's own color), or `null` for none. Ids not in the server's catalog are returned as `null`; an app that
+        does not bundle an id shows its built-in fallback.
+      oneOf:
+        - type: object
+          required: [id, color]
+          properties:
+            id: { type: string, examples: [physics/ac-oscillator] }
+            color: { type: [string, "null"], pattern: "^#[0-9a-f]{6}$" }
+        - type: "null"
+    LessonCounts:
+      type: object
+      required: [completed, total, upcoming]
+      description: Over lessons visible in the scope. `total` counts published lessons; `completed` those whose progress is complete; `upcoming` first publications not yet released.
+      properties:
+        completed: { type: integer, minimum: 0 }
+        total: { type: integer, minimum: 0 }
+        upcoming: { type: integer, minimum: 0 }
+    UnitSummary:
+      type: object
+      required: [kind, id, title, artwork, lessons, continue_lesson_id]
+      properties:
+        kind: { const: unit }
+        id: { type: string, format: uuid, description: The top-level curriculum section id }
+        title: { type: string }
+        artwork: { $ref: "#/components/schemas/Artwork", description: The section's own artwork }
+        lessons: { $ref: "#/components/schemas/LessonCounts" }
+        continue_lesson_id: { type: [string, "null"], format: uuid, description: The academy's Continue lesson when it is in this unit }
+    LessonState:
+      type: string
+      enum: [completed, resume, start, locked, upcoming, expired, revoked]
+      description: |
+        Access first, then the required-order gate, then progress. `revoked` and `expired` describe the latest grant
+        (an older grant never applies again). `locked` has a `lock_reason`. With active access: `completed` when every
+        published explanation video is watched (90% unique coverage) and every attached assessment officially
+        submitted (the design's "Watched"), `resume` once any item was watched or completed, otherwise `start`.
+        Progress never grants access.
+    LockReason:
+      type: [string, "null"]
+      enum: [access, lesson_order, null]
+      description: "`access`: no grant yet (prerequisites, coupons and grants are on the lesson detail). `lesson_order`: active access but an earlier required lesson is not yet watched."
+    Blocker:
+      description: Only with `lesson_order`. The earlier required lesson, or both fields null when it is a lesson the caller cannot see.
+      oneOf:
+        - type: object
+          required: [lesson_id, title]
+          properties:
+            lesson_id: { type: [string, "null"], format: uuid }
+            title: { type: [string, "null"] }
+        - type: "null"
+    Access:
+      type: object
+      required: [status, expires_at]
+      properties:
+        status: { type: string, enum: [locked, active, expired, revoked] }
+        expires_at: { type: [string, "null"], format: date-time }
+    Progress:
+      oneOf:
+        - type: object
+          required: [completed, total]
+          properties:
+            completed: { type: integer, minimum: 0 }
+            total: { type: integer, minimum: 0 }
+        - type: "null"
+    LessonRow:
+      type: object
+      required: [kind, id, title, state, lock_reason, blocker, access, progress, published_at, scheduled_for, artwork, continue]
+      properties:
+        kind: { const: lesson }
+        id: { type: string, format: uuid }
+        title: { type: string }
+        state: { $ref: "#/components/schemas/LessonState" }
+        lock_reason: { $ref: "#/components/schemas/LockReason" }
+        blocker: { $ref: "#/components/schemas/Blocker" }
+        access: { oneOf: [{ $ref: "#/components/schemas/Access" }, { type: "null" }], description: null for upcoming }
+        progress: { $ref: "#/components/schemas/Progress", description: null for upcoming }
+        published_at: { type: [string, "null"], format: date-time }
+        scheduled_for: { type: [string, "null"], format: date-time, description: Upcoming only; show in the academy's time zone (Africa/Cairo) }
+        artwork: { $ref: "#/components/schemas/Artwork", description: The lesson's own artwork, else its nearest ancestor section's (upcoming rows use the section's only) }
+        continue: { type: boolean, description: The academy's most recently watched unfinished playable lesson }
+    UnitSection:
+      type: object
+      required: [kind, id, title, artwork, lessons, children]
+      properties:
+        kind: { const: section }
+        id: { type: string, format: uuid }
+        title: { type: string }
+        artwork: { $ref: "#/components/schemas/Artwork", description: The section's own artwork }
+        lessons: { $ref: "#/components/schemas/LessonCounts" }
+        children: { type: array, items: { $ref: "#/components/schemas/UnitNode" } }
+    UnitNode:
+      oneOf: [{ $ref: "#/components/schemas/UnitSection" }, { $ref: "#/components/schemas/LessonRow" }]
+      discriminator: { propertyName: kind }
+    SectionRef:
+      type: object
+      required: [id, title]
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+    LessonRef:
+      type: object
+      required: [id, title]
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+    LessonDetail:
+      type: object
+      required: [id, title, description, state, lock_reason, blocker, access, access_days, extension_available, coupon_type, prerequisites_met, prerequisites, progress, items]
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        description: { type: string }
+        state: { $ref: "#/components/schemas/LessonState" }
+        lock_reason: { $ref: "#/components/schemas/LockReason" }
+        blocker: { $ref: "#/components/schemas/Blocker" }
+        access: { $ref: "#/components/schemas/Access" }
+        access_days: { type: integer, minimum: 1, description: The lesson's published default access duration }
+        extension_available: { type: boolean, description: The academy's annual self-service extension is unused this year. Eligibility still requires expired, unrevoked access; activation is a separate operation. }
+        coupon_type: { type: [string, "null"], description: Name of the coupon type this lesson accepts }
+        prerequisites_met: { type: boolean }
+        prerequisites:
+          type: array
+          description: One `access` row per required lesson (previous activation), then any selected assignments or exams of it.
+          items:
+            type: object
+            required: [kind, lesson_id, lesson_title, assessment_id, title, satisfied]
+            properties:
+              kind: { type: string, enum: [access, assignment, exam] }
+              lesson_id: { type: string, format: uuid }
+              lesson_title: { type: string }
+              assessment_id: { type: [string, "null"], format: uuid }
+              title: { type: string }
+              satisfied: { type: boolean, description: Previously unlocked (access) or officially submitted (assessments) }
+        progress: { $ref: "#/components/schemas/Progress" }
+        items:
+          type: array
+          description: Ordered material. A document attached to a video follows it.
+          items:
+            type: object
+            required: [id, kind, title, available, assessment_kind, assessment_id, progress]
+            properties:
+              id: { type: string, format: uuid }
+              kind: { type: string, enum: [explanation, document, assessment, answer] }
+              title: { type: string }
+              available:
+                type: boolean
+                description: |
+                  explanation/document: active lesson access (the required-order gate is the lesson's `state`);
+                  assessment: the attached assignment or exam can be opened under its own rules; answer: the
+                  student qualifies for the assessment's answer material.
+              assessment_kind: { type: [string, "null"], enum: [assignment, exam, null], description: assessment and answer items only }
+              assessment_id: { type: [string, "null"], format: uuid, description: assessment and answer items only }
+              progress:
+                oneOf:
+                  - type: object
+                    required: [completed, watched_seconds, duration_seconds, position_seconds]
+                    properties:
+                      completed: { type: boolean }
+                      watched_seconds: { type: [number, "null"] }
+                      duration_seconds: { type: [number, "null"] }
+                      position_seconds: { type: [number, "null"], description: Saved resume position }
+                  - type: "null"
