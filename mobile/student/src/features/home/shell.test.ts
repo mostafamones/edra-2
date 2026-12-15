@@ -5,7 +5,7 @@ import type { AcademyDetail, ConnectedAcademy } from "../../api/academies.ts";
 import { AccountScope } from "../../core/scope.ts";
 import { deferred, flush } from "../registration/testSupport.ts";
 import { StudentSummaryModel, allowedSections, hasTabs, shellTabs, type StudentSummary } from "./seams.ts";
-import { ALL_ACADEMIES, academySelection, accessLabel, greeting, homeDate, idTarget, initials, otherAcademies, sameSelection, selectionLabel } from "./selection.ts";
+import { ALL_ACADEMIES, academySelection, accessLabel, greeting, homeDate, idTarget, initials, msUntilNextLocalMidnight, otherAcademies, sameSelection, selectionLabel, watchLocalDate } from "./selection.ts";
 
 const A = "6f1c2f0e-8a4b-4c1d-9e2f-0123456789a1";
 const B = "6f1c2f0e-8a4b-4c1d-9e2f-0123456789b2";
@@ -85,4 +85,90 @@ test("the student summary is optional, reloads, and never commits after the acco
   gate.resolve({ preferredName: "Someone else", hasUnread: true });
   await flush();
   assert.equal(ending.summary, null);
+});
+
+test("local date scheduling handles DST, midnight rollovers, foreground transitions, and cleanup", () => {
+  const previousTz = process.env.TZ;
+  try {
+    process.env.TZ = "America/New_York";
+    assert.equal(msUntilNextLocalMidnight(new Date(2026, 2, 8, 0, 0, 0, 0)), 23 * 60 * 60 * 1000);
+    assert.equal(msUntilNextLocalMidnight(new Date(2026, 10, 1, 0, 0, 0, 0)), 25 * 60 * 60 * 1000);
+    assert.equal(msUntilNextLocalMidnight(new Date(2026, 11, 15, 23, 59, 59, 500)), 500);
+  } finally {
+    if (previousTz === undefined) delete process.env.TZ;
+    else process.env.TZ = previousTz;
+  }
+
+  let current = new Date(2026, 11, 15, 22, 0, 0, 0);
+  let nextTimerId = 1;
+  const timers = new Map<number, { fn: () => void; ms: number }>();
+  const cleared: number[] = [];
+  let foregroundHandler: (() => void) | null = null;
+  let unsubscribed = false;
+  const updates: Date[] = [];
+
+  const stop = watchLocalDate(current, (date) => updates.push(date), {
+    now: () => current,
+    setTimeout: (fn, ms) => {
+      const id = nextTimerId++;
+      timers.set(id, { fn, ms });
+      return id as unknown as ReturnType<typeof setTimeout>;
+    },
+    clearTimeout: (id) => {
+      const num = id as unknown as number;
+      if (timers.delete(num)) cleared.push(num);
+    },
+    subscribeForeground: (onForeground) => {
+      foregroundHandler = onForeground;
+      return () => {
+        unsubscribed = true;
+      };
+    },
+  });
+
+  assert.equal(updates.length, 0);
+  assert.equal(timers.size, 1);
+  assert.equal(timers.get(1)?.ms, 2 * 60 * 60 * 1000);
+
+  // Early timer wakeup before midnight does not emit and reschedules for the remaining time.
+  current = new Date(2026, 11, 15, 23, 59, 59, 999);
+  const firstTimer = timers.get(1)!;
+  timers.delete(1);
+  firstTimer.fn();
+  assert.equal(updates.length, 0);
+  assert.equal(timers.get(2)?.ms, 1);
+
+  // Midnight rollover emits once and schedules the next midnight.
+  current = new Date(2026, 11, 16, 0, 0, 0, 0);
+  const secondTimer = timers.get(2)!;
+  timers.delete(2);
+  secondTimer.fn();
+  assert.equal(updates.length, 1);
+  assert.equal(updates[0]!.getDate(), 16);
+  assert.equal(timers.get(3)?.ms, 24 * 60 * 60 * 1000);
+
+  // Foreground on the same day reschedules without emitting.
+  current = new Date(2026, 11, 16, 14, 0, 0, 0);
+  foregroundHandler!();
+  assert.equal(updates.length, 1);
+  assert.deepEqual(cleared, [3]);
+  assert.equal(timers.get(4)?.ms, 10 * 60 * 60 * 1000);
+
+  // Foreground on a new day emits and reschedules.
+  current = new Date(2026, 11, 17, 8, 30, 0, 0);
+  foregroundHandler!();
+  assert.equal(updates.length, 2);
+  assert.equal(updates[1]!.getDate(), 17);
+  assert.deepEqual(cleared, [3, 4]);
+  assert.equal(timers.get(5)?.ms, 15.5 * 60 * 60 * 1000);
+
+  // Dispose clears active timer and listener and ignores late callbacks.
+  const staleTimer = timers.get(5)!;
+  stop();
+  assert.equal(unsubscribed, true);
+  assert.equal(timers.size, 0);
+  current = new Date(2026, 11, 18, 9, 0, 0, 0);
+  staleTimer.fn();
+  foregroundHandler!();
+  assert.equal(updates.length, 2);
 });

@@ -70,3 +70,61 @@ export function initials(preferredName: string | null | undefined): string | nul
 export function homeDate(now: Date, locale?: string): string {
   return now.toLocaleDateString(locale, { weekday: "long", day: "numeric", month: "long" });
 }
+
+export function sameLocalDay(a: Date, b: Date): boolean {
+  return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+}
+
+/** Milliseconds from `now` until the next local midnight (accounting for DST transitions). */
+export function msUntilNextLocalMidnight(now: Date): number {
+  const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 0, 0);
+  return Math.max(1, next.getTime() - now.getTime());
+}
+
+export type LocalDateEnvironment = {
+  now: () => Date;
+  setTimeout: (fn: () => void, ms: number) => ReturnType<typeof setTimeout>;
+  clearTimeout: (id: ReturnType<typeof setTimeout>) => void;
+  subscribeForeground: (onForeground: () => void) => () => void;
+};
+
+/**
+ * Watches the local calendar date, firing `onDateChange` at each local midnight and on foreground
+ * transitions when the local day has changed. Returns a cleanup function for timers and listeners.
+ */
+export function watchLocalDate(
+  initialDate: Date,
+  onDateChange: (date: Date) => void,
+  env: LocalDateEnvironment,
+): () => void {
+  let current = initialDate;
+  let disposed = false;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+
+  const clearTimer = () => {
+    if (timer !== null) {
+      env.clearTimeout(timer);
+      timer = null;
+    }
+  };
+
+  const syncAndSchedule = () => {
+    if (disposed) return;
+    clearTimer();
+    const next = env.now();
+    if (!sameLocalDay(current, next)) {
+      current = next;
+      onDateChange(next);
+    }
+    timer = env.setTimeout(syncAndSchedule, msUntilNextLocalMidnight(next));
+  };
+
+  syncAndSchedule();
+  const unsubscribe = env.subscribeForeground(syncAndSchedule);
+
+  return () => {
+    disposed = true;
+    clearTimer();
+    unsubscribe();
+  };
+}
