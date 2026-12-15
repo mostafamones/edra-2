@@ -1,7 +1,7 @@
 -- Announcements: grants; management and instructor publishing authority (scope, grade vs group, academy/staff-wide,
 -- other authors, suspended members, cross-academy identifiers); audience resolution (overlap deduplication,
 -- students/parents/both, zero recipients, mixed unauthorized targets rejected whole); frozen recipients (late joins,
--- moves); lifecycle (private drafts, schedules, cancellation, scheduled revalidation, correction history, withdrawal);
+-- moves); lifecycle (private drafts, schedules, cancellation, scheduled revalidation, correction history, withdrawal, purge 5 minutes after withdrawal);
 -- reactions (replace/remove, aggregate-only recipient shapes, identities for permitted staff); student, parent and
 -- staff preview access (staff-only and parent-only isolation, replaced/revoked links, archival); no concern
 -- notifications are created; records (attach one, refuse more or unknown, frozen once published) and publication holds (an unopened
@@ -327,7 +327,7 @@ reset role;
 update public.announcements set scheduled_for = now() - interval '1 minute' where id in (pg_temp.id('a-sched'), pg_temp.id('a-cancel'));
 delete from public.announcement_scopes where user_id = pg_temp.id('inst');
 set local role service_role;
-select pg_temp.check(public.run_due_announcements(50) = '{"published":0,"failed":1}'::jsonb, 'revoked scope fails the due schedule');
+select pg_temp.check(public.run_due_announcements(50) = '{"failed": 1, "purged": 0, "published": 0}'::jsonb, 'revoked scope fails the due schedule');
 reset role;
 select pg_temp.check(pg_temp.state('a-sched') = 'failed' and (select failure from public.announcements where id = pg_temp.id('a-sched')) = 'no_scope'
   and pg_temp.state('a-cancel') = 'draft' and pg_temp.recipients('a-sched','student') = 0, 'failure recorded; cancelled stays a draft');
@@ -342,8 +342,8 @@ update public.announcements set scheduled_for = now() - interval '1 minute' wher
 -- r5 joined group B after scheduling: resolution happens at publication.
 update public.annual_student_records set primary_group_id = pg_temp.id('gb') where id = pg_temp.id('r5');
 set local role service_role;
-select pg_temp.check(public.run_due_announcements(50) = '{"published":1,"failed":0}'::jsonb, 'due schedule publishes');
-select pg_temp.check(public.run_due_announcements(50) = '{"published":0,"failed":0}'::jsonb, 'a second run publishes nothing');
+select pg_temp.check(public.run_due_announcements(50) = '{"failed": 0, "purged": 0, "published": 1}'::jsonb, 'due schedule publishes');
+select pg_temp.check(public.run_due_announcements(50) = '{"failed": 0, "purged": 0, "published": 0}'::jsonb, 'a second run publishes nothing');
 reset role;
 select pg_temp.check(pg_temp.recipients('a-sched','student') = 3, 'scheduled recipients resolve when it publishes');
 
@@ -386,12 +386,12 @@ select pg_temp.check(public.save_announcement(pg_temp.id('academy'),pg_temp.id('
   #>> '{publishOn,kind}' = 'exam', 'an unopened exam holds the draft');
 reset role;
 set local role service_role;
-select pg_temp.check(public.run_due_announcements(50) = '{"published":0,"failed":0}'::jsonb, 'a held draft waits');
+select pg_temp.check(public.run_due_announcements(50) = '{"failed": 0, "purged": 0, "published": 0}'::jsonb, 'a held draft waits');
 reset role;
 select pg_temp.check(pg_temp.state('a-hold') = 'draft', 'still a draft before the exam opens');
 update public.exams set opens_at = now() - interval '1 minute' where id = pg_temp.id('ex');
 set local role service_role;
-select pg_temp.check(public.run_due_announcements(50) = '{"published":1,"failed":0}'::jsonb, 'publishes once the exam opens');
+select pg_temp.check(public.run_due_announcements(50) = '{"failed": 0, "purged": 0, "published": 1}'::jsonb, 'publishes once the exam opens');
 reset role;
 select pg_temp.check(pg_temp.state('a-hold') = 'published' and pg_temp.recipients('a-hold','student') > 0
   and (select published_by from public.announcements where id = pg_temp.id('a-hold')) = pg_temp.id('admin')
@@ -402,6 +402,16 @@ set local role authenticated;
 select pg_temp.expect_error($s$ select public.save_announcement(pg_temp.id('academy'),gen_random_uuid(),null, pg_temp.input('Already open',
   jsonb_build_array(pg_temp.t('group','gb')),'both','students',jsonb_build_array(pg_temp.r('exam',pg_temp.id('ex'))),pg_temp.r('exam',pg_temp.id('ex'))),'draft',null) $s$, 'record_released');
 reset role;
+
+-- Withdrawn announcements are deleted with everything that belongs to them 5 minutes after withdrawal.
+update public.announcements set withdrawn_at = now() - interval '6 minutes' where id = pg_temp.id('a-inst');
+set local role service_role;
+select pg_temp.check((public.run_due_announcements(50)->>'purged')::integer = 1, 'a withdrawn announcement is purged after 5 minutes');
+reset role;
+select pg_temp.check(not exists (select 1 from public.announcements where id = pg_temp.id('a-inst'))
+  and not exists (select 1 from public.announcement_recipients where announcement_id = pg_temp.id('a-inst'))
+  and not exists (select 1 from public.announcement_targets where announcement_id = pg_temp.id('a-inst')), 'purge removes its rows');
+select pg_temp.expect_error($s$ delete from public.announcements where id = pg_temp.id('a-hold') $s$, 'announcement_history');
 
 -- Suspended and removed staff lose access.
 update public.academy_memberships set suspended_at = now() where academy_id = pg_temp.id('academy') and user_id = pg_temp.id('inst');

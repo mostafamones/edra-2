@@ -30,7 +30,9 @@ developer CLI operations: `20261223130000_dev_announcements.sql`.
   Their projection has aggregate reactions and the viewer's own only. Reaction identities: `list_announcement_reactors`
   for the author, management and staff recipients of a staff announcement.
 - Scheduled publication: `run_due_announcements(limit)` (service role) first turns held drafts whose record is now
-  released (`announcement_record_released`) into schedules due now, as the account that saved them, then claims due rows with `for update skip locked` and
+  released (`announcement_record_released`) into schedules due now, as the account that saved them, deletes withdrawn
+  announcements 5 minutes after withdrawal (`20261224170000_announcement_withdrawn_purge.sql`; the history guards allow it
+  only for the announcement being purged), then claims due rows with `for update skip locked` and
   publishes each in a subtransaction as the account that scheduled it; a refusal marks it `failed` with the reason, an
   unexpected error leaves it for the next run. The Worker cron (`src/server.ts`, every minute) calls
   `scheduled.server.ts` beside the notification and parent message dispatchers; each is independent.

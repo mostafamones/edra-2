@@ -6,7 +6,8 @@ import { publicEnv } from "@/lib/env/public";
 import type { Database } from "@/lib/supabase/database.types";
 
 /**
- * Worker cron entry (every minute): publishes due scheduled announcements. The database claims each due row with
+ * Worker cron entry (every minute): publishes due scheduled and held announcements and deletes withdrawn announcements
+ * 5 minutes after withdrawal. The database claims each due row with
  * `for update skip locked`, rechecks the scheduling account's authority, instructor scope and the audience against
  * current data, and publishes atomically or records an actionable failure. Overlapping runs never publish twice.
  * Bounded to 50 per run; anything left is picked up a minute later. Failures here never affect other cron work.
