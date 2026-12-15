@@ -53,7 +53,7 @@ Access takes precedence over progress. An expired or revoked lesson keeps its `p
 - Items are `explanation`, `document`, `assessment` and `answer`, in teaching order. `available` is the server's current answer for that item. Explanations and documents need active access. An assessment must be openable under its own rules, and answer material needs qualifying work. The required-order gate is reported by the lesson `state`, not by item flags.
 - Item `progress` carries completion, watched seconds, duration and the saved resume position for the student's own activity.
 - Item titles are visible while a lesson is locked, as on the web portal. The response never contains playback ids, provider ids, storage paths or signed links.
-- `extension_available` means the academy's annual self-service extension is unused. Activating it, redeeming coupons and authorizing playback or documents are separate operations.
+- `extension_available` means the academy's annual self-service extension is unused. Activating it, redeeming coupons, authorizing playback or documents and saving progress are separate operations: see [student playback](student-playback.md).
 - `404` covers upcoming, draft, archived, other-track and other-academy lessons.
 
 ## Errors and refresh
@@ -67,5 +67,5 @@ Access takes precedence over progress. An expired or revoked lesson keeps its `p
 
 - Handlers: `src/modules/learning/v1.ts`, with the pure projection in `src/modules/learning/units.ts`. Database reads: `list_my_lesson_curriculum`, `get_my_content_lesson`, `get_my_lesson_place` (existing) and `list_my_curriculum_artwork` (migration `20261227130000_student_curriculum_artwork.sql`). Without that migration, artwork reads as `null`.
 - The library and unit page read each academy's curriculum in pages of 100 lessons, up to 2,000 per academy.
-- Not included: search, playback authorization, progress writes, coupon redemption, extension activation, the player's Next/auto-advance and Home's Continue learning. Those belong to later milestones.
+- Not included: search and the player's Next/auto-advance selection. Playback and document authorization, progress writes, coupon redemption and extension activation are in [student playback](student-playback.md); Home's Continue learning is in [student Home](student-home.md).
 - Source contract only. CI database assertions cover the artwork read; no deployment, hosted or device verification is claimed.

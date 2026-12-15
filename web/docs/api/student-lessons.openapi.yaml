@@ -23,7 +23,7 @@ info:
     title, place and scheduled time.
 
     **Not included.** No playback credentials, provider ids, document links, progress writes, coupon redemption or
-    extension activation; those are separate operations. Item `available` flags and lesson states describe what the
+    extension activation; those are separate operations in `student-playback.openapi.yaml`. Item `available` flags and lesson states describe what the
     server would currently allow, but every later playback, document or assessment request is authorized again.
 
     **Retries.** All operations are reads and safe to repeat. Throttling uses the per-user API quota
