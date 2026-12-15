@@ -84,9 +84,20 @@ export type RecoveryGrant = Readonly<{ handle: string; expiresAt?: string }>;
  * - `session_expired`: the ticket expired, was used or is unknown; request a new code.
  * - `weak_password`: the password was refused (too weak or the same as before); the grant stays usable.
  * - `outcome_unknown`: the request was sent but no answer was read; the password may have changed.
- *   Repeating with the same grant is safe: it answers `session_expired` if the change applied.
+ *   Repeating with the same grant and the same password is safe: it answers `session_expired` if the change
+ *   applied.
+ * - `password_maybe_changed`: the server failed (`503`, `500` or another 5xx other than
+ *   `SIGN_OUT_INCOMPLETE` with `password_changed`); the password may have changed and the grant is used.
+ * - `rate_limited`: `429 THROTTLED`; the grant stays usable after `retryAfter` seconds.
  */
-export type RecoveryCompleteError = "session_expired" | "weak_password" | "outcome_unknown" | "rate_limited" | "unavailable" | "network";
+export type RecoveryCompleteError =
+  | "session_expired"
+  | "weak_password"
+  | "outcome_unknown"
+  | "password_maybe_changed"
+  | "rate_limited"
+  | "unavailable"
+  | "network";
 
 /**
  * The password changed. `otherSessionsSignedOut` is false for `502 SIGN_OUT_INCOMPLETE`

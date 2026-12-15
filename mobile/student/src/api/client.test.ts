@@ -49,6 +49,7 @@ test("sends a bearer GET without cookies and decodes the body", async () => {
   assert.deepEqual(result, { ok: true });
   assert.equal(calls[0]!.url, "https://api.example.com/api/v1/me?a=x%20y");
   assert.equal(calls[0]!.init.credentials, "omit");
+  assert.equal(calls[0]!.init.redirect, "error");
   assert.equal(header(calls[0]!, "Authorization"), "Bearer t1");
   assert.equal(header(calls[0]!, "X-Request-Id"), "id-1");
   assert.equal(header(calls[0]!, "Content-Type"), undefined);
