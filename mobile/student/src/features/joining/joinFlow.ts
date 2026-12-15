@@ -4,13 +4,16 @@ import { Model } from "../../core/model.ts";
 import { LatestRequest, type AccountScope } from "../../core/scope.ts";
 import type { InvitationLink } from "../../links/deepLinks.ts";
 import type { PendingInvitation } from "../../links/pendingInvitation.ts";
+import { EnrollmentDraft, type EnrollmentChoice } from "./enrollment.ts";
 import { JOIN_MESSAGES } from "./messages.ts";
+
+export type { EnrollmentChoice } from "./enrollment.ts";
 
 /**
  * - `resolving`: asking the trusted service which path this account takes.
  * - `review`: a unique eligible academy record (`existing`); the student confirms the connection explicitly.
- * - `enroll`: new or returning participation (`enroll`); handed to the enrollment screens (`enrollment`).
- * - `connected`: acknowledged by the server (`joined`); the welcome and Home follow.
+ * - `enroll`: new or returning participation (`enroll`); the student picks a track and group (`draft`).
+ * - `connected`: acknowledged by the server (`joined`); the welcome and the academy landing follow.
  * - `exit`: a safe outcome with staff guidance, the booking form, or an invalid invitation (`exit`).
  * - `failed`: the resolution couldn't be read; Try again.
  * - `setup`: the account must finish global setup first (the student continues to it).
@@ -23,12 +26,20 @@ export type PreviewState =
   | Readonly<{ status: "ready"; preview: InvitationPreview }>
   | Readonly<{ status: "failed"; error: InvitationPreviewError }>;
 
-/** The typed handoff to the welcome (milestone 08) and Home: the academy the server connected. */
-export type JoinedAcademy = Readonly<{ academy: JoinAcademy; alreadyConnected: boolean }>;
+/**
+ * The handoff to the welcome and the academy landing: the academy the server connected, with the artwork the
+ * invitation preview showed (its banner, else the academy icon) so the welcome continues the same picture.
+ */
+export type JoinedAcademy = Readonly<{
+  academy: JoinAcademy;
+  alreadyConnected: boolean;
+  artwork: string | null;
+  artworkColor: string | null;
+  startYear: number | null;
+}>;
 
-/** The typed handoff to enrollment (milestone 08): the offer as resolved, for this invitation kind. */
+/** The enrollment handoff: the offer as resolved, for this invitation kind. */
 export type EnrollmentOffer = Extract<JoinState, { result: "enroll" }> & Readonly<{ kind: "invite" | "booking" }>;
-export type EnrollmentChoice = Readonly<{ trackId: string | null; groupId: string | null }>;
 
 export type JoinFlowDependencies = Readonly<{
   join: JoinService;
@@ -56,6 +67,8 @@ export class JoinFlow extends Model {
   joined: JoinedAcademy | null = null;
   /** The enrollment choice last sent; kept through `group_full` and `changed` so the student can pick again. */
   lastChoice: EnrollmentChoice | null = null;
+  /** The track and group being chosen for `enroll`; reconciled with every fresh offer. */
+  readonly draft = new EnrollmentDraft();
   /** The student said the shown record isn't theirs: staff guidance, nothing sent. */
   disputed = false;
   busy = false;
@@ -85,10 +98,16 @@ export class JoinFlow extends Model {
     return this.state?.academy?.name ?? this.joined?.academy.name ?? null;
   }
 
+  /** The offer while enrolling, and while it is being refreshed after a full group or changed choice. */
   get enrollment(): EnrollmentOffer | null {
     const state = this.state;
-    if (this.phase !== "enroll" || state?.result !== "enroll") return null;
+    if ((this.phase !== "enroll" && !this.refreshing) || state?.result !== "enroll") return null;
     return { ...state, kind: this.deps.invitation.kind === "student" ? "invite" : "booking" };
+  }
+
+  /** Resolving again over a shown enrollment offer: keep the choices on screen, disabled. */
+  get refreshing(): boolean {
+    return this.phase === "resolving" && this.state?.result === "enroll";
   }
 
   start(): void {
@@ -111,10 +130,13 @@ export class JoinFlow extends Model {
     await this.complete(this.sent?.intent === "connect" ? this.sent : { intent: "connect", confirmation: state.confirmation });
   }
 
-  /** Enroll with the reviewed offer (`enroll`); the enrollment screens pick the track and group. */
-  async enroll(choice: EnrollmentChoice): Promise<void> {
+  /**
+   * Enroll with the reviewed offer (`enroll`) and the drafted track and group. The same choice after a lost
+   * answer repeats the identical request.
+   */
+  async enroll(choice: EnrollmentChoice | null = this.draft.choice): Promise<void> {
     const state = this.state;
-    if (this.phase !== "enroll" || state?.result !== "enroll" || this.busy) return;
+    if (this.phase !== "enroll" || state?.result !== "enroll" || this.busy || !choice) return;
     const same = this.sent?.intent === "enroll" && this.sent.trackId === choice.trackId && this.sent.groupId === choice.groupId;
     this.lastChoice = choice;
     await this.complete(same ? this.sent! : { intent: "enroll", confirmation: state.confirmation, ...choice });
@@ -195,7 +217,7 @@ export class JoinFlow extends Model {
       case "entry_changed":
         // Nothing was saved. Show the fresh resolution with its own confirmation and ask again.
         this.sent = null;
-        this.apply(outcome.state, "resolve", JOIN_MESSAGES.entryChanged);
+        this.apply(outcome.state, "resolve", outcome.state.result === "enroll" ? JOIN_MESSAGES.choiceChanged : JOIN_MESSAGES.entryChanged);
         return;
       case "student_required":
         this.phase = "blocked";
@@ -236,14 +258,23 @@ export class JoinFlow extends Model {
       case "enroll":
         this.state = state;
         this.phase = "enroll";
+        this.draft.sync(state, this.lastChoice);
         break;
-      case "connected":
+      case "connected": {
         this.state = state;
-        this.joined = { academy: state.academy, alreadyConnected: source === "resolve" && this.sent === null };
+        const preview = this.preview.status === "ready" ? this.preview.preview : null;
+        this.joined = {
+          academy: state.academy,
+          alreadyConnected: source === "resolve" && this.sent === null,
+          artwork: preview?.academy.bannerArtwork ?? preview?.academy.icon ?? state.academy.icon,
+          artworkColor: preview?.academy.bannerColor ?? null,
+          startYear: preview?.startYear ?? null,
+        };
         this.phase = "connected";
         this.sent = null;
         void this.deps.clear(this.deps.invitation);
         break;
+      }
       case "invalid":
         void this.deps.clear(this.deps.invitation);
       // falls through

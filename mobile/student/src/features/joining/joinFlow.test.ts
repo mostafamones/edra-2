@@ -60,7 +60,7 @@ test("an existing record waits for explicit confirmation, then connects and clea
   await flow.confirm();
   assert.deepEqual(calls[1], { op: "complete", intent: { intent: "connect", confirmation: FIRST } });
   assert.equal(flow.phase, "connected");
-  assert.deepEqual(flow.joined, { academy: ACADEMY, alreadyConnected: false });
+  assert.deepEqual(flow.joined, { academy: ACADEMY, alreadyConnected: false, artwork: "physics/orbit", artworkColor: null, startYear: 2026 });
   assert.equal(cleared.length, 1);
 });
 
@@ -102,7 +102,7 @@ test("already connected opens the academy without a completion", async () => {
   const { flow, calls, cleared } = setup({ resolve: [{ ok: true, value: { result: "connected", academy: ACADEMY } }] });
   flow.start();
   await flush();
-  assert.deepEqual(flow.joined, { academy: ACADEMY, alreadyConnected: true });
+  assert.deepEqual(flow.joined, { academy: ACADEMY, alreadyConnected: true, artwork: "physics/orbit", artworkColor: null, startYear: 2026 });
   assert.equal(calls.length, 1);
   assert.equal(cleared.length, 1);
 });

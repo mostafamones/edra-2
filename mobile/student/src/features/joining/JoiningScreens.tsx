@@ -27,12 +27,12 @@ import { useModel } from "../../services.tsx";
 import { AuthHeroAction, AuthScaffold, AuthWordmark } from "../auth/AuthScaffold.tsx";
 import { useAnnounce } from "../registration/hooks.ts";
 import type { InvitationPreviewModel } from "./invitationPreviewModel.ts";
-import type { JoinFlow, JoinedAcademy, PreviewState } from "./joinFlow.ts";
+import type { JoinFlow, PreviewState } from "./joinFlow.ts";
 import { JOIN_MESSAGES, academicYear, acceptMessage, exitMessage, previewErrorMessage } from "./messages.ts";
 
-/** The hero artwork for a preview: the academy's banner (else its icon) and tint, or the fallback art. */
-function heroArtwork(preview: InvitationPreview | null): { artwork: string | null; artworkColor: string | null } {
-  if (!preview) return { artwork: null, artworkColor: null };
+/** The hero artwork for a preview: the academy's banner (else its icon) and tint, else `fallback`, else the built-in art. */
+export function heroArtwork(preview: InvitationPreview | null, fallback: string | null = null): { artwork: string | null; artworkColor: string | null } {
+  if (!preview) return { artwork: fallback, artworkColor: null };
   return { artwork: preview.academy.bannerArtwork ?? preview.academy.icon, artworkColor: preview.academy.bannerColor };
 }
 
@@ -74,7 +74,7 @@ function InvitationHeading({ preview, loading, name }: { preview: InvitationPrev
 }
 
 /** A round close button over the hero, for cancelling the invitation. */
-function HeroClose({ label, onPress, disabled }: { label: string; onPress: () => void; disabled?: boolean }) {
+export function HeroClose({ label, onPress, disabled }: { label: string; onPress: () => void; disabled?: boolean }) {
   return (
     <Pressable
       onPress={onPress}
@@ -163,8 +163,8 @@ export type JoinScreenProps = {
   onPaste: () => void;
   /** The public booking form for a first-time student (`form`). */
   onOpenBookingForm?: () => void;
-  /** The enrollment screens (milestone 08). Without them, `enroll` exits safely with staff guidance. */
-  enrollment?: (flow: JoinFlow) => ReactNode;
+  /** The enrollment screens for `enroll` (and while that offer is refreshed). */
+  enrollment: (flow: JoinFlow, onCancel: () => void) => ReactNode;
   /** Returns to global setup when the service asks for it; the invitation stays pending. */
   onContinueSetup: () => void;
   onSignOut: () => void;
@@ -182,7 +182,7 @@ export function JoinScreen({ flow, onCancel, onScan, onPaste, onOpenBookingForm,
   useAnnounce(error);
   useAnnounce(notice);
 
-  if (phase === "enroll" && enrollment) return <>{enrollment(flow)}</>;
+  if (phase === "enroll" || flow.refreshing) return <>{enrollment(flow, onCancel)}</>;
 
   const replace = (
     <View style={styles.replace}>
@@ -249,14 +249,6 @@ export function JoinScreen({ flow, onCancel, onScan, onPaste, onOpenBookingForm,
         </>,
       );
     }
-    case "enroll":
-      return scaffold(
-        <InlineFeedback tone="warning" title={JOIN_MESSAGES.enrollUnavailable} />,
-        <>
-          <Button label="Done" fullWidth onPress={onCancel} />
-          {replace}
-        </>,
-      );
     case "exit": {
       const exit = state.exit;
       if (!exit) return scaffold(null);
@@ -388,30 +380,6 @@ export function EmptyLanding({
       </View>
       {footer}
     </View>
-  );
-}
-
-/**
- * The server acknowledged the connection. A static acknowledgement until the welcome transition and Home
- * (milestone 08 and Phase 3) replace it through `JoiningRoot`'s `welcome` handoff.
- */
-export function JoinedScreen({ joined, onContinue, footer }: { joined: JoinedAcademy; onContinue: () => void; footer?: ReactNode }) {
-  return (
-    <AuthScaffold
-      leading={<AuthWordmark />}
-      artwork={joined.academy.icon}
-      actions={<Button label="Continue" fullWidth onPress={onContinue} />}
-    >
-      <View style={styles.heading}>
-        <Text variant="label" tone="primary" style={styles.center}>
-          {joined.alreadyConnected ? "Already connected" : "You’re connected"}
-        </Text>
-        <Text variant="display" accessibilityRole="header" style={styles.center}>
-          {joined.academy.name}
-        </Text>
-      </View>
-      {footer}
-    </AuthScaffold>
   );
 }
 

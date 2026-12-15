@@ -15,7 +15,6 @@ export const JOIN_MESSAGES = {
   studentRequired: "Edra Student is for student accounts.",
   phoneUnverified: "Verify your mobile number before joining an academy.",
   setupRequired: "Finish your account setup to join this academy.",
-  enrollUnavailable: "Joining as a new student isn't available in the app yet. Contact the academy.",
   notEdraLink: "Use an Edra invitation link.",
   invalidLink: "This invitation link isn't valid.",
   storageFailed: "Couldn't keep this invitation. Try again.",
@@ -23,6 +22,12 @@ export const JOIN_MESSAGES = {
   network: REGISTRATION_MESSAGES.network,
   rateLimited: REGISTRATION_MESSAGES.rateLimited,
   unavailable: REGISTRATION_MESSAGES.unavailable,
+} as const;
+
+/** Enrollment states with no choice to offer (normally the server answers `level_unavailable` instead). */
+export const ENROLL_MESSAGES = {
+  noProgram: "This academy doesn't offer your level this year. Contact the academy.",
+  noGroup: "No group has room right now. Contact the academy.",
 } as const;
 
 /** `2026` as "Academic year 2026–27". */
