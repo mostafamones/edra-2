@@ -70,8 +70,8 @@ insert into public.academy_memberships(academy_id,user_id,role,created_by) value
 insert into cr_ids(name,id) select 'year',id from public.academic_years where academy_id=pg_temp.id('academy');
 insert into cr_ids(name,id) select 'other-year',id from public.academic_years where academy_id=pg_temp.id('other');
 insert into cr_ids(name,id) select 'room',id from public.concerns where academy_id=pg_temp.id('academy') and staff_room;
-insert into public.academic_years(id,academy_id,start_year)
-  select pg_temp.id('content-year'),pg_temp.id('academy'),max(start_year)+1 from public.academic_years where academy_id=pg_temp.id('academy');
+-- An academy has one open year; records live in the year created with it.
+update cr_ids set id=pg_temp.id('year') where name='content-year';
 insert into public.academy_levels(academy_id,level_id,sort_order) values
  (pg_temp.id('academy'),'preparatory-3',9),(pg_temp.id('other'),'preparatory-3',9);
 insert into public.groups(id,academy_id,academic_year_id,level_id,name) values
