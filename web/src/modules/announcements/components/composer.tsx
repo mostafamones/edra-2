@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { ArrowLeft01Icon, Cancel01Icon, Clock01Icon, ViewIcon } from "@hugeicons/core-free-icons";
+import { ArrowLeft01Icon, Calendar03Icon, CalendarRemove01Icon, Cancel01Icon, Clock01Icon, ViewIcon } from "@hugeicons/core-free-icons";
 
 import { DateInput } from "@/components/shared/app-input";
 import {
@@ -14,7 +14,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { academyDateTime, academyInstant } from "@/lib/academy-time";
+import { academyDateTime, academyInstant, formatAcademyDateTime } from "@/lib/academy-time";
 import type { AcademyEntry } from "@/modules/academies";
 import { useAccountProfile } from "@/modules/account/browser";
 import { TimeSelect } from "@/modules/schedules";
@@ -26,7 +26,6 @@ import {
   type StaffAnnouncement, type StaffContext, type Target,
 } from "../validation";
 import { AudiencePicker } from "./audience";
-import { ClassRow } from "./class-row";
 import { AnnouncementNoteView } from "./note";
 
 /** Prefilled context from a session or schedule occurrence: the linked class and its audience. */
@@ -195,20 +194,30 @@ export function AnnouncementComposer({ academy, userId, context, editing, prefil
                   onChange={(event) => { setBody(event.target.value); setErrors((current) => ({ ...current, body: "" })); }}
                   className="min-h-44 resize-none rounded-none border-0 border-t border-border bg-transparent px-0 py-3 leading-relaxed focus-visible:bg-transparent" />
                 {errors.body && <p role="alert" className="pb-3 text-sm text-destructive">{errors.body}</p>}
+                {!correcting && mode === "students" && linked && (
+                  <div className="pb-3">
+                    <div className="flex w-fit max-w-full items-center gap-2.5 rounded-md border bg-background/60 py-1.5 ps-2 pe-1">
+                      <span className="flex size-7 shrink-0 items-center justify-center rounded bg-primary/10 text-primary">
+                        <HugeiconsIcon icon={linked.view.available ? Calendar03Icon : CalendarRemove01Icon} strokeWidth={1.5} className="size-4" aria-hidden="true" />
+                      </span>
+                      <span className="flex min-w-0 flex-col leading-tight">
+                        <span dir="auto" className="truncate text-sm font-medium">{linked.view.title}</span>
+                        <span className="truncate text-xs text-muted-foreground tabular-nums">
+                          {linked.view.available ? formatAcademyDateTime(linked.view.startsAt) : "Class unavailable"}
+                        </span>
+                      </span>
+                      <Tooltip delayDuration={500}>
+                        <TooltipTrigger asChild>
+                          <Button type="button" variant="ghost" size="icon-xs" className="shrink-0 text-muted-foreground" aria-label="Detach class" disabled={busy} onClick={() => setLinked(null)}>
+                            <HugeiconsIcon icon={Cancel01Icon} strokeWidth={1.5} aria-hidden="true" />
+                          </Button>
+                        </TooltipTrigger>
+                        <TooltipContent>Detach</TooltipContent>
+                      </Tooltip>
+                    </div>
+                  </div>
+                )}
               </div>
-              {!correcting && mode === "students" && linked && (
-                <div className="flex items-center gap-2">
-                  <div className="min-w-0 flex-1"><ClassRow linked={linked.view} /></div>
-                  <Tooltip delayDuration={500}>
-                    <TooltipTrigger asChild>
-                      <Button type="button" variant="ghost" size="icon-sm" aria-label="Remove class" disabled={busy} onClick={() => setLinked(null)}>
-                        <HugeiconsIcon icon={Cancel01Icon} strokeWidth={1.5} aria-hidden="true" />
-                      </Button>
-                    </TooltipTrigger>
-                    <TooltipContent>Remove class</TooltipContent>
-                  </Tooltip>
-                </div>
-              )}
             </div>
           )}
           {scheduling && !correcting && (

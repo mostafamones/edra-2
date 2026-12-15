@@ -34,3 +34,14 @@ for (const width of [1440]) {
     await expect(page.getByRole("alertdialog")).toContainText("Publish to 2 staff?");
   });
 }
+
+test("a composer opened for a session links the class in the message and preselects its group", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signIn(page, `/${alpha.slug}/announcements?compose=1&session=30000000-0000-4000-8000-000000000001`);
+  const composer = page.getByRole("dialog", { name: "New announcement" });
+  await expect(composer.getByText("Physics B")).toBeVisible();
+  await expect(composer.getByText("Physics", { exact: true })).toBeVisible();
+  await composer.screenshot({ path: "/tmp/wa-shots/attach.png" });
+  await composer.getByRole("button", { name: "Detach class" }).click();
+  await expect(composer.getByText("Physics", { exact: true })).toHaveCount(0);
+});

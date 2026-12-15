@@ -343,6 +343,18 @@ select pg_temp.check(public.run_due_announcements(50) = '{"published":0,"failed"
 reset role;
 select pg_temp.check(pg_temp.recipients('a-sched','student') = 3, 'scheduled recipients resolve when it publishes');
 
+-- Linked classes: an upcoming occurrence of a recurring schedule prefills its group and links by date and start time.
+select pg_temp.act('admin');
+set local role authenticated;
+select set_config('test.sched', public.create_schedule(pg_temp.id('academy'),pg_temp.id('year'),'Physics B weekly','recurring','group',pg_temp.id('gb'),null,null,true,'Room 1',
+  (select jsonb_agg(jsonb_build_object('weekday',d,'startsAt','17:00','endsAt','18:30')) from generate_series(1,7) d),'[]')::text, true);
+select pg_temp.check(public.announcement_class_prefill(pg_temp.id('academy'),null,current_setting('test.sched')::uuid,(now() at time zone 'Africa/Cairo')::date,'17:00')
+  #>> '{target,kind}' = 'group', 'class prefill selects the group');
+select pg_temp.check(public.save_announcement(pg_temp.id('academy'),gen_random_uuid(),null, pg_temp.input('With class', jsonb_build_array(pg_temp.t('group','gb')), 'both', 'students',
+  jsonb_build_object('scheduleId',current_setting('test.sched'),'date',(now() at time zone 'Africa/Cairo')::date,'startsAt','17:00')),'draft',null) #>> '{class,title}' = 'Physics B weekly',
+  'an upcoming class links');
+reset role;
+
 -- Suspended and removed staff lose access.
 update public.academy_memberships set suspended_at = now() where academy_id = pg_temp.id('academy') and user_id = pg_temp.id('inst');
 select pg_temp.act('inst');

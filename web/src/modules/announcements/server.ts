@@ -281,7 +281,7 @@ const prefillInput = academyInput.extend({
   date: z.iso.date().nullable().default(null), time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).nullable().default(null),
 });
 const prefillSchema = z.object({
-  target: z.object({ kind: z.enum(["session", "class"]), id: z.string(), label: z.string() }),
+  target: z.object({ kind: z.enum(["session", "class", "group", "level"]), id: z.string(), label: z.string() }),
   class: classInputSchema,
   linked: classSchema.unwrap(),
 }).nullable();

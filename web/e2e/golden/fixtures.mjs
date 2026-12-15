@@ -160,6 +160,11 @@ export const fixtures = {
     return { role, yearId: YEARS.find((year) => year.academy_id === args.p_academy_id)?.id ?? null, manager, canPublish: manager, scope: [] };
   }),
   "rpc:list_announcements": guarded(() => ({ items: [] })),
+  "rpc:announcement_class_prefill": guarded(({ args }) => args.p_session_id ? {
+    target: { kind: "group", id: "20000000-0000-4000-8000-000000000001", label: "Physics B" },
+    class: { sessionId: args.p_session_id },
+    linked: { title: "Physics", startsAt: "2026-12-15T15:00:00Z", endsAt: "2026-12-15T16:30:00Z", sessionId: args.p_session_id, scheduleId: null, occursOn: null, available: true },
+  } : null),
   "rpc:search_announcement_audience": guarded(({ args }) => [
     { kind: "level", id: LEVELS[0].id, label: LEVELS[0].name, detail: "3 students" },
     { kind: "group", id: "20000000-0000-4000-8000-000000000001", label: "Physics B", detail: LEVELS[0].name },
