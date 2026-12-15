@@ -68,6 +68,7 @@ expect(`iOS URL scheme includes ${SCHEME}`, infoPlist.includes(`<string>${SCHEME
 expect("iOS deployment target is 17.0", podfileProps["ios.deploymentTarget"] === "17.0");
 expect("iOS project has no signing team", !pbxproj.includes("DEVELOPMENT_TEAM"));
 expect("iOS has no arbitrary loads", !/NSAllowsArbitraryLoads<\/key>\s*<true\/>/.test(infoPlist));
+expect("iOS requests no Face ID usage", !infoPlist.includes("NSFaceIDUsageDescription"));
 
 const gradle = readFileSync(join("android", "app", "build.gradle"), "utf8");
 const manifest = readFileSync(join("android", "app", "src", "main", "AndroidManifest.xml"), "utf8");
@@ -78,6 +79,20 @@ expect(`Android namespace is ${APP_ID}`, gradle.includes(`namespace '${APP_ID}'`
 expect("Android app name is Edra Student", strings.includes(">Edra Student</string>"));
 expect(`Android intent filter handles ${SCHEME}`, manifest.includes(`android:scheme="${SCHEME}"`));
 expect("Android main manifest disallows cleartext", manifest.includes('android:usesCleartextTraffic="false"'));
+expect(
+  "Android Auto Backup excludes secure storage",
+  manifest.includes('android:fullBackupContent="@xml/secure_store_backup_rules"') &&
+    manifest.includes('android:dataExtractionRules="@xml/secure_store_data_extraction_rules"'),
+);
+// The rules ship as expo-secure-store library resources and are merged into the app at build time.
+const xml = join("node_modules", "expo-secure-store", "android", "src", "main", "res", "xml");
+for (const rules of ["secure_store_backup_rules.xml", "secure_store_data_extraction_rules.xml"]) {
+  let content = "";
+  try {
+    content = readFileSync(join(xml, rules), "utf8");
+  } catch {}
+  expect(`Android ${rules} excludes SecureStore preferences`, /<exclude[^>]+path="SecureStore"/.test(content));
+}
 for (const permission of ["RECORD_AUDIO", "READ_EXTERNAL_STORAGE", "WRITE_EXTERNAL_STORAGE", "SYSTEM_ALERT_WINDOW"]) {
   expect(
     `Android removes ${permission}`,
