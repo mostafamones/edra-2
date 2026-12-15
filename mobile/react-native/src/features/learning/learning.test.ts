@@ -378,13 +378,15 @@ test('only the newest history read commits', async () => {
   model.dispose()
 })
 
-test('a failed upload can be dismissed: it leaves the list and its temporary copy is deleted', async () => {
+test('a refused document is released before dismissal and cannot retry', async () => {
   const released: string[] = []
   const { deps } = port((method) => (method === 'GET' ? { ok: true, value: detail() } : { ok: false, error: { kind: 'rejected', failure: { status: 422, code: 'CONTENT_REJECTED', message: 'Choose a supported document up to 25 MB.' } } }))
   const model = new LessonModel(context, 'l1', deps, { upload: async () => {}, release: (f) => void released.push(f.uri) })
   await model.load()
   await model.uploadDocument({ uri: 'file:///cache/big.zip', name: 'big.zip', mimeType: 'application/zip', bytes: 1 })
   assert.equal(model.uploads[0]!.message, 'Choose a supported document up to 25 MB.')
+  assert.deepEqual(released, ['file:///cache/big.zip'])
+  assert.equal(model.canRetryUpload(model.uploads[0]!.assetId), false)
   model.dismissUpload(model.uploads[0]!.assetId)
   assert.equal(model.uploads.length, 0)
   assert.deepEqual(released, ['file:///cache/big.zip'])
@@ -503,4 +505,23 @@ test('a refused settings read shows its message and stays retryable', async () =
   assert.equal(model.requirementsState.kind, 'failed')
   assert.equal(model.requirements, null)
   model.dispose()
+})
+
+test('a definitive video provider refusal releases the clip without retrying', async () => {
+  const { deps, calls } = port((method) => method === 'GET' ? { ok: true, value: detail() } : {
+    ok: false, error: { kind: 'rejected', failure: { status: 422, code: 'CONTENT_REJECTED', message: 'Video uploads are unavailable.' } },
+  })
+  const released: string[] = []
+  const model = new LessonModel(context, 'l1', deps, {
+    upload: async () => {}, uploadVideo: async () => assert.fail('Unexpected transfer'), release: (file) => void released.push(file.uri),
+  })
+  await model.load()
+  await model.uploadVideo({ uri: 'file:///cache/clip', name: 'clip.mp4', mimeType: 'video/mp4', bytes: 42 }, 'clip')
+  assert.equal(model.uploads[0]?.message, 'Video uploads are unavailable.')
+  assert.equal(model.canRetryUpload('clip'), false)
+  model.retryUpload('clip')
+  assert.equal(calls.length, 2)
+  assert.deepEqual(released, ['file:///cache/clip'])
+  model.dispose()
+  assert.equal(released.length, 1)
 })

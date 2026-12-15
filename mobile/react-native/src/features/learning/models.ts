@@ -619,6 +619,12 @@ export class LessonModel extends Model {
       if (!this.live(generation)) return
       const outcome = error ? await commandFailure(this.deps, error) : null
       if (!this.live(generation) || controller.signal.aborted) return
+      // A refused file or unavailable provider needs a new pick after the cause is resolved.
+      // Keep the original bytes and asset id only for errors a retry might recover from.
+      if (error?.kind === 'rejected' && ['CONTENT_REJECTED', 'INVALID_REQUEST'].includes(error.failure.code)) {
+        this.retryFiles.delete(assetId)
+        media.release(file)
+      }
       this.setUpload({ assetId, name: file.name, state: 'failed', message: outcome?.message || message })
     }
     try {
