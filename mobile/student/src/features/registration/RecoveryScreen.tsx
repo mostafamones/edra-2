@@ -115,7 +115,7 @@ export function RecoveryScreen({ flow, focused, onClose, footer }: RecoveryScree
             value={state.password}
             onChangeText={(value) => flow.setPassword(value)}
             error={state.passwordError ?? undefined}
-            disabled={busy}
+            disabled={busy || state.passwordLocked}
             textContentType="newPassword"
             autoComplete="new-password"
             autoCapitalize="none"
@@ -132,7 +132,7 @@ export function RecoveryScreen({ flow, focused, onClose, footer }: RecoveryScree
             value={state.confirmPassword}
             onChangeText={(value) => flow.setConfirmPassword(value)}
             error={state.confirmError ?? undefined}
-            disabled={busy}
+            disabled={busy || state.passwordLocked}
             textContentType="newPassword"
             autoComplete="new-password"
             autoCapitalize="none"
@@ -141,7 +141,13 @@ export function RecoveryScreen({ flow, focused, onClose, footer }: RecoveryScree
             onSubmitEditing={submitPassword}
           />
           {formError ? <InlineFeedback tone="danger" title={formError} /> : null}
-          <Button label="Update password" fullWidth loading={busy} onPress={submitPassword} style={styles.submit} />
+          <Button
+            label={state.passwordLocked ? "Try again" : "Update password"}
+            fullWidth
+            loading={busy}
+            onPress={submitPassword}
+            style={styles.submit}
+          />
         </>
       ) : null}
       {footer}

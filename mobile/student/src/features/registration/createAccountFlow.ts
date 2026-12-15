@@ -41,7 +41,7 @@ export type CreateAccountStep = "form" | "whatsapp" | "code" | "password" | "fin
  * - `waiting`: checking for the message while the screen is active.
  * - `verified`: the message arrived; the account is being created.
  * - `retry`: creating the account failed transiently; the same completion can be retried.
- * - `restart`: expired, locked, superseded or unknown; only a new link helps.
+ * - `restart`: expired, locked, superseded, unknown or refused as invalid; only a new link helps.
  * - `signInInstead`: the number already has an account, or this signup already finished.
  * - `blocked`: the service refuses an account for this number (contact the academy).
  */
@@ -73,7 +73,8 @@ export const SIGNUP_POLL_MS = 3000;
 /** Consecutive failed checks before the screen says it can't reach Edra. */
 const OFFLINE_AFTER = 2;
 
-const RESTARTABLE = new Set<string>(["expired", "locked", "superseded", "not_found"]);
+/** `invalid_request`: the server refuses this challenge's request as sent; repeating it can't help. */
+const RESTARTABLE = new Set<string>(["expired", "locked", "superseded", "not_found", "invalid_request"]);
 const SIGN_IN_INSTEAD = new Set<string>(["already_registered"]);
 
 async function settle<T, E extends string>(run: () => Promise<ServiceResult<T, E>>, fallback: E): Promise<ServiceResult<T, E>> {
@@ -279,11 +280,13 @@ export class CreateAccountFlow extends Model {
     const signal = this.controller.signal;
     const result = await settle(() => this.deps.service.verifySignupCode({ phone, code: this.code }, { signal }), "network" as CodeError);
     if (epoch !== this.epoch) return null;
-    this.busy = false;
     if (result.ok) {
       this.code = "";
-      return this.finish(phone);
+      return this.finish(phone, "code");
     }
+    // No answer (or a server failure): the code may have confirmed the number. Find out by signing in.
+    if (result.error === "network" || result.error === "unavailable") return this.reconcileCode(phone, result.error);
+    this.busy = false;
     return this.codeFailure(result.error);
   }
 
@@ -446,6 +449,11 @@ export class CreateAccountFlow extends Model {
     const result = await settle(() => this.deps.service.readSignup({ id: challenge.id, claim: challenge.claim }, { signal }), "network");
     this.checking = false;
     if (epoch !== this.epoch || this.whatsapp !== "waiting") return;
+    if (!result.ok && result.error === "invalid_request") {
+      // Refused as sent: polling again would be refused forever.
+      this.terminal("invalid_request");
+      return;
+    }
     if (!result.ok) {
       this.failures += 1;
       const offline = this.failures >= OFFLINE_AFTER;
@@ -503,7 +511,7 @@ export class CreateAccountFlow extends Model {
       this.schedule(SIGNUP_POLL_MS);
       return null;
     }
-    if (error === "unavailable" || error === "network" || error === "invalid_request") {
+    if (error === "unavailable" || error === "network") {
       this.whatsapp = "retry";
       this.formError = signupOutcomeMessage(error);
       this.changed();
@@ -536,8 +544,40 @@ export class CreateAccountFlow extends Model {
     return null;
   }
 
+  /**
+   * The code check's answer was lost. Signing in with the password settles it: success means the number was
+   * confirmed; an unconfirmed number or another unknown keeps the code step (nothing claims the account
+   * exists); refused credentials can also mean an existing account kept its original password.
+   */
+  private async reconcileCode(phone: string, error: CodeError): Promise<CreateAccountFocus> {
+    const epoch = this.epoch;
+    let result: SignInResult;
+    try {
+      result = await this.deps.signIn(phone, this.password);
+    } catch {
+      result = { ok: false, failure: "other" };
+    }
+    if (epoch !== this.epoch) return null;
+    this.busy = false;
+    if (result.ok) {
+      this.password = "";
+      this.code = "";
+      this.step = "done";
+      this.outcome = { kind: "signedIn" };
+      this.changed();
+      return null;
+    }
+    if (result.failure === "invalidCredentials") {
+      this.leave({ kind: "signIn", phone, notice: REGISTRATION_MESSAGES.originalPassword });
+      return null;
+    }
+    this.formError = result.failure === "phoneNotConfirmed" ? REGISTRATION_MESSAGES.codeUnconfirmed : codeMessage(error);
+    this.changed();
+    return null;
+  }
+
   /** The account exists: sign in through the session with the password still in memory, then forget it. */
-  private async finish(phone: string): Promise<CreateAccountFocus> {
+  private async finish(phone: string, via: "whatsapp" | "code" = "whatsapp"): Promise<CreateAccountFocus> {
     const epoch = this.epoch;
     this.step = "finishing";
     this.busy = true;
@@ -560,8 +600,15 @@ export class CreateAccountFlow extends Model {
       this.changed();
       return null;
     }
+    // The code confirmed an account that existed unconfirmed and kept its original password.
+    if (via === "code" && result.failure === "invalidCredentials") {
+      this.leave({ kind: "signIn", phone, notice: REGISTRATION_MESSAGES.originalPassword });
+      return null;
+    }
+    // Never claim an account was created when sign-in reports the number unconfirmed.
+    const notice = result.failure === "phoneNotConfirmed" ? null : REGISTRATION_MESSAGES.accountCreated;
     // A sign-out or teardown superseded the sign-in; the account exists either way.
-    this.leave({ kind: "signIn", phone, notice: REGISTRATION_MESSAGES.accountCreated });
+    this.leave({ kind: "signIn", phone, notice });
     return null;
   }
 

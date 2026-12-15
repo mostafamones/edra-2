@@ -41,12 +41,15 @@ export const REGISTRATION_MESSAGES = {
   recoveryUnknown: "Couldn't confirm the update. Try again.",
   passwordMaybeChanged: "Your password may have changed. Sign in with your new password, or reset it again.",
   invalidCode: "That code is incorrect.",
+  possiblyUsedCode: "That code may already have been used. Request a new one.",
   expiredCode: "That code has expired. Request a new one.",
   deliveryFailed: "Edra couldn't send the code. Try again.",
   recoveryExpired: "Recovery expired. Request a new code.",
   codeResent: "A new code was sent.",
   checkingOffline: "Can't reach Edra. Still waiting for your message.",
   accountCreated: "Account created. Sign in to continue.",
+  codeUnconfirmed: "Couldn't confirm the code. Try again.",
+  originalPassword: "If you already have an account, sign in with your original password or reset it.",
   passwordUpdated: "Password updated. Sign in with your new password.",
   passwordUpdatedOthersRemain: "Password updated. Other devices may stay signed in until they're signed out.",
 } as const;
@@ -111,13 +114,13 @@ export function signupOutcomeMessage(error: Exclude<SignupStatus, "pending" | "v
     case "conflict":
       return REGISTRATION_MESSAGES.conflict;
     case "not_found":
+    case "invalid_request":
       return REGISTRATION_MESSAGES.notFound;
     case "weak_password":
       return REGISTRATION_MESSAGES.weakPassword;
     case "network":
       return REGISTRATION_MESSAGES.network;
     case "pending":
-    case "invalid_request":
     case "unavailable":
       return REGISTRATION_MESSAGES.unavailable;
   }
@@ -152,6 +155,8 @@ export function recoveryCompleteMessage(error: RecoveryCompleteError): string {
       return REGISTRATION_MESSAGES.weakRecoveryPassword;
     case "outcome_unknown":
       return REGISTRATION_MESSAGES.recoveryUnknown;
+    case "password_maybe_changed":
+      return REGISTRATION_MESSAGES.passwordMaybeChanged;
     case "rate_limited":
       return REGISTRATION_MESSAGES.rateLimited;
     case "network":

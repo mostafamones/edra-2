@@ -247,6 +247,23 @@ test("an interrupted link is restored without its URL; it keeps being checked an
   assert.equal(flow.link?.link, LINK);
 });
 
+test("a slow status check cannot stall polling for a replacement link", async () => {
+  const old = deferred<SetupResult<ParentLinkStatus>>();
+  let checks = 0;
+  const { flow, time } = await started({
+    readSetup: async () => ok(status({ parentLink: pendingLink({ retryAt: iso(0) }) })),
+    readParentLink: async () => ++checks === 1 ? old.promise : ok(pendingLink()),
+  });
+  await flow.newLink();
+  await time.advance(PARENT_POLL_MS);
+  assert.equal(checks, 2);
+  old.resolve(ok({ status: "none" }));
+  await flush();
+  await time.advance(PARENT_POLL_MS);
+  assert.equal(checks, 3);
+  assert.equal(flow.link?.link, LINK);
+});
+
 test("an interrupted code is restored with its resend time", async () => {
   const { flow } = await started({
     readSetup: async () => ok(status({ parentMethods: ["code"], parentLink: null })),

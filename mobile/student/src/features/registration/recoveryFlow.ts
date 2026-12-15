@@ -51,8 +51,10 @@ async function settle<T, E extends string>(run: () => Promise<ServiceResult<T, E
  * held only here (the service keeps the single-use recovery ticket in memory); it is never stored, never
  * given to the auth authority and never signs the student in. Setting the password signs out every session
  * of the account, so the student signs in again with the new password. Leaving the flow discards an unused
- * grant. An unanswered password update is reported as unknown and can be repeated with the same grant; if
- * the repeat finds the ticket used, the password may have changed and the student is sent to sign in.
+ * grant. An unanswered password update is reported as unknown and can be repeated with the same grant and
+ * the same (locked) password; if the repeat finds the ticket used, or the server fails with a 5xx, the
+ * password may have changed and the student is sent to sign in. `429 THROTTLED` keeps the grant and waits
+ * for `Retry-After`.
  */
 export class RecoveryFlow extends Model {
   step: RecoveryStep = "phone";
@@ -74,10 +76,19 @@ export class RecoveryFlow extends Model {
   verifyingPhone: string | null = null;
   /** Epoch milliseconds before which a new code can't be requested. */
   resendAt: number | null = null;
+  /**
+   * An update was sent and its answer lost: the password fields are locked so a retry repeats exactly the
+   * password that may already be set.
+   */
+  passwordLocked = false;
 
   private grant: RecoveryGrant | null = null;
   /** A password update was sent with the current grant and its outcome is unknown. */
   private uncertain = false;
+  private codeMayBeUsed = false;
+  /** Epoch milliseconds before which the server asked not to repeat a request (`429 THROTTLED`). */
+  private verifyBlockedUntil: number | null = null;
+  private updateBlockedUntil: number | null = null;
   private controller = new AbortController();
   private readonly onPasswordChanged: RecoveryDependencies["onPasswordChanged"];
   private disposed = false;
@@ -113,6 +124,7 @@ export class RecoveryFlow extends Model {
   }
 
   setPassword(value: string): void {
+    if (this.passwordLocked) return;
     this.password = value;
     this.passwordError = null;
     this.formError = null;
@@ -120,6 +132,7 @@ export class RecoveryFlow extends Model {
   }
 
   setConfirmPassword(value: string): void {
+    if (this.passwordLocked) return;
     this.confirmPassword = value;
     this.confirmError = null;
     this.formError = null;
@@ -172,6 +185,7 @@ export class RecoveryFlow extends Model {
       this.resendAt = this.clock.now() + CODE_RESEND_SECONDS * 1000;
       this.code = "";
       this.codeError = null;
+      this.codeMayBeUsed = false;
       this.notice = REGISTRATION_MESSAGES.codeResent;
     } else {
       this.formError = codeMessage(result.error);
@@ -188,6 +202,7 @@ export class RecoveryFlow extends Model {
       this.changed();
       return "code";
     }
+    if (this.blocked(this.verifyBlockedUntil)) return null;
     const epoch = this.epoch;
     const phone = this.verifyingPhone;
     this.busy = true;
@@ -200,17 +215,28 @@ export class RecoveryFlow extends Model {
       return null;
     }
     this.busy = false;
-    this.code = "";
     if (!result.ok) {
       if (result.error === "invalid_code" || result.error === "expired_code") {
-        this.codeError = codeMessage(result.error);
+        this.code = "";
+        if (this.codeMayBeUsed) {
+          this.codeError = REGISTRATION_MESSAGES.possiblyUsedCode;
+          this.resendAt = null;
+        } else {
+          this.codeError = codeMessage(result.error);
+        }
         this.changed();
         return "code";
       }
+      // Verification may have consumed the code before the response or ticket was lost.
+      if (result.error === "network" || result.error === "unavailable") this.codeMayBeUsed = true;
+      if (result.error === "rate_limited" && result.retryAfter) this.verifyBlockedUntil = this.clock.now() + result.retryAfter * 1000;
       this.formError = codeMessage(result.error);
       this.changed();
       return null;
     }
+    this.code = "";
+    this.codeMayBeUsed = false;
+    this.verifyBlockedUntil = null;
     this.grant = result.value;
     this.uncertain = false;
     this.step = "password";
@@ -220,6 +246,7 @@ export class RecoveryFlow extends Model {
 
   async submitPassword(): Promise<RecoveryFocus> {
     if (this.busy || this.step !== "password" || !this.grant || !this.verifyingPhone) return null;
+    if (this.blocked(this.updateBlockedUntil)) return null;
     this.passwordError = newPasswordError(this.password);
     this.confirmError = this.passwordError
       ? null
@@ -247,38 +274,27 @@ export class RecoveryFlow extends Model {
     if (epoch !== this.epoch) return null;
     this.busy = false;
     if (result.ok) {
-      this.grant = null;
-      this.uncertain = false;
-      this.clearSecrets();
-      void Promise.resolve()
-        .then(() => this.onPasswordChanged?.())
-        .catch(() => {});
-      this.step = "done";
-      this.outcome = result.value.otherSessionsSignedOut
-        ? { phone, notice: REGISTRATION_MESSAGES.passwordUpdated, warning: false }
-        : { phone, notice: REGISTRATION_MESSAGES.passwordUpdatedOthersRemain, warning: true };
-      this.changed();
+      this.end(
+        phone,
+        result.value.otherSessionsSignedOut
+          ? { notice: REGISTRATION_MESSAGES.passwordUpdated, warning: false }
+          : { notice: REGISTRATION_MESSAGES.passwordUpdatedOthersRemain, warning: true },
+      );
       return null;
     }
     const error = result.error;
     if (error === "outcome_unknown") {
-      // The same grant may be sent again: it answers `session_expired` if this one applied.
+      // The same grant may be sent again with the same password: it answers `session_expired` if this applied.
       this.uncertain = true;
+      this.passwordLocked = true;
       this.formError = recoveryCompleteMessage(error);
       this.changed();
       return null;
     }
-    if (error === "session_expired" && this.uncertain) {
-      // The earlier unanswered update most likely changed the password and revoked the ticket.
-      this.grant = null;
-      this.uncertain = false;
-      this.clearSecrets();
-      void Promise.resolve()
-        .then(() => this.onPasswordChanged?.())
-        .catch(() => {});
-      this.step = "done";
-      this.outcome = { phone, notice: REGISTRATION_MESSAGES.passwordMaybeChanged, warning: true };
-      this.changed();
+    if (error === "password_maybe_changed" || (error === "session_expired" && this.uncertain)) {
+      // A server failure, or a repeat that found the ticket used after an unanswered update: the password
+      // may have changed and the ticket is spent.
+      this.end(phone, { notice: REGISTRATION_MESSAGES.passwordMaybeChanged, warning: true });
       return null;
     }
     if (error === "session_expired") {
@@ -292,14 +308,41 @@ export class RecoveryFlow extends Model {
       return null;
     }
     if (error === "weak_password") {
+      // Checked after the ticket: an earlier unanswered update didn't apply, so the password can change.
+      this.uncertain = false;
+      this.passwordLocked = false;
       this.passwordError = recoveryCompleteMessage(error);
       this.confirmPassword = "";
       this.changed();
       return "password";
     }
+    if (error === "rate_limited" && result.retryAfter) this.updateBlockedUntil = this.clock.now() + result.retryAfter * 1000;
     this.formError = recoveryCompleteMessage(error);
     this.changed();
     return null;
+  }
+
+  /** True (with feedback) while the server's `Retry-After` hasn't passed. */
+  private blocked(until: number | null): boolean {
+    if (until === null || this.clock.now() >= until) return false;
+    this.formError = REGISTRATION_MESSAGES.cooldown;
+    this.changed();
+    return true;
+  }
+
+  /** The password changed, or may have: the grant is spent, local account data is cleared, sign in next. */
+  private end(phone: string, result: Readonly<{ notice: string; warning: boolean }>): void {
+    this.grant = null;
+    this.uncertain = false;
+    this.passwordLocked = false;
+    this.updateBlockedUntil = null;
+    this.clearSecrets();
+    void Promise.resolve()
+      .then(() => this.onPasswordChanged?.())
+      .catch(() => {});
+    this.step = "done";
+    this.outcome = { phone, ...result };
+    this.changed();
   }
 
   /**
@@ -324,6 +367,8 @@ export class RecoveryFlow extends Model {
     this.controller.abort();
     this.controller = new AbortController();
     this.uncertain = false;
+    this.passwordLocked = false;
+    this.updateBlockedUntil = null;
     const grant = this.grant;
     this.grant = null;
     if (grant) void this.service.discardRecovery(grant).catch(() => {});
@@ -339,8 +384,10 @@ export class RecoveryFlow extends Model {
   }
 
   private clearSecrets(): void {
+    this.codeMayBeUsed = false;
     this.code = "";
     this.password = "";
     this.confirmPassword = "";
+    this.passwordLocked = false;
   }
 }

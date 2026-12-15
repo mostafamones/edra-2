@@ -236,3 +236,129 @@ test("leaving aborts the requests in flight", async () => {
   await requesting;
   assert.equal(flow.step, "phone");
 });
+
+{
+  test("a server failure (5xx) ends recovery: the password may have changed", async () => {
+    const { flow, changed, calls } = setup({ completeRecovery: async () => ({ ok: false, error: "password_maybe_changed" }) });
+    await toPassword(flow);
+    flow.setPassword("new password");
+    flow.setConfirmPassword("new password");
+    await flow.submitPassword();
+    assert.equal(flow.step, "done");
+    assert.equal(flow.verified, false);
+    assert.deepEqual(flow.outcome, { phone: "+201001234567", notice: REGISTRATION_MESSAGES.passwordMaybeChanged, warning: true });
+    assert.equal(flow.password, "");
+    assert.equal(calls.filter(([name]) => name === "completeRecovery").length, 1);
+    await flush();
+    assert.equal(changed.length, 1);
+  });
+}
+
+test("a throttled update keeps the grant and waits for Retry-After before sending again", async () => {
+  let attempt = 0;
+  const { flow, time, calls } = setup({
+    completeRecovery: async () => (++attempt === 1 ? { ok: false, error: "rate_limited", retryAfter: 30 } : { ok: true, value: { otherSessionsSignedOut: true } }),
+  });
+  await toPassword(flow);
+  flow.setPassword("new password");
+  flow.setConfirmPassword("new password");
+  await flow.submitPassword();
+  assert.equal(flow.step, "password");
+  assert.equal(flow.verified, true);
+  assert.equal(flow.formError, REGISTRATION_MESSAGES.rateLimited);
+  await flow.submitPassword();
+  assert.equal(flow.formError, REGISTRATION_MESSAGES.cooldown);
+  assert.equal(calls.filter(([name]) => name === "completeRecovery").length, 1);
+  await time.advance(30_000);
+  await flow.submitPassword();
+  assert.equal(flow.step, "done");
+  assert.equal(calls.filter(([name]) => name === "completeRecovery").length, 2);
+});
+
+test("after an unanswered update the password can't change; the retry repeats the same password", async () => {
+  let attempt = 0;
+  const passwords: string[] = [];
+  const { flow } = setup({
+    completeRecovery: async (_grant, password) => {
+      passwords.push(password);
+      return ++attempt === 1 ? { ok: false, error: "outcome_unknown" } : { ok: true, value: { otherSessionsSignedOut: true } };
+    },
+  });
+  await toPassword(flow);
+  flow.setPassword("new password");
+  flow.setConfirmPassword("new password");
+  await flow.submitPassword();
+  assert.equal(flow.passwordLocked, true);
+  flow.setPassword("another password");
+  flow.setConfirmPassword("another password");
+  assert.equal(flow.password, "new password");
+  await flow.submitPassword();
+  assert.deepEqual(passwords, ["new password", "new password"]);
+  assert.equal(flow.step, "done");
+  assert.equal(flow.passwordLocked, false);
+});
+
+test("a weak-password answer after an unanswered update unlocks the password (the ticket was unused)", async () => {
+  let attempt = 0;
+  const { flow } = setup({
+    completeRecovery: async () => (++attempt === 1 ? { ok: false, error: "outcome_unknown" } : { ok: false, error: "weak_password" }),
+  });
+  await toPassword(flow);
+  flow.setPassword("new password");
+  flow.setConfirmPassword("new password");
+  await flow.submitPassword();
+  assert.equal(await flow.submitPassword(), "password");
+  assert.equal(flow.passwordLocked, false);
+  flow.setPassword("stronger password");
+  assert.equal(flow.password, "stronger password");
+});
+
+test("verification unavailable (503) keeps the code for a retry; throttling waits for Retry-After", async () => {
+  let attempt = 0;
+  const { flow, time, calls } = setup({
+    verifyRecoveryCode: async () =>
+      ++attempt === 1
+        ? { ok: false, error: "unavailable" }
+        : attempt === 2
+          ? { ok: false, error: "rate_limited", retryAfter: 20 }
+          : { ok: true, value: { handle: "grant-1" } },
+  });
+  flow.setPhone("+20 100 123 4567");
+  await flow.requestCode();
+  flow.setCode("246810");
+  await flow.verifyCode();
+  assert.equal(flow.step, "code");
+  assert.equal(flow.code, "246810");
+  assert.equal(flow.formError, REGISTRATION_MESSAGES.unavailable);
+  await flow.verifyCode();
+  assert.equal(flow.formError, REGISTRATION_MESSAGES.rateLimited);
+  await flow.verifyCode();
+  assert.equal(flow.formError, REGISTRATION_MESSAGES.cooldown);
+  assert.equal(calls.filter(([name]) => name === "verifyRecoveryCode").length, 2);
+  await time.advance(20_000);
+  assert.equal(await flow.verifyCode(), "password");
+  const verifies = calls.filter(([name]) => name === "verifyRecoveryCode");
+  assert.deepEqual(verifies[0], verifies[2]);
+});
+
+for (const error of ["network", "unavailable"] as const) {
+  test(`invalid code after ${error} offers immediate replacement only for the affected challenge`, async () => {
+    let attempts = 0;
+    const { flow, calls } = setup({
+      verifyRecoveryCode: async () => ({ ok: false, error: attempts++ === 0 ? error : "invalid_code" }),
+    });
+    flow.setPhone("+20 100 123 4567");
+    await flow.requestCode();
+    flow.setCode("246810");
+    await flow.verifyCode();
+    await flow.verifyCode();
+    assert.equal(flow.codeError, REGISTRATION_MESSAGES.possiblyUsedCode);
+    assert.equal(flow.resendAt, null);
+    await flow.resendCode();
+    assert.equal(calls.filter(([name]) => name === "requestRecoveryCode").length, 2);
+    flow.setCode("123456");
+    await flow.verifyCode();
+    assert.equal(flow.codeError, REGISTRATION_MESSAGES.invalidCode);
+    assert.notEqual(flow.resendAt, null);
+  });
+}
