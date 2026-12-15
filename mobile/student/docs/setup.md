@@ -16,9 +16,9 @@ After every sign-in and every session restore, the production root reads the stu
 
 Verified steps are reused: a verified parent is never asked again and a set level is fixed. Returning to the app (or to the screen) quietly re-reads setup, so a step finished on another device or in the web portal is not asked again; a quiet read that fails, or that reports the same step, keeps the current view and input. `409 SETUP_COMPLETE` and `409 PROFILE_INCOMPLETE` re-read setup and follow the service. A failed first read shows **Try again**; a staff account (`403 STUDENT_ACCOUNT_REQUIRED`) is blocked with only **Sign out**. `401` is handled by the transport and session (one refresh, then sign-out of that scope only).
 
-### Seam for joining (milestone 07)
+### Joining
 
-`postSetupDestination(next, hasPendingInvitation)` (`src/features/setup/destination.ts`) returns `invitation` (a pending invitation goes to joining even when an academy is already connected), `joinOptions` (Scan QR code, Paste invite link, Skip for now) or `home`. Until joining and Home exist, `complete` renders the temporary `SignedInScreen` landing. Setup never reads, clears or replaces the pending invitation; it stays in `LinkIntake` and secure storage through setup and sign-out.
+`postSetupDestination(next, hasPendingInvitation)` (`src/features/setup/destination.ts`) returns `invitation` (a pending invitation goes to joining even when an academy is already connected), `joinOptions` (Scan QR code, Paste invite link, Skip for now) or `home`. `complete` renders `JoiningRoot`, which follows it ([joining](joining.md)); `home` is the temporary `SignedInScreen` placeholder. When joining reports `setup_required`, **Continue setup** remounts `SetupHost` to re-read the status. Setup never reads, clears or replaces the pending invitation; it stays in `LinkIntake` and secure storage through setup and sign-out.
 
 ## Parent contact
 

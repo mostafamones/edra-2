@@ -13,7 +13,8 @@ Navigation, deep link intake, session lifecycle and API transport under `src/`. 
 | `publicApi` (`PublicApiClient`) | Credential-free transport for public endpoints (signup, recovery, invitation preview) | `null` |
 | `registration` (`ProductionRegistrationService`) | Account creation and recovery ([authentication](authentication.md#integration)) | `null` |
 | `setup` (`ApiSetupService`) | Student setup over `api` ([setup](setup.md#integration)) | `null` |
-| `links` (`LinkIntake`) | Deep link intake and pending invitation | Same |
+| `invitations` | Credential-free preview over `publicApi`, bearer resolution and confirmation over `api` (`ApiJoinService`) and the configured origin ([joining](joining.md)) | `null` |
+| `links` (`LinkIntake`) | Deep link, scan and paste intake and the pending invitation; HTTPS links trusted only on the configured origin | Same, no HTTPS hosts |
 
 `src/config.ts` revalidates the public values inlined at bundle time. `src/environment.ts` parses URLs without the partial React Native `URL` class, so the same checks run in Node and Hermes.
 
@@ -21,8 +22,9 @@ Navigation, deep link intake, session lifecycle and API transport under `src/`. 
 
 `src/navigation/RootNavigator.tsx` hosts one React Navigation native stack (`react-native-screens`: `UINavigationController` on iOS, fragments with system back on Android). The theme comes from the semantic tokens, so bars match the true-black dark canvas. `src/navigation/routes.ts` types every route and its params. Params carry identifiers only.
 
-- Production registers `Bootstrap`, rendered by `RootScreen`, plus `CreateAccount` and `RecoverPassword` above it. `Bootstrap` shows the title and session status (restoration through `LoadingState`, a `Try again` `InlineFeedback`, signing out), sign-in while signed out, and for a signed-in account [student setup](setup.md) followed by the signed-in landing; the two flows are linked whenever a registration service is bound, which every configured build has ([authentication](authentication.md)).
-- Development (`__DEV__`) also registers `DevHub` (initial route), `DevGallery`, `DevRouteProbe`, `DevInvitation`, `DevSignIn`, `DevCreateAccount`, `DevRecoverPassword`, `DevSetupScenarios` and `DevSetup`. They load through a `__DEV__`-guarded `require` of `src/dev/developmentScreens.tsx`; Metro folds it away in production, so release bundles contain no developer screens or sample tokens. `npm run export:verify` checks both platform exports for them.
+- Production registers `Bootstrap`, rendered by `RootScreen`, plus `CreateAccount` and `RecoverPassword` above it. `Bootstrap` shows the title and session status (restoration through `LoadingState`, a `Try again` `InlineFeedback`, signing out), sign-in while signed out (after an invitation's preview when one is pending), and for a signed-in account [student setup](setup.md) followed by [joining](joining.md); the two flows are linked whenever a registration service is bound, which every configured build has ([authentication](authentication.md)).
+- Production also registers `ScanInvitation`, the full-screen QR scanner ([joining](joining.md#camera)).
+- Development (`__DEV__`) also registers `DevHub` (initial route), `DevGallery`, `DevRouteProbe`, `DevInvitation`, `DevSignIn`, `DevCreateAccount`, `DevRecoverPassword`, `DevSetupScenarios`, `DevSetup`, `DevJoinScenarios` and `DevJoin`. They load through a `__DEV__`-guarded `require` of `src/dev/developmentScreens.tsx`; Metro folds it away in production, so release bundles contain no developer screens or sample tokens. `npm run export:verify` checks both platform exports for them.
 - The container receives no `linking` config. Deep links are routed from typed intake events via `routeForIntake`, so invitation tokens never enter navigation state.
 
 ## Deep links and pending invitations
@@ -33,13 +35,13 @@ Navigation, deep link intake, session lifecycle and API transport under `src/`. 
 | --- | --- |
 | `edra-student://invite/student/<token>` or `edra-student:///invite/student/<token>` | Student invite |
 | `edra-student://invite/booking/<token>` and `.../join` | Booking link |
-| `https://<trusted host>/invite/...` with the same paths | Same, only for hosts passed in `trustedHosts` (none yet) |
+| `https://<trusted host>/invite/...` with the same paths | Same, only for the configured student origin's host (`trustedInvitationHosts(EXPO_PUBLIC_EDRA_API_ORIGIN)`; none when unconfigured) |
 
 Tokens must match the web's shape (43 base64url characters). A malformed token on an invitation path is `invalid`. Every other URL is `unsupported` and ignored, including the dev client's launcher URLs, other schemes and hosts, credentials, unknown paths and URLs over 2,048 characters. Query strings and fragments are ignored.
 
 `LinkIntake` subscribes to `Linking` before reading the initial URL, so no link is missed. All intake work is serialized. The stored invitation and the cold-launch URL are processed first, once per instance; running links received during startup wait for them and then win as the newer links. A running delivery of the cold-launch URL itself during startup is processed once. After `stop()`, `start()` resubscribes without replaying the cold-launch URL. Running links are processed in arrival order. A recognised invitation replaces the pending one in `PendingInvitationStore`, which stores it in secure storage for 30 days to match the web's pending invite cookie. The invitation survives restarts, sign-in and account setup. It is cleared only by `clearPending()` (consumed or cancelled), a newer link or expiry. It is a device-level intent: opening a link never joins, and the trusted service resolves it for whichever account confirms. Displays use `redactToken`. Never log URLs or tokens.
 
-Production keeps the invitation pending through sign-in, sign-out and the signed-in landing until joining screens exist. Development opens `DevInvitation` for each outcome. Universal links and Android App Links are not configured: they need hosted association files on the web origin.
+`accept(text)` handles a scanned QR value or pasted link the same way and answers the outcome directly; `clearIfPending(invitation)` clears only that same invitation, so finishing an older one never discards a newer link. Production never navigates on an intake event: the root renders the invitation's preview or [joining](joining.md) wherever the student returns, so creation, recovery and the scanner keep their place. Development opens `DevInvitation` for outcomes received while the developer hub is showing. Universal links and Android App Links are not configured: they need hosted association files on the web origin.
 
 ## Session and secure storage
 
