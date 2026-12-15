@@ -14,6 +14,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { StatusBar } from "expo-status-bar";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { egyptianPhonePrefix } from "../../auth/phone.ts";
 import {
   ArtworkBanner,
   Button,
@@ -64,6 +65,8 @@ export function SignInScreen({ form, onCreateAccount, onForgotPassword, footer }
   const focus = (target: SignInFocus) => {
     if (target === "phone") phoneRef.current?.focus();
     else if (target === "password") passwordRef.current?.focus();
+    const error = target === "phone" ? form.phoneError : target === "password" ? form.passwordError : null;
+    if (Platform.OS === "ios" && error) AccessibilityInfo.announceForAccessibility(error);
   };
   const submit = () => void form.submit().then(focus);
 
@@ -113,7 +116,7 @@ export function SignInScreen({ form, onCreateAccount, onForgotPassword, footer }
             <TextField
               inputRef={phoneRef}
               label="Mobile number"
-              prefixText="+20"
+              prefixText={egyptianPhonePrefix(phone)}
               value={phone}
               onChangeText={(value) => form.setPhone(value)}
               error={phoneError ?? undefined}

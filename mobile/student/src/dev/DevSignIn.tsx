@@ -28,7 +28,7 @@ export async function previewSignIn(_phone: string, password: string): Promise<S
 
 /**
  * Development-only sign-in preview: the production screen over a local outcome table, with an appearance
- * switch in the header. It never stores a session.
+ * switch below the form. It never stores a session.
  */
 export function DevSignIn({ navigation }: RootScreenProps<"DevSignIn">) {
   const { scheme, setPreference } = useTheme();
@@ -49,25 +49,23 @@ export function DevSignIn({ navigation }: RootScreenProps<"DevSignIn">) {
 
   useLayoutEffect(() => {
     navigation.setOptions({
-      headerTransparent: true,
-      headerTitle: "",
-      headerTintColor: "#FFFFFF",
-      headerRight: () => (
-        <Button
-          label={scheme === "dark" ? "Light" : "Dark"}
-          variant="ghost"
-          size="sm"
-          accessibilityLabel={`Switch to ${scheme === "dark" ? "light" : "dark"} appearance`}
-          onPress={() => setPreference(scheme === "dark" ? "light" : "dark")}
-        />
-      ),
+      headerShown: false,
     });
-  }, [navigation, scheme, setPreference]);
+  }, [navigation]);
 
   return (
     <SignInScreen
       form={form}
-      footer={succeeded ? <InlineFeedback tone="success" title="Signed in (preview)" /> : null}
+      footer={
+        <>
+          {succeeded ? <InlineFeedback tone="success" title="Signed in (preview)" /> : null}
+          <Button label={scheme === "dark" ? "Light" : "Dark"} variant="ghost"
+            accessibilityLabel={`Switch to ${scheme === "dark" ? "light" : "dark"} appearance`}
+            onPress={() => setPreference(scheme === "dark" ? "light" : "dark")}
+          />
+          <Button label="Developer menu" variant="ghost" onPress={() => navigation.goBack()} />
+        </>
+      }
     />
   );
 }

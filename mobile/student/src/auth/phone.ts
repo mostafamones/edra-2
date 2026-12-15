@@ -27,3 +27,8 @@ export function normalizeEgyptianPhone(value: string): string | null {
   const normalized = `+20${national}`;
   return EGYPTIAN_MOBILE_PATTERN.test(normalized) ? normalized : null;
 }
+
+/** Keep the hint for national digits without duplicating a pasted country code or local trunk prefix. */
+export function egyptianPhonePrefix(value: string): string | undefined {
+  return /^[+02]/.test(westernDigits(value).replace(/[\s().-]/g, "")) ? undefined : "+20";
+}

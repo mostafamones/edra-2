@@ -4,10 +4,11 @@ import * as SecureStore from "expo-secure-store";
 import { AppState } from "react-native";
 
 import type { PublicConfiguration } from "../environment.ts";
-import { AuthFailure, SignInFailure, type AuthAuthority, type SessionIdentity } from "./authority.ts";
-import { classifySessionError, classifySignInError } from "./classify.ts";
+import { AuthFailure, type AuthAuthority, type SessionIdentity } from "./authority.ts";
+import { classifySessionError } from "./classify.ts";
 import { isOrdinarySession } from "./jwt.ts";
 import { localSignOut, serialMutations } from "./localSignOut.ts";
+import { passwordSignIn } from "./passwordSignIn.ts";
 import { chunkedSecureStorage, deviceOnlyItems } from "./secureStorage.ts";
 
 /** Student-only Keychain/Keystore key; independent of the instructor companion's `edra-auth-session`. */
@@ -83,25 +84,7 @@ export function createSupabaseAuthority(configuration: PublicConfiguration): Aut
     async restoreSession() {
       return identity(await session(false))!;
     },
-    signIn(phone, password) {
-      return mutate(async () => {
-        let response;
-        try {
-          response = await client.auth.signInWithPassword({ phone, password });
-        } catch (error) {
-          throw new SignInFailure(classifySignInError(error));
-        }
-        if (response.error) throw new SignInFailure(classifySignInError(response.error));
-        const value = response.data.session;
-        if (!value) throw new SignInFailure("other");
-        if (!isOrdinarySession(value.access_token)) {
-          // Never keep a session the server would refuse; it was stored by this call, inside the queue.
-          await clearStored();
-          throw new SignInFailure("other");
-        }
-        return { userId: value.user.id };
-      });
-    },
+    signIn: passwordSignIn(mutate, (credentials) => client.auth.signInWithPassword(credentials), clearStored),
     async accessToken(forceRefresh) {
       return (await session(forceRefresh)).access_token;
     },
@@ -116,10 +99,11 @@ export function createSupabaseAuthority(configuration: PublicConfiguration): Aut
       let scheduled = false;
       let active = true;
       const { data } = client.auth.onAuthStateChange((event, value) => {
-        // A recovery session never grants ordinary student access; its flow will own it explicitly.
-        if (event === "INITIAL_SESSION" || event === "PASSWORD_RECOVERY") return;
-        if (value && !isOrdinarySession(value.access_token)) return;
-        latest = identity(value);
+        if (event === "INITIAL_SESSION") return;
+        // If a restricted session replaces a signed-in user, immediately end ordinary account access.
+        latest = event === "PASSWORD_RECOVERY" || (value && !isOrdinarySession(value.access_token))
+          ? null
+          : identity(value);
         if (scheduled) return;
         scheduled = true;
         setTimeout(() => {
