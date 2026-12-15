@@ -167,3 +167,36 @@ export const PREVIEW_ID = {
 } as const;
 
 export type PreviewIdScenario = keyof typeof PREVIEW_ID.scenarios;
+
+/** Development-only Lessons library previews (docs/lessons.md#development-preview). Never in production bundles. */
+export const PREVIEW_LESSONS = {
+  scenarios: {
+    lessonsMany: "Two academies: units, lessons and Show all",
+    lessonsOne: "One academy",
+    lessonsPartial: "One academy fails, then retries",
+    lessonsSuspended: "Suspended academy beside another",
+    lessonsEmpty: "Nothing held yet: Show all",
+    lessonsFails: "Library fails to load once",
+    lessonsRefreshFails: "Pull to refresh fails once",
+    lessonsBlocked: "Staff account",
+    lessonsDestinations: "Unit and lesson seams (milestone 13)",
+  },
+  /** Synthetic curriculum titles; no academy publishes them. */
+  titles: {
+    motion: "Preview: uniform circular motion",
+    waves: "Preview: sound waves",
+    optics: "Preview: light and optics",
+    gravity: "Preview: measuring g",
+    safety: "Preview: lab safety",
+    rotation: "Preview: rotational dynamics",
+    revision: "Preview: kinematics revision",
+    essays: "Preview: essay planning",
+    writing: "Preview: creative writing",
+    reading: "Preview: reading comprehension",
+    grammar: "Preview: grammar drills",
+    vectors: "Preview: vectors",
+    notes: "Preview: note-taking",
+  },
+} as const;
+
+export type PreviewLessonsScenario = keyof typeof PREVIEW_LESSONS.scenarios;

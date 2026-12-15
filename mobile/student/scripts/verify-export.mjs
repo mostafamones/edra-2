@@ -8,6 +8,7 @@ import { join, relative } from "node:path";
 import {
   PREVIEW_ID,
   PREVIEW_JOIN,
+  PREVIEW_LESSONS,
   PREVIEW_REGISTRATION,
   PREVIEW_SETUP,
   PREVIEW_SIGN_IN_PASSWORDS,
@@ -58,6 +59,10 @@ const MARKERS = [
   PREVIEW_ID.recordName,
   PREVIEW_ID.arabicName,
   "Student ID preview",
+  ...Object.values(PREVIEW_LESSONS.scenarios),
+  ...Object.values(PREVIEW_LESSONS.titles),
+  "Lessons preview",
+  "Open a lesson",
 ];
 // Strings the production flow must ship (sign-in, account creation, recovery and setup), so the export is known
 // to include them.
@@ -103,6 +108,11 @@ const REQUIRED = [
   "Student code",
   "Academy details",
   "Enlarge QR code",
+  // The Lessons library over the bearer lessons contract.
+  "api/v1/student/lessons",
+  "Show all",
+  "Lessons aren't available right now.",
+  "Couldn't load this academy's lessons.",
 ];
 
 function files(path) {
@@ -133,5 +143,5 @@ if (failures.length) {
   process.exit(1);
 }
 console.log(
-  `✓ ${bundles.length} production bundles contain no development screens or sample links (${MARKERS.length} markers) and include the sign-in, account creation, recovery, student setup, joining, enrollment, welcome, Home and student ID flows with their production transport`,
+  `✓ ${bundles.length} production bundles contain no development screens or sample links (${MARKERS.length} markers) and include the sign-in, account creation, recovery, student setup, joining, enrollment, welcome, Home, student ID and Lessons library flows with their production transport`,
 );
