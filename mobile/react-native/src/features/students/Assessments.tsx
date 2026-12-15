@@ -20,10 +20,11 @@ import { useTone } from './ui.tsx'
  */
 export function AssessmentsPage({ context, deps, record, leading, trailing, platform }: {
   context: AcademyContext; deps: TeachingDeps; record: StudentRecord; leading: HeaderProps['leading']; trailing: HeaderProps['trailing']
-  platform: Pick<SessionsPlatform, 'Header'>
+  platform: Pick<SessionsPlatform, 'Header' | 'useBottomInset'>
 }) {
   const theme = useTheme()
   const tone = useTone()
+  const bottom = platform.useBottomInset()
   const [model] = useState(() => new StudentAssessments(context, record.id, deps))
   useModel(model)
   useEffect(() => void model.load(), [model])
@@ -38,7 +39,7 @@ export function AssessmentsPage({ context, deps, record, leading, trailing, plat
       <FlatList
         data={model.state.kind === 'loaded' ? items : []}
         keyExtractor={(item) => `${item.kind}:${item.id}`}
-        contentContainerStyle={styles.list}
+        contentContainerStyle={[styles.list, { paddingBottom: 16 + bottom }]}
         ListHeaderComponent={items.length ? <Text variant="callout" color={theme.muted} style={styles.head}>{record.full_name}</Text> : undefined}
         ListEmptyComponent={empty}
         ListFooterComponent={model.state.kind === 'loaded' && !model.done ? (
@@ -65,7 +66,7 @@ export function AssessmentsPage({ context, deps, record, leading, trailing, plat
                   <View style={styles.figures}>
                     <View style={styles.figure}>
                       <Text variant="caption" color={theme.muted}>Private marking</Text>
-                      <Text variant="callout">{row.marking}</Text>
+                      <Text variant="callout" color={item.score === null ? theme.muted : theme.text}>{row.marking}</Text>
                     </View>
                     <View style={styles.figure}>
                       <Text variant="caption" color={theme.muted}>Announced</Text>

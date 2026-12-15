@@ -267,3 +267,19 @@ test('assessment history pages deliberately, ignores stale answers and keeps a f
   await model.load()
   assert.deepEqual(model.items.map((i) => i.id), ['a', 'b', 'c'])
 })
+
+test('assessment paging advances past a completely overlapping page', async () => {
+  const { api, calls } = port((_method, path) => {
+    const offset = Number(path.split('offset=')[1])
+    const ids = offset === 4 ? ['c'] : ['a', 'b']
+    return { ok: true, value: { offset, total: 5, items: ids.map((id) => historyItem({ id })) } }
+  })
+  const model = new StudentAssessments(context, 'r1', { api, isCurrent: () => true, owner })
+  await model.load()
+  await model.loadMore()
+  assert.equal(model.done, false)
+  await model.loadMore()
+  assert.deepEqual(calls.map((c) => c.path.split('offset=')[1]), ['0', '2', '4'])
+  assert.deepEqual(model.items.map((item) => item.id), ['a', 'b', 'c'])
+  assert.equal(model.done, true)
+})

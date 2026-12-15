@@ -336,6 +336,7 @@ export class StudentAssessments extends Model {
   items: AssessmentHistoryItem[] = []
   total = 0
   more: LoadState = { kind: 'idle' }
+  private nextOffset = 0
   private generation = 0
 
   readonly context: AcademyContext
@@ -349,7 +350,7 @@ export class StudentAssessments extends Model {
     this.deps = deps
   }
 
-  get done() { return this.state.kind === 'loaded' && this.items.length >= this.total }
+  get done() { return this.state.kind === 'loaded' && this.nextOffset >= this.total }
 
   async load(): Promise<void> {
     const generation = ++this.generation
@@ -363,7 +364,8 @@ export class StudentAssessments extends Model {
       return this.changed()
     }
     this.items = page.value.items
-    this.total = page.value.total
+    this.nextOffset = this.items.length
+    this.total = this.nextOffset ? page.value.total : 0
     this.state = { kind: 'loaded' }
     this.changed()
   }
@@ -373,12 +375,14 @@ export class StudentAssessments extends Model {
     const generation = this.generation
     this.more = { kind: 'loading' }
     this.changed()
-    const page = await this.page(this.items.length, generation)
+    const page = await this.page(this.nextOffset, generation)
     if (!page) return
     if (!page.ok) {
       this.more = page.message === null ? { kind: 'idle' } : { kind: 'failed', message: page.message }
       return this.changed()
     }
+    // Count server rows even when a shifting page overlaps the previous one.
+    this.nextOffset += page.value.items.length
     const seen = new Set(this.items.map((item) => `${item.kind}:${item.id}`))
     this.items = [...this.items, ...page.value.items.filter((item) => !seen.has(`${item.kind}:${item.id}`))]
     this.total = page.value.total
