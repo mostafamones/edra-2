@@ -324,7 +324,7 @@ select pg_temp.check(public.save_announcement(pg_temp.id('academy'),pg_temp.id('
   jsonb_build_array(pg_temp.t('group','gb'))),'schedule',now() + interval '1 day')->>'state' = 'scheduled', 'second schedule');
 select pg_temp.check(public.cancel_announcement_schedule(pg_temp.id('academy'),pg_temp.id('a-cancel'),pg_temp.version('a-cancel'))->>'state' = 'draft', 'cancel');
 reset role;
-update public.announcements set scheduled_for = now() - interval '1 minute' where id in (pg_temp.id('a-sched'), pg_temp.id('a-cancel'));
+update public.announcements set scheduled_for = now() - interval '1 minute' where id = pg_temp.id('a-sched');
 delete from public.announcement_scopes where user_id = pg_temp.id('inst');
 set local role service_role;
 select pg_temp.check(public.run_due_announcements(50) = '{"failed": 1, "purged": 0, "published": 0}'::jsonb, 'revoked scope fails the due schedule');
