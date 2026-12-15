@@ -1,6 +1,7 @@
 /**
- * Expo config validation runs in Node. Treat all public values as visible to anyone.
- * The bootstrap runs without credentials and does not consume these values yet.
+ * Public configuration validation. It runs in Node when Expo resolves the config and again in the app
+ * (Hermes) before any auth or API client is created, so it avoids the `URL` class, which React Native
+ * implements only partially. Treat all public values as visible to anyone.
  */
 export const SUPABASE_URL_KEY = "EXPO_PUBLIC_EDRA_SUPABASE_URL";
 export const PUBLISHABLE_KEY_KEY = "EXPO_PUBLIC_EDRA_SUPABASE_PUBLISHABLE_KEY";
@@ -29,13 +30,13 @@ export function validateEnvironment(values: Values): EnvironmentResult {
   const httpsUrl = (key: string) => {
     const raw = values[key]?.trim();
     if (!raw) return;
-    if (!/^https?:\/\/[^/]/i.test(raw) || /[?#\\\s]/.test(raw) || !URL.canParse(raw)) {
+    const url = parseHttpUrl(raw);
+    if (!url) {
       issues.push(`${key} is not a valid URL`);
       return;
     }
-    const url = new URL(raw);
-    if (url.username || url.password) issues.push(`${key} must not include credentials`);
-    if (url.protocol !== "https:") issues.push(`${key} must use https`);
+    if (url.credentials) issues.push(`${key} must not include credentials`);
+    if (url.protocol !== "https") issues.push(`${key} must use https`);
   };
   httpsUrl(SUPABASE_URL_KEY);
   httpsUrl(API_ORIGIN_KEY);
@@ -77,4 +78,24 @@ export function assertEnvironment(values: Values): EnvironmentResult {
     throw new Error(`Invalid Edra Student environment:\n- ${result.issues.join("\n- ")}`);
   }
   return result;
+}
+
+/**
+ * Parses only `http(s)://[credentials@]host[:port][/path]`: no query, fragment, backslash or whitespace.
+ * Hosts are DNS names, IPv4 or bracketed IPv6; ports are 1–65535.
+ */
+export function parseHttpUrl(raw: string): { protocol: "http" | "https"; credentials: boolean; host: string } | null {
+  const match = /^(https?):\/\/([^/?#\\\s]+)(\/[^?#\\\s]*)?$/i.exec(raw);
+  if (!match) return null;
+  let authority = match[2]!;
+  const at = authority.lastIndexOf("@");
+  const credentials = at >= 0;
+  if (credentials) authority = authority.slice(at + 1);
+  const hostPort = /^([A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?|\[[0-9A-Fa-f:.]+\])(?::(\d{1,5}))?$/.exec(authority);
+  if (!hostPort) return null;
+  if (hostPort[2] !== undefined) {
+    const port = Number(hostPort[2]);
+    if (port < 1 || port > 65535) return null;
+  }
+  return { protocol: match[1]!.toLowerCase() as "http" | "https", credentials, host: hostPort[1]!.toLowerCase() };
 }

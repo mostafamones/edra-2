@@ -72,3 +72,13 @@ test("assertEnvironment throws on invalid values only", () => {
   assert.deepEqual(assertEnvironment({}), { status: "unconfigured" });
   assert.throws(() => assertEnvironment({ [API_ORIGIN_KEY]: "http://x" }), /Invalid Edra Student environment/);
 });
+
+test("URL parsing works without the URL class and accepts only plain origins and paths", async () => {
+  const { parseHttpUrl } = await import("./environment.ts");
+  assert.deepEqual(parseHttpUrl("https://Api.Example.com:8443/base"), { protocol: "https", credentials: false, host: "api.example.com" });
+  assert.deepEqual(parseHttpUrl("https://[::1]"), { protocol: "https", credentials: false, host: "[::1]" });
+  assert.equal(parseHttpUrl("https://u:p@host")?.credentials, true);
+  for (const raw of ["https://host:0", "https://host:65536", "https://-host", "https://host/a b", "https://host\\x", "ftp://host", "https:///path", "https://host?x"]) {
+    assert.equal(parseHttpUrl(raw), null, raw);
+  }
+});
