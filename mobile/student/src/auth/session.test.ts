@@ -22,6 +22,14 @@ function fakeAuthority(restore: () => Promise<SessionIdentity>) {
   return { authority, log, emit: (identity: SessionIdentity | null) => listener?.(identity) };
 }
 
+const settle = () => new Promise((r) => setTimeout(r, 5));
+
+function deferred<T = void>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((r) => (resolve = r));
+  return { promise, resolve };
+}
+
 test("without configuration the session stays unconfigured", async () => {
   const session = new SessionController(null);
   await session.restore();
@@ -94,6 +102,7 @@ test("a late 401 from an ended scope does not sign out the current account", asy
   const first = session.scope!;
   emit({ userId: "u2" });
   assert.equal(first.isActive, false);
+  await settle();
   assert.equal(session.userId, "u2");
   await session.signOutFrom(first);
   assert.equal(session.state, "authenticated");
@@ -110,9 +119,10 @@ test("a sign-out observed by the authority ends the account", async () => {
   const cleaned: string[] = [];
   session.onAccountEnd((s) => void cleaned.push(s.userId));
   emit(null);
-  assert.equal(session.state, "signedOut");
+  assert.equal(session.state, "ending");
   assert.equal(scope.isActive, false);
-  await new Promise((r) => setTimeout(r, 0));
+  await settle();
+  assert.equal(session.state, "signedOut");
   assert.deepEqual(cleaned, ["u1"]);
 });
 
@@ -148,4 +158,130 @@ test("identity events during restore are left to the restore result", async () =
   resolve({ userId: "u1" });
   await restoring;
   assert.equal(session.userId, "u1");
+});
+
+test("the next account is exposed only after the previous account's cleanup finishes", async () => {
+  const { authority, emit } = fakeAuthority(async () => ({ userId: "u1" }));
+  const session = new SessionController(authority);
+  await session.restore();
+  const first = session.scope!;
+  const gate = deferred();
+  const seen: string[] = [];
+  session.onAccountEnd(async (ended) => {
+    seen.push(`start:${ended.userId}:${session.state}:${session.userId}`);
+    await gate.promise;
+    seen.push(`end:${ended.userId}`);
+  });
+  session.subscribe(() => seen.push(`state:${session.state}:${session.userId}`));
+  emit({ userId: "u2" });
+  assert.equal(first.isActive, false);
+  await settle();
+  assert.equal(session.state, "ending");
+  assert.equal(session.scope, null);
+  gate.resolve();
+  await settle();
+  assert.equal(session.userId, "u2");
+  assert.deepEqual(seen, ["state:ending:null", "start:u1:ending:null", "end:u1", "state:authenticated:u2"]);
+});
+
+test("sign-out clears credentials and runs cleanups before exposing signed out", async () => {
+  const { authority, log } = fakeAuthority(async () => ({ userId: "u1" }));
+  const credentials = deferred();
+  authority.signOut = async () => {
+    log.push("signOut:start");
+    await credentials.promise;
+    log.push("signOut:end");
+  };
+  const session = new SessionController(authority);
+  await session.restore();
+  session.onAccountEnd(() => void log.push(`cleanup:${session.state}`));
+  const signingOut = session.signOut();
+  assert.equal(session.state, "ending");
+  await settle();
+  assert.equal(session.state, "ending");
+  credentials.resolve();
+  await signingOut;
+  assert.equal(session.state, "signedOut");
+  assert.deepEqual(log.slice(1), ["signOut:start", "signOut:end", "cleanup:ending"]);
+});
+
+test("rapid account changes run in order and expose only the newest account", async () => {
+  const { authority, emit } = fakeAuthority(async () => ({ userId: "u1" }));
+  const session = new SessionController(authority);
+  await session.restore();
+  const exposed: (string | null)[] = [];
+  const cleaned: string[] = [];
+  session.subscribe(() => {
+    if (session.state !== "ending") exposed.push(session.userId);
+  });
+  session.onAccountEnd(async (ended) => {
+    await settle();
+    cleaned.push(ended.userId);
+  });
+  emit({ userId: "u2" });
+  emit(null);
+  emit({ userId: "u3" });
+  await settle();
+  await settle();
+  assert.equal(session.userId, "u3");
+  assert.deepEqual(exposed, ["u3"]);
+  assert.deepEqual(cleaned, ["u1"]);
+});
+
+test("an observed sign-out during a user sign-out is the same transition", async () => {
+  const { authority, emit, log } = fakeAuthority(async () => ({ userId: "u1" }));
+  const session = new SessionController(authority);
+  await session.restore();
+  let cleanups = 0;
+  session.onAccountEnd(() => void (cleanups += 1));
+  const first = session.signOut();
+  emit(null);
+  const second = session.signOut();
+  await Promise.all([first, second]);
+  assert.equal(session.state, "signedOut");
+  assert.equal(log.filter((entry) => entry === "signOut").length, 1);
+  assert.equal(cleanups, 1);
+});
+
+test("a cleanup that signs out again does not deadlock", async () => {
+  const { authority, emit } = fakeAuthority(async () => ({ userId: "u1" }));
+  const session = new SessionController(authority);
+  await session.restore();
+  let nested: Promise<void> | null = null;
+  session.onAccountEnd(async () => {
+    nested = session.signOut();
+    await nested;
+  });
+  emit({ userId: "u2" });
+  await settle();
+  await settle();
+  assert.ok(nested);
+  assert.equal(session.state, "signedOut", "the newer sign-out supersedes the account change");
+  assert.equal(session.scope, null);
+});
+
+test("a rejected restore clears credentials through the same transition", async () => {
+  const { authority, log } = fakeAuthority(async () => Promise.reject(new AuthFailure("signedOut")));
+  const session = new SessionController(authority);
+  const states: string[] = [];
+  session.subscribe(() => states.push(session.state));
+  await session.restore();
+  assert.deepEqual(states, ["ending", "signedOut"]);
+  assert.deepEqual(log, ["restore", "signOut"]);
+});
+
+test("dispose discards a transition that is still clearing the previous account", async () => {
+  const { authority, emit } = fakeAuthority(async () => ({ userId: "u1" }));
+  const session = new SessionController(authority);
+  await session.restore();
+  const gate = deferred();
+  session.onAccountEnd(() => gate.promise);
+  emit({ userId: "u2" });
+  session.dispose();
+  gate.resolve();
+  await settle();
+  assert.equal(session.scope, null);
+  emit({ userId: "u3" });
+  await settle();
+  assert.equal(session.scope, null);
 });
