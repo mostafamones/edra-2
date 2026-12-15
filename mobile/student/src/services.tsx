@@ -11,6 +11,7 @@ import { nativeFetch } from "./api/nativeFetch.ts";
 import { PublicApiClient } from "./api/publicClient.ts";
 import { ApiSetupService, type SetupService } from "./api/studentSetup.ts";
 import { ApiStudentIdsService, type StudentIdsService } from "./api/studentIds.ts";
+import { ApiLessonsService, type LessonsService } from "./api/studentLessons.ts";
 import { ProductionRegistrationService } from "./auth/productionRegistration.ts";
 import type { RegistrationService } from "./auth/registration.ts";
 import { SessionController } from "./auth/session.ts";
@@ -66,6 +67,11 @@ export type AppServices = Readonly<{
    * never stored. `null` until public configuration exists.
    */
   studentIds: StudentIdsService | null;
+  /**
+   * The Lessons library (docs/lessons.md) over the scoped bearer client. Read per visit, never stored.
+   * `null` until public configuration exists.
+   */
+  lessons: LessonsService | null;
 }>;
 
 export type InvitationPreviewer = (invitation: InvitationLink, signal?: AbortSignal) => Promise<InvitationPreviewResult>;
@@ -108,6 +114,7 @@ export function appServices(): AppServices {
       : null;
   const academies = api ? new ApiAcademiesService(api) : null;
   const studentIds = api ? new ApiStudentIdsService(api) : null;
+  const lessons = api ? new ApiLessonsService(api) : null;
   const setup = api && authority ? new ApiSetupService({ api, accessToken: () => authority.accessToken(false) }) : null;
   const invitations: InvitationServices | null =
     api && publicApi && configuration.status === "configured"
@@ -124,7 +131,7 @@ export function appServices(): AppServices {
   });
   void session.restore();
   void links.start(Linking);
-  shared = Object.freeze({ configuration, session, api, publicApi, links, registration, authHandoff: new AuthHandoff(), setup, invitations, academies, studentIds });
+  shared = Object.freeze({ configuration, session, api, publicApi, links, registration, authHandoff: new AuthHandoff(), setup, invitations, academies, studentIds, lessons });
   return shared;
 }
 
