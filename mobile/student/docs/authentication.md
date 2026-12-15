@@ -80,14 +80,14 @@ A verified code yields an opaque `RecoveryGrant` (a random handle and the expiry
 
 Both Edra clients and the persistent and transient Supabase clients use `expo/fetch` through `src/api/nativeFetch.ts`. The native HTTP stack omits cookies and rejects redirects before following them. Configure the final HTTPS origins.
 
-Registration and recovery API calls go through `PublicApiClient` (`src/api/publicClient.ts`, also `AppServices.publicApi`): `POST` JSON to the configured HTTPS origin, no `Authorization` header, `credentials: "omit"`, `redirect: "error"`, a request id, a 15 s timeout and caller cancellation. A followed redirect (`response.redirected`, a different final URL) or a 3xx is treated as a lost answer with an unknown outcome. 2xx bodies are validated per operation; error envelopes map by `code` and status, never by message, and `Retry-After` is read as seconds or an HTTP date. Only operations the contract marks as repeatable retry automatically (two retries with backoff; never 429). Results never contain request bodies. Supabase errors map by type, status and code. `src/api/invitationPreview.ts` binds the signed-out invitation preview on the same transport for the joining milestone.
+Registration and recovery API calls go through `PublicApiClient` (`src/api/publicClient.ts`, also `AppServices.publicApi`): `POST` JSON to the configured HTTPS origin, no `Authorization` header, `credentials: "omit"`, `redirect: "error"`, a request id, a 15 s timeout and caller cancellation. A followed redirect (`response.redirected`, a different final URL) or a 3xx is treated as a lost answer with an unknown outcome. 2xx bodies are validated per operation; error envelopes map by `code` and status, never by message, and `Retry-After` is read as seconds or an HTTP date. Only operations the contract marks as repeatable retry automatically (two retries with backoff; never 429). Results never contain request bodies. Supabase errors map by type, status and code. `src/api/invitationPreview.ts` binds the credential-free invitation preview on the same transport ([joining](joining.md#preview)).
 
 Each flow aborts its in-flight requests on back, close and restart; WhatsApp status checks run only while the screen is focused and the app is active. Passwords, claims, codes and tickets stay in memory and out of logs, routes and storage.
 
 ## Integration points
 
-- **Setup**: an authenticated account goes through [student setup](setup.md) (`SetupHost`) before the landing. Joining (milestone 07) replaces the landing using `postSetupDestination`.
-- **Joining**: `LinkIntake` keeps the pending invitation through sign-in, account creation, recovery and sign-out; resolve it for whichever account is established.
+- **Setup**: an authenticated account goes through [student setup](setup.md) (`SetupHost`), then [joining](joining.md) (`JoiningRoot`, routed by `postSetupDestination`).
+- **Joining**: `LinkIntake` keeps the pending invitation through sign-in, account creation, recovery and sign-out; signed out, the root shows its preview before sign-in, and joining resolves it for whichever account is established.
 
 ## Verification
 
