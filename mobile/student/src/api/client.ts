@@ -222,6 +222,7 @@ export class ApiClient {
         headers,
         body: call.body,
         credentials: "omit",
+        redirect: "error",
         signal: controller.signal,
       });
       status = response.status;

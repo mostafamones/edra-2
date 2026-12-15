@@ -3,6 +3,7 @@ import { createClient, processLock, type Session } from "@supabase/supabase-js";
 import * as SecureStore from "expo-secure-store";
 import { AppState } from "react-native";
 
+import { nativeFetch } from "../api/nativeFetch.ts";
 import type { PublicConfiguration } from "../environment.ts";
 import { AuthFailure, type AuthAuthority, type SessionIdentity } from "./authority.ts";
 import { classifySessionError } from "./classify.ts";
@@ -28,6 +29,7 @@ export const secureItems = deviceOnlyItems(SecureStore, SecureStore.AFTER_FIRST_
 export function createSupabaseAuthority(configuration: PublicConfiguration): AuthAuthority {
   const storage = chunkedSecureStorage(secureItems);
   const client = createClient(configuration.supabaseUrl, configuration.publishableKey, {
+    global: { fetch: nativeFetch },
     auth: {
       storage,
       storageKey: SESSION_STORAGE_KEY,

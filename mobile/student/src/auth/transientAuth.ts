@@ -1,6 +1,7 @@
 import "react-native-url-polyfill/auto";
 import { createClient } from "@supabase/supabase-js";
 
+import { nativeFetch } from "../api/nativeFetch.ts";
 import type { PublicConfiguration } from "../environment.ts";
 import type { TransientAuth, TransientAuthFactory } from "./productionRegistration.ts";
 
@@ -14,6 +15,7 @@ export function transientAuthFactory(configuration: PublicConfiguration, newId: 
   return () => {
     const memory = new Map<string, string>();
     const client = createClient(configuration.supabaseUrl, configuration.publishableKey, {
+      global: { fetch: nativeFetch },
       auth: {
         storageKey: `edra-student-transient-${newId()}`,
         storage: {
