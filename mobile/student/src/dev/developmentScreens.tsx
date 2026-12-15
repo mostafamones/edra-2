@@ -6,6 +6,7 @@ import { ComponentGallery } from "./ComponentGallery.tsx";
 import { DevHub } from "./DevHub.tsx";
 import { DevInvitation } from "./DevInvitation.tsx";
 import { DevRouteProbe } from "./DevRouteProbe.tsx";
+import { DevSignIn } from "./DevSignIn.tsx";
 
 type RootStack = ReturnType<typeof createNativeStackNavigator<RootStackParamList>>;
 
@@ -28,6 +29,7 @@ export function developmentScreens(Stack: RootStack) {
         options={({ route }) => ({ title: `Route ${route.params.depth}` })}
       />
       <Stack.Screen name="DevInvitation" component={DevInvitation} options={{ title: "Invitation" }} />
+      <Stack.Screen name="DevSignIn" component={DevSignIn} options={{ title: "Sign-in preview" }} />
     </Stack.Group>
   );
 }

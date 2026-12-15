@@ -9,7 +9,7 @@ import {
 import { createNativeStackNavigator, type NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import { useTheme } from "../design/index.ts";
-import { BootstrapScreen } from "../screens/BootstrapScreen.tsx";
+import { RootScreen } from "../screens/RootScreen.tsx";
 import { useModel, useServices } from "../services.tsx";
 import { initialRoute, routeForIntake, type NavigationTarget, type RootStackParamList } from "./routes.ts";
 import { navigationTheme } from "./theme.ts";
@@ -60,7 +60,7 @@ export function RootNavigator() {
       <Stack.Navigator initialRouteName={initialRoute(__DEV__)} screenOptions={{ headerShadowVisible: false }}>
         <Stack.Screen name="Bootstrap" options={{ headerShown: false }}>
           {({ navigation }: RootScreenProps<"Bootstrap">) => (
-            <BootstrapScreen onOpenDeveloperHub={__DEV__ ? () => navigation.popTo("DevHub") : undefined} />
+            <RootScreen onOpenDeveloperHub={__DEV__ ? () => navigation.popTo("DevHub") : undefined} />
           )}
         </Stack.Screen>
         {development?.developmentScreens(Stack)}

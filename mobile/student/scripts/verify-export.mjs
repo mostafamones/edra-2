@@ -5,7 +5,7 @@
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 
-import { SAMPLE_BOOKING_TOKEN, SAMPLE_STUDENT_TOKEN } from "../src/dev/samples.ts";
+import { PREVIEW_SIGN_IN_PASSWORDS, SAMPLE_BOOKING_TOKEN, SAMPLE_STUDENT_TOKEN } from "../src/dev/samples.ts";
 
 const dir = process.argv[2];
 if (!dir) {
@@ -14,7 +14,17 @@ if (!dir) {
 }
 
 // Strings that exist only in development modules (sample tokens and developer menu rows).
-const MARKERS = [SAMPLE_STUDENT_TOKEN, SAMPLE_BOOKING_TOKEN, "Push route probe", "Component gallery", "Via OS"];
+const MARKERS = [
+  SAMPLE_STUDENT_TOKEN,
+  SAMPLE_BOOKING_TOKEN,
+  ...Object.values(PREVIEW_SIGN_IN_PASSWORDS),
+  "Push route probe",
+  "Component gallery",
+  "Via OS",
+  "Sign-in preview",
+];
+// Strings the production flow must ship (the sign-in screen), so the export is known to include it.
+const REQUIRED = ["Welcome back", "Incorrect mobile number or password."];
 
 function files(path) {
   return statSync(path).isDirectory() ? readdirSync(path).flatMap((name) => files(join(path, name))) : [path];
@@ -32,8 +42,17 @@ for (const path of bundles) {
   }
 }
 
+for (const platform of ["ios", "android"]) {
+  const contents = bundles.filter((path) => path.includes(`/${platform}/`)).map((path) => readFileSync(path, "latin1")).join("\n");
+  for (const marker of REQUIRED) {
+    if (!contents.includes(marker)) failures.push(`${platform} bundle lacks production "${marker}"`);
+  }
+}
+
 if (failures.length) {
   for (const failure of failures) console.error(`✗ ${failure}`);
   process.exit(1);
 }
-console.log(`✓ ${bundles.length} production bundles contain no development screens or sample links (${MARKERS.length} markers)`);
+console.log(
+  `✓ ${bundles.length} production bundles contain no development screens or sample links (${MARKERS.length} markers) and include the sign-in flow`,
+);
