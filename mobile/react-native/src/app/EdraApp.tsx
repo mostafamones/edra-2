@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react'
-import { AppState, View } from 'react-native'
+import { AppState, Platform, View } from 'react-native'
 import { ApiClient } from '../core/api.ts'
 import type { AccountScope } from '../core/ownership.ts'
 import { AccessRoot } from '../features/access/AccessRoot.tsx'
@@ -258,7 +258,7 @@ function SignedInShell({ auth, scope, client, selection, services, chrome, sessi
       <chrome.Tabs
         selected={shell.tab}
         onSelect={shell.selectTab}
-        barHidden={shell.tab === 'concerns' ? concerns.path.length > 0 : shell.tab === 'assessments' ? learning.path.length > 0
+        barHidden={shell.tab === 'concerns' ? concerns.path.length > 0 : shell.tab === 'assessments' ? learning.path.length > 0 || (Platform.OS === 'android' && !!shell.assignment)
           : shell.tab === 'home' && shell.homePath.some((route) => route.kind !== 'settings')}
         tabs={[
           {

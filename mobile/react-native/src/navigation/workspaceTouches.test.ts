@@ -35,3 +35,11 @@ test('the shell presents the iOS workspace as a modal route, not inside Assignme
   assert.match(app, /open=\{chrome\.modalRoutes \? null : shell\.assignment\}/)
   assert.match(app, /modal: true,\s*element: <WorkspaceScreen/)
 })
+
+test('Android workspace tabs mount under a native screen fragment with the outer bar hidden', () => {
+  const chrome = readFileSync(join(src, 'navigation/AppChrome.tsx'), 'utf8')
+  const app = readFileSync(join(src, 'app/EdraApp.tsx'), 'utf8')
+  assert.match(chrome, /modalRoutes: true/)
+  assert.match(chrome, /options=\{modal \? modalRouteOptions/)
+  assert.match(app, /Platform.OS === 'android' && !!shell\.assignment/)
+})

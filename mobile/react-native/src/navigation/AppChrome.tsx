@@ -102,7 +102,7 @@ function Stack({ root, routes, onPop }: StackProps) {
       <NativeStack.Screen name={ROOT} options={{ headerShown: false }}>{() => root}</NativeStack.Screen>
       {routes.map(({ key, element, modal, guarded }) => (
         <NativeStack.Screen key={key} name={`Route:${key}`}
-          options={modal && Platform.OS === 'ios' ? modalRouteOptions : guarded ? guardedRouteOptions : { title: '' }}>
+          options={modal ? modalRouteOptions : guarded ? guardedRouteOptions : { title: '' }}>
           {() => <RouteContent>{element}</RouteContent>}
         </NativeStack.Screen>
       ))}
@@ -150,6 +150,6 @@ function StackState({ state, navigation, routes, onPop, children }: Pick<StackPr
   return children
 }
 
-export const appChrome: AppChrome = { Tabs, Stack, PageHeader, modalRoutes: Platform.OS === 'ios' }
+export const appChrome: AppChrome = { Tabs, Stack, PageHeader, modalRoutes: true }
 
 const styles = StyleSheet.create({ fill: { flex: 1 } })
