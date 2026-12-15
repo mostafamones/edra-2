@@ -14,6 +14,9 @@ const samples: Record<string, number> = {
 export function fixtureMedia(uploads: Map<string, FixtureUpload>): ConcernMedia {
   const fs = () => require('expo-file-system/legacy') as typeof import('expo-file-system/legacy')
   const folder = () => `${fs().cacheDirectory}concern-preview/`
+  const remove = (uri: string) => {
+    for (const path of [uri, `${uri}.caf`]) void fs().deleteAsync(path, { idempotent: true }).catch(() => {})
+  }
   const copies = new Map<string, string>()
   // Each preview launch starts clean: nothing from an earlier run stays on the device.
   void fs().deleteAsync(folder(), { idempotent: true }).catch(() => {})
@@ -46,10 +49,10 @@ export function fixtureMedia(uploads: Map<string, FixtureUpload>): ConcernMedia 
       return opened
     },
     discard(uri: string) {
-      if (uri.startsWith(`${folder()}opened-`)) void fs().deleteAsync(uri, { idempotent: true }).catch(() => {})
+      if (uri.startsWith(`${folder()}opened-`)) remove(uri)
     },
     release(file: LocalFile) {
-      if (file.temporary) void fs().deleteAsync(file.uri, { idempotent: true }).catch(() => {})
+      if (file.temporary) remove(file.uri)
     },
   }
 }

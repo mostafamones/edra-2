@@ -328,7 +328,7 @@ function Bubble({ message: m, own, group, layout, radii, nameOf, people, userId,
       </Animated.View>
       <View style={[styles.bubbleLine, own && styles.ownRow]}>
         {group && !own && <View style={styles.portrait}>{layout.showPortrait && <Face person={sender} size={30} />}</View>}
-        <Pressable accessibilityRole="text" accessibilityLabel={label} accessibilityHint={deleted ? undefined : 'Hold for reactions and actions'}
+        <Pressable accessible={!voice} accessibilityRole="text" accessibilityLabel={voice ? undefined : label} accessibilityHint={deleted ? undefined : 'Hold for reactions and actions'}
           accessibilityActions={deleted ? undefined : [{ name: 'activate', label: 'Reactions and actions' }]}
           onAccessibilityAction={onHold} onLongPress={deleted ? undefined : onHold} delayLongPress={300}
           onLayout={(e) => onMeasure(e.nativeEvent.layout.width)}
@@ -341,7 +341,7 @@ function Bubble({ message: m, own, group, layout, radii, nameOf, people, userId,
             </View>
           )}
           {files.map((a) => <AttachmentRow key={a.id} attachment={a} onOpen={() => onOpen(a)} />)}
-          {voice && <VoiceNote id={voice.id} width={210} durationSeconds={voice.durationSeconds} time={m.body ? null : time} playback={playback}
+          {voice && <VoiceNote id={voice.id} width={210} messageActions={{ label, onHold }} durationSeconds={voice.durationSeconds} time={m.body ? null : time} playback={playback}
             load={(signal) => model.open(voice, signal)} release={(uri) => model.close(uri)} />}
           {(deleted || m.body || !voice) && (
             <View style={styles.textLine}>

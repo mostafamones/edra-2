@@ -68,7 +68,8 @@ export function AttachmentRow({ attachment: a, onOpen }: { attachment: Attachmen
  * chat.html voice note: a muted filled play glyph, a wide low waveform that fills with progress, and a fixed-width
  * speed control kept per note; duration (or position while playing) and the time sit under the waveform.
  */
-export function VoiceNote({ id, durationSeconds, time, playback, load, release, levels, width }: {
+export function VoiceNote({ id, durationSeconds, time, playback, load, release, levels, width, messageActions }: {
+  messageActions?: { label: string; onHold: () => void }
   id: string; durationSeconds: number | null; time: string | null; playback: Playback
   load: (signal: AbortSignal) => Promise<{ uri: string } | { error: string }>
   /** Deletes the downloaded copy when the note unmounts (closed, scrolled away with the screen, access lost). */
@@ -148,7 +149,14 @@ export function VoiceNote({ id, durationSeconds, time, playback, load, release, 
           </Pressable>
         ) : <View style={styles.play} accessible accessibilityLabel="Voice playback unavailable" accessibilityState={{ disabled: true }}><FeatureIcon name="play" size={22} color={theme.muted} /></View>}
         {preview && durationLabel}
-        <Pressable style={styles.wave} accessible={false} onLayout={(e) => setWaveWidth(e.nativeEvent.layout.width)} onPress={(e) => seek(e.nativeEvent.locationX)}>
+        <Pressable style={styles.wave} accessible={available && !!player.current && duration > 0}
+          accessibilityRole="adjustable" accessibilityLabel="Voice note position"
+          accessibilityValue={{ text: `${formatDuration(state.position)} of ${formatDuration(duration)}` }}
+          accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+          onAccessibilityAction={({ nativeEvent }) => {
+            const step = Math.min(5, duration / 10)
+            player.current?.seek(Math.max(0, Math.min(duration, state.position + (nativeEvent.actionName === 'increment' ? step : -step))))
+          }} onLayout={(e) => setWaveWidth(e.nativeEvent.layout.width)} onPress={(e) => seek(e.nativeEvent.locationX)}>
           {bars.map((h, k) => (
             <View key={k} style={[styles.bar, { height: h, backgroundColor: k < Math.round(progress * BARS) && (state.playing || state.position > 0) ? theme.accentText : theme.muted }]} />
           ))}
@@ -160,7 +168,9 @@ export function VoiceNote({ id, durationSeconds, time, playback, load, release, 
           </Pressable>
         )}
       </View>
-      {!preview && <View style={[styles.voiceMeta, !available && styles.voiceMetaWide]}>
+      {!preview && <View accessible={!!messageActions} accessibilityLabel={messageActions?.label}
+        accessibilityActions={[{ name: 'activate', label: 'Reactions and actions' }]} onAccessibilityAction={messageActions?.onHold}
+        accessibilityHint="Activate for reactions and actions" style={[styles.voiceMeta, !available && styles.voiceMetaWide]}>
         {durationLabel}
         {time && <Text variant="caption" color={theme.muted} style={[styles.tabular, styles.small]}>{time}</Text>}
       </View>}
