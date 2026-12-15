@@ -43,7 +43,10 @@ const MARKERS = [
   "Sign-in preview",
   ...Object.values(PREVIEW_JOIN.scenarios),
   PREVIEW_JOIN.academy,
+  PREVIEW_JOIN.otherAcademy,
   PREVIEW_JOIN.origin,
+  "Group B (Monday)",
+  "Arts evening",
   "Joining preview",
   "PRV-0042",
 ];
@@ -74,6 +77,13 @@ const REQUIRED = [
   "Join an academy",
   "Skip for now",
   "Is this you?",
+  // Enrollment, the welcome and the selected academy landing over the bearer academies contract.
+  "Choose your track",
+  "Choose your group",
+  "Rejoin academy",
+  "Welcome to",
+  "Join another academy",
+  "api/v1/student/academies",
 ];
 
 function files(path) {
@@ -104,5 +114,5 @@ if (failures.length) {
   process.exit(1);
 }
 console.log(
-  `✓ ${bundles.length} production bundles contain no development screens or sample links (${MARKERS.length} markers) and include the sign-in, account creation, recovery, student setup and joining flows with their production transport`,
+  `✓ ${bundles.length} production bundles contain no development screens or sample links (${MARKERS.length} markers) and include the sign-in, account creation, recovery, student setup, joining, enrollment, welcome and academy landing flows with their production transport`,
 );

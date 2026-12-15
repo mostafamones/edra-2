@@ -16,7 +16,7 @@ import { AppearanceToggle } from "./DevRegistration.tsx";
 import { PreviewJoinService } from "./previewJoin.ts";
 import { PREVIEW_JOIN, SAMPLE_STUDENT_TOKEN, type PreviewJoinScenario } from "./samples.ts";
 
-const SAMPLE_INVITE = `${STUDENT_SCHEME}://invite/student/${SAMPLE_STUDENT_TOKEN}`;
+export const SAMPLE_INVITE = `${STUDENT_SCHEME}://invite/student/${SAMPLE_STUDENT_TOKEN}`;
 
 /** Development-only list of joining scenarios. */
 export function DevJoinScenarios({ navigation }: RootScreenProps<"DevJoinScenarios">) {
@@ -29,7 +29,17 @@ export function DevJoinScenarios({ navigation }: RootScreenProps<"DevJoinScenari
         <ListRow
           key={scenario}
           title={label}
-          leadingIcon={scenario.startsWith("signedOut") ? "lock-password" : scenario === "options" ? "link-01" : "qr-code"}
+          leadingIcon={
+            scenario.startsWith("signedOut")
+              ? "lock-password"
+              : scenario === "options"
+                ? "link-01"
+                : scenario.startsWith("landing")
+                  ? "school-01"
+                  : scenario.startsWith("enroll")
+                    ? "calendar-03"
+                    : "qr-code"
+          }
           showChevron
           showDivider={index < entries.length - 1}
           onPress={() => navigation.navigate("DevJoin", { scenario })}
@@ -39,7 +49,8 @@ export function DevJoinScenarios({ navigation }: RootScreenProps<"DevJoinScenari
   );
 }
 
-function memoryItems(): SecureItems {
+/** In-memory secure items for preview intakes, so previews never touch the real pending invitation. */
+export function memoryItems(): SecureItems {
   const map = new Map<string, string>();
   return {
     getItemAsync: async (key) => map.get(key) ?? null,
@@ -49,9 +60,10 @@ function memoryItems(): SecureItems {
 }
 
 /**
- * The production joining screens over a deterministic preview service, a preview account scope and a
- * separate in-memory intake. Nothing reaches a backend, the session or the real pending invitation; the
- * scanner is simulated by receiving the synthetic invite, and the booking form is never opened.
+ * The production joining, enrollment, welcome and academy landing screens over deterministic preview
+ * services, a preview account scope and a separate in-memory intake. Nothing reaches a backend, the session
+ * or the real pending invitation; the scanner is simulated by receiving the synthetic invite, and the
+ * booking form is never opened. A completed join connects the preview academy for the landing.
  */
 export function DevJoin({ navigation, route }: RootScreenProps<"DevJoin">) {
   const { scenario } = route.params;
@@ -61,10 +73,12 @@ export function DevJoin({ navigation, route }: RootScreenProps<"DevJoin">) {
     const service = new PreviewJoinService(scenario);
     return { links, service, scope: new AccountScope("preview-student") };
   });
-  const [ready, setReady] = useState(scenario === "options");
+  // Join options and the landing start without an invitation; every other scenario receives the sample invite.
+  const withoutInvite = scenario === "options" || scenario.startsWith("landing");
+  const [ready, setReady] = useState(withoutInvite);
   useEffect(() => {
-    if (scenario !== "options") void preview.links.accept(SAMPLE_INVITE).then(() => setReady(true));
-  }, [preview, scenario]);
+    if (!withoutInvite) void preview.links.accept(SAMPLE_INVITE).then(() => setReady(true));
+  }, [preview, withoutInvite]);
   const leave = () => {
     preview.scope.end();
     navigation.goBack();
@@ -77,10 +91,12 @@ export function DevJoin({ navigation, route }: RootScreenProps<"DevJoin">) {
   }
   return (
     <JoiningRoot
-      next="join"
+      next={scenario.startsWith("landing") ? "done" : "join"}
       scope={preview.scope}
       invitations={preview.service.services}
+      academies={preview.service.academies}
       links={preview.links}
+      reduceMotion={scenario === "welcomeReduced" ? true : undefined}
       openScanner={() => void preview.links.accept(SAMPLE_INVITE)}
       openUrl={() => {}}
       onSignOut={leave}
