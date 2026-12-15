@@ -7,6 +7,7 @@ import { DevHub } from "./DevHub.tsx";
 import { DevInvitation } from "./DevInvitation.tsx";
 import { DevRouteProbe } from "./DevRouteProbe.tsx";
 import { DevCreateAccount, DevRecoverPassword } from "./DevRegistration.tsx";
+import { DevSetup, DevSetupScenarios } from "./DevSetup.tsx";
 import { DevSignIn } from "./DevSignIn.tsx";
 
 type RootStack = ReturnType<typeof createNativeStackNavigator<RootStackParamList>>;
@@ -33,6 +34,8 @@ export function developmentScreens(Stack: RootStack) {
       <Stack.Screen name="DevSignIn" component={DevSignIn} options={{ title: "Sign-in preview" }} />
       <Stack.Screen name="DevCreateAccount" component={DevCreateAccount} options={{ title: "Create account preview" }} />
       <Stack.Screen name="DevRecoverPassword" component={DevRecoverPassword} options={{ title: "Recovery preview" }} />
+      <Stack.Screen name="DevSetupScenarios" component={DevSetupScenarios} options={{ title: "Setup preview" }} />
+      <Stack.Screen name="DevSetup" component={DevSetup} options={{ title: "Setup" }} />
     </Stack.Group>
   );
 }

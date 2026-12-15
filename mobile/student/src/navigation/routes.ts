@@ -1,3 +1,4 @@
+import type { PreviewSetupScenario } from "../dev/samples.ts";
 import type { IntakeEvent } from "../links/intake.ts";
 
 /**
@@ -6,8 +7,8 @@ import type { IntakeEvent } from "../links/intake.ts";
  */
 export type RootStackParamList = {
   /**
-   * Production root: session restore status, sign-in or the signed-in landing (`RootScreen`). Later
-   * milestones push account creation, recovery and setup above it and replace the landing with the shell.
+   * Production root: session restore status, sign-in, student setup or the signed-in landing (`RootScreen`).
+   * Account creation and recovery are pushed above it; later milestones replace the landing with the shell.
    */
   Bootstrap: undefined;
   /**
@@ -24,6 +25,9 @@ export type RootStackParamList = {
   DevSignIn: undefined;
   DevCreateAccount: undefined;
   DevRecoverPassword: undefined;
+  DevSetupScenarios: undefined;
+  /** A preview scenario id from `PREVIEW_SETUP.scenarios`; no account data. */
+  DevSetup: { scenario: PreviewSetupScenario };
 };
 
 export type RouteName = keyof RootStackParamList;
@@ -33,7 +37,7 @@ export type NavigationTarget = { [K in RouteName]: undefined extends RootStackPa
   : { name: K; params: RootStackParamList[K] } }[RouteName];
 
 export const PRODUCTION_ROUTES = ["Bootstrap", "CreateAccount", "RecoverPassword"] as const satisfies readonly RouteName[];
-export const DEVELOPMENT_ROUTES = ["DevHub", "DevGallery", "DevRouteProbe", "DevInvitation", "DevSignIn", "DevCreateAccount", "DevRecoverPassword"] as const satisfies readonly RouteName[];
+export const DEVELOPMENT_ROUTES = ["DevHub", "DevGallery", "DevRouteProbe", "DevInvitation", "DevSignIn", "DevCreateAccount", "DevRecoverPassword", "DevSetupScenarios", "DevSetup"] as const satisfies readonly RouteName[];
 
 /** Production always launches the root (bootstrap); development builds open the developer hub. */
 export function initialRoute(isDev: boolean): RouteName {
