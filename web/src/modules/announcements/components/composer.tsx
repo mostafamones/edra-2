@@ -16,7 +16,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { academyDateTime, academyInstant } from "@/lib/academy-time";
 import type { AcademyEntry } from "@/modules/academies";
-import { useAccountProfile } from "@/modules/account";
+import { useAccountProfile } from "@/modules/account/browser";
 import { TimeSelect } from "@/modules/schedules";
 
 import { correctAnnouncement, fetchAudienceCounts, saveAnnouncement } from "../actions";
