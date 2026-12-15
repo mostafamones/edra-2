@@ -340,3 +340,25 @@ test("verification unavailable (503) keeps the code for a retry; throttling wait
   const verifies = calls.filter(([name]) => name === "verifyRecoveryCode");
   assert.deepEqual(verifies[0], verifies[2]);
 });
+
+for (const error of ["network", "unavailable"] as const) {
+  test(`invalid code after ${error} offers immediate replacement only for the affected challenge`, async () => {
+    let attempts = 0;
+    const { flow, calls } = setup({
+      verifyRecoveryCode: async () => ({ ok: false, error: attempts++ === 0 ? error : "invalid_code" }),
+    });
+    flow.setPhone("+20 100 123 4567");
+    await flow.requestCode();
+    flow.setCode("246810");
+    await flow.verifyCode();
+    await flow.verifyCode();
+    assert.equal(flow.codeError, REGISTRATION_MESSAGES.possiblyUsedCode);
+    assert.equal(flow.resendAt, null);
+    await flow.resendCode();
+    assert.equal(calls.filter(([name]) => name === "requestRecoveryCode").length, 2);
+    flow.setCode("123456");
+    await flow.verifyCode();
+    assert.equal(flow.codeError, REGISTRATION_MESSAGES.invalidCode);
+    assert.notEqual(flow.resendAt, null);
+  });
+}

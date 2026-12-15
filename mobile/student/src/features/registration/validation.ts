@@ -41,6 +41,7 @@ export const REGISTRATION_MESSAGES = {
   recoveryUnknown: "Couldn't confirm the update. Try again.",
   passwordMaybeChanged: "Your password may have changed. Sign in with your new password, or reset it again.",
   invalidCode: "That code is incorrect.",
+  possiblyUsedCode: "That code may already have been used. Request a new one.",
   expiredCode: "That code has expired. Request a new one.",
   deliveryFailed: "Edra couldn't send the code. Try again.",
   recoveryExpired: "Recovery expired. Request a new code.",
@@ -48,7 +49,7 @@ export const REGISTRATION_MESSAGES = {
   checkingOffline: "Can't reach Edra. Still waiting for your message.",
   accountCreated: "Account created. Sign in to continue.",
   codeUnconfirmed: "Couldn't confirm the code. Try again.",
-  originalPassword: "This number already had an account. Sign in with its original password, or reset it.",
+  originalPassword: "If you already have an account, sign in with your original password or reset it.",
   passwordUpdated: "Password updated. Sign in with your new password.",
   passwordUpdatedOthersRemain: "Password updated. Other devices may stay signed in until they're signed out.",
 } as const;

@@ -1,6 +1,6 @@
 # Edra Student sign-in, account creation and recovery
 
-Phone and password sign-in over the [session infrastructure](infrastructure.md#session-and-secure-storage), with account creation and password recovery bound to Edra's public student onboarding API (`web/docs/api/student-onboarding.md` and its OpenAPI, web commit `5419aac3`) (see [Integration](#integration)). Configured builds offer all three; unconfigured builds have no backend and offer none. After every sign-in and restore the root continues with [student setup](setup.md).
+Phone and password sign-in over the [session infrastructure](infrastructure.md#session-and-secure-storage), with account creation and password recovery bound to Edra's public student onboarding API (`web/docs/api/student-onboarding.md` and its OpenAPI, web commit `9b73e9a7`) (see [Integration](#integration)). Configured builds offer all three; unconfigured builds have no backend and offer none. After every sign-in and restore the root continues with [student setup](setup.md).
 
 ## Flow
 
@@ -42,7 +42,7 @@ A stored session restores at launch without showing sign-in. Every sign-out, inc
    - `already_registered`: **Sign in**. `conflict`: contact the academy, **Back**.
 3. **Code fallback**: when the start answers `use_code`, `startCodeSignup` registers the unconfirmed account and the screen asks for the six-digit code (one input with one-time-code/SMS autofill drawn as six boxes; Arabic-Indic and Persian digits accepted; verifies on the sixth digit). **Resend code** after 60 s. Wrong and expired codes clear the code.
    - A code check without an answer (`network`, `unavailable`) is settled by an ordinary password sign-in: success finishes; `phoneNotConfirmed` ("Couldn't confirm the code. Try again.") or any other unknown keeps the code step, the code and the password, and claims no account.
-   - `invalidCredentials` after a confirmed (or settled) code means the number already had an unconfirmed account that kept its original password: sign-in opens with "This number already had an account. Sign in with its original password, or reset it."
+   - After a confirmed code or a lost verification response, `invalidCredentials` opens sign-in and suggests the original password or recovery if an account already exists.
 4. After the account exists the flow signs in through `SessionController.signIn` (an ordinary password session only) and returns to the root. If that sign-in doesn't finish, sign-in opens with the number and "Account created. Sign in to continue." (no notice when sign-in reports the number unconfirmed).
 
 Back from a verification step returns to the form with the details kept and abandons the challenge or code; back while the account is being created does nothing. The iOS back swipe is enabled only on the form; Android hardware back steps through the flow first. The claim, password and code live only in the flow object and are cleared on back, completion and when the route closes; nothing is persisted, so an app restart while in WhatsApp starts over (an unclaimed verified challenge creates nothing). Repeated taps submit once; late results after back or close are ignored.
@@ -52,7 +52,7 @@ Back from a verification step returns to the form with the details kept and aban
 `RecoverPassword` route (`RecoveryHost` → `RecoveryScreen` over `RecoveryFlow`):
 
 1. **Reset password**: Mobile number, **Send code**. `requestRecoveryCode` must answer alike for unknown numbers.
-2. **Recovery code**: the number, six code boxes, **Verify code**, **Resend code** after 60 s. `503 SERVICE_UNAVAILABLE` or no answer keeps the code for another **Verify code**; `429 THROTTLED` blocks another try until `Retry-After`.
+2. **Recovery code**: the number, six code boxes, **Verify code**, **Resend code** after 60 s. `503 SERVICE_UNAVAILABLE` or no answer keeps the code for another **Verify code**. If the retry rejects the code, offer a new one immediately because verification may have consumed it. `429 THROTTLED` blocks another try until `Retry-After`.
 3. **New password**: New password and Confirm new password (same policy; must match), **Update password**. Success signs out every session of the account, clears any local session, and returns to sign-in with "Password updated. Sign in with your new password." `502 SIGN_OUT_INCOMPLETE` (`password_changed: true`) also finishes, with the warning "Password updated. Other devices may stay signed in until they're signed out." A refused password (`WEAK_PASSWORD`, including the same password: "Choose a different, stronger password.") keeps the grant; `session_expired` (`401 RECOVERY_EXPIRED`, or the ticket's expiry passed locally) returns to the code step with resend allowed at once.
    - An update sent without an answer (`outcome_unknown`) shows "Couldn't confirm the update. Try again." and keeps the grant. The password fields lock so the retry (**Try again**) repeats the same password. If the first applied, the server revoked the ticket, and the flow returns to sign-in with the warning "Your password may have changed. Sign in with your new password, or reset it again." A `WEAK_PASSWORD` answer to the repeat proves the ticket unused and unlocks the fields.
    - `503 SERVICE_UNAVAILABLE`, `500 INTERNAL` or any other 5xx (except `SIGN_OUT_INCOMPLETE` with `password_changed: true`): the ticket is treated as used and forgotten, and the flow returns to sign-in with the same "may have changed" warning.
@@ -69,7 +69,7 @@ A verified code yields an opaque `RecoveryGrant` (a random handle and the expiry
 
 ## Integration
 
-`AppServices.registration` (`src/services.tsx`) is `ProductionRegistrationService` (`src/auth/productionRegistration.ts`) in every configured build. It implements `RegistrationService` (`src/auth/registration.ts`) over the student onboarding contract (`web/docs/api/student-onboarding.md` and `student-onboarding.openapi.yaml`, web commit `5419aac3`):
+`AppServices.registration` (`src/services.tsx`) is `ProductionRegistrationService` (`src/auth/productionRegistration.ts`) in every configured build. It implements `RegistrationService` (`src/auth/registration.ts`) over the student onboarding contract (`web/docs/api/student-onboarding.md` and `student-onboarding.openapi.yaml`, web commit `9b73e9a7`):
 
 | Operation | Binding |
 | --- | --- |
