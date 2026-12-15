@@ -1,6 +1,6 @@
 # Edra Student sign-in, account creation and recovery
 
-Phone and password sign-in over the [session infrastructure](infrastructure.md#session-and-secure-storage), with account creation and password recovery bound to Edra's public student onboarding API (`web/docs/api/student-onboarding.md` and its OpenAPI, web commit `5419aac3`) (see [Integration](#integration)). Configured builds offer all three; unconfigured builds have no backend and offer none. Student setup is a later milestone.
+Phone and password sign-in over the [session infrastructure](infrastructure.md#session-and-secure-storage), with account creation and password recovery bound to Edra's public student onboarding API (`web/docs/api/student-onboarding.md` and its OpenAPI, web commit `5419aac3`) (see [Integration](#integration)). Configured builds offer all three; unconfigured builds have no backend and offer none. After every sign-in and restore the root continues with [student setup](setup.md).
 
 ## Flow
 
@@ -84,7 +84,7 @@ Each flow aborts its in-flight requests on back, close and restart; WhatsApp sta
 
 ## Integration points
 
-- **Milestone 06 (setup)**: add a setup state to `rootContent` between `authenticated` and the landing, driven by the student's setup status from the trusted API. Replace `SignedInScreen` with setup and then Home.
+- **Setup**: an authenticated account goes through [student setup](setup.md) (`SetupHost`) before the landing. Joining (milestone 07) replaces the landing using `postSetupDestination`.
 - **Joining**: `LinkIntake` keeps the pending invitation through sign-in, account creation, recovery and sign-out; resolve it for whichever account is established.
 
 ## Verification
