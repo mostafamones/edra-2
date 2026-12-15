@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" data-title="Erlenmeyer flask" data-primary="#14b8a6">
+<defs><pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".8" fill="#c2f4eb" opacity=".3"/></pattern><linearGradient id="liquid" x2="0" y2="1"><stop offset="0" stop-color="#eafbf8"/><stop offset="0.5" stop-color="#19ccb8"/><stop offset="1" stop-color="#006d62"/></linearGradient><radialGradient id="bubble" cx=".28" cy=".2" r=".8"><stop stop-color="#ffffff"/><stop offset=".45" stop-color="#c2f4eb"/><stop offset="1" stop-color="#19ccb8"/></radialGradient><clipPath id="inside"><path d="M88 40H112V80L150 152Q155 165 142 165H58Q45 165 50 152L88 80Z"/></clipPath></defs>
+<rect width="200" height="200" fill="url(#dots)"/>
+<circle cx="100" cy="118" r="78" fill="none" stroke="#c2f4eb" stroke-width=".8" opacity=".25"/>
+<path d="M40 120Q70 110 100 120T160 120V170H40Z" fill="url(#liquid)" clip-path="url(#inside)"/>
+<path d="M88 40H112V80L150 152Q155 165 142 165H58Q45 165 50 152L88 80Z" fill="#ffffff" fill-opacity=".07" stroke="#c2f4eb" stroke-width="1" stroke-linejoin="round"/>
+<rect x="84" y="34" width="32" height="7" rx="3.5" fill="#c2f4eb" opacity=".85"/>
+<path d="M82 96L62 138" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" opacity=".4"/>
+<circle cx="92" cy="140" r="5" fill="url(#bubble)"/><circle cx="112" cy="132" r="3.5" fill="url(#bubble)"/><circle cx="101" cy="104" r="3" fill="#c2f4eb" opacity=".7"/><circle cx="104" cy="70" r="2.5" fill="#c2f4eb" opacity=".6"/><circle cx="97" cy="22" r="3" fill="#c2f4eb" opacity=".5"/><circle cx="106" cy="10" r="2" fill="#c2f4eb" opacity=".35"/>
+<path transform="translate(150 50) scale(0.55)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#ffffff" opacity="1"/><path transform="translate(44 70) scale(0.35)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#c2f4eb" opacity="1"/>
+</svg>

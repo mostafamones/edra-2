@@ -13,6 +13,7 @@
     "android:release": "expo run:android --variant release --no-bundler",
     "prebuild": "expo prebuild --clean --no-install",
     "prebuild:verify": "node scripts/verify-prebuild.mjs",
+    "sync:assets": "node scripts/sync-assets.mjs",
     "typecheck": "tsc --noEmit",
     "test": "node --test 'src/**/*.test.ts'",
     "deps:check": "EXPO_OFFLINE=1 expo install --check",
@@ -25,12 +26,15 @@
     "expo": "58.0.26",
     "expo-build-properties": "58.0.12",
     "expo-dev-client": "58.0.21",
+    "expo-font": "58.0.12",
+    "expo-linear-gradient": "58.0.4",
     "expo-status-bar": "58.0.5",
     "react": "19.3.0",
     "react-native": "0.88.1",
     "react-native-safe-area-context": "5.11.1"
   },
   "devDependencies": {
+    "@resvg/resvg-js": "2.6.2",
     "@types/node": "22.20.5",
     "@types/react": "19.3.0",
     "typescript": "6.0.3"
