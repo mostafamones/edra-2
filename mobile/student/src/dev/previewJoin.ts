@@ -7,6 +7,8 @@ import { PREVIEW_JOIN, type PreviewJoinScenario } from "./samples.ts";
 
 const ACADEMY = { id: "00000000-0000-4000-8000-0000000000a1", name: PREVIEW_JOIN.academy, icon: "physics/orbit" };
 const OTHER = { id: "00000000-0000-4000-8000-0000000000a2", name: PREVIEW_JOIN.otherAcademy, icon: "languages/open-book" };
+/** The preview academies' ids, shared with the student ID preview so the shell's ID shortcut opens the same academy. */
+export const PREVIEW_ACADEMIES = { academy: ACADEMY, other: OTHER } as const;
 const FIRST = "0".repeat(63) + "1";
 const SECOND = "0".repeat(63) + "2";
 const RECORD = { fullName: "Preview Student", levelName: "Second Secondary", trackName: "Science", groupName: "Saturday 4 PM", studentCode: "PRV-0042" };

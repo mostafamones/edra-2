@@ -48,7 +48,8 @@ export function DevHub({ navigation }: RootScreenProps<"DevHub">) {
         <ListRow title="Create account preview" leadingIcon="user-circle" showChevron showDivider onPress={() => navigation.navigate("DevCreateAccount")} />
         <ListRow title="Recovery preview" leadingIcon="smart-phone-01" showChevron showDivider onPress={() => navigation.navigate("DevRecoverPassword")} />
         <ListRow title="Setup preview" leadingIcon="school-01" showChevron showDivider onPress={() => navigation.navigate("DevSetupScenarios")} />
-        <ListRow title="Joining preview" leadingIcon="qr-code" showChevron onPress={() => navigation.navigate("DevJoinScenarios")} />
+        <ListRow title="Joining preview" leadingIcon="qr-code" showChevron showDivider onPress={() => navigation.navigate("DevJoinScenarios")} />
+        <ListRow title="Student ID preview" leadingIcon="qr-code" showChevron onPress={() => navigation.navigate("DevStudentIdScenarios")} />
       </Section>
 
       <Section title="Deep links">

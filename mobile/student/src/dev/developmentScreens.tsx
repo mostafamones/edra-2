@@ -10,6 +10,7 @@ import { DevRouteProbe } from "./DevRouteProbe.tsx";
 import { DevCreateAccount, DevRecoverPassword } from "./DevRegistration.tsx";
 import { DevSetup, DevSetupScenarios } from "./DevSetup.tsx";
 import { DevSignIn } from "./DevSignIn.tsx";
+import { DevStudentId, DevStudentIdScenarios } from "./DevStudentId.tsx";
 
 type RootStack = ReturnType<typeof createNativeStackNavigator<RootStackParamList>>;
 
@@ -40,6 +41,8 @@ export function developmentScreens(Stack: RootStack) {
       <Stack.Screen name="DevCamera" component={DevCamera} options={{ headerShown: false }} />
       <Stack.Screen name="DevJoinScenarios" component={DevJoinScenarios} options={{ title: "Joining preview" }} />
       <Stack.Screen name="DevJoin" component={DevJoin} options={{ title: "Joining" }} />
+      <Stack.Screen name="DevStudentIdScenarios" component={DevStudentIdScenarios} options={{ title: "Student ID preview" }} />
+      <Stack.Screen name="DevStudentId" component={DevStudentId} options={{ headerBackButtonDisplayMode: "minimal" }} />
     </Stack.Group>
   );
 }

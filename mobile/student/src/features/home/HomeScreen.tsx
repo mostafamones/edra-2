@@ -151,7 +151,7 @@ function HomeView({ model, staged, unstage, preferredName, hasUnread, context, s
       <Reveal stage="header" enabled={staged}>
         <HomeHeader
           leading={label && state.phase === "ready" ? <AcademySelector label={label} onPress={() => setChoosing(true)} /> : <Wordmark />}
-          onOpenId={id && target ? () => id.open(target) : undefined}
+          onOpenId={id && target ? () => id.open(target.academyId) : undefined}
           preferredName={preferredName}
           onOpenAccount={() => setAccount(true)}
         />

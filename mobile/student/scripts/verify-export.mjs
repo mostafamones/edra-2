@@ -6,6 +6,7 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 
 import {
+  PREVIEW_ID,
   PREVIEW_JOIN,
   PREVIEW_REGISTRATION,
   PREVIEW_SETUP,
@@ -52,6 +53,11 @@ const MARKERS = [
   "Joining preview",
   "Camera preview",
   "PRV-0042",
+  ...Object.values(PREVIEW_ID.scenarios),
+  ...Object.values(PREVIEW_ID.codes),
+  PREVIEW_ID.recordName,
+  PREVIEW_ID.arabicName,
+  "Student ID preview",
 ];
 // Strings the production flow must ship (sign-in, account creation, recovery and setup), so the export is known
 // to include them.
@@ -92,6 +98,11 @@ const REQUIRED = [
   "All academies",
   "Other academies",
   "Online access suspended",
+  // The student ID over the bearer IDs contract.
+  "api/v1/student/ids",
+  "Student code",
+  "Academy details",
+  "Enlarge QR code",
 ];
 
 function files(path) {
@@ -122,5 +133,5 @@ if (failures.length) {
   process.exit(1);
 }
 console.log(
-  `✓ ${bundles.length} production bundles contain no development screens or sample links (${MARKERS.length} markers) and include the sign-in, account creation, recovery, student setup, joining, enrollment, welcome and Home flows with their production transport`,
+  `✓ ${bundles.length} production bundles contain no development screens or sample links (${MARKERS.length} markers) and include the sign-in, account creation, recovery, student setup, joining, enrollment, welcome, Home and student ID flows with their production transport`,
 );

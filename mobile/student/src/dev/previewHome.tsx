@@ -51,10 +51,10 @@ function SeamTab({ title, context }: { title: string; context: HomeContext }) {
 
 /**
  * Development-only bindings for every Home seam: a preferred name with unread notifications, the bell, the
- * ID shortcut, the milestone 10 sections and the Lessons and Work tabs. Placeholders name the seam and the
+ * ID shortcut (the student ID preview when `openId` is given), the milestone 10 sections and the Lessons and Work tabs. Placeholders name the seam and the
  * academy context they received; nothing contacts a service.
  */
-export function previewHomeSeams(): HomeSeams {
+export function previewHomeSeams(openId?: (academyId: string | null) => void): HomeSeams {
   return {
     summary: {
       read: async ({ signal }) => {
@@ -63,7 +63,7 @@ export function previewHomeSeams(): HomeSeams {
       },
     },
     notifications: { open: () => Alert.alert(PREVIEW_JOIN.seamLabel, "Notifications opens here.") },
-    id: { open: (academyId) => Alert.alert(PREVIEW_JOIN.seamLabel, `ID opens on academy ${academyId}.`) },
+    id: { open: openId ?? ((academyId) => Alert.alert(PREVIEW_JOIN.seamLabel, `ID opens on academy ${academyId ?? "All academies"}.`)) },
     content: {
       continueLearning: (context) => <SeamPanel title="Continue learning" context={context} />,
       today: (context) => <SeamPanel title="Today" context={context} />,

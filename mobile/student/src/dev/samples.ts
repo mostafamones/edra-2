@@ -147,3 +147,23 @@ export const PREVIEW_JOIN = {
 } as const;
 
 export type PreviewJoinScenario = keyof typeof PREVIEW_JOIN.scenarios;
+
+/** Development-only student ID previews (docs/id.md#development-preview). Never in production bundles. */
+export const PREVIEW_ID = {
+  scenarios: {
+    idMany: "Two academies: code, and suspended without code",
+    idSingle: "One academy with a code",
+    idArabic: "Arabic record name, long code",
+    idNotStarted: "Registered before teaching starts",
+    idEmpty: "Empty: no current-year record",
+    idFails: "IDs fail to load once",
+    idBlocked: "Staff account",
+    idAccountEnds: "Account ends while open",
+  },
+  /** Synthetic codes: scanner-compatible, never issued by an academy. */
+  codes: { first: "PRVID-104", long: "PRVID-ABCDEFGH-12345" },
+  recordName: "Preview ID Record",
+  arabicName: "طالب المعاينة",
+} as const;
+
+export type PreviewIdScenario = keyof typeof PREVIEW_ID.scenarios;
