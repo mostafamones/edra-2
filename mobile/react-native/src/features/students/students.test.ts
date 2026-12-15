@@ -3,10 +3,10 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { RequestPort, Result } from '../sessions/port.ts'
 import type { ParentReport, StudentRecord } from './contract.ts'
-import { DEFAULT_DIRECTORY, LessonAccessModel, StudentCommands, StudentProfileModel, StudentsDirectory } from './models.ts'
+import { DEFAULT_DIRECTORY, LessonAccessModel, StudentAssessments, StudentCommands, StudentProfileModel, StudentsDirectory } from './models.ts'
 import { StudentsNavigator } from './navigation.ts'
 import {
-  activityRows, durationLabel, draftFrom, extensionHours, extensionPreview, grantPreview, shortenedHours, draftProblems, domesticPhone, EMPTY_DRAFT, fieldErrors, filterLessons, formatScore, initials, inputFrom, isGroupCompatible,
+  activityRows, assessmentHistoryRow, decimalText, durationLabel, draftFrom, extensionHours, extensionPreview, grantPreview, shortenedHours, draftProblems, domesticPhone, EMPTY_DRAFT, fieldErrors, filterLessons, formatScore, initials, inputFrom, isGroupCompatible,
   normalizePhone, onlineAccess, placementLine, yearStats,
 } from './present.ts'
 
@@ -220,4 +220,50 @@ test('a new grant starts its own period and says how much active access it remov
   assert.equal(durationLabel(120), '5 days')
   assert.equal(durationLabel(30), '1 day 6 hours')
   assert.equal(durationLabel(5), '5 hours')
+})
+
+const historyItem = (over: Record<string, unknown> = {}) => ({
+  id: 'x1', title: 'Quiz 1', kind: 'assignment' as const, work: 'submitted', complete: true, score: '8.50', maximum: '10.00',
+  publication_state: 'published', publication: { total: '9.00', max_score: '10', published_at: '2026-12-01T10:00:00Z' }, ...over,
+})
+
+test('assessment history keeps private marking, the announced result and corrections apart (web labels)', () => {
+  assert.equal(decimalText('8.50'), '8.5')
+  assert.equal(decimalText('10.00'), '10')
+  assert.equal(decimalText('0.25'), '0.25')
+  assert.deepEqual(assessmentHistoryRow(historyItem()), { work: 'Submitted', marking: '8.5 / 10', announced: '9 / 10', correction: false })
+  assert.deepEqual(assessmentHistoryRow(historyItem({ work: null, score: null, publication: null, publication_state: null })),
+    { work: 'No work recorded', marking: 'Not marked', announced: 'Not announced', correction: false })
+  const pending = assessmentHistoryRow(historyItem({ complete: false, publication_state: 'pending_correction', work: 'late' }))
+  assert.equal(pending.marking, '8.5 / 10 · Incomplete')
+  assert.equal(pending.work, 'Submitted late')
+  assert.equal(pending.correction, true)
+  assert.equal(assessmentHistoryRow(historyItem({ work: 'needs_review' })).work, 'needs review')
+})
+
+test('assessment history pages deliberately, ignores stale answers and keeps a failed page retryable', async () => {
+  const pages: Record<number, Result<unknown>> = {
+    0: { ok: true, value: { offset: 0, total: 3, items: [historyItem({ id: 'a' }), historyItem({ id: 'b' })] } },
+    2: { ok: false, error: { kind: 'rejected', failure: { status: 500, code: 'INTERNAL', message: 'Try again.' } } },
+  }
+  const { api, calls } = port((_m, path) => pages[Number(/offset=(\d+)/.exec(path)![1])]!)
+  let current = true
+  const model = new StudentAssessments(context, 'r1', { api, isCurrent: () => current, owner })
+  await model.load()
+  assert.equal(calls[0]!.path, 'api/v1/academies/a/students/r1/assessments?offset=0')
+  assert.deepEqual(model.items.map((i) => i.id), ['a', 'b'])
+  assert.equal(model.done, false)
+  await model.loadMore()
+  assert.equal(model.more.kind, 'failed')
+  assert.deepEqual(model.items.map((i) => i.id), ['a', 'b'])
+  // Retry: an overlapping item is not duplicated; an empty page ends paging.
+  pages[2] = { ok: true, value: { offset: 2, total: 3, items: [historyItem({ id: 'b' }), historyItem({ id: 'c' })] } }
+  await model.loadMore()
+  assert.deepEqual(model.items.map((i) => i.id), ['a', 'b', 'c'])
+  assert.equal(model.done, true)
+  // Another academy selection: the answer never commits.
+  current = false
+  pages[0] = { ok: true, value: { offset: 0, total: 1, items: [historyItem({ id: 'z' })] } }
+  await model.load()
+  assert.deepEqual(model.items.map((i) => i.id), ['a', 'b', 'c'])
 })

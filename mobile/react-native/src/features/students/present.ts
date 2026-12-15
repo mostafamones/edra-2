@@ -2,7 +2,7 @@
 // form); the server decides.
 import type { Group, GroupsPage } from '../teaching/contract.ts'
 import type {
-  DirectoryRow, LessonAccessState, LessonAccessStatus, ParentReport, Participation, ReportActivity, ReportStatus, StudentInput, StudentRecord,
+  AssessmentHistoryItem, DirectoryRow, LessonAccessState, LessonAccessStatus, ParentReport, Participation, ReportActivity, ReportStatus, StudentInput, StudentRecord,
 } from './contract.ts'
 
 export const PARTICIPATION: Record<Participation, string> = { in_person: 'In person', online_only: 'Online only' }
@@ -224,4 +224,27 @@ export function durationLabel(hours: number): string {
   const rest = hours % 24
   const part = (n: number, unit: string) => `${n} ${unit}${n === 1 ? '' : 's'}`
   return [days ? part(days, 'day') : null, rest || !days ? part(rest, 'hour') : null].filter(Boolean).join(' ')
+}
+
+/** An exact decimal string without trailing zeros ("8.50" → "8.5"); anything else as sent. */
+export const decimalText = (value: string) => (/^-?\d+(\.\d+)?$/.test(value) ? value.replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '') : value)
+
+/** The web student sheet's work labels (an unknown status reads as its words). */
+export const WORK_LABEL: Record<string, string> = {
+  expected: 'Awaiting submission', not_received: 'Not submitted', submitted: 'Submitted', late: 'Submitted late',
+  in_progress: 'In progress', excused: 'Excused', missing: 'Missing',
+}
+
+/**
+ * One assessment history row as the web shows it: the work status, private marking and the announced result kept
+ * apart (a pending correction never replaces the official result).
+ */
+export function assessmentHistoryRow(item: AssessmentHistoryItem) {
+  const of = (value: string, max: string | null | undefined) => `${decimalText(value)}${max ? ` / ${decimalText(max)}` : ''}`
+  return {
+    work: item.work ? WORK_LABEL[item.work] ?? item.work.replaceAll('_', ' ') : 'No work recorded',
+    marking: item.score === null ? 'Not marked' : `${of(item.score, item.maximum)}${item.complete ? '' : ' · Incomplete'}`,
+    announced: item.publication ? of(item.publication.total, item.publication.max_score) : 'Not announced',
+    correction: item.publication_state === 'pending_correction',
+  }
 }

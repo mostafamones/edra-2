@@ -154,6 +154,27 @@ export interface LearningPage {
   lessons: { id: string; title: string; access: LessonAccessState; progress: { completed: number; total: number } | null }[]
 }
 
+/**
+ * GET /students/{recordId}/assessments?offset=: the staff assessment history. Private marking (`score`/`maximum`,
+ * `complete`) and the announced result (`publication`) are separate; `pending_correction` means they differ.
+ */
+export interface AssessmentHistoryPage {
+  offset: number
+  total: number
+  items: AssessmentHistoryItem[]
+}
+export interface AssessmentHistoryItem {
+  id: string
+  title: string
+  kind: 'assignment' | 'exam'
+  work: string | null
+  complete: boolean
+  score: string | null
+  maximum: string | null
+  publication_state: string | null
+  publication: { total: string; max_score?: string; published_at: string } | null
+}
+
 /** GET /lessons/{lessonId}/access?q=: one page of eligible students. */
 export interface LessonAccessPage {
   records: { id: string; name: string; connected: boolean; suspended: boolean; access: LessonAccessState }[]

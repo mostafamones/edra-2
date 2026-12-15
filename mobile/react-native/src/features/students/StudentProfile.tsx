@@ -14,6 +14,7 @@ import { Empty, Pending, SectionTitle } from '../teaching/ui.tsx'
 import type { ParentReport, ReportLink, StudentRecord } from './contract.ts'
 import { studentEvents } from './events.ts'
 import { dayTime, shortDay } from './format.ts'
+import { AssessmentsPage } from './Assessments.tsx'
 import { LearningAccessPage, LessonAccessPageView } from './LearningAccess.tsx'
 import { StudentCommands, StudentProfileModel } from './models.ts'
 import type { StudentRef } from './navigation.ts'
@@ -29,6 +30,7 @@ export type ProfileSheet =
   | { page: 'preview'; back: ProfileSheet }
   | { page: 'learning'; back?: ProfileSheet }
   | { page: 'lesson'; lessonId: string; title: string; back: ProfileSheet }
+  | { page: 'assessments' }
 
 /**
  * profile.html: the staff profile, presented from the parent-facing report (latest activity, this year's
@@ -91,7 +93,7 @@ export function StudentProfile({ context, deps, student, timeZone, onEdit, platf
           <Chip title="Report" icon="file-edit" onPress={() => setSheet({ page: 'report' })} />
         </View>
         {model.record.state.kind === 'failed' && <Notice icon="wifi-off-01" title="Couldn't refresh this student" detail={model.record.state.message} action="Retry" onAction={() => void model.load()} />}
-        {report ? <ReportBody report={report} model={model} timeZone={timeZone} tone={tone} />
+        {report ? <ReportBody report={report} model={model} timeZone={timeZone} tone={tone} onAssessments={() => setSheet({ page: 'assessments' })} />
           : model.report.state.kind === 'failed'
             ? <Notice icon="cloud-off" title="Couldn't load attendance and results" detail={model.report.state.message} action="Retry" onAction={() => void model.load()} />
             : <Pending label="Loading activity" />}
@@ -121,7 +123,8 @@ function OneLineName({ name }: { name: string }) {
   )
 }
 
-function ReportBody({ report, model, timeZone, tone }: { report: ParentReport; model?: StudentProfileModel; timeZone: string | null; tone: (t: Tone) => string }) {
+/** The year's report; on the profile (not the parent preview) it also opens the full staff assessment history. */
+function ReportBody({ report, model, timeZone, tone, onAssessments }: { report: ParentReport; model?: StudentProfileModel; timeZone: string | null; tone: (t: Tone) => string; onAssessments?: () => void }) {
   const theme = useTheme()
   const rows = activityRows(report.latest, (d) => shortDay(d, timeZone))
   const stats = yearStats(report)
@@ -193,6 +196,11 @@ function ReportBody({ report, model, timeZone, tone }: { report: ParentReport; m
           </Group>
         </Rise>
       )}
+      {onAssessments && (
+        <Rise index={4}>
+          <SecondaryButton title="All assessments" onPress={onAssessments} />
+        </Rise>
+      )}
     </>
   )
 }
@@ -247,6 +255,8 @@ function SheetPage({ sheet, setSheet, context, deps, record, report, reportState
     case 'learning':
       return <LearningAccessPage context={context} deps={deps} record={record} leading={leading} trailing={trailing} timeZone={timeZone} platform={platform}
         onOpen={(lesson) => setSheet({ page: 'lesson', lessonId: lesson.id, title: lesson.title, back: sheet })} />
+    case 'assessments':
+      return <AssessmentsPage context={context} deps={deps} record={record} leading={leading} trailing={trailing} platform={platform} />
     case 'lesson':
       return <LessonAccessPageView context={context} deps={deps} record={record} lessonId={sheet.lessonId} title={sheet.title} leading={leading} trailing={trailing} timeZone={timeZone} platform={platform} />
   }

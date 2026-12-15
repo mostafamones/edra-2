@@ -5,7 +5,7 @@ import { Model, UNREADABLE_RESPONSE, type AcademyContext, type APIError, type Re
 import type { LoadState } from '../sessions/live.ts'
 import { failure, type TeachingDeps } from '../teaching/models.ts'
 import type {
-  AccessEvent, AccessFilter, DirectoryPage, DirectoryRow, LearningPage, LessonAccessPage, ParentReport, Participation, RecordStatus,
+  AccessEvent, AccessFilter, AssessmentHistoryItem, AssessmentHistoryPage, DirectoryPage, DirectoryRow, LearningPage, LessonAccessPage, ParentReport, Participation, RecordStatus,
   ReportAttendanceRow, ReportLink, StudentInput, StudentRecord,
 } from './contract.ts'
 
@@ -324,6 +324,78 @@ export class StudentLearning extends Model {
     this.lessons = lessons
     this.state = { kind: 'loaded' }
     this.changed()
+  }
+}
+
+/**
+ * The record's assessment history, newest pages loaded deliberately ("Show more"). A reload starts over; answers
+ * from an older load or another academy selection never commit.
+ */
+export class StudentAssessments extends Model {
+  state: LoadState = { kind: 'idle' }
+  items: AssessmentHistoryItem[] = []
+  total = 0
+  more: LoadState = { kind: 'idle' }
+  private generation = 0
+
+  readonly context: AcademyContext
+  readonly recordId: string
+  private readonly deps: TeachingDeps
+
+  constructor(context: AcademyContext, recordId: string, deps: TeachingDeps) {
+    super()
+    this.context = context
+    this.recordId = recordId
+    this.deps = deps
+  }
+
+  get done() { return this.state.kind === 'loaded' && this.items.length >= this.total }
+
+  async load(): Promise<void> {
+    const generation = ++this.generation
+    this.state = { kind: 'loading' }
+    this.more = { kind: 'idle' }
+    this.changed()
+    const page = await this.page(0, generation)
+    if (!page) return
+    if (!page.ok) {
+      this.state = page.message === null ? { kind: 'idle' } : { kind: 'failed', message: page.message }
+      return this.changed()
+    }
+    this.items = page.value.items
+    this.total = page.value.total
+    this.state = { kind: 'loaded' }
+    this.changed()
+  }
+
+  async loadMore(): Promise<void> {
+    if (this.state.kind !== 'loaded' || this.more.kind === 'loading' || this.done) return
+    const generation = this.generation
+    this.more = { kind: 'loading' }
+    this.changed()
+    const page = await this.page(this.items.length, generation)
+    if (!page) return
+    if (!page.ok) {
+      this.more = page.message === null ? { kind: 'idle' } : { kind: 'failed', message: page.message }
+      return this.changed()
+    }
+    const seen = new Set(this.items.map((item) => `${item.kind}:${item.id}`))
+    this.items = [...this.items, ...page.value.items.filter((item) => !seen.has(`${item.kind}:${item.id}`))]
+    this.total = page.value.total
+    // An empty page ends paging even if the total says otherwise (the history changed meanwhile).
+    if (!page.value.items.length) this.total = this.items.length
+    this.more = { kind: 'idle' }
+    this.changed()
+  }
+
+  /** One page, or null when the answer is stale. */
+  private async page(offset: number, generation: number): Promise<{ ok: true; value: AssessmentHistoryPage } | { ok: false; message: string | null } | null> {
+    const result = await this.deps.api.get<AssessmentHistoryPage>(`api/v1/academies/${this.context.academyId}/students/${this.recordId}/assessments?offset=${offset}`)
+    const stale = () => generation !== this.generation || !this.deps.isCurrent(this.context)
+    if (stale()) return null
+    if (result.ok) return { ok: true, value: { ...result.value, items: result.value.items ?? [] } }
+    const message = await failure(this.deps.owner, result.error)
+    return stale() ? null : { ok: false, message }
   }
 }
 
