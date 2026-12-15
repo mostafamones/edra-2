@@ -4,7 +4,7 @@ import Link from "@/components/shared/link";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
   Add01Icon, ArrowDown01Icon, ArrowMoveDownRightIcon, ArrowMoveUpLeftIcon, ArrowRight01Icon, ArrowUp01Icon, Cancel01Icon, CenterFocusIcon,
-  Edit02Icon, FileAddIcon, Folder01Icon, FolderAddIcon, FolderOpenIcon, MoreHorizontalIcon,
+  Edit02Icon, FileAddIcon, Folder01Icon, FolderAddIcon, FolderOpenIcon, Image01Icon, MoreHorizontalIcon,
 } from "@hugeicons/core-free-icons";
 import { formatAcademyRelative } from "@/lib/academy-time";
 import { cn } from "@/lib/utils";
@@ -17,6 +17,9 @@ import { Separator } from "@/components/ui/separator";
 import { ContextMenu, ContextMenuCheckboxItem, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { ArtworkArt } from "@/components/shared/artwork/art";
+import { ArtworkTilePicker, type ArtworkChoice } from "@/components/shared/artwork/tile-picker";
+import { findArtwork } from "@/lib/artwork";
 import type { ContentWorkspace } from "../data";
 import type { LessonType } from "../fields";
 import { dropDestination, findNode, keyboardMoves, lessonCount, planMoves, selectionOrder, type CurriculumNode, type CurriculumSection, type Destination, type DropZone } from "../curriculum";
@@ -37,6 +40,8 @@ export type CurriculumOps = {
   onPlace: (section: CurriculumSection) => void;
   onRename: (section: CurriculumSection) => void;
   onRequireOrder: (section: CurriculumSection, required: boolean) => void;
+  /** Sets or clears a section's artwork; the same people who may rename it. */
+  onArtwork: (section: CurriculumSection, value: ArtworkChoice) => void;
   onScope: (section: CurriculumSection) => void;
   /** The row being named in place: a new lesson or section at the end of `parentId`, or the section or lesson `id` being renamed. */
   editing: { kind: "lesson" | "section"; programId: string; parentId: string | null } | { kind: "rename"; id: string } | null;
@@ -257,6 +262,16 @@ function SectionRow({ section, count, open, onToggle, children, ...props }: RowP
   const { ops } = props;
   const renaming = ops.editing?.kind === "rename" && ops.editing.id === section.id;
   const { handlers, zone, marker } = useRow({ ...props, drag: props.drag && !renaming });
+  const [picking, setPicking] = useState(false);
+  // The menus return focus as they close, which would dismiss a picker opened from them; it opens after they close.
+  const pickAfterMenu = useRef(false);
+  const closeMenu = (event: Event) => {
+    if (!pickAfterMenu.current) return focusName(event);
+    pickAfterMenu.current = false;
+    event.preventDefault();
+    setPicking(true);
+  };
+  const onPickArtwork = () => { pickAfterMenu.current = true; };
   return <li>
     <ContextMenu><ContextMenuTrigger asChild>
     <div {...handlers} style={indent(props.depth)} data-selected={props.selected || undefined}
@@ -265,7 +280,7 @@ function SectionRow({ section, count, open, onToggle, children, ...props }: RowP
       onKeyDown={event => { if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); onToggle(); } }}
       className={cn(ROW, "cursor-pointer", props.drag && "cursor-grab active:cursor-grabbing", zone === "into" ? "bg-primary/5 ring-1 ring-primary/50 ring-inset" : props.selected ? "bg-primary/10" : "focus-visible:ring-1 focus-visible:ring-ring/50 focus-visible:ring-inset", props.cut && "opacity-50")}>
       {marker}
-      <HugeiconsIcon icon={open ? FolderOpenIcon : Folder01Icon} strokeWidth={1.5} className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+      <SectionArt section={section} open={open} ops={ops} picking={picking} onPicking={setPicking} />
       <span className="flex min-w-0 flex-1 items-center gap-1">
         <Path path={props.path} />
         {renaming ? <NameInput label={`Rename ${section.name}`} initial={section.name} ops={ops} />
@@ -285,20 +300,52 @@ function SectionRow({ section, count, open, onToggle, children, ...props }: RowP
           </DropdownMenuTrigger></TooltipTrigger>
           <TooltipContent>Actions</TooltipContent>
         </Tooltip>
-        <DropdownMenuContent align="end" className="w-fit" onCloseAutoFocus={focusName}><SectionItems menu="dropdown" section={section} ops={ops} /></DropdownMenuContent>
+        <DropdownMenuContent align="end" className="w-fit" onCloseAutoFocus={closeMenu}><SectionItems menu="dropdown" section={section} ops={ops} onPickArtwork={onPickArtwork} /></DropdownMenuContent>
       </DropdownMenu></span>
     </div>
-    </ContextMenuTrigger><ContextMenuContent data-row-menu="" onCloseAutoFocus={focusName}><SectionItems menu="context" section={section} ops={ops} /></ContextMenuContent></ContextMenu>
+    </ContextMenuTrigger><ContextMenuContent data-row-menu="" onCloseAutoFocus={closeMenu}><SectionItems menu="context" section={section} ops={ops} onPickArtwork={onPickArtwork} /></ContextMenuContent></ContextMenu>
     {Array.isArray(children) && children.length > 0 && <ol aria-label={section.name}>{children}</ol>}
   </li>;
 }
 
+/** Who may rename a section may also change its artwork. */
+const sectionEditable = (section: CurriculumSection, ops: CurriculumOps) => ops.writable && (ops.manager || section.created_by === ops.userId);
+
+/**
+ * The section's leading mark: its artwork tile when it has one, otherwise the folder. Editors open the compact picker
+ * from the tile or from the section's menu, where the folder anchors it.
+ */
+function SectionArt({ section, open, ops, picking, onPicking }: { section: CurriculumSection; open: boolean; ops: CurriculumOps; picking: boolean; onPicking: (open: boolean) => void }) {
+  const artwork = findArtwork(section.artwork) ? section.artwork : null;
+  const folder = <HugeiconsIcon icon={open ? FolderOpenIcon : Folder01Icon} strokeWidth={1.5} className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />;
+  const tile = (className?: string) => <ArtworkArt artwork={artwork} color={section.artwork_color} variant="tile" className={cn("size-7 shrink-0 rounded-md", className)} />;
+  if (!sectionEditable(section, ops)) return artwork ? tile() : folder;
+  const value: ArtworkChoice = { artwork, color: artwork ? section.artwork_color : null };
+  const label = `Artwork for ${section.name}`;
+  return (
+    <ArtworkTilePicker value={value} open={picking} onOpenChange={onPicking}
+      onChange={next => { if (next.artwork !== value.artwork || next.color !== value.color) ops.onArtwork(section, next); }}>
+      {artwork
+        ? <span data-row-menu="" className="-my-1 flex shrink-0">
+          <Tooltip delayDuration={500}>
+            <TooltipTrigger asChild>
+              <button type="button" aria-label={label} aria-haspopup="dialog" aria-expanded={picking} onClick={() => onPicking(!picking)}
+                className="rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background">{tile()}</button>
+            </TooltipTrigger>
+            <TooltipContent>Change artwork</TooltipContent>
+          </Tooltip>
+        </span>
+        : <span className="flex shrink-0">{folder}</span>}
+    </ArtworkTilePicker>
+  );
+}
+
 /** A section's actions, the same in its Actions button and right-click menu. */
-function SectionItems({ menu, section, ops }: { menu: "context" | "dropdown"; section: CurriculumSection; ops: CurriculumOps }) {
+function SectionItems({ menu, section, ops, onPickArtwork }: { menu: "context" | "dropdown"; section: CurriculumSection; ops: CurriculumOps; onPickArtwork: () => void }) {
   const Item: typeof ContextMenuItem = menu === "context" ? ContextMenuItem : DropdownMenuItem;
   const Separator: typeof ContextMenuSeparator = menu === "context" ? ContextMenuSeparator : DropdownMenuSeparator;
   const CheckboxItem: typeof ContextMenuCheckboxItem = menu === "context" ? ContextMenuCheckboxItem : DropdownMenuCheckboxItem;
-  const renamable = ops.writable && (ops.manager || section.created_by === ops.userId);
+  const renamable = sectionEditable(section, ops);
   return <>
     <Item onSelect={() => ops.onScope(section)}><HugeiconsIcon icon={CenterFocusIcon} strokeWidth={1.5} />Show only this section</Item>
     {ops.writable && <>
@@ -312,6 +359,7 @@ function SectionItems({ menu, section, ops }: { menu: "context" | "dropdown"; se
     </>}
     {(renamable || (ops.writable && ops.manager)) && <Separator />}
     {renamable && <Item onSelect={() => ops.onRename(section)}><HugeiconsIcon icon={Edit02Icon} strokeWidth={1.5} />Rename</Item>}
+    {renamable && <Item onSelect={onPickArtwork}><HugeiconsIcon icon={Image01Icon} strokeWidth={1.5} />{findArtwork(section.artwork) ? "Change artwork" : "Add artwork"}</Item>}
     {ops.writable && ops.manager && <CheckboxItem checked={section.require_lesson_order} onCheckedChange={checked => ops.onRequireOrder(section, checked === true)}>Require lesson order</CheckboxItem>}
   </>;
 }

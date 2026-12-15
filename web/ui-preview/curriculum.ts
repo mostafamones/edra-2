@@ -11,7 +11,7 @@ const lesson = (n: number, title: string, state: ContentLesson["state"] = "publi
   published_revision: state === "published" ? 1 : 0, published_version: state === "published" ? 1 : 0, review_requested_at: null,
   draft: { title, description: "", accessDays: 7, items: [] } as unknown as ContentLesson["draft"],
 });
-const section = (n: number, name: string): CurriculumSection => ({ id: id(n), program_id: PROGRAM, name, require_lesson_order: n === 101, created_by: "preview-staff" });
+const section = (n: number, name: string): CurriculumSection => ({ id: id(n), program_id: PROGRAM, name, require_lesson_order: n === 101, created_by: "preview-staff", artwork: n === 101 ? "physics/atom" : null, artwork_color: null });
 const place = (item: { lesson?: number; section?: number }, parent: number | null, position: number, optional = false): CurriculumPlacement => ({
   program_id: PROGRAM, lesson_id: item.lesson ? id(item.lesson) : null, section_id: item.section ? id(item.section) : null, parent_section_id: parent ? id(parent) : null, position, optional_review: optional,
 });
@@ -39,6 +39,11 @@ export function workspace(empty: boolean) {
 export async function changeCurriculum(command: CurriculumCommand) {
   moves.push(command);
   (window as unknown as { curriculumMoves: CurriculumCommand[] }).curriculumMoves = moves;
+  if (command.kind === "artwork") {
+    const section = sections.find(s => s.id === command.sectionId);
+    if (section) Object.assign(section, { artwork: command.artwork, artwork_color: command.color });
+    return { ok: true as const, value: ++revision };
+  }
   if (command.kind !== "move" || command.position === null) return { ok: false as const, message: "Preview only. Changes are not saved." };
   placements = applyMove(placements, command.programId, command.itemId, { parentId: command.parentId, position: command.position });
   return { ok: true as const, value: ++revision };

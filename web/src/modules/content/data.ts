@@ -47,7 +47,7 @@ export async function readContentWorkspace(academyId: string) {
     readOfferingTrackLabels(academyId, db),
     fetchAllPages((from, to) => db.from("content_lesson_labels").select("lesson_id,label_id").eq("academy_id", academyId).order("lesson_id").order("label_id").range(from, to)),
     manager ? fetchAllPages((from, to) => db.from("content_publication_schedules").select("lesson_id,state,scheduled_for").eq("academy_id", academyId).in("state", ["pending", "stopped"]).order("lesson_id").range(from, to)) : [],
-    fetchAllPages((from, to) => db.from("content_curriculum_sections").select("id,program_id,name,require_lesson_order,created_by").eq("academy_id", academyId).order("id").range(from, to)),
+    fetchAllPages((from, to) => db.from("content_curriculum_sections").select("id,program_id,name,require_lesson_order,created_by,artwork,artwork_color").eq("academy_id", academyId).order("id").range(from, to)),
     fetchAllPages((from, to) => db.from("content_curriculum_placements").select("program_id,lesson_id,section_id,parent_section_id,position,optional_review").eq("academy_id", academyId)
       .order("program_id").order("parent_section_id").order("position").range(from, to)),
   ]);

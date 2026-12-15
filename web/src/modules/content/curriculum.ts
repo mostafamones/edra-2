@@ -1,5 +1,9 @@
 /** A program's curriculum: sections and lessons interleaved in authored order, as the staff read stores them. */
-export type CurriculumSection = { id: string; program_id: string; name: string; require_lesson_order: boolean; created_by: string | null };
+export type CurriculumSection = {
+  id: string; program_id: string; name: string; require_lesson_order: boolean; created_by: string | null;
+  /** Optional artwork from the bundled library; a null color keeps the artwork's own. */
+  artwork: string | null; artwork_color: string | null;
+};
 export type CurriculumPlacement = {
   program_id: string; lesson_id: string | null; section_id: string | null; parent_section_id: string | null; position: number; optional_review: boolean;
 };

@@ -25,6 +25,7 @@ import { Empty, EmptyContent, EmptyHeader, EmptyMedia, EmptyTitle } from "@/comp
 import { Skeleton } from "@/components/ui/skeleton";
 import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
+import type { ArtworkId } from "@/lib/artwork/schema";
 import { changeLesson, createLesson, copyLesson, loadWorkspace, saveLesson } from "../actions";
 import { setLessonLabel } from "../labels";
 import { DEFAULT_LESSON_VIEW, STATE_LABELS, LESSON_STATUSES, isLessonInReview, matchesLabels, matchesStatuses, unwrapContent, type ContentLesson, type LessonView } from "../types";
@@ -240,6 +241,8 @@ function WorkspaceContent({ academy, data }: { academy: AcademyEntry; data: Cont
     onCommit: commitStep, onCancel: () => setStep(null),
     onRequireOrder: (section, required) => void curriculum(section.program_id, revision => ({ kind: "update", academyId: academy.id, programId: section.program_id, revision, sectionId: section.id, name: null, requireLessonOrder: required }),
       current => ({ ...current, sections: current.sections.map(s => s.id === section.id ? { ...s, require_lesson_order: required } : s) })),
+    onArtwork: (section, { artwork, color }) => void curriculum(section.program_id, revision => ({ kind: "artwork", academyId: academy.id, programId: section.program_id, revision, sectionId: section.id, artwork: artwork as ArtworkId | null, color }),
+      current => ({ ...current, sections: current.sections.map(s => s.id === section.id ? { ...s, artwork, artwork_color: color } : s) })),
     onScope: section => setScope({ programId: section.program_id, sectionId: section.id }),
   };
   // Section actions name their own program; root actions are wired per tree below.

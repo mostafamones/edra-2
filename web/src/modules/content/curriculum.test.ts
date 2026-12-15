@@ -3,7 +3,7 @@ import { applyMove, buildCurriculum, dropDestination, formatRuntime, keyboardMov
 
 type L = { id: string; program_id: string; state: string; draft: { title: string } };
 const lesson = (id: string, state = "draft", program_id = "p"): L => ({ id, program_id, state, draft: { title: `Lesson ${id}` } });
-const section = (id: string): CurriculumSection => ({ id, program_id: "p", name: `Unit ${id}`, require_lesson_order: false, created_by: null });
+const section = (id: string): CurriculumSection => ({ id, program_id: "p", name: `Unit ${id}`, require_lesson_order: false, created_by: null, artwork: null, artwork_color: null });
 const at = (item: string, parent: string | null, position: number, kind: "lesson" | "section" = "lesson"): CurriculumPlacement =>
   ({ program_id: "p", lesson_id: kind === "lesson" ? item : null, section_id: kind === "section" ? item : null, parent_section_id: parent, position, optional_review: false });
 // seed, u1[u2[a], b], c  — written out of order to show the build sorts by position.
