@@ -6,11 +6,14 @@ import { bookingFormUrl } from "../../links/deepLinks.ts";
 import type { LinkIntake } from "../../links/intake.ts";
 import { invitationKey, type PendingInvitation } from "../../links/pendingInvitation.ts";
 import { useModel, type InvitationServices } from "../../services.tsx";
-import { AcademyHost } from "../academy/AcademyLanding.tsx";
 import { WelcomeScreen, useMotionPreference } from "../academy/WelcomeScreen.tsx";
+import { EmptyHome } from "../home/EmptyHome.tsx";
+import { HomeHost } from "../home/HomeScreen.tsx";
+import type { HomeSeams } from "../home/seams.ts";
+import { academySelection, type HomeSelection } from "../home/selection.ts";
 import { postSetupDestination } from "../setup/destination.ts";
 import { EnrollmentScreen } from "./EnrollmentScreen.tsx";
-import { EmptyLanding, JoinOptionsScreen, JoinScreen, PasteInvitationSheet } from "./JoiningScreens.tsx";
+import { JoinOptionsScreen, JoinScreen, PasteInvitationSheet } from "./JoiningScreens.tsx";
 import { JoinFlow, type JoinedAcademy } from "./joinFlow.ts";
 import { JOIN_MESSAGES } from "./messages.ts";
 
@@ -19,7 +22,7 @@ export type JoiningRootProps = {
   next: "join" | "done";
   scope: AccountScope;
   invitations: InvitationServices | null;
-  /** The connected academies for the landing; without them, a connected account sees the empty landing. */
+  /** The connected academies for Home; without them, a connected account sees empty Home. */
   academies?: AcademiesService | null;
   /** The production intake, or a preview intake over memory storage. */
   links: LinkIntake;
@@ -33,6 +36,8 @@ export type JoiningRootProps = {
   enrollment?: (flow: JoinFlow, onCancel: () => void) => ReactNode;
   /** Replaces the welcome (`WelcomeScreen`); `done` opens the joined academy. */
   welcome?: (joined: JoinedAcademy, done: () => void) => ReactNode;
+  /** Later milestones' Home seams (summary, notifications, ID, content, tabs); unbound seams hide their controls. */
+  home?: HomeSeams;
   /** Fixes the reduced-motion preference (previews); otherwise the system setting. */
   reduceMotion?: boolean;
   footer?: ReactNode;
@@ -40,20 +45,20 @@ export type JoiningRootProps = {
 
 /**
  * What follows completed setup for one account: joining a pending invitation, the join options (Scan QR
- * code, Paste invite link, Skip for now), the empty landing, or the selected academy. A new connection plays
- * the welcome first, then opens that academy with its sections staged in; an already connected academy
- * opens directly. Mounted per account scope, so nothing here (skip, a selection, a flow) reaches another account.
+ * code, Paste invite link, Skip for now), empty Home, or Home in the native shell. A new connection plays
+ * the welcome first, then opens Home on that academy with its sections staged in; an already connected
+ * academy opens directly. Mounted per account scope, so nothing here (skip, a selection, a flow) reaches another account.
  */
 export function JoiningRoot(props: JoiningRootProps) {
-  const { next, scope, invitations, academies, links, openScanner, openUrl, onSignOut, onSetupRequired, welcome, reduceMotion, footer } = props;
+  const { next, scope, invitations, academies, links, openScanner, openUrl, onSignOut, onSetupRequired, welcome, home, reduceMotion, footer } = props;
   const { pending, lastEvent } = useModel(links);
   const reduced = useMotionPreference(reduceMotion);
   const [skipped, setSkipped] = useState(false);
   const [joined, setJoined] = useState<JoinedAcademy | null>(null);
   const [connected, setConnected] = useState(false);
-  /** The academy to open (memory only, this signed-in session): the one just joined or last chosen. */
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  /** Remounts the landing so it reloads the list after another academy is joined. */
+  /** What Home opens (memory only, this signed-in session): the academy just joined, or the last choice. */
+  const [selection, setSelection] = useState<HomeSelection | null>(null);
+  /** Remounts Home so it reloads the list after another academy is joined. */
   const [landing, setLanding] = useState(0);
   const [entrance, setEntrance] = useState(false);
   const [pasting, setPasting] = useState(false);
@@ -65,7 +70,7 @@ export function JoiningRoot(props: JoiningRootProps) {
   const sheet = <PasteInvitationSheet visible={pasting} onClose={() => setPasting(false)} accept={(text) => links.accept(text)} />;
   const open = (academyId: string, staged: boolean) => {
     setJoined(null);
-    setSelectedId(academyId);
+    setSelection(academySelection(academyId));
     setConnected(true);
     setEntrance(staged);
     setLanding((value) => value + 1);
@@ -102,28 +107,29 @@ export function JoiningRoot(props: JoiningRootProps) {
     );
   } else if (postSetupDestination(connected ? "done" : next, false) === "joinOptions") {
     content = skipped ? (
-      <EmptyLanding onScan={openScanner} onPaste={paste} onSignOut={onSignOut} notice={notice} footer={footer} />
+      <EmptyHome scope={scope} summarySource={home?.summary} onScan={openScanner} onPaste={paste} onSignOut={onSignOut} notice={notice} footer={footer} />
     ) : (
       <JoinOptionsScreen onScan={openScanner} onPaste={paste} onSkip={() => setSkipped(true)} onSignOut={onSignOut} notice={notice} footer={footer} />
     );
   } else if (academies) {
     content = (
-      <AcademyHost
+      <HomeHost
         key={landing}
         service={academies}
         scope={scope}
-        preferredId={selectedId}
-        onSelect={setSelectedId}
+        preferred={selection}
+        onSelect={setSelection}
         entrance={entrance}
         onScan={openScanner}
         onPaste={paste}
         onSignOut={onSignOut}
         notice={notice}
+        seams={home}
         footer={footer}
       />
     );
   } else {
-    content = <EmptyLanding onScan={openScanner} onPaste={paste} onSignOut={onSignOut} notice={notice} footer={footer} />;
+    content = <EmptyHome scope={scope} summarySource={home?.summary} onScan={openScanner} onPaste={paste} onSignOut={onSignOut} notice={notice} footer={footer} />;
   }
   return (
     <>

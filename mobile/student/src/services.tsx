@@ -56,7 +56,7 @@ export type AppServices = Readonly<{
    */
   invitations: InvitationServices | null;
   /**
-   * The connected academies for the post-join handoff and the selected academy landing (docs/joining.md#academy-landing)
+   * The connected academies for the post-join handoff and Home's academy context (docs/home.md)
    * over the scoped bearer client. `null` until public configuration exists.
    */
   academies: AcademiesService | null;

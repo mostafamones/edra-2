@@ -13,7 +13,7 @@ export type { EnrollmentChoice } from "./enrollment.ts";
  * - `resolving`: asking the trusted service which path this account takes.
  * - `review`: a unique eligible academy record (`existing`); the student confirms the connection explicitly.
  * - `enroll`: new or returning participation (`enroll`); the student picks a track and group (`draft`).
- * - `connected`: acknowledged by the server (`joined`); the welcome and the academy landing follow.
+ * - `connected`: acknowledged by the server (`joined`); the welcome and Home follow.
  * - `exit`: a safe outcome with staff guidance, the booking form, or an invalid invitation (`exit`).
  * - `failed`: the resolution couldn't be read; Try again.
  * - `setup`: the account must finish global setup first (the student continues to it).
@@ -27,7 +27,7 @@ export type PreviewState =
   | Readonly<{ status: "failed"; error: InvitationPreviewError }>;
 
 /**
- * The handoff to the welcome and the academy landing: the academy the server connected, with the artwork the
+ * The handoff to the welcome and Home: the academy the server connected, with the artwork the
  * invitation preview showed (its banner, else the academy icon) so the welcome continues the same picture.
  */
 export type JoinedAcademy = Readonly<{

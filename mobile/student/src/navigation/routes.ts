@@ -7,8 +7,9 @@ import type { IntakeEvent } from "../links/intake.ts";
  */
 export type RootStackParamList = {
   /**
-   * Production root: session restore status, sign-in, student setup, joining or the academy landing (`RootScreen`).
-   * Account creation and recovery are pushed above it; Phase 3 replaces the academy landing with the shell.
+   * Production root: session restore status, sign-in, student setup, joining, empty Home or Home in the native
+   * tab shell (`RootScreen`). Focused flows (account creation, recovery, the scanner) are pushed above it and
+   * hide the tab bar.
    */
   Bootstrap: undefined;
   /**
