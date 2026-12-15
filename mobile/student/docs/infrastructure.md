@@ -1,6 +1,6 @@
 # Edra Student app infrastructure
 
-Navigation, deep link intake, session lifecycle and API transport under `src/`. These modules contain no feature screens, sign-in flow, Home or student endpoints. Later milestones build on them. Follow the [native guidance](../../AGENTS.md) and the [companion API reference](../../docs/api.md) conventions for bearer requests.
+Navigation, deep link intake, session lifecycle and API transport under `src/`. These modules contain no feature screens, Home or student endpoints; [sign-in](authentication.md) builds on them. Later milestones build on them. Follow the [native guidance](../../AGENTS.md) and the [companion API reference](../../docs/api.md) conventions for bearer requests.
 
 ## Process services
 
@@ -18,8 +18,8 @@ Navigation, deep link intake, session lifecycle and API transport under `src/`. 
 
 `src/navigation/RootNavigator.tsx` hosts one React Navigation native stack (`react-native-screens`: `UINavigationController` on iOS, fragments with system back on Android). The theme comes from the semantic tokens, so bars match the true-black dark canvas. `src/navigation/routes.ts` types every route and its params. Params carry identifiers only.
 
-- Production registers only `Bootstrap`, which shows the title. A configured build also shows session restoration through `LoadingState` and a `Try again` `InlineFeedback`.
-- Development (`__DEV__`) also registers `DevHub` (initial route), `DevGallery`, `DevRouteProbe` and `DevInvitation`. They load through a `__DEV__`-guarded `require` of `src/dev/developmentScreens.tsx`; Metro folds it away in production, so release bundles contain no developer screens or sample tokens. `npm run export:verify` checks both platform exports for them.
+- Production registers only `Bootstrap`, rendered by `RootScreen`. It shows the title and session status (restoration through `LoadingState`, a `Try again` `InlineFeedback`, signing out), sign-in while signed out, and the signed-in landing ([authentication](authentication.md)).
+- Development (`__DEV__`) also registers `DevHub` (initial route), `DevGallery`, `DevRouteProbe`, `DevInvitation` and `DevSignIn`. They load through a `__DEV__`-guarded `require` of `src/dev/developmentScreens.tsx`; Metro folds it away in production, so release bundles contain no developer screens or sample tokens. `npm run export:verify` checks both platform exports for them.
 - The container receives no `linking` config. Deep links are routed from typed intake events via `routeForIntake`, so invitation tokens never enter navigation state.
 
 ## Deep links and pending invitations
@@ -36,7 +36,7 @@ Tokens must match the web's shape (43 base64url characters). A malformed token o
 
 `LinkIntake` subscribes to `Linking` before reading the initial URL, so no link is missed. All intake work is serialized. The stored invitation and the cold-launch URL are processed first, once per instance; running links received during startup wait for them and then win as the newer links. A running delivery of the cold-launch URL itself during startup is processed once. After `stop()`, `start()` resubscribes without replaying the cold-launch URL. Running links are processed in arrival order. A recognised invitation replaces the pending one in `PendingInvitationStore`, which stores it in secure storage for 30 days to match the web's pending invite cookie. The invitation survives restarts, sign-in and account setup. It is cleared only by `clearPending()` (consumed or cancelled), a newer link or expiry. It is a device-level intent: opening a link never joins, and the trusted service resolves it for whichever account confirms. Displays use `redactToken`. Never log URLs or tokens.
 
-Production keeps the invitation pending on the bootstrap until joining screens exist. Development opens `DevInvitation` for each outcome. Universal links and Android App Links are not configured: they need hosted association files on the web origin.
+Production keeps the invitation pending through sign-in, sign-out and the signed-in landing until joining screens exist. Development opens `DevInvitation` for each outcome. Universal links and Android App Links are not configured: they need hosted association files on the web origin.
 
 ## Session and secure storage
 
@@ -51,7 +51,7 @@ Credentials use `expo-secure-store` through `chunkedSecureStorage` under the stu
 - A sign-out that clears credentials ignores later identity events until an account is established again, so a stale refresh event of the signed-out account cannot bring it back.
 - `signOutFrom(scope)` ignores a late 401 from an earlier account. Restore results that arrive after any transition are discarded.
 - `signOut()` on the authority leaves removal to supabase-js, which deletes the stored session under its lock. Only if the SDK returns an error or throws does `localSignOut` remove it, under the same lock, and only when the stored session still has the same `session_id` (a refreshed token of the same login still matches). A session stored by a newer sign-in is never deleted. The authority runs every session write through one mutation queue, so no session (not even the same user's new login) can be stored between the snapshot and the SDK's removal. If the stored session can't be read, nothing is deleted.
-- A sign-in flow only has to call the authority; the observed identity authenticates the controller.
+- `signIn()` calls the authority and then establishes the returned account explicitly through the transition queue (see [authentication](authentication.md)). Observed identities are ignored while it runs.
 
 ## API transport
 
@@ -69,7 +69,7 @@ Use `LatestRequest` (`src/core/scope.ts`) for screen load slots. `begin()` abort
 
 Development builds open **Developer** (`DevHub`):
 
-- **Navigation**: Component gallery, Push route probe (native push/pop, back gesture and Android back, limited to depth 8), Production bootstrap (its **Developer menu** button returns).
+- **Navigation**: Component gallery, Push route probe (native push/pop, back gesture and Android back, limited to depth 8), Production flow (the real root against the configured project; its **Developer menu** button returns), Sign-in preview (the production sign-in screen over local outcomes, with a Light/Dark header switch).
 - **Deep links**: Pending invitation opens the inspector. Each sample (student invite, booking join link, malformed invite, unrelated dev-client URL) runs through the real intake when tapped. **Via OS** is a separate button beside each row (its own screen reader element) and opens the link through `Linking.openURL` for the full system round trip. The sample tokens are synthetic (`src/dev/samples.ts`).
 - **Session**: Configuration status, session state with a truncated user id, Retry restore and Sign out when applicable.
 
@@ -86,4 +86,4 @@ Keep local ad hoc signing enabled when testing secure storage in the iOS Simulat
 
 In the development menu, select Student invite, relaunch, check that Pending invitation still displays the redacted student invite, then clear it. Confirm the empty state before changing accounts or testing another link.
 
-`npm test` covers environment parsing, routes, deep link parsing, pending invitation persistence and expiry, intake ordering (cold launch before running links, duplicates, restart), serialized session transitions and isolation, guarded local sign-out, `LatestRequest` and `linkSignals`, secure storage chunking, error classification, the Android sheet stack, and the API client: per-scope refresh, retry key reuse, typed errors, cancellation, scope isolation, timeouts and path safety. `npm run export:verify` exports both platforms and fails if a production bundle contains developer screens or sample tokens. Static checks do not cover sheet presentation, swipe dismissal and keyboard placement, native transitions, back gestures, Keychain/Keystore behavior, cold-launch and running link delivery or Supabase against a real project. Verify these on iOS and Android devices.
+`npm test` covers environment parsing, Egyptian phone normalization, sign-in validation, outcomes and session transitions, password-only session acceptance, routes, deep link parsing, pending invitation persistence and expiry, intake ordering (cold launch before running links, duplicates, restart), serialized session transitions and isolation, guarded local sign-out, `LatestRequest` and `linkSignals`, secure storage chunking, error classification, the Android sheet stack, and the API client: per-scope refresh, retry key reuse, typed errors, cancellation, scope isolation, timeouts and path safety. `npm run export:verify` exports both platforms and fails if a production bundle contains developer screens, sample tokens or preview passwords, or lacks the sign-in screen. Static checks do not cover sheet presentation, swipe dismissal and keyboard placement, native transitions, back gestures, Keychain/Keystore behavior, cold-launch and running link delivery or Supabase against a real project. Verify these on iOS and Android devices.
