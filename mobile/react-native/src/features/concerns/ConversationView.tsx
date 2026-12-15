@@ -355,7 +355,7 @@ function Bubble({ message: m, own, group, layout, radii, nameOf, people, userId,
             </View>
           )}
         </Pressable>
-        {!own && readers.length > 0 && <Readers people={readers} onPress={onReaders} />}
+        {!own && readers.length > 0 && <Readers incoming people={readers} onPress={onReaders} />}
       </View>
       <View style={[styles.footer, (own || !reacted) && styles.ownRow]}>
         {reacted && (
@@ -374,11 +374,11 @@ function Bubble({ message: m, own, group, layout, radii, nameOf, people, userId,
   )
 }
 
-function Readers({ people, onPress }: { people: Person[]; onPress: () => void }) {
+function Readers({ people, onPress, incoming }: { incoming?: boolean; people: Person[]; onPress: () => void }) {
   const theme = useTheme()
   const extra = people.length - READERS_SHOWN
   return (
-    <Pressable style={styles.readers} accessibilityRole="button" accessibilityLabel={`Chat activity: ${people.map((p) => p.name ?? 'Staff').join(', ')}`}
+    <Pressable style={[styles.readers, incoming && styles.incomingReaders]} accessibilityRole="button" accessibilityLabel={`Chat activity: ${people.map((p) => p.name ?? 'Staff').join(', ')}`}
       hitSlop={8} onPress={onPress}>
       {people.slice(0, READERS_SHOWN).map((p) => <Face key={p.userId} person={p} size={14} />)}
       {extra > 0 && <Text variant="caption" color={theme.muted} style={styles.more}>+{extra}</Text>}
@@ -492,7 +492,9 @@ const styles = StyleSheet.create({
   stamp: { fontSize: 11, lineHeight: 14, fontVariant: ['tabular-nums'] },
   time: { position: 'absolute', right: 0, bottom: 1 },
   replyCue: { position: 'absolute', left: -30, top: 0, bottom: 0, justifyContent: 'center' },
-  readers: { marginLeft: 'auto', flexDirection: 'row', alignItems: 'center', gap: 2, marginTop: 3 },
+  // Only incoming receipts need to cross the row. The outgoing footer aligns both controls together.
+  incomingReaders: { marginLeft: 'auto' },
+  readers: { flexDirection: 'row', alignItems: 'center', gap: 2, marginTop: 3 },
   more: { marginLeft: 2 },
   groupReactions: { marginLeft: 44 },
   ownReactions: { marginLeft: 0, marginRight: 8, justifyContent: 'flex-end' },
