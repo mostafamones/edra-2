@@ -37,7 +37,9 @@ export const REGISTRATION_MESSAGES = {
   conflict: "Edra can't create an account for this number. Contact your academy.",
   notFound: "Start again to create a new link.",
   weakPassword: "Choose a stronger password.",
-  samePassword: "Choose a password different from your current one.",
+  weakRecoveryPassword: "Choose a different, stronger password.",
+  recoveryUnknown: "Couldn't confirm the update. Try again.",
+  passwordMaybeChanged: "Your password may have changed. Sign in with your new password, or reset it again.",
   invalidCode: "That code is incorrect.",
   expiredCode: "That code has expired. Request a new one.",
   deliveryFailed: "Edra couldn't send the code. Try again.",
@@ -147,9 +149,9 @@ export function recoveryCompleteMessage(error: RecoveryCompleteError): string {
     case "session_expired":
       return REGISTRATION_MESSAGES.recoveryExpired;
     case "weak_password":
-      return REGISTRATION_MESSAGES.weakPassword;
-    case "same_password":
-      return REGISTRATION_MESSAGES.samePassword;
+      return REGISTRATION_MESSAGES.weakRecoveryPassword;
+    case "outcome_unknown":
+      return REGISTRATION_MESSAGES.recoveryUnknown;
     case "rate_limited":
       return REGISTRATION_MESSAGES.rateLimited;
     case "network":

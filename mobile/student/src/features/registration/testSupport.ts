@@ -57,6 +57,8 @@ type Call = [method: string, input: unknown];
 /** A scripted service: every method succeeds unless overridden; calls are recorded in order. */
 export function scriptedService(overrides: Partial<RegistrationService> = {}) {
   const calls: Call[] = [];
+  /** The `signal` passed with each call, in order (`undefined` when none). */
+  const signals: (AbortSignal | undefined)[] = [];
   const defaults: RegistrationService = {
     startSignup: async () => ({ ok: true, value: challenge() }),
     readSignup: async () => ({ ok: true, value: "pending" }),
@@ -74,10 +76,15 @@ export function scriptedService(overrides: Partial<RegistrationService> = {}) {
     Object.entries(merged).map(([name, method]) => [
       name,
       (...args: unknown[]) => {
-        calls.push([name, args.length > 1 ? args : args[0]]);
+        // The trailing call options carry only the cancellation signal; record it apart from the input.
+        const last = args.at(-1);
+        const options = typeof last === "object" && last !== null && "signal" in last ? (last as { signal?: AbortSignal }) : null;
+        const input = options ? args.slice(0, -1) : args;
+        signals.push(options?.signal);
+        calls.push([name, input.length > 1 ? input : input[0]]);
         return (method as (...a: unknown[]) => unknown)(...args);
       },
     ]),
   ) as unknown as RegistrationService;
-  return { service, calls, names: () => calls.map(([name]) => name) };
+  return { service, calls, signals, names: () => calls.map(([name]) => name) };
 }

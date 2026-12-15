@@ -74,7 +74,7 @@ export const SIGNUP_POLL_MS = 3000;
 const OFFLINE_AFTER = 2;
 
 const RESTARTABLE = new Set<string>(["expired", "locked", "superseded", "not_found"]);
-const SIGN_IN_INSTEAD = new Set<string>(["completed", "already_registered"]);
+const SIGN_IN_INSTEAD = new Set<string>(["already_registered"]);
 
 async function settle<T, E extends string>(run: () => Promise<ServiceResult<T, E>>, fallback: E): Promise<ServiceResult<T, E>> {
   try {
@@ -126,7 +126,11 @@ export class CreateAccountFlow extends Model {
   resendAt: number | null = null;
 
   private challenge: SignupChallenge | null = null;
-  private submittedName = "";
+  private submittedName = { first: "", last: "" };
+  /** Epoch milliseconds before which the server asked not to start another signup (`429 THROTTLED`). */
+  private startBlockedUntil: number | null = null;
+  /** Aborts the requests of the current attempt when it is cancelled. */
+  private controller = new AbortController();
   private active = false;
   private disposed = false;
   private checking = false;
@@ -199,7 +203,12 @@ export class CreateAccountFlow extends Model {
       this.changed();
       return focus;
     }
-    this.submittedName = fullName(this.firstName, this.lastName);
+    if (this.startBlockedUntil !== null && this.clock.now() < this.startBlockedUntil) {
+      this.formError = REGISTRATION_MESSAGES.cooldown;
+      this.changed();
+      return null;
+    }
+    this.submittedName = { first: this.firstName.trim(), last: this.lastName.trim() };
     return this.begin(phone);
   }
 
@@ -238,6 +247,7 @@ export class CreateAccountFlow extends Model {
   async newLink(): Promise<void> {
     if (this.busy || this.step !== "whatsapp" || this.whatsapp !== "restart" || !this.verifyingPhone) return;
     if (this.retryAt !== null && this.clock.now() < this.retryAt) return;
+    if (this.startBlockedUntil !== null && this.clock.now() < this.startBlockedUntil) return;
     await this.begin(this.verifyingPhone);
   }
 
@@ -266,7 +276,8 @@ export class CreateAccountFlow extends Model {
     const phone = this.verifyingPhone;
     this.busy = true;
     this.changed();
-    const result = await settle(() => this.deps.service.verifySignupCode({ phone, code: this.code }), "network" as CodeError);
+    const signal = this.controller.signal;
+    const result = await settle(() => this.deps.service.verifySignupCode({ phone, code: this.code }, { signal }), "network" as CodeError);
     if (epoch !== this.epoch) return null;
     this.busy = false;
     if (result.ok) {
@@ -285,7 +296,8 @@ export class CreateAccountFlow extends Model {
     this.formError = null;
     this.notice = null;
     this.changed();
-    const result = await settle(() => this.deps.service.resendSignupCode(phone), "network" as CodeError);
+    const signal = this.controller.signal;
+    const result = await settle(() => this.deps.service.resendSignupCode(phone, { signal }), "network" as CodeError);
     if (epoch !== this.epoch) return;
     this.busy = false;
     if (result.ok) {
@@ -340,7 +352,11 @@ export class CreateAccountFlow extends Model {
     this.notice = null;
     this.changed();
     const name = this.submittedName;
-    const started = await settle(() => this.deps.service.startSignup({ phone, fullName: name }), "network");
+    const signal = this.controller.signal;
+    const started = await settle(
+      () => this.deps.service.startSignup({ phone, firstName: name.first, lastName: name.last }, { signal }),
+      "network",
+    );
     if (epoch !== this.epoch) return null;
 
     if (started.ok) {
@@ -350,13 +366,19 @@ export class CreateAccountFlow extends Model {
     }
     if (started.error !== "use_code") {
       this.busy = false;
+      if ((started.error === "cooldown" || started.error === "rate_limited") && started.retryAfter) {
+        this.startBlockedUntil = this.clock.now() + started.retryAfter * 1000;
+      }
       this.formError = signupStartMessage(started.error);
       this.changed();
       return null;
     }
 
     const password = this.password;
-    const coded = await settle(() => this.deps.service.startCodeSignup({ phone, fullName: name, password }), "network" as CodeError);
+    const coded = await settle(
+      () => this.deps.service.startCodeSignup({ phone, fullName: fullName(name.first, name.last), password }, { signal }),
+      "network" as CodeError,
+    );
     if (epoch !== this.epoch) return null;
     this.busy = false;
     if (!coded.ok) {
@@ -420,7 +442,8 @@ export class CreateAccountFlow extends Model {
     }
     const epoch = this.epoch;
     this.checking = true;
-    const result = await settle(() => this.deps.service.readSignup({ id: challenge.id, claim: challenge.claim }), "network");
+    const signal = this.controller.signal;
+    const result = await settle(() => this.deps.service.readSignup({ id: challenge.id, claim: challenge.claim }, { signal }), "network");
     this.checking = false;
     if (epoch !== this.epoch || this.whatsapp !== "waiting") return;
     if (!result.ok) {
@@ -440,7 +463,8 @@ export class CreateAccountFlow extends Model {
     }
     const status: SignupStatus = result.value;
     if (status === "pending") this.schedule(SIGNUP_POLL_MS);
-    else if (status === "verified") await this.complete();
+    // `completed`: an earlier completion with this claim applied but its answer was lost.
+    else if (status === "verified" || status === "completed") await this.complete();
     else this.terminal(status);
   }
 
@@ -454,8 +478,9 @@ export class CreateAccountFlow extends Model {
     this.formError = null;
     this.changed();
     const password = this.password;
+    const signal = this.controller.signal;
     const result = await settle(
-      () => this.deps.service.completeSignup({ id: challenge.id, claim: challenge.claim, password }),
+      () => this.deps.service.completeSignup({ id: challenge.id, claim: challenge.claim, password }, { signal }),
       "network" as SignupCompleteError,
     );
     if (epoch !== this.epoch) return null;
@@ -463,6 +488,8 @@ export class CreateAccountFlow extends Model {
     if (result.ok) return this.finish(result.value.phone);
 
     const error = result.error;
+    // The account was created by an earlier completion with this claim and password: sign in with them.
+    if (error === "completed") return this.finish(challenge.phone);
     if (error === "weak_password") {
       this.password = "";
       this.passwordError = REGISTRATION_MESSAGES.weakPassword;
@@ -548,6 +575,8 @@ export class CreateAccountFlow extends Model {
 
   private resetVerification(): void {
     this.epoch += 1;
+    this.controller.abort();
+    this.controller = new AbortController();
     this.cancelTimer();
     this.challenge = null;
     this.checking = false;

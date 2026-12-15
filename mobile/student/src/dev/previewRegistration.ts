@@ -48,7 +48,7 @@ export class PreviewRegistrationService implements RegistrationService {
     for (const challenge of this.challenges.values()) if (challenge.status === "pending") challenge.status = "expired";
   }
 
-  async startSignup(input: { phone: string; fullName: string }): Promise<ServiceResult<SignupChallenge, SignupStartError>> {
+  async startSignup(input: { phone: string; firstName: string; lastName: string }): Promise<ServiceResult<SignupChallenge, SignupStartError>> {
     await this.wait();
     const scenario = suffix(input.phone);
     if (scenario === "0000") return fail("use_code");
@@ -145,9 +145,10 @@ export class PreviewRegistrationService implements RegistrationService {
   async completeRecovery(grant: RecoveryGrant, password: string): Promise<ServiceResult<RecoveryCompletion, RecoveryCompleteError>> {
     await this.wait();
     if (!this.grants.has(grant.handle)) return fail("session_expired");
-    if (password === PREVIEW_REGISTRATION.passwords.same) return fail("same_password");
     if (password === PREVIEW_REGISTRATION.passwords.weak) return fail("weak_password");
     this.grants.delete(grant.handle);
+    // The update applies but its answer is lost: repeating it finds the grant used.
+    if (password === PREVIEW_REGISTRATION.passwords.unknown) return fail("outcome_unknown");
     if (password === PREVIEW_REGISTRATION.passwords.recoveryExpired) return fail("session_expired");
     return ok({ otherSessionsSignedOut: password !== PREVIEW_REGISTRATION.passwords.othersRemain });
   }

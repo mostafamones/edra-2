@@ -64,7 +64,7 @@ test("a WhatsApp challenge opens for the normalized number and full name, then c
   fill(flow);
   flow.setActive(true);
   assert.equal(await flow.submit(), null);
-  assert.deepEqual(calls[0], ["startSignup", { phone: "+201001234567", fullName: "Maya Hassan" }]);
+  assert.deepEqual(calls[0], ["startSignup", { phone: "+201001234567", firstName: "Maya", lastName: "Hassan" }]);
   assert.equal(flow.step, "whatsapp");
   assert.equal(flow.whatsapp, "waiting");
   assert.equal(flow.verifyingPhone, "+201001234567");
@@ -137,7 +137,6 @@ for (const [status, state, message] of [
   ["locked", "restart", REGISTRATION_MESSAGES.locked],
   ["superseded", "restart", REGISTRATION_MESSAGES.superseded],
   ["not_found", "restart", REGISTRATION_MESSAGES.notFound],
-  ["completed", "signInInstead", REGISTRATION_MESSAGES.completed],
 ] as const) {
   test(`challenge status ${status} stops checking and offers ${state}`, async () => {
     const { flow, time } = setup(statuses(status));
@@ -167,7 +166,7 @@ test("a new link waits for the service's retry time and replaces the old challen
   await time.advance(15_000);
   await flow.newLink();
   assert.equal(flow.whatsapp, "waiting");
-  assert.deepEqual(calls.filter(([name]) => name === "startSignup").at(-1), ["startSignup", { phone: "+201001234567", fullName: "Maya Hassan" }]);
+  assert.deepEqual(calls.filter(([name]) => name === "startSignup").at(-1), ["startSignup", { phone: "+201001234567", firstName: "Maya", lastName: "Hassan" }]);
   await time.advance(SIGNUP_POLL_MS);
   assert.deepEqual(calls.at(-1), ["readSignup", { id: "c-2", claim: "claim-2" }]);
 });
@@ -407,4 +406,67 @@ test("a number handed over from sign-in prefills the form", () => {
     initialPhone: "1001234567",
   });
   assert.equal(flow.phone, "1001234567");
+});
+
+test("a completed challenge (its completion answer was lost) signs in with the password in memory", async () => {
+  const { flow, time, signIns, names } = setup({
+    ...statuses("completed"),
+    completeSignup: async () => ({ ok: false, error: "completed" }),
+  });
+  fill(flow);
+  flow.setActive(true);
+  await flow.submit();
+  await time.advance(SIGNUP_POLL_MS);
+  assert.deepEqual(names(), ["startSignup", "readSignup", "completeSignup"]);
+  assert.deepEqual(signIns, [["+201001234567", "correct horse"]]);
+  assert.deepEqual(flow.outcome, { kind: "signedIn" });
+  assert.equal(flow.password, "");
+});
+
+test("a completion retried after an unknown outcome signs in when the server reports it completed", async () => {
+  let attempts = 0;
+  const { flow, time, signIns } = setup({
+    ...statuses("verified"),
+    completeSignup: async () => (++attempts === 1 ? { ok: false, error: "network" } : { ok: false, error: "completed" }),
+  });
+  fill(flow);
+  flow.setActive(true);
+  await flow.submit();
+  await time.advance(SIGNUP_POLL_MS);
+  assert.equal(flow.whatsapp, "retry");
+  await flow.retry();
+  assert.deepEqual(signIns, [["+201001234567", "correct horse"]]);
+  assert.equal(flow.step, "done");
+});
+
+test("a throttled start blocks another start until Retry-After passes", async () => {
+  let starts = 0;
+  const { flow, time } = setup({
+    startSignup: async () => (++starts === 1 ? { ok: false, error: "cooldown", retryAfter: 15 } : { ok: true, value: challenge() }),
+  });
+  fill(flow);
+  await flow.submit();
+  assert.equal(flow.formError, REGISTRATION_MESSAGES.cooldown);
+  await flow.submit();
+  assert.equal(starts, 1);
+  await time.advance(15_000);
+  await flow.submit();
+  assert.equal(starts, 2);
+  assert.equal(flow.step, "whatsapp");
+});
+
+test("back aborts the attempt's requests", async () => {
+  const pending = deferred<{ ok: true; value: SignupStatus }>();
+  const { flow, time, signals } = setup({ readSignup: () => pending.promise });
+  fill(flow);
+  flow.setActive(true);
+  await flow.submit();
+  await time.advance(SIGNUP_POLL_MS);
+  const signal = signals.at(-1);
+  assert.equal(signal?.aborted, false);
+  assert.equal(flow.back(), true);
+  assert.equal(signal?.aborted, true);
+  pending.resolve({ ok: true, value: "verified" });
+  await flush();
+  assert.equal(flow.step, "form");
 });

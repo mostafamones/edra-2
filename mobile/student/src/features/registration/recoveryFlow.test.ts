@@ -9,8 +9,9 @@ import { REGISTRATION_MESSAGES } from "./validation.ts";
 function setup(overrides: Partial<RegistrationService> = {}) {
   const time = fakeClock();
   const scripted = scriptedService(overrides);
-  const flow = new RecoveryFlow({ service: scripted.service, clock: time.clock });
-  return { flow, time, ...scripted };
+  const changed: number[] = [];
+  const flow = new RecoveryFlow({ service: scripted.service, clock: time.clock, onPasswordChanged: () => void changed.push(1) });
+  return { flow, time, changed, ...scripted };
 }
 
 async function toPassword(flow: RecoveryFlow) {
@@ -111,8 +112,7 @@ test("a refused password keeps the grant; an expired recovery asks for a new cod
   const { flow, calls } = setup({
     completeRecovery: async () => {
       attempt += 1;
-      if (attempt === 1) return { ok: false, error: "same_password" };
-      if (attempt === 2) return { ok: false, error: "weak_password" };
+      if (attempt <= 2) return { ok: false, error: "weak_password" };
       return { ok: false, error: "session_expired" };
     },
   });
@@ -120,13 +120,13 @@ test("a refused password keeps the grant; an expired recovery asks for a new cod
   flow.setPassword("old password");
   flow.setConfirmPassword("old password");
   assert.equal(await flow.submitPassword(), "password");
-  assert.equal(flow.passwordError, REGISTRATION_MESSAGES.samePassword);
+  assert.equal(flow.passwordError, REGISTRATION_MESSAGES.weakRecoveryPassword);
   assert.equal(flow.confirmPassword, "");
   assert.equal(flow.verified, true);
   flow.setPassword("another one");
   flow.setConfirmPassword("another one");
   await flow.submitPassword();
-  assert.equal(flow.passwordError, REGISTRATION_MESSAGES.weakPassword);
+  assert.equal(flow.passwordError, REGISTRATION_MESSAGES.weakRecoveryPassword);
   flow.setPassword("a third one");
   flow.setConfirmPassword("a third one");
   await flow.submitPassword();
@@ -180,4 +180,59 @@ test("recovery never signs anyone in", async () => {
   await flow.submitPassword();
   assert.deepEqual(names(), ["requestRecoveryCode", "verifyRecoveryCode", "completeRecovery"]);
   assert.ok(!("signIn" in flow));
+});
+
+test("an unanswered update can be repeated; a used ticket then means the password may have changed", async () => {
+  let attempt = 0;
+  const { flow, changed, calls } = setup({
+    completeRecovery: async () => (++attempt === 1 ? { ok: false, error: "outcome_unknown" } : { ok: false, error: "session_expired" }),
+  });
+  await toPassword(flow);
+  flow.setPassword("new password");
+  flow.setConfirmPassword("new password");
+  assert.equal(await flow.submitPassword(), null);
+  assert.equal(flow.step, "password");
+  assert.equal(flow.verified, true);
+  assert.equal(flow.formError, REGISTRATION_MESSAGES.recoveryUnknown);
+  await flow.submitPassword();
+  assert.equal(flow.step, "done");
+  assert.deepEqual(flow.outcome, { phone: "+201001234567", notice: REGISTRATION_MESSAGES.passwordMaybeChanged, warning: true });
+  assert.equal(flow.password, "");
+  assert.equal(calls.filter(([name]) => name === "completeRecovery").length, 2);
+  await flush();
+  assert.equal(changed.length, 1);
+});
+
+test("a grant past its expiry is not sent; success clears local account data", async () => {
+  const expiring = setup({
+    verifyRecoveryCode: async () => ({ ok: true, value: { handle: "grant-1", expiresAt: new Date(START + 10 * 60_000).toISOString() } }),
+  });
+  await toPassword(expiring.flow);
+  await expiring.time.advance(10 * 60_000);
+  expiring.flow.setPassword("new password");
+  expiring.flow.setConfirmPassword("new password");
+  await expiring.flow.submitPassword();
+  assert.equal(expiring.flow.step, "code");
+  assert.equal(expiring.flow.formError, REGISTRATION_MESSAGES.recoveryExpired);
+  assert.ok(!expiring.names().includes("completeRecovery"));
+
+  const { flow, changed } = setup();
+  await toPassword(flow);
+  flow.setPassword("new password");
+  flow.setConfirmPassword("new password");
+  await flow.submitPassword();
+  await flush();
+  assert.equal(changed.length, 1);
+});
+
+test("leaving aborts the requests in flight", async () => {
+  const pending = deferred<{ ok: true; value: null }>();
+  const { flow, signals } = setup({ requestRecoveryCode: () => pending.promise });
+  flow.setPhone("01001234567");
+  const requesting = flow.requestCode();
+  flow.dispose();
+  assert.equal(signals[0]?.aborted, true);
+  pending.resolve({ ok: true, value: null });
+  await requesting;
+  assert.equal(flow.step, "phone");
 });
