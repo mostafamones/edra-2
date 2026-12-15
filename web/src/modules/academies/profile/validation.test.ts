@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { academyProfileSchema } from "./validation";
 
-const base = { name: "Magd Academy", icon: "school", subject: "Mathematics", phone: "", whatsapp: "" };
+const base = { name: "Magd Academy", icon: "school", subject: "Mathematics", phone: "", whatsapp: "", bannerArtwork: "physics/atom", bannerColor: null };
 const parse = (change: Record<string, unknown>) => academyProfileSchema.safeParse({ ...base, ...change });
 
 describe("academy profile validation", () => {
@@ -35,6 +35,14 @@ describe("academy profile validation", () => {
     expect(parse({ subject: "Robotics & AI" }).success).toBe(true);
     expect(parse({ subject: "s".repeat(61) }).success).toBe(false);
     expect(parse({ icon: "rocket" }).success).toBe(false);
+  });
+
+  it("accepts only catalog banner artwork and lowercase hex colors, with null keeping the artwork's own", () => {
+    expect(parse({}).data).toMatchObject({ bannerArtwork: "physics/atom", bannerColor: null });
+    expect(parse({ bannerColor: "#2F6FE0" }).data?.bannerColor).toBe("#2f6fe0");
+    expect(parse({ bannerArtwork: "physics/not-a-piece" }).success).toBe(false);
+    expect(parse({ bannerArtwork: null }).success).toBe(false);
+    for (const color of ["blue", "#2f6fe", "#2f6fe0ff", "2f6fe0"]) expect(parse({ bannerColor: color }).success).toBe(false);
   });
 
   it("rejects identity and metadata fields instead of ignoring them", () => {

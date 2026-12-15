@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" data-title="Ecosystem and Sustainability" data-primary="#16a34a">
+<defs><pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".8" fill="#9aeba9" opacity=".3"/></pattern><radialGradient id="glow" cx=".28" cy=".2" r=".8"><stop stop-color="#ecfcee"/><stop offset=".45" stop-color="#54ce73"/><stop offset="1" stop-color="#00712f"/></radialGradient></defs>
+<rect width="200" height="200" fill="url(#dots)"/>
+<g transform="translate(-16 0)">
+<circle cx="116" cy="100" r="78" fill="none" stroke="#9aeba9" stroke-width=".8" opacity=".18"/>
+<path d="M74 72A50 50 0 0 1 158 72" fill="none" stroke="#ecfcee" stroke-width="1.2" stroke-linecap="round"/>
+<path d="M162 120A50 50 0 0 1 70 120" fill="none" stroke="#93e6ff" stroke-width="1.2" stroke-linecap="round"/>
+<path d="M154 66L160 74L150 75" fill="none" stroke="#ecfcee" stroke-width="1.1" stroke-linecap="round"/>
+<path d="M74 126L68 118L78 117" fill="none" stroke="#93e6ff" stroke-width="1.1" stroke-linecap="round"/>
+<path d="M76 122Q96 112 116 122T156 122" fill="none" stroke="#ffbffa" stroke-width="1.3" stroke-linecap="round"/>
+<path d="M84 134Q100 126 116 134T148 134" fill="none" stroke="#ffbffa" stroke-width=".9" opacity=".65" stroke-linecap="round"/>
+<circle cx="116" cy="90" r="28" fill="#54ce73" opacity=".18"/>
+<path d="M116 112C116 90 132 70 144 64C142 86 130 106 116 112Z" fill="url(#glow)" stroke="#ecfcee" stroke-width=".9"/>
+<path d="M116 112C116 94 100 78 88 74C92 92 104 106 116 112Z" fill="#00a548" stroke="#caf5d0" stroke-width=".9"/>
+<line x1="116" y1="114" x2="116" y2="86" stroke="#ffffff" stroke-width="1" stroke-linecap="round"/>
+<path transform="translate(164 46) scale(0.48)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#ffffff" opacity="1"/>
+<path transform="translate(62 150) scale(0.36)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#caf5d0" opacity="0.85"/>
+</g>
+</svg>

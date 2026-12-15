@@ -49,7 +49,7 @@ describe("catalogue", () => {
       if (entry.writes) expect(Object.keys((entry.input as { properties: object }).properties).some((name) => ["key", "assignmentId"].includes(name))).toBe(true);
     }
     expect(entries.filter((entry) => entry.writes).map((entry) => entry.name).sort())
-      .toEqual(["assignment.create", "assignment.work", "fixture.apply", "lesson.create", "marks.save", "progress-retime.set", "progress-timeline.apply", "progress.set"]);
+      .toEqual(["assignment.create", "assignment.work", "fixture.apply", "lesson.create", "marks.save", "progress-retime.set", "progress-timeline.apply", "progress.set", "section-artwork.set"]);
   });
 });
 
@@ -60,6 +60,16 @@ describe("runCommand", () => {
     expect(await runCommand(context, "marks.save", save(), false)).toMatchObject({ ok: false, error: "apply_required" });
     expect(await runCommand(context, "marks.save", { ...save(), expectedVersion: 0 }, true)).toMatchObject({ ok: false, error: "invalid_request" });
     expect(api.saveMarks).not.toHaveBeenCalled();
+  });
+
+  it("validates section artwork against the bundled library before any call", async () => {
+    const section = "d1111111-0000-4000-8000-000000000001";
+    const set = (sections: unknown[]) => runCommand(context, "section-artwork.set", { sections, key }, true);
+    expect(await set([{ sectionId: section, artwork: "physics/retired" }])).toMatchObject({ ok: false, error: "invalid_request" });
+    expect(await set([{ sectionId: section, artwork: null, color: "#2f6fe0" }])).toMatchObject({ ok: false, error: "invalid_request" });
+    expect(await set([{ sectionId: section, artwork: "physics/atom", color: "blue" }])).toMatchObject({ ok: false, error: "invalid_request" });
+    expect(await runCommand(context, "section-artwork.set", { sections: [{ sectionId: section, artwork: "physics/atom" }], key }, false)).toMatchObject({ ok: false, error: "apply_required" });
+    expect(await runCommand(context, "artworks", {}, false)).toMatchObject({ ok: true, data: expect.arrayContaining([expect.objectContaining({ id: "physics/atom" })]) });
   });
 
   it("refuses unregistered students and assignments of another academy", async () => {

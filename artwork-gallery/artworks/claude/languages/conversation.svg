@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" data-title="Conversation" data-primary="#06b6d4">
+<defs><pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".8" fill="#84e5fc" opacity=".3"/></pattern><linearGradient id="one" x2=".8" y2="1"><stop offset="0" stop-color="#e9faff"/><stop offset="1" stop-color="#84e5fc"/></linearGradient><linearGradient id="two" x2=".8" y2="1"><stop offset="0" stop-color="#84e5fc"/><stop offset="1" stop-color="#0099b3"/></linearGradient></defs>
+<rect width="200" height="200" fill="url(#dots)"/>
+<ellipse cx="100" cy="102" rx="92" ry="40" transform="rotate(-15 100 102)" fill="none" stroke="#84e5fc" stroke-width=".8" opacity=".3"/>
+<g opacity=".95"><rect x="28" y="44" width="102" height="62" rx="24" fill="url(#one)"/><path d="M52 102L44 124L74 104Z" fill="#84e5fc"/></g>
+<rect x="50" y="64" width="58" height="5" rx="2.5" fill="#003d48" opacity=".45"/><rect x="50" y="78" width="38" height="5" rx="2.5" fill="#003d48" opacity=".3"/>
+<g><rect x="84" y="94" width="90" height="54" rx="22" fill="url(#two)" stroke="#c0f2fe" stroke-width=".8"/><path d="M150 146L162 164L140 147Z" fill="#0099b3"/></g>
+<g fill="#ffffff"><circle cx="111" cy="121" r="4.2"/><circle cx="129" cy="121" r="4.2" opacity=".8"/><circle cx="147" cy="121" r="4.2" opacity=".6"/></g>
+<path transform="translate(168 44) scale(0.55)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#ffffff" opacity="1"/><path transform="translate(36 160) scale(0.38)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#c0f2fe" opacity="1"/>
+</svg>

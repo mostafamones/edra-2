@@ -13,6 +13,8 @@ vi.mock("@/modules/auth/components/provider", () => ({ useAuth: () => ({ activeA
 vi.mock("@/modules/auth/components/academy-gate", () => ({ AcademyGate: ({ children }: { children: (academy: { id: string }) => ReactNode }) => children({ id: "academy" }) }));
 vi.mock("@/modules/assessments", () => ({ AssessmentDateTime: ({ id, value, onChange }: { id: string; value: string; onChange: (value: string) => void }) => <input id={id} aria-label="Publish at" value={value} onChange={e => onChange(e.target.value)} /> }));
 vi.mock("@/modules/navigation", () => ({ useCanonicalHref: () => (href: string) => href }));
+const navigation = vi.hoisted(() => ({ search: "", replace: vi.fn() }));
+vi.mock("@/lib/navigation", () => ({ useSearchParams: () => new URLSearchParams(navigation.search), usePathname: () => "/app/content/lesson", useRouter: () => ({ replace: navigation.replace, push: vi.fn() }) }));
 vi.mock("@/components/shared/link", () => ({ default: ({ href, children, ...props }: { href: string; children: ReactNode }) => <a href={href} {...props}>{children}</a> }));
 vi.mock("@/components/shared/breadcrumb-title", () => ({ useBreadcrumbTitle: vi.fn() }));
 vi.mock("@/components/shared/header-actions", () => ({ HeaderActions: ({ children }: { children: ReactNode }) => children }));
@@ -63,6 +65,13 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
+/** The editor's one sheet button opens on Overview; the test then switches to a tab. */
+async function openSheetTab(name: "Edit" | "History") {
+  fireEvent.click(await screen.findByRole("button", { name: "Open lesson sheet" }));
+  const tab = await within(await screen.findByRole("dialog")).findByRole("tab", { name });
+  fireEvent.mouseDown(tab); fireEvent.click(tab);
+}
+
 describe("published lesson maintenance", () => {
   it("starts loading panel data without blocking the lesson or waiting for a panel to open", async () => {
     actions.loadLessonPanels.mockReturnValue(new Promise(() => {}));
@@ -110,7 +119,7 @@ describe("published lesson maintenance", () => {
   it("lets the author change duration in the draft without offering publication", async () => {
     const data = detail(); data.lesson.draft.accessDays = 44;
     open(data);
-    fireEvent.click(await screen.findByRole("button", { name: "Settings" }));
+    await openSheetTab("Edit");
     const duration = await screen.findByLabelText("Days");
     expect((duration as HTMLInputElement).disabled).toBe(false);
     expect(screen.queryByRole("button", { name: "Publish changes" })).toBeNull();
@@ -148,7 +157,7 @@ describe("published lesson maintenance", () => {
 
   it("keeps another instructor's lesson read-only", async () => {
     open({ ...detail(), userId: "other-instructor" });
-    fireEvent.click(await screen.findByRole("button", { name: "Settings" }));
+    await openSheetTab("Edit");
     const duration = await screen.findByLabelText("Duration");
     expect((duration as HTMLButtonElement).disabled).toBe(true);
     expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
@@ -159,7 +168,7 @@ describe("published lesson maintenance", () => {
     const data = detail();
     data.program.academic_years.closed_at = "2026-10-21T00:00:00Z";
     open(data);
-    fireEvent.click(await screen.findByRole("button", { name: "Settings" }));
+    await openSheetTab("Edit");
     expect((await screen.findByLabelText("Duration") as HTMLButtonElement).disabled).toBe(true);
     expect(screen.queryByRole("button", { name: "Submit for review" })).toBeNull();
   });
@@ -181,7 +190,7 @@ describe("published lesson maintenance", () => {
 
   it("archives from the lesson sheet's settings", async () => {
     open({ ...detail(), userId: "manager", manager: true });
-    fireEvent.click(await screen.findByRole("button", { name: "Settings" }));
+    await openSheetTab("Edit");
     fireEvent.click(await within(await screen.findByRole("dialog")).findByRole("button", { name: "Archive lesson" }));
     fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Archive lesson" }));
     await waitFor(() => expect(actions.changeLesson).toHaveBeenCalledWith(expect.objectContaining({ action: "archive" })));
@@ -241,7 +250,7 @@ describe("scheduled publication", () => {
   it("offers saving a version beside Publish on a published lesson", async () => {
     actions.loadLessonPanels.mockResolvedValue({ history: { ok: true, value: { drafts: [{ kind: "saved", document: detail().lesson.draft, at: "2026-10-21T00:00:00Z", by: { id: "author", name: "Mona" } }], revisions: [] } }, assessments: { ok: true, value: [] }, sources: { ok: true, value: [] } });
     open(manager());
-    fireEvent.click(await screen.findByRole("button", { name: "History" }));
+    await openSheetTab("History");
     fireEvent.click(await screen.findByRole("button", { name: "Save version" }));
     await waitFor(() => expect(actions.saveLessonVersion).toHaveBeenCalledWith({ academyId: "academy", lessonId: "lesson", version: 5 }));
     expect(screen.getByRole("button", { name: "Publish" })).toBeTruthy();
@@ -257,4 +266,14 @@ describe("scheduled publication", () => {
     expect(screen.queryByText("Version history")).toBeFalsy();
   });
 
+});
+
+it("opens the artwork picker when the lesson menu sends the author here, then drops the parameter", async () => {
+  navigation.search = "artwork=1";
+  try {
+    open(detail());
+    const picker = await screen.findByRole("dialog");
+    expect(within(picker).getByRole("radio", { name: "Follow section" }).getAttribute("aria-checked")).toBe("true");
+    await waitFor(() => expect(navigation.replace).toHaveBeenCalledWith("/app/content/lesson"));
+  } finally { navigation.search = ""; }
 });

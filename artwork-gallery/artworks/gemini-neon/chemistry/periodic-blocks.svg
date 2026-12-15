@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" data-title="Periodic Table" data-primary="#3b82f6">
+<defs><pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".8" fill="#bcd6ff" opacity=".3"/></pattern><radialGradient id="glow" cx=".28" cy=".2" r=".8"><stop stop-color="#f2f7ff"/><stop offset=".45" stop-color="#82b2ff"/><stop offset="1" stop-color="#1957ba"/></radialGradient></defs>
+<rect width="200" height="200" fill="url(#dots)"/>
+<g transform="translate(-14 0)">
+<circle cx="114" cy="100" r="80" fill="none" stroke="#bcd6ff" stroke-width=".8" opacity=".18"/>
+<g stroke="#dbe9ff" stroke-width=".9" fill="#0b3474" fill-opacity=".45">
+  <rect x="58" y="60" width="16" height="16" rx="3"/><rect x="58" y="80" width="16" height="16" rx="3"/>
+  <rect x="58" y="100" width="16" height="16" rx="3"/><rect x="58" y="120" width="16" height="16" rx="3"/>
+  <rect x="78" y="100" width="16" height="16" rx="3"/><rect x="78" y="120" width="16" height="16" rx="3"/>
+  <rect x="98" y="100" width="16" height="16" rx="3"/><rect x="98" y="120" width="16" height="16" rx="3"/>
+  <rect x="118" y="100" width="16" height="16" rx="3"/><rect x="118" y="120" width="16" height="16" rx="3"/>
+  <rect x="138" y="80" width="16" height="16" rx="3"/><rect x="138" y="100" width="16" height="16" rx="3"/>
+  <rect x="138" y="120" width="16" height="16" rx="3"/><rect x="158" y="60" width="16" height="16" rx="3"/>
+  <rect x="158" y="80" width="16" height="16" rx="3"/><rect x="158" y="100" width="16" height="16" rx="3"/>
+  <rect x="158" y="120" width="16" height="16" rx="3"/>
+</g>
+<circle cx="116" cy="74" r="26" fill="#82b2ff" opacity=".2"/>
+<rect x="102" y="60" width="28" height="28" rx="6" fill="url(#glow)" stroke="#ffffff" stroke-width="1.2"/>
+<circle cx="116" cy="74" r="4.5" fill="#ffffff" opacity=".9"/>
+<path d="M62 46H168M162 41L168 46L162 51" fill="none" stroke="#f2f7ff" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" opacity=".75"/>
+<path transform="translate(168 40) scale(0.48)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#ffffff" opacity="1"/>
+<path transform="translate(66 152) scale(0.36)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#dbe9ff" opacity="0.85"/>
+</g>
+</svg>

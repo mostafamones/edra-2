@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" data-title="Ripples" data-primary="#4f86c6">
+<defs><pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".8" fill="#b7d7ff" opacity=".3"/></pattern><radialGradient id="drop" cx=".28" cy=".2" r=".8"><stop stop-color="#ffffff"/><stop offset=".45" stop-color="#b7d7ff"/><stop offset="1" stop-color="#225fa0"/></radialGradient></defs>
+<rect width="200" height="200" fill="url(#dots)"/>
+<g transform="translate(-8 1.9)">
+<g fill="none" stroke="#d8eaff" stroke-width=".8"><ellipse cx="108" cy="132" rx="20" ry="7.2" opacity="1"/><ellipse cx="108" cy="132" rx="35" ry="12.6" opacity="0.8"/><ellipse cx="108" cy="132" rx="50" ry="18" opacity="0.6"/><ellipse cx="108" cy="132" rx="65" ry="23.4" opacity="0.5"/><ellipse cx="108" cy="132" rx="80" ry="28.8" opacity="0.4"/><ellipse cx="108" cy="132" rx="95" ry="34.2" opacity="0.2"/></g>
+<ellipse cx="108" cy="132" rx="12" ry="4" fill="#d8eaff" opacity=".5"/>
+<circle cx="108" cy="86" r="28" fill="#b7d7ff" opacity=".1"/><circle cx="108" cy="86" r="17" fill="url(#drop)"/>
+<path d="M108 30V52" stroke="#ffffff" stroke-width="1" stroke-linecap="round" opacity=".5"/><circle cx="108" cy="58" r="3.5" fill="#ffffff"/>
+<path transform="translate(44 48) scale(0.55)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#ffffff" opacity="1"/><path transform="translate(170 56) scale(0.35)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#d8eaff" opacity="1"/>
+</g>
+</svg>

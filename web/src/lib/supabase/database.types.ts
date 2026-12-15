@@ -65,6 +65,8 @@ export type Database = {
       }
       academies: {
         Row: {
+          banner_artwork: string
+          banner_color: string | null
           created_at: string
           created_by: string
           icon: string
@@ -77,6 +79,8 @@ export type Database = {
           whatsapp: string | null
         }
         Insert: {
+          banner_artwork?: string
+          banner_color?: string | null
           created_at?: string
           created_by: string
           icon: string
@@ -89,6 +93,8 @@ export type Database = {
           whatsapp?: string | null
         }
         Update: {
+          banner_artwork?: string
+          banner_color?: string | null
           created_at?: string
           created_by?: string
           icon?: string
@@ -3394,6 +3400,8 @@ export type Database = {
       content_curriculum_sections: {
         Row: {
           academy_id: string
+          artwork: string | null
+          artwork_color: string | null
           created_at: string
           created_by: string | null
           id: string
@@ -3403,6 +3411,8 @@ export type Database = {
         }
         Insert: {
           academy_id: string
+          artwork?: string | null
+          artwork_color?: string | null
           created_at?: string
           created_by?: string | null
           id: string
@@ -3412,6 +3422,8 @@ export type Database = {
         }
         Update: {
           academy_id?: string
+          artwork?: string | null
+          artwork_color?: string | null
           created_at?: string
           created_by?: string | null
           id?: string
@@ -3655,6 +3667,8 @@ export type Database = {
       content_lessons: {
         Row: {
           academy_id: string
+          artwork: string | null
+          artwork_color: string | null
           created_at: string
           created_by: string
           draft: Json
@@ -3672,6 +3686,8 @@ export type Database = {
         }
         Insert: {
           academy_id: string
+          artwork?: string | null
+          artwork_color?: string | null
           created_at?: string
           created_by: string
           draft: Json
@@ -3689,6 +3705,8 @@ export type Database = {
         }
         Update: {
           academy_id?: string
+          artwork?: string | null
+          artwork_color?: string | null
           created_at?: string
           created_by?: string
           draft?: Json
@@ -10405,6 +10423,17 @@ export type Database = {
         Returns: Json
       }
       dev_run_targets: { Args: { p_run_id: string }; Returns: Json }
+      dev_section_artwork: {
+        Args: {
+          p_apply: boolean
+          p_grant_id: string
+          p_key: string
+          p_project_ref: string
+          p_sections: Json
+          p_token_hash: string
+        }
+        Returns: Json
+      }
       dev_session_revoked: {
         Args: { p_control_id: string; p_session_id: string }
         Returns: undefined
@@ -11900,6 +11929,15 @@ export type Database = {
         }
         Returns: Json
       }
+      set_content_lesson_artwork: {
+        Args: {
+          p_academy_id: string
+          p_artwork: string
+          p_color: string
+          p_lesson_id: string
+        }
+        Returns: undefined
+      }
       set_content_lesson_planned_date: {
         Args: { p_academy_id: string; p_date: string; p_lesson_id: string }
         Returns: undefined
@@ -11911,6 +11949,17 @@ export type Database = {
           p_lesson_id: string
           p_optional: boolean
           p_program_id: string
+        }
+        Returns: Json
+      }
+      set_curriculum_section_artwork: {
+        Args: {
+          p_academy_id: string
+          p_artwork: string
+          p_color: string
+          p_expected_revision: number
+          p_program_id: string
+          p_section_id: string
         }
         Returns: Json
       }

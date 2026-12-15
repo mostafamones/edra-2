@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" data-title="Swift" data-primary="#f43f5e">
+<defs><pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".8" fill="#ffc2c4" opacity=".3"/></pattern><radialGradient id="glow" cx=".28" cy=".2" r=".8"><stop stop-color="#fff4f4"/><stop offset=".45" stop-color="#ff8891"/><stop offset="1" stop-color="#a7213b"/></radialGradient><linearGradient id="surf" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ff8891" stop-opacity=".32"/><stop offset="1" stop-color="#a7213b" stop-opacity=".68"/></linearGradient></defs>
+<rect width="200" height="200" fill="url(#dots)"/>
+<circle cx="100" cy="100" r="78" fill="none" stroke="#ffc2c4" stroke-width=".8" opacity=".2"/>
+<circle cx="100" cy="100" r="64" fill="none" stroke="#ffc2c4" stroke-width=".8" stroke-dasharray="3 5" opacity=".3"/>
+<circle cx="106" cy="96" r="40" fill="#ff8891" opacity=".2"/>
+<path d="M46 124C72 134 108 128 134 104C144 94 148 80 144 64C138 82 126 94 108 98C122 84 126 68 120 52C112 72 96 86 74 92C86 80 90 66 86 52C76 74 62 90 46 98C64 100 78 106 90 114C74 122 60 124 46 124Z" fill="url(#glow)" stroke="#fff4f4" stroke-width="1.2" stroke-linejoin="round"/>
+<path d="M134 104C144 108 152 114 156 124C144 122 134 120 124 114" fill="#ffdfe0" opacity=".85"/>
+<path transform="translate(156 48) scale(0.48)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#ffffff" opacity="1"/>
+<path transform="translate(44 148) scale(0.36)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#ffdfe0" opacity="0.85"/>
+</svg>

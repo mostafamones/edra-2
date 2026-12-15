@@ -11,7 +11,7 @@ vi.mock("../field-actions", () => ({
   useLessonTypes: () => ({ data: [{ id: "revision", name: "Revision", retired: false }] }),
   useLessonFields: () => ({ data: [{ id: "calculus", name: "Calculus", retired: false }] }),
 }));
-vi.mock("@/components/shared/link", () => ({ default: ({ children }: { children: ReactNode }) => <a>{children}</a> }));
+vi.mock("@/components/shared/link", () => ({ default: ({ children, ...props }: { children: ReactNode }) => <a {...props}>{children}</a> }));
 import { LessonActions, type LessonMenuActions } from "./menu";
 
 const lesson = { id: "lesson", created_by: "author", state: "draft", version: 2, published_version: null, published_revision: 0, draft: { title: "Lesson" } } as unknown as ContentLesson;
@@ -31,7 +31,7 @@ it("offers managers Schedule instead of Save version, and instructors neither", 
   expect(actions.onSchedule).toHaveBeenCalledWith(lesson, expect.anything());
   cleanup();
   open(false);
-  await screen.findByRole("menuitem", { name: "Edit details" });
+  await screen.findByRole("menuitem", { name: "Version history" });
   expect(screen.queryByRole("menuitem", { name: "Schedule" })).toBeNull();
   expect(screen.queryByRole("menuitem", { name: "Save version" })).toBeNull();
 });
@@ -42,7 +42,7 @@ it("sets the type from a submenu on editable lessons only, with no field", async
   expect(screen.queryByRole("menuitem", { name: "Field" })).toBeNull();
   cleanup();
   open(true, { ...lesson, state: "archived" } as ContentLesson);
-  await screen.findByRole("menuitem", { name: "Edit details" });
+  await screen.findByRole("menuitem", { name: "Version history" });
   expect(screen.queryByRole("menuitem", { name: "Type" })).toBeNull();
 });
 
@@ -52,13 +52,15 @@ it("lets managers publish a never-published lesson, and not instructors", async 
   expect(actions.onAction).toHaveBeenCalledWith(lesson, "publish", expect.anything());
   cleanup();
   open(false);
-  await screen.findByRole("menuitem", { name: "Edit details" });
+  await screen.findByRole("menuitem", { name: "Version history" });
   expect(screen.queryByRole("menuitem", { name: "Publish lesson" })).toBeNull();
 });
 
-it("orders the sheet pages, then type and labels", async () => {
+it("puts the editor first, then this page's actions, organizing, publishing and archiving last, without Edit details", async () => {
   open(true);
-  await screen.findByRole("menuitem", { name: "Edit details" });
+  await screen.findByRole("menuitem", { name: "Version history" });
   const names = screen.getAllByRole("menuitem").map(item => item.textContent);
-  expect(names.slice(0, 4)).toEqual(["Overview", "Edit details", "Version history", "Type"]);
+  expect(names.slice(0, 4)).toEqual(["Open editor", "Overview", "Version history", "Type"]);
+  expect(names.at(-1)).toBe("Archive");
+  expect(names).not.toContain("Edit details");
 });

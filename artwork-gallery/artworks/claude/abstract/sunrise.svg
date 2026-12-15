@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" data-title="Sunrise ridge" data-primary="#f97316">
+<defs><pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".8" fill="#ffc6a9" opacity=".3"/></pattern><radialGradient id="sun" cx=".28" cy=".2" r=".8"><stop stop-color="#fff4ef"/><stop offset=".45" stop-color="#ffc6a9"/><stop offset="1" stop-color="#d96000"/></radialGradient><clipPath id="frame"><circle cx="100" cy="100" r="86"/></clipPath></defs>
+<rect width="200" height="200" fill="url(#dots)"/>
+<g clip-path="url(#frame)"><circle cx="120" cy="96" r="58" fill="none" stroke="#ffc6a9" stroke-width=".8" opacity=".3"/><circle cx="120" cy="96" r="44" fill="none" stroke="#ffc6a9" stroke-width=".8" opacity=".45"/>
+<circle cx="120" cy="96" r="32" fill="url(#sun)"/>
+<path d="M0 128C40 108 70 116 100 126S160 106 200 118V200H0Z" fill="#ffc6a9" opacity=".35"/>
+<path d="M0 148C50 126 90 144 130 138S180 130 200 140V200H0Z" fill="#d96000" opacity=".6"/>
+<path d="M0 168C40 156 100 174 200 158V200H0Z" fill="#5d2500" opacity=".95"/></g>
+<circle cx="100" cy="100" r="86" fill="none" stroke="#ffe1d2" stroke-width=".8"/>
+<path d="M54 70q4 -4 8 0q4 -4 8 0M70 56q3 -3 6 0q3 -3 6 0" fill="none" stroke="#ffe1d2" stroke-width="1" stroke-linecap="round"/>
+<path transform="translate(176 28) scale(0.5)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#ffffff" opacity="1"/><path transform="translate(24 40) scale(0.35)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#ffe1d2" opacity="1"/>
+</svg>

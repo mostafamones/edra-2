@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" data-title="C++" data-primary="#4f46e5">
+<defs><pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".8" fill="#c9d1ff" opacity=".3"/></pattern><radialGradient id="glow" cx=".28" cy=".2" r=".8"><stop stop-color="#f4f6ff"/><stop offset=".45" stop-color="#9da9ff"/><stop offset="1" stop-color="#4a4cb9"/></radialGradient><linearGradient id="surf" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#9da9ff" stop-opacity=".32"/><stop offset="1" stop-color="#4a4cb9" stop-opacity=".68"/></linearGradient></defs>
+<rect width="200" height="200" fill="url(#dots)"/>
+<circle cx="100" cy="100" r="78" fill="none" stroke="#c9d1ff" stroke-width=".8" opacity=".2"/>
+<polygon points="100,36 155,68 155,132 100,164 45,132 45,68" fill="url(#surf)" stroke="#e2e6ff" stroke-width="1.5"/>
+<polygon points="100,48 145,74 145,126 100,152 55,126 55,74" fill="none" stroke="#c9d1ff" stroke-width=".8" opacity=".35"/>
+<circle cx="88" cy="100" r="28" fill="#9da9ff" opacity=".2"/>
+<path d="M104 78A26 26 0 1 0 104 122" fill="none" stroke="#f4f6ff" stroke-width="8" stroke-linecap="round"/>
+<g stroke="#f4f6ff" stroke-width="3.2" stroke-linecap="round">
+  <line x1="112" y1="100" x2="124" y2="100"/><line x1="118" y1="94" x2="118" y2="106"/>
+  <line x1="130" y1="100" x2="142" y2="100"/><line x1="136" y1="94" x2="136" y2="106"/>
+</g>
+<circle cx="100" cy="36" r="6" fill="url(#glow)"/>
+<path transform="translate(160 50) scale(0.46)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#ffffff" opacity="1"/>
+<path transform="translate(42 148) scale(0.35)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#e2e6ff" opacity="0.85"/>
+</svg>

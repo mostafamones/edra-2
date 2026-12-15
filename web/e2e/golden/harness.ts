@@ -9,12 +9,13 @@ type Guard = {
   allowStatus(status: number, url?: RegExp): void;
 };
 
-export const STAFF = "http://app.edra.localhost:3100";
+const port = process.env.EDRA_E2E_PORT ?? "3100";
+export const STAFF = `http://app.edra.localhost:${port}`;
 export const academies = ACADEMIES as Academy[];
 export const [alpha, beta, gamma] = academies;
 export const owner = OWNER as { phone: string; password: string; name: string };
 const SUPABASE = "http://127.0.0.1:54321";
-const allowedOrigins = new Set([STAFF, "http://edra.localhost:3100", "http://learn.edra.localhost:3100", SUPABASE]);
+const allowedOrigins = new Set([STAFF, `http://edra.localhost:${port}`, `http://learn.edra.localhost:${port}`, SUPABASE]);
 
 /**
  * KNOWN APP BUG, not a harness gap: `src/modules/concerns/components/use-focus-signal.ts` creates

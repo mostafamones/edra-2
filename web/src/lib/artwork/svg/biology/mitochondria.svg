@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" data-title="Cellular Respiration" data-primary="#f97316">
+<defs><pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".8" fill="#ffc6a9" opacity=".3"/></pattern><radialGradient id="glow" cx=".28" cy=".2" r=".8"><stop stop-color="#fff4ef"/><stop offset=".45" stop-color="#ff8f52"/><stop offset="1" stop-color="#964000"/></radialGradient><linearGradient id="mito" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ff8f52" stop-opacity="0.3"/><stop offset="1" stop-color="#964000" stop-opacity="0.7"/></linearGradient></defs>
+<rect width="200" height="200" fill="url(#dots)"/>
+<g transform="translate(-16 0)">
+<circle cx="116" cy="100" r="78" fill="none" stroke="#ffc6a9" stroke-width=".8" opacity=".18"/>
+<g transform="rotate(-24 116 100)">
+  <rect x="64" y="68" width="104" height="64" rx="32" fill="url(#mito)" stroke="#fff4ef" stroke-width="1.3"/>
+  <path d="M78 100C82 82 90 82 92 100C94 118 102 118 104 100C106 82 114 82 116 100C118 118 126 118 128 100C130 82 138 82 140 100C142 118 150 118 154 100" fill="none" stroke="#fff4ef" stroke-width="1.5" stroke-linecap="round"/>
+</g>
+<circle cx="116" cy="100" r="26" fill="#ff8f52" opacity=".2"/>
+<circle cx="116" cy="100" r="12" fill="url(#glow)"/>
+<circle cx="92" cy="112" r="3" fill="#ffffff" opacity=".85"/>
+<circle cx="140" cy="88" r="3" fill="#ffffff" opacity=".85"/>
+<path transform="translate(164 46) scale(0.52)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#ffffff" opacity="1"/>
+<path transform="translate(64 150) scale(0.38)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#ffe1d2" opacity="0.9"/>
+</g>
+</svg>

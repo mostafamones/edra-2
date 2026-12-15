@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Artwork gallery · Edra</title>
+<style>
+:root{color-scheme:dark;--bg:#000;--panel:#111;--tile:#191919;--line:#ffffff1a;--ink:#fafafa;--sub:#a3a3a3;--green:#73dda1;--red:#ff8a8a;font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink)}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer}
+header{position:sticky;top:0;z-index:5;background:#000d;backdrop-filter:blur(16px);border-bottom:1px solid var(--line)}
+.bar{max-width:1320px;margin:auto;padding:14px 24px;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}
+h1{font-size:18px;font-weight:650;margin:0 auto 0 0;letter-spacing:-.2px}
+.counts{display:flex;gap:14px;color:var(--sub);font-size:13px}
+.counts b{color:var(--ink);font-weight:600}
+.chips,.seg{display:flex;gap:4px;flex-wrap:wrap}
+.chips button,.seg button{border:0;background:none;padding:6px 12px;border-radius:999px;color:var(--sub)}
+.chips button[aria-pressed=true],.seg button[aria-pressed=true]{background:var(--tile);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line)}
+.seg{background:var(--panel);border-radius:999px;padding:3px}
+.chips button:hover,.seg button:hover{color:var(--ink)}
+select{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:6px 10px}
+.color{display:flex;align-items:center;gap:6px;color:var(--sub)}
+input[type=color]{width:30px;height:30px;border:1px solid var(--line);border-radius:50%;padding:0;background:none;cursor:pointer}
+input[type=color]::-webkit-color-swatch-wrapper{padding:2px}
+input[type=color]::-webkit-color-swatch{border:0;border-radius:50%}
+.link{border:0;background:none;color:var(--sub);padding:4px 6px;border-radius:6px}
+.link:hover{color:var(--ink);background:var(--tile)}
+main{max-width:1320px;margin:auto;padding:8px 24px 80px}
+section h2{font-size:15px;font-weight:600;margin:28px 0 12px;display:flex;gap:10px;align-items:baseline}
+section h2 small{color:var(--sub);font-weight:400;font-size:13px}
+.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(320px,1fr))}
+.tiles .grid{grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:8px;display:flex;flex-direction:column;gap:8px}
+.preview{position:relative;isolation:isolate;overflow:hidden;border-radius:16px;border:1px solid #ffffff20;color:#fff;aspect-ratio:2.2/1;padding:16px;display:flex;flex-direction:column;justify-content:center;transition:opacity .2s}
+.preview img{position:absolute;right:-6%;top:50%;translate:0 -50%;width:56%;z-index:-1;pointer-events:none}
+.preview small{opacity:.75;font-size:12px}
+.preview strong{font-size:19px;font-weight:600;letter-spacing:-.4px;max-width:52%;line-height:1.2;margin-top:2px}
+.tiles .preview{aspect-ratio:1;padding:0}
+.tiles .preview img{position:static;translate:none;width:100%}
+.tiles .preview small,.tiles .preview strong{display:none}
+.card[data-status=rejected] .preview{opacity:.4}
+.meta{display:flex;align-items:center;gap:8px;padding:0 4px}
+.meta span{flex:1;min-width:0}
+.meta b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.meta small{color:var(--sub);font-size:12px}
+.actions{display:flex;gap:6px;padding:0 0 2px}
+.actions button{flex:1;border:1px solid var(--line);background:none;border-radius:999px;padding:7px 0;font-weight:550}
+.actions button:hover{background:var(--tile)}
+.actions [data-act=approved][aria-pressed=true]{background:#1d3b2a;border-color:#2f6b49;color:var(--green)}
+.actions [data-act=rejected][aria-pressed=true]{background:#3b1d1d;border-color:#6b2f2f;color:var(--red)}
+.problems{margin:0;padding:6px 10px;border-radius:10px;background:#3b1d1d;color:var(--red);font-size:12px;list-style:none}
+.empty{display:grid;place-items:center;gap:12px;padding:80px 0;color:var(--sub);text-align:center}
+.empty button{border:1px solid var(--line);background:var(--tile);border-radius:999px;padding:7px 14px}
+.toast{position:fixed;left:50%;bottom:24px;translate:-50% 0;background:#3b1d1d;color:var(--red);padding:9px 16px;border-radius:999px;border:1px solid #6b2f2f}
+.toast[hidden]{display:none}
+:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <h1>Artwork gallery</h1>
+    <div class="counts" id="counts"></div>
+  </div>
+  <div class="bar">
+    <div class="chips" id="subjects" role="group" aria-label="Subject"></div>
+    <select id="agent" aria-label="Agent"></select>
+    <div class="seg" id="status" role="group" aria-label="Status"></div>
+    <div class="seg" id="view" role="group" aria-label="Preview"></div>
+    <label class="color" title="Preview every artwork in one primary color">
+      <input type="color" id="globalColor" aria-label="Primary color for all artwork">
+      <span id="globalLabel">Original colors</span>
+    </label>
+    <button class="link" id="resetColors" hidden>Reset colors</button>
+  </div>
+</header>
+<main id="main" aria-live="polite"></main>
+<div class="toast" id="toast" role="alert" hidden></div>
+
+<script type="module">
+import { palette, recolor } from '/palette.mjs'
+
+const $ = (s) => document.querySelector(s)
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
+const STATUSES = [['all', 'All'], ['pending', 'Pending'], ['approved', 'Approved'], ['rejected', 'Rejected']]
+const VIEWS = [['banner', 'Banner'], ['tile', 'Tile']]
+const saved = JSON.parse(localStorage.getItem('artwork-gallery') || '{}')
+const state = { subject: 'all', agent: 'all', status: 'all', view: 'banner', ...saved, global: null }
+const overrides = new Map()
+const sources = new Map()
+let data = { subjects: [], artworks: [], reviews: {}, skipped: [] }
+
+const statusOf = (id) => data.reviews[id]?.status ?? 'pending'
+const primaryOf = (a) => overrides.get(a.id) ?? state.global ?? a.primary
+const remember = () => localStorage.setItem('artwork-gallery', JSON.stringify({ subject: state.subject, agent: state.agent, status: state.status, view: state.view }))
+
+function toast(message) {
+  const el = $('#toast')
+  el.textContent = message
+  el.hidden = false
+  clearTimeout(toast.t)
+  toast.t = setTimeout(() => (el.hidden = true), 4000)
+}
+
+async function source(a) {
+  if (!sources.has(a.id)) sources.set(a.id, fetch(`/art/${a.id}.svg`).then((r) => r.text()))
+  return sources.get(a.id)
+}
+
+async function paint(card, a) {
+  const primary = primaryOf(a)
+  const preview = card.querySelector('.preview')
+  const swatch = card.querySelector('input[type=color]')
+  swatch.value = primary ?? '#888888'
+  card.querySelector('[data-reset]').hidden = !overrides.has(a.id)
+  if (!primary) return
+  const p = palette(primary)
+  preview.style.background = `linear-gradient(115deg, ${p['bg-from']}, ${p['bg-to']})`
+  let text = await source(a)
+  if (primary !== a.primary) text = recolor(text, primary)
+  card.querySelector('img').src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(text)
+}
+
+function cardHtml(a, subjectName) {
+  const status = statusOf(a.id)
+  return `<article class="card" data-id="${esc(a.id)}" data-status="${status}">
+  <div class="preview"><img alt="${esc(a.title)}"><small>${esc(subjectName)}</small><strong>${esc(a.title)}</strong></div>
+  <div class="meta"><span><b>${esc(a.title)}</b><small>${esc(a.agent)} · ${esc(a.slug)}</small></span>
+    <button class="link" data-reset hidden>Reset</button>
+    <input type="color" aria-label="Primary color for ${esc(a.title)}" title="Primary color"></div>
+  ${a.problems.length ? `<ul class="problems">${a.problems.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>` : ''}
+  <div class="actions"><button data-act="approved" aria-pressed="${status === 'approved'}">Approve</button><button data-act="rejected" aria-pressed="${status === 'rejected'}">Reject</button></div>
+</article>`
+}
+
+function controls() {
+  const counts = { approved: 0, rejected: 0, pending: 0 }
+  for (const a of data.artworks) counts[statusOf(a.id)]++
+  $('#counts').innerHTML = `<span><b>${counts.approved}</b> approved</span><span><b>${counts.rejected}</b> rejected</span><span><b>${counts.pending}</b> pending</span>`
+  $('#subjects').innerHTML = [['all', 'All subjects'], ...data.subjects.map((s) => [s.id, s.name])].map(([id, name]) => `<button data-subject="${esc(id)}" aria-pressed="${state.subject === id}">${esc(name)}</button>`).join('')
+  const agents = [...new Set(data.artworks.map((a) => a.agent))]
+  if (state.agent !== 'all' && !agents.includes(state.agent)) state.agent = 'all'
+  $('#agent').innerHTML = ['all', ...agents].map((g) => `<option value="${esc(g)}" ${state.agent === g ? 'selected' : ''}>${g === 'all' ? 'All agents' : esc(g)}</option>`).join('')
+  $('#status').innerHTML = STATUSES.map(([id, name]) => `<button data-status="${id}" aria-pressed="${state.status === id}">${name}</button>`).join('')
+  $('#view').innerHTML = VIEWS.map(([id, name]) => `<button data-view="${id}" aria-pressed="${state.view === id}">${name}</button>`).join('')
+  $('#globalLabel').textContent = state.global ? 'All artwork' : 'Original colors'
+  $('#resetColors').hidden = !state.global && !overrides.size
+}
+
+function render() {
+  controls()
+  const main = $('#main')
+  main.className = state.view === 'tile' ? 'tiles' : ''
+  const visible = data.artworks.filter((a) =>
+    (state.subject === 'all' || a.subject === state.subject) &&
+    (state.agent === 'all' || a.agent === state.agent) &&
+    (state.status === 'all' || statusOf(a.id) === state.status))
+  if (!visible.length) {
+    const filtered = state.subject !== 'all' || state.agent !== 'all' || state.status !== 'all'
+    main.innerHTML = `<div class="empty"><span>${filtered ? 'No artwork matches these filters' : 'No artwork yet'}</span>${filtered ? '<button id="clear">Clear filters</button>' : ''}</div>`
+    return
+  }
+  const known = new Map(data.subjects.map((s) => [s.id, s.name]))
+  const groups = [...known.keys(), ...new Set(visible.map((a) => a.subject).filter((s) => !known.has(s)))]
+  main.innerHTML = groups.map((subject) => {
+    const items = visible.filter((a) => a.subject === subject)
+    if (!items.length) return ''
+    const approved = data.artworks.filter((a) => a.subject === subject && statusOf(a.id) === 'approved').length
+    const name = known.get(subject) ?? subject
+    return `<section><h2>${esc(name)}<small>${approved} approved · ${items.length} shown</small></h2><div class="grid">${items.map((a) => cardHtml(a, name)).join('')}</div></section>`
+  }).join('') + (data.skipped.length ? `<ul class="problems">${data.skipped.map((s) => `<li>${esc(s)}</li>`).join('')}</ul>` : '')
+  for (const card of main.querySelectorAll('.card')) paint(card, data.artworks.find((a) => a.id === card.dataset.id))
+}
+
+async function review(id, status) {
+  const previous = data.reviews[id]
+  const next = statusOf(id) === status ? 'pending' : status
+  if (next === 'pending') delete data.reviews[id]
+  else data.reviews[id] = { status: next }
+  render()
+  try {
+    const res = await fetch('/api/reviews', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id, status: next }) })
+    if (!res.ok) throw new Error((await res.json()).error)
+    data.reviews = (await res.json()).reviews
+  } catch (error) {
+    if (previous) data.reviews[id] = previous
+    else delete data.reviews[id]
+    toast(`Couldn't save the review: ${error.message}`)
+  }
+  render()
+}
+
+document.addEventListener('click', (e) => {
+  const t = e.target.closest('button')
+  if (!t) return
+  if (t.dataset.subject) state.subject = t.dataset.subject
+  else if (t.dataset.status && t.closest('#status')) state.status = t.dataset.status
+  else if (t.dataset.view) state.view = t.dataset.view
+  else if (t.id === 'clear') Object.assign(state, { subject: 'all', agent: 'all', status: 'all' })
+  else if (t.id === 'resetColors') { state.global = null; overrides.clear() }
+  else if (t.dataset.act) return review(t.closest('.card').dataset.id, t.dataset.act)
+  else if (t.hasAttribute('data-reset')) { overrides.delete(t.closest('.card').dataset.id) }
+  else return
+  remember()
+  render()
+})
+$('#agent').onchange = (e) => { state.agent = e.target.value; remember(); render() }
+$('#globalColor').oninput = (e) => {
+  state.global = e.target.value
+  overrides.clear()
+  controls()
+  for (const card of document.querySelectorAll('.card')) paint(card, data.artworks.find((a) => a.id === card.dataset.id))
+}
+document.addEventListener('input', (e) => {
+  const card = e.target.closest('.card')
+  if (!card || e.target.type !== 'color') return
+  overrides.set(card.dataset.id, e.target.value)
+  controls()
+  paint(card, data.artworks.find((a) => a.id === card.dataset.id))
+})
+
+try {
+  const res = await fetch('/api/gallery')
+  if (!res.ok) throw new Error(res.statusText)
+  data = await res.json()
+  $('#globalColor').value = '#4f86c6'
+  render()
+} catch (error) {
+  $('#main').innerHTML = `<div class="empty">Couldn't load the gallery: ${esc(error.message)}</div>`
+}
+</script>
+</body>
+</html>

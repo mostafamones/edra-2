@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" data-title="Constellation" data-primary="#4f46e5">
+<defs><pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".8" fill="#c9d1ff" opacity=".3"/></pattern><radialGradient id="star" cx=".28" cy=".2" r=".8"><stop stop-color="#ffffff"/><stop offset=".45" stop-color="#c9d1ff"/><stop offset="1" stop-color="#7077fa"/></radialGradient></defs>
+<rect width="200" height="200" fill="url(#dots)"/>
+<path d="M-20 170A150 150 0 0 1 220 120" fill="none" stroke="#c9d1ff" stroke-width=".8" opacity=".25"/>
+<g fill="#e2e6ff"><circle cx="24" cy="40" r="1.4" opacity="0.8"/><circle cx="70" cy="34" r="0.9" opacity="0.5"/><circle cx="130" cy="24" r="0.9" opacity="0.8"/><circle cx="182" cy="150" r="1.4" opacity="0.5"/><circle cx="48" cy="172" r="0.9" opacity="0.8"/><circle cx="110" cy="168" r="0.9" opacity="0.5"/><circle cx="160" cy="176" r="1.4" opacity="0.8"/><circle cx="186" cy="40" r="0.9" opacity="0.5"/><circle cx="16" cy="96" r="0.9" opacity="0.8"/><circle cx="84" cy="60" r="1.4" opacity="0.5"/></g>
+<path d="M34 132L62 98L96 110L120 72L154 58L172 98L142 130L96 110" fill="none" stroke="#e2e6ff" stroke-width=".8" stroke-linejoin="round" opacity=".7"/>
+<g fill="#ffffff"><circle cx="34" cy="132" r="3.2"/><circle cx="62" cy="98" r="2.6"/><circle cx="96" cy="110" r="3.2"/><circle cx="154" cy="58" r="3.2"/><circle cx="172" cy="98" r="2.6"/><circle cx="142" cy="130" r="3.2"/></g>
+<circle cx="120" cy="72" r="16" fill="#c9d1ff" opacity=".15"/><circle cx="120" cy="72" r="7" fill="url(#star)"/>
+<path transform="translate(154 58) scale(0.5)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#ffffff" opacity="1"/><path transform="translate(62 98) scale(0.32)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#ffffff" opacity="1"/><path transform="translate(40 64) scale(0.3)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#e2e6ff" opacity="1"/>
+</svg>

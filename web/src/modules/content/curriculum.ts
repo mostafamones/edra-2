@@ -1,11 +1,50 @@
 /** A program's curriculum: sections and lessons interleaved in authored order, as the staff read stores them. */
-export type CurriculumSection = { id: string; program_id: string; name: string; require_lesson_order: boolean; created_by: string | null };
+export type CurriculumSection = {
+  id: string; program_id: string; name: string; require_lesson_order: boolean; created_by: string | null;
+  /** Optional artwork from the bundled library; a null color keeps the artwork's own. */
+  artwork: string | null; artwork_color: string | null;
+};
 export type CurriculumPlacement = {
   program_id: string; lesson_id: string | null; section_id: string | null; parent_section_id: string | null; position: number; optional_review: boolean;
 };
 export type CurriculumNode<L> =
   | { kind: "section"; id: string; parentId: string | null; section: CurriculumSection; children: CurriculumNode<L>[] }
   | { kind: "lesson"; id: string; parentId: string | null; lesson: L; optionalReview: boolean };
+/** Artwork a lesson takes from a section, and that section's name. */
+export type InheritedArtwork = { artwork: string; color: string | null; from: string };
+
+/**
+ * What each lesson inherits: the artwork of its nearest ancestor section that has one (a section whose artwork
+ * `known` rejects counts as having none), or null. A lesson's own artwork, when set, takes precedence when shown.
+ */
+export function inheritedArtwork<L extends { id: string }>(tree: readonly CurriculumNode<L>[], known: (artwork: string) => boolean) {
+  const result = new Map<string, InheritedArtwork | null>();
+  const walk = (nodes: readonly CurriculumNode<L>[], inherited: InheritedArtwork | null) => {
+    for (const node of nodes) {
+      if (node.kind === "lesson") { result.set(node.id, inherited); continue; }
+      const own = node.section.artwork && known(node.section.artwork)
+        ? { artwork: node.section.artwork, color: node.section.artwork_color, from: node.section.name } : null;
+      walk(node.children, own ?? inherited);
+    }
+  };
+  walk(tree, null);
+  return result;
+}
+
+/** What one lesson inherits, from its placement up through its parent sections. */
+export function lessonInheritedArtwork(lessonId: string, placements: readonly CurriculumPlacement[], sections: readonly CurriculumSection[], known: (artwork: string) => boolean): InheritedArtwork | null {
+  const parentOf = new Map(placements.map(p => [(p.lesson_id ?? p.section_id)!, p.parent_section_id]));
+  const sectionById = new Map(sections.map(s => [s.id, s]));
+  let parent = parentOf.get(lessonId) ?? null;
+  for (let depth = 0; parent && depth < 64; depth++) {
+    const section = sectionById.get(parent);
+    if (!section) return null;
+    if (section.artwork && known(section.artwork)) return { artwork: section.artwork, color: section.artwork_color, from: section.name };
+    parent = parentOf.get(parent) ?? null;
+  }
+  return null;
+}
+
 /** Where an item goes: a parent section (null is the program root) and its 0-based index among that parent's other children. */
 export type Destination = { parentId: string | null; position: number };
 

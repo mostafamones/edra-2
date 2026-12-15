@@ -111,6 +111,8 @@ do $$ declare t text; f text; begin
     'public.move_curriculum_item(uuid,uuid,integer,text,uuid,uuid,integer)',
     'public.update_curriculum_section(uuid,uuid,integer,uuid,text,boolean)',
     'public.set_curriculum_optional_review(uuid,uuid,integer,uuid,boolean)',
+    'public.set_curriculum_section_artwork(uuid,uuid,integer,uuid,text,text)',
+    'public.set_content_lesson_artwork(uuid,uuid,text,text)',
     'public.set_content_lesson_planned_date(uuid,uuid,date)',
     'public.open_content_program(uuid,uuid,text,uuid)'] loop
     if has_function_privilege('anon',f,'execute') or not has_function_privilege('authenticated',f,'execute') then raise exception 'Curriculum assertion: % grants',f; end if;
@@ -187,6 +189,62 @@ select pg_temp.mv('p-sci','lesson','l2','unit1',1);
 select pg_temp.check(pg_temp.shape('p-sci')='seed-sci,unit1[unit2[l1],l2]','moving to the current place is allowed');
 select pg_temp.check(not exists(select 1 from (select array_agg(position order by position) p,count(*) n from public.content_curriculum_placements
   where program_id=pg_temp.cid('p-sci') group by parent_section_id) s where s.p<>array(select generate_series(0,s.n::integer-1))),'sibling positions are dense');
+
+-- Section artwork: managers or the section's creator, through a revision-checked command; null artwork clears both.
+reset role;
+create function pg_temp.art(program text,section text,artwork text,color text,expected integer default null) returns integer language sql as $$
+  select (public.set_curriculum_section_artwork(pg_temp.cid('academy'),pg_temp.cid(program),coalesce(expected,pg_temp.rev(program)),pg_temp.cid(section),artwork,color)->>'revision')::integer
+$$;
+set local role authenticated;
+select pg_temp.act('owner');
+select pg_temp.check((select artwork is null and artwork_color is null from public.content_curriculum_sections where id=pg_temp.cid('unit1')),'sections start without artwork');
+do $$ declare before integer:=pg_temp.rev('p-sci'); begin
+  perform pg_temp.check(pg_temp.art('p-sci','unit1','physics/atom','#2f6fe0')=before+1,'setting artwork advances the revision');
+  perform pg_temp.check((select artwork='physics/atom' and artwork_color='#2f6fe0' from public.content_curriculum_sections where id=pg_temp.cid('unit1')),'section artwork and color are stored');
+end $$;
+select pg_temp.act('instructor-b');
+select pg_temp.fails_with($q$select pg_temp.art('p-sci','unit1','physics/orbit',null)$q$,'forbidden');
+select pg_temp.act('outsider');
+select pg_temp.fails_with($q$select pg_temp.art('p-sci','unit1','physics/orbit',null,1)$q$,'');
+select pg_temp.act('admin');
+select pg_temp.check(pg_temp.art('p-sci','unit1','physics/orbit',null)>0,'managers change any section''s artwork');
+select pg_temp.check((select artwork='physics/orbit' and artwork_color is null from public.content_curriculum_sections where id=pg_temp.cid('unit1')),'null keeps the artwork''s own color');
+select pg_temp.fails_with($q$select pg_temp.art('p-sci','unit1',null,'#2f6fe0')$q$,'validation');
+select pg_temp.fails_with($q$select pg_temp.art('p-sci','unit1','Physics/Atom',null)$q$,'validation');
+select pg_temp.fails_with($q$select pg_temp.art('p-sci','unit1','physics/atom','#2F6FE0')$q$,'validation');
+select pg_temp.fails_with($q$select pg_temp.art('p-sci','unit1','physics/atom',null,pg_temp.rev('p-sci')-1)$q$,'curriculum_conflict');
+select pg_temp.act('owner');
+select pg_temp.check(pg_temp.art('p-sci','unit1',null,null)>0,'null artwork clears the section''s artwork (revision)');
+select pg_temp.check((select artwork is null and artwork_color is null from public.content_curriculum_sections where id=pg_temp.cid('unit1')),'null artwork clears the section''s artwork');
+reset role;
+do $$ begin
+  begin
+    update public.content_curriculum_sections set artwork_color='#2f6fe0' where id=pg_temp.cid('unit1');
+    raise exception 'Curriculum assertion: a color without artwork was stored';
+  exception when check_violation then null;
+  end;
+end $$;
+set local role authenticated;
+select pg_temp.act('owner');
+
+-- Lesson artwork: lesson editing rights; null follows the sections again; no curriculum revision or lesson version change.
+reset role;
+create temporary table lesson_art_before as select (select version from public.content_lessons where id=pg_temp.cid('l1')) v, pg_temp.rev('p-sci') r;
+grant select on lesson_art_before to authenticated;
+set local role authenticated;
+select pg_temp.act('owner');
+select public.set_content_lesson_artwork(pg_temp.cid('academy'),pg_temp.cid('l1'),'coding/python','#2f6fe0');
+select pg_temp.check((select artwork='coding/python' and artwork_color='#2f6fe0' and version=(select v from lesson_art_before) from public.content_lessons where id=pg_temp.cid('l1'))
+  and pg_temp.rev('p-sci')=(select r from lesson_art_before),'lesson artwork is stored without a version or revision change');
+select pg_temp.act('instructor-b');
+select pg_temp.fails_with($q$select public.set_content_lesson_artwork(pg_temp.cid('academy'),pg_temp.cid('l1'),'physics/atom',null)$q$,'forbidden');
+select pg_temp.act('outsider');
+select pg_temp.fails_with($q$select public.set_content_lesson_artwork(pg_temp.cid('academy'),pg_temp.cid('l1'),'physics/atom',null)$q$,'');
+select pg_temp.act('owner');
+select pg_temp.fails_with($q$select public.set_content_lesson_artwork(pg_temp.cid('academy'),pg_temp.cid('l1'),null,'#2f6fe0')$q$,'validation');
+select pg_temp.fails_with($q$select public.set_content_lesson_artwork(pg_temp.cid('academy'),pg_temp.cid('l1'),'Coding/Python',null)$q$,'validation');
+select public.set_content_lesson_artwork(pg_temp.cid('academy'),pg_temp.cid('l1'),null,null);
+select pg_temp.check((select artwork is null and artwork_color is null from public.content_lessons where id=pg_temp.cid('l1')),'null lesson artwork follows the sections again');
 
 -- Cycles, stale revisions and invalid input fail without changing order or revision.
 reset role;
