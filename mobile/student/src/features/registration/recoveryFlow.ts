@@ -85,6 +85,7 @@ export class RecoveryFlow extends Model {
   private grant: RecoveryGrant | null = null;
   /** A password update was sent with the current grant and its outcome is unknown. */
   private uncertain = false;
+  private codeMayBeUsed = false;
   /** Epoch milliseconds before which the server asked not to repeat a request (`429 THROTTLED`). */
   private verifyBlockedUntil: number | null = null;
   private updateBlockedUntil: number | null = null;
@@ -184,6 +185,7 @@ export class RecoveryFlow extends Model {
       this.resendAt = this.clock.now() + CODE_RESEND_SECONDS * 1000;
       this.code = "";
       this.codeError = null;
+      this.codeMayBeUsed = false;
       this.notice = REGISTRATION_MESSAGES.codeResent;
     } else {
       this.formError = codeMessage(result.error);
@@ -216,17 +218,24 @@ export class RecoveryFlow extends Model {
     if (!result.ok) {
       if (result.error === "invalid_code" || result.error === "expired_code") {
         this.code = "";
-        this.codeError = codeMessage(result.error);
+        if (this.codeMayBeUsed) {
+          this.codeError = REGISTRATION_MESSAGES.possiblyUsedCode;
+          this.resendAt = null;
+        } else {
+          this.codeError = codeMessage(result.error);
+        }
         this.changed();
         return "code";
       }
-      // `503`, throttling or no answer: the same code can be sent again while it is valid.
+      // Verification may have consumed the code before the response or ticket was lost.
+      if (result.error === "network" || result.error === "unavailable") this.codeMayBeUsed = true;
       if (result.error === "rate_limited" && result.retryAfter) this.verifyBlockedUntil = this.clock.now() + result.retryAfter * 1000;
       this.formError = codeMessage(result.error);
       this.changed();
       return null;
     }
     this.code = "";
+    this.codeMayBeUsed = false;
     this.verifyBlockedUntil = null;
     this.grant = result.value;
     this.uncertain = false;
@@ -375,6 +384,7 @@ export class RecoveryFlow extends Model {
   }
 
   private clearSecrets(): void {
+    this.codeMayBeUsed = false;
     this.code = "";
     this.password = "";
     this.confirmPassword = "";

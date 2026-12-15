@@ -547,8 +547,7 @@ export class CreateAccountFlow extends Model {
   /**
    * The code check's answer was lost. Signing in with the password settles it: success means the number was
    * confirmed; an unconfirmed number or another unknown keeps the code step (nothing claims the account
-   * exists); refused credentials mean this number already had an unconfirmed account that kept its
-   * original password.
+   * exists); refused credentials can also mean an existing account kept its original password.
    */
   private async reconcileCode(phone: string, error: CodeError): Promise<CreateAccountFocus> {
     const epoch = this.epoch;
