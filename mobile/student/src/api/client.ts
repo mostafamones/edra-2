@@ -98,12 +98,14 @@ export function apiPath(...segments: readonly (string | number)[]): string {
 /**
  * Bearer-only HTTP transport for the Edra API: no cookies (mixed credentials are rejected server-side),
  * the current token per request, and one forced refresh + retry after an actual 401 that reuses the method,
- * body and Idempotency-Key. Concurrent forced refreshes share one call so a rotating refresh token is not
- * spent twice. Never retries anything else automatically.
+ * body and Idempotency-Key. Concurrent forced refreshes for the same `AccountScope` share one call so a
+ * rotating refresh token is not spent twice; a refresh started for one scope is never reused by another, so
+ * its token or rejection can't reach a later account. Never retries anything else automatically.
  */
 export class ApiClient {
   private readonly options: ApiClientOptions;
-  private refreshing: Promise<string> | null = null;
+  /** In-flight forced refresh per exact scope object. Entries leave when they settle (identity-checked). */
+  private readonly refreshes = new WeakMap<AccountScope, Promise<string>>();
 
   constructor(options: ApiClientOptions) {
     this.options = options;
@@ -183,7 +185,7 @@ export class ApiClient {
 
     let bearer: string;
     try {
-      bearer = await untilAborted(this.token(forceRefresh), signal);
+      bearer = await untilAborted(this.token(scope, forceRefresh), signal);
     } catch (error) {
       if (signal.aborted) throw new ApiError("cancelled");
       const kind = error instanceof AuthFailure ? error.kind : "unavailable";
@@ -266,12 +268,19 @@ export class ApiClient {
     throw new ApiError("rejected", { failure: parsed });
   }
 
-  private token(forceRefresh: boolean): Promise<string> {
+  private token(scope: AccountScope, forceRefresh: boolean): Promise<string> {
     if (!forceRefresh) return this.options.auth.accessToken(false);
-    this.refreshing ??= this.options.auth.accessToken(true).finally(() => {
-      this.refreshing = null;
-    });
-    return this.refreshing;
+    if (!scope.isActive) return Promise.reject(new AuthFailure("cancelled"));
+    const existing = this.refreshes.get(scope);
+    if (existing) return existing;
+    const refresh: Promise<string> = Promise.resolve()
+      .then(() => this.options.auth.accessToken(true))
+      .finally(() => {
+        // Only remove this refresh: a later one for the same scope may already own the slot.
+        if (this.refreshes.get(scope) === refresh) this.refreshes.delete(scope);
+      });
+    this.refreshes.set(scope, refresh);
+    return refresh;
   }
 
   private url(path: string, query: Query | undefined): string {
