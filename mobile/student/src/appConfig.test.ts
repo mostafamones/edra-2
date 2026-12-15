@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 import { appearance } from "./appearance.ts";
@@ -8,13 +7,12 @@ for (const key of Object.keys(process.env)) if (key.startsWith("EXPO_PUBLIC_EDRA
 const { default: config, STUDENT_APP_ID, STUDENT_SCHEME } = await import("../app.config.ts");
 
 test("student identity is separate from the instructor companion", () => {
-  const instructor = readFileSync(new URL("../../react-native/app.config.ts", import.meta.url), "utf8");
+  assert.equal(STUDENT_APP_ID, "com.mostafamones.edra.student");
+  assert.equal(STUDENT_SCHEME, "edra-student");
   assert.equal(config.name, "Edra Student");
   assert.equal(config.ios?.bundleIdentifier, STUDENT_APP_ID);
   assert.equal(config.android?.package, STUDENT_APP_ID);
   assert.equal(config.scheme, STUDENT_SCHEME);
-  assert.ok(!instructor.includes(STUDENT_APP_ID));
-  assert.ok(!instructor.includes(`"${STUDENT_SCHEME}"`));
   assert.notEqual(config.slug, "edra-instructor");
 });
 

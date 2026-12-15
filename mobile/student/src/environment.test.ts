@@ -50,8 +50,17 @@ test("http and malformed URLs are rejected", () => {
   ]);
 });
 
+test("public endpoints reject invalid ports, credentials, query strings and fragments", () => {
+  for (const field of [SUPABASE_URL_KEY, API_ORIGIN_KEY]) {
+    for (const url of ["https://host:999999", "https://user:pass@host", "https://host?key=value", "https://host/#frag"]) {
+      assert.equal(validateEnvironment({ ...complete, [field]: url }).status, "invalid");
+    }
+  }
+});
+
 test("secret and service-role keys are rejected", () => {
   assert.equal(isPrivilegedKey("sb_secret_abc"), true);
+  assert.equal(isPrivilegedKey("SB_SECRET_abc"), true);
   assert.equal(isPrivilegedKey(jwt({ role: "service_role" })), true);
   assert.equal(isPrivilegedKey(jwt({ role: "anon" })), false);
   assert.equal(isPrivilegedKey("sb_publishable_abc"), false);

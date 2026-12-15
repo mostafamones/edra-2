@@ -1,9 +1,6 @@
 /**
- * Public Edra Student environment. Every value here is embedded in the app binary or bundle,
- * so only public Supabase/API values are accepted. Leaving all of them empty is valid: the
- * bootstrap launches without a backend. A partial or unsafe configuration is rejected.
- *
- * Pure TypeScript with no React Native imports: `app.config.ts`, the app and Node tests share it.
+ * Expo config validation runs in Node. Treat all public values as visible to anyone.
+ * The bootstrap runs without credentials and does not consume these values yet.
  */
 export const SUPABASE_URL_KEY = "EXPO_PUBLIC_EDRA_SUPABASE_URL";
 export const PUBLISHABLE_KEY_KEY = "EXPO_PUBLIC_EDRA_SUPABASE_PUBLISHABLE_KEY";
@@ -20,9 +17,6 @@ export type EnvironmentResult =
 
 type Values = Readonly<Record<string, string | undefined>>;
 
-// Accept only http(s)://host[:port][/path]. React Native's URL class lacks most accessors.
-const URL_PATTERN = /^(https?):\/\/([^/?#:@\s]+)(?::\d+)?(?:[/?#]\S*)?$/i;
-
 export function validateEnvironment(values: Values): EnvironmentResult {
   const present = ENVIRONMENT_KEYS.filter((key) => values[key]?.trim());
   if (present.length === 0) return { status: "unconfigured" };
@@ -35,9 +29,13 @@ export function validateEnvironment(values: Values): EnvironmentResult {
   const httpsUrl = (key: string) => {
     const raw = values[key]?.trim();
     if (!raw) return;
-    const match = URL_PATTERN.exec(raw);
-    if (!match) issues.push(`${key} is not a valid URL`);
-    else if (match[1]!.toLowerCase() !== "https") issues.push(`${key} must use https`);
+    if (!/^https?:\/\/[^/]/i.test(raw) || /[?#\\\s]/.test(raw) || !URL.canParse(raw)) {
+      issues.push(`${key} is not a valid URL`);
+      return;
+    }
+    const url = new URL(raw);
+    if (url.username || url.password) issues.push(`${key} must not include credentials`);
+    if (url.protocol !== "https:") issues.push(`${key} must use https`);
   };
   httpsUrl(SUPABASE_URL_KEY);
   httpsUrl(API_ORIGIN_KEY);
@@ -60,7 +58,7 @@ export function validateEnvironment(values: Values): EnvironmentResult {
 
 /** Supabase secret keys (`sb_secret_…`) and legacy JWT keys whose role is `service_role`. */
 export function isPrivilegedKey(key: string): boolean {
-  if (key.startsWith("sb_secret_")) return true;
+  if (/^sb_secret_/i.test(key)) return true;
   const parts = key.split(".");
   if (parts.length !== 3) return false;
   try {
