@@ -10,6 +10,7 @@ import {
   Crown02Icon,
   FolderLibraryIcon,
   Home07Icon,
+  Megaphone01Icon,
   IdentityCardIcon,
   Message01Icon,
   Note01Icon,
@@ -30,6 +31,7 @@ export type SidebarIcon = ComponentProps<typeof HugeiconsIcon>["icon"];
 export const STAFF_SIDEBAR_ICONS: Record<string, SidebarIcon> = {
   "/app": Home07Icon,
   "/app/calendar": Calendar03Icon,
+  "/app/announcements": Megaphone01Icon,
   "/app/students": StudentsIcon,
   "/app/students?groups=open": UserGroupIcon,
   "/app/schedules": TeachingIcon,
@@ -56,6 +58,7 @@ export const STAFF_SIDEBAR_ICONS: Record<string, SidebarIcon> = {
 export const STUDENT_SIDEBAR_ICONS: Record<string, SidebarIcon> = {
   "/learn": Home07Icon,
   "/learn/calendar": Calendar03Icon,
+  "/learn/notifications": Notification01Icon,
   "/learn/lessons": Book02Icon,
   "/learn/assignments": AssignmentsIcon,
   "/learn/exams": Note01Icon,

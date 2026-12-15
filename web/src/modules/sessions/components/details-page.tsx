@@ -11,6 +11,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import type { AcademyEntry } from "@/modules/academies";
 import { AcademyGate } from "@/modules/auth";
 import { useCanonicalHref } from "@/modules/navigation";
+import { composeHref } from "@/modules/announcements";
 import { fetchSession, SessionRequestError, sessionQueryKey } from "../queries";
 import type { SessionDetail } from "../types";
 import { ArchiveSessionDialog } from "./archive-dialog";
@@ -101,6 +102,7 @@ function ArchivedNotice({ session }: { session: SessionDetail }) {
 
 function Details({ academy, session }: { academy: AcademyEntry; session: SessionDetail }) {
   const academyId = academy.id;
+  const href = useCanonicalHref();
   const [ending, setEnding] = useState(false);
   const [changing, setChanging] = useState(false);
   const live = session.state === "live";
@@ -122,6 +124,7 @@ function Details({ academy, session }: { academy: AcademyEntry; session: Session
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <SessionFacts session={session} />
+          {!archived && <Button variant="outline" asChild><Link href={href(composeHref({ sessionId: session.id }))}>Create announcement</Link></Button>}
           {live && (
             <Button
               variant="outline"

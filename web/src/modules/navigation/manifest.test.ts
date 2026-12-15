@@ -66,7 +66,7 @@ describe("portal navigation manifest", () => {
 
   it("gives students one flat list of working pages, Account staying in the footer", () => {
     expect(STUDENT_GROUPS.length).toBe(1);
-    expect(STUDENT_GROUPS[0].items.map((item) => item.label)).toEqual(["Home", "Calendar", "My lessons", "Assignments", "Exams"]);
+    expect(STUDENT_GROUPS[0].items.map((item) => item.label)).toEqual(["Home", "Calendar", "Notifications", "My lessons", "Assignments", "Exams"]);
     expect(STUDENT_GROUPS[0].items.some((item) => item.preview || item.placeholder)).toBe(false);
   });
 

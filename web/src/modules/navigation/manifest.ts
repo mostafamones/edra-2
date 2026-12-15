@@ -19,6 +19,7 @@ export const NAV_ICONS = {
   marking: ClipboardCheck,
   results: BarChart3,
   communications: MessageCircle,
+  announcements: Bell,
   access: Ticket,
   settings: Settings,
   academy: Building2,
@@ -144,6 +145,11 @@ export const STAFF_GROUPS: readonly NavGroup[] = [
         label: "Sessions",
         href: "/app/schedules",
         icon: "sessions",
+      },
+      {
+        label: "Announcements",
+        href: "/app/announcements",
+        icon: "announcements",
       },
     ],
   },
@@ -358,6 +364,7 @@ export const STUDENT_GROUPS: readonly NavGroup[] = [
     items: [
       { label: "Home", href: "/learn", icon: "overview" },
       { label: "Calendar", href: "/learn/calendar", icon: "calendar" },
+      { label: "Notifications", href: "/learn/notifications", icon: "notifications" },
       { label: "My lessons", href: "/learn/lessons", icon: "learning" },
       { label: "Assignments", href: "/learn/assignments", icon: "assignments" },
       { label: "Exams", href: "/learn/exams", icon: "exams" },

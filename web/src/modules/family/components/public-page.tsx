@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { LinkSquare02Icon } from "@hugeicons/core-free-icons";
@@ -9,6 +9,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { fetchParentReport, fetchParentReportPage, fetchStaffParentReport, fetchStaffParentReportPage } from "../actions";
 import { isReportToken, type PublicReport, type ReportPage } from "../types";
 import { ParentReportView } from "./report";
+import { ParentAnnouncements } from "@/modules/announcements";
 
 /**
  * The public report. The secret is read from the URL fragment, which browsers never send to the
@@ -28,6 +29,7 @@ export function PublicParentReportPage() {
       ready={token !== undefined}
       load={() => token ? fetchParentReport(token) : Promise.resolve({ ok: false, reason: "unavailable" })}
       loadOlder={page => fetchParentReportPage(token!, page)}
+      announcements={token ? <ParentAnnouncements source={{ kind: "report", token }} /> : null}
     />
   );
 }
@@ -43,19 +45,21 @@ export function ParentReportPreviewPage({ academyId, recordId }: { academyId: st
         return result.ok ? { ok: true, report: result.data } : { ok: false, reason: result.code === "unavailable" ? "error" : "unavailable" };
       }}
       loadOlder={page => fetchStaffParentReportPage(academyId, recordId, page)}
+      announcements={<ParentAnnouncements source={{ kind: "preview", academyId, recordId }} />}
     />
   );
 }
 
-function ReportScreen({ queryKey, ready, load, loadOlder }: {
+function ReportScreen({ queryKey, ready, load, loadOlder, announcements }: {
   queryKey: unknown[]; ready: boolean; load: () => Promise<PublicReport>; loadOlder: (page: { before: string; beforeId: string }) => Promise<ReportPage>;
+  announcements?: ReactNode;
 }) {
   const report = useQuery({ queryKey, queryFn: load, enabled: ready, staleTime: 60_000, gcTime: 0, retry: false });
   const failed = report.isError || (report.data && !report.data.ok && report.data.reason === "error");
   return (
     <div className="min-h-svh bg-background">
       {!ready || report.isPending ? <ReportSkeleton />
-        : report.data?.ok ? <ParentReportView report={report.data.report} loadOlder={loadOlder} />
+        : report.data?.ok ? <ParentReportView report={report.data.report} loadOlder={loadOlder} announcements={announcements} />
         : (
           <main className="mx-auto flex min-h-svh max-w-md items-center px-4">
             <Empty>

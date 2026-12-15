@@ -153,6 +153,13 @@ export const fixtures = {
   "rpc:own_suspended_staff_academies": () => [],
   "rpc:was_removed_from_academy": () => false,
   "rpc:concern_unread": guarded(() => ({ concerns: 0, messages: 0, mentions: 0 })),
+  "rpc:announcement_unread": guarded(() => 0),
+  "rpc:announcement_staff_context": guarded(({ user, args }) => {
+    const role = MEMBERSHIPS.find((row) => row.user_id === user?.id && row.academy_id === args.p_academy_id)?.role ?? "instructor";
+    const manager = ["owner", "head_admin", "admin"].includes(role);
+    return { role, yearId: YEARS.find((year) => year.academy_id === args.p_academy_id)?.id ?? null, manager, canPublish: manager, scope: [] };
+  }),
+  "rpc:list_announcements": guarded(() => ({ items: [] })),
   "rpc:get_offering_track_labels": guarded(() => []),
   "rpc:get_student_code_settings": guarded(() => ({ enabled: false, defaultPattern: null, version: 0, levels: [] })),
   "rpc:staff_home": guarded(() => HOME),

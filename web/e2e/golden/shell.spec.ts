@@ -41,6 +41,11 @@ test.describe("signed-in staff shell", () => {
     await expect(page).toHaveURL(`${STAFF}/${alpha.slug}/assessments`);
     await expect(content(page).getByRole("link", { name: "Algebra homework" }).or(content(page).getByText("Algebra homework")).first()).toBeVisible();
 
+    await nav.getByRole("link", { name: "Announcements", exact: true }).click();
+    await expect(page).toHaveURL(`${STAFF}/${alpha.slug}/announcements`);
+    await expect(content(page).getByText("No announcements yet")).toBeVisible();
+    await expect(content(page).getByRole("table")).toHaveCount(0);
+
     await page.getByRole("navigation", { name: "breadcrumb" }).getByRole("link", { name: "Home" }).click();
     await expect(page).toHaveURL(`${STAFF}/${alpha.slug}`);
     await expect(page.getByText(/^Welcome back, Golden/)).toBeVisible();

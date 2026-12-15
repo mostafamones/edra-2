@@ -10,7 +10,8 @@ import type { TimeFormat } from "@/modules/account";
 import { clockLabel } from "./time";
 import { useCanonicalHref } from "@/modules/navigation";
 import { ACADEMY_TIME_ZONE, canEditSchedule, nameOccurrence, schedulesRootKey } from "@/modules/schedules";
-import { dateLabel, type CalendarEvent } from "./events";
+import { clock as clockValue, dateLabel, type CalendarEvent } from "./events";
+import { composeHref } from "@/modules/announcements";
 
 const START_LEAD = 30;
 import { ACCENTS } from "./face";
@@ -57,6 +58,11 @@ export function EventDetails({ event, today, now, past, format, academyId, role,
           : event.scheduleId && event.day === today && now >= event.start - START_LEAD ? <Button size="sm" className="flex-1" disabled={pending} onClick={() => onStart(event.scheduleId!)}>{pending ? "Starting…" : "Start session"}</Button> : null}
       {event.scheduleId && <Button asChild size="sm" variant="outline" className="flex-1"><Link href={href("/app/schedules")}>View schedules</Link></Button>}
     </div>
+    {event.kind === "session" && (event.sessionId || (event.scheduleId && !past)) && (
+      <Button asChild size="sm" variant="ghost" className="self-start">
+        <Link href={href(composeHref(event.sessionId ? { sessionId: event.sessionId } : { scheduleId: event.scheduleId!, date: event.day, time: clockValue(event.start) }))}>Create announcement</Link>
+      </Button>
+    )}
   </div>;
 }
 
