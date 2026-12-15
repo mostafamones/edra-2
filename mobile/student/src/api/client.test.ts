@@ -234,3 +234,100 @@ test("paths cannot leave the configured origin", async () => {
   assert.throws(() => apiPath("api", ".."));
   assert.throws(() => apiPath("api", ""));
 });
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (error: unknown) => void;
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
+
+const tick = () => new Promise((r) => setTimeout(r, 5));
+
+/** A client whose forced refreshes are released manually, in call order. */
+function refreshHarness() {
+  const refreshes: ReturnType<typeof deferred<string>>[] = [];
+  const calls: Call[] = [];
+  const unauthenticated: AccountScope[] = [];
+  const replies: ((init: RequestInit) => Response)[] = [];
+  const client = new ApiClient({
+    origin: "https://api.example.com",
+    auth: {
+      accessToken: (force) => {
+        if (!force) return Promise.resolve("stale");
+        const refresh = deferred<string>();
+        refreshes.push(refresh);
+        return refresh.promise;
+      },
+    },
+    fetch: async (url, init) => {
+      calls.push({ url, init });
+      const reply = replies.shift();
+      return reply ? reply(init) : json(401, {});
+    },
+    newId: () => "id",
+    onUnauthenticated: (scope) => unauthenticated.push(scope),
+  });
+  return { client, refreshes, calls, unauthenticated, replies };
+}
+
+test("a refresh started for an ended scope is never reused by the next account", async () => {
+  const { client, refreshes, calls, unauthenticated, replies } = refreshHarness();
+  const first = new AccountScope("u1");
+  const oldRequest = client.get("a", { scope: first });
+  await tick();
+  assert.equal(refreshes.length, 1);
+  first.end();
+  await assert.rejects(oldRequest, (e: ApiError) => e.kind === "cancelled");
+
+  const second = new AccountScope("u2");
+  replies.push(() => json(401, {}), () => json(200, { ok: true }));
+  const newRequest = client.get("b", { scope: second });
+  await tick();
+  assert.equal(refreshes.length, 2, "the new account starts its own refresh");
+  refreshes[0]!.resolve("token-for-u1");
+  await tick();
+  refreshes[1]!.resolve("token-for-u2");
+  assert.deepEqual(await newRequest, { ok: true });
+  const bearers = calls.map((call) => header(call, "Authorization"));
+  assert.ok(!bearers.includes("Bearer token-for-u1"), "the old refresh's token is never sent");
+  assert.equal(bearers.at(-1), "Bearer token-for-u2");
+  assert.deepEqual(unauthenticated, []);
+});
+
+test("an old scope's rejected refresh cannot sign out the next account", async () => {
+  const { client, refreshes, unauthenticated, replies } = refreshHarness();
+  const first = new AccountScope("u1");
+  const oldRequest = client.get("a", { scope: first });
+  const oldResult = assert.rejects(oldRequest, (e: ApiError) => e.kind === "cancelled");
+  await tick();
+  first.end();
+  const second = new AccountScope("u2");
+  replies.push(() => json(401, {}), () => json(200, { ok: 2 }));
+  const newRequest = client.get("b", { scope: second });
+  await tick();
+  refreshes[0]!.reject(new AuthFailure("signedOut"));
+  await oldResult;
+  refreshes[1]!.resolve("fresh");
+  assert.deepEqual(await newRequest, { ok: 2 });
+  assert.deepEqual(unauthenticated, []);
+});
+
+test("a settled refresh frees the slot so the same scope can refresh again later", async () => {
+  const { client, refreshes, replies } = refreshHarness();
+  const scope = new AccountScope("u1");
+  replies.push(() => json(401, {}), () => json(200, { n: 1 }));
+  const first = client.get("a", { scope });
+  await tick();
+  refreshes[0]!.resolve("one");
+  assert.deepEqual(await first, { n: 1 });
+  replies.push(() => json(401, {}), () => json(200, { n: 2 }));
+  const second = client.get("a", { scope });
+  await tick();
+  assert.equal(refreshes.length, 2);
+  refreshes[1]!.resolve("two");
+  assert.deepEqual(await second, { n: 2 });
+});
