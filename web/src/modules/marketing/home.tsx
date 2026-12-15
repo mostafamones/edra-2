@@ -1,6 +1,9 @@
 import { HugeiconsIcon } from "@hugeicons/react";
 import { ArrowRight01Icon } from "@hugeicons/core-free-icons";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { AcademyTour } from "./tour";
+import { tools } from "./catalog";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { cn } from "@/lib/utils";
 import { MarketingFooter } from "./footer";
@@ -10,13 +13,12 @@ import { Reveal } from "./reveal";
 
 const container = "mx-auto w-full max-w-[76rem] px-4 sm:px-8 lg:px-10";
 const title = "text-balance font-heading text-[clamp(2rem,4.4vw,3.4rem)] font-semibold leading-[1.04] tracking-[-0.045em]";
-const lead = "max-w-[44ch] text-pretty text-base leading-relaxed text-muted-foreground sm:text-lg";
 
 const questions = [
   { question: "Can I teach in person and online in the same academy?", answer: "Yes. Edra supports classroom, online and hybrid students, with attendance and results kept on the same student record." },
   { question: "Can I add students before they have an account?", answer: "Yes. Staff can add or import students and record attendance and marks before the students join online." },
-  { question: "Which features are marked “Soon”?", answer: "They are planned and specified, and are being built now. Everything else on this page works in Edra today." },
-  { question: "Is there a mobile app?", answer: "Yes. The instructor companion runs sessions, checks students in by code and marks paper work on iPhone and Android." },
+  { question: "What does “Soon” mean?", answer: "Features marked “Soon” are planned but not yet available." },
+  { question: "Is there a mobile app?", answer: "Yes. With the instructor companion for iPhone and Android, you can run sessions, scan student codes and grade paper exams." },
 ];
 
 export function MarketingHome(props: NavProps) {
@@ -27,36 +29,56 @@ export function MarketingHome(props: NavProps) {
     <div className="min-h-screen overflow-x-clip bg-background text-foreground">
       <MarketingNav {...props} />
       <main>
-        <section aria-labelledby="home-heading" className="relative isolate pb-10 pt-14 sm:pt-20">
-          <div aria-hidden="true" className="absolute inset-0 -z-10 bg-[radial-gradient(color-mix(in_oklab,var(--foreground)_12%,transparent)_1px,transparent_1px)] [background-size:22px_22px] [mask-image:radial-gradient(ellipse_70%_55%_at_50%_25%,black,transparent)]" />
-          <div aria-hidden="true" className="absolute left-1/2 top-[45%] -z-10 h-[34rem] w-[64rem] max-w-[160vw] -translate-x-1/2 rounded-full bg-primary/20 blur-[130px] motion-safe:animate-pulse motion-safe:[animation-duration:6s]" />
-          <div className={cn(container, "text-center")}>
-            <h1 id="home-heading" className="mx-auto font-heading text-[clamp(2rem,7.4vw,5.75rem)] font-semibold leading-[0.96] tracking-[-0.055em] motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-4 motion-safe:duration-700">
-              <span className="block">Your whole academy.</span> <span className="block bg-gradient-to-r from-primary to-chart-2 bg-clip-text text-transparent">One place.</span>
-            </h1>
-            <p className={cn(lead, "mx-auto mt-6 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-4 motion-safe:delay-100 motion-safe:duration-700 motion-safe:fill-mode-both")}>
-              Students, classes, attendance, lessons, exams and results, on the web and in your pocket.
-            </p>
-            <div className="mt-8 flex flex-wrap justify-center gap-3 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-4 motion-safe:delay-200 motion-safe:duration-700 motion-safe:fill-mode-both">
-              <Button asChild size="lg" className="group/cta h-11 gap-2 rounded-full px-6 shadow-lg shadow-primary/25">
-                <a href={primaryHref}>{primaryLabel}<HugeiconsIcon icon={ArrowRight01Icon} strokeWidth={1.5} className="transition-transform group-hover/cta:translate-x-1" aria-hidden="true" /></a>
-              </Button>
-              <Button asChild size="lg" variant="outline" className="h-11 rounded-full bg-background/80 px-6"><a href="/pricing">See pricing</a></Button>
+        <section aria-labelledby="home-heading" className="relative isolate text-center">
+          <div className="relative pt-14 pb-24 sm:pt-20 sm:pb-20 lg:pt-24">
+            <div aria-hidden="true" className="absolute inset-x-0 top-0 -bottom-[min(14vw,13rem)] -z-10 bg-linear-to-b from-[#f6faf3] via-[#e3f5ef] to-[#fff6d8] dark:from-[#101e1c] dark:via-[#143a33] dark:to-[#427867]">
+              <img src="/marketing/campus.webp" alt="" width={2400} height={900} className="absolute inset-x-0 bottom-0 h-[37.5vw] max-h-[36rem] w-full dark:brightness-70" />
+            </div>
+            <div className={cn(container, "text-[#102f25] dark:text-white")}>
+              <h1 id="home-heading" className="font-heading text-[clamp(1.75rem,8.35vw,5.25rem)] leading-[1.07] font-semibold tracking-[-0.06em]">
+                Run your academy.
+                <em className="block font-serif text-[1.15em] leading-none font-normal tracking-[-0.055em] text-[#137346] dark:text-emerald-300">Know every student.</em>
+              </h1>
+              <p className="mx-auto mt-6 max-w-[46ch] text-balance text-base leading-relaxed text-[#38544b] sm:text-xl dark:text-emerald-50/85">
+                Manage classes, attendance, lessons and exams in Edra, whether you teach online or in person.
+              </p>
+              <div className="mt-8 flex flex-wrap justify-center gap-3">
+                <Button asChild size="lg" className="group/cta h-12 gap-2 rounded-full bg-[#10633d] px-6 text-base text-white shadow-md hover:bg-[#09482c]">
+                  <a href={primaryHref}>{primaryLabel}<HugeiconsIcon icon={ArrowRight01Icon} strokeWidth={1.5} className="transition-transform group-hover/cta:translate-x-1" aria-hidden="true" /></a>
+                </Button>
+                <Button asChild size="lg" variant="outline" className="h-12 rounded-full border-black/10 bg-white/90 px-6 text-base dark:bg-background"><a href="#students">Explore Edra</a></Button>
+              </div>
             </div>
           </div>
-          <div className={cn(container, "mt-8 [perspective:2400px] sm:mt-12 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-12 motion-safe:delay-300 motion-safe:duration-1000 motion-safe:fill-mode-both")}>
-            <figure aria-label="Students" className="group/window relative mx-auto max-w-6xl overflow-hidden rounded-2xl border bg-sidebar shadow-2xl shadow-primary/15 transition-transform duration-700 ease-out motion-safe:lg:[transform:rotateX(9deg)_scale(0.97)] motion-safe:lg:hover:[transform:none]">
-              <div className="flex h-10 items-center gap-3 border-b px-4" aria-hidden="true">
-                <span className="flex gap-1.5">{["bg-red-400/70", "bg-amber-400/70", "bg-green-500/70"].map(color => <span key={color} className={cn("size-2.5 rounded-full", color)} />)}</span>
-                <span className="mx-auto rounded-md bg-muted/60 px-10 py-0.5 text-xs text-muted-foreground">app.edra · Students</span>
-              </div>
-              <img src="/marketing/students.webp" width={2304} height={1350} fetchPriority="high" alt="Edra's Students page: a sidebar of academy sections beside a searchable table of students with their phones, levels, groups and labels." className="block h-auto w-full" />
-            </figure>
-          </div>
+          <figure className="relative mx-auto w-[92%] max-w-[66rem] rounded-2xl bg-white/40 p-1.5 shadow-2xl shadow-emerald-950/20 ring-1 ring-white/70 backdrop-blur-md sm:w-[78%] sm:rounded-[1.65rem] sm:p-2.5">
+            <div className="overflow-hidden rounded-xl sm:rounded-2xl">
+              <img src="/marketing/students.webp" width={2304} height={1350} fetchPriority="high" alt="Edra’s Students page with a searchable roster, student labels, levels and groups." className="block h-auto w-[175%] max-w-none sm:w-full" />
+            </div>
+          </figure>
         </section>
 
-        <MobileShowcase className="border-t" />
+        <AcademyTour />
+        <MobileShowcase className="bg-emerald-50/60 dark:bg-emerald-950/30" />
 
+        <section id="tools" aria-labelledby="tools-heading" className={cn(container, "scroll-mt-16 py-20 sm:py-28")}>
+          <h2 id="tools-heading" className={title}>The work between classes.</h2>
+          <ul className="mt-12 grid gap-x-10 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
+            {tools.map(tool => (
+              <li key={tool.title} className="flex gap-4 border-t pt-5">
+                <HugeiconsIcon icon={tool.icon} size={24} strokeWidth={1.5} className="shrink-0 text-primary dark:text-emerald-300" aria-hidden="true" />
+                <div>
+                  <h3 className="flex items-center gap-2 text-lg font-semibold">{tool.title}{tool.soon && <Badge variant="secondary">Soon</Badge>}</h3>
+                  <p className="mt-1 text-muted-foreground">{tool.detail}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
+          <div id="family" className="mt-14 flex scroll-mt-24 flex-col items-start gap-3 rounded-2xl bg-muted p-7 sm:flex-row sm:items-center sm:gap-6">
+            <Badge variant="outline">Soon</Badge>
+            <h3 className="shrink-0 text-xl font-semibold">Parent reports & messages</h3>
+            <p className="text-muted-foreground">Share attendance and results with families and follow up with a message.</p>
+          </div>
+        </section>
         <section id="questions" aria-labelledby="questions-heading" className="scroll-mt-16 border-t py-16 sm:py-24">
           <div className={cn(container, "grid items-start gap-8 md:grid-cols-[minmax(0,0.8fr)_minmax(0,1fr)] md:gap-12")}>
             <h2 id="questions-heading" className={title}>Before you start</h2>
@@ -75,13 +97,13 @@ export function MarketingHome(props: NavProps) {
           </div>
         </section>
 
-        <section aria-labelledby="start-heading" className="relative isolate overflow-hidden bg-primary py-20 text-center text-primary-foreground sm:py-28">
-          <div aria-hidden="true" className="absolute inset-0 -z-10 bg-[radial-gradient(currentColor_1px,transparent_1px)] opacity-15 [background-size:22px_22px] [mask-image:radial-gradient(ellipse_60%_80%_at_50%_100%,black,transparent)]" />
+        <section aria-labelledby="start-heading" className="bg-[#103e30] py-20 text-center text-white sm:py-28">
           <Reveal>
-            <h2 id="start-heading" className={cn(title, "px-4")}>{isSignedIn ? "Your academy is waiting." : "Bring your academy into one place."}</h2>
+            <h2 id="start-heading" className={cn(title, "px-4")}>{isSignedIn ? "Back to your academy." : "Start with your first class."}</h2>
             <Button asChild size="lg" variant="secondary" className="group/cta mt-8 h-11 gap-2 rounded-full px-6">
               <a href={primaryHref}>{primaryLabel}<HugeiconsIcon icon={ArrowRight01Icon} strokeWidth={1.5} className="transition-transform group-hover/cta:translate-x-1" aria-hidden="true" /></a>
             </Button>
+            <a href="/pricing" className="mx-auto mt-5 block w-fit text-sm underline underline-offset-4">See pricing</a>
           </Reveal>
         </section>
       </main>
