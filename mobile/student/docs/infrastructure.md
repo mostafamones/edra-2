@@ -79,4 +79,8 @@ adb shell am start -W -a android.intent.action.VIEW -d "edra-student://invite/bo
 
 ## Verification
 
+Keep local ad hoc signing enabled when testing secure storage in the iOS Simulator. With `xcodebuild`, use the simulator SDK and `CODE_SIGN_IDENTITY=-`. Setting `CODE_SIGNING_ALLOWED=NO` can leave the app able to launch but unable to save an invitation in Keychain. No distribution identity is required.
+
+In the development menu, select Student invite, relaunch, check that Pending invitation still displays the redacted student invite, then clear it. Confirm the empty state before changing accounts or testing another link.
+
 `npm test` covers environment parsing, routes, deep link parsing, pending invitation persistence and expiry, intake ordering, session transitions and isolation, secure storage chunking, error classification, and the API client: refresh, retry key reuse, typed errors, cancellation, scope isolation, timeouts and path safety. Static checks do not cover native transitions, back gestures, Keychain/Keystore behavior, cold-launch and running link delivery or Supabase against a real project. Verify these on iOS and Android devices.
