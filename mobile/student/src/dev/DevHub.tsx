@@ -1,0 +1,117 @@
+import { Linking, ScrollView, StyleSheet, View } from "react-native";
+
+import { Hairline, LAYOUT, ListRow, SPACING, StatusBadge, Text, useTheme } from "../design/index.ts";
+import { redactToken } from "../links/deepLinks.ts";
+import type { RootScreenProps } from "../navigation/RootNavigator.tsx";
+import { useModel, useServices } from "../services.tsx";
+import { SAMPLE_LINKS } from "./samples.ts";
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <View style={styles.section}>
+      <Text variant="overline" tone="muted" style={styles.sectionTitle}>
+        {title}
+      </Text>
+      <Hairline />
+      {children}
+    </View>
+  );
+}
+
+/**
+ * Development entry (`__DEV__` only): reaches every registered route, feeds sample links through the real
+ * intake (in-process or via the OS) and shows configuration and session state without secrets.
+ */
+export function DevHub({ navigation }: RootScreenProps<"DevHub">) {
+  const { colors } = useTheme();
+  const { configuration, session, links } = useServices();
+  const { state, userId } = useModel(session);
+  const { pending } = useModel(links);
+
+  return (
+    <ScrollView
+      style={{ backgroundColor: colors.background }}
+      contentInsetAdjustmentBehavior="automatic"
+      contentContainerStyle={styles.content}
+    >
+      <Section title="Navigation">
+        <ListRow title="Component gallery" leadingIcon="school-01" showChevron showDivider onPress={() => navigation.navigate("DevGallery")} />
+        <ListRow
+          title="Push route probe"
+          leadingIcon="play"
+          showChevron
+          showDivider
+          onPress={() => navigation.push("DevRouteProbe", { depth: 1 })}
+        />
+        <ListRow title="Production bootstrap" leadingIcon="home-07" showChevron onPress={() => navigation.navigate("Bootstrap")} />
+      </Section>
+
+      <Section title="Deep links">
+        <ListRow
+          title="Pending invitation"
+          subtitle={pending ? `${pending.kind} · ${redactToken(pending.token)}` : "None"}
+          leadingIcon="qr-code"
+          showChevron
+          showDivider
+          onPress={() => navigation.navigate("DevInvitation")}
+        />
+        {SAMPLE_LINKS.map((sample) => (
+          <ListRow
+            key={sample.id}
+            title={sample.label}
+            leadingIcon="add-01"
+            showDivider
+            onPress={() => void links.receive(sample.url)}
+            trailing={
+              <View accessible={false} style={styles.osAction}>
+                <Text
+                  variant="label"
+                  style={{ color: colors.primary }}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Open ${sample.label} through the system`}
+                  onPress={() => void Linking.openURL(sample.url).catch(() => {})}
+                >
+                  Via OS
+                </Text>
+              </View>
+            }
+          />
+        ))}
+      </Section>
+
+      <Section title="Session">
+        <ListRow
+          title="Configuration"
+          leadingIcon="information-circle"
+          showDivider
+          trailing={
+            <StatusBadge
+              label={configuration.status}
+              tone={configuration.status === "configured" ? "success" : configuration.status === "invalid" ? "danger" : "neutral"}
+            />
+          }
+        />
+        <ListRow
+          title="Session"
+          subtitle={userId ? `User ${userId.slice(0, 8)}…` : undefined}
+          leadingIcon="user-circle"
+          showDivider
+          trailing={<StatusBadge label={state} tone={state === "authenticated" ? "success" : state === "restoreFailed" ? "warning" : "neutral"} />}
+        />
+        {state === "restoreFailed" ? (
+          <ListRow title="Retry restore" leadingIcon="refresh" showDivider onPress={() => void session.retryRestore()} />
+        ) : null}
+        {state === "authenticated" ? (
+          <ListRow title="Sign out" leadingIcon="cancel-01" onPress={() => void session.signOut()} />
+        ) : null}
+      </Section>
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  content: { paddingBottom: SPACING.xxl },
+  section: { marginTop: SPACING.lg },
+  sectionTitle: { paddingHorizontal: LAYOUT.screenInset, paddingBottom: SPACING.xs },
+  osAction: { minHeight: LAYOUT.minTapTarget, justifyContent: "center", paddingLeft: SPACING.sm },
+});
