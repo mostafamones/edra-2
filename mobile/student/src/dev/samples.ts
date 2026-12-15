@@ -23,4 +23,37 @@ export const PREVIEW_SIGN_IN_PASSWORDS = {
   network: "preview-offline",
   rateLimited: "preview-limited",
   other: "preview-error",
+  unconfirmed: "preview-unverified",
+} as const;
+
+/**
+ * Account creation and recovery preview outcomes (development only, never contacting a service). Chosen by
+ * the last four digits of any valid Egyptian number, the code or the password typed into the preview.
+ */
+export const PREVIEW_REGISTRATION = {
+  /** Phone suffixes for signup. Any other number gets a WhatsApp challenge that verifies once opened. */
+  signupPhones: {
+    "0000": "code fallback (inbound signup disabled)",
+    "1111": "wait before a new link",
+    "2222": "too many attempts",
+    "3333": "no connection",
+    "4444": "message from another number locks the link",
+    "5555": "first link expires",
+    "6666": "number already registered",
+    "7777": "account refused for this number",
+    "8888": "account creation fails once",
+    "9999": "status checks fail twice",
+  },
+  /** Phone suffixes for recovery. Any other number receives a code. */
+  recoveryPhones: { "1111": "code not delivered", "2222": "too many attempts", "3333": "no connection" },
+  validCode: "246810",
+  expiredCode: "000000",
+  passwords: {
+    weak: "preview-weak",
+    same: "preview-same",
+    recoveryExpired: "preview-expire",
+    othersRemain: "preview-others",
+  },
+  /** Never a real number: the preview never opens the link. */
+  whatsappNumber: "200000000000",
 } as const;
