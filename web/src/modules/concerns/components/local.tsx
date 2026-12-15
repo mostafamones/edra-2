@@ -14,7 +14,7 @@ export function ConcernLocalFiles({ files, onRemove, compact, label }: { files: 
     {files.map(file => <LocalFile key={file.id} file={file} compact={compact} onRemove={onRemove && (() => onRemove(file))} />)}
   </div>;
   return <ul className={cn(compact ? "flex flex-wrap gap-2" : "mt-2 space-y-2")} aria-label={label}>
-    {files.map((file) => <li key={file.id} className="min-w-0"><LocalFile file={file} compact={compact} onRemove={onRemove && (() => onRemove(file))} /></li>)}
+    {files.map((file) => <li key={file.id} className={cn("min-w-0", compact && !file.previewUrl && "basis-full")}><LocalFile file={file} compact={compact} onRemove={onRemove && (() => onRemove(file))} /></li>)}
   </ul>;
 }
 

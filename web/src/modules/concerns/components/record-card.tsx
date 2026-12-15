@@ -43,7 +43,7 @@ export function RecordCard({ academyId, record, variant, onRemove, className }: 
       {facts && <span className="block truncate text-xs text-muted-foreground" dir="auto">{facts}</span>}
     </span>
   </>;
-  const box = cn("flex w-full min-w-0 items-center gap-2.5 rounded-lg border bg-muted/40 p-2 text-start", strip ? "h-full" : "max-w-76", className);
+  const box = cn("flex w-full min-w-0 items-center gap-2.5 rounded-lg border bg-muted/40 p-2 text-start", strip && "h-full", className);
   if (href && !onRemove) return <Link href={href} onClick={onOpen} title={title} className={cn(box, "outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring")}>
     {body}{!strip && <HugeiconsIcon icon={ArrowRight01Icon} strokeWidth={1.5} className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />}
   </Link>;

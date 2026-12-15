@@ -92,8 +92,8 @@ export function ConcernComposer({ scope, concernId, inSettings, active, onSend, 
         <p className="text-muted-foreground"><QuotedText deleted={!!reply.deletedAt} body={reply.body} media={concernMediaSummary(reply.attachments, reply.records)} attachments={reply.attachments} people={participants} /></p></div>
       <ConcernIconButton label="Cancel reply" icon={Cancel01Icon} className="size-6" onClick={() => onReplyChange(null)} />
     </div>}
-    {!recording && records.length > 0 && <ul aria-label="Records to send" className="flex gap-1.5 overflow-x-auto [scrollbar-width:thin]">
-      {records.map((record) => <li key={recordKey(record)} className="w-60 shrink-0"><RecordCard academyId={scope.academyId} record={record} variant="inline"
+    {!recording && records.length > 0 && <ul aria-label="Records to send" className="flex max-h-40 flex-col gap-1.5 overflow-y-auto [scrollbar-width:thin]">
+      {records.map((record) => <li key={recordKey(record)} className="min-w-0"><RecordCard academyId={scope.academyId} record={record} variant="inline"
         onRemove={() => { setRecords((current) => current.filter((item) => recordKey(item) !== recordKey(record))); input.current?.focus(); }} /></li>)}
     </ul>}
     {!recording && <ConcernLocalFiles compact label="Attachments to send" files={staged} onRemove={(file) => { releasePreviews([file]); setStaged((current) => current.filter((item) => item !== file)); setProblem(null); }} />}
