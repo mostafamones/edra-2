@@ -390,3 +390,49 @@ test('a failed upload can be dismissed: it leaves the list and its temporary cop
   assert.deepEqual(released, ['file:///cache/big.zip'])
   model.dispose()
 })
+
+test('invalid video picks release immediately and cannot be retried', async () => {
+  const { deps, calls } = port(() => ({ ok: true, value: detail() }))
+  const released: string[] = []
+  const model = new LessonModel(context, 'l1', deps, {
+    upload: async () => {}, uploadVideo: async () => {}, release: (file) => void released.push(file.uri),
+  })
+  await model.load()
+  for (const bytes of [0, -1, 2 * 1024 ** 3 + 1]) {
+    const uri = 'file:///cache/' + bytes
+    await model.uploadVideo({ uri, name: 'clip.mp4', mimeType: 'video/mp4', bytes }, uri)
+    assert.equal(model.canRetryUpload(uri), false)
+    model.retryUpload(uri)
+    assert.equal(released.at(-1), uri)
+    model.dismissUpload(uri)
+  }
+  model.dispose()
+  assert.equal(released.length, 3)
+  assert.equal(calls.length, 1)
+})
+
+test('reloading cancels an active video and ignores late completion', async () => {
+  const { deps } = port((method) => ({ ok: true, value: method === 'GET' ? detail() : { upload: { url: 'fixture' } } }))
+  const released: string[] = []
+  let finish!: () => void
+  let signal!: AbortSignal
+  const model = new LessonModel(context, 'l1', deps, {
+    upload: async () => {}, release: (file) => void released.push(file.uri),
+    uploadVideo: async (_url, _file, active) => {
+      signal = active
+      await new Promise<void>((resolve) => { finish = resolve })
+    },
+  })
+  await model.load()
+  const pending = model.uploadVideo({ uri: 'file:///cache/clip', name: 'clip.mp4', mimeType: 'video/mp4', bytes: 42 }, 'clip')
+  await tick()
+  await model.reload()
+  assert.equal(signal.aborted, true)
+  assert.deepEqual(model.uploads, [])
+  assert.equal(model.canRetryUpload('clip'), false)
+  finish()
+  await pending
+  assert.deepEqual(model.draft, detail().draft)
+  model.dispose()
+  assert.deepEqual(released, ['file:///cache/clip'])
+})

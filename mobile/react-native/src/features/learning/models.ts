@@ -238,6 +238,7 @@ export class LessonModel extends Model {
 
   async load(): Promise<void> {
     const generation = ++this.generation
+    this.clearUploads()
     if (!this.detail) this.state = { kind: 'loading' }
     this.changed()
     const result = await this.deps.api.get<LessonDetail>(this.path)
@@ -569,7 +570,17 @@ export class LessonModel extends Model {
   private async uploadAsset(kind: 'document' | 'video', file: LessonFile, assetId: string): Promise<void> {
     const media = this.media
     const send = kind === 'video' ? media?.uploadVideo : media?.upload
-    if (!media || !send || !this.editable) return
+    if (!media || !send || !this.editable || !this.live()) {
+      media?.release(file)
+      return
+    }
+    const mime = file.mimeType ?? (kind === 'video' ? 'video/mp4' : 'application/octet-stream')
+    const invalidSize = !Number.isSafeInteger(file.bytes) || file.bytes <= 0
+    if (invalidSize || (kind === 'video' && (!mime.startsWith('video/') || file.bytes > MAX_VIDEO_BYTES))) {
+      media.release(file)
+      this.setUpload({ assetId, name: file.name, state: 'failed', message: invalidSize ? 'Choose a readable, non-empty file.' : 'Choose a video up to 2 GB.' })
+      return
+    }
     const generation = this.generation
     const controller = new AbortController()
     this.transfers.set(assetId, controller)
@@ -578,11 +589,10 @@ export class LessonModel extends Model {
     const fail = async (error: APIError | null, message: string) => {
       if (!this.live(generation)) return
       const outcome = error ? await commandFailure(this.deps, error) : null
+      if (!this.live(generation) || controller.signal.aborted) return
       this.setUpload({ assetId, name: file.name, state: 'failed', message: outcome?.message || message })
     }
     try {
-      const mime = file.mimeType ?? (kind === 'video' ? 'video/mp4' : 'application/octet-stream')
-      if (kind === 'video' && (!mime.startsWith('video/') || file.bytes > MAX_VIDEO_BYTES)) return void (await fail(null, 'Choose a video up to 2 GB.'))
       const started = await this.deps.api.post<{ upload: { method: 'PUT'; url: string } | null }>(`${this.path}/uploads`, {
         asset_id: assetId, kind, name: file.name.slice(0, 250), mime, size: file.bytes,
       }, { structuredErrors: true })
@@ -599,7 +609,7 @@ export class LessonModel extends Model {
       if (!this.live(generation) || controller.signal.aborted) return
       if (kind === 'document') {
         const done = await this.deps.api.post(`api/v1/academies/${this.context.academyId}/assets/${assetId}`, { action: 'complete' }, { structuredErrors: true })
-        if (!this.live(generation)) return
+        if (!this.live(generation) || controller.signal.aborted) return
         if (!done.ok) return void (await fail(done.error, "Couldn't finish the upload."))
       }
       this.uploads = this.uploads.filter((u) => u.assetId !== assetId)
@@ -611,11 +621,16 @@ export class LessonModel extends Model {
       if (this.detail) this.detail = { ...this.detail, assets: [...this.detail.assets.filter((a) => a.id !== assetId), asset] }
       this.reattach(asset)
     } finally {
-      this.transfers.delete(assetId)
+      if (this.transfers.get(assetId) === controller) this.transfers.delete(assetId)
     }
   }
 
+  canRetryUpload(assetId: string) {
+    return this.retryFiles.has(assetId) && this.editable
+  }
+
   retryUpload(assetId: string) {
+    if (!this.canRetryUpload(assetId) || this.transfers.has(assetId)) return
     const pending = this.retryFiles.get(assetId)
     if (pending) void this.uploadAsset(pending.kind, pending.file, assetId)
   }
@@ -638,6 +653,11 @@ export class LessonModel extends Model {
   dispose() {
     this.disposed = true
     if (this.timer) clearTimeout(this.timer)
+    this.clearUploads()
+  }
+
+  private clearUploads() {
+    this.uploads = []
     for (const c of this.transfers.values()) c.abort()
     this.transfers.clear()
     for (const pending of this.retryFiles.values()) this.media?.release(pending.file)

@@ -103,7 +103,7 @@ export function LessonEditor({ model, onDone, platform }: { model: LessonModel; 
                   detail={u.state === 'failed' ? u.message ?? "Couldn't upload." : 'Uploading…'}
                   trailing={(
                     <View style={styles.uploadActions}>
-                      {u.state === 'failed' && (
+                      {u.state === 'failed' && model.canRetryUpload(u.assetId) && (
                         <Pressable accessibilityRole="button" accessibilityLabel={`Retry ${u.name}`} hitSlop={8} onPress={() => model.retryUpload(u.assetId)}>
                           <Text variant="callout" color={theme.accentText}>Retry</Text>
                         </Pressable>

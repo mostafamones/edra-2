@@ -143,7 +143,7 @@ function Lessons({ catalog, navigator, platform }: { catalog: CatalogModel; navi
             items={data.years.map((y) => ({ key: y.id, title: yearLabel(y), checked: y.id === year.id, onPress: () => { setProgram(null); void catalog.load(y.id) } }))} />
         )}
         {(programs.length > 1 || (!!data && data.years.length > 1 && !!year)) && (
-          <View style={[styles.rule, { backgroundColor: colors.separator }]} importantForAccessibility="no" accessibilityElementsHidden />
+          <View style={[styles.rule, { backgroundColor: theme.dark ? theme.muted : colors.separator, opacity: theme.dark ? 0.55 : 1 }]} importantForAccessibility="no" accessibilityElementsHidden />
         )}
         {FILTERS.map((f) => (
           <Pressable key={f.key} accessibilityRole="button" accessibilityState={{ selected: filter === f.key }} accessibilityLabel={`Status, ${f.title}`} onPress={() => setFilter(f.key)}
