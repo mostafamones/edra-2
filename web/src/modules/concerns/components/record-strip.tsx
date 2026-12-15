@@ -9,7 +9,7 @@ import { ConcernIconButton } from "./icon-button";
 import { RecordCard } from "./record-card";
 
 /**
- * The formal concern's records, fixed under the panel header: bordered cards about 365px wide in a horizontal strip that
+ * The formal concern's records, fixed under the panel header: small links in a horizontal strip that
  * snaps naturally and shows the next card's edge. Collapsing keeps a one-line count. Nothing renders without records.
  */
 export function ConcernRecordStrip({ scope, concernId, active }: { scope: ConcernScope; concernId: string; active: boolean }) {
@@ -45,7 +45,7 @@ export function ConcernRecordStrip({ scope, concernId, active }: { scope: Concer
     element?.scrollBy({ left: direction * (rtl ? -1 : 1) * (width + 10), behavior: "smooth" });
   };
   const count = `${records.length} linked record${records.length === 1 ? "" : "s"}`;
-  if (collapsed) return <div className="shrink-0 border-b px-2 py-1">
+  if (collapsed) return <div className="shrink-0 border-b px-3.5 py-1">
     <Button type="button" size="sm" variant="ghost" aria-expanded={false} onClick={() => setCollapsed(false)}>
       <HugeiconsIcon icon={Link01Icon} strokeWidth={1.5} data-icon="inline-start" aria-hidden="true" />{count}
     </Button>
@@ -55,11 +55,11 @@ export function ConcernRecordStrip({ scope, concernId, active }: { scope: Concer
     <ul ref={strip} aria-label={count} tabIndex={0} onScroll={measure}
       onKeyDown={(event) => { if (event.key === "ArrowRight" || event.key === "ArrowLeft") { event.preventDefault(); step(event.key === "ArrowRight" ? 1 : -1); } }}
       className="flex snap-x snap-proximity scroll-px-3.5 gap-2.5 overflow-x-auto overscroll-x-contain px-3.5 pt-1 pb-1 outline-none [scrollbar-width:none] focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-scrollbar]:hidden">
-      {records.map((record) => <li key={recordKey(record)} className="w-[min(365px,90%)] shrink-0 snap-start last:snap-end">
-        <RecordCard academyId={scope.academyId} record={record} variant="sheet" />
+      {records.map((record) => <li key={recordKey(record)} className="h-[3.375rem] w-[min(17rem,85%)] shrink-0 snap-start last:snap-end">
+        <RecordCard academyId={scope.academyId} record={record} variant="strip" />
       </li>)}
     </ul>
-    <div className="flex items-center justify-between px-2">
+    <div className="flex items-center justify-between px-3.5">
       <Button type="button" size="xs" variant="ghost" className="text-muted-foreground" aria-expanded onClick={() => setCollapsed(true)}>
         <HugeiconsIcon icon={ArrowUp01Icon} strokeWidth={1.5} data-icon="inline-start" aria-hidden="true" />Collapse
       </Button>

@@ -344,11 +344,10 @@ Product rules: [academy records](../../../docs/product/domains/concerns.md#acade
 The web picker uses `concern_record_search(academy, concern, query, offset)` with the same authority checks. It interleaves equally relevant matches across types in pages of 36. Student results add primary group to level. Selected records and overlapping pages are deduplicated by kind and ID.
 
 Web: `RecordPicker` (one search across all types) is shared by the composer, concern settings and creation. The composer has one Attach menu for Photos, Files and Edra record. Typing `#` in the composer opens the same `RecordSearch` at the caret, using the text after `#` as the query. Picking with a click, Enter or Tab consumes the query and stages a message attachment. Escape leaves the text intact. Photos filters the file chooser to images. Files accepts any supported upload.
-`RecordCard` has an `inline` variant (compact message/selection card) and a `sheet` variant (bordered strip card that
-reuses `StudentReferenceCard` and `LessonReferenceCard`, falling back to a generic bordered card). Cards open the
+`RecordCard` uses `inline` for messages and settings. The `strip` variant shows the title, available level and a type icon or lesson artwork. `concern_strip_record` resolves these fields with the link read, including the nearest section artwork when the lesson has none. Cards open the
 entity sheet through the academy `SheetStackProvider` (which now wraps the panel) in the active academy, else the
 record's page in its own academy; unavailable cards open nothing. `ConcernRecordStrip` sits under the panel header:
-cards `min(365px, 90%)` wide, `snap-proximity`, arrows and an `n / total` position, collapsible to a count.
+cards `min(17rem, 85%)` wide, `snap-proximity`, arrows and an `n / total` position, collapsible to a count.
 `ConcernRecordSettings` (header settings button, management while ongoing) edits a draft of linked records, offers
 records from the conversation, and saves through `updateLinks` with the uncertain-retry attempt pattern. Live:
 `links` broadcasts refetch records and history; focus also refetches records. Message records reflect the thread

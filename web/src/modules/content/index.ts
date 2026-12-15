@@ -10,4 +10,3 @@ export { StudentLearningLesson } from "./student/lesson";
 export { StudentMaterial } from "./student/material";
 export { loadStaffStudentLearning, loadStaffLessonMaterials } from "./progress/staff";
 export { useContentMenuCommands } from "./menu-commands";
-export { LessonReferenceCard } from "./components/lesson-reference";

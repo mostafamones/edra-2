@@ -16,7 +16,7 @@ const state = vi.hoisted(() => ({
   createConcern: vi.fn(), startDirectConcern: vi.fn(), sendConcernMessage: vi.fn(), editConcernMessage: vi.fn(), deleteConcernMessage: vi.fn(), setConcernReaction: vi.fn(), markConcernRead: vi.fn(),
   addConcernParticipants: vi.fn(), removeConcernParticipant: vi.fn(), settleConcern: vi.fn(), reopenConcern: vi.fn(), recoverConcern: vi.fn(), setConcernMuted: vi.fn(), renameConcern: vi.fn(), linkConcernEntity: vi.fn(), unlinkConcernEntity: vi.fn(), updateConcernLinks: vi.fn(), links: [] as unknown[],
 }));
-vi.mock("@/modules/auth", () => ({ useAuth: () => ({ user: { id: state.userId }, activeAcademy: { id: state.academyId, role: state.role }, academies: [{ id: state.academyId, name: "North" }, { id: "academy-other", name: "South" }] }) }));
+vi.mock("@/modules/auth", () => ({ useAuth: () => ({ user: { id: state.userId }, activeAcademy: { id: state.academyId, role: state.role }, academies: [{ id: state.academyId, slug: "north", name: "North" }, { id: "academy-other", slug: "south", name: "South" }] }) }));
 vi.mock("@/modules/account/browser", () => ({ accountName: (profile: { full_name: string }) => profile.full_name, resolveProfileAvatars: state.avatars }));
 vi.mock("@/modules/staff", async (original) => ({ ...await original<typeof import("@/modules/staff")>(), fetchTeamMembers: state.members, staffQueryKeys: { members: (user: string, academy: string) => ["staff", user, academy, "members"] } }));
 vi.mock("@/lib/supabase/client", () => ({ createClient: () => ({ rpc: state.rpc }) }));
@@ -46,7 +46,7 @@ function emit(seq: number, visible = true) {
 function deferred<T>() { let resolve!: (value: T) => void; const promise = new Promise<T>((done) => { resolve = done; }); return { resolve, promise }; }
 
 beforeEach(() => {
-  vi.clearAllMocks();
+  vi.clearAllMocks(); state.links = [];
   state.academyId = "academy-a"; state.userId = "user-a"; state.role = "admin"; state.mobile = false;
   currentDetail = detail(); currentMessages = [message(1), message(2)]; observers.length = 0;
   state.members.mockResolvedValue([
@@ -716,6 +716,28 @@ describe("floating concern panel consumers", () => {
     expect(mounted.client.getQueryData(concernKeys.thread({ academyId: "academy-a", userId: "user-a" }, "concern-1"))).toBeUndefined();
   });
 
+  it("returns from record settings to chat and displays only the linked titles, levels and lesson artwork", async () => {
+    state.links = [
+      { kind: "exam", id: "exam", destination: "exam", label: "Midterm", level: "Grade 11", info: "Grade 11", at: stamp },
+      { kind: "content_lesson", id: "lesson", destination: "lesson", label: "Forces", level: "Grade 10", info: "published", artwork: "physics/atom" },
+    ];
+    mount(); await openChat();
+    const strip = await screen.findByRole("region", { name: "Linked records" });
+    const exam = within(strip).getByText("Midterm").closest("a");
+    expect(exam?.textContent).toBe("MidtermGrade 11");
+    const lesson = within(strip).getByText("Forces").closest("a");
+    expect(lesson?.textContent).toBe("ForcesGrade 10");
+    await waitFor(() => expect(lesson?.querySelector("img")?.src).toMatch(/^data:image\/svg/));
+    fireEvent.click(screen.getByRole("button", { name: "Concern settings" }));
+    const remove = await screen.findByRole("button", { name: "Remove Midterm" });
+    expect(remove.textContent).toBe("");
+    fireEvent.click(remove);
+    fireEvent.click(screen.getByRole("button", { name: "Back to chat" }));
+    await screen.findByLabelText("Message");
+    expect(screen.getByRole("button", { name: "Back to concerns" })).toBeTruthy();
+    expect(state.updateConcernLinks).not.toHaveBeenCalled();
+  });
+
   it("links concern records from settings, keeps failures visible, and signals focus only while the open chat is visible and focused", async () => {
     const mounted = mount(); const mountedClient = () => mounted.client;
     await openChat();
@@ -735,7 +757,7 @@ describe("floating concern panel consumers", () => {
     expect(await screen.findByRole("heading", { name: "From this conversation" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Link a record" }));
     fireEvent.click(await screen.findByRole("option", { name: /Sara Ali/ }));
-    fireEvent.click(within(screen.getByRole("region", { name: "From this conversation" })).getByRole("button", { name: "Add" }));
+    fireEvent.click(within(screen.getByRole("region", { name: "From this conversation" })).getByRole("button", { name: "Add Physics B" }));
     state.updateConcernLinks.mockResolvedValueOnce({ ok: false, code: "record_unavailable", message: "A record is no longer available. Remove it and try again." });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(await screen.findByText("A record is no longer available. Remove it and try again.")).toBeTruthy();

@@ -58,7 +58,7 @@ Records are shown as they are now, never as a stored copy. Each opens its existi
 
 The web composer has one **Attach** button for **Photos**, **Files** and **Edra record**. Choosing Edra record opens one scrollable search across all seven types. The same search is available in settings and creation. Student rows show two names, level and primary group when available, with longer names for ambiguous matches. Each record can appear once per message and once in the concern’s linked records. Typing `#` in a new message also opens the record list at the caret. Continue typing in the message to search, then select a record to attach it and remove the `#` query. Escape keeps the text. The microphone stays separate for voice recording.
 
-On the web, concern records appear in a strip fixed under the floating panel's header: bordered cards about 365px wide that scroll horizontally with the next card visible, snap naturally and can be collapsed to a count.
+On the web, linked records scroll horizontally beneath the chat header and collapse to a count. Each clickable card shows the name, level when available and type icon. Lessons use a thumbnail of their own or inherited artwork when available. Settings use square add and remove buttons beside each record. Back returns to the chat without saving pending changes.
 
 Participating leadership can rename an ongoing concern; on the web, double-clicking the title in the open concern's header edits it inline. Settled concerns cannot be renamed. Each rename is recorded in concern history with the new title.
 

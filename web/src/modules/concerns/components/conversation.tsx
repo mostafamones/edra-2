@@ -32,7 +32,8 @@ import { useConcernFocusSignal } from "./use-focus-signal";
 
 export type ConcernJump = { messageId: string; seq?: number | null };
 /** `toolbar` is the panel header slot beside the close button; the conversation's actions render there while active. */
-export function ConcernConversation({ scope, concernId, active, target, onDenied, toolbar }: {
+export function ConcernConversation({ scope, concernId, active, target, onDenied, toolbar, section, setSection }: {
+  section: "messages" | "people" | "settings"; setSection: (next: "messages" | "people" | "settings") => void;
   scope: ConcernScope; concernId: string; active: boolean; target: ConcernJump | null; onDenied: () => void; toolbar: HTMLElement | null;
 }) {
   const client = useQueryClient();
@@ -50,7 +51,6 @@ export function ConcernConversation({ scope, concernId, active, target, onDenied
   const commands = useConcernCommands(scope, concernId, () => { if (isCurrent()) onDenied(); });
   const lifecycle = useConcernLifecycle(scope, concernId, () => { if (isCurrent()) onDenied(); });
   const media = useConcernMedia(scope, concernId, () => { if (isCurrent()) onDenied(); });
-  const [section, setSection] = useState<"messages" | "people" | "settings">("messages");
   const [deciding, setDeciding] = useState<"settle" | "reopen" | null>(null);
   const [copied, setCopied] = useState<boolean | null>(null);
   // Sends show at once; each stays here until the server's copy is in the thread or it is discarded.
@@ -96,6 +96,7 @@ export function ConcernConversation({ scope, concernId, active, target, onDenied
   }
   // Settings close themselves once records can no longer be managed (settled, or the role was lost).
   const reading = section === "messages" || (section === "settings" && !(detail.data?.canManage && detail.data.status === "ongoing" && !detail.isError));
+  useEffect(() => { if (section === "settings" && reading) setSection("messages"); }, [reading, section, setSection]);
   useConcernFocusSignal(scope, concernId, active && !!detail.data && !detail.isError);
   const live = useConcernLive({ scope, concernId: active && !!detail.data && !detail.isError ? concernId : null, typing: active && reading && !jumping && typing && detail.data?.status === "ongoing" });
   const scroll = useRef<HTMLDivElement>(null);
@@ -189,10 +190,10 @@ export function ConcernConversation({ scope, concernId, active, target, onDenied
     {active && toolbar && createPortal(<>
       {!settled && live.status === "degraded" && <Badge variant="destructive" role="status">Disconnected</Badge>}
       {!settled && live.status === "degraded" && <Button size="sm" variant="ghost" onClick={() => { void syncConcernThread(client, scope, concernId); void detail.refetch(); live.reconnect(); }}>Reconnect</Button>}
-      <ConcernIconButton label="People" icon={UserMultipleIcon} aria-pressed={section === "people"} className={section === "people" ? "bg-muted" : undefined} onClick={() => setSection((value) => value === "people" ? "messages" : "people")} />
+      <ConcernIconButton label="People" icon={UserMultipleIcon} aria-pressed={section === "people"} className={section === "people" ? "bg-muted" : undefined} onClick={() => setSection(section === "people" ? "messages" : "people")} />
       <ConcernIconButton label={copied ? "Concern ID copied" : "Copy concern ID"} icon={Copy01Icon} onClick={copy} />
       {copied === false && <span role="alert" className="text-xs text-destructive">Could not copy</span>}
-      {manageRecords && <ConcernIconButton label="Concern settings" icon={Settings02Icon} aria-pressed={section === "settings"} className={section === "settings" ? "bg-muted" : undefined} onClick={() => setSection((value) => value === "settings" ? "messages" : "settings")} />}
+      {manageRecords && <ConcernIconButton label="Concern settings" icon={Settings02Icon} aria-pressed={section === "settings"} className={section === "settings" ? "bg-muted" : undefined} onClick={() => setSection(section === "settings" ? "messages" : "settings")} />}
       {detail.data.canManage && !detail.isError && !decision && <Button size="sm" variant="outline" onClick={() => { setDeciding(settled ? "reopen" : "settle"); setSection("messages"); }}>{settled ? "Reopen" : "Settle"}</Button>}
     </>, toolbar)}
     {live.typers.length > 0 && !settled && <p role="status" className="shrink-0 border-b px-4 py-1 text-xs text-muted-foreground">Typing activity</p>}

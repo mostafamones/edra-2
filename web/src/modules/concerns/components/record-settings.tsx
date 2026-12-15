@@ -8,6 +8,7 @@ import { useConcernLinks, type ConcernScope } from "../queries";
 import { addRecord, recordKey, recordRef } from "../records";
 import type { ConcernLink, ConcernMessage } from "../validation";
 import { ConcernFeedback } from "./feedback";
+import { ConcernIconButton } from "./icon-button";
 import { RecordCard } from "./record-card";
 import { RecordPicker } from "./record-picker";
 import { useConcernAttempt } from "./use-attempt";
@@ -44,11 +45,10 @@ export function ConcernRecordSettings({ scope, concernId, lifecycle, messages, o
     const result = await lifecycle.updateLinks(additions, removals);
     return result.ok ? { ok: true as const } : result;
   }, () => { setDraft(null); onDone(); });
-  const row = (record: ConcernLink, on: boolean) => <li key={recordKey(record)} className="flex items-center gap-2">
-    <RecordCard academyId={scope.academyId} record={record} variant="inline" className="max-w-none flex-1" />
-    <Button type="button" size="sm" variant="outline" disabled={locked || (!on && full)} onClick={() => on ? remove(record) : add(record)}>
-      <HugeiconsIcon icon={on ? MinusSignIcon : PlusSignIcon} strokeWidth={1.5} data-icon="inline-start" aria-hidden="true" />{on ? "Remove" : "Add"}
-    </Button>
+  const row = (record: ConcernLink, on: boolean) => <li key={recordKey(record)} className="flex items-stretch gap-2">
+    <RecordCard academyId={scope.academyId} record={record} variant="inline" className="h-[3.375rem] max-w-none flex-1" />
+    <ConcernIconButton label={`${on ? "Remove" : "Add"} ${record.label ?? "unavailable record"}`} icon={on ? MinusSignIcon : PlusSignIcon}
+      variant="outline" className="size-[3.375rem] rounded-lg" disabled={locked || (!on && full)} onClick={() => on ? remove(record) : add(record)} />
   </li>;
   return <div className="flex min-h-0 flex-1 flex-col">
     <div className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-4 py-3">
