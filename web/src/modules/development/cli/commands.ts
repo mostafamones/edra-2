@@ -2,6 +2,8 @@ import "@tanstack/react-start/server-only";
 
 import { z } from "zod";
 
+import { ARTWORKS } from "@/lib/artwork/catalog";
+import { artworkColorSchema, artworkIdSchema } from "@/lib/artwork/schema";
 import { academyMember } from "@/lib/supabase/membership";
 import { assignmentAcademy, createAssignment, getAssignment, listAssignments, listMarks, recordWork, saveMarks } from "@/modules/assignments/server";
 import { examAcademy, getExam, getStudent, listExams } from "@/modules/exams/server";
@@ -34,6 +36,10 @@ const lesson = z.object({
 const progress = z.object({ studentRecordId: guid, lessonId: guid, state: z.enum(["unopened", "partial", "completed"]) }).strict();
 const timeline = z.object({ studentRecordId: guid, lessonIds: z.tuple([guid, guid, guid, guid]) }).strict();
 const retime = z.object({ studentRecordId: guid, lessonId: guid, startsAt: z.iso.datetime({ offset: true }) }).strict();
+const sectionArtwork = z.object({
+  sections: z.array(z.object({ sectionId: guid, artwork: artworkIdSchema.nullable(), color: artworkColorSchema.default(null) }).strict()
+    .refine((value) => value.artwork !== null || value.color === null, "A color needs an artwork")).min(1).max(500),
+}).strict();
 const key = { key: guid.describe("Idempotency key: a new UUID per intended change, reused for a retry of the same change.") };
 
 const fail = (error: string, extra: Record<string, unknown> = {}): CliResult => ({ ok: false, error, ...extra });
@@ -253,6 +259,40 @@ export const OPERATIONS: Record<string, Operation<z.ZodType>> = {
     writes: true, description: "Set a registered synthetic student's learning activity for one published lesson: unopened, partial (first video 40%) or completed (all videos).",
     input: progress.extend(key),
     run: (context, input) => scoped(context, "dev_lesson_progress", progressArgs(input, input.key), true),
+  }),
+  artworks: op({
+    writes: false, description: "The bundled artwork library: id, subject, title and the artwork's own primary color.", input: z.object({}).strict(),
+    run: async () => ({ ok: true, data: ARTWORKS }),
+  }),
+  sections: op({
+    writes: false, description: "Curriculum sections of the academy's open year with level, track, name and artwork (null color is the artwork's own).",
+    input: z.object({ levelId: z.string().min(1).max(40).optional() }).strict(),
+    run: async (context, { levelId }) => {
+      const { grant, authority } = context;
+      const year = await openYear(context);
+      if (!year) return fail("year_unavailable");
+      let programs = authority.db.from("content_programs").select("id,level_id,track_id").eq("academy_id", grant.academyId).eq("academic_year_id", year.id);
+      if (levelId) programs = programs.eq("level_id", levelId);
+      const found = await programs;
+      const ids = (found.data ?? []).map((program) => program.id);
+      const sections = await authority.db.from("content_curriculum_sections").select("id,program_id,name,artwork,artwork_color")
+        .eq("academy_id", grant.academyId).in("program_id", ids.length ? ids : [grant.academyId]).order("name").limit(1000);
+      if (found.error || sections.error) return fail("unavailable");
+      const programOf = new Map((found.data ?? []).map((program) => [program.id, program]));
+      return { ok: true, data: (sections.data ?? []).map((row) => ({
+        id: row.id, name: row.name, levelId: programOf.get(row.program_id)?.level_id ?? null, trackId: programOf.get(row.program_id)?.track_id ?? null,
+        artwork: row.artwork, color: row.artwork_color,
+      })) };
+    },
+  }),
+  "section-artwork.preview": op({
+    writes: false, description: "Preview setting or clearing artwork on sections of the open year. Writes nothing.", input: sectionArtwork,
+    run: (context, input) => scoped(context, "dev_section_artwork", { p_key: null, p_sections: input.sections }, false),
+  }),
+  "section-artwork.set": op({
+    writes: true, description: "Set or clear artwork (and color; null keeps the artwork's own) on up to 500 sections of the synthetic academy's open year.",
+    input: sectionArtwork.extend(key),
+    run: (context, input) => scoped(context, "dev_section_artwork", { p_key: input.key, p_sections: input.sections }, true),
   }),
   "progress.activity": op({
     writes: false, description: "Read the staff Online Timeline for a registered synthetic student.",

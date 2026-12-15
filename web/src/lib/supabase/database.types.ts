@@ -10417,6 +10417,17 @@ export type Database = {
         Returns: Json
       }
       dev_run_targets: { Args: { p_run_id: string }; Returns: Json }
+      dev_section_artwork: {
+        Args: {
+          p_apply: boolean
+          p_grant_id: string
+          p_key: string
+          p_project_ref: string
+          p_sections: Json
+          p_token_hash: string
+        }
+        Returns: Json
+      }
       dev_session_revoked: {
         Args: { p_control_id: string; p_session_id: string }
         Returns: undefined

@@ -49,8 +49,10 @@ Run from `web/`. Output is JSON on stdout; messages go to stderr. Exit codes: `0
 | `progress.preview` / `progress.set` | set | One registered student's learning activity for one published lesson of their program: `unopened` (no saved coverage or playback sessions), `partial` (first video opened, 40% watched), `completed` (every video fully watched). Writes video coverage and playback sessions. Use the timeline override to set dated lesson finishes. |
 | `progress-timeline.preview` / `progress-timeline.apply` | apply | Replace playback and current-release finishes on four existing lessons for one registered synthetic student. Record expired unwatched access and a 48-hour self-serve extension. |
 | `progress-retime.preview` / `progress-retime.set` | set | Shift one existing staff-granted access window and its playback dates together. |
+| `artworks`, `sections` | no | The bundled artwork library (id, subject, title, own color) and the open year's curriculum sections with level, track and artwork. |
+| `section-artwork.preview` / `section-artwork.set` | set | Set or clear artwork and color (null keeps the artwork's own) on up to 500 open-year sections of the synthetic academy. Replaces only those sections' artwork and advances each affected program's curriculum revision. |
 
-Ordinary writes (`marks.save`, `assignment.*`) use your current staff permissions in the synthetic academy (you are an Instructor there). Scoped synthetic writes (`fixture.apply`, `lesson.create`, `progress.set`) call one private database function each, which repeats the grant, run and target checks inside its own transaction, refuses a run that is being refreshed (`busy`), replays an identical retry with the same `key` and refuses the same key with different input (`idempotency_conflict`). Every scoped write is recorded in the append-only `edra_private.dev_cli_writes` (developer, grant, run, operation, target, receipt). External deliveries stay suppressed through the existing synthetic-run triggers. Nothing regenerates or refreshes the academy.
+Ordinary writes (`marks.save`, `assignment.*`) use your current staff permissions in the synthetic academy (you are an Instructor there). Scoped synthetic writes (`fixture.apply`, `lesson.create`, `progress.set`, `section-artwork.set`) call one private database function each, which repeats the grant, run and target checks inside its own transaction, refuses a run that is being refreshed (`busy`), replays an identical retry with the same `key` and refuses the same key with different input (`idempotency_conflict`). Every scoped write is recorded in the append-only `edra_private.dev_cli_writes` (developer, grant, run, operation, target, receipt). External deliveries stay suppressed through the existing synthetic-run triggers. Nothing regenerates or refreshes the academy.
 
 ### Retries and keys
 
@@ -150,6 +152,19 @@ npm run dev:data -- call exam.student --input '{"examId":"<id>","studentRecordId
 ```
 
 Refusals: `exam_not_closed`, `not_paper_exam`, `not_eligible`, `invalid_received_at`, `existing_work`, `invalid_marks`, `busy`. Verify on the exam's marking page after a reload.
+
+## Section artwork
+
+Sections start without artwork. To give the synthetic academy's sections varied artwork for UI work, run the `section-artwork` script (dry run first; `--apply` only when the owner asked for the change):
+
+```sh
+npm run dev:data -- script section-artwork                                   # preview: every section without artwork
+npm run dev:data -- script section-artwork --param level=preparatory-3 --param subject=physics --apply
+npm run dev:data -- script section-artwork --param only=all --param color=#2f6fe0 --apply   # replace all, one color
+npm run dev:data -- script section-artwork --param clear=yes --apply         # remove artwork again
+```
+
+Each section gets a stable pick from the chosen subject (`all` by default), so reruns keep the same artwork and neighbouring sections differ. The script reads the sections back and fails if a target lacks its new artwork or another section changed. Verify in Edra under Content: the sections show their tiles in place of the folder. Academy banners are not a fixture: every academy already has one, and generated Owner or Head Admin identities change it on Profile.
 
 ## Writing a data script
 
