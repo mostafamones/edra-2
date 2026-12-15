@@ -1,8 +1,9 @@
-/** Bootstrap light and true-black dark appearances. Not a design system; replace when one is approved. */
+import { colorsForScheme, resolveColorScheme } from "./design/tokens/colors.ts";
+
+/** Bootstrap light and true-black dark appearances backed by semantic design tokens. */
 export type Appearance = Readonly<{ background: string; foreground: string }>;
 
 export function appearance(scheme: string | null | undefined): Appearance {
-  return scheme === "dark"
-    ? { background: "#000000", foreground: "#FFFFFF" }
-    : { background: "#FFFFFF", foreground: "#000000" };
+  const colors = colorsForScheme(resolveColorScheme("system", scheme));
+  return { background: colors.background, foreground: colors.foreground };
 }

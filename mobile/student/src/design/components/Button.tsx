@@ -1,0 +1,153 @@
+import { ActivityIndicator, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
+
+import { Icon, type IconName } from "../icons/Icon.tsx";
+import { useTheme } from "../theme.tsx";
+import { LAYOUT, RADII, SPACING } from "../tokens/spacing.ts";
+import { Text } from "./Text.tsx";
+
+export type ButtonVariant = "primary" | "secondary" | "outline" | "ghost" | "destructive" | "banner";
+export type ButtonSize = "md" | "sm";
+
+export type ButtonProps = {
+  label: string;
+  onPress?: () => void;
+  variant?: ButtonVariant;
+  size?: ButtonSize;
+  leadingIcon?: IconName;
+  trailingIcon?: IconName;
+  loading?: boolean;
+  disabled?: boolean;
+  fullWidth?: boolean;
+  accessibilityLabel?: string;
+  accessibilityHint?: string;
+  style?: StyleProp<ViewStyle>;
+};
+
+export function Button({
+  label,
+  onPress,
+  variant = "primary",
+  size = "md",
+  leadingIcon,
+  trailingIcon,
+  loading = false,
+  disabled = false,
+  fullWidth = false,
+  accessibilityLabel,
+  accessibilityHint,
+  style,
+}: ButtonProps) {
+  const { colors } = useTheme();
+  const isDisabled = disabled || loading;
+
+  const palette = (() => {
+    switch (variant) {
+      case "primary":
+        return {
+          bg: colors.primary,
+          bgPressed: colors.primaryPressed,
+          fg: colors.primaryForeground,
+          border: "transparent",
+        };
+      case "secondary":
+        return {
+          bg: colors.secondary,
+          bgPressed: colors.secondaryPressed,
+          fg: colors.secondaryForeground,
+          border: "transparent",
+        };
+      case "outline":
+        return {
+          bg: "transparent",
+          bgPressed: colors.surfaceMuted,
+          fg: colors.foreground,
+          border: colors.border,
+        };
+      case "ghost":
+        return {
+          bg: "transparent",
+          bgPressed: colors.surfaceMuted,
+          fg: colors.primary,
+          border: "transparent",
+        };
+      case "destructive":
+        return {
+          bg: colors.destructive,
+          bgPressed: colors.destructivePressed,
+          fg: colors.destructiveForeground,
+          border: "transparent",
+        };
+      case "banner":
+        return {
+          bg: colors.bannerCtaBackground,
+          bgPressed: colors.primary,
+          fg: colors.bannerCtaForeground,
+          border: "transparent",
+        };
+    }
+  })();
+
+  const minHeight = size === "sm" ? LAYOUT.minTapTarget : 50;
+  const paddingHorizontal = size === "sm" ? SPACING.md : SPACING.lg;
+  const iconSize = size === "sm" ? 16 : 18;
+
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={isDisabled}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel ?? label}
+      accessibilityHint={accessibilityHint}
+      accessibilityState={{ disabled: isDisabled, busy: loading }}
+      style={({ pressed }) => [
+        styles.base,
+        {
+          minHeight,
+          paddingHorizontal,
+          backgroundColor: pressed && !isDisabled ? palette.bgPressed : palette.bg,
+          borderColor: palette.border,
+          borderWidth: variant === "outline" ? StyleSheet.hairlineWidth * 2 : 0,
+          alignSelf: fullWidth ? "stretch" : "flex-start",
+        },
+        isDisabled ? styles.disabled : null,
+        style,
+      ]}
+    >
+      <View style={styles.content}>
+        {loading ? (
+          <ActivityIndicator size="small" color={palette.fg} />
+        ) : leadingIcon ? (
+          <Icon name={leadingIcon} size={iconSize} color={palette.fg} opticallyCenter />
+        ) : null}
+        <Text
+          variant={size === "sm" ? "label" : "bodyStrong"}
+          style={{ color: palette.fg }}
+          numberOfLines={1}
+        >
+          {label}
+        </Text>
+        {!loading && trailingIcon ? (
+          <Icon name={trailingIcon} size={iconSize} color={palette.fg} opticallyCenter />
+        ) : null}
+      </View>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  base: {
+    borderRadius: RADII.pill,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: SPACING.xs,
+  },
+  content: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: SPACING.xs,
+  },
+  disabled: {
+    opacity: 0.5,
+  },
+});
