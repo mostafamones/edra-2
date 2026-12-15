@@ -9,7 +9,7 @@ import { useModel } from '../sessions/screens/hooks.ts'
 import type { SessionsPlatform } from '../sessions/screens/platform.ts'
 import { useRefresh } from '../sessions/screens/SessionsHomeScreen.tsx'
 import type { TeachingDeps } from '../teaching/models.ts'
-import { Empty, Pending, SearchField, Tag } from '../teaching/ui.tsx'
+import { Empty, Pending, SearchField } from '../teaching/ui.tsx'
 import type { LessonRow } from './contract.ts'
 import type { CatalogModel } from './models.ts'
 import type { LearningNavigator, LearningSegment } from './navigation.ts'
@@ -131,22 +131,22 @@ function Lessons({ catalog, navigator, platform }: { catalog: CatalogModel; navi
     <ScrollView contentContainerStyle={[styles.content, { paddingBottom: bottom + 24 }]} keyboardDismissMode="on-drag"
       refreshControl={<RefreshControl refreshing={refresh.refreshing} onRefresh={refresh.onRefresh} tintColor={colors.secondary} />}>
       <SearchField value={search} onChange={setSearch} label="Search lessons" />
-      {data && (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.pills} style={styles.bleed}>
-          {programs.length > 1 && (
-            <platform.PillMenu title={chosen ? programLabel(chosen) : 'All programs'} icon="hugeicons-graduation-cap" accessibilityLabel={`Program, ${chosen ? programLabel(chosen) : 'All programs'}`}
-              items={[{ key: 'all', title: 'All programs', checked: !chosen, onPress: () => setProgram(null) },
-                ...programs.map((p) => ({ key: p.id, title: programLabel(p), checked: p.id === chosen?.id, onPress: () => setProgram(p.id) }))]} />
-          )}
-          {data.years.length > 1 && year && (
-            <platform.PillMenu title={yearLabel(year)} accessibilityLabel={`Academic year, ${yearLabel(year)}`}
-              items={data.years.map((y) => ({ key: y.id, title: yearLabel(y), checked: y.id === year.id, onPress: () => { setProgram(null); void catalog.load(y.id) } }))} />
-          )}
-        </ScrollView>
-      )}
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} style={styles.bleed}>
+      {/* One row: the program (and year) menus, a hairline, then the status chips; it scrolls sideways on narrow phones. */}
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters} style={styles.bleed}>
+        {programs.length > 1 && (
+          <platform.PillMenu title={chosen ? programLabel(chosen) : 'All programs'} icon="hugeicons-graduation-cap" accessibilityLabel={`Program, ${chosen ? programLabel(chosen) : 'All programs'}`}
+            items={[{ key: 'all', title: 'All programs', checked: !chosen, onPress: () => setProgram(null) },
+              ...programs.map((p) => ({ key: p.id, title: programLabel(p), checked: p.id === chosen?.id, onPress: () => setProgram(p.id) }))]} />
+        )}
+        {data && data.years.length > 1 && year && (
+          <platform.PillMenu title={yearLabel(year)} accessibilityLabel={`Academic year, ${yearLabel(year)}`}
+            items={data.years.map((y) => ({ key: y.id, title: yearLabel(y), checked: y.id === year.id, onPress: () => { setProgram(null); void catalog.load(y.id) } }))} />
+        )}
+        {(programs.length > 1 || (!!data && data.years.length > 1 && !!year)) && (
+          <View style={[styles.rule, { backgroundColor: colors.separator }]} importantForAccessibility="no" accessibilityElementsHidden />
+        )}
         {FILTERS.map((f) => (
-          <Pressable key={f.key} accessibilityRole="button" accessibilityState={{ selected: filter === f.key }} onPress={() => setFilter(f.key)}
+          <Pressable key={f.key} accessibilityRole="button" accessibilityState={{ selected: filter === f.key }} accessibilityLabel={`Status, ${f.title}`} onPress={() => setFilter(f.key)}
             style={[styles.chip, { backgroundColor: filter === f.key ? theme.soft : theme.fill }]}>
             <Text variant="callout" color={filter === f.key ? theme.accentText : theme.text}>{f.title}</Text>
           </Pressable>
@@ -179,11 +179,13 @@ function LessonRowView({ row, onPress }: { row: LessonRow; onPress: () => void }
       </View>
       <View style={styles.text}>
         <Text variant="title" numberOfLines={2}>{row.title}</Text>
-        <Text variant="small" numberOfLines={1} color={colors.secondary}>{summary}</Text>
-        <View style={styles.tags}>
-          <Tag text={STATE_LABEL[status]} tint={stateTint(status, colors)} />
-          {extra && <Text variant="caption" color={colors.secondary} numberOfLines={1} style={styles.shrink}>{extra}</Text>}
+        {/* Status leads the metadata line (a dot and coloured text, no pill) so it never truncates on narrow phones. */}
+        <View style={styles.meta}>
+          <View style={[styles.dot, { backgroundColor: stateTint(status, colors) }]} />
+          <Text variant="small" color={stateTint(status, colors)}>{STATE_LABEL[status]}</Text>
+          {!!summary && <Text variant="small" numberOfLines={1} color={colors.secondary} style={styles.shrink}>{`· ${summary}`}</Text>}
         </View>
+        {extra && <Text variant="caption" color={colors.secondary} numberOfLines={1}>{extra}</Text>}
       </View>
       <FeatureIcon name="chevron-right" size={16} color={colors.secondary} />
     </Pressable>
@@ -199,8 +201,8 @@ const styles = StyleSheet.create({
   selected: { shadowColor: '#000', shadowOpacity: 0.08, shadowRadius: 4, shadowOffset: { width: 0, height: 1 } },
   content: { paddingHorizontal: 16, paddingTop: 4, gap: 12 },
   bleed: { marginHorizontal: -16 },
-  pills: { flexDirection: 'row', gap: 8, paddingHorizontal: 16 },
-  chips: { flexDirection: 'row', gap: 8, paddingHorizontal: 16 },
+  filters: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16 },
+  rule: { width: StyleSheet.hairlineWidth * 2, height: 18, marginHorizontal: 2, borderRadius: 1 },
   chip: { minHeight: 36, paddingHorizontal: 16, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   section: { gap: 8 },
   sectionTitle: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 10, marginHorizontal: 4 },
@@ -209,5 +211,6 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 12, minHeight: 72 },
   poster: { width: 48, height: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   text: { flex: 1, minWidth: 0, gap: 2 },
-  tags: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 },
+  meta: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  dot: { width: 6, height: 6, borderRadius: 3 },
 })
