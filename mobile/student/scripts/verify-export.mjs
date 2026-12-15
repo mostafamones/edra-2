@@ -5,7 +5,7 @@
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 
-import { PREVIEW_SIGN_IN_PASSWORDS, SAMPLE_BOOKING_TOKEN, SAMPLE_STUDENT_TOKEN } from "../src/dev/samples.ts";
+import { PREVIEW_REGISTRATION, PREVIEW_SIGN_IN_PASSWORDS, SAMPLE_BOOKING_TOKEN, SAMPLE_STUDENT_TOKEN } from "../src/dev/samples.ts";
 
 const dir = process.argv[2];
 if (!dir) {
@@ -18,13 +18,27 @@ const MARKERS = [
   SAMPLE_STUDENT_TOKEN,
   SAMPLE_BOOKING_TOKEN,
   ...Object.values(PREVIEW_SIGN_IN_PASSWORDS),
+  ...Object.values(PREVIEW_REGISTRATION.passwords),
+  ...Object.values(PREVIEW_REGISTRATION.signupPhones),
+  "EDRA-A-PREVIEW",
+  "Expire link (preview)",
+  "Create account preview",
+  "Recovery preview",
   "Push route probe",
   "Component gallery",
   "Via OS",
   "Sign-in preview",
 ];
-// Strings the production flow must ship (the sign-in screen), so the export is known to include it.
-const REQUIRED = ["Welcome back", "Incorrect mobile number or password."];
+// Strings the production flow must ship (sign-in, account creation and recovery), so the export is known
+// to include them.
+const REQUIRED = [
+  "Welcome back",
+  "Incorrect mobile number or password.",
+  "Verify your mobile number to finish creating your account.",
+  "Create a new link",
+  "Recovery code",
+  "Update password",
+];
 
 function files(path) {
   return statSync(path).isDirectory() ? readdirSync(path).flatMap((name) => files(join(path, name))) : [path];
@@ -54,5 +68,5 @@ if (failures.length) {
   process.exit(1);
 }
 console.log(
-  `✓ ${bundles.length} production bundles contain no development screens or sample links (${MARKERS.length} markers) and include the sign-in flow`,
+  `✓ ${bundles.length} production bundles contain no development screens or sample links (${MARKERS.length} markers) and include the sign-in, account creation and recovery flows`,
 );

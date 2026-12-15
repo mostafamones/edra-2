@@ -1,10 +1,10 @@
-import { useEffect, useLayoutEffect, useState } from "react";
+import { useLayoutEffect, useState } from "react";
 
 import type { SignInResult } from "../auth/session.ts";
-import { Button, InlineFeedback, useTheme } from "../design/index.ts";
-import { SignInScreen } from "../features/auth/SignInScreen.tsx";
-import { SignInForm } from "../features/auth/signInForm.ts";
+import { Button, InlineFeedback } from "../design/index.ts";
 import type { RootScreenProps } from "../navigation/RootNavigator.tsx";
+import { SessionSignIn } from "../screens/RootScreen.tsx";
+import { AppearanceToggle, previewHandoff } from "./DevRegistration.tsx";
 import { PREVIEW_SIGN_IN_PASSWORDS } from "./samples.ts";
 
 const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -21,31 +21,19 @@ export async function previewSignIn(_phone: string, password: string): Promise<S
       return { ok: false, failure: "rateLimited" };
     case PREVIEW_SIGN_IN_PASSWORDS.other:
       return { ok: false, failure: "other" };
+    case PREVIEW_SIGN_IN_PASSWORDS.unconfirmed:
+      return { ok: false, failure: "phoneNotConfirmed" };
     default:
       return { ok: false, failure: "invalidCredentials" };
   }
 }
 
 /**
- * Development-only sign-in preview: the production screen over a local outcome table, with an appearance
- * switch below the form. It never stores a session.
+ * Development-only sign-in preview: the production sign-in over a local outcome table, linked to the
+ * account creation and recovery previews, with an appearance switch below the form. It never stores a session.
  */
 export function DevSignIn({ navigation }: RootScreenProps<"DevSignIn">) {
-  const { scheme, setPreference } = useTheme();
   const [succeeded, setSucceeded] = useState(false);
-  const [form] = useState(
-    () =>
-      new SignInForm(async (phone, password) => {
-        setSucceeded(false);
-        const result = await previewSignIn(phone, password);
-        if (result.ok) setSucceeded(true);
-        return result;
-      }),
-  );
-  useEffect(() => {
-    form.activate();
-    return () => form.dispose();
-  }, [form]);
 
   useLayoutEffect(() => {
     navigation.setOptions({
@@ -54,15 +42,22 @@ export function DevSignIn({ navigation }: RootScreenProps<"DevSignIn">) {
   }, [navigation]);
 
   return (
-    <SignInScreen
-      form={form}
+    <SessionSignIn
+      handoff={previewHandoff}
+      flows={{
+        onCreateAccount: () => navigation.navigate("DevCreateAccount"),
+        onForgotPassword: () => navigation.navigate("DevRecoverPassword"),
+      }}
+      submit={async (phone, password) => {
+        setSucceeded(false);
+        const result = await previewSignIn(phone, password);
+        if (result.ok) setSucceeded(true);
+        return result;
+      }}
       footer={
         <>
           {succeeded ? <InlineFeedback tone="success" title="Signed in (preview)" /> : null}
-          <Button label={scheme === "dark" ? "Light" : "Dark"} variant="ghost"
-            accessibilityLabel={`Switch to ${scheme === "dark" ? "light" : "dark"} appearance`}
-            onPress={() => setPreference(scheme === "dark" ? "light" : "dark")}
-          />
+          <AppearanceToggle />
           <Button label="Developer menu" variant="ghost" onPress={() => navigation.goBack()} />
         </>
       }
