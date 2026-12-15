@@ -5,5 +5,6 @@
 - [API integration](api.md): current adapter and web contract boundaries.
 - [Run/setup](../README.md): app setup and historical SwiftUI reference.
 - [React Native setup](../react-native/README.md): Expo toolchain, dev-client/release workflow and integration contract.
+- [Edra Student setup](../student/README.md): separate student app bootstrap, identity, public configuration and build commands.
 
 Shared [app boundaries](../../docs/engineering/application-boundaries.md) and [brand](../../docs/engineering/brand.md) are canonical. Plans and unresolved review choices stay outside this index.
