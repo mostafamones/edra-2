@@ -1,16 +1,26 @@
 import type { Assignment, StudentWork } from "./types";
 
 /**
- * A narrowing of the student list to one part or question: the students who lost marks on it, or
- * those who got full marks, or those with no question-level mark. Like the marks chart,
- * lost/full outcomes only count marks entered question by question.
+ * A narrowing of the student list to one part/question (lost/full/unmarked) or a score distribution bucket (e.g. 90–100%).
  */
-export type MarkFocus = { kind: "part" | "question"; id: string; outcome: "lost" | "unmarked" | "full" };
+export type PartQuestionFocus = { kind: "part" | "question"; id: string; outcome: "lost" | "unmarked" | "full" };
+export type RangeFocus = { kind: "range"; min: number; max: number };
+export type MarkFocus = PartQuestionFocus | RangeFocus;
 
 export type FocusTarget = { label: string; title: string; max: number };
 
+export const rangeLabel = (focus: RangeFocus) => `${focus.min}–${focus.max}%`;
+
+/** Matches the exact same 10-percentage-point bucketing used by ScoreDistribution. */
+export function matchesScoreRange(total: string | null, maxScore: number, complete: boolean, focus: RangeFocus): boolean {
+  if (!complete || total === null || maxScore <= 0) return false;
+  const pct = (Number(total) / maxScore) * 100;
+  const bucket = Math.min(Math.max(0, Math.floor(pct / 10)), 9);
+  return bucket * 10 === focus.min;
+}
+
 /** The focused part or question: its short label ("1.3", "P2"), full title, and maximum. */
-export function focusTarget(assignment: Assignment, focus: Pick<MarkFocus, "kind" | "id">): FocusTarget | null {
+export function focusTarget(assignment: Assignment, focus: Pick<PartQuestionFocus, "kind" | "id">): FocusTarget | null {
   for (const part of assignment.parts) {
     if (focus.kind === "part" && part.id === focus.id) {
       return { label: `P${part.position}`, title: `Part ${part.position} · ${part.title}`, max: Number(part.maxScore) };
@@ -24,7 +34,7 @@ export function focusTarget(assignment: Assignment, focus: Pick<MarkFocus, "kind
 }
 
 /** The student's score on the focused part (fast marks included) or question, or null while it has none. */
-export function focusScore(student: StudentWork, focus: Pick<MarkFocus, "kind" | "id">): number | null {
+export function focusScore(student: StudentWork, focus: Pick<PartQuestionFocus, "kind" | "id">): number | null {
   if (focus.kind === "question") {
     const answer = student.answers.find((entry) => entry.questionId === focus.id);
     return answer ? Number(answer.score) : null;
@@ -34,7 +44,7 @@ export function focusScore(student: StudentWork, focus: Pick<MarkFocus, "kind" |
 }
 
 /** Unmarked means no question-level score; scored outcomes compare that score with the maximum. */
-export function matchesFocus(student: StudentWork, focus: MarkFocus, max: number): boolean {
+export function matchesFocus(student: StudentWork, focus: PartQuestionFocus, max: number): boolean {
   const score = focusScore(student, focus);
   if (focus.outcome === "unmarked") return score === null;
   if (score === null) return false;

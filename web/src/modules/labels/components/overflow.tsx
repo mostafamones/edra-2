@@ -29,7 +29,7 @@ export function LabelOverflow({ labels, className, trailing }: { labels: readonl
     return () => observer.disconnect();
   }, [hasLabels]);
 
-  if (!hasLabels) return trailing ?? null;
+  if (!hasLabels && !trailing) return null;
   const [first, ...rest] = labels;
   return (
     <div ref={root} className={cn("relative min-w-0 flex-1 basis-0", className)}>
@@ -38,7 +38,7 @@ export function LabelOverflow({ labels, className, trailing }: { labels: readonl
         <div ref={full} className="flex w-max gap-1">{labels.map((label) => <LabelBadge key={label.id} label={label} />)}</div>
       </div>
       <div className="flex items-center gap-1">
-      {overflowing && rest.length > 0 ? (
+      {!hasLabels ? null : overflowing && rest.length > 0 ? (
         <>
           <div className="flex min-w-0"><LabelBadge label={first} /></div>
           <Tooltip delayDuration={500}>

@@ -5,9 +5,7 @@ import { IconCalendar } from "@/components/shared/icons";
 
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
-import { Field, FieldLabel } from "@/components/ui/field";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { cn } from "@/lib/utils";
 import type { AssignmentFormValues } from "../../validation";
 
 /** The advisory due date; the time is always 11:59 PM academy time. Nothing is rejected because of it. */
@@ -16,8 +14,6 @@ export function DueFields() {
   const [open, setOpen] = useState(false);
 
   return (
-    <Field>
-      <FieldLabel htmlFor="assignment-due-date">Due date</FieldLabel>
       <Controller
         control={control}
         name="dueDate"
@@ -26,10 +22,10 @@ export function DueFields() {
           return (
             <Popover open={open} onOpenChange={setOpen}>
               <PopoverTrigger asChild>
-                <Button id="assignment-due-date" type="button" variant="outline"
-                  className={cn("w-full justify-start font-normal", !selected && "text-muted-foreground")}>
+                <Button id="assignment-due-date" type="button" size="xs" variant="ghost" aria-label="Due date"
+                  className="justify-start text-muted-foreground">
                   <IconCalendar className="text-muted-foreground" />
-                  {selected ? format(selected, "MMM d, yyyy") : "Pick a date"}
+                  {selected ? format(selected, "MMM d, yyyy") : "Due date"}
                 </Button>
               </PopoverTrigger>
               <PopoverContent align="start" className="w-auto p-0">
@@ -46,6 +42,5 @@ export function DueFields() {
           );
         }}
       />
-    </Field>
   );
 }

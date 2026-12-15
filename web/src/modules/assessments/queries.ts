@@ -1,8 +1,8 @@
 import { z } from "zod";
 
 import { createClient } from "@/lib/supabase/client";
-import { ASSIGNMENT_STATES, PART_KINDS } from "@/modules/assignments";
-import { EXAM_PART_KINDS, EXAM_PHASES } from "@/modules/exams";
+import { ASSIGNMENT_STATES, PART_KINDS } from "@/modules/assignments/types";
+import { EXAM_PART_KINDS, EXAM_PHASES } from "@/modules/exams/types";
 import { labelSchema } from "@/modules/labels";
 import { ALL, type AssessmentListParams } from "./params";
 import { ASSESSMENT_TYPES, type AssessmentPage } from "./types";

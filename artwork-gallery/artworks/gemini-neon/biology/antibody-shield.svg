@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" data-title="Immunity and Defense" data-primary="#2563eb">
+<defs><pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".8" fill="#bed5ff" opacity=".3"/></pattern><radialGradient id="glow" cx=".28" cy=".2" r=".8"><stop stop-color="#f3f7ff"/><stop offset=".45" stop-color="#87b0ff"/><stop offset="1" stop-color="#2655bb"/></radialGradient><linearGradient id="shd" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#87b0ff" stop-opacity="0.25"/><stop offset="1" stop-color="#2655bb" stop-opacity="0.6"/></linearGradient></defs>
+<rect width="200" height="200" fill="url(#dots)"/>
+<g transform="translate(-16 0)">
+<circle cx="116" cy="100" r="78" fill="none" stroke="#bed5ff" stroke-width=".8" opacity=".18"/>
+<path d="M116 42L162 60V104C162 132 140 150 116 160C92 150 70 132 70 104V60Z" fill="url(#shd)" stroke="#dce8ff" stroke-width="1.3"/>
+<path d="M116 134V104M116 104L96 84M116 104L136 84" fill="none" stroke="#f3f7ff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M100 94L90 84M132 94L142 84" fill="none" stroke="#dce8ff" stroke-width="1.4" stroke-linecap="round"/>
+<circle cx="116" cy="76" r="22" fill="#87b0ff" opacity=".22"/>
+<circle cx="116" cy="76" r="12" fill="url(#glow)"/>
+<g stroke="#ffffff" stroke-width="1" stroke-linecap="round" opacity=".8">
+  <line x1="116" y1="60" x2="116" y2="64"/><line x1="104" y1="68" x2="107" y2="71"/>
+  <line x1="128" y1="68" x2="125" y2="71"/>
+</g>
+<path transform="translate(166 46) scale(0.5)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#ffffff" opacity="1"/>
+<path transform="translate(60 148) scale(0.36)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#dce8ff" opacity="0.85"/>
+</g>
+</svg>

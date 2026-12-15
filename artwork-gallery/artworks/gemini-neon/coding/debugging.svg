@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" data-title="Debugging and Testing" data-primary="#ef4444">
+<defs><pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".8" fill="#ffc3bd" opacity=".3"/></pattern><radialGradient id="glow" cx=".28" cy=".2" r=".8"><stop stop-color="#fff4f3"/><stop offset=".45" stop-color="#ff8a82"/><stop offset="1" stop-color="#a82427"/></radialGradient><linearGradient id="surf" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ff8a82" stop-opacity=".32"/><stop offset="1" stop-color="#a82427" stop-opacity=".68"/></linearGradient></defs>
+<rect width="200" height="200" fill="url(#dots)"/>
+<circle cx="100" cy="100" r="78" fill="none" stroke="#ffc3bd" stroke-width=".8" opacity=".2"/>
+<circle cx="94" cy="94" r="48" fill="url(#surf)" stroke="#ffdfdc" stroke-width="2"/>
+<line x1="128" y1="128" x2="156" y2="156" stroke="#fff4f3" stroke-width="8" stroke-linecap="round"/>
+<circle cx="94" cy="94" r="24" fill="#ff8a82" opacity=".22"/>
+<ellipse cx="94" cy="98" rx="14" ry="18" fill="url(#glow)" stroke="#fff4f3" stroke-width="1.2"/>
+<circle cx="94" cy="76" r="8" fill="#fff4f3"/>
+<g stroke="#fff4f3" stroke-width="2" stroke-linecap="round">
+  <line x1="78" y1="88" x2="68" y2="82"/><line x1="78" y1="98" x2="66" y2="98"/><line x1="78" y1="108" x2="68" y2="114"/>
+  <line x1="110" y1="88" x2="120" y2="82"/><line x1="110" y1="98" x2="122" y2="98"/><line x1="110" y1="108" x2="120" y2="114"/>
+</g>
+<path transform="translate(152 48) scale(0.46)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#ffffff" opacity="1"/>
+<path transform="translate(44 148) scale(0.35)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#ffdfdc" opacity="0.85"/>
+</svg>

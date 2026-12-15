@@ -18,11 +18,11 @@ import { cookieSession, registeredRuns, rpc, sessionIdOf } from "../service";
  * reach the terminal. Every request re-checks the grant, allowlist, project, ready run and bound session.
  */
 
-const REDIRECT = /^http:\/\/127\.0\.0\.1:(\d{4,5})\/callback$/;
+export const REDIRECT = /^http:\/\/127\.0\.0\.1:(\d{4,5})\/callback$/;
 const CHALLENGE = /^[A-Za-z0-9_-]{43}$/;
 const STATE = /^[A-Za-z0-9_-]{16,128}$/;
-const VERIFIER = /^[A-Za-z0-9._~-]{43,128}$/;
-const CREDENTIAL = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.([A-Za-z0-9_-]{43})$/;
+export const VERIFIER = /^[A-Za-z0-9._~-]{43,128}$/;
+export const CREDENTIAL = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.([A-Za-z0-9_-]{43})$/;
 const FIELDS = ["response_type", "redirect_uri", "state", "code_challenge", "code_challenge_method"] as const;
 const noStore = { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" };
 
@@ -67,7 +67,7 @@ export async function loadCliConsent(query: string): Promise<CliConsent> {
   return { status: "ready", fields: consent.fields, runs: runs.map((run) => ({ id: run.id, academySlug: run.academy_slug })) };
 }
 
-async function readForm(request: Request) {
+export async function readForm(request: Request) {
   if (request.headers.get("content-type")?.split(";")[0] !== "application/x-www-form-urlencoded") return null;
   const text = await request.text();
   if (text.length > 4096) return null;
@@ -85,7 +85,7 @@ export async function readMachineJson(request: Request, limit = 65_536): Promise
   try { return JSON.parse(text); } catch { return null; }
 }
 
-function toCallback(redirectUri: string, state: string, result: { code: string } | { error: string }) {
+export function toCallback(redirectUri: string, state: string, result: { code: string } | { error: string }) {
   const url = new URL(redirectUri);
   for (const [key, value] of Object.entries({ ...result, state })) url.searchParams.set(key, value);
   return new Response(null, { status: 303, headers: { ...noStore, Location: url.href } });

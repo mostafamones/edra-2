@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" data-title="Electron orbitals" data-primary="#84cc16">
+<defs><pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".8" fill="#d9f2c4" opacity=".3"/></pattern><linearGradient id="lobe" x1="0" y1="0" x2="0" y2="-74" gradientUnits="userSpaceOnUse"><stop stop-color="#639d00" stop-opacity=".5"/><stop offset="1" stop-color="#f1faea" stop-opacity=".95"/></linearGradient><radialGradient id="core" cx=".28" cy=".2" r=".8"><stop stop-color="#ffffff"/><stop offset=".45" stop-color="#d9f2c4"/><stop offset="1" stop-color="#639d00"/></radialGradient></defs>
+<rect width="200" height="200" fill="url(#dots)"/>
+<g transform="translate(100 100)">
+<g stroke="#d9f2c4" stroke-width=".8" stroke-dasharray="2 4" opacity=".5"><path d="M-92 0H92M0 -92V92M-58 40L58 -40"/></g>
+<g fill="url(#lobe)" stroke="#d9f2c4" stroke-width=".8"><path d="M0 0C18 -20 30 -60 0 -74C-30 -60 -18 -20 0 0Z" transform="rotate(35) scale(.7 .62)" opacity=".7"/><path d="M0 0C18 -20 30 -60 0 -74C-30 -60 -18 -20 0 0Z" transform="rotate(215) scale(.7 .62)" opacity=".7"/><path d="M0 0C18 -20 30 -60 0 -74C-30 -60 -18 -20 0 0Z" transform="rotate(90)"/><path d="M0 0C18 -20 30 -60 0 -74C-30 -60 -18 -20 0 0Z" transform="rotate(270)"/><path d="M0 0C18 -20 30 -60 0 -74C-30 -60 -18 -20 0 0Z"/><path d="M0 0C18 -20 30 -60 0 -74C-30 -60 -18 -20 0 0Z" transform="rotate(180)"/></g>
+<circle r="14" fill="#d9f2c4" opacity=".18"/><circle r="7" fill="url(#core)"/></g>
+<path transform="translate(164 40) scale(0.5)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#ffffff" opacity="1"/><path transform="translate(36 164) scale(0.35)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#d9f2c4" opacity="1"/>
+</svg>

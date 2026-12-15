@@ -25,6 +25,7 @@ import { Empty, EmptyContent, EmptyHeader, EmptyMedia, EmptyTitle } from "@/comp
 import { Skeleton } from "@/components/ui/skeleton";
 import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
+import type { ArtworkId } from "@/lib/artwork/schema";
 import { changeLesson, createLesson, copyLesson, loadWorkspace, saveLesson } from "../actions";
 import { setLessonLabel } from "../labels";
 import { DEFAULT_LESSON_VIEW, STATE_LABELS, LESSON_STATUSES, isLessonInReview, matchesLabels, matchesStatuses, unwrapContent, type ContentLesson, type LessonView } from "../types";
@@ -240,6 +241,8 @@ function WorkspaceContent({ academy, data }: { academy: AcademyEntry; data: Cont
     onCommit: commitStep, onCancel: () => setStep(null),
     onRequireOrder: (section, required) => void curriculum(section.program_id, revision => ({ kind: "update", academyId: academy.id, programId: section.program_id, revision, sectionId: section.id, name: null, requireLessonOrder: required }),
       current => ({ ...current, sections: current.sections.map(s => s.id === section.id ? { ...s, require_lesson_order: required } : s) })),
+    onArtwork: (section, { artwork, color }) => void curriculum(section.program_id, revision => ({ kind: "artwork", academyId: academy.id, programId: section.program_id, revision, sectionId: section.id, artwork: artwork as ArtworkId | null, color }),
+      current => ({ ...current, sections: current.sections.map(s => s.id === section.id ? { ...s, artwork, artwork_color: color } : s) })),
     onScope: section => setScope({ programId: section.program_id, sectionId: section.id }),
   };
   // Section actions name their own program; root actions are wired per tree below.
@@ -333,6 +336,9 @@ function WorkspaceContent({ academy, data }: { academy: AcademyEntry; data: Cont
     onArchive: (lesson, from) => { opener.current = from; setArchiving(lesson); },
     onSchedule: (lesson, from) => { opener.current = from; setScheduling(lesson.id); },
     onRestore: lesson => void change(lesson, "restore"),
+    // Lesson artwork is chosen in the editor: the menu opens it with the picker showing.
+    hasArtwork: lesson => !!lesson.artwork,
+    onArtwork: lesson => router.push(`${href(`/app/content/${lesson.id}`)}?artwork=1`),
     onSheet: (lesson, from, tab) => setSheet({ lessonId: lesson.id, tab, opener: from }),
     optionalReview: lesson => placementOf(lesson.id)?.optional_review,
     onOptionalReview: (lesson, optional) => void curriculum(lesson.program_id, revision => ({ kind: "review", academyId: academy.id, programId: lesson.program_id, revision, lessonId: lesson.id, optional }),

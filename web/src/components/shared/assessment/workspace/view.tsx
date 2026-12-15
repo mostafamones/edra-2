@@ -1,77 +1,98 @@
 
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import Link from "@/components/shared/link";
-import { IconAlertCircle, IconDots, IconPencil } from "@/components/shared/icons";
+import { IconAlertCircle, IconChecklist, IconDots, IconPencil } from "@/components/shared/icons";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Card } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { HeaderActions } from "@/components/shared/header-actions";
+import { AssessmentSheetButton } from "../sheet-button";
+import { useOpenSheet } from "@/components/shared/sheet-stack";
+import { Separator } from "@/components/ui/separator";
+import { UserAccountIcon } from "@hugeicons/core-free-icons";
+import { RecordFact } from "@/components/shared/record-fact";
+import type { MarkFocus } from "@/modules/assignments";
 import { useCanonicalHref } from "@/modules/navigation";
 
-export type WorkspaceTab = "overview" | "students";
+export type RecordLayout = {
+  identity: ReactNode;
+  notices: ReactNode;
+  showStudents: (focus?: MarkFocus) => void;
+  showQuestions: (partId?: string) => void;
+  showOverview: () => void;
+};
 
 type Props = {
-  noun: string;
+  noun: "assignment" | "exam";
+  labels: ReactNode;
   route: string;
   id: string;
   title: string;
+  description: string;
   /** Next to the title: the state or phase badge. */
   badge: ReactNode;
   /** The row of facts under the title: audience, due date, timer. */
-  meta: ReactNode;
+  meta: (onStudents: () => void) => ReactNode;
   /** The marking sheet trigger. */
-  mark?: ReactNode;
+  mark: boolean;
   canEdit: boolean;
   /** Once setup is locked, Edit moves into the actions menu and Mark takes its place. */
   editInMenu?: boolean;
   /** The lifecycle menu or dialogs of the type; `edit` is the Edit menu item while `editInMenu`. */
   more?: (edit: ReactNode) => ReactNode;
-  /** Icon-only archive control, leftmost of the actions. */
-  archive?: ReactNode;
   yearOpen: boolean;
   archived: boolean;
   ready: boolean;
   /** What still blocks setup, shown while the assessment is not ready. */
   setup: ReactNode;
-  /** Further notices of the type, above the tabs. */
+  /** Further notices of the type, below the record. */
   notices?: ReactNode;
-  /** The count beside the Students tab. */
-  studentCount: ReactNode;
-  overview: (api: { showStudents: () => void }) => ReactNode;
-  students: ReactNode;
+  overview: (api: RecordLayout) => ReactNode;
 };
 
-/**
- * The workspace every assessment shares: a header (title, state, facts, actions), the read-only and
- * setup notices, then an Overview tab and a Students tab. Types fill the slots.
- */
 export function WorkspaceView(props: Props) {
-  const { noun, route, id, title, badge, meta, mark, canEdit, editInMenu, more, archive, yearOpen, archived, ready, setup, notices, studentCount, overview, students } = props;
+  const { noun, route, id, title, badge, meta, mark, canEdit, editInMenu, more, yearOpen, archived, ready, setup, notices, description, overview, labels } = props;
   const href = useCanonicalHref();
-  const [view, setView] = useState<WorkspaceTab>("overview");
+  const open = useOpenSheet();
+  const request = { kind: "assessment", type: noun, id } as const;
+  const showStudents = (focus?: MarkFocus) => open?.({ ...request, tab: "students", focus });
+  const showQuestions = (partId?: string) => open?.({ ...request, tab: "questions", partId });
+  const showOverview = () => open?.({ ...request, tab: "summary" });
   const editHref = href(`/app/${route}/${id}/edit`);
   const menuEdit = canEdit && editInMenu ? <DropdownMenuItem asChild><Link href={editHref}><IconPencil />Edit</Link></DropdownMenuItem> : null;
-  return (
-    <>
-      <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
-        <div className="flex min-w-0 flex-col gap-2">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-2xl font-bold tracking-tight break-words">{title}</h1>
-            {badge}
-          </div>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">{meta}</div>
+  const identity = (
+    <Card className="rise-in min-w-0 gap-5 p-5 sm:p-6">
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0 flex-1 basis-44">
+          <h1 dir="auto" className="font-heading text-2xl leading-tight font-semibold tracking-tight wrap-anywhere">{title}</h1>
         </div>
-        <div className="flex flex-wrap gap-2">
-          {archive}
-          {editInMenu ? <>{more?.(menuEdit)}{mark}</> : <>
-            {mark}
-            {more?.(null)}
-            {canEdit && <Button asChild><Link href={editHref}><IconPencil />{ready ? "Edit" : "Continue editing"}</Link></Button>}
-          </>}
+        <div className="flex flex-wrap items-center gap-2 *:data-[slot=button]:h-8">
+          {more?.(menuEdit)}
+          {mark && <Button variant="outline" size="sm" onClick={() => open?.({ ...request, tab: "mark" })}><IconChecklist />Mark</Button>}
+          {canEdit && !editInMenu && (
+            <Button asChild size="sm" variant={ready ? "outline" : "default"}>
+              <Link href={editHref}><IconPencil />{ready ? "Edit" : "Continue editing"}</Link>
+            </Button>
+          )}
+        </div>
+        <div className="flex w-full min-w-0 items-center gap-1.5">
+          <Badge variant="secondary" className="capitalize">{noun}</Badge>
+          {badge}
+          <Separator orientation="vertical" className="mx-0.5 h-3.5! self-center!" />
+          {labels}
         </div>
       </header>
-
+      {description && <p dir="auto" className="text-sm whitespace-pre-wrap text-muted-foreground wrap-anywhere">{description}</p>}
+      <div className="mt-auto grid gap-x-5 gap-y-4 sm:grid-cols-2">
+        {meta(() => showStudents())}
+      </div>
+    </Card>
+  );
+  const feedback = (
+    <>
       {!yearOpen && (
         <Alert>
           <IconAlertCircle />
@@ -87,19 +108,13 @@ export function WorkspaceView(props: Props) {
         </Alert>
       )}
       {notices}
-
-      <Tabs value={view} onValueChange={(value) => setView(value as WorkspaceTab)} className="gap-6">
-        <TabsList variant="line" className="w-full justify-start border-b pb-[5px]">
-          <TabsTrigger value="overview" className="flex-none px-3">Overview</TabsTrigger>
-          <TabsTrigger value="students" className="flex-none px-3">
-            Students
-            <span className="text-xs text-muted-foreground tabular-nums">{studentCount}</span>
-          </TabsTrigger>
-        </TabsList>
-        <TabsContent value="overview">{overview({ showStudents: () => setView("students") })}</TabsContent>
-        <TabsContent value="students">{students}</TabsContent>
-      </Tabs>
     </>
+  );
+  return (
+    <div className="flex min-w-0 flex-1 flex-col gap-4">
+      <HeaderActions><AssessmentSheetButton type={noun} id={id} /></HeaderActions>
+      {overview({ identity, notices: feedback, showStudents, showQuestions, showOverview })}
+    </div>
   );
 }
 
@@ -107,8 +122,18 @@ export function WorkspaceView(props: Props) {
 export function WorkspaceMenu({ children }: { children: ReactNode }) {
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger asChild><Button variant="outline" size="icon" aria-label="More actions"><IconDots /></Button></DropdownMenuTrigger>
+      <DropdownMenuTrigger asChild><Button variant="outline" size="icon-sm" aria-label="More actions"><IconDots /></Button></DropdownMenuTrigger>
       <DropdownMenuContent align="end">{children}</DropdownMenuContent>
     </DropdownMenu>
+  );
+}
+
+export function StudentsFact({ children, onClick }: { children: ReactNode; onClick: () => void }) {
+  return (
+    <div className="relative min-w-0">
+      <RecordFact icon={UserAccountIcon} label="Students">{children}</RecordFact>
+      <Button type="button" variant="ghost" aria-label="Students" onClick={onClick}
+        className="absolute inset-0 size-full cursor-pointer hover:bg-foreground/5 dark:hover:bg-foreground/5" />
+    </div>
   );
 }

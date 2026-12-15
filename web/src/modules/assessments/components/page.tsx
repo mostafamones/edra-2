@@ -90,11 +90,14 @@ function ListContent({ academy }: { academy: AcademyEntry }) {
       } finally {
         applying.current -= 1;
         // Refreshing between quick changes would bring back the state before the later ones.
-        if (applying.current === 0) await refreshList();
+        if (applying.current === 0) {
+          void queryClient.invalidateQueries({ queryKey: [...assessmentsRootKey(academyId), "labels"] });
+          await refreshList();
+        }
       }
     },
     onManageLabels: managesLabels ? (opener) => setManaging({ open: true, opener }) : undefined,
-    onLifecycle: isManager(academy.role) && year !== ALL ? (row, action, opener) => setLifecycle({ row, action, opener }) : undefined,
+    onLifecycle: isManager(academy.role) && year !== ALL ? (row, action, opener) => setLifecycle({ item: row.item, action, opener }) : undefined,
   };
   const names = useAudienceNames(academyId);
   useEffect(() => { rememberAssessmentList(academy.slug, query); }, [academy.slug, query]);

@@ -92,8 +92,10 @@ export function assignmentDetailsDraft(value: Assignment, values: QuickValues): 
     dueAt: savedInstant(values.dueAt, value.dueAt),
     parts: value.parts.map((part) => ({
       id: part.id, title: titles.get(part.id) ?? part.title, instructions: part.instructions, kind: part.kind,
+      ...(part.responseMode && { responseMode: part.responseMode }),
       maxScore: part.authoredMaxScore ?? part.maxScore,
       questions: part.questions.map((question) => ({
+        ...(part.responseMode && { modelAnswer: question.modelAnswer ?? "" }),
         id: question.id, prompt: question.prompt, maxScore: question.maxScore,
         choices: question.choices.map((choice) => ({ id: choice.id, label: choice.label, isCorrect: choice.isCorrect })),
       })),

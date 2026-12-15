@@ -3,9 +3,10 @@ import "@tanstack/react-start/server-only";
 import { createHmac, timingSafeEqual } from "node:crypto";
 
 /**
- * Meta WhatsApp Cloud API adapter for academic parent messages from Edra's own sender. Provider
- * details stay here; callers see template sends, outcomes and status events. Authentication
- * messaging is a separate Edge Function and does not use this adapter.
+ * Meta WhatsApp Cloud API adapter: academic parent messages from Edra's own sender, and the shared
+ * webhook (signature, status events, inbound messages). Provider details stay here; callers see
+ * template sends, outcomes and parsed events. Authentication OTP messaging is a separate Edge
+ * Function and does not use this adapter.
  */
 export type ParentTemplate = { name: string; language: string };
 export type WhatsAppConfig = {
@@ -42,6 +43,30 @@ export function whatsappConfig(env: Record<string, string | undefined> = process
     mode, phoneNumberId: env.WHATSAPP_PARENT_PHONE_NUMBER_ID!, accessToken: env.WHATSAPP_PARENT_ACCESS_TOKEN!, appSecret: env.WHATSAPP_APP_SECRET!,
     verifyToken: env.WHATSAPP_WEBHOOK_VERIFY_TOKEN!, graphApiVersion: version, templates, testRecipients,
   };
+}
+
+/**
+ * The webhook needs only the app secret (POST signatures) and verify token (GET subscription), so it
+ * works whether or not outbound parent dispatch is configured. Null when either is missing.
+ */
+export type WebhookConfig = { appSecret: string; verifyToken: string };
+export function whatsappWebhookConfig(env: Record<string, string | undefined> = process.env): WebhookConfig | null {
+  const appSecret = env.WHATSAPP_APP_SECRET?.trim();
+  const verifyToken = env.WHATSAPP_WEBHOOK_VERIFY_TOKEN?.trim();
+  return appSecret && verifyToken ? { appSecret, verifyToken } : null;
+}
+
+/**
+ * The Edra number that receives verification messages: its Cloud API phone number id (inbound
+ * messages to any other id are ignored) and its international digits for wa.me links. Null disables
+ * inbound verification.
+ */
+export type InboundConfig = { phoneNumberId: string; number: string };
+export function whatsappInboundConfig(env: Record<string, string | undefined> = process.env): InboundConfig | null {
+  const phoneNumberId = env.WHATSAPP_VERIFICATION_PHONE_NUMBER_ID?.trim();
+  const number = env.WHATSAPP_VERIFICATION_NUMBER?.trim().replace(/^\+/, "");
+  if (!phoneNumberId || !/^\d{1,30}$/.test(phoneNumberId) || !number || !/^[1-9]\d{7,14}$/.test(number)) return null;
+  return { phoneNumberId, number };
 }
 
 export type SendOutcome =
@@ -83,10 +108,42 @@ export async function sendTemplate(config: WhatsAppConfig, to: string, template:
 
 /** X-Hub-Signature-256 over the raw body. */
 export function validSignature(appSecret: string, rawBody: string, header: string | null): boolean {
-  const match = /^sha256=([0-9a-f]{64})$/.exec(header ?? "");
+  const match = /^sha256=([0-9a-f]{64})$/i.exec(header ?? "");
   if (!match) return false;
   const expected = createHmac("sha256", appSecret).update(rawBody, "utf8").digest();
   return timingSafeEqual(expected, Buffer.from(match[1], "hex"));
+}
+
+export type InboundText = {
+  messageId: string;
+  /** The receiving business number's Cloud API id (`metadata.phone_number_id`). */
+  phoneNumberId: string;
+  /** Sender's WhatsApp number as international digits (`from`). */
+  from: string;
+  sentAt: Date;
+  body: string;
+};
+
+/** Inbound text messages from a webhook payload. Statuses, other message types and malformed items are skipped. */
+export function inboundTexts(payload: unknown): InboundText[] {
+  const messages: InboundText[] = [];
+  const entries = (payload as { entry?: unknown })?.entry;
+  if (!Array.isArray(entries)) return messages;
+  for (const entry of entries) for (const change of (entry as { changes?: unknown[] })?.changes ?? []) {
+    const value = (change as { field?: unknown; value?: { metadata?: { phone_number_id?: unknown }; messages?: unknown } })?.value;
+    if ((change as { field?: unknown }).field !== "messages" || !Array.isArray(value?.messages)) continue;
+    const phoneNumberId = value.metadata?.phone_number_id;
+    if (typeof phoneNumberId !== "string" || !phoneNumberId) continue;
+    for (const raw of value.messages) {
+      const item = raw as { id?: unknown; from?: unknown; timestamp?: unknown; type?: unknown; text?: { body?: unknown } };
+      if (item.type !== "text" || typeof item.id !== "string" || !item.id || item.id.length > 200) continue;
+      if (typeof item.from !== "string" || !/^[1-9]\d{7,14}$/.test(item.from)) continue;
+      const seconds = typeof item.timestamp === "string" && /^\d{1,12}$/.test(item.timestamp) ? Number(item.timestamp) : NaN;
+      if (!Number.isFinite(seconds) || typeof item.text?.body !== "string") continue;
+      messages.push({ messageId: item.id, phoneNumberId, from: item.from, sentAt: new Date(seconds * 1000), body: item.text.body.slice(0, 4096) });
+    }
+  }
+  return messages;
 }
 
 export type StatusEvent = {

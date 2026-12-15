@@ -1,5 +1,6 @@
 -- Academy profile and contacts (EDRA-128): column grants, Owner/Head Admin-only edits, contact
 -- format constraints, immutable identity, atomic failure and compare-and-update on updated_at.
+-- Banner artwork: default from the subject on insert, keyword mapping, format checks and editor-only changes.
 -- Run with `npm run test:db` against the disposable GitHub Actions database (see docs/engineering.md).
 -- Everything runs in one transaction that is rolled back. Any failed assertion aborts with an error.
 
@@ -41,6 +42,8 @@ do $$ begin
     and has_column_privilege('authenticated', 'public.academies', 'subject', 'update')
     and has_column_privilege('authenticated', 'public.academies', 'phone', 'update')
     and has_column_privilege('authenticated', 'public.academies', 'whatsapp', 'update')
+    and has_column_privilege('authenticated', 'public.academies', 'banner_artwork', 'update')
+    and has_column_privilege('authenticated', 'public.academies', 'banner_color', 'update')
     and not has_column_privilege('authenticated', 'public.academies', 'slug', 'update')
     and not has_column_privilege('authenticated', 'public.academies', 'id', 'update')
     and not has_column_privilege('authenticated', 'public.academies', 'created_by', 'update')
@@ -91,6 +94,37 @@ begin
   perform pg_temp.check(pg_temp.fails(format($s$ update public.academies set icon = 'rocket' where id = %L $s$, p)), 'unknown icon rejected');
 end $$;
 
+-- Every academy gets a banner from its subject: English or Arabic keywords pick the artwork subject, Abstract
+-- otherwise, and the academy id picks the piece. An explicit banner is kept; colors default to the artwork's own.
+do $$
+declare
+  p constant uuid := 'adadadad-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  q constant uuid := 'adadadad-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+  pair text[];
+begin
+  perform pg_temp.check((select banner_artwork like 'mathematics/%' and banner_color is null
+    and banner_artwork = edra_private.default_artwork(subject, id) from public.academies where id = p), 'math academy gets a stable mathematics banner');
+  perform pg_temp.check((select banner_artwork like 'abstract/%' from public.academies where id = q), 'unmatched subject falls back to abstract');
+  foreach pair slice 1 in array array[
+      ['Physics', 'physics'], ['فيزياء', 'physics'], ['Mathematics', 'mathematics'], ['الرياضيات', 'mathematics'], ['Algebra', 'mathematics'],
+      ['Chemistry', 'chemistry'], ['كيمياء', 'chemistry'], ['Biology', 'biology'], ['أحياء', 'biology'], ['Bio', 'biology'],
+      ['English', 'languages'], ['لغة عربية', 'languages'], ['French', 'languages'], ['Programming', 'coding'], ['برمجة', 'coding'],
+      ['ICT', 'coding'], ['Dictation', 'abstract'], ['Science', 'abstract'], ['', 'abstract']] loop
+    perform pg_temp.check(edra_private.artwork_subject(pair[1]) = pair[2], format('%s maps to %s', pair[1], pair[2]));
+  end loop;
+  perform pg_temp.check((select count(distinct edra_private.default_artwork('Physics', gen_random_uuid())) > 1 from generate_series(1, 40)), 'same-subject academies vary');
+
+  insert into public.academies (id, name, slug, icon, subject, created_by, banner_artwork, banner_color) values
+    ('adadadad-cccc-4ccc-8ccc-cccccccccccc', 'Profile Academy R', 'profile-academy-r', 'school', 'Physics', 'ad111111-1111-4111-8111-111111111111', 'coding/python', '#2f6fe0');
+  perform pg_temp.check((select banner_artwork = 'coding/python' and banner_color = '#2f6fe0' from public.academies where id = 'adadadad-cccc-4ccc-8ccc-cccccccccccc'), 'explicit banner kept');
+
+  perform pg_temp.check(pg_temp.fails(format($s$ update public.academies set banner_artwork = null where id = %L $s$, p)), 'banner required');
+  perform pg_temp.check(pg_temp.fails(format($s$ update public.academies set banner_artwork = 'Physics/Atom' where id = %L $s$, p)), 'banner id format');
+  perform pg_temp.check(pg_temp.fails(format($s$ update public.academies set banner_color = '#2F6FE0' where id = %L $s$, p)), 'uppercase color rejected');
+  perform pg_temp.check(pg_temp.fails(format($s$ update public.academies set banner_color = 'blue' where id = %L $s$, p)), 'named color rejected');
+  perform pg_temp.check(not has_function_privilege('authenticated', 'edra_private.default_artwork(text, uuid)', 'execute'), 'default artwork stays private');
+end $$;
+
 grant usage on schema public, auth to authenticated;
 set local role authenticated;
 
@@ -133,6 +167,24 @@ begin
   perform pg_temp.check(pg_temp.fails(format($s$ update public.academies set created_by = 'ad222222-2222-4222-8222-222222222222' where id = %L $s$, p)), 'creator not writable');
   perform pg_temp.check(pg_temp.fails(format($s$ update public.academies set updated_at = now() - interval '1 day' where id = %L $s$, p)), 'updated_at not writable');
   perform pg_temp.check(pg_temp.fails(format($s$ update public.academies set id = gen_random_uuid() where id = %L $s$, p)), 'id not writable');
+end $$;
+
+-- Owners change the banner with the rest of the profile; nobody else does.
+do $$
+declare
+  p constant uuid := 'adadadad-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  rows integer;
+begin
+  perform pg_temp.act('ad111111-1111-4111-8111-111111111111');
+  update public.academies set banner_artwork = 'physics/atom', banner_color = '#2f6fe0' where id = p;
+  get diagnostics rows = row_count;
+  perform pg_temp.check(rows = 1 and (select banner_artwork = 'physics/atom' and banner_color = '#2f6fe0' from public.academies where id = p), 'owner sets banner');
+  update public.academies set banner_color = null where id = p;
+  perform pg_temp.check((select banner_color is null from public.academies where id = p), 'owner resets banner color');
+  perform pg_temp.act('ad444444-4444-4444-8444-444444444444');
+  update public.academies set banner_artwork = 'coding/python' where id = p;
+  get diagnostics rows = row_count;
+  perform pg_temp.check(rows = 0 and (select banner_artwork = 'physics/atom' from public.academies where id = p), 'instructor cannot change banner');
 end $$;
 
 -- Admin, Instructor, suspended, removed, cross-academy and unauthenticated callers change nothing.

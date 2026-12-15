@@ -25,6 +25,7 @@ export type PartQuestion = {
   id: string;
   position: number;
   prompt: string;
+  modelAnswer?: string;
   /** Exact decimal string. */
   maxScore: string;
   choices: QuestionChoice[];
@@ -40,6 +41,7 @@ export type AssignmentPart = {
   /** Exact decimal string; derived from the questions of a typed part. */
   maxScore: string;
   kind: PartKind | null;
+  responseMode?: "typed" | "upload";
   issues: PartIssue[];
   questions: PartQuestion[];
 };
@@ -111,10 +113,11 @@ export type DraftPart = {
   title: string;
   instructions: string;
   kind: PartKind | null;
+  responseMode?: "typed" | "upload";
   maxScore: string;
   questions: DraftQuestion[];
 };
-export type DraftQuestion = { id?: string; prompt: string; maxScore: string; choices: { id?: string; label: string; isCorrect: boolean }[] };
+export type DraftQuestion = { id?: string; prompt: string; modelAnswer?: string; maxScore: string; choices: { id?: string; label: string; isCorrect: boolean }[] };
 
 export type AudiencePreview = { recipientCount: number; uncodedCount: number };
 

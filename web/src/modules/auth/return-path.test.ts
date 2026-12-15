@@ -20,5 +20,13 @@ describe("safeNextPath", () => {
     expect(safeNextPath("/\\evil.example/learn")).toBe("/");
     expect(safeNextPath("https://evil.example/learn")).toBe("/");
     expect(safeNextPath("/auth/login?next=/auth/login")).toBe("/");
+    expect(safeNextPath("/auth/signup?next=/")).toBe("/");
+  });
+
+  it("returns to developer consent pages after sign-in", () => {
+    const consent = "/auth/dev-agent?response_type=code&redirect_uri=http%3A%2F%2F127.0.0.1%3A51235%2Fcallback&state=abc";
+    expect(safeNextPath(consent)).toBe(consent);
+    expect(safeNextPath("/auth/dev-cli?response_type=code")).toBe("/auth/dev-cli?response_type=code");
+    expect(safeNextPath("/auth/dev-agent/extra")).toBe("/");
   });
 });

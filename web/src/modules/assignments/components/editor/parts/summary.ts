@@ -7,7 +7,7 @@ import { countLabel, PART_KIND_ICONS, PART_KIND_LABELS } from "../../shared/labe
 export function summarizePart(part: FormPart, index: number): PartSummary {
   return {
     title: part.title.trim() || `Part ${index + 1}`,
-    subtitle: `${PART_KIND_LABELS[part.kind]}${part.kind !== "legacy" ? ` · ${countLabel(part.kind, part.questions.length)}` : ""}`,
+    subtitle: `${part.responseMode ? "Essay" : PART_KIND_LABELS[part.kind]}${part.kind !== "legacy" ? ` · ${countLabel(part.responseMode ? "online_questions" : part.kind, part.questions.length)}` : ""}`,
     max: formPartMax(part),
     unfinished: formPartIssues(part).length > 0,
     icon: PART_KIND_ICONS[part.kind],

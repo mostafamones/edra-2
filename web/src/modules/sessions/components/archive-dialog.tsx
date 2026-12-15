@@ -1,4 +1,5 @@
 import { taughtRootKey } from "@/modules/content";
+import { invalidateStudentProgress } from "@/modules/students/contract";
 
 import { useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -107,6 +108,8 @@ export function ArchiveSessionDialog({ academyId, sessionId, mode, open, onClose
         queryClient.invalidateQueries({ queryKey: sessionsRootKey(targetAcademyId) }),
         queryClient.invalidateQueries({ queryKey: attendanceRootKey(targetAcademyId) }),
         queryClient.invalidateQueries({ queryKey: taughtRootKey(targetAcademyId, session.id) }),
+        // The roster is not loaded here, so every record of the academy refreshes.
+        invalidateStudentProgress(queryClient, targetAcademyId),
       ]);
       if (!isCurrentAcademy(targetAcademyId)) return;
       if (result.outcome === "conflict") {

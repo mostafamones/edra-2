@@ -26,13 +26,14 @@ import { getParentCodeErrorMessage, studentOnboardingCopy } from "../copy/studen
 import { OnboardingContentTransition } from "./content-transition";
 import { OnboardingFooter } from "./footer";
 import { OnboardingFrame } from "./frame";
+import { ParentLink } from "./parent-link";
 
 const STAGES = [
   { prefix: "preparatory-", title: "Preparatory" },
   { prefix: "secondary-", title: "Secondary" },
 ] as const;
 
-export function StudentOnboarding({ initialParentPhone }: { initialParentPhone: string | null }) {
+export function StudentOnboarding({ initialParentPhone, parentLink = false }: { initialParentPhone: string | null; parentLink?: boolean }) {
   const router = useRouter();
   const reduceMotion = useReducedMotion();
   const [step, setStep] = useState(initialParentPhone ? 2 : 1);
@@ -47,6 +48,7 @@ export function StudentOnboarding({ initialParentPhone }: { initialParentPhone: 
   const [busy, setBusy] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const [cooldownUntil, setCooldownUntil] = useState<string | null>(null);
+  const [linkActive, setLinkActive] = useState(false);
 
   useEffect(() => {
     if (initialParentPhone) return;
@@ -168,7 +170,12 @@ export function StudentOnboarding({ initialParentPhone }: { initialParentPhone: 
   }
 
   const currentScreenCopy = step === 1
-    ? studentOnboardingCopy.screens.parentNumber
+    ? {
+        title: studentOnboardingCopy.screens.parentNumber.title,
+        description: parentLink
+          ? studentOnboardingCopy.screens.parentNumber.linkDescription
+          : studentOnboardingCopy.screens.parentNumber.description,
+      }
     : studentOnboardingCopy.screens.level;
 
   return (
@@ -219,20 +226,34 @@ export function StudentOnboarding({ initialParentPhone }: { initialParentPhone: 
                               placeholder={studentOnboardingCopy.phone.placeholder}
                               value={phone}
                               onChange={(event) => setPhone(event.target.value)}
-                              disabled={busy || Boolean(challenge)}
+                              disabled={busy || Boolean(challenge) || linkActive}
                               required
                               containerClassName="min-w-0 flex-1"
                             />
-                            {!challenge && (
+                            {!parentLink && !challenge && !linkActive && (
                               <Button type="button" variant="outline" onClick={requestCode} disabled={busy || resendSeconds > 0} className="h-10 min-w-48">
                                 {busy ? studentOnboardingCopy.phone.starting : studentOnboardingCopy.phone.start}
                               </Button>
                             )}
                           </div>
-                          {!challenge && resendSeconds > 0 && (
+                          {!parentLink && !challenge && !linkActive && resendSeconds > 0 && (
                             <p className="text-sm text-muted-foreground">{studentOnboardingCopy.phone.cooldown(resendSeconds)}</p>
                           )}
                         </div>
+
+                        {parentLink && !challenge && (
+                          <ParentLink
+                            phone={phone}
+                            disabled={busy}
+                            onStarted={setLinkActive}
+                            onError={setError}
+                            onVerified={(verifiedPhone) => {
+                              setPhone(verifiedPhone);
+                              setCooldownUntil(null);
+                              setVerified(true);
+                            }}
+                          />
+                        )}
 
                         {challenge && (
                           <div className="space-y-1">

@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" data-title="Inscribed Tablet" data-primary="#d97706">
+<defs><pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".8" fill="#ffc79d" opacity=".3"/></pattern><radialGradient id="seal" cx=".28" cy=".2" r=".8"><stop stop-color="#fff5ed"/><stop offset=".45" stop-color="#fe922a"/><stop offset="1" stop-color="#8c4a00"/></radialGradient><linearGradient id="stone" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ffc79d" stop-opacity="0.2"/><stop offset="0.5" stop-color="#ca6e00" stop-opacity="0.14"/><stop offset="1" stop-color="#562b00" stop-opacity="0.38"/></linearGradient></defs>
+<rect width="200" height="200" fill="url(#dots)"/>
+<g transform="translate(-8 -2)">
+<circle cx="108" cy="102" r="82" fill="none" stroke="#ffc79d" stroke-width=".8" opacity=".18"/>
+<path d="M62 166V66A46 40 0 0 1 154 66V166Q154 172 148 172H68Q62 172 62 166Z" fill="url(#stone)" stroke="#ffe2cc" stroke-width="1.2"/>
+<line x1="72" y1="82" x2="144" y2="82" stroke="#ffc79d" stroke-width=".8" opacity=".55"/>
+<line x1="72" y1="124" x2="144" y2="124" stroke="#ffc79d" stroke-width=".8" opacity=".55"/>
+<g fill="none" stroke="#fff5ed" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round" opacity=".9">
+<circle cx="84" cy="64" r="5"/><path d="M98 69L104 59L110 69Z"/><rect x="118" y="60" width="9" height="9" rx="1.5"/><path d="M135 60V69M132 64.5H138"/>
+</g>
+<g fill="none" stroke="#ffe2cc" stroke-width="1.2" stroke-linecap="round" opacity=".85">
+<path d="M76 96C84 90 92 102 100 96C108 90 116 102 124 96C132 90 136 98 140 96"/>
+<path d="M76 110C86 114 96 106 106 110C116 114 126 106 138 110"/>
+</g>
+<g stroke="#ffc79d" stroke-width="1.2" stroke-linecap="round" opacity=".75">
+<line x1="76" y1="138" x2="114" y2="138"/><line x1="122" y1="138" x2="140" y2="138"/>
+<line x1="76" y1="150" x2="104" y2="150"/><line x1="112" y1="150" x2="140" y2="150"/>
+<line x1="76" y1="160" x2="128" y2="160"/>
+</g>
+<circle cx="108" cy="40" r="18" fill="#fe922a" opacity=".16"/>
+<circle cx="108" cy="40" r="9.5" fill="url(#seal)"/>
+<path transform="translate(164 46) scale(0.52)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#ffffff" opacity="1"/>
+<path transform="translate(46 148) scale(0.38)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#ffe2cc" opacity="0.9"/>
+</g>
+</svg>

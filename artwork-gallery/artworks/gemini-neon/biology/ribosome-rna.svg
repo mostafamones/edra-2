@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" data-title="RNA and Protein Synthesis" data-primary="#10b981">
+<defs><pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".8" fill="#89ecbe" opacity=".3"/></pattern><radialGradient id="glow" cx=".28" cy=".2" r=".8"><stop stop-color="#eafcf2"/><stop offset=".45" stop-color="#1dd092"/><stop offset="1" stop-color="#006f4c"/></radialGradient></defs>
+<rect width="200" height="200" fill="url(#dots)"/>
+<g transform="translate(-14 0)">
+<circle cx="114" cy="100" r="78" fill="none" stroke="#89ecbe" stroke-width=".8" opacity=".18"/>
+<path d="M56 124Q86 112 114 124T172 124" fill="none" stroke="#eafcf2" stroke-width="1.6" stroke-linecap="round"/>
+<g stroke="#c3f6dc" stroke-width="1.1" stroke-linecap="round">
+  <line x1="72" y1="119" x2="72" y2="129"/><line x1="86" y1="118" x2="86" y2="128"/>
+  <line x1="142" y1="120" x2="142" y2="130"/><line x1="156" y1="122" x2="156" y2="132"/>
+</g>
+<ellipse cx="114" cy="124" rx="28" ry="16" fill="#00a270" fill-opacity=".6" stroke="#c3f6dc" stroke-width="1.1"/>
+<circle cx="114" cy="96" r="32" fill="#1dd092" opacity=".18"/>
+<ellipse cx="114" cy="96" rx="34" ry="24" fill="url(#glow)" stroke="#eafcf2" stroke-width="1.1"/>
+<path d="M114 72C116 58 130 52 142 46" fill="none" stroke="#a8e0ff" stroke-width="1.2" stroke-linecap="round"/>
+<circle cx="114" cy="68" r="4.5" fill="#a8e0ff"/>
+<circle cx="124" cy="56" r="4.5" fill="#00b9fa"/>
+<circle cx="138" cy="48" r="5" fill="#ffffff"/>
+<path transform="translate(164 52) scale(0.48)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#ffffff" opacity="1"/>
+<path transform="translate(60 148) scale(0.36)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#c3f6dc" opacity="0.85"/>
+</g>
+</svg>

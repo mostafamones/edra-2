@@ -17,8 +17,11 @@ import {
 const HERE = dirname(fileURLToPath(import.meta.url));
 const WEB = join(HERE, "../..");
 const SCRIPTS = join(HERE, "scripts");
+const CALLBACK_HOST = "127.0.0.1";
+const CALLBACK_PORT = 51234;
 const USAGE = `Usage: npm run dev:data -- <command>
   login [--origin http://app.edra.localhost:3000] [--no-open]   sign in through the browser and pick the academy
+                                                                 callback at http://${CALLBACK_HOST}:${CALLBACK_PORT}/callback
   logout                                                         revoke the grant and delete the local credential
   status                                                         the granted academy, run, year, levels and role
   commands [--origin URL]                                       the operation catalogue (name, writes, input schema)
@@ -102,8 +105,15 @@ async function login(options) {
   const origin = checkOrigin(options.origin ?? DEFAULT_ORIGIN);
   const { verifier, challenge, state } = pkce();
   const server = createServer();
-  await new Promise((done) => server.listen(0, "127.0.0.1", done));
-  const redirectUri = `http://127.0.0.1:${server.address().port}/callback`;
+  const redirectUri = `http://${CALLBACK_HOST}:${CALLBACK_PORT}/callback`;
+  await new Promise((resolve, reject) => {
+    const onError = (error) => reject(new Error(`Cannot start the login callback at ${redirectUri} (${error.code ?? error.message}).`));
+    server.once("error", onError);
+    server.listen(CALLBACK_PORT, CALLBACK_HOST, () => {
+      server.off("error", onError);
+      resolve();
+    });
+  });
   const url = authorizeUrl(origin, { redirectUri, state, challenge });
   note(`Open this URL to sign in and choose the academy:\n${url}`);
   if (!options["no-open"]) openBrowser(url);

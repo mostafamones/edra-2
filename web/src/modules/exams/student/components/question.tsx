@@ -45,7 +45,7 @@ export function StudentExamQuestionView({ question, part, value, conflict, edita
         {flag}
       </div>
       {part?.instructions && <p className="whitespace-pre-wrap text-sm break-words text-muted-foreground">{part.instructions}</p>}
-      {question.prompt && <div className="whitespace-pre-wrap leading-7 break-words"><RichText value={question.prompt} /></div>}
+      {question.prompt && <div className="whitespace-pre-wrap leading-7 break-words"><RichText value={question.prompt} images="full" /></div>}
       <Separator />
       {conflict && <Conflict question={question} saved={conflict} disabled={!editable} onResolve={onResolve} />}
       {question.kind === "question_sheet" ? (
@@ -73,7 +73,7 @@ export function StudentExamQuestionView({ question, part, value, conflict, edita
                   <div id={`choice-text-${choice.id}`} onClick={(event) => { if (!(event.target as HTMLElement).closest("[data-image-id]")) pick(); }}
                     className={cn("min-h-9 flex-1 rounded-md border px-3 py-1.5 text-sm leading-6 whitespace-pre-wrap transition-colors",
                       editable && "cursor-pointer hover:bg-muted/50", selected && "border-primary/60 bg-primary/5")}>
-                    <RichText value={choice.label} />
+                    <RichText value={choice.label} images="full" />
                   </div>
                 </div>
               );

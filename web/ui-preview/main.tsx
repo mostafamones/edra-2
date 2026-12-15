@@ -15,6 +15,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from ".
 import { Toaster } from "sonner";
 import { HomeExample } from "./home";
 import { LessonsExample } from "./lessons";
+import { ConcernsExample } from "./chat";
+import { ExamExample } from "./exam";
 import { ContentWorkspacePage } from "../src/modules/content/components/workspace";
 import "../src/styles/globals.css";
 import "./preview.css";
@@ -39,9 +41,9 @@ function HistoryExample() {
 }
 function Preview() {
   return <QueryClientProvider client={cache}><TooltipProvider>
-    <header className="flex flex-wrap items-end gap-4 border-b p-4"><div className="mr-auto"><p className="font-semibold">Edra UI review</p><p className="text-sm text-muted-foreground">Synthetic data · No academy changes</p></div><Choice label="View" field="view" value={view} values={["home", "coupons", "history", "curriculum", "lessons"]} /><Choice label="State" field="state" value={state} values={["ready", "loading", "empty", "error"]} /><Choice label="Theme" field="theme" value={theme} values={["dark", "light"]} /></header>
+    <header className="flex flex-wrap items-end gap-4 border-b p-4"><div className="mr-auto"><p className="font-semibold">Edra UI review</p><p className="text-sm text-muted-foreground">Synthetic data · No academy changes</p></div><Choice label="View" field="view" value={view} values={["home", "coupons", "history", "curriculum", "lessons", "concerns", "exam"]} /><Choice label="State" field="state" value={state} values={["ready", "loading", "empty", "error", "offline"]} /><Choice label="Theme" field="theme" value={theme} values={["dark", "light"]} /></header>
     <div className="flex min-h-16 items-center justify-end border-b px-4" id="header-actions" />
-    <div data-testid="reference-view">{view === "home" ? <HomeExample state={state} /> : view === "curriculum" ? <ContentWorkspacePage /> : view === "lessons" ? <LessonsExample state={state} /> : view === "coupons" ? <SettingsPage title="Coupons"><CouponsPage /></SettingsPage> : <HistoryExample />}</div><Toaster />
+    <div data-testid="reference-view">{view === "home" ? <HomeExample state={state} /> : view === "curriculum" ? <ContentWorkspacePage /> : view === "lessons" ? <LessonsExample state={state} /> : view === "concerns" ? <ConcernsExample /> : view === "exam" ? <ExamExample /> : view === "coupons" ? <SettingsPage title="Coupons"><CouponsPage /></SettingsPage> : <HistoryExample />}</div><Toaster />
   </TooltipProvider></QueryClientProvider>;
 }
 createRoot(document.getElementById("root")!).render(<Preview />);

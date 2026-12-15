@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@tanstack/react-start/server-only", () => ({}));
 
-import { sendTemplate, statusEvents, validSignature, whatsappConfig } from "./whatsapp";
+import { inboundTexts, sendTemplate, statusEvents, validSignature, whatsappConfig, whatsappInboundConfig, whatsappWebhookConfig } from "./whatsapp";
 
 const templates = JSON.stringify(Object.fromEntries(["absence", "absence_correction", "recovery", "result", "result_correction"]
   .map(kind => [kind, { name: `edra_parent_${kind}`, language: "ar" }])));
@@ -75,5 +75,37 @@ describe("webhooks", () => {
     ]);
     expect(statusEvents(null)).toEqual([]);
   });
+
+  it("extracts inbound text messages with the receiving number id", () => {
+    const payload = { entry: [{ changes: [
+      { field: "messages", value: { metadata: { phone_number_id: "555" }, messages: [
+        { id: "wamid.in1", from: "201012345678", timestamp: "1765540800", type: "text", text: { body: "Confirm my Edra account: EDRA-A-ABCDEFGHJKLM" } },
+        { id: "wamid.in2", from: "201012345678", timestamp: "1765540800", type: "image", image: {} },
+        { id: "wamid.in3", from: "+201012345678", timestamp: "1765540800", type: "text", text: { body: "x" } },
+        { id: "wamid.in4", from: "201012345678", timestamp: "soon", type: "text", text: { body: "x" } },
+      ] } },
+      { field: "messages", value: { messages: [{ id: "wamid.in5", from: "201012345678", timestamp: "1", type: "text", text: { body: "no metadata" } }] } },
+      { field: "account_update", value: { metadata: { phone_number_id: "555" }, messages: [{ id: "wamid.in6", from: "201012345678", timestamp: "1", type: "text", text: { body: "x" } }] } },
+    ] }] };
+    expect(inboundTexts(payload)).toEqual([{
+      messageId: "wamid.in1", phoneNumberId: "555", from: "201012345678", sentAt: new Date(1765540800_000), body: "Confirm my Edra account: EDRA-A-ABCDEFGHJKLM",
+    }]);
+    expect(statusEvents(payload)).toEqual([]);
+    expect(inboundTexts({ entry: "x" })).toEqual([]);
+  });
 });
 
+describe("webhook and inbound configuration", () => {
+  it("needs only the app secret and verify token, independent of parent dispatch", () => {
+    expect(whatsappWebhookConfig({ WHATSAPP_APP_SECRET: "secret", WHATSAPP_WEBHOOK_VERIFY_TOKEN: "verify" })).toEqual({ appSecret: "secret", verifyToken: "verify" });
+    expect(whatsappWebhookConfig({ WHATSAPP_APP_SECRET: "secret" })).toBeNull();
+    expect(whatsappWebhookConfig({ WHATSAPP_WEBHOOK_VERIFY_TOKEN: "verify" })).toBeNull();
+  });
+
+  it("requires the receiving phone number id and its wa.me number", () => {
+    expect(whatsappInboundConfig({ WHATSAPP_VERIFICATION_PHONE_NUMBER_ID: "555", WHATSAPP_VERIFICATION_NUMBER: "+201000000000" })).toEqual({ phoneNumberId: "555", number: "201000000000" });
+    expect(whatsappInboundConfig({ WHATSAPP_VERIFICATION_PHONE_NUMBER_ID: "555" })).toBeNull();
+    expect(whatsappInboundConfig({ WHATSAPP_VERIFICATION_PHONE_NUMBER_ID: "abc", WHATSAPP_VERIFICATION_NUMBER: "201000000000" })).toBeNull();
+    expect(whatsappInboundConfig({ WHATSAPP_VERIFICATION_PHONE_NUMBER_ID: "555", WHATSAPP_VERIFICATION_NUMBER: "0100" })).toBeNull();
+  });
+});

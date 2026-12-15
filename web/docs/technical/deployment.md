@@ -44,6 +44,8 @@ Use the source-specific setup for [send-whatsapp-auth](../../supabase/functions/
 
 Enable phone confirmation and configure the Send SMS Hook secret. Supply the approved production Authentication template/language, Meta sender ID/token and applicable provider configuration. Production uses the actual requested phone, not a redirected test recipient.
 
+Inbound WhatsApp verification (inbound-first signup and parent links by a message the person sends) runs in the Worker, not an Edge Function; configure it with [WhatsApp verification](whatsapp-verification.md). When it is enabled, signup creates accounts through the Auth admin API after the message arrives and never calls the Send SMS Hook, so signup does not depend on an approved outbound authentication template. Password recovery, account phone changes and the outbound parent code still send through the hook/functions above; they remain unavailable wherever outbound authentication messages are rejected. Set `WHATSAPP_SIGNUP_VERIFICATION=code` to keep the legacy outbound-code signup.
+
 Disable WHATSAPP_DEVELOPMENT_MODE and remove development recipient/OTP-log overrides. Check every function for production logging behavior. Keep template payload instructions matched to source; a development utility template is not the production authentication template.
 
 ### Current authentication/session behavior

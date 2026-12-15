@@ -4,9 +4,10 @@ import Link from "@/components/shared/link";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
   Add01Icon, ArrowDown01Icon, ArrowMoveDownRightIcon, ArrowMoveUpLeftIcon, ArrowRight01Icon, ArrowUp01Icon, Cancel01Icon, CenterFocusIcon,
-  Edit02Icon, FileAddIcon, Folder01Icon, FolderAddIcon, FolderOpenIcon, MoreHorizontalIcon,
+  Edit02Icon, FileAddIcon, Folder01Icon, FolderAddIcon, FolderOpenIcon, Image01Icon, MoreHorizontalIcon,
 } from "@hugeicons/core-free-icons";
 import { formatAcademyRelative } from "@/lib/academy-time";
+import { rise } from "@/lib/rise";
 import { cn } from "@/lib/utils";
 import { LabelOverflow, type Label } from "@/modules/labels";
 import { ActionBar, ActionBarSeparator } from "@/components/ui/action-bar";
@@ -17,6 +18,9 @@ import { Separator } from "@/components/ui/separator";
 import { ContextMenu, ContextMenuCheckboxItem, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { ArtworkArt } from "@/components/shared/artwork/art";
+import { ArtworkTilePicker, type ArtworkChoice } from "@/components/shared/artwork/tile-picker";
+import { findArtwork } from "@/lib/artwork";
 import type { ContentWorkspace } from "../data";
 import type { LessonType } from "../fields";
 import { dropDestination, findNode, keyboardMoves, lessonCount, planMoves, selectionOrder, type CurriculumNode, type CurriculumSection, type Destination, type DropZone } from "../curriculum";
@@ -37,6 +41,8 @@ export type CurriculumOps = {
   onPlace: (section: CurriculumSection) => void;
   onRename: (section: CurriculumSection) => void;
   onRequireOrder: (section: CurriculumSection, required: boolean) => void;
+  /** Sets or clears a section's artwork; the same people who may rename it. */
+  onArtwork: (section: CurriculumSection, value: ArtworkChoice) => void;
   onScope: (section: CurriculumSection) => void;
   /** The row being named in place: a new lesson or section at the end of `parentId`, or the section or lesson `id` being renamed. */
   editing: { kind: "lesson" | "section"; programId: string; parentId: string | null } | { kind: "rename"; id: string } | null;
@@ -57,7 +63,8 @@ const REVEAL = "absolute inset-y-0 end-2 flex items-center opacity-0 transition-
 
 // The scroll margin keeps a focused row clear of the phone's floating action bar.
 const ROW = "group/row relative flex min-h-10 items-center gap-2 pe-2 outline-none transition-colors max-sm:scroll-mb-16";
-const indent = (depth: number) => ({ paddingInlineStart: `${0.75 + depth * 1.25}rem` });
+/** Each level steps in 1.5rem; lessons sit a further 0.5rem in, so they read as the contents of their section. */
+const indent = (depth: number, lesson = false) => ({ paddingInlineStart: `${0.75 + depth * 1.5 + (lesson ? 0.5 : 0)}rem` });
 
 /**
  * One program's curriculum as compact rows. Rows drag like the material editor's: onto a row's top or bottom edge to
@@ -149,16 +156,17 @@ export function CurriculumTree({ programId, title, nodes, tree, results, ops, sh
   const barShown = !!movable;
   useEffect(() => { if (barShown) document.activeElement?.closest("[data-curriculum-row]")?.scrollIntoView({ block: "nearest" }); }, [barShown]);
   const drop = (target: Node, zone: DropZone) => { const ids = dragged; setDragged(null); if (ids) apply(planMoves(tree, ids, (t, id) => dropDestination(t, id, target.id, zone))); };
-  const row = (node: Node, depth: number, path?: string[]): ReactNode => {
+  // Rows rise in as they mount, staggered by depth and sibling order (capped), so a load cascades and an expanded section's children follow quickly.
+  const row = (node: Node, depth: number, path?: string[], index = 0): ReactNode => {
     const open = !collapsed.has(node.id) || (!results && draft?.parentId === node.id);
-    const props = { node, depth, path, selected: picked.includes(node.id), cut: cutSet.has(node.id), dragged, ops, shown,
+    const props = { node, depth, path, step: Math.min(depth + index, 10), selected: picked.includes(node.id), cut: cutSet.has(node.id), dragged, ops, shown,
       drag: !results && ops.canMove(node), onPick: (how: Pick) => pick(node.id, how), onDrop: (zone: DropZone) => drop(node, zone),
       // A selected row drags the whole selection.
       onDragStart: () => setDragged(movable?.includes(node.id) ? movable : [node.id]), onDragEnd: () => setDragged(null) };
     if (node.kind === "lesson") return <LessonRow key={node.id} {...props} lesson={node.lesson} optional={node.optionalReview} />;
     return <SectionRow key={node.id} {...props} section={node.section} count={lessonCount(node)} open={open}
       onToggle={() => setCollapsed(current => { const next = new Set(current); if (open) next.add(node.id); else next.delete(node.id); return next; })}>
-      {!results && open && [...node.children.map(child => row(child, depth + 1)), draft?.parentId === node.id && draftRow(depth + 1)].filter(Boolean)}
+      {!results && open && [...node.children.map((child, i) => row(child, depth + 1, undefined, i)), draft?.parentId === node.id && draftRow(depth + 1)].filter(Boolean)}
     </SectionRow>;
   };
   const only = movable?.length === 1 ? findNode(tree, movable[0]) : undefined;
@@ -175,7 +183,7 @@ export function CurriculumTree({ programId, title, nodes, tree, results, ops, sh
       {!folded && actions}
     </div>
     {!folded && <ol aria-label={`${title} curriculum`} className="overflow-hidden rounded-lg bg-card [&_li+li]:border-t [&_li+li]:border-border/60 [&_ol]:border-t [&_ol]:border-border/60">
-      {results ? results.map(({ node, path }) => row(node, 0, path)) : nodes.map(node => row(node, 0))}
+      {results ? results.map(({ node, path }, i) => row(node, 0, path, i)) : nodes.map((node, i) => row(node, 0, undefined, i))}
       {/* Search results don't show sections' children, so a new row there sits at the end. */}
       {(results || !draft?.parentId) && draftRow(0)}
     </ol>}
@@ -212,7 +220,7 @@ function BarButton({ label, keys, icon, disabled, onClick }: { label: string; ke
 }
 
 type RowProps = {
-  node: Node; depth: number; path?: string[]; selected: boolean; cut: boolean; drag: boolean; dragged: string[] | null; ops: CurriculumOps; shown: Shown;
+  node: Node; depth: number; path?: string[]; step: number; selected: boolean; cut: boolean; drag: boolean; dragged: string[] | null; ops: CurriculumOps; shown: Shown;
   onPick: (how: Pick) => void; onDragStart: () => void; onDragEnd: () => void; onDrop: (zone: DropZone) => void;
 };
 /** Drag, drop and selection handlers shared by both row kinds, as in the material editor. */
@@ -257,20 +265,32 @@ function SectionRow({ section, count, open, onToggle, children, ...props }: RowP
   const { ops } = props;
   const renaming = ops.editing?.kind === "rename" && ops.editing.id === section.id;
   const { handlers, zone, marker } = useRow({ ...props, drag: props.drag && !renaming });
-  return <li>
+  const [picking, setPicking] = useState(false);
+  // The menus return focus as they close, which would dismiss a picker opened from them; it opens after they close.
+  const pickAfterMenu = useRef(false);
+  const closeMenu = (event: Event) => {
+    if (!pickAfterMenu.current) return focusName(event);
+    pickAfterMenu.current = false;
+    event.preventDefault();
+    setPicking(true);
+  };
+  const onPickArtwork = () => { pickAfterMenu.current = true; };
+  return <li className="rise-in" style={rise(props.step)}>
     <ContextMenu><ContextMenuTrigger asChild>
     <div {...handlers} style={indent(props.depth)} data-selected={props.selected || undefined}
       // Clicks from the menus, including their portals, don't toggle.
       onClick={event => { if (!event.currentTarget.contains(event.target as globalThis.Node) || (event.target as HTMLElement).closest("[data-row-menu], input")) return; const how = pickOf(event); if (how) { props.onPick(how); return; } if (event.detail === 2) props.onPick("single"); onToggle(); }}
       onKeyDown={event => { if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); onToggle(); } }}
-      className={cn(ROW, "cursor-pointer", props.drag && "cursor-grab active:cursor-grabbing", zone === "into" ? "bg-primary/5 ring-1 ring-primary/50 ring-inset" : props.selected ? "bg-primary/10" : "focus-visible:ring-1 focus-visible:ring-ring/50 focus-visible:ring-inset", props.cut && "opacity-50")}>
+      className={cn(ROW, "cursor-pointer", findArtwork(section.artwork) && "py-2", props.drag && "cursor-grab active:cursor-grabbing", zone === "into" ? "bg-primary/5 ring-1 ring-primary/50 ring-inset" : props.selected ? "bg-primary/10" : "focus-visible:ring-1 focus-visible:ring-ring/50 focus-visible:ring-inset", props.cut && "opacity-50")}>
       {marker}
-      <HugeiconsIcon icon={open ? FolderOpenIcon : Folder01Icon} strokeWidth={1.5} className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+      <SectionArt section={section} open={open} ops={ops} picking={picking} onPicking={setPicking} />
       <span className="flex min-w-0 flex-1 items-center gap-1">
         <Path path={props.path} />
         {renaming ? <NameInput label={`Rename ${section.name}`} initial={section.name} ops={ops} />
           : <span dir="auto" className="truncate text-sm font-semibold text-muted-foreground">{section.name}</span>}
         <span className="shrink-0 ps-1 text-xs text-muted-foreground tabular-nums" aria-label={`${count} ${count === 1 ? "lesson" : "lessons"}`}>{count}</span>
+        {/* Marks the row as a section that opens and closes. */}
+        <HugeiconsIcon icon={ArrowRight01Icon} strokeWidth={1.5} aria-hidden="true" className={cn("size-3.5 shrink-0 text-muted-foreground/60 transition-transform motion-reduce:transition-none", open && "rotate-90")} />
         {/* The row toggles on click and Enter; this hidden button tells screen readers it expands, and its click reaches the row. */}
         <Button variant="ghost" size="icon-xs" className="sr-only" aria-expanded={open} aria-label={`${open ? "Collapse" : "Expand"} ${section.name}`} tabIndex={-1} />
       </span>
@@ -285,20 +305,59 @@ function SectionRow({ section, count, open, onToggle, children, ...props }: RowP
           </DropdownMenuTrigger></TooltipTrigger>
           <TooltipContent>Actions</TooltipContent>
         </Tooltip>
-        <DropdownMenuContent align="end" className="w-fit" onCloseAutoFocus={focusName}><SectionItems menu="dropdown" section={section} ops={ops} /></DropdownMenuContent>
+        <DropdownMenuContent align="end" className="w-fit" onCloseAutoFocus={closeMenu}><SectionItems menu="dropdown" section={section} ops={ops} onPickArtwork={onPickArtwork} /></DropdownMenuContent>
       </DropdownMenu></span>
     </div>
-    </ContextMenuTrigger><ContextMenuContent data-row-menu="" onCloseAutoFocus={focusName}><SectionItems menu="context" section={section} ops={ops} /></ContextMenuContent></ContextMenu>
+    </ContextMenuTrigger><ContextMenuContent data-row-menu="" onCloseAutoFocus={closeMenu}><SectionItems menu="context" section={section} ops={ops} onPickArtwork={onPickArtwork} /></ContextMenuContent></ContextMenu>
     {Array.isArray(children) && children.length > 0 && <ol aria-label={section.name}>{children}</ol>}
   </li>;
 }
 
+/** Who may rename a section may also change its artwork. */
+const sectionEditable = (section: CurriculumSection, ops: CurriculumOps) => ops.writable && (ops.manager || section.created_by === ops.userId);
+
+/**
+ * The section's leading mark: its artwork tile when it has one, otherwise the folder. Editors open the compact picker
+ * from the tile or from the section's menu, where the folder anchors it.
+ */
+function SectionArt({ section, open, ops, picking, onPicking }: { section: CurriculumSection; open: boolean; ops: CurriculumOps; picking: boolean; onPicking: (open: boolean) => void }) {
+  const artwork = findArtwork(section.artwork) ? section.artwork : null;
+  // The folder takes the tile's place and width, so section names line up with or without artwork.
+  const folder = <span className="grid size-7 shrink-0 place-items-center"><HugeiconsIcon icon={open ? FolderOpenIcon : Folder01Icon} strokeWidth={1.5} className="size-4 text-muted-foreground" aria-hidden="true" /></span>;
+  const tile = (className?: string) => <ArtworkArt artwork={artwork} color={section.artwork_color} variant="tile" className={cn("size-7 shrink-0 rounded-md", className)} />;
+  if (!sectionEditable(section, ops)) return artwork ? tile() : folder;
+  const value: ArtworkChoice = { artwork, color: artwork ? section.artwork_color : null };
+  const label = `Artwork for ${section.name}`;
+  return (
+    <ArtworkTilePicker value={value} open={picking} onOpenChange={onPicking}
+      onChange={next => { if (next.artwork !== value.artwork || next.color !== value.color) ops.onArtwork(section, next); }}>
+      {artwork
+        ? <span data-row-menu="" className="flex shrink-0">
+          <Tooltip delayDuration={500}>
+            <TooltipTrigger asChild>
+              <button type="button" aria-label={label} aria-haspopup="dialog" aria-expanded={picking} onClick={() => onPicking(!picking)}
+                className="rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background">{tile()}</button>
+            </TooltipTrigger>
+            <TooltipContent>Change artwork</TooltipContent>
+          </Tooltip>
+        </span>
+        : <span className="flex shrink-0">{folder}</span>}
+    </ArtworkTilePicker>
+  );
+}
+
+/** A lesson's own artwork, which sets it apart from the sections it otherwise follows; it is changed in the editor. */
+function LessonArt({ lesson }: { lesson: ContentLesson }) {
+  if (!findArtwork(lesson.artwork)) return null;
+  return <ArtworkArt artwork={lesson.artwork} color={lesson.artwork_color ?? null} variant="tile" className="size-7 shrink-0 rounded-md" />;
+}
+
 /** A section's actions, the same in its Actions button and right-click menu. */
-function SectionItems({ menu, section, ops }: { menu: "context" | "dropdown"; section: CurriculumSection; ops: CurriculumOps }) {
+function SectionItems({ menu, section, ops, onPickArtwork }: { menu: "context" | "dropdown"; section: CurriculumSection; ops: CurriculumOps; onPickArtwork: () => void }) {
   const Item: typeof ContextMenuItem = menu === "context" ? ContextMenuItem : DropdownMenuItem;
   const Separator: typeof ContextMenuSeparator = menu === "context" ? ContextMenuSeparator : DropdownMenuSeparator;
   const CheckboxItem: typeof ContextMenuCheckboxItem = menu === "context" ? ContextMenuCheckboxItem : DropdownMenuCheckboxItem;
-  const renamable = ops.writable && (ops.manager || section.created_by === ops.userId);
+  const renamable = sectionEditable(section, ops);
   return <>
     <Item onSelect={() => ops.onScope(section)}><HugeiconsIcon icon={CenterFocusIcon} strokeWidth={1.5} />Show only this section</Item>
     {ops.writable && <>
@@ -312,6 +371,7 @@ function SectionItems({ menu, section, ops }: { menu: "context" | "dropdown"; se
     </>}
     {(renamable || (ops.writable && ops.manager)) && <Separator />}
     {renamable && <Item onSelect={() => ops.onRename(section)}><HugeiconsIcon icon={Edit02Icon} strokeWidth={1.5} />Rename</Item>}
+    {renamable && <Item onSelect={onPickArtwork}><HugeiconsIcon icon={Image01Icon} strokeWidth={1.5} />{findArtwork(section.artwork) ? "Change artwork" : "Add artwork"}</Item>}
     {ops.writable && ops.manager && <CheckboxItem checked={section.require_lesson_order} onCheckedChange={checked => ops.onRequireOrder(section, checked === true)}>Require lesson order</CheckboxItem>}
   </>;
 }
@@ -324,17 +384,23 @@ function LessonRow({ lesson, optional, ...props }: RowProps & { lesson: ContentL
   const labels = shown.labels.filter(label => shown.labelIds[lesson.id]?.includes(label.id));
   const href = shown.href(lesson.id);
   const typed = !!lesson.draft.typeId && shown.types.some(type => type.id === lesson.draft.typeId);
-  return <li>
+  const hasArt = !!findArtwork(lesson.artwork);
+  return <li className="rise-in" style={rise(props.step)}>
     <LessonMenu lesson={lesson} href={href} actions={shown.menu}>
-      <div {...handlers} style={indent(props.depth)} data-selected={props.selected || undefined}
+      <div {...handlers} style={indent(props.depth, true)} data-selected={props.selected || undefined}
         onClick={event => { if (props.selected && !pickOf(event) && event.currentTarget.contains(event.target as globalThis.Node) && !(event.target as HTMLElement).closest("[data-row-menu]")) props.onPick("single"); }}
-        className={cn(ROW, "py-1.5", props.cut && "opacity-50", props.drag && "cursor-grab active:cursor-grabbing", props.selected ? "bg-primary/10" : "hover:bg-muted/40 focus-visible:bg-muted/40", lesson.state === "archived" && "text-muted-foreground")}>
+        className={cn(ROW, hasArt ? "py-2" : "py-1.5", props.cut && "opacity-50", props.drag && "cursor-grab active:cursor-grabbing", props.selected ? "bg-primary/10" : "hover:bg-muted/40 focus-visible:bg-muted/40", lesson.state === "archived" && "text-muted-foreground")}>
         {marker}
         <span className="flex min-w-0 flex-1 items-center gap-2">
-          <LessonStatusSquare lesson={lesson} />
+          <LessonArt lesson={lesson} />
+          {/* With artwork at the start, the status dot moves to the title's end. */}
+          {!hasArt && <LessonStatusSquare lesson={lesson} />}
           <Path path={props.path} />
           {renaming ? <NameInput label={`Rename ${lesson.draft.title}`} initial={lesson.draft.title} ops={props.ops} />
-            : <Link href={href} draggable={false} dir="auto" className="truncate text-sm font-medium outline-none hover:underline focus-visible:underline">{lesson.draft.title}</Link>}
+            // A plain click opens the lesson's sheet; modified and middle clicks still open the editor in a new tab.
+            : <Link href={href} draggable={false} dir="auto" className="truncate text-sm font-medium outline-none hover:underline focus-visible:underline"
+              onClick={event => { if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return; event.preventDefault(); shown.menu.onSheet(lesson, event.currentTarget, "overview"); }}>{lesson.draft.title}</Link>}
+          {hasArt && <LessonStatusSquare lesson={lesson} />}
           <span className="hidden shrink-0 items-center gap-1.5 sm:flex">
             {optional && <Badge variant="secondary">Optional review</Badge>}
             <LessonClassBadges value={lesson.draft} types={shown.types} />

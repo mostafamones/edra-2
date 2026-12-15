@@ -5,7 +5,7 @@ import { IconChecklist } from "@/components/shared/icons";
 import { MarkingGuard } from "./guard";
 import { Button } from "@/components/ui/button";
 import { Combobox, ComboboxContent, ComboboxEmpty, ComboboxInput, ComboboxItem, ComboboxList } from "@/components/ui/combobox";
-import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { FloatingSheet, FloatingSheetContent, FloatingSheetHeader, FloatingSheetTitle, FloatingSheetTrigger } from "@/components/ui/floating-sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 
 type Row = { recordId: string; fullName: string; studentCode: string | null };
@@ -21,6 +21,8 @@ type Props<R extends Row> = {
   form: (row: R, api: { onSaved: () => void }) => ReactNode;
   /** Renders inline in the caller's own sheet, under its guard, without the Mark button and sheet. */
   embedded?: Guard;
+  /** Opens directly on this student (e.g. when navigating from Students tab's Edit/Mark button). */
+  selectedStudent?: { id: string; seq: number } | null;
 };
 
 /** The student list renders in a portal outside the sheet; the sheet must not treat it as outside. */
@@ -39,12 +41,21 @@ export const inStudentList = (target: EventTarget | null) => target instanceof E
  * The marking flow every assessment shares: find a student by name or code, enter their marks, save,
  * and the search is ready for the next student.
  */
-export function MarkingSheet<R extends Row>({ unavailable, roster, summary, form, embedded }: Props<R>) {
+export function MarkingSheet<R extends Row>({ unavailable, roster, summary, form, embedded, selectedStudent }: Props<R>) {
   const [open, setOpen] = useState(false);
-  const [studentId, setStudentId] = useState<string | null>(null);
+  const [studentId, setStudentId] = useState<string | null>(selectedStudent?.id ?? null);
   const [typed, setTyped] = useState("");
   // Re-mounts the search after each save so it is empty and focused for the next student.
   const [round, setRound] = useState(0);
+  // Apply each new student request once, during render, instead of in an effect.
+  const [appliedStudent, setAppliedStudent] = useState(selectedStudent);
+  if (selectedStudent !== appliedStudent) {
+    setAppliedStudent(selectedStudent);
+    if (selectedStudent) {
+      setStudentId(selectedStudent.id);
+      setTyped("");
+    }
+  }
   const student = roster.rows.find((row) => row.recordId === studentId) ?? null;
 
   function next() {
@@ -99,18 +110,18 @@ export function MarkingSheet<R extends Row>({ unavailable, roster, summary, form
   if (embedded) return <><div className="p-4">{search(embedded)}</div>{chosen}</>;
   if (unavailable) return null;
   return (
-    <MarkingGuard>{(request) => <Sheet open={open} onOpenChange={(value) => { if (value) setOpen(true); else request(() => { setOpen(false); next(); }); }}>
-      <SheetTrigger asChild>
+    <MarkingGuard>{(request) => <FloatingSheet open={open} onOpenChange={(value) => { if (value) setOpen(true); else request(() => { setOpen(false); next(); }); }}>
+      <FloatingSheetTrigger asChild>
         <Button variant="outline"><IconChecklist />Mark</Button>
-      </SheetTrigger>
-      <SheetContent className="gap-0 data-[side=right]:w-full data-[side=right]:sm:max-w-xl"
+      </FloatingSheetTrigger>
+      <FloatingSheetContent className="w-xl gap-0"
         onInteractOutside={(event) => { if (inStudentList(event.target)) event.preventDefault(); }}>
-        <SheetHeader className="gap-3">
-          <SheetTitle>Mark students</SheetTitle>
+        <FloatingSheetHeader className="gap-3">
+          <FloatingSheetTitle>Mark students</FloatingSheetTitle>
           {search(request)}
-        </SheetHeader>
+        </FloatingSheetHeader>
         {chosen}
-      </SheetContent>
-    </Sheet>}</MarkingGuard>
+      </FloatingSheetContent>
+    </FloatingSheet>}</MarkingGuard>
   );
 }

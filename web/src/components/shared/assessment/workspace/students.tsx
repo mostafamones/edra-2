@@ -9,6 +9,7 @@ import { SortPopover } from "@/components/shared/sort-popover";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { ButtonGroup } from "@/components/ui/button-group";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
@@ -18,7 +19,7 @@ import { useAttemptKey } from "@/lib/attempt-key";
 import { useStudentCodeSettings } from "@/modules/students/codes/use-settings";
 import { ListPagination } from "@/components/shared/list-pagination";
 
-const PAGE_SIZE = 10;
+const PAGE_SIZE = 15;
 
 export type StudentRow = { recordId: string; fullName: string; studentCode: string | null; groupName: string | null; archived: boolean };
 
@@ -115,7 +116,7 @@ export function StudentsTable<R extends StudentRow>(props: Props<R>) {
   if (query.isPending) {
     return <div role="status" aria-label="Loading students" className="flex flex-col gap-2">{[0, 1, 2].map((key) => <Skeleton key={key} className="h-10 rounded-lg" />)}</div>;
   }
-  if (query.isError || !all) {
+  if (!all) {
     return (
       <Alert variant="destructive">
         <IconAlertCircle />
@@ -173,6 +174,12 @@ export function StudentsTable<R extends StudentRow>(props: Props<R>) {
   const empty = all.length === 0;
   return (
     <div className="flex flex-col gap-3">
+      {query.isError && (
+        <Alert variant="destructive">
+          <AlertTitle>Couldn’t refresh students</AlertTitle>
+          <AlertDescription><Button variant="outline" size="sm" onClick={() => void query.refetch()} disabled={query.isFetching}>Retry</Button></AlertDescription>
+        </Alert>
+      )}
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
         <InputGroup className="w-full sm:min-w-0 sm:max-w-lg sm:flex-1">
           <InputGroupInput type="search" placeholder="Search students" aria-label="Search students" value={search} onChange={(event) => setSearch(event.target.value)} />
@@ -180,8 +187,14 @@ export function StudentsTable<R extends StudentRow>(props: Props<R>) {
         </InputGroup>
         <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
           {toolbar}
-          <FilterPopover iconOnly fields={fields} />
-          {sort && <SortPopover value={order} defaultValue={sort.defaultValue} options={sort.options} onChange={setOrder} />}
+          {sort ? (
+            <ButtonGroup>
+              <FilterPopover iconOnly fields={fields} />
+              <SortPopover value={order} defaultValue={sort.defaultValue} options={sort.options} onChange={setOrder} />
+            </ButtonGroup>
+          ) : (
+            <FilterPopover iconOnly fields={fields} />
+          )}
           {announce && (
             <Button className="shrink-0" disabled={chosen.length === 0 || announcing} onClick={() => void runAnnounce()}>
               {announcing ? "Announcing…" : chosen.length ? `Announce ${chosen.length} result${chosen.length === 1 ? "" : "s"}` : "Announce results"}

@@ -65,6 +65,8 @@ export type Database = {
       }
       academies: {
         Row: {
+          banner_artwork: string
+          banner_color: string | null
           created_at: string
           created_by: string
           icon: string
@@ -77,6 +79,8 @@ export type Database = {
           whatsapp: string | null
         }
         Insert: {
+          banner_artwork?: string
+          banner_color?: string | null
           created_at?: string
           created_by: string
           icon: string
@@ -89,6 +93,8 @@ export type Database = {
           whatsapp?: string | null
         }
         Update: {
+          banner_artwork?: string
+          banner_color?: string | null
           created_at?: string
           created_by?: string
           icon?: string
@@ -1175,6 +1181,7 @@ export type Database = {
           excluded: boolean
           id: string
           max_score: number
+          model_answer: string
           part_id: string
           position: number
           prompt: string
@@ -1185,6 +1192,7 @@ export type Database = {
           excluded?: boolean
           id?: string
           max_score: number
+          model_answer?: string
           part_id: string
           position: number
           prompt?: string
@@ -1195,6 +1203,7 @@ export type Database = {
           excluded?: boolean
           id?: string
           max_score?: number
+          model_answer?: string
           part_id?: string
           position?: number
           prompt?: string
@@ -1226,6 +1235,7 @@ export type Database = {
           kind: Database["public"]["Enums"]["assignment_part_kind"] | null
           max_score: number
           position: number
+          response_mode: string | null
           title: string
         }
         Insert: {
@@ -1237,6 +1247,7 @@ export type Database = {
           kind?: Database["public"]["Enums"]["assignment_part_kind"] | null
           max_score: number
           position: number
+          response_mode?: string | null
           title: string
         }
         Update: {
@@ -1248,6 +1259,7 @@ export type Database = {
           kind?: Database["public"]["Enums"]["assignment_part_kind"] | null
           max_score?: number
           position?: number
+          response_mode?: string | null
           title?: string
         }
         Relationships: [
@@ -3420,6 +3432,8 @@ export type Database = {
       content_curriculum_sections: {
         Row: {
           academy_id: string
+          artwork: string | null
+          artwork_color: string | null
           created_at: string
           created_by: string | null
           id: string
@@ -3429,6 +3443,8 @@ export type Database = {
         }
         Insert: {
           academy_id: string
+          artwork?: string | null
+          artwork_color?: string | null
           created_at?: string
           created_by?: string | null
           id: string
@@ -3438,6 +3454,8 @@ export type Database = {
         }
         Update: {
           academy_id?: string
+          artwork?: string | null
+          artwork_color?: string | null
           created_at?: string
           created_by?: string | null
           id?: string
@@ -3681,6 +3699,8 @@ export type Database = {
       content_lessons: {
         Row: {
           academy_id: string
+          artwork: string | null
+          artwork_color: string | null
           created_at: string
           created_by: string
           draft: Json
@@ -3698,6 +3718,8 @@ export type Database = {
         }
         Insert: {
           academy_id: string
+          artwork?: string | null
+          artwork_color?: string | null
           created_at?: string
           created_by: string
           draft: Json
@@ -3715,6 +3737,8 @@ export type Database = {
         }
         Update: {
           academy_id?: string
+          artwork?: string | null
+          artwork_color?: string | null
           created_at?: string
           created_by?: string
           draft?: Json
@@ -5970,6 +5994,62 @@ export type Database = {
           },
         ]
       }
+      question_bank_assessment_links: {
+        Row: {
+          academy_id: string
+          assignment_question_id: string | null
+          bank_question_id: string | null
+          content_hash: string
+          exam_question_id: string | null
+          linked_at: string
+        }
+        Insert: {
+          academy_id: string
+          assignment_question_id?: string | null
+          bank_question_id?: string | null
+          content_hash: string
+          exam_question_id?: string | null
+          linked_at?: string
+        }
+        Update: {
+          academy_id?: string
+          assignment_question_id?: string | null
+          bank_question_id?: string | null
+          content_hash?: string
+          exam_question_id?: string | null
+          linked_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "question_bank_assessment_links_academy_id_bank_question_id_fkey"
+            columns: ["academy_id", "bank_question_id"]
+            isOneToOne: false
+            referencedRelation: "question_bank_questions"
+            referencedColumns: ["academy_id", "id"]
+          },
+          {
+            foreignKeyName: "question_bank_assessment_links_academy_id_fkey"
+            columns: ["academy_id"]
+            isOneToOne: false
+            referencedRelation: "academies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "question_bank_assessment_links_assignment_question_id_fkey"
+            columns: ["assignment_question_id"]
+            isOneToOne: true
+            referencedRelation: "assignment_part_questions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "question_bank_assessment_links_exam_question_id_fkey"
+            columns: ["exam_question_id"]
+            isOneToOne: true
+            referencedRelation: "exam_questions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       question_bank_collections: {
         Row: {
           academy_id: string
@@ -6123,10 +6203,14 @@ export type Database = {
         Row: {
           academy_id: string
           archived_at: string | null
+          content_hash: string | null
           created_at: string
           created_by: string
           id: string
           lesson_id: string | null
+          origin: string
+          origin_assessment_id: string | null
+          origin_assessment_type: string | null
           payload: Json
           program_id: string | null
           search_text: string | null
@@ -6134,10 +6218,14 @@ export type Database = {
         Insert: {
           academy_id: string
           archived_at?: string | null
+          content_hash?: string | null
           created_at?: string
           created_by: string
           id: string
           lesson_id?: string | null
+          origin?: string
+          origin_assessment_id?: string | null
+          origin_assessment_type?: string | null
           payload: Json
           program_id?: string | null
           search_text?: string | null
@@ -6145,10 +6233,14 @@ export type Database = {
         Update: {
           academy_id?: string
           archived_at?: string | null
+          content_hash?: string | null
           created_at?: string
           created_by?: string
           id?: string
           lesson_id?: string | null
+          origin?: string
+          origin_assessment_id?: string | null
+          origin_assessment_type?: string | null
           payload?: Json
           program_id?: string | null
           search_text?: string | null
@@ -8967,6 +9059,92 @@ export type Database = {
           },
         ]
       }
+      whatsapp_inbound_messages: {
+        Row: {
+          challenge_id: string | null
+          message_id: string
+          outcome: string
+          received_at: string
+          sender: string
+        }
+        Insert: {
+          challenge_id?: string | null
+          message_id: string
+          outcome: string
+          received_at?: string
+          sender: string
+        }
+        Update: {
+          challenge_id?: string | null
+          message_id?: string
+          outcome?: string
+          received_at?: string
+          sender?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_inbound_messages_challenge_id_fkey"
+            columns: ["challenge_id"]
+            isOneToOne: false
+            referencedRelation: "whatsapp_verification_challenges"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      whatsapp_verification_challenges: {
+        Row: {
+          attempts: number
+          claim_hash: string | null
+          completed_at: string | null
+          consumed_at: string | null
+          consumed_message_id: string | null
+          created_at: string
+          expires_at: string
+          full_name: string | null
+          id: string
+          phone: string
+          purpose: string
+          requester_hash: string | null
+          superseded_at: string | null
+          token_hash: string
+          user_id: string | null
+        }
+        Insert: {
+          attempts?: number
+          claim_hash?: string | null
+          completed_at?: string | null
+          consumed_at?: string | null
+          consumed_message_id?: string | null
+          created_at?: string
+          expires_at: string
+          full_name?: string | null
+          id?: string
+          phone: string
+          purpose: string
+          requester_hash?: string | null
+          superseded_at?: string | null
+          token_hash: string
+          user_id?: string | null
+        }
+        Update: {
+          attempts?: number
+          claim_hash?: string | null
+          completed_at?: string | null
+          consumed_at?: string | null
+          consumed_message_id?: string | null
+          created_at?: string
+          expires_at?: string
+          full_name?: string | null
+          id?: string
+          phone?: string
+          purpose?: string
+          requester_hash?: string | null
+          superseded_at?: string | null
+          token_hash?: string
+          user_id?: string | null
+        }
+        Relationships: []
+      }
     }
     Views: {
       counted_attendance: {
@@ -9288,6 +9466,10 @@ export type Database = {
         Args: { p_academy_id: string; p_exam_id: string; p_image_ids: string[] }
         Returns: Json
       }
+      backfill_question_bank_links: {
+        Args: never
+        Returns: number
+      }
       bump_attendance_revision: {
         Args: { p_session: Database["public"]["Tables"]["sessions"]["Row"] }
         Returns: number
@@ -9317,6 +9499,10 @@ export type Database = {
           p_lesson_id: string
         }
         Returns: Json
+      }
+      cancel_parent_whatsapp_verification: {
+        Args: { p_id: string; p_user_id: string }
+        Returns: boolean
       }
       cancel_student_import: {
         Args: { p_session_id: string }
@@ -9470,6 +9656,10 @@ export type Database = {
       }
       claim_parent_messages: {
         Args: { p_allowed_phones?: string[]; p_limit: number }
+        Returns: Json
+      }
+      claim_signup_whatsapp_verification: {
+        Args: { p_claim_hash: string; p_id: string }
         Returns: Json
       }
       complete_concern_media_purge: {
@@ -9650,6 +9840,16 @@ export type Database = {
         Args: { p_bucket: string; p_limit: number; p_window_seconds: number }
         Returns: Json
       }
+      consume_whatsapp_verification: {
+        Args: {
+          p_message_id: string
+          p_purpose: string
+          p_sender: string
+          p_sent_at: string
+          p_token_hash: string
+        }
+        Returns: Json
+      }
       content_assessment_options: {
         Args: {
           p_academy_id: string
@@ -9757,6 +9957,15 @@ export type Database = {
         }
         Returns: Json
       }
+      create_assignment_fixture: {
+        Args: {
+          p_academic_year_id: string
+          p_academy_id: string
+          p_assignment_id: string
+          p_draft: Json
+        }
+        Returns: Json
+      }
       create_concern: {
         Args: {
           p_academy_id: string
@@ -9841,6 +10050,15 @@ export type Database = {
         Returns: Json
       }
       create_exam: {
+        Args: {
+          p_academic_year_id: string
+          p_academy_id: string
+          p_draft: Json
+          p_exam_id: string
+        }
+        Returns: Json
+      }
+      create_exam_fixture: {
         Args: {
           p_academic_year_id: string
           p_academy_id: string
@@ -9986,6 +10204,117 @@ export type Database = {
         Args: { p_logical_id: string; p_run_id: string }
         Returns: Json
       }
+      dev_agent_cookie_session: {
+        Args: {
+          p_session_id: string
+          p_user_id: string
+        }
+        Returns: Json
+      }
+      dev_agent_handoff_redeem: {
+        Args: {
+          p_handoff_hash: string
+          p_session_id: string
+        }
+        Returns: Json
+      }
+      dev_agent_runner_exchange: {
+        Args: {
+          p_code_challenge: string
+          p_code_hash: string
+          p_redirect_uri: string
+          p_runner_id: string
+          p_token_hash: string
+        }
+        Returns: Json
+      }
+      dev_agent_runner_open: {
+        Args: {
+          p_code_challenge: string
+          p_code_hash: string
+          p_developer_id: string
+          p_label: string
+          p_project_ref: string
+          p_redirect_uri: string
+          p_runner_id: string
+          p_session_id: string
+        }
+        Returns: string
+      }
+      dev_agent_runner_revoke: {
+        Args: {
+          p_runner_id: string
+          p_token_hash: string
+        }
+        Returns: Json
+      }
+      dev_agent_runner_state: {
+        Args: {
+          p_project_ref: string
+          p_runner_id: string
+          p_token_hash: string
+        }
+        Returns: Json
+      }
+      dev_agent_runs: {
+        Args: {
+          p_project_ref: string
+          p_runner_id: string
+          p_token_hash: string
+        }
+        Returns: Json
+      }
+      dev_agent_session_end: {
+        Args: {
+          p_id: string
+          p_reason: string
+          p_runner_id: string
+          p_token_hash: string
+        }
+        Returns: Json
+      }
+      dev_agent_session_open: {
+        Args: {
+          p_destination: string
+          p_handoff_hash: string
+          p_id: string
+          p_logical_id: string
+          p_minutes: number
+          p_project_ref: string
+          p_receipt: string
+          p_request_id: string
+          p_run_id: string
+          p_runner_id: string
+          p_session_id: string
+          p_token_hash: string
+          p_user_id: string
+        }
+        Returns: Json
+      }
+      dev_agent_session_reissue: {
+        Args: {
+          p_handoff_hash: string
+          p_project_ref: string
+          p_request_id: string
+          p_runner_id: string
+          p_token_hash: string
+        }
+        Returns: Json
+      }
+      dev_agent_session_revoked: {
+        Args: {
+          p_id: string
+        }
+        Returns: undefined
+      }
+      dev_agent_sessions: {
+        Args: {
+          p_project_ref: string
+          p_runner_id: string
+          p_token_hash: string
+        }
+        Returns: Json
+      }
       dev_cli_grant_exchange: {
         Args: {
           p_code_challenge: string
@@ -10119,11 +10448,47 @@ export type Database = {
         Returns: Json
       }
       dev_preview_context: { Args: { p_developer_id: string }; Returns: Json }
+      dev_progress_retime: {
+        Args: {
+          p_apply: boolean
+          p_grant_id: string
+          p_key: string
+          p_lesson_id: string
+          p_project_ref: string
+          p_record_id: string
+          p_starts_at: string
+          p_token_hash: string
+        }
+        Returns: Json
+      }
+      dev_progress_timeline: {
+        Args: {
+          p_apply: boolean
+          p_grant_id: string
+          p_key: string
+          p_lesson_ids: string[]
+          p_project_ref: string
+          p_record_id: string
+          p_token_hash: string
+        }
+        Returns: Json
+      }
       dev_run_student: {
         Args: { p_record_id: string; p_run_id: string }
         Returns: Json
       }
       dev_run_targets: { Args: { p_run_id: string }; Returns: Json }
+      dev_section_artwork: {
+        Args: {
+          p_apply: boolean
+          p_grant_id: string
+          p_key: string
+          p_project_ref: string
+          p_sections: Json
+          p_token_hash: string
+        }
+        Returns: Json
+      }
       dev_session_revoked: {
         Args: { p_control_id: string; p_session_id: string }
         Returns: undefined
@@ -10486,6 +10851,10 @@ export type Database = {
         Returns: boolean
       }
       is_assignment_image_staff: { Args: { p_name: string }; Returns: boolean }
+      is_question_bank_reader: {
+        Args: { p_academy_id: string }
+        Returns: boolean
+      }
       is_staff_account: { Args: never; Returns: boolean }
       issue_content_access: {
         Args: {
@@ -10825,6 +11194,10 @@ export type Database = {
         }
         Returns: Json
       }
+      missing_question_image_digests: {
+        Args: { p_academy_id: string; p_image_ids: string[] }
+        Returns: string[]
+      }
       move_curriculum_item: {
         Args: {
           p_academy_id: string
@@ -10908,6 +11281,10 @@ export type Database = {
         }[]
       }
       owns_avatar_object: { Args: { p_name: string }; Returns: boolean }
+      parent_whatsapp_verification_status: {
+        Args: { p_user_id: string }
+        Returns: Json
+      }
       peek_next_student_code: {
         Args: { p_academy_id: string; p_record_id: string }
         Returns: string
@@ -11005,6 +11382,17 @@ export type Database = {
         Args: { p_auth: string; p_endpoint: string }
         Returns: Json
       }
+      question_bank_backfill_pending: {
+        Args: never
+        Returns: {
+          academy_id: string
+          assessment_id: string
+          assessment_type: string
+          image_ids: string[]
+          question_id: string
+          reason: string
+        }[]
+      }
       record_assignment_work: {
         Args: {
           p_academy_id: string
@@ -11053,6 +11441,10 @@ export type Database = {
           p_status: string
         }
         Returns: boolean
+      }
+      record_question_image_digests: {
+        Args: { p_academy_id: string; p_digests: Json }
+        Returns: number
       }
       record_quiz_departure: {
         Args: { p_event_id: string; p_quiz_id: string }
@@ -11122,6 +11514,10 @@ export type Database = {
       release_push_subscription: {
         Args: { p_auth: string; p_endpoint: string }
         Returns: undefined
+      }
+      release_signup_whatsapp_verification: {
+        Args: { p_claim_hash: string; p_id: string }
+        Returns: boolean
       }
       remember_attendance_request: {
         Args: {
@@ -11589,6 +11985,15 @@ export type Database = {
         }
         Returns: Json
       }
+      set_content_lesson_artwork: {
+        Args: {
+          p_academy_id: string
+          p_artwork: string
+          p_color: string
+          p_lesson_id: string
+        }
+        Returns: undefined
+      }
       set_content_lesson_planned_date: {
         Args: { p_academy_id: string; p_date: string; p_lesson_id: string }
         Returns: undefined
@@ -11600,6 +12005,17 @@ export type Database = {
           p_lesson_id: string
           p_optional: boolean
           p_program_id: string
+        }
+        Returns: Json
+      }
+      set_curriculum_section_artwork: {
+        Args: {
+          p_academy_id: string
+          p_artwork: string
+          p_color: string
+          p_expected_revision: number
+          p_program_id: string
+          p_section_id: string
         }
         Returns: Json
       }
@@ -11700,6 +12116,10 @@ export type Database = {
         Args: { target_user_id: string }
         Returns: boolean
       }
+      signup_whatsapp_verification_status: {
+        Args: { p_claim_hash: string; p_id: string }
+        Returns: Json
+      }
       staff_can_manage_invitation: {
         Args: {
           actor: string
@@ -11744,12 +12164,25 @@ export type Database = {
         }
         Returns: boolean
       }
+      staff_student_activity: {
+        Args: { p_academy_id: string; p_record_id: string }
+        Returns: Json
+      }
       staff_student_assessments: {
         Args: { p_academy_id: string; p_offset?: number; p_record_id: string }
         Returns: Json
       }
       staff_student_learning: {
         Args: { p_academy_id: string; p_offset?: number; p_record_id: string }
+        Returns: Json
+      }
+      staff_student_progress: {
+        Args: {
+          p_academy_id: string
+          p_offset?: number
+          p_record_id: string
+          p_search?: string
+        }
         Returns: Json
       }
       stage_student_import_rows: {
@@ -11797,6 +12230,10 @@ export type Database = {
         Args: { p_academy_id: string; p_exam_id: string }
         Returns: Json
       }
+      start_parent_whatsapp_verification: {
+        Args: { p_phone: string; p_token_hash: string; p_user_id: string }
+        Returns: Json
+      }
       start_quiz_attempt: { Args: { p_quiz_id: string }; Returns: Json }
       start_session: {
         Args: {
@@ -11808,6 +12245,16 @@ export type Database = {
           outcome: string
           session_id: string
         }[]
+      }
+      start_signup_whatsapp_verification: {
+        Args: {
+          p_claim_hash: string
+          p_full_name: string
+          p_phone: string
+          p_requester_hash: string
+          p_token_hash: string
+        }
+        Returns: Json
       }
       start_student_import: {
         Args: {

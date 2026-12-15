@@ -1,3 +1,4 @@
+import { useScoringQuestion } from "../scoring";
 
 import type { ReactNode } from "react";
 import { Controller, useFieldArray, useFormContext, useWatch, type FieldValues } from "react-hook-form";
@@ -18,6 +19,8 @@ export function ChoicesEditor({ config, partIndex, questionIndex, room, readOnly
   const name = `parts.${partIndex}.questions.${questionIndex}.choices`;
   const { fields, append, remove } = useFieldArray({ control, name, keyName: "key" });
   const choices = (useWatch({ control, name }) ?? []) as EditorChoice[];
+  const questionId = useWatch({ control, name: `parts.${partIndex}.questions.${questionIndex}.id` });
+  const scored = useScoringQuestion(questionId);
   const Text = config.TextField ?? PlainTextField;
 
   function select(chosen: number) {
@@ -28,9 +31,9 @@ export function ChoicesEditor({ config, partIndex, questionIndex, room, readOnly
     <div className="flex flex-col gap-2">
       <div role="radiogroup" aria-label={`Correct choice for question ${questionIndex + 1}`} className="flex flex-col gap-2">
         {fields.map((field, index) => {
-          const selected = choices[index]?.isCorrect === true;
+          const selected = readOnly && scored ? scored.choices[index]?.isCorrect === true : choices[index]?.isCorrect === true;
           return (
-            <div key={field.key} className="group/choice flex items-center gap-2">
+            <div key={field.key} className="group/choice flex items-start gap-2">
               <Button type="button" role="radio" aria-checked={selected} aria-label={`Choice ${letter(index)} is correct`} disabled={readOnly}
                 variant={selected ? "default" : "outline"} size="icon" className="shrink-0 font-semibold disabled:opacity-100" onClick={() => select(index)}>
                 {letter(index)}
@@ -39,11 +42,12 @@ export function ChoicesEditor({ config, partIndex, questionIndex, room, readOnly
                 <Controller control={control} name={`${name}.${index}.label`}
                   render={({ field: label }) => (
                     <Text room={room} readOnly={readOnly} placeholder={`Choice ${letter(index)}`} aria-label={`Choice ${letter(index)} text`}
-                      className={`pr-9 ${selected ? "border-primary/60" : ""}`} value={label.value} onChange={label.onChange} onBlur={label.onBlur} />
+                      className={`pr-9 ${selected ? "border-primary/50 bg-primary/5 hover:bg-primary/10 dark:bg-primary/10 dark:hover:bg-primary/15" : ""}`}
+                      value={label.value} onChange={label.onChange} onBlur={label.onBlur} />
                   )} />
                 {!readOnly && (
                   <Button type="button" variant="ghost" size="icon-xs" aria-label={`Remove choice ${letter(index)}`} disabled={fields.length <= 2}
-                    className={`${REMOVE_CLASS} absolute top-1/2 right-1.5 -translate-y-1/2 opacity-0 transition-opacity group-hover/choice:opacity-100 focus-visible:opacity-100`} onClick={() => remove(index)}>
+                    className={`${REMOVE_CLASS} absolute top-1.5 right-1.5 opacity-0 transition-opacity group-hover/choice:opacity-100 focus-visible:opacity-100`} onClick={() => remove(index)}>
                     <IconX />
                   </Button>
                 )}

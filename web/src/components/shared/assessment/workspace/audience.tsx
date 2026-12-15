@@ -1,6 +1,6 @@
 
 import type { ReactNode } from "react";
-import { IconUsersGroup } from "@/components/shared/icons";
+
 
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { describeAudience, type AudienceNames } from "./names";
@@ -10,8 +10,8 @@ type Value = Parameters<typeof describeAudience>[0];
 /** The audience fact of the workspace header; a group audience lists its groups in a tooltip. */
 export function AudienceFact({ value, names, suffix }: { value: Value; names: AudienceNames; suffix?: ReactNode }) {
   const fact = (
-    <span className="flex items-center gap-1.5" tabIndex={value.audience === "groups" ? 0 : undefined}>
-      <IconUsersGroup className="size-4" aria-hidden="true" />{describeAudience(value, names)}{suffix}
+    <span className="inline" tabIndex={value.audience === "groups" ? 0 : undefined}>
+      {describeAudience(value, names)}{suffix}
     </span>
   );
   if (value.audience !== "groups" || value.groupIds.length === 0) return fact;

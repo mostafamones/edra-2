@@ -1,9 +1,20 @@
+import type { SignupChallenge } from "@/modules/verification";
+
 export type PendingAuthKind = "signup" | "recovery";
+
+export type PendingInboundSignup = {
+  fullName: string;
+  challenge: SignupChallenge;
+};
 
 type PendingAuthFlow = {
   kind: PendingAuthKind;
   phone: string;
   nextPath?: string;
+  /** Signup only: `whatsapp` is inbound-first (the person sends a message); absent means an outbound code. */
+  method?: "code" | "whatsapp";
+  /** Signup only: survives a mobile tab reload while switching to WhatsApp. Never stores the password. */
+  inboundSignup?: PendingInboundSignup;
 };
 
 const STORAGE_KEY = "edra_pending_phone_auth";

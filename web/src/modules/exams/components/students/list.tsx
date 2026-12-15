@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { IconX } from "@/components/shared/icons";
 
 import { StudentMarkSheet } from "@/components/shared/assessment/marking/student";
 import { StudentsTable, type AnnounceSpec, type FilterSpec, type StudentColumn } from "@/components/shared/assessment/workspace/students";
@@ -7,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { formatScore } from "@/lib/score";
 import type { AcademyEntry } from "@/modules/academies";
+import { matchesScoreRange, rangeLabel, type MarkFocus } from "@/modules/assignments";
 import { useAcademyScope } from "@/modules/auth";
 import { announceExamResults } from "../../actions";
 import { announceable, type ExamPermissions } from "../../permissions";
@@ -29,21 +31,44 @@ const filters = (): FilterSpec<ExamStudent>[] => [{
   match: (row, value) => studentStatus(row) === (value as StatusFilter),
 }];
 
-type Props = { academy: AcademyEntry; exam: Exam; permissions: ExamPermissions };
+type Props = {
+  academy: AcademyEntry;
+  exam: Exam;
+  permissions: ExamPermissions;
+  focus?: MarkFocus | null;
+  onFocusChange?: (focus: MarkFocus | null) => void;
+  onMarkStudent?: (recordId: string) => void;
+};
 
 /**
  * Everyone currently in the audience plus every student who has work, even after leaving it. Staff mark
  * a student on the shared marking sheet or open their details; complete results can be announced for
  * selected students at once (no whole-cohort requirement).
  */
-export function ExamStudents({ academy, exam, permissions }: Props) {
+export function ExamStudents({ academy, exam, permissions, focus, onFocusChange, onMarkStudent }: Props) {
   const queryClient = useQueryClient();
   const isCurrentAcademy = useAcademyScope();
-  const query = useQuery({ queryKey: examStudentsQueryKey(academy.id, exam.id), queryFn: () => loadExamStudents(academy.id, exam.id), refetchInterval: 30_000 });
+  const query = useQuery({ queryKey: examStudentsQueryKey(academy.id, exam.id), queryFn: () => loadExamStudents(academy.id, exam.id), staleTime: 30_000, refetchInterval: 30_000 });
   const [marking, setMarking] = useState<string | null>(null);
   const [details, setDetails] = useState<string | null>(null);
   const students = query.data;
   const maxScore = formatScore(exam.effectiveMaxScore);
+  const maxNum = Number(exam.effectiveMaxScore);
+  const rangeFocus = focus?.kind === "range" ? focus : null;
+  const scope = useMemo(() => {
+    if (!rangeFocus) return undefined;
+    const label = `Score ${rangeLabel(rangeFocus)}`;
+    return {
+      key: rangeFocus,
+      match: (row: ExamStudent) => matchesScoreRange(row.result?.total ?? null, maxNum, Boolean(row.result?.complete), rangeFocus),
+      chip: (
+        <Badge variant="secondary" className="max-w-full gap-1 pl-2.5" title={label}>
+          <span className="truncate">{label}</span>
+          <Button variant="ghost" size="icon-sm" className="size-6" aria-label="Clear score range filter" onClick={() => onFocusChange?.(null)}><IconX /></Button>
+        </Badge>
+      ),
+    };
+  }, [rangeFocus, maxNum, onFocusChange]);
 
   const columns: StudentColumn<ExamStudent>[] = [
     {
@@ -95,18 +120,24 @@ export function ExamStudents({ academy, exam, permissions }: Props) {
     <>
       <StudentsTable
         academyId={academy.id}
-        query={query} rows={students} filters={filters} columns={columns} announce={announce}
+        query={query} rows={students} filters={filters} scope={scope} columns={columns} announce={announce}
         badges={(row) => !row.eligible && <Badge variant="outline" className="ml-2">Not in audience now</Badge>}
         actions={(row) => (
           <>
-            {permissions.mark && (row.submission !== null || (permissions.enterWork && row.eligible)) && <Button size="sm" variant="ghost" onClick={() => setMarking(row.recordId)}>Mark</Button>}
+            {permissions.mark && (row.submission !== null || (permissions.enterWork && row.eligible)) && (
+              <Button size="sm" variant="ghost" onClick={() => onMarkStudent ? onMarkStudent(row.recordId) : setMarking(row.recordId)}>Mark</Button>
+            )}
             <Button size="sm" variant="ghost" onClick={() => setDetails(row.recordId)}>Details</Button>
           </>
         )}
         emptyText={exam.audience === null ? "Choose who the exam is for in its setup." : "No active student matches the audience yet. Students who join it later appear here."}
+        noMatchText={rangeFocus ? `No student scored in ${rangeLabel(rangeFocus)} with these filters.` : undefined}
+        onClear={() => onFocusChange?.(null)}
       />
-      <StudentMarkSheet student={students?.find((row) => row.recordId === marking) ?? null} onClose={() => setMarking(null)}
-        form={(student, { onSaved }) => <ExamMarks key={student.recordId} academy={academy} exam={exam} student={student} onSaved={onSaved} />} />
+      {!onMarkStudent && (
+        <StudentMarkSheet student={students?.find((row) => row.recordId === marking) ?? null} onClose={() => setMarking(null)}
+          form={(student, { onSaved }) => <ExamMarks key={student.recordId} academy={academy} exam={exam} student={student} onSaved={onSaved} />} />
+      )}
       <StudentDetails academy={academy} exam={exam} recordId={details} name={students?.find((row) => row.recordId === details)?.fullName ?? ""} onClose={() => setDetails(null)} />
     </>
   );

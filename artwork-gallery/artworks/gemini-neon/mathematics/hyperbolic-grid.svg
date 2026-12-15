@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" data-title="Poincaré Disk" data-primary="#f59e0b">
+<defs><pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".8" fill="#ffc98a" opacity=".3"/></pattern><radialGradient id="core" cx=".28" cy=".2" r=".8"><stop stop-color="#fff5ea"/><stop offset=".45" stop-color="#f29b00"/><stop offset="1" stop-color="#825100"/></radialGradient><clipPath id="disk"><circle cx="106" cy="100" r="74"/></clipPath></defs>
+<rect width="200" height="200" fill="url(#dots)"/>
+<g transform="translate(-6 0)">
+<circle cx="106" cy="100" r="74" fill="#bd7800" fill-opacity=".1"/>
+<g clip-path="url(#disk)">
+<circle cx="214" cy="100" r="78.7" fill="none" stroke="#ffe3c3" stroke-width="1" opacity="0.78"/><circle cx="160" cy="193.5" r="78.7" fill="none" stroke="#ffe3c3" stroke-width="1" opacity="0.78"/><circle cx="52" cy="193.5" r="78.7" fill="none" stroke="#ffe3c3" stroke-width="1" opacity="0.78"/><circle cx="-2" cy="100" r="78.7" fill="none" stroke="#ffe3c3" stroke-width="1" opacity="0.78"/><circle cx="52" cy="6.5" r="78.7" fill="none" stroke="#ffe3c3" stroke-width="1" opacity="0.78"/><circle cx="160" cy="6.5" r="78.7" fill="none" stroke="#ffe3c3" stroke-width="1" opacity="0.78"/>
+<circle cx="180.5" cy="143" r="43.8" fill="none" stroke="#ffc98a" stroke-width="0.85" opacity="0.6"/><circle cx="106" cy="186" r="43.8" fill="none" stroke="#ffc98a" stroke-width="0.85" opacity="0.6"/><circle cx="31.5" cy="143" r="43.8" fill="none" stroke="#ffc98a" stroke-width="0.85" opacity="0.6"/><circle cx="31.5" cy="57" r="43.8" fill="none" stroke="#ffc98a" stroke-width="0.85" opacity="0.6"/><circle cx="106" cy="14" r="43.8" fill="none" stroke="#ffc98a" stroke-width="0.85" opacity="0.6"/><circle cx="180.5" cy="57" r="43.8" fill="none" stroke="#ffc98a" stroke-width="0.85" opacity="0.6"/>
+<circle cx="182.3" cy="120.4" r="27.7" fill="none" stroke="#f29b00" stroke-width="0.7" opacity="0.45"/><circle cx="161.9" cy="155.9" r="27.7" fill="none" stroke="#f29b00" stroke-width="0.7" opacity="0.45"/><circle cx="126.4" cy="176.3" r="27.7" fill="none" stroke="#f29b00" stroke-width="0.7" opacity="0.45"/><circle cx="85.6" cy="176.3" r="27.7" fill="none" stroke="#f29b00" stroke-width="0.7" opacity="0.45"/><circle cx="50.1" cy="155.9" r="27.7" fill="none" stroke="#f29b00" stroke-width="0.7" opacity="0.45"/><circle cx="29.7" cy="120.4" r="27.7" fill="none" stroke="#f29b00" stroke-width="0.7" opacity="0.45"/><circle cx="29.7" cy="79.6" r="27.7" fill="none" stroke="#f29b00" stroke-width="0.7" opacity="0.45"/><circle cx="50.1" cy="44.1" r="27.7" fill="none" stroke="#f29b00" stroke-width="0.7" opacity="0.45"/><circle cx="85.6" cy="23.7" r="27.7" fill="none" stroke="#f29b00" stroke-width="0.7" opacity="0.45"/><circle cx="126.4" cy="23.7" r="27.7" fill="none" stroke="#f29b00" stroke-width="0.7" opacity="0.45"/><circle cx="161.9" cy="44.1" r="27.7" fill="none" stroke="#f29b00" stroke-width="0.7" opacity="0.45"/><circle cx="182.3" cy="79.6" r="27.7" fill="none" stroke="#f29b00" stroke-width="0.7" opacity="0.45"/>
+<line x1="32" y1="100" x2="180" y2="100" stroke="#ffc98a" stroke-width=".6" opacity=".3"/>
+<line x1="106" y1="26" x2="106" y2="174" stroke="#ffc98a" stroke-width=".6" opacity=".3"/>
+</g>
+<circle cx="106" cy="100" r="74" fill="none" stroke="#fff5ea" stroke-width="1.4"/>
+<circle cx="106" cy="100" r="82" fill="none" stroke="#ffc98a" stroke-width=".7" stroke-dasharray="2 5" opacity=".3"/>
+<circle cx="106" cy="100" r="22" fill="#f29b00" opacity=".16"/>
+<circle cx="106" cy="100" r="11.5" fill="url(#core)"/>
+<path transform="translate(164 34) scale(0.52)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#ffffff" opacity="1"/>
+<path transform="translate(42 162) scale(0.36)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#ffe3c3" opacity="0.9"/>
+</g>
+</svg>

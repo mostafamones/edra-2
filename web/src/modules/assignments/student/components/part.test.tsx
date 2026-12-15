@@ -23,3 +23,15 @@ it("picks a choice from its letter tile, its card or a typed letter", () => {
   fireEvent.keyDown(screen.getByRole("radiogroup"), { key: "b" });
   expect(onChoose.mock.calls).toEqual([["q", "b"], ["q", "a"], ["q", "b"]]);
 });
+
+it("edits a recovered essay without rendering answer choices", () => {
+  const onChoose = vi.fn();
+  render(<StudentAssignmentPart part={{ ...part, kind: "file_upload", responseMode: "typed" }}
+    answers={{ q: "Recovered" }} conflicts={{}} onChoose={onChoose} onResolve={vi.fn()} />);
+  const field = screen.getByRole("textbox", { name: "Answer to question 4" });
+  expect((field as HTMLTextAreaElement).value).toBe("Recovered");
+  expect(screen.queryByRole("radio")).toBeNull();
+  fireEvent.change(field, { target: { value: "Edited\nanswer" } });
+  fireEvent.change(field, { target: { value: "" } });
+  expect(onChoose.mock.calls).toEqual([["q", "Edited\nanswer"], ["q", null]]);
+});

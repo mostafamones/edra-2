@@ -84,3 +84,30 @@ describe("SheetStackProvider", () => {
     expect(screen.getByText("Nour")).toBeTruthy();
   });
 });
+
+describe("TabbedSheet opened from code", () => {
+  /** Like the student directory: a focusable row opens a sheet held in page state, with no dialog trigger or opener. */
+  function Directory() {
+    const [open, setOpen] = useState(false);
+    return (
+      <>
+        <table><tbody><tr tabIndex={0} aria-label="Row Nour" onKeyDown={event => { if (event.key === "Enter") setOpen(true); }}><td>Nour</td></tr></tbody></table>
+        <TabbedSheet title="Student Nour" tabs={TABS} tab="overview" onTabChange={() => {}} open={open} onOpenChange={setOpen}>
+          <TabbedSheetPanel value="overview">Overview</TabbedSheetPanel>
+        </TabbedSheet>
+      </>
+    );
+  }
+
+  it("returns focus to the element that was focused when it opened", async () => {
+    render(<Directory />);
+    const row = screen.getByRole("row", { name: "Row Nour" });
+    row.focus();
+    fireEvent.keyDown(row, { key: "Enter" });
+    const sheet = await screen.findByRole("dialog", { name: "Student Nour" });
+    await waitFor(() => expect(sheet.contains(document.activeElement)).toBe(true));
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Student Nour" })).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(row));
+  });
+});

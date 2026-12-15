@@ -24,6 +24,14 @@ describe("statusOf", () => {
 });
 
 describe("lesson-with-assignment script", () => {
+  it("generates prompted file uploads only", () => {
+    expect(() => assignmentDraft("preparatory-3", "typed")).toThrow();
+    const mode = "upload";
+    const draft = assignmentDraftSchema.parse(assignmentDraft("preparatory-3", mode));
+    expect(draft.parts[0].responseMode).toBe(mode);
+    expect(draft.parts[0].questions.every((question) => question.prompt && !question.choices.length)).toBe(true);
+  });
+
   it("builds a valid assignment draft for each bank course and the foundations fallback", () => {
     for (const level of ["preparatory-3", "secondary-2", "secondary-1"]) {
       const parsed = assignmentDraftSchema.safeParse(assignmentDraft(level));

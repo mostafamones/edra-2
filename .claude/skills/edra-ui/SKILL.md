@@ -1,12 +1,22 @@
 ---
 name: edra-ui
-description: Design and review Edra web interfaces using the owner's reference screens, existing components and scoped cache contracts. Use for new Edra UI or substantial UI revisions.
+description: Design, refine and review Edra web UI, from a single control or spacing fix to a complete workflow. Use for visual feedback, interaction changes and consistency checks on existing Edra screens, including follow-up edits.
 ---
 
-Read `web/docs/ui/README.md`, then the relevant family and `web/docs/ui/data.md`. For record/detail pages read `web/docs/ui/record-design.md`. Repository paths are relative to the checkout root.
+Read [the short UI guide](../../../web/docs/ui/README.md) and pick the closest [surface reference](../../../web/docs/ui/surfaces.md). Paths below start at the repository root. Follow `AGENTS.md` and `web/AGENTS.md` even if a generic design skill suggests another direction.
 
-Start from the user's likely task and available domain commands. Compare two compositions briefly before implementing a new page family. Keep frequent information visible; disclose secondary evidence in context. Do not treat the latest agent-created screen as an approved reference. The owner's Mones references govern density and interaction quality.
+## Locate the request
 
-Use existing shadcn foundations, Hugeicons and Edra tokens. The optional frontend-design skill helps critique hierarchy and bland default composition; it cannot override repository protections or introduce a competing visual identity.
+- Identify the user's next action, where they are and where they should land. Follow the actual render path to the component. Use the screenshot, surrounding controls and recent corrections to disambiguate repeated labels and icons. If two materially different targets remain equally plausible, ask one focused question.
+- Match the container and task before the entity. A lesson sheet and a student sheet can be closer than the same lesson's sheet and page. Inspect the nearest production example, its parent and the relevant state. Compare what stays visible, what is secondary and what must remain unchanged.
+- For a small correction, keep the good parts intact. For a new flow, compare two approaches by steps, lost context, discoverability and recovery. Choose one and implement it. Explain tradeoffs only when they matter. Respect explicit choices. Treat suggestions as design input when the owner invites judgment.
 
-Implement actual states and actions, preserve tenant/identity authority and cache invalidation, and review the complete task in the local app. Use a running Edra dev server if available, or start one if none is running. Leave the server running and the browser open on the reviewed screen for the owner, and share the URL. Record tests, visual evidence and unverified states. Do not substitute decorative graphs for useful record information or claim every requested capability exists because its section is present.
+## Implement, critique, refine
+
+1. **First pass, task and layout.** Follow the primary action with realistic content. Check whether a redundant title, card, action or transition can disappear. Match the reference's action placement, density, typography and alignment. Test the surrounding container, including the end of long content. A sticky action bar must leave the last row reachable.
+2. **Revise.** Fix concrete issues in the owning component. If two views share data but give it different prominence, share the data and use the appropriate presentation for each. Check other consumers before changing a shared default.
+3. **Second pass, behavior and regression.** Revisit the original request independently of the patch. Try the relevant difficult case, such as a long title, keyboard activation, another part, a locked record, or returning after an edit. Check both the requested change and a nearby behavior that should survive. Repeat after any material fix until the task works or a specific limit remains. Avoid cosmetic churn.
+
+Use [verification](../../../web/docs/ui/verification.md) proportionately. For meaningful layout work, inspect actual rendered states when permitted and compare with the reference at a matching size. Respect requests to stop previewing. Use available screenshots, source and focused tests instead and state the visual gap. Do not send a preview after every tweak or claim visual verification from passing tests.
+
+Keep related edits local through the [review checkpoint](../../../AGENTS.md#ui-iteration-and-checkpoints). Check the combined diff before staging. Report the result and material limits briefly. Never change approval status, product rules or persistent data just to complete a visual review.

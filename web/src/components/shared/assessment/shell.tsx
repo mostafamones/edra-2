@@ -4,6 +4,8 @@ import { FormProvider, useForm, useWatch, type FieldErrors, type FieldValues, ty
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { IconAlertCircle, IconCheck, IconLoader2 } from "@/components/shared/icons";
+import { AssessmentSheetButton } from "./sheet-button";
+import { HeaderActions } from "@/components/shared/header-actions";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -12,13 +14,11 @@ import type { AcademyEntry } from "@/modules/academies";
 import { useAcademyScope } from "@/modules/auth";
 import { useCanonicalHref } from "@/modules/navigation";
 import { adoptStoredIds, identifyDraft } from "./authoring";
-import { StepFooter } from "./footer";
+import { Input } from "@/components/ui/input";
+import { FloatingSheet, FloatingSheetContent, FloatingSheetHeader, FloatingSheetTitle } from "@/components/ui/floating-sheet";
+import { useSearchParams } from "@/lib/navigation";
+import { OutlineContext, questionLocation } from "./outline";
 import type { FormStatus } from "./page";
-import { StepPanel, StepTabs } from "./steps";
-
-const STEPS = ["basics", "parts", "review"] as const;
-type Step = (typeof STEPS)[number];
-const LABELS: Record<Step, string> = { basics: "Basics", parts: "Parts", review: "Review" };
 
 /** The outcome of one save, as the shell needs it. Each module maps its own result type onto this. */
 export type SaveResult<E> = { ok: true; entity: E } | { ok: false; message: string; conflict?: boolean; uncertain?: boolean };
@@ -27,7 +27,7 @@ type Props<V extends FieldValues & { parts: unknown[] }, D, E extends { id: stri
   /** The parent re-mounts the form when the academy changes. */
   academy: AcademyEntry;
   /** "assignment" or "exam". */
-  noun: string;
+  noun: "assignment" | "exam";
   /** Route segment of the module, such as "assignments". */
   route: string;
   entity?: E;
@@ -39,31 +39,27 @@ type Props<V extends FieldValues & { parts: unknown[] }, D, E extends { id: stri
   /** Every query key of the module starts with this, so one invalidation refreshes lists and details. */
   rootKey: readonly unknown[];
   savedMessage: (entity: E, created: boolean) => string;
-  /** The fields each step shows, so an invalid save can open the step that holds the first error. */
+  /** Fields whose validation errors appear beside the inline fields. */
   basicsFields: readonly string[];
   /** Setup saves itself unless this is true (work has started); afterwards the form is saved explicitly. */
   locked: boolean;
   notice?: ReactNode;
   basics: ReactNode;
+  preview?: (values: V) => ReactNode;
   parts: (api: { edit: (index: number) => void }) => ReactNode;
   review: (api: { editDetails: () => void; editPart: (index: number) => void }) => ReactNode;
-  partEditor: (api: { index: number; select: (index: number) => void; close: () => void }) => ReactNode;
+  partEditor: (api: { index: number }) => ReactNode;
   /** Wraps the whole form, for providers the editors share. */
   wrap?: (children: ReactNode) => ReactNode;
   onSaved: (entity: E) => void;
-  onCancel: () => void;
   onStatusChange?: (status: FormStatus) => void;
 };
 
 type FormError = { title: string; message: string; conflict?: boolean };
 
-/**
- * The create/edit form every assessment shares: Basics, Parts and Review steps, one part edited on its
- * own page, automatic saving until work starts, and the pinned step footer. Modules supply the fields,
- * validation and persistence; this owns the flow.
- */
+/** One draft owner for the outline, active editor and transient panels. */
 export function AssessmentFormShell<V extends FieldValues & { parts: unknown[] }, D, E extends { id: string }>(props: Props<V, D, E>) {
-  const { academy, noun, route, entity, toValues, resolver, parse, commit, rootKey, savedMessage, basicsFields, locked, onSaved, onCancel, onStatusChange } = props;
+  const { academy, noun, route, entity, toValues, resolver, parse, commit, rootKey, savedMessage, basicsFields, locked, onSaved, onStatusChange } = props;
   const queryClient = useQueryClient();
   const isCurrentAcademy = useAcademyScope();
   const href = useCanonicalHref();
@@ -71,11 +67,14 @@ export function AssessmentFormShell<V extends FieldValues & { parts: unknown[] }
   const [createId] = useState(newUuid);
   const form = useForm<V, unknown, D>({ resolver, defaultValues: useMemo(() => identifyDraft(toValues(entity)) as never, [toValues, entity]) });
   const { formState: { isDirty, isSubmitting } } = form;
-  const [step, setStep] = useState<Step>("basics");
-  // The part open in the editor, which replaces the steps until it is closed.
-  const [editing, setEditing] = useState<number | null>(null);
-  const [direction, setDirection] = useState<1 | -1>(1);
+  const [panel, setPanel] = useState<"review" | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [mobile, setMobile] = useState(false);
+  const target = useSearchParams().get("question");
+  const [rows, mountRows] = useState<HTMLDivElement | null>(null);
+  const [tools, mountTools] = useState<HTMLDivElement | null>(null);
   const [formError, setFormError] = useState<FormError | null>(null);
+  const [writing, setWriting] = useState(false);
   const [pendingCount, setPendingCount] = useState(0);
   const [uncertain, setUncertain] = useState(false);
   const auto = !locked;
@@ -86,7 +85,7 @@ export function AssessmentFormShell<V extends FieldValues & { parts: unknown[] }
   const queued = useRef(false);
   const paused = useRef(false);
   const unresolved = useRef<{ base: E | undefined; draft: D; values: V } | null>(null);
-  const [hasSaved, setHasSaved] = useState(Boolean(entity));
+  const [savedId, setSavedId] = useState(entity?.id);
   const [saved, setSaved] = useState(() => JSON.stringify(form.getValues()));
   const acknowledged = useRef(saved);
   const values = useWatch({ control: form.control });
@@ -121,6 +120,7 @@ export function AssessmentFormShell<V extends FieldValues & { parts: unknown[] }
     if (!unresolved.current && JSON.stringify(captured) === acknowledged.current && current.current) return true;
     const request = unresolved.current ?? { base: current.current, draft: draft as D, values: captured };
     unresolved.current = request;
+    setWriting(true);
     setPendingCount(1);
     const work = (async () => {
       try {
@@ -139,7 +139,7 @@ export function AssessmentFormShell<V extends FieldValues & { parts: unknown[] }
           return false;
         }
         current.current = result.entity;
-        setHasSaved(true);
+        setSavedId(result.entity.id);
         unresolved.current = null;
         setUncertain(false);
         setFormError(null);
@@ -159,7 +159,7 @@ export function AssessmentFormShell<V extends FieldValues & { parts: unknown[] }
         return false;
       } finally {
         active.current = null;
-        if (mounted.current) setPendingCount(0);
+        if (mounted.current) { setWriting(false); setPendingCount(0); }
       }
     })();
     active.current = work;
@@ -211,55 +211,79 @@ export function AssessmentFormShell<V extends FieldValues & { parts: unknown[] }
     clearTimeout(timer.current);
     queued.current = false;
     const clean = await persist();
+    if (!clean) setPanel(null);
     if (clean && current.current && isCurrentAcademy(academy.id)) {
       toast.success(savedMessage(current.current, !entity));
       onSaved(current.current);
     }
   }
 
-  const partCount = (useWatch({ control: form.control, name: "parts" as never }) as unknown[] | undefined)?.length ?? 0;
-  const stepIndex = STEPS.indexOf(step);
-
-  /** Moving between steps never validates or discards edits; errors appear only on submit. */
-  function go(next: Step) {
-    setDirection(editing !== null || STEPS.indexOf(next) < stepIndex ? -1 : 1);
-    setEditing(null);
-    setStep(next);
+  const parts = (values.parts ?? []) as { questions?: { id?: string }[]; _draftId?: string }[];
+  const [selection, setSelection] = useState(() => ({ target, ...questionLocation(parts, target) }));
+  if (selection.target !== target) setSelection({ target, ...questionLocation(parts, target) });
+  const activePart = Math.min(selection.part, parts.length - 1);
+  function select(part: number, question = 0) {
+    setMobile(false);
+    setSelection({ target, part, question });
+    setPanel(null);
   }
-
-  /** Opens a part's editor, sliding forward from the list or between parts. */
-  function edit(index: number) {
-    setDirection(editing !== null && index < editing ? -1 : 1);
-    setStep("parts");
-    setEditing(index);
-  }
-
-  /** An invalid save opens the basics step or the first part with an error. */
   function showInvalid(invalid: FieldErrors<V>) {
-    const partErrors = (invalid as FieldErrors<{ parts: unknown[] }>).parts;
-    const part = Array.isArray(partErrors) ? partErrors.findIndex(Boolean) : -1;
-    if (basicsFields.some((field) => field in invalid)) go("basics");
-    else if (part >= 0) edit(part);
-    else if ("parts" in invalid) go("parts");
+    const errors = (invalid as FieldErrors<{ parts: { questions: unknown[] }[] }>).parts;
+    const part = Array.isArray(errors) ? errors.findIndex(Boolean) : -1;
+    if ("title" in invalid) {
+      setPanel(null);
+      requestAnimationFrame(() => document.getElementById("assessment-title")?.focus());
+    } else if (basicsFields.some((field) => field in invalid)) setPanel(null);
+    else if (part >= 0) {
+      const questions = errors?.[part]?.questions;
+      select(part, Array.isArray(questions) ? Math.max(0, questions.findIndex(Boolean)) : 0);
+    } else setPanel(null);
   }
-
-  const panel = {
-    basics: props.basics,
-    parts: props.parts({ edit }),
-    review: props.review({ editDetails: () => go("basics"), editPart: edit }),
-  }[step];
-  const editingPart = editing !== null && editing < partCount ? editing : null;
   const formId = `${noun}-form`;
-
   const body = (
-    <form id={formId} onSubmit={(event) => void form.handleSubmit(save, showInvalid)(event)} noValidate className="flex flex-col gap-6">
-      <fieldset disabled={isSubmitting} className="flex min-w-0 flex-col gap-6">
+    <form id={formId} onSubmit={(event) => {
+        if (panel !== "review") { event.preventDefault(); return; }
+        void form.handleSubmit(save, showInvalid)(event);
+      }} noValidate className="flex flex-col gap-4">
+      <HeaderActions>
+        <div className="flex items-center gap-1">
+          {auto && <span role="status" className="mr-2 hidden items-center gap-1 text-xs text-muted-foreground xl:flex">
+            {writing ? <><IconLoader2 className="size-4 animate-spin" />Saving…</> : savedId && !dirty && !uncertain ? <><IconCheck className="size-4" />Saved</> : dirty ? "Unsaved" : null}
+          </span>}
+          {props.preview?.(values as V)}
+          <Button type="button" size="sm" onClick={() => setPanel("review")}>Review</Button>
+        </div>
+        {savedId && <AssessmentSheetButton type={noun} id={savedId} />}
+      </HeaderActions>
+      <fieldset disabled={isSubmitting} className="flex min-w-0 flex-col gap-4">
         {props.notice}
-        {/* The tabs stay put; only the content below them animates between steps. */}
-        {editingPart === null && <StepTabs steps={STEPS.map((value) => ({ value, label: LABELS[value] }))} value={step} onChange={(value) => go(value as Step)} />}
-        <StepPanel stepKey={editingPart === null ? step : `part-${editingPart}`} direction={direction}>
-          {editingPart === null ? panel : props.partEditor({ index: editingPart, select: edit, close: () => go("parts") })}
-        </StepPanel>
+        <div className="grid min-w-0 items-center gap-1 sm:grid-cols-[minmax(0,1fr)_auto]">
+          <Input id="assessment-title" aria-label="Title" maxLength={200} placeholder={`Untitled ${noun}`}
+            className="min-w-0 flex-1 border-transparent bg-transparent px-0 text-xl font-semibold tracking-tight shadow-none md:text-2xl dark:bg-transparent"
+            {...form.register("title" as never)} />
+          {form.formState.errors.title && <p role="alert" className="col-span-full text-sm text-destructive">{String(form.formState.errors.title.message ?? "Enter a title.")}</p>}
+          {props.basics}
+        </div>
+        <OutlineContext.Provider value={{ targetId: target, settingsOpen, setSettingsOpen, mobile, setMobile, active: activePart, question: selection.question, select, rows, mountRows, tools, mountTools }}>
+          <div className="grid items-start gap-3 lg:grid-cols-[17rem_minmax(0,1fr)]">
+            {props.parts({ edit: select })}
+            {activePart >= 0 && <div key={`${activePart}-${parts[activePart]._draftId ?? ""}`} className="min-w-0">
+              {props.partEditor({ index: activePart })}
+            </div>}
+          </div>
+        </OutlineContext.Provider>
+        <FloatingSheet open={panel !== null} onOpenChange={(open) => { if (!open) setPanel(null); }}>
+          <FloatingSheetContent aria-describedby={undefined} className="w-xl gap-0">
+            <FloatingSheetHeader><FloatingSheetTitle>Review</FloatingSheetTitle></FloatingSheetHeader>
+            <div className="min-h-0 flex-1 overflow-y-auto p-5">
+              {props.review({ editDetails: () => setPanel(null), editPart: select })}
+            </div>
+            <div className="flex justify-end gap-2 border-t p-4">
+              <Button type="button" variant="ghost" onClick={() => setPanel(null)}>Back to editor</Button>
+              {panel === "review" && <Button type="submit" form={formId} disabled={isSubmitting || !auto && !isDirty}>{isSubmitting ? "Saving…" : auto ? "Done" : "Save changes"}</Button>}
+            </div>
+          </FloatingSheetContent>
+        </FloatingSheet>
         {formError && (
           <Alert variant="destructive">
             <IconAlertCircle />
@@ -275,38 +299,6 @@ export function AssessmentFormShell<V extends FieldValues & { parts: unknown[] }
         )}
       </fieldset>
 
-      <StepFooter value={((stepIndex + 1) / STEPS.length) * 100} label="Progress through the steps">
-        <div className="flex items-center gap-3">
-          <Button type="button" variant="ghost" onClick={onCancel}>Cancel</Button>
-          {auto && (saving || (hasSaved && !dirty && !uncertain)) && (
-            <span role="status" className="flex items-center gap-1.5 text-sm text-muted-foreground">
-              {saving ? <><IconLoader2 className="size-4 animate-spin" />Saving…</> : <><IconCheck className="size-4" />Saved</>}
-            </span>
-          )}
-        </div>
-        <div className="flex gap-2">
-          {editingPart !== null ? (
-            <>
-              <Button type="button" variant="outline" disabled={isSubmitting} onClick={() => go("parts")}>All parts</Button>
-              {editingPart < partCount - 1
-                ? <Button type="button" disabled={isSubmitting} onClick={() => edit(editingPart + 1)}>Next part</Button>
-                : <Button type="button" disabled={isSubmitting} onClick={() => go("parts")}>Done</Button>}
-            </>
-          ) : (
-            <>
-              <Button type="button" variant="outline" disabled={stepIndex === 0 || isSubmitting} onClick={() => go(STEPS[stepIndex - 1])}>Back</Button>
-              {stepIndex < STEPS.length - 1 && (
-                <Button type="button" disabled={isSubmitting} onClick={() => go(STEPS[stepIndex + 1])}>Next</Button>
-              )}
-            </>
-          )}
-          {editingPart === null && (!auto || stepIndex === STEPS.length - 1) && (
-            <Button type="submit" form={formId} disabled={isSubmitting || (entity !== undefined && !auto && !isDirty)}>
-              {isSubmitting ? "Saving…" : auto ? "Done" : "Save changes"}
-            </Button>
-          )}
-        </div>
-      </StepFooter>
     </form>
   );
   return <FormProvider {...form}>{props.wrap ? props.wrap(body) : body}</FormProvider>;

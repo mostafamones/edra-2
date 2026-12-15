@@ -80,7 +80,7 @@ export const commandSchema = z.discriminatedUnion("operation", [
   editor.extend({ operation: z.literal("read") }).strict(),
   fenced.extend({
     operation: z.literal("save"), version,
-    answers: z.record(z.guid(), z.guid().nullable()).refine((value) => { const size = Object.keys(value).length; return size >= 1 && size <= 300; }),
+    answers: z.record(z.guid(), z.string().max(10000).nullable()).refine((value) => { const size = Object.keys(value).length; return size >= 1 && size <= 300; }),
   }).strict(),
   fenced.extend({ operation: z.literal("submit"), version, scoringRevision: z.number().int().positive() }).strict(),
   fenced.extend({

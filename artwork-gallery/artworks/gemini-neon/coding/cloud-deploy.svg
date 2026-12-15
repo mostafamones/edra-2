@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" data-title="Cloud and DevOps" data-primary="#0ea5e9">
+<defs><pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".8" fill="#a7dcff" opacity=".3"/></pattern><radialGradient id="glow" cx=".28" cy=".2" r=".8"><stop stop-color="#eff8ff"/><stop offset=".45" stop-color="#46bdff"/><stop offset="1" stop-color="#006591"/></radialGradient><linearGradient id="surf" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#46bdff" stop-opacity=".32"/><stop offset="1" stop-color="#006591" stop-opacity=".68"/></linearGradient></defs>
+<rect width="200" height="200" fill="url(#dots)"/>
+<circle cx="100" cy="100" r="78" fill="none" stroke="#a7dcff" stroke-width=".8" opacity=".2"/>
+<circle cx="100" cy="96" r="42" fill="#46bdff" opacity=".18"/>
+<path d="M62 128H140C153 128 162 119 162 106C162 94 153 85 141 84C137 64 120 52 100 52C78 52 62 68 60 88C48 90 38 99 38 111C38 121 48 128 62 128Z" fill="url(#surf)" stroke="#d1ecff" stroke-width="1.6" stroke-linejoin="round"/>
+<circle cx="100" cy="96" r="16" fill="url(#glow)"/>
+<path d="M100 148V116M90 126L100 116L110 126" fill="none" stroke="#eff8ff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path transform="translate(158 52) scale(0.46)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#ffffff" opacity="1"/>
+<path transform="translate(44 62) scale(0.35)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#d1ecff" opacity="0.85"/>
+</svg>

@@ -235,8 +235,10 @@ export function DocumentsShelf({ query, onChoose, importAction }: {
 }
 
 /** Directory of Topics or Custom Collections, with search, creation, and inline renaming. */
-export function CollectionShelf({ scope, kind, query, onChoose }: {
+export function CollectionShelf({ scope, kind, query, onChoose, manage = true }: {
   scope: BankScope;
+  /** Create and rename; managers only. */
+  manage?: boolean;
   kind: "topic" | "custom";
   query: UseQueryResult<BankCollections, Error>;
   onChoose: (collection: BankCollection) => void;
@@ -253,7 +255,7 @@ export function CollectionShelf({ scope, kind, query, onChoose }: {
     loading={<div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" aria-hidden="true">{Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-18 rounded-xl" />)}</div>}
     isEmpty={data => !data.collections.some(collection => collection.kind === kind)}
     emptyTitle={`No ${pluralNoun} yet`}
-    emptyAction={<CollectionDialog scope={scope} target={{ kind }} trigger={createTrigger} />}>
+    emptyAction={manage ? <CollectionDialog scope={scope} target={{ kind }} trigger={createTrigger} /> : undefined}>
     {({ collections }) => {
       const all = collections.filter(collection => collection.kind === kind);
       const visible = needle ? all.filter(item => item.name.toLowerCase().includes(needle)) : all;
@@ -269,7 +271,7 @@ export function CollectionShelf({ scope, kind, query, onChoose }: {
           </div>
           <div className="ms-auto flex items-center gap-3">
             <span className="text-sm text-muted-foreground tabular-nums">{visible.length} {visible.length === 1 ? noun : pluralNoun}</span>
-            <CollectionDialog scope={scope} target={{ kind }} trigger={createTrigger} />
+            {manage && <CollectionDialog scope={scope} target={{ kind }} trigger={createTrigger} />}
           </div>
         </div>
 
@@ -295,10 +297,10 @@ export function CollectionShelf({ scope, kind, query, onChoose }: {
                     <span className="mt-0.5 block text-xs text-muted-foreground tabular-nums">{plural(collection.count)}</span>
                   </span>
                 </button>
-                <span className="shrink-0 lg:opacity-0 lg:group-focus-within:opacity-100 lg:group-hover:opacity-100">
+                {manage && <span className="shrink-0 lg:opacity-0 lg:group-focus-within:opacity-100 lg:group-hover:opacity-100">
                   <CollectionDialog scope={scope} target={{ kind, collection }}
                     trigger={<IconAction label={`Rename ${collection.name}`} icon={PencilEdit01Icon} />} />
-                </span>
+                </span>}
               </li>
             ))}
           </ul>

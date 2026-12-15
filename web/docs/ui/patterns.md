@@ -1,6 +1,6 @@
 # UI and interaction patterns
 
-Read [status and authority](README.md) first. These are source-backed reuse recommendations; unresolved visual choices remain in the [audit](audit.md).
+Use the [surface library](surfaces.md) for visual comparisons and the [short guide](README.md) for the review loop. These are source-backed reuse recommendations; unresolved visual choices remain in the [audit](audit.md).
 
 ## Composition map
 

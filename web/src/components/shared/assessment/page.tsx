@@ -1,17 +1,17 @@
 
-import { useCallback, useState, type ReactNode } from "react";
-import { useRouter } from "@/lib/navigation";
+import { useCallback, useMemo, useState, type ReactNode } from "react";
+import { useBlocker, useRouter } from "@tanstack/react-router";
 
-import { useBreadcrumbTitle } from "@/components/shared/breadcrumb-title";
+import { useBreadcrumbTrail } from "@/components/shared/breadcrumb-title";
 import { useCanonicalHref } from "@/modules/navigation";
 import { DiscardDialog } from "./discard";
 import { useAssessmentListReturn } from "./list/return";
 
 export type FormStatus = { dirty: boolean; saving: boolean; uncertain?: boolean; discard?: () => Promise<boolean> };
 
-type Handlers<E> = { onSaved: (entity: E) => void; onCancel: () => void; onStatusChange: (status: FormStatus) => void };
+type Handlers<E> = { onSaved: (entity: E) => void; onStatusChange: (status: FormStatus) => void };
 
-type Props<E extends { id: string }> = {
+type Props<E extends { id: string; title: string }> = {
   /** "assignment" or "exam". */
   noun: string;
   /** Route segment of the module, such as "assignments". */
@@ -22,27 +22,35 @@ type Props<E extends { id: string }> = {
 };
 
 /** Full-page frame shared by every assessment form. Saving opens the workspace; leaving with unsaved edits asks first. */
-export function AssessmentFormPage<E extends { id: string }>({ noun, route, title, entity, children }: Props<E>) {
+export function AssessmentFormPage<E extends { id: string; title: string }>({ noun, route, title, entity, children }: Props<E>) {
   const href = useCanonicalHref();
   const router = useRouter();
   const [status, setStatus] = useState<FormStatus>({ dirty: false, saving: false });
-  const [confirming, setConfirming] = useState(false);
+  const blocker = useBlocker({
+    withResolver: true,
+    enableBeforeUnload: false,
+    shouldBlockFn: ({ current, next }) => current.pathname !== next.pathname && Boolean(status.dirty || status.saving || status.uncertain),
+  });
   const back = useAssessmentListReturn(route);
-  useBreadcrumbTitle(`${entity ? "Edit" : "New"} ${noun}`, { label: "Assessments", href: back });
+  const recordHref = entity && href(`/app/${route}/${entity.id}`);
+  const trail = useMemo(() => [
+    { label: "Assessments", href: back },
+    ...(recordHref ? [{ label: entity?.title || `Untitled ${noun}`, href: recordHref }] : []),
+    { label: recordHref ? "Edit" : `New ${noun}` },
+  ], [back, recordHref, entity?.title, noun]);
+  useBreadcrumbTrail(trail);
   const onStatusChange = useCallback((next: FormStatus) => {
     setStatus((before) => before.dirty === next.dirty && before.saving === next.saving && before.uncertain === next.uncertain ? before : next);
   }, []);
-  const leave = () => router.push(entity ? href(`/app/${route}/${entity.id}`) : back);
 
   return (
-    <main className="mx-auto w-full max-w-3xl px-4 py-8 sm:px-6">
-      <h1 className="mb-8 text-2xl font-semibold">{title}</h1>
+    <main className="page-shell">
+      <h1 className="sr-only">{title}</h1>
       {children({
-        onSaved: (saved) => router.push(href(`/app/${route}/${saved.id}`)),
-        onCancel: () => { if (status.dirty || status.saving || status.uncertain) setConfirming(true); else leave(); },
+        onSaved: (result) => { void router.navigate({ href: href(`/app/${route}/${result.id}`), ignoreBlocker: true }); },
         onStatusChange,
       })}
-      <DiscardDialog noun={noun} open={confirming} onOpenChange={setConfirming} saving={status.saving} uncertain={status.uncertain} onDiscard={async () => { if (await status.discard?.() !== false) leave(); }} />
+      <DiscardDialog noun={noun} open={blocker.status === "blocked"} onOpenChange={(open) => { if (!open) blocker.reset?.(); }} saving={status.saving} uncertain={status.uncertain} onDiscard={async () => { if (await status.discard?.() !== false) blocker.proceed?.(); }} />
     </main>
   );
 }

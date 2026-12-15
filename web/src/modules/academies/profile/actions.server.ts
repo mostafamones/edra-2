@@ -19,7 +19,7 @@ export type AcademyProfileResult =
   | { ok: false; code: "conflict"; current: AcademyProfile };
 
 /**
- * Saves all five profile fields in one UPDATE, only if the academy is unchanged since `expectedUpdatedAt`.
+ * Saves every profile field in one UPDATE, only if the academy is unchanged since `expectedUpdatedAt`.
  * The slug is only a selector: membership and role are resolved again from the session, and RLS decides.
  */
 export async function saveAcademyProfile(academySlug: string, expectedUpdatedAt: string, input: unknown): Promise<AcademyProfileResult> {
@@ -39,7 +39,8 @@ export async function saveAcademyProfile(academySlug: string, expectedUpdatedAt:
     // A stale client role grants nothing; RLS enforces the same rule below.
     if (!academy || !isAcademyProfileEditor(academy.role)) return { ok: false, code: "forbidden" };
 
-    const { data, error } = await db.from("academies").update(parsed.data)
+    const { bannerArtwork, bannerColor, ...fields } = parsed.data;
+    const { data, error } = await db.from("academies").update({ ...fields, banner_artwork: bannerArtwork, banner_color: bannerColor })
       .eq("id", academy.id).eq("updated_at", expectedUpdatedAt)
       .select(PROFILE_COLUMNS).maybeSingle();
     if (data) {

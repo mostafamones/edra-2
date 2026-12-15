@@ -38,7 +38,7 @@ describe("student row menus", () => {
     show(record(), actions());
     fireEvent.contextMenu(screen.getByTestId("row"));
     const context = items(await screen.findByRole("menu"));
-    expect(context).toEqual(["Overview", "Assessments", "Lessons", "Open record", "Edit", "Student code", "Labels", "Suspend access", "Archive"]);
+    expect(context).toEqual(["Overview", "Assessments", "Progress", "Open record", "Edit", "Student code", "Labels", "Suspend access", "Archive"]);
     fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
     fireEvent.pointerDown(screen.getByRole("button", { name: "Actions for Amal" }), { button: 0, ctrlKey: false, pointerType: "mouse" });
     expect(items(await screen.findByRole("menu"))).toEqual(context);
@@ -56,11 +56,11 @@ describe("student row menus", () => {
   it("offer View, Labels and Restore on an archived record, and nothing managerial to other staff", async () => {
     show(record("2030-10-01T00:00:00Z"), actions());
     fireEvent.contextMenu(screen.getByTestId("row"));
-    expect(items(await screen.findByRole("menu"))).toEqual(["Overview", "Assessments", "Lessons", "Open record", "View", "Labels", "Suspend access", "Restore"]);
+    expect(items(await screen.findByRole("menu"))).toEqual(["Overview", "Assessments", "Progress", "Open record", "View", "Labels", "Suspend access", "Restore"]);
     cleanup();
     show(record(), actions({ canManage: false, onCode: undefined }));
     fireEvent.contextMenu(screen.getByTestId("row"));
-    expect(items(await screen.findByRole("menu"))).toEqual(["Overview", "Assessments", "Lessons", "Open record", "Edit", "Labels"]);
+    expect(items(await screen.findByRole("menu"))).toEqual(["Overview", "Assessments", "Progress", "Open record", "Edit", "Labels"]);
   });
 
   it("offers restoring manual suspension from both menus, including unconnected and archived records", async () => {
@@ -78,7 +78,7 @@ describe("student row menus", () => {
   it("gives Instructors no suspension action", async () => {
     show(record(null, true), actions({ canManage: false, onCode: undefined }));
     fireEvent.contextMenu(screen.getByTestId("row"));
-    expect(items(await screen.findByRole("menu"))).toEqual(["Overview", "Assessments", "Lessons", "Open record", "Edit", "Labels"]);
+    expect(items(await screen.findByRole("menu"))).toEqual(["Overview", "Assessments", "Progress", "Open record", "Edit", "Labels"]);
   });
 
   it("keeps the row's selected state and makes it reachable by keyboard", () => {

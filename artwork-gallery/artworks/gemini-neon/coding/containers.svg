@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" data-title="Containers and Systems" data-primary="#2563eb">
+<defs><pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".8" fill="#bed5ff" opacity=".3"/></pattern><radialGradient id="glow" cx=".28" cy=".2" r=".8"><stop stop-color="#f3f7ff"/><stop offset=".45" stop-color="#87b0ff"/><stop offset="1" stop-color="#2655bb"/></radialGradient><linearGradient id="surf" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#87b0ff" stop-opacity=".32"/><stop offset="1" stop-color="#2655bb" stop-opacity=".68"/></linearGradient></defs>
+<rect width="200" height="200" fill="url(#dots)"/>
+<circle cx="100" cy="100" r="78" fill="none" stroke="#bed5ff" stroke-width=".8" opacity=".2"/>
+<circle cx="100" cy="100" r="44" fill="#87b0ff" opacity=".16"/>
+<polygon points="74,98 94.78399999999999,110 74,122 53.216,110" fill="#87b0ff" opacity=".55" stroke="#f3f7ff" stroke-width="1.1"/>
+<polygon points="53.216,110 74,122 74,146 53.216,134" fill="url(#surf)" stroke="#dce8ff" stroke-width="1.1"/>
+<polygon points="94.78399999999999,110 74,122 74,146 94.78399999999999,134" fill="#2655bb" opacity=".75" stroke="#dce8ff" stroke-width="1.1"/>
+<polygon points="126,98 146.784,110 126,122 105.21600000000001,110" fill="#87b0ff" opacity=".55" stroke="#f3f7ff" stroke-width="1.1"/>
+<polygon points="105.21600000000001,110 126,122 126,146 105.21600000000001,134" fill="url(#surf)" stroke="#dce8ff" stroke-width="1.1"/>
+<polygon points="146.784,110 126,122 126,146 146.784,134" fill="#2655bb" opacity=".75" stroke="#dce8ff" stroke-width="1.1"/>
+<polygon points="100,84 120.78399999999999,96 100,108 79.21600000000001,96" fill="#87b0ff" opacity=".55" stroke="#f3f7ff" stroke-width="1.1"/>
+<polygon points="79.21600000000001,96 100,108 100,132 79.21600000000001,120" fill="url(#surf)" stroke="#dce8ff" stroke-width="1.1"/>
+<polygon points="120.78399999999999,96 100,108 100,132 120.78399999999999,120" fill="#2655bb" opacity=".75" stroke="#dce8ff" stroke-width="1.1"/>
+<polygon points="100,50 120.78399999999999,62 100,74 79.21600000000001,62" fill="url(#glow)" opacity="1" stroke="#f3f7ff" stroke-width="1.1"/>
+<polygon points="79.21600000000001,62 100,74 100,98 79.21600000000001,86" fill="url(#surf)" stroke="#dce8ff" stroke-width="1.1"/>
+<polygon points="120.78399999999999,62 100,74 100,98 120.78399999999999,86" fill="#2655bb" opacity=".75" stroke="#dce8ff" stroke-width="1.1"/>
+<path transform="translate(156 48) scale(0.46)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#ffffff" opacity="1"/>
+<path transform="translate(42 148) scale(0.35)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#dce8ff" opacity="0.85"/>
+</svg>

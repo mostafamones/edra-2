@@ -24,7 +24,6 @@ import { ContinueCard } from "./continue";
 import { RecordsSheet, type RecordsTab } from "./records";
 import { TodoCard } from "./todo";
 
-const KIND_LABELS: Record<string, string> = { assignment: "Assignments", exam: "Exams" };
 const TODAY = new Intl.DateTimeFormat("en-GB", { timeZone: ACADEMY_TIME_ZONE, weekday: "long", day: "numeric", month: "long" });
 
 /**
@@ -189,19 +188,15 @@ function trendStats(view: ReturnType<typeof narrow>, open: (tab: RecordsTab) => 
     });
   }
 
-  // The most recently announced type, so incompatible types are never averaged together.
-  const latest = (["assignment", "exam"] as const)
-    .map((kind) => ({ kind, trend: assessmentTrend(view.resultItems, kind) }))
-    .filter((entry) => entry.trend.latest !== undefined)
-    .sort((a, b) => (b.trend.latest?.timestamp ?? 0) - (a.trend.latest?.timestamp ?? 0))[0];
-  const resultDelta = latest?.trend.delta ?? null;
+  const assessmentSummary = assessmentTrend(view.resultItems, "all");
+  const resultDelta = assessmentSummary.delta;
   stats.push({
-    label: latest ? `${KIND_LABELS[latest.kind]} · avg` : "Results",
-    value: !latest || latest.trend.average === null ? "—" : `${latest.trend.average}%`,
+    label: assessmentSummary.average !== null ? "Assessments · avg" : "Assessments",
+    value: assessmentSummary.average === null ? "—" : `${assessmentSummary.average}%`,
     delta: resultDelta !== null ? `${signed(resultDelta)} pts` : null,
-    sub: latest ? (resultDelta !== null ? "latest vs previous" : `${latest.trend.points.length} announced`) : view.awaiting.length ? `${view.awaiting.length} awaiting result` : "No announced results",
+    sub: assessmentSummary.latest ? (resultDelta !== null ? "latest vs previous" : `${assessmentSummary.points.length} announced`) : view.awaiting.length ? `${view.awaiting.length} awaiting result` : "No announced results",
     tone: resultDelta !== null ? trendTone(resultDelta) : "flat",
-    spark: latest ? latest.trend.points.map((point) => Math.round(point.percent)) : null,
+    spark: assessmentSummary.points.length ? assessmentSummary.points.map((point) => Math.round(point.percent)) : null,
     href: null,
     onClick: () => open("results"),
   });

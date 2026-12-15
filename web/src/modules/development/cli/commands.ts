@@ -2,6 +2,8 @@ import "@tanstack/react-start/server-only";
 
 import { z } from "zod";
 
+import { ARTWORKS } from "@/lib/artwork/catalog";
+import { artworkColorSchema, artworkIdSchema } from "@/lib/artwork/schema";
 import { academyMember } from "@/lib/supabase/membership";
 import { assignmentAcademy, createAssignment, getAssignment, listAssignments, listMarks, recordWork, saveMarks } from "@/modules/assignments/server";
 import { listRecordConcerns, readConcernRecords, searchConcernRecords, sendConcernRecords } from "@/modules/concerns/records.server";
@@ -34,6 +36,12 @@ const lesson = z.object({
   assignmentIds: z.array(guid).max(10).default([]),
 }).strict();
 const progress = z.object({ studentRecordId: guid, lessonId: guid, state: z.enum(["unopened", "partial", "completed"]) }).strict();
+const timeline = z.object({ studentRecordId: guid, lessonIds: z.tuple([guid, guid, guid, guid]) }).strict();
+const retime = z.object({ studentRecordId: guid, lessonId: guid, startsAt: z.iso.datetime({ offset: true }) }).strict();
+const sectionArtwork = z.object({
+  sections: z.array(z.object({ sectionId: guid, artwork: artworkIdSchema.nullable(), color: artworkColorSchema.default(null) }).strict()
+    .refine((value) => value.artwork !== null || value.color === null, "A color needs an artwork")).min(1).max(500),
+}).strict();
 const key = { key: guid.describe("Idempotency key: a new UUID per intended change, reused for a retry of the same change.") };
 const concernResult = <T>(result: { ok: true; data: T } | { ok: false; code: string }): CliResult => result.ok ? { ok: true, data: result.data } : fail(result.code === "validation" ? "invalid_request" : result.code);
 
@@ -59,7 +67,7 @@ async function studentRow(context: CliContext, assignmentId: string, recordId: s
 
 const SCOPED_ERRORS = new Set(["validation", "invalid_marks", "unauthorized", "busy", "not_found", "idempotency_conflict", "unregistered_student",
   "not_eligible", "invalid_state", "year_unavailable", "exam_not_closed", "not_paper_exam", "invalid_received_at", "existing_work",
-  "invalid_level", "invalid_assessment", "not_published", "no_videos", "progress_unavailable"]);
+  "invalid_level", "invalid_assessment", "not_published", "no_videos", "progress_unavailable", "extension_used", "timeline_window_unavailable"]);
 
 /** Calls one scoped private operation for this grant; the database revalidates the grant before anything else. */
 async function scoped(context: CliContext, name: string, args: Record<string, unknown>, apply: boolean): Promise<CliResult> {
@@ -280,7 +288,80 @@ export const OPERATIONS: Record<string, Operation<z.ZodType>> = {
     input: progress.extend(key),
     run: (context, input) => scoped(context, "dev_lesson_progress", progressArgs(input, input.key), true),
   }),
+  artworks: op({
+    writes: false, description: "The bundled artwork library: id, subject, title and the artwork's own primary color.", input: z.object({}).strict(),
+    run: async () => ({ ok: true, data: ARTWORKS }),
+  }),
+  sections: op({
+    writes: false, description: "Curriculum sections of the academy's open year with level, track, name and artwork (null color is the artwork's own).",
+    input: z.object({ levelId: z.string().min(1).max(40).optional() }).strict(),
+    run: async (context, { levelId }) => {
+      const { grant, authority } = context;
+      const year = await openYear(context);
+      if (!year) return fail("year_unavailable");
+      let programs = authority.db.from("content_programs").select("id,level_id,track_id").eq("academy_id", grant.academyId).eq("academic_year_id", year.id);
+      if (levelId) programs = programs.eq("level_id", levelId);
+      const found = await programs;
+      const ids = (found.data ?? []).map((program) => program.id);
+      const sections = await authority.db.from("content_curriculum_sections").select("id,program_id,name,artwork,artwork_color")
+        .eq("academy_id", grant.academyId).in("program_id", ids.length ? ids : [grant.academyId]).order("name").limit(1000);
+      if (found.error || sections.error) return fail("unavailable");
+      const programOf = new Map((found.data ?? []).map((program) => [program.id, program]));
+      return { ok: true, data: (sections.data ?? []).map((row) => ({
+        id: row.id, name: row.name, levelId: programOf.get(row.program_id)?.level_id ?? null, trackId: programOf.get(row.program_id)?.track_id ?? null,
+        artwork: row.artwork, color: row.artwork_color,
+      })) };
+    },
+  }),
+  "section-artwork.preview": op({
+    writes: false, description: "Preview setting or clearing artwork on sections of the open year. Writes nothing.", input: sectionArtwork,
+    run: (context, input) => scoped(context, "dev_section_artwork", { p_key: null, p_sections: input.sections }, false),
+  }),
+  "section-artwork.set": op({
+    writes: true, description: "Set or clear artwork (and color; null keeps the artwork's own) on up to 500 sections of the synthetic academy's open year.",
+    input: sectionArtwork.extend(key),
+    run: (context, input) => scoped(context, "dev_section_artwork", { p_key: input.key, p_sections: input.sections }, true),
+  }),
+  "progress.activity": op({
+    writes: false, description: "Read the staff Online Timeline for a registered synthetic student.",
+    input: z.object({ studentRecordId: guid }).strict(),
+    run: async (context, { studentRecordId }) => {
+      if (!await registeredStudent(context, studentRecordId)) return fail("unregistered_student");
+      const { data, error } = await context.authority.db.rpc("staff_student_activity", {
+        p_academy_id: context.grant.academyId, p_record_id: studentRecordId,
+      });
+      return error ? fail("unavailable") : { ok: true, data };
+    },
+  }),
+  "progress-timeline.preview": op({
+    writes: false, description: "Preview replacing playback on four existing lessons in order: two days, five days, expired unwatched, 48-hour self-serve.",
+    input: timeline,
+    run: (context, input) => scoped(context, "dev_progress_timeline", timelineArgs(input, null), false),
+  }),
+  "progress-timeline.apply": op({
+    writes: true, description: "Replace playback on four existing lessons and record the synthetic student's expired access and self-serve extension.",
+    input: timeline.extend(key),
+    run: (context, input) => scoped(context, "dev_progress_timeline", timelineArgs(input, input.key), true),
+  }),
+  "progress-retime.preview": op({
+    writes: false, description: "Preview shifting existing playback and its access window to a different date.",
+    input: retime,
+    run: (context, input) => scoped(context, "dev_progress_retime", retimeArgs(input, null), false),
+  }),
+  "progress-retime.set": op({
+    writes: true, description: "Shift playback and its access window together for one existing synthetic student and lesson.",
+    input: retime.extend(key),
+    run: (context, input) => scoped(context, "dev_progress_retime", retimeArgs(input, input.key), true),
+  }),
 };
+
+function retimeArgs(input: z.infer<typeof retime>, requestKey: string | null) {
+  return { p_key: requestKey, p_record_id: input.studentRecordId, p_lesson_id: input.lessonId, p_starts_at: input.startsAt };
+}
+
+function timelineArgs(input: z.infer<typeof timeline>, requestKey: string | null) {
+  return { p_key: requestKey, p_record_id: input.studentRecordId, p_lesson_ids: input.lessonIds };
+}
 
 function paperArgs(input: z.infer<typeof paperExam>, requestKey: string | null) {
   return { p_key: requestKey, p_scenario: input.scenario, p_exam_id: input.examId, p_record_id: input.studentRecordId, p_received_at: input.receivedAt,

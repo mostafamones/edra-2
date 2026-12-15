@@ -1,6 +1,6 @@
 import Link from "@/components/shared/link";
-import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Search01Icon } from "@hugeicons/core-free-icons";
 import { Badge } from "@/components/ui/badge";
@@ -20,20 +20,20 @@ import { StudentCard } from "./student-card";
 import { fetchStudentRecord, studentRecordQueryKey } from "../queries";
 import { studentAssessmentOptions, studentAttendanceOptions, studentLearningOptions, studentPlacement, type StudentAssessmentData } from "../overview";
 import { KIND_LABELS, PATHS, TYPE_ICONS, WORK_LABELS } from "./assessments";
-import { StudentLessonItem } from "./lesson";
+import { lessonNodeState, StudentLessonItem } from "./lesson";
+import { ProgressEvents } from "./progress-events";
+import { progressOutcome, studentProgressOptions, type ProgressLesson } from "../progress";
 import { StudentStats } from "./stats";
 import { StudentAttention } from "./attention";
 
-export type StudentSheetTab = "overview" | "assessments" | "lessons";
+export type StudentSheetTab = "overview" | "assessments" | "progress";
 
-const TABS: StudentSheetTab[] = ["overview", "assessments", "lessons"];
-const TAB_LABELS: Record<StudentSheetTab, string> = { overview: "Overview", assessments: "Assessments", lessons: "Lessons" };
+const TABS: StudentSheetTab[] = ["overview", "assessments", "progress"];
+const TAB_LABELS: Record<StudentSheetTab, string> = { overview: "Overview", assessments: "Assessments", progress: "Progress" };
 
 const PAGE = 24;
-const STATUSES = { all: "All", active: "Available", expired: "Expired", locked: "Locked", revoked: "Revoked" } as const;
-type Status = keyof typeof STATUSES;
 
-/** A student's compact sheet: overview, full assessment records and lesson progress. Loads its own data (sharing the record page's cache), so it can open from anywhere. */
+/** A student's compact sheet: overview, full assessment records and lesson-by-lesson Progress. Loads its own data (sharing the record page's cache), so it can open from anywhere. */
 export function StudentSheet({
   academy,
   recordId,
@@ -60,9 +60,16 @@ export function StudentSheet({
 }) {
   const [page, setPage] = useState(0);
   const [search, setSearch] = useState("");
-  const [status, setStatus] = useState<Status>("all");
+  const [remoteSearch, setRemoteSearch] = useState("");
   const academyId = academy.id;
-  const reset = () => { setPage(0); setSearch(""); setStatus("all"); };
+  const reset = () => { setPage(0); setSearch(""); setRemoteSearch(""); };
+  // Progress searches every lesson on the server; debounce the request, not the input.
+  useEffect(() => {
+    if (tab !== "progress") return;
+    const value = search.trim();
+    const timer = setTimeout(() => { if (value !== remoteSearch) { setRemoteSearch(value); setPage(0); } }, 250);
+    return () => clearTimeout(timer);
+  }, [tab, search, remoteSearch]);
   // On the record page its own queries keep this data fresh: stay subscribed without refetching, so opening the sheet costs no request.
   const refetchOnMount = recordLink;
   const active = open || !recordLink;
@@ -78,14 +85,18 @@ export function StudentSheet({
   const recordHref = `${base}/students/${recordId}`;
   const changeTab = (value: StudentSheetTab) => { onTabChange(value); reset(); };
   const assessmentPage = useQuery({ ...studentAssessmentOptions(academyId, recordId, page || 1), enabled: open && tab === "assessments" && page > 0 });
-  const learningPage = useQuery({ ...studentLearningOptions(academyId, recordId, page || 1, student ? studentPlacement(student) : ""), enabled: open && tab === "lessons" && page > 0 });
-  const total = tab === "overview" ? undefined : tab === "assessments" ? assessments.data?.total : learning.data?.total;
-  const currentTotal = tab === "overview" ? 0 : (tab === "assessments" ? (page > 0 ? assessmentPage : assessments) : (page > 0 ? learningPage : learning)).data?.total ?? 0;
-  const fetching = tab === "assessments" ? assessmentPage.isFetching : learningPage.isFetching;
+  const placement = student ? studentPlacement(student) : "";
+  const progress = useQuery({ ...studentProgressOptions(academyId, recordId, placement), enabled: open && Boolean(student) });
+  const searchedProgress = Boolean(page > 0 || remoteSearch);
+  const progressPage = useQuery({ ...studentProgressOptions(academyId, recordId, placement, page, remoteSearch), enabled: open && tab === "progress" && searchedProgress, placeholderData: keepPreviousData });
+  const currentProgress = searchedProgress ? progressPage : progress;
+  const total = tab === "overview" ? undefined : tab === "assessments" ? assessments.data?.total : progress.data?.total;
+  const currentTotal = tab === "overview" ? 0 : (tab === "assessments" ? (page > 0 ? assessmentPage : assessments) : currentProgress).data?.total ?? 0;
+  const fetching = tab === "assessments" ? assessmentPage.isFetching : progressPage.isFetching;
   const term = search.trim().toLocaleLowerCase();
   const noun = tab === "assessments" ? "records" : "lessons";
 
-  const tabs = TABS.map(value => ({ value, label: TAB_LABELS[value], count: value === "overview" ? undefined : (value === "assessments" ? assessments : learning).data?.total }));
+  const tabs = TABS.map(value => ({ value, label: TAB_LABELS[value], count: value === "overview" ? undefined : (value === "assessments" ? assessments : progress).data?.total }));
 
   return (
     <TabbedSheet opener={opener} title={student?.fullName ?? "Student"} tabs={tabs} tab={tab} onTabChange={changeTab} open={open} onOpenChange={next => { onOpenChange(next); if (!next) reset(); }}>
@@ -94,8 +105,8 @@ export function StudentSheet({
               <div className="relative">
                 <HugeiconsIcon icon={Search01Icon} size={16} strokeWidth={1.5} aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
                 <Input
-                  aria-label={tab === "assessments" ? (total > PAGE ? "Search loaded assessment records" : "Search assessment records") : (total > PAGE ? "Search loaded lessons" : "Search lessons")}
-                  placeholder={`Search ${total > PAGE ? "loaded " : ""}${noun}`}
+                  aria-label={tab === "assessments" ? (total > PAGE ? "Search loaded assessment records" : "Search assessment records") : "Search lessons"}
+                  placeholder={`Search ${tab === "assessments" && total > PAGE ? "loaded " : ""}${noun}`}
                   className="pl-9"
                   value={search}
                   onChange={event => setSearch(event.target.value)}
@@ -130,29 +141,41 @@ export function StudentSheet({
                 }}
               </QueryContent>
           </TabbedSheetPanel>
-          <TabbedSheetPanel value="lessons" className="pt-3">
-              <QueryContent query={page > 0 ? learningPage : learning} label="student lessons" isEmpty={data => !data.total} emptyTitle="No published lessons for this placement">
-                {data => {
-                  const count = (value: Status) => (value === "all" ? data.lessons.length : data.lessons.filter(lesson => lesson.access.status === value).length);
-                  const lessons = data.lessons.filter(lesson => (status === "all" || lesson.access.status === status) && lesson.title.toLocaleLowerCase().includes(term));
+          <TabbedSheetPanel value="progress" className="pt-3">
+              <QueryContent query={currentProgress} label="student progress" isEmpty={data => !data.total && !remoteSearch} emptyTitle="No lessons for this record">
+                {data => data.lessons.length ? (() => {
+                  const rows = data.lessons.map(lesson => {
+                    const outcome = progressOutcome(lesson);
+                    return { lesson, outcome, node: lessonNodeState(lesson, outcome) };
+                  });
                   return (
-                    <div className="space-y-3">
-                      <div className="flex flex-wrap gap-1" role="group" aria-label="Lesson access filters">
-                        {(Object.keys(STATUSES) as Status[]).filter(value => value !== "revoked" || status === "revoked" || count("revoked") > 0).map(value => (
-                          <Button key={value} size="sm" variant={status === value ? "secondary" : "outline"} aria-pressed={status === value} className="h-8 gap-1 rounded-full px-2.5 text-xs" onClick={() => setStatus(value)}>
-                            {STATUSES[value]}
-                            <span className="tabular-nums text-muted-foreground">{count(value)}</span>
-                          </Button>
+                    <div className="space-y-5">
+                      {!remoteSearch && <ProgressSummary rows={rows} totalLessons={learning.data?.total ?? data.total} completedLessons={learning.data?.completed} />}
+                      <ol className="min-w-0">
+                        {rows.map(({ lesson, outcome }, index) => (
+                          <li key={lesson.id} className="min-w-0">
+                            <StudentLessonItem
+                              lesson={lesson}
+                              academyId={academyId}
+                              base={base}
+                              outcome={outcome}
+                              isLast={index === rows.length - 1}
+                              nextDone={rows[index + 1]?.node === "done"}
+                              badges={
+                                <>
+                                  {lesson.state === "archived" && <Badge variant="outline">Archived</Badge>}
+                                  {lesson.state !== "archived" && !lesson.inPlacement && <Badge variant="outline">Outside placement</Badge>}
+                                </>
+                              }
+                            >
+                              <ProgressEvents lesson={lesson} base={base} />
+                            </StudentLessonItem>
+                          </li>
                         ))}
-                      </div>
-                      {lessons.length ? (
-                        <ul className="space-y-3">
-                          {lessons.map(lesson => <li key={lesson.id} className="min-w-0"><StudentLessonItem lesson={lesson} academyId={academyId} base={base} /></li>)}
-                        </ul>
-                      ) : <NoMatches label="No matching lessons" action="Clear filters" onClear={() => { setSearch(""); setStatus("all"); }} />}
+                      </ol>
                     </div>
                   );
-                }}
+                })() : <NoMatches label="No matching lessons" action="Clear search" onClear={() => setSearch("")} />}
               </QueryContent>
           </TabbedSheetPanel>
           {currentTotal > PAGE && (
@@ -160,13 +183,64 @@ export function StudentSheet({
               <span className="text-xs text-muted-foreground tabular-nums">
                 {page * PAGE + 1}–{Math.min((page + 1) * PAGE, currentTotal)} of {currentTotal}
               </span>
-              <nav aria-label={tab === "assessments" ? "Student assessment pages" : "Student lesson pages"} className="flex gap-2">
-                <Button size="sm" variant="outline" disabled={!page || fetching} onClick={() => { setPage(value => value - 1); setSearch(""); setStatus("all"); }}>Previous</Button>
-                <Button size="sm" variant="outline" disabled={(page + 1) * PAGE >= currentTotal || fetching} onClick={() => { setPage(value => value + 1); setSearch(""); setStatus("all"); }}>Next</Button>
+              <nav aria-label={tab === "assessments" ? "Student assessment pages" : "Student progress pages"} className="flex gap-2">
+                <Button size="sm" variant="outline" disabled={!page || fetching} onClick={() => { setPage(value => value - 1); if (tab === "assessments") setSearch(""); }}>Previous</Button>
+                <Button size="sm" variant="outline" disabled={(page + 1) * PAGE >= currentTotal || fetching} onClick={() => { setPage(value => value + 1); if (tab === "assessments") setSearch(""); }}>Next</Button>
               </nav>
             </FloatingSheetFooter>
           )}
     </TabbedSheet>
+  );
+}
+
+function ProgressSummary({
+  rows,
+  totalLessons,
+  completedLessons,
+}: {
+  rows: Array<{ lesson: ProgressLesson; node: ReturnType<typeof lessonNodeState> }>;
+  totalLessons: number;
+  completedLessons?: number;
+}) {
+  const counts = { done: 0, partial: 0, attention: 0, locked: 0, idle: 0 };
+  for (const row of rows) counts[row.node] += 1;
+  const total = rows.length;
+  if (!total) return null;
+  const headlineTotal = totalLessons > 0 ? totalLessons : total;
+  const headlineDone = completedLessons ?? counts.done;
+  const headlinePct = headlineTotal > 0 ? Math.round((headlineDone / headlineTotal) * 100) : 0;
+
+  const segments = [
+    { key: "done", count: counts.done, label: "completed", color: "bg-primary" },
+    { key: "partial", count: counts.partial, label: "in progress", color: "bg-amber-500" },
+    { key: "attention", count: counts.attention, label: "needs attention", color: "bg-destructive" },
+    { key: "locked", count: counts.locked, label: "locked", color: "bg-muted-foreground/30" },
+  ].filter(segment => segment.count > 0);
+
+  return (
+    <div className="space-y-2.5 rounded-xl border bg-transparent px-4 py-3.5">
+      <div className="flex items-baseline justify-between gap-3">
+        <span className="text-sm font-semibold tabular-nums">
+          {headlineDone} of {headlineTotal} lessons completed
+        </span>
+        <span className="text-xs font-medium tabular-nums text-muted-foreground">{headlinePct}%</span>
+      </div>
+      <div className="flex h-2 w-full overflow-hidden rounded-full bg-muted" role="img" aria-label={`${headlineDone} of ${headlineTotal} lessons completed (${headlinePct}%)`}>
+        {counts.done > 0 && <span className="h-full bg-primary transition-all" style={{ width: `${(counts.done / total) * 100}%` }} />}
+        {counts.partial > 0 && <span className="h-full bg-amber-500 transition-all" style={{ width: `${(counts.partial / total) * 100}%` }} />}
+        {counts.attention > 0 && <span className="h-full bg-destructive transition-all" style={{ width: `${(counts.attention / total) * 100}%` }} />}
+      </div>
+      {segments.length > 0 && (
+        <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 text-xs tabular-nums text-muted-foreground">
+          {segments.map(segment => (
+            <span key={segment.key} className="inline-flex items-center gap-1.5">
+              <span className={`size-2 rounded-full ${segment.color}`} aria-hidden="true" />
+              {segment.count} {segment.label}
+            </span>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }
 

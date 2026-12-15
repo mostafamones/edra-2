@@ -12,6 +12,7 @@ import { useAcademyScope } from "@/modules/auth";
 import { ContentTaughtReview, taughtRootKey } from "@/modules/content";
 import { markRemainingAbsent, publishReviewedAttendance } from "../actions";
 import { attendanceQueryKey } from "../queries";
+import { invalidateStudentProgress } from "@/modules/students/contract";
 import type { AttendanceSheet } from "../types";
 import { INPUT_STATUSES, STATUS_DOTS, statusName } from "./labels";
 import { StatusBar } from "./overview";
@@ -87,6 +88,7 @@ export function PublishDialog({ sheet, untracked, onClose }: Props) {
       setBusy(false);
       await queryClient.invalidateQueries({ queryKey: attendanceQueryKey(academyId, sheet.session.id) });
       await queryClient.invalidateQueries({ queryKey: taughtRootKey(academyId, sheet.session.id) });
+      await invalidateStudentProgress(queryClient, academyId, sheet.entries.map(entry => entry.annualStudentRecordId));
     }
   }
 

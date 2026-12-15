@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" data-title="Magnetic field" data-primary="#e0457b">
+<defs><pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".8" fill="#ffc1cf" opacity=".3"/></pattern><linearGradient id="north" x2="0" y2="1"><stop offset="0" stop-color="#ffc1cf"/><stop offset="1" stop-color="#e1487d"/></linearGradient><linearGradient id="south" x2="0" y2="1"><stop offset="0" stop-color="#d9d0ff"/><stop offset="1" stop-color="#714bc4"/></linearGradient><radialGradient id="spark" cx=".28" cy=".2" r=".8"><stop stop-color="#ffffff"/><stop offset=".45" stop-color="#ffdee5"/><stop offset="1" stop-color="#e1487d"/></radialGradient></defs>
+<rect width="200" height="200" fill="url(#dots)"/>
+<g transform="rotate(-20 100 100)"><g fill="none" stroke="#ffdee5" stroke-width=".8"><path d="M56 100C47 83 153 83 144 100M56 100C47 117 153 117 144 100" opacity="0.8"/><path d="M56 100C38 66 162 66 144 100M56 100C38 134 162 134 144 100" opacity="0.7"/><path d="M56 100C29 49 171 49 144 100M56 100C29 151 171 151 144 100" opacity="0.5"/><path d="M56 100C20 32 180 32 144 100M56 100C20 168 180 168 144 100" opacity="0.4"/><path d="M56 100C11 15 189 15 144 100M56 100C11 185 189 185 144 100" opacity="0.2"/></g>
+<rect x="55" y="87" width="46" height="26" rx="7" fill="url(#north)"/><rect x="99" y="87" width="46" height="26" rx="7" fill="url(#south)"/><rect x="99" y="87" width="4" height="26" fill="#d9d0ff"/>
+<path d="M62 91H138" stroke="#ffffff" stroke-width="1.4" stroke-linecap="round" opacity=".55"/>
+<circle cx="100" cy="74.5" r="4" fill="url(#spark)"/><circle cx="100" cy="151" r="3" fill="#ffffff" opacity=".8"/></g>
+<path transform="translate(160 40) scale(0.55)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#ffffff" opacity="1"/><path transform="translate(34 160) scale(0.35)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#ffdee5" opacity="1"/>
+</svg>

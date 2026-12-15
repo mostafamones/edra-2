@@ -8,5 +8,6 @@ export { taughtRootKey } from "./teaching/types";
 export { ContentTaughtReview } from "./teaching/review";
 export { StudentLearningLesson } from "./student/lesson";
 export { StudentMaterial } from "./student/material";
-export { loadStaffStudentLearning, loadStaffLessonMaterials } from "./progress/staff";
+export { loadStaffStudentLearning, loadStaffLessonMaterials, loadStaffStudentProgress, loadStaffStudentActivity } from "./progress/staff";
+export type { StaffProgressLesson, StaffStudentActivity } from "./progress/staff";
 export { useContentMenuCommands } from "./menu-commands";

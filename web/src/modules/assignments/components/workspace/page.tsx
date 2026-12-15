@@ -1,29 +1,16 @@
-import { useState } from "react";
-import { IconCalendarDue } from "@/components/shared/icons";
-
+import type { PartRow } from "@/components/shared/assessment/workspace/parts";
+import { useMarks } from "../../hooks/use-marks";
+import { markBars } from "../../analytics";
+import { AssessmentRecord } from "@/modules/assessments";
 import { AssessmentWorkspacePage } from "@/components/shared/assessment/workspace/page";
-import { WorkspaceView } from "@/components/shared/assessment/workspace/view";
 import { Badge } from "@/components/ui/badge";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { AcademyEntry } from "@/modules/academies";
-import { formatAcademyDateTime } from "../../due";
-import type { MarkFocus } from "../../focus";
 import { assignmentPermissions } from "../../permissions";
 import { assignmentQueryKey, loadAssignment } from "../../queries";
 import type { Assignment } from "../../types";
-import { AssignmentMarking } from "../marking/sheet";
-import { AUDIENCE_LABELS, STATE_BADGE, STATE_LABELS } from "../shared/labels";
+import { countLabel, PART_ISSUE_LABELS, PART_KIND_ICONS, PART_KIND_LABELS, STATE_BADGE, STATE_LABELS } from "../shared/labels";
 import { LifecycleActions } from "./lifecycle";
-import { AssignmentOverview } from "./overview/content";
-import { AssignmentStudents } from "./students/list";
-import { useAudienceNames } from "@/components/shared/assessment/workspace/names";
-import { AudienceFact } from "@/components/shared/assessment/workspace/audience";
 
-/**
- * `/app/assignments/<id>`: one workspace for an assignment: a header (title, state, audience, due date,
- * actions), then an Overview tab (stats, marks chart, parts, top students) and a Students tab (the full
- * student list with result announcement).
- */
 export function AssignmentWorkspace({ id }: { id: string }) {
   return (
     <AssessmentWorkspacePage id={id} noun="assignment" route="assignments" queryKey={assignmentQueryKey} load={loadAssignment}>
@@ -32,43 +19,41 @@ export function AssignmentWorkspace({ id }: { id: string }) {
   );
 }
 
+const number = new Intl.NumberFormat("en");
+
+function partRows(assignment: Assignment): PartRow[] {
+  return assignment.parts.map((part) => {
+    const kind = part.kind ?? "legacy";
+    return {
+      id: part.id, position: part.position, title: part.title, Icon: PART_KIND_ICONS[kind], maxScore: part.maxScore,
+      detail: `${part.responseMode ? "Essay" : PART_KIND_LABELS[kind]}${part.kind ? ` · ${countLabel(part.responseMode ? "online_questions" : part.kind, part.questions.length)}` : ""}`,
+      issues: part.issues.map((issue) => PART_ISSUE_LABELS[issue]),
+    };
+  });
+}
+
 function Workspace({ academy, assignment }: { academy: AcademyEntry; assignment: Assignment }) {
-  const [focus, setFocus] = useState<MarkFocus | null>(null);
   const permissions = assignmentPermissions(academy.role, assignment);
-  const names = useAudienceNames(academy.id);
+  const { query } = useMarks(assignment);
+  const loading = query.isPending;
+  const students = query.data?.students ?? [];
+  const marked = students.filter((row) => row.marking === "complete").length;
+  const totals = students.filter((row) => row.marking === "complete" && row.total !== null).map((row) => Number(row.total));
+  const ranked = query.data
+    ? students.filter((row) => row.total !== null).map((row) => ({
+        id: row.recordId, name: row.fullName, code: row.studentCode, total: row.total!, complete: row.marking === "complete",
+      }))
+    : undefined;
 
   return (
-    <WorkspaceView
-      noun="assignment" route="assignments" id={assignment.id} title={assignment.title}
+    <AssessmentRecord academy={academy} details={{ type: "assignment", value: assignment }} permissions={permissions}
+      parts={partRows(assignment)} loaded={!!query.data} loading={loading} retry={query.isError ? () => void query.refetch() : undefined}
+      totals={totals} ranked={ranked} groups={markBars(assignment, students)}
+      progress={{ label: "Marked", pending: loading, value: query.data ? number.format(marked) : "—",
+        sub: query.data ? `${students.filter(row => row.marking === "partial").length} partly marked` : null }}
       badge={<Badge variant={STATE_BADGE[assignment.state]}>{STATE_LABELS[assignment.state]}</Badge>}
-      meta={(
-        <>
-          <AudienceFact value={assignment} names={names} suffix={<span className="text-muted-foreground/70">· {AUDIENCE_LABELS[assignment.audience]}</span>} />
-          {assignment.dueAt ? (
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <span className="flex cursor-default items-center gap-1.5">
-                  <IconCalendarDue className="size-4" aria-hidden="true" />Due {formatAcademyDateTime(assignment.dueAt)}
-                </span>
-              </TooltipTrigger>
-              <TooltipContent>Advisory only: nothing closes or is rejected when it passes.</TooltipContent>
-            </Tooltip>
-          ) : (
-            <span className="flex items-center gap-1.5"><IconCalendarDue className="size-4" aria-hidden="true" />No due date</span>
-          )}
-        </>
-      )}
-      mark={permissions.mark ? <AssignmentMarking assignment={assignment} /> : undefined}
-      canEdit={permissions.edit} editInMenu={!permissions.editStructure}
-      more={(edit) => <LifecycleActions assignment={assignment} permissions={permissions} edit={edit} />}
-      yearOpen={assignment.yearOpen} archived={assignment.state === "archived"} ready={assignment.ready}
+      more={(edit, archive) => <LifecycleActions assignment={assignment} permissions={permissions} edit={edit} archive={archive} />}
       setup="Finish every part’s questions and marks before recording work or marking. Nothing needs to be published."
-      studentCount={String((assignment.currentRequiredCount ?? assignment.recipientCount) + (assignment.optionalEligibleCount ?? 0))}
-      overview={({ showStudents }) => (
-        <AssignmentOverview assignment={assignment} onViewStudents={showStudents}
-          onSelectBar={(target) => { setFocus({ ...target, outcome: "lost" }); showStudents(); }} />
-      )}
-      students={<AssignmentStudents academy={academy} assignment={assignment} focus={focus} onFocusChange={setFocus} />}
     />
   );
 }

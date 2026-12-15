@@ -61,7 +61,9 @@ export function prerequisiteName(prerequisite: NonNullable<ContentDocument["prer
   return `${assessment?.title ?? (prerequisite.kind === "exam" ? "Exam" : "Assignment")} · ${title}`;
 }
 export type ProgramScope ={ yearId: string; levelId: string; trackId: string | null };
-export type ContentLesson = { id: string; academy_id: string; program_id: string; created_by: string; created_at: string; updated_at: string; version: number; state: "draft" | "review" | "published" | "archived"; published_revision: number; published_version: number; review_requested_at: string | null; planned_publication_date?: string | null; draft: ContentDocument };
+export type ContentLesson = { id: string; academy_id: string; program_id: string; created_by: string; created_at: string; updated_at: string; version: number; state: "draft" | "review" | "published" | "archived"; published_revision: number; published_version: number; review_requested_at: string | null; planned_publication_date?: string | null;
+  /** The lesson's own artwork; null follows its nearest section with artwork. */
+  artwork?: string | null; artwork_color?: string | null; draft: ContentDocument };
 export const STATE_LABELS = { draft: "Draft", review: "In review", published: "Published", archived: "Archived" };
 export const LESSON_STATUSES = ["draft", "review", "published"] as const;
 export type LessonView = { statuses: readonly (typeof LESSON_STATUSES)[number][]; labels: string[]; unlabeled: boolean };

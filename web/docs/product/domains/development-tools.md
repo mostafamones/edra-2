@@ -56,7 +56,7 @@ The fixture describes what staff author. Loading it does not record student work
 
 The owner wants trusted agents running on their PC to verify assigned work in the running Edra application. They may use the owner's registered, ready synthetic development academies, including existing academies, and exercise the full staff and student workflows relevant to the task. This includes switching between generated identities, making ordinary product changes, checking persisted outcomes, navigating freely and capturing screenshots for UX and consistency review. Each identity exercises its normal permissions. A task assignment authorizes the synthetic interactions needed to verify that task.
 
-This is the agreed verification scope. Local agent sign-in and checkout selection still need an implementation design. The existing Developer mode restores the owner's session on exit, and the developer CLI grant described below authorizes CLI operations.
+This is the agreed verification scope. The developer authorizes a local agent runner once in their own browser. The runner opens independent generated-identity sessions in a dedicated agent browser, never the owner's, and finds the running local server and its checkout. Usage guide: [Local agent CLI](../../technical/dev-agent-cli.md). The existing Developer mode restores the owner's session on exit, and the developer CLI grant described below authorizes CLI operations.
 
 ## Agent data editing
 
@@ -69,6 +69,8 @@ On 2026-12-10 the owner approved extending this into a scripted workflow. When a
 The first demonstrations generate a published lesson with a complete attached assignment and create or adjust one student's progress against an existing lesson. The [lesson progress example](../../technical/dev-data-cli.md#worked-example-one-students-lesson-progress) demonstrates unopened, partial and completed states using the playback sessions and watched coverage that Edra reads. Verify that another synthetic student in the same academy retains their existing progress.
 
 Usage guide: [Developer data CLI](../../technical/dev-data-cli.md), covering prerequisites, browser sign-in and sign-out, how to select and verify the academy and find record IDs, every supported command with copy-paste examples, which commands write, what each fixture changes, how to author and run scripts, and how to verify the result in Edra. It covers expired access, stale versions, unsupported operations and safe retries. Keep the guide and CLI help current as commands change. The owner must explicitly request a data change before an agent runs a write command.
+
+When the owner asks to remake a scenario, use a named override to replace the specified fixture state on the existing registered synthetic records. The same record IDs stay available for testing. The override is limited to the selected synthetic data and audited through the CLI.
 
 ## Failure simulator
 

@@ -1,11 +1,15 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
-const mocks = vi.hoisted(() => ({ details: vi.fn(), saveDetails: vi.fn() }));
+const mocks = vi.hoisted(() => ({ details: vi.fn(), saveDetails: vi.fn(), exclude: vi.fn() }));
+vi.mock("@/modules/assignments/actions", async original => ({
+  ...await original<typeof import("@/modules/assignments/actions")>(),
+  excludeAssignmentQuestion: mocks.exclude,
+}));
 vi.mock("@/lib/supabase/client", () => ({ createClient: () => ({ rpc: vi.fn(async () => ({ data: null, error: null })) }) }));
 vi.mock("@/modules/auth", () => {
   const academy = () => ({ id: "academy-id", name: "Science", slug: "science", role: "admin" });
@@ -34,14 +38,15 @@ async function open() {
   const root = createRootRoute({ component: () => <QueryClientProvider client={client}><TooltipProvider><SheetStackProvider render={() => null}><Outlet /></SheetStackProvider></TooltipProvider></QueryClientProvider> });
   const routeTree = root.addChildren([
     createRoute({ getParentRoute: () => root, path: "/science/assessments", component: () => <><p>Assessments</p>
-      <AssessmentSheet academy={{ id: "academy-id", name: "Science", slug: "science", role: "admin" } as never} type="assignment" id="a1" tab="edit" opener={null} onClose={onClose} /></> }),
-    createRoute({ getParentRoute: () => root, path: "/science/assignments/a1/edit", component: () => <p>Full editor</p> }),
+      <AssessmentSheet academy={{ id: "academy-id", name: "Science", slug: "science", role: "admin" } as never} type="assignment" id="a1" tab="questions" opener={null} onClose={onClose} /></> }),
+    createRoute({ getParentRoute: () => root, path: "/science/assignments/a1", component: () => <p>Assessment record</p> }),
+    createRoute({ getParentRoute: () => root, path: "/science/assignments/a1/edit", component: () => <p>Question editor</p> }),
     createRoute({ getParentRoute: () => root, path: "/science/students", component: () => <p>Students</p> }),
   ]);
   const router = createRouter({ routeTree, history: createMemoryHistory({ initialEntries: ["/science/assessments"] }) });
   render(<RouterProvider router={router} />);
   const sheet = await screen.findByRole("dialog");
-  return { router, sheet, name: await within(sheet).findByRole("textbox", { name: "Name" }) as HTMLInputElement };
+  return { router, sheet, question: await within(sheet).findByText("Keep the question.") };
 }
 
 beforeEach(() => {
@@ -53,33 +58,42 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
-it("asks before a route change drops unsaved edits, and keeps them on Keep editing", async () => {
-  const { router, name } = await open();
-  fireEvent.change(name, { target: { value: "My draft" } });
-  act(() => void router.history.push("/science/students"));
-  fireEvent.click(await screen.findByRole("button", { name: "Keep editing" }));
-  await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
-  expect(router.state.location.pathname).toBe("/science/assessments");
-  expect(name.value).toBe("My draft");
-
-  act(() => void router.history.push("/science/students"));
-  fireEvent.click(await screen.findByRole("button", { name: "Discard unsaved changes" }));
-  expect(await screen.findByText("Students")).toBeTruthy();
-});
-
 it("lets a clean sheet go without asking", async () => {
   const { router } = await open();
   act(() => void router.history.push("/science/students"));
-  expect(await screen.findByText("Students")).toBeTruthy();
+  expect(await screen.findByText("Students", { selector: "p" })).toBeTruthy();
   expect(screen.queryByRole("alertdialog")).toBeNull();
 });
 
-it("asks once before the full editor drops unsaved edits", async () => {
-  const { router, sheet, name } = await open();
-  fireEvent.change(name, { target: { value: "My draft" } });
-  fireEvent.click(within(sheet).getByRole("link", { name: "Edit questions" }));
-  fireEvent.click(await screen.findByRole("button", { name: "Discard unsaved changes" }));
-  expect(await screen.findByText("Full editor")).toBeTruthy();
-  expect(router.state.location.pathname).toBe("/science/assignments/a1/edit");
-  expect(screen.queryByRole("alertdialog")).toBeNull();
+it("opens the assessment record from Overview without an Edit tab", async () => {
+  const { router, sheet } = await open();
+  expect(within(sheet).queryByRole("tab", { name: "Edit" })).toBeNull();
+  fireEvent.mouseDown(within(sheet).getByRole("tab", { name: "Overview" }), { button: 0, ctrlKey: false });
+  fireEvent.click(await within(sheet).findByRole("link", { name: "Open page" }));
+  expect(await screen.findByText("Assessment record")).toBeTruthy();
+  expect(router.state.location.pathname).toBe("/science/assignments/a1");
+});
+
+it("routes a key correction to the selected question in the editor", async () => {
+  mocks.details.mockResolvedValue({ type: "assignment", value: assignmentFixture({ hasActivity: true }) });
+  const { router, sheet } = await open();
+  fireEvent.click(within(sheet).getByRole("button", { name: "Correct key" }));
+  expect(await screen.findByText("Question editor")).toBeTruthy();
+  expect(router.state.location.search).toMatchObject({ question: "question-1" });
+});
+
+it("confirms exclusions in the sheet without leaving the list", async () => {
+  mocks.details.mockResolvedValue({ type: "assignment", value: assignmentFixture({ hasActivity: true }) });
+  const { router, sheet } = await open();
+  fireEvent.click(within(sheet).getByRole("button", { name: "Exclude" }));
+  const dialog = await screen.findByRole("dialog", { name: "Exclude question 1.1?" });
+  const updated = assignmentFixture({ hasActivity: true });
+  updated.parts[0].questions[0].excluded = true;
+  mocks.details.mockResolvedValue({ type: "assignment", value: updated });
+  mocks.exclude.mockResolvedValue({ ok: true });
+  fireEvent.click(within(dialog).getByRole("button", { name: "Exclude question" }));
+  expect(await within(sheet).findByText("Excluded")).toBeTruthy();
+  expect(mocks.exclude).toHaveBeenCalledWith(expect.objectContaining({ assignmentId: "a1", questionId: "question-1" }));
+  expect(within(sheet).queryByRole("button", { name: "Correct key" })).toBeNull();
+  expect(router.state.location.pathname).toBe("/science/assessments");
 });

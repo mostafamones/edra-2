@@ -12,6 +12,10 @@ const fixtures: Record<string, string> = {
   "../src/modules/content/curriculum-actions": "./curriculum.ts",
   "../src/modules/content/labels": "./labels.ts",
   "../src/modules/labels/queries": "./labels.ts",
+  "../src/modules/concerns/actions": "./concerns.ts",
+  "../src/modules/concerns/live": "./concern-live.ts",
+  "../src/modules/exams/student/answering/api": "./exam-api.ts",
+  "../src/lib/supabase/client": "./supabase.ts",
 };
 const replaced = new Map(Object.entries(fixtures).map(([source, fixture]) => [file(source), file(fixture)]));
 const SERVER = /from ["'](@tanstack\/react-start(\/server-only)?|node:async_hooks)["']/;
@@ -33,6 +37,8 @@ export default defineConfig({
     if (!importer) return;
     if (source.startsWith(".")) return replaced.get(resolve(dirname(importer), source));
     if (source.startsWith("@/")) return replaced.get(resolve(file("../src"), source.slice(2)));
+    // The `@` alias has already made application imports absolute.
+    return replaced.get(source);
   }, load: serverStub }],
   resolve: { alias: [
     { find: "@/components/shared/link", replacement: file("./link.tsx") },

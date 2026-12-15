@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" data-title="Phonetic Waveform" data-primary="#ec4899">
+<defs><pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".8" fill="#ffbfd7" opacity=".3"/></pattern><radialGradient id="core" cx=".28" cy=".2" r=".8"><stop stop-color="#fff3f7"/><stop offset=".45" stop-color="#ff81b8"/><stop offset="1" stop-color="#9f2463"/></radialGradient><linearGradient id="bar" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff3f7"/><stop offset="0.5" stop-color="#ff81b8"/><stop offset="1" stop-color="#9f2463"/></linearGradient></defs>
+<rect width="200" height="200" fill="url(#dots)"/>
+<g transform="translate(-8 0)">
+<circle cx="108" cy="100" r="78" fill="none" stroke="#ffbfd7" stroke-width=".8" opacity=".2"/>
+<circle cx="108" cy="100" r="56" fill="none" stroke="#ffdde9" stroke-width=".8" stroke-dasharray="2 4" opacity=".32"/>
+<line x1="36" y1="100" x2="180" y2="100" stroke="#ffbfd7" stroke-width=".8" opacity=".4"/>
+<path d="M44 100C64 56 84 44 108 100C132 156 152 144 172 100" fill="none" stroke="#fff3f7" stroke-width="1.2" opacity=".55"/>
+<rect x="52" y="94" width="4.5" height="12" rx="2.25" fill="url(#bar)" opacity="0.72"/><rect x="63" y="88" width="4.5" height="24" rx="2.25" fill="url(#bar)" opacity="0.72"/><rect x="74" y="79" width="4.5" height="42" rx="2.25" fill="url(#bar)" opacity="0.72"/><rect x="85" y="69" width="4.5" height="62" rx="2.25" fill="url(#bar)" opacity="0.95"/><rect x="96" y="76" width="4.5" height="48" rx="2.25" fill="url(#bar)" opacity="0.72"/><rect x="107" y="83" width="4.5" height="34" rx="2.25" fill="url(#bar)" opacity="0.72"/><rect x="118" y="73" width="4.5" height="54" rx="2.25" fill="url(#bar)" opacity="0.72"/><rect x="129" y="65" width="4.5" height="70" rx="2.25" fill="url(#bar)" opacity="0.95"/><rect x="140" y="75" width="4.5" height="50" rx="2.25" fill="url(#bar)" opacity="0.72"/><rect x="151" y="84" width="4.5" height="32" rx="2.25" fill="url(#bar)" opacity="0.72"/><rect x="162" y="91" width="4.5" height="18" rx="2.25" fill="url(#bar)" opacity="0.72"/>
+<circle cx="108" cy="100" r="22" fill="#ff81b8" opacity=".18"/>
+<circle cx="108" cy="100" r="11" fill="url(#core)"/>
+<path transform="translate(162 40) scale(0.55)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#ffffff" opacity="1"/>
+<path transform="translate(48 154) scale(0.38)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#ffdde9" opacity="0.9"/>
+</g>
+</svg>

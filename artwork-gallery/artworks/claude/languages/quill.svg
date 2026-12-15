@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" data-title="Quill and ink" data-primary="#7c3aed">
+<defs><pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".8" fill="#d5ccff" opacity=".3"/></pattern><linearGradient id="vane" x1="100" y1="18" x2="100" y2="150" gradientUnits="userSpaceOnUse"><stop stop-color="#ffffff"/><stop offset=".5" stop-color="#b5a0ff"/><stop offset="1" stop-color="#6443b2"/></linearGradient><radialGradient id="ink" cx=".28" cy=".2" r=".8"><stop stop-color="#e8e4ff"/><stop offset=".45" stop-color="#916bf0"/><stop offset="1" stop-color="#392667"/></radialGradient></defs>
+<rect width="200" height="200" fill="url(#dots)"/>
+<g transform="translate(-9.7 -1.4)">
+<path d="M54 166C30 180 20 150 40 145S70 170 90 178S150 170 190 182" fill="none" stroke="#e8e4ff" stroke-width="1.4" stroke-linecap="round" opacity=".8"/>
+<circle cx="150" cy="176" r="4" fill="url(#ink)"/><circle cx="166" cy="168" r="2" fill="#d5ccff" opacity=".6"/>
+<g transform="rotate(35 100 100)">
+<path d="M100 18C128 40 130 95 104 140L100 150L96 140C72 95 74 40 100 18Z" fill="url(#vane)" stroke="#e8e4ff" stroke-width=".8"/>
+<g stroke="#ffffff" stroke-width=".7" opacity=".45"><path d="M100 40L110 30M100 40L90 30"/><path d="M100 49L111.6 39M100 49L88.4 39"/><path d="M100 58L113.2 48M100 58L86.8 48"/><path d="M100 67L114.8 57M100 67L85.2 57"/><path d="M100 76L116.4 66M100 76L83.6 66"/><path d="M100 85L118 75M100 85L82 75"/><path d="M100 94L116.4 84M100 94L83.6 84"/><path d="M100 103L114.8 93M100 103L85.2 93"/><path d="M100 112L113.2 102M100 112L86.8 102"/><path d="M100 121L111.6 111M100 121L88.4 111"/><path d="M100 130L110 120M100 130L90 120"/></g>
+<path d="M100 22V150" stroke="#f7f5ff" stroke-width="1.2"/><path d="M100 150V178" stroke="#1a1131" stroke-width="3" stroke-linecap="round"/><path d="M100 150V178" stroke="#e8e4ff" stroke-width="1" stroke-linecap="round"/></g>
+<path transform="translate(40 46) scale(0.55)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#ffffff" opacity="1"/><path transform="translate(172 60) scale(0.38)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#e8e4ff" opacity="1"/>
+</g>
+</svg>

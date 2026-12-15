@@ -119,7 +119,10 @@ export function statusLabel(type: AssessmentType, status: string): string {
 }
 
 /** The type's own status badge: assignment state, or exam phase with pending closure processing. */
-export function AssessmentStatus({ item }: { item: AssessmentListItem }) {
+type Status = Pick<Extract<AssessmentListItem, { type: "assignment" }>, "type" | "status">
+  | Pick<Extract<AssessmentListItem, { type: "exam" }>, "type" | "status" | "processingPending">;
+
+export function AssessmentStatus({ item }: { item: Status }) {
   if (item.type === "assignment") return <Badge variant={STATE_BADGE[item.status]}>{STATE_LABELS[item.status]}</Badge>;
   return (
     <span className="inline-flex flex-col items-start gap-0.5">

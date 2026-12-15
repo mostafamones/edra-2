@@ -24,6 +24,7 @@ import { safeNextPath } from "@/modules/auth/return-path";
 import { AuthCardHeading } from "../card-heading";
 import { AuthFormMessage } from "../form-message";
 import { AuthSubmitButton } from "../submit-button";
+import { WhatsAppSignup } from "../whatsapp-verify";
 
 type CodeFields = Pick<z.input<typeof verificationSchema>, "code">;
 
@@ -55,6 +56,14 @@ export function VerifyForm({ mode }: { mode: PendingAuthKind }) {
     () => readPendingAuthFlow(mode)?.phone ?? null,
     () => undefined,
   );
+  const pendingMethod = useSyncExternalStore<string | null | undefined>(
+    subscribeToPendingFlow,
+    () => readPendingAuthFlow(mode)?.method ?? null,
+    () => undefined,
+  );
+  // Latched so the code form does not flash after the inbound signup clears the pending flow.
+  const [inboundSignup, setInboundSignup] = useState(false);
+  if (mode === "signup" && pendingMethod === "whatsapp" && !inboundSignup) setInboundSignup(true);
   const flowLoaded = pendingPhone !== undefined;
   const form = useForm<CodeFields>({
     resolver: zodResolver(verificationSchema.pick({ code: true })),
@@ -91,12 +100,16 @@ export function VerifyForm({ mode }: { mode: PendingAuthKind }) {
       setFormError(getAuthErrorMessage(verification.error));
       return;
     }
+    finishSignup(parsed.phone, verification.signedIn);
+  }
 
+  /** The number is confirmed; continue signed in when the password is still in memory. */
+  function finishSignup(phone: string, signedIn: boolean) {
     const nextPath = safeNextPath(readPendingAuthFlow("signup")?.nextPath);
     setDone(true);
     clearPendingAuthFlow();
-    authDraft.updateDraft({ phone: parsed.phone, password: "" });
-    if (!verification.signedIn) {
+    authDraft.updateDraft({ phone, password: "" });
+    if (!signedIn) {
       // The number is verified; the password is no longer in memory (for example after a reload).
       router.replace(`/auth/login?verified=1&next=${encodeURIComponent(nextPath)}`);
       return;
@@ -139,6 +152,18 @@ export function VerifyForm({ mode }: { mode: PendingAuthKind }) {
     } finally {
       setIsResending(false);
     }
+  }
+
+  if (inboundSignup) {
+    return (
+      <div className="space-y-6">
+        <AuthCardHeading title={copy.title} />
+        {!done && <WhatsAppSignup onDone={finishSignup} />}
+        <div className="text-sm">
+          <Link className="font-medium underline-offset-4 hover:underline" href={copy.returnHref}>Go back</Link>
+        </div>
+      </div>
+    );
   }
 
   return (

@@ -21,7 +21,8 @@ begin
     'public.dev_cli_grant_revoke(uuid,text)', 'public.dev_run_student(uuid,uuid)',
     'public.dev_paper_exam_fixture(uuid,text,text,uuid,text,uuid,uuid,timestamptz,jsonb,boolean)',
     'public.dev_lesson_create(uuid,text,text,uuid,text,text,text,integer,jsonb,uuid[],boolean)',
-    'public.dev_lesson_progress(uuid,text,text,uuid,uuid,uuid,text,boolean)'] loop
+    'public.dev_lesson_progress(uuid,text,text,uuid,uuid,uuid,text,boolean)',
+    'public.dev_section_artwork(uuid,text,text,uuid,jsonb,boolean)'] loop
     if has_function_privilege('anon', f, 'execute') or has_function_privilege('authenticated', f, 'execute') then
       raise exception 'Developer CLI function % is executable by a browser role', f;
     end if;
@@ -59,7 +60,8 @@ end $$;
 create temporary table cli_ids(name text primary key, id uuid not null default gen_random_uuid());
 insert into cli_ids(name) values ('dev'), ('dev-b'), ('owner'), ('owner-b'), ('gen-staff'), ('s1'), ('s2'), ('s3'), ('s4'), ('academy'), ('academy-b'),
   ('run'), ('run-b'), ('run-other-dev'), ('session'), ('session-b'), ('owner-session'), ('gen-session'), ('exam'), ('open-exam'), ('mixed-exam'), ('b-exam'),
-  ('work'), ('other-work'), ('grant'), ('owner-grant'), ('gen-grant'), ('k1'), ('k2'), ('k3'), ('k4'), ('k5'), ('k6'), ('k7'), ('k8'), ('k9');
+  ('work'), ('other-work'), ('grant'), ('owner-grant'), ('gen-grant'), ('k1'), ('k2'), ('k3'), ('k4'), ('k5'), ('k6'), ('k7'), ('k8'), ('k9'),
+  ('timeline'), ('retime'), ('l1'), ('l2'), ('l3'), ('l4'), ('art1'), ('art2'), ('sec-a'), ('sec-b'), ('sec-x'), ('program-b');
 create function pg_temp.id(label text) returns uuid language sql as $$ select id from pg_temp.cli_ids where name = label $$;
 create function pg_temp.act(label text) returns void language sql as $$ select set_config('request.jwt.claim.sub', pg_temp.id(label)::text, true) $$;
 create function pg_temp.h(label text) returns text language sql as $$ select encode(sha256(convert_to(label, 'utf8')), 'hex') $$;
@@ -369,5 +371,47 @@ select pg_temp.check((select p::text from s2_before) = pg_temp.learning('s2', pg
   and (select rows from s2_before) = (select count(*) from edra_private.content_video_progress where annual_record_id = pg_temp.id('rec-s2')), 'another student is unaffected');
 update public.content_lessons set state = 'draft' where id = pg_temp.lesson_id();
 select pg_temp.expect_error($$select pg_temp.progress('k9', 's1', pg_temp.lesson_id(), 'partial', true)$$, '%not_published%');
+
+select pg_temp.expect_error($$select public.dev_progress_timeline(pg_temp.id('grant'), pg_temp.h('grant:token'),
+  'abcdefghijklmnopqrst', pg_temp.id('timeline'), pg_temp.id('rec-s1'), array[pg_temp.lesson_id()], true)$$, '%validation%');
+select pg_temp.expect_error($$select public.dev_progress_timeline(pg_temp.id('grant'), pg_temp.h('grant:token'),
+  'abcdefghijklmnopqrst', pg_temp.id('timeline'), pg_temp.id('rec-real'),
+  array[pg_temp.id('l1'), pg_temp.id('l2'), pg_temp.id('l3'), pg_temp.id('l4')], true)$$, '%unregistered_student%');
+select pg_temp.expect_error($$select public.dev_progress_retime(pg_temp.id('grant'), pg_temp.h('grant:token'),
+  'abcdefghijklmnopqrst', pg_temp.id('retime'), pg_temp.id('rec-real'), pg_temp.lesson_id(), clock_timestamp(), true)$$,
+  '%unregistered_student%');
+
+
+-- ---------------------------------------------------------------------------------------------
+-- Section artwork: open-year sections of the run's academy only; preview writes nothing; retries replay.
+
+insert into public.content_curriculum_sections (id, academy_id, program_id, name) values
+  (pg_temp.id('sec-a'), pg_temp.id('academy'), (select program_id from public.content_lessons where id = pg_temp.lesson_id()), 'Unit A'),
+  (pg_temp.id('sec-b'), pg_temp.id('academy'), (select program_id from public.content_lessons where id = pg_temp.lesson_id()), 'Unit B');
+insert into public.content_programs (id, academy_id, academic_year_id, level_id) values (pg_temp.id('program-b'), pg_temp.id('academy-b'), pg_temp.id('year-b'), 'preparatory-3');
+insert into public.content_curriculum_sections (id, academy_id, program_id, name) values (pg_temp.id('sec-x'), pg_temp.id('academy-b'), pg_temp.id('program-b'), 'Other academy');
+create function pg_temp.art(key text, sections jsonb, apply boolean) returns jsonb language sql as $$
+  select public.dev_section_artwork(pg_temp.id('grant'), pg_temp.h('grant:token'), 'abcdefghijklmnopqrst', pg_temp.id(key), sections, apply) $$;
+create function pg_temp.sec(label text, artwork text, color text) returns jsonb language sql as $$
+  select jsonb_build_object('sectionId', pg_temp.id(label), 'artwork', artwork, 'color', color) $$;
+create temporary table art_revision as select curriculum_revision as r from public.content_programs where id = (select program_id from public.content_lessons where id = pg_temp.lesson_id());
+
+select pg_temp.check((pg_temp.art('art1', jsonb_build_array(pg_temp.sec('sec-a', 'physics/atom', null)), false))->>'outcome' = 'preview', 'artwork preview');
+select pg_temp.check((select artwork is null from public.content_curriculum_sections where id = pg_temp.id('sec-a')), 'artwork preview wrote nothing');
+select pg_temp.expect_error($$select pg_temp.art('art1', jsonb_build_array(pg_temp.sec('sec-x', 'physics/atom', null)), true)$$, '%not_found%');
+select pg_temp.expect_error($$select pg_temp.art('art1', jsonb_build_array(pg_temp.sec('sec-a', null, '#2f6fe0')), true)$$, '%validation%');
+select pg_temp.expect_error($$select pg_temp.art('art1', jsonb_build_array(pg_temp.sec('sec-a', 'Physics/Atom', null)), true)$$, '%validation%');
+select pg_temp.expect_error($$select pg_temp.art('art1', jsonb_build_array(pg_temp.sec('sec-a', 'physics/atom', null), pg_temp.sec('sec-a', 'physics/orbit', null)), true)$$, '%validation%');
+select pg_temp.expect_error($$select pg_temp.art('art1', '[]', true)$$, '%validation%');
+select pg_temp.check((pg_temp.art('art1', jsonb_build_array(pg_temp.sec('sec-a', 'physics/atom', '#2f6fe0')), true))->>'replayed' = 'false', 'artwork applied');
+select pg_temp.check((select artwork = 'physics/atom' and artwork_color = '#2f6fe0' from public.content_curriculum_sections where id = pg_temp.id('sec-a'))
+  and (select artwork is null from public.content_curriculum_sections where id = pg_temp.id('sec-b'))
+  and (select artwork is null from public.content_curriculum_sections where id = pg_temp.id('sec-x')), 'only the named section changed');
+select pg_temp.check((select curriculum_revision > (select r from art_revision) from public.content_programs where id = (select program_id from public.content_lessons where id = pg_temp.lesson_id())), 'the program revision advances');
+select pg_temp.check((pg_temp.art('art1', jsonb_build_array(pg_temp.sec('sec-a', 'physics/atom', '#2f6fe0')), true))->>'replayed' = 'true', 'artwork retry replays');
+select pg_temp.expect_error($$select pg_temp.art('art1', jsonb_build_array(pg_temp.sec('sec-a', 'physics/orbit', null)), true)$$, '%idempotency_conflict%');
+select pg_temp.art('art2', jsonb_build_array(pg_temp.sec('sec-a', null, null)), true);
+select pg_temp.check((select artwork is null and artwork_color is null from public.content_curriculum_sections where id = pg_temp.id('sec-a')), 'artwork cleared');
+select pg_temp.check((select count(*) = 2 from edra_private.dev_cli_writes where operation = 'section-artwork'), 'artwork writes are audited');
 
 rollback;
