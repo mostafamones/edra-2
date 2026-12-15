@@ -29,7 +29,7 @@ EXPO_PUBLIC_EDRA_SUPABASE_PUBLISHABLE_KEY=sb_publishable_xxx
 EXPO_PUBLIC_EDRA_API_ORIGIN=https://your-edra-api-host.example
 ```
 
-These values are public and become part of the app. `src/environment.ts` validates them whenever Expo resolves the config (start, run, prebuild, export). It rejects partial configuration, non-HTTPS URLs, Supabase secret keys (`sb_secret_…`) and service-role JWTs. Keep service-role keys, signing material and passwords out of app configuration and commits.
+Treat these values as public. The bootstrap does not use them at runtime yet. `src/environment.ts` validates them whenever Expo resolves the config (start, run, prebuild, export). It rejects partial configuration, non-HTTPS URLs, invalid ports, embedded credentials, query strings, fragments, Supabase secret keys (`sb_secret_…`) and service-role JWTs. Keep service-role keys, signing material and passwords out of app configuration and commits.
 
 ## Commands
 
@@ -75,5 +75,5 @@ Signing accounts, TestFlight, App Store and Play distribution are separate, owne
 
 - `app.config.ts`: app identity, plugins, and environment validation at config time.
 - `src/App.tsx`: accessible bootstrap screen with safe areas and light and true-black dark appearances.
-- `src/environment.ts`: public environment validation shared by config, app and tests.
+- `src/environment.ts`: public environment validation for Expo config and tests.
 - `scripts/verify-prebuild.mjs`: generated-project checks; `scripts/native-client.mjs`: dev-client fingerprint.
