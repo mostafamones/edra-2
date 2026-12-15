@@ -207,15 +207,15 @@ select pg_temp.fails_with($q$select pg_temp.art('p-sci','unit1','physics/orbit',
 select pg_temp.act('outsider');
 select pg_temp.fails_with($q$select pg_temp.art('p-sci','unit1','physics/orbit',null,1)$q$,'');
 select pg_temp.act('admin');
-select pg_temp.check(pg_temp.art('p-sci','unit1','physics/orbit',null)>0
-  and (select artwork='physics/orbit' and artwork_color is null from public.content_curriculum_sections where id=pg_temp.cid('unit1')),'managers change any section''s artwork; null keeps the artwork''s own color');
+select pg_temp.check(pg_temp.art('p-sci','unit1','physics/orbit',null)>0,'managers change any section''s artwork');
+select pg_temp.check((select artwork='physics/orbit' and artwork_color is null from public.content_curriculum_sections where id=pg_temp.cid('unit1')),'null keeps the artwork''s own color');
 select pg_temp.fails_with($q$select pg_temp.art('p-sci','unit1',null,'#2f6fe0')$q$,'validation');
 select pg_temp.fails_with($q$select pg_temp.art('p-sci','unit1','Physics/Atom',null)$q$,'validation');
 select pg_temp.fails_with($q$select pg_temp.art('p-sci','unit1','physics/atom','#2F6FE0')$q$,'validation');
 select pg_temp.fails_with($q$select pg_temp.art('p-sci','unit1','physics/atom',null,pg_temp.rev('p-sci')-1)$q$,'curriculum_conflict');
 select pg_temp.act('owner');
-select pg_temp.check(pg_temp.art('p-sci','unit1',null,null)>0
-  and (select artwork is null and artwork_color is null from public.content_curriculum_sections where id=pg_temp.cid('unit1')),'null artwork clears the section''s artwork');
+select pg_temp.check(pg_temp.art('p-sci','unit1',null,null)>0,'null artwork clears the section''s artwork (revision)');
+select pg_temp.check((select artwork is null and artwork_color is null from public.content_curriculum_sections where id=pg_temp.cid('unit1')),'null artwork clears the section''s artwork');
 reset role;
 do $$ begin
   begin

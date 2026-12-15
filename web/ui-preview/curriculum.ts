@@ -51,3 +51,4 @@ export async function changeCurriculum(command: CurriculumCommand) {
 const noWrite = async () => ({ ok: false as const, message: "Preview only. Changes are not saved." });
 export const createScopedSection = noWrite;
 export const setPlannedDate = noWrite;
+export const setLessonArtwork = noWrite;
