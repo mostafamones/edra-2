@@ -4,6 +4,7 @@ import { Linking } from "react-native";
 
 import { STUDENT_SCHEME } from "./appIdentity.ts";
 import { ApiClient } from "./api/client.ts";
+import { nativeFetch } from "./api/nativeFetch.ts";
 import { PublicApiClient } from "./api/publicClient.ts";
 import { ProductionRegistrationService } from "./auth/productionRegistration.ts";
 import type { RegistrationService } from "./auth/registration.ts";
@@ -53,14 +54,14 @@ export function appServices(): AppServices {
       ? new ApiClient({
           origin: configuration.configuration.apiOrigin,
           auth: authority,
-          fetch: (url, init) => fetch(url, init),
+          fetch: nativeFetch,
           newId: randomUUID,
           onUnauthenticated: (scope) => void session.signOutFrom(scope),
         })
       : null;
   const publicApi =
     configuration.status === "configured"
-      ? new PublicApiClient({ origin: configuration.configuration.apiOrigin, fetch: (url, init) => fetch(url, init), newId: randomUUID })
+      ? new PublicApiClient({ origin: configuration.configuration.apiOrigin, fetch: nativeFetch, newId: randomUUID })
       : null;
   const registration: RegistrationService | null =
     publicApi && configuration.status === "configured"
