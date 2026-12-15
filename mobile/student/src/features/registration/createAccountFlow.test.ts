@@ -470,3 +470,85 @@ test("back aborts the attempt's requests", async () => {
   await flush();
   assert.equal(flow.step, "form");
 });
+
+function codeSetup(verify: RegistrationService["verifySignupCode"], signInResult: SignInResult) {
+  return setup({ startSignup: async () => ({ ok: false, error: "use_code" }), verifySignupCode: verify }, signInResult);
+}
+
+async function toCode(flow: CreateAccountFlow) {
+  fill(flow);
+  await flow.submit();
+  flow.setCode("246810");
+}
+
+test("a lost code-check answer is settled by a password sign-in", async () => {
+  const { flow, signIns } = codeSetup(async () => ({ ok: false, error: "network" }), { ok: true });
+  await toCode(flow);
+  await flow.verifyCode();
+  assert.deepEqual(signIns, [["+201001234567", "correct horse"]]);
+  assert.deepEqual(flow.outcome, { kind: "signedIn" });
+  assert.equal(flow.password, "");
+});
+
+for (const failure of ["phoneNotConfirmed", "network", "other", "rateLimited"] as const) {
+  test(`a lost code-check answer with sign-in ${failure} keeps the code step and claims nothing`, async () => {
+    const { flow, signIns } = codeSetup(async () => ({ ok: false, error: "unavailable" }), { ok: false, failure });
+    await toCode(flow);
+    await flow.verifyCode();
+    assert.equal(signIns.length, 1);
+    assert.equal(flow.step, "code");
+    assert.equal(flow.outcome, null);
+    assert.equal(flow.busy, false);
+    assert.equal(flow.password, "correct horse");
+    assert.equal(flow.code, "246810");
+    assert.equal(flow.formError, failure === "phoneNotConfirmed" ? REGISTRATION_MESSAGES.codeUnconfirmed : REGISTRATION_MESSAGES.unavailable);
+  });
+}
+
+test("refused credentials after the code guide to the original password or recovery", async () => {
+  for (const verify of [async () => ({ ok: true, value: null }) as const, async () => ({ ok: false, error: "network" }) as const]) {
+    const { flow } = codeSetup(verify, { ok: false, failure: "invalidCredentials" });
+    await toCode(flow);
+    await flow.verifyCode();
+    assert.deepEqual(flow.outcome, { kind: "signIn", phone: "+201001234567", notice: REGISTRATION_MESSAGES.originalPassword });
+    assert.equal(flow.password, "");
+  }
+});
+
+test("a cancelled code reconciliation ignores its late sign-in", async () => {
+  const pending = deferred<SignInResult>();
+  const time = fakeClock();
+  const { service } = scriptedService({ startSignup: async () => ({ ok: false, error: "use_code" }), verifySignupCode: async () => ({ ok: false, error: "network" }) });
+  const flow = new CreateAccountFlow({ service, clock: time.clock, signIn: () => pending.promise, openLink: async () => {} });
+  await toCode(flow);
+  const verifying = flow.verifyCode();
+  await flush();
+  assert.equal(flow.back(), true);
+  pending.resolve({ ok: true });
+  await verifying;
+  assert.equal(flow.step, "form");
+  assert.equal(flow.outcome, null);
+  assert.equal(flow.code, "");
+});
+
+test("a challenge refused as an invalid request restarts instead of retrying", async () => {
+  const completing = setup({ ...statuses("verified"), completeSignup: async () => ({ ok: false, error: "invalid_request" }) });
+  fill(completing.flow);
+  completing.flow.setActive(true);
+  await completing.flow.submit();
+  await completing.time.advance(SIGNUP_POLL_MS);
+  assert.equal(completing.flow.whatsapp, "restart");
+  assert.equal(completing.flow.formError, REGISTRATION_MESSAGES.notFound);
+  await completing.flow.retry();
+  assert.equal(completing.calls.filter(([name]) => name === "completeSignup").length, 1);
+
+  const reading = setup({ readSignup: async () => ({ ok: false, error: "invalid_request" }) });
+  fill(reading.flow);
+  reading.flow.setActive(true);
+  await reading.flow.submit();
+  await reading.time.advance(SIGNUP_POLL_MS);
+  assert.equal(reading.flow.whatsapp, "restart");
+  await reading.time.advance(SIGNUP_POLL_MS * 5);
+  assert.equal(reading.calls.filter(([name]) => name === "readSignup").length, 1);
+  assert.equal(reading.time.pending, 0);
+});
