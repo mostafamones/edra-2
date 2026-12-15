@@ -7,17 +7,28 @@ import { AuthFailure, type AuthAuthority, type AuthFailureKind, type SessionIden
  * - `restoring`: cold launch is checking the stored session.
  * - `restoreFailed`: the session couldn't be checked right now; credentials are kept and nothing
  *   account-scoped loads until `retryRestore()` succeeds.
+ * - `ending`: the previous account's scope has ended and its credentials and account data are being
+ *   cleared. No account is exposed until the next state.
  * - `signedOut`: no usable session.
  * - `authenticated`: `scope` owns all account work until it ends.
  */
-export type SessionState = "unconfigured" | "restoring" | "restoreFailed" | "signedOut" | "authenticated";
-
-/** Account-scoped cleanup (caches, pending inputs). Runs after the scope ends; failures are ignored. */
-export type AccountCleanup = (scope: AccountScope) => void | Promise<void>;
+export type SessionState = "unconfigured" | "restoring" | "restoreFailed" | "ending" | "signedOut" | "authenticated";
 
 /**
- * Session lifetime over the app's single auth authority. Every attempt bumps a generation so a late result
- * can't override something newer; the account scope ends before any state is cleared.
+ * Account-scoped cleanup (caches, pending inputs). Runs after the scope ends and before the next account or
+ * the signed-out state is exposed; cleanups run one at a time and failures are ignored. A cleanup must
+ * settle; it may start a session transition but awaiting one from inside a cleanup resolves immediately.
+ */
+export type AccountCleanup = (scope: AccountScope) => void | Promise<void>;
+
+type Target = { kind: "signedOut"; clearCredentials: boolean } | { kind: "account"; identity: SessionIdentity };
+
+/**
+ * Session lifetime over the app's single auth authority. Account changes are serialized transitions: each
+ * one ends the current scope immediately (in-flight work can't commit), then, after every earlier
+ * transition, clears credentials when signing out and runs account cleanups, and only then exposes its
+ * result. Every transition bumps a generation, so a superseded transition or a late restore result can't
+ * override something newer.
  */
 export class SessionController extends Model {
   state: SessionState;
@@ -28,6 +39,11 @@ export class SessionController extends Model {
   private generation = 0;
   private restoring: Promise<void> | null = null;
   private unsubscribe: (() => void) | null = null;
+  /** Tail of the transition queue; never rejects. */
+  private queue: Promise<void> = Promise.resolve();
+  /** The newest transition that hasn't been exposed yet. */
+  private pending: { target: Target; done: Promise<void> } | null = null;
+  private cleaningUp = 0;
 
   constructor(authority: AuthAuthority | null) {
     super();
@@ -68,25 +84,27 @@ export class SessionController extends Model {
     await this.signOut();
   }
 
-  /** User or definitive sign-out: ends the scope first so nothing in flight can touch the next account. */
-  async signOut(): Promise<void> {
-    if (!this.authority) return;
-    this.generation += 1;
-    const ended = this.endScope();
-    this.state = "signedOut";
-    this.changed();
-    await this.authority.signOut();
-    await this.runCleanups(ended);
+  /**
+   * User or definitive sign-out: ends the scope first so nothing in flight can touch the next account,
+   * then clears credentials and runs cleanups before the signed-out state is exposed. Resolves once it is.
+   */
+  signOut(): Promise<void> {
+    if (!this.authority) return Promise.resolve();
+    const pending = this.pending;
+    if (pending?.target.kind === "signedOut" && pending.target.clearCredentials) return this.settled(pending.done);
+    return this.transition({ kind: "signedOut", clearCredentials: true });
   }
 
   dispose(): void {
     this.unsubscribe?.();
     this.unsubscribe = null;
+    this.generation += 1;
+    this.pending = null;
     this.endScope();
   }
 
   private async runRestore(authority: AuthAuthority): Promise<void> {
-    const generation = ++this.generation;
+    const generation = this.generation;
     let identity: SessionIdentity | null = null;
     let failure: AuthFailureKind | null = null;
     try {
@@ -96,43 +114,65 @@ export class SessionController extends Model {
     }
     if (generation !== this.generation || this.state !== "restoring") return;
 
-    if (identity) return this.authenticate(identity);
-    if (failure === "signedOut") {
-      // Also clears a rejected session the SDK kept, so the next launch doesn't retry it.
-      await authority.signOut();
-      if (generation !== this.generation || this.state !== "restoring") return;
-      this.state = "signedOut";
-    } else {
-      // Unavailable or a discarded refresh: offer Retry, never an endless spinner.
-      this.state = "restoreFailed";
-    }
+    if (identity) return this.transition({ kind: "account", identity });
+    // Also clears a rejected session the SDK kept, so the next launch doesn't retry it.
+    if (failure === "signedOut") return this.transition({ kind: "signedOut", clearCredentials: true });
+    // Unavailable or a discarded refresh: offer Retry, never an endless spinner.
+    this.state = "restoreFailed";
     this.changed();
   }
 
   private observed(identity: SessionIdentity | null): void {
     if (this.state === "unconfigured" || this.state === "restoring") return;
-    if (identity === null) {
-      if (this.state !== "authenticated") return;
-      this.generation += 1;
-      const ended = this.endScope();
-      this.state = "signedOut";
-      this.changed();
-      void this.runCleanups(ended);
-      return;
-    }
-    if (identity.userId === this.scope?.userId) return;
-    // A different account now owns the stored session: end the previous account's work first.
-    this.generation += 1;
-    const ended = this.endScope();
-    void this.runCleanups(ended);
-    this.authenticate(identity);
+    const desired = identity?.userId ?? null;
+    if (desired === null && this.state === "restoreFailed") return; // Credentials kept; Retry decides.
+    const target = this.pending?.target;
+    const current = target
+      ? target.kind === "account"
+        ? target.identity.userId
+        : null
+      : this.state === "authenticated"
+        ? (this.scope?.userId ?? null)
+        : null;
+    if (desired === current) return;
+    // A different account (or none) now owns the stored session: end the previous account's work first.
+    void this.transition(identity ? { kind: "account", identity } : { kind: "signedOut", clearCredentials: false });
   }
 
-  private authenticate(identity: SessionIdentity): void {
-    this.endScope();
-    this.scope = new AccountScope(identity.userId);
-    this.state = "authenticated";
-    this.changed();
+  private transition(target: Target): Promise<void> {
+    const generation = ++this.generation;
+    const ended = this.endScope();
+    if (this.state !== "ending") {
+      this.state = "ending";
+      this.changed();
+    }
+    const authority = this.authority;
+    const run = async () => {
+      if (target.kind === "signedOut" && target.clearCredentials && authority) {
+        try {
+          await authority.signOut();
+        } catch {}
+      }
+      await this.runCleanups(ended);
+      if (generation !== this.generation) return; // Superseded: the newer transition exposes its result.
+      this.pending = null;
+      if (target.kind === "account") {
+        this.scope = new AccountScope(target.identity.userId);
+        this.state = "authenticated";
+      } else {
+        this.state = "signedOut";
+      }
+      this.changed();
+    };
+    const done = this.queue.then(run, run);
+    this.queue = done.catch(() => {});
+    this.pending = { target, done };
+    return this.settled(done);
+  }
+
+  /** Awaiting a transition from inside a cleanup would wait on itself; such callers don't wait. */
+  private settled(done: Promise<void>): Promise<void> {
+    return this.cleaningUp > 0 ? Promise.resolve() : done.catch(() => {});
   }
 
   private endScope(): AccountScope | null {
@@ -144,10 +184,15 @@ export class SessionController extends Model {
 
   private async runCleanups(scope: AccountScope | null): Promise<void> {
     if (!scope) return;
-    for (const cleanup of [...this.cleanups]) {
-      try {
-        await cleanup(scope);
-      } catch {}
+    this.cleaningUp += 1;
+    try {
+      for (const cleanup of [...this.cleanups]) {
+        try {
+          await cleanup(scope);
+        } catch {}
+      }
+    } finally {
+      this.cleaningUp -= 1;
     }
   }
 }

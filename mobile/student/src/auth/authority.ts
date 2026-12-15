@@ -30,11 +30,15 @@ export interface AuthAuthority {
   restoreSession(): Promise<SessionIdentity>;
   /** The current access token; `forceRefresh` renews it first (used once after a 401). Rejects with `AuthFailure`. */
   accessToken(forceRefresh: boolean): Promise<string>;
-  /** Always clears local credentials, even if the server call fails. Never rejects. */
+  /**
+   * Clears this device's stored session, even if revoking it on the server fails. Never rejects and never
+   * deletes a session stored after the call began. Only a device storage failure can leave it in place.
+   */
   signOut(): Promise<void>;
   /**
    * Identity changes the authority observed on its own (a background refresh was rejected, the stored
-   * session was replaced). `null` means signed out. Returns an unsubscribe function.
+   * session was replaced). `null` means signed out. Delivered asynchronously, outside the SDK's lock, and
+   * coalesced to the newest identity. Returns an unsubscribe function.
    */
   onIdentityChange(listener: (identity: SessionIdentity | null) => void): () => void;
 }
