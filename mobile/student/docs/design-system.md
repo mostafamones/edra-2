@@ -18,7 +18,7 @@ Reusable, accessible React Native primitives for iOS and Android under `src/desi
 Import from `src/design/index.ts`:
 
 - `Text`: Semantic text primitive; heading roles set `accessibilityRole="header"`.
-- `Icon`: Bundled Hugeicons 1.5 template PNGs with automatic stroke-2.0 swap when iOS Bold Text is enabled, plus optional `opticallyCenter` for directional icons (`play`, `search-01`).
+- `Icon`: Bundled Hugeicons 1.5 template PNGs in all text settings, plus optional `opticallyCenter` for directional icons (`play`, `search-01`).
 - `Hairline` & `ListRow`: Full-width hairline separators and compact interactive rows (`>= 44pt` target).
 - `Button`: Pill buttons (`primary`, `secondary`, `outline`, `ghost`, `destructive`, `banner`), `md` / `sm` sizes, loading and disabled states.
 - `TextField`: Rounded input with label, optional leading icon or prefix (`+20`), password visibility toggle (`view` / `view-off`), focus state, and inline accessible error row.

@@ -66,39 +66,8 @@ const REGULAR_SOURCES: Record<IconName, number> = {
   "view-off": require("./generated/view-off.png"),
 };
 
-const BOLD_SOURCES: Record<IconName, number> = {
-  "add-01": require("./generated/bold/add-01.png"),
-  "alert-circle": require("./generated/bold/alert-circle.png"),
-  "arrow-down-01": require("./generated/bold/arrow-down-01.png"),
-  "book-open-01": require("./generated/bold/book-open-01.png"),
-  "calendar-03": require("./generated/bold/calendar-03.png"),
-  "cancel-01": require("./generated/bold/cancel-01.png"),
-  "checkmark-circle-02": require("./generated/bold/checkmark-circle-02.png"),
-  "chevron-left": require("./generated/bold/chevron-left.png"),
-  "chevron-right": require("./generated/bold/chevron-right.png"),
-  "clock-01": require("./generated/bold/clock-01.png"),
-  "file-edit": require("./generated/bold/file-edit.png"),
-  "home-07": require("./generated/bold/home-07.png"),
-  "information-circle": require("./generated/bold/information-circle.png"),
-  "lock-password": require("./generated/bold/lock-password.png"),
-  "megaphone-01": require("./generated/bold/megaphone-01.png"),
-  "more-horizontal": require("./generated/bold/more-horizontal.png"),
-  "notification-02": require("./generated/bold/notification-02.png"),
-  play: require("./generated/bold/play.png"),
-  "qr-code": require("./generated/bold/qr-code.png"),
-  refresh: require("./generated/bold/refresh.png"),
-  "school-01": require("./generated/bold/school-01.png"),
-  "search-01": require("./generated/bold/search-01.png"),
-  "smart-phone-01": require("./generated/bold/smart-phone-01.png"),
-  "tick-02": require("./generated/bold/tick-02.png"),
-  trophy: require("./generated/bold/trophy.png"),
-  "user-circle": require("./generated/bold/user-circle.png"),
-  view: require("./generated/bold/view.png"),
-  "view-off": require("./generated/bold/view-off.png"),
-};
-
-export function iconSource(name: IconName, bold = false): number {
-  return (bold ? BOLD_SOURCES : REGULAR_SOURCES)[name];
+export function iconSource(name: IconName): number {
+  return REGULAR_SOURCES[name];
 }
 
 export type IconProps = {
@@ -111,7 +80,7 @@ export type IconProps = {
 };
 
 export function Icon({ name, size = 20, color, opticallyCenter = false, style }: IconProps) {
-  const { colors, boldText } = useTheme();
+  const { colors } = useTheme();
   const opticalOffset: ImageStyle | undefined =
     opticallyCenter && name === "play"
       ? { transform: [{ translateX: Math.max(1, Math.round(size * 0.08)) }] }
@@ -121,7 +90,7 @@ export function Icon({ name, size = 20, color, opticallyCenter = false, style }:
 
   return (
     <Image
-      source={iconSource(name, boldText)}
+      source={iconSource(name)}
       accessible={false}
       resizeMode="contain"
       style={[

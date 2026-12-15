@@ -120,7 +120,7 @@ test("artwork palette and resolver support approved repo art and built-in fallba
   assert.ok(existsSync(join(studentRoot, "assets/artwork/ATTRIBUTION.md")));
 });
 
-test("bundled Hugeicons preserve stroke-width 1.5 and have regular + bold PNGs and attribution", () => {
+test("bundled Hugeicons preserve stroke-width 1.5 and have PNGs and attribution", () => {
   const svgDir = join(studentRoot, "assets/hugeicons");
   const svgs = readdirSync(svgDir).filter((file) => file.endsWith(".svg"));
   assert.ok(svgs.length >= 20, "Expected curated Hugeicons set");
@@ -130,10 +130,7 @@ test("bundled Hugeicons preserve stroke-width 1.5 and have regular + bold PNGs a
     const svg = readFileSync(join(svgDir, file), "utf8");
     assert.ok(svg.includes('stroke-width="1.5"'), `${file} must use stroke-width="1.5"`);
     assert.ok(existsSync(join(studentRoot, "src/design/icons/generated", `${slug}.png`)), `Missing ${slug}.png`);
-    assert.ok(
-      existsSync(join(studentRoot, "src/design/icons/generated/bold", `${slug}.png`)),
-      `Missing bold/${slug}.png`,
-    );
+    assert.doesNotMatch(svg, /stroke-width="(?!1\.5")/);
   }
   assert.ok(existsSync(join(studentRoot, "assets/hugeicons/ATTRIBUTION.md")));
   assert.ok(existsSync(join(studentRoot, "assets/hugeicons/LICENSE.md")));

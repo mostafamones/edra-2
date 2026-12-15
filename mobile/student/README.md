@@ -78,5 +78,5 @@ Signing accounts, TestFlight, App Store and Play distribution are separate, owne
 - `src/design/`: semantic colors, Poppins/Figtree/system typography, spacing, Hugeicons 1.5, approved artwork banners, and accessible native primitives (see [design-system.md](docs/design-system.md)).
 - `assets/`: bundled fonts, Hugeicons 1.5 SVGs, and approved repo artworks with `ATTRIBUTION.md` and licenses.
 - `src/environment.ts`: public environment validation for Expo config and tests.
-- `scripts/sync-assets.mjs`: regenerates Hugeicons (1.5 + 2.0 bold) and artwork PNGs from source SVGs.
+- `scripts/sync-assets.mjs`: regenerates Hugeicons (1.5) and artwork PNGs from source SVGs.
 - `scripts/verify-prebuild.mjs`: generated-project checks; `scripts/native-client.mjs`: dev-client fingerprint.
