@@ -18,6 +18,7 @@ import { canEditLesson, documentSchema, unwrapContent, type ContentDocument, typ
 import { LessonHistoryList } from "./history";
 import { MaterialReadOnly } from "./list";
 import { LessonDetailsCard } from "./lesson-card";
+import { canSetLessonArtwork, useLessonArtwork } from "./lesson-artwork";
 import { LessonStats } from "./lesson-stats";
 import type { LessonSheetTab } from "./menu";
 import { LessonSettings } from "./settings";
@@ -32,6 +33,7 @@ export function LessonSheet({ academyId, lessonId, tab: initialTab, opener, onCl
   academyId: string; lessonId: string; tab: LessonSheetTab; opener: HTMLElement | null; onClose: () => void; onArchive?: (lesson: ContentLesson) => void;
 }) {
   const cache = useQueryClient();
+  const saveArtwork = useLessonArtwork(academyId);
   const isCurrent = useAcademyScope();
   const href = useCanonicalHref();
   const lessonKey = ["content", academyId, "lesson", lessonId];
@@ -128,7 +130,8 @@ export function LessonSheet({ academyId, lessonId, tab: initialTab, opener, onCl
             : <>
               <TabbedSheetPanel value="overview" className="flex flex-col gap-4">
                 {failure}
-                <LessonDetailsCard academyId={academyId} lesson={data.lesson} document={document} programLabel={data.programLabel} labelIds={data.labelIds} href={page} onOpen={openPage} variant="border" className="rise-in" style={rise(1)} />
+                <LessonDetailsCard academyId={academyId} lesson={data.lesson} document={document} programLabel={data.programLabel} labelIds={data.labelIds} href={page} onOpen={openPage} variant="border" className="rise-in" style={rise(1)}
+                  artwork={{ layout: "banner", inherited: data.inheritedArtwork, editable: canSetLessonArtwork(data.lesson, data.userId, data.manager, closed), onChange: value => void saveArtwork(data.lesson, value) }} />
                 {data.lesson.published_revision > 0 && <LessonStats academyId={academyId} lessonId={lessonId} variant="border" />}
                 <section aria-labelledby="lesson-material" className="flex flex-col gap-2">
                   <h4 id="lesson-material" className="text-sm font-semibold">Material</h4>

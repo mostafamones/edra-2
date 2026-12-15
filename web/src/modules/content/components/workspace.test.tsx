@@ -5,18 +5,19 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { TooltipProvider } from "@/components/ui/tooltip";
 
-const mocks = vi.hoisted(() => ({ loadWorkspace: vi.fn(), setLessonLabel: vi.fn(), changeLesson: vi.fn(), changeCurriculum: vi.fn() }));
+const mocks = vi.hoisted(() => ({ loadWorkspace: vi.fn(), setLessonLabel: vi.fn(), changeLesson: vi.fn(), changeCurriculum: vi.fn(), setLessonArtwork: vi.fn() }));
 vi.mock("../actions", () => ({ loadWorkspace: mocks.loadWorkspace, changeLesson: mocks.changeLesson, createLesson: vi.fn(), copyLesson: vi.fn(), saveLessonVersion: vi.fn() }));
 vi.mock("../labels", () => ({ setLessonLabel: mocks.setLessonLabel }));
-vi.mock("../curriculum-actions", () => ({ changeCurriculum: mocks.changeCurriculum, createScopedSection: vi.fn() }));
+vi.mock("../curriculum-actions", () => ({ changeCurriculum: mocks.changeCurriculum, createScopedSection: vi.fn(), setLessonArtwork: mocks.setLessonArtwork }));
 vi.mock("@/modules/auth", () => ({ AcademyGate: ({ children }: { children: (academy: object) => ReactNode }) => children({ id: "academy", role: "owner" }), useAcademyScope: () => () => true }));
 vi.mock("@/modules/navigation", () => ({ useCanonicalHref: () => (href: string) => href }));
-vi.mock("@/lib/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+const push = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/navigation", () => ({ useRouter: () => ({ push }) }));
 vi.mock("@/modules/labels", () => ({ canManageLabels: () => false, LabelManager: () => null, LabelOverflow: () => null, LabelFilter: () => null, labelsQueryKey: () => ["labels"], useLabels: () => ({ data: [] }) }));
 vi.mock("../field-actions", async importActual => ({ ...await importActual<object>(), useLessonFields: () => ({ data: [] }), useLessonTypes: () => ({ data: [] }) }));
 vi.mock("@/components/shared/header-actions", () => ({ HeaderActions: ({ children }: { children: ReactNode }) => children }));
 vi.mock("@/components/shared/link", () => ({ default: ({ children }: { children: ReactNode }) => <span>{children}</span> }));
-vi.mock("./menu", () => ({ LessonMenu: ({ children }: { children: ReactNode }) => children, LessonActions: ({ lesson, actions }: { lesson: object; actions: { onApplyLabel: (lesson: object, label: string, applied: boolean) => void; onAction: (lesson: object, action: string, opener: null) => void } }) => <><button onClick={() => actions.onAction(lesson, "publish", null)}>Menu publish</button><button onClick={() => actions.onApplyLabel(lesson, "label", true)}>Apply</button><button onClick={() => actions.onApplyLabel(lesson, "label", false)}>Remove</button></> }));
+vi.mock("./menu", () => ({ LessonMenu: ({ children }: { children: ReactNode }) => children, LessonActions: ({ lesson, actions }: { lesson: object; actions: { onApplyLabel: (lesson: object, label: string, applied: boolean) => void; onAction: (lesson: object, action: string, opener: null) => void; onArtwork?: (lesson: object) => void } }) => <><button onClick={() => actions.onAction(lesson, "publish", null)}>Menu publish</button>{actions.onArtwork && <button onClick={() => actions.onArtwork!(lesson)}>Menu artwork</button>}<button onClick={() => actions.onApplyLabel(lesson, "label", true)}>Apply</button><button onClick={() => actions.onApplyLabel(lesson, "label", false)}>Remove</button></> }));
 vi.mock("./sheet", () => ({ LessonSheet: () => null }));
 vi.mock("./publication", () => ({ ScheduleLessonDialog: () => null }));
 import { ContentWorkspacePage } from "./workspace";
@@ -145,4 +146,18 @@ it("clears a section's artwork and its color with None", async () => {
   fireEvent.click(await screen.findByRole("button", { name: "Artwork for Unit 1" }));
   fireEvent.click(within(await screen.findByRole("dialog")).getByRole("radio", { name: "None" }));
   await waitFor(() => expect(mocks.changeCurriculum).toHaveBeenCalledWith(expect.objectContaining({ kind: "artwork", sectionId: "unit", artwork: null, color: null })));
+});
+
+it("sends a lesson's artwork change to the editor and shows only a lesson's own artwork in the tree", async () => {
+  globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} };
+  const data = workspaceData();
+  data.sections[0] = { ...data.sections[0], artwork: "physics/atom", artwork_color: "#2f6fe0" };
+  mocks.loadWorkspace.mockResolvedValue(data);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
+  render(<QueryClientProvider client={client}><TooltipProvider><ContentWorkspacePage /></TooltipProvider></QueryClientProvider>);
+  fireEvent.click(await screen.findByText("Menu artwork"));
+  expect(push).toHaveBeenCalledWith("/app/content/lesson?artwork=1");
+  // The lesson follows the section, which the tree does not show; no picker opens here.
+  expect(document.querySelectorAll('[data-curriculum-row="lesson"] img').length).toBe(0);
+  expect(screen.queryByRole("dialog")).toBeNull();
 });

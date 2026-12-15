@@ -15,8 +15,12 @@ const ALL = "all";
  * A compact artwork popover for small surfaces such as curriculum sections: subject, color and a grid of square
  * tiles, with None first. Picking a tile applies it and closes; color changes apply and keep the popover open.
  */
-export function ArtworkTilePicker({ value, onChange, open, onOpenChange, children }: {
+export function ArtworkTilePicker({ value, onChange, open, onOpenChange, noneLabel, anchorClassName = "flex shrink-0", children }: {
   value: ArtworkChoice; onChange: (value: ArtworkChoice) => void; open: boolean; onOpenChange: (open: boolean) => void;
+  /** The first choice, which clears the artwork; "None" by default. */
+  noneLabel?: string;
+  /** Classes for the element the popover is placed against. */
+  anchorClassName?: string;
   /** What the popover is placed against. It opens only through `open`, so a trigger inside toggles that itself. */
   children: ReactNode;
 }) {
@@ -31,7 +35,7 @@ export function ArtworkTilePicker({ value, onChange, open, onOpenChange, childre
   const items = subject === ALL ? ARTWORKS : ARTWORKS.filter(artwork => artwork.subject === subject);
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
-      <PopoverAnchor asChild><span ref={anchor} className="flex shrink-0">{children}</span></PopoverAnchor>
+      <PopoverAnchor asChild><span ref={anchor} className={anchorClassName}>{children}</span></PopoverAnchor>
       <PopoverContent align="start" className="w-84 gap-2 p-2"
         // A trigger inside the anchor toggles the popover itself.
         onInteractOutside={event => { if (anchor.current?.contains(event.target as Node)) event.preventDefault(); }}>
@@ -46,7 +50,7 @@ export function ArtworkTilePicker({ value, onChange, open, onOpenChange, childre
           <ArtworkColors size="sm" value={value.color} artwork={value.artwork} disabled={!value.artwork}
             onChange={color => onChange({ ...value, color })} />
         </div>
-        <ArtworkGrid variant="tile" none items={items} value={value.artwork} color={value.color} className="max-h-60 overflow-y-auto"
+        <ArtworkGrid variant="tile" none noneLabel={noneLabel} items={items} value={value.artwork} color={value.color} className="max-h-60 overflow-y-auto"
           onSelect={artwork => { onChange({ artwork, color: artwork ? value.color : null }); onOpenChange(false); }} />
       </PopoverContent>
     </Popover>

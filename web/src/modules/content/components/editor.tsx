@@ -1,8 +1,9 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { usePathname, useRouter, useSearchParams } from "@/lib/navigation";
 import { toast } from "sonner";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { AlertCircleIcon, ArchiveRestoreIcon, Clock01Icon, CloudSavingDone01Icon, SentIcon, Settings02Icon, Tick02Icon, Undo02Icon } from "@hugeicons/core-free-icons";
+import { AlertCircleIcon, ArchiveRestoreIcon, CloudSavingDone01Icon, SentIcon, SidebarRight01Icon, Tick02Icon, Undo02Icon } from "@hugeicons/core-free-icons";
 import { AcademyGate, useAcademyScope } from "@/modules/auth";
 import type { AcademyEntry } from "@/modules/academies";
 import { Button } from "@/components/ui/button";
@@ -30,6 +31,7 @@ import { sameDocument } from "../revisions";
 import { lessonPanelOptions } from "../panels";
 import { PublicationButton, usePublication } from "./publication";
 import { LessonDetailsCard } from "./lesson-card";
+import { canSetLessonArtwork, useLessonArtwork } from "./lesson-artwork";
 import { useLessonTypes } from "../field-actions";
 import { LessonRuntime, PlannedDate } from "./planning";
 import { useLabels } from "@/modules/labels";
@@ -65,6 +67,11 @@ function Editor({ academy, lessonId }: { academy: AcademyEntry; lessonId: string
 const TYPING = "input:not([type=file]):not([type=checkbox]):not([type=radio]), textarea";
 function LessonEditor({ academy, data }: { academy: AcademyEntry; data: ContentDetail }) {
   const cache = useQueryClient();
+  const saveArtwork = useLessonArtwork(academy.id);
+  // The lesson menu's Add/Change artwork lands here with ?artwork=1: the card shows its picker, and the parameter is dropped.
+  const search = useSearchParams(), pathname = usePathname(), router = useRouter();
+  const [pickArtwork] = useState(() => search.get("artwork") === "1");
+  useEffect(() => { if (search.get("artwork")) router.replace(pathname); }, [search, pathname, router]);
   const isCurrent = useAcademyScope();
   const { lesson, program } = data;
   const [saved, setSaved] = useState({ version: lesson.version, draft: lesson.draft });
@@ -170,9 +177,10 @@ function LessonEditor({ academy, data }: { academy: AcademyEntry; data: ContentD
     try { await refreshAssets(); } catch { setError("Upload finished. Refresh processing status if it does not appear yet."); }
   }
   // Opening waits for pending edits to save, so the sheet starts from the latest draft.
-  const sheetButton = (tab: LessonSheetTab, label: string, icon: typeof Clock01Icon) => <Tooltip><TooltipTrigger asChild>
-    <Button variant="ghost" size="icon" aria-label={label} disabled={dirty || saving} onClick={event => setSheet({ tab, opener: event.currentTarget })}><HugeiconsIcon icon={icon} strokeWidth={1.5} /></Button>
-  </TooltipTrigger><TooltipContent>{label}</TooltipContent></Tooltip>;
+  // As in the assessment editor: one button opens the lesson's sheet on Overview, with Edit and History as its tabs.
+  const sheetButton = <Tooltip delayDuration={350}><TooltipTrigger asChild>
+    <Button variant="outline" size="icon" aria-label="Open lesson sheet" disabled={dirty || saving} onClick={event => setSheet({ tab: "overview", opener: event.currentTarget })}><HugeiconsIcon icon={SidebarRight01Icon} strokeWidth={1.5} aria-hidden="true" /></Button>
+  </TooltipTrigger><TooltipContent>Open lesson sheet</TooltipContent></Tooltip>;
   const actions = <>
     <div className="flex items-center">
     {editable && (saving ? <span role="status" className="text-xs text-muted-foreground">Saving…</span>
@@ -180,14 +188,13 @@ function LessonEditor({ academy, data }: { academy: AcademyEntry; data: ContentD
       : dirty ? <span role="status" className="text-xs text-muted-foreground">Unsaved</span>
       : <span role="status" aria-label="Saved" title="Saved" className="flex size-9 items-center justify-center text-muted-foreground"><HugeiconsIcon icon={CloudSavingDone01Icon} strokeWidth={1.5} className="size-4" aria-hidden="true" /></span>)}
     {editable && <Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon" aria-label="Undo" disabled={disabled || saving || (!dirty && !undo.length)} onClick={revert}><HugeiconsIcon icon={Undo02Icon} strokeWidth={1.5} /></Button></TooltipTrigger><TooltipContent>Undo</TooltipContent></Tooltip>}
-    {sheetButton("history", "History", Clock01Icon)}
     </div>
     {canManage && lesson.state !== "archived" && <PublicationButton academyId={academy.id} lessonId={lesson.id} query={publication} dirty={dirty || saving} />}
     {/* Publishing is the review, so whoever can publish only publishes; everyone else submits for review. */}
     {editable && unpublished && !(canManage && lesson.state !== "archived") && <Button disabled={disabled || dirty} onClick={() => perform("submit")}><HugeiconsIcon icon={SentIcon} strokeWidth={1.5} aria-hidden="true" />Submit for review</Button>}
     {canManage && lesson.state !== "archived" && unpublished && <Button disabled={disabled} onClick={() => perform("publish")}><HugeiconsIcon icon={Tick02Icon} strokeWidth={1.5} aria-hidden="true" />{lesson.published_revision ? "Publish changes" : "Publish lesson"}</Button>}
     {canManage && lesson.state === "archived" && <Button variant="outline" disabled={busy} onClick={() => perform("restore")}><HugeiconsIcon icon={ArchiveRestoreIcon} strokeWidth={1.5} aria-hidden="true" />Restore as draft</Button>}
-    {sheetButton("edit", "Settings", Settings02Icon)}
+    {sheetButton}
   </>;
   // Mounted on first visit, then kept so its search and paging survive switching back.
   const [studentsSeen, setStudentsSeen] = useState(false);
@@ -200,6 +207,7 @@ function LessonEditor({ academy, data }: { academy: AcademyEntry; data: ContentD
     {/* The card's title is a smaller heading, so the page keeps its own for assistive technology. */}
     <h1 dir="auto" className="sr-only">{document.title.trim() || lesson.draft.title}</h1>
     <LessonDetailsCard academyId={academy.id} lesson={lesson} document={document} programLabel={data.programLabel} labelIds={data.labelIds} expandLabels className="w-full"
+      artwork={{ layout: "tile", openOnMount: pickArtwork, inherited: data.inheritedArtwork, editable: canSetLessonArtwork(lesson, data.userId, data.manager, closed), onChange: value => void saveArtwork(lesson, value) }}
       meta={<><LessonRuntime items={document.items} assets={assets} />
         {!lesson.published_revision && <PlannedDate academyId={academy.id} lessonId={lesson.id} value={lesson.planned_publication_date} editable={editable && lesson.state !== "archived"} />}</>} />
     {closed && <Alert><HugeiconsIcon icon={AlertCircleIcon} strokeWidth={1.5} /><AlertTitle>This academic year is closed. The lesson is read-only.</AlertTitle></Alert>}

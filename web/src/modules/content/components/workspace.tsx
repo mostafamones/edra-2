@@ -336,6 +336,9 @@ function WorkspaceContent({ academy, data }: { academy: AcademyEntry; data: Cont
     onArchive: (lesson, from) => { opener.current = from; setArchiving(lesson); },
     onSchedule: (lesson, from) => { opener.current = from; setScheduling(lesson.id); },
     onRestore: lesson => void change(lesson, "restore"),
+    // Lesson artwork is chosen in the editor: the menu opens it with the picker showing.
+    hasArtwork: lesson => !!lesson.artwork,
+    onArtwork: lesson => router.push(`${href(`/app/content/${lesson.id}`)}?artwork=1`),
     onSheet: (lesson, from, tab) => setSheet({ lessonId: lesson.id, tab, opener: from }),
     optionalReview: lesson => placementOf(lesson.id)?.optional_review,
     onOptionalReview: (lesson, optional) => void curriculum(lesson.program_id, revision => ({ kind: "review", academyId: academy.id, programId: lesson.program_id, revision, lessonId: lesson.id, optional }),

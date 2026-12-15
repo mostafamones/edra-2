@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyMove, buildCurriculum, dropDestination, formatRuntime, keyboardMove, keyboardMoves, moveInTree, planMoves, selectionOrder, knownRuntime, pruneCurriculum, samePlace, searchCurriculum, sectionPath, type CurriculumNode, type CurriculumPlacement, type CurriculumSection } from "./curriculum";
+import { applyMove, buildCurriculum, inheritedArtwork, lessonInheritedArtwork, dropDestination, formatRuntime, keyboardMove, keyboardMoves, moveInTree, planMoves, selectionOrder, knownRuntime, pruneCurriculum, samePlace, searchCurriculum, sectionPath, type CurriculumNode, type CurriculumPlacement, type CurriculumSection } from "./curriculum";
 
 type L = { id: string; program_id: string; state: string; draft: { title: string } };
 const lesson = (id: string, state = "draft", program_id = "p"): L => ({ id, program_id, state, draft: { title: `Lesson ${id}` } });
@@ -110,5 +110,42 @@ describe("lesson runtime", () => {
     expect(formatRuntime(4.25 * 3600)).toBe("4 h 15 min");
     expect(formatRuntime(3600)).toBe("1 h");
     expect(formatRuntime(150)).toBe("3 min");
+  });
+});
+
+describe("inheritedArtwork", () => {
+  type L = { id: string };
+  const lesson = (id: string): CurriculumNode<L> => ({ kind: "lesson", id, parentId: null, lesson: { id }, optionalReview: false });
+  const unit = (id: string, children: CurriculumNode<L>[], artwork: string | null = null, color: string | null = null): CurriculumNode<L> =>
+    ({ kind: "section", id, parentId: null, section: { ...section(id), artwork, artwork_color: color }, children });
+  const known = (artwork: string) => artwork !== "physics/retired";
+
+  it("follows the direct parent, then the nearest ancestor with artwork, else nothing", () => {
+    const tree = [lesson("root"), unit("a", [lesson("a1"), unit("b", [lesson("b1"), unit("c", [lesson("c1")], "coding/python", "#2f6fe0")])], "physics/atom")];
+    const map = inheritedArtwork(tree, known);
+    expect(map.get("root")).toBeNull();
+    expect(map.get("a1")).toEqual({ artwork: "physics/atom", color: null, from: "Unit a" });
+    expect(map.get("b1")).toEqual({ artwork: "physics/atom", color: null, from: "Unit a" });
+    expect(map.get("c1")).toEqual({ artwork: "coding/python", color: "#2f6fe0", from: "Unit c" });
+  });
+
+  it("skips a section whose artwork left the catalog and leaves sections without artwork alone", () => {
+    const map = inheritedArtwork([unit("a", [unit("b", [lesson("b1")], "physics/retired")], "physics/atom"), unit("x", [lesson("x1")])], known);
+    expect(map.get("b1")).toMatchObject({ artwork: "physics/atom", from: "Unit a" });
+    expect(map.get("x1")).toBeNull();
+  });
+});
+
+describe("lessonInheritedArtwork", () => {
+  const place = (item: { lesson?: string; section?: string }, parent: string | null): CurriculumPlacement =>
+    ({ program_id: "p", lesson_id: item.lesson ?? null, section_id: item.section ?? null, parent_section_id: parent, position: 0, optional_review: false });
+  const placements = [place({ section: "a" }, null), place({ section: "b" }, "a"), place({ lesson: "b1" }, "b"), place({ lesson: "root" }, null)];
+  const known = (artwork: string) => artwork !== "physics/retired";
+
+  it("walks up from the lesson's parent to the nearest section with artwork", () => {
+    const sections = [{ ...section("a"), artwork: "physics/atom" }, { ...section("b"), artwork: "physics/retired" }];
+    expect(lessonInheritedArtwork("b1", placements, sections, known)).toEqual({ artwork: "physics/atom", color: null, from: "Unit a" });
+    expect(lessonInheritedArtwork("root", placements, sections, known)).toBeNull();
+    expect(lessonInheritedArtwork("b1", placements, [section("a"), section("b")], known)).toBeNull();
   });
 });

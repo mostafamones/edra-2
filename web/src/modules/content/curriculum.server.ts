@@ -55,6 +55,17 @@ export async function createScopedSection(value: unknown) {
   });
 }
 
+/** Sets the lesson's own artwork and color, or clears both (null) so it follows its sections again. */
+export async function setLessonArtwork(value: unknown) {
+  return contentResult(async () => {
+    const input = z.object({ academyId: z.guid(), lessonId: z.guid(), artwork: artworkIdSchema.nullable(), color: artworkColorSchema })
+      .refine(v => v.artwork !== null || v.color === null, { message: "A color needs an artwork", path: ["color"] }).parse(value);
+    const { db } = await contentCaller(input.academyId);
+    const { error } = await db.rpc("set_content_lesson_artwork", { p_academy_id: input.academyId, p_lesson_id: input.lessonId, p_artwork: input.artwork!, p_color: input.color! });
+    contentError(error);
+  });
+}
+
 /** A never-published lesson's private planned publication date; null clears it. It schedules nothing. */
 export async function setPlannedDate(value: unknown) {
   return contentResult(async () => {

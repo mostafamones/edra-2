@@ -24,7 +24,8 @@ const WIDTHS = [360, 1440];
 function outline(page: Page) {
   return page.locator("[data-curriculum-row]").evaluateAll(rows => rows.map(row => {
     const names = row.querySelectorAll("[dir=auto]");
-    const depth = Math.round((parseFloat((row as HTMLElement).style.paddingInlineStart) - 0.75) / 1.25);
+    // 1.5rem per level; lessons add 0.5rem, which rounds away.
+    const depth = Math.floor((parseFloat((row as HTMLElement).style.paddingInlineStart) - 0.75) / 1.5);
     return "  ".repeat(depth) + names[names.length - 1].textContent;
   }));
 }

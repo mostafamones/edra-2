@@ -15,9 +15,9 @@ const NONE = "";
  * Artwork choices as one radio group, all shown in `color`. Banner items use the banner crop; tiles are square.
  * `none` adds a first choice that clears the artwork. Double-click (or Enter on a chosen item) commits.
  */
-export function ArtworkGrid({ items, value, color, variant, none, onSelect, onCommit, className }: {
+export function ArtworkGrid({ items, value, color, variant, none, noneLabel = "None", onSelect, onCommit, className }: {
   items: readonly Artwork[]; value: string | null; color: string | null; variant: "banner" | "tile";
-  none?: boolean; onSelect: (id: string | null) => void; onCommit?: () => void; className?: string;
+  none?: boolean; noneLabel?: string; onSelect: (id: string | null) => void; onCommit?: () => void; className?: string;
 }) {
   return (
     <RadioGroupPrimitive.Root aria-label="Artwork" value={value ?? NONE} loop={false}
@@ -25,7 +25,7 @@ export function ArtworkGrid({ items, value, color, variant, none, onSelect, onCo
       onKeyDown={event => { if (event.key === "Enter" && onCommit) { event.preventDefault(); onCommit(); } }}
       className={cn("grid content-start gap-2 p-1", variant === "banner" ? "grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] auto-rows-16" : "grid-cols-6", className)}>
       {none && (
-        <Choice label="None" value={NONE}>
+        <Choice label={noneLabel} value={NONE}>
           <span className={cn(ITEM, "grid aspect-square place-items-center bg-muted text-muted-foreground")}>
             <HugeiconsIcon icon={UnavailableIcon} strokeWidth={1.5} className="size-5" />
           </span>
