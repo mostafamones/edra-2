@@ -18,8 +18,8 @@ Navigation, deep link intake, session lifecycle and API transport under `src/`. 
 
 `src/navigation/RootNavigator.tsx` hosts one React Navigation native stack (`react-native-screens`: `UINavigationController` on iOS, fragments with system back on Android). The theme comes from the semantic tokens, so bars match the true-black dark canvas. `src/navigation/routes.ts` types every route and its params. Params carry identifiers only.
 
-- Production registers only `Bootstrap`, rendered by `RootScreen`. It shows the title and session status (restoration through `LoadingState`, a `Try again` `InlineFeedback`, signing out), sign-in while signed out, and the signed-in landing ([authentication](authentication.md)).
-- Development (`__DEV__`) also registers `DevHub` (initial route), `DevGallery`, `DevRouteProbe`, `DevInvitation` and `DevSignIn`. They load through a `__DEV__`-guarded `require` of `src/dev/developmentScreens.tsx`; Metro folds it away in production, so release bundles contain no developer screens or sample tokens. `npm run export:verify` checks both platform exports for them.
+- Production registers `Bootstrap`, rendered by `RootScreen`, plus `CreateAccount` and `RecoverPassword` above it. `Bootstrap` shows the title and session status (restoration through `LoadingState`, a `Try again` `InlineFeedback`, signing out), sign-in while signed out, and the signed-in landing; the two flows are linked only when a registration service is bound ([authentication](authentication.md)).
+- Development (`__DEV__`) also registers `DevHub` (initial route), `DevGallery`, `DevRouteProbe`, `DevInvitation`, `DevSignIn`, `DevCreateAccount` and `DevRecoverPassword`. They load through a `__DEV__`-guarded `require` of `src/dev/developmentScreens.tsx`; Metro folds it away in production, so release bundles contain no developer screens or sample tokens. `npm run export:verify` checks both platform exports for them.
 - The container receives no `linking` config. Deep links are routed from typed intake events via `routeForIntake`, so invitation tokens never enter navigation state.
 
 ## Deep links and pending invitations
@@ -69,7 +69,7 @@ Use `LatestRequest` (`src/core/scope.ts`) for screen load slots. `begin()` abort
 
 Development builds open **Developer** (`DevHub`):
 
-- **Navigation**: Component gallery, Push route probe (native push/pop, back gesture and Android back, limited to depth 8), Production flow (the real root against the configured project; its **Developer menu** button returns), Sign-in preview (the production sign-in screen over local outcomes, with a Light/Dark header switch).
+- **Navigation**: Component gallery, Push route probe (native push/pop, back gesture and Android back, limited to depth 8), Production flow (the real root against the configured project; its **Developer menu** button returns), Sign-in preview (the production sign-in screen over local outcomes, with a Light/Dark switch), Create account preview and Recovery preview (the production flows over a deterministic synthetic service; see [authentication](authentication.md#verification)).
 - **Deep links**: Pending invitation opens the inspector. Each sample (student invite, booking join link, malformed invite, unrelated dev-client URL) runs through the real intake when tapped. **Via OS** is a separate button beside each row (its own screen reader element) and opens the link through `Linking.openURL` for the full system round trip. The sample tokens are synthetic (`src/dev/samples.ts`).
 - **Session**: Configuration status, session state with a truncated user id, Retry restore and Sign out when applicable.
 
