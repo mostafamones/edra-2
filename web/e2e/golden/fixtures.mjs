@@ -20,6 +20,26 @@ const academyOf = (id) => ACADEMIES.find((academy) => academy.id === id);
 const member = (user, academyId) => Boolean(user && MEMBERSHIPS.some((row) => row.user_id === user.id && row.academy_id === academyId && !row.suspended_at));
 const scoped = (rows) => ({ user }) => rows.filter((row) => member(user, row.academy_id));
 /** A PostgREST error the stand-in returns as-is, like a database function's RAISE. */
+const BENTO_BODIES = [
+  "Today's Physics class moves to Room 4.",
+  "Exam week starts on Sunday.\n\nRevise chapters 3 to 5 and bring a calculator. The exam lasts two hours and starts at 9 AM sharp; latecomers wait outside until the first break.",
+  "Parents are invited on Thursday at 6 PM.",
+  "The library is open late all week.\n\nUse the quiet room for group revision and keep phones on silent.",
+  "Welcome back! Classes resume this week with the usual timetable.",
+];
+const BENTO_ANNOUNCEMENTS = BENTO_BODIES.map((body, index) => ({
+  id: `50000000-0000-4000-8000-00000000000${index + 1}`, state: index === 4 ? "withdrawn" : "published", mode: "students", delivery: "both",
+  title: ["Room change", "Exam week", "Parent meeting", "Library hours", "Welcome back"][index], body, version: 2, revision: 1,
+  author: { id: "10000000-0000-4000-8000-000000000001", name: "Mona Hassan", avatarPath: null },
+  createdAt: "2026-12-14T08:00:00Z", updatedAt: "2026-12-14T08:00:00Z", scheduledFor: null, publishedAt: `2026-12-1${4 - Math.min(index, 3)}T08:00:00Z`,
+  editedAt: null, editedBy: null, withdrawnAt: index === 4 ? "2026-12-14T09:00:00Z" : null, withdrawnBy: index === 4 ? "Mona Hassan" : null,
+  failure: null, failedAt: null, targets: [{ kind: "group", id: "20000000-0000-4000-8000-000000000001", label: "Physics B" }],
+  records: index === 1 ? [{ kind: "exam", id: "40000000-0000-4000-8000-000000000002", label: "Waves quiz", info: "Grade 10", level: "Grade 10", destination: "40000000-0000-4000-8000-000000000002", assessment: "exam", pending: false }] : [],
+  publishOn: null, manages: true, recipients: { students: 3, parents: 3, staff: 0, read: { students: Math.min(index, 3), parents: 1, staff: 0 } },
+  received: false, canSeeReactors: true, revisions: [], actions: { edit: false, delete: false, cancelSchedule: false, correct: index !== 4, withdraw: index !== 4, react: false },
+  reactions: index % 2 ? [{ emoji: "👍", count: 2 }] : [], myReaction: null, audience: "Physics B", unread: null, sortAt: `2026-12-1${4 - Math.min(index, 3)}T08:00:00Z`,
+}));
+
 export class DbError extends Error {
   constructor(status, code, message, hint = null) { super(message); this.status = status; this.body = { code, message, details: null, hint }; }
 }
@@ -159,7 +179,8 @@ export const fixtures = {
     const manager = ["owner", "head_admin", "admin"].includes(role);
     return { role, yearId: YEARS.find((year) => year.academy_id === args.p_academy_id)?.id ?? null, manager, canPublish: manager, scope: [] };
   }),
-  "rpc:list_announcements": guarded(() => ({ items: [] })),
+  // A search for "bento" returns published cards of varied length (the two-column layout check); otherwise empty.
+  "rpc:list_announcements": guarded(({ args }) => ({ items: args.p_query === "bento" ? BENTO_ANNOUNCEMENTS : [] })),
   "rpc:announcement_class_prefill": guarded(({ args }) => args.p_session_id ? {
     target: { kind: "group", id: "20000000-0000-4000-8000-000000000001", label: "Physics B" },
     records: [{ kind: "session", id: args.p_session_id, label: "Physics", info: "Physics B", at: "2026-12-15T15:00:00Z", destination: args.p_session_id, pending: false }],

@@ -20,7 +20,7 @@ Announcements are separate from:
 | Scheduled | Will publish at a future time; the recipient count is a preview until then. |
 | Not published (failed) | A scheduled announcement that could not publish because authority, scope, audience or year changed. It shows the reason and can be corrected and rescheduled or returned to draft. |
 | Published | Delivered; recipients were frozen when it published. |
-| Withdrawn | Removed from recipients; kept with its history for authorized staff. |
+| Withdrawn | Removed from recipients at once; deleted with its history 5 minutes after withdrawal. |
 
 There is no approval workflow. Drafts can be edited and deleted; scheduled announcements can be changed or cancelled (returned to draft) until they publish. Published announcements are never deleted.
 
@@ -32,7 +32,7 @@ Scheduled announcements publish from the existing minute-level Worker cron. When
 
 Published announcements can be corrected by their author or management: title and body only. Recipients see an **Edited** marker; the previous text is kept in internal history with who corrected it and when. The audience stays fixed and nobody is notified again. Changing the audience needs a new announcement.
 
-Withdrawal, after explicit confirmation, removes the announcement from recipient lists and detail views; old links show a withdrawn state, reactions stop, and its publication, recipient, reaction and correction history stay visible to authorized staff.
+Withdrawal, after explicit confirmation, removes the announcement from recipient lists and detail views; old links show a withdrawn state and reactions stop. Owner decision: 5 minutes after withdrawal Edra deletes the announcement with its audience, attached record, recipients, reactions and correction history; until then authorized staff still see it in Sent.
 
 ## Staff permissions
 
@@ -81,7 +81,7 @@ A lesson or assessment that students cannot see yet can hold a student announcem
 
 ## Staff experience
 
-**Announcements** in the staff workspace navigation shows the unread count of received staff announcements. An icon switch in the site header chooses **Sent** (published and withdrawn), **Drafts** (drafts, schedules and failed schedules) and **Received** (staff announcements addressed to you, with an unread marker). Below it, search (title or audience) sits on the left and the status filter and **New** on the right. Each announcement is a preview card: author with profile picture, time, status (when not published) and Edited, title, message, attached records, audience, read progress (for those who manage it, and staff announcements) and reaction counts. Hovering a reaction shows who reacted, for the author, management and staff recipients of a staff announcement. Staff recipients react on the card. **Edit** and **Delete** (**Withdraw** once published) appear on hover or focus when permitted; editing a published announcement corrects its title and message. A received staff announcement is marked read once its card is seen. Empty lists and searches with no results show an empty state.
+**Announcements** in the staff workspace navigation shows the unread count of received staff announcements. An icon switch in the site header chooses **Sent** (published and withdrawn), **Drafts** (drafts, schedules and failed schedules) and **Received** (staff announcements addressed to you, with an unread marker). Below it, search (title or audience) sits on the left and the status filter and **New** on the right. Announcements fill two columns as a bento layout on wide screens (one on narrow ones): each card keeps its natural height and starts directly below the card above it in its column. Each announcement is a preview card: author with profile picture, time, status (when not published) and Edited, title, message, attached records, audience, read progress (for those who manage it, and staff announcements) and reaction counts. Hovering a reaction shows who reacted, for the author, management and staff recipients of a staff announcement. Staff recipients react on the card. **Edit** and **Delete** (**Withdraw** once published) appear on hover or focus when permitted; editing a published announcement corrects its title and message. A received staff announcement is marked read once its card is seen. Empty lists and searches with no results show an empty state.
 
 The composer is one dialog for new announcements, drafts, schedules and corrections. **Audience** is a searchable combobox whose choices become removable chips inside the field; management can also choose **Entire academy** or **All staff**, and staff replaces student audiences and vice versa. A Send-to menu picks students, parents or both. The editor groups the title and plain-text message, preserving paragraphs, with attached records below it. **Preview** shows the recipient presentation with the author's profile picture. The footer offers the paperclip to attach records, **Schedule** (revealing date and time fields; **Back** returns without discarding the message), **Save draft** and **Publish**. Recipient counts are checked before publishing and shown in the confirmation for academy-wide, staff-wide or large sends, not beside the field.
 

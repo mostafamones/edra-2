@@ -5,6 +5,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { Add01Icon, AlertCircleIcon, Mail01Icon, Megaphone01Icon, NoteEditIcon, Search01Icon, SentIcon } from "@hugeicons/core-free-icons";
 import { cn } from "cn";
 
+import { Masonry } from "@/components/shared/masonry";
 import { FilterPopover } from "@/components/shared/filter-popover";
 import { HeaderActions } from "@/components/shared/header-actions";
 import { Segmented } from "@/components/shared/segmented";
@@ -158,7 +159,7 @@ function Content({ academy }: { academy: AcademyEntry }) {
       </div>
 
       {list.isPending ? (
-        <div role="status" aria-label="Loading announcements" className="flex flex-col gap-2">{[0, 1, 2, 3].map((key) => <Skeleton key={key} className="h-44 rounded-xl" />)}</div>
+        <div role="status" aria-label="Loading announcements" className="grid gap-3 lg:grid-cols-2">{[0, 1, 2, 3].map((key) => <Skeleton key={key} className={key % 3 ? "h-44 rounded-xl" : "h-60 rounded-xl"} />)}</div>
       ) : list.isError && !list.data ? (
         <Alert variant="destructive">
           <HugeiconsIcon icon={AlertCircleIcon} strokeWidth={1.5} />
@@ -181,11 +182,11 @@ function Content({ academy }: { academy: AcademyEntry }) {
         </Empty>
       ) : (
         <div className="flex flex-col gap-3">
-          {items.map((item) => (
-            <AnnouncementCard key={item.id} academyId={academy.id} userId={userId} item={item} avatarUrl={avatars.data?.[item.author.avatarPath ?? ""]}
+          <Masonry items={items} itemKey={(item) => item.id} renderItem={(item) => (
+            <AnnouncementCard academyId={academy.id} userId={userId} item={item} avatarUrl={avatars.data?.[item.author.avatarPath ?? ""]}
               onEdit={(target) => setComposing({ editing: target, prefill: null, correcting: target.actions.correct })}
               onRemove={setRemoving} />
-          ))}
+          )} />
           {list.hasNextPage && (
             <Button variant="outline" size="sm" className="self-center" disabled={list.isFetchingNextPage} onClick={() => void list.fetchNextPage()}>
               {list.isFetchingNextPage ? "Loading…" : "Load more"}
@@ -198,7 +199,7 @@ function Content({ academy }: { academy: AcademyEntry }) {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>{removing?.actions.withdraw ? "Withdraw this announcement?" : "Delete this announcement?"}</AlertDialogTitle>
-            <AlertDialogDescription>{removing?.actions.withdraw ? "Recipients will no longer see it." : "This can’t be undone."}</AlertDialogDescription>
+            <AlertDialogDescription>{removing?.actions.withdraw ? "Recipients will no longer see it, and it’s deleted 5 minutes later." : "This can’t be undone."}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={remove.isPending}>Keep</AlertDialogCancel>

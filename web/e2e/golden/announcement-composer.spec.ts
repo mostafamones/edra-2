@@ -76,3 +76,18 @@ test("an attached unpublished lesson can hold the announcement until it publishe
   await expect(composer.getByRole("combobox", { name: /When to publish/ })).toHaveCount(0);
   await composer.screenshot({ path: "/tmp/wa-shots/records.png" });
 });
+
+test("published announcements fill two bento columns", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await signIn(page, `/${alpha.slug}/announcements`);
+  await page.getByRole("searchbox", { name: "Search announcements" }).fill("bento");
+  const first = page.getByRole("heading", { name: "Room change" });
+  const second = page.getByRole("heading", { name: "Exam week" });
+  await expect(first).toBeVisible();
+  // Side by side, and the third card starts right under the shorter first card rather than on a shared row.
+  const [a, b, c] = await Promise.all([first, second, page.getByRole("heading", { name: "Parent meeting" })].map((heading) => heading.boundingBox()));
+  expect(a!.x).toBeLessThan(b!.x);
+  expect(c!.x).toEqual(a!.x);
+  expect(c!.y).toBeLessThan(b!.y + 200);
+  await page.screenshot({ path: "/tmp/wa-shots/bento.png" });
+});
