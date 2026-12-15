@@ -1,7 +1,7 @@
 // Run: node --test src/features/learning/learning.test.ts
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import type { RequestPort, Result } from '../sessions/port.ts'
+import type { APIError, RequestPort, Result } from '../sessions/port.ts'
 import type { Catalog, LessonDetail, LessonRow } from './contract.ts'
 import { CatalogModel, CreateLessonModel, LessonModel } from './models.ts'
 import { LearningNavigator, LessonModels } from './navigation.ts'
@@ -524,4 +524,25 @@ test('a definitive video provider refusal releases the clip without retrying', a
   assert.deepEqual(released, ['file:///cache/clip'])
   model.dispose()
   assert.equal(released.length, 1)
+})
+
+test('lesson upload refusals release the picker copy while transient failures keep it for retry', async () => {
+  const cases: [APIError, boolean][] = [
+    [{ kind: 'forbidden' }, false],
+    [{ kind: 'rejected', failure: { status: 409, code: 'YEAR_CLOSED', message: 'Closed' } }, false],
+    [{ kind: 'rejected', failure: { status: 409, code: 'CONTENT_ARCHIVED', message: 'Archived' } }, false],
+    [{ kind: 'rejected', failure: { status: 429, code: 'THROTTLED', message: 'Wait' } }, true],
+    [{ kind: 'rejected', failure: { status: 500, code: 'INTERNAL', message: 'Retry' } }, true],
+  ]
+  for (const [error, retry] of cases) {
+    const { deps } = port((method) => method === 'GET' ? { ok: true, value: detail() } : { ok: false, error })
+    const released: string[] = []
+    const model = new LessonModel(context, 'l1', deps, { upload: async () => {}, release: (file) => void released.push(file.uri) })
+    await model.load()
+    await model.uploadDocument({ uri: 'file:///cache/doc', name: 'doc.pdf', mimeType: 'application/pdf', bytes: 42 }, 'doc')
+    assert.equal(model.canRetryUpload('doc'), retry)
+    assert.equal(released.length, retry ? 0 : 1)
+    model.dispose()
+    assert.equal(released.length, 1)
+  }
 })

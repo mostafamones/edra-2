@@ -621,7 +621,7 @@ export class LessonModel extends Model {
       if (!this.live(generation) || controller.signal.aborted) return
       // A refused file or unavailable provider needs a new pick after the cause is resolved.
       // Keep the original bytes and asset id only for errors a retry might recover from.
-      if (error?.kind === 'rejected' && ['CONTENT_REJECTED', 'INVALID_REQUEST'].includes(error.failure.code)) {
+      if (error && !outcome?.uncertain && (error.kind === 'forbidden' || error.kind === 'rejected')) {
         this.retryFiles.delete(assetId)
         media.release(file)
       }
