@@ -43,6 +43,7 @@ do $$ begin
   if has_table_privilege('authenticated','public.concern_message_records','select')
     or has_table_privilege('authenticated','public.concern_message_records','insert')
     or has_table_privilege('anon','public.concern_message_records','select')
+    or has_function_privilege('anon','public.concern_record_search(uuid,uuid,text,integer)','execute')
     or has_function_privilege('anon','public.update_concern_links(uuid,uuid,jsonb,jsonb)','execute')
     or not has_function_privilege('authenticated','public.update_concern_links(uuid,uuid,jsonb,jsonb)','execute')
     or has_function_privilege('anon','public.create_concern_with_records(uuid,uuid,uuid,text,text,uuid[],boolean,uuid[],jsonb)','execute')
@@ -96,10 +97,12 @@ update cr_ids set id = (select academy_student_profile_id from public.annual_stu
 select pg_temp.act('member');
 set local role authenticated;
 select pg_temp.expect_error(format('select public.concern_link_candidates(%s,null,''student'','''')', pg_temp.q('academy')), 'forbidden');
+select pg_temp.expect_error(format('select public.concern_record_search(%s,null,'''',0)', pg_temp.q('academy')), 'forbidden');
 reset role;
 select pg_temp.act('outsider');
 set local role authenticated;
 select pg_temp.expect_error(format('select public.concern_link_candidates(%s,null,''student'','''')', pg_temp.q('academy')), 'forbidden');
+select pg_temp.expect_error(format('select public.concern_record_search(%s,null,'''',0)', pg_temp.q('academy')), 'forbidden');
 reset role;
 select pg_temp.act('admin');
 set local role authenticated;
@@ -115,6 +118,14 @@ select pg_temp.check((select array_agg(e->>'kind' order by e->>'kind') from json
 select pg_temp.check(public.concern_link_candidates(pg_temp.id('academy'), null, 'group', '%') = '[]'::jsonb, 'search patterns are literal');
 select pg_temp.expect_error(format('select public.concern_link_candidates(%s,null,''quiz'','''')', pg_temp.q('academy')), 'validation');
 select pg_temp.expect_error(format('select public.concern_link_candidates(%s,null,''assignment'','''')', pg_temp.q('academy')), 'validation');
+
+select pg_temp.expect_error(format('select public.concern_link_candidates(%s,null,''submission'','''')', pg_temp.q('academy')), 'validation');
+select pg_temp.expect_error(format('select public.concern_link_candidates(%s,null,''result'','''')', pg_temp.q('academy')), 'validation');
+insert into cr_vals select 'universal', public.concern_record_search(pg_temp.id('academy'), null, '', 0);
+select pg_temp.check(pg_temp.val('universal')->'items' @> '[{"kind":"student","label":"Amal"},{"kind":"exam","label":"Midterm"},{"kind":"assignment"}]'::jsonb, 'one search across record types');
+select pg_temp.check(public.concern_record_search(pg_temp.id('academy'), null, '', 1)->'items' = ((pg_temp.val('universal')->'items') - 0), 'stable offset');
+select pg_temp.check(public.concern_record_search(pg_temp.id('academy'), null, 'Foreign', 0)->'items' = '[]'::jsonb, 'scope to one academy');
+select pg_temp.check(public.concern_record_search(pg_temp.id('academy'), null, 'aMaL', 0)->'items'->0->>'id' = pg_temp.id('r1')::text, 'case insensitive student lookup');
 
 -- Creation with concern records ---------------------------------------------------------------------
 select pg_temp.expect_error(format('select public.create_concern_with_records(%s,%s,%s,''T'',''Hi'',''{}'',false,''{}'',%L)',

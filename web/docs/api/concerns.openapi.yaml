@@ -388,7 +388,7 @@ paths:
       tags: [Concerns]
       summary: Records of one picker kind in the concern's academy (any participant), at most 20
       parameters:
-        - { name: kind, in: query, required: true, schema: { type: string, enum: [student, group, session, schedule, assessment, submission, result, content_lesson] }, description: "`assessment` finds assignments and exams." }
+        - { name: kind, in: query, required: true, schema: { type: string, enum: [student, group, session, schedule, assessment, content_lesson] }, description: "`assessment` finds assignments and exams." }
         - { name: q, in: query, schema: { type: string, maxLength: 200, default: "" } }
       responses:
         "200": { $ref: "#/components/responses/Links" }
@@ -554,19 +554,19 @@ components:
                 items: { $ref: "#/components/schemas/Record" }
   schemas:
     Status: { type: string, enum: [ongoing, settled] }
-    LinkKind: { type: string, enum: [student, group, session, schedule, assignment, exam, submission, result, content_lesson] }
+    LinkKind: { type: string, enum: [student, group, session, schedule, assignment, exam, content_lesson] }
     RecordRef:
       type: object
       required: [kind, id]
       properties:
         kind: { $ref: "#/components/schemas/LinkKind" }
-        id: { type: string, format: uuid, description: "A student is its academy student profile; a submission is an online assignment or exam submission; a result is an assignment or exam result publication." }
+        id: { type: string, format: uuid, description: "A student is its academy student profile." }
     Record:
       type: object
       description: "A record resolved for the reader when read, never a stored snapshot. When it was removed or the reader can no longer read it, only kind, id and a null label are returned."
       required: [kind, id, label]
       properties:
-        kind: { $ref: "#/components/schemas/LinkKind" }
+        kind: { type: string, enum: [student, group, session, schedule, assignment, exam, content_lesson, submission, result], description: "Submission and result are historical only." }
         id: { type: string }
         label: { type: [string, "null"] }
         info: { type: [string, "null"], description: Level, group, location, lesson state, student name or score. }

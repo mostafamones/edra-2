@@ -21,7 +21,7 @@ import { ConcernEmptyChat } from "./empty";
 import { useConcernFence } from "./use-fence";
 import { ConcernFeedback } from "./feedback";
 import { CONCERN_LIMITS } from "../contracts";
-import { recordKey, recordRef } from "../records";
+import { addRecord, recordKey, recordRef } from "../records";
 import type { ConcernLink } from "../validation";
 import { RecordCard } from "./record-card";
 import { RecordPicker } from "./record-picker";
@@ -108,7 +108,7 @@ export function CreateConcern({ scope, isCurrent, onCreated, onTitle, direct, dr
       <section className="space-y-2" aria-labelledby="concern-new-records">
         <div className="flex items-center justify-between gap-2">
           <h3 id="concern-new-records" className="text-sm font-medium">Linked records</h3>
-          <RecordPicker scope={scope} concernId={null} chosen={records} onPick={(record) => setRecords((current) => [...current, record])}>
+          <RecordPicker scope={scope} concernId={null} chosen={records} onPick={(record) => setRecords((current) => addRecord(current, record, CONCERN_LIMITS.recordsPerConcern))}>
             <Button type="button" size="sm" variant="ghost" disabled={records.length >= CONCERN_LIMITS.recordsPerConcern}>
               <HugeiconsIcon icon={PlusSignIcon} strokeWidth={1.5} data-icon="inline-start" aria-hidden="true" />Link a record
             </Button>

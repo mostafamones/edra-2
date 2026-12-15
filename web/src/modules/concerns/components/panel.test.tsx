@@ -76,7 +76,12 @@ beforeEach(() => {
     if (name === "concern_message_changes") return { data: { messages: [], cursor: 2, hasMore: false }, error: null };
     if (name === "set_concern_focus") return { data: null, error: null };
     if (name === "concern_links") return { data: state.links, error: null };
-    if (name === "concern_link_candidates") return { data: [{ kind: input.p_kind, id: "33333333-3333-4333-8333-333333333333", label: "Sara Ali" }], error: null };
+    if (name === "concern_record_search") {
+      const student = { kind: "student", id: "33333333-3333-4333-8333-333333333333", label: "Sara Ali Hassan", info: "Grade 11", groupName: "East" };
+      const exam = { kind: "exam", id: "77777777-7777-4777-8777-777777777777", label: "Midterm" };
+      const items = input.p_offset ? [exam, { ...exam, id: "other", label: "Final" }] : [student, student, exam];
+      return { data: { items: items.filter(item => item.label.includes(String(input.p_query))), hasMore: !input.p_offset && !input.p_query }, error: null };
+    }
     throw new Error(`Unexpected RPC ${name}`);
   });
   vi.stubGlobal("matchMedia", vi.fn(() => ({ matches: state.mobile, addEventListener: vi.fn(), removeEventListener: vi.fn() })));
@@ -362,10 +367,25 @@ describe("floating concern panel consumers", () => {
     fireEvent.click(await screen.findByRole("option", { name: "Edra record" }));
     fireEvent.click(await screen.findByRole("button", { name: "Back to attachments" }));
     fireEvent.click(await screen.findByRole("option", { name: "Edra record" }));
-    fireEvent.click(await screen.findByRole("option", { name: "Student" }));
-    fireEvent.click(await screen.findByRole("option", { name: /Sara Ali/ }));
+    const option = await screen.findByRole("option", { name: /Sara Ali/ });
+    expect(option.textContent).toBe("Sara AliGrade 11 · East");
+    expect(screen.getByRole("option", { name: /Midterm/ })).toBeTruthy();
+    const list = screen.getByRole("option", { name: "Load more" }).closest('[role="listbox"]')!;
+    Object.defineProperties(list, { scrollHeight: { value: 900 }, clientHeight: { value: 400 } });
+    fireEvent.scroll(list, { target: { scrollTop: 450 } });
+    await screen.findByRole("option", { name: /Final/ });
+    expect(screen.getAllByRole("option", { name: /Midterm/ })).toHaveLength(1);
+    fireEvent.click(option);
     const chosen = await screen.findByRole("list", { name: "Records to send" });
-    expect(within(chosen).getByText("Sara Ali")).toBeTruthy();
+    expect(within(chosen).getByText("Sara Ali Hassan")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Attach" }));
+    fireEvent.click(await screen.findByRole("option", { name: "Edra record" }));
+    const search = await screen.findByLabelText("Search records");
+    await screen.findByRole("option", { name: /Midterm/ });
+    expect(screen.queryByRole("option", { name: /Sara Ali/ })).toBeNull();
+    fireEvent.change(search, { target: { value: "Sara" } });
+    await screen.findByText("No records");
+    fireEvent.keyDown(search, { key: "Escape" });
     state.sendConcernMessage.mockResolvedValueOnce({ ok: false, code: "record_unavailable", message: "A record is no longer available. Remove it and try again." });
     fireEvent.click(screen.getByRole("button", { name: "Send message" }));
     expect(await screen.findByText("A record is no longer available. Remove it and try again.")).toBeTruthy();
@@ -686,7 +706,6 @@ describe("floating concern panel consumers", () => {
     fireEvent.click(screen.getByRole("button", { name: "Concern settings" }));
     expect(await screen.findByRole("heading", { name: "From this conversation" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Link a record" }));
-    fireEvent.click(await screen.findByRole("option", { name: "Student" }));
     fireEvent.click(await screen.findByRole("option", { name: /Sara Ali/ }));
     fireEvent.click(within(screen.getByRole("region", { name: "From this conversation" })).getByRole("button", { name: "Add" }));
     state.updateConcernLinks.mockResolvedValueOnce({ ok: false, code: "record_unavailable", message: "A record is no longer available. Remove it and try again." });

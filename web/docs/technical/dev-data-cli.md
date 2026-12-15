@@ -109,7 +109,7 @@ It reuses the dev-academy question bank (`scripts/dev-academy/bank/`) for a writ
 
 ```bash
 npm run dev:data -- script concern-records                                                    # preview: searches and plans the send
-npm run dev:data -- script concern-records --param kinds=student,assessment,result --param body="Please review" --apply
+npm run dev:data -- script concern-records --param kinds=student,assessment,session --param body="Please review" --apply
 npm run dev:data -- call concern.records --input '{"concernId":"<id>"}'
 ```
 

@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import type { useConcernLifecycle } from "../commands";
 import { CONCERN_LIMITS } from "../contracts";
 import { useConcernLinks, type ConcernScope } from "../queries";
-import { recordKey, recordRef } from "../records";
+import { addRecord, recordKey, recordRef } from "../records";
 import type { ConcernLink, ConcernMessage } from "../validation";
 import { ConcernFeedback } from "./feedback";
 import { RecordCard } from "./record-card";
@@ -30,11 +30,11 @@ export function ConcernRecordSettings({ scope, concernId, lifecycle, messages, o
   const shared = new Map<string, ConcernLink>();
   for (const message of messages) {
     if (message.deletedAt) continue;
-    for (const record of message.records) if (record.label !== null && !chosen.has(recordKey(record))) shared.set(recordKey(record), record);
+    for (const record of message.records) if (record.kind !== "submission" && record.kind !== "result" && record.label !== null && !chosen.has(recordKey(record))) shared.set(recordKey(record), record);
   }
   const full = current.length >= CONCERN_LIMITS.recordsPerConcern;
   const locked = attempt.pending || attempt.uncertain;
-  const add = (record: ConcernLink) => { if (!full) setDraft([...current, record]); };
+  const add = (record: ConcernLink) => { setDraft(previous => addRecord(previous ?? saved, record, CONCERN_LIMITS.recordsPerConcern)); };
   const remove = (record: ConcernLink) => setDraft(current.filter((item) => recordKey(item) !== recordKey(record)));
   const before = new Set(saved.map(recordKey));
   const additions = current.filter((record) => !before.has(recordKey(record))).map(recordRef);

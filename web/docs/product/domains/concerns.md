@@ -49,14 +49,14 @@ A concern has a required title, opening message and selected participants. The c
 
 ### Academy records
 
-Owner decisions recorded 2026-12-15. Concerns reference academy records in two independent ways. Both cover students, groups, sessions, schedules, assignments and exams, submissions and results, and lessons from the concern's academy.
+Owner decisions recorded 2026-12-15. Concerns reference academy records in two independent ways. Both cover students, groups, sessions, schedules, assignments, exams and lessons from the concern's academy.
 
 - **Message records.** Any participant can attach records to a message in a formal concern, a private chat or the Staff room: several per message (up to 10), with or without text, alongside ordinary files. They show as compact cards in the message and follow the message's sending retry, edit and delete behaviour. Deleting the message removes them from view.
 - **Concern records.** Only formal concerns have them. Participating Owners, Head Admins and Admins change them through concern settings while the concern is ongoing, and may optionally choose them at creation. Settings also offer records already shared in the conversation's messages. Each addition and removal is recorded in concern history. Settled concerns show their records read-only. A thread-level record is never required.
 
 Records are shown as they are now, never as a stored copy. Each opens its existing sheet over the current page in the active academy, or its page otherwise. A record that was removed, or that the reader can no longer access, shows as unavailable without other details. Linked records retain their own access permissions; a reference reveals nothing the reader cannot otherwise read.
 
-The web composer has one **Attach** button for **Photos**, **Files** and **Edra record**. Choosing an Edra record opens the record types and search in the same popover. The microphone stays separate for voice recording.
+The web composer has one **Attach** button for **Photos**, **Files** and **Edra record**. Choosing Edra record opens one scrollable search across all seven types. The same search is available in settings and creation. Student rows show two names, level and primary group when available, with longer names for ambiguous matches. Each record can appear once per message and once in the concern’s linked records. The microphone stays separate for voice recording.
 
 On the web, concern records appear in a strip fixed under the floating panel's header: bordered cards about 365px wide that scroll horizontally with the next card visible, snap naturally and can be collapsed to a count.
 

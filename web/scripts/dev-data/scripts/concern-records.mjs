@@ -6,7 +6,7 @@ export const description = "Send a message with records of several kinds to a co
 export const writes = true;
 export const params = {
   concern: { description: "Concern ID (see: call concerns); defaults to the Staff room" },
-  kinds: { description: "Comma-separated picker kinds: student, group, session, schedule, assessment, submission, result, content_lesson", default: "student,group,assessment,content_lesson" },
+  kinds: { description: "Comma-separated picker kinds: student, group, session, schedule, assessment, content_lesson", default: "student,group,assessment,content_lesson" },
   query: { description: "Search text for every kind", default: "" },
   body: { description: "Message text; omit for a records-only message" },
 };

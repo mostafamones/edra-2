@@ -8,7 +8,7 @@ import { concernMediaSummary } from "../media";
 import { QuotedText } from "./quote";
 import { type ConcernLink, type ConcernMessage, type ConcernParticipant } from "../validation";
 import type { ConcernScope } from "../queries";
-import { recordKey, recordRef } from "../records";
+import { addRecord, recordKey, recordRef } from "../records";
 import { RecordCard } from "./record-card";
 import { RecordPicker } from "./record-picker";
 import { ConcernIconButton } from "./icon-button";
@@ -126,7 +126,7 @@ export function ConcernComposer({ scope, concernId, active, onSend, userId, part
       onMention={(participant) => setMentions((current) => [...current.filter((entry) => entry.userId !== participant.userId), participant])}
       onBlur={() => onTyping(false)}>
       {!editing && <RecordPicker scope={scope} concernId={concernId} chosen={records} attachments={{ browse, filesFull, recordsFull }}
-        onPick={(record) => { setRecords((current) => [...current, record]); setProblem(null); }}>
+        onPick={(record) => { setRecords((current) => addRecord(current, record, CONCERN_LIMITS.recordsPerMessage)); setProblem(null); }}>
         <ConcernIconButton label="Attach" icon={Attachment01Icon} disabled={filesFull && recordsFull} />
       </RecordPicker>}
       {!editing && <ConcernIconButton label="Record voice note" icon={Mic01Icon} aria-pressed={recording} className="aria-pressed:bg-accent aria-pressed:text-foreground" onClick={() => { setProblem(null); onTyping(false); setRecording(true); }} />}

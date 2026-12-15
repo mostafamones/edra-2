@@ -29,10 +29,12 @@ const mediaSummary = z.object({ count: z.number().int().min(0), voice: z.boolean
 export type ConcernMediaSummary = z.infer<typeof mediaSummary>;
 
 /** Referenceable academy records. Stored references keep these kinds; `assessment` is only a picker search over assignments and exams. */
-export const CONCERN_LINK_KINDS = ["student", "group", "session", "schedule", "assignment", "exam", "submission", "result", "content_lesson"] as const;
+export const CONCERN_LINK_KINDS = ["student", "group", "session", "schedule", "assignment", "exam", "content_lesson"] as const;
 export const concernLinkKindSchema = z.enum(CONCERN_LINK_KINDS);
-export type ConcernLinkKind = z.infer<typeof concernLinkKindSchema>;
-export const CONCERN_RECORD_SEARCH_KINDS = ["student", "group", "session", "schedule", "assessment", "submission", "result", "content_lesson"] as const;
+// Retired references may still occur in historical messages.
+const storedKindSchema = z.enum([...CONCERN_LINK_KINDS, "submission", "result"]);
+export type ConcernLinkKind = z.infer<typeof storedKindSchema>;
+export const CONCERN_RECORD_SEARCH_KINDS = ["student", "group", "session", "schedule", "assessment", "content_lesson"] as const;
 export const concernRecordSearchKindSchema = z.enum(CONCERN_RECORD_SEARCH_KINDS);
 export type ConcernRecordSearchKind = z.infer<typeof concernRecordSearchKindSchema>;
 /**
@@ -41,7 +43,8 @@ export type ConcernRecordSearchKind = z.infer<typeof concernRecordSearchKindSche
  * of assignments, exams, submissions and results; `student` is the annual record of a submission or result.
  */
 export const concernLinkSchema = z.object({
-  kind: concernLinkKindSchema, id: z.string(), label: z.string().nullable(),
+  kind: storedKindSchema, id: z.string(), label: z.string().nullable(),
+  groupName: z.string().nullish(), archived: z.boolean().optional(),
   info: z.string().nullish(), at: timestamp.nullish(), destination: z.string().nullish(),
   assessment: z.enum(["assignment", "exam"]).nullish(), student: z.string().nullish(),
 });
@@ -49,7 +52,7 @@ export type ConcernLink = z.infer<typeof concernLinkSchema>;
 export const concernLinksSchema = z.array(concernLinkSchema);
 /** Distinct `{kind, id}` references, as commands take them. */
 export const concernRecordRefsSchema = z.array(z.object({ kind: concernLinkKindSchema, id: z.guid() }).strip()).max(CONCERN_LIMITS.recordsPerConcern)
-  .refine((items) => new Set(items.map((item) => `${item.kind}:${item.id}`)).size === items.length);
+  .refine((items) => new Set(items.map((item) => `${item.kind}:${item.id.toLowerCase()}`)).size === items.length);
 export type ConcernRecordRef = z.infer<typeof concernRecordRefsSchema>[number];
 
 export const concernMessageSchema = z.object({

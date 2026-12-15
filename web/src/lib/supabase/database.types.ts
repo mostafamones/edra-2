@@ -9580,6 +9580,15 @@ export type Database = {
         }
         Returns: Json
       }
+      concern_record_search: {
+        Args: {
+          p_academy_id: string
+          p_concern_id: string
+          p_offset: number
+          p_query: string
+        }
+        Returns: Json
+      }
       concern_unread: { Args: { p_academy_id: string }; Returns: Json }
       configure_exam_availability: {
         Args: {

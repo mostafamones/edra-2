@@ -5,7 +5,7 @@ import { browserScopeGeneration } from "@/lib/browser-scope";
 import { createClient } from "@/lib/supabase/client";
 import { applyChanges, prependOlder } from "./thread";
 import {
-  concernDetailSchema, concernHistorySchema, concernLinksSchema, type ConcernRecordSearchKind, concernInboxSchema, concernMessageSchema, concernSearchSchema, concernThreadSchema, concernUnreadSchema,
+  concernDetailSchema, concernHistorySchema, concernLinksSchema, concernInboxSchema, concernMessageSchema, concernSearchSchema, concernThreadSchema, concernUnreadSchema,
   type ConcernThread,
 } from "./validation";
 import { z } from "zod";
@@ -38,8 +38,8 @@ export const concernKeys = {
   history: (scope: ConcernScope, concernId: string) => [...root(scope), "concern", concernId, "history"] as const,
   links: (scope: ConcernScope, concernId: string) => [...root(scope), "concern", concernId, "links"] as const,
   /** A null concern is the creation picker (management only). */
-  candidates: (scope: ConcernScope, concernId: string | null, kind: string, query: string) =>
-    concernId ? [...root(scope), "concern", concernId, "candidates", kind, query] as const : [...root(scope), "new", "candidates", kind, query] as const,
+  candidates: (scope: ConcernScope, concernId: string | null, query: string) =>
+    concernId ? [...root(scope), "concern", concernId, "candidates", query] as const : [...root(scope), "new", "candidates", query] as const,
   search: (scope: ConcernListScope, query: string) => listKey(scope, "search", query),
 };
 
@@ -74,8 +74,9 @@ export const loadConcernHistory = (scope: ConcernScope, concernId: string) =>
 export const loadConcernLinks = (scope: ConcernScope, concernId: string) =>
   read((rpc) => rpc("concern_links", { p_academy_id: scope.academyId, p_concern_id: concernId }), concernLinksSchema);
 /** A null concern searches for a concern being created; generated types omit argument nullability. */
-export const loadConcernLinkCandidates = (scope: ConcernScope, concernId: string | null, kind: ConcernRecordSearchKind, query: string) =>
-  read((rpc) => rpc("concern_link_candidates", { p_academy_id: scope.academyId, p_concern_id: concernId as string, p_kind: kind, p_query: query }), concernLinksSchema);
+const loadConcernLinkCandidates = (scope: ConcernScope, concernId: string | null, query: string, offset: number) =>
+  read((rpc) => rpc("concern_record_search", { p_academy_id: scope.academyId, p_concern_id: concernId as string, p_query: query, p_offset: offset }),
+    z.object({ items: concernLinksSchema, hasMore: z.boolean() }));
 export const loadConcernUnread = (scope: ConcernListScope) =>
   read((rpc) => rpc("concern_unread", { p_academy_id: academyArg(scope) }), concernUnreadSchema);
 export const loadConcernSearch = (scope: ConcernListScope, query: string) =>
@@ -203,16 +204,18 @@ export function useConcernLinks(scope: ConcernScope, concernId: string, enabled 
   return query;
 }
 
-/** Records of one kind matching the query, at most 20, resolved for the caller. */
-export function useConcernLinkCandidates(scope: ConcernScope, concernId: string | null, kind: ConcernRecordSearchKind | null, input: string) {
+/** Search all record kinds together. A fresh query never exposes selectable rows from the previous search. */
+export function useConcernLinkCandidates(scope: ConcernScope, concernId: string | null, input: string) {
+  const text = input.trim().slice(0, 100);
   const [query, setQuery] = useState("");
   useEffect(() => {
-    const timer = setTimeout(() => setQuery(input.trim().slice(0, 100)), SEARCH_DEBOUNCE_MS);
+    const timer = setTimeout(() => setQuery(text), SEARCH_DEBOUNCE_MS);
     return () => clearTimeout(timer);
-  }, [input]);
-  return useQuery({ queryKey: concernKeys.candidates(scope, concernId, kind ?? "", query), queryFn: () => loadConcernLinkCandidates(scope, concernId, kind!, query),
-    // Earlier results of the same kind stay while a new search loads; another kind starts empty.
-    enabled: !!kind, retry, staleTime: 30_000, placeholderData: (previous, last) => last && last.queryKey[last.queryKey.length - 2] === kind ? previous : undefined });
+  }, [text]);
+  return useInfiniteQuery({ queryKey: concernKeys.candidates(scope, concernId, text),
+    enabled: text === query, initialPageParam: 0, retry, staleTime: 30_000,
+    queryFn: ({ pageParam }) => loadConcernLinkCandidates(scope, concernId, text, pageParam),
+    getNextPageParam: (last, _pages, offset) => last.hasMore ? offset + last.items.length : undefined });
 }
 
 /** Lifecycle and membership history; refetched whenever detail changes. */

@@ -320,8 +320,7 @@ Product rules: [academy records](../../../docs/product/domains/concerns.md#acade
 - **Projection.** `edra_private.concern_record(academy, kind, id)` resolves one record of the academy for the current
   caller, or null when it does not exist there or the caller is not an active member: `{kind, id, label, info, at,
   destination, assessment, student}`. Kinds: `student` (academy student profile; `destination` is its latest annual
-  record), `group`, `session`, `schedule`, `assignment`, `exam`, `submission` (online assignment or exam submission),
-  `result` (assignment or exam result publication; shows that student's latest publication) and `content_lesson`.
+  record), `group`, `session`, `schedule`, `assignment`, `exam` and `content_lesson`. Historical messages can still display retired references.
   Only academy-local staff metadata is projected (names, titles, levels, times, scores), never contacts, answers,
   drafts or parent data. Readers get `concern_record_json`: the projection or `{kind, id, label: null}` (unavailable).
   Nothing is snapshotted, so renames show at once and removed records become unavailable.
@@ -342,7 +341,9 @@ Product rules: [academy records](../../../docs/product/domains/concerns.md#acade
 - **Picker.** `concern_link_candidates(academy, concern | null, kind, query)`: a participant read for a concern, or
   management only with a null concern (creation). Picker kinds replace `assignment`/`exam` with `assessment`.
 
-Web: `RecordPicker` (kind, then search) is shared by the composer, concern settings and creation. The composer has one Attach menu for Photos, Files and Edra record. Photos filters the file chooser to images. Files accepts any supported upload.
+The web picker uses `concern_record_search(academy, concern, query, offset)` with the same authority checks. It interleaves equally relevant matches across types in pages of 36. Student results add primary group to level. Selected records and overlapping pages are deduplicated by kind and ID.
+
+Web: `RecordPicker` (one search across all types) is shared by the composer, concern settings and creation. The composer has one Attach menu for Photos, Files and Edra record. Photos filters the file chooser to images. Files accepts any supported upload.
 `RecordCard` has an `inline` variant (compact message/selection card) and a `sheet` variant (bordered strip card that
 reuses `StudentReferenceCard` and `LessonReferenceCard`, falling back to a generic bordered card). Cards open the
 entity sheet through the academy `SheetStackProvider` (which now wraps the panel) in the active academy, else the

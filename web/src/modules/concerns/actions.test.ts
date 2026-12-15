@@ -56,7 +56,7 @@ describe("concern commands", () => {
   it("sends message records as references only, alone or with text, and refuses malformed records before the database", async () => {
     const record = { kind: "student" as const, id: "55555555-5555-4555-8555-555555555555" };
     const many = Array.from({ length: 11 }, (_, index) => ({ kind: "group" as const, id: `55555555-5555-4555-8555-5555555555${String(index).padStart(2, "0")}` }));
-    for (const records of [[record, record], many, [{ kind: "quiz", id: record.id }], [{ kind: "student", id: "x" }]]) {
+    for (const records of [[record, record], many, [{ kind: "submission", id: record.id }], [{ kind: "result", id: record.id }], [{ kind: "quiz", id: record.id }], [{ kind: "student", id: "x" }]]) {
       expect(await sendConcernMessage({ academyId, concernId, messageId, body: null, replyToId: null, mentions: [], records })).toMatchObject({ code: "validation" });
     }
     expect(rpc).not.toHaveBeenCalled();

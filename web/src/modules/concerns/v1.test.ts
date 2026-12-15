@@ -69,13 +69,13 @@ describe("concerns v1", () => {
   });
 
   it("sends message records as references and searches assessments as one picker kind", async () => {
-    const record = { kind: "submission", id: K };
+    const record = { kind: "assignment", id: K };
     state.result = { data: { id: K, concernId: C, seq: 3, revision: 3, authorId: "user-1", authorName: null, body: null, mentions: [], createdAt: "t", editedAt: null, deletedAt: null,
-      replyTo: null, reactions: [], attachments: [], records: [{ ...record, label: "Essay", info: "Sara", destination: A, assessment: "assignment", student: C }] }, error: null };
+      replyTo: null, reactions: [], attachments: [], records: [{ ...record, label: "Essay", info: "Grade 11", destination: K, assessment: "assignment" }] }, error: null };
     const response = await messages.POST(new Request("http://x/", { method: "POST", headers: { ...auth, "content-type": "application/json" },
       body: JSON.stringify({ message_id: K, body: null, records: [record] }) }), { academyId: A, concernId: C });
     expect(response.status).toBe(200);
-    expect((await response.json()).records[0]).toMatchObject({ kind: "submission", label: "Essay", assessment: "assignment" });
+    expect((await response.json()).records[0]).toMatchObject({ kind: "assignment", label: "Essay", assessment: "assignment" });
     expect(state.calls[0]).toEqual(["send_concern_message", expect.objectContaining({ p_body: null, p_records: [record] })]);
     state.result = { data: [], error: null };
     expect((await linkCandidates.GET(new Request("http://x/?kind=assessment&q=essay", { headers: auth }), { academyId: A, concernId: C })).status).toBe(200);

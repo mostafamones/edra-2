@@ -4,7 +4,7 @@ import {
 } from "@hugeicons/core-free-icons";
 import type { SheetRequest } from "@/components/shared/sheet-stack";
 import { formatAcademyDateTime } from "@/lib/academy-time";
-import type { ConcernLink, ConcernLinkKind, ConcernRecordRef, ConcernRecordSearchKind } from "./validation";
+import { concernLinkKindSchema, type ConcernLink, type ConcernLinkKind, type ConcernRecordRef } from "./validation";
 
 /**
  * Concern record references: what each kind is called, its icon, and where it opens. Records always arrive resolved
@@ -17,21 +17,18 @@ export const RECORD_KIND_LABELS: Record<ConcernLinkKind, string> = {
   submission: "Submission", result: "Result", content_lesson: "Lesson",
 };
 
-/** Picker choices, in order. Assignments and exams are found together. */
-export const RECORD_SEARCH_KINDS: { kind: ConcernRecordSearchKind; label: string }[] = [
-  { kind: "student", label: "Student" }, { kind: "group", label: "Group" }, { kind: "session", label: "Session" },
-  { kind: "schedule", label: "Schedule" }, { kind: "assessment", label: "Assessment" }, { kind: "submission", label: "Submission" },
-  { kind: "result", label: "Result" }, { kind: "content_lesson", label: "Lesson" },
-];
-
 export const RECORD_KIND_ICONS = {
   student: UserIcon, group: UserGroupIcon, session: CalendarCheckIn01Icon, schedule: Calendar03Icon, assignment: AssignmentsIcon,
   exam: Note01Icon, submission: FileValidationIcon, result: ChartBarLineIcon, content_lesson: Book02Icon,
 } as const;
 export const UNAVAILABLE_RECORD_ICON = UnavailableIcon;
 
-export const recordKey = (record: { kind: string; id: string }) => `${record.kind}:${record.id}`;
-export const recordRef = (record: ConcernLink): ConcernRecordRef => ({ kind: record.kind, id: record.id });
+export const recordKey = (record: { kind: string; id: string }) => `${record.kind}:${record.id.toLowerCase()}`;
+export const recordRef = (record: ConcernLink): ConcernRecordRef => ({ kind: concernLinkKindSchema.parse(record.kind), id: record.id });
+export function addRecord(current: ConcernLink[], record: ConcernLink, limit: number) {
+  if (current.length >= limit || current.some(item => recordKey(item) === recordKey(record))) return current;
+  return [...current, record];
+}
 export const recordAvailable = (record: ConcernLink) => record.label !== null;
 
 /** "Session · 12 Dec 2026, 16:30": the kind, its context and time. Empty for an unavailable record. */
