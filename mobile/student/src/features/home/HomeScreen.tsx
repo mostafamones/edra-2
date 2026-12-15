@@ -8,7 +8,7 @@ import {
   Hairline,
   Icon,
   InlineFeedback,
-    ListRow,
+  ListRow,
   RADII,
   SPACING,
   SkeletonBlock,
@@ -132,7 +132,8 @@ function HomeView({ model, staged, unstage, preferredName, hasUnread, context, s
     unstage();
     model.retry();
   };
-  useAnnounce(state.refreshError);
+  const detailError = state.detail.status === "failed" ? state.detail.message : null;
+  useAnnounce(detailError ?? state.refreshError ?? notice);
 
   return (
     <HomeFrame
@@ -158,7 +159,7 @@ function HomeView({ model, staged, unstage, preferredName, hasUnread, context, s
       <Reveal stage="greeting" enabled={staged} style={styles.stack}>
         <Greeting preferredName={preferredName} onOpenNotifications={seams.notifications?.open} hasUnread={hasUnread} />
         {notice ? <InlineFeedback tone="danger" title={notice} /> : null}
-        {state.refreshError ? <InlineFeedback tone="warning" title={state.refreshError} actionLabel="Try again" onAction={() => model.refresh()} /> : null}
+        {!detailError && state.refreshError ? <InlineFeedback tone="warning" title={state.refreshError} actionLabel="Try again" onAction={() => model.refresh()} /> : null}
       </Reveal>
 
       {state.phase === "loading" ? <HomeSkeleton /> : null}
@@ -390,7 +391,7 @@ const INSET = HOME_INSET;
 const styles = StyleSheet.create({
   stack: { gap: SPACING.md },
   bleed: { marginHorizontal: -INSET },
-  bannerText: { gap: SPACING.xxs, maxWidth: "68%" },
+  bannerText: { gap: SPACING.xxs },
   registered: { flexDirection: "row", alignItems: "center", gap: SPACING.xs, marginBottom: SPACING.xs },
   status: { flexDirection: "row", alignItems: "center", gap: SPACING.sm },
   statusIcon: { width: 40, height: 40, borderRadius: RADII.sm, alignItems: "center", justifyContent: "center" },

@@ -216,9 +216,17 @@ export function AcademiesSheet({
   ];
   // The scanner route and the paste sheet are presented once this sheet has finished dismissing (iOS
   // can't present over a dismissing page sheet).
+  const pendingAction = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => {
+    if (pendingAction.current !== null) clearTimeout(pendingAction.current);
+  }, []);
   const afterClosing = (action: () => void) => {
+    if (pendingAction.current !== null) return;
     onClose();
-    setTimeout(action, Platform.OS === "ios" ? SHEET_DISMISS_MS : 0);
+    pendingAction.current = setTimeout(() => {
+      pendingAction.current = null;
+      action();
+    }, Platform.OS === "ios" ? SHEET_DISMISS_MS : 0);
   };
   const choose = (next: HomeSelection) => {
     onClose();

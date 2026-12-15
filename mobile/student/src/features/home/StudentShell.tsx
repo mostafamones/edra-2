@@ -23,12 +23,12 @@ const barIcon = (name: IconName) => pointSized(Image.resolveAssetSource(iconSour
  * entrance stagger: the tab bar is present from the first frame.
  */
 export function StudentShell({ home, tabs, context }: { home: ReactNode; tabs: TabDestinations; context: HomeContext | null }) {
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
   return (
     <Tabs.Navigator
       initialRouteName="HomeTab"
       backBehavior="initialRoute"
-      palette={{ tint: colors.primary, background: colors.surface, indicator: colors.primaryTint, foreground: colors.foreground, muted: colors.mutedForeground }}
+      palette={{ scheme, tint: colors.primary, background: colors.surface, indicator: colors.primaryTint, foreground: colors.foreground, muted: colors.mutedForeground }}
     >
       {shellTabs(tabs).map((tab) => (
         <Tabs.Screen key={tab.key} name={ROUTES[tab.key]} options={{ title: tab.title, icon: barIcon(tab.icon), testID: `${tab.key}-tab` }}>

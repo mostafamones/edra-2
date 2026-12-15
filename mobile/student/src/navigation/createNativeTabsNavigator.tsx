@@ -31,6 +31,7 @@ export type NativeTabsOptions = {
 };
 
 export type TabsPalette = Readonly<{
+  scheme: "light" | "dark";
   tint: ColorValue;
   background: ColorValue;
   indicator: ColorValue;
@@ -66,6 +67,7 @@ function NativeTabsNavigator({ id, initialRouteName, backBehavior, children, scr
   return (
     <NavigationContent>
       <Tabs.Host
+        colorScheme={palette?.scheme}
         navStateRequest={{ selectedScreenKey: focused.key, baseProvenance: provenance }}
         rejectStaleNavStateUpdates
         ios={Platform.OS === "ios" && palette ? { tabBarTintColor: palette.tint } : undefined}
