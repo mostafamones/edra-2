@@ -2,7 +2,7 @@ import type { InvitationLink } from "../links/deepLinks.ts";
 import { read, type PublicApiClient } from "./publicClient.ts";
 
 /**
- * Signed-out invitation preview (`POST /api/v1/student/invitations/preview`), for the joining milestone.
+ * Credential-free invitation preview (`POST /api/v1/student/invitations/preview`), signed in or out (docs/joining.md).
  * Public: it goes through `PublicApiClient`, never with the student's bearer token. It reveals only the
  * academy's name and artwork and the open year; the invitation stays pending through sign-in and setup.
  */

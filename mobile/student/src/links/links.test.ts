@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import type { SecureItems } from "../auth/secureStorage.ts";
-import { parseDeepLink, redactToken } from "./deepLinks.ts";
+import { bookingFormUrl, parseDeepLink, redactToken, trustedInvitationHosts } from "./deepLinks.ts";
 import { LinkIntake, type LinkSource } from "./intake.ts";
 import { PENDING_INVITATION_KEY, PENDING_INVITATION_TTL_MS, PendingInvitationStore } from "./pendingInvitation.ts";
 
@@ -245,4 +245,56 @@ test("a stored invitation never overwrites a newer link", async () => {
   assert.equal(intake.pending?.token, OTHER);
   const reloaded = await new PendingInvitationStore(items, () => 3).read();
   assert.equal(reloaded?.token, OTHER);
+});
+
+test("only the configured student origin is trusted for pasted and scanned links", () => {
+  assert.deepEqual(trustedInvitationHosts("https://Learn.Edra.example"), ["learn.edra.example"]);
+  assert.deepEqual(trustedInvitationHosts("https://learn.edra.example:443/"), ["learn.edra.example"]);
+  assert.deepEqual(trustedInvitationHosts("https://learn.edra.example:8443"), ["learn.edra.example:8443"]);
+  for (const origin of ["http://learn.edra.example", "https://u@learn.edra.example", "https://learn.edra.example/path", "", null]) {
+    assert.deepEqual(trustedInvitationHosts(origin), [], String(origin));
+  }
+  const hosts = trustedInvitationHosts("https://learn.edra.example:8443");
+  assert.equal(parseDeepLink(`https://learn.edra.example:8443/invite/student/${TOKEN}`, { scheme: "edra-student", trustedHosts: hosts }).ok, true);
+  assert.equal(parseDeepLink(`https://learn.edra.example/invite/student/${TOKEN}`, { scheme: "edra-student", trustedHosts: hosts }).ok, false);
+});
+
+test("the booking form is built from the configured origin and a validated token only", () => {
+  assert.equal(bookingFormUrl("https://learn.edra.example/", { kind: "booking", token: TOKEN }), `https://learn.edra.example/invite/booking/${TOKEN}`);
+  assert.equal(bookingFormUrl("https://learn.edra.example", { kind: "student", token: TOKEN }), null);
+  assert.equal(bookingFormUrl("https://learn.edra.example", { kind: "booking", token: "../../x" }), null);
+  assert.equal(bookingFormUrl("http://learn.edra.example", { kind: "booking", token: TOKEN }), null);
+});
+
+test("scans and pastes are answered directly, saved only when recognised and never fetched", async () => {
+  const items = memoryItems();
+  const intake = new LinkIntake(new PendingInvitationStore(items, () => 9), options);
+  assert.equal(await intake.accept("https://evil.example/invite/student/" + TOKEN), "unsupported");
+  assert.equal(await intake.accept("WIFI:S:cafe;T:WPA;P:secret;;"), "unsupported");
+  assert.equal(await intake.accept("edra-student://invite/student/short"), "invalid");
+  assert.equal(intake.pending, null);
+  assert.equal(await intake.accept(`  https://learn.edra.example/invite/booking/${TOKEN}/join\n`), "accepted");
+  assert.deepEqual(intake.pending, { kind: "booking", token: TOKEN, receivedAt: 9 });
+  assert.equal(intake.lastEvent?.type, "invitation");
+
+  const failing = new LinkIntake(
+    new PendingInvitationStore({ ...memoryItems(), setItemAsync: async () => Promise.reject(new Error("keychain")) }, () => 9),
+    options,
+  );
+  assert.equal(await failing.accept(`edra-student://invite/student/${TOKEN}`), "storageFailed");
+});
+
+test("finishing an older invitation never clears a newer one", async () => {
+  const items = memoryItems();
+  let now = 1;
+  const intake = new LinkIntake(new PendingInvitationStore(items, () => now), options);
+  await intake.accept(`edra-student://invite/student/${TOKEN}`);
+  const older = intake.pending!;
+  now = 2;
+  await intake.accept(`edra-student://invite/student/${OTHER}`);
+  await intake.clearIfPending(older);
+  assert.equal(intake.pending?.token, OTHER);
+  await intake.clearIfPending(intake.pending!);
+  assert.equal(intake.pending, null);
+  assert.equal(items.map.has(PENDING_INVITATION_KEY), false);
 });

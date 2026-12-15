@@ -76,3 +76,25 @@ export function redactToken(token: string): string {
 function unsupported(): DeepLinkResult {
   return { ok: false, reason: "unsupported" };
 }
+
+/**
+ * The HTTPS hosts whose invitation links are trusted: only the configured student (learn) origin, which
+ * is also the API origin. Port 443 is implied; another explicit port is kept so only that origin matches.
+ * Returns none for anything but a plain `https://host[:port]` origin.
+ */
+export function trustedInvitationHosts(origin: string | null | undefined): string[] {
+  const match = /^https:\/\/([A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?)(?::(\d{1,5}))?\/?$/.exec(origin?.trim() ?? "");
+  if (!match) return [];
+  const host = match[1]!.toLowerCase();
+  const port = match[2];
+  return [port && port !== "443" ? `${host}:${port}` : host];
+}
+
+/**
+ * The public booking form for a first-time student (`form` result): built from the configured origin and the
+ * validated token only, never from a scanned or pasted URL.
+ */
+export function bookingFormUrl(origin: string, invitation: InvitationLink): string | null {
+  if (invitation.kind !== "booking" || !isInvitationToken(invitation.token) || trustedInvitationHosts(origin).length === 0) return null;
+  return `${origin.trim().replace(/\/+$/, "")}/invite/booking/${invitation.token}`;
+}
