@@ -18,6 +18,7 @@ export function ConcernRecordStrip({ scope, concernId, active }: { scope: Concer
   const strip = useRef<HTMLUListElement>(null);
   const [position, setPosition] = useState({ index: 1, start: true, end: true });
   const records = links.data ?? [];
+  const paginated = records.length >= 3;
   const measure = useCallback(() => {
     const element = strip.current;
     if (!element) return;
@@ -29,13 +30,13 @@ export function ConcernRecordStrip({ scope, concernId, active }: { scope: Concer
   }, [records.length]);
   useEffect(() => {
     const element = strip.current;
-    if (!element || collapsed) return;
+    if (!element || collapsed || !paginated) return;
     measure();
     if (typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(measure);
     observer.observe(element);
     return () => observer.disconnect();
-  }, [measure, collapsed, records.length]);
+  }, [measure, collapsed, paginated]);
   if (links.isError && !links.data) return <ConcernFeedback retry={() => void links.refetch()}>Could not load linked records</ConcernFeedback>;
   if (!records.length) return null;
   const step = (direction: 1 | -1) => {
@@ -52,18 +53,18 @@ export function ConcernRecordStrip({ scope, concernId, active }: { scope: Concer
   </div>;
   return <section aria-label="Linked records" className="shrink-0 border-b pb-1">
     {links.isError && <ConcernFeedback retry={() => void links.refetch()}>Could not refresh linked records</ConcernFeedback>}
-    <ul ref={strip} aria-label={count} tabIndex={0} onScroll={measure}
-      onKeyDown={(event) => { if (event.key === "ArrowRight" || event.key === "ArrowLeft") { event.preventDefault(); step(event.key === "ArrowRight" ? 1 : -1); } }}
+    <ul ref={strip} aria-label={count} tabIndex={paginated ? 0 : undefined} onScroll={paginated ? measure : undefined}
+      onKeyDown={!paginated ? undefined : (event) => { if (event.key === "ArrowRight" || event.key === "ArrowLeft") { event.preventDefault(); step(event.key === "ArrowRight" ? 1 : -1); } }}
       className="flex snap-x snap-proximity scroll-px-3.5 gap-2.5 overflow-x-auto overscroll-x-contain px-3.5 pt-1 pb-1 outline-none [scrollbar-width:none] focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-scrollbar]:hidden">
-      {records.map((record) => <li key={recordKey(record)} className="h-[3.375rem] w-[min(17rem,85%)] shrink-0 snap-start last:snap-end">
+      {records.map((record) => <li key={recordKey(record)} className={records.length === 2 ? "h-[3.375rem] min-w-0 flex-1" : "h-[3.375rem] w-[min(17rem,85%)] shrink-0 snap-start last:snap-end"}>
         <RecordCard academyId={scope.academyId} record={record} variant="strip" />
       </li>)}
     </ul>
     <div className="flex items-center justify-between px-3.5">
-      <Button type="button" size="xs" variant="ghost" className="text-muted-foreground" aria-expanded onClick={() => setCollapsed(true)}>
+      <Button type="button" size="xs" variant="ghost" className="text-muted-foreground aria-expanded:bg-transparent aria-expanded:text-muted-foreground hover:text-foreground!" aria-expanded onClick={() => setCollapsed(true)}>
         <HugeiconsIcon icon={ArrowUp01Icon} strokeWidth={1.5} data-icon="inline-start" aria-hidden="true" />Collapse
       </Button>
-      {records.length > 1 && <div className="flex items-center gap-0.5 text-xs text-muted-foreground">
+      {paginated && <div className="flex items-center gap-0.5 text-xs text-muted-foreground">
         <ConcernIconButton label="Previous record" icon={ArrowLeft01Icon} className="size-6 rtl:rotate-180" disabled={position.start} onClick={() => step(-1)} />
         <span className="tabular-nums" aria-live="polite">{`${position.index} / ${records.length}`}</span>
         <ConcernIconButton label="Next record" icon={ArrowRight01Icon} className="size-6 rtl:rotate-180" disabled={position.end} onClick={() => step(1)} />

@@ -124,6 +124,11 @@ select pg_temp.expect_error(format('select public.concern_link_candidates(%s,nul
 select pg_temp.expect_error(format('select public.concern_link_candidates(%s,null,''result'','''')', pg_temp.q('academy')), 'validation');
 insert into cr_vals select 'universal', public.concern_record_search(pg_temp.id('academy'), null, '', 0);
 select pg_temp.check(pg_temp.val('universal')->'items' @> '[{"kind":"student","label":"Amal"},{"kind":"exam","label":"Midterm"},{"kind":"assignment"}]'::jsonb, 'one search across record types');
+select pg_temp.check((select count(*) = 2 from jsonb_array_elements(pg_temp.val('universal')->'items') e
+  where e->>'kind' in ('content_lesson','assignment') and e->>'level' = (select name from public.global_levels where id = 'preparatory-3')),
+  'search returns the lesson and assessment level');
+select pg_temp.check((select e->>'level' is null from jsonb_array_elements(pg_temp.val('universal')->'items') e where e->>'kind' = 'exam'),
+  'untargeted exam has no invented level');
 select pg_temp.check(public.concern_record_search(pg_temp.id('academy'), null, '', 1)->'items' = ((pg_temp.val('universal')->'items') - 0), 'stable offset');
 select pg_temp.check(public.concern_record_search(pg_temp.id('academy'), null, 'Foreign', 0)->'items' = '[]'::jsonb, 'scope to one academy');
 select pg_temp.check(public.concern_record_search(pg_temp.id('academy'), null, 'aMaL', 0)->'items'->0->>'id' = pg_temp.id('r1')::text, 'case insensitive student lookup');
@@ -260,6 +265,24 @@ select pg_temp.expect_error(format('select public.update_concern_links(%s,%s,''[
 select pg_temp.expect_error(format('select public.send_concern_message(%s,%s,%s,null,null,''{}'',''{}'',%L)', pg_temp.q('academy'), pg_temp.q('thread'), pg_temp.q('m5'),
   jsonb_build_array(pg_temp.ref('student','r1'))), 'concern_settled');
 select pg_temp.check(jsonb_array_length(public.concern_links(pg_temp.id('academy'), pg_temp.id('thread'))) = 3, 'settled concerns keep their records readable');
+reset role;
+
+-- A configured group audience may span several levels.
+insert into cr_ids(name) values ('g2'),('uniform'),('mixed');
+insert into public.academy_levels(academy_id,level_id,sort_order) values (pg_temp.id('academy'),'preparatory-2',8);
+insert into public.groups(id,academy_id,academic_year_id,level_id,name) values
+ (pg_temp.id('g2'),pg_temp.id('academy'),pg_temp.id('content-year'),'preparatory-2','Physics C');
+select pg_temp.act('owner');
+set local role authenticated;
+select public.create_exam(pg_temp.id('academy'),pg_temp.id('content-year'),pg_temp.id('uniform'),
+  jsonb_build_object('title','Single audience','audience','groups','group_ids',jsonb_build_array(pg_temp.id('g1')),'parts','[]'::jsonb));
+select public.create_exam(pg_temp.id('academy'),pg_temp.id('content-year'),pg_temp.id('mixed'),
+  jsonb_build_object('title','Mixed audience','audience','groups','group_ids',jsonb_build_array(pg_temp.id('g1'),pg_temp.id('g2')),'parts','[]'::jsonb));
+select pg_temp.check(public.concern_record_search(pg_temp.id('academy'),null,'Single audience',0)->'items'->0->>'level'
+  = (select name from public.global_levels where id = 'preparatory-3'), 'group audience resolves a shared level');
+select pg_temp.check((select e->>'level' is null and e->>'info' is null
+  from jsonb_array_elements(public.concern_record_search(pg_temp.id('academy'),null,'Mixed audience',0)->'items') e
+  where e->>'id' = pg_temp.id('mixed')::text), 'mixed audience omits the level');
 reset role;
 
 rollback;

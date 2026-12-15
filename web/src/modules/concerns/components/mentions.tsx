@@ -93,7 +93,7 @@ function messageExtensions({ recordKeys, setRecord, latest, anchor, setSuggest, 
       priority: 110, // Handle selection before the editor's Enter-to-send shortcut.
       addProseMirrorPlugins() {
         return [Suggestion({
-          editor: this.editor, pluginKey: recordPlugin, char: "#", allowSpaces: true,
+          editor: this.editor, pluginKey: recordPlugin, char: "#", allowSpaces: true, dismissOnOutsideClick: false,
           shouldShow: ({ query }) => !!latest.current?.recordSearch && query.length <= 100 && !/(^|\s)@/.test(query),
           render: () => {
             const show = ({ query, range, clientRect }: SuggestionProps) => {
@@ -131,6 +131,7 @@ export function ConcernMessageInput({ id, label: ariaLabel, value, onChange, par
   /** Focuses the end of the text whenever this turns true, once the editor exists. */
   autoFocus?: boolean;
 }) {
+  const [focused, setFocused] = useState(false);
   const [record, setRecord] = useState<RecordSuggestion | null>(null);
   const recordKeys = useRef<RecordKeys | null>(null);
   const [suggest, setSuggest] = useState<Suggest | null>(null);
@@ -165,7 +166,8 @@ export function ConcernMessageInput({ id, label: ariaLabel, value, onChange, par
       latest.current?.onChange(text);
       if (text.includes("\n") || current.view.dom.scrollHeight > 48) setGrown(true);
     },
-    onBlur: () => latest.current?.onBlur?.(),
+    onFocus: () => setFocused(true),
+    onBlur: () => { setFocused(false); latest.current?.onBlur?.(); },
   });
 
   // The parent clears or replaces the text (after a send, or when editing starts).
@@ -186,7 +188,7 @@ export function ConcernMessageInput({ id, label: ariaLabel, value, onChange, par
     editor.commands.insertContent({ type: "text", text: before && !/\s/.test(before) ? " @" : "@" });
   }
 
-  const searching = !!(record && recordSearch && editor);
+  const searching = !!(focused && record && recordSearch && editor);
   return <Popover open={!!(suggest || searching) && !disabled} onOpenChange={(next) => {
     if (next) return;
     if (searching) exitSuggestion(editor.view, recordPlugin);
@@ -206,7 +208,7 @@ export function ConcernMessageInput({ id, label: ariaLabel, value, onChange, par
       </InputGroupAddon>
     </InputGroup>
     <PopoverContent side="top" align="start" className={searching ? "w-96 max-w-[calc(100vw-2rem)] p-0" : "w-56 p-1"} onOpenAutoFocus={(event) => event.preventDefault()} onCloseAutoFocus={(event) => event.preventDefault()}
-      onInteractOutside={(event) => { if (editor?.view.dom.contains(event.target as Node)) event.preventDefault(); }}>
+      onInteractOutside={(event) => { if (searching || editor?.view.dom.contains(event.target as Node)) event.preventDefault(); }}>
       {searching ? <RecordSearch {...recordSearch} inline={{ query: record.query, keys: recordKeys }} onPick={item => {
         const { from, to } = record.range;
         if (editor.state.selection.from !== to || editor.state.doc.textBetween(from, to) !== `#${record.query}`) return;

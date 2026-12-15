@@ -1,15 +1,14 @@
 import type { MouseEvent } from "react";
 import { ArrowRight01Icon, Cancel01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { ArtworkArt } from "@/components/shared/artwork/art";
-import { findArtwork } from "@/lib/artwork";
+import { RecordIcon } from "./record-icon";
 import Link from "@/components/shared/link";
 import { useOpenSheet } from "@/components/shared/sheet-stack";
 import { Button } from "@/components/ui/button";
 import { staffAcademyHref } from "@/lib/routing";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/modules/auth";
-import { RECORD_KIND_ICONS, RECORD_KIND_LABELS, UNAVAILABLE_RECORD_ICON, recordFacts, recordTarget } from "../records";
+import { RECORD_KIND_LABELS, recordFacts, recordSubtitle, recordTarget } from "../records";
 import type { ConcernLink } from "../validation";
 
 /** Where a record opens for this reader: its sheet over the current page in the active academy, otherwise its page. */
@@ -36,14 +35,9 @@ export function RecordCard({ academyId, record, variant, onRemove, className }: 
   const available = record.label !== null;
   const title = record.label ?? "Unavailable record";
   const strip = variant === "strip";
-  const facts = strip ? record.level : available ? recordFacts(record) : RECORD_KIND_LABELS[record.kind];
-  const icon = available ? RECORD_KIND_ICONS[record.kind] : UNAVAILABLE_RECORD_ICON;
-  const artwork = available && record.kind === "content_lesson" && findArtwork(record.artwork);
+  const facts = strip ? recordSubtitle(record) : available ? recordFacts(record) : RECORD_KIND_LABELS[record.kind];
   const body = <>
-    {artwork ? <ArtworkArt variant="tile" className="size-8 shrink-0 rounded-md" artwork={artwork.id} color={record.artworkColor} aria-hidden="true" />
-      : <span className="grid size-8 shrink-0 place-items-center rounded-md bg-muted text-muted-foreground">
-          <HugeiconsIcon icon={icon} strokeWidth={1.5} className="size-4" aria-hidden="true" />
-        </span>}
+    <RecordIcon record={record} />
     <span className="min-w-0 flex-1">
       <span className={cn("block truncate text-sm font-medium", !available && "text-muted-foreground")} dir="auto">{title}</span>
       {facts && <span className="block truncate text-xs text-muted-foreground" dir="auto">{facts}</span>}

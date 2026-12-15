@@ -31,9 +31,18 @@ export function addRecord(current: ConcernLink[], record: ConcernLink, limit: nu
 }
 export const recordAvailable = (record: ConcernLink) => record.label !== null;
 
+export function recordSubtitle(record: ConcernLink) {
+  if (!recordAvailable(record)) return null;
+  if (record.kind === "exam" || record.kind === "assignment") {
+    return record.level ?? record.info ?? RECORD_KIND_LABELS[record.kind];
+  }
+  return record.level;
+}
+
 /** "Session · 12 Dec 2026, 16:30": the kind, its context and time. Empty for an unavailable record. */
 export function recordFacts(record: ConcernLink) {
   if (!recordAvailable(record)) return "";
+  if ((record.kind === "exam" || record.kind === "assignment") && !record.level && !record.info) return RECORD_KIND_LABELS[record.kind];
   return [RECORD_KIND_LABELS[record.kind], record.info, record.at ? formatAcademyDateTime(record.at) : null].filter(Boolean).join(" · ");
 }
 

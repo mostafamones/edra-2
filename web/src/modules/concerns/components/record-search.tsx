@@ -4,8 +4,9 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { Button } from "@/components/ui/button";
 import { Command, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { useConcernLinkCandidates, type ConcernScope } from "../queries";
-import { RECORD_KIND_ICONS, recordFacts, recordKey } from "../records";
+import { recordFacts, recordKey } from "../records";
 import { concernLinkKindSchema, type ConcernLink } from "../validation";
+import { RecordIcon } from "./record-icon";
 import { ConcernFeedback } from "./feedback";
 
 export type SearchProps = {
@@ -72,9 +73,7 @@ export function RecordSearch({ scope, concernId, chosen, onPick, back, inline }:
         const facts = [student ? item.info : recordFacts(item), item.groupName, item.archived ? "Archived" : null].filter(Boolean).join(" · ");
         return <CommandItem key={recordKey(item)} value={recordKey(item)} title={item.label ?? undefined}
           className="gap-2.5 rounded-md [&>svg:last-child]:hidden" onSelect={() => onPick(item)}>
-          <span className="grid size-7 shrink-0 place-items-center rounded-md bg-muted text-muted-foreground">
-            <HugeiconsIcon icon={RECORD_KIND_ICONS[item.kind]} strokeWidth={1.5} aria-hidden="true" />
-          </span>
+          <RecordIcon record={item} />
           <span className="min-w-0 flex-1"><span className="block truncate font-medium" dir="auto">{name}</span>
             {facts && <span className="block truncate text-xs text-muted-foreground" dir="auto">{facts}</span>}
           </span>

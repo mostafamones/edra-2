@@ -79,7 +79,8 @@ beforeEach(() => {
     if (name === "concern_record_search") {
       const student = { kind: "student", id: "33333333-3333-4333-8333-333333333333", label: "Sara Ali Hassan", info: "Grade 11", groupName: "East" };
       const exam = { kind: "exam", id: "77777777-7777-4777-8777-777777777777", label: "Midterm" };
-      const items = input.p_offset ? [exam, { ...exam, id: "other", label: "Final" }] : [student, student, exam];
+      const lesson = { kind: "content_lesson", id: "88888888-8888-4888-8888-888888888888", label: "Gravity", artwork: "physics/atom" };
+      const items = input.p_offset ? [exam, { ...exam, id: "other", label: "Final" }] : [student, student, exam, lesson];
       return { data: { items: items.filter(item => item.label.includes(String(input.p_query))), hasMore: !input.p_offset && !input.p_query }, error: null };
     }
     throw new Error(`Unexpected RPC ${name}`);
@@ -412,10 +413,17 @@ describe("floating concern panel consumers", () => {
     expect(within(chosen).getByText("Midterm")).toBeTruthy();
     expect(messageText(box)).toBe("Check ");
     typeMessage(box, "Check #Sara Ali");
+    await screen.findByRole("option", { name: /Sara Ali/ });
+    fireEvent.pointerDown(screen.getByRole("button", { name: "Mention participant" }));
+    act(() => screen.getByRole("button", { name: "Mention participant" }).focus());
+    await waitFor(() => expect(screen.queryByRole("option", { name: /Sara Ali/ })).toBeNull());
+    expect(messageText(box)).toBe("Check #Sara Ali");
+    act(() => box.focus());
     fireEvent.click(await screen.findByRole("option", { name: /Sara Ali/ }));
     expect(within(chosen).getByText("Sara Ali Hassan")).toBeTruthy();
     expect(messageText(box)).toBe("Check ");
     expect(state.sendConcernMessage).not.toHaveBeenCalled();
+    await waitFor(() => expect(document.activeElement).toBe(box));
     typeMessage(box, "Check #literal");
     fireEvent.keyDown(box, { key: "Enter" });
     expect(state.sendConcernMessage).not.toHaveBeenCalled();
@@ -716,13 +724,26 @@ describe("floating concern panel consumers", () => {
     expect(mounted.client.getQueryData(concernKeys.thread({ academyId: "academy-a", userId: "user-a" }, "concern-1"))).toBeUndefined();
   });
 
+  it("fits two linked records side by side without pagination", async () => {
+    state.links = ["Exam A", "Exam B"].map(label => ({ kind: "exam", id: label, label }));
+    mount(); await openChat();
+    const strip = within(await screen.findByRole("region", { name: "Linked records" }));
+    expect(strip.queryByRole("button", { name: "Next record" })).toBeNull();
+    expect(strip.getAllByRole("listitem").map(item => item.classList.contains("flex-1"))).toEqual([true, true]);
+    expect(strip.getAllByText("Exam")).toHaveLength(2);
+  });
+
   it("returns from record settings to chat and displays only the linked titles, levels and lesson artwork", async () => {
     state.links = [
+      { kind: "assignment", id: "assignment", destination: "assignment", label: "Homework", at: stamp },
       { kind: "exam", id: "exam", destination: "exam", label: "Midterm", level: "Grade 11", info: "Grade 11", at: stamp },
       { kind: "content_lesson", id: "lesson", destination: "lesson", label: "Forces", level: "Grade 10", info: "published", artwork: "physics/atom" },
     ];
     mount(); await openChat();
     const strip = await screen.findByRole("region", { name: "Linked records" });
+    expect(within(strip).getByRole("button", { name: "Next record" })).toBeTruthy();
+    expect(within(strip).getByRole("button", { name: "Collapse" }).classList.contains("aria-expanded:bg-transparent")).toBe(true);
+    expect(within(strip).getByText("Homework").closest("a")?.textContent).toBe("HomeworkAssignment");
     const exam = within(strip).getByText("Midterm").closest("a");
     expect(exam?.textContent).toBe("MidtermGrade 11");
     const lesson = within(strip).getByText("Forces").closest("a");
@@ -730,6 +751,13 @@ describe("floating concern panel consumers", () => {
     await waitFor(() => expect(lesson?.querySelector("img")?.src).toMatch(/^data:image\/svg/));
     fireEvent.click(screen.getByRole("button", { name: "Concern settings" }));
     const remove = await screen.findByRole("button", { name: "Remove Midterm" });
+    const art = lesson?.querySelector("img")?.src;
+    expect(screen.getByText("Forces").closest("li")?.querySelector("img")?.src).toBe(art);
+    fireEvent.click(screen.getByRole("button", { name: "Link a record" }));
+    const option = await screen.findByRole("option", { name: /Gravity/ });
+    expect(option.querySelector("img")?.src).toBe(art);
+    fireEvent.click(option);
+    expect((await screen.findByRole("button", { name: "Remove Gravity" })).closest("li")?.querySelector("img")?.src).toBe(art);
     expect(remove.textContent).toBe("");
     fireEvent.click(remove);
     fireEvent.click(screen.getByRole("button", { name: "Back to chat" }));
@@ -767,7 +795,7 @@ describe("floating concern panel consumers", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     const strip = await screen.findByRole("region", { name: "Linked records" });
     expect(within(strip).getByText("Sara Ali")).toBeTruthy();
-    expect(within(strip).getByText(/^[12] \/ 2$/)).toBeTruthy();
+    expect(within(strip).queryByText(/^[12] \/ 2$/)).toBeNull();
     fireEvent.click(within(strip).getByRole("button", { name: "Collapse" }));
     fireEvent.click(await screen.findByRole("button", { name: "2 linked records" }));
     expect(await screen.findByRole("region", { name: "Linked records" })).toBeTruthy();
