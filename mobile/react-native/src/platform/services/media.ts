@@ -5,6 +5,7 @@
 import { requireOptionalNativeModule } from 'expo-modules-core'
 import { Platform } from 'react-native'
 import { EdraVoice } from '../../../modules/edra-voice'
+import { deferredPlayer, type VoicePlayer } from './deferredPlayer.ts'
 import type { ApiClient } from '../../core/api.ts'
 import type { Attachment } from '../../features/concerns/api.ts'
 import type { ConcernMedia, LocalFile } from '../../features/concerns/models.ts'
@@ -15,8 +16,8 @@ export const mediaAvailable = {
   photos: () => has('ExponentImagePicker') && has('FileSystem'),
   documents: () => has('ExpoDocumentPicker') && has('FileSystem'),
   voice: () => !!EdraVoice && has('ExpoAudio') && has('FileSystem'),
-  // Voice notes are Opus (WebM/Ogg); Android plays them, iOS's AVPlayer does not, so iOS shows no play control yet.
-  playback: () => Platform.OS === 'android' && has('ExpoAudio') && has('FileSystem'),
+  // Voice notes are Opus (WebM/Ogg): Android plays them directly; iOS plays a decoded copy made by the voice module.
+  playback: () => has('ExpoAudio') && has('FileSystem') && (Platform.OS === 'android' || !!EdraVoice?.playable),
   open: () => has('ExpoSharing') && has('FileSystem'),
 }
 
@@ -122,17 +123,16 @@ async function setAudioPlayback() {
   } catch {}
 }
 
-/** Voice playback over expo-audio: one player per note, fed a private local file. */
-export type VoicePlayer = {
-  play(): void
-  pause(): void
-  seek(seconds: number): void
-  setRate(rate: number): void
-  remove(): void
-  onStatus(listener: (status: { playing: boolean; currentTime: number; duration: number; finished: boolean }) => void): () => void
-}
+export type { VoicePlayer } from './deferredPlayer.ts'
 
 export function createVoicePlayer(uri: string): VoicePlayer {
+  // iOS can't play Ogg/WebM Opus: the note is decoded to a private PCM copy first (beside it, deleted with it).
+  // A file that isn't Ogg/WebM Opus (a bundled sample, say) is played as it is.
+  if (Platform.OS === 'ios' && EdraVoice?.playable) return deferredPlayer(EdraVoice.playable(uri).then((copy) => copy.uri, () => uri), audioPlayer)
+  return audioPlayer(uri)
+}
+
+function audioPlayer(uri: string): VoicePlayer {
   const audio = require('expo-audio') as typeof import('expo-audio')
   const player = audio.createAudioPlayer({ uri }, { updateInterval: 100 })
   return {
@@ -218,7 +218,8 @@ export function lessonMedia() {
 export function concernMedia(client: Pick<ApiClient, 'transfer'>): ConcernMedia | null {
   if (!has('FileSystem')) return null
   cleanOrphans()
-  const remove = (uri: string) => fs().deleteAsync(uri, { idempotent: true }).catch(() => {})
+  // A voice note's decoded iOS copy (`<file>.caf`) goes with it.
+  const remove = (uri: string) => Promise.all([uri, `${uri}.caf`].map((path) => fs().deleteAsync(path, { idempotent: true }).catch(() => {}))).then(() => {})
   return {
     upload: uploadFile,
     /** Always an authorized request (access is rechecked per open); each open gets its own private file. */
