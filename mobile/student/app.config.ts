@@ -1,10 +1,9 @@
 import type { ExpoConfig } from "expo/config";
 
+import { STUDENT_APP_ID, STUDENT_SCHEME } from "./src/appIdentity.ts";
 import { assertEnvironment } from "./src/environment.ts";
 
-// Edra Student identity. Independent of the instructor companion (`com.mostafamones.edra.rn`).
-export const STUDENT_APP_ID = "com.mostafamones.edra.student";
-export const STUDENT_SCHEME = "edra-student";
+export { STUDENT_APP_ID, STUDENT_SCHEME };
 
 // Stops config resolution (prebuild, run, export, start) on partial or unsafe public values.
 assertEnvironment(process.env);
@@ -46,6 +45,9 @@ const config: ExpoConfig = {
       },
     ],
     "expo-dev-client",
+    // Keychain/Keystore credentials. Android Auto Backup excludes SecureStore data (its Keystore key
+    // can't be restored on another device); no Face ID prompt is used.
+    ["expo-secure-store", { faceIDPermission: false, configureAndroidBackup: true }],
   ],
 };
 

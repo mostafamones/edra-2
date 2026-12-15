@@ -26,3 +26,8 @@ test("bootstrap appearances are light and true black", () => {
   assert.equal(appearance("light").background, "#FFFFFF");
   assert.equal(appearance(null).background, "#FFFFFF");
 });
+
+test("secure storage is configured without Face ID and with Android backup exclusion", () => {
+  const plugin = config.plugins?.find((p) => Array.isArray(p) && p[0] === "expo-secure-store");
+  assert.deepEqual(plugin, ["expo-secure-store", { faceIDPermission: false, configureAndroidBackup: true }]);
+});
