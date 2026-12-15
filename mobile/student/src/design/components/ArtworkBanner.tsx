@@ -56,8 +56,8 @@ export function ArtworkBanner({
 
   return (
     <View
-      accessible={Boolean(accessibilityLabel)}
-      accessibilityLabel={accessibilityLabel}
+      accessible={!children && Boolean(accessibilityLabel)}
+      accessibilityLabel={children ? undefined : accessibilityLabel}
       style={[
         styles.container,
         variant === "banner" ? { minHeight } : styles.tile,

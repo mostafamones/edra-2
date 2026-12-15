@@ -129,7 +129,6 @@ export function ComponentGallery({ onPreviewBootstrap }: { onPreviewBootstrap: (
           <ArtworkBanner
             artwork={selectedArtwork.id}
             color={colorOverride}
-            accessibilityLabel={`Banner preview: ${selectedArtwork.title}`}
           >
             <Text variant="caption" tone="onBanner" style={styles.bannerMeta}>
               Newton Academy
@@ -172,7 +171,6 @@ export function ComponentGallery({ onPreviewBootstrap }: { onPreviewBootstrap: (
           <ArtworkBanner
             artwork="retired/unknown-artwork"
             minHeight={108}
-            accessibilityLabel="Fallback artwork banner preview"
           >
             <Text variant="overline" tone="onBanner" style={styles.bannerMeta}>
               BUILT-IN FALLBACK
