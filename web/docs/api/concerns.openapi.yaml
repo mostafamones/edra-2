@@ -93,6 +93,7 @@ paths:
                 participant_ids: { type: array, maxItems: 500, items: { type: string, format: uuid } }
                 whole_team: { type: boolean }
                 mentions: { type: array, maxItems: 50, items: { type: string, format: uuid } }
+                records: { type: array, maxItems: 50, items: { $ref: "#/components/schemas/RecordRef" }, default: [], description: Concern records linked in the same transaction. A retry never re-adds records removed since. }
       responses:
         "200":
           description: Created, or the original on retry
@@ -190,7 +191,7 @@ paths:
         default: { $ref: "#/components/responses/Error" }
     post:
       tags: [Messages]
-      summary: Send a message (text, media or both)
+      summary: Send a message (text, media, records or any mix)
       requestBody:
         required: true
         content:
@@ -200,10 +201,11 @@ paths:
               required: [message_id]
               properties:
                 message_id: { type: string, format: uuid }
-                body: { type: [string, "null"], maxLength: 4000, description: Null only with attachments. }
+                body: { type: [string, "null"], maxLength: 4000, description: Null only with attachments or records. }
                 reply_to_id: { type: [string, "null"], format: uuid }
                 mentions: { type: array, maxItems: 50, items: { type: string, format: uuid }, default: [] }
                 attachment_ids: { type: array, maxItems: 10, items: { type: string, format: uuid }, default: [] }
+                records: { type: array, maxItems: 10, items: { $ref: "#/components/schemas/RecordRef" }, default: [], description: "Distinct records of the concern's academy, kept in order. Any participant, in formal concerns, the Staff room and private chats. A record that no longer exists is RECORD_UNAVAILABLE." }
       responses:
         "200": { $ref: "#/components/responses/Message" }
         default: { $ref: "#/components/responses/Error" }
@@ -296,13 +298,14 @@ paths:
                       type: object
                       properties:
                         id: { type: string }
-                        kind: { type: string, enum: [created, participant_added, participant_removed, owner_recovered, settled, reopened, renamed] }
+                        kind: { type: string, enum: [created, participant_added, participant_removed, owner_recovered, settled, reopened, renamed, record_linked, record_unlinked] }
                         occurred_at: { type: string }
                         actor_id: { type: string }
                         actor_name: { type: [string, "null"] }
                         subject_id: { type: [string, "null"] }
                         subject_name: { type: [string, "null"] }
                         note: { type: [string, "null"] }
+                        record: { oneOf: [{ $ref: "#/components/schemas/Record" }, { type: "null" }], description: The live record of record_linked/record_unlinked entries. }
         default: { $ref: "#/components/responses/Error" }
   /api/v1/academies/{academyId}/concerns/{concernId}/participants:
     parameters: [{ $ref: "#/components/parameters/AcademyId" }, { $ref: "#/components/parameters/ConcernId" }]
@@ -359,20 +362,20 @@ paths:
     parameters: [{ $ref: "#/components/parameters/AcademyId" }, { $ref: "#/components/parameters/ConcernId" }]
     get:
       tags: [Concerns]
-      summary: Linked academy records
+      summary: Concern records (formal concerns only; empty for the Staff room and private chats)
       responses:
         "200": { $ref: "#/components/responses/Links" }
         default: { $ref: "#/components/responses/Error" }
     post:
       tags: [Concerns]
-      summary: Link an academy record (any participant, ongoing only; repeatable)
+      summary: Link a concern record (participating Owner, Head Admin or Admin; ongoing formal concerns only; repeatable; recorded in history)
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [kind, entity_id], properties: { kind: { $ref: "#/components/schemas/LinkKind" }, entity_id: { type: string, format: uuid } } } } } }
       responses:
         "200": { $ref: "#/components/responses/Links" }
         default: { $ref: "#/components/responses/Error" }
     delete:
       tags: [Concerns]
-      summary: Unlink a record (missing links change nothing)
+      summary: Unlink a concern record (same authority; missing links change nothing; recorded in history)
       parameters:
         - { name: kind, in: query, required: true, schema: { $ref: "#/components/schemas/LinkKind" } }
         - { name: entity_id, in: query, required: true, schema: { type: string, format: uuid } }
@@ -383,9 +386,9 @@ paths:
     parameters: [{ $ref: "#/components/parameters/AcademyId" }, { $ref: "#/components/parameters/ConcernId" }]
     get:
       tags: [Concerns]
-      summary: Records of a kind that can be linked
+      summary: Records of one picker kind in the concern's academy (any participant), at most 20
       parameters:
-        - { name: kind, in: query, required: true, schema: { $ref: "#/components/schemas/LinkKind" } }
+        - { name: kind, in: query, required: true, schema: { type: string, enum: [student, group, session, schedule, assessment, submission, result, content_lesson] }, description: "`assessment` finds assignments and exams." }
         - { name: q, in: query, schema: { type: string, maxLength: 200, default: "" } }
       responses:
         "200": { $ref: "#/components/responses/Links" }
@@ -521,7 +524,7 @@ components:
                     type: string
                     enum: [INVALID_REQUEST, AMBIGUOUS_AUTHENTICATION, UNAUTHENTICATED, FORBIDDEN, NOT_PERMITTED, NOT_FOUND, IDEMPOTENCY_CONFLICT,
                       CONCERN_SETTLED, CONCERN_STALE, MESSAGE_NOT_FOUND, MESSAGE_DELETED, EDIT_EXPIRED, REPLY_UNAVAILABLE, INVALID_MENTION,
-                      INVALID_PARTICIPANT, ATTACHMENT_UNAVAILABLE, ATTACHMENT_LIMIT, ATTACHMENT_TOO_LARGE, UNSUPPORTED_MEDIA, VOICE_TOO_LONG,
+                      INVALID_PARTICIPANT, ATTACHMENT_UNAVAILABLE, RECORD_UNAVAILABLE, ATTACHMENT_LIMIT, ATTACHMENT_TOO_LARGE, UNSUPPORTED_MEDIA, VOICE_TOO_LONG,
                       THROTTLED, INTERNAL]
                   message: { type: string }
                   request_id: { type: string }
@@ -540,7 +543,7 @@ components:
               version: { type: integer }
               recovered: { type: boolean }
     Links:
-      description: Links (label null once the record no longer exists)
+      description: Records resolved for the caller (label null when unavailable)
       content:
         application/json:
           schema:
@@ -548,14 +551,33 @@ components:
             properties:
               items:
                 type: array
-                items: { type: object, properties: { kind: { $ref: "#/components/schemas/LinkKind" }, id: { type: string }, label: { type: [string, "null"] } } }
+                items: { $ref: "#/components/schemas/Record" }
   schemas:
     Status: { type: string, enum: [ongoing, settled] }
-    LinkKind: { type: string, enum: [student, group, session, schedule, assignment, content_lesson] }
+    LinkKind: { type: string, enum: [student, group, session, schedule, assignment, exam, submission, result, content_lesson] }
+    RecordRef:
+      type: object
+      required: [kind, id]
+      properties:
+        kind: { $ref: "#/components/schemas/LinkKind" }
+        id: { type: string, format: uuid, description: "A student is its academy student profile; a submission is an online assignment or exam submission; a result is an assignment or exam result publication." }
+    Record:
+      type: object
+      description: "A record resolved for the reader when read, never a stored snapshot. When it was removed or the reader can no longer read it, only kind, id and a null label are returned."
+      required: [kind, id, label]
+      properties:
+        kind: { $ref: "#/components/schemas/LinkKind" }
+        id: { type: string }
+        label: { type: [string, "null"] }
+        info: { type: [string, "null"], description: Level, group, location, lesson state, student name or score. }
+        at: { type: [string, "null"], description: Session start, due date, exam opening, submission or publication time. }
+        destination: { type: [string, "null"], description: "What it opens: the student's latest annual record, or the assignment/exam of a submission or result; otherwise the record itself." }
+        assessment: { type: [string, "null"], enum: [assignment, exam, null] }
+        student: { type: [string, "null"], description: The annual record of a submission or result. }
     MediaSummary:
       type: [object, "null"]
-      description: A live message's media; null when none or deleted.
-      properties: { count: { type: integer }, voice: { type: boolean } }
+      description: "A live message's attachments and records; null when it has neither or was deleted. `count` is attachments (0 for a records-only message); `records` is present only when it has records."
+      properties: { count: { type: integer }, voice: { type: boolean }, seconds: { type: [number, "null"] }, records: { type: integer } }
     Attachment:
       type: object
       properties:
@@ -574,7 +596,7 @@ components:
         revision: { type: integer }
         author_id: { type: string }
         author_name: { type: [string, "null"] }
-        body: { type: [string, "null"], description: "Null once deleted or for media-only messages; deleted_at decides the placeholder. A mention is stored as `<@user id>`; show it with that persons current name." }
+        body: { type: [string, "null"], description: "Null once deleted or for media- or records-only messages; deleted_at decides the placeholder. A mention is stored as `<@user id>`; show it with that persons current name." }
         mentions: { type: array, items: { type: string } }
         created_at: { type: string }
         edited_at: { type: [string, "null"] }
@@ -591,6 +613,7 @@ components:
             media: { $ref: "#/components/schemas/MediaSummary" }
         reactions: { type: array, items: { type: object, properties: { emoji: { type: string }, user_ids: { type: array, items: { type: string } } } } }
         attachments: { type: array, maxItems: 10, items: { $ref: "#/components/schemas/Attachment" } }
+        records: { type: array, maxItems: 10, items: { $ref: "#/components/schemas/Record" }, description: Message records in order; empty once deleted. Edits keep them. }
     MessageWindow:
       type: object
       properties:

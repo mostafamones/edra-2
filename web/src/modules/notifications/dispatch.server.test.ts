@@ -35,6 +35,10 @@ describe("push message", () => {
       url: `/north?concern=${ids.concern}&message=${ids.message}&notification=${ids.notification}` });
     expect(pushMessage(claimed({ kind: "concern_mention", body: null, media: { count: 1, voice: true } })).body).toBe("Mona mentioned you: Voice note");
     expect(pushMessage(claimed({ body: null, media: { count: 3, voice: false } })).body).toBe("Mona: 3 attachments");
+    // Records-only messages are described by count, never by record names.
+    expect(pushMessage(claimed({ body: null, media: { count: 0, voice: false, records: 1 } })).body).toBe("Mona: Record");
+    expect(pushMessage(claimed({ body: null, media: { count: 0, voice: false, records: 3 } })).body).toBe("Mona: 3 records");
+    expect(pushMessage(claimed({ body: null, media: { count: 1, voice: false, records: 2 } })).body).toBe("Mona: Attachment");
     expect(pushMessage(claimed({ kind: "concern_settled", messageId: null, body: null })).body).toBe("Mona settled this concern");
     expect(pushMessage(claimed({ kind: "concern_added", messageId: null, body: null, actorName: null })).url).toBe(`/north?concern=${ids.concern}&notification=${ids.notification}`);
     expect(pushMessage(claimed({ body: "x".repeat(400) })).body).toHaveLength(240);

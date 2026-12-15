@@ -48,6 +48,7 @@ export type ApiErrorCode =
   | "INVALID_MENTION"
   | "INVALID_PARTICIPANT"
   | "ATTACHMENT_UNAVAILABLE"
+  | "RECORD_UNAVAILABLE"
   | "ATTACHMENT_LIMIT"
   | "ATTACHMENT_TOO_LARGE"
   | "UNSUPPORTED_MEDIA"
@@ -98,6 +99,7 @@ const STATUS: Record<ApiErrorCode, number> = {
   INVALID_MENTION: 422,
   INVALID_PARTICIPANT: 422,
   ATTACHMENT_UNAVAILABLE: 409,
+  RECORD_UNAVAILABLE: 409,
   ATTACHMENT_LIMIT: 422,
   ATTACHMENT_TOO_LARGE: 422,
   UNSUPPORTED_MEDIA: 422,
@@ -149,6 +151,7 @@ const MESSAGES: Record<ApiErrorCode, string> = {
   INVALID_MENTION: "A mentioned person is not a participant of this concern.",
   INVALID_PARTICIPANT: "A selected person is not active staff of this academy.",
   ATTACHMENT_UNAVAILABLE: "This attachment is no longer available. Remove it and try again.",
+  RECORD_UNAVAILABLE: "A record is no longer available. Remove it and try again.",
   ATTACHMENT_LIMIT: "Too many attachments: at most 10 per message.",
   ATTACHMENT_TOO_LARGE: "Files can be up to 25 MB.",
   UNSUPPORTED_MEDIA: "This voice note could not be checked.",

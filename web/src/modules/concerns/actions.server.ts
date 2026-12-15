@@ -5,7 +5,7 @@ import type { ConcernFailure } from "./errors";
 import { concernFailure } from "./errors";
 import { runConcernCommand } from "./server";
 import {
-  addParticipantsInput, concernLinksSchema, concernStateSchema, linkInput, muteInput, recoverInput, removeParticipantInput, renameInput, reopenInput, settleInput, type ConcernState,
+  addParticipantsInput, concernLinksSchema, updateLinksInput, concernStateSchema, linkInput, muteInput, recoverInput, removeParticipantInput, renameInput, reopenInput, settleInput, type ConcernState,
   concernMessageSchema, createConcernInput, startDirectInput, deleteMessageInput, editMessageInput, markReadInput, reactionInput, sendMessageInput,
   type ConcernMessage,
 } from "./validation";
@@ -28,10 +28,12 @@ export async function createConcern(value: unknown, authority?: Authority): Prom
   const parsed = createConcernInput.safeParse(value);
   if (!parsed.success) return concernFailure("validation");
   const v = parsed.data;
-  return runConcernCommand((db) => db.rpc("create_concern", {
+  const args = {
     p_academy_id: v.academyId, p_concern_id: v.concernId, p_message_id: v.messageId, p_title: v.title, p_body: v.body,
     p_participant_ids: v.participantIds, p_whole_team: v.wholeTeam, p_mentions: v.mentions,
-  }), (data) => {
+  };
+  // Concern records chosen at creation are linked in the same transaction; a retry never re-adds removed ones.
+  return runConcernCommand((db) => v.records.length ? db.rpc("create_concern_with_records", { ...args, p_records: v.records }) : db.rpc("create_concern", args), (data) => {
     const result = z.object({ concernId: z.string(), message: concernMessageSchema }).parse(data);
     return { ok: true as const, ...result };
   }, true, authority);
@@ -53,9 +55,10 @@ export async function sendConcernMessage(value: unknown, authority?: Authority):
   if (!parsed.success) return concernFailure("validation");
   const v = parsed.data;
   return runConcernCommand((db) => db.rpc("send_concern_message", {
-    // Null text (a media-only message) is valid SQL input; generated types omit argument nullability.
+    // Null text (a media- or records-only message) is valid SQL input; generated types omit argument nullability.
     p_academy_id: v.academyId, p_concern_id: v.concernId, p_message_id: v.messageId, p_body: v.body as string,
     p_reply_to_id: v.replyToId ?? undefined, p_mentions: v.mentions, p_attachment_ids: v.attachmentIds,
+    ...(v.records.length ? { p_records: v.records } : {}),
   }), toMessage, true, authority);
 }
 
@@ -170,7 +173,19 @@ export async function setConcernMuted(value: unknown, authority?: Authority): Pr
 export type ConcernLinksResult = { ok: true; links: z.infer<typeof concernLinksSchema> } | ConcernFailure;
 const toLinks = (data: unknown) => ({ ok: true as const, links: concernLinksSchema.parse(data) });
 
-/** Any participant, ongoing only. The record must belong to the academy; linking twice changes nothing. */
+/**
+ * Concern settings: participating management, ongoing formal concerns only. Removals, then additions, in one
+ * transaction; each change is a history event. Added records must currently exist in the academy; adding a linked record
+ * or removing a missing one changes nothing, so a retry is safe. At most 50 per concern.
+ */
+export async function updateConcernLinks(value: unknown, authority?: Authority): Promise<ConcernLinksResult> {
+  const parsed = updateLinksInput.safeParse(value);
+  if (!parsed.success) return concernFailure("validation");
+  const v = parsed.data;
+  return runConcernCommand((db) => db.rpc("update_concern_links", { p_academy_id: v.academyId, p_concern_id: v.concernId, p_add: v.add, p_remove: v.remove }), toLinks, false, authority);
+}
+
+/** One record through the concern-settings rule (`updateConcernLinks`); linking twice changes nothing. */
 export async function linkConcernEntity(value: unknown, authority?: Authority): Promise<ConcernLinksResult> {
   const parsed = linkInput.safeParse(value);
   if (!parsed.success) return concernFailure("validation");
@@ -178,7 +193,7 @@ export async function linkConcernEntity(value: unknown, authority?: Authority): 
   return runConcernCommand((db) => db.rpc("link_concern_entity", { p_academy_id: v.academyId, p_concern_id: v.concernId, p_kind: v.kind, p_entity_id: v.entityId }), toLinks, false, authority);
 }
 
-/** Any participant, ongoing only. Unlinking a missing link changes nothing. */
+/** One record through the concern-settings rule (`updateConcernLinks`); unlinking a missing link changes nothing. */
 export async function unlinkConcernEntity(value: unknown, authority?: Authority): Promise<ConcernLinksResult> {
   const parsed = linkInput.safeParse(value);
   if (!parsed.success) return concernFailure("validation");

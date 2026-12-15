@@ -6,14 +6,14 @@ vi.mock("@/lib/supabase/authority", () => ({ cookieAuthority: vi.fn(async () => 
 const afterResponse = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/server/after-response", () => ({ afterResponse }));
 
-const { sendConcernMessage, editConcernMessage, markConcernRead, createConcern, settleConcern, reopenConcern, recoverConcern, addConcernParticipants } = await import("./actions.server");
+const { sendConcernMessage, editConcernMessage, markConcernRead, createConcern, settleConcern, reopenConcern, recoverConcern, addConcernParticipants, updateConcernLinks } = await import("./actions.server");
 
 const academyId = "11111111-1111-4111-8111-111111111111";
 const concernId = "22222222-2222-4222-8222-222222222222";
 const messageId = "33333333-3333-4333-8333-333333333333";
 const stored = {
   id: messageId, concernId, seq: 1, revision: 1, authorId: "u", authorName: null, body: "Hi", mentions: [],
-  createdAt: "t", editedAt: null, deletedAt: null, replyTo: null, reactions: [], attachments: [],
+  createdAt: "t", editedAt: null, deletedAt: null, replyTo: null, reactions: [], attachments: [], records: [],
 };
 
 describe("concern commands", () => {
@@ -51,6 +51,40 @@ describe("concern commands", () => {
     rpc.mockResolvedValue({ data: { ...stored, body: null, attachments: [{ id: attachmentId, name: "a.pdf", contentType: "application/pdf", bytes: 4, kind: "file", durationSeconds: null }] }, error: null });
     expect(await sendConcernMessage({ academyId, concernId, messageId, body: null, replyToId: null, mentions: [], attachmentIds: [attachmentId] })).toMatchObject({ ok: true, message: { body: null, deletedAt: null } });
     expect(rpc).toHaveBeenCalledWith("send_concern_message", expect.objectContaining({ p_body: null, p_attachment_ids: [attachmentId] }));
+  });
+
+  it("sends message records as references only, alone or with text, and refuses malformed records before the database", async () => {
+    const record = { kind: "student" as const, id: "55555555-5555-4555-8555-555555555555" };
+    const many = Array.from({ length: 11 }, (_, index) => ({ kind: "group" as const, id: `55555555-5555-4555-8555-5555555555${String(index).padStart(2, "0")}` }));
+    for (const records of [[record, record], many, [{ kind: "quiz", id: record.id }], [{ kind: "student", id: "x" }]]) {
+      expect(await sendConcernMessage({ academyId, concernId, messageId, body: null, replyToId: null, mentions: [], records })).toMatchObject({ code: "validation" });
+    }
+    expect(rpc).not.toHaveBeenCalled();
+    rpc.mockResolvedValue({ data: { ...stored, body: null, records: [{ ...record, label: "Sara", info: "Grade 11", destination: "66666666-6666-4666-8666-666666666666" }] }, error: null });
+    // Display fields a client sends back are stripped: the database resolves every record itself.
+    const result = await sendConcernMessage({ academyId, concernId, messageId, body: null, replyToId: null, mentions: [], records: [{ ...record, label: "Forged" }] });
+    expect(result).toMatchObject({ ok: true, message: { body: null, records: [{ kind: "student", label: "Sara" }] } });
+    expect(rpc).toHaveBeenLastCalledWith("send_concern_message", expect.objectContaining({ p_body: null, p_records: [record] }));
+    rpc.mockResolvedValue({ data: stored, error: null });
+    await sendConcernMessage({ academyId, concernId, messageId, body: "Hi", replyToId: null, mentions: [] });
+    expect(rpc.mock.lastCall?.[1]).not.toHaveProperty("p_records");
+    rpc.mockResolvedValue({ data: null, error: { code: "P0001", message: "record_unavailable" } });
+    expect(await sendConcernMessage({ academyId, concernId, messageId, body: "Hi", replyToId: null, mentions: [], records: [record] })).toMatchObject({ code: "record_unavailable" });
+  });
+
+  it("links concern records at creation and through settings in one change", async () => {
+    const record = { kind: "content_lesson" as const, id: "55555555-5555-4555-8555-555555555555" };
+    rpc.mockResolvedValue({ data: { concernId, message: stored }, error: null });
+    await createConcern({ academyId, concernId, messageId, title: "T", body: "B", participantIds: [], wholeTeam: false, mentions: [] });
+    expect(rpc).toHaveBeenLastCalledWith("create_concern", expect.not.objectContaining({ p_records: expect.anything() }));
+    await createConcern({ academyId, concernId, messageId, title: "T", body: "B", participantIds: [], wholeTeam: false, mentions: [], records: [record] });
+    expect(rpc).toHaveBeenLastCalledWith("create_concern_with_records", expect.objectContaining({ p_records: [record] }));
+    expect(await updateConcernLinks({ academyId, concernId, add: [], remove: [] })).toMatchObject({ code: "validation" });
+    rpc.mockResolvedValue({ data: [{ ...record, label: null }], error: null });
+    expect(await updateConcernLinks({ academyId, concernId, add: [record], remove: [{ kind: "group", id: messageId }] })).toEqual({ ok: true, links: [{ ...record, label: null }] });
+    expect(rpc).toHaveBeenLastCalledWith("update_concern_links", { p_academy_id: academyId, p_concern_id: concernId, p_add: [record], p_remove: [{ kind: "group", id: messageId }] });
+    rpc.mockResolvedValue({ data: null, error: { code: "P0001", message: "not_permitted" } });
+    expect(await updateConcernLinks({ academyId, concernId, add: [record], remove: [] })).toMatchObject({ code: "not_permitted" });
   });
 
   it("passes the caller-chosen id so retries are idempotent", async () => {

@@ -2,7 +2,7 @@ export type ConcernErrorCode =
   | "validation" | "forbidden" | "conflict" | "concern_settled" | "message_not_found" | "message_deleted"
   | "edit_expired" | "reply_unavailable" | "invalid_mention" | "invalid_participant" | "not_permitted" | "stale"
   | "concern_not_found" | "attachment_unavailable" | "attachment_limit" | "attachment_too_large" | "unsupported_media" | "voice_too_long"
-  | "unavailable";
+  | "record_unavailable" | "unavailable";
 export type ConcernFailure = { ok: false; code: ConcernErrorCode; message: string };
 
 const MESSAGES: Record<ConcernErrorCode, string> = {
@@ -24,6 +24,7 @@ const MESSAGES: Record<ConcernErrorCode, string> = {
   attachment_too_large: "Files can be up to 25 MB.",
   unsupported_media: "This voice note could not be checked. Record it again in this panel.",
   voice_too_long: "Voice notes can be up to 5 minutes.",
+  record_unavailable: "A record is no longer available. Remove it and try again.",
   unavailable: "Could not reach the server. Check your connection and try again.",
 };
 

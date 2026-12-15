@@ -3,13 +3,13 @@ import { useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 
 import {
-  addConcernParticipants, linkConcernEntity, recoverConcern, unlinkConcernEntity, removeConcernParticipant, renameConcern, reopenConcern, setConcernMuted, settleConcern,
+  addConcernParticipants, linkConcernEntity, updateConcernLinks, recoverConcern, unlinkConcernEntity, removeConcernParticipant, renameConcern, reopenConcern, setConcernMuted, settleConcern,
   createConcern, startDirectConcern, deleteConcernMessage, editConcernMessage, markConcernRead, sendConcernMessage, setConcernReaction,
 } from "./actions";
 import { discardConcernUpload, finishConcernUpload, startConcernUpload } from "./media-actions";
 import { forgetConcern, invalidateConcernLists, concernKeys, primeConcern, type ConcernScope } from "./queries";
 import { mergeMessages, withRetry } from "./thread";
-import type { ConcernDetail, ConcernLinkKind, ConcernMessage, ConcernThread, CreateConcernInput, SendMessageInput, StartDirectInput } from "./validation";
+import type { ConcernDetail, ConcernLinkKind, ConcernMessage, ConcernRecordRef, ConcernThread, CreateConcernInput, SendMessageInput, StartDirectInput } from "./validation";
 
 type Body = { body: string | null; mentions: string[] };
 
@@ -66,7 +66,7 @@ export function useConcernCommands(scope: ConcernScope, concernId: string, onDen
 
   return {
     /** Generate `messageId` once per message (newUuid) and reuse it for manual retries. */
-    send: async (input: Body & { messageId: string; replyToId: string | null; attachmentIds: string[] }) => {
+    send: async (input: Body & { messageId: string; replyToId: string | null; attachmentIds: string[]; records: ConcernRecordRef[] }) => {
       const target = { ...scope };
       const generation = browserScopeGeneration();
       const original = cacheIdentity();
@@ -80,7 +80,7 @@ export function useConcernCommands(scope: ConcernScope, concernId: string, onDen
     },
     remove: async (messageId: string) => {
       const target = { ...scope };
-      return guarded(target, messageId, (message) => ({ ...message, body: null, deletedAt: new Date().toISOString(), attachments: [], reactions: [] }),
+      return guarded(target, messageId, (message) => ({ ...message, body: null, deletedAt: new Date().toISOString(), attachments: [], records: [], reactions: [] }),
         () => deleteConcernMessage({ academyId: target.academyId, concernId, messageId }));
     },
     react: async (messageId: string, emoji: string, on: boolean) => {
@@ -200,6 +200,9 @@ export function useConcernLifecycle(scope: ConcernScope, concernId: string, onDe
     /** Idempotent: a retry links or unlinks the same record. */
     link: (kind: ConcernLinkKind, entityId: string) => run((target) => linkConcernEntity({ academyId: target.academyId, concernId, kind, entityId })),
     unlink: (kind: ConcernLinkKind, entityId: string) => run((target) => unlinkConcernEntity({ academyId: target.academyId, concernId, kind, entityId })),
+    /** Concern settings: removals then additions in one change. Idempotent, so a retry applies the same change. */
+    updateLinks: (add: ConcernRecordRef[], remove: ConcernRecordRef[]) =>
+      run((target) => updateConcernLinks({ academyId: target.academyId, concernId, add, remove })),
   };
 }
 

@@ -2579,6 +2579,38 @@ export type Database = {
           },
         ]
       }
+      concern_message_records: {
+        Row: {
+          academy_id: string
+          entity_id: string
+          kind: string
+          message_id: string
+          position: number
+        }
+        Insert: {
+          academy_id: string
+          entity_id: string
+          kind: string
+          message_id: string
+          position: number
+        }
+        Update: {
+          academy_id?: string
+          entity_id?: string
+          kind?: string
+          message_id?: string
+          position?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "concern_message_records_message_id_fkey"
+            columns: ["message_id"]
+            isOneToOne: false
+            referencedRelation: "concern_messages"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       concern_messages: {
         Row: {
           academy_id: string
@@ -9729,6 +9761,20 @@ export type Database = {
         }
         Returns: Json
       }
+      create_concern_with_records: {
+        Args: {
+          p_academy_id: string
+          p_body: string
+          p_concern_id: string
+          p_mentions: string[]
+          p_message_id: string
+          p_participant_ids: string[]
+          p_records: Json
+          p_title: string
+          p_whole_team: boolean
+        }
+        Returns: Json
+      }
       create_content_assessment: {
         Args: {
           p_academy_id: string
@@ -11462,6 +11508,7 @@ export type Database = {
           p_concern_id: string
           p_mentions?: string[]
           p_message_id: string
+          p_records?: Json
           p_reply_to_id?: string
         }
         Returns: Json
@@ -11940,6 +11987,15 @@ export type Database = {
           p_assignment_id: string
           p_draft: Json
           p_expected_version: number
+        }
+        Returns: Json
+      }
+      update_concern_links: {
+        Args: {
+          p_academy_id: string
+          p_add: Json
+          p_concern_id: string
+          p_remove?: Json
         }
         Returns: Json
       }

@@ -29,7 +29,7 @@ export function mergeMessages(thread: ConcernThread, incoming: ConcernMessage[])
     const parent = quote && parents.get(quote.id);
     if (!quote || !parent || (quote.deleted && !parent.deletedAt)) continue;
     const deleted = parent.deletedAt !== null;
-    const media = deleted ? null : concernMediaSummary(parent.attachments);
+    const media = deleted ? null : concernMediaSummary(parent.attachments, parent.records);
     if (quote.body === parent.body && quote.deleted === deleted && quote.authorName === parent.authorName
       && quote.media?.count === media?.count && quote.media?.voice === media?.voice) continue;
     byId.set(id, { ...message, replyTo: { ...quote, body: parent.body, deleted, authorName: parent.authorName, media } });

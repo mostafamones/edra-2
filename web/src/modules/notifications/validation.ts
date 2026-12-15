@@ -7,7 +7,7 @@ const timestamp = z.string();
 export const notificationItemSchema = z.object({
   id: z.guid(), kind: z.enum(NOTIFICATION_KINDS), academyId: z.guid(), concernId: z.guid(), concernTitle: z.string(),
   messageId: z.guid().nullable(), actorName: z.string().nullable(), createdAt: timestamp, readAt: timestamp.nullable(),
-  body: z.string().nullable(), media: z.object({ count: z.number().int(), voice: z.boolean() }).nullable(), deleted: z.boolean(),
+  body: z.string().nullable(), media: z.object({ count: z.number().int(), voice: z.boolean(), records: z.number().int().optional() }).nullable(), deleted: z.boolean(),
 });
 export type NotificationItem = z.infer<typeof notificationItemSchema>;
 export const notificationPageSchema = z.object({ items: z.array(notificationItemSchema), hasMore: z.boolean() });
