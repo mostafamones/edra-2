@@ -3667,6 +3667,8 @@ export type Database = {
       content_lessons: {
         Row: {
           academy_id: string
+          artwork: string | null
+          artwork_color: string | null
           created_at: string
           created_by: string
           draft: Json
@@ -3684,6 +3686,8 @@ export type Database = {
         }
         Insert: {
           academy_id: string
+          artwork?: string | null
+          artwork_color?: string | null
           created_at?: string
           created_by: string
           draft: Json
@@ -3701,6 +3705,8 @@ export type Database = {
         }
         Update: {
           academy_id?: string
+          artwork?: string | null
+          artwork_color?: string | null
           created_at?: string
           created_by?: string
           draft?: Json
@@ -11922,6 +11928,15 @@ export type Database = {
           p_lesson_id: string
         }
         Returns: Json
+      }
+      set_content_lesson_artwork: {
+        Args: {
+          p_academy_id: string
+          p_artwork: string
+          p_color: string
+          p_lesson_id: string
+        }
+        Returns: undefined
       }
       set_content_lesson_planned_date: {
         Args: { p_academy_id: string; p_date: string; p_lesson_id: string }

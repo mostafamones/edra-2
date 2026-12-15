@@ -112,6 +112,7 @@ do $$ declare t text; f text; begin
     'public.update_curriculum_section(uuid,uuid,integer,uuid,text,boolean)',
     'public.set_curriculum_optional_review(uuid,uuid,integer,uuid,boolean)',
     'public.set_curriculum_section_artwork(uuid,uuid,integer,uuid,text,text)',
+    'public.set_content_lesson_artwork(uuid,uuid,text,text)',
     'public.set_content_lesson_planned_date(uuid,uuid,date)',
     'public.open_content_program(uuid,uuid,text,uuid)'] loop
     if has_function_privilege('anon',f,'execute') or not has_function_privilege('authenticated',f,'execute') then raise exception 'Curriculum assertion: % grants',f; end if;
@@ -225,6 +226,25 @@ do $$ begin
 end $$;
 set local role authenticated;
 select pg_temp.act('owner');
+
+-- Lesson artwork: lesson editing rights; null follows the sections again; no curriculum revision or lesson version change.
+reset role;
+create temporary table lesson_art_before as select (select version from public.content_lessons where id=pg_temp.cid('l1')) v, pg_temp.rev('p-sci') r;
+grant select on lesson_art_before to authenticated;
+set local role authenticated;
+select pg_temp.act('owner');
+select public.set_content_lesson_artwork(pg_temp.cid('academy'),pg_temp.cid('l1'),'coding/python','#2f6fe0');
+select pg_temp.check((select artwork='coding/python' and artwork_color='#2f6fe0' and version=(select v from lesson_art_before) from public.content_lessons where id=pg_temp.cid('l1'))
+  and pg_temp.rev('p-sci')=(select r from lesson_art_before),'lesson artwork is stored without a version or revision change');
+select pg_temp.act('instructor-b');
+select pg_temp.fails_with($q$select public.set_content_lesson_artwork(pg_temp.cid('academy'),pg_temp.cid('l1'),'physics/atom',null)$q$,'forbidden');
+select pg_temp.act('outsider');
+select pg_temp.fails_with($q$select public.set_content_lesson_artwork(pg_temp.cid('academy'),pg_temp.cid('l1'),'physics/atom',null)$q$,'');
+select pg_temp.act('owner');
+select pg_temp.fails_with($q$select public.set_content_lesson_artwork(pg_temp.cid('academy'),pg_temp.cid('l1'),null,'#2f6fe0')$q$,'validation');
+select pg_temp.fails_with($q$select public.set_content_lesson_artwork(pg_temp.cid('academy'),pg_temp.cid('l1'),'Coding/Python',null)$q$,'validation');
+select public.set_content_lesson_artwork(pg_temp.cid('academy'),pg_temp.cid('l1'),null,null);
+select pg_temp.check((select artwork is null and artwork_color is null from public.content_lessons where id=pg_temp.cid('l1')),'null lesson artwork follows the sections again');
 
 -- Cycles, stale revisions and invalid input fail without changing order or revision.
 reset role;
