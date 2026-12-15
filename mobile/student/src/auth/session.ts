@@ -108,7 +108,9 @@ export class SessionController extends Model {
     this.unsubscribe = null;
     this.generation += 1;
     this.pending = null;
-    this.endScope();
+    const scope = this.scope;
+    this.scope = null;
+    scope?.end();
   }
 
   private async runRestore(authority: AuthAuthority): Promise<void> {
@@ -151,11 +153,10 @@ export class SessionController extends Model {
   private transition(target: Target): Promise<void> {
     const generation = ++this.generation;
     this.credentialsCleared = target.kind === "signedOut" ? this.credentialsCleared || target.clearCredentials : false;
-    const ended = this.endScope();
-    if (this.state !== "ending") {
-      this.state = "ending";
-      this.changed();
-    }
+    const ended = this.scope;
+    this.scope = null;
+    const notify = this.state !== "ending";
+    this.state = "ending";
     const authority = this.authority;
     const run = async () => {
       if (target.kind === "signedOut" && target.clearCredentials && authority) {
@@ -177,14 +178,10 @@ export class SessionController extends Model {
     const done = this.queue.then(run, run);
     this.queue = done.catch(() => {});
     this.pending = { target, done };
+    // Both abort handlers and subscribers can synchronously queue another transition.
+    ended?.end();
+    if (notify) this.changed();
     return settled(done);
-  }
-
-  private endScope(): AccountScope | null {
-    const scope = this.scope;
-    scope?.end();
-    this.scope = null;
-    return scope;
   }
 
   private async runCleanups(scope: AccountScope | null): Promise<void> {

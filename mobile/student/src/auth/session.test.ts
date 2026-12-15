@@ -323,3 +323,36 @@ test("dispose discards a transition that is still clearing the previous account"
   await settle();
   assert.equal(session.scope, null);
 });
+
+for (const source of ["ending subscriber", "abort listener"]) {
+  test(`sign-out from an ${source} waits for the account being replaced`, async () => {
+    const { authority, emit } = fakeAuthority(async () => ({ userId: "u1" }));
+    const session = new SessionController(authority);
+    await session.restore();
+    const gate = deferred();
+    let cleanups = 0;
+    session.onAccountEnd(() => {
+      cleanups += 1;
+      return gate.promise;
+    });
+    let signingOut: Promise<void> | undefined;
+    let resolved = false;
+    const request = () => {
+      signingOut = session.signOut().then(() => { resolved = true; });
+    };
+    if (source === "ending subscriber") {
+      session.subscribe(() => { if (session.state === "ending") request(); });
+    } else {
+      session.scope!.signal.addEventListener("abort", request, { once: true });
+    }
+    emit({ userId: "u2" });
+    assert.ok(signingOut);
+    await settle();
+    assert.equal(resolved, false);
+    assert.equal(session.state, "ending");
+    gate.resolve();
+    await signingOut;
+    assert.equal(cleanups, 1);
+    assert.equal(session.state, "signedOut");
+  });
+}
