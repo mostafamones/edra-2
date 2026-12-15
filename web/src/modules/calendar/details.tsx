@@ -12,7 +12,7 @@ import { clockLabel } from "./time";
 import { useCanonicalHref } from "@/modules/navigation";
 import { ACADEMY_TIME_ZONE, canEditSchedule, nameOccurrence, schedulesRootKey } from "@/modules/schedules";
 import { clock as clockValue, dateLabel, type CalendarEvent } from "./events";
-import { composeHref } from "@/modules/announcements";
+import { composeHref, useAnnouncementComposer } from "@/modules/announcements";
 
 const START_LEAD = 30;
 import { ACCENTS } from "./face";
@@ -23,6 +23,7 @@ export function EventDetails({ event, today, now, past, format, academyId, role,
   pending: boolean; onStart: (id: string) => void;
 }) {
   const href = useCanonicalHref();
+  const composer = useAnnouncementComposer();
   const clock = (value: number) => clockLabel(value, format);
   const fullTime = (value: string) => new Intl.DateTimeFormat("en-GB", { timeZone: ACADEMY_TIME_ZONE, day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: format === "12h" }).format(new Date(value)).replace(":00 ", " ").replace(/\b(am|pm)\b/, meridiem => meridiem.toUpperCase());
   const route = event.kind === "assignment" ? "assignments" : "exams";
@@ -61,12 +62,19 @@ export function EventDetails({ event, today, now, past, format, academyId, role,
       {event.kind === "session" && (event.sessionId || (event.scheduleId && !past)) && (
         <Tooltip delayDuration={500}>
           <TooltipTrigger asChild>
-            <Button asChild size="icon-sm" variant="outline" className="shrink-0">
-              <Link aria-label="Create announcement"
-                href={href(composeHref(event.sessionId ? { sessionId: event.sessionId } : { scheduleId: event.scheduleId!, date: event.day, time: clockValue(event.start) }))}>
+            {composer ? (
+              <Button size="icon-sm" variant="outline" className="shrink-0" aria-label="Create announcement" disabled={composer.opening}
+                onClick={() => composer.open(event.sessionId ? { sessionId: event.sessionId } : { scheduleId: event.scheduleId!, date: event.day, time: clockValue(event.start) })}>
                 <HugeiconsIcon icon={Megaphone01Icon} strokeWidth={1.5} aria-hidden="true" />
-              </Link>
-            </Button>
+              </Button>
+            ) : (
+              <Button asChild size="icon-sm" variant="outline" className="shrink-0">
+                <Link aria-label="Create announcement"
+                  href={href(composeHref(event.sessionId ? { sessionId: event.sessionId } : { scheduleId: event.scheduleId!, date: event.day, time: clockValue(event.start) }))}>
+                  <HugeiconsIcon icon={Megaphone01Icon} strokeWidth={1.5} aria-hidden="true" />
+                </Link>
+              </Button>
+            )}
           </TooltipTrigger>
           <TooltipContent>Create announcement</TooltipContent>
         </Tooltip>

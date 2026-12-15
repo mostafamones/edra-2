@@ -12,7 +12,7 @@ import { Card } from "@/components/ui/card";
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from "@/components/ui/context-menu";
 import type { AcademyEntry } from "@/modules/academies";
 import { academyInstant } from "@/lib/academy-time";
-import { composeHref } from "@/modules/announcements";
+import { useAnnouncementComposer } from "@/modules/announcements";
 import { academyNow, canEditSchedule, formatTime, type Schedule } from "@/modules/schedules";
 import { useCanonicalHref } from "@/modules/navigation";
 import { fetchLiveSessions, fetchSessionHistory, historyQueryKey, liveSessionsQueryKey, type HistoryFilter } from "../queries";
@@ -105,7 +105,7 @@ function UpcomingCard({ academy, schedule, startsAt, endsAt, today, name, starts
   academy: AcademyEntry; schedule: Schedule; startsAt: string; endsAt: string; today: string; name: string | undefined;
   startsLabel: string | null; pending: string | null; onStart: () => void;
 }) {
-  const href = useCanonicalHref();
+  const composer = useAnnouncementComposer();
   const [renaming, setRenaming] = useState(false);
   // Keeps the menu from returning focus to the card, which would blur (and close) the rename field.
   const opening = useRef(false);
@@ -139,11 +139,11 @@ function UpcomingCard({ academy, schedule, startsAt, endsAt, today, name, starts
       <ContextMenuContent onCloseAutoFocus={(event) => { if (opening.current) { event.preventDefault(); opening.current = false; } }}>
         <ContextMenuItem disabled={pending !== null} onSelect={onStart}><IconPlayerPlay />Start</ContextMenuItem>
         {canName && <ContextMenuItem onSelect={() => open(() => setRenaming(true))}><IconPencil />Rename</ContextMenuItem>}
-        <ContextMenuItem asChild>
-          <Link href={href(composeHref({ scheduleId: schedule.id, date: today, time }))}>
+        {composer && (
+          <ContextMenuItem disabled={composer.opening} onSelect={() => composer.open({ scheduleId: schedule.id, date: today, time })}>
             <HugeiconsIcon icon={Megaphone01Icon} strokeWidth={1.5} aria-hidden="true" />Announcement
-          </Link>
-        </ContextMenuItem>
+          </ContextMenuItem>
+        )}
       </ContextMenuContent>
     </ContextMenu>
   );

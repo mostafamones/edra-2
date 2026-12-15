@@ -73,7 +73,7 @@ Student-based announcements go to **Students**, **Parents** or **Both**. Overlap
 
 An announcement may link one class: an upcoming scheduled occurrence (its schedule, date and start time — Edra never creates a session for it) or a started session. It shows as a compact row with the class name, date, time range and a calendar icon. Staff open the session's attendance or the calendar; students open their calendar on that date. The link grants no access. If the class is archived or deleted, the announcement stays and the row shows **Class unavailable**. Recipients never see rosters.
 
-**Create announcement** on a session's details and on a session event in the staff calendar opens the composer with that class linked and its audience (the session roster or the schedule's class audience) selected for review.
+**Create announcement** on a session's details, on a session event in the staff calendar and in the menu of today's upcoming classes on Sessions opens the composer in place, over the current page, with that class linked and its audience (the session roster or the schedule's class audience) selected for review.
 
 ## Staff experience
 
