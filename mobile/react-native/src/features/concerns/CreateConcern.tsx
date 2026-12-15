@@ -134,6 +134,6 @@ const styles = StyleSheet.create({
   suggestions: { marginHorizontal: 12, marginBottom: 6, borderRadius: 16, borderWidth: StyleSheet.hairlineWidth * 2, overflow: 'hidden' },
   composer: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, paddingHorizontal: 12 },
   field: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 22, paddingHorizontal: 14, minHeight: 44 },
-  message: { flex: 1, maxHeight: 140, paddingVertical: 10 },
+  message: { flex: 1, alignSelf: 'center', maxHeight: 140, paddingVertical: 10 },
   send: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
 })

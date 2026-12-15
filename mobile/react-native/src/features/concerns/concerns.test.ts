@@ -51,6 +51,17 @@ test('bubbles group by sender with time breaks; only aligned facing corners tigh
   assert.deepEqual(incoming, { borderTopLeftRadius: 6, borderBottomLeftRadius: 6, borderTopRightRadius: 18, borderBottomRightRadius: 6 })
 })
 
+test('only the final bubble beside a sender portrait gets the smaller exposed corner', () => {
+  for (const joined of [false, true]) {
+    const group = cornerRadii(false, joined, false, 200, 150, null, true)
+    assert.equal(group.borderBottomLeftRadius, 4)
+    assert.equal(group.borderBottomRightRadius, 18)
+    assert.equal(group.borderTopLeftRadius, joined ? 6 : 18)
+    assert.equal(cornerRadii(false, joined, false, 200, 150, null).borderBottomLeftRadius, 18)
+    assert.equal(cornerRadii(true, joined, false, 200, 150, null).borderBottomRightRadius, 18)
+  }
+})
+
 test('activity portraits sit at the later of each person\'s last sent or viewed message; the viewer is never shown', () => {
   const msgs = [{ id: 'm1', seq: 1, authorId: MONA }, { id: 'm2', seq: 2, authorId: ME }, { id: 'm3', seq: 3, authorId: ME }]
   const map = activityPortraits(msgs, [{ userId: MONA, lastReadSeq: 2, name: 'Mona', avatarUrl: null }, { userId: ME, lastReadSeq: 3, name: 'Me', avatarUrl: null }], ME)

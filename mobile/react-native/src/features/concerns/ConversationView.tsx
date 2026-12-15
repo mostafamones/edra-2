@@ -167,7 +167,7 @@ export function ConversationView({ model, title: initialTitle, direct: initialDi
               const prev = messages[i - 1]
               const next = messages[i + 1]
               const radii = cornerRadii(own, layout.joinsPrevious, layout.joinsNext, width,
-                prev ? widths.current.get(prev.id) ?? null : null, next ? widths.current.get(next.id) ?? null : null)
+                prev ? widths.current.get(prev.id) ?? null : null, next ? widths.current.get(next.id) ?? null : null, layout.showPortrait)
               return (
                 <View key={m.id}>
                   {layout.timeBreak && <Text variant="caption" color={theme.muted} style={styles.timeBreak}>{breakLabel(m.createdAt)}</Text>}

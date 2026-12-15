@@ -103,6 +103,6 @@ const styles = StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
   composer: { paddingHorizontal: 12 },
   field: { flexDirection: 'row', alignItems: 'flex-end', borderRadius: 24, paddingLeft: 15, paddingRight: 4, minHeight: 46 },
-  message: { flex: 1, maxHeight: 140, paddingVertical: 11 },
+  message: { flex: 1, alignSelf: 'center', maxHeight: 140, paddingVertical: 10 },
   send: { width: 38, height: 38, borderRadius: 19, marginBottom: 4, alignItems: 'center', justifyContent: 'center' },
 })

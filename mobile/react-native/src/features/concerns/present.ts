@@ -99,14 +99,16 @@ export function bubbleLayouts(messages: readonly Pick<Message, 'authorId' | 'cre
 /**
  * Facing corners of two consecutive bubbles from one sender are reduced only where their edges align across the
  * gap: on the sender's side (left for incoming, right for own) always, on the far side only when both widths match.
+ * The last incoming group bubble also has a smaller corner beside its sender portrait.
  */
-export function cornerRadii(own: boolean, joinsPrevious: boolean, joinsNext: boolean, width: number, prevWidth: number | null, nextWidth: number | null, full = 18, tight = 6) {
+export function cornerRadii(own: boolean, joinsPrevious: boolean, joinsNext: boolean, width: number, prevWidth: number | null, nextWidth: number | null, showPortrait = false) {
+  const full = 18, tight = 6
   const same = (a: number | null) => a !== null && Math.abs(a - width) < 1
   const near = own ? 'Right' : 'Left'
   const far = own ? 'Left' : 'Right'
   return {
     [`borderTop${near}Radius`]: joinsPrevious ? tight : full,
-    [`borderBottom${near}Radius`]: joinsNext ? tight : full,
+    [`borderBottom${near}Radius`]: joinsNext ? tight : showPortrait && !own ? 4 : full,
     [`borderTop${far}Radius`]: joinsPrevious && same(prevWidth) ? tight : full,
     [`borderBottom${far}Radius`]: joinsNext && same(nextWidth) ? tight : full,
   } as Record<string, number>
