@@ -193,6 +193,8 @@ export class HomeModel extends Model {
       return;
     }
     this.selection = this.choose(result.value, this.preferred);
+    if (this.preferred && !sameSelection(this.preferred, this.selection)) this.deps.onSelect?.(this.selection);
+    this.preferred = this.selection;
     this.phase = "ready";
     if (this.selection.kind === "academy") void this.loadDetail(this.selection.academyId);
     else {
@@ -258,7 +260,9 @@ export class HomeModel extends Model {
       return;
     }
     if (!kept) {
-      // The selected academy is no longer connected: open the first one fresh.
+      // Keep the session in sync if a new invitation temporarily replaces Home.
+      this.preferred = next;
+      this.deps.onSelect?.(next);
       this.refreshing = false;
       this.refreshCount += 1;
       void this.loadDetail(next.academyId);

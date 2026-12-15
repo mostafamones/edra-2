@@ -236,3 +236,27 @@ test("retrying a failed group refresh preserves a newer draft choice", async () 
   assert.deepEqual(flow.draft.choice, { trackId: SCIENCE, groupId: B });
   assert.equal(flow.draft.notice, null);
 });
+
+test("retrying a failed refresh preserves a partial track selection or a return to the track list", async () => {
+  const value = offer([program(SCIENCE, "Science", [group(A, "Group A", 1)]), program(ARTS, "Arts", [group(B, "Group B", 2)])]);
+  for (const back of [false, true]) {
+    const { flow } = harness(
+      [{ ok: true, value }, { ok: false, error: "network" }, { ok: true, value }],
+      [{ ok: true, value: { result: "group_full", academy: ACADEMY } }],
+    );
+    flow.start();
+    await flush();
+    flow.draft.chooseTrack(SCIENCE);
+    flow.draft.chooseGroup({ kind: "group", id: A });
+    await flow.enroll();
+    await flush();
+    flow.draft.back();
+    if (!back) flow.draft.chooseTrack(ARTS);
+    flow.retry();
+    await flush();
+    assert.equal(flow.draft.step, back ? "track" : "group");
+    assert.equal(flow.draft.trackId, back ? SCIENCE : ARTS);
+    if (!back) assert.equal(flow.draft.group, null);
+    assert.equal(flow.draft.notice, null);
+  }
+});

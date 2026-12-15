@@ -61,6 +61,10 @@ export function JoiningRoot(props: JoiningRootProps) {
   /** Remounts Home so it reloads the list after another academy is joined. */
   const [landing, setLanding] = useState(0);
   const [entrance, setEntrance] = useState(false);
+  // Once another invitation takes over, returning to the same academy is an ordinary visit.
+  useEffect(() => {
+    if (pending && !joined) setEntrance(false);
+  }, [pending, joined]);
   const [pasting, setPasting] = useState(false);
 
   const [initialSequence] = useState(lastEvent?.sequence ?? 0);

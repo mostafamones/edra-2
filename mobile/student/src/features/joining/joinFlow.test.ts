@@ -23,7 +23,7 @@ const preview: InvitationPreviewResult = {
 
 type Script = { resolve: JoinOutcome[]; complete: JoinOutcome[] };
 
-function setup(script: Partial<Script>, options: { preview?: InvitationPreviewResult; invitation?: PendingInvitation } = {}) {
+function setup(script: Partial<Script>, options: { preview?: InvitationPreviewResult | Promise<InvitationPreviewResult>; invitation?: PendingInvitation } = {}) {
   const calls: { op: "resolve" | "complete"; intent?: JoinIntent }[] = [];
   const queues: Script = { resolve: [...(script.resolve ?? [])], complete: [...(script.complete ?? [])] };
   const next = (queue: JoinOutcome[]) => (queue.length > 1 ? queue.shift()! : queue[0]!);
@@ -220,4 +220,24 @@ test("disputing the shown record sends nothing", async () => {
 test("academic year labels", () => {
   assert.equal(academicYear(2026), "Academic year 2026–27");
   assert.equal(academicYear(2099), "Academic year 2099–00");
+});
+
+test("a late invalid preview cannot discard a lost enrollment or replace its retry", async () => {
+  const gate = deferred<InvitationPreviewResult>();
+  const { flow, calls, cleared } = setup({
+    resolve: [{ ok: true, value: enroll }],
+    complete: [{ ok: false, error: "network" }, { ok: true, value: { result: "connected", academy: ACADEMY } }],
+  }, { preview: gate.promise });
+  flow.start();
+  await flush();
+  await flow.enroll({ trackId: null, groupId: null });
+  gate.resolve({ ok: false, error: "invalid" });
+  await flush();
+  flow.retry();
+  assert.equal(flow.preview.status, "failed");
+  assert.equal(flow.pendingEnrollment, true);
+  assert.equal(cleared.length, 0);
+  await flow.enroll(null);
+  assert.deepEqual(calls[2], calls[1]);
+  assert.equal(flow.phase, "connected");
 });
