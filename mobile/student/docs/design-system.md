@@ -36,4 +36,4 @@ Run `npm run sync:assets` from `mobile/student` after updating source SVGs to re
 
 ## Development Gallery
 
-In development (`__DEV__`), launching the app opens the interactive component gallery (`src/dev/ComponentGallery.tsx`) with live Light/Dark/System switching and a **Bootstrap** button to preview the production bootstrap screen. Production builds (`!__DEV__`) render only the minimal bootstrap screen.
+In development (`__DEV__`), the [developer menu](infrastructure.md#developer-routes) opens the interactive component gallery (`src/dev/ComponentGallery.tsx`) with live Light/Dark/System switching and a **Bootstrap** button to preview the production bootstrap screen. Production builds (`!__DEV__`) register only the bootstrap route.
