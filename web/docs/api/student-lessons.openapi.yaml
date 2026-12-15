@@ -29,7 +29,7 @@ info:
     **Retries.** All operations are reads and safe to repeat. Throttling uses the per-user API quota
     (`429 THROTTLED` with `Retry-After`).
 
-    **Deployment.** Source contract only. Artwork needs migration `20261227120000`; without it artwork is `null`
+    **Deployment.** Source contract only. Artwork needs migration `20261227130000`; without it artwork is `null`
     and everything else still works. Source support is not deployment.
 servers:
   - url: http://learn.edra.localhost:3000

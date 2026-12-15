@@ -2,7 +2,7 @@
 -- matching-track audience and suspension are applied before search, counts, paging and ancestor projection;
 -- only branches leading to visible lessons are returned; Next lesson follows authored order across visible
 -- lessons; resume and spotlight open paths only on their page; private helpers stay private. The artwork read
--- (migration 20261227120000) returns only visible ancestor sections' and visible published lessons' own artwork. Upcoming and blocker values come from the publication and playback
+-- (migration 20261227130000) returns only visible ancestor sections' and visible published lessons' own artwork. Upcoming and blocker values come from the publication and playback
 -- streams' helpers; this suite asserts only that they never widen visibility.
 -- Disposable GitHub Actions database only; all fixtures roll back.
 begin;

@@ -65,7 +65,7 @@ Access takes precedence over progress. An expired or revoked lesson keeps its `p
 
 ## Deployment and gaps
 
-- Handlers: `src/modules/learning/v1.ts`, with the pure projection in `src/modules/learning/units.ts`. Database reads: `list_my_lesson_curriculum`, `get_my_content_lesson`, `get_my_lesson_place` (existing) and `list_my_curriculum_artwork` (migration `20261227120000_student_curriculum_artwork.sql`). Without that migration, artwork reads as `null`.
+- Handlers: `src/modules/learning/v1.ts`, with the pure projection in `src/modules/learning/units.ts`. Database reads: `list_my_lesson_curriculum`, `get_my_content_lesson`, `get_my_lesson_place` (existing) and `list_my_curriculum_artwork` (migration `20261227130000_student_curriculum_artwork.sql`). Without that migration, artwork reads as `null`.
 - The library and unit page read each academy's curriculum in pages of 100 lessons, up to 2,000 per academy.
 - Not included: search, playback authorization, progress writes, coupon redemption, extension activation, the player's Next/auto-advance and Home's Continue learning. Those belong to later milestones.
 - Source contract only. CI database assertions cover the artwork read; no deployment, hosted or device verification is claimed.

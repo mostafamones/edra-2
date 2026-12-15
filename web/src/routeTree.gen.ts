@@ -82,6 +82,8 @@ import { Route as ApiV1ExamsExamIdRouteImport } from './routes/api/v1/exams/$exa
 import { Route as ApiV1QuizzesQuizIdRouteImport } from './routes/api/v1/quizzes/$quizId'
 import { Route as ApiV1SessionsSessionIdRouteImport } from './routes/api/v1/sessions/$sessionId'
 import { Route as ApiV1StudentAcademiesRouteImport } from './routes/api/v1/student/academies'
+import { Route as ApiV1StudentHomeRouteImport } from './routes/api/v1/student/home'
+import { Route as ApiV1StudentIdsRouteImport } from './routes/api/v1/student/ids'
 import { Route as ApiV1StudentLessonsRouteImport } from './routes/api/v1/student/lessons'
 import { Route as ApiV1StudentSetupRouteImport } from './routes/api/v1/student/setup'
 import { Route as AppAcademySlugAnnouncementsIndexRouteImport } from './routes/app/$academySlug/announcements/index'
@@ -589,6 +591,16 @@ const ApiV1SessionsSessionIdRoute = ApiV1SessionsSessionIdRouteImport.update({
 const ApiV1StudentAcademiesRoute = ApiV1StudentAcademiesRouteImport.update({
   id: '/api/v1/student/academies',
   path: '/api/v1/student/academies',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiV1StudentHomeRoute = ApiV1StudentHomeRouteImport.update({
+  id: '/api/v1/student/home',
+  path: '/api/v1/student/home',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiV1StudentIdsRoute = ApiV1StudentIdsRouteImport.update({
+  id: '/api/v1/student/ids',
+  path: '/api/v1/student/ids',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiV1StudentLessonsRoute = ApiV1StudentLessonsRouteImport.update({
@@ -1481,6 +1493,8 @@ export interface FileRoutesByFullPath {
   '/api/v1/quizzes/$quizId': typeof ApiV1QuizzesQuizIdRouteWithChildren
   '/api/v1/sessions/$sessionId': typeof ApiV1SessionsSessionIdRouteWithChildren
   '/api/v1/student/academies': typeof ApiV1StudentAcademiesRouteWithChildren
+  '/api/v1/student/home': typeof ApiV1StudentHomeRoute
+  '/api/v1/student/ids': typeof ApiV1StudentIdsRoute
   '/api/v1/student/lessons': typeof ApiV1StudentLessonsRoute
   '/api/v1/student/setup': typeof ApiV1StudentSetupRouteWithChildren
   '/app/$academySlug/question-bank/import': typeof AppAcademySlugQuestionBankImportRoute
@@ -1686,6 +1700,8 @@ export interface FileRoutesByTo {
   '/api/v1/quizzes/$quizId': typeof ApiV1QuizzesQuizIdRouteWithChildren
   '/api/v1/sessions/$sessionId': typeof ApiV1SessionsSessionIdRouteWithChildren
   '/api/v1/student/academies': typeof ApiV1StudentAcademiesRouteWithChildren
+  '/api/v1/student/home': typeof ApiV1StudentHomeRoute
+  '/api/v1/student/ids': typeof ApiV1StudentIdsRoute
   '/api/v1/student/lessons': typeof ApiV1StudentLessonsRoute
   '/api/v1/student/setup': typeof ApiV1StudentSetupRouteWithChildren
   '/app/$academySlug/question-bank/import': typeof AppAcademySlugQuestionBankImportRoute
@@ -1895,6 +1911,8 @@ export interface FileRoutesById {
   '/api/v1/quizzes/$quizId': typeof ApiV1QuizzesQuizIdRouteWithChildren
   '/api/v1/sessions/$sessionId': typeof ApiV1SessionsSessionIdRouteWithChildren
   '/api/v1/student/academies': typeof ApiV1StudentAcademiesRouteWithChildren
+  '/api/v1/student/home': typeof ApiV1StudentHomeRoute
+  '/api/v1/student/ids': typeof ApiV1StudentIdsRoute
   '/api/v1/student/lessons': typeof ApiV1StudentLessonsRoute
   '/api/v1/student/setup': typeof ApiV1StudentSetupRouteWithChildren
   '/app/$academySlug/question-bank/import': typeof AppAcademySlugQuestionBankImportRoute
@@ -2105,6 +2123,8 @@ export interface FileRouteTypes {
     | '/api/v1/quizzes/$quizId'
     | '/api/v1/sessions/$sessionId'
     | '/api/v1/student/academies'
+    | '/api/v1/student/home'
+    | '/api/v1/student/ids'
     | '/api/v1/student/lessons'
     | '/api/v1/student/setup'
     | '/app/$academySlug/question-bank/import'
@@ -2310,6 +2330,8 @@ export interface FileRouteTypes {
     | '/api/v1/quizzes/$quizId'
     | '/api/v1/sessions/$sessionId'
     | '/api/v1/student/academies'
+    | '/api/v1/student/home'
+    | '/api/v1/student/ids'
     | '/api/v1/student/lessons'
     | '/api/v1/student/setup'
     | '/app/$academySlug/question-bank/import'
@@ -2518,6 +2540,8 @@ export interface FileRouteTypes {
     | '/api/v1/quizzes/$quizId'
     | '/api/v1/sessions/$sessionId'
     | '/api/v1/student/academies'
+    | '/api/v1/student/home'
+    | '/api/v1/student/ids'
     | '/api/v1/student/lessons'
     | '/api/v1/student/setup'
     | '/app/$academySlug/question-bank/import'
@@ -2696,6 +2720,8 @@ export interface RootRouteChildren {
   ApiV1QuizzesQuizIdRoute: typeof ApiV1QuizzesQuizIdRouteWithChildren
   ApiV1SessionsSessionIdRoute: typeof ApiV1SessionsSessionIdRouteWithChildren
   ApiV1StudentAcademiesRoute: typeof ApiV1StudentAcademiesRouteWithChildren
+  ApiV1StudentHomeRoute: typeof ApiV1StudentHomeRoute
+  ApiV1StudentIdsRoute: typeof ApiV1StudentIdsRoute
   ApiV1StudentLessonsRoute: typeof ApiV1StudentLessonsRoute
   ApiV1StudentSetupRoute: typeof ApiV1StudentSetupRouteWithChildren
   InviteBookingTokenJoinRoute: typeof InviteBookingTokenJoinRoute
@@ -3222,6 +3248,20 @@ declare module '@tanstack/react-router' {
       path: '/api/v1/student/academies'
       fullPath: '/api/v1/student/academies'
       preLoaderRoute: typeof ApiV1StudentAcademiesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/student/home': {
+      id: '/api/v1/student/home'
+      path: '/api/v1/student/home'
+      fullPath: '/api/v1/student/home'
+      preLoaderRoute: typeof ApiV1StudentHomeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/student/ids': {
+      id: '/api/v1/student/ids'
+      path: '/api/v1/student/ids'
+      fullPath: '/api/v1/student/ids'
+      preLoaderRoute: typeof ApiV1StudentIdsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/v1/student/lessons': {
@@ -4960,6 +5000,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiV1QuizzesQuizIdRoute: ApiV1QuizzesQuizIdRouteWithChildren,
   ApiV1SessionsSessionIdRoute: ApiV1SessionsSessionIdRouteWithChildren,
   ApiV1StudentAcademiesRoute: ApiV1StudentAcademiesRouteWithChildren,
+  ApiV1StudentHomeRoute: ApiV1StudentHomeRoute,
+  ApiV1StudentIdsRoute: ApiV1StudentIdsRoute,
   ApiV1StudentLessonsRoute: ApiV1StudentLessonsRoute,
   ApiV1StudentSetupRoute: ApiV1StudentSetupRouteWithChildren,
   InviteBookingTokenJoinRoute: InviteBookingTokenJoinRoute,

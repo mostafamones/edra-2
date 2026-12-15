@@ -198,10 +198,11 @@ export async function setScope(value: unknown, authority?: Authority | null) {
 // Students: the signed-in student's own current record in one connected academy.
 
 const studentList = academyInput.extend({ cursor: cursorSchema.default(null), limit: z.number().int().min(1).max(50).default(20) });
-export async function listMyAnnouncements(value: unknown) {
+/** `authority`: a verified bearer caller (native API); the cookie session when omitted. */
+export async function listMyAnnouncements(value: unknown, authority?: Authority) {
   const input = studentList.safeParse(value);
   if (!input.success) return announcementFailure("validation");
-  return call(undefined, (db) => rpc(db, "list_my_announcements", {
+  return call(authority, (db) => rpc(db, "list_my_announcements", {
     p_academy_id: input.data.academyId, p_before: input.data.cursor?.before ?? null, p_before_id: input.data.cursor?.beforeId ?? null, p_limit: input.data.limit,
   }), notePageSchema);
 }

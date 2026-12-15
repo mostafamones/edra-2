@@ -8,4 +8,6 @@ export {
   getMyStudentAcademy, getStudentJoinState, listMyStudentAcademies, pendingStudentEntry, pendingStudentInviteToken, readStudentAcademies,
 } from "./enrollment/server";
 export type { StudentAcademyLink } from "./enrollment/server";
+export { readMyStudentCards } from "./identity/cards";
+export type { StudentCard } from "./identity/cards";
 export { getStudentBookingForm, previewStudentBookingEntry } from "./booking/server";

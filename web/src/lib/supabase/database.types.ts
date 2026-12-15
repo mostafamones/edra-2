@@ -11107,6 +11107,7 @@ export type Database = {
         Args: { p_academy_id: string; p_from: string; p_to: string }
         Returns: Json
       }
+      list_my_curriculum_units: { Args: { p_academy_id: string }; Returns: Json }
       list_my_exams: {
         Args: { p_academy_id: string; p_limit?: number; p_offset?: number }
         Returns: Json
@@ -11127,6 +11128,7 @@ export type Database = {
       }
       list_my_results: { Args: { p_academy_id: string }; Returns: Json }
       list_my_student_academies: { Args: never; Returns: Json }
+      list_my_student_cards: { Args: never; Returns: Json }
       list_parent_messages: {
         Args: {
           p_academy_id: string
