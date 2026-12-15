@@ -32,3 +32,9 @@ export function normalizeEgyptianPhone(value: string): string | null {
 export function egyptianPhonePrefix(value: string): string | undefined {
   return /^[+02]/.test(westernDigits(value).replace(/[\s().-]/g, "")) ? undefined : "+20";
 }
+
+/** `+201001234567` as `+20 100 123 4567` for display; other values unchanged. */
+export function formatEgyptianPhone(normalized: string): string {
+  const match = /^\+20(\d{3})(\d{3})(\d{4})$/.exec(normalized);
+  return match ? `+20 ${match[1]} ${match[2]} ${match[3]}` : normalized;
+}

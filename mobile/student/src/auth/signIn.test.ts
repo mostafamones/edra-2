@@ -12,7 +12,7 @@ test("sign-in errors are classified by type and server code, never message", () 
   assert.equal(classifySignInError(auth("AuthApiError", { status: 400, code: "invalid_credentials" })), "invalidCredentials");
   assert.equal(classifySignInError(auth("AuthApiError", { status: 429, code: "over_request_rate_limit" })), "rateLimited");
   assert.equal(classifySignInError(auth("AuthApiError", { status: 400, code: "over_request_rate_limit" })), "rateLimited");
-  assert.equal(classifySignInError(auth("AuthApiError", { status: 400, code: "phone_not_confirmed" })), "other");
+  assert.equal(classifySignInError(auth("AuthApiError", { status: 400, code: "phone_not_confirmed" })), "phoneNotConfirmed");
   assert.equal(classifySignInError(auth("AuthApiError", { status: 500 })), "other");
   assert.equal(classifySignInError(auth("AuthRetryableFetchError")), "network");
   assert.equal(classifySignInError(new Error("Invalid login credentials")), "other");

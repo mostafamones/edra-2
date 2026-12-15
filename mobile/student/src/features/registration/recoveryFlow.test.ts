@@ -1,0 +1,183 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import type { RecoveryGrant, RegistrationService } from "../../auth/registration.ts";
+import { RecoveryFlow } from "./recoveryFlow.ts";
+import { START, deferred, fakeClock, flush, scriptedService } from "./testSupport.ts";
+import { REGISTRATION_MESSAGES } from "./validation.ts";
+
+function setup(overrides: Partial<RegistrationService> = {}) {
+  const time = fakeClock();
+  const scripted = scriptedService(overrides);
+  const flow = new RecoveryFlow({ service: scripted.service, clock: time.clock });
+  return { flow, time, ...scripted };
+}
+
+async function toPassword(flow: RecoveryFlow) {
+  flow.setPhone("+20 100 123 4567");
+  await flow.requestCode();
+  flow.setCode("246810");
+  await flow.verifyCode();
+}
+
+test("the number is validated, then a code is requested for the normalized number", async () => {
+  const { flow, calls } = setup();
+  assert.equal(await flow.requestCode(), "phone");
+  assert.equal(flow.phoneError, REGISTRATION_MESSAGES.phoneRequired);
+  flow.setPhone("٠١٠٠١٢٣٤٥٦٧");
+  assert.equal(await flow.requestCode(), "code");
+  assert.deepEqual(calls, [["requestRecoveryCode", "+201001234567"]]);
+  assert.equal(flow.step, "code");
+  assert.equal(flow.verifyingPhone, "+201001234567");
+  assert.equal(flow.resendAt, START + 60_000);
+});
+
+test("request failures stay on the number with their message", async () => {
+  for (const [error, message] of [
+    ["delivery_failed", REGISTRATION_MESSAGES.deliveryFailed],
+    ["rate_limited", REGISTRATION_MESSAGES.rateLimited],
+    ["network", REGISTRATION_MESSAGES.network],
+  ] as const) {
+    const { flow } = setup({ requestRecoveryCode: async () => ({ ok: false, error }) });
+    flow.setPhone("01001234567");
+    await flow.requestCode();
+    assert.equal(flow.step, "phone");
+    assert.equal(flow.formError, message);
+  }
+});
+
+test("code errors clear the code; resend honors the cooldown", async () => {
+  const { flow, time, calls } = setup({
+    verifyRecoveryCode: async ({ code }) => (code === "000000" ? { ok: false, error: "expired_code" } : { ok: false, error: "invalid_code" }),
+  });
+  flow.setPhone("01001234567");
+  await flow.requestCode();
+  flow.setCode("12");
+  assert.equal(await flow.verifyCode(), "code");
+  assert.equal(flow.codeError, REGISTRATION_MESSAGES.codeRequired);
+  flow.setCode("123456");
+  await flow.verifyCode();
+  assert.equal(flow.codeError, REGISTRATION_MESSAGES.invalidCode);
+  assert.equal(flow.code, "");
+  flow.setCode("000000");
+  await flow.verifyCode();
+  assert.equal(flow.codeError, REGISTRATION_MESSAGES.expiredCode);
+  await flow.resendCode();
+  assert.equal(calls.filter(([name]) => name === "requestRecoveryCode").length, 1);
+  await time.advance(60_000);
+  await flow.resendCode();
+  assert.equal(calls.filter(([name]) => name === "requestRecoveryCode").length, 2);
+  assert.equal(flow.notice, REGISTRATION_MESSAGES.codeResent);
+});
+
+test("a verified code yields a grant used only to set the password; success hands back to sign-in", async () => {
+  const { flow, calls } = setup();
+  await toPassword(flow);
+  assert.equal(flow.step, "password");
+  assert.equal(flow.verified, true);
+  assert.equal(flow.code, "");
+
+  assert.equal(await flow.submitPassword(), "password");
+  assert.equal(flow.passwordError, REGISTRATION_MESSAGES.passwordRequired);
+  flow.setPassword("new password");
+  assert.equal(await flow.submitPassword(), "confirm");
+  assert.equal(flow.confirmError, REGISTRATION_MESSAGES.confirmRequired);
+  flow.setConfirmPassword("new passwor");
+  assert.equal(await flow.submitPassword(), "confirm");
+  assert.equal(flow.confirmError, REGISTRATION_MESSAGES.confirmMismatch);
+  flow.setConfirmPassword("new password");
+  await flow.submitPassword();
+
+  assert.deepEqual(calls.at(-1), ["completeRecovery", [{ handle: "grant-1" }, "new password"]]);
+  assert.equal(flow.step, "done");
+  assert.deepEqual(flow.outcome, { phone: "+201001234567", notice: REGISTRATION_MESSAGES.passwordUpdated, warning: false });
+  assert.equal(flow.password, "");
+  assert.equal(flow.confirmPassword, "");
+  assert.equal(flow.verified, false);
+  assert.ok(!calls.some(([name]) => name === "discardRecovery"));
+});
+
+test("a password change whose global sign-out failed still finishes, with a warning", async () => {
+  const { flow } = setup({ completeRecovery: async () => ({ ok: true, value: { otherSessionsSignedOut: false } }) });
+  await toPassword(flow);
+  flow.setPassword("new password");
+  flow.setConfirmPassword("new password");
+  await flow.submitPassword();
+  assert.deepEqual(flow.outcome, { phone: "+201001234567", notice: REGISTRATION_MESSAGES.passwordUpdatedOthersRemain, warning: true });
+});
+
+test("a refused password keeps the grant; an expired recovery asks for a new code", async () => {
+  let attempt = 0;
+  const { flow, calls } = setup({
+    completeRecovery: async () => {
+      attempt += 1;
+      if (attempt === 1) return { ok: false, error: "same_password" };
+      if (attempt === 2) return { ok: false, error: "weak_password" };
+      return { ok: false, error: "session_expired" };
+    },
+  });
+  await toPassword(flow);
+  flow.setPassword("old password");
+  flow.setConfirmPassword("old password");
+  assert.equal(await flow.submitPassword(), "password");
+  assert.equal(flow.passwordError, REGISTRATION_MESSAGES.samePassword);
+  assert.equal(flow.confirmPassword, "");
+  assert.equal(flow.verified, true);
+  flow.setPassword("another one");
+  flow.setConfirmPassword("another one");
+  await flow.submitPassword();
+  assert.equal(flow.passwordError, REGISTRATION_MESSAGES.weakPassword);
+  flow.setPassword("a third one");
+  flow.setConfirmPassword("a third one");
+  await flow.submitPassword();
+  assert.equal(flow.step, "code");
+  assert.equal(flow.verified, false);
+  assert.equal(flow.formError, REGISTRATION_MESSAGES.recoveryExpired);
+  assert.equal(flow.resendAt, null);
+  assert.equal(flow.password, "");
+  assert.equal(calls.filter(([name]) => name === "completeRecovery").length, 3);
+});
+
+test("back from the password step withdraws the grant and returns to the number", async () => {
+  const { flow, calls } = setup();
+  await toPassword(flow);
+  flow.setPassword("typed");
+  assert.equal(flow.back(), true);
+  assert.equal(flow.step, "phone");
+  assert.equal(flow.password, "");
+  assert.equal(flow.verified, false);
+  assert.deepEqual(calls.at(-1), ["discardRecovery", { handle: "grant-1" }]);
+  assert.equal(flow.phone, "+20 100 123 4567");
+  assert.equal(flow.back(), false);
+});
+
+test("disposal withdraws an unused grant, including one that arrives after cancellation", async () => {
+  const first = setup();
+  await toPassword(first.flow);
+  first.flow.dispose();
+  assert.deepEqual(first.calls.at(-1), ["discardRecovery", { handle: "grant-1" }]);
+
+  const late = deferred<{ ok: true; value: RecoveryGrant }>();
+  const second = setup({ verifyRecoveryCode: () => late.promise });
+  second.flow.setPhone("01001234567");
+  await second.flow.requestCode();
+  second.flow.setCode("246810");
+  const verifying = second.flow.verifyCode();
+  second.flow.dispose();
+  late.resolve({ ok: true, value: { handle: "late-grant" } });
+  await verifying;
+  await flush();
+  assert.equal(second.flow.verified, false);
+  assert.equal(second.flow.step, "code");
+  assert.deepEqual(second.calls.at(-1), ["discardRecovery", { handle: "late-grant" }]);
+});
+
+test("recovery never signs anyone in", async () => {
+  const { flow, names } = setup();
+  await toPassword(flow);
+  flow.setPassword("new password");
+  flow.setConfirmPassword("new password");
+  await flow.submitPassword();
+  assert.deepEqual(names(), ["requestRecoveryCode", "verifyRecoveryCode", "completeRecovery"]);
+  assert.ok(!("signIn" in flow));
+});

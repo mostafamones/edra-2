@@ -7,6 +7,7 @@ export const SIGN_IN_MESSAGES = {
   phoneInvalid: "Enter a valid Egyptian mobile number.",
   passwordRequired: "Enter your password.",
   invalidCredentials: "Incorrect mobile number or password.",
+  phoneNotConfirmed: "Verify your mobile number to finish creating your account.",
   rateLimited: "Too many attempts. Wait a moment and try again.",
   network: "Can't reach Edra. Check your connection and try again.",
   other: "Couldn't sign in. Try again.",
@@ -30,6 +31,10 @@ export class SignInForm extends Model {
   phoneError: string | null = null;
   passwordError: string | null = null;
   formError: string | null = null;
+  /** The last attempt found an account whose number isn't verified yet. */
+  verificationRequired = false;
+  /** A confirmation carried over from another flow (account created, password updated). */
+  notice: Readonly<{ message: string; warning: boolean }> | null = null;
   submitting = false;
   private disposed = false;
   private readonly submitSignIn: SubmitSignIn;
@@ -43,6 +48,23 @@ export class SignInForm extends Model {
     this.phone = value;
     this.phoneError = null;
     this.formError = null;
+    this.verificationRequired = false;
+    this.changed();
+  }
+
+  /**
+   * Continues from account creation or recovery: the number they used, an empty password and their notice.
+   * Ignored while signing in.
+   */
+  prefill(phone: string, notice: SignInForm["notice"]): void {
+    if (this.submitting) return;
+    this.phone = phone;
+    this.password = "";
+    this.phoneError = null;
+    this.passwordError = null;
+    this.formError = null;
+    this.verificationRequired = false;
+    this.notice = notice;
     this.changed();
   }
 
@@ -63,6 +85,8 @@ export class SignInForm extends Model {
         : SIGN_IN_MESSAGES.phoneRequired;
     this.passwordError = this.password ? null : SIGN_IN_MESSAGES.passwordRequired;
     this.formError = null;
+    this.verificationRequired = false;
+    this.notice = null;
     if (!phone || this.passwordError) {
       this.changed();
       return !phone ? "phone" : "password";
@@ -85,6 +109,10 @@ export class SignInForm extends Model {
       this.password = "";
       this.formError = SIGN_IN_MESSAGES.invalidCredentials;
       focus = "password";
+    } else if (result.failure === "phoneNotConfirmed") {
+      this.password = "";
+      this.verificationRequired = true;
+      this.formError = SIGN_IN_MESSAGES.phoneNotConfirmed;
     } else if (result.failure !== "cancelled") {
       this.formError =
         result.failure === "rateLimited"

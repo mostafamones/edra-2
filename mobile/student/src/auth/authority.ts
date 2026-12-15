@@ -27,10 +27,12 @@ export class AuthFailure extends Error {
  * - `invalidCredentials`: the auth server rejected the phone and password pair.
  * - `rateLimited`: too many attempts (429 or a rate-limit code).
  * - `network`: the auth server couldn't be reached.
+ * - `phoneNotConfirmed`: the account exists but its number was never verified (an unfinished signup);
+ *   verifying the number through account creation finishes it.
  * - `other`: any other refusal (including a session that isn't ordinary student access) or an
  *   unclassified failure.
  */
-export type SignInFailureKind = "invalidCredentials" | "rateLimited" | "network" | "other";
+export type SignInFailureKind = "invalidCredentials" | "phoneNotConfirmed" | "rateLimited" | "network" | "other";
 
 export class SignInFailure extends Error {
   readonly kind: SignInFailureKind;

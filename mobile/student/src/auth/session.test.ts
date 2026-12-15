@@ -403,7 +403,7 @@ test("sign-in after a user sign-out establishes the account despite the stale-id
 });
 
 test("a failed sign-in keeps the signed-out state and reports its kind", async () => {
-  for (const kind of ["invalidCredentials", "rateLimited", "network", "other"] as const) {
+  for (const kind of ["invalidCredentials", "phoneNotConfirmed", "rateLimited", "network", "other"] as const) {
     const { authority, session } = await signedOutSession();
     authority.signIn = async () => Promise.reject(new SignInFailure(kind));
     assert.deepEqual(await session.signIn("+201001234567", "x"), { ok: false, failure: kind });
