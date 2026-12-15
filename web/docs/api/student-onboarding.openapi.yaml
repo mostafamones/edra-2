@@ -449,12 +449,15 @@ paths:
       tags: [Invitations]
       summary: Confirm the connection or enrollment
       description: |
-        `intent: connect` confirms the `existing` record (no other fields). `intent: enroll` sends `track_id` (null when
-        the level has no tracks) and `group_id` (null only when `group_optional`). The intent must match the current
-        resolution, otherwise nothing is saved and `409 ENTRY_CHANGED` returns the current state in `details.state`.
-        The database rechecks every rule under locks. `200` returns the outcome: only `result: connected` is
-        success; `group_full`, `invalid_choice`, `changed`, `closed` and others are retryable states. A retry after a
-        lost response answers `connected` without a second record.
+        Send the reviewed resolution's `confirmation` with the matching intent. `intent: connect` confirms the
+        `existing` record (no other fields). `intent: enroll` sends `track_id` (null when the level has no tracks) and
+        `group_id` (null only when `group_optional`). Inside the completion transaction, under its locks, the
+        database checks that the intent still fits and that the account, academy, open year, matched record or
+        returning identity, account level and shown record details still produce the same `confirmation`.
+        Otherwise nothing is saved and `409 ENTRY_CHANGED` returns the fresh resolution (with its new
+        `confirmation`) in `details.state`. `200` returns the outcome: only `result: connected` is success;
+        `group_full`, `invalid_choice`, `closed` and others are retryable states. A retry after a lost response
+        answers `connected` without a second record, whatever confirmation it carries.
       requestBody:
         required: true
         content:
@@ -463,17 +466,19 @@ paths:
               oneOf:
                 - type: object
                   additionalProperties: false
-                  required: [intent, link]
+                  required: [intent, confirmation, link]
                   properties:
                     intent: { type: string, enum: [connect, enroll] }
+                    confirmation: { $ref: "#/components/schemas/Confirmation" }
                     link: { type: string }
                     track_id: { type: [string, "null"], format: uuid, description: Required for enroll }
                     group_id: { type: [string, "null"], format: uuid, description: Required for enroll }
                 - type: object
                   additionalProperties: false
-                  required: [intent, kind, token]
+                  required: [intent, confirmation, kind, token]
                   properties:
                     intent: { type: string, enum: [connect, enroll] }
+                    confirmation: { $ref: "#/components/schemas/Confirmation" }
                     kind: { type: string, enum: [invite, booking] }
                     token: { type: string }
                     track_id: { type: [string, "null"], format: uuid }
@@ -483,7 +488,7 @@ paths:
         "400": { $ref: "#/components/responses/Error" }
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
-        "409": { description: ENTRY_CHANGED, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "409": { description: "ENTRY_CHANGED: the reviewed state no longer holds; details.state is the fresh JoinState", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "503": { $ref: "#/components/responses/Error" }
   /api/v1/student/academies:
     get:
@@ -628,6 +633,13 @@ components:
                     weekday: { type: integer, description: "0 = Sunday … 6 = Saturday" }
                     starts_at: { type: string, pattern: "^[0-9]{2}:[0-9]{2}$", description: Academy (Cairo) local time }
                     location: { type: [string, "null"] }
+    Confirmation:
+      type: string
+      pattern: "^[0-9a-f]{64}$"
+      description: |
+        Opaque value from an `existing` or `enroll` resolution, sent back unchanged with the completion. It identifies
+        the reviewed resolution only: it contains no readable ids, grants nothing and changes whenever that resolution
+        would change. Never construct, store across accounts or reuse it after a new resolution.
     JoinState:
       type: object
       required: [result]
@@ -652,6 +664,10 @@ components:
             level_name: { type: [string, "null"] }
             track_name: { type: [string, "null"] }
             group_name: { type: [string, "null"] }
+            student_code:
+              type: [string, "null"]
+              description: The record's current student code while the academy uses student codes; never shown for other states
+        confirmation: { $ref: "#/components/schemas/Confirmation", description: existing and enroll only }
         returning: { type: boolean, description: enroll only }
         programs: { type: array, items: { $ref: "#/components/schemas/Program" }, description: enroll only }
         group_optional: { type: boolean, description: "enroll only: whether group_id may be null" }

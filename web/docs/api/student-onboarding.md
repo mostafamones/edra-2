@@ -105,7 +105,7 @@ Accept a scanned QR value or pasted text and send it as `{ "link": "<url>" }`; t
 
 | `result` | Next action |
 | --- | --- |
-| `existing` | Explicit connection: show the academy, record `student.full_name`, level, track and group, then confirm with `intent: connect`. |
+| `existing` | Explicit connection: show the academy, record `student.full_name`, `student_code` when present, level, track and group, then confirm with `intent: connect`. |
 | `enroll` | Keep the account level. Ask for a track only when `programs` has several tracks; show compatible `groups` with schedule `slots`, `full` and `seats_left`; offer no group only when `group_optional`. `returning: true` keeps the previous participation type. Confirm with `intent: enroll`. |
 | `connected` | Already connected: open that academy. |
 | `staff_help`, `level_unavailable`, `closed`, `unavailable` | Exit safely with staff contact guidance. Nothing was created; never offer a way around it. |
@@ -118,12 +118,12 @@ Accept a scanned QR value or pasted text and send it as `{ "link": "<url>" }`; t
 
 `POST /api/v1/student/invitations/completion` with the reference plus:
 
-- `{ "intent": "connect" }` for `existing`, or
-- `{ "intent": "enroll", "track_id": <uuid|null>, "group_id": <uuid|null> }` for `enroll`.
+- `{ "intent": "connect", "confirmation": <from existing> }` for `existing`, or
+- `{ "intent": "enroll", "confirmation": <from enroll>, "track_id": <uuid|null>, "group_id": <uuid|null> }` for `enroll`.
 
-The intent must match the current resolution. If the record disappeared or changed since it was shown, nothing is saved and `409 ENTRY_CHANGED` returns the current state in `details.state`; show it instead. `200` returns the outcome: only `result: connected` is success. The database rechecks the link, account, level, availability, capacity and conflicts under locks.
+`confirmation` is the opaque value from the resolution the student reviewed; send it back unchanged and never build one. The database checks the intent and the confirmation inside the completion transaction, under its locks, so a different record, returning identity, year, level or changed record details than the ones shown is never linked or enrolled, even when staff change it at the same moment. In that case nothing is saved and `409 ENTRY_CHANGED` returns the fresh resolution in `details.state`, with its own `confirmation`; show it and ask again. `200` returns the outcome: only `result: connected` is success. The database also rechecks the link, account, availability, capacity and conflicts.
 
-Retries: a lost response or repeated tap is safe. Repeat the same completion; once joined it answers `connected` without another record. Never assume success or failure from a timeout.
+Retries: a lost response or repeated tap is safe. Repeat the same completion; once joined it answers `connected` without another record, whatever confirmation it carries. Never assume success or failure from a timeout.
 
 ### Handoff
 
@@ -131,7 +131,7 @@ On `connected`, select `academy.id` as the current academy and play the welcome 
 
 ## Security rules
 
-- Identity always comes from the bearer session. No endpoint accepts user, record, profile, level or student ids from the client; unknown fields answer `400 INVALID_REQUEST`.
+- Identity always comes from the bearer session. No endpoint accepts user, record, profile, level or student ids from the client; unknown fields answer `400 INVALID_REQUEST`. The completion `confirmation` is not an identifier or a credential.
 - Recovery and signup secrets (`claim`, `recovery_ticket`) are single-purpose. A recovery session never becomes an ordinary session.
 - Parent links and codes are bound to the signed-in account; another account's ids change nothing.
 - Connection is not entitlement: learning access, suspension and year start are decided per academy by later APIs.
@@ -139,6 +139,6 @@ On `connected`, select `academy.id` as the current academy and play the welcome 
 ## Deployment and gaps
 
 - Source support only. Code fallback and level selection require the deployed `student-onboarding` Supabase function; WhatsApp-message signup and parent links require migration `20261219120000` plus the WhatsApp webhook and verification number. No environment has been verified for these routes.
-- The existing-record confirmation returns the record name, level, track and group but not the student code; the joining database functions do not return it.
+- Reviewed completion requires migration `20261225120000`. The web portal's cookie flow keeps its unreviewed completion (`complete_student_invite`/`complete_student_booking_entry`), which a signed-in account can still call directly through Supabase; it never accepts client record or level ids either.
 - `GET /api/v1/student/academies*` cover the post-join handoff only. Home, ID, units and records need their own student contracts.
 - The signed-out preview has no request throttle; invitation tokens carry 256 bits.
