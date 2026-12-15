@@ -10,6 +10,7 @@ import { createNativeStackNavigator, type NativeStackScreenProps } from "@react-
 import { Linking } from "react-native";
 
 import { useTheme } from "../design/index.ts";
+import { ScanInvitationScreen } from "../features/joining/ScanInvitationScreen.tsx";
 import { CreateAccountHost, RecoveryHost } from "../features/registration/FlowHosts.tsx";
 import { RootScreen } from "../screens/RootScreen.tsx";
 import { useModel, useServices } from "../services.tsx";
@@ -51,7 +52,7 @@ export function RootNavigator() {
   const routePending = () => {
     if (!lastEvent || lastEvent.sequence <= handled.current || !navigationRef.isReady()) return;
     handled.current = lastEvent.sequence;
-    const target = routeForIntake(lastEvent, __DEV__);
+    const target = routeForIntake(lastEvent, __DEV__, navigationRef.getCurrentRoute()?.name as keyof RootStackParamList | undefined);
     if (target) navigate(target);
   };
   useEffect(routePending, [lastEvent]);
@@ -64,6 +65,7 @@ export function RootNavigator() {
           {({ navigation }: RootScreenProps<"Bootstrap">) => (
             <RootScreen
               onOpenDeveloperHub={__DEV__ ? () => navigation.popTo("DevHub") : undefined}
+              onScanInvitation={() => navigation.navigate("ScanInvitation")}
               flows={
                 registration
                   ? {
@@ -111,6 +113,11 @@ export function RootNavigator() {
               <Unavailable onReady={() => navigation.goBack()} />
             )
           }
+        </Stack.Screen>
+        <Stack.Screen name="ScanInvitation" options={{ headerShown: false, presentation: "fullScreenModal", animation: "slide_from_bottom" }}>
+          {({ navigation }: RootScreenProps<"ScanInvitation">) => (
+            <ScanInvitationScreen accept={(text) => links.accept(text)} onDone={() => navigation.goBack()} />
+          )}
         </Stack.Screen>
         {development?.developmentScreens(Stack)}
       </Stack.Navigator>

@@ -1,0 +1,281 @@
+import type { InvitationPreview, InvitationPreviewError, InvitationPreviewResult } from "../../api/invitationPreview.ts";
+import type { ExitState, JoinAcademy, JoinIntent, JoinOutcome, JoinService, JoinState } from "../../api/invitations.ts";
+import { Model } from "../../core/model.ts";
+import { LatestRequest, type AccountScope } from "../../core/scope.ts";
+import type { InvitationLink } from "../../links/deepLinks.ts";
+import type { PendingInvitation } from "../../links/pendingInvitation.ts";
+import { JOIN_MESSAGES } from "./messages.ts";
+
+/**
+ * - `resolving`: asking the trusted service which path this account takes.
+ * - `review`: a unique eligible academy record (`existing`); the student confirms the connection explicitly.
+ * - `enroll`: new or returning participation (`enroll`); handed to the enrollment screens (`enrollment`).
+ * - `connected`: acknowledged by the server (`joined`); the welcome and Home follow.
+ * - `exit`: a safe outcome with staff guidance, the booking form, or an invalid invitation (`exit`).
+ * - `failed`: the resolution couldn't be read; Try again.
+ * - `setup`: the account must finish global setup first (the student continues to it).
+ * - `blocked`: not a student account, or the login number is unverified.
+ */
+export type JoinPhase = "resolving" | "review" | "enroll" | "connected" | "exit" | "failed" | "setup" | "blocked";
+
+export type PreviewState =
+  | Readonly<{ status: "loading" }>
+  | Readonly<{ status: "ready"; preview: InvitationPreview }>
+  | Readonly<{ status: "failed"; error: InvitationPreviewError }>;
+
+/** The typed handoff to the welcome (milestone 08) and Home: the academy the server connected. */
+export type JoinedAcademy = Readonly<{ academy: JoinAcademy; alreadyConnected: boolean }>;
+
+/** The typed handoff to enrollment (milestone 08): the offer as resolved, for this invitation kind. */
+export type EnrollmentOffer = Extract<JoinState, { result: "enroll" }> & Readonly<{ kind: "invite" | "booking" }>;
+export type EnrollmentChoice = Readonly<{ trackId: string | null; groupId: string | null }>;
+
+export type JoinFlowDependencies = Readonly<{
+  join: JoinService;
+  preview: (invitation: InvitationLink, signal?: AbortSignal) => Promise<InvitationPreviewResult>;
+  /** The signed-in account. A new account gets a new flow. */
+  scope: AccountScope;
+  /** The pending invitation this flow resolves. A newer invitation gets a new flow. */
+  invitation: PendingInvitation;
+  /** Clears the pending invitation only if it is still this one. */
+  clear: (invitation: PendingInvitation) => Promise<void>;
+}>;
+
+/**
+ * Joining one academy from one pending invitation for one account. The credential-free preview shows the
+ * academy and year; the bearer resolution decides the path; only an explicit confirmation of the reviewed
+ * resolution (its opaque `confirmation`) links or enrolls. Answers for another account, an older invitation
+ * or a superseded request are ignored. A lost completion is repeated unchanged, never assumed.
+ */
+export class JoinFlow extends Model {
+  phase: JoinPhase = "resolving";
+  preview: PreviewState = { status: "loading" };
+  /** The resolution being shown (`review`, `enroll`, `exit`). */
+  state: JoinState | null = null;
+  exit: ExitState | null = null;
+  joined: JoinedAcademy | null = null;
+  /** The enrollment choice last sent; kept through `group_full` and `changed` so the student can pick again. */
+  lastChoice: EnrollmentChoice | null = null;
+  /** The student said the shown record isn't theirs: staff guidance, nothing sent. */
+  disputed = false;
+  busy = false;
+  error: string | null = null;
+  notice: string | null = null;
+
+  private readonly deps: JoinFlowDependencies;
+  private readonly resolution = new LatestRequest();
+  private readonly previewRequest = new LatestRequest();
+  /** The completion awaiting a known outcome; repeated unchanged after a lost answer. */
+  private sent: JoinIntent | null = null;
+  private started = false;
+  private disposed = false;
+
+  constructor(deps: JoinFlowDependencies) {
+    super();
+    this.deps = deps;
+  }
+
+  get invitation(): PendingInvitation {
+    return this.deps.invitation;
+  }
+
+  /** The academy shown in the header: the preview, else the resolution. */
+  get academyName(): string | null {
+    if (this.preview.status === "ready") return this.preview.preview.academy.name;
+    return this.state?.academy?.name ?? this.joined?.academy.name ?? null;
+  }
+
+  get enrollment(): EnrollmentOffer | null {
+    const state = this.state;
+    if (this.phase !== "enroll" || state?.result !== "enroll") return null;
+    return { ...state, kind: this.deps.invitation.kind === "student" ? "invite" : "booking" };
+  }
+
+  start(): void {
+    if (this.started || this.disposed) return;
+    this.started = true;
+    void this.loadPreview();
+    void this.resolve();
+  }
+
+  retry(): void {
+    if (this.disposed || this.busy) return;
+    if (this.preview.status === "failed") void this.loadPreview();
+    if (this.phase === "failed") void this.resolve();
+  }
+
+  /** Explicitly connect the reviewed record (`existing`). */
+  async confirm(): Promise<void> {
+    const state = this.state;
+    if (this.phase !== "review" || state?.result !== "existing" || this.busy || this.disputed) return;
+    await this.complete(this.sent?.intent === "connect" ? this.sent : { intent: "connect", confirmation: state.confirmation });
+  }
+
+  /** Enroll with the reviewed offer (`enroll`); the enrollment screens pick the track and group. */
+  async enroll(choice: EnrollmentChoice): Promise<void> {
+    const state = this.state;
+    if (this.phase !== "enroll" || state?.result !== "enroll" || this.busy) return;
+    const same = this.sent?.intent === "enroll" && this.sent.trackId === choice.trackId && this.sent.groupId === choice.groupId;
+    this.lastChoice = choice;
+    await this.complete(same ? this.sent! : { intent: "enroll", confirmation: state.confirmation, ...choice });
+  }
+
+  /** "Not me" on the reviewed record: staff guidance; nothing is sent or created. */
+  dispute(disputed: boolean): void {
+    if (this.phase !== "review" || this.busy) return;
+    this.disputed = disputed;
+    this.error = null;
+    this.changed();
+  }
+
+  dispose(): void {
+    this.disposed = true;
+    this.resolution.cancel();
+    this.previewRequest.cancel();
+  }
+
+  private get active(): boolean {
+    return !this.disposed && this.deps.scope.isActive;
+  }
+
+  private async loadPreview(): Promise<void> {
+    const ticket = this.previewRequest.begin();
+    this.preview = { status: "loading" };
+    this.changed();
+    const result = await this.deps.preview(this.deps.invitation, ticket.signal);
+    if (!this.active || !ticket.isCurrent()) return;
+    if (result.ok) {
+      this.preview = { status: "ready", preview: result.value };
+    } else if (result.error === "cancelled") {
+      return;
+    } else if (result.error === "invalid") {
+      this.preview = { status: "failed", error: "invalid" };
+      this.resolution.cancel();
+      this.apply({ result: "invalid", academy: null }, "resolve");
+      return;
+    } else {
+      this.preview = { status: "failed", error: result.error };
+    }
+    this.changed();
+  }
+
+  private async resolve(notice: string | null = null): Promise<void> {
+    const ticket = this.resolution.begin();
+    this.phase = "resolving";
+    this.error = null;
+    this.notice = notice;
+    this.sent = null;
+    this.disputed = false;
+    this.changed();
+    const outcome = await this.deps.join.resolve(this.deps.invitation, { scope: this.deps.scope, signal: ticket.signal });
+    if (!this.active || !ticket.isCurrent()) return;
+    this.handle(outcome, "resolve", notice);
+  }
+
+  private async complete(intent: JoinIntent): Promise<void> {
+    const ticket = this.resolution.begin();
+    this.sent = intent;
+    this.busy = true;
+    this.error = null;
+    this.notice = null;
+    this.changed();
+    const outcome = await this.deps.join.complete(this.deps.invitation, intent, { scope: this.deps.scope, signal: ticket.signal });
+    if (!this.active || !ticket.isCurrent()) return;
+    this.busy = false;
+    this.handle(outcome, "complete");
+  }
+
+  private handle(outcome: JoinOutcome, source: "resolve" | "complete", notice: string | null = null): void {
+    if (outcome.ok) return this.apply(outcome.value, source, notice);
+    switch (outcome.error) {
+      case "cancelled":
+      case "unauthenticated":
+        // The session signs out; nothing to show for this account.
+        return;
+      case "entry_changed":
+        // Nothing was saved. Show the fresh resolution with its own confirmation and ask again.
+        this.sent = null;
+        this.apply(outcome.state, "resolve", JOIN_MESSAGES.entryChanged);
+        return;
+      case "student_required":
+        this.phase = "blocked";
+        this.error = JOIN_MESSAGES.studentRequired;
+        break;
+      case "phone_unverified":
+        this.phase = "blocked";
+        this.error = JOIN_MESSAGES.phoneUnverified;
+        break;
+      case "invalid":
+        this.apply({ result: "invalid", academy: null }, "resolve");
+        return;
+      default: {
+        const message =
+          outcome.error === "network" ? JOIN_MESSAGES.network : outcome.error === "rate_limited" ? JOIN_MESSAGES.rateLimited : null;
+        if (source === "resolve") {
+          this.phase = "failed";
+          this.error = message ?? JOIN_MESSAGES.resolveFailed;
+        } else {
+          // The completion's outcome is unknown or refused: keep the reviewed state and repeat the same request.
+          this.error = message ?? JOIN_MESSAGES.confirmFailed;
+        }
+      }
+    }
+    this.changed();
+  }
+
+  private apply(state: JoinState, source: "resolve" | "complete", notice: string | null = null): void {
+    this.notice = notice;
+    this.error = null;
+    this.busy = false;
+    switch (state.result) {
+      case "existing":
+        this.state = state;
+        this.phase = "review";
+        this.disputed = false;
+        break;
+      case "enroll":
+        this.state = state;
+        this.phase = "enroll";
+        break;
+      case "connected":
+        this.state = state;
+        this.joined = { academy: state.academy, alreadyConnected: source === "resolve" && this.sent === null };
+        this.phase = "connected";
+        this.sent = null;
+        void this.deps.clear(this.deps.invitation);
+        break;
+      case "invalid":
+        void this.deps.clear(this.deps.invitation);
+      // falls through
+      case "staff_help":
+      case "level_unavailable":
+      case "closed":
+      case "unavailable":
+      case "form":
+        this.state = state;
+        this.exit = state;
+        this.phase = "exit";
+        this.sent = null;
+        break;
+      case "group_full":
+      case "invalid_choice":
+      case "changed":
+        if (source === "complete") {
+          // Resolve again; the level and the last choice stay for the student to pick again.
+          void this.resolve(JOIN_MESSAGES.choiceChanged);
+          return;
+        }
+        this.phase = "failed";
+        this.error = JOIN_MESSAGES.resolveFailed;
+        break;
+      case "setup_required":
+        this.phase = "setup";
+        break;
+      case "unverified":
+        this.phase = "blocked";
+        this.error = JOIN_MESSAGES.phoneUnverified;
+        break;
+    }
+    this.changed();
+  }
+}

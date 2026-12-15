@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { Share, StyleSheet } from "react-native";
+import { Linking, Share, StyleSheet } from "react-native";
 
 import { normalizeEgyptianPhone } from "../auth/phone.ts";
 import { Button } from "../design/index.ts";
@@ -7,9 +7,13 @@ import { SignInScreen } from "../features/auth/SignInScreen.tsx";
 import { SignedInScreen } from "../features/auth/SignedInScreen.tsx";
 import { rootContent } from "../features/auth/rootContent.ts";
 import { SignInForm } from "../features/auth/signInForm.ts";
+import { SignedOutInvitation } from "../features/joining/JoiningScreens.tsx";
+import { JoiningRoot } from "../features/joining/JoiningRoot.tsx";
+import { InvitationPreviewModel } from "../features/joining/invitationPreviewModel.ts";
 import type { AuthHandoff } from "../features/registration/handoff.ts";
+import type { PendingInvitation } from "../links/pendingInvitation.ts";
 import { SetupHost } from "../features/setup/SetupHost.tsx";
-import { useModel, useServices } from "../services.tsx";
+import { useModel, useServices, type InvitationPreviewer } from "../services.tsx";
 import { BootstrapScreen } from "./BootstrapScreen.tsx";
 
 export type AccountFlowLinks = Readonly<{
@@ -19,20 +23,34 @@ export type AccountFlowLinks = Readonly<{
 
 /**
  * The production entry. Shows session restoration, sign-in, or for a signed-in account student setup
- * routed by the trusted setup status (after every sign-in and every restore), then the signed-in landing.
- * The pending invitation stays in secure storage throughout; sign-in, setup and sign-out never clear it.
+ * routed by the trusted setup status (after every sign-in and every restore), then joining (docs/joining.md).
+ * Signed out with a pending invitation, the credential-free preview comes first, then sign-in. The pending
+ * invitation stays in secure storage through sign-in, account creation, setup and sign-out; only joining
+ * clears it (connected, invalid or cancelled).
  * `flows` opens account creation and recovery; pass it only when a registration service is bound.
  */
-export function RootScreen({ onOpenDeveloperHub, flows }: { onOpenDeveloperHub?: () => void; flows?: AccountFlowLinks }) {
-  const { session, authHandoff, setup } = useServices();
+export function RootScreen({
+  onOpenDeveloperHub,
+  flows,
+  onScanInvitation,
+}: {
+  onOpenDeveloperHub?: () => void;
+  flows?: AccountFlowLinks;
+  /** Opens the QR scanner route. */
+  onScanInvitation: () => void;
+}) {
+  const { session, authHandoff, setup, links, invitations } = useServices();
   const { state, signingIn, scope } = useModel(session);
+  const { pending } = useModel(links);
+  // Remounting setup re-reads the trusted status (joining asked for setup again).
+  const [setupGeneration, setSetupGeneration] = useState(0);
   const developerMenu = onOpenDeveloperHub ? (
     <Button label="Developer menu" variant="ghost" size="sm" onPress={onOpenDeveloperHub} style={styles.developer} />
   ) : null;
 
   switch (rootContent(state, signingIn)) {
-    case "signIn":
-      return (
+    case "signIn": {
+      const signIn = (
         <SessionSignIn
           footer={developerMenu}
           handoff={authHandoff}
@@ -40,16 +58,83 @@ export function RootScreen({ onOpenDeveloperHub, flows }: { onOpenDeveloperHub?:
           submit={(phone, password) => session.signIn(phone, password)}
         />
       );
+      if (!pending || !invitations) return signIn;
+      return (
+        <SignedOutEntry
+          key={invitationKey(pending)}
+          invitation={pending}
+          preview={invitations.preview}
+          signIn={signIn}
+          onCreateAccount={flows?.onCreateAccount}
+          onCancel={() => void links.clearIfPending(pending)}
+          footer={developerMenu}
+        />
+      );
+    }
     case "signedIn": {
       const signOut = () => void session.signOut();
-      // Milestone 07 renders `postSetupDestination(next, links.pending !== null)` here (joining or Home).
-      const landing = () => <SignedInScreen onSignOut={signOut} footer={developerMenu} />;
-      if (!setup || !scope) return landing();
-      return <SetupHost service={setup} scope={scope} share={shareLink} onSignOut={signOut} complete={landing} footer={developerMenu} />;
+      if (!setup || !scope) return <SignedInScreen onSignOut={signOut} footer={developerMenu} />;
+      return (
+        <SetupHost
+          key={setupGeneration}
+          service={setup}
+          scope={scope}
+          share={shareLink}
+          onSignOut={signOut}
+          complete={(next) => (
+            <JoiningRoot
+              next={next}
+              scope={scope}
+              invitations={invitations}
+              links={links}
+              openScanner={onScanInvitation}
+              openUrl={(url) => void Linking.openURL(url).catch(() => {})}
+              onSignOut={signOut}
+              onSetupRequired={() => setSetupGeneration((value) => value + 1)}
+              footer={developerMenu}
+            />
+          )}
+          footer={developerMenu}
+        />
+      );
     }
     case "status":
       return <BootstrapScreen onOpenDeveloperHub={onOpenDeveloperHub} />;
   }
+}
+
+/** A stable identity for one received invitation (never the whole token). */
+export function invitationKey(invitation: PendingInvitation): string {
+  return `${invitation.kind}:${invitation.receivedAt}:${invitation.token.slice(0, 8)}`;
+}
+
+/**
+ * Signed out with a pending invitation: the preview with Sign in and Create account. Sign in shows the
+ * ordinary form; the invitation stays pending and its preview returns after a sign-out.
+ */
+function SignedOutEntry({
+  invitation,
+  preview,
+  signIn,
+  onCreateAccount,
+  onCancel,
+  footer,
+}: {
+  invitation: PendingInvitation;
+  preview: InvitationPreviewer;
+  signIn: ReactNode;
+  onCreateAccount?: () => void;
+  onCancel: () => void;
+  footer: ReactNode;
+}) {
+  const [model] = useState(() => new InvitationPreviewModel(invitation, preview));
+  const [signingIn, setSigningIn] = useState(false);
+  useEffect(() => {
+    void model.start();
+    return () => model.dispose();
+  }, [model]);
+  if (signingIn) return <>{signIn}</>;
+  return <SignedOutInvitation model={model} onSignIn={() => setSigningIn(true)} onCreateAccount={onCreateAccount} onCancel={onCancel} footer={footer} />;
 }
 
 /**

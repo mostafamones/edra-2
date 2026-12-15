@@ -15,7 +15,6 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ArtworkBanner, Icon, LAYOUT, SPACING, Text, resolveArtwork, useTheme } from "../../design/index.ts";
 
 const HERO_ARTWORK = "languages/open-book";
-const HERO_PALETTE = resolveArtwork(HERO_ARTWORK).palette;
 const MAX_FORM_WIDTH = 480;
 
 export type AuthScaffoldProps = {
@@ -28,6 +27,9 @@ export type AuthScaffoldProps = {
   children: ReactNode;
   /** Primary actions pinned to the bottom of the column (they scroll with it on short screens). */
   actions?: ReactNode;
+  /** An academy's artwork and tint for the hero (invitations); defaults to the open book. */
+  artwork?: string | null;
+  artworkColor?: string | null;
 };
 
 /**
@@ -35,7 +37,9 @@ export type AuthScaffoldProps = {
  * so the status bar stays light), then a keyboard-aware form column. Content scrolls above the keyboard
  * (iOS keyboard insets, Android `KeyboardAvoidingView`) and taps on controls work while it is open.
  */
-export function AuthScaffold({ compact = false, leading, trailing, children, actions }: AuthScaffoldProps) {
+export function AuthScaffold({ compact = false, leading, trailing, children, actions, artwork, artworkColor }: AuthScaffoldProps) {
+  const heroArtwork = artwork === undefined ? HERO_ARTWORK : artwork;
+  const heroPalette = resolveArtwork(heroArtwork, artworkColor).palette;
   const { colors, scheme } = useTheme();
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
@@ -56,11 +60,11 @@ export function AuthScaffold({ compact = false, leading, trailing, children, act
           showsVerticalScrollIndicator={false}
         >
           <View
-            style={{ paddingTop: insets.top, backgroundColor: HERO_PALETTE.bgFrom }}
+            style={{ paddingTop: insets.top, backgroundColor: heroPalette.bgFrom }}
             accessibilityElementsHidden
             importantForAccessibility="no-hide-descendants"
           >
-            <ArtworkBanner artwork={HERO_ARTWORK} variant="tile" style={[styles.hero, { height: heroHeight }]} />
+            <ArtworkBanner artwork={heroArtwork} color={artworkColor} variant="tile" style={[styles.hero, { height: heroHeight }]} />
             {scheme === "dark" ? (
               <LinearGradient pointerEvents="none" colors={["transparent", colors.background]} style={styles.heroFade} />
             ) : null}

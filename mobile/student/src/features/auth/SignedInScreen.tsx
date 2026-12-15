@@ -5,8 +5,8 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Button, SPACING, Text, useTheme } from "../../design/index.ts";
 
 /**
- * Temporary landing once student setup is complete: confirms the account and offers sign-out. The joining
- * milestone (07) replaces it with joining or Home; it holds no account data.
+ * Temporary Home placeholder for an account with a connected academy (or without bound services): confirms
+ * the account and offers sign-out. Phase 3 Home replaces it; it holds no account data.
  */
 export function SignedInScreen({ onSignOut, footer }: { onSignOut: () => void; footer?: ReactNode }) {
   const { colors } = useTheme();

@@ -14,7 +14,7 @@ export type SetupHostProps = {
   scope: AccountScope;
   share: (link: string) => Promise<void>;
   onSignOut: () => void;
-  /** What follows completed setup (`join` or `done`); the joining milestone replaces the landing here. */
+  /** What follows completed setup (`join` or `done`): joining (`JoiningRoot`). */
   complete: (next: "join" | "done") => ReactNode;
   footer?: ReactNode;
   clock?: Clock;
