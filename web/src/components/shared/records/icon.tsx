@@ -1,10 +1,9 @@
 import { HugeiconsIcon } from "@hugeicons/react";
 import { ArtworkArt } from "@/components/shared/artwork/art";
 import { findArtwork } from "@/lib/artwork";
-import { RECORD_KIND_ICONS, UNAVAILABLE_RECORD_ICON, recordAvailable } from "../records";
-import type { ConcernLink } from "../validation";
+import { RECORD_KIND_ICONS, UNAVAILABLE_RECORD_ICON, recordAvailable, type RecordLink } from "./model";
 
-export function RecordIcon({ record }: { record: ConcernLink }) {
+export function RecordIcon({ record }: { record: RecordLink }) {
   const available = recordAvailable(record);
   const artwork = available && record.kind === "content_lesson" && findArtwork(record.artwork);
   if (artwork) return <ArtworkArt variant="tile" className="size-8 shrink-0 rounded-md" artwork={artwork.id} color={record.artworkColor} aria-hidden="true" />;

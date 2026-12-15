@@ -35,7 +35,11 @@ const TYPE_LABEL: Record<ReportResult["type"], string> = { exam: "Exam", assignm
 const ACCESS_LABEL = { locked: "Not unlocked", active: "Open", expired: "Access expired", revoked: "Access removed" } as const;
 
 /** The parent report, shared verbatim by the private link and the staff preview. No staff links. */
-export function ParentReportView({ report, loadOlder }: { report: ParentReport; loadOlder: (page: { before: string; beforeId: string }) => Promise<ReportPage> }) {
+export function ParentReportView({ report, loadOlder, announcements }: {
+  report: ParentReport; loadOlder: (page: { before: string; beforeId: string }) => Promise<ReportPage>;
+  /** Academy announcements for this report, kept apart from the official activity and metrics. */
+  announcements?: ReactNode;
+}) {
   const exams = resultSummary(report.results, "exam");
   const assignments = resultSummary(report.results, "assignment");
   const attendance = report.attendance;
@@ -64,6 +68,8 @@ export function ParentReportView({ report, loadOlder }: { report: ParentReport; 
           ? <ul className="-my-1 divide-y divide-border/60">{recap.earlier.map(item => <ActivityRow key={`${item.kind}:${item.id}`} item={item} />)}</ul>
           : <Nothing icon={Clock01Icon} title={recap.day ? "Nothing earlier" : "Nothing yet this year"} />}
       </Section>
+
+      {announcements}
 
       <section aria-label="This year" className={cn("grid grid-cols-2 gap-3", attendance ? "lg:grid-cols-4" : "lg:grid-cols-3")}>
         {attendance && (

@@ -1,0 +1,439 @@
+openapi: 3.1.0
+info:
+  title: Edra announcements API (staff)
+  version: "1.0.0"
+  description: |
+    Bearer-token announcements for signed-in Edra staff (owner, head_admin, admin, instructor), for native
+    clients. It shares authentication, response (snake_case JSON, `Cache-Control: no-store`, `X-Request-Id`),
+    throttling and CORS conventions with `sessions-attendance.openapi.yaml`; only what differs is stated here.
+    Product rules: [announcements](../product/domains/announcements.md).
+
+    **Authority.** Every operation runs as the token's user through the same database functions as the web
+    app, which recheck active membership, role, authorship, instructor publishing scope, tenant and the open
+    academic year on every request. Owners, Head Admins and Admins manage every announcement of the academy and
+    may target the entire academy or staff. Instructors publish only within the grades and groups assigned to
+    them (`403 NO_ANNOUNCEMENT_SCOPE` without any; `403 AUDIENCE_REJECTED` when any part of the audience is
+    outside it — nothing is trimmed or partially published) and manage only their own announcements.
+    `actions`, `manages` and `can_see_reactors` in responses are presentation hints; the server decides.
+    `403 FORBIDDEN` means the caller is not an active staff member of the academy: drop its local data.
+    Path ids that are not UUIDs answer `404` without a database call.
+
+    **Retries.** Creation (`POST .../announcements`) requires an `Idempotency-Key` UUID header, which becomes
+    the announcement id: a retry returns the stored announcement. Edits, schedule cancellation, deletion,
+    correction and withdrawal name the `expected_version` they were decided on (`409 ANNOUNCEMENT_STALE` when it
+    moved; read it again). Reactions and read receipts are naturally repeatable.
+
+    **Privacy.** Students and parents have no bearer access to announcements. Reaction identities
+    (`GET .../reactions`) are returned only to the author, management and staff recipients of a staff
+    announcement (`403 NOT_PERMITTED` otherwise). Responses never include parent phone numbers.
+
+    **Scheduling.** `scheduled_for` is an instant at least one minute and at most one year ahead. The recipient
+    counts of a scheduled announcement are a preview; recipients are resolved and frozen when it publishes.
+    When it cannot publish its `state` becomes `failed` with a `failure` reason; correct it with `PATCH` and an
+    action, or cancel the schedule.
+servers:
+  - url: http://app.edra.localhost:3000
+    description: Local development (the staff origin; requires the app.edra.localhost host)
+  - url: "{staffOrigin}"
+    description: Deployed staff origin (the value of EDRA_APP_ORIGIN)
+    variables:
+      staffOrigin:
+        default: https://app.example.invalid
+security:
+  - staffToken: []
+tags:
+  - name: Announcements
+  - name: Audience
+  - name: Recipients
+  - name: Scope
+paths:
+  /api/v1/academies/{academyId}/announcements:
+    parameters: [{ $ref: "#/components/parameters/AcademyId" }]
+    get:
+      tags: [Announcements]
+      summary: List announcements (25 per page by default, keyset)
+      description: |
+        `box=sent` lists published and withdrawn announcements; `drafts` lists draft, scheduled and failed ones
+        (management sees the academy's, instructors their own); `received` lists published staff announcements
+        addressed to the caller, with `unread`. Pass the last item's `sort_at` and `id` as `before`/`before_id`.
+      parameters:
+        - { name: box, in: query, schema: { type: string, enum: [sent, drafts, received], default: sent } }
+        - { name: status, in: query, schema: { type: string, enum: [published, withdrawn, draft, scheduled, failed] } }
+        - { name: before, in: query, schema: { type: string, format: date-time } }
+        - { name: before_id, in: query, schema: { type: string, format: uuid } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 25 } }
+        - { name: q, in: query, schema: { type: string, maxLength: 100 }, description: Matches the title or an audience label }
+      responses:
+        "200": { description: One page, content: { application/json: { schema: { $ref: "#/components/schemas/ListPage" } } } }
+        "400": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+    post:
+      tags: [Announcements]
+      summary: Create an announcement and save, schedule or publish it
+      parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [announcement]
+              properties:
+                announcement: { $ref: "#/components/schemas/AnnouncementInput" }
+                action: { type: string, enum: [draft, schedule, publish], default: draft }
+                scheduled_for: { type: [string, "null"], format: date-time, description: Required for schedule }
+      responses:
+        "201": { description: The stored announcement, content: { application/json: { schema: { $ref: "#/components/schemas/Announcement" } } } }
+        "400": { $ref: "#/components/responses/Error" }
+        "403": { description: "FORBIDDEN, NOT_PERMITTED (academy/staff-wide as instructor), NO_ANNOUNCEMENT_SCOPE, AUDIENCE_REJECTED", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "409": { description: YEAR_CLOSED, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "422": { description: "TARGET_UNAVAILABLE (unknown or other-academy id), RECORD_RELEASED, NO_RECIPIENTS; 409 RECORD_UNAVAILABLE", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /api/v1/academies/{academyId}/announcements/context:
+    parameters: [{ $ref: "#/components/parameters/AcademyId" }]
+    get:
+      tags: [Announcements]
+      summary: What the caller may do in the composer
+      responses:
+        "200":
+          description: Role, open year, whether the caller can publish now and their assigned scope
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  role: { type: string }
+                  year_id: { type: [string, "null"] }
+                  manager: { type: boolean }
+                  can_publish: { type: boolean }
+                  scope: { type: array, items: { $ref: "#/components/schemas/ScopeItem" } }
+  /api/v1/academies/{academyId}/announcements/unread:
+    parameters: [{ $ref: "#/components/parameters/AcademyId" }]
+    get:
+      tags: [Recipients]
+      summary: Unread received staff announcements
+      responses:
+        "200": { description: Count, content: { application/json: { schema: { type: object, properties: { unread: { type: integer } } } } } }
+  /api/v1/academies/{academyId}/announcements/audience:
+    parameters: [{ $ref: "#/components/parameters/AcademyId" }]
+    get:
+      tags: [Audience]
+      summary: Search audience options
+      description: Up to 20 options of each kind. Instructors see only grades, groups and students within their scope; sessions, classes and assessments are checked in full when previewed or published.
+      parameters:
+        - { name: q, in: query, schema: { type: string, maxLength: 100 } }
+        - { name: kind, in: query, schema: { type: string, enum: [level, group, session, class, assignment, exam, student] } }
+      responses:
+        "200":
+          description: Options
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items: { type: object, properties: { kind: { type: string }, id: { type: string }, label: { type: string }, detail: { type: [string, "null"] } } }
+    post:
+      tags: [Audience]
+      summary: Preview deduplicated recipient counts
+      description: Applies the same authority and resolution as publication and writes nothing.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [mode, targets]
+              properties:
+                mode: { type: string, enum: [students, staff] }
+                delivery: { type: [string, "null"], enum: [students, parents, both, null] }
+                targets: { type: array, items: { $ref: "#/components/schemas/Target" } }
+      responses:
+        "200": { description: Counts, content: { application/json: { schema: { $ref: "#/components/schemas/Counts" } } } }
+        "403": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+  /api/v1/academies/{academyId}/announcements/{announcementId}:
+    parameters: [{ $ref: "#/components/parameters/AcademyId" }, { $ref: "#/components/parameters/AnnouncementId" }]
+    get:
+      tags: [Announcements]
+      summary: One announcement
+      description: Visible to management, its author and (published or withdrawn) staff recipients; a withdrawn staff announcement answers 409 ANNOUNCEMENT_WITHDRAWN to recipients who do not manage it.
+      responses:
+        "200": { description: Announcement, content: { application/json: { schema: { $ref: "#/components/schemas/Announcement" } } } }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+    patch:
+      tags: [Announcements]
+      summary: Edit an unpublished announcement and save, schedule or publish it
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [expected_version, announcement]
+              properties:
+                expected_version: { type: integer }
+                announcement: { $ref: "#/components/schemas/AnnouncementInput" }
+                action: { type: string, enum: [draft, schedule, publish], default: draft }
+                scheduled_for: { type: [string, "null"], format: date-time }
+      responses:
+        "200": { description: Announcement, content: { application/json: { schema: { $ref: "#/components/schemas/Announcement" } } } }
+        "409": { description: "ANNOUNCEMENT_STALE, ANNOUNCEMENT_STATE (already published), YEAR_CLOSED", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    delete:
+      tags: [Announcements]
+      summary: Delete a draft, scheduled or failed announcement (never a published one)
+      parameters: [{ name: expected_version, in: query, required: true, schema: { type: integer } }]
+      responses:
+        "204": { description: Deleted }
+        "409": { $ref: "#/components/responses/Error" }
+  /api/v1/academies/{academyId}/announcements/{announcementId}/schedule:
+    parameters: [{ $ref: "#/components/parameters/AcademyId" }, { $ref: "#/components/parameters/AnnouncementId" }]
+    delete:
+      tags: [Announcements]
+      summary: Cancel a schedule (returns it to draft)
+      parameters: [{ name: expected_version, in: query, required: true, schema: { type: integer } }]
+      responses:
+        "200": { description: Announcement, content: { application/json: { schema: { $ref: "#/components/schemas/Announcement" } } } }
+        "409": { $ref: "#/components/responses/Error" }
+  /api/v1/academies/{academyId}/announcements/{announcementId}/correction:
+    parameters: [{ $ref: "#/components/parameters/AcademyId" }, { $ref: "#/components/parameters/AnnouncementId" }]
+    post:
+      tags: [Announcements]
+      summary: Correct a published announcement's title and body
+      description: Keeps the audience, records the previous text in `revisions`, marks it edited and notifies nobody.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [expected_version, title, body]
+              properties: { expected_version: { type: integer }, title: { type: string, maxLength: 150 }, body: { type: string, maxLength: 5000 } }
+      responses:
+        "200": { description: Announcement, content: { application/json: { schema: { $ref: "#/components/schemas/Announcement" } } } }
+        "409": { $ref: "#/components/responses/Error" }
+  /api/v1/academies/{academyId}/announcements/{announcementId}/withdrawal:
+    parameters: [{ $ref: "#/components/parameters/AcademyId" }, { $ref: "#/components/parameters/AnnouncementId" }]
+    post:
+      tags: [Announcements]
+      summary: Withdraw a published announcement
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [expected_version], properties: { expected_version: { type: integer } } } } }
+      responses:
+        "200": { description: Announcement, content: { application/json: { schema: { $ref: "#/components/schemas/Announcement" } } } }
+        "409": { $ref: "#/components/responses/Error" }
+  /api/v1/academies/{academyId}/announcements/{announcementId}/read:
+    parameters: [{ $ref: "#/components/parameters/AcademyId" }, { $ref: "#/components/parameters/AnnouncementId" }]
+    post:
+      tags: [Recipients]
+      summary: Mark a received staff announcement read
+      responses:
+        "204": { description: Read }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { description: ANNOUNCEMENT_WITHDRAWN, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /api/v1/academies/{academyId}/announcements/{announcementId}/reaction:
+    parameters: [{ $ref: "#/components/parameters/AcademyId" }, { $ref: "#/components/parameters/AnnouncementId" }]
+    put:
+      tags: [Recipients]
+      summary: Set or replace your reaction (staff recipients of a staff announcement)
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [emoji], properties: { emoji: { type: string, description: One emoji } } } } }
+      responses:
+        "200": { description: Aggregate reactions, content: { application/json: { schema: { $ref: "#/components/schemas/Reactions" } } } }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+    delete:
+      tags: [Recipients]
+      summary: Remove your reaction
+      responses:
+        "200": { description: Aggregate reactions, content: { application/json: { schema: { $ref: "#/components/schemas/Reactions" } } } }
+  /api/v1/academies/{academyId}/announcements/{announcementId}/reactions:
+    parameters: [{ $ref: "#/components/parameters/AcademyId" }, { $ref: "#/components/parameters/AnnouncementId" }]
+    get:
+      tags: [Recipients]
+      summary: Reaction identities (author, management, staff-announcement recipients)
+      responses:
+        "200":
+          description: Who reacted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        kind: { type: string, enum: [student, parent, staff], description: "parent: the parent report of that student record, not a verified person" }
+                        emoji: { type: string }
+                        reacted_at: { type: string, format: date-time }
+                        name: { type: [string, "null"] }
+        "403": { $ref: "#/components/responses/Error" }
+  /api/v1/academies/{academyId}/staff/{userId}/announcement-scope:
+    parameters:
+      - { $ref: "#/components/parameters/AcademyId" }
+      - { name: userId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [Scope]
+      summary: An instructor's publishing scope for the open year (management)
+      responses:
+        "200": { description: Scope and choices, content: { application/json: { schema: { $ref: "#/components/schemas/Scope" } } } }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { description: Not an instructor of this academy, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    put:
+      tags: [Scope]
+      summary: Replace an instructor's publishing scope (management)
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, maxItems: 200, items: { type: object, required: [kind, id], properties: { kind: { type: string, enum: [level, group] }, id: { type: string } } } } } } } }
+      responses:
+        "200": { description: Scope, content: { application/json: { schema: { $ref: "#/components/schemas/Scope" } } } }
+        "422": { $ref: "#/components/responses/Error" }
+components:
+  securitySchemes:
+    staffToken: { type: http, scheme: bearer, bearerFormat: JWT, description: A Supabase access token of a staff account }
+  parameters:
+    AcademyId: { name: academyId, in: path, required: true, schema: { type: string, format: uuid } }
+    AnnouncementId: { name: announcementId, in: path, required: true, schema: { type: string, format: uuid } }
+    IdempotencyKey: { name: Idempotency-Key, in: header, required: true, schema: { type: string, format: uuid }, description: Becomes the announcement id; reuse it when retrying }
+  responses:
+    Error: { description: Error, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  schemas:
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code:
+              type: string
+              enum: [INVALID_REQUEST, UNAUTHENTICATED, AMBIGUOUS_AUTHENTICATION, FORBIDDEN, NOT_FOUND, NOT_PERMITTED, YEAR_CLOSED, THROTTLED, INTERNAL,
+                ANNOUNCEMENT_STALE, ANNOUNCEMENT_STATE, ANNOUNCEMENT_WITHDRAWN, NO_ANNOUNCEMENT_SCOPE, AUDIENCE_REJECTED, TARGET_UNAVAILABLE, RECORD_UNAVAILABLE, RECORD_RELEASED, NO_RECIPIENTS]
+            message: { type: string }
+            request_id: { type: string }
+    Target:
+      type: object
+      required: [kind]
+      properties:
+        kind: { type: string, enum: [academy, level, group, session, class, assignment, exam, student, staff] }
+        id: { type: [string, "null"], description: "Level id for level; record UUID for group, session, class (schedule), assignment, exam and student (annual student record); null for academy and staff" }
+    RecordRef:
+      type: object
+      required: [kind, id]
+      properties:
+        kind: { type: string, enum: [session, schedule, assignment, exam, content_lesson] }
+        id: { type: string, format: uuid }
+    AnnouncementInput:
+      type: object
+      required: [title, body, mode, targets]
+      properties:
+        title: { type: string, maxLength: 150 }
+        body: { type: string, maxLength: 5000, description: Plain text; paragraphs and line breaks are preserved }
+        mode: { type: string, enum: [students, staff], description: "staff: targets must be [{kind: staff}] (management only)" }
+        delivery: { type: [string, "null"], enum: [students, parents, both, null], description: Required for students mode }
+        targets: { type: array, minItems: 1, maxItems: 100, items: { $ref: "#/components/schemas/Target" } }
+        records: { type: array, maxItems: 1, items: { $ref: "#/components/schemas/RecordRef" }, description: The academy record referenced by the announcement (at most one) }
+        publish_on:
+          type: [object, "null"]
+          description: "One attached lesson, assignment or exam students cannot see yet (students mode, action draft only). The draft publishes once it is released: a lesson's first publication, an attached assessment's lesson publication, or a standalone exam's opening."
+          properties: { kind: { type: string, enum: [assignment, exam, content_lesson] }, id: { type: string, format: uuid } }
+    Counts:
+      type: object
+      properties: { students: { type: integer }, parents: { type: integer, description: Parent reports }, staff: { type: integer } }
+    Reactions:
+      type: object
+      properties:
+        reactions: { type: array, items: { type: object, properties: { emoji: { type: string }, count: { type: integer } } } }
+        my_reaction: { type: [string, "null"] }
+    Record:
+      type: object
+      description: A referenced record resolved for the reader. A null label means unavailable (removed or no longer readable).
+      properties:
+        kind: { type: string }
+        id: { type: string }
+        label: { type: [string, "null"] }
+        info: { type: [string, "null"] }
+        level: { type: [string, "null"] }
+        at: { type: [string, "null"], format: date-time }
+        destination: { type: [string, "null"] }
+        pending: { type: boolean, description: A lesson or assessment students cannot see yet }
+    Announcement:
+      allOf:
+        - $ref: "#/components/schemas/Reactions"
+        - type: object
+          properties:
+            id: { type: string, format: uuid }
+            state: { type: string, enum: [draft, scheduled, failed, published, withdrawn] }
+            mode: { type: string, enum: [students, staff] }
+            delivery: { type: [string, "null"] }
+            title: { type: string }
+            body: { type: string }
+            version: { type: integer, description: Send as expected_version }
+            revision: { type: integer }
+            author: { type: object, properties: { id: { type: string }, name: { type: [string, "null"] } } }
+            created_at: { type: string, format: date-time }
+            updated_at: { type: string, format: date-time }
+            scheduled_for: { type: [string, "null"], format: date-time }
+            published_at: { type: [string, "null"], format: date-time }
+            edited_at: { type: [string, "null"], format: date-time }
+            edited_by: { type: [string, "null"] }
+            withdrawn_at: { type: [string, "null"], format: date-time }
+            withdrawn_by: { type: [string, "null"] }
+            failure: { type: [string, "null"], enum: [author_unavailable, not_permitted, no_scope, audience_rejected, target_unavailable, no_recipients, year_closed, validation, null] }
+            failed_at: { type: [string, "null"], format: date-time }
+            targets: { type: array, items: { type: object, properties: { kind: { type: string }, id: { type: [string, "null"] }, label: { type: string } } } }
+            records: { type: array, items: { $ref: "#/components/schemas/Record" } }
+            publish_on: { type: [object, "null"], properties: { kind: { type: string }, id: { type: string } } }
+            manages: { type: boolean }
+            recipients:
+              type: [object, "null"]
+              description: Frozen counts once published; read counts only for those who manage it (and staff announcements)
+              properties:
+                students: { type: integer }
+                parents: { type: integer }
+                staff: { type: integer }
+                read: { oneOf: [{ $ref: "#/components/schemas/Counts" }, { type: "null" }] }
+            received: { type: boolean }
+            can_see_reactors: { type: boolean }
+            revisions: { type: array, items: { type: object, properties: { revision: { type: integer }, title: { type: string }, body: { type: string }, replaced_at: { type: string }, replaced_by: { type: [string, "null"] } } } }
+            actions:
+              type: object
+              properties: { edit: { type: boolean }, delete: { type: boolean }, cancel_schedule: { type: boolean }, correct: { type: boolean }, withdraw: { type: boolean }, react: { type: boolean } }
+    ListPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string }
+              state: { type: string }
+              mode: { type: string }
+              delivery: { type: [string, "null"] }
+              title: { type: string }
+              author_name: { type: [string, "null"] }
+              mine: { type: boolean }
+              published_at: { type: [string, "null"] }
+              scheduled_for: { type: [string, "null"] }
+              updated_at: { type: string }
+              failure: { type: [string, "null"] }
+              edited_at: { type: [string, "null"] }
+              audience: { type: [string, "null"] }
+              recipients: { type: [integer, "null"] }
+              unread: { type: [boolean, "null"], description: received box only }
+              sort_at: { type: string, description: Keyset cursor value }
+    ScopeItem:
+      type: object
+      properties: { kind: { type: string, enum: [level, group] }, id: { type: string }, label: { type: string } }
+    Scope:
+      type: object
+      properties:
+        year_id: { type: [string, "null"] }
+        items: { type: array, items: { $ref: "#/components/schemas/ScopeItem" } }
+        levels: { type: array, items: { type: object, properties: { id: { type: string }, label: { type: string } } } }
+        groups: { type: array, items: { type: object, properties: { id: { type: string }, label: { type: string }, level_id: { type: string } } } }

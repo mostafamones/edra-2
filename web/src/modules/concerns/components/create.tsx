@@ -23,7 +23,7 @@ import { ConcernFeedback } from "./feedback";
 import { CONCERN_LIMITS } from "../contracts";
 import { addRecord, recordKey, recordRef } from "../records";
 import type { ConcernLink } from "../validation";
-import { RecordCard } from "./record-card";
+import { RecordCard } from "@/components/shared/records/card";
 import { RecordPicker } from "./record-picker";
 import { ConcernIconButton } from "./icon-button";
 import { ConcernMessageInput, mentionIds, type MentionChoice } from "./mentions";

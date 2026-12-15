@@ -46,7 +46,7 @@ export function TodayEvents({ academy }: { academy: AcademyEntry }) {
         </span>}
       </button>
     </PopoverTrigger>
-    <PopoverContent className="w-80 max-w-[calc(100vw-2rem)] p-5" align="end">
+    <PopoverContent className="w-96 max-w-[calc(100vw-2rem)] p-5" align="end">
       <EventDetails event={event} today={today} now={now} past={past} format="12h" academyId={academy.id} role={academy.role} pending={pendingId !== null} onStart={id => void start(id)} />
     </PopoverContent>
   </Popover>;

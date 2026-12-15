@@ -9,6 +9,7 @@ import { assignmentAcademy, createAssignment, getAssignment, listAssignments, li
 import { listRecordConcerns, readConcernRecords, searchConcernRecords, sendConcernRecords } from "@/modules/concerns/records.server";
 import { CONCERN_RECORD_SEARCH_KINDS, concernLinkKindSchema } from "@/modules/concerns/validation";
 import { examAcademy, getExam, getStudent, listExams } from "@/modules/exams/server";
+import { correctAnnouncement, getAnnouncement, getScope, listAnnouncements, saveAnnouncement, searchAudience, setScope, withdrawAnnouncement } from "@/modules/announcements/server";
 
 import { adminClient, rpc } from "../service";
 import type { CliContext } from "./grants";
@@ -42,6 +43,42 @@ const sectionArtwork = z.object({
   sections: z.array(z.object({ sectionId: guid, artwork: artworkIdSchema.nullable(), color: artworkColorSchema.default(null) }).strict()
     .refine((value) => value.artwork !== null || value.color === null, "A color needs an artwork")).min(1).max(500),
 }).strict();
+const announcementBody = z.object({
+  title: z.string().trim().min(1).max(150), body: z.string().min(1).max(5000), mode: z.enum(["students", "staff"]).default("students"),
+  delivery: z.enum(["students", "parents", "both"]).nullable().default("both"),
+  targets: z.array(z.object({ kind: z.enum(["academy", "level", "group", "session", "class", "assignment", "exam", "student", "staff"]), id: z.string().max(40).nullable().default(null) }).strict()).min(1).max(100),
+  class: z.union([z.object({ sessionId: guid }).strict(), z.object({ scheduleId: guid, date: z.iso.date(), startsAt: z.string() }).strict()]).nullable().default(null),
+}).strict();
+const announcementSave = z.object({
+  announcementId: guid.describe("The create identity: a new UUID per announcement, reused on retry."),
+  announcement: announcementBody, action: z.enum(["draft", "schedule", "publish"]).default("draft"),
+  scheduledFor: z.iso.datetime({ offset: true }).nullable().default(null),
+}).strict();
+const staffAccount = z.string().regex(/^account:staff:[a-z0-9-]+$/);
+const announcementAs = z.object({
+  account: staffAccount.describe("Logical id of the registered synthetic staff account to act as (see `staff`)"),
+  command: z.enum(["save", "correct", "withdraw", "scope"]),
+  announcementId: guid.optional().describe("save: the create identity; correct/withdraw: the announcement"),
+  announcement: announcementBody.optional(), action: z.enum(["draft", "schedule", "publish"]).optional(),
+  scheduledFor: z.iso.datetime({ offset: true }).nullable().optional(),
+  title: z.string().trim().min(1).max(150).optional(), body: z.string().min(1).max(5000).optional(),
+  instructor: staffAccount.optional().describe("scope: the registered instructor whose scope is replaced"),
+  items: z.array(z.object({ kind: z.enum(["level", "group"]), id: z.string().min(1).max(40) }).strict()).max(200).optional(),
+}).strict().refine((value) => ({
+  save: Boolean(value.announcementId && value.announcement && value.action),
+  correct: Boolean(value.announcementId && value.title && value.body),
+  withdraw: Boolean(value.announcementId),
+  scope: Boolean(value.instructor && value.items),
+})[value.command], "Missing fields for this command");
+const announcementActivity = z.object({
+  announcementId: guid,
+  entries: z.array(z.object({
+    kind: z.enum(["student", "parent", "staff"]),
+    id: guid.optional().describe("studentRecordId, for student and parent entries"),
+    account: z.string().regex(/^account:staff:[a-z0-9-]+$/).optional().describe("Logical id of a registered synthetic staff account, for staff entries"),
+    read: z.boolean(), emoji: z.string().min(1).max(16).nullable().default(null),
+  }).strict().refine((entry) => entry.kind === "staff" ? Boolean(entry.account) && !entry.id : Boolean(entry.id) && !entry.account)).min(1).max(500),
+}).strict();
 const key = { key: guid.describe("Idempotency key: a new UUID per intended change, reused for a retry of the same change.") };
 const concernResult = <T>(result: { ok: true; data: T } | { ok: false; code: string }): CliResult => result.ok ? { ok: true, data: result.data } : fail(result.code === "validation" ? "invalid_request" : result.code);
 
@@ -67,7 +104,8 @@ async function studentRow(context: CliContext, assignmentId: string, recordId: s
 
 const SCOPED_ERRORS = new Set(["validation", "invalid_marks", "unauthorized", "busy", "not_found", "idempotency_conflict", "unregistered_student",
   "not_eligible", "invalid_state", "year_unavailable", "exam_not_closed", "not_paper_exam", "invalid_received_at", "existing_work",
-  "invalid_level", "invalid_assessment", "not_published", "no_videos", "progress_unavailable", "extension_used", "timeline_window_unavailable"]);
+  "invalid_level", "invalid_assessment", "not_published", "no_videos", "progress_unavailable", "extension_used", "timeline_window_unavailable",
+  "unregistered_account", "existing_announcement", "not_recipient"]);
 
 /** Calls one scoped private operation for this grant; the database revalidates the grant before anything else. */
 async function scoped(context: CliContext, name: string, args: Record<string, unknown>, apply: boolean): Promise<CliResult> {
@@ -76,7 +114,8 @@ async function scoped(context: CliContext, name: string, args: Record<string, un
     p_grant_id: grant.id, p_token_hash: grant.tokenHash, p_project_ref: grant.projectRef, ...args, p_apply: apply,
   });
   if (error) {
-    const code = error.code === "P0001" && SCOPED_ERRORS.has(error.message) ? (error.message === "validation" ? "invalid_request" : error.message) : "unavailable";
+    const code = error.code === "P0001" && (SCOPED_ERRORS.has(error.message) || error.message.startsWith("announcement_"))
+      ? (error.message === "validation" ? "invalid_request" : error.message) : "unavailable";
     if (apply) log(context, name, { ...args, outcome: code });
     return fail(code);
   }
@@ -353,7 +392,102 @@ export const OPERATIONS: Record<string, Operation<z.ZodType>> = {
     input: retime.extend(key),
     run: (context, input) => scoped(context, "dev_progress_retime", retimeArgs(input, input.key), true),
   }),
+  staff: op({
+    writes: false, description: "Registered synthetic staff accounts of the run: logical id, role and name (for announcement-as and staff announcement activity).",
+    input: z.object({}).strict(),
+    run: async ({ config, grant }) => {
+      const staff = await rpc<{ logical_id: string; role: string; display_name: string; user_id: string }[] | null>(config, "dev_run_staff", { p_run_id: grant.runId });
+      return { ok: true, data: (staff ?? []).map((entry) => ({ account: entry.logical_id, role: entry.role, name: entry.display_name, userId: entry.user_id })) };
+    },
+  }),
+  announcements: op({
+    writes: false, description: "Announcements of the academy you can see: box sent (published/withdrawn), drafts (draft/scheduled/failed) or received.",
+    input: z.object({ box: z.enum(["sent", "drafts", "received"]).default("sent"), limit: z.number().int().min(1).max(50).default(25) }).strict(),
+    run: async ({ grant, authority }, input) => announcementResult(await listAnnouncements({ academyId: grant.academyId, ...input }, authority)),
+  }),
+  announcement: op({
+    writes: false, description: "One announcement as staff see it: audience, recipient and read counts, reactions, history and permitted actions.",
+    input: z.object({ announcementId: guid }).strict(),
+    run: async ({ grant, authority }, { announcementId }) => announcementResult(await getAnnouncement({ academyId: grant.academyId, id: announcementId }, authority)),
+  }),
+  "announcement-audience": op({
+    writes: false, description: "Search announcement audience options you may target (grades, groups, sessions, classes, assessments, students), up to 20 per type.",
+    input: z.object({ query: z.string().max(100).default(""), kind: z.enum(["level", "group", "session", "class", "assignment", "exam", "student"]).nullable().default(null) }).strict(),
+    run: async ({ grant, authority }, input) => announcementResult(await searchAudience({ academyId: grant.academyId, ...input }, authority)),
+  }),
+  "announcement.save": op({
+    writes: true, description: "Create an announcement as you through the announcements domain and save it as a draft, schedule it or publish it now. Targets: academy, level, group, session, class, assignment, exam, student (student record id) or staff.",
+    input: announcementSave,
+    run: async (context, input) => {
+      const result = await saveAnnouncement({ academyId: context.grant.academyId, id: input.announcementId, expectedVersion: null, input: input.announcement,
+        action: input.action, scheduledFor: input.scheduledFor }, context.authority);
+      log(context, "announcement.save", { announcementId: input.announcementId, outcome: result.ok ? result.data.state : result.code });
+      return announcementResult(result);
+    },
+  }),
+  "announcement.correct": op({
+    writes: true, description: "Correct a published announcement's title and body as you (the previous text is kept in its history).",
+    input: z.object({ announcementId: guid, expectedVersion: z.number().int().min(1), title: z.string().trim().min(1).max(150), body: z.string().min(1).max(5000) }).strict(),
+    run: async (context, input) => {
+      const result = await correctAnnouncement({ academyId: context.grant.academyId, id: input.announcementId, expectedVersion: input.expectedVersion, title: input.title, body: input.body }, context.authority);
+      log(context, "announcement.correct", { announcementId: input.announcementId, outcome: result.ok ? "corrected" : result.code });
+      return announcementResult(result);
+    },
+  }),
+  "announcement.withdraw": op({
+    writes: true, description: "Withdraw a published announcement as you.",
+    input: z.object({ announcementId: guid, expectedVersion: z.number().int().min(1) }).strict(),
+    run: async (context, input) => {
+      const result = await withdrawAnnouncement({ academyId: context.grant.academyId, id: input.announcementId, expectedVersion: input.expectedVersion }, context.authority);
+      log(context, "announcement.withdraw", { announcementId: input.announcementId, outcome: result.ok ? "withdrawn" : result.code });
+      return announcementResult(result);
+    },
+  }),
+  "announcement-scope": op({
+    writes: false, description: "An instructor's announcement publishing scope (grades and groups) for the open year, with the available choices.",
+    input: z.object({ userId: guid }).strict(),
+    run: async ({ grant, authority }, { userId }) => announcementResult(await getScope({ academyId: grant.academyId, userId }, authority)),
+  }),
+  "announcement-scope.set": op({
+    writes: true, description: "Replace an instructor's announcement publishing scope as you (management). An empty list removes all publishing scope.",
+    input: z.object({ userId: guid, items: z.array(z.object({ kind: z.enum(["level", "group"]), id: z.string().min(1).max(40) }).strict()).max(200) }).strict(),
+    run: async (context, input) => {
+      const result = await setScope({ academyId: context.grant.academyId, userId: input.userId, items: input.items }, context.authority);
+      log(context, "announcement-scope.set", { userId: input.userId, outcome: result.ok ? "saved" : result.code });
+      return announcementResult(result);
+    },
+  }),
+  "announcement-as.preview": op({
+    writes: false, description: "Preview one announcement command (save, correct, withdraw, scope) as a registered synthetic staff account. Writes nothing.",
+    input: announcementAs,
+    run: (context, input) => scoped(context, "dev_announcement_as", asArgs(input, null), false),
+  }),
+  "announcement-as.apply": op({
+    writes: true, description: "Run one announcement command as a registered synthetic staff account (its role and instructor scope apply): save (draft, schedule, publish), correct, withdraw, or set a registered instructor's scope.",
+    input: announcementAs.safeExtend(key),
+    run: (context, input) => scoped(context, "dev_announcement_as", asArgs(input, input.key), true),
+  }),
+  "announcement-activity.preview": op({
+    writes: false, description: "Preview read state and reactions of registered synthetic recipients (students, their parent reports, staff) on a published announcement.",
+    input: announcementActivity,
+    run: (context, input) => scoped(context, "dev_announcement_activity", { p_key: null, p_announcement_id: input.announcementId, p_entries: input.entries }, false),
+  }),
+  "announcement-activity.set": op({
+    writes: true, description: "Set read state and replace the reaction (null removes it) of registered synthetic recipients on a published announcement.",
+    input: announcementActivity.extend(key),
+    run: (context, input) => scoped(context, "dev_announcement_activity", { p_key: input.key, p_announcement_id: input.announcementId, p_entries: input.entries }, true),
+  }),
 };
+
+function announcementResult<T>(result: { ok: true; data: T } | { ok: false; code: string }): CliResult {
+  return result.ok ? { ok: true, data: result.data } : fail(result.code === "validation" ? "invalid_request" : result.code);
+}
+function asArgs(input: z.infer<typeof announcementAs>, requestKey: string | null) {
+  const { account, command, ...rest } = input as z.infer<typeof announcementAs> & { key?: string };
+  const { key: _key, ...args } = rest;
+  void _key;
+  return { p_key: requestKey, p_account: account, p_command: command, p_args: args };
+}
 
 function retimeArgs(input: z.infer<typeof retime>, requestKey: string | null) {
   return { p_key: requestKey, p_record_id: input.studentRecordId, p_lesson_id: input.lessonId, p_starts_at: input.startsAt };

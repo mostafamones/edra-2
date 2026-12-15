@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
-  AlertCircleIcon, Call02Icon, MailAdd01Icon, MoreHorizontalIcon, SecurityCheckIcon, UserBlock01Icon,
+  AlertCircleIcon, Call02Icon, Megaphone01Icon, MailAdd01Icon, MoreHorizontalIcon, SecurityCheckIcon, UserBlock01Icon,
   UserCheck01Icon, UserGroupIcon, UserMinus01Icon,
 } from "@hugeicons/core-free-icons";
 
@@ -32,6 +32,8 @@ import { InviteDialog } from "./invite-dialog";
 import { RevokeDialog } from "./revoke-dialog";
 import { MemberActionDialog, type MemberAction } from "./member-dialog";
 import { StaffPreview } from "./preview";
+import { AnnouncementScopeDialog } from "@/modules/announcements";
+import { isAcademyManager } from "@/modules/academies/roles";
 
 const DEFAULT_STATUS: InvitationStatusFilter = "pending";
 const STATUS_OPTIONS = [
@@ -54,6 +56,7 @@ export function TeamMembers({ academy, userId, canManage }: {
   const [status, setStatus] = useState<InvitationStatusFilter>(DEFAULT_STATUS);
   const [revoking, setRevoking] = useState<InvitationRow | null>(null);
   const [memberAction, setMemberAction] = useState<MemberAction | null>(null);
+  const [scoping, setScoping] = useState<{ userId: string; name: string } | null>(null);
   const members = useQuery({
     queryKey: staffQueryKeys.members(userId, academyId),
     queryFn: ({ signal }) => fetchTeamMembers(academyId, signal),
@@ -74,7 +77,7 @@ export function TeamMembers({ academy, userId, canManage }: {
     >
       {(rows) => rows.map((member) => (
         <li key={member.user_id} className="min-w-0">
-          <MemberCard academy={academy} userId={userId} member={member} onAction={setMemberAction} />
+          <MemberCard academy={academy} userId={userId} member={member} onAction={setMemberAction} onScope={setScoping} />
         </li>
       ))}
     </Panel>
@@ -118,6 +121,7 @@ export function TeamMembers({ academy, userId, canManage }: {
       ) : membersPanel}
       <RevokeDialog academyId={academyId} userId={userId} invitation={revoking} onClose={() => setRevoking(null)} />
       <MemberActionDialog academyId={academyId} userId={userId} action={memberAction} onClose={() => setMemberAction(null)} />
+      <AnnouncementScopeDialog key={scoping?.userId ?? "none"} academyId={academyId} userId={userId} member={scoping} onClose={() => setScoping(null)} />
     </section>
   );
 }
@@ -170,11 +174,12 @@ function EmptyState({ icon, title, children }: { icon: typeof UserGroupIcon; tit
   );
 }
 
-function MemberCard({ academy, userId, member, onAction }: {
+function MemberCard({ academy, userId, member, onAction, onScope }: {
   academy: AcademyEntry;
   userId: string;
   member: TeamMember;
   onAction: (action: MemberAction) => void;
+  onScope: (member: { userId: string; name: string }) => void;
 }) {
   const name = accountName(member.profiles) || "Team member";
   const initials = name.split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
@@ -197,6 +202,10 @@ function MemberCard({ academy, userId, member, onAction }: {
                   {choices.map((role) => <DropdownMenuItem key={role} onSelect={() => onAction({ member, kind: "role", role })}>{ROLE_LABELS[role]}</DropdownMenuItem>)}
                 </DropdownMenuSubContent>
               </DropdownMenuSub>
+              <DropdownMenuSeparator />
+            </>}
+            {member.role === "instructor" && isAcademyManager(academy.role) && <>
+              <DropdownMenuItem onSelect={() => onScope({ userId: member.user_id, name })}><HugeiconsIcon strokeWidth={1.5} icon={Megaphone01Icon} />Announcement audience</DropdownMenuItem>
               <DropdownMenuSeparator />
             </>}
             {suspended

@@ -58,6 +58,7 @@ import { Route as LearnAssignmentsIndexRouteImport } from './routes/learn/assign
 import { Route as LearnCalendarIndexRouteImport } from './routes/learn/calendar/index'
 import { Route as LearnExamsIndexRouteImport } from './routes/learn/exams/index'
 import { Route as LearnLessonsIndexRouteImport } from './routes/learn/lessons/index'
+import { Route as LearnNotificationsIndexRouteImport } from './routes/learn/notifications/index'
 import { Route as LearnProfileIndexRouteImport } from './routes/learn/profile/index'
 import { Route as OnboardingAcademyCreateRouteImport } from './routes/onboarding/academy/create'
 import { Route as OnboardingInstructorJoinRouteImport } from './routes/onboarding/instructor/join'
@@ -80,6 +81,7 @@ import { Route as ApiV1AssignmentsAssignmentIdRouteImport } from './routes/api/v
 import { Route as ApiV1ExamsExamIdRouteImport } from './routes/api/v1/exams/$examId'
 import { Route as ApiV1QuizzesQuizIdRouteImport } from './routes/api/v1/quizzes/$quizId'
 import { Route as ApiV1SessionsSessionIdRouteImport } from './routes/api/v1/sessions/$sessionId'
+import { Route as AppAcademySlugAnnouncementsIndexRouteImport } from './routes/app/$academySlug/announcements/index'
 import { Route as AppAcademySlugAssessmentsIndexRouteImport } from './routes/app/$academySlug/assessments/index'
 import { Route as AppAcademySlugAssignmentsIndexRouteImport } from './routes/app/$academySlug/assignments/index'
 import { Route as AppAcademySlugAttendanceIndexRouteImport } from './routes/app/$academySlug/attendance/index'
@@ -99,6 +101,7 @@ import { Route as ReportPreviewAcademyIdRecordIdRouteImport } from './routes/rep
 import { Route as ApiConcernsAcademyIdConcernIdAttachmentIdRouteImport } from './routes/api/concerns/$academyId/$concernId/$attachmentId'
 import { Route as ApiStudentExamsExamIdDepartureRouteImport } from './routes/api/student/exams/$examId/departure'
 import { Route as ApiStudentsImportsIdRowsRouteImport } from './routes/api/students/imports/$id/rows'
+import { Route as ApiV1AcademiesAcademyIdAnnouncementsRouteImport } from './routes/api/v1/academies/$academyId/announcements'
 import { Route as ApiV1AcademiesAcademyIdAssignmentsRouteImport } from './routes/api/v1/academies/$academyId/assignments'
 import { Route as ApiV1AcademiesAcademyIdConcernsRouteImport } from './routes/api/v1/academies/$academyId/concerns'
 import { Route as ApiV1AcademiesAcademyIdExamsRouteImport } from './routes/api/v1/academies/$academyId/exams'
@@ -141,6 +144,10 @@ import { Route as LearnAcademyAcademySlugExamsIndexRouteImport } from './routes/
 import { Route as LearnAcademyAcademySlugExamsExamIdRouteImport } from './routes/learn/academy/$academySlug/exams/$examId'
 import { Route as LearnAcademyAcademySlugLessonsIndexRouteImport } from './routes/learn/academy/$academySlug/lessons/index'
 import { Route as LearnAcademyAcademySlugLessonsLessonIdRouteImport } from './routes/learn/academy/$academySlug/lessons/$lessonId'
+import { Route as ApiV1AcademiesAcademyIdAnnouncementsAnnouncementIdRouteImport } from './routes/api/v1/academies/$academyId/announcements/$announcementId'
+import { Route as ApiV1AcademiesAcademyIdAnnouncementsAudienceRouteImport } from './routes/api/v1/academies/$academyId/announcements/audience'
+import { Route as ApiV1AcademiesAcademyIdAnnouncementsContextRouteImport } from './routes/api/v1/academies/$academyId/announcements/context'
+import { Route as ApiV1AcademiesAcademyIdAnnouncementsUnreadRouteImport } from './routes/api/v1/academies/$academyId/announcements/unread'
 import { Route as ApiV1AcademiesAcademyIdConcernsConcernIdRouteImport } from './routes/api/v1/academies/$academyId/concerns/$concernId'
 import { Route as ApiV1AcademiesAcademyIdConcernsSearchRouteImport } from './routes/api/v1/academies/$academyId/concerns/search'
 import { Route as ApiV1AcademiesAcademyIdConcernsStaffRouteImport } from './routes/api/v1/academies/$academyId/concerns/staff'
@@ -161,6 +168,12 @@ import { Route as AppAcademySlugManageAcademyStructureIndexRouteImport } from '.
 import { Route as AppAcademySlugManageBookingsReviewIndexRouteImport } from './routes/app/$academySlug/manage/bookings/review/index'
 import { Route as AppAcademySlugQuizzesIdEditIndexRouteImport } from './routes/app/$academySlug/quizzes/$id/edit/index'
 import { Route as AppAcademySlugSchedulesIdEditIndexRouteImport } from './routes/app/$academySlug/schedules/$id/edit/index'
+import { Route as ApiV1AcademiesAcademyIdAnnouncementsAnnouncementIdCorrectionRouteImport } from './routes/api/v1/academies/$academyId/announcements/$announcementId/correction'
+import { Route as ApiV1AcademiesAcademyIdAnnouncementsAnnouncementIdReactionRouteImport } from './routes/api/v1/academies/$academyId/announcements/$announcementId/reaction'
+import { Route as ApiV1AcademiesAcademyIdAnnouncementsAnnouncementIdReactionsRouteImport } from './routes/api/v1/academies/$academyId/announcements/$announcementId/reactions'
+import { Route as ApiV1AcademiesAcademyIdAnnouncementsAnnouncementIdReadRouteImport } from './routes/api/v1/academies/$academyId/announcements/$announcementId/read'
+import { Route as ApiV1AcademiesAcademyIdAnnouncementsAnnouncementIdScheduleRouteImport } from './routes/api/v1/academies/$academyId/announcements/$announcementId/schedule'
+import { Route as ApiV1AcademiesAcademyIdAnnouncementsAnnouncementIdWithdrawalRouteImport } from './routes/api/v1/academies/$academyId/announcements/$announcementId/withdrawal'
 import { Route as ApiV1AcademiesAcademyIdConcernsConcernIdAttachmentsRouteImport } from './routes/api/v1/academies/$academyId/concerns/$concernId/attachments'
 import { Route as ApiV1AcademiesAcademyIdConcernsConcernIdHistoryRouteImport } from './routes/api/v1/academies/$academyId/concerns/$concernId/history'
 import { Route as ApiV1AcademiesAcademyIdConcernsConcernIdLinksRouteImport } from './routes/api/v1/academies/$academyId/concerns/$concernId/links'
@@ -172,6 +185,7 @@ import { Route as ApiV1AcademiesAcademyIdConcernsConcernIdRecoveryRouteImport } 
 import { Route as ApiV1AcademiesAcademyIdConcernsConcernIdReopeningRouteImport } from './routes/api/v1/academies/$academyId/concerns/$concernId/reopening'
 import { Route as ApiV1AcademiesAcademyIdConcernsConcernIdSettlementRouteImport } from './routes/api/v1/academies/$academyId/concerns/$concernId/settlement'
 import { Route as ApiV1AcademiesAcademyIdConcernsConcernIdTypingRouteImport } from './routes/api/v1/academies/$academyId/concerns/$concernId/typing'
+import { Route as ApiV1AcademiesAcademyIdStaffUserIdAnnouncementScopeRouteImport } from './routes/api/v1/academies/$academyId/staff/$userId/announcement-scope'
 import { Route as ApiV1AcademiesAcademyIdConcernsConcernIdAttachmentsAttachmentIdRouteImport } from './routes/api/v1/academies/$academyId/concerns/$concernId/attachments/$attachmentId'
 import { Route as ApiV1AcademiesAcademyIdConcernsConcernIdLinksCandidatesRouteImport } from './routes/api/v1/academies/$academyId/concerns/$concernId/links/candidates'
 import { Route as ApiV1AcademiesAcademyIdConcernsConcernIdMessagesMessageIdRouteImport } from './routes/api/v1/academies/$academyId/concerns/$concernId/messages/$messageId'
@@ -425,6 +439,11 @@ const LearnLessonsIndexRoute = LearnLessonsIndexRouteImport.update({
   path: '/lessons/',
   getParentRoute: () => LearnRouteRoute,
 } as any)
+const LearnNotificationsIndexRoute = LearnNotificationsIndexRouteImport.update({
+  id: '/notifications/',
+  path: '/notifications/',
+  getParentRoute: () => LearnRouteRoute,
+} as any)
 const LearnProfileIndexRoute = LearnProfileIndexRouteImport.update({
   id: '/profile/',
   path: '/profile/',
@@ -545,6 +564,12 @@ const ApiV1SessionsSessionIdRoute = ApiV1SessionsSessionIdRouteImport.update({
   path: '/api/v1/sessions/$sessionId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AppAcademySlugAnnouncementsIndexRoute =
+  AppAcademySlugAnnouncementsIndexRouteImport.update({
+    id: '/announcements/',
+    path: '/announcements/',
+    getParentRoute: () => AppAcademySlugRouteRoute,
+  } as any)
 const AppAcademySlugAssessmentsIndexRoute =
   AppAcademySlugAssessmentsIndexRouteImport.update({
     id: '/assessments/',
@@ -656,6 +681,12 @@ const ApiStudentsImportsIdRowsRoute =
     id: '/rows',
     path: '/rows',
     getParentRoute: () => ApiStudentsImportsIdRoute,
+  } as any)
+const ApiV1AcademiesAcademyIdAnnouncementsRoute =
+  ApiV1AcademiesAcademyIdAnnouncementsRouteImport.update({
+    id: '/$academyId/announcements',
+    path: '/$academyId/announcements',
+    getParentRoute: () => ApiV1AcademiesRoute,
   } as any)
 const ApiV1AcademiesAcademyIdAssignmentsRoute =
   ApiV1AcademiesAcademyIdAssignmentsRouteImport.update({
@@ -909,6 +940,30 @@ const LearnAcademyAcademySlugLessonsLessonIdRoute =
     path: '/academy/$academySlug/lessons/$lessonId',
     getParentRoute: () => LearnRouteRoute,
   } as any)
+const ApiV1AcademiesAcademyIdAnnouncementsAnnouncementIdRoute =
+  ApiV1AcademiesAcademyIdAnnouncementsAnnouncementIdRouteImport.update({
+    id: '/$announcementId',
+    path: '/$announcementId',
+    getParentRoute: () => ApiV1AcademiesAcademyIdAnnouncementsRoute,
+  } as any)
+const ApiV1AcademiesAcademyIdAnnouncementsAudienceRoute =
+  ApiV1AcademiesAcademyIdAnnouncementsAudienceRouteImport.update({
+    id: '/audience',
+    path: '/audience',
+    getParentRoute: () => ApiV1AcademiesAcademyIdAnnouncementsRoute,
+  } as any)
+const ApiV1AcademiesAcademyIdAnnouncementsContextRoute =
+  ApiV1AcademiesAcademyIdAnnouncementsContextRouteImport.update({
+    id: '/context',
+    path: '/context',
+    getParentRoute: () => ApiV1AcademiesAcademyIdAnnouncementsRoute,
+  } as any)
+const ApiV1AcademiesAcademyIdAnnouncementsUnreadRoute =
+  ApiV1AcademiesAcademyIdAnnouncementsUnreadRouteImport.update({
+    id: '/unread',
+    path: '/unread',
+    getParentRoute: () => ApiV1AcademiesAcademyIdAnnouncementsRoute,
+  } as any)
 const ApiV1AcademiesAcademyIdConcernsConcernIdRoute =
   ApiV1AcademiesAcademyIdConcernsConcernIdRouteImport.update({
     id: '/$concernId',
@@ -1029,6 +1084,54 @@ const AppAcademySlugSchedulesIdEditIndexRoute =
     path: '/schedules/$id/edit/',
     getParentRoute: () => AppAcademySlugRouteRoute,
   } as any)
+const ApiV1AcademiesAcademyIdAnnouncementsAnnouncementIdCorrectionRoute =
+  ApiV1AcademiesAcademyIdAnnouncementsAnnouncementIdCorrectionRouteImport.update(
+    {
+      id: '/correction',
+      path: '/correction',
+      getParentRoute: () =>
+        ApiV1AcademiesAcademyIdAnnouncementsAnnouncementIdRoute,
+    } as any,
+  )
+const ApiV1AcademiesAcademyIdAnnouncementsAnnouncementIdReactionRoute =
+  ApiV1AcademiesAcademyIdAnnouncementsAnnouncementIdReactionRouteImport.update({
+    id: '/reaction',
+    path: '/reaction',
+    getParentRoute: () =>
+      ApiV1AcademiesAcademyIdAnnouncementsAnnouncementIdRoute,
+  } as any)
+const ApiV1AcademiesAcademyIdAnnouncementsAnnouncementIdReactionsRoute =
+  ApiV1AcademiesAcademyIdAnnouncementsAnnouncementIdReactionsRouteImport.update(
+    {
+      id: '/reactions',
+      path: '/reactions',
+      getParentRoute: () =>
+        ApiV1AcademiesAcademyIdAnnouncementsAnnouncementIdRoute,
+    } as any,
+  )
+const ApiV1AcademiesAcademyIdAnnouncementsAnnouncementIdReadRoute =
+  ApiV1AcademiesAcademyIdAnnouncementsAnnouncementIdReadRouteImport.update({
+    id: '/read',
+    path: '/read',
+    getParentRoute: () =>
+      ApiV1AcademiesAcademyIdAnnouncementsAnnouncementIdRoute,
+  } as any)
+const ApiV1AcademiesAcademyIdAnnouncementsAnnouncementIdScheduleRoute =
+  ApiV1AcademiesAcademyIdAnnouncementsAnnouncementIdScheduleRouteImport.update({
+    id: '/schedule',
+    path: '/schedule',
+    getParentRoute: () =>
+      ApiV1AcademiesAcademyIdAnnouncementsAnnouncementIdRoute,
+  } as any)
+const ApiV1AcademiesAcademyIdAnnouncementsAnnouncementIdWithdrawalRoute =
+  ApiV1AcademiesAcademyIdAnnouncementsAnnouncementIdWithdrawalRouteImport.update(
+    {
+      id: '/withdrawal',
+      path: '/withdrawal',
+      getParentRoute: () =>
+        ApiV1AcademiesAcademyIdAnnouncementsAnnouncementIdRoute,
+    } as any,
+  )
 const ApiV1AcademiesAcademyIdConcernsConcernIdAttachmentsRoute =
   ApiV1AcademiesAcademyIdConcernsConcernIdAttachmentsRouteImport.update({
     id: '/attachments',
@@ -1094,6 +1197,12 @@ const ApiV1AcademiesAcademyIdConcernsConcernIdTypingRoute =
     id: '/typing',
     path: '/typing',
     getParentRoute: () => ApiV1AcademiesAcademyIdConcernsConcernIdRoute,
+  } as any)
+const ApiV1AcademiesAcademyIdStaffUserIdAnnouncementScopeRoute =
+  ApiV1AcademiesAcademyIdStaffUserIdAnnouncementScopeRouteImport.update({
+    id: '/$academyId/staff/$userId/announcement-scope',
+    path: '/$academyId/staff/$userId/announcement-scope',
+    getParentRoute: () => ApiV1AcademiesRoute,
   } as any)
 const ApiV1AcademiesAcademyIdConcernsConcernIdAttachmentsAttachmentIdRoute =
   ApiV1AcademiesAcademyIdConcernsConcernIdAttachmentsAttachmentIdRouteImport.update(
@@ -1201,6 +1310,7 @@ export interface FileRoutesByFullPath {
   '/learn/calendar/': typeof LearnCalendarIndexRoute
   '/learn/exams/': typeof LearnExamsIndexRoute
   '/learn/lessons/': typeof LearnLessonsIndexRoute
+  '/learn/notifications/': typeof LearnNotificationsIndexRoute
   '/learn/profile/': typeof LearnProfileIndexRoute
   '/onboarding/student/': typeof OnboardingStudentIndexRoute
   '/api/development/agent/authorize': typeof ApiDevelopmentAgentAuthorizeRoute
@@ -1224,6 +1334,7 @@ export interface FileRoutesByFullPath {
   '/invite/booking/$token/join': typeof InviteBookingTokenJoinRoute
   '/learn/academy/$academySlug/$': typeof LearnAcademyAcademySlugSplatRoute
   '/report/preview/$academyId/$recordId': typeof ReportPreviewAcademyIdRecordIdRoute
+  '/app/$academySlug/announcements/': typeof AppAcademySlugAnnouncementsIndexRoute
   '/app/$academySlug/assessments/': typeof AppAcademySlugAssessmentsIndexRoute
   '/app/$academySlug/assignments/': typeof AppAcademySlugAssignmentsIndexRoute
   '/app/$academySlug/attendance/': typeof AppAcademySlugAttendanceIndexRoute
@@ -1239,6 +1350,7 @@ export interface FileRoutesByFullPath {
   '/api/concerns/$academyId/$concernId/$attachmentId': typeof ApiConcernsAcademyIdConcernIdAttachmentIdRoute
   '/api/student/exams/$examId/departure': typeof ApiStudentExamsExamIdDepartureRoute
   '/api/students/imports/$id/rows': typeof ApiStudentsImportsIdRowsRoute
+  '/api/v1/academies/$academyId/announcements': typeof ApiV1AcademiesAcademyIdAnnouncementsRouteWithChildren
   '/api/v1/academies/$academyId/assignments': typeof ApiV1AcademiesAcademyIdAssignmentsRoute
   '/api/v1/academies/$academyId/concerns': typeof ApiV1AcademiesAcademyIdConcernsRouteWithChildren
   '/api/v1/academies/$academyId/exams': typeof ApiV1AcademiesAcademyIdExamsRoute
@@ -1281,6 +1393,10 @@ export interface FileRoutesByFullPath {
   '/learn/academy/$academySlug/assignments/': typeof LearnAcademyAcademySlugAssignmentsIndexRoute
   '/learn/academy/$academySlug/exams/': typeof LearnAcademyAcademySlugExamsIndexRoute
   '/learn/academy/$academySlug/lessons/': typeof LearnAcademyAcademySlugLessonsIndexRoute
+  '/api/v1/academies/$academyId/announcements/$announcementId': typeof ApiV1AcademiesAcademyIdAnnouncementsAnnouncementIdRouteWithChildren
+  '/api/v1/academies/$academyId/announcements/audience': typeof ApiV1AcademiesAcademyIdAnnouncementsAudienceRoute
+  '/api/v1/academies/$academyId/announcements/context': typeof ApiV1AcademiesAcademyIdAnnouncementsContextRoute
+  '/api/v1/academies/$academyId/announcements/unread': typeof ApiV1AcademiesAcademyIdAnnouncementsUnreadRoute
   '/api/v1/academies/$academyId/concerns/$concernId': typeof ApiV1AcademiesAcademyIdConcernsConcernIdRouteWithChildren
   '/api/v1/academies/$academyId/concerns/search': typeof ApiV1AcademiesAcademyIdConcernsSearchRoute
   '/api/v1/academies/$academyId/concerns/staff': typeof ApiV1AcademiesAcademyIdConcernsStaffRoute
@@ -1301,6 +1417,12 @@ export interface FileRoutesByFullPath {
   '/app/$academySlug/manage/bookings/review/': typeof AppAcademySlugManageBookingsReviewIndexRoute
   '/app/$academySlug/quizzes/$id/edit/': typeof AppAcademySlugQuizzesIdEditIndexRoute
   '/app/$academySlug/schedules/$id/edit/': typeof AppAcademySlugSchedulesIdEditIndexRoute
+  '/api/v1/academies/$academyId/announcements/$announcementId/correction': typeof ApiV1AcademiesAcademyIdAnnouncementsAnnouncementIdCorrectionRoute
+  '/api/v1/academies/$academyId/announcements/$announcementId/reaction': typeof ApiV1AcademiesAcademyIdAnnouncementsAnnouncementIdReactionRoute
+  '/api/v1/academies/$academyId/announcements/$announcementId/reactions': typeof ApiV1AcademiesAcademyIdAnnouncementsAnnouncementIdReactionsRoute
+  '/api/v1/academies/$academyId/announcements/$announcementId/read': typeof ApiV1AcademiesAcademyIdAnnouncementsAnnouncementIdReadRoute
+  '/api/v1/academies/$academyId/announcements/$announcementId/schedule': typeof ApiV1AcademiesAcademyIdAnnouncementsAnnouncementIdScheduleRoute
+  '/api/v1/academies/$academyId/announcements/$announcementId/withdrawal': typeof ApiV1AcademiesAcademyIdAnnouncementsAnnouncementIdWithdrawalRoute
   '/api/v1/academies/$academyId/concerns/$concernId/attachments': typeof ApiV1AcademiesAcademyIdConcernsConcernIdAttachmentsRouteWithChildren
   '/api/v1/academies/$academyId/concerns/$concernId/history': typeof ApiV1AcademiesAcademyIdConcernsConcernIdHistoryRoute
   '/api/v1/academies/$academyId/concerns/$concernId/links': typeof ApiV1AcademiesAcademyIdConcernsConcernIdLinksRouteWithChildren
@@ -1312,6 +1434,7 @@ export interface FileRoutesByFullPath {
   '/api/v1/academies/$academyId/concerns/$concernId/reopening': typeof ApiV1AcademiesAcademyIdConcernsConcernIdReopeningRoute
   '/api/v1/academies/$academyId/concerns/$concernId/settlement': typeof ApiV1AcademiesAcademyIdConcernsConcernIdSettlementRoute
   '/api/v1/academies/$academyId/concerns/$concernId/typing': typeof ApiV1AcademiesAcademyIdConcernsConcernIdTypingRoute
+  '/api/v1/academies/$academyId/staff/$userId/announcement-scope': typeof ApiV1AcademiesAcademyIdStaffUserIdAnnouncementScopeRoute
   '/api/v1/academies/$academyId/concerns/$concernId/attachments/$attachmentId': typeof ApiV1AcademiesAcademyIdConcernsConcernIdAttachmentsAttachmentIdRouteWithChildren
   '/api/v1/academies/$academyId/concerns/$concernId/links/candidates': typeof ApiV1AcademiesAcademyIdConcernsConcernIdLinksCandidatesRoute
   '/api/v1/academies/$academyId/concerns/$concernId/messages/$messageId': typeof ApiV1AcademiesAcademyIdConcernsConcernIdMessagesMessageIdRouteWithChildren
@@ -1370,6 +1493,7 @@ export interface FileRoutesByTo {
   '/learn/calendar': typeof LearnCalendarIndexRoute
   '/learn/exams': typeof LearnExamsIndexRoute
   '/learn/lessons': typeof LearnLessonsIndexRoute
+  '/learn/notifications': typeof LearnNotificationsIndexRoute
   '/learn/profile': typeof LearnProfileIndexRoute
   '/onboarding/student': typeof OnboardingStudentIndexRoute
   '/api/development/agent/authorize': typeof ApiDevelopmentAgentAuthorizeRoute
@@ -1393,6 +1517,7 @@ export interface FileRoutesByTo {
   '/invite/booking/$token/join': typeof InviteBookingTokenJoinRoute
   '/learn/academy/$academySlug/$': typeof LearnAcademyAcademySlugSplatRoute
   '/report/preview/$academyId/$recordId': typeof ReportPreviewAcademyIdRecordIdRoute
+  '/app/$academySlug/announcements': typeof AppAcademySlugAnnouncementsIndexRoute
   '/app/$academySlug/assessments': typeof AppAcademySlugAssessmentsIndexRoute
   '/app/$academySlug/assignments': typeof AppAcademySlugAssignmentsIndexRoute
   '/app/$academySlug/attendance': typeof AppAcademySlugAttendanceIndexRoute
@@ -1408,6 +1533,7 @@ export interface FileRoutesByTo {
   '/api/concerns/$academyId/$concernId/$attachmentId': typeof ApiConcernsAcademyIdConcernIdAttachmentIdRoute
   '/api/student/exams/$examId/departure': typeof ApiStudentExamsExamIdDepartureRoute
   '/api/students/imports/$id/rows': typeof ApiStudentsImportsIdRowsRoute
+  '/api/v1/academies/$academyId/announcements': typeof ApiV1AcademiesAcademyIdAnnouncementsRouteWithChildren
   '/api/v1/academies/$academyId/assignments': typeof ApiV1AcademiesAcademyIdAssignmentsRoute
   '/api/v1/academies/$academyId/concerns': typeof ApiV1AcademiesAcademyIdConcernsRouteWithChildren
   '/api/v1/academies/$academyId/exams': typeof ApiV1AcademiesAcademyIdExamsRoute
@@ -1450,6 +1576,10 @@ export interface FileRoutesByTo {
   '/learn/academy/$academySlug/assignments': typeof LearnAcademyAcademySlugAssignmentsIndexRoute
   '/learn/academy/$academySlug/exams': typeof LearnAcademyAcademySlugExamsIndexRoute
   '/learn/academy/$academySlug/lessons': typeof LearnAcademyAcademySlugLessonsIndexRoute
+  '/api/v1/academies/$academyId/announcements/$announcementId': typeof ApiV1AcademiesAcademyIdAnnouncementsAnnouncementIdRouteWithChildren
+  '/api/v1/academies/$academyId/announcements/audience': typeof ApiV1AcademiesAcademyIdAnnouncementsAudienceRoute
+  '/api/v1/academies/$academyId/announcements/context': typeof ApiV1AcademiesAcademyIdAnnouncementsContextRoute
+  '/api/v1/academies/$academyId/announcements/unread': typeof ApiV1AcademiesAcademyIdAnnouncementsUnreadRoute
   '/api/v1/academies/$academyId/concerns/$concernId': typeof ApiV1AcademiesAcademyIdConcernsConcernIdRouteWithChildren
   '/api/v1/academies/$academyId/concerns/search': typeof ApiV1AcademiesAcademyIdConcernsSearchRoute
   '/api/v1/academies/$academyId/concerns/staff': typeof ApiV1AcademiesAcademyIdConcernsStaffRoute
@@ -1470,6 +1600,12 @@ export interface FileRoutesByTo {
   '/app/$academySlug/manage/bookings/review': typeof AppAcademySlugManageBookingsReviewIndexRoute
   '/app/$academySlug/quizzes/$id/edit': typeof AppAcademySlugQuizzesIdEditIndexRoute
   '/app/$academySlug/schedules/$id/edit': typeof AppAcademySlugSchedulesIdEditIndexRoute
+  '/api/v1/academies/$academyId/announcements/$announcementId/correction': typeof ApiV1AcademiesAcademyIdAnnouncementsAnnouncementIdCorrectionRoute
+  '/api/v1/academies/$academyId/announcements/$announcementId/reaction': typeof ApiV1AcademiesAcademyIdAnnouncementsAnnouncementIdReactionRoute
+  '/api/v1/academies/$academyId/announcements/$announcementId/reactions': typeof ApiV1AcademiesAcademyIdAnnouncementsAnnouncementIdReactionsRoute
+  '/api/v1/academies/$academyId/announcements/$announcementId/read': typeof ApiV1AcademiesAcademyIdAnnouncementsAnnouncementIdReadRoute
+  '/api/v1/academies/$academyId/announcements/$announcementId/schedule': typeof ApiV1AcademiesAcademyIdAnnouncementsAnnouncementIdScheduleRoute
+  '/api/v1/academies/$academyId/announcements/$announcementId/withdrawal': typeof ApiV1AcademiesAcademyIdAnnouncementsAnnouncementIdWithdrawalRoute
   '/api/v1/academies/$academyId/concerns/$concernId/attachments': typeof ApiV1AcademiesAcademyIdConcernsConcernIdAttachmentsRouteWithChildren
   '/api/v1/academies/$academyId/concerns/$concernId/history': typeof ApiV1AcademiesAcademyIdConcernsConcernIdHistoryRoute
   '/api/v1/academies/$academyId/concerns/$concernId/links': typeof ApiV1AcademiesAcademyIdConcernsConcernIdLinksRouteWithChildren
@@ -1481,6 +1617,7 @@ export interface FileRoutesByTo {
   '/api/v1/academies/$academyId/concerns/$concernId/reopening': typeof ApiV1AcademiesAcademyIdConcernsConcernIdReopeningRoute
   '/api/v1/academies/$academyId/concerns/$concernId/settlement': typeof ApiV1AcademiesAcademyIdConcernsConcernIdSettlementRoute
   '/api/v1/academies/$academyId/concerns/$concernId/typing': typeof ApiV1AcademiesAcademyIdConcernsConcernIdTypingRoute
+  '/api/v1/academies/$academyId/staff/$userId/announcement-scope': typeof ApiV1AcademiesAcademyIdStaffUserIdAnnouncementScopeRoute
   '/api/v1/academies/$academyId/concerns/$concernId/attachments/$attachmentId': typeof ApiV1AcademiesAcademyIdConcernsConcernIdAttachmentsAttachmentIdRouteWithChildren
   '/api/v1/academies/$academyId/concerns/$concernId/links/candidates': typeof ApiV1AcademiesAcademyIdConcernsConcernIdLinksCandidatesRoute
   '/api/v1/academies/$academyId/concerns/$concernId/messages/$messageId': typeof ApiV1AcademiesAcademyIdConcernsConcernIdMessagesMessageIdRouteWithChildren
@@ -1543,6 +1680,7 @@ export interface FileRoutesById {
   '/learn/calendar/': typeof LearnCalendarIndexRoute
   '/learn/exams/': typeof LearnExamsIndexRoute
   '/learn/lessons/': typeof LearnLessonsIndexRoute
+  '/learn/notifications/': typeof LearnNotificationsIndexRoute
   '/learn/profile/': typeof LearnProfileIndexRoute
   '/onboarding/student/': typeof OnboardingStudentIndexRoute
   '/api/development/agent/authorize': typeof ApiDevelopmentAgentAuthorizeRoute
@@ -1566,6 +1704,7 @@ export interface FileRoutesById {
   '/invite/booking/$token/join': typeof InviteBookingTokenJoinRoute
   '/learn/academy/$academySlug/$': typeof LearnAcademyAcademySlugSplatRoute
   '/report/preview/$academyId/$recordId': typeof ReportPreviewAcademyIdRecordIdRoute
+  '/app/$academySlug/announcements/': typeof AppAcademySlugAnnouncementsIndexRoute
   '/app/$academySlug/assessments/': typeof AppAcademySlugAssessmentsIndexRoute
   '/app/$academySlug/assignments/': typeof AppAcademySlugAssignmentsIndexRoute
   '/app/$academySlug/attendance/': typeof AppAcademySlugAttendanceIndexRoute
@@ -1581,6 +1720,7 @@ export interface FileRoutesById {
   '/api/concerns/$academyId/$concernId/$attachmentId': typeof ApiConcernsAcademyIdConcernIdAttachmentIdRoute
   '/api/student/exams/$examId/departure': typeof ApiStudentExamsExamIdDepartureRoute
   '/api/students/imports/$id/rows': typeof ApiStudentsImportsIdRowsRoute
+  '/api/v1/academies/$academyId/announcements': typeof ApiV1AcademiesAcademyIdAnnouncementsRouteWithChildren
   '/api/v1/academies/$academyId/assignments': typeof ApiV1AcademiesAcademyIdAssignmentsRoute
   '/api/v1/academies/$academyId/concerns': typeof ApiV1AcademiesAcademyIdConcernsRouteWithChildren
   '/api/v1/academies/$academyId/exams': typeof ApiV1AcademiesAcademyIdExamsRoute
@@ -1623,6 +1763,10 @@ export interface FileRoutesById {
   '/learn/academy/$academySlug/assignments/': typeof LearnAcademyAcademySlugAssignmentsIndexRoute
   '/learn/academy/$academySlug/exams/': typeof LearnAcademyAcademySlugExamsIndexRoute
   '/learn/academy/$academySlug/lessons/': typeof LearnAcademyAcademySlugLessonsIndexRoute
+  '/api/v1/academies/$academyId/announcements/$announcementId': typeof ApiV1AcademiesAcademyIdAnnouncementsAnnouncementIdRouteWithChildren
+  '/api/v1/academies/$academyId/announcements/audience': typeof ApiV1AcademiesAcademyIdAnnouncementsAudienceRoute
+  '/api/v1/academies/$academyId/announcements/context': typeof ApiV1AcademiesAcademyIdAnnouncementsContextRoute
+  '/api/v1/academies/$academyId/announcements/unread': typeof ApiV1AcademiesAcademyIdAnnouncementsUnreadRoute
   '/api/v1/academies/$academyId/concerns/$concernId': typeof ApiV1AcademiesAcademyIdConcernsConcernIdRouteWithChildren
   '/api/v1/academies/$academyId/concerns/search': typeof ApiV1AcademiesAcademyIdConcernsSearchRoute
   '/api/v1/academies/$academyId/concerns/staff': typeof ApiV1AcademiesAcademyIdConcernsStaffRoute
@@ -1643,6 +1787,12 @@ export interface FileRoutesById {
   '/app/$academySlug/manage/bookings/review/': typeof AppAcademySlugManageBookingsReviewIndexRoute
   '/app/$academySlug/quizzes/$id/edit/': typeof AppAcademySlugQuizzesIdEditIndexRoute
   '/app/$academySlug/schedules/$id/edit/': typeof AppAcademySlugSchedulesIdEditIndexRoute
+  '/api/v1/academies/$academyId/announcements/$announcementId/correction': typeof ApiV1AcademiesAcademyIdAnnouncementsAnnouncementIdCorrectionRoute
+  '/api/v1/academies/$academyId/announcements/$announcementId/reaction': typeof ApiV1AcademiesAcademyIdAnnouncementsAnnouncementIdReactionRoute
+  '/api/v1/academies/$academyId/announcements/$announcementId/reactions': typeof ApiV1AcademiesAcademyIdAnnouncementsAnnouncementIdReactionsRoute
+  '/api/v1/academies/$academyId/announcements/$announcementId/read': typeof ApiV1AcademiesAcademyIdAnnouncementsAnnouncementIdReadRoute
+  '/api/v1/academies/$academyId/announcements/$announcementId/schedule': typeof ApiV1AcademiesAcademyIdAnnouncementsAnnouncementIdScheduleRoute
+  '/api/v1/academies/$academyId/announcements/$announcementId/withdrawal': typeof ApiV1AcademiesAcademyIdAnnouncementsAnnouncementIdWithdrawalRoute
   '/api/v1/academies/$academyId/concerns/$concernId/attachments': typeof ApiV1AcademiesAcademyIdConcernsConcernIdAttachmentsRouteWithChildren
   '/api/v1/academies/$academyId/concerns/$concernId/history': typeof ApiV1AcademiesAcademyIdConcernsConcernIdHistoryRoute
   '/api/v1/academies/$academyId/concerns/$concernId/links': typeof ApiV1AcademiesAcademyIdConcernsConcernIdLinksRouteWithChildren
@@ -1654,6 +1804,7 @@ export interface FileRoutesById {
   '/api/v1/academies/$academyId/concerns/$concernId/reopening': typeof ApiV1AcademiesAcademyIdConcernsConcernIdReopeningRoute
   '/api/v1/academies/$academyId/concerns/$concernId/settlement': typeof ApiV1AcademiesAcademyIdConcernsConcernIdSettlementRoute
   '/api/v1/academies/$academyId/concerns/$concernId/typing': typeof ApiV1AcademiesAcademyIdConcernsConcernIdTypingRoute
+  '/api/v1/academies/$academyId/staff/$userId/announcement-scope': typeof ApiV1AcademiesAcademyIdStaffUserIdAnnouncementScopeRoute
   '/api/v1/academies/$academyId/concerns/$concernId/attachments/$attachmentId': typeof ApiV1AcademiesAcademyIdConcernsConcernIdAttachmentsAttachmentIdRouteWithChildren
   '/api/v1/academies/$academyId/concerns/$concernId/links/candidates': typeof ApiV1AcademiesAcademyIdConcernsConcernIdLinksCandidatesRoute
   '/api/v1/academies/$academyId/concerns/$concernId/messages/$messageId': typeof ApiV1AcademiesAcademyIdConcernsConcernIdMessagesMessageIdRouteWithChildren
@@ -1717,6 +1868,7 @@ export interface FileRouteTypes {
     | '/learn/calendar/'
     | '/learn/exams/'
     | '/learn/lessons/'
+    | '/learn/notifications/'
     | '/learn/profile/'
     | '/onboarding/student/'
     | '/api/development/agent/authorize'
@@ -1740,6 +1892,7 @@ export interface FileRouteTypes {
     | '/invite/booking/$token/join'
     | '/learn/academy/$academySlug/$'
     | '/report/preview/$academyId/$recordId'
+    | '/app/$academySlug/announcements/'
     | '/app/$academySlug/assessments/'
     | '/app/$academySlug/assignments/'
     | '/app/$academySlug/attendance/'
@@ -1755,6 +1908,7 @@ export interface FileRouteTypes {
     | '/api/concerns/$academyId/$concernId/$attachmentId'
     | '/api/student/exams/$examId/departure'
     | '/api/students/imports/$id/rows'
+    | '/api/v1/academies/$academyId/announcements'
     | '/api/v1/academies/$academyId/assignments'
     | '/api/v1/academies/$academyId/concerns'
     | '/api/v1/academies/$academyId/exams'
@@ -1797,6 +1951,10 @@ export interface FileRouteTypes {
     | '/learn/academy/$academySlug/assignments/'
     | '/learn/academy/$academySlug/exams/'
     | '/learn/academy/$academySlug/lessons/'
+    | '/api/v1/academies/$academyId/announcements/$announcementId'
+    | '/api/v1/academies/$academyId/announcements/audience'
+    | '/api/v1/academies/$academyId/announcements/context'
+    | '/api/v1/academies/$academyId/announcements/unread'
     | '/api/v1/academies/$academyId/concerns/$concernId'
     | '/api/v1/academies/$academyId/concerns/search'
     | '/api/v1/academies/$academyId/concerns/staff'
@@ -1817,6 +1975,12 @@ export interface FileRouteTypes {
     | '/app/$academySlug/manage/bookings/review/'
     | '/app/$academySlug/quizzes/$id/edit/'
     | '/app/$academySlug/schedules/$id/edit/'
+    | '/api/v1/academies/$academyId/announcements/$announcementId/correction'
+    | '/api/v1/academies/$academyId/announcements/$announcementId/reaction'
+    | '/api/v1/academies/$academyId/announcements/$announcementId/reactions'
+    | '/api/v1/academies/$academyId/announcements/$announcementId/read'
+    | '/api/v1/academies/$academyId/announcements/$announcementId/schedule'
+    | '/api/v1/academies/$academyId/announcements/$announcementId/withdrawal'
     | '/api/v1/academies/$academyId/concerns/$concernId/attachments'
     | '/api/v1/academies/$academyId/concerns/$concernId/history'
     | '/api/v1/academies/$academyId/concerns/$concernId/links'
@@ -1828,6 +1992,7 @@ export interface FileRouteTypes {
     | '/api/v1/academies/$academyId/concerns/$concernId/reopening'
     | '/api/v1/academies/$academyId/concerns/$concernId/settlement'
     | '/api/v1/academies/$academyId/concerns/$concernId/typing'
+    | '/api/v1/academies/$academyId/staff/$userId/announcement-scope'
     | '/api/v1/academies/$academyId/concerns/$concernId/attachments/$attachmentId'
     | '/api/v1/academies/$academyId/concerns/$concernId/links/candidates'
     | '/api/v1/academies/$academyId/concerns/$concernId/messages/$messageId'
@@ -1886,6 +2051,7 @@ export interface FileRouteTypes {
     | '/learn/calendar'
     | '/learn/exams'
     | '/learn/lessons'
+    | '/learn/notifications'
     | '/learn/profile'
     | '/onboarding/student'
     | '/api/development/agent/authorize'
@@ -1909,6 +2075,7 @@ export interface FileRouteTypes {
     | '/invite/booking/$token/join'
     | '/learn/academy/$academySlug/$'
     | '/report/preview/$academyId/$recordId'
+    | '/app/$academySlug/announcements'
     | '/app/$academySlug/assessments'
     | '/app/$academySlug/assignments'
     | '/app/$academySlug/attendance'
@@ -1924,6 +2091,7 @@ export interface FileRouteTypes {
     | '/api/concerns/$academyId/$concernId/$attachmentId'
     | '/api/student/exams/$examId/departure'
     | '/api/students/imports/$id/rows'
+    | '/api/v1/academies/$academyId/announcements'
     | '/api/v1/academies/$academyId/assignments'
     | '/api/v1/academies/$academyId/concerns'
     | '/api/v1/academies/$academyId/exams'
@@ -1966,6 +2134,10 @@ export interface FileRouteTypes {
     | '/learn/academy/$academySlug/assignments'
     | '/learn/academy/$academySlug/exams'
     | '/learn/academy/$academySlug/lessons'
+    | '/api/v1/academies/$academyId/announcements/$announcementId'
+    | '/api/v1/academies/$academyId/announcements/audience'
+    | '/api/v1/academies/$academyId/announcements/context'
+    | '/api/v1/academies/$academyId/announcements/unread'
     | '/api/v1/academies/$academyId/concerns/$concernId'
     | '/api/v1/academies/$academyId/concerns/search'
     | '/api/v1/academies/$academyId/concerns/staff'
@@ -1986,6 +2158,12 @@ export interface FileRouteTypes {
     | '/app/$academySlug/manage/bookings/review'
     | '/app/$academySlug/quizzes/$id/edit'
     | '/app/$academySlug/schedules/$id/edit'
+    | '/api/v1/academies/$academyId/announcements/$announcementId/correction'
+    | '/api/v1/academies/$academyId/announcements/$announcementId/reaction'
+    | '/api/v1/academies/$academyId/announcements/$announcementId/reactions'
+    | '/api/v1/academies/$academyId/announcements/$announcementId/read'
+    | '/api/v1/academies/$academyId/announcements/$announcementId/schedule'
+    | '/api/v1/academies/$academyId/announcements/$announcementId/withdrawal'
     | '/api/v1/academies/$academyId/concerns/$concernId/attachments'
     | '/api/v1/academies/$academyId/concerns/$concernId/history'
     | '/api/v1/academies/$academyId/concerns/$concernId/links'
@@ -1997,6 +2175,7 @@ export interface FileRouteTypes {
     | '/api/v1/academies/$academyId/concerns/$concernId/reopening'
     | '/api/v1/academies/$academyId/concerns/$concernId/settlement'
     | '/api/v1/academies/$academyId/concerns/$concernId/typing'
+    | '/api/v1/academies/$academyId/staff/$userId/announcement-scope'
     | '/api/v1/academies/$academyId/concerns/$concernId/attachments/$attachmentId'
     | '/api/v1/academies/$academyId/concerns/$concernId/links/candidates'
     | '/api/v1/academies/$academyId/concerns/$concernId/messages/$messageId'
@@ -2058,6 +2237,7 @@ export interface FileRouteTypes {
     | '/learn/calendar/'
     | '/learn/exams/'
     | '/learn/lessons/'
+    | '/learn/notifications/'
     | '/learn/profile/'
     | '/onboarding/student/'
     | '/api/development/agent/authorize'
@@ -2081,6 +2261,7 @@ export interface FileRouteTypes {
     | '/invite/booking/$token/join'
     | '/learn/academy/$academySlug/$'
     | '/report/preview/$academyId/$recordId'
+    | '/app/$academySlug/announcements/'
     | '/app/$academySlug/assessments/'
     | '/app/$academySlug/assignments/'
     | '/app/$academySlug/attendance/'
@@ -2096,6 +2277,7 @@ export interface FileRouteTypes {
     | '/api/concerns/$academyId/$concernId/$attachmentId'
     | '/api/student/exams/$examId/departure'
     | '/api/students/imports/$id/rows'
+    | '/api/v1/academies/$academyId/announcements'
     | '/api/v1/academies/$academyId/assignments'
     | '/api/v1/academies/$academyId/concerns'
     | '/api/v1/academies/$academyId/exams'
@@ -2138,6 +2320,10 @@ export interface FileRouteTypes {
     | '/learn/academy/$academySlug/assignments/'
     | '/learn/academy/$academySlug/exams/'
     | '/learn/academy/$academySlug/lessons/'
+    | '/api/v1/academies/$academyId/announcements/$announcementId'
+    | '/api/v1/academies/$academyId/announcements/audience'
+    | '/api/v1/academies/$academyId/announcements/context'
+    | '/api/v1/academies/$academyId/announcements/unread'
     | '/api/v1/academies/$academyId/concerns/$concernId'
     | '/api/v1/academies/$academyId/concerns/search'
     | '/api/v1/academies/$academyId/concerns/staff'
@@ -2158,6 +2344,12 @@ export interface FileRouteTypes {
     | '/app/$academySlug/manage/bookings/review/'
     | '/app/$academySlug/quizzes/$id/edit/'
     | '/app/$academySlug/schedules/$id/edit/'
+    | '/api/v1/academies/$academyId/announcements/$announcementId/correction'
+    | '/api/v1/academies/$academyId/announcements/$announcementId/reaction'
+    | '/api/v1/academies/$academyId/announcements/$announcementId/reactions'
+    | '/api/v1/academies/$academyId/announcements/$announcementId/read'
+    | '/api/v1/academies/$academyId/announcements/$announcementId/schedule'
+    | '/api/v1/academies/$academyId/announcements/$announcementId/withdrawal'
     | '/api/v1/academies/$academyId/concerns/$concernId/attachments'
     | '/api/v1/academies/$academyId/concerns/$concernId/history'
     | '/api/v1/academies/$academyId/concerns/$concernId/links'
@@ -2169,6 +2361,7 @@ export interface FileRouteTypes {
     | '/api/v1/academies/$academyId/concerns/$concernId/reopening'
     | '/api/v1/academies/$academyId/concerns/$concernId/settlement'
     | '/api/v1/academies/$academyId/concerns/$concernId/typing'
+    | '/api/v1/academies/$academyId/staff/$userId/announcement-scope'
     | '/api/v1/academies/$academyId/concerns/$concernId/attachments/$attachmentId'
     | '/api/v1/academies/$academyId/concerns/$concernId/links/candidates'
     | '/api/v1/academies/$academyId/concerns/$concernId/messages/$messageId'
@@ -2572,6 +2765,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LearnLessonsIndexRouteImport
       parentRoute: typeof LearnRouteRoute
     }
+    '/learn/notifications/': {
+      id: '/learn/notifications/'
+      path: '/notifications'
+      fullPath: '/learn/notifications/'
+      preLoaderRoute: typeof LearnNotificationsIndexRouteImport
+      parentRoute: typeof LearnRouteRoute
+    }
     '/learn/profile/': {
       id: '/learn/profile/'
       path: '/profile'
@@ -2726,6 +2926,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiV1SessionsSessionIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/app/$academySlug/announcements/': {
+      id: '/app/$academySlug/announcements/'
+      path: '/announcements'
+      fullPath: '/app/$academySlug/announcements/'
+      preLoaderRoute: typeof AppAcademySlugAnnouncementsIndexRouteImport
+      parentRoute: typeof AppAcademySlugRouteRoute
+    }
     '/app/$academySlug/assessments/': {
       id: '/app/$academySlug/assessments/'
       path: '/assessments'
@@ -2858,6 +3065,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/api/students/imports/$id/rows'
       preLoaderRoute: typeof ApiStudentsImportsIdRowsRouteImport
       parentRoute: typeof ApiStudentsImportsIdRoute
+    }
+    '/api/v1/academies/$academyId/announcements': {
+      id: '/api/v1/academies/$academyId/announcements'
+      path: '/$academyId/announcements'
+      fullPath: '/api/v1/academies/$academyId/announcements'
+      preLoaderRoute: typeof ApiV1AcademiesAcademyIdAnnouncementsRouteImport
+      parentRoute: typeof ApiV1AcademiesRoute
     }
     '/api/v1/academies/$academyId/assignments': {
       id: '/api/v1/academies/$academyId/assignments'
@@ -3153,6 +3367,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LearnAcademyAcademySlugLessonsLessonIdRouteImport
       parentRoute: typeof LearnRouteRoute
     }
+    '/api/v1/academies/$academyId/announcements/$announcementId': {
+      id: '/api/v1/academies/$academyId/announcements/$announcementId'
+      path: '/$announcementId'
+      fullPath: '/api/v1/academies/$academyId/announcements/$announcementId'
+      preLoaderRoute: typeof ApiV1AcademiesAcademyIdAnnouncementsAnnouncementIdRouteImport
+      parentRoute: typeof ApiV1AcademiesAcademyIdAnnouncementsRoute
+    }
+    '/api/v1/academies/$academyId/announcements/audience': {
+      id: '/api/v1/academies/$academyId/announcements/audience'
+      path: '/audience'
+      fullPath: '/api/v1/academies/$academyId/announcements/audience'
+      preLoaderRoute: typeof ApiV1AcademiesAcademyIdAnnouncementsAudienceRouteImport
+      parentRoute: typeof ApiV1AcademiesAcademyIdAnnouncementsRoute
+    }
+    '/api/v1/academies/$academyId/announcements/context': {
+      id: '/api/v1/academies/$academyId/announcements/context'
+      path: '/context'
+      fullPath: '/api/v1/academies/$academyId/announcements/context'
+      preLoaderRoute: typeof ApiV1AcademiesAcademyIdAnnouncementsContextRouteImport
+      parentRoute: typeof ApiV1AcademiesAcademyIdAnnouncementsRoute
+    }
+    '/api/v1/academies/$academyId/announcements/unread': {
+      id: '/api/v1/academies/$academyId/announcements/unread'
+      path: '/unread'
+      fullPath: '/api/v1/academies/$academyId/announcements/unread'
+      preLoaderRoute: typeof ApiV1AcademiesAcademyIdAnnouncementsUnreadRouteImport
+      parentRoute: typeof ApiV1AcademiesAcademyIdAnnouncementsRoute
+    }
     '/api/v1/academies/$academyId/concerns/$concernId': {
       id: '/api/v1/academies/$academyId/concerns/$concernId'
       path: '/$concernId'
@@ -3293,6 +3535,48 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAcademySlugSchedulesIdEditIndexRouteImport
       parentRoute: typeof AppAcademySlugRouteRoute
     }
+    '/api/v1/academies/$academyId/announcements/$announcementId/correction': {
+      id: '/api/v1/academies/$academyId/announcements/$announcementId/correction'
+      path: '/correction'
+      fullPath: '/api/v1/academies/$academyId/announcements/$announcementId/correction'
+      preLoaderRoute: typeof ApiV1AcademiesAcademyIdAnnouncementsAnnouncementIdCorrectionRouteImport
+      parentRoute: typeof ApiV1AcademiesAcademyIdAnnouncementsAnnouncementIdRoute
+    }
+    '/api/v1/academies/$academyId/announcements/$announcementId/reaction': {
+      id: '/api/v1/academies/$academyId/announcements/$announcementId/reaction'
+      path: '/reaction'
+      fullPath: '/api/v1/academies/$academyId/announcements/$announcementId/reaction'
+      preLoaderRoute: typeof ApiV1AcademiesAcademyIdAnnouncementsAnnouncementIdReactionRouteImport
+      parentRoute: typeof ApiV1AcademiesAcademyIdAnnouncementsAnnouncementIdRoute
+    }
+    '/api/v1/academies/$academyId/announcements/$announcementId/reactions': {
+      id: '/api/v1/academies/$academyId/announcements/$announcementId/reactions'
+      path: '/reactions'
+      fullPath: '/api/v1/academies/$academyId/announcements/$announcementId/reactions'
+      preLoaderRoute: typeof ApiV1AcademiesAcademyIdAnnouncementsAnnouncementIdReactionsRouteImport
+      parentRoute: typeof ApiV1AcademiesAcademyIdAnnouncementsAnnouncementIdRoute
+    }
+    '/api/v1/academies/$academyId/announcements/$announcementId/read': {
+      id: '/api/v1/academies/$academyId/announcements/$announcementId/read'
+      path: '/read'
+      fullPath: '/api/v1/academies/$academyId/announcements/$announcementId/read'
+      preLoaderRoute: typeof ApiV1AcademiesAcademyIdAnnouncementsAnnouncementIdReadRouteImport
+      parentRoute: typeof ApiV1AcademiesAcademyIdAnnouncementsAnnouncementIdRoute
+    }
+    '/api/v1/academies/$academyId/announcements/$announcementId/schedule': {
+      id: '/api/v1/academies/$academyId/announcements/$announcementId/schedule'
+      path: '/schedule'
+      fullPath: '/api/v1/academies/$academyId/announcements/$announcementId/schedule'
+      preLoaderRoute: typeof ApiV1AcademiesAcademyIdAnnouncementsAnnouncementIdScheduleRouteImport
+      parentRoute: typeof ApiV1AcademiesAcademyIdAnnouncementsAnnouncementIdRoute
+    }
+    '/api/v1/academies/$academyId/announcements/$announcementId/withdrawal': {
+      id: '/api/v1/academies/$academyId/announcements/$announcementId/withdrawal'
+      path: '/withdrawal'
+      fullPath: '/api/v1/academies/$academyId/announcements/$announcementId/withdrawal'
+      preLoaderRoute: typeof ApiV1AcademiesAcademyIdAnnouncementsAnnouncementIdWithdrawalRouteImport
+      parentRoute: typeof ApiV1AcademiesAcademyIdAnnouncementsAnnouncementIdRoute
+    }
     '/api/v1/academies/$academyId/concerns/$concernId/attachments': {
       id: '/api/v1/academies/$academyId/concerns/$concernId/attachments'
       path: '/attachments'
@@ -3370,6 +3654,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiV1AcademiesAcademyIdConcernsConcernIdTypingRouteImport
       parentRoute: typeof ApiV1AcademiesAcademyIdConcernsConcernIdRoute
     }
+    '/api/v1/academies/$academyId/staff/$userId/announcement-scope': {
+      id: '/api/v1/academies/$academyId/staff/$userId/announcement-scope'
+      path: '/$academyId/staff/$userId/announcement-scope'
+      fullPath: '/api/v1/academies/$academyId/staff/$userId/announcement-scope'
+      preLoaderRoute: typeof ApiV1AcademiesAcademyIdStaffUserIdAnnouncementScopeRouteImport
+      parentRoute: typeof ApiV1AcademiesRoute
+    }
     '/api/v1/academies/$academyId/concerns/$concernId/attachments/$attachmentId': {
       id: '/api/v1/academies/$academyId/concerns/$concernId/attachments/$attachmentId'
       path: '/$attachmentId'
@@ -3426,6 +3717,7 @@ interface AppAcademySlugRouteRouteChildren {
   AppAcademySlugSplatRoute: typeof AppAcademySlugSplatRoute
   AppAcademySlugIndexRoute: typeof AppAcademySlugIndexRoute
   AppAcademySlugQuestionBankImportRoute: typeof AppAcademySlugQuestionBankImportRoute
+  AppAcademySlugAnnouncementsIndexRoute: typeof AppAcademySlugAnnouncementsIndexRoute
   AppAcademySlugAssessmentsIndexRoute: typeof AppAcademySlugAssessmentsIndexRoute
   AppAcademySlugAssignmentsIndexRoute: typeof AppAcademySlugAssignmentsIndexRoute
   AppAcademySlugAttendanceIndexRoute: typeof AppAcademySlugAttendanceIndexRoute
@@ -3473,6 +3765,7 @@ const AppAcademySlugRouteRouteChildren: AppAcademySlugRouteRouteChildren = {
   AppAcademySlugSplatRoute: AppAcademySlugSplatRoute,
   AppAcademySlugIndexRoute: AppAcademySlugIndexRoute,
   AppAcademySlugQuestionBankImportRoute: AppAcademySlugQuestionBankImportRoute,
+  AppAcademySlugAnnouncementsIndexRoute: AppAcademySlugAnnouncementsIndexRoute,
   AppAcademySlugAssessmentsIndexRoute: AppAcademySlugAssessmentsIndexRoute,
   AppAcademySlugAssignmentsIndexRoute: AppAcademySlugAssignmentsIndexRoute,
   AppAcademySlugAttendanceIndexRoute: AppAcademySlugAttendanceIndexRoute,
@@ -3601,6 +3894,7 @@ interface LearnRouteRouteChildren {
   LearnCalendarIndexRoute: typeof LearnCalendarIndexRoute
   LearnExamsIndexRoute: typeof LearnExamsIndexRoute
   LearnLessonsIndexRoute: typeof LearnLessonsIndexRoute
+  LearnNotificationsIndexRoute: typeof LearnNotificationsIndexRoute
   LearnProfileIndexRoute: typeof LearnProfileIndexRoute
   LearnAcademyAcademySlugSplatRoute: typeof LearnAcademyAcademySlugSplatRoute
   LearnAcademyAcademySlugIndexRoute: typeof LearnAcademyAcademySlugIndexRoute
@@ -3619,6 +3913,7 @@ const LearnRouteRouteChildren: LearnRouteRouteChildren = {
   LearnCalendarIndexRoute: LearnCalendarIndexRoute,
   LearnExamsIndexRoute: LearnExamsIndexRoute,
   LearnLessonsIndexRoute: LearnLessonsIndexRoute,
+  LearnNotificationsIndexRoute: LearnNotificationsIndexRoute,
   LearnProfileIndexRoute: LearnProfileIndexRoute,
   LearnAcademyAcademySlugSplatRoute: LearnAcademyAcademySlugSplatRoute,
   LearnAcademyAcademySlugIndexRoute: LearnAcademyAcademySlugIndexRoute,
@@ -3703,6 +3998,60 @@ const ApiStudentsRouteChildren: ApiStudentsRouteChildren = {
 const ApiStudentsRouteWithChildren = ApiStudentsRoute._addFileChildren(
   ApiStudentsRouteChildren,
 )
+
+interface ApiV1AcademiesAcademyIdAnnouncementsAnnouncementIdRouteChildren {
+  ApiV1AcademiesAcademyIdAnnouncementsAnnouncementIdCorrectionRoute: typeof ApiV1AcademiesAcademyIdAnnouncementsAnnouncementIdCorrectionRoute
+  ApiV1AcademiesAcademyIdAnnouncementsAnnouncementIdReactionRoute: typeof ApiV1AcademiesAcademyIdAnnouncementsAnnouncementIdReactionRoute
+  ApiV1AcademiesAcademyIdAnnouncementsAnnouncementIdReactionsRoute: typeof ApiV1AcademiesAcademyIdAnnouncementsAnnouncementIdReactionsRoute
+  ApiV1AcademiesAcademyIdAnnouncementsAnnouncementIdReadRoute: typeof ApiV1AcademiesAcademyIdAnnouncementsAnnouncementIdReadRoute
+  ApiV1AcademiesAcademyIdAnnouncementsAnnouncementIdScheduleRoute: typeof ApiV1AcademiesAcademyIdAnnouncementsAnnouncementIdScheduleRoute
+  ApiV1AcademiesAcademyIdAnnouncementsAnnouncementIdWithdrawalRoute: typeof ApiV1AcademiesAcademyIdAnnouncementsAnnouncementIdWithdrawalRoute
+}
+
+const ApiV1AcademiesAcademyIdAnnouncementsAnnouncementIdRouteChildren: ApiV1AcademiesAcademyIdAnnouncementsAnnouncementIdRouteChildren =
+  {
+    ApiV1AcademiesAcademyIdAnnouncementsAnnouncementIdCorrectionRoute:
+      ApiV1AcademiesAcademyIdAnnouncementsAnnouncementIdCorrectionRoute,
+    ApiV1AcademiesAcademyIdAnnouncementsAnnouncementIdReactionRoute:
+      ApiV1AcademiesAcademyIdAnnouncementsAnnouncementIdReactionRoute,
+    ApiV1AcademiesAcademyIdAnnouncementsAnnouncementIdReactionsRoute:
+      ApiV1AcademiesAcademyIdAnnouncementsAnnouncementIdReactionsRoute,
+    ApiV1AcademiesAcademyIdAnnouncementsAnnouncementIdReadRoute:
+      ApiV1AcademiesAcademyIdAnnouncementsAnnouncementIdReadRoute,
+    ApiV1AcademiesAcademyIdAnnouncementsAnnouncementIdScheduleRoute:
+      ApiV1AcademiesAcademyIdAnnouncementsAnnouncementIdScheduleRoute,
+    ApiV1AcademiesAcademyIdAnnouncementsAnnouncementIdWithdrawalRoute:
+      ApiV1AcademiesAcademyIdAnnouncementsAnnouncementIdWithdrawalRoute,
+  }
+
+const ApiV1AcademiesAcademyIdAnnouncementsAnnouncementIdRouteWithChildren =
+  ApiV1AcademiesAcademyIdAnnouncementsAnnouncementIdRoute._addFileChildren(
+    ApiV1AcademiesAcademyIdAnnouncementsAnnouncementIdRouteChildren,
+  )
+
+interface ApiV1AcademiesAcademyIdAnnouncementsRouteChildren {
+  ApiV1AcademiesAcademyIdAnnouncementsAnnouncementIdRoute: typeof ApiV1AcademiesAcademyIdAnnouncementsAnnouncementIdRouteWithChildren
+  ApiV1AcademiesAcademyIdAnnouncementsAudienceRoute: typeof ApiV1AcademiesAcademyIdAnnouncementsAudienceRoute
+  ApiV1AcademiesAcademyIdAnnouncementsContextRoute: typeof ApiV1AcademiesAcademyIdAnnouncementsContextRoute
+  ApiV1AcademiesAcademyIdAnnouncementsUnreadRoute: typeof ApiV1AcademiesAcademyIdAnnouncementsUnreadRoute
+}
+
+const ApiV1AcademiesAcademyIdAnnouncementsRouteChildren: ApiV1AcademiesAcademyIdAnnouncementsRouteChildren =
+  {
+    ApiV1AcademiesAcademyIdAnnouncementsAnnouncementIdRoute:
+      ApiV1AcademiesAcademyIdAnnouncementsAnnouncementIdRouteWithChildren,
+    ApiV1AcademiesAcademyIdAnnouncementsAudienceRoute:
+      ApiV1AcademiesAcademyIdAnnouncementsAudienceRoute,
+    ApiV1AcademiesAcademyIdAnnouncementsContextRoute:
+      ApiV1AcademiesAcademyIdAnnouncementsContextRoute,
+    ApiV1AcademiesAcademyIdAnnouncementsUnreadRoute:
+      ApiV1AcademiesAcademyIdAnnouncementsUnreadRoute,
+  }
+
+const ApiV1AcademiesAcademyIdAnnouncementsRouteWithChildren =
+  ApiV1AcademiesAcademyIdAnnouncementsRoute._addFileChildren(
+    ApiV1AcademiesAcademyIdAnnouncementsRouteChildren,
+  )
 
 interface ApiV1AcademiesAcademyIdConcernsConcernIdAttachmentsAttachmentIdRouteChildren {
   ApiV1AcademiesAcademyIdConcernsConcernIdAttachmentsAttachmentIdCompletionRoute: typeof ApiV1AcademiesAcademyIdConcernsConcernIdAttachmentsAttachmentIdCompletionRoute
@@ -3885,6 +4234,7 @@ const ApiV1AcademiesAcademyIdNotificationsRouteWithChildren =
   )
 
 interface ApiV1AcademiesRouteChildren {
+  ApiV1AcademiesAcademyIdAnnouncementsRoute: typeof ApiV1AcademiesAcademyIdAnnouncementsRouteWithChildren
   ApiV1AcademiesAcademyIdAssignmentsRoute: typeof ApiV1AcademiesAcademyIdAssignmentsRoute
   ApiV1AcademiesAcademyIdConcernsRoute: typeof ApiV1AcademiesAcademyIdConcernsRouteWithChildren
   ApiV1AcademiesAcademyIdExamsRoute: typeof ApiV1AcademiesAcademyIdExamsRoute
@@ -3892,9 +4242,12 @@ interface ApiV1AcademiesRouteChildren {
   ApiV1AcademiesAcademyIdQuizzesRoute: typeof ApiV1AcademiesAcademyIdQuizzesRoute
   ApiV1AcademiesAcademyIdSchedulesRoute: typeof ApiV1AcademiesAcademyIdSchedulesRoute
   ApiV1AcademiesAcademyIdSessionsRoute: typeof ApiV1AcademiesAcademyIdSessionsRoute
+  ApiV1AcademiesAcademyIdStaffUserIdAnnouncementScopeRoute: typeof ApiV1AcademiesAcademyIdStaffUserIdAnnouncementScopeRoute
 }
 
 const ApiV1AcademiesRouteChildren: ApiV1AcademiesRouteChildren = {
+  ApiV1AcademiesAcademyIdAnnouncementsRoute:
+    ApiV1AcademiesAcademyIdAnnouncementsRouteWithChildren,
   ApiV1AcademiesAcademyIdAssignmentsRoute:
     ApiV1AcademiesAcademyIdAssignmentsRoute,
   ApiV1AcademiesAcademyIdConcernsRoute:
@@ -3905,6 +4258,8 @@ const ApiV1AcademiesRouteChildren: ApiV1AcademiesRouteChildren = {
   ApiV1AcademiesAcademyIdQuizzesRoute: ApiV1AcademiesAcademyIdQuizzesRoute,
   ApiV1AcademiesAcademyIdSchedulesRoute: ApiV1AcademiesAcademyIdSchedulesRoute,
   ApiV1AcademiesAcademyIdSessionsRoute: ApiV1AcademiesAcademyIdSessionsRoute,
+  ApiV1AcademiesAcademyIdStaffUserIdAnnouncementScopeRoute:
+    ApiV1AcademiesAcademyIdStaffUserIdAnnouncementScopeRoute,
 }
 
 const ApiV1AcademiesRouteWithChildren = ApiV1AcademiesRoute._addFileChildren(

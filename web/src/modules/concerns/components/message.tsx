@@ -13,7 +13,7 @@ import type { ConcernFailure } from "../errors";
 import { CONCERN_LIMITS, type ConcernAttachment } from "../contracts";
 import { concernEmojiSchema, type ConcernMessage, type ConcernParticipant } from "../validation";
 import { QuotedText } from "./quote";
-import { RecordCard } from "./record-card";
+import { RecordCard } from "@/components/shared/records/card";
 import { recordKey } from "../records";
 import { ConcernAttachments } from "./attachments";
 import { ConcernLocalFiles } from "./local";

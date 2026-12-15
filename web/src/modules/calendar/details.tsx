@@ -1,16 +1,18 @@
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Calendar03Icon, Location01Icon, UserGroupIcon, UserMultiple02Icon } from "@hugeicons/core-free-icons";
+import { Calendar03Icon, Location01Icon, Megaphone01Icon, UserGroupIcon, UserMultiple02Icon } from "@hugeicons/core-free-icons";
 import Link from "@/components/shared/link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { AcademyRole } from "@/modules/academies";
 import type { TimeFormat } from "@/modules/account";
 import { clockLabel } from "./time";
 import { useCanonicalHref } from "@/modules/navigation";
 import { ACADEMY_TIME_ZONE, canEditSchedule, nameOccurrence, schedulesRootKey } from "@/modules/schedules";
-import { dateLabel, type CalendarEvent } from "./events";
+import { clock as clockValue, dateLabel, type CalendarEvent } from "./events";
+import { composeHref, useAnnouncementComposer } from "@/modules/announcements";
 
 const START_LEAD = 30;
 import { ACCENTS } from "./face";
@@ -21,6 +23,7 @@ export function EventDetails({ event, today, now, past, format, academyId, role,
   pending: boolean; onStart: (id: string) => void;
 }) {
   const href = useCanonicalHref();
+  const composer = useAnnouncementComposer();
   const clock = (value: number) => clockLabel(value, format);
   const fullTime = (value: string) => new Intl.DateTimeFormat("en-GB", { timeZone: ACADEMY_TIME_ZONE, day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: format === "12h" }).format(new Date(value)).replace(":00 ", " ").replace(/\b(am|pm)\b/, meridiem => meridiem.toUpperCase());
   const route = event.kind === "assignment" ? "assignments" : "exams";
@@ -56,6 +59,26 @@ export function EventDetails({ event, today, now, past, format, academyId, role,
           // Starting opens 30 minutes before the planned time and stays open for a late start that day.
           : event.scheduleId && event.day === today && now >= event.start - START_LEAD ? <Button size="sm" className="flex-1" disabled={pending} onClick={() => onStart(event.scheduleId!)}>{pending ? "Starting…" : "Start session"}</Button> : null}
       {event.scheduleId && <Button asChild size="sm" variant="outline" className="flex-1"><Link href={href("/app/schedules")}>View schedules</Link></Button>}
+      {event.kind === "session" && (event.sessionId || (event.scheduleId && !past)) && (
+        <Tooltip delayDuration={500}>
+          <TooltipTrigger asChild>
+            {composer ? (
+              <Button size="icon-sm" variant="outline" className="shrink-0" aria-label="Create announcement" disabled={composer.opening}
+                onClick={() => composer.open(event.sessionId ? { sessionId: event.sessionId } : { scheduleId: event.scheduleId!, date: event.day, time: clockValue(event.start) })}>
+                <HugeiconsIcon icon={Megaphone01Icon} strokeWidth={1.5} aria-hidden="true" />
+              </Button>
+            ) : (
+              <Button asChild size="icon-sm" variant="outline" className="shrink-0">
+                <Link aria-label="Create announcement"
+                  href={href(composeHref(event.sessionId ? { sessionId: event.sessionId } : { scheduleId: event.scheduleId!, date: event.day, time: clockValue(event.start) }))}>
+                  <HugeiconsIcon icon={Megaphone01Icon} strokeWidth={1.5} aria-hidden="true" />
+                </Link>
+              </Button>
+            )}
+          </TooltipTrigger>
+          <TooltipContent>Create announcement</TooltipContent>
+        </Tooltip>
+      )}
     </div>
   </div>;
 }

@@ -17,7 +17,9 @@ const stateSchema = z.object({ state: z.enum(["mine", "other", "none"]) });
 type Rpc = ReturnType<typeof createClient>["rpc"];
 async function rpc(run: (rpc: Rpc) => PromiseLike<{ data: unknown; error: unknown }>) {
   const db = createClient();
-  const { data, error } = await run(db.rpc.bind(db) as Rpc);
+  // Bound through an untyped call: the generated Functions map is large enough that typing `bind` is excessively deep.
+  const call = (...args: unknown[]) => (db.rpc as unknown as (...a: unknown[]) => unknown).apply(db, args);
+  const { data, error } = await run(call as unknown as Rpc);
   if (error) throw error;
   return data;
 }

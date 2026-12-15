@@ -9318,6 +9318,68 @@ export type Database = {
       }
     }
     Functions: {
+      // Provisional handwritten signatures (announcements, migrations 20261223120000/20261223130000/20261224150000/20261224160000) until the next CI
+      // database-types artifact replaces them.
+      announcement_class_prefill: {
+        Args: { p_academy_id: string; p_date: string | null; p_schedule_id: string | null; p_session_id: string | null; p_time: string | null }
+        Returns: Json
+      }
+      announcement_record_search: { Args: { p_academy_id: string; p_offset: number; p_query: string }; Returns: Json }
+      announcement_staff_context: { Args: { p_academy_id: string }; Returns: Json }
+      announcement_unread: { Args: { p_academy_id: string }; Returns: number }
+      cancel_announcement_schedule: { Args: { p_academy_id: string; p_expected_version: number; p_id: string }; Returns: Json }
+      correct_announcement: {
+        Args: { p_academy_id: string; p_body: string; p_expected_version: number; p_id: string; p_title: string }
+        Returns: Json
+      }
+      delete_announcement: { Args: { p_academy_id: string; p_expected_version: number; p_id: string }; Returns: undefined }
+      dev_announcement_activity: {
+        Args: { p_announcement_id: string; p_apply: boolean; p_entries: Json; p_grant_id: string; p_key: string | null; p_project_ref: string; p_token_hash: string }
+        Returns: Json
+      }
+      dev_announcement_as: {
+        Args: {
+          p_account: string; p_apply: boolean; p_args: Json; p_command: string; p_grant_id: string; p_key: string | null
+          p_project_ref: string; p_token_hash: string
+        }
+        Returns: Json
+      }
+      dev_run_staff: { Args: { p_run_id: string }; Returns: Json }
+      get_announcement: { Args: { p_academy_id: string; p_id: string }; Returns: Json }
+      get_announcement_scope: { Args: { p_academy_id: string; p_user_id: string }; Returns: Json }
+      get_staff_parent_announcement: { Args: { p_academy_id: string; p_id: string; p_record_id: string }; Returns: Json }
+      list_announcement_reactors: { Args: { p_academy_id: string; p_id: string }; Returns: Json }
+      list_announcements: {
+        Args: { p_academy_id: string; p_before: string | null; p_before_id: string | null; p_box: string; p_limit: number; p_query: string | null; p_status: string | null }
+        Returns: Json
+      }
+      list_my_announcements: {
+        Args: { p_academy_id: string; p_before: string | null; p_before_id: string | null; p_limit: number }
+        Returns: Json
+      }
+      list_parent_announcements: {
+        Args: { p_before: string | null; p_before_id: string | null; p_limit: number; p_token: string }
+        Returns: Json
+      }
+      list_staff_parent_announcements: {
+        Args: { p_academy_id: string; p_before: string | null; p_before_id: string | null; p_limit: number; p_record_id: string }
+        Returns: Json
+      }
+      mark_announcement_read: { Args: { p_academy_id: string; p_id: string }; Returns: undefined }
+      open_my_announcement: { Args: { p_academy_id: string; p_id: string }; Returns: Json }
+      open_parent_announcement: { Args: { p_id: string; p_token: string }; Returns: Json }
+      preview_announcement_audience: { Args: { p_academy_id: string; p_input: Json }; Returns: Json }
+      run_due_announcements: { Args: { p_limit: number }; Returns: Json }
+      save_announcement: {
+        Args: { p_academy_id: string; p_action: string; p_expected_version: number | null; p_id: string; p_input: Json; p_scheduled_for: string | null }
+        Returns: Json
+      }
+      search_announcement_audience: { Args: { p_academy_id: string; p_kind: string | null; p_query: string }; Returns: Json }
+      set_announcement_reaction: { Args: { p_academy_id: string; p_emoji: string | null; p_id: string }; Returns: Json }
+      set_announcement_scope: { Args: { p_academy_id: string; p_items: Json; p_user_id: string }; Returns: Json }
+      set_my_announcement_reaction: { Args: { p_academy_id: string; p_emoji: string | null; p_id: string }; Returns: Json }
+      set_parent_announcement_reaction: { Args: { p_emoji: string | null; p_id: string; p_token: string }; Returns: Json }
+      withdraw_announcement: { Args: { p_academy_id: string; p_expected_version: number; p_id: string }; Returns: Json }
       academy_role_for: {
         Args: { target_academy_id: string }
         Returns: Database["public"]["Enums"]["academy_role"]

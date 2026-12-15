@@ -20,10 +20,12 @@ export const notificationKeys = {
 export class NotificationReadError extends Error {
   constructor(readonly code: "forbidden" | "unavailable") { super(code); }
 }
-type Rpc = ReturnType<typeof createClient>["rpc"];
+// Untyped: the generated client type is too deep to instantiate here (TS2589); each call validates its result with zod.
+type Rpc = (name: string, args?: Record<string, unknown>) => PromiseLike<{ data: unknown; error: { code?: string } | null }>;
 async function call<T>(run: (rpc: Rpc) => PromiseLike<{ data: unknown; error: { code?: string } | null }>, schema: z.ZodType<T>) {
   const db = createClient();
-  const { data, error } = await run(db.rpc.bind(db) as Rpc);
+  const rpc = ((name: string, args?: Record<string, unknown>) => (db.rpc as unknown as (...a: unknown[]) => unknown).apply(db, [name, args])) as unknown as Rpc;
+  const { data, error } = await run(rpc);
   if (error) throw new NotificationReadError(error.code === "42501" ? "forbidden" : "unavailable");
   return schema.parse(data);
 }

@@ -9,7 +9,7 @@ import { QuotedText } from "./quote";
 import { type ConcernLink, type ConcernMessage, type ConcernParticipant } from "../validation";
 import { useConcernLinks, type ConcernScope } from "../queries";
 import { addRecord, recordKey, recordRef } from "../records";
-import { RecordCard } from "./record-card";
+import { RecordCard } from "@/components/shared/records/card";
 import { RecordPicker } from "./record-picker";
 import { ConcernIconButton } from "./icon-button";
 import { ConcernMessageInput, mentionIds, type MentionChoice } from "./mentions";

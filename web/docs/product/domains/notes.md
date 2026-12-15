@@ -4,6 +4,10 @@ Pre-approved working draft, 2026-10-11. Deferred from the first parent release (
 
 The owner deferred notes from the first family release on 2026-12-04. The report and WhatsApp release have no dependency on note authoring, sharing or notifications.
 
+## Announcements and academic notes
+
+Announcements are approved and specified separately in [announcements](announcements.md) (2026-12-15). They are academy communications, not notes: an announcement sent to one student does not become an academic note or enter academic history. The student portal's Notifications page has a **Notes** filter that shows announcements now and is intended to include explicitly shared academic notes later; the rest of this page remains a working draft and is not an implementation requirement.
+
 Staff use notes to record observations, feedback and information relevant to a student or their academic activity. A note has one subject: an annual student record, a session, a submission or a result. Its subject provides context; visibility determines who can read it.
 
 Each note has one explicit visibility:

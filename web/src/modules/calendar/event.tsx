@@ -15,7 +15,7 @@ export function EventButton({ event, today, now, format, academyId, role, varian
     : event.location || event.audience || event.kind;
   return <Popover>
     <PopoverTrigger asChild><EventFace event={event} variant={variant} compact={compact} past={past} format={format} meta={meta} /></PopoverTrigger>
-    <PopoverContent className="w-80 max-w-[calc(100vw-2rem)] p-5" side="right" align="start">
+    <PopoverContent className="w-96 max-w-[calc(100vw-2rem)] p-5" side="right" align="start">
       <EventDetails event={event} today={today} now={now} past={past} format={format} academyId={academyId} role={role} pending={pending} onStart={onStart} />
     </PopoverContent>
   </Popover>;

@@ -41,6 +41,7 @@ import { QuickCreate } from "./quick-create";
 import { PortalFooter } from "./portal-footer";
 import { useBookingRegistrationStatus } from "@/modules/students";
 import { LiveSessionCard } from "@/modules/sessions";
+import { useStaffAnnouncementUnread } from "@/modules/announcements";
 import { useManagementReturn } from "../use-management-return";
 
 function pageFor(href: string): NavItem {
@@ -84,6 +85,7 @@ function WorkspaceNavigation({ pathname, role, closeMobile }: {
   closeMobile: () => void;
 }) {
   const questionBank = pageFor("/app/question-bank");
+  const unread = useStaffAnnouncementUnread();
   return (
     <>
       <SidebarGroup>
@@ -96,6 +98,8 @@ function WorkspaceNavigation({ pathname, role, closeMobile }: {
             <StaffLink item={pageFor("/app/content")} pathname={pathname} closeMobile={closeMobile} />
             <StaffLink item={pageFor("/app/assessments")} pathname={pathname} closeMobile={closeMobile} also={ASSESSMENT_PATHS} />
             {canViewStaffItem(questionBank, role) && <StaffLink item={questionBank} pathname={pathname} closeMobile={closeMobile} badge={<SidebarMenuBadge><Badge variant="secondary" className="h-4 px-1.5 text-[10px]">BETA</Badge></SidebarMenuBadge>} />}
+            <StaffLink item={pageFor("/app/announcements")} pathname={pathname} closeMobile={closeMobile}
+              badge={unread > 0 ? <SidebarMenuBadge aria-label={`${unread} unread announcements`}>{unread}</SidebarMenuBadge> : undefined} />
           </SidebarMenu>
         </SidebarGroupContent>
       </SidebarGroup>

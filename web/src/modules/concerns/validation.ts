@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { recordLinkSchema, type RecordKind, type RecordLink } from "@/components/shared/records/model";
 
 import { CONCERN_LIMITS } from "./contracts";
 
@@ -32,24 +33,13 @@ export type ConcernMediaSummary = z.infer<typeof mediaSummary>;
 export const CONCERN_LINK_KINDS = ["student", "group", "session", "schedule", "assignment", "exam", "content_lesson"] as const;
 export const concernLinkKindSchema = z.enum(CONCERN_LINK_KINDS);
 // Retired references may still occur in historical messages.
-const storedKindSchema = z.enum([...CONCERN_LINK_KINDS, "submission", "result"]);
-export type ConcernLinkKind = z.infer<typeof storedKindSchema>;
+export type ConcernLinkKind = RecordKind;
 export const CONCERN_RECORD_SEARCH_KINDS = ["student", "group", "session", "schedule", "assessment", "content_lesson"] as const;
 export const concernRecordSearchKindSchema = z.enum(CONCERN_RECORD_SEARCH_KINDS);
 export type ConcernRecordSearchKind = z.infer<typeof concernRecordSearchKindSchema>;
-/**
- * A record resolved for the reader at read time. `label` is null when it is unavailable (removed, or no longer readable);
- * the other details are then absent. `destination` is what its sheet/page opens; `assessment` names the assessment type
- * of assignments, exams, submissions and results; `student` is the annual record of a submission or result.
- */
-export const concernLinkSchema = z.object({
-  kind: storedKindSchema, id: z.string(), label: z.string().nullable(),
-  level: z.string().nullish(), artwork: z.string().nullish(), artworkColor: z.string().nullish(),
-  groupName: z.string().nullish(), archived: z.boolean().optional(),
-  info: z.string().nullish(), at: timestamp.nullish(), destination: z.string().nullish(),
-  assessment: z.enum(["assignment", "exam"]).nullish(), student: z.string().nullish(),
-});
-export type ConcernLink = z.infer<typeof concernLinkSchema>;
+/** A record resolved for the reader at read time (the shared record model). */
+export const concernLinkSchema = recordLinkSchema;
+export type ConcernLink = RecordLink;
 export const concernLinksSchema = z.array(concernLinkSchema);
 /** Distinct `{kind, id}` references, as commands take them. */
 export const concernRecordRefsSchema = z.array(z.object({ kind: concernLinkKindSchema, id: z.guid() }).strip()).max(CONCERN_LIMITS.recordsPerConcern)

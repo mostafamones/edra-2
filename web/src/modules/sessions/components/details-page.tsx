@@ -11,6 +11,10 @@ import { Skeleton } from "@/components/ui/skeleton";
 import type { AcademyEntry } from "@/modules/academies";
 import { AcademyGate } from "@/modules/auth";
 import { useCanonicalHref } from "@/modules/navigation";
+import { useAnnouncementComposer } from "@/modules/announcements";
+import { HugeiconsIcon } from "@hugeicons/react";
+import { Megaphone01Icon } from "@hugeicons/core-free-icons";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { fetchSession, SessionRequestError, sessionQueryKey } from "../queries";
 import type { SessionDetail } from "../types";
 import { ArchiveSessionDialog } from "./archive-dialog";
@@ -101,6 +105,7 @@ function ArchivedNotice({ session }: { session: SessionDetail }) {
 
 function Details({ academy, session }: { academy: AcademyEntry; session: SessionDetail }) {
   const academyId = academy.id;
+  const composer = useAnnouncementComposer();
   const [ending, setEnding] = useState(false);
   const [changing, setChanging] = useState(false);
   const live = session.state === "live";
@@ -122,6 +127,17 @@ function Details({ academy, session }: { academy: AcademyEntry; session: Session
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <SessionFacts session={session} />
+          {!archived && composer && (
+            <Tooltip delayDuration={500}>
+              <TooltipTrigger asChild>
+                <Button variant="outline" size="icon" aria-label="Create announcement" disabled={composer.opening}
+                  onClick={() => composer.open({ sessionId: session.id })}>
+                  <HugeiconsIcon icon={Megaphone01Icon} strokeWidth={1.5} aria-hidden="true" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>Create announcement</TooltipContent>
+            </Tooltip>
+          )}
           {live && (
             <Button
               variant="outline"

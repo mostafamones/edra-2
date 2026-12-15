@@ -6,7 +6,7 @@ import { useConcernLinks, type ConcernScope } from "../queries";
 import { recordKey } from "../records";
 import { ConcernFeedback } from "./feedback";
 import { ConcernIconButton } from "./icon-button";
-import { RecordCard } from "./record-card";
+import { RecordCard } from "@/components/shared/records/card";
 
 /**
  * The formal concern's records, fixed under the panel header: small links in a horizontal strip that
