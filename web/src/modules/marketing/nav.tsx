@@ -7,7 +7,7 @@ import { Card } from "@/components/ui/card";
 import {
   NavigationMenu, NavigationMenuContent, NavigationMenuItem, NavigationMenuLink, NavigationMenuList, NavigationMenuTrigger, navigationMenuTriggerStyle,
 } from "@/components/ui/navigation-menu";
-import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { FloatingSheet, FloatingSheetClose, FloatingSheetContent, FloatingSheetHeader, FloatingSheetTitle, FloatingSheetTrigger } from "@/components/ui/floating-sheet";
 import { cn } from "@/lib/utils";
 import { features, mobile, tools, type Entry } from "./catalog";
 
@@ -25,7 +25,7 @@ function EntryCard({ entry, compact }: { entry: Entry; compact?: boolean }) {
       <a href={entry.href} className="group/entry">
         <Card size="sm" className={cn("h-full gap-2 shadow-none ring-1 transition-[background-color,translate,box-shadow] duration-200 group-hover/entry:-translate-y-0.5 group-hover/entry:bg-muted/60 group-hover/entry:ring-primary/30 group-focus-visible/entry:ring-2 group-focus-visible/entry:ring-ring motion-reduce:transition-none motion-reduce:group-hover/entry:translate-y-0", compact ? "px-3" : "px-4")}>
           <span className="flex items-center justify-between gap-2">
-            <span className="grid size-8 place-items-center rounded-lg bg-primary/10 text-primary"><HugeiconsIcon icon={entry.icon} size={18} strokeWidth={1.5} aria-hidden="true" /></span>
+          <span className="grid size-8 place-items-center rounded-lg bg-primary/10 text-primary dark:text-emerald-300"><HugeiconsIcon icon={entry.icon} size={18} strokeWidth={1.5} aria-hidden="true" /></span>
             {entry.soon && <Badge variant="outline" className="text-[10px]">Soon</Badge>}
           </span>
           <span className="text-sm font-semibold">{entry.title}</span>
@@ -50,7 +50,7 @@ export function MarketingNav({ isSignedIn, primaryHref, signInHref }: NavProps) 
         </a>
 
         {/* The viewport wrapper spans the menu so the shared panel stays centred under it. */}
-        <NavigationMenu className="hidden md:flex [&>div:last-child]:inset-x-0 [&>div:last-child>*]:shrink-0">
+        <NavigationMenu className="hidden min-[900px]:flex [&>div:last-child]:inset-x-0 [&>div:last-child>*]:max-h-[calc(100dvh-4rem)] [&>div:last-child>*]:shrink-0 [&>div:last-child>*]:overflow-y-auto">
           <NavigationMenuList>
             {menus.map(menu => (
               <NavigationMenuItem key={menu.label}>
@@ -90,29 +90,29 @@ export function MarketingNav({ isSignedIn, primaryHref, signInHref }: NavProps) 
           <Button asChild className="group/cta gap-1.5">
             <a href={primaryHref}>{primaryLabel}<HugeiconsIcon icon={ArrowRight01Icon} strokeWidth={1.5} className="transition-transform group-hover/cta:translate-x-0.5" aria-hidden="true" /></a>
           </Button>
-          <Sheet>
-            <SheetTrigger asChild>
-              <Button variant="ghost" size="icon" className="md:hidden" aria-label="Menu"><HugeiconsIcon icon={Menu01Icon} strokeWidth={1.5} aria-hidden="true" /></Button>
-            </SheetTrigger>
-            <SheetContent side="right" className="overflow-y-auto">
-              <SheetHeader><SheetTitle>Edra</SheetTitle></SheetHeader>
+          <FloatingSheet>
+            <FloatingSheetTrigger asChild>
+              <Button variant="ghost" size="icon" className="min-[900px]:hidden" aria-label="Menu"><HugeiconsIcon icon={Menu01Icon} strokeWidth={1.5} aria-hidden="true" /></Button>
+            </FloatingSheetTrigger>
+            <FloatingSheetContent className="overflow-y-auto">
+              <FloatingSheetHeader><FloatingSheetTitle>Edra</FloatingSheetTitle></FloatingSheetHeader>
               <nav aria-label="Main navigation" className="flex flex-col gap-6 px-4 pb-8">
                 {menus.map(menu => (
                   <div key={menu.label} className="space-y-2">
                     <p className="text-xs font-medium text-muted-foreground">{menu.label}</p>
                     <ul className="space-y-1">{menu.items.map(entry => (
-                      <li key={entry.title}><a href={entry.href} className="flex items-center gap-3 rounded-lg p-2 text-sm hover:bg-muted">
-                        <HugeiconsIcon icon={entry.icon} size={18} strokeWidth={1.5} className="text-primary" aria-hidden="true" />{entry.title}
+                      <li key={entry.title}><FloatingSheetClose asChild><a href={entry.href} className="flex items-center gap-3 rounded-lg p-2 text-sm hover:bg-muted">
+                        <HugeiconsIcon icon={entry.icon} size={18} strokeWidth={1.5} className="text-primary dark:text-emerald-300" aria-hidden="true" />{entry.title}
                         {entry.soon && <Badge variant="outline" className="ml-auto text-[10px]">Soon</Badge>}
-                      </a></li>
+                      </a></FloatingSheetClose></li>
                     ))}</ul>
                   </div>
                 ))}
                 <a href="/pricing" className="rounded-lg p-2 text-sm font-medium hover:bg-muted">Pricing</a>
                 {!isSignedIn && <a href={signInHref} className="rounded-lg p-2 text-sm font-medium hover:bg-muted">Sign in</a>}
               </nav>
-            </SheetContent>
-          </Sheet>
+            </FloatingSheetContent>
+          </FloatingSheet>
         </div>
       </div>
     </header>

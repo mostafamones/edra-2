@@ -9,9 +9,9 @@ const accent = "#30D158";
 const students: [string, boolean][] = [["Adam Youssef", true], ["Farida Kamal", true], ["Hana Mostafa", false], ["Karim Adel", true], ["Laila Samir", false], ["Mariam Hassan", true]];
 
 const steps = [
-  { title: "Run a live session", detail: "Every student in the class, checked in with one tap.", icon: TeachingIcon, screen: SessionScreen },
+  { title: "Run a live session", detail: "Tap a student’s name to mark them present.", icon: TeachingIcon, screen: SessionScreen },
   { title: "Scan to check in", detail: "Point the camera at a student code. Done.", icon: QrCodeIcon, screen: ScannerScreen },
-  { title: "Mark paper work", detail: "Scan a student and enter marks part by part.", icon: ScanIcon, screen: MarkingScreen },
+  { title: "Grade paper exams", detail: "Scan a student code and enter marks part by part.", icon: ScanIcon, screen: MarkingScreen },
 ];
 
 const cycle = 5000;
@@ -146,11 +146,11 @@ export function MobileShowcase({ className }: { className?: string }) {
       <div aria-hidden="true" className="absolute right-[10%] top-1/2 -z-10 size-[34rem] -translate-y-1/2 rounded-full bg-primary/15 blur-[140px]" />
       <div className="mx-auto grid w-full max-w-[76rem] items-center gap-14 px-4 sm:px-8 lg:grid-cols-[minmax(0,1fr)_auto] lg:gap-28 lg:px-10">
         <Reveal>
-          <p className="mb-4 flex items-center gap-2 text-sm font-medium text-primary">
+          <p className="mb-4 flex items-center gap-2 text-sm font-medium text-primary dark:text-emerald-300">
             <span className="grid size-8 place-items-center rounded-lg bg-primary/10"><HugeiconsIcon icon={SmartPhone01Icon} size={18} strokeWidth={1.5} aria-hidden="true" /></span>
             Companion App
           </p>
-          <h2 id="mobile-heading" className="text-balance font-heading text-[clamp(2rem,4.4vw,3.4rem)] font-semibold leading-[1.04] tracking-[-0.045em]">Teach with your phone in hand.</h2>
+          <h2 id="mobile-heading" className="text-balance font-heading text-[clamp(2rem,4.4vw,3.4rem)] font-semibold leading-[1.04] tracking-[-0.045em]">Leave the laptop at your desk.</h2>
           <ul className="mt-8 space-y-1.5" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)} onFocusCapture={() => setPaused(true)} onBlurCapture={event => { if (!event.currentTarget.contains(event.relatedTarget)) setPaused(false); }}>
             {steps.map((step, index) => {
               const current = index === active;
@@ -159,7 +159,7 @@ export function MobileShowcase({ className }: { className?: string }) {
                   <button type="button" aria-pressed={current} onClick={() => setActive(index)}
                     className={cn("flex w-full items-start gap-4 rounded-2xl p-4 text-left outline-none transition-colors duration-300 focus-visible:ring-2 focus-visible:ring-ring",
                       current ? "bg-card ring-1 ring-foreground/10" : "hover:bg-muted/60")}>
-                    <span className={cn("grid size-10 shrink-0 place-items-center rounded-xl transition-colors duration-300", current ? "bg-primary text-primary-foreground" : "bg-primary/10 text-primary")}>
+                    <span className={cn("grid size-10 shrink-0 place-items-center rounded-xl transition-colors duration-300", current ? "bg-primary text-primary-foreground" : "bg-primary/10 text-primary dark:text-emerald-300")}>
                       <HugeiconsIcon icon={step.icon} size={20} strokeWidth={1.5} aria-hidden="true" />
                     </span>
                     <span>
