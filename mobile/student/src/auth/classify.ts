@@ -44,5 +44,6 @@ export function classifySignInError(error: unknown): SignInFailureKind {
   if (name !== "AuthApiError") return "other";
   const { status, code } = e;
   if (status === 429 || (typeof code === "string" && RATE_LIMIT_CODES.has(code))) return "rateLimited";
+  if (code === "phone_not_confirmed") return "phoneNotConfirmed";
   return code === "invalid_credentials" ? "invalidCredentials" : "other";
 }
