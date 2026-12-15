@@ -142,4 +142,3 @@ function JoinHost({ scope, invitation, invitations, clear, onJoined, onSetupRequ
     />
   );
 }
-
