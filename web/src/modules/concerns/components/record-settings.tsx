@@ -50,13 +50,13 @@ export function ConcernRecordSettings({ scope, concernId, lifecycle, messages, o
     <ConcernIconButton label={`${on ? "Remove" : "Add"} ${record.label ?? "unavailable record"}`} icon={on ? MinusSignIcon : PlusSignIcon}
       variant="outline" className="size-[3.375rem] rounded-lg" disabled={locked || (!on && full)} onClick={() => on ? remove(record) : add(record)} />
   </li>;
-  return <div className="flex min-h-0 flex-1 flex-col">
-    <div className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-4 py-3">
+  return <div className="space-y-3">
+    <div className="space-y-5">
       <section className="space-y-2" aria-labelledby="concern-records">
         <div className="flex items-center justify-between gap-2">
           <h3 id="concern-records" className="text-sm font-medium">Linked records · {current.length}</h3>
           <RecordPicker scope={scope} concernId={concernId} chosen={current} onPick={add}>
-            <Button type="button" size="sm" variant="ghost" disabled={locked || full}>
+            <Button type="button" size="sm" variant="outline" disabled={locked || full}>
               <HugeiconsIcon icon={PlusSignIcon} strokeWidth={1.5} data-icon="inline-start" aria-hidden="true" />Link a record
             </Button>
           </RecordPicker>
@@ -72,9 +72,9 @@ export function ConcernRecordSettings({ scope, concernId, lifecycle, messages, o
     {attempt.failure && <div role="alert" className="flex flex-wrap items-center gap-2 px-4 py-2 text-sm text-destructive">
       <span>{attempt.failure.message}</span>{attempt.uncertain && <Button type="button" size="sm" variant="outline" onClick={attempt.retry}>Retry</Button>}
     </div>}
-    <div className="flex shrink-0 justify-end gap-2 border-t px-4 py-3">
+    {changed && <div className="flex justify-end gap-2">
       <Button type="button" variant="ghost" disabled={attempt.pending} onClick={() => { setDraft(null); attempt.reset(); onDone(); }}>Cancel</Button>
       <Button type="button" disabled={!changed || locked} onClick={save}>{attempt.pending ? "Saving…" : "Save"}</Button>
-    </div>
+    </div>}
   </div>;
 }

@@ -159,7 +159,7 @@ and outcome area, participant/history management as real authorized surfaces, me
 and message body, and notification preferences/activation through the panel context. No placeholder
 buttons claim those actions exist.
 
-Lifecycle UI (EDRA-292): the conversation shows Messages/People/History tabs. Participating
+The chat title opens settings with participants and the copyable concern ID. Back returns to the draft in chat. Participating
 leadership sees Settle/Reopen (written outcome or reason, kept through stale/failed attempts; an
 uncertain result retries with the same request id and version) and, while ongoing, Add people
 (active non-participants from the staff catalog) and confirmed removal. History lists membership,
@@ -348,7 +348,7 @@ Web: `RecordPicker` (one search across all types) is shared by the composer, con
 entity sheet through the academy `SheetStackProvider` (which now wraps the panel) in the active academy, else the
 record's page in its own academy; unavailable cards open nothing. `ConcernRecordStrip` sits under the panel header:
 two cards share the width equally. Three or more use `min(17rem, 85%)` cards with snap scrolling, arrows and an `n / total` position. The strip collapses to a count.
-`ConcernRecordSettings` (header settings button, management while ongoing) edits a draft of linked records, offers
+`ConcernRecordSettings` (inside settings for participating management while ongoing) edits a draft of linked records, offers
 records from the conversation, and saves through `updateLinks` with the uncertain-retry attempt pattern. Live:
 `links` broadcasts refetch records and history; focus also refetches records. Message records reflect the thread
 cache until the message is refetched; strip and sheet cards are read fresh.

@@ -50,10 +50,10 @@ beforeEach(() => {
   state.academyId = "academy-a"; state.userId = "user-a"; state.role = "admin"; state.mobile = false;
   currentDetail = detail(); currentMessages = [message(1), message(2)]; observers.length = 0;
   state.members.mockResolvedValue([
-    { user_id: "user-a", suspended_at: null, profiles: { full_name: "Mona" } },
-    { user_id: "user-b", suspended_at: null, profiles: { full_name: "Omar" } },
+    { user_id: "user-a", role: "owner", suspended_at: null, profiles: { full_name: "Mona" } },
+    { user_id: "user-b", role: "instructor", suspended_at: null, profiles: { full_name: "Omar" } },
     { user_id: "suspended", suspended_at: stamp, profiles: { full_name: "Suspended" } },
-    { user_id: "user-c", suspended_at: null, profiles: { full_name: "Salma" } },
+    { user_id: "user-c", role: "admin", suspended_at: null, profiles: { full_name: "Salma" } },
   ]);
   state.avatars.mockResolvedValue({ "omar.webp": "https://avatar.example/temporary" });
   state.markConcernRead.mockImplementation(async ({ seq }) => ({ ok: true, lastReadSeq: seq, readAt: stamp }));
@@ -304,15 +304,16 @@ describe("floating concern panel consumers", () => {
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Open concerns" }));
   });
 
-  it("renames an ongoing concern inline from the header and cancels on Escape without closing", async () => {
+  it("renames an ongoing concern in settings and cancels on Escape without closing", async () => {
     mount(); await openChat();
     state.renameConcern.mockImplementation(async () => { currentDetail = { ...currentDetail, title: "Attendance escalation" }; return { ok: true, state: { concernId: "concern-1", status: "ongoing", version: 1 } }; });
     const heading = screen.getByRole("heading", { name: "Attendance follow-up" });
-    fireEvent.doubleClick(heading);
+    fireEvent.click(within(heading).getByRole("button"));
+    fireEvent.click(screen.getByRole("button", { name: "Rename concern" }));
     fireEvent.keyDown(screen.getByLabelText("Concern title"), { key: "Escape" });
     expect(screen.queryByLabelText("Concern title")).toBeNull();
     expect(screen.getByRole("dialog")).toBeTruthy();
-    fireEvent.doubleClick(screen.getByRole("heading", { name: "Attendance follow-up" }));
+    fireEvent.click(screen.getByRole("button", { name: "Rename concern" }));
     fireEvent.change(screen.getByLabelText("Concern title"), { target: { value: "  Attendance escalation " } });
     fireEvent.keyDown(screen.getByLabelText("Concern title"), { key: "Enter" });
     await screen.findByRole("heading", { name: "Attendance escalation" });
@@ -325,7 +326,8 @@ describe("floating concern panel consumers", () => {
     fireEvent.click(screen.getByRole("button", { name: "Open concerns" }));
     fireEvent.click(await screen.findByRole("button", { name: /Attendance follow-up/ }));
     await screen.findByText("Attendance corrected");
-    fireEvent.doubleClick(screen.getByRole("heading", { name: "Attendance follow-up" }));
+    fireEvent.click(screen.getByRole("button", { name: "Attendance follow-up" }));
+    expect(screen.queryByRole("button", { name: "Rename concern" })).toBeNull();
     expect(screen.queryByLabelText("Concern title")).toBeNull();
   });
 
@@ -340,15 +342,17 @@ describe("floating concern panel consumers", () => {
     typeMessage(screen.getByLabelText("Message"), "Hi Omar");
     fireEvent.click(screen.getByRole("button", { name: "Send message" }));
     expect(await screen.findByText("Hi Omar")).toBeTruthy();
-    await screen.findByRole("button", { name: "People" });
+    await screen.findByRole("button", { name: "Omar" });
     expect(screen.getByText("Hi Omar")).toBeTruthy();
     expect(screen.queryByRole("status", { name: "Opening concern" })).toBeNull();
     expect(screen.getByRole("heading", { name: "Omar" })).toBeTruthy();
     expect(state.startDirectConcern.mock.calls[0][0]).toMatchObject({ academyId: "academy-a", userId: "user-b", body: "Hi Omar" });
     expect(state.createConcern).not.toHaveBeenCalled();
-    // Private chats take message records but have no concern records or settings.
+    // Private chats expose people and ID without record management.
     expect(screen.getByRole("button", { name: "Attach" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Concern settings" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Omar" }));
+    expect(screen.getByRole("button", { name: "Copy concern ID" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Link a record" })).toBeNull();
     expect(state.rpc.mock.calls.some(([name]) => name === "concern_links")).toBe(false);
   });
 
@@ -361,7 +365,7 @@ describe("floating concern panel consumers", () => {
     // An unavailable record says so and opens nothing.
     const unavailable = await screen.findByText("Unavailable record");
     expect(unavailable.closest("a")).toBeNull();
-    expect(screen.queryByRole("button", { name: "Concern settings" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Copy concern ID" })).toBeNull();
     // Opening a chat focuses its text box; pick only after that, as a person would.
     await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText("Message")));
     fireEvent.click(screen.getByRole("button", { name: "Attach" }));
@@ -669,11 +673,19 @@ describe("floating concern panel consumers", () => {
   });
 
   it("adds active non-participants and confirms removal; instructors see participants without management", async () => {
+    currentDetail = detail({ participants: [...detail().participants].reverse() });
     mount(); await openChat();
     state.addConcernParticipants.mockResolvedValue({ ok: true, state: { concernId: "concern-1", status: "ongoing", version: 1 } });
     state.removeConcernParticipant.mockResolvedValue({ ok: true, state: { concernId: "concern-1", status: "ongoing", version: 1 } });
-    fireEvent.click(screen.getByRole("button", { name: "People" }));
-    expect(within(await screen.findByRole("list", { name: "Participants" })).getByText("Mona (you)")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Attendance follow-up" }));
+    const people = within(await screen.findByRole("list", { name: "Participants" }));
+    const [self, other] = people.getAllByRole("listitem");
+    expect(within(self).getByText("Mona (you)")).toBeTruthy();
+    expect(await within(self).findByText("Owner")).toBeTruthy();
+    expect(within(self).queryByRole("button")).toBeNull();
+    expect(within(other).getByText("Instructor")).toBeTruthy();
+    expect(other.querySelector('[data-slot="avatar"]')).toBeTruthy();
+    expect((await screen.findByRole("button", { name: "Link a record" })).getAttribute("data-variant")).toBe("outline");
     fireEvent.click(screen.getByRole("button", { name: "Add people" }));
     const picker = await screen.findByRole("listbox");
     expect(within(picker).queryByText("Omar")).toBeNull();
@@ -689,7 +701,7 @@ describe("floating concern panel consumers", () => {
     state.role = "instructor"; currentDetail = detail({ canManage: false });
     mount(); await openChat();
     expect(screen.queryByRole("button", { name: "Settle" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "People" }));
+    fireEvent.click(screen.getByRole("button", { name: "Attendance follow-up" }));
     await screen.findByRole("list", { name: "Participants" });
     expect(screen.queryByRole("button", { name: "Add people" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Remove Omar" })).toBeNull();
@@ -700,7 +712,7 @@ describe("floating concern panel consumers", () => {
       { userId: "suspended", name: "Paused staff", avatarPath: null, lastReadSeq: 0, readAt: null, suspended: true }] });
     state.removeConcernParticipant.mockResolvedValue({ ok: true, state: { concernId: "concern-1", status: "ongoing", version: 1 } });
     mount(); await openChat();
-    fireEvent.click(screen.getByRole("button", { name: "People" }));
+    fireEvent.click(screen.getByRole("button", { name: "Attendance follow-up" }));
     expect(await screen.findByText("Paused staff")).toBeTruthy();
     expect(screen.getByText("Suspended")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Remove Paused staff" }));
@@ -712,7 +724,7 @@ describe("floating concern panel consumers", () => {
     const mounted = mount(); await openChat();
     state.removeConcernParticipant.mockResolvedValueOnce({ ok: false, code: "not_permitted", message: "Only an Owner, Head Admin or Admin can do this." })
       .mockResolvedValueOnce({ ok: false, code: "forbidden", message: "You no longer have access to this concern." });
-    fireEvent.click(screen.getByRole("button", { name: "People" }));
+    fireEvent.click(screen.getByRole("button", { name: "Attendance follow-up" }));
     fireEvent.click(await screen.findByRole("button", { name: "Remove Omar" }));
     fireEvent.click(await screen.findByRole("button", { name: "Remove" }));
     await screen.findByText("Only an Owner, Head Admin or Admin can do this.");
@@ -722,6 +734,28 @@ describe("floating concern panel consumers", () => {
     await screen.findByText("You no longer have access to this concern.");
     expect(screen.queryByText("Message 1")).toBeNull();
     expect(mounted.client.getQueryData(concernKeys.thread({ academyId: "academy-a", userId: "user-a" }, "concern-1"))).toBeUndefined();
+  });
+
+  it("opens settings from the ghost title and keeps the unsent draft when returning", async () => {
+    mount(); await openChat();
+    const header = screen.getByRole("heading", { name: "Attendance follow-up" }).closest("header")!;
+    const buttons = within(header).getAllByRole("button");
+    expect(buttons.map(button => button.getAttribute("aria-label") ?? button.textContent)).toEqual([
+      "Back to concerns", "Attendance follow-up", "Settle", "Close concerns",
+    ]);
+    expect(buttons[1].getAttribute("data-variant")).toBe("ghost");
+    const box = screen.getByLabelText("Message");
+    await waitFor(() => expect(document.activeElement).toBe(box));
+    typeMessage(box, "Draft #Sara");
+    fireEvent.click(await screen.findByRole("option", { name: /Sara Ali/ }));
+    fireEvent.click(buttons[1]);
+    const settings = within(screen.getByRole("region", { name: "Concern settings" }));
+    expect(settings.getByText("concern-1")).toBeTruthy();
+    expect(settings.getByRole("button", { name: "Copy concern ID" })).toBeTruthy();
+    expect(settings.getByRole("list", { name: "Participants" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Back to chat" }));
+    expect(messageText(await screen.findByLabelText("Message"))).toBe("Draft ");
+    expect(screen.getByText("Sara Ali Hassan")).toBeTruthy();
   });
 
   it("fits two linked records side by side without pagination", async () => {
@@ -749,7 +783,7 @@ describe("floating concern panel consumers", () => {
     const lesson = within(strip).getByText("Forces").closest("a");
     expect(lesson?.textContent).toBe("ForcesGrade 10");
     await waitFor(() => expect(lesson?.querySelector("img")?.src).toMatch(/^data:image\/svg/));
-    fireEvent.click(screen.getByRole("button", { name: "Concern settings" }));
+    fireEvent.click(screen.getByRole("button", { name: "Attendance follow-up" }));
     const remove = await screen.findByRole("button", { name: "Remove Midterm" });
     const art = lesson?.querySelector("img")?.src;
     expect(screen.getByText("Forces").closest("li")?.querySelector("img")?.src).toBe(art);
@@ -781,7 +815,7 @@ describe("floating concern panel consumers", () => {
     currentMessages = [...currentMessages, message(3, { body: null, records: [shared] })];
     await act(async () => { await mountedClient().invalidateQueries(); });
     await screen.findByText("Physics B");
-    fireEvent.click(screen.getByRole("button", { name: "Concern settings" }));
+    fireEvent.click(screen.getByRole("button", { name: "Attendance follow-up" }));
     expect(await screen.findByRole("heading", { name: "From this conversation" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Link a record" }));
     fireEvent.click(await screen.findByRole("option", { name: /Sara Ali/ }));
@@ -797,7 +831,7 @@ describe("floating concern panel consumers", () => {
     expect(within(strip).getByText("Sara Ali")).toBeTruthy();
     expect(within(strip).queryByText(/^[12] \/ 2$/)).toBeNull();
     fireEvent.click(within(strip).getByRole("button", { name: "Collapse" }));
-    fireEvent.click(await screen.findByRole("button", { name: "2 linked records" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Show 2 attachments" }));
     expect(await screen.findByRole("region", { name: "Linked records" })).toBeTruthy();
     state.links = [];
     vi.mocked(document.hasFocus).mockReturnValue(false);

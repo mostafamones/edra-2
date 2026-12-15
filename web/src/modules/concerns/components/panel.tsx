@@ -91,7 +91,7 @@ function ScopedConcernPanel({ academyId, academyIds, userId, manager, owner, chi
   const [everOpened, setEverOpened] = useState(false);
   const setOpen = useCallback((value: boolean) => { setEverOpened(true); setOpenState(value); }, []);
   const [view, setView] = useState<"list" | "create" | "recover" | "chat" | "loading" | "error">("list");
-  const [section, setSection] = useState<"messages" | "people" | "settings">("messages");
+  const [section, setSection] = useState<"messages" | "settings">("messages");
   const [inboxVersion, setInboxVersion] = useState(0);
   const [keyboard, setKeyboard] = useState<{ id: number; search: boolean } | null>(null);
   const [draftTitle, setDraftTitle] = useState<string | null>(null);
@@ -199,10 +199,10 @@ function ScopedConcernPanel({ academyId, academyIds, userId, manager, owner, chi
         onOpenAutoFocus={(event) => { event.preventDefault(); if (view === "list" && keyboard) return; const input = (view === "chat" ? content.current?.querySelector<HTMLElement>("[contenteditable=true]") : null) ?? content.current?.querySelector<HTMLElement>("input:not([disabled]),textarea:not([disabled])") ?? content.current?.querySelector<HTMLElement>("button"); input?.focus(); }}
         onCloseAutoFocus={(event) => { event.preventDefault(); launcher.current?.focus(); }}
         onEscapeKeyDown={(event) => { if (event.target instanceof Element && event.target.closest("[data-concern-title-edit]")) event.preventDefault(); }}>
-        <header className="flex shrink-0 items-center gap-2 p-3">
+        <header className={cn("flex shrink-0 items-center gap-2 p-3", view === "chat" && "gap-0", view === "chat" && !inSettings && "pb-1")}>
           {view !== "list" && <ConcernIconButton label={inSettings ? "Back to chat" : "Back to concerns"} icon={ArrowLeft01Icon} onClick={back} />}
-          <div key={view === "chat" && selected && selected.id !== created ? selected.id : view === "chat" ? "create" : view === "loading" ? opening?.id : view} className={cn("flex min-w-0 flex-1 items-center", FADE)}>
-            {view === "chat" && selected ? <ConcernTitle key={selected.id} scope={selectedScope} concernId={selected.id} fallback={selected.title} active={open} onDenied={denied} />
+          <div key={view === "chat" && selected && selected.id !== created ? selected.id : view === "chat" ? "create" : view === "loading" ? opening?.id : view} className={cn("flex min-w-0 flex-1 items-center", inSettings && "ps-2", FADE)}>
+            {view === "chat" && selected ? <ConcernTitle key={`${selected.id}-${section}`} inSettings={inSettings} onSettings={() => setSection("settings")} scope={selectedScope} concernId={selected.id} fallback={selected.title} active={open} onDenied={denied} />
               : <div className={cn("flex min-w-0 flex-1 items-center gap-2", view === "list" && "ps-1")}>
                 <FloatingSheetTitle className="min-w-0 truncate text-base font-semibold" title={title} dir="auto">{title}</FloatingSheetTitle>
                 {view === "list" && <><Kbd>C</Kbd><Badge variant="secondary" className="text-[11px]">BETA</Badge></>}
@@ -211,7 +211,7 @@ function ScopedConcernPanel({ academyId, academyIds, userId, manager, owner, chi
           {view === "list" && owner && <ConcernIconButton label="Recover concern" icon={SquareUnlock02Icon} onClick={() => setView("recover")} />}
           {view === "list" && manager && <ConcernIconButton label="New concern" icon={PlusSignIcon} onClick={() => { setDirect(null); setDraft(null); setView("create"); }} />}
           <span ref={setToolbar} className={view === "chat" ? "flex shrink-0 items-center gap-1" : "hidden"} />
-          <ConcernIconButton label="Close concerns" icon={Cancel01Icon} onClick={() => setOpen(false)} />
+          <ConcernIconButton className={view === "chat" && !inSettings ? "ms-0.5" : undefined} label="Close concerns" icon={Cancel01Icon} onClick={() => setOpen(false)} />
         </header>
         <div hidden={view !== "list"} className={view === "list" ? cn("flex min-h-0 flex-1 flex-col", BACK) : "hidden"}>
           {unread.isError && <ConcernFeedback retry={() => void unread.refetch()}>Could not load unread count</ConcernFeedback>}

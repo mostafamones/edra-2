@@ -46,9 +46,9 @@ export function ConcernRecordStrip({ scope, concernId, active }: { scope: Concer
     element?.scrollBy({ left: direction * (rtl ? -1 : 1) * (width + 10), behavior: "smooth" });
   };
   const count = `${records.length} linked record${records.length === 1 ? "" : "s"}`;
-  if (collapsed) return <div className="shrink-0 border-b px-3.5 py-1">
-    <Button type="button" size="sm" variant="ghost" aria-expanded={false} onClick={() => setCollapsed(false)}>
-      <HugeiconsIcon icon={Link01Icon} strokeWidth={1.5} data-icon="inline-start" aria-hidden="true" />{count}
+  if (collapsed) return <div className="shrink-0 border-b px-3.5 pb-1">
+    <Button type="button" size="xs" variant="ghost" className="text-muted-foreground" aria-expanded={false} onClick={() => setCollapsed(false)}>
+      <HugeiconsIcon icon={Link01Icon} strokeWidth={1.5} data-icon="inline-start" aria-hidden="true" />Show {records.length} attachment{records.length === 1 ? "" : "s"}
     </Button>
   </div>;
   return <section aria-label="Linked records" className="shrink-0 border-b pb-1">

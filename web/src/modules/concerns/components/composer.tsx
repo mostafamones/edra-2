@@ -19,9 +19,9 @@ import { releasePreviews, stageUploads, type ConcernUpload } from "./uploads";
 
 export type ConcernSendPayload = Parameters<ReturnType<typeof useConcernCommands>["send"]>[0];
 /** Hands each message to the conversation at once (it shows, uploads its files and delivers it) and clears for the next one. */
-export function ConcernComposer({ scope, concernId, active, onSend, userId, participants, avatarUrls, reply, onReplyChange, onTyping, editing, onEditingChange, onSave }: {
+export function ConcernComposer({ scope, concernId, inSettings, active, onSend, userId, participants, avatarUrls, reply, onReplyChange, onTyping, editing, onEditingChange, onSave }: {
   /** Visible: focus the text box so typing can start at once. */
-  active: boolean;
+  active: boolean; inSettings: boolean;
   /** The conversation's academy and concern: records are searched there. */
   scope: ConcernScope; concernId: string;
   onSend: (payload: ConcernSendPayload, preview: { reply: ConcernMessage | null; files: ConcernUpload[]; records: ConcernLink[] }) => void;
@@ -57,6 +57,12 @@ export function ConcernComposer({ scope, concernId, active, onSend, userId, part
   const [records, setRecords] = useState<ConcernLink[]>([]);
   const input = useRef<HTMLElement>(null);
   const picker = useRef<HTMLInputElement>(null);
+  // Keep the draft and local attachments while settings are open, but unmount the recorder.
+  if (inSettings) {
+    if (recording) setRecording(false);
+    if (dragging) setDragging(false);
+    return null;
+  }
   const sendable = editing ? !saving && (body.trim().length > 0 || editing.attachments.length > 0 || editing.records.length > 0)
     : body.trim().length > 0 || staged.length > 0 || records.length > 0;
   const filesFull = staged.length >= CONCERN_LIMITS.attachmentsPerMessage;
