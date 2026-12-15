@@ -7,15 +7,16 @@ import { LatestRequest, type AccountScope } from "../../core/scope.ts";
 import type { HomeSelection } from "./selection.ts";
 
 /**
- * Typed seams for the Home shell's later milestones. Nothing here is bound in production yet, and every
- * control that depends on a seam is hidden until it is bound, so the shell never shows a dead control.
+ * Typed seams for the Home shell's later milestones. Production binds `id` and `tabs.lessons`
+ * (`productionSeams.tsx`); every control that depends on an unbound seam is hidden, so the shell never shows
+ * a dead control.
  *
  * - `summary`: preferred name and unread state from the upcoming web student summary API.
  * - `notifications`: the Notifications destination (bell beside the greeting).
  * - `id`: milestone 11, the student ID (header shortcut). `academyId` is the selected academy, or `null` in
  *   All academies for the first available ID.
  * - `content`: milestone 10, Continue learning, Today and My records.
- * - `tabs`: later tab destinations (Lessons, Work). The native tab bar appears once one is bound.
+ * - `tabs`: tab destinations (milestone 12 Lessons, later Work). The native tab bar appears once one is bound.
  */
 export type HomeSeams = Readonly<{
   summary?: StudentSummarySource | null;
@@ -34,6 +35,20 @@ export type HomeContext = Readonly<{
   detail: AcademyDetail | null;
   /** Increments on every successful pull-to-refresh; reload with it. */
   refreshCount: number;
+  /** The shell's shared header actions, so a tab keeps the academy selector and avatar in the same context. */
+  shell: HomeShell;
+}>;
+
+/** What a tab's header needs from the shell. Choosing an academy changes the selection for every tab. */
+export type HomeShell = Readonly<{
+  select: (selection: HomeSelection) => void;
+  /** All academies is offered (more than one academy). */
+  offersAll: boolean;
+  /** The summary's preferred name for the avatar, else `null`. */
+  preferredName: string | null;
+  openScanner: () => void;
+  openPaste: () => void;
+  signOut: () => void;
 }>;
 
 /**

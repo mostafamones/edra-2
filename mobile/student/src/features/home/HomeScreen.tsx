@@ -76,6 +76,17 @@ export function HomeHost({ service, scope, preferred, onSelect, entrance, onScan
           academies: state.academies,
           detail: state.selection.kind === "academy" && state.detail.status === "ready" ? state.detail.detail : null,
           refreshCount: state.refreshCount,
+          shell: {
+            select: (selection) => {
+              unstage();
+              model.select(selection);
+            },
+            offersAll: model.offersAll,
+            preferredName: summary?.preferredName ?? null,
+            openScanner: onScan,
+            openPaste: onPaste,
+            signOut: onSignOut,
+          },
         }
       : null;
   const home = (
