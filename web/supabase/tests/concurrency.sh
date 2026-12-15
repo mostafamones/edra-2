@@ -1833,7 +1833,7 @@ expect_rejected dx3b "a fixture wrote beside a concurrent refresh" busy
 # AN1-AN2. Scheduled announcements: overlapping cron runs publish a due announcement once (skip locked), and a
 #          schedule cancellation racing the worker leaves exactly one outcome, never a duplicate or partial send.
 an_schedule() { # $1 announcement id, $2 title
-  echo "$as_admin select public.save_announcement('$ACADEMY','$1',null,'{\"title\":\"$2\",\"body\":\"Race\",\"mode\":\"students\",\"delivery\":\"both\",\"targets\":[{\"kind\":\"academy\",\"id\":null}],\"class\":null}'::jsonb,'schedule',now() + interval '1 hour');"
+  echo "$as_admin select public.save_announcement('$ACADEMY','$1',null,'{\"title\":\"$2\",\"body\":\"Race\",\"mode\":\"students\",\"delivery\":\"both\",\"targets\":[{\"kind\":\"academy\",\"id\":null}]}'::jsonb,'schedule',now() + interval '1 hour');"
 }
 an_due() { echo "update public.announcements set scheduled_for = now() - interval '1 minute' where id = '$1';"; }
 run_due="set local role service_role; select public.run_due_announcements(50);"
@@ -1853,7 +1853,9 @@ state="$(an_state "$AN1")"
 # AN2. A cancellation holds the announcement; the worker behind it finds a draft and publishes nothing.
 run an2 "$(an_schedule "$AN2" 'Race cancel')"; expect_ok an2 "scheduling the cancelled race announcement failed"
 psqlx >/dev/null -c "$(an_due "$AN2")"
-hold an2a an2b "$as_admin select public.cancel_announcement_schedule('$ACADEMY','$AN2',(select version from public.announcements where id = '$AN2'));"
+# Read the version first: staff have no table access, so the command takes it as a literal like the app does.
+an2_version="$(psqlx -tA -c "select version from public.announcements where id = '$AN2'")"
+hold an2a an2b "$as_admin select public.cancel_announcement_schedule('$ACADEMY','$AN2',$an2_version);"
 start an2b "$run_due"
 wait
 expect_ok an2a "the schedule cancellation failed"; expect_ok an2b "the cron worker behind a cancellation failed"
