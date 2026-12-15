@@ -43,7 +43,8 @@ export function DevHub({ navigation }: RootScreenProps<"DevHub">) {
           showDivider
           onPress={() => navigation.push("DevRouteProbe", { depth: 1 })}
         />
-        <ListRow title="Production bootstrap" leadingIcon="home-07" showChevron onPress={() => navigation.navigate("Bootstrap")} />
+        <ListRow title="Production flow" leadingIcon="home-07" showChevron showDivider onPress={() => navigation.navigate("Bootstrap")} />
+        <ListRow title="Sign-in preview" leadingIcon="lock-password" showChevron onPress={() => navigation.navigate("DevSignIn")} />
       </Section>
 
       <Section title="Deep links">

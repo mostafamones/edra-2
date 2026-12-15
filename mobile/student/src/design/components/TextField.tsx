@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { useState, type Ref } from "react";
 import {
   Pressable,
   StyleSheet,
   TextInput,
   View,
   type StyleProp,
+  type TextInputInstance,
   type TextInputProps,
   type ViewStyle,
 } from "react-native";
@@ -23,6 +24,8 @@ export type TextFieldProps = Omit<TextInputProps, "style" | "placeholderTextColo
   passwordToggle?: boolean;
   disabled?: boolean;
   containerStyle?: StyleProp<ViewStyle>;
+  /** The underlying input, for moving focus between fields. */
+  inputRef?: Ref<TextInputInstance>;
 };
 
 export function TextField({
@@ -38,6 +41,7 @@ export function TextField({
   onBlur,
   containerStyle,
   accessibilityLabel,
+  inputRef,
   ...inputProps
 }: TextFieldProps) {
   const { colors, fontsLoaded } = useTheme();
@@ -86,11 +90,13 @@ export function TextField({
 
         <TextInput
           {...inputProps}
+          ref={inputRef}
           editable={isEditable}
           secureTextEntry={isSecure}
           placeholderTextColor={colors.placeholder}
           selectionColor={colors.primary}
           accessibilityLabel={accessibilityLabel ?? label}
+          accessibilityHint={error ?? inputProps.accessibilityHint}
           accessibilityState={{ disabled: !isEditable }}
           onFocus={(event) => {
             setFocused(true);

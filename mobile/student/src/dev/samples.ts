@@ -13,3 +13,14 @@ export const SAMPLE_LINKS = [
   { id: "invalid", label: "Malformed invite", url: `${STUDENT_SCHEME}://invite/student/short-token` },
   { id: "foreign", label: "Unrelated link", url: `${STUDENT_SCHEME}://expo-development-client/?url=http%3A%2F%2Fexample` },
 ] as const;
+
+/**
+ * Sign-in preview outcomes, chosen by the password typed into the preview (any valid Egyptian number). The
+ * preview never contacts the auth service.
+ */
+export const PREVIEW_SIGN_IN_PASSWORDS = {
+  success: "preview-success",
+  network: "preview-offline",
+  rateLimited: "preview-limited",
+  other: "preview-error",
+} as const;

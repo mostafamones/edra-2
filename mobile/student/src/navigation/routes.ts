@@ -5,13 +5,17 @@ import type { IntakeEvent } from "../links/intake.ts";
  * secure stores, and screens re-read authority-checked state when they mount.
  */
 export type RootStackParamList = {
-  /** Production bootstrap (session restore status). Later milestones replace it with the app shell. */
+  /**
+   * Production root: session restore status, sign-in or the signed-in landing (`RootScreen`). Later
+   * milestones push account creation, recovery and setup above it and replace the landing with the shell.
+   */
   Bootstrap: undefined;
   /** Development-only routes; registered only when `__DEV__`. */
   DevHub: undefined;
   DevGallery: undefined;
   DevRouteProbe: { depth: number };
   DevInvitation: undefined;
+  DevSignIn: undefined;
 };
 
 export type RouteName = keyof RootStackParamList;
@@ -21,9 +25,9 @@ export type NavigationTarget = { [K in RouteName]: undefined extends RootStackPa
   : { name: K; params: RootStackParamList[K] } }[RouteName];
 
 export const PRODUCTION_ROUTES = ["Bootstrap"] as const satisfies readonly RouteName[];
-export const DEVELOPMENT_ROUTES = ["DevHub", "DevGallery", "DevRouteProbe", "DevInvitation"] as const satisfies readonly RouteName[];
+export const DEVELOPMENT_ROUTES = ["DevHub", "DevGallery", "DevRouteProbe", "DevInvitation", "DevSignIn"] as const satisfies readonly RouteName[];
 
-/** Production always launches the bootstrap; development builds open the developer hub. */
+/** Production always launches the root (bootstrap); development builds open the developer hub. */
 export function initialRoute(isDev: boolean): RouteName {
   return isDev ? "DevHub" : "Bootstrap";
 }

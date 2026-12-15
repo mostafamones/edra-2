@@ -5,8 +5,8 @@ import { Button, InlineFeedback, LoadingState, SPACING, Text, useTheme } from ".
 import { useModel, useServices } from "../services.tsx";
 
 /**
- * Production entry until the app shell exists. Unconfigured builds show only the title; configured builds
- * also report session restoration with the design system's loading and error controls.
+ * Session status for the production root (`RootScreen`): unconfigured builds show only the title;
+ * configured builds report restoration, a restore failure with retry, and an account being signed out.
  */
 export function BootstrapScreen({ onOpenDeveloperHub }: { onOpenDeveloperHub?: () => void }) {
   const { colors } = useTheme();
@@ -23,6 +23,8 @@ export function BootstrapScreen({ onOpenDeveloperHub }: { onOpenDeveloperHub?: (
           <InlineFeedback tone="danger" title="This build's configuration is invalid." />
         ) : state === "restoring" ? (
           <LoadingState label="Checking your session" />
+        ) : state === "ending" ? (
+          <LoadingState label="Signing out" />
         ) : state === "restoreFailed" ? (
           <InlineFeedback
             tone="warning"
