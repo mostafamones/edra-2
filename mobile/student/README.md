@@ -1,12 +1,13 @@
 # Edra Student — React Native
 
-Edra Student is a separate Expo React Native project for iOS and Android. It has its own dependencies, lockfile, app identity, native projects and build lifecycle, independent of the [instructor companion](../react-native/README.md) and `web/`. It includes the bootstrap entry and the [reusable native design system](docs/design-system.md), with no auth, navigation infrastructure, API client or feature screens yet.
+Edra Student is a separate Expo React Native project for iOS and Android. It has its own dependencies, lockfile, app identity, native projects and build lifecycle, independent of the [instructor companion](../react-native/README.md) and `web/`. It includes the bootstrap entry, the [reusable native design system](docs/design-system.md) and the [app infrastructure](docs/infrastructure.md): native stack navigation, deep link intake with pending invitations, secure session lifecycle and the bearer API transport. It has no sign-in flow or feature screens yet.
 
 ## Toolchain (pinned, matching the instructor companion)
 
 | | Version |
 |---|---|
 | Expo SDK | 58.0.26 (React Native 0.88.1, React 19.3.0, Hermes, New Architecture) |
+| Navigation and auth | React Navigation 7 native stack (`react-native-screens` 4.30.1), supabase-js 2.119.0, `expo-secure-store`, `expo-crypto` (same pins as the instructor companion; `@react-navigation/elements` held at 2.9.46 by `overrides`) |
 | iOS minimum | 17.0 (`expo-build-properties`) |
 | Android | minSdk 24, targetSdk 36, compileSdk 37 (SDK 58 defaults); release disallows cleartext |
 | Node | 22 LTS (22.18 or newer); npm with the committed `package-lock.json` |
@@ -29,7 +30,7 @@ EXPO_PUBLIC_EDRA_SUPABASE_PUBLISHABLE_KEY=sb_publishable_xxx
 EXPO_PUBLIC_EDRA_API_ORIGIN=https://your-edra-api-host.example
 ```
 
-Treat these values as public. The bootstrap does not use them at runtime yet. `src/environment.ts` validates them whenever Expo resolves the config (start, run, prebuild, export). It rejects partial configuration, non-HTTPS URLs, invalid ports, embedded credentials, query strings, fragments, Supabase secret keys (`sb_secret_…`) and service-role JWTs. Keep service-role keys, signing material and passwords out of app configuration and commits.
+Treat these values as public. With all three set, the app restores a stored Supabase session at launch and creates the bearer API client; without them it runs the bootstrap only. `src/environment.ts` validates them whenever Expo resolves the config (start, run, prebuild, export). It rejects partial configuration, non-HTTPS URLs, invalid ports, embedded credentials, query strings, fragments, Supabase secret keys (`sb_secret_…`) and service-role JWTs. Keep service-role keys, signing material and passwords out of app configuration and commits.
 
 ## Commands
 
@@ -73,8 +74,10 @@ Signing accounts, TestFlight, App Store and Play distribution are separate, owne
 
 ## Structure
 
-- `app.config.ts`: app identity, plugins (`expo-font`, `expo-build-properties`, `expo-dev-client`), and environment validation at config time.
-- `src/App.tsx`: production bootstrap screen (`!__DEV__`) and development-only interactive component gallery (`__DEV__`).
+- `app.config.ts`: app identity (`src/appIdentity.ts`), plugins (`expo-font`, `expo-build-properties`, `expo-dev-client`, `expo-secure-store`), and environment validation at config time.
+- `src/App.tsx`: providers and the root navigator. Production opens the bootstrap; development opens the developer menu ([developer routes](docs/infrastructure.md#developer-routes)).
+- `src/navigation/`, `src/links/`, `src/auth/`, `src/api/`, `src/core/`, `src/services.tsx`: [app infrastructure](docs/infrastructure.md).
+- `src/screens/BootstrapScreen.tsx`: production bootstrap with session restore status; `src/dev/`: development-only routes and component gallery.
 - `src/design/`: semantic colors, Poppins/Figtree/system typography, spacing, Hugeicons 1.5, approved artwork banners, and accessible native primitives (see [design-system.md](docs/design-system.md)).
 - `assets/`: bundled fonts, Hugeicons 1.5 SVGs, and approved repo artworks with `ATTRIBUTION.md` and licenses.
 - `src/environment.ts`: public environment validation for Expo config and tests.
