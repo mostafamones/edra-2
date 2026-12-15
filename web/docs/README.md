@@ -14,6 +14,7 @@
 - [Labels](product/domains/labels.md): shared academy feature, initially integrated with assessments.
 - [Concern threads](product/domains/concerns.md): agreed shared staff conversation rules and first web delivery scope.
 - [Reports, notes and messages](product/domains/family.md).
+- [Announcements](product/domains/announcements.md): staff announcements to students, parent reports and staff, with instructor publishing scope, scheduling and reactions.
 - [Permissions](product/permissions.md) and [terms](product/terms.md).
 
 Product references preserve the full reviewed wording and subsequent confirmed decisions, not a claim every capability is implemented. Family working drafts and provisional mobile scope retain their explicit review status; recommendations/open decisions are not final implementation rules. Future choices remain in temporary planning context for the relevant master thread to settle before implementation plans.

@@ -14,6 +14,8 @@ Separate exam and assignment trends show individual dates, scores, maxima and pe
 
 Only official information is shown: finalized attendance, announced results and published lesson completion. Draft attendance, private marks, unfinished attempts, staff-only information and message-provider diagnostics are excluded.
 
+**Announcements** (subsequent extension, 2026-12-15): parent-targeted academy announcements for the report's annual record appear in their own compact section after Latest activity, only when there are any, with the five most recent and older ones on request. They are separate from official activity and metrics and change no calculation or ordering. The parent can react and opening marks it read for that report; the staff preview is read-only. See [announcements](announcements.md#parent-experience).
+
 Replacement attendance shows how missed material was recovered while retaining the original absence and the mandatory attendance rate. Corrections update the report after attendance is finalized again or a revised result is announced; private edits do not change it.
 
 ## Layout

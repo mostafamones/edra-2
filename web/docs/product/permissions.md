@@ -33,6 +33,11 @@ These are intended product permissions. Current source enforces the Owner, Head 
 | Inspect student suspension state and latest change, including staff-only reason | Yes | Yes | Yes | Yes |
 | Copy/replace parent report links | Yes | Yes | Yes | Preview only; no secret access |
 | Notes | Manage | Manage | Manage | Create; manage own notes under sharing rules |
+| Announcements: create, publish now, schedule | Yes | Yes | Yes | Within assigned announcement scope; no approval |
+| Announcements to the entire academy or to staff | Yes | Yes | Yes | No |
+| Edit drafts, correct, cancel schedules, withdraw announcements | Any author | Any author | Any author | Own only |
+| Announcement recipient, read and reaction details | Academy | Academy | Academy | Own announcements |
+| Assign instructor announcement scope | Yes | Yes | Yes | No |
 | Create concern threads | Yes | Yes | Yes | No |
 | Explicitly recover access to any concern | Yes | No | No | No |
 | Read and participate in concern threads | Participant only | Participant only | Participant only | Participant only |
@@ -40,6 +45,8 @@ These are intended product permissions. Current source enforces the Owner, Head 
 | Attach academy records to concern messages | Participant only | Participant only | Participant only | Participant only |
 | Change a formal concern's [concern records](domains/concerns.md#academy-records) | Participant only, ongoing | Participant only, ongoing | Participant only, ongoing | No |
 | Delivery diagnostics/retries | Yes | Yes | Yes | Basic delivery outcome only |
+
+Announcements follow the [announcement rules](domains/announcements.md#staff-permissions): an instructor publishes only to grades and groups management assigned for the open year, and an audience with anything outside that scope is rejected whole.
 
 Concern actions follow the [concern-thread rules](domains/concerns.md): participant changes and conversation mutations require an ongoing concern; reopening requires a recorded reason. Access requires active academy membership and current participation, with explicit academy Owner recovery as the exception.
 
