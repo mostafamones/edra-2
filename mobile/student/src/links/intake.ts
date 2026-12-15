@@ -122,6 +122,7 @@ export class LinkIntake extends Model {
   clearPending(): Promise<void> {
     return this.enqueue(async () => {
       this.pending = null;
+      this.lastEvent = null;
       this.changed();
       await this.store.clear().catch(() => {});
     });
@@ -143,14 +144,14 @@ export class LinkIntake extends Model {
   }
 
   /**
-   * Clears the pending invitation only if it is still `invitation` (same token and receipt), so finishing
+   * Clears the pending invitation only if it is still `invitation` (the same receipt object), so finishing
    * an older invitation never discards a newer link that arrived meanwhile.
    */
-  clearIfPending(invitation: PendingInvitation): Promise<void> {
+  clearIfPending(invitation: PendingInvitation, reason?: "invalid"): Promise<void> {
     return this.enqueue(async () => {
-      const current = this.pending;
-      if (!current || current.token !== invitation.token || current.receivedAt !== invitation.receivedAt) return;
+      if (this.pending !== invitation) return;
       this.pending = null;
+      this.lastEvent = reason === "invalid" ? { type: "invalidInvitation", sequence: ++this.sequence } : null;
       this.changed();
       await this.store.clear().catch(() => {});
     });

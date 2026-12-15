@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 
 import type { AcademiesService } from "../../api/academies.ts";
 import type { AccountScope } from "../../core/scope.ts";
 import { bookingFormUrl } from "../../links/deepLinks.ts";
 import type { LinkIntake } from "../../links/intake.ts";
-import type { PendingInvitation } from "../../links/pendingInvitation.ts";
+import { invitationKey, type PendingInvitation } from "../../links/pendingInvitation.ts";
 import { useModel, type InvitationServices } from "../../services.tsx";
 import { AcademyHost } from "../academy/AcademyLanding.tsx";
 import { WelcomeScreen, useMotionPreference } from "../academy/WelcomeScreen.tsx";
@@ -58,8 +58,9 @@ export function JoiningRoot(props: JoiningRootProps) {
   const [entrance, setEntrance] = useState(false);
   const [pasting, setPasting] = useState(false);
 
-  const notice =
-    lastEvent?.type === "invalidInvitation" ? JOIN_MESSAGES.invalidLink : lastEvent?.type === "storageFailed" ? JOIN_MESSAGES.storageFailed : null;
+  const [initialSequence] = useState(lastEvent?.sequence ?? 0);
+  const event = lastEvent && lastEvent.sequence > initialSequence ? lastEvent : null;
+  const notice = event?.type === "invalidInvitation" ? JOIN_MESSAGES.invalidLink : event?.type === "storageFailed" ? JOIN_MESSAGES.storageFailed : null;
   const paste = () => setPasting(true);
   const sheet = <PasteInvitationSheet visible={pasting} onClose={() => setPasting(false)} accept={(text) => links.accept(text)} />;
   const open = (academyId: string, staged: boolean) => {
@@ -84,11 +85,11 @@ export function JoiningRoot(props: JoiningRootProps) {
   } else if (pending && invitations) {
     content = (
       <JoinHost
-        key={`${pending.kind}:${pending.receivedAt}:${pending.token.slice(0, 8)}`}
+        key={invitationKey(pending)}
         scope={scope}
         invitation={pending}
         invitations={invitations}
-        clear={(invitation) => links.clearIfPending(invitation)}
+        clear={(invitation, reason) => links.clearIfPending(invitation, reason)}
         onJoined={onJoined}
         onSetupRequired={onSetupRequired}
         onScan={openScanner}
@@ -136,7 +137,7 @@ type JoinHostProps = {
   scope: AccountScope;
   invitation: PendingInvitation;
   invitations: InvitationServices;
-  clear: (invitation: PendingInvitation) => Promise<void>;
+  clear: (invitation: PendingInvitation, reason?: "invalid") => Promise<void>;
   onJoined: (joined: JoinedAcademy) => void;
   onSetupRequired: () => void;
   onScan: () => void;
@@ -149,24 +150,12 @@ type JoinHostProps = {
 
 /** One `JoinFlow` per account and invitation: a newer invitation or another account gets a new flow. */
 function JoinHost({ scope, invitation, invitations, clear, onJoined, onSetupRequired, onScan, onPaste, openUrl, enrollment, onSignOut, footer }: JoinHostProps) {
-  const [flow] = useState(() => new JoinFlow({ join: invitations.join, preview: invitations.preview, scope, invitation, clear }));
-  useModel(flow);
-  const report = useRef(onJoined);
-  report.current = onJoined;
+  const [flow] = useState(() => new JoinFlow({
+    join: invitations.join, preview: invitations.preview, scope, invitation, clear, onConnected: onJoined,
+  }));
   useEffect(() => {
-    // Reported synchronously with the acknowledgment, before clearing the invitation can unmount this host.
-    let reported = false;
-    const unsubscribe = flow.subscribe(() => {
-      if (!reported && flow.phase === "connected" && flow.joined) {
-        reported = true;
-        report.current(flow.joined);
-      }
-    });
     flow.start();
-    return () => {
-      unsubscribe();
-      flow.dispose();
-    };
+    return () => flow.dispose();
   }, [flow]);
 
   const bookingForm = bookingFormUrl(invitations.origin, invitation);

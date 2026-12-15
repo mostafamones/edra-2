@@ -11,7 +11,7 @@ import { SignedOutInvitation } from "../features/joining/JoiningScreens.tsx";
 import { JoiningRoot } from "../features/joining/JoiningRoot.tsx";
 import { InvitationPreviewModel } from "../features/joining/invitationPreviewModel.ts";
 import type { AuthHandoff } from "../features/registration/handoff.ts";
-import type { PendingInvitation } from "../links/pendingInvitation.ts";
+import { invitationKey, type PendingInvitation } from "../links/pendingInvitation.ts";
 import { SetupHost } from "../features/setup/SetupHost.tsx";
 import { useModel, useServices, type InvitationPreviewer } from "../services.tsx";
 import { BootstrapScreen } from "./BootstrapScreen.tsx";
@@ -64,6 +64,7 @@ export function RootScreen({
           key={invitationKey(pending)}
           invitation={pending}
           preview={invitations.preview}
+          onScan={onScanInvitation}
           signIn={signIn}
           onCreateAccount={flows?.onCreateAccount}
           onCancel={() => void links.clearIfPending(pending)}
@@ -104,11 +105,6 @@ export function RootScreen({
   }
 }
 
-/** A stable identity for one received invitation (never the whole token). */
-export function invitationKey(invitation: PendingInvitation): string {
-  return `${invitation.kind}:${invitation.receivedAt}:${invitation.token.slice(0, 8)}`;
-}
-
 /**
  * Signed out with a pending invitation: the preview with Sign in and Create account. Sign in shows the
  * ordinary form; the invitation stays pending and its preview returns after a sign-out.
@@ -116,6 +112,7 @@ export function invitationKey(invitation: PendingInvitation): string {
 function SignedOutEntry({
   invitation,
   preview,
+  onScan,
   signIn,
   onCreateAccount,
   onCancel,
@@ -123,6 +120,7 @@ function SignedOutEntry({
 }: {
   invitation: PendingInvitation;
   preview: InvitationPreviewer;
+  onScan: () => void;
   signIn: ReactNode;
   onCreateAccount?: () => void;
   onCancel: () => void;
@@ -135,7 +133,7 @@ function SignedOutEntry({
     return () => model.dispose();
   }, [model]);
   if (signingIn) return <>{signIn}</>;
-  return <SignedOutInvitation model={model} onSignIn={() => setSigningIn(true)} onCreateAccount={onCreateAccount} onCancel={onCancel} footer={footer} />;
+  return <SignedOutInvitation model={model} onScan={onScan} onSignIn={() => setSigningIn(true)} onCreateAccount={onCreateAccount} onCancel={onCancel} footer={footer} />;
 }
 
 /**

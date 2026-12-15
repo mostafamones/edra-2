@@ -4,6 +4,7 @@ import { ScrollView, StyleSheet } from "react-native";
 import type { SecureItems } from "../auth/secureStorage.ts";
 import { AccountScope } from "../core/scope.ts";
 import { Hairline, ListRow, SPACING, useTheme } from "../design/index.ts";
+import { ScanInvitationScreen } from "../features/joining/ScanInvitationScreen.tsx";
 import { JoiningRoot } from "../features/joining/JoiningRoot.tsx";
 import { SignedOutInvitation } from "../features/joining/JoiningScreens.tsx";
 import { InvitationPreviewModel } from "../features/joining/invitationPreviewModel.ts";
@@ -25,6 +26,7 @@ export function DevJoinScenarios({ navigation }: RootScreenProps<"DevJoinScenari
   return (
     <ScrollView style={{ backgroundColor: colors.background }} contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.content}>
       <Hairline />
+      <ListRow title="Camera preview" leadingIcon="qr-code" showChevron onPress={() => navigation.navigate("DevCamera")} />
       {entries.map(([scenario, label], index) => (
         <ListRow
           key={scenario}
@@ -59,6 +61,23 @@ export function memoryItems(): SecureItems {
   };
 }
 
+/** Exercise native permissions and decoding without writing to the student's pending invitations. */
+export function DevCamera({ navigation }: RootScreenProps<"DevCamera">) {
+  const [links] = useState(() => new LinkIntake(new PendingInvitationStore(memoryItems()), {
+    scheme: STUDENT_SCHEME,
+    trustedHosts: ["learn.edra.invalid"],
+  }));
+  return (
+    <ScanInvitationScreen
+      accept={(text) => links.accept(text)}
+      onDone={() => {
+        if (links.pending) navigation.replace("DevJoin", { scenario: "existing" });
+        else navigation.goBack();
+      }}
+    />
+  );
+}
+
 /**
  * The production joining, enrollment, welcome and academy landing screens over deterministic preview
  * services, a preview account scope and a separate in-memory intake. Nothing reaches a backend, the session
@@ -87,7 +106,7 @@ export function DevJoin({ navigation, route }: RootScreenProps<"DevJoin">) {
   if (!ready) return null;
 
   if (scenario === "signedOut" || scenario === "signedOutInvalid") {
-    return <SignedOutPreview links={preview.links} service={preview.service} onLeave={leave} footer={footer} />;
+    return <SignedOutPreview onScan={() => navigation.navigate("DevCamera")} links={preview.links} service={preview.service} onLeave={leave} footer={footer} />;
   }
   return (
     <JoiningRoot
@@ -106,7 +125,7 @@ export function DevJoin({ navigation, route }: RootScreenProps<"DevJoin">) {
   );
 }
 
-function SignedOutPreview({ links, service, onLeave, footer }: { links: LinkIntake; service: PreviewJoinService; onLeave: () => void; footer: ReactNode }) {
+function SignedOutPreview({ links, service, onLeave, footer, onScan }: { onScan: () => void; links: LinkIntake; service: PreviewJoinService; onLeave: () => void; footer: ReactNode }) {
   const { pending } = useModel(links);
   const [model] = useState(() => (pending ? new InvitationPreviewModel(pending, service.preview) : null));
   useEffect(() => {
@@ -114,7 +133,7 @@ function SignedOutPreview({ links, service, onLeave, footer }: { links: LinkInta
     return () => model?.dispose();
   }, [model]);
   if (!model) return null;
-  return <SignedOutInvitation model={model} onSignIn={onLeave} onCreateAccount={onLeave} onCancel={onLeave} footer={footer} />;
+  return <SignedOutInvitation onScan={onScan} model={model} onSignIn={onLeave} onCreateAccount={onLeave} onCancel={onLeave} footer={footer} />;
 }
 
 const styles = StyleSheet.create({

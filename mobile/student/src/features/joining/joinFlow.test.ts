@@ -37,6 +37,7 @@ function setup(script: Partial<Script>, options: { preview?: InvitationPreviewRe
       return next(queues.complete);
     },
   };
+  const events: string[] = [];
   const cleared: PendingInvitation[] = [];
   const scope = new AccountScope("user-1");
   const invitation = options.invitation ?? { kind: "student", token: TOKEN, receivedAt: 1 };
@@ -45,13 +46,17 @@ function setup(script: Partial<Script>, options: { preview?: InvitationPreviewRe
     preview: async () => options.preview ?? preview,
     scope,
     invitation,
-    clear: async (value) => void cleared.push(value),
+    onConnected: () => events.push("connected"),
+    clear: async (value) => {
+      events.push("clear");
+      cleared.push(value);
+    },
   });
-  return { flow, calls, cleared, scope };
+  return { flow, calls, cleared, scope, events };
 }
 
 test("an existing record waits for explicit confirmation, then connects and clears the invitation", async () => {
-  const { flow, calls, cleared } = setup({ resolve: [{ ok: true, value: existing() }], complete: [{ ok: true, value: { result: "connected", academy: ACADEMY } }] });
+  const { flow, calls, cleared, events } = setup({ resolve: [{ ok: true, value: existing() }], complete: [{ ok: true, value: { result: "connected", academy: ACADEMY } }] });
   flow.start();
   await flush();
   assert.equal(flow.phase, "review");
@@ -62,6 +67,7 @@ test("an existing record waits for explicit confirmation, then connects and clea
   assert.equal(flow.phase, "connected");
   assert.deepEqual(flow.joined, { academy: ACADEMY, alreadyConnected: false, artwork: "physics/orbit", artworkColor: null, startYear: 2026 });
   assert.equal(cleared.length, 1);
+  assert.deepEqual(events, ["connected", "clear"]);
 });
 
 test("a lost completion repeats the same request and never assumes the outcome", async () => {
@@ -74,6 +80,9 @@ test("a lost completion repeats the same request and never assumes the outcome",
   await flow.confirm();
   assert.equal(flow.phase, "review");
   assert.equal(flow.error, JOIN_MESSAGES.network);
+  assert.equal(flow.pendingConfirmation, true);
+  flow.dispute(true);
+  assert.equal(flow.disputed, false);
   await flow.confirm();
   assert.deepEqual(calls.slice(1).map((call) => call.intent), [
     { intent: "connect", confirmation: FIRST },
@@ -187,8 +196,7 @@ test("setup, staff accounts and resolution failures route safely", async () => {
   ({ flow } = setup({ resolve: [{ ok: true, value: { result: "unverified", academy: null } }] }));
   flow.start();
   await flush();
-  assert.equal(flow.phase, "blocked");
-  assert.equal(flow.error, JOIN_MESSAGES.phoneUnverified);
+  assert.equal(flow.phase, "setup");
   ({ flow } = setup({ resolve: [{ ok: false, error: "network" }, { ok: true, value: existing() }] }));
   flow.start();
   await flush();
