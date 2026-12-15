@@ -3,6 +3,7 @@ import { randomUUID } from "expo-crypto";
 import { Linking } from "react-native";
 
 import { STUDENT_SCHEME } from "./appIdentity.ts";
+import { ApiAcademiesService, type AcademiesService } from "./api/academies.ts";
 import { ApiClient } from "./api/client.ts";
 import { previewInvitation, type InvitationPreviewResult } from "./api/invitationPreview.ts";
 import { ApiJoinService, type JoinService } from "./api/invitations.ts";
@@ -54,6 +55,11 @@ export type AppServices = Readonly<{
    * bearer resolution and confirmation. `null` until public configuration exists.
    */
   invitations: InvitationServices | null;
+  /**
+   * The connected academies for the post-join handoff and the selected academy landing (docs/joining.md#academy-landing)
+   * over the scoped bearer client. `null` until public configuration exists.
+   */
+  academies: AcademiesService | null;
 }>;
 
 export type InvitationPreviewer = (invitation: InvitationLink, signal?: AbortSignal) => Promise<InvitationPreviewResult>;
@@ -94,6 +100,7 @@ export function appServices(): AppServices {
           newId: randomUUID,
         })
       : null;
+  const academies = api ? new ApiAcademiesService(api) : null;
   const setup = api && authority ? new ApiSetupService({ api, accessToken: () => authority.accessToken(false) }) : null;
   const invitations: InvitationServices | null =
     api && publicApi && configuration.status === "configured"
@@ -110,7 +117,7 @@ export function appServices(): AppServices {
   });
   void session.restore();
   void links.start(Linking);
-  shared = Object.freeze({ configuration, session, api, publicApi, links, registration, authHandoff: new AuthHandoff(), setup, invitations });
+  shared = Object.freeze({ configuration, session, api, publicApi, links, registration, authHandoff: new AuthHandoff(), setup, invitations, academies });
   return shared;
 }
 
