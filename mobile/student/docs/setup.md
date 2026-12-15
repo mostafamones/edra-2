@@ -18,7 +18,7 @@ Verified steps are reused: a verified parent is never asked again and a set leve
 
 ### Joining
 
-`postSetupDestination(next, hasPendingInvitation)` (`src/features/setup/destination.ts`) returns `invitation` (a pending invitation goes to joining even when an academy is already connected), `joinOptions` (Scan QR code, Paste invite link, Skip for now) or `home`. `complete` renders `JoiningRoot`, which follows it ([joining](joining.md)); `home` is the [academy landing](joining.md#academy-landing). When joining reports `setup_required`, **Continue setup** remounts `SetupHost` to re-read the status. Setup never reads, clears or replaces the pending invitation; it stays in `LinkIntake` and secure storage through setup and sign-out.
+`postSetupDestination(next, hasPendingInvitation)` (`src/features/setup/destination.ts`) returns `invitation` (a pending invitation goes to joining even when an academy is already connected), `joinOptions` (Scan QR code, Paste invite link, Skip for now) or `home`. `complete` renders `JoiningRoot`, which follows it ([joining](joining.md)); `home` is [Home](home.md). When joining reports `setup_required`, **Continue setup** remounts `SetupHost` to re-read the status. Setup never reads, clears or replaces the pending invitation; it stays in `LinkIntake` and secure storage through setup and sign-out.
 
 ## Parent contact
 
