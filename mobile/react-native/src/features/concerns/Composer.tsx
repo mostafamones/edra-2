@@ -246,6 +246,9 @@ export function Composer({ model, userId, bottom, platform, playback, replyTo, e
       ))}
       <View style={styles.row}>
         <GlassCapsule style={styles.field}>
+          {RNPlatform.OS === 'ios' && (
+            <View pointerEvents="none" style={[styles.glassBacking, { backgroundColor: theme.canvas }]} />
+          )}
           <TextInput value={draft} onChangeText={setDraft} placeholder={editing ? 'Edit message' : 'Message'} placeholderTextColor={theme.muted} multiline maxLength={4000}
             accessibilityLabel="Message" style={[type.field, styles.input, { color: theme.text }]} />
           {showSend ? (
@@ -274,6 +277,8 @@ export function Composer({ model, userId, bottom, platform, playback, replyTo, e
 const styles = StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
   row: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, paddingHorizontal: 12 },
+  // Dim scrolling messages without fading the text, controls or native glass rim.
+  glassBacking: { ...StyleSheet.absoluteFill, borderRadius: 24, opacity: 0.4 },
   field: { flex: 1, flexDirection: 'row', alignItems: 'flex-end', borderRadius: 24, paddingLeft: 15, paddingRight: 4, minHeight: 46 },
   input: { flex: 1, alignSelf: 'center', maxHeight: 140, paddingVertical: 10 },
   send: { width: 38, height: 38, borderRadius: 19, marginBottom: 4, alignItems: 'center', justifyContent: 'center' },
