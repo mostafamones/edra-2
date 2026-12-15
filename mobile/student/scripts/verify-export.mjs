@@ -5,7 +5,14 @@
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 
-import { PREVIEW_REGISTRATION, PREVIEW_SETUP, PREVIEW_SIGN_IN_PASSWORDS, SAMPLE_BOOKING_TOKEN, SAMPLE_STUDENT_TOKEN } from "../src/dev/samples.ts";
+import {
+  PREVIEW_JOIN,
+  PREVIEW_REGISTRATION,
+  PREVIEW_SETUP,
+  PREVIEW_SIGN_IN_PASSWORDS,
+  SAMPLE_BOOKING_TOKEN,
+  SAMPLE_STUDENT_TOKEN,
+} from "../src/dev/samples.ts";
 
 const dir = process.argv[2];
 if (!dir) {
@@ -34,6 +41,11 @@ const MARKERS = [
   "Component gallery",
   "Via OS",
   "Sign-in preview",
+  ...Object.values(PREVIEW_JOIN.scenarios),
+  PREVIEW_JOIN.academy,
+  PREVIEW_JOIN.origin,
+  "Joining preview",
+  "PRV-0042",
 ];
 // Strings the production flow must ship (sign-in, account creation, recovery and setup), so the export is known
 // to include them.
@@ -54,6 +66,14 @@ const REQUIRED = [
   "Share WhatsApp link",
   "Send WhatsApp code",
   "api/v1/student/setup",
+  // Joining: preview, resolution and explicit confirmation, the scanner and the join options.
+  "api/v1/student/invitations/preview",
+  "api/v1/student/invitations/resolution",
+  "api/v1/student/invitations/completion",
+  "Scan academy invite",
+  "Join an academy",
+  "Skip for now",
+  "Is this you?",
 ];
 
 function files(path) {
@@ -84,5 +104,5 @@ if (failures.length) {
   process.exit(1);
 }
 console.log(
-  `✓ ${bundles.length} production bundles contain no development screens or sample links (${MARKERS.length} markers) and include the sign-in, account creation, recovery and student setup flows with their production transport`,
+  `✓ ${bundles.length} production bundles contain no development screens or sample links (${MARKERS.length} markers) and include the sign-in, account creation, recovery, student setup and joining flows with their production transport`,
 );

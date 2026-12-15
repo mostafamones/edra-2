@@ -95,3 +95,33 @@ export const PREVIEW_SETUP = {
 } as const;
 
 export type PreviewSetupScenario = keyof typeof PREVIEW_SETUP.scenarios;
+
+/**
+ * Joining preview (development only, never contacting a service). Each scenario scripts the preview,
+ * resolution and confirmation answers for the synthetic preview academy.
+ */
+export const PREVIEW_JOIN = {
+  scenarios: {
+    signedOut: "Signed out: invitation preview",
+    signedOutInvalid: "Signed out: invalid invitation",
+    options: "No academy: join options and skip",
+    existing: "Existing record with student code",
+    existingNoCode: "Existing record without a code",
+    entryChanged: "Record changes before confirming",
+    lostConfirm: "Confirmation answer lost once",
+    alreadyConnected: "Resolves as already connected",
+    enroll: "New student: enrollment handoff",
+    archived: "Archived record: staff help",
+    conflict: "Conflicting records: staff help",
+    mismatch: "Record mismatch: staff help",
+    closed: "Joining closed",
+    levelUnavailable: "Level not offered",
+    form: "First-time booking: booking form",
+    invalid: "Invalid invitation",
+    resolveFails: "Resolution fails once",
+  },
+  academy: "Preview Academy of Physics",
+  origin: "https://learn.edra.invalid",
+} as const;
+
+export type PreviewJoinScenario = keyof typeof PREVIEW_JOIN.scenarios;

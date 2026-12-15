@@ -5,6 +5,7 @@ import type { RootStackParamList } from "../navigation/routes.ts";
 import { ComponentGallery } from "./ComponentGallery.tsx";
 import { DevHub } from "./DevHub.tsx";
 import { DevInvitation } from "./DevInvitation.tsx";
+import { DevJoin, DevJoinScenarios } from "./DevJoin.tsx";
 import { DevRouteProbe } from "./DevRouteProbe.tsx";
 import { DevCreateAccount, DevRecoverPassword } from "./DevRegistration.tsx";
 import { DevSetup, DevSetupScenarios } from "./DevSetup.tsx";
@@ -36,6 +37,8 @@ export function developmentScreens(Stack: RootStack) {
       <Stack.Screen name="DevRecoverPassword" component={DevRecoverPassword} options={{ title: "Recovery preview" }} />
       <Stack.Screen name="DevSetupScenarios" component={DevSetupScenarios} options={{ title: "Setup preview" }} />
       <Stack.Screen name="DevSetup" component={DevSetup} options={{ title: "Setup" }} />
+      <Stack.Screen name="DevJoinScenarios" component={DevJoinScenarios} options={{ title: "Joining preview" }} />
+      <Stack.Screen name="DevJoin" component={DevJoin} options={{ title: "Joining" }} />
     </Stack.Group>
   );
 }

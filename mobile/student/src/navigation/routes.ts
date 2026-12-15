@@ -1,4 +1,4 @@
-import type { PreviewSetupScenario } from "../dev/samples.ts";
+import type { PreviewJoinScenario, PreviewSetupScenario } from "../dev/samples.ts";
 import type { IntakeEvent } from "../links/intake.ts";
 
 /**
@@ -17,6 +17,11 @@ export type RootStackParamList = {
    */
   CreateAccount: undefined;
   RecoverPassword: undefined;
+  /**
+   * Full-screen QR scanner for academy invitations. No params: a recognised invitation becomes the pending
+   * one in `LinkIntake` and the root shows its preview.
+   */
+  ScanInvitation: undefined;
   /** Development-only routes; registered only when `__DEV__`. */
   DevHub: undefined;
   DevGallery: undefined;
@@ -28,6 +33,9 @@ export type RootStackParamList = {
   DevSetupScenarios: undefined;
   /** A preview scenario id from `PREVIEW_SETUP.scenarios`; no account data. */
   DevSetup: { scenario: PreviewSetupScenario };
+  DevJoinScenarios: undefined;
+  /** A preview scenario id from `PREVIEW_JOIN.scenarios`; no account data or tokens. */
+  DevJoin: { scenario: PreviewJoinScenario };
 };
 
 export type RouteName = keyof RootStackParamList;
@@ -36,8 +44,8 @@ export type NavigationTarget = { [K in RouteName]: undefined extends RootStackPa
   ? { name: K; params?: RootStackParamList[K] }
   : { name: K; params: RootStackParamList[K] } }[RouteName];
 
-export const PRODUCTION_ROUTES = ["Bootstrap", "CreateAccount", "RecoverPassword"] as const satisfies readonly RouteName[];
-export const DEVELOPMENT_ROUTES = ["DevHub", "DevGallery", "DevRouteProbe", "DevInvitation", "DevSignIn", "DevCreateAccount", "DevRecoverPassword", "DevSetupScenarios", "DevSetup"] as const satisfies readonly RouteName[];
+export const PRODUCTION_ROUTES = ["Bootstrap", "CreateAccount", "RecoverPassword", "ScanInvitation"] as const satisfies readonly RouteName[];
+export const DEVELOPMENT_ROUTES = ["DevHub", "DevGallery", "DevRouteProbe", "DevInvitation", "DevSignIn", "DevCreateAccount", "DevRecoverPassword", "DevSetupScenarios", "DevSetup", "DevJoinScenarios", "DevJoin"] as const satisfies readonly RouteName[];
 
 /** Production always launches the root (bootstrap); development builds open the developer hub. */
 export function initialRoute(isDev: boolean): RouteName {
@@ -49,12 +57,13 @@ export function registeredRoutes(isDev: boolean): readonly RouteName[] {
 }
 
 /**
- * Where an intake outcome leads. Invitation screens arrive with the joining milestone; until then the
- * invitation stays pending (production stays on the bootstrap) and development builds show it in the
- * invitation inspector. Invalid links also open the inspector in development so they can be exercised.
+ * Where an intake outcome leads. Production never navigates: the root renders the pending invitation's
+ * preview or joining wherever the student returns to it, so an open account creation, recovery or scan is
+ * never interrupted. Development builds open the invitation inspector for outcomes received on the hub.
  */
-export function routeForIntake(event: IntakeEvent, isDev: boolean): NavigationTarget | null {
-  if (!isDev) return null;
+export function routeForIntake(event: IntakeEvent, isDev: boolean, current?: RouteName): NavigationTarget | null {
+  // In development, only links fed from the hub open the inspector; the production flow and scanner keep their place.
+  if (!isDev || (current !== undefined && current !== "DevHub")) return null;
   return { name: "DevInvitation" };
 }
 

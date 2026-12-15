@@ -12,7 +12,7 @@ import {
 
 test("production launches the bootstrap and registers only the account flows above it", () => {
   assert.equal(initialRoute(false), "Bootstrap");
-  assert.deepEqual(registeredRoutes(false), ["Bootstrap", "CreateAccount", "RecoverPassword"]);
+  assert.deepEqual(registeredRoutes(false), ["Bootstrap", "CreateAccount", "RecoverPassword", "ScanInvitation"]);
   for (const route of DEVELOPMENT_ROUTES) assert.ok(!registeredRoutes(false).includes(route));
 });
 
@@ -22,11 +22,15 @@ test("development opens the developer hub with every route registered", () => {
   for (const route of DEVELOPMENT_ROUTES) assert.ok(registeredRoutes(true).includes(route));
 });
 
-test("intake routing keeps production on the bootstrap until joining screens exist", () => {
+test("intake routing never navigates in production; development opens the inspector only from the hub", () => {
   const invitation = { type: "invitation", invitation: { kind: "student", token: "t", receivedAt: 1 }, sequence: 1 } as const;
   assert.equal(routeForIntake(invitation, false), null);
   assert.deepEqual(routeForIntake(invitation, true), { name: "DevInvitation" });
   assert.deepEqual(routeForIntake({ type: "invalidInvitation", sequence: 2 }, true), { name: "DevInvitation" });
+  assert.deepEqual(routeForIntake(invitation, true, "DevHub"), { name: "DevInvitation" });
+  assert.equal(routeForIntake(invitation, true, "ScanInvitation"), null);
+  assert.equal(routeForIntake(invitation, true, "Bootstrap"), null);
+  assert.equal(routeForIntake(invitation, false, "DevHub"), null);
 });
 
 test("the route probe stops at its depth limit", () => {

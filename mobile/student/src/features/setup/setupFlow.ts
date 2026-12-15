@@ -25,7 +25,7 @@ import { SETUP_MESSAGES, setupFailureMessage } from "./messages.ts";
  * - `blocked`: the account can't use the student app (a staff account); only sign-out remains.
  * - `parent`, `level`: the step the service asked for.
  * - `complete`: setup is done; `next` says whether the student still joins an academy (`join`) or already
- *   has one (`done`). The joining milestone continues from here.
+ *   has one (`done`). Joining (`JoiningRoot`) continues from here.
  */
 export type SetupPhase = "loading" | "failed" | "blocked" | "parent" | "level" | "complete";
 
