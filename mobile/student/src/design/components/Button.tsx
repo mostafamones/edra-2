@@ -119,11 +119,7 @@ export function Button({
         ) : leadingIcon ? (
           <Icon name={leadingIcon} size={iconSize} color={palette.fg} opticallyCenter />
         ) : null}
-        <Text
-          variant={size === "sm" ? "label" : "bodyStrong"}
-          style={{ color: palette.fg }}
-          numberOfLines={1}
-        >
+        <Text variant={size === "sm" ? "label" : "bodyStrong"} style={[styles.label, { color: palette.fg }]}>
           {label}
         </Text>
         {!loading && trailingIcon ? (
@@ -136,6 +132,7 @@ export function Button({
 
 const styles = StyleSheet.create({
   base: {
+    maxWidth: "100%",
     borderRadius: RADII.pill,
     alignItems: "center",
     justifyContent: "center",
@@ -146,6 +143,13 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: SPACING.xs,
+    flexShrink: 1,
+    maxWidth: "100%",
+  },
+  // Labels wrap (centered) at large Dynamic Type / font scale instead of truncating.
+  label: {
+    flexShrink: 1,
+    textAlign: "center",
   },
   disabled: {
     opacity: 0.5,

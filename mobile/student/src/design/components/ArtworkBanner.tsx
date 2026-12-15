@@ -3,6 +3,7 @@ import { Image, StyleSheet, View, type StyleProp, type ViewStyle } from "react-n
 import { LinearGradient } from "expo-linear-gradient";
 
 import {
+  remoteArtworkUri,
   resolveArtwork,
   type BundledArtworkId,
 } from "../artwork/catalog.ts";
@@ -49,10 +50,10 @@ export function ArtworkBanner({
   style,
   accessibilityLabel,
 }: ArtworkBannerProps) {
-  const [remoteFailed, setRemoteFailed] = useState(false);
+  // Remembered per URI, so one broken URL never blocks a later valid one.
+  const [failed, setFailed] = useState<ReadonlySet<string>>(() => new Set());
   const resolved = resolveArtwork(artwork, color);
-  const useRemote = Boolean(imageUri) && !remoteFailed;
-  const source = useRemote ? { uri: imageUri! } : ARTWORK_SOURCES[resolved.id];
+  const remote = remoteArtworkUri(imageUri, failed);
 
   return (
     <View
@@ -72,11 +73,13 @@ export function ArtworkBanner({
       />
 
       <Image
-        source={source}
+        // A new image per source: a late error from an earlier URI can't mark the current one as failed.
+        key={remote ?? `bundled:${resolved.id}`}
+        source={remote ? { uri: remote } : ARTWORK_SOURCES[resolved.id]}
         accessible={false}
         resizeMode="contain"
         onError={() => {
-          if (useRemote) setRemoteFailed(true);
+          if (remote) setFailed((previous) => new Set(previous).add(remote));
         }}
         style={variant === "banner" ? styles.bannerArtwork : styles.tileArtwork}
       />

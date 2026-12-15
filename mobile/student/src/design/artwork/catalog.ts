@@ -73,3 +73,11 @@ export function resolveArtwork(
     isFallback: !matched,
   };
 }
+
+/**
+ * The remote artwork URI to show, or `null` for the bundled fallback. Only URIs that failed to load are
+ * skipped, so a later valid URI is always tried.
+ */
+export function remoteArtworkUri(imageUri: string | null | undefined, failed: ReadonlySet<string>): string | null {
+  return imageUri && !failed.has(imageUri) ? imageUri : null;
+}
