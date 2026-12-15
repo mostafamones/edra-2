@@ -1,6 +1,6 @@
 # Edra Student — React Native
 
-Edra Student is a separate Expo React Native project for iOS and Android. It has its own dependencies, lockfile, app identity, native projects and build lifecycle, independent of the [instructor companion](../react-native/README.md) and `web/`. This milestone is a bootstrap only. It has no navigation, design system, auth, API client or data, and it launches without credentials.
+Edra Student is a separate Expo React Native project for iOS and Android. It has its own dependencies, lockfile, app identity, native projects and build lifecycle, independent of the [instructor companion](../react-native/README.md) and `web/`. It includes the bootstrap entry and the [reusable native design system](docs/design-system.md), with no auth, navigation infrastructure, API client or feature screens yet.
 
 ## Toolchain (pinned, matching the instructor companion)
 
@@ -73,7 +73,10 @@ Signing accounts, TestFlight, App Store and Play distribution are separate, owne
 
 ## Structure
 
-- `app.config.ts`: app identity, plugins, and environment validation at config time.
-- `src/App.tsx`: accessible bootstrap screen with safe areas and light and true-black dark appearances.
+- `app.config.ts`: app identity, plugins (`expo-font`, `expo-build-properties`, `expo-dev-client`), and environment validation at config time.
+- `src/App.tsx`: production bootstrap screen (`!__DEV__`) and development-only interactive component gallery (`__DEV__`).
+- `src/design/`: semantic colors, Poppins/Figtree/system typography, spacing, Hugeicons 1.5, approved artwork banners, and accessible native primitives (see [design-system.md](docs/design-system.md)).
+- `assets/`: bundled fonts, Hugeicons 1.5 SVGs, and approved repo artworks with `ATTRIBUTION.md` and licenses.
 - `src/environment.ts`: public environment validation for Expo config and tests.
+- `scripts/sync-assets.mjs`: regenerates Hugeicons (1.5 + 2.0 bold) and artwork PNGs from source SVGs.
 - `scripts/verify-prebuild.mjs`: generated-project checks; `scripts/native-client.mjs`: dev-client fingerprint.
