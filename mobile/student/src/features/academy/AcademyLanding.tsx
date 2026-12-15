@@ -54,6 +54,11 @@ export function AcademyHost({ service, scope, preferredId, onSelect, entrance, o
     return () => model.dispose();
   }, [model]);
   const state = useModel(model);
+  const [animateDetails, setAnimateDetails] = useState(entrance);
+  const retry = () => {
+    setAnimateDetails(false);
+    model.retry();
+  };
   const [choosing, setChoosing] = useState(false);
   useAnnounce(state.phase === "failed" || state.phase === "blocked" ? state.error : null);
 
@@ -84,14 +89,14 @@ export function AcademyHost({ service, scope, preferredId, onSelect, entrance, o
           tone={state.phase === "blocked" ? "warning" : "danger"}
           title={state.error ?? ""}
           actionLabel={state.phase === "failed" ? "Try again" : undefined}
-          onAction={state.phase === "failed" ? () => model.retry() : undefined}
+          onAction={state.phase === "failed" ? retry : undefined}
         />
       ) : null}
       {state.phase === "ready" ? (
         detail.status === "ready" ? (
-          <AcademyOverview detail={detail.detail} entrance={entrance} />
+          <AcademyOverview detail={detail.detail} entrance={animateDetails} />
         ) : detail.status === "failed" ? (
-          <InlineFeedback tone="danger" title={detail.message} actionLabel="Try again" onAction={() => model.retry()} />
+          <InlineFeedback tone="danger" title={detail.message} actionLabel="Try again" onAction={retry} />
         ) : (
           <LandingSkeleton />
         )
@@ -117,6 +122,7 @@ export function AcademyHost({ service, scope, preferredId, onSelect, entrance, o
               showDivider={index < state.academies.length - 1}
               onPress={() => {
                 setChoosing(false);
+                setAnimateDetails(false);
                 model.select(academy.id);
               }}
             />

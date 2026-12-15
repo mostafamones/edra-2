@@ -62,6 +62,8 @@ export class PreviewAcademiesService implements AcademiesService {
   private readonly scenario: PreviewJoinScenario;
   private readonly connected = new Map<string, AcademyAccess>();
   private lists = 0;
+  private trackName: string | null = RECORD.trackName;
+  private groupName: string | null = RECORD.groupName;
 
   constructor(scenario: PreviewJoinScenario) {
     this.scenario = scenario;
@@ -71,7 +73,16 @@ export class PreviewAcademiesService implements AcademiesService {
     if (scenario === "landingMany") this.connected.set(OTHER.id, "active");
   }
 
-  connect(academyId: string): void {
+  connect(academyId: string, intent?: JoinIntent): void {
+    if (intent?.intent === "enroll") {
+      const program = programs(this.scenario, intent.confirmation === SECOND ? 2 : 1).find((item) => item.trackId === intent.trackId);
+      this.trackName = program?.trackName ?? null;
+      this.groupName = program?.groups.find((item) => item.id === intent.groupId)?.name ?? null;
+    } else if (this.scenario === "existingNoCode") {
+      this.trackName = null;
+    } else if (this.scenario === "entryChanged") {
+      this.groupName = "Sunday 6 PM";
+    }
     this.connected.set(academyId, "active");
   }
 
@@ -105,8 +116,8 @@ export class PreviewAcademiesService implements AcademiesService {
         record: {
           fullName: RECORD.fullName,
           levelName: RECORD.levelName,
-          trackName: other ? null : RECORD.trackName,
-          groupName: other ? null : "Group A",
+          trackName: other ? null : this.trackName,
+          groupName: other ? null : this.groupName,
           participationType: other ? "online_only" : "in_person",
         },
       },
@@ -163,7 +174,7 @@ export class PreviewJoinService implements JoinService {
     if (this.scenario === "enrollGroupFull" && intent.intent === "enroll" && intent.groupId === GROUP_A) {
       return { ok: true, value: { result: "group_full", academy: ACADEMY } };
     }
-    this.academies.connect(ACADEMY.id);
+    this.academies.connect(ACADEMY.id, intent);
     return { ok: true, value: { result: "connected", academy: ACADEMY } };
   }
 

@@ -129,6 +129,10 @@ export class JoinFlow extends Model {
     return this.sent?.intent === "connect" && this.phase === "review";
   }
 
+  get pendingEnrollment(): boolean {
+    return this.sent?.intent === "enroll" && this.phase === "enroll";
+  }
+
   /** Explicitly connect the reviewed record (`existing`). */
   async confirm(): Promise<void> {
     const state = this.state;
@@ -143,9 +147,12 @@ export class JoinFlow extends Model {
   async enroll(choice: EnrollmentChoice | null = this.draft.choice): Promise<void> {
     const state = this.state;
     if (this.phase !== "enroll" || state?.result !== "enroll" || this.busy || !choice) return;
-    const same = this.sent?.intent === "enroll" && this.sent.trackId === choice.trackId && this.sent.groupId === choice.groupId;
+    if (this.sent?.intent === "enroll") {
+      await this.complete(this.sent);
+      return;
+    }
     this.lastChoice = choice;
-    await this.complete(same ? this.sent! : { intent: "enroll", confirmation: state.confirmation, ...choice });
+    await this.complete({ intent: "enroll", confirmation: state.confirmation, ...choice });
   }
 
   /** "Not me" on the reviewed record: staff guidance; nothing is sent or created. */
@@ -264,7 +271,7 @@ export class JoinFlow extends Model {
       case "enroll":
         this.state = state;
         this.phase = "enroll";
-        this.draft.sync(state, this.lastChoice);
+        this.draft.sync(state, this.draft.choice ?? this.lastChoice);
         break;
       case "connected": {
         this.state = state;

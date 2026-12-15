@@ -76,7 +76,7 @@ export function JoiningRoot(props: JoiningRootProps) {
     else setJoined(value);
   }, []);
   const enrollment =
-    props.enrollment ?? ((flow: JoinFlow, onCancel: () => void) => <EnrollmentScreen flow={flow} onCancel={onCancel} footer={footer} />);
+    props.enrollment ?? ((flow: JoinFlow, onCancel: () => void) => <EnrollmentScreen flow={flow} onCancel={onCancel} onSignOut={onSignOut} footer={footer} />);
 
   let content: ReactNode;
   if (joined) {

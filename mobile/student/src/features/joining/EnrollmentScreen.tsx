@@ -9,12 +9,13 @@ import { useAnnounce } from "../registration/hooks.ts";
 import { capacityLabel, isAvailable, programsOf, scheduleLabel } from "./enrollment.ts";
 import { HeroClose, heroArtwork } from "./JoiningScreens.tsx";
 import type { JoinFlow } from "./joinFlow.ts";
-import { ENROLL_MESSAGES } from "./messages.ts";
+import { academicYear, ENROLL_MESSAGES, JOIN_MESSAGES } from "./messages.ts";
 
 export type EnrollmentScreenProps = {
   flow: JoinFlow;
   /** Discards the pending invitation. */
   onCancel: () => void;
+  onSignOut: () => void;
   footer?: ReactNode;
 };
 
@@ -25,11 +26,12 @@ export type EnrollmentScreenProps = {
  * After a full group or changed choices the fresh offer replaces this one in place, keeping the level and
  * whatever still holds of the track and group.
  */
-export function EnrollmentScreen({ flow, onCancel, footer }: EnrollmentScreenProps) {
+export function EnrollmentScreen({ flow, onCancel, onSignOut, footer }: EnrollmentScreenProps) {
   useModel(flow);
   const draft = useModel(flow.draft);
   const offer = flow.enrollment;
   const working = flow.busy || flow.refreshing;
+  const locked = working || flow.pendingEnrollment;
   const notice = draft.notice ?? flow.notice;
   useAnnounce(flow.error);
   useAnnounce(notice);
@@ -56,7 +58,7 @@ export function EnrollmentScreen({ flow, onCancel, footer }: EnrollmentScreenPro
             key={item.trackId ?? "none"}
             title={item.trackName ?? item.levelName}
             selected={draft.trackId === item.trackId}
-            disabled={working}
+            disabled={locked}
             onPress={() => draft.chooseTrack(item.trackId)}
             chevron
           />
@@ -73,7 +75,7 @@ export function EnrollmentScreen({ flow, onCancel, footer }: EnrollmentScreenPro
             <Option
               title="No group"
               selected={draft.group?.kind === "none"}
-              disabled={working}
+              disabled={locked}
               onPress={() => draft.chooseGroup({ kind: "none" })}
             />
           ) : null}
@@ -82,7 +84,7 @@ export function EnrollmentScreen({ flow, onCancel, footer }: EnrollmentScreenPro
               key={group.id}
               group={group}
               selected={draft.group?.kind === "group" && draft.group.id === group.id}
-              disabled={working}
+              disabled={locked}
               onPress={() => draft.chooseGroup({ kind: "group", id: group.id })}
             />
           ))}
@@ -96,8 +98,8 @@ export function EnrollmentScreen({ flow, onCancel, footer }: EnrollmentScreenPro
   return (
     <AuthScaffold
       compact
-      leading={draft.canGoBack ? <AuthBackButton onPress={() => draft.back()} disabled={working} /> : <AuthWordmark />}
-      trailing={<HeroClose label="Cancel invitation" onPress={onCancel} disabled={flow.busy} />}
+      leading={draft.canGoBack ? <AuthBackButton onPress={() => draft.back()} disabled={locked} /> : <AuthWordmark />}
+      trailing={<HeroClose label="Cancel invitation" onPress={onCancel} disabled={locked} />}
       {...heroArtwork(preview, offer.academy.icon)}
       actions={
         <>
@@ -110,7 +112,11 @@ export function EnrollmentScreen({ flow, onCancel, footer }: EnrollmentScreenPro
               onPress={() => void flow.enroll(choice)}
             />
           ) : null}
-          <Button label="Cancel" variant="ghost" fullWidth disabled={flow.busy} onPress={onCancel} />
+          {flow.pendingEnrollment && !working ? (
+            <Button label="Sign out" variant="ghost" fullWidth onPress={onSignOut} />
+          ) : (
+            <Button label="Cancel" variant="ghost" fullWidth disabled={locked} onPress={onCancel} />
+          )}
         </>
       }
     >
@@ -118,6 +124,7 @@ export function EnrollmentScreen({ flow, onCancel, footer }: EnrollmentScreenPro
         <Text variant="label" tone="primary">
           {offer.academy.name}
         </Text>
+        {preview?.startYear ? <Text variant="caption" tone="muted">{academicYear(preview.startYear)}</Text> : null}
         {subtitle ? (
           <Text variant="caption" tone="muted">
             {subtitle}
@@ -127,6 +134,9 @@ export function EnrollmentScreen({ flow, onCancel, footer }: EnrollmentScreenPro
           {title}
         </Text>
       </View>
+      {flow.preview.status === "failed" ? (
+        <InlineFeedback tone="warning" title={JOIN_MESSAGES.previewFailed} actionLabel="Try again" onAction={() => flow.retry()} />
+      ) : null}
       {notice ? <InlineFeedback tone="info" title={notice} /> : null}
       {body}
       {flow.error ? <InlineFeedback tone="danger" title={flow.error} /> : null}
