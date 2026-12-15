@@ -31,6 +31,7 @@ A participating Owner, Head Admin or Admin can reopen a concern with a recorded 
 The first web delivery includes:
 
 - Text messages and image/file attachments, with previews and downloads.
+- Academy records attached to messages, and concern records on formal concerns (see [Academy records](#academy-records)).
 - Voice-note recording, sending and playback.
 - Replies to specific messages, emoji reactions and participant @mentions.
 - Live messages and typing indicators.
@@ -44,7 +45,20 @@ Allow up to 10 attachments per message, each up to 25 MB. Provide image previews
 
 ## Creation and academy context
 
-A concern has a required title, opening message and selected participants. The creator is automatically included. Links belong in messages rather than only on the whole concern. Staff can include arbitrary URLs, including links to academy records. Do not require a thread-level record association. Linked records retain their own access permissions.
+A concern has a required title, opening message and selected participants. The creator is automatically included. Staff can include arbitrary URLs in messages, including links to academy records.
+
+### Academy records
+
+Owner decisions recorded 2026-12-15. Concerns reference academy records in two independent ways. Both cover students, groups, sessions, schedules, assignments and exams, submissions and results, and lessons from the concern's academy.
+
+- **Message records.** Any participant can attach records to a message in a formal concern, a private chat or the Staff room: several per message (up to 10), with or without text, alongside ordinary files. They show as compact cards in the message and follow the message's sending retry, edit and delete behaviour. Deleting the message removes them from view.
+- **Concern records.** Only formal concerns have them. Participating Owners, Head Admins and Admins change them through concern settings while the concern is ongoing, and may optionally choose them at creation. Settings also offer records already shared in the conversation's messages. Each addition and removal is recorded in concern history. Settled concerns show their records read-only. A thread-level record is never required.
+
+Records are shown as they are now, never as a stored copy. Each opens its existing sheet over the current page in the active academy, or its page otherwise. A record that was removed, or that the reader can no longer access, shows as unavailable without other details. Linked records retain their own access permissions; a reference reveals nothing the reader cannot otherwise read.
+
+The web composer has one **Attach** button for **Photos**, **Files** and **Edra record**. Choosing an Edra record opens the record types and search in the same popover. The microphone stays separate for voice recording.
+
+On the web, concern records appear in a strip fixed under the floating panel's header: bordered cards about 365px wide that scroll horizontally with the next card visible, snap naturally and can be collapsed to a count.
 
 Participating leadership can rename an ongoing concern; on the web, double-clicking the title in the open concern's header edits it inline. Settled concerns cannot be renamed. Each rename is recorded in concern history with the new title.
 

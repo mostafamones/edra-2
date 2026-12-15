@@ -26,7 +26,7 @@ const pdf: ConcernAttachment = { id: "pdf-1", name: "plan.pdf", contentType: "ap
 const image: ConcernAttachment = { id: "img-1", name: "board.png", contentType: "image/png", bytes: 4096, kind: "file", durationSeconds: null };
 const other: ConcernAttachment = { id: "zip-1", name: "page.html", contentType: "application/octet-stream", bytes: 10, kind: "file", durationSeconds: null };
 function message(seq: number, extra: Partial<ConcernMessage> = {}): ConcernMessage {
-  return { id: `message-${seq}`, concernId: "concern-1", seq, revision: seq, body: `Message ${seq}`, authorId: "user-a", authorName: "Mona", mentions: [], createdAt: stamp, editedAt: null, deletedAt: null, replyTo: null, reactions: [], attachments: [], ...extra };
+  return { id: `message-${seq}`, concernId: "concern-1", seq, revision: seq, body: `Message ${seq}`, authorId: "user-a", authorName: "Mona", mentions: [], createdAt: stamp, editedAt: null, deletedAt: null, replyTo: null, reactions: [], attachments: [], records: [], ...extra };
 }
 const detail: ConcernDetail = { id: "concern-1", title: "Attendance follow-up", status: "ongoing", createdAt: stamp, createdBy: "user-a", settledAt: null, outcome: null, lastSeq: 2, muted: false,
   version: 1, settledBy: null, settledByName: null, canManage: true, direct: false, participants: [{ userId: "user-a", name: "Mona", avatarPath: null, lastReadSeq: 0, readAt: null }] };
@@ -73,6 +73,26 @@ const picker = () => document.querySelector<HTMLInputElement>('input[type="file"
 function choose(...files: File[]) { fireEvent.change(picker(), { target: { files } }); }
 
 describe("concern media consumers", () => {
+  it("uses one Attach control and resets the photo filter for general files", async () => {
+    await openChat();
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText("Message")));
+    vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:board");
+    const browse = vi.spyOn(picker(), "click").mockImplementation(() => {});
+    const attach = screen.getByRole("button", { name: "Attach" });
+    expect(screen.queryByRole("button", { name: /Attach (files|records)/ })).toBeNull();
+    fireEvent.click(attach);
+    fireEvent.click(await screen.findByRole("option", { name: "Photos" }));
+    expect(picker().accept).toBe("image/*");
+    choose(new File(["photo"], "board.png", { type: "image/png" }));
+    fireEvent.click(attach);
+    fireEvent.click(await screen.findByRole("option", { name: "Files" }));
+    expect(picker().accept).toBe("");
+    expect(browse).toHaveBeenCalledTimes(2);
+    choose(new File(["pdf"], "plan.pdf", { type: "application/pdf" }));
+    expect(within(screen.getByLabelText("Attachments to send")).getAllByRole("listitem")).toHaveLength(2);
+    expect(state.start).not.toHaveBeenCalled();
+  });
+
   it("hides deleted inbox previews returned by an older server or cache", async () => {
     const rpc = state.rpc.getMockImplementation()!;
     state.rpc.mockImplementation(async (name: string) => {

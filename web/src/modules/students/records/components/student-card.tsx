@@ -17,11 +17,11 @@ export function StudentCard({
   academy,
   student,
   level,
-  recordHref,
+  recordHref, onRecordOpen,
   variant,
   className,
   ...props
-}: { academy: AcademyEntry; student: StudentRecord; level: string; recordHref?: string; variant?: CardVariant } & Omit<ComponentProps<typeof Card>, "children">) {
+}: { academy: AcademyEntry; student: StudentRecord; level: string; recordHref?: string; onRecordOpen?: ComponentProps<"a">["onClick"]; variant?: CardVariant } & Omit<ComponentProps<typeof Card>, "children">) {
   return (
     <Card className={cn("gap-2.5 rounded-xl p-4", cardVariant(variant), className)} {...props}>
       <div className="flex items-center justify-between gap-3">
@@ -35,7 +35,7 @@ export function StudentCard({
         </div>
         {recordHref && (
           <Button asChild variant="outline" size="xs" className="shrink-0">
-            <Link href={recordHref}>
+            <Link href={recordHref} onClick={onRecordOpen}>
               Record
               <HugeiconsIcon icon={ArrowRight01Icon} strokeWidth={1.5} data-icon="inline-end" aria-hidden="true" />
             </Link>

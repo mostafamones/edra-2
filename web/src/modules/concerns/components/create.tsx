@@ -2,7 +2,7 @@ import { cn } from "@/lib/utils";
 import { newUuid } from "@/lib/uuid";
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Edit02Icon, ArrowUp02Icon, Tick02Icon, UserGroupIcon } from "@hugeicons/core-free-icons";
+import { Edit02Icon, ArrowUp02Icon, PlusSignIcon, Tick02Icon, UserGroupIcon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Avatar, AvatarBadge, AvatarFallback, AvatarGroup, AvatarGroupCount, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -20,6 +20,11 @@ import { ConcernMessageItem } from "./message";
 import { ConcernEmptyChat } from "./empty";
 import { useConcernFence } from "./use-fence";
 import { ConcernFeedback } from "./feedback";
+import { CONCERN_LIMITS } from "../contracts";
+import { recordKey, recordRef } from "../records";
+import type { ConcernLink } from "../validation";
+import { RecordCard } from "./record-card";
+import { RecordPicker } from "./record-picker";
 import { ConcernIconButton } from "./icon-button";
 import { ConcernMessageInput, mentionIds, type MentionChoice } from "./mentions";
 
@@ -44,6 +49,8 @@ export function CreateConcern({ scope, isCurrent, onCreated, onTitle, direct, dr
   const others: Person[] = (members.data ?? []).filter((member) => !member.suspended_at && member.user_id !== scope.userId)
     .map((member) => ({ userId: member.user_id, name: accountName(member.profiles), avatarUrl: member.avatarUrl }));
   const [step, setStep] = useState<"details" | "chat">(direct || draft ? "chat" : "details");
+  // Optional concern records, linked in the same transaction as creation.
+  const [records, setRecords] = useState<ConcernLink[]>([]);
   const [title, setTitle] = useState(draft?.title ?? "");
   const [selected, setSelected] = useState<string[]>(draft?.participantIds ?? []);
   const [wholeTeam, setWholeTeam] = useState(draft?.wholeTeam ?? false);
@@ -98,6 +105,20 @@ export function CreateConcern({ scope, isCurrent, onCreated, onTitle, direct, dr
             })}
           </div>}
       </div>
+      <section className="space-y-2" aria-labelledby="concern-new-records">
+        <div className="flex items-center justify-between gap-2">
+          <h3 id="concern-new-records" className="text-sm font-medium">Linked records</h3>
+          <RecordPicker scope={scope} concernId={null} chosen={records} onPick={(record) => setRecords((current) => [...current, record])}>
+            <Button type="button" size="sm" variant="ghost" disabled={records.length >= CONCERN_LIMITS.recordsPerConcern}>
+              <HugeiconsIcon icon={PlusSignIcon} strokeWidth={1.5} data-icon="inline-start" aria-hidden="true" />Link a record
+            </Button>
+          </RecordPicker>
+        </div>
+        {records.length > 0 && <ul className="space-y-1.5">{records.map((record) => <li key={recordKey(record)}>
+          <RecordCard academyId={scope.academyId} record={record} variant="inline" className="max-w-none"
+            onRemove={() => setRecords((current) => current.filter((item) => recordKey(item) !== recordKey(record)))} />
+        </li>)}</ul>}
+      </section>
     </div>
     <div className="flex items-center gap-3 border-t p-4">
       {chosen.length > 0 && <AvatarGroup aria-hidden="true">{chosen.slice(0, 4).map((person) => <Face key={person.userId} person={person} size="sm" />)}{chosen.length > 4 && <AvatarGroupCount className="size-6 text-xs">+{chosen.length - 4}</AvatarGroupCount>}</AvatarGroup>}
@@ -109,7 +130,8 @@ export function CreateConcern({ scope, isCurrent, onCreated, onTitle, direct, dr
   const locked = pending || attempt !== null;
   const participants = chosen.map(({ userId, name, avatarUrl }) => ({ userId, name, avatarUrl }));
   const me = (members.data ?? []).find((member) => member.user_id === scope.userId);
-  const sent = attempt && outgoingMessage({ ...attempt, replyToId: null, attachmentIds: [] }, { reply: null }, attempt.concernId, scope.userId, me ? accountName(me.profiles) : null);
+  // The opening message itself carries no message records; concern records are linked to the concern.
+  const sent = attempt && outgoingMessage({ ...attempt, records: [], replyToId: null, attachmentIds: [] }, { reply: null }, attempt.concernId, scope.userId, me ? accountName(me.profiles) : null);
   return <div className="flex min-h-0 flex-1 flex-col">
     {!direct && <div className="flex items-center gap-2 border-b px-4 pb-3">
       <AvatarGroup aria-label={chosen.map((person) => person.name ?? "Staff").join(", ")}>{chosen.slice(0, 6).map((person) => <Face key={person.userId} person={person} size="sm" />)}{chosen.length > 6 && <AvatarGroupCount className="size-6 text-xs">+{chosen.length - 6}</AvatarGroupCount>}</AvatarGroup>
@@ -129,7 +151,7 @@ export function CreateConcern({ scope, isCurrent, onCreated, onTitle, direct, dr
       if (!body.trim() || locked) return;
       const ids = { concernId: newUuid(), messageId: newUuid(), body, mentions: mentionIds(body, mentions) };
       setBody("");
-      void submit(direct ? { ...ids, userId: direct.userId } : { ...ids, title: title.trim(), participantIds: selected, wholeTeam });
+      void submit(direct ? { ...ids, userId: direct.userId } : { ...ids, title: title.trim(), participantIds: selected, wholeTeam, records: records.map(recordRef) });
     }}>
       <ConcernMessageInput id="concern-message" label="Message" autoFocus={step === "chat"} inputRef={input} value={body} onChange={setBody} disabled={locked} participants={participants}
         onMention={(participant) => setMentions((current) => [...current.filter((entry) => entry.userId !== participant.userId), participant])}
