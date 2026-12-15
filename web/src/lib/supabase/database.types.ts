@@ -9349,7 +9349,7 @@ export type Database = {
       get_staff_parent_announcement: { Args: { p_academy_id: string; p_id: string; p_record_id: string }; Returns: Json }
       list_announcement_reactors: { Args: { p_academy_id: string; p_id: string }; Returns: Json }
       list_announcements: {
-        Args: { p_academy_id: string; p_before: string | null; p_before_id: string | null; p_box: string; p_limit: number; p_status: string | null }
+        Args: { p_academy_id: string; p_before: string | null; p_before_id: string | null; p_box: string; p_limit: number; p_query: string | null; p_status: string | null }
         Returns: Json
       }
       list_my_announcements: {

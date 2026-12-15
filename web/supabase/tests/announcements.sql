@@ -148,7 +148,7 @@ set local role authenticated;
 select pg_temp.check(not (public.announcement_staff_context(pg_temp.id('academy'))->>'canPublish')::boolean, 'unscoped instructor cannot publish');
 select pg_temp.expect_error(format($s$ select public.get_announcement(%L,%L) $s$, pg_temp.id('academy'), pg_temp.id('a-inst')), 'not_found');
 select pg_temp.expect_error(format($s$ select public.withdraw_announcement(%L,%L,%s) $s$, pg_temp.id('academy'), pg_temp.id('a-inst'), pg_temp.version('a-inst')), 'not_found');
-select pg_temp.check(jsonb_array_length(public.list_announcements(pg_temp.id('academy'),'sent',null,null,null,25)->'items') = 0, 'instructors do not browse others');
+select pg_temp.check(jsonb_array_length(public.list_announcements(pg_temp.id('academy'),'sent',null,null,null,25,null)->'items') = 0, 'instructors do not browse others');
 reset role;
 
 -- Management: overlap deduplication, parent-only, staff-only, zero recipients.
@@ -180,6 +180,16 @@ select pg_temp.check(pg_temp.recipients('a-staff','staff') = 3 and pg_temp.recip
   'staff-only reaches the other active staff only');
 select pg_temp.check(not exists (select 1 from public.notifications n where n.recipient_id in (pg_temp.id('owner'),pg_temp.id('inst'),pg_temp.id('inst2'))
   and n.created_at >= (select published_at from public.announcements where id = pg_temp.id('a-staff'))), 'no concern notifications are created');
+
+-- List search matches titles and audience labels.
+select pg_temp.act('admin');
+set local role authenticated;
+select pg_temp.check((select array_agg(i->>'id') from jsonb_array_elements(public.list_announcements(pg_temp.id('academy'),'sent',null,null,null,25,'overl')->'items') i)
+  = array[pg_temp.id('a-overlap')::text], 'search by title');
+select pg_temp.check((select count(*) from jsonb_array_elements(public.list_announcements(pg_temp.id('academy'),'sent',null,null,null,25,'physics b')->'items') i
+  where i->>'id' in (pg_temp.id('a-inst')::text, pg_temp.id('a-overlap')::text)) = 2, 'search by audience label');
+select pg_temp.check(jsonb_array_length(public.list_announcements(pg_temp.id('academy'),'sent',null,null,null,25,'%')->'items') = 0, 'wildcards are literal');
+reset role;
 
 -- Frozen recipients: a late join and a move change nothing published.
 update public.annual_student_records set primary_group_id = pg_temp.id('gb') where id = pg_temp.id('r5');
@@ -337,7 +347,7 @@ select pg_temp.check(pg_temp.recipients('a-sched','student') = 3, 'scheduled rec
 update public.academy_memberships set suspended_at = now() where academy_id = pg_temp.id('academy') and user_id = pg_temp.id('inst');
 select pg_temp.act('inst');
 set local role authenticated;
-select pg_temp.expect_error($s$ select public.list_announcements(pg_temp.id('academy'),'sent',null,null,null,25) $s$, 'forbidden');
+select pg_temp.expect_error($s$ select public.list_announcements(pg_temp.id('academy'),'sent',null,null,null,25,null) $s$, 'forbidden');
 reset role;
 select pg_temp.act('owner-b');
 set local role authenticated;

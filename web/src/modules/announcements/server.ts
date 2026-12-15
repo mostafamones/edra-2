@@ -61,13 +61,15 @@ export async function getStaffContext(value: unknown, authority?: Authority | nu
 const listInput = academyInput.extend({
   box: z.enum(BOXES), status: z.enum(["published", "withdrawn", "draft", "scheduled", "failed"]).nullable().default(null),
   cursor: cursorSchema.default(null), limit: z.number().int().min(1).max(50).default(25),
+  query: z.string().max(100).default(""),
 });
 export async function listAnnouncements(value: unknown, authority?: Authority | null) {
   const input = listInput.safeParse(value);
   if (!input.success) return announcementFailure("validation");
-  const { academyId, box, status, cursor, limit } = input.data;
+  const { academyId, box, status, cursor, limit, query } = input.data;
   return call(authority, (db) => rpc(db, "list_announcements", {
     p_academy_id: academyId, p_box: box, p_status: status, p_before: cursor?.before ?? null, p_before_id: cursor?.beforeId ?? null, p_limit: limit,
+    p_query: query.trim() || null,
   }), listPageSchema);
 }
 

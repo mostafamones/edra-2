@@ -87,6 +87,7 @@ const listQuery = z.object({
   status: z.enum(["published", "withdrawn", "draft", "scheduled", "failed"]).optional(),
   before: z.iso.datetime({ offset: true }).optional(), before_id: z.guid().optional(),
   limit: z.coerce.number().int().min(1).max(50).default(25),
+  q: z.string().max(100).default(""),
 }).refine((value) => (value.before === undefined) === (value.before_id === undefined));
 
 /** /api/v1/academies/{academyId}/announcements */
@@ -95,7 +96,7 @@ export const announcements = route("GET, POST, OPTIONS", {
     const q = listQuery.safeParse(query(request));
     if (!q.success) return invalid(context);
     return answer(context, await domain.listAnnouncements({
-      academyId, box: q.data.box, status: q.data.status ?? null, cursor: q.data.before ? { before: q.data.before, beforeId: q.data.before_id! } : null, limit: q.data.limit,
+      academyId, box: q.data.box, status: q.data.status ?? null, cursor: q.data.before ? { before: q.data.before, beforeId: q.data.before_id! } : null, limit: q.data.limit, query: q.data.q,
     }, context.authority));
   }],
   POST: ["write", async (context, request, { academyId }) => {
