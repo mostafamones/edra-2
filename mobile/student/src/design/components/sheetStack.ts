@@ -53,4 +53,3 @@ export function sheetKeyboardPadding(keyboardHeight: number, bottomInset: number
   // React Native reports the keyboard height above the system bars; the edge-to-edge app window draws under them.
   return keyboardHeight > 0 ? keyboardHeight + bottomInset : 0;
 }
-
