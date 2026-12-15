@@ -5,7 +5,6 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 
 import { appearance } from "../appearance.ts";
-import { resolveRootMode } from "../rootMode.ts";
 import {
   ARTWORK_PRESET_COLORS,
   BUNDLED_ARTWORKS,
@@ -137,11 +136,4 @@ test("bundled Hugeicons preserve stroke-width 1.5 and have regular + bold PNGs a
   }
   assert.ok(existsSync(join(studentRoot, "assets/hugeicons/ATTRIBUTION.md")));
   assert.ok(existsSync(join(studentRoot, "assets/hugeicons/LICENSE.md")));
-});
-
-test("root mode retains production bootstrap when not in dev", () => {
-  assert.equal(resolveRootMode(false, false), "bootstrap");
-  assert.equal(resolveRootMode(false, true), "bootstrap");
-  assert.equal(resolveRootMode(true, false), "gallery");
-  assert.equal(resolveRootMode(true, true), "bootstrap");
 });

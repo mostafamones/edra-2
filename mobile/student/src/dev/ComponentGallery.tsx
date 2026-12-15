@@ -47,7 +47,7 @@ export function ComponentGallery({ onPreviewBootstrap }: { onPreviewBootstrap: (
   const selectedArtwork = BUNDLED_ARTWORKS[artworkIndex]!;
 
   return (
-    <SafeAreaView style={[styles.screen, { backgroundColor: colors.background }]}>
+    <SafeAreaView edges={["left", "right", "bottom"]} style={[styles.screen, { backgroundColor: colors.background }]}>
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         keyboardShouldPersistTaps="handled"
