@@ -5,7 +5,7 @@ import { useThemeColors as useColors } from '../../design/colors.ts'
 import { useTheme } from '../../design/theme.ts'
 import { type } from '../../design/type.ts'
 import { FeatureIcon } from '../../platform/chrome/FeatureIcon.tsx'
-import { mediaAvailable, pickDocument } from '../../platform/services/media.ts'
+import { mediaAvailable, pickDocument, pickVideo } from '../../platform/services/media.ts'
 import { useModel } from '../sessions/screens/hooks.ts'
 import { ActionButton, Empty, Pending, SectionTitle } from '../teaching/ui.tsx'
 import type { DraftItem, LessonAsset } from './contract.ts'
@@ -24,7 +24,7 @@ const DOCUMENT_TYPES = [
 /**
  * editor.html Lesson editor: Material (ordered videos and documents, attached documents under their video, existing
  * assessments with their answers; reorder, rename, attach/detach, remove) and Details (title, description, explanation
- * access). Adding material uploads a document, puts an already uploaded file back without uploading it again, or
+ * access). Adding material uploads an explanation video or a document, puts an already uploaded file back without uploading it again, or
  * attaches an existing assignment or exam (authoring them stays on the web). Edits save privately after a pause from
  * the version read; a conflict stops and offers Reload. Leaving waits for the save, and asks before discarding.
  */
@@ -145,7 +145,13 @@ export function LessonEditor({ model, onDone, platform }: { model: LessonModel; 
       </KeyboardAvoidingView>
       <platform.Sheet visible={!!sheet} detent={sheet?.kind === 'assessments' || sheet?.kind === 'uploads' ? 'large' : 'medium'} onDismiss={() => setSheet(null)}>
         {sheet?.kind === 'add' && (
-          <AddMaterial platform={platform} unused={unused.length} canUpload={model.canUpload && mediaAvailable.documents()} onClose={() => setSheet(null)}
+          <AddMaterial platform={platform} unused={unused.length} canUpload={model.canUpload && mediaAvailable.documents()} canUploadVideo={model.canUploadVideo}
+            onClose={() => setSheet(null)}
+            onUploadVideo={async () => {
+              setSheet(null)
+              const file = await pickVideo().catch(() => null)
+              if (file) void model.uploadVideo({ uri: file.uri, name: file.name, mimeType: file.mimeType, bytes: file.bytes })
+            }}
             onUpload={async () => {
               setSheet(null)
               const file = await pickDocument({ types: DOCUMENT_TYPES }).catch(() => null)
@@ -196,8 +202,9 @@ function Details({ model, readOnly }: { model: LessonModel; readOnly: boolean })
   )
 }
 
-function AddMaterial({ platform, unused, canUpload, onClose, onUpload, onAssessments, onUploads }: {
-  platform: Platform; unused: number; canUpload: boolean; onClose: () => void; onUpload: () => void; onAssessments: () => void; onUploads: () => void
+function AddMaterial({ platform, unused, canUpload, canUploadVideo, onClose, onUpload, onUploadVideo, onAssessments, onUploads }: {
+  platform: Platform; unused: number; canUpload: boolean; canUploadVideo: boolean; onClose: () => void; onUpload: () => void; onUploadVideo: () => void
+  onAssessments: () => void; onUploads: () => void
 }) {
   const theme = useTheme()
   return (
@@ -205,6 +212,7 @@ function AddMaterial({ platform, unused, canUpload, onClose, onUpload, onAssessm
       <platform.Header title="Add material" leading={{ title: 'Close', role: 'cancel', onPress: onClose }} />
       <View style={styles.sheet}>
         <Box>
+          {canUploadVideo && <Line icon="video-01" title="Upload a video" onPress={onUploadVideo} />}
           {canUpload && <Line icon="file-02" title="Upload a document" onPress={onUpload} />}
           {unused > 0 && <Line icon="upload-04" title="Uploaded files" detail={`${unused} not in the draft`} onPress={onUploads} />}
           <Line icon="file-edit" title="Existing assessment" onPress={onAssessments} />

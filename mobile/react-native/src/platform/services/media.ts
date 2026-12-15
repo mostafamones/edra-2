@@ -41,6 +41,21 @@ export async function pickPhoto(): Promise<LocalFile | null> {
   return { uri: asset.uri, name, mimeType: asset.mimeType ?? null, bytes, kind: 'file', durationSeconds: null, temporary: temporary(asset.uri) }
 }
 
+/** One video from the library for a lesson explanation (the original file, not re-encoded; the provider transcodes). */
+export async function pickVideo(): Promise<LocalFile | null> {
+  const picker = require('expo-image-picker') as typeof import('expo-image-picker')
+  const result = await picker.launchImageLibraryAsync({
+    mediaTypes: ['videos'], allowsMultipleSelection: false, allowsEditing: false,
+    preferredAssetRepresentationMode: picker.UIImagePickerPreferredAssetRepresentationMode.Current,
+  })
+  const asset = result.canceled ? null : result.assets[0]
+  if (!asset) return null
+  const bytes = asset.fileSize ?? (await size(asset.uri))
+  const mimeType = asset.mimeType ?? 'video/mp4'
+  const name = asset.fileName ?? `Video.${mimeType.split('/')[1] ?? 'mp4'}`
+  return { uri: asset.uri, name, mimeType, bytes, kind: 'file', durationSeconds: asset.duration ? asset.duration / 1000 : null, temporary: temporary(asset.uri) }
+}
+
 export async function pickDocument(options: { types?: string[] } = {}): Promise<LocalFile | null> {
   const picker = require('expo-document-picker') as typeof import('expo-document-picker')
   const result = await picker.getDocumentAsync({ copyToCacheDirectory: true, multiple: false, ...(options.types ? { type: options.types } : {}) })
@@ -191,13 +206,19 @@ const random = () => Math.random().toString(36).slice(2, 10)
  * PUTs a device file's bytes to a one-time signed URL (`x-upsert: false`), cancellable. A 409 means the bytes already
  * arrived on an earlier attempt. The URL is a credential: it is never logged.
  */
-export async function uploadFile(url: string, file: Pick<LocalFile, 'uri' | 'mimeType'>, signal: AbortSignal): Promise<void> {
+export function uploadFile(url: string, file: Pick<LocalFile, 'uri' | 'mimeType'>, signal: AbortSignal): Promise<void> {
+  return putFile(url, file, signal, { 'x-upsert': 'false', 'Content-Type': file.mimeType ?? 'application/octet-stream' })
+}
+
+/** PUTs a video's bytes to the provider's one-time direct-upload URL (a credential, never logged). */
+export function uploadVideo(url: string, file: Pick<LocalFile, 'uri' | 'mimeType'>, signal: AbortSignal): Promise<void> {
+  return putFile(url, file, signal, { 'Content-Type': file.mimeType ?? 'video/mp4' })
+}
+
+async function putFile(url: string, file: Pick<LocalFile, 'uri'>, signal: AbortSignal, headers: Record<string, string>): Promise<void> {
   const { createUploadTask, FileSystemUploadType } = fs()
   if (signal.aborted) throw new Error('cancelled')
-  const task = createUploadTask(url, file.uri, {
-    httpMethod: 'PUT', uploadType: FileSystemUploadType.BINARY_CONTENT,
-    headers: { 'x-upsert': 'false', 'Content-Type': file.mimeType ?? 'application/octet-stream' },
-  })
+  const task = createUploadTask(url, file.uri, { httpMethod: 'PUT', uploadType: FileSystemUploadType.BINARY_CONTENT, headers })
   const cancel = () => void task.cancelAsync().catch(() => {})
   signal.addEventListener('abort', cancel)
   try {
@@ -210,12 +231,16 @@ export async function uploadFile(url: string, file: Pick<LocalFile, 'uri' | 'mim
   }
 }
 
-/** Lesson document uploads: the transfer, and deletion of the picker's temporary copy once it is no longer needed. */
+/**
+ * Lesson uploads: documents to signed storage, videos to the provider (where the library picker exists), and
+ * deletion of the picker's temporary copy once it is no longer needed (files outside the app cache are left alone).
+ */
 export function lessonMedia() {
   if (!has('FileSystem')) return null
   return {
     upload: uploadFile,
-    release: (file: { uri: string }) => void fs().deleteAsync(file.uri, { idempotent: true }).catch(() => {}),
+    ...(mediaAvailable.photos() ? { uploadVideo } : {}),
+    release: (file: { uri: string }) => void (temporary(file.uri) ? fs().deleteAsync(file.uri, { idempotent: true }).catch(() => {}) : undefined),
   }
 }
 

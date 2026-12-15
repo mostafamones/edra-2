@@ -21,7 +21,15 @@ export type LessonFile = Readonly<{ uri: string; name: string; mimeType: string 
 export type LessonHooks = Readonly<{ onChanged?: () => void; onLost?: (lessonId: string) => void }>
 
 /** Device side of document uploads: the byte transfer and deletion of the picker's temporary copy. */
-export type LessonMedia = Readonly<{ upload(url: string, file: LessonFile, signal: AbortSignal): Promise<void>; release(file: LessonFile): void }>
+export type LessonMedia = Readonly<{
+  upload(url: string, file: LessonFile, signal: AbortSignal): Promise<void>
+  /** Sends a video's bytes to the provider's direct-upload URL; absent where videos can't be picked. */
+  uploadVideo?(url: string, file: LessonFile, signal: AbortSignal): Promise<void>
+  release(file: LessonFile): void
+}>
+
+/** The server's video limit (2 GB). */
+export const MAX_VIDEO_BYTES = 2 * 1024 ** 3
 
 const uncertain = (error: APIError) =>
   error.kind === 'network' || error.kind === 'cancelled'
@@ -176,7 +184,7 @@ export class LessonModel extends Model {
   private generation = 0
   private disposed = false
   private readonly transfers = new Map<string, AbortController>()
-  private readonly retryFiles = new Map<string, LessonFile>()
+  private readonly retryFiles = new Map<string, { file: LessonFile; kind: 'document' | 'video' }>()
   private saving: Promise<boolean> | null = null
   /** Per-read tokens: only the newest history/options/publication/asset read commits. */
   private readonly reads = new Map<string, number>()
@@ -222,6 +230,10 @@ export class LessonModel extends Model {
 
   get canUpload() {
     return !!this.media && this.editable
+  }
+
+  get canUploadVideo() {
+    return this.canUpload && !!this.media?.uploadVideo
   }
 
   async load(): Promise<void> {
@@ -539,14 +551,29 @@ export class LessonModel extends Model {
   /**
    * Uploads a document (PDF, Word, PowerPoint, image; up to 25 MB): registers it by the client's asset id, sends the
    * bytes to the signed storage URL, completes it, then adds it to the draft. Retry reuses the same asset id, so a
-   * file is never uploaded twice. Videos are not uploaded from the companion.
+   * file is never uploaded twice.
    */
-  async uploadDocument(file: LessonFile, assetId = newKey()): Promise<void> {
-    if (!this.media || !this.editable) return
+  uploadDocument(file: LessonFile, assetId = newKey()): Promise<void> {
+    return this.uploadAsset('document', file, assetId)
+  }
+
+  /**
+   * Uploads an explanation video: registers it by the client's asset id, PUTs the bytes to the provider's
+   * direct-upload URL (none when the provider already has them), then adds it to the draft as a processing video.
+   * The server synchronizes processing; the lesson rereads its state. Retry reuses the asset id.
+   */
+  uploadVideo(file: LessonFile, assetId = newKey()): Promise<void> {
+    return this.uploadAsset('video', file, assetId)
+  }
+
+  private async uploadAsset(kind: 'document' | 'video', file: LessonFile, assetId: string): Promise<void> {
+    const media = this.media
+    const send = kind === 'video' ? media?.uploadVideo : media?.upload
+    if (!media || !send || !this.editable) return
     const generation = this.generation
     const controller = new AbortController()
     this.transfers.set(assetId, controller)
-    this.retryFiles.set(assetId, file)
+    this.retryFiles.set(assetId, { file, kind })
     this.setUpload({ assetId, name: file.name, state: 'uploading', message: null })
     const fail = async (error: APIError | null, message: string) => {
       if (!this.live(generation)) return
@@ -554,27 +581,33 @@ export class LessonModel extends Model {
       this.setUpload({ assetId, name: file.name, state: 'failed', message: outcome?.message || message })
     }
     try {
+      const mime = file.mimeType ?? (kind === 'video' ? 'video/mp4' : 'application/octet-stream')
+      if (kind === 'video' && (!mime.startsWith('video/') || file.bytes > MAX_VIDEO_BYTES)) return void (await fail(null, 'Choose a video up to 2 GB.'))
       const started = await this.deps.api.post<{ upload: { method: 'PUT'; url: string } | null }>(`${this.path}/uploads`, {
-        asset_id: assetId, kind: 'document', name: file.name.slice(0, 250), mime: file.mimeType ?? 'application/octet-stream', size: file.bytes,
+        asset_id: assetId, kind, name: file.name.slice(0, 250), mime, size: file.bytes,
       }, { structuredErrors: true })
       if (!this.live(generation) || controller.signal.aborted) return
       if (!started.ok) return void (await fail(started.error, "Couldn't start the upload."))
       if (started.value.upload) {
         try {
-          await this.media.upload(started.value.upload.url, file, controller.signal)
+          await send(started.value.upload.url, { ...file, mimeType: mime }, controller.signal)
         } catch {
           if (controller.signal.aborted) return
           return void (await fail(null, "The upload didn't finish. Retry it."))
         }
       }
       if (!this.live(generation) || controller.signal.aborted) return
-      const done = await this.deps.api.post(`api/v1/academies/${this.context.academyId}/assets/${assetId}`, { action: 'complete' }, { structuredErrors: true })
-      if (!this.live(generation)) return
-      if (!done.ok) return void (await fail(done.error, "Couldn't finish the upload."))
+      if (kind === 'document') {
+        const done = await this.deps.api.post(`api/v1/academies/${this.context.academyId}/assets/${assetId}`, { action: 'complete' }, { structuredErrors: true })
+        if (!this.live(generation)) return
+        if (!done.ok) return void (await fail(done.error, "Couldn't finish the upload."))
+      }
       this.uploads = this.uploads.filter((u) => u.assetId !== assetId)
       this.retryFiles.delete(assetId)
-      this.media.release(file)
-      const asset: LessonAsset = { id: assetId, kind: 'document', name: file.name, mime: file.mimeType, status: 'ready', duration_seconds: null, attached: true, lesson_id: this.lessonId }
+      media.release(file)
+      const asset: LessonAsset = {
+        id: assetId, kind, name: file.name, mime, status: kind === 'document' ? 'ready' : 'processing', duration_seconds: null, attached: true, lesson_id: this.lessonId,
+      }
       if (this.detail) this.detail = { ...this.detail, assets: [...this.detail.assets.filter((a) => a.id !== assetId), asset] }
       this.reattach(asset)
     } finally {
@@ -583,14 +616,14 @@ export class LessonModel extends Model {
   }
 
   retryUpload(assetId: string) {
-    const file = this.retryFiles.get(assetId)
-    if (file) void this.uploadDocument(file, assetId)
+    const pending = this.retryFiles.get(assetId)
+    if (pending) void this.uploadAsset(pending.kind, pending.file, assetId)
   }
 
   dismissUpload(assetId: string) {
     this.transfers.get(assetId)?.abort()
-    const file = this.retryFiles.get(assetId)
-    if (file) this.media?.release(file)
+    const pending = this.retryFiles.get(assetId)
+    if (pending) this.media?.release(pending.file)
     this.retryFiles.delete(assetId)
     this.uploads = this.uploads.filter((u) => u.assetId !== assetId)
     this.changed()
@@ -607,7 +640,7 @@ export class LessonModel extends Model {
     if (this.timer) clearTimeout(this.timer)
     for (const c of this.transfers.values()) c.abort()
     this.transfers.clear()
-    for (const file of this.retryFiles.values()) this.media?.release(file)
+    for (const pending of this.retryFiles.values()) this.media?.release(pending.file)
     this.retryFiles.clear()
   }
 }

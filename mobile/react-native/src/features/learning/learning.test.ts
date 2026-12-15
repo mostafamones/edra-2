@@ -187,6 +187,66 @@ test('documents upload by the client asset id, then join the draft; a failed tra
   model.dispose()
 })
 
+test('videos upload to the provider URL by the client asset id, skip completion and join the draft as processing', async () => {
+  let failTransfer = true
+  const sent: { url: string; mime: string | null }[] = []
+  const released: string[] = []
+  const { deps, calls } = port((method) => {
+    if (method === 'GET') return { ok: true, value: detail() }
+    if (method === 'PATCH') return { ok: true, value: { id: 'l1', version: 4 } }
+    return { ok: true, value: { asset_id: 'x', kind: 'video', upload: { method: 'PUT', url: 'https://direct-uploads.example/v' } } }
+  })
+  const media = {
+    upload: async () => { throw new Error('documents only') },
+    uploadVideo: async (url: string, file: { mimeType: string | null }) => {
+      sent.push({ url, mime: file.mimeType })
+      if (failTransfer) { failTransfer = false; throw new Error('offline') }
+    },
+    release: (f: { uri: string }) => void released.push(f.uri),
+  }
+  const model = new LessonModel(context, 'l1', deps, media)
+  await model.load()
+  assert.equal(model.canUploadVideo, true)
+  await model.uploadVideo({ uri: 'file:///cache/intro.mov', name: 'Intro.mov', mimeType: null, bytes: 10_000 })
+  assert.equal(model.uploads[0]!.state, 'failed')
+  const assetId = model.uploads[0]!.assetId
+  model.retryUpload(assetId)
+  await tick(); await tick(); await tick()
+  assert.equal(model.uploads.length, 0)
+  const starts = calls.filter((c) => c.path.endsWith('/uploads'))
+  assert.deepEqual(starts.map((c) => c.body), [0, 1].map(() => ({ asset_id: assetId, kind: 'video', name: 'Intro.mov', mime: 'video/mp4', size: 10_000 })))
+  assert.deepEqual(sent, [{ url: 'https://direct-uploads.example/v', mime: 'video/mp4' }, { url: 'https://direct-uploads.example/v', mime: 'video/mp4' }])
+  // No document completion for videos: the server synchronizes processing.
+  assert.ok(!calls.some((c) => c.method === 'POST' && c.path.endsWith(`/assets/${assetId}`)))
+  assert.equal(model.detail!.assets.find((a) => a.id === assetId)!.status, 'processing')
+  assert.ok(model.draft!.items.some((i) => i.asset_id === assetId && i.kind === 'explanation' && i.title === 'Intro'))
+  assert.deepEqual(released, ['file:///cache/intro.mov'])
+  model.dispose()
+})
+
+test('a video the provider already has is not sent again; non-videos and oversized files are refused before any request', async () => {
+  const { deps, calls } = port((method) => {
+    if (method === 'GET') return { ok: true, value: detail() }
+    return { ok: true, value: { asset_id: 'x', kind: 'video', upload: null } }
+  })
+  let sends = 0
+  const model = new LessonModel(context, 'l1', deps, { upload: async () => {}, uploadVideo: async () => { sends++ }, release: () => {} })
+  await model.load()
+  await model.uploadVideo({ uri: 'file:///cache/a.mp4', name: 'A.mp4', mimeType: 'video/mp4', bytes: 5 })
+  assert.equal(sends, 0)
+  assert.equal(model.uploads.length, 0)
+  const before = calls.length
+  await model.uploadVideo({ uri: 'file:///cache/b.pdf', name: 'B.pdf', mimeType: 'application/pdf', bytes: 5 })
+  await model.uploadVideo({ uri: 'file:///cache/c.mp4', name: 'C.mp4', mimeType: 'video/mp4', bytes: 3 * 1024 ** 3 })
+  assert.equal(calls.length, before)
+  assert.deepEqual(model.uploads.map((u) => u.message), ['Choose a video up to 2 GB.', 'Choose a video up to 2 GB.'])
+  // Without a video transport (no library picker) the editor offers no video upload.
+  const plain = new LessonModel(context, 'l1', deps, { upload: async () => {}, release: () => {} })
+  await plain.load()
+  assert.equal(plain.canUploadVideo, false)
+  model.dispose(); plain.dispose()
+})
+
 test('creating a lesson reuses its id for an unanswered retry of the same input', async () => {
   let fail = true
   const { deps, calls } = port(() => (fail ? { ok: false, error: { kind: 'network' } } : { ok: true, value: { id: 'x', version: 1 } }))
