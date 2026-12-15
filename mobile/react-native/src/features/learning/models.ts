@@ -7,7 +7,7 @@ import { newKey } from '../../core/key.ts'
 import { Model, UNREADABLE_RESPONSE, type AcademyContext, type APIError, type Result } from '../sessions/port.ts'
 import type { LoadState } from '../sessions/live.ts'
 import { failure, type TeachingDeps } from '../teaching/models.ts'
-import type { AssessmentOption, Catalog, DraftItem, LessonAsset, LessonDetail, LessonDocument, LessonHistory, Publication } from './contract.ts'
+import type { AssessmentOption, Catalog, Prerequisite, RequirementOptions, DraftItem, LessonAsset, LessonDetail, LessonDocument, LessonHistory, Publication } from './contract.ts'
 import { canonical, draftProblem, itemForAsset, moveBlock, removeItem } from './present.ts'
 
 export type Outcome = { ok: true } | { ok: false; message: string; uncertain: boolean; conflict: boolean }
@@ -177,6 +177,8 @@ export class LessonModel extends Model {
   publicationState: LoadState = { kind: 'idle' }
   options: readonly AssessmentOption[] | null = null
   optionsState: LoadState = { kind: 'idle' }
+  requirements: RequirementOptions | null = null
+  requirementsState: LoadState = { kind: 'idle' }
   uploads: readonly UploadState[] = []
   private saved = ''
   private saveKey: { key: string; signature: string } | null = null
@@ -281,6 +283,15 @@ export class LessonModel extends Model {
   setItemTitle = (id: string, title: string) => this.edit((d) => ({ ...d, items: d.items.map((i) => (i.id === id ? { ...i, title } : i)) }))
   move = (index: number, delta: -1 | 1) => this.edit((d) => ({ ...d, items: moveBlock(d.items, index, delta) }))
   remove = (id: string) => this.edit((d) => ({ ...d, items: removeItem(d.items, id) }))
+
+  /** The coupon type that controls access (null: none). */
+  setCouponType = (id: string | null) => this.edit((d) => ({ ...d, coupon_type_id: id }))
+  /** The academy lesson type; clearing it leaves the document without the key, as on the web. */
+  setLessonType = (id: string | null) => this.edit((d) => {
+    const { type_id: _t, ...rest } = d
+    return id ? { ...rest, type_id: id } : rest
+  })
+  setPrerequisites = (prerequisites: Prerequisite[]) => this.edit((d) => ({ ...d, prerequisites }))
 
   /** Attaches a document to the video right before it (or detaches it). The server rechecks the rule. */
   setAttached(id: string, attached: boolean) {
@@ -536,6 +547,24 @@ export class LessonModel extends Model {
       const message = await failure(this.deps.owner, result.error)
       if (!current()) return
       this.optionsState = message === null ? { kind: 'idle' } : { kind: 'failed', message }
+    }
+    this.changed()
+  }
+
+  /** The settings choices: coupon types, prerequisite candidates and lesson types. */
+  async loadRequirements(): Promise<void> {
+    const current = this.read('requirements')
+    this.requirementsState = { kind: 'loading' }
+    this.changed()
+    const result = await this.deps.api.get<RequirementOptions>(`${this.path}/requirement-options`)
+    if (!current()) return
+    if (result.ok) {
+      this.requirements = { coupon_types: result.value.coupon_types ?? [], lesson_types: result.value.lesson_types ?? [], lessons: result.value.lessons ?? [] }
+      this.requirementsState = { kind: 'loaded' }
+    } else {
+      const message = await failure(this.deps.owner, result.error)
+      if (!current()) return
+      this.requirementsState = message === null ? { kind: 'idle' } : { kind: 'failed', message }
     }
     this.changed()
   }

@@ -7,14 +7,15 @@ import { type } from '../../design/type.ts'
 import { FeatureIcon } from '../../platform/chrome/FeatureIcon.tsx'
 import { mediaAvailable, pickDocument, pickVideo } from '../../platform/services/media.ts'
 import { useModel } from '../sessions/screens/hooks.ts'
-import { ActionButton, Empty, Pending, SectionTitle } from '../teaching/ui.tsx'
-import type { DraftItem, LessonAsset } from './contract.ts'
+import { ActionButton, Empty, Pending, SearchField, SectionTitle } from '../teaching/ui.tsx'
+import type { DraftItem, LessonAsset, Prerequisite } from './contract.ts'
 import { Box, Line, Materials, type Platform } from './LessonScreen.tsx'
 import type { LessonModel } from './models.ts'
-import { ASSET_STATUS } from './present.ts'
+import { ASSET_STATUS, isRevision, prerequisiteGroups, suggestCoupon, togglePrerequisite } from './present.ts'
 
-type Tab = 'material' | 'details'
+type Tab = 'material' | 'details' | 'settings'
 type Sheet = { kind: 'add' } | { kind: 'assessments' } | { kind: 'uploads' } | { kind: 'item'; item: DraftItem } | { kind: 'rename'; item: DraftItem }
+  | { kind: 'coupon' } | { kind: 'type' } | { kind: 'prerequisites' }
 
 const DOCUMENT_TYPES = [
   'application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
@@ -119,10 +120,10 @@ export function LessonEditor({ model, onDone, platform }: { model: LessonModel; 
           <Text variant="small" color={colors.secondary}>{detail.program.label}</Text>
           <Text variant="pageTitle" accessibilityRole="header">{draft.title || 'Untitled lesson'}</Text>
           <View accessibilityRole="tablist" style={[styles.segments, { backgroundColor: colors.fill }]}>
-            {(['material', 'details'] as Tab[]).map((t) => (
+            {(['material', 'details', 'settings'] as Tab[]).map((t) => (
               <Pressable key={t} accessibilityRole="tab" accessibilityState={{ selected: tab === t }} onPress={() => { setTab(t); setReorder(false) }}
                 style={[styles.segment, tab === t && [styles.selected, { backgroundColor: colors.tile }]]}>
-                <Text variant="callout" color={tab === t ? colors.label : colors.secondary}>{t === 'material' ? 'Material' : 'Details'}</Text>
+                <Text variant="callout" color={tab === t ? colors.label : colors.secondary}>{t === 'material' ? 'Material' : t === 'details' ? 'Details' : 'Settings'}</Text>
               </Pressable>
             ))}
           </View>
@@ -138,12 +139,14 @@ export function LessonEditor({ model, onDone, platform }: { model: LessonModel; 
                 onItem={readOnly ? undefined : (item) => setSheet({ kind: 'item', item })} />
               {!readOnly && <ActionButton title="Add material" onPress={() => setSheet({ kind: 'add' })} />}
             </>
-          ) : (
+          ) : tab === 'details' ? (
             <Details model={model} readOnly={readOnly} />
+          ) : (
+            <Settings model={model} readOnly={readOnly} onSheet={setSheet} />
           )}
         </ScrollView>
       </KeyboardAvoidingView>
-      <platform.Sheet visible={!!sheet} detent={sheet?.kind === 'assessments' || sheet?.kind === 'uploads' ? 'large' : 'medium'} onDismiss={() => setSheet(null)}>
+      <platform.Sheet visible={!!sheet} detent={sheet?.kind === 'assessments' || sheet?.kind === 'uploads' || sheet?.kind === 'prerequisites' ? 'large' : 'medium'} onDismiss={() => setSheet(null)}>
         {sheet?.kind === 'add' && (
           <AddMaterial platform={platform} unused={unused.length} canUpload={model.canUpload && mediaAvailable.documents()} canUploadVideo={model.canUploadVideo}
             onClose={() => setSheet(null)}
@@ -162,6 +165,9 @@ export function LessonEditor({ model, onDone, platform }: { model: LessonModel; 
         {sheet?.kind === 'assessments' && <AssessmentPicker model={model} platform={platform} onClose={() => setSheet(null)} />}
         {sheet?.kind === 'uploads' && <UploadsPage model={model} assets={unused} platform={platform} onClose={() => setSheet(null)} />}
         {sheet?.kind === 'item' && <ItemActions model={model} item={sheet.item} platform={platform} onClose={() => setSheet(null)} onRename={() => setSheet({ kind: 'rename', item: sheet.item })} />}
+        {sheet?.kind === 'coupon' && <ChoicePage model={model} which="coupon" platform={platform} onClose={() => setSheet(null)} />}
+        {sheet?.kind === 'type' && <ChoicePage model={model} which="type" platform={platform} onClose={() => setSheet(null)} />}
+        {sheet?.kind === 'prerequisites' && <PrerequisitePicker model={model} platform={platform} onClose={() => setSheet(null)} />}
         {sheet?.kind === 'rename' && <RenamePage item={sheet.item} platform={platform} onClose={() => setSheet(null)} onSave={(title) => { model.setItemTitle(sheet.item.id, title); setSheet(null) }} />}
       </platform.Sheet>
     </View>
@@ -198,6 +204,161 @@ function Details({ model, readOnly }: { model: LessonModel; readOnly: boolean })
       <Box>
         <Line title="Program" detail={model.detail?.program.label} />
       </Box>
+    </View>
+  )
+}
+
+/**
+ * The web editor's Access requirements and lesson type: coupon type (with the optional revision suggestion), the
+ * academy lesson type, and prerequisite lessons with their selected assessments. Saved privately with the draft and
+ * published with it; the server rechecks scope and cycles.
+ */
+function Settings({ model, readOnly, onSheet }: { model: LessonModel; readOnly: boolean; onSheet: (sheet: Sheet) => void }) {
+  const theme = useTheme()
+  const colors = useColors()
+  useEffect(() => {
+    if (model.requirementsState.kind === 'idle') void model.loadRequirements()
+  }, [model])
+  const draft = model.draft!
+  const options = model.requirements
+  const [dismissed, setDismissed] = useState('')
+  if (model.requirementsState.kind === 'failed' && !options) {
+    return <Notice icon="cloud-off" title={model.requirementsState.message} action="Retry" onAction={() => void model.loadRequirements()} />
+  }
+  if (!options) return <Pending label="Loading settings" />
+  const coupon = options.coupon_types.find((t) => t.id === draft.coupon_type_id)
+  const type = options.lesson_types.find((t) => t.id === draft.type_id)
+  const suggestion = readOnly ? null : suggestCoupon(draft.title, draft.coupon_type_id, options.coupon_types)
+  const suggestionKey = `${isRevision(draft.title)}:${draft.coupon_type_id}:${suggestion?.id}`
+  const groups = prerequisiteGroups(draft.prerequisites ?? [])
+  const lessonOf = (id: string) => options.lessons.find((l) => l.id === id)
+  return (
+    <View style={styles.form}>
+      {suggestion && dismissed !== suggestionKey && (
+        <Box>
+          <Line icon="alert-02" title={`Use ${suggestion.name} for this title?`}
+            trailing={(
+              <View style={styles.uploadActions}>
+                <Pressable accessibilityRole="button" hitSlop={8} onPress={() => model.setCouponType(suggestion.id)}><Text variant="callout" color={theme.accentText}>Use</Text></Pressable>
+                <Pressable accessibilityRole="button" accessibilityLabel="Keep current coupon type" hitSlop={8} onPress={() => setDismissed(suggestionKey)}><Text variant="callout" color={colors.secondary}>Keep</Text></Pressable>
+              </View>
+            )} />
+        </Box>
+      )}
+      <Box>
+        <Line title="Coupon type" detail={coupon?.name ?? (draft.coupon_type_id ? 'Unavailable type' : 'No coupon type')} onPress={readOnly ? undefined : () => onSheet({ kind: 'coupon' })} />
+        <Line title="Lesson type" detail={type ? `${type.name}${type.retired ? ' (retired)' : ''}` : 'None'} onPress={readOnly ? undefined : () => onSheet({ kind: 'type' })} />
+      </Box>
+      <SectionTitle gap={10} title="Prerequisites"
+        trailing={!readOnly ? <Pressable accessibilityRole="button" onPress={() => onSheet({ kind: 'prerequisites' })} hitSlop={8}><Text variant="callout" color={theme.accentText}>{groups.length ? 'Edit' : 'Add'}</Text></Pressable> : undefined} />
+      {groups.length ? (
+        <Box>
+          {groups.map((g) => {
+            const lesson = lessonOf(g.lessonId)
+            const names = g.assessments.map((a) => lesson?.assessments?.find((x) => x.id === a.assessment_id)?.title ?? (a.kind === 'exam' ? 'Exam' : 'Assignment'))
+            return (
+              <Line key={g.lessonId} icon="square-lock-02" title={lesson?.title ?? 'Unavailable lesson'} detail={['Unlocked', ...names.map((n) => `${n} submitted`)].join(' · ')}
+                trailing={readOnly ? undefined : (
+                  <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${lesson?.title ?? 'prerequisite'}`} hitSlop={8}
+                    onPress={() => model.setPrerequisites((draft.prerequisites ?? []).filter((p) => p.lesson_id !== g.lessonId))}>
+                    <FeatureIcon name="cancel-01" size={18} color={colors.secondary} />
+                  </Pressable>
+                )} />
+            )
+          })}
+        </Box>
+      ) : <Text variant="small" color={colors.secondary}>No prerequisites</Text>}
+    </View>
+  )
+}
+
+/** One choice: the coupon type (or none) or the lesson type (or none; retired types only while this lesson uses them). */
+function ChoicePage({ model, which, platform, onClose }: { model: LessonModel; which: 'coupon' | 'type'; platform: Platform; onClose: () => void }) {
+  const theme = useTheme()
+  const draft = model.draft!
+  const options = model.requirements
+  const current = which === 'coupon' ? draft.coupon_type_id ?? null : draft.type_id ?? null
+  const entries = which === 'coupon'
+    ? (options?.coupon_types ?? []).map((t) => ({ id: t.id, name: t.name }))
+    : (options?.lesson_types ?? []).filter((t) => !t.retired || t.id === current).map((t) => ({ id: t.id, name: t.retired ? `${t.name} (retired)` : t.name }))
+  const choose = (id: string | null) => {
+    if (which === 'coupon') model.setCouponType(id)
+    else model.setLessonType(id)
+    onClose()
+  }
+  const tick = (on: boolean) => (on ? <FeatureIcon name="tick-02" size={20} color={theme.accentText} /> : undefined)
+  return (
+    <View style={[styles.fill, { backgroundColor: theme.canvas }]}>
+      <platform.Header title={which === 'coupon' ? 'Coupon type' : 'Lesson type'} leading={{ title: 'Close', role: 'cancel', onPress: onClose }} />
+      <ScrollView contentContainerStyle={styles.sheet}>
+        <Box>
+          <Line title={which === 'coupon' ? 'No coupon type' : 'None'} onPress={() => choose(null)} trailing={tick(current === null)} />
+          {entries.map((e) => <Line key={e.id} title={e.name} onPress={() => choose(e.id)} trailing={tick(current === e.id)} />)}
+        </Box>
+      </ScrollView>
+    </View>
+  )
+}
+
+/**
+ * The web's prerequisite picker: searchable lessons; a lesson requires prior activation, and its assessments (shown
+ * when it is opened or a search matches them) require an official submission. Removing a lesson removes them too.
+ */
+function PrerequisitePicker({ model, platform, onClose }: { model: LessonModel; platform: Platform; onClose: () => void }) {
+  const theme = useTheme()
+  const colors = useColors()
+  useModel(model)
+  const [search, setSearch] = useState('')
+  const [open, setOpen] = useState<ReadonlySet<string>>(new Set())
+  const chosen = model.draft?.prerequisites ?? []
+  const q = search.trim().toLocaleLowerCase()
+  const lessons = (model.requirements?.lessons ?? []).flatMap((l) => {
+    const assessments = (l.assessments ?? []).filter((a) => !q || a.title.toLocaleLowerCase().includes(q) || l.title.toLocaleLowerCase().includes(q))
+    if (q && !l.title.toLocaleLowerCase().includes(q) && !assessments.length) return []
+    const assessmentMatch = !!q && (l.assessments ?? []).some((a) => a.title.toLocaleLowerCase().includes(q))
+    return [{ lesson: l, assessments, expanded: open.has(l.id) || assessmentMatch }]
+  })
+  const has = (p: Prerequisite) => chosen.some((c) => c.lesson_id === p.lesson_id && c.kind === p.kind && c.assessment_id === p.assessment_id)
+  const toggle = (p: Prerequisite) => model.setPrerequisites(togglePrerequisite(chosen, p))
+  const box = (on: boolean) => <FeatureIcon name={on ? 'checkmark-square-02' : 'square'} size={22} color={on ? theme.accentText : colors.secondary} />
+  return (
+    <View style={[styles.fill, { backgroundColor: theme.canvas }]}>
+      <platform.Header title="Prerequisites" leading={{ title: 'Done', role: 'confirm', onPress: onClose }} />
+      <ScrollView contentContainerStyle={styles.sheet} keyboardShouldPersistTaps="handled">
+        <SearchField value={search} onChange={setSearch} label="Search lessons and assessments" />
+        {!lessons.length ? <Empty text={q ? 'No matching lessons' : 'No lessons can be prerequisites'} /> : lessons.map(({ lesson, assessments, expanded }) => {
+          const access = { lesson_id: lesson.id, kind: 'access' as const }
+          return (
+            <Box key={lesson.id}>
+              <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: has(access) }} accessibilityLabel={`${lesson.title}, unlocked before`} onPress={() => toggle(access)} style={styles.pick}>
+                {box(has(access))}
+                <View style={styles.flex}>
+                  <Text variant="title" numberOfLines={3}>{lesson.title}</Text>
+                  <Text variant="small" color={colors.secondary}>{lesson.assessments?.length ? `${lesson.assessments.length} ${lesson.assessments.length === 1 ? 'assessment' : 'assessments'}` : 'No assessments'}</Text>
+                </View>
+                {!!lesson.assessments?.length && !q && (
+                  <Pressable accessibilityRole="button" accessibilityState={{ expanded }} accessibilityLabel={`${expanded ? 'Hide' : 'Show'} assessments of ${lesson.title}`} hitSlop={10}
+                    onPress={() => setOpen((s) => { const n = new Set(s); if (n.has(lesson.id)) n.delete(lesson.id); else n.add(lesson.id); return n })}>
+                    <FeatureIcon name={expanded ? 'arrow-up-01' : 'arrow-down-01'} size={18} color={colors.secondary} />
+                  </Pressable>
+                )}
+              </Pressable>
+              {expanded && assessments.map((a) => {
+                const p = { lesson_id: lesson.id, kind: a.kind, assessment_id: a.id }
+                return (
+                  <Pressable key={a.id} accessibilityRole="checkbox" accessibilityState={{ checked: has(p) }} accessibilityLabel={`${a.title}, submitted before`} onPress={() => toggle(p)} style={[styles.pick, styles.nested]}>
+                    {box(has(p))}
+                    <View style={styles.flex}>
+                      <Text variant="body" numberOfLines={3}>{a.title}</Text>
+                      <Text variant="small" color={colors.secondary}>{a.kind === 'exam' ? 'Exam submitted' : 'Assignment submitted'}</Text>
+                    </View>
+                  </Pressable>
+                )
+              })}
+            </Box>
+          )
+        })}
+      </ScrollView>
     </View>
   )
 }
@@ -323,4 +484,7 @@ const styles = StyleSheet.create({
   area: { minHeight: 120, paddingTop: 12, textAlignVertical: 'top' },
   sheet: { padding: 16, gap: 10 },
   uploadActions: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  pick: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 12, minHeight: 56 },
+  nested: { paddingLeft: 48 },
+  flex: { flex: 1, minWidth: 0, gap: 2 },
 })

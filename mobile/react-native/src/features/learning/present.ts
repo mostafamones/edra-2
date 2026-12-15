@@ -1,6 +1,6 @@
 // Pure Learning rules for the companion: labels, filters, material editing and publication timing. The server
 // decides permissions, attachment compatibility and readiness; these only shape what is sent.
-import type { Catalog, DraftItem, LessonAsset, LessonDocument, LessonRow, LessonState } from './contract.ts'
+import type { Catalog, Prerequisite, DraftItem, LessonAsset, LessonDocument, LessonRow, LessonState } from './contract.ts'
 
 export type LessonFilter = 'all' | 'published' | 'review' | 'draft' | 'archived'
 
@@ -143,4 +143,57 @@ export const formatDuration = (seconds: number | null) => {
   if (!seconds) return null
   const s = Math.round(seconds)
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
+}
+
+// Lesson settings (the web editor's Access requirements): coupon suggestion and prerequisite edits.
+
+function words(value: string) {
+  return value.normalize('NFKD').replace(/[\u064B-\u065F\u0670\u0640]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u).filter(Boolean)
+}
+
+/** English revision/review/recap words and Arabic مراجعة/ملخص patterns (web coupon-suggestion.ts). */
+export function isRevision(value: string) {
+  return words(value).some((word) => /^(revision|revisions|revise|revised|review|reviews|recap|recaps|recapitulation)$/.test(word)
+    || /^(?:ال)?(?:مراجعه|مراجعات|تلخيص|ملخص|ملخصات)$/.test(word))
+}
+
+/** A naming hint only, as on the web: a coupon type matching the title's revision intent; it never changes the choice itself. */
+export function suggestCoupon(title: string, selectedId: string | null | undefined, types: readonly { id: string; name: string }[]) {
+  if (words(title).join('').length < 3) return null
+  const revision = isRevision(title)
+  const selected = types.find((type) => type.id === selectedId)
+  if (selected && isRevision(selected.name) === revision) return null
+  if (!revision && !selected) return null
+  const titleWords = new Set(words(title))
+  const score = (type: { name: string }) => words(type.name).filter((word) => titleWords.has(word)).length + (!revision && /^(regular|standard|عادي|العادي)$/i.test(type.name.trim()) ? 2 : 0)
+  return [...types].filter((type) => type.id !== selectedId && isRevision(type.name) === revision)
+    .sort((a, b) => score(b) - score(a) || a.name.localeCompare(b.name) || a.id.localeCompare(b.id))[0] ?? null
+}
+
+/** Chosen requirements grouped by source lesson, in the order first chosen. */
+export function prerequisiteGroups(prerequisites: readonly Prerequisite[]) {
+  const groups: { lessonId: string; access: boolean; assessments: Prerequisite[] }[] = []
+  for (const p of prerequisites) {
+    let group = groups.find((g) => g.lessonId === p.lesson_id)
+    if (!group) groups.push(group = { lessonId: p.lesson_id, access: false, assessments: [] })
+    if (p.kind === 'access') group.access = true
+    else group.assessments.push(p)
+  }
+  return groups
+}
+
+/**
+ * Toggles one requirement. A lesson requirement is prior activation; choosing one of its assessments requires its
+ * official submission (which also needs activation, so the lesson stays chosen). Removing the lesson removes its
+ * assessment requirements.
+ */
+export function togglePrerequisite(list: readonly Prerequisite[], next: Prerequisite): Prerequisite[] {
+  const same = (p: Prerequisite) => p.lesson_id === next.lesson_id && p.kind === next.kind && p.assessment_id === next.assessment_id
+  if (list.some(same)) {
+    return next.kind === 'access' ? list.filter((p) => p.lesson_id !== next.lesson_id) : list.filter((p) => !same(p))
+  }
+  const withLesson = list.some((p) => p.lesson_id === next.lesson_id && p.kind === 'access') || next.kind === 'access'
+    ? [...list] : [...list, { lesson_id: next.lesson_id, kind: 'access' as const }]
+  return [...withLesson, next]
 }

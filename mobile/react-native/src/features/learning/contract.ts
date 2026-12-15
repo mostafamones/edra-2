@@ -56,13 +56,30 @@ export interface DraftItem {
   attached?: true
 }
 
+/** A lesson requirement: prior activation of a lesson, or an official submission of one of its assessments. */
+export interface Prerequisite {
+  lesson_id: string
+  kind: 'access' | 'assignment' | 'exam'
+  assessment_id?: string
+}
+
 /** The working draft document; unknown keys are kept as read and sent back unchanged. */
 export interface LessonDocument {
   title: string
   description: string
   access_days: number
   items: DraftItem[]
+  coupon_type_id?: string | null
+  prerequisites?: Prerequisite[]
+  type_id?: string
   [key: string]: unknown
+}
+
+/** GET .../lessons/{id}/requirement-options: the settings choices (the server applies scope and cycle rules). */
+export interface RequirementOptions {
+  coupon_types: { id: string; name: string }[]
+  lesson_types: { id: string; name: string; retired: boolean }[]
+  lessons: { id: string; title: string; assessments: { id: string; kind: 'assignment' | 'exam'; title: string }[] | null }[]
 }
 
 export type AssetStatus = 'uploading' | 'processing' | 'ready' | 'failed' | 'deleting' | string

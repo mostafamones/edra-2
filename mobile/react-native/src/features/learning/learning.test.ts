@@ -5,7 +5,7 @@ import type { RequestPort, Result } from '../sessions/port.ts'
 import type { Catalog, LessonDetail, LessonRow } from './contract.ts'
 import { CatalogModel, CreateLessonModel, LessonModel } from './models.ts'
 import { LearningNavigator, LessonModels } from './navigation.ts'
-import { catalogSections, draftProblem, materialBlocks, matchesFilter, moveBlock, publishBlockers, removeItem, rowStatus, scheduleInput } from './present.ts'
+import { catalogSections, draftProblem, isRevision, materialBlocks, prerequisiteGroups, suggestCoupon, togglePrerequisite, matchesFilter, moveBlock, publishBlockers, removeItem, rowStatus, scheduleInput } from './present.ts'
 
 const context = { academyId: 'a', epoch: 1 }
 const owner = { onUnauthenticated: () => {}, onForbidden: () => {} }
@@ -435,4 +435,72 @@ test('reloading cancels an active video and ignores late completion', async () =
   assert.deepEqual(model.draft, detail().draft)
   model.dispose()
   assert.deepEqual(released, ['file:///cache/clip'])
+})
+
+test('coupon suggestions follow the web: revision words in English and Arabic, never replacing a matching choice', () => {
+  const types = [{ id: 'reg', name: 'Regular' }, { id: 'rev', name: 'Revision' }, { id: 'rv2', name: 'مراجعة نهائية' }]
+  assert.equal(isRevision('Final revision: vectors'), true)
+  assert.equal(isRevision('مراجعة الوحدة الأولى'), true)
+  assert.equal(isRevision('ملخص الدرس'), true)
+  assert.equal(isRevision('Vectors'), false)
+  assert.equal(suggestCoupon('Final revision: vectors', 'reg', types)?.id, 'rev')
+  assert.equal(suggestCoupon('Final revision: vectors', 'rev', types), null)
+  assert.equal(suggestCoupon('Vectors', 'rev', types)?.id, 'reg')
+  assert.equal(suggestCoupon('Vectors', null, types), null)
+  assert.equal(suggestCoupon('مراجعة نهائية للمنهج', null, types)?.id, 'rv2')
+  assert.equal(suggestCoupon('ab', 'reg', types), null)
+})
+
+test('prerequisites: a lesson requires activation, an assessment adds submission, removing the lesson removes its assessments', () => {
+  let list = togglePrerequisite([], { lesson_id: 'L1', kind: 'exam', assessment_id: 'E1' })
+  assert.deepEqual(list, [{ lesson_id: 'L1', kind: 'access' }, { lesson_id: 'L1', kind: 'exam', assessment_id: 'E1' }])
+  list = togglePrerequisite(list, { lesson_id: 'L2', kind: 'access' })
+  list = togglePrerequisite(list, { lesson_id: 'L1', kind: 'assignment', assessment_id: 'A1' })
+  assert.deepEqual(prerequisiteGroups(list).map((g) => [g.lessonId, g.access, g.assessments.map((a) => a.assessment_id)]), [['L1', true, ['E1', 'A1']], ['L2', true, []]])
+  // Unchecking one assessment keeps the lesson; unchecking the lesson drops its assessments.
+  list = togglePrerequisite(list, { lesson_id: 'L1', kind: 'exam', assessment_id: 'E1' })
+  assert.deepEqual(list.filter((p) => p.lesson_id === 'L1').map((p) => p.kind), ['access', 'assignment'])
+  list = togglePrerequisite(list, { lesson_id: 'L1', kind: 'access' })
+  assert.deepEqual(list, [{ lesson_id: 'L2', kind: 'access' }])
+})
+
+test('lesson settings load their choices for the current lesson and save with the draft (type cleared without its key)', async () => {
+  let current = true
+  const options = { coupon_types: [{ id: 'reg', name: 'Regular' }], lesson_types: [{ id: 't1', name: 'Revision', retired: false }], lessons: [{ id: 'L2', title: 'Vectors', assessments: null }] }
+  const { api, calls } = port((method, path) => {
+    if (method === 'GET' && path.endsWith('/requirement-options')) return { ok: true, value: options }
+    if (method === 'GET') return { ok: true, value: detail({ draft: { ...detail().draft, type_id: 't1' } }) }
+    return { ok: true, value: { id: 'l1', version: 4 } }
+  })
+  const model = new LessonModel(context, 'l1', { api, isCurrent: () => current, owner })
+  await model.load()
+  await model.loadRequirements()
+  assert.equal(calls.at(-1)!.path, 'api/v1/academies/a/lessons/l1/requirement-options')
+  assert.deepEqual(model.requirements, options)
+  model.setCouponType('reg')
+  model.setLessonType(null)
+  model.setPrerequisites([{ lesson_id: 'L2', kind: 'access' }])
+  assert.equal(await model.saveNow(), true)
+  const document = (calls.find((c) => c.method === 'PATCH')!.body as { document: Record<string, unknown> }).document
+  assert.equal(document.coupon_type_id, 'reg')
+  assert.equal('type_id' in document, false)
+  assert.deepEqual(document.prerequisites, [{ lesson_id: 'L2', kind: 'access' }])
+  // A failed read keeps the last choices; an answer for another academy selection never commits.
+  current = false
+  const before = model.requirements
+  await model.loadRequirements()
+  assert.equal(model.requirements, before)
+  model.dispose()
+})
+
+test('a refused settings read shows its message and stays retryable', async () => {
+  const { api } = port((method, path) => (path.endsWith('/requirement-options')
+    ? { ok: false, error: { kind: 'rejected', failure: { status: 500, code: 'INTERNAL', message: 'Try again.' } } }
+    : { ok: true, value: detail() }))
+  const model = new LessonModel(context, 'l1', { api, isCurrent: () => true, owner })
+  await model.load()
+  await model.loadRequirements()
+  assert.equal(model.requirementsState.kind, 'failed')
+  assert.equal(model.requirements, null)
+  model.dispose()
 })
