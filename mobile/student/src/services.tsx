@@ -4,6 +4,7 @@ import { Linking } from "react-native";
 
 import { STUDENT_SCHEME } from "./appIdentity.ts";
 import { ApiClient } from "./api/client.ts";
+import type { RegistrationService } from "./auth/registration.ts";
 import { SessionController } from "./auth/session.ts";
 import { createSupabaseAuthority, secureItems } from "./auth/supabaseAuthority.ts";
 import { bundledConfiguration } from "./config.ts";
@@ -11,6 +12,7 @@ import type { EnvironmentResult } from "./environment.ts";
 import { LinkIntake } from "./links/intake.ts";
 import { PendingInvitationStore } from "./links/pendingInvitation.ts";
 import type { Model } from "./core/model.ts";
+import { AuthHandoff } from "./features/registration/handoff.ts";
 
 /**
  * Process-wide infrastructure. Created once: it owns the only auth authority. Unconfigured builds get no
@@ -22,6 +24,14 @@ export type AppServices = Readonly<{
   /** `null` until public configuration exists. */
   api: ApiClient | null;
   links: LinkIntake;
+  /**
+   * Account creation and password recovery through the trusted web service. `null` until the native
+   * transport for those contracts is bound (see docs/authentication.md#integration); while it is, sign-in
+   * offers neither flow and production stays on sign-in only.
+   */
+  registration: RegistrationService | null;
+  /** Phone and notice hand-off between sign-in and the creation and recovery flows (memory only). */
+  authHandoff: AuthHandoff;
 }>;
 
 let shared: AppServices | null = null;
@@ -44,7 +54,9 @@ export function appServices(): AppServices {
   const links = new LinkIntake(new PendingInvitationStore(secureItems), { scheme: STUDENT_SCHEME });
   void session.restore();
   void links.start(Linking);
-  shared = Object.freeze({ configuration, session, api, links });
+  // No trusted registration transport exists yet; bind it here once the web contracts are deployed.
+  const registration: RegistrationService | null = null;
+  shared = Object.freeze({ configuration, session, api, links, registration, authHandoff: new AuthHandoff() });
   return shared;
 }
 

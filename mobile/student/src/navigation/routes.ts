@@ -10,12 +10,20 @@ export type RootStackParamList = {
    * milestones push account creation, recovery and setup above it and replace the landing with the shell.
    */
   Bootstrap: undefined;
+  /**
+   * Account creation and password recovery, pushed above `Bootstrap` while signed out. Reachable only when
+   * a registration service is bound. No params: the phone hand-off lives in memory (`AuthHandoff`).
+   */
+  CreateAccount: undefined;
+  RecoverPassword: undefined;
   /** Development-only routes; registered only when `__DEV__`. */
   DevHub: undefined;
   DevGallery: undefined;
   DevRouteProbe: { depth: number };
   DevInvitation: undefined;
   DevSignIn: undefined;
+  DevCreateAccount: undefined;
+  DevRecoverPassword: undefined;
 };
 
 export type RouteName = keyof RootStackParamList;
@@ -24,8 +32,8 @@ export type NavigationTarget = { [K in RouteName]: undefined extends RootStackPa
   ? { name: K; params?: RootStackParamList[K] }
   : { name: K; params: RootStackParamList[K] } }[RouteName];
 
-export const PRODUCTION_ROUTES = ["Bootstrap"] as const satisfies readonly RouteName[];
-export const DEVELOPMENT_ROUTES = ["DevHub", "DevGallery", "DevRouteProbe", "DevInvitation", "DevSignIn"] as const satisfies readonly RouteName[];
+export const PRODUCTION_ROUTES = ["Bootstrap", "CreateAccount", "RecoverPassword"] as const satisfies readonly RouteName[];
+export const DEVELOPMENT_ROUTES = ["DevHub", "DevGallery", "DevRouteProbe", "DevInvitation", "DevSignIn", "DevCreateAccount", "DevRecoverPassword"] as const satisfies readonly RouteName[];
 
 /** Production always launches the root (bootstrap); development builds open the developer hub. */
 export function initialRoute(isDev: boolean): RouteName {

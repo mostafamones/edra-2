@@ -1,0 +1,121 @@
+import type { ReactNode } from "react";
+import {
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+  useWindowDimensions,
+} from "react-native";
+import { LinearGradient } from "expo-linear-gradient";
+import { StatusBar } from "expo-status-bar";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import { ArtworkBanner, Icon, LAYOUT, SPACING, Text, resolveArtwork, useTheme } from "../../design/index.ts";
+
+const HERO_ARTWORK = "languages/open-book";
+const HERO_PALETTE = resolveArtwork(HERO_ARTWORK).palette;
+const MAX_FORM_WIDTH = 480;
+
+export type AuthScaffoldProps = {
+  /** Sign-in uses the tall hero; the creation and recovery steps a shorter one. */
+  compact?: boolean;
+  /** Top-left over the hero: the wordmark or a back button. */
+  leading: ReactNode;
+  children: ReactNode;
+};
+
+/**
+ * The shared authentication frame: open-book artwork hero under the status bar (always the dark artwork,
+ * so the status bar stays light), then a keyboard-aware form column. Content scrolls above the keyboard
+ * (iOS keyboard insets, Android `KeyboardAvoidingView`) and taps on controls work while it is open.
+ */
+export function AuthScaffold({ compact = false, leading, children }: AuthScaffoldProps) {
+  const { colors, scheme } = useTheme();
+  const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
+  const heroHeight = compact
+    ? Math.round(Math.min(220, Math.max(150, height * 0.22)))
+    : Math.round(Math.min(300, Math.max(200, height * 0.3)));
+
+  return (
+    <View style={[styles.screen, { backgroundColor: colors.background }]}>
+      <StatusBar style="light" />
+      <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === "android" ? "padding" : undefined}>
+        <ScrollView
+          contentContainerStyle={[styles.scroll, { paddingBottom: insets.bottom + SPACING.xl }]}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}
+          automaticallyAdjustKeyboardInsets
+          contentInsetAdjustmentBehavior="never"
+          showsVerticalScrollIndicator={false}
+        >
+          <View
+            style={{ paddingTop: insets.top, backgroundColor: HERO_PALETTE.bgFrom }}
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+          >
+            <ArtworkBanner artwork={HERO_ARTWORK} variant="tile" style={[styles.hero, { height: heroHeight }]} />
+            {scheme === "dark" ? (
+              <LinearGradient pointerEvents="none" colors={["transparent", colors.background]} style={styles.heroFade} />
+            ) : null}
+          </View>
+          <View style={[styles.leading, { top: insets.top + SPACING.sm }]}>{leading}</View>
+          <View style={styles.form}>{children}</View>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </View>
+  );
+}
+
+/** The Edra wordmark over the hero (sign-in). */
+export function AuthWordmark() {
+  return (
+    <Text variant="title" tone="onBanner" accessibilityRole="text">
+      Edra
+    </Text>
+  );
+}
+
+/** Round back button over the hero for the creation and recovery steps. */
+export function AuthBackButton({ onPress, disabled = false }: { onPress: () => void; disabled?: boolean }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityRole="button"
+      accessibilityLabel="Back"
+      accessibilityState={{ disabled }}
+      hitSlop={4}
+      style={({ pressed }) => [styles.back, { opacity: disabled ? 0.5 : pressed ? 0.7 : 1 }]}
+    >
+      <Icon name="chevron-left" size={20} color="#FFFFFF" />
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1 },
+  scroll: { flexGrow: 1 },
+  hero: { aspectRatio: undefined, borderRadius: 0 },
+  heroFade: { position: "absolute", left: 0, right: 0, bottom: 0, height: "35%" },
+  leading: { position: "absolute", left: LAYOUT.screenInset + SPACING.xs },
+  back: {
+    width: LAYOUT.minTapTarget,
+    height: LAYOUT.minTapTarget,
+    marginStart: -SPACING.xxs,
+    borderRadius: LAYOUT.minTapTarget / 2,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(255, 255, 255, 0.12)",
+  },
+  form: {
+    width: "100%",
+    maxWidth: MAX_FORM_WIDTH,
+    alignSelf: "center",
+    paddingHorizontal: LAYOUT.screenInset + SPACING.xs,
+    paddingTop: SPACING.lg,
+    gap: SPACING.lg,
+  },
+});
