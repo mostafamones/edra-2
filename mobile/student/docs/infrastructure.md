@@ -14,6 +14,7 @@ Navigation, deep link intake, session lifecycle and API transport under `src/`. 
 | `registration` (`ProductionRegistrationService`) | Account creation and recovery ([authentication](authentication.md#integration)) | `null` |
 | `setup` (`ApiSetupService`) | Student setup over `api` ([setup](setup.md#integration)) | `null` |
 | `invitations` | Credential-free preview over `publicApi`, bearer resolution and confirmation over `api` (`ApiJoinService`) and the configured origin ([joining](joining.md)) | `null` |
+| `studentIds` (`ApiStudentIdsService`) | The student's academy IDs over `api`, read per visit and never stored ([student ID](id.md#contract-and-decoding)) | `null` |
 | `links` (`LinkIntake`) | Deep link, scan and paste intake and the pending invitation; HTTPS links trusted only on the configured origin | Same, no HTTPS hosts |
 
 `src/config.ts` revalidates the public values inlined at bundle time. `src/environment.ts` parses URLs without the partial React Native `URL` class, so the same checks run in Node and Hermes.
@@ -23,8 +24,8 @@ Navigation, deep link intake, session lifecycle and API transport under `src/`. 
 `src/navigation/RootNavigator.tsx` hosts one React Navigation native stack (`react-native-screens`: `UINavigationController` on iOS, fragments with system back on Android). The theme comes from the semantic tokens, so bars match the true-black dark canvas. `src/navigation/routes.ts` types every route and its params. Params carry identifiers only.
 
 - Production registers `Bootstrap`, rendered by `RootScreen`, plus `CreateAccount` and `RecoverPassword` above it. `Bootstrap` shows the title and session status (restoration through `LoadingState`, a `Try again` `InlineFeedback`, signing out), sign-in while signed out (after an invitation's preview when one is pending), and for a signed-in account [student setup](setup.md) followed by [joining](joining.md); the two flows are linked whenever a registration service is bound, which every configured build has ([authentication](authentication.md)).
-- Production also registers `ScanInvitation`, the full-screen QR scanner ([joining](joining.md#camera)).
-- Development (`__DEV__`) also registers `DevHub` (initial route), `DevGallery`, `DevRouteProbe`, `DevInvitation`, `DevSignIn`, `DevCreateAccount`, `DevRecoverPassword`, `DevSetupScenarios`, `DevSetup`, `DevJoinScenarios` and `DevJoin`. They load through a `__DEV__`-guarded `require` of `src/dev/developmentScreens.tsx`; Metro folds it away in production, so release bundles contain no developer screens or sample tokens. `npm run export:verify` checks both platform exports for them.
+- Production also registers `ScanInvitation`, the full-screen QR scanner ([joining](joining.md#camera)), and `StudentId` (`{ academyId }`), the [student ID](id.md) above Home.
+- Development (`__DEV__`) also registers `DevHub` (initial route), `DevGallery`, `DevRouteProbe`, `DevInvitation`, `DevSignIn`, `DevCreateAccount`, `DevRecoverPassword`, `DevSetupScenarios`, `DevSetup`, `DevJoinScenarios`, `DevJoin`, `DevStudentIdScenarios` and `DevStudentId`. They load through a `__DEV__`-guarded `require` of `src/dev/developmentScreens.tsx`; Metro folds it away in production, so release bundles contain no developer screens or sample tokens. `npm run export:verify` checks both platform exports for them.
 - The container receives no `linking` config. Deep links are routed from typed intake events via `routeForIntake`, so invitation tokens never enter navigation state.
 
 ## Deep links and pending invitations
@@ -74,7 +75,7 @@ Use `LatestRequest` (`src/core/scope.ts`) for screen load slots. `begin()` abort
 
 Development builds open **Developer** (`DevHub`):
 
-- **Navigation**: Component gallery, Push route probe (native push/pop, back gesture and Android back, limited to depth 8), Production flow (the real root against the configured project; its **Developer menu** button returns), Sign-in preview (the production sign-in screen over local outcomes, with a Light/Dark switch), Create account preview and Recovery preview (the production flows over a deterministic synthetic service; see [authentication](authentication.md#verification)), Setup preview (starting states for the production setup screens over a preview service; see [setup](setup.md#verification)).
+- **Navigation**: Component gallery, Push route probe (native push/pop, back gesture and Android back, limited to depth 8), Production flow (the real root against the configured project; its **Developer menu** button returns), Sign-in preview (the production sign-in screen over local outcomes, with a Light/Dark switch), Create account preview and Recovery preview (the production flows over a deterministic synthetic service; see [authentication](authentication.md#verification)), Setup preview (starting states for the production setup screens over a preview service; see [setup](setup.md#verification)), Joining preview ([joining](joining.md)) and Student ID preview ([student ID](id.md#development-preview)).
 - **Deep links**: Pending invitation opens the inspector. Each sample (student invite, booking join link, malformed invite, unrelated dev-client URL) runs through the real intake when tapped. **Via OS** is a separate button beside each row (its own screen reader element) and opens the link through `Linking.openURL` for the full system round trip. The sample tokens are synthetic (`src/dev/samples.ts`).
 - **Session**: Configuration status, session state with a truncated user id, Retry restore and Sign out when applicable.
 

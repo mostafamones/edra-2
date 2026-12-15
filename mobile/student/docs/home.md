@@ -17,7 +17,7 @@ The shell lives inside the root stack's `Bootstrap` screen, so focused flows pus
 ## Header and greeting
 
 - **Academy selector** (`school-01`, name, `arrow-down-01`) opens the **Academies** sheet: **All academies** (only with more than one academy), each academy with its access label (`Registered`, `Online access suspended`, `No open academic year`; nothing when active) and a tick on the current choice, then **Join another academy** with Scan QR code and Paste invite link. The sheet closes before the scanner or paste sheet opens (iOS waits for the page sheet to dismiss). With one academy the selector still opens the sheet for joining another.
-- **ID shortcut** appears only when `HomeSeams.id` is bound. It opens `idTarget(selection, academies)`: the selected academy, or the first listed academy in All academies. Nothing is remembered between openings.
+- **ID shortcut** appears only when `HomeSeams.id` is bound (production binds it; see [Student ID](id.md)) and an academy in context has a current-year record. It opens `idTarget(selection, academies)`: the selected academy, or `null` in All academies for the first available ID. Nothing is remembered between openings.
 - **Avatar** shows the preferred name's initials (up to two, Arabic included) or the account icon, and opens the **Account** sheet with **Sign out**. Profile replaces this sheet later.
 - **Date** (`Tuesday, 15 December`, device locale) and the **greeting**: `Hi, <preferred name>` when the student summary provides one, else `Hi`. A name is never taken from an academy record or invented.
 - **Bell** beside the greeting appears only when `HomeSeams.notifications` is bound; the unread dot shows only when the summary reports `hasUnread: true` (`Notifications, unread` for screen readers).
@@ -43,13 +43,13 @@ Only after the [welcome](joining.md#welcome) (never on launch, an already connec
 
 ## Seams for later milestones
 
-`JoiningRoot` takes `home?: HomeSeams` (`src/features/home/seams.ts`) and passes it to Home. `RootScreen` binds none yet.
+`JoiningRoot` takes `home?: HomeSeams` (`src/features/home/seams.ts`) and passes it to Home. `RootScreen` binds `id` (the [student ID](id.md) route); the other seams are unbound.
 
 | Seam | Type | Consumer |
 | --- | --- | --- |
 | `summary` | `StudentSummarySource.read({ scope, signal }) → StudentSummary \| null` with `preferredName` and `hasUnread` | The upcoming web student summary API (preferred name, unread). Read once per Home mount and after each refresh by `StudentSummaryModel`; a failure keeps `Hi` and no dot |
 | `notifications` | `{ open() }` | Notifications (bell) |
-| `id` | `{ open(academyId) }` | Milestone 11 ID; receives `idTarget`, may skip academies without an issued code |
+| `id` | `{ open(academyId \| null) }` | [Student ID](id.md); receives `idTarget` (`null` = All academies, first available ID) |
 | `content` | `{ continueLearning?, today?, records? }`, each `(context: HomeContext) → ReactNode` | Milestone 10 Home sections. `allowedSections(detail)`: all for `active` and All academies, `records` alone for `suspended`, none for `not_started` and `no_current_year`. `continueLearning` replaces the banner |
 | `tabs` | `{ lessons?, work? }`, each `(context: HomeContext) → ReactNode` | Lessons and Work roots (each owns its nested native stack) |
 
