@@ -3,10 +3,15 @@ import { ScrollView, StyleSheet } from "react-native";
 
 import { AccountScope } from "../core/scope.ts";
 import { Hairline, ListRow, SPACING, useTheme } from "../design/index.ts";
-import { SignedInScreen } from "../features/auth/SignedInScreen.tsx";
+import { JoiningRoot } from "../features/joining/JoiningRoot.tsx";
 import { SetupHost } from "../features/setup/SetupHost.tsx";
+import { LinkIntake } from "../links/intake.ts";
+import { PendingInvitationStore } from "../links/pendingInvitation.ts";
+import { STUDENT_SCHEME } from "../appIdentity.ts";
 import type { RootScreenProps } from "../navigation/RootNavigator.tsx";
 import { AppearanceToggle } from "./DevRegistration.tsx";
+import { SAMPLE_INVITE, memoryItems } from "./DevJoin.tsx";
+import { PreviewJoinService } from "./previewJoin.ts";
 import { PreviewSetupService } from "./previewSetup.ts";
 import { PREVIEW_SETUP, type PreviewSetupScenario } from "./samples.ts";
 
@@ -33,13 +38,17 @@ export function DevSetupScenarios({ navigation }: RootScreenProps<"DevSetupScena
 
 /**
  * The production setup screens over a deterministic preview service and a preview account scope. Nothing
- * reaches a backend, the session or the pending invitation. Sign out returns to the list.
+ * reaches a backend, the session or the pending invitation. Completed setup continues to the production
+ * joining screens over the joining preview (join options, or the connected preview academy for `done`).
+ * Sign out returns to the list.
  */
 export function DevSetup({ navigation, route }: RootScreenProps<"DevSetup">) {
   useLayoutEffect(() => navigation.setOptions({ headerShown: false }), [navigation]);
   const [preview] = useState(() => ({
     service: new PreviewSetupService(route.params.scenario),
     scope: new AccountScope("preview-student"),
+    join: new PreviewJoinService(route.params.scenario === "done" ? "landing" : "existing"),
+    links: new LinkIntake(new PendingInvitationStore(memoryItems()), { scheme: STUDENT_SCHEME, trustedHosts: ["learn.edra.invalid"] }),
   }));
   const leave = () => {
     preview.scope.end();
@@ -51,7 +60,20 @@ export function DevSetup({ navigation, route }: RootScreenProps<"DevSetup">) {
       scope={preview.scope}
       share={preview.service.share}
       onSignOut={leave}
-      complete={() => <SignedInScreen onSignOut={leave} footer={<AppearanceToggle />} />}
+      complete={(next) => (
+        <JoiningRoot
+          next={next}
+          scope={preview.scope}
+          invitations={preview.join.services}
+          academies={preview.join.academies}
+          links={preview.links}
+          openScanner={() => void preview.links.accept(SAMPLE_INVITE)}
+          openUrl={() => {}}
+          onSignOut={leave}
+          onSetupRequired={leave}
+          footer={<AppearanceToggle />}
+        />
+      )}
       footer={<AppearanceToggle />}
     />
   );
