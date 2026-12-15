@@ -31,6 +31,20 @@ const config: ExpoConfig = {
   },
   plugins: [
     ["expo-build-properties", { ios: { deploymentTarget: "17.0" }, android: { usesCleartextTraffic: false } }],
+    [
+      "expo-font",
+      {
+        fonts: [
+          "./assets/fonts/Poppins_500Medium.ttf",
+          "./assets/fonts/Poppins_600SemiBold.ttf",
+          "./assets/fonts/Poppins_700Bold.ttf",
+          "./assets/fonts/Figtree_400Regular.ttf",
+          "./assets/fonts/Figtree_500Medium.ttf",
+          "./assets/fonts/Figtree_600SemiBold.ttf",
+          "./assets/fonts/Figtree_700Bold.ttf",
+        ],
+      },
+    ],
     "expo-dev-client",
   ],
 };

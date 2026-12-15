@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" data-title="Algorithms and Flow" data-primary="#8b5cf6">
+<defs><pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".8" fill="#d5ccff" opacity=".3"/></pattern><radialGradient id="glow" cx=".28" cy=".2" r=".8"><stop stop-color="#f7f5ff"/><stop offset=".45" stop-color="#b4a0ff"/><stop offset="1" stop-color="#6443b2"/></radialGradient><linearGradient id="surf" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#b4a0ff" stop-opacity=".32"/><stop offset="1" stop-color="#6443b2" stop-opacity=".68"/></linearGradient></defs>
+<rect width="200" height="200" fill="url(#dots)"/>
+<circle cx="100" cy="100" r="78" fill="none" stroke="#d5ccff" stroke-width=".8" opacity=".2"/>
+<rect x="70" y="38" width="60" height="26" rx="13" fill="url(#surf)" stroke="#e8e4ff" stroke-width="1.3"/>
+<polygon points="100,76 132,100 100,124 68,100" fill="url(#glow)" stroke="#f7f5ff" stroke-width="1.4"/>
+<rect x="40" y="138" width="44" height="24" rx="7" fill="url(#surf)" stroke="#e8e4ff" stroke-width="1.3"/>
+<rect x="116" y="138" width="44" height="24" rx="7" fill="url(#surf)" stroke="#e8e4ff" stroke-width="1.3"/>
+<path d="M100 64V76M68 100H62V138M132 100H138V138" fill="none" stroke="#f7f5ff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="100" cy="100" r="6" fill="#ffffff"/>
+<path transform="translate(156 46) scale(0.46)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#ffffff" opacity="1"/>
+<path transform="translate(44 62) scale(0.35)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#e8e4ff" opacity="0.85"/>
+</svg>
