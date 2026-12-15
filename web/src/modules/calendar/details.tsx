@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Calendar03Icon, Location01Icon, UserGroupIcon, UserMultiple02Icon } from "@hugeicons/core-free-icons";
+import { Calendar03Icon, Location01Icon, Megaphone01Icon, UserGroupIcon, UserMultiple02Icon } from "@hugeicons/core-free-icons";
 import Link from "@/components/shared/link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { AcademyRole } from "@/modules/academies";
 import type { TimeFormat } from "@/modules/account";
 import { clockLabel } from "./time";
@@ -57,12 +58,20 @@ export function EventDetails({ event, today, now, past, format, academyId, role,
           // Starting opens 30 minutes before the planned time and stays open for a late start that day.
           : event.scheduleId && event.day === today && now >= event.start - START_LEAD ? <Button size="sm" className="flex-1" disabled={pending} onClick={() => onStart(event.scheduleId!)}>{pending ? "Starting…" : "Start session"}</Button> : null}
       {event.scheduleId && <Button asChild size="sm" variant="outline" className="flex-1"><Link href={href("/app/schedules")}>View schedules</Link></Button>}
+      {event.kind === "session" && (event.sessionId || (event.scheduleId && !past)) && (
+        <Tooltip delayDuration={500}>
+          <TooltipTrigger asChild>
+            <Button asChild size="icon-sm" variant="outline" className="shrink-0">
+              <Link aria-label="Create announcement"
+                href={href(composeHref(event.sessionId ? { sessionId: event.sessionId } : { scheduleId: event.scheduleId!, date: event.day, time: clockValue(event.start) }))}>
+                <HugeiconsIcon icon={Megaphone01Icon} strokeWidth={1.5} aria-hidden="true" />
+              </Link>
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>Create announcement</TooltipContent>
+        </Tooltip>
+      )}
     </div>
-    {event.kind === "session" && (event.sessionId || (event.scheduleId && !past)) && (
-      <Button asChild size="sm" variant="ghost" className="self-start">
-        <Link href={href(composeHref(event.sessionId ? { sessionId: event.sessionId } : { scheduleId: event.scheduleId!, date: event.day, time: clockValue(event.start) }))}>Create announcement</Link>
-      </Button>
-    )}
   </div>;
 }
 

@@ -4,11 +4,16 @@ import Link from "@/components/shared/link";
 import { useOpenSheet } from "@/components/shared/sheet-stack";
 import { IconChevronRight, IconEye, IconListDetails, IconPencil, IconPlayerPlay, IconPlayerStop } from "@/components/shared/icons";
 
+import { HugeiconsIcon } from "@hugeicons/react";
+import { Megaphone01Icon } from "@hugeicons/core-free-icons";
+
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from "@/components/ui/context-menu";
 import type { AcademyEntry } from "@/modules/academies";
-import { academyNow, formatTime } from "@/modules/schedules";
+import { academyInstant } from "@/lib/academy-time";
+import { composeHref } from "@/modules/announcements";
+import { academyNow, canEditSchedule, formatTime, type Schedule } from "@/modules/schedules";
 import { useCanonicalHref } from "@/modules/navigation";
 import { fetchLiveSessions, fetchSessionHistory, historyQueryKey, liveSessionsQueryKey, type HistoryFilter } from "../queries";
 import { upcomingToday } from "../upcoming";
@@ -85,23 +90,62 @@ export function TodaySessions({ academy, children }: { academy: AcademyEntry; ch
       ))}
       {upcoming.map(({ schedule, startsAt, endsAt }, index) => (
         <li key={schedule.id} className="grid" style={stagger(liveSessions.length + index)}>
-          <Card className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-5">
-            <span className="text-xs font-medium text-muted-foreground tabular-nums">
-              {formatTime(startsAt)} – {formatTime(endsAt)}{!schedule.mandatory && " · Optional"}
-            </span>
-            <span className="justify-self-end pr-1 text-xs text-muted-foreground tabular-nums">{index === 0 && startsIn(startsAt, academyNow(now))}</span>
-            <span className="flex min-w-0 items-baseline gap-2">
-              <span dir="auto" className="truncate text-base font-semibold">{occurrenceName(names, schedule.id, today) ?? schedule.title}</span>
-              <ScheduleHint title={schedule.title} name={occurrenceName(names, schedule.id, today)} />
-            </span>
-            <Button size="sm" variant="secondary" className="justify-self-end" disabled={pendingId !== null} onClick={() => void start(schedule.id)}>
-              <IconPlayerPlay />{pendingId === schedule.id ? "Starting" : "Start"}
-            </Button>
-          </Card>
+          <UpcomingCard academy={academy} schedule={schedule} startsAt={startsAt} endsAt={endsAt} today={today}
+            name={occurrenceName(names, schedule.id, today)} startsLabel={index === 0 ? startsIn(startsAt, academyNow(now)) : null}
+            pending={pendingId} onStart={() => void start(schedule.id)} />
         </li>
       ))}
       {children && <li className="grid" style={stagger(liveSessions.length + upcoming.length)}>{children}</li>}
     </ul>
+  );
+}
+
+/** A class still to start today; right-click (or the Menu key, or a long press) opens Start, Rename and Announcement. */
+function UpcomingCard({ academy, schedule, startsAt, endsAt, today, name, startsLabel, pending, onStart }: {
+  academy: AcademyEntry; schedule: Schedule; startsAt: string; endsAt: string; today: string; name: string | undefined;
+  startsLabel: string | null; pending: string | null; onStart: () => void;
+}) {
+  const href = useCanonicalHref();
+  const [renaming, setRenaming] = useState(false);
+  // Keeps the menu from returning focus to the card, which would blur (and close) the rename field.
+  const opening = useRef(false);
+  const open = (action: () => void) => { opening.current = true; requestAnimationFrame(action); };
+  const canName = canEditSchedule(academy.role, schedule);
+  const time = startsAt.slice(0, 5);
+  // The occurrence is named by its schedule and Cairo day, like a started session.
+  const occurrence = { scheduleId: schedule.id, startedAt: academyInstant(today, time) ?? `${today}T12:00:00Z`, scheduleTitle: schedule.title };
+  const shown = name ?? schedule.title;
+  return (
+    <ContextMenu>
+      <ContextMenuTrigger asChild>
+        <Card className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-5">
+          <span className="text-xs font-medium text-muted-foreground tabular-nums">
+            {formatTime(startsAt)} – {formatTime(endsAt)}{!schedule.mandatory && " · Optional"}
+          </span>
+          <span className="justify-self-end pr-1 text-xs text-muted-foreground tabular-nums">{startsLabel}</span>
+          {renaming ? (
+            <NameInput academyId={academy.id} session={occurrence} saved={name ?? ""} onDone={() => setRenaming(false)} className="text-base font-semibold md:text-base" />
+          ) : (
+            <span className="flex min-w-0 items-baseline gap-2">
+              <span dir="auto" className="truncate text-base font-semibold">{shown}</span>
+              <ScheduleHint title={schedule.title} name={name} />
+            </span>
+          )}
+          <Button size="sm" variant="secondary" className="justify-self-end" disabled={pending !== null} onClick={onStart}>
+            <IconPlayerPlay />{pending === schedule.id ? "Starting" : "Start"}
+          </Button>
+        </Card>
+      </ContextMenuTrigger>
+      <ContextMenuContent onCloseAutoFocus={(event) => { if (opening.current) { event.preventDefault(); opening.current = false; } }}>
+        <ContextMenuItem disabled={pending !== null} onSelect={onStart}><IconPlayerPlay />Start</ContextMenuItem>
+        {canName && <ContextMenuItem onSelect={() => open(() => setRenaming(true))}><IconPencil />Rename</ContextMenuItem>}
+        <ContextMenuItem asChild>
+          <Link href={href(composeHref({ scheduleId: schedule.id, date: today, time }))}>
+            <HugeiconsIcon icon={Megaphone01Icon} strokeWidth={1.5} aria-hidden="true" />Announcement
+          </Link>
+        </ContextMenuItem>
+      </ContextMenuContent>
+    </ContextMenu>
   );
 }
 

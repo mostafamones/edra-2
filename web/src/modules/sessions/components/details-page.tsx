@@ -12,6 +12,9 @@ import type { AcademyEntry } from "@/modules/academies";
 import { AcademyGate } from "@/modules/auth";
 import { useCanonicalHref } from "@/modules/navigation";
 import { composeHref } from "@/modules/announcements";
+import { HugeiconsIcon } from "@hugeicons/react";
+import { Megaphone01Icon } from "@hugeicons/core-free-icons";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { fetchSession, SessionRequestError, sessionQueryKey } from "../queries";
 import type { SessionDetail } from "../types";
 import { ArchiveSessionDialog } from "./archive-dialog";
@@ -124,7 +127,18 @@ function Details({ academy, session }: { academy: AcademyEntry; session: Session
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <SessionFacts session={session} />
-          {!archived && <Button variant="outline" asChild><Link href={href(composeHref({ sessionId: session.id }))}>Create announcement</Link></Button>}
+          {!archived && (
+            <Tooltip delayDuration={500}>
+              <TooltipTrigger asChild>
+                <Button variant="outline" size="icon" asChild>
+                  <Link href={href(composeHref({ sessionId: session.id }))} aria-label="Create announcement">
+                    <HugeiconsIcon icon={Megaphone01Icon} strokeWidth={1.5} aria-hidden="true" />
+                  </Link>
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>Create announcement</TooltipContent>
+            </Tooltip>
+          )}
           {live && (
             <Button
               variant="outline"
