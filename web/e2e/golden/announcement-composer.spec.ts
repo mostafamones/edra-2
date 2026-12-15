@@ -68,8 +68,11 @@ test("an attached unpublished lesson can hold the announcement until it publishe
   await composer.getByRole("combobox", { name: /When to publish/ }).click();
   await page.getByRole("option", { name: "Now" }).click();
   await expect(composer.getByRole("button", { name: "Publish" })).toBeVisible();
+  // One attachment: the paperclip returns once the record is removed.
+  await expect(composer.getByRole("button", { name: "Attach record" })).toHaveCount(0);
+  await composer.getByRole("button", { name: "Remove Waves and sound" }).click();
   await composer.getByRole("button", { name: "Attach record" }).click();
   await page.getByRole("option", { name: /Physics B weekly/ }).click();
-  await expect(composer.getByRole("combobox", { name: /When to publish/ })).toHaveCount(1);
+  await expect(composer.getByRole("combobox", { name: /When to publish/ })).toHaveCount(0);
   await composer.screenshot({ path: "/tmp/wa-shots/records.png" });
 });

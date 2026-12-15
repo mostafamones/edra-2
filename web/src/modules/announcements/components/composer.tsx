@@ -245,18 +245,20 @@ export function AnnouncementComposer({ academy, userId, context, editing, prefil
             <Button type="button" className="ms-auto" disabled={busy} onClick={() => void correct()}>{pending === "correct" ? "Saving…" : "Save correction"}</Button>
           ) : <>
             <div className="me-auto flex items-center gap-1">
-              <Tooltip delayDuration={500}>
-                <AnnouncementRecordPicker userId={userId} academyId={academy.id} chosen={records}
-                  onPick={(record) => setRecords((current) => addRecord(current, record, ANNOUNCEMENT_RECORDS_MAX))}>
-                  <TooltipTrigger asChild>
-                    <Button type="button" variant="ghost" size="icon" className="text-muted-foreground" aria-label="Attach record"
-                      disabled={busy || records.length >= ANNOUNCEMENT_RECORDS_MAX}>
-                      <HugeiconsIcon icon={Attachment01Icon} strokeWidth={1.5} aria-hidden="true" />
-                    </Button>
-                  </TooltipTrigger>
-                </AnnouncementRecordPicker>
-                <TooltipContent>Attach record</TooltipContent>
-              </Tooltip>
+              {records.length < ANNOUNCEMENT_RECORDS_MAX && (
+                <Tooltip delayDuration={500}>
+                  <AnnouncementRecordPicker userId={userId} academyId={academy.id} chosen={records}
+                    onPick={(record) => setRecords((current) => addRecord(current, record, ANNOUNCEMENT_RECORDS_MAX))}>
+                    <TooltipTrigger asChild>
+                      <Button type="button" variant="ghost" size="icon" className="text-muted-foreground" aria-label="Attach record"
+                        disabled={busy}>
+                        <HugeiconsIcon icon={Attachment01Icon} strokeWidth={1.5} aria-hidden="true" />
+                      </Button>
+                    </TooltipTrigger>
+                  </AnnouncementRecordPicker>
+                  <TooltipContent>Attach record</TooltipContent>
+                </Tooltip>
+              )}
               {!publishOn && (
                 <Button type="button" variant="ghost" className="text-muted-foreground" disabled={busy}
                   onClick={() => { setScheduling(!scheduling); setErrors((current) => ({ ...current, schedule: "" })); }}>

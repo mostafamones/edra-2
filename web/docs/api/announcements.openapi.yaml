@@ -336,7 +336,7 @@ components:
         mode: { type: string, enum: [students, staff], description: "staff: targets must be [{kind: staff}] (management only)" }
         delivery: { type: [string, "null"], enum: [students, parents, both, null], description: Required for students mode }
         targets: { type: array, minItems: 1, maxItems: 100, items: { $ref: "#/components/schemas/Target" } }
-        records: { type: array, maxItems: 10, items: { $ref: "#/components/schemas/RecordRef" }, description: Distinct academy records referenced by the announcement }
+        records: { type: array, maxItems: 1, items: { $ref: "#/components/schemas/RecordRef" }, description: The academy record referenced by the announcement (at most one) }
         publish_on:
           type: [object, "null"]
           description: "One attached lesson, assignment or exam students cannot see yet (students mode, action draft only). The draft publishes once it is released: a lesson's first publication, an attached assessment's lesson publication, or a standalone exam's opening."

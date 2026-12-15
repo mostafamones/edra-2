@@ -4,7 +4,7 @@
 -- moves); lifecycle (private drafts, schedules, cancellation, scheduled revalidation, correction history, withdrawal);
 -- reactions (replace/remove, aggregate-only recipient shapes, identities for permitted staff); student, parent and
 -- staff preview access (staff-only and parent-only isolation, replaced/revoked links, archival); no concern
--- notifications are created; records (attach, refuse unknown, frozen once published) and publication holds (an unopened
+-- notifications are created; records (attach one, refuse more or unknown, frozen once published) and publication holds (an unopened
 -- exam holds a draft and publishes it as the saver once it opens; a released record cannot hold). Only the disposable
 -- GitHub Actions database. Everything rolls back.
 begin;
@@ -362,6 +362,9 @@ select pg_temp.expect_error($s$ select public.save_announcement(pg_temp.id('acad
   jsonb_build_array(pg_temp.t('group','gb')),'both','students',jsonb_build_array(pg_temp.r('session',gen_random_uuid()))),'draft',null) $s$, 'record_unavailable');
 select pg_temp.expect_error($s$ select public.save_announcement(pg_temp.id('academy'),gen_random_uuid(),null, pg_temp.input('Unsupported record kind',
   jsonb_build_array(pg_temp.t('group','gb')),'both','students',jsonb_build_array(pg_temp.r('group',pg_temp.id('ga')))),'draft',null) $s$, 'validation');
+select pg_temp.expect_error($s$ select public.save_announcement(pg_temp.id('academy'),gen_random_uuid(),null, pg_temp.input('Two records',
+  jsonb_build_array(pg_temp.t('group','gb')),'both','students',jsonb_build_array(pg_temp.r('schedule',current_setting('test.sched')::uuid),
+  pg_temp.r('session',gen_random_uuid()))),'draft',null) $s$, 'validation');
 select pg_temp.check(jsonb_array_length(public.announcement_record_search(pg_temp.id('academy'),'Physics B weekly',0)->'items') >= 1, 'record search finds the schedule');
 reset role;
 

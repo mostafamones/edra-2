@@ -30,9 +30,9 @@ export const targetSchema = z.object({
   : value.kind === "level" ? Boolean(value.id) : guid.safeParse(value.id).success);
 export type Target = z.infer<typeof targetSchema>;
 
-/** Academy records an announcement can reference, at most 10. */
+/** Academy records an announcement can reference: at most one. */
 export const ANNOUNCEMENT_RECORD_KINDS = ["session", "schedule", "assignment", "exam", "content_lesson"] as const;
-export const ANNOUNCEMENT_RECORDS_MAX = 10;
+export const ANNOUNCEMENT_RECORDS_MAX = 1;
 /** Records that can hold an announcement until students can see them ("On publish"). */
 export const PUBLISH_ON_KINDS = ["assignment", "exam", "content_lesson"] as const;
 export const recordRefSchema = z.object({ kind: z.enum(ANNOUNCEMENT_RECORD_KINDS), id: guid });

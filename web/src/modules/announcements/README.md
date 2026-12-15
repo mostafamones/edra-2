@@ -2,15 +2,15 @@
 
 Product authority: [announcements](../../../docs/product/domains/announcements.md). Bearer contract:
 [announcements OpenAPI](../../../docs/api/announcements.openapi.yaml). Schema: `supabase/migrations/20261223120000_announcements.sql` (list search: `20261223140000_announcement_list_search.sql`; list cards: `20261224120000_announcement_list_cards.sql`; records and publication holds:
-`20261224150000_announcement_records.sql`);
+`20261224150000_announcement_records.sql`, one record: `20261224160000_announcement_single_record.sql`);
 developer CLI operations: `20261223130000_dev_announcements.sql`.
 
 ## Data and authority
 
 - `announcements` (lifecycle draft → scheduled → published → withdrawn, plus `failed` with a `failure` reason; frozen
   recipient counts; an optional publication hold, `publish_on_*`, naming one attached lesson or assessment that is not
-  released yet; the legacy linked-class columns are no longer written), `announcement_records` (up to 10 referenced
-  sessions, schedules, lessons, assignments and exams with the label saved for recipients; staff read them live through
+  released yet; the legacy linked-class columns are no longer written), `announcement_records` (at most one referenced
+  session, schedule, lesson, assignment or exam with the label saved for recipients; staff read them live through
   the concern record projection), `announcement_targets` (the selected audience, labelled; ids are checked against the
   academy and year when saved), `announcement_recipients` (one row per announcement × kind × student record / parent
   report (record) / staff account, created only in the publication transaction; only `read_at` may change, forward),

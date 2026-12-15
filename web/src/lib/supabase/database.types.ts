@@ -9318,7 +9318,7 @@ export type Database = {
       }
     }
     Functions: {
-      // Provisional handwritten signatures (announcements, migrations 20261223120000/20261223130000/20261224150000) until the next CI
+      // Provisional handwritten signatures (announcements, migrations 20261223120000/20261223130000/20261224150000/20261224160000) until the next CI
       // database-types artifact replaces them.
       announcement_class_prefill: {
         Args: { p_academy_id: string; p_date: string | null; p_schedule_id: string | null; p_session_id: string | null; p_time: string | null }
