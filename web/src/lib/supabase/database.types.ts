@@ -11111,6 +11111,10 @@ export type Database = {
         Args: { p_academy_id: string; p_limit?: number; p_offset?: number }
         Returns: Json
       }
+      list_my_curriculum_artwork: {
+        Args: { p_academy_id: string; p_scope?: string }
+        Returns: Json
+      }
       list_my_lesson_curriculum: {
         Args: {
           p_academy_id: string
