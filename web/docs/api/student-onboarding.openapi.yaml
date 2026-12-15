@@ -11,20 +11,28 @@ info:
     [student enrollment](../product/domains/student-enrollment.md) and
     [account settings](../product/domains/account-settings.md).
 
-    **Credentials.** Operations marked `security: []` are public and take no credentials: a request with any
-    `Authorization` header or a browser auth cookie is rejected with `400 UNEXPECTED_CREDENTIALS`. Every other
+    **Credentials.** Operations marked `security: []` are credential-free, whether or not the app is signed in: a
+    request with any `Authorization` header or a browser auth cookie is rejected with `400 UNEXPECTED_CREDENTIALS`. Every other
     operation needs `Authorization: Bearer <Supabase access token>` from an ordinary phone + password session of a
     student account. Missing, invalid, expired, revoked and recovery (phone-code) sessions answer
     `401 UNAUTHENTICATED`; bearer + cookie answers `400 AMBIGUOUS_AUTHENTICATION`; an account with any staff
     membership answers `403 STUDENT_ACCOUNT_REQUIRED`. Identity always comes from the token; bodies never carry
-    user, level, record or student ids and unknown fields answer `400 INVALID_REQUEST`.
+    user, record or student ids, `level_id` is accepted only by `PUT /api/v1/student/setup/level` to choose the
+    account's own level, and unknown fields answer `400 INVALID_REQUEST`.
+
+    **Retries.** These operations take no `Idempotency-Key`; each operation and the guide state which repeats are safe.
+
+    **Storage.** Keep the Supabase session, and a pending invitation that must survive a restart, only in the app's
+    existing secure storage. Keep signup claims, passwords and recovery tickets in memory only.
 
     **Throttling.** Bearer requests share the per-user API quota (`429 THROTTLED` with `Retry-After`). Signup and
-    parent challenges have their own database limits, also reported as `429 THROTTLED`.
+    parent challenges and recovery code verification (per phone and per network) have their own database limits,
+    also reported as `429 THROTTLED`.
 
     **Deployment.** Source contract only. The code fallback and level step need the deployed
     `student-onboarding` Supabase function; WhatsApp-message verification needs the inbound verification
-    migration and webhook configuration. Source support is not deployment.
+    migration and webhook configuration; native recovery needs migration `20261226120000`. Source support is not
+    deployment.
 servers:
   - url: http://learn.edra.localhost:3000
     description: Local development (the student origin)
@@ -145,7 +153,9 @@ paths:
       description: |
         Request the code first with Supabase Auth `signInWithOtp({ phone, options: { channel: "sms", shouldCreateUser: false } })`.
         The server verifies it and returns an opaque, encrypted ticket valid for ten minutes. The ticket is not a
-        bearer token, grants no application access and is accepted only by `/api/v1/auth/recovery/password`.
+        bearer token, grants no application access and is accepted only by `/api/v1/auth/recovery/password`. A newer
+        ticket for the same account replaces an unused older one. Attempts are limited per phone and per network
+        before the code is checked (`429 THROTTLED` with `Retry-After`).
       requestBody:
         required: true
         content:
@@ -170,18 +180,22 @@ paths:
                   expires_at: { type: string, format: date-time }
         "400": { $ref: "#/components/responses/Error" }
         "422": { description: INVALID_CODE, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
-        "429": { $ref: "#/components/responses/Error" }
-        "503": { $ref: "#/components/responses/Error" }
+        "429": { description: THROTTLED (per phone, per network or by Auth; see Retry-After), content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "503": { description: SERVICE_UNAVAILABLE; retry later while the code is valid, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
   /api/v1/auth/recovery/password:
     post:
       tags: [Recovery]
       summary: Set a new password and sign out every session
       security: []
       description: |
-        On success every session of the account is revoked, including the recovery session, so the ticket cannot be
-        replayed. Sign in again with the new password. `422 WEAK_PASSWORD` keeps the ticket usable until it expires.
-        `502 SIGN_OUT_INCOMPLETE` (`details.password_changed: true`) means the password changed but other sessions
-        may remain: sign in and use sign out everywhere.
+        A ticket changes the password at most once: the server claims it exclusively before the password call, so a
+        concurrent or repeated request answers `401 RECOVERY_EXPIRED`. Send one request at a time. Expiry and
+        authenticity are checked before the password. On success every session of the account is revoked; sign in
+        again with the new password. `422 WEAK_PASSWORD` (too weak or the current password) and `429 THROTTLED` keep
+        the ticket usable until it expires. `502 SIGN_OUT_INCOMPLETE` (`details.password_changed: true`) means the
+        password changed but other sessions may remain; the ticket is used: sign in and use sign out everywhere.
+        `503 SERVICE_UNAVAILABLE` or `500 INTERNAL` means the outcome is unknown: treat the ticket as used, try the
+        new password, otherwise request a new code.
       requestBody:
         required: true
         content:
@@ -205,10 +219,12 @@ paths:
                   password_changed: { type: boolean, const: true }
                   signed_out: { type: boolean, const: true }
         "400": { $ref: "#/components/responses/Error" }
-        "401": { description: RECOVERY_EXPIRED (expired, forged, already used or revoked), content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
-        "422": { $ref: "#/components/responses/Error" }
-        "502": { $ref: "#/components/responses/Error" }
-        "503": { $ref: "#/components/responses/Error" }
+        "401": { description: "RECOVERY_EXPIRED (expired, forged, replaced, already used, claimed by a concurrent request, or revoked)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "422": { description: WEAK_PASSWORD; the ticket stays usable, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "429": { description: THROTTLED by Auth; retry with the same ticket after Retry-After, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "500": { description: INTERNAL; outcome unknown, treat the ticket as used, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "502": { description: SIGN_OUT_INCOMPLETE with details.password_changed true; the ticket is used, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "503": { description: SERVICE_UNAVAILABLE; outcome unknown, treat the ticket as used, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
   /api/v1/student/setup:
     get:
       tags: [Setup]
@@ -394,7 +410,7 @@ paths:
               additionalProperties: false
               required: [level_id]
               properties:
-                level_id: { type: string, enum: [preparatory-1, preparatory-2, preparatory-3, secondary-1, secondary-2, secondary-3] }
+                level_id: { type: string, enum: [preparatory-1, preparatory-2, preparatory-3, secondary-1, secondary-2, secondary-3], description: "The account's own level; the only request body that accepts a level id" }
       responses:
         "200": { description: Level set, content: { application/json: { schema: { type: object, properties: { level_id: { type: string } } } } } }
         "400": { $ref: "#/components/responses/Error" }
@@ -404,12 +420,14 @@ paths:
   /api/v1/student/invitations/preview:
     post:
       tags: [Invitations]
-      summary: Signed-out invitation preview
+      summary: Credential-free invitation preview
       security: []
       description: |
-        Recognise a scanned or pasted link before sign-in. Returns only the academy name and artwork ids and the open
-        academic year (`null` when the academy has none). It never reveals ids, availability, records or accounts.
-        Preserve the link through sign-in and setup, then call `resolution`.
+        Recognise a scanned or pasted link from a signed-in or signed-out screen. Send it without credentials in both
+        cases (a signed-in app omits its bearer). Returns only the academy name and artwork ids and the open academic
+        year (`null` when the academy has none), so the app can show them before resolution. It never reveals ids,
+        availability, records or accounts. Preserve the pending invitation through sign-in and setup (in memory, or in
+        the existing secure storage across restarts), then call `resolution`.
       requestBody: { $ref: "#/components/requestBodies/Reference" }
       responses:
         "200":

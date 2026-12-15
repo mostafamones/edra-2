@@ -6,11 +6,12 @@ How the native student app signs in, registers, recovers a password, finishes st
 
 - Base URL: the student origin (`EDRA_LEARN_ORIGIN`; locally `http://learn.edra.localhost:3000`). Native requests need no CORS and send no cookies.
 - Two kinds of Edra API call:
-  - **Public** (signup, recovery, invitation preview): send no `Authorization` header and no cookies. Any credential answers `400 UNEXPECTED_CREDENTIALS`.
+  - **Credential-free** (signup, recovery, invitation preview): send no `Authorization` header and no cookies, whether or not the app is signed in. Any credential answers `400 UNEXPECTED_CREDENTIALS`.
   - **Student** (everything else): `Authorization: Bearer <access token>` of an ordinary phone + password Supabase session. Bearer plus a browser auth cookie answers `400 AMBIGUOUS_AUTHENTICATION`. Staff accounts answer `403 STUDENT_ACCOUNT_REQUIRED`.
 - `401 UNAUTHENTICATED` means the token is missing, invalid, expired, revoked or a recovery (phone-code) session. Refresh once through Supabase Auth; if that fails, sign in again and restore the destination.
 - Errors are `{ "error": { "code", "message", "request_id", "details"? } }`. Branch on `code`, never on `message`. Every response is `Cache-Control: no-store`.
-- Keep the Supabase session in platform secure storage. Keep the signup `claim`, the `recovery_ticket`, passwords, invite tokens and WhatsApp links in memory only, and keep all of them, phone numbers and codes out of logs, analytics and crash reports.
+- Onboarding endpoints take no `Idempotency-Key`. Each section below states which repeats are safe.
+- Keep the Supabase session in the app's existing secure storage (iOS Keychain, Android Keystore-backed storage). A pending invitation (the link or `{ kind, token }`) may survive an app restart only in that same secure storage, never in preferences, files or URLs. Keep the signup `claim`, the `recovery_ticket`, passwords and WhatsApp links in memory only. Keep all of them, phone numbers and codes out of logs, analytics and crash reports.
 
 ## Sign-in (Supabase directly)
 
@@ -48,12 +49,17 @@ When the server answers `SIGNUP_USE_CODE`, use the existing Supabase flow:
 Recovery is separate from ordinary sessions and never yields application access.
 
 1. Request a code with Supabase: `supabase.auth.signInWithOtp({ phone, options: { channel: "sms", shouldCreateUser: false } })`. Do not call `verifyOtp` in the app.
-2. `POST /api/v1/auth/recovery/verification` with `{ phone, code }`. `200` returns an opaque `recovery_ticket` (prefix `rcv1.`) and `expires_at` (ten minutes). `422 INVALID_CODE` lets the student retry or request a new code.
-3. `POST /api/v1/auth/recovery/password` with `{ recovery_ticket, password }`.
+2. `POST /api/v1/auth/recovery/verification` with `{ phone, code }`. `200` returns an opaque `recovery_ticket` (prefix `rcv1.`) and `expires_at` (ten minutes). A newer ticket for the same account replaces an unused older one.
+   - `422 INVALID_CODE`: let the student retry or request a new code.
+   - `429 THROTTLED`: too many attempts for this phone or from this network. Wait `Retry-After` seconds.
+   - `503 SERVICE_UNAVAILABLE`: retry later with the same code while it is valid.
+3. `POST /api/v1/auth/recovery/password` with `{ recovery_ticket, password }`. A ticket changes the password at most once. Send one request at a time and wait for its answer.
    - `200`: the password changed and every session of the account, including this device's ordinary session, was revoked. Clear local account data and sign in with the new password.
-   - `422 WEAK_PASSWORD`: choose another password; the ticket stays valid until it expires.
-   - `401 RECOVERY_EXPIRED`: expired, forged or already used. Request a new code.
-   - `502 SIGN_OUT_INCOMPLETE` with `details.password_changed: true`: the password changed but other sessions may remain. Sign in and sign out everywhere.
+   - `422 WEAK_PASSWORD`: the password is too weak or matches the current one. Choose another; the ticket stays valid until it expires.
+   - `429 THROTTLED`: wait `Retry-After` seconds, then retry with the same ticket.
+   - `401 RECOVERY_EXPIRED`: expired, forged, replaced or already used, including by a concurrent request. The server checks this before the password. Request a new code.
+   - `502 SIGN_OUT_INCOMPLETE` with `details.password_changed: true`: the password changed but other sessions may remain. The ticket is used. Sign in and sign out everywhere.
+   - `503 SERVICE_UNAVAILABLE` or `500 INTERNAL`: the password may or may not have changed; treat the ticket as used. Try signing in with the new password; if that fails, request a new code.
 
 The ticket is encrypted by the server, is not a JWT and is accepted nowhere else. Discard it after use or expiry.
 
@@ -88,7 +94,7 @@ Delivery errors: `502 DELIVERY_FAILED` (retry later), `422 UNSUPPORTED_RECIPIENT
 
 ### Level
 
-`PUT /api/v1/student/setup/level` with `{ level_id }`. Repeating the same level is safe. `409 PROFILE_INCOMPLETE` means the parent is not verified yet, or a different level is already set.
+`PUT /api/v1/student/setup/level` with `{ level_id }` chooses the account's own level. This is the only request that accepts a `level_id`. Repeating the same level is safe. `409 PROFILE_INCOMPLETE` means the parent is not verified yet, or a different level is already set.
 
 ## Joining an academy
 
@@ -98,8 +104,8 @@ A code on a student ID identifies a student for academy workflows; it never auth
 
 Accept a scanned QR value or pasted text and send it as `{ "link": "<url>" }`; the server accepts only `/invite/student/{token}` and `/invite/booking/{token}[/join]` on the student origin and never fetches the URL. Do not open or fetch scanned URLs yourself, and never join on scan. When camera permission is denied, offer paste.
 
-- Signed out: `POST /api/v1/student/invitations/preview` returns the academy `name`, artwork ids (`icon`, `banner_artwork`, `banner_color`) and the open year `start_year`. `404 INVITATION_INVALID` means offer another invitation. Keep the link (or `{ kind, token }`) in memory through sign-in, registration and setup.
-- Signed in: `POST /api/v1/student/invitations/resolution` with the same reference returns a `JoinState`. It never links and may be repeated.
+- Preview, signed in or out: `POST /api/v1/student/invitations/preview` without credentials returns the academy `name`, artwork ids (`icon`, `banner_artwork`, `banner_color`) and the open year `start_year`, so either screen can show the academy and year before resolution. A signed-in app also omits its bearer here. `404 INVITATION_INVALID` means offer another invitation. Keep the pending invitation through sign-in, registration and setup, in memory or in secure storage as described in [Transport and credentials](#transport-and-credentials).
+- Resolution, signed in: `POST /api/v1/student/invitations/resolution` with the same reference and the bearer returns a `JoinState`. It never links and may be repeated.
 
 ### Join states
 
@@ -131,14 +137,15 @@ On `connected`, select `academy.id` as the current academy and play the welcome 
 
 ## Security rules
 
-- Identity always comes from the bearer session. No endpoint accepts user, record, profile, level or student ids from the client; unknown fields answer `400 INVALID_REQUEST`. The completion `confirmation` is not an identifier or a credential.
-- Recovery and signup secrets (`claim`, `recovery_ticket`) are single-purpose. A recovery session never becomes an ordinary session.
+- Identity always comes from the bearer session. No endpoint accepts user, record, profile or student ids from the client, and `level_id` is accepted only to choose the account's level; unknown fields answer `400 INVALID_REQUEST`. The completion `confirmation` is not an identifier or a credential.
+- Recovery and signup secrets (`claim`, `recovery_ticket`) are single-purpose. A recovery ticket changes a password at most once. A recovery session never becomes an ordinary session.
 - Parent links and codes are bound to the signed-in account; another account's ids change nothing.
 - Connection is not entitlement: learning access, suspension and year start are decided per academy by later APIs.
 
 ## Deployment and gaps
 
 - Source support only. Code fallback and level selection require the deployed `student-onboarding` Supabase function; WhatsApp-message signup and parent links require migration `20261219120000` plus the WhatsApp webhook and verification number. No environment has been verified for these routes.
+- Native recovery requires migration `20261226120000` (single-use tickets and verification limits). The per-network limit uses Cloudflare's `CF-Connecting-IP`; without it, as in local development, all requests share one network bucket. The web portal's cookie recovery flow does not use these limits or the ticket ledger.
 - Reviewed completion requires migration `20261225120000`. The web portal's cookie flow keeps its unreviewed completion (`complete_student_invite`/`complete_student_booking_entry`), which a signed-in account can still call directly through Supabase; it never accepts client record or level ids either.
 - `GET /api/v1/student/academies*` cover the post-join handoff only. Home, ID, units and records need their own student contracts.
 - The signed-out preview has no request throttle; invitation tokens carry 256 bits.
