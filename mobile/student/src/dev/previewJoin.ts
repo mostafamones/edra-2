@@ -56,6 +56,8 @@ const wait = (ms: number, signal?: AbortSignal) =>
     });
   });
 
+const TWO_ACADEMIES = new Set<PreviewJoinScenario>(["landingMany", "landingSuspended", "landingShell", "landingRefreshFails", "landingPartial", "landingContentSlow", "landingQuiet"]);
+
 /**
  * The connected academies preview Home reads. A preview join adds the preview academy. Nothing
  * leaves the device.
@@ -75,7 +77,12 @@ export class PreviewAcademiesService implements AcademiesService {
         scenario === "landingNotStarted" ? "not_started" : scenario === "landingSuspended" ? "suspended" : scenario === "landingNoYear" ? "no_current_year" : "active",
       );
     }
-    if (scenario === "landingMany" || scenario === "landingSuspended" || scenario === "landingShell" || scenario === "landingRefreshFails") this.connected.set(OTHER.id, "active");
+    if (TWO_ACADEMIES.has(scenario)) this.connected.set(OTHER.id, "active");
+  }
+
+  /** The connected preview academies and their access, for the preview student Home. */
+  snapshot(): readonly (readonly [string, AcademyAccess])[] {
+    return [...this.connected];
   }
 
   connect(academyId: string, intent?: JoinIntent): void {

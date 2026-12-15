@@ -36,7 +36,7 @@ export function EmptyHome({
   useAnnounce(notice);
   return (
     <HomeFrame>
-      <HomeHeader leading={<Wordmark />} preferredName={preferredName} onOpenAccount={() => setAccount(true)} />
+      <HomeHeader leading={<Wordmark />} preferredName={preferredName} avatarUrl={summary?.avatarUrl ?? null} onOpenAccount={() => setAccount(true)} />
       <Greeting preferredName={preferredName} />
       <View style={styles.body}>
         <ArtworkBanner artwork="languages/open-book" variant="tile" style={styles.art} accessibilityLabel="" />

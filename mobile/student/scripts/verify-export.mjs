@@ -7,6 +7,7 @@ import { join, relative } from "node:path";
 
 import {
   PREVIEW_ID,
+  PREVIEW_HOME,
   PREVIEW_JOIN,
   PREVIEW_REGISTRATION,
   PREVIEW_SETUP,
@@ -43,6 +44,7 @@ const MARKERS = [
   "Via OS",
   "Sign-in preview",
   ...Object.values(PREVIEW_JOIN.scenarios),
+  ...Object.values(PREVIEW_HOME),
   PREVIEW_JOIN.academy,
   PREVIEW_JOIN.otherAcademy,
   PREVIEW_JOIN.origin,
@@ -103,6 +105,12 @@ const REQUIRED = [
   "Student code",
   "Academy details",
   "Enlarge QR code",
+  // Home content over the bearer student Home contract.
+  "api/v1/student/home",
+  "My records",
+  "Up next",
+  "Nothing scheduled today",
+  "Latest score",
 ];
 
 function files(path) {
