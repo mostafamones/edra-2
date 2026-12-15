@@ -31,8 +31,9 @@ export interface AuthAuthority {
   /** The current access token; `forceRefresh` renews it first (used once after a 401). Rejects with `AuthFailure`. */
   accessToken(forceRefresh: boolean): Promise<string>;
   /**
-   * Clears this device's stored session, even if revoking it on the server fails. Never rejects and never
-   * deletes a session stored after the call began. Only a device storage failure can leave it in place.
+   * Clears this device's stored session, even if revoking it on the server fails. Never rejects. Session
+   * writes are serialized with it, so it never deletes a session stored by a later call (a later sign-in,
+   * including the same user's). Only a device storage failure can leave the session in place.
    */
   signOut(): Promise<void>;
   /**

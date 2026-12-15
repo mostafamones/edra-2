@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { localSignOut, sessionKey, type LocalSignOutDeps } from "./localSignOut.ts";
+import { localSignOut, serialMutations, sessionKey, type LocalSignOutDeps } from "./localSignOut.ts";
 
 const b64 = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url");
 const stored = (sessionId: string, refresh = `r-${sessionId}`) =>
@@ -77,6 +77,31 @@ test("a session stored by a newer sign-in is never deleted", async () => {
     assert.equal(state.value, newer, outcome);
     assert.equal(state.removed, 0, outcome);
   }
+});
+
+test("a sign-in queued behind a sign-out, even for the same user, is never removed", async () => {
+  const mutate = serialMutations();
+  const replacement = stored("s2"); // same user, new login session
+  let signIn: Promise<void> | null = null;
+  const { deps, state } = harness(stored("s1"), async () => {
+    state.value = null; // the SDK removes whatever is stored when it runs
+    return { error: null };
+  });
+  const read = deps.read;
+  deps.read = async () => {
+    // A sign-in requested right after the snapshot, before the SDK's sign-out takes its lock.
+    signIn ??= mutate(async () => void (state.value = replacement));
+    return read();
+  };
+  assert.equal(await mutate(() => localSignOut(deps)), true);
+  await signIn;
+  assert.equal(state.value, replacement);
+});
+
+test("a failed mutation does not block the next", async () => {
+  const mutate = serialMutations();
+  await assert.rejects(mutate(async () => Promise.reject(new Error("x"))));
+  assert.equal(await mutate(async () => 1), 1);
 });
 
 test("an unreadable session is never guessed at; nothing stored is already signed out", async () => {
