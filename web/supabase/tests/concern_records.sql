@@ -48,6 +48,7 @@ do $$ begin
     or not has_function_privilege('authenticated','public.update_concern_links(uuid,uuid,jsonb,jsonb)','execute')
     or has_function_privilege('anon','public.create_concern_with_records(uuid,uuid,uuid,text,text,uuid[],boolean,uuid[],jsonb)','execute')
     or not has_function_privilege('authenticated','public.send_concern_message(uuid,uuid,uuid,text,uuid,uuid[],uuid[],jsonb)','execute')
+    or has_function_privilege('authenticated','edra_private.concern_strip_record(uuid,text,uuid)','execute')
     or has_function_privilege('authenticated','edra_private.concern_record(uuid,text,uuid)','execute')
     or has_function_privilege('authenticated','edra_private.concern_record_candidates(uuid,text,text)','execute')
     or has_function_privilege('authenticated','edra_private.post_concern_message(public.concerns,uuid,text,uuid,uuid[],uuid[],jsonb)','execute')
@@ -135,6 +136,8 @@ insert into cr_vals select 'created', public.create_concern_with_records(pg_temp
   'Amal''s progress', 'Opening', array[pg_temp.id('member')], false, '{}', jsonb_build_array(pg_temp.ref('student','r1'), pg_temp.ref('content_lesson','lesson')));
 select pg_temp.check((select array_agg(e->>'label' order by o) from jsonb_array_elements(public.concern_links(pg_temp.id('academy'), pg_temp.id('thread'))) with ordinality x(e, o))
   = array['Amal','Forces'], 'creation links its records in order');
+select pg_temp.check((select count(*) = 2 from jsonb_array_elements(public.concern_links(pg_temp.id('academy'), pg_temp.id('thread'))) e
+  where e->>'level' = (select name from public.global_levels where id = 'preparatory-3')), 'strip shows student and lesson levels');
 select pg_temp.check(pg_temp.val('created')->'message'->'records' = '[]'::jsonb, 'the opening message has no message records');
 -- A retried creation returns the original and never re-adds or changes records.
 select public.create_concern_with_records(pg_temp.id('academy'), pg_temp.id('thread'), pg_temp.id('m1'),

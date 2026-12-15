@@ -570,6 +570,9 @@ components:
         id: { type: string }
         label: { type: [string, "null"] }
         info: { type: [string, "null"], description: Level, group, location, lesson state, student name or score. }
+        level: { type: [string, "null"], description: Level name for a linked concern record. }
+        artwork: { type: [string, "null"], description: Bundled artwork ID for a linked lesson. }
+        artworkColor: { type: [string, "null"], description: Optional artwork color override. }
         at: { type: [string, "null"], description: Session start, due date, exam opening, submission or publication time. }
         destination: { type: [string, "null"], description: "What it opens: the student's latest annual record, or the assignment/exam of a submission or result; otherwise the record itself." }
         assessment: { type: [string, "null"], enum: [assignment, exam, null] }

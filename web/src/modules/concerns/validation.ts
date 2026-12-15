@@ -44,6 +44,7 @@ export type ConcernRecordSearchKind = z.infer<typeof concernRecordSearchKindSche
  */
 export const concernLinkSchema = z.object({
   kind: storedKindSchema, id: z.string(), label: z.string().nullable(),
+  level: z.string().nullish(), artwork: z.string().nullish(), artworkColor: z.string().nullish(),
   groupName: z.string().nullish(), archived: z.boolean().optional(),
   info: z.string().nullish(), at: timestamp.nullish(), destination: z.string().nullish(),
   assessment: z.enum(["assignment", "exam"]).nullish(), student: z.string().nullish(),
