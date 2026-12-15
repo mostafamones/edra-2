@@ -9,7 +9,7 @@ import { addRecord, recordKey, recordRef } from "../records";
 import type { ConcernLink, ConcernMessage } from "../validation";
 import { ConcernFeedback } from "./feedback";
 import { ConcernIconButton } from "./icon-button";
-import { RecordCard } from "./record-card";
+import { RecordCard } from "@/components/shared/records/card";
 import { RecordPicker } from "./record-picker";
 import { useConcernAttempt } from "./use-attempt";
 
