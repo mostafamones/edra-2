@@ -1,0 +1,433 @@
+openapi: 3.1.0
+info:
+  title: Edra student Home and ID API (native)
+  version: "1.0.0"
+  description: |
+    Home and student ID reads for the native student app. Shares the conventions of
+    `student-onboarding.openapi.yaml` (snake_case JSON, `Cache-Control: no-store`, `X-Request-Id`,
+    `{error: {code, message, request_id, details?}}`, no CORS needed by native clients). The consumption guide is
+    [student Home and ID for native clients](student-home.md).
+
+    **Credentials.** `Authorization: Bearer <Supabase access token>` of an ordinary phone + password session of a
+    student account. Missing, invalid, expired, revoked and recovery (phone-code) sessions answer
+    `401 UNAUTHENTICATED`; bearer + browser auth cookie answers `400 AMBIGUOUS_AUTHENTICATION`; an account with any
+    staff membership answers `403 STUDENT_ACCOUNT_REQUIRED`. The account always comes from the token. No request
+    carries a user, profile, record or student id.
+
+    **Authority.** Every academy source is read as the student through the same database reads as the web learning
+    portal, which recheck the account, the current open-year record, suspension, the year start and publication.
+    Only the caller's own, authorized, published data is returned. `allowed` flags describe what the server will
+    serve; they are advisory and never replace server enforcement.
+
+    **Retries.** Both operations are read-only and safe to repeat. `429 THROTTLED` carries `Retry-After`.
+
+    **Deployment.** Source contract only. Needs migration `20261227120000_student_home_identity.sql` (ID cards
+    and curriculum units) and the student portal and curriculum read migrations already in the repository on the
+    target database. Source support is not deployment.
+servers:
+  - url: http://learn.edra.localhost:3000
+    description: Local development (the student origin)
+  - url: "{studentOrigin}"
+    description: Deployed student origin (the value of EDRA_LEARN_ORIGIN)
+    variables:
+      studentOrigin:
+        default: https://learn.example.invalid
+security:
+  - studentToken: []
+tags:
+  - name: Home
+  - name: ID
+paths:
+  /api/v1/student/home:
+    get:
+      tags: [Home]
+      summary: Home for All academies or one connected academy
+      description: |
+        Omit `academy_id` for All academies. With `academy_id`, academy sources (Continue learning, Today, next class
+        and records) are read for that academy only; `academies` and `notifications` always cover every connected
+        academy, so the selector and the bell need no second request. Unknown query parameters and malformed ids answer
+        `400 INVALID_REQUEST`; an academy the caller is not connected to answers `404 NOT_FOUND` (same as an unknown id).
+
+        Each academy and source is read independently. A source that failed is listed in `unavailable` while the
+        rest of Home is returned; render that part as an error with retry, never as empty. A restriction (suspension,
+        year not started, no current year, online-only attendance) is not a failure: the source is omitted, and
+        `academies[].access` and `allowed` explain it.
+
+        Sources per academy:
+        - Continue learning: only while `allowed.learning`.
+        - Today assignment deadlines and exam windows: only while `allowed.work`.
+        - Today classes and next class: in-person current record (also while suspended).
+        - Results: current record (also while suspended or before the start).
+        - Attendance: in-person current record (also while suspended).
+      parameters:
+        - name: academy_id
+          in: query
+          required: false
+          description: One of the caller's connected academies (`academies[].id`). Omit for All academies.
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Home
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Home" }
+              examples:
+                allAcademies: { $ref: "#/components/examples/HomeAll" }
+                noAcademy: { $ref: "#/components/examples/HomeEmpty" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /api/v1/student/ids:
+    get:
+      tags: [ID]
+      summary: The caller's student IDs
+      description: |
+        One ID per connected academy with a current-year record, in academy-name order, including suspended and
+        not-yet-started participation (the ID stays available during an online suspension). An academy without a
+        current record has no ID and is absent. Open the selected academy's ID, or the first one for All academies;
+        do not remember the last ID.
+
+        `student_code` is the academy-issued code exactly as the instructor scanner accepts it now: codes enabled for
+        the academy, the record's current (unretired) code, record not archived and the code still issued for the
+        record's level and year. Otherwise it is null and the app shows no code and no QR; never invent one.
+        `qr_payload` equals `student_code`: encode it as a QR code of the bare text. It holds no credential, URL or
+        other personal data. A scan only identifies the student; the instructor app still validates the session roster
+        and confirms attendance.
+      responses:
+        "200":
+          description: IDs
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ids]
+                properties:
+                  ids:
+                    type: array
+                    items: { $ref: "#/components/schemas/StudentId" }
+              examples:
+                ids: { $ref: "#/components/examples/Ids" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+components:
+  securitySchemes:
+    studentToken:
+      type: http
+      scheme: bearer
+      bearerFormat: Supabase access token (ordinary student session)
+  responses:
+    Error: { description: Error, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  schemas:
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code:
+              type: string
+              enum: [INVALID_REQUEST, UNAUTHENTICATED, AMBIGUOUS_AUTHENTICATION, STUDENT_ACCOUNT_REQUIRED, NOT_FOUND, THROTTLED, SERVICE_UNAVAILABLE, INTERNAL]
+            message: { type: string }
+            request_id: { type: string }
+            details: {}
+    Access:
+      type: string
+      enum: [active, suspended, not_started, no_current_year]
+      description: |
+        active = learning available; suspended = staff suspension or archived participation (never with a reason);
+        not_started = registered before managers start the year's learning; no_current_year = connected without a
+        record in the open year.
+    Allowed:
+      type: object
+      description: Advisory. What the server serves for this academy now; every read and command is still enforced.
+      required: [learning, work, records, id]
+      properties:
+        learning: { type: boolean, description: Lessons, units and playback (Continue learning). Only when active. }
+        work: { type: boolean, description: Assignments and exams. Only when active. }
+        records: { type: boolean, description: Current-year official Results and Attendance. Kept during suspension. }
+        id: { type: boolean, description: Student ID. Kept during suspension and before the start. }
+    Artwork:
+      type: [string, "null"]
+      description: Artwork catalog id (`<subject>/<slug>`). Null or an id the app does not bundle means use a built-in fallback.
+    HomeAcademy:
+      type: object
+      required: [id, name, slug, icon, banner_artwork, banner_color, start_year, access, participation_type, has_student_code, allowed]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        slug: { type: string }
+        icon: { type: string }
+        banner_artwork: { $ref: "#/components/schemas/Artwork" }
+        banner_color: { type: [string, "null"], pattern: "^#[0-9a-f]{6}$", description: Recolors the artwork; null keeps its own color }
+        start_year: { type: [integer, "null"], description: Open academic year start (2026 = 2026/27); null without an open year }
+        access: { $ref: "#/components/schemas/Access" }
+        participation_type: { type: [string, "null"], enum: [in_person, online_only, null] }
+        has_student_code: { type: boolean, description: Whether the ID of this academy has a scannable code }
+        allowed: { $ref: "#/components/schemas/Allowed" }
+    ContinueCard:
+      type: object
+      required: [academy_id, unit, lesson, progress, last_active_at]
+      properties:
+        academy_id: { type: string, format: uuid }
+        unit:
+          description: Top-level curriculum section; null for a lesson placed outside any unit (use academy artwork or a fallback).
+          oneOf:
+            - type: "null"
+            - type: object
+              required: [id, name, artwork, artwork_color]
+              properties:
+                id: { type: string, format: uuid }
+                name: { type: string }
+                artwork: { $ref: "#/components/schemas/Artwork" }
+                artwork_color: { type: [string, "null"] }
+        lesson:
+          type: object
+          description: The lesson to resume directly. Open it with its academy; the lesson read rechecks access.
+          required: [id, title]
+          properties:
+            id: { type: string, format: uuid }
+            title: { type: string }
+        progress:
+          type: object
+          description: Completed and total tracked items over the unit's lessons in My lessons.
+          required: [completed, total]
+          properties:
+            completed: { type: integer, minimum: 0 }
+            total: { type: integer, minimum: 1 }
+        last_active_at: { type: [string, "null"], format: date-time, description: Set on the academy's most recently watched card }
+    ClassItem:
+      type: object
+      required: [kind, academy_id, session_id, schedule_id, title, starts_at, ends_at, location, live]
+      properties:
+        kind: { const: class }
+        academy_id: { type: string, format: uuid }
+        session_id: { type: [string, "null"], format: uuid, description: Set for a started session }
+        schedule_id: { type: [string, "null"], format: uuid, description: Set for a planned occurrence }
+        title: { type: string }
+        starts_at: { type: string, format: date-time }
+        ends_at: { type: [string, "null"], format: date-time }
+        location: { type: [string, "null"], description: Room or place }
+        live: { type: boolean }
+    DeadlineItem:
+      type: object
+      required: [kind, academy_id, id, title, due_at]
+      properties:
+        kind: { const: assignment_due }
+        academy_id: { type: string, format: uuid }
+        id: { type: string, format: uuid, description: Assignment id }
+        title: { type: string }
+        due_at: { type: string, format: date-time, description: A past due time means late, not closed }
+    ExamItem:
+      type: object
+      required: [kind, academy_id, id, title, phase, opens_at, closes_at]
+      properties:
+        kind: { const: exam }
+        academy_id: { type: string, format: uuid }
+        id: { type: string, format: uuid, description: Exam id }
+        title: { type: string }
+        phase: { type: string, enum: [opens, closes, open], description: "opens / closes: the availability edge falling today; open: the window spans today" }
+        opens_at: { type: string, format: date-time }
+        closes_at: { type: [string, "null"], format: date-time, description: Availability window, never the attempt timer }
+    TodayItem:
+      oneOf:
+        - { $ref: "#/components/schemas/ClassItem" }
+        - { $ref: "#/components/schemas/DeadlineItem" }
+        - { $ref: "#/components/schemas/ExamItem" }
+      discriminator: { propertyName: kind }
+    Home:
+      type: object
+      required: [scope, date, time_zone, account, notifications, academies, continue_learning, next_class, today, records, unavailable]
+      properties:
+        scope:
+          type: object
+          required: [academy_id]
+          properties:
+            academy_id: { type: [string, "null"], format: uuid, description: null = All academies }
+        date: { type: string, format: date, description: Today in the academy time zone }
+        time_zone: { const: Africa/Cairo }
+        account:
+          type: object
+          required: [name, avatar_url, avatar_expires_at]
+          properties:
+            name: { type: [string, "null"], description: Preferred name (display name, else full name) }
+            avatar_url: { type: [string, "null"], format: uri, description: Signed for one hour }
+            avatar_expires_at: { type: [string, "null"], format: date-time }
+        notifications:
+          type: object
+          required: [unread]
+          properties:
+            unread: { type: integer, minimum: 0, description: Unread published announcements across connected academies; show a dot only when > 0 }
+        academies:
+          type: array
+          description: Every connected academy, in academy-name order. Empty = no academy (hide the tab bar, ID, academy filter and search).
+          items: { $ref: "#/components/schemas/HomeAcademy" }
+        continue_learning:
+          type: array
+          maxItems: 10
+          description: Started, unfinished units with a lesson openable now; most recent activity first, then academy and curriculum order. Empty on a new term without progress.
+          items: { $ref: "#/components/schemas/ContinueCard" }
+        next_class:
+          description: The live class or the next one within seven days, for leading a new term without progress.
+          oneOf: [{ type: "null" }, { $ref: "#/components/schemas/ClassItem" }]
+        today:
+          type: array
+          description: Today's classes (starting today or live), assignment deadlines and exam windows, by time.
+          items: { $ref: "#/components/schemas/TodayItem" }
+        records:
+          type: object
+          required: [results, attendance]
+          properties:
+            results:
+              description: Null when no academy in scope has a current record. Zero and null latest before the first announced result.
+              oneOf:
+                - type: "null"
+                - type: object
+                  required: [count, latest]
+                  properties:
+                    count: { type: integer, minimum: 0, description: Announced current-year results }
+                    latest:
+                      oneOf:
+                        - type: "null"
+                        - type: object
+                          required: [academy_id, kind, id, title, total, max_score, published_at, corrected_at]
+                          properties:
+                            academy_id: { type: string, format: uuid }
+                            kind: { type: string, enum: [assignment, exam] }
+                            id: { type: string, format: uuid }
+                            title: { type: string }
+                            total: { type: string, description: Announced total (decimal string) }
+                            max_score: { type: string }
+                            published_at: { type: string, format: date-time }
+                            corrected_at: { type: [string, "null"], format: date-time }
+            attendance:
+              description: Null when no in-person current record is in scope (hide Attendance). Zeros before the first finalized class.
+              oneOf:
+                - type: "null"
+                - type: object
+                  required: [attended, total, counts, last_class_at]
+                  properties:
+                    attended: { type: integer, minimum: 0, description: Present plus late }
+                    total: { type: integer, minimum: 0, description: Finalized records }
+                    counts:
+                      type: object
+                      required: [present, late, absent, excused]
+                      properties:
+                        present: { type: integer }
+                        late: { type: integer }
+                        absent: { type: integer }
+                        excused: { type: integer }
+                    last_class_at: { type: [string, "null"], format: date-time }
+        unavailable:
+          type: array
+          description: Sources that failed. Show their error and retry; keep the rest of Home.
+          items:
+            type: object
+            required: [section, academy_id]
+            properties:
+              section: { type: string, enum: [account, notifications, continue_learning, today, results, attendance] }
+              academy_id: { type: [string, "null"], format: uuid }
+    StudentId:
+      type: object
+      required: [academy, start_year, access, record, details, student_code, qr_payload]
+      properties:
+        academy:
+          type: object
+          required: [id, name, slug, icon, banner_artwork, banner_color]
+          properties:
+            id: { type: string, format: uuid }
+            name: { type: string }
+            slug: { type: string }
+            icon: { type: string }
+            banner_artwork: { $ref: "#/components/schemas/Artwork" }
+            banner_color: { type: [string, "null"] }
+        start_year: { type: [integer, "null"] }
+        access: { $ref: "#/components/schemas/Access" }
+        record:
+          type: object
+          description: The card face. Show the school level only beneath the name.
+          required: [full_name, level_name]
+          properties:
+            full_name: { type: string, description: The academy record name (may be Arabic; render with natural direction) }
+            level_name: { type: [string, "null"], description: "School level, e.g. Second Secondary" }
+        details:
+          type: object
+          description: Academy details only, never on the card face.
+          required: [track_name, group_name, participation_type]
+          properties:
+            track_name: { type: [string, "null"] }
+            group_name: { type: [string, "null"] }
+            participation_type: { type: string, enum: [in_person, online_only] }
+        student_code: { type: [string, "null"], pattern: "^[A-Z0-9-]{1,20}$" }
+        qr_payload: { type: [string, "null"], description: Equals student_code; encode as the bare text }
+  examples:
+    HomeAll:
+      value:
+        scope: { academy_id: null }
+        date: "2026-12-15"
+        time_zone: Africa/Cairo
+        account: { name: Mona, avatar_url: null, avatar_expires_at: null }
+        notifications: { unread: 2 }
+        academies:
+          - { id: 8f1d2c3b-1111-4222-8333-444455556666, name: Nile Physics, slug: nile-physics, icon: school, banner_artwork: physics/orbit, banner_color: null,
+              start_year: 2026, access: active, participation_type: in_person, has_student_code: true,
+              allowed: { learning: true, work: true, records: true, id: true } }
+          - { id: 9f1d2c3b-1111-4222-8333-444455556666, name: Delta Chemistry, slug: delta-chemistry, icon: school, banner_artwork: chemistry/flask, banner_color: "#0f766e",
+              start_year: 2026, access: suspended, participation_type: online_only, has_student_code: false,
+              allowed: { learning: false, work: false, records: true, id: true } }
+        continue_learning:
+          - academy_id: 8f1d2c3b-1111-4222-8333-444455556666
+            unit: { id: bf1d2c3b-1111-4222-8333-444455556666, name: Forces, artwork: physics/pendulum, artwork_color: null }
+            lesson: { id: cf1d2c3b-1111-4222-8333-444455556666, title: Newton's second law }
+            progress: { completed: 4, total: 9 }
+            last_active_at: "2026-12-14T18:20:00Z"
+        next_class:
+          { kind: class, academy_id: 8f1d2c3b-1111-4222-8333-444455556666, session_id: null, schedule_id: df1d2c3b-1111-4222-8333-444455556666,
+            title: Group A, starts_at: "2026-12-15T15:00:00.000Z", ends_at: "2026-12-15T16:30:00.000Z", location: Room 2, live: false }
+        today:
+          - { kind: exam, academy_id: 8f1d2c3b-1111-4222-8333-444455556666, id: ef1d2c3b-1111-4222-8333-444455556666, title: Unit 3 exam,
+              phase: closes, opens_at: "2026-12-12T08:00:00Z", closes_at: "2026-12-15T12:00:00Z" }
+          - { kind: class, academy_id: 8f1d2c3b-1111-4222-8333-444455556666, session_id: null, schedule_id: df1d2c3b-1111-4222-8333-444455556666,
+              title: Group A, starts_at: "2026-12-15T15:00:00.000Z", ends_at: "2026-12-15T16:30:00.000Z", location: Room 2, live: false }
+          - { kind: assignment_due, academy_id: 8f1d2c3b-1111-4222-8333-444455556666, id: ff1d2c3b-1111-4222-8333-444455556666, title: Worksheet 5, due_at: "2026-12-15T19:59:00Z" }
+        records:
+          results:
+            count: 3
+            latest: { academy_id: 8f1d2c3b-1111-4222-8333-444455556666, kind: exam, id: af2d2c3b-1111-4222-8333-444455556666, title: Unit 2 exam,
+              total: "17.5", max_score: "20", published_at: "2026-12-10T12:00:00Z", corrected_at: null }
+          attendance: { attended: 11, total: 12, counts: { present: 10, late: 1, absent: 1, excused: 0 }, last_class_at: "2026-12-13T15:00:00Z" }
+        unavailable: []
+    HomeEmpty:
+      value:
+        scope: { academy_id: null }
+        date: "2026-12-15"
+        time_zone: Africa/Cairo
+        account: { name: Mona, avatar_url: null, avatar_expires_at: null }
+        notifications: { unread: 0 }
+        academies: []
+        continue_learning: []
+        next_class: null
+        today: []
+        records: { results: null, attendance: null }
+        unavailable: []
+    Ids:
+      value:
+        ids:
+          - academy: { id: 8f1d2c3b-1111-4222-8333-444455556666, name: Nile Physics, slug: nile-physics, icon: school, banner_artwork: physics/orbit, banner_color: null }
+            start_year: 2026
+            access: active
+            record: { full_name: منى عادل, level_name: Second Secondary }
+            details: { track_name: Science, group_name: Group A, participation_type: in_person }
+            student_code: S-104
+            qr_payload: S-104
+          - academy: { id: 9f1d2c3b-1111-4222-8333-444455556666, name: Delta Chemistry, slug: delta-chemistry, icon: school, banner_artwork: chemistry/flask, banner_color: "#0f766e" }
+            start_year: 2026
+            access: suspended
+            record: { full_name: Mona Adel, level_name: Second Secondary }
+            details: { track_name: null, group_name: null, participation_type: online_only }
+            student_code: null
+            qr_payload: null
