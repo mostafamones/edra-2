@@ -55,7 +55,7 @@ const wait = (ms: number, signal?: AbortSignal) =>
   });
 
 /**
- * The connected academies the preview landing reads. A preview join adds the preview academy. Nothing
+ * The connected academies preview Home reads. A preview join adds the preview academy. Nothing
  * leaves the device.
  */
 export class PreviewAcademiesService implements AcademiesService {
@@ -68,9 +68,12 @@ export class PreviewAcademiesService implements AcademiesService {
   constructor(scenario: PreviewJoinScenario) {
     this.scenario = scenario;
     if (scenario.startsWith("landing")) {
-      this.connected.set(ACADEMY.id, scenario === "landingNotStarted" ? "not_started" : scenario === "landingSuspended" ? "suspended" : "active");
+      this.connected.set(
+        ACADEMY.id,
+        scenario === "landingNotStarted" ? "not_started" : scenario === "landingSuspended" ? "suspended" : scenario === "landingNoYear" ? "no_current_year" : "active",
+      );
     }
-    if (scenario === "landingMany") this.connected.set(OTHER.id, "active");
+    if (scenario === "landingMany" || scenario === "landingSuspended" || scenario === "landingShell" || scenario === "landingRefreshFails") this.connected.set(OTHER.id, "active");
   }
 
   connect(academyId: string, intent?: JoinIntent): void {
@@ -91,6 +94,7 @@ export class PreviewAcademiesService implements AcademiesService {
     if (call.signal?.aborted) return { ok: false, error: "cancelled" };
     this.lists += 1;
     if (this.scenario === "landingFails" && this.lists === 1) return { ok: false, error: "network" };
+    if (this.scenario === "landingRefreshFails" && this.lists === 2) return { ok: false, error: "network" };
     return {
       ok: true,
       value: [...this.connected].map(([id, access]) => {
@@ -111,9 +115,9 @@ export class PreviewAcademiesService implements AcademiesService {
       ok: true,
       value: {
         academy: { ...academy, slug: null },
-        startYear: 2026,
+        startYear: access === "no_current_year" ? null : 2026,
         access,
-        record: {
+        record: access === "no_current_year" ? null : {
           fullName: RECORD.fullName,
           levelName: RECORD.levelName,
           trackName: other ? null : this.trackName,
