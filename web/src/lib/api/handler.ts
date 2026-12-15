@@ -10,7 +10,8 @@ const SESSION_INACTIVE = "EDRA_SESSION_INACTIVE";
 /** Per-user fixed windows shared by every server instance. The database owns the actual limits. */
 const LIMITS = { read: { limit: 300, windowSeconds: 60 }, write: { limit: 120, windowSeconds: 60 } } as const;
 
-export type StaffApiContext = ApiContext & { authority: Authority };
+/** `token` is the verified bearer access token, for forwarding to Supabase services as the same user. */
+export type StaffApiContext = ApiContext & { authority: Authority; token: string };
 
 /** The bearer token from `Authorization: Bearer <token>`, or null. */
 export function bearerToken(header: string | null): string | null {
@@ -52,7 +53,41 @@ export async function withStaffApi(
     // A throttle outage must not block attendance; the domain operation still authorizes.
     if (quota && quota.allowed === false) return apiError(context, "THROTTLED", { retryAfter: quota.retry_after ?? 60 });
 
-    return await handler({ ...context, authority });
+    return await handler({ ...context, authority, token });
+  } catch {
+    return apiError(context, "INTERNAL");
+  }
+}
+
+/**
+ * Runs a bearer handler for a signed-in student account. Staff accounts (any membership, suspended
+ * included) are refused, as the student web portal does. The check runs as the caller, so the
+ * database also refuses revoked and recovery-only sessions here even when the quota call failed open.
+ */
+export async function withStudentApi(
+  request: Request, methods: string, kind: keyof typeof LIMITS, handler: (context: StaffApiContext) => Promise<Response>,
+): Promise<Response> {
+  return withStaffApi(request, methods, kind, async (context) => {
+    const { data, error } = await context.authority.db.rpc("is_staff_account");
+    if (error?.code === SESSION_INACTIVE) return apiError(context, "UNAUTHENTICATED");
+    if (error) return apiError(context, "SERVICE_UNAVAILABLE");
+    if (data === true) return apiError(context, "STUDENT_ACCOUNT_REQUIRED");
+    return handler(context);
+  });
+}
+
+/**
+ * Runs an unauthenticated endpoint (signup, recovery, invitation preview). These take no account
+ * credentials: a request carrying an Authorization header or a browser session cookie is rejected so a
+ * signed-in identity can never be mixed into, or inferred from, a public step.
+ */
+export async function withPublicApi(
+  request: Request, methods: string, handler: (context: ApiContext) => Promise<Response>,
+): Promise<Response> {
+  const context: ApiContext = { requestId: crypto.randomUUID(), origin: request.headers.get("origin"), methods };
+  try {
+    if (request.headers.has("authorization") || hasSessionCookie(request.headers.get("cookie"))) return apiError(context, "UNEXPECTED_CREDENTIALS");
+    return await handler(context);
   } catch {
     return apiError(context, "INTERNAL");
   }

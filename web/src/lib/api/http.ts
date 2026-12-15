@@ -61,6 +61,28 @@ export type ApiErrorCode =
   | "TARGET_UNAVAILABLE"
   | "RECORD_RELEASED"
   | "NO_RECIPIENTS"
+  | "UNEXPECTED_CREDENTIALS"
+  | "STUDENT_ACCOUNT_REQUIRED"
+  | "ACCOUNT_PHONE_UNVERIFIED"
+  | "SIGNUP_USE_CODE"
+  | "VERIFICATION_PENDING"
+  | "VERIFICATION_ENDED"
+  | "ALREADY_REGISTERED"
+  | "SIGNUP_CONFLICT"
+  | "SIGNUP_COMPLETED"
+  | "WEAK_PASSWORD"
+  | "INVALID_CODE"
+  | "RECOVERY_EXPIRED"
+  | "SIGN_OUT_INCOMPLETE"
+  | "SAME_PHONE"
+  | "SETUP_COMPLETE"
+  | "PARENT_LINK_UNAVAILABLE"
+  | "PROFILE_INCOMPLETE"
+  | "UNSUPPORTED_RECIPIENT"
+  | "DELIVERY_FAILED"
+  | "INVITATION_INVALID"
+  | "ENTRY_CHANGED"
+  | "SERVICE_UNAVAILABLE"
   | "INTERNAL";
 
 const STATUS: Record<ApiErrorCode, number> = {
@@ -120,6 +142,28 @@ const STATUS: Record<ApiErrorCode, number> = {
   TARGET_UNAVAILABLE: 422,
   RECORD_RELEASED: 422,
   NO_RECIPIENTS: 422,
+  UNEXPECTED_CREDENTIALS: 400,
+  STUDENT_ACCOUNT_REQUIRED: 403,
+  ACCOUNT_PHONE_UNVERIFIED: 403,
+  SIGNUP_USE_CODE: 409,
+  VERIFICATION_PENDING: 409,
+  VERIFICATION_ENDED: 410,
+  ALREADY_REGISTERED: 409,
+  SIGNUP_CONFLICT: 409,
+  SIGNUP_COMPLETED: 409,
+  WEAK_PASSWORD: 422,
+  INVALID_CODE: 422,
+  RECOVERY_EXPIRED: 401,
+  SIGN_OUT_INCOMPLETE: 502,
+  SAME_PHONE: 422,
+  SETUP_COMPLETE: 409,
+  PARENT_LINK_UNAVAILABLE: 409,
+  PROFILE_INCOMPLETE: 409,
+  UNSUPPORTED_RECIPIENT: 422,
+  DELIVERY_FAILED: 502,
+  INVITATION_INVALID: 404,
+  ENTRY_CHANGED: 409,
+  SERVICE_UNAVAILABLE: 503,
   INTERNAL: 500,
 };
 
@@ -180,6 +224,28 @@ const MESSAGES: Record<ApiErrorCode, string> = {
   TARGET_UNAVAILABLE: "Part of the audience is not available in this academy's open year.",
   RECORD_RELEASED: "Students can already see the publication record, so it cannot hold the announcement.",
   NO_RECIPIENTS: "This audience has no recipients.",
+  UNEXPECTED_CREDENTIALS: "This endpoint takes no credentials. Send it without an Authorization header or session cookie.",
+  STUDENT_ACCOUNT_REQUIRED: "Staff accounts cannot use the student API.",
+  ACCOUNT_PHONE_UNVERIFIED: "The account phone is not verified.",
+  SIGNUP_USE_CODE: "WhatsApp-message signup is not enabled. Create the account with the Supabase phone code flow instead.",
+  VERIFICATION_PENDING: "The WhatsApp message has not been received yet.",
+  VERIFICATION_ENDED: "This verification can no longer be used. Start a new one (details.status).",
+  ALREADY_REGISTERED: "An account already uses this phone number. Sign in instead.",
+  SIGNUP_CONFLICT: "An account cannot be created for this number. Contact the academy.",
+  SIGNUP_COMPLETED: "This signup is already complete. Sign in with the chosen password.",
+  WEAK_PASSWORD: "Choose a stronger password (at least 8 characters).",
+  INVALID_CODE: "The code is incorrect or has expired.",
+  RECOVERY_EXPIRED: "The recovery verification expired or was already used. Request a new code.",
+  SIGN_OUT_INCOMPLETE: "The password was changed, but other sessions could not be signed out. Sign in with the new password and sign out everywhere.",
+  SAME_PHONE: "The parent number must differ from the account phone.",
+  SETUP_COMPLETE: "Student setup is already complete.",
+  PARENT_LINK_UNAVAILABLE: "WhatsApp-message parent verification is not enabled. Use parent codes instead.",
+  PROFILE_INCOMPLETE: "Verify the parent number before choosing the level.",
+  UNSUPPORTED_RECIPIENT: "Codes cannot be sent to this number.",
+  DELIVERY_FAILED: "The WhatsApp code could not be sent. Try again.",
+  INVITATION_INVALID: "This invitation is not valid. Check the link or ask the academy for a new one.",
+  ENTRY_CHANGED: "The joining state changed since it was shown. Nothing was saved; show details.state and confirm again.",
+  SERVICE_UNAVAILABLE: "The service is temporarily unavailable. Retry later.",
   INTERNAL: "Something went wrong. Retry with the same Idempotency-Key.",
 };
 
