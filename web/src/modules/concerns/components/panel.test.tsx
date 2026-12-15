@@ -398,6 +398,34 @@ describe("floating concern panel consumers", () => {
     expect(state.sendConcernMessage.mock.calls[1][0]).toEqual(sent);
   });
 
+  it("attaches records at the caret with #, without a second input or an accidental send", async () => {
+    mount(); await openChat();
+    const box = await screen.findByLabelText("Message");
+    await waitFor(() => expect(document.activeElement).toBe(box));
+    typeMessage(box, "Check #");
+    await screen.findByRole("option", { name: /Midterm/ });
+    expect(screen.queryByLabelText("Search records")).toBeNull();
+    expect(document.activeElement).toBe(box);
+    fireEvent.keyDown(box, { key: "ArrowDown" });
+    fireEvent.keyDown(box, { key: "Enter" });
+    const chosen = await screen.findByRole("list", { name: "Records to send" });
+    expect(within(chosen).getByText("Midterm")).toBeTruthy();
+    expect(messageText(box)).toBe("Check ");
+    typeMessage(box, "Check #Sara Ali");
+    fireEvent.click(await screen.findByRole("option", { name: /Sara Ali/ }));
+    expect(within(chosen).getByText("Sara Ali Hassan")).toBeTruthy();
+    expect(messageText(box)).toBe("Check ");
+    expect(state.sendConcernMessage).not.toHaveBeenCalled();
+    typeMessage(box, "Check #literal");
+    fireEvent.keyDown(box, { key: "Enter" });
+    expect(state.sendConcernMessage).not.toHaveBeenCalled();
+    await screen.findByText("No records");
+    fireEvent.keyDown(box, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByText("No records")).toBeNull());
+    expect(messageText(box)).toBe("Check #literal");
+    expect(screen.getByLabelText("Message")).toBe(box);
+  });
+
   it("omits manager creation for instructors and keeps list empty/error/search states distinct", async () => {
     state.role = "instructor"; mount();
     fireEvent.click(screen.getByRole("button", { name: "Open concerns" }));

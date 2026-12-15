@@ -61,6 +61,10 @@ export function ConcernComposer({ scope, concernId, active, onSend, userId, part
     : body.trim().length > 0 || staged.length > 0 || records.length > 0;
   const filesFull = staged.length >= CONCERN_LIMITS.attachmentsPerMessage;
   const recordsFull = records.length >= CONCERN_LIMITS.recordsPerMessage;
+  const pickRecord = (record: ConcernLink) => {
+    setRecords(current => addRecord(current, record, CONCERN_LIMITS.recordsPerMessage));
+    setProblem(null);
+  };
   const browse = (imagesOnly: boolean) => {
     if (!picker.current) return;
     picker.current.accept = imagesOnly ? "image/*" : "";
@@ -123,10 +127,11 @@ export function ConcernComposer({ scope, concernId, active, onSend, userId, part
     </InputGroup>{problem && <p role="alert" className="px-2 text-xs text-destructive">{problem}</p>}</> : <ConcernMessageInput id="concern-message" label="Message" autoFocus={active} inputRef={input} value={body} participants={participants} avatarUrls={avatarUrls} header={header} error={problem}
       className={dragging ? "border-dashed border-primary bg-primary/5 has-[[data-slot=input-group-control]:focus-visible]:bg-primary/5" : undefined}
       onChange={(text) => { if (text !== body) setProblem(null); setBody(text); if (!editing) onTyping(text.trim().length > 0); }}
+      recordSearch={editing || recordsFull ? undefined : { scope, concernId, chosen: records, onPick: pickRecord }}
       onMention={(participant) => setMentions((current) => [...current.filter((entry) => entry.userId !== participant.userId), participant])}
       onBlur={() => onTyping(false)}>
       {!editing && <RecordPicker scope={scope} concernId={concernId} chosen={records} attachments={{ browse, filesFull, recordsFull }}
-        onPick={(record) => { setRecords((current) => addRecord(current, record, CONCERN_LIMITS.recordsPerMessage)); setProblem(null); }}>
+        onPick={pickRecord}>
         <ConcernIconButton label="Attach" icon={Attachment01Icon} disabled={filesFull && recordsFull} />
       </RecordPicker>}
       {!editing && <ConcernIconButton label="Record voice note" icon={Mic01Icon} aria-pressed={recording} className="aria-pressed:bg-accent aria-pressed:text-foreground" onClick={() => { setProblem(null); onTyping(false); setRecording(true); }} />}

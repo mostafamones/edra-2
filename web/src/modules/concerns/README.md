@@ -343,7 +343,7 @@ Product rules: [academy records](../../../docs/product/domains/concerns.md#acade
 
 The web picker uses `concern_record_search(academy, concern, query, offset)` with the same authority checks. It interleaves equally relevant matches across types in pages of 36. Student results add primary group to level. Selected records and overlapping pages are deduplicated by kind and ID.
 
-Web: `RecordPicker` (one search across all types) is shared by the composer, concern settings and creation. The composer has one Attach menu for Photos, Files and Edra record. Photos filters the file chooser to images. Files accepts any supported upload.
+Web: `RecordPicker` (one search across all types) is shared by the composer, concern settings and creation. The composer has one Attach menu for Photos, Files and Edra record. Typing `#` in the composer opens the same `RecordSearch` at the caret, using the text after `#` as the query. Picking with a click, Enter or Tab consumes the query and stages a message attachment. Escape leaves the text intact. Photos filters the file chooser to images. Files accepts any supported upload.
 `RecordCard` has an `inline` variant (compact message/selection card) and a `sheet` variant (bordered strip card that
 reuses `StudentReferenceCard` and `LessonReferenceCard`, falling back to a generic bordered card). Cards open the
 entity sheet through the academy `SheetStackProvider` (which now wraps the panel) in the active academy, else the
