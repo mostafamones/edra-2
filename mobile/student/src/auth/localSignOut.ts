@@ -8,6 +8,8 @@
  * still the one being signed out: a session written since is never deleted.
  */
 
+import { jwtClaims } from "./jwt.ts";
+
 /** Runs authority mutations one at a time, in call order. A failed mutation doesn't block the next. */
 export type SerialMutations = <T>(work: () => Promise<T>) => Promise<T>;
 
@@ -80,38 +82,8 @@ export function sessionKey(raw: string | null): string | null {
   }
   if (typeof value !== "object" || value === null) return null;
   const { access_token: access, refresh_token: refresh } = value as { access_token?: unknown; refresh_token?: unknown };
-  const sessionId = typeof access === "string" ? jwtSessionId(access) : null;
+  const claims = typeof access === "string" ? jwtClaims(access) : null;
+  const sessionId = typeof claims?.session_id === "string" && claims.session_id ? claims.session_id : null;
   if (sessionId) return `session:${sessionId}`;
   return typeof refresh === "string" && refresh ? `refresh:${refresh}` : null;
-}
-
-function jwtSessionId(token: string): string | null {
-  const payload = token.split(".")[1];
-  if (!payload) return null;
-  try {
-    const json = JSON.parse(decodeBase64Url(payload)) as { session_id?: unknown };
-    return typeof json.session_id === "string" && json.session_id ? json.session_id : null;
-  } catch {
-    return null;
-  }
-}
-
-const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
-
-/** base64url to a UTF-8 string without `atob`, `Buffer` or `TextDecoder`, so Hermes and Node agree. */
-function decodeBase64Url(input: string): string {
-  const bytes: number[] = [];
-  let buffer = 0;
-  let bits = 0;
-  for (const char of input.replace(/=+$/, "")) {
-    const value = ALPHABET.indexOf(char === "+" ? "-" : char === "/" ? "_" : char);
-    if (value < 0) throw new Error("Invalid base64url");
-    buffer = (buffer << 6) | value;
-    bits += 6;
-    if (bits >= 8) {
-      bits -= 8;
-      bytes.push((buffer >> bits) & 0xff);
-    }
-  }
-  return decodeURIComponent(bytes.map((byte) => `%${byte.toString(16).padStart(2, "0")}`).join(""));
 }

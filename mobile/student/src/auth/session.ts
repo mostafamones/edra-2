@@ -1,6 +1,13 @@
 import { Model } from "../core/model.ts";
 import { AccountScope } from "../core/scope.ts";
-import { AuthFailure, type AuthAuthority, type AuthFailureKind, type SessionIdentity } from "./authority.ts";
+import {
+  AuthFailure,
+  SignInFailure,
+  type AuthAuthority,
+  type AuthFailureKind,
+  type SessionIdentity,
+  type SignInFailureKind,
+} from "./authority.ts";
 
 /**
  * - `unconfigured`: no public configuration; the bootstrap runs without auth or API.
@@ -24,6 +31,14 @@ export type AccountCleanup = (scope: AccountScope, requests: CleanupRequests) =>
 
 export type CleanupRequests = Readonly<{ signOut: () => void }>;
 
+/**
+ * A sign-in's outcome. `cancelled`: something newer (a sign-out or teardown) superseded it before its account
+ * was exposed; show nothing. `unavailable`: sign-in isn't possible in the current state.
+ */
+export type SignInResult =
+  | Readonly<{ ok: true }>
+  | Readonly<{ ok: false; failure: SignInFailureKind | "cancelled" | "unavailable" }>;
+
 type Target = { kind: "signedOut"; clearCredentials: boolean } | { kind: "account"; identity: SessionIdentity };
 
 /**
@@ -36,6 +51,8 @@ type Target = { kind: "signedOut"; clearCredentials: boolean } | { kind: "accoun
 export class SessionController extends Model {
   state: SessionState;
   scope: AccountScope | null = null;
+  /** From `signIn()` until its account is exposed, it fails or something newer supersedes it. */
+  signingIn = false;
 
   private readonly authority: AuthAuthority | null;
   private readonly cleanups = new Set<AccountCleanup>();
@@ -86,6 +103,33 @@ export class SessionController extends Model {
     await this.restore();
   }
 
+  /**
+   * Password sign-in from `signedOut` with a normalized phone. The authority stores the session; this then
+   * establishes the account explicitly through the transition queue. That is the only way back after a
+   * credential-clearing sign-out, whose stale-identity fence ignores the SDK's own sign-in event. While a
+   * sign-in runs, observed identities are left to its result. Resolves once the account is exposed.
+   */
+  async signIn(phone: string, password: string): Promise<SignInResult> {
+    const authority = this.authority;
+    if (!authority || this.state !== "signedOut" || this.signingIn) return { ok: false, failure: "unavailable" };
+    const generation = this.generation;
+    this.signingIn = true;
+    this.changed();
+    let identity: SessionIdentity;
+    try {
+      identity = await authority.signIn(phone, password);
+    } catch (error) {
+      if (generation !== this.generation) return { ok: false, failure: "cancelled" };
+      this.signingIn = false;
+      this.changed();
+      return { ok: false, failure: error instanceof SignInFailure ? error.kind : "other" };
+    }
+    // Superseded (a sign-out queued behind this sign-in clears its session; teardown keeps it for restore).
+    if (generation !== this.generation) return { ok: false, failure: "cancelled" };
+    await this.transition({ kind: "account", identity });
+    return this.scope?.userId === identity.userId ? { ok: true } : { ok: false, failure: "cancelled" };
+  }
+
   /** Signs out only while `scope` is still current, so a late 401 from an earlier account is ignored. */
   async signOutFrom(scope: AccountScope): Promise<void> {
     if (!scope.isActive || scope !== this.scope) return;
@@ -108,6 +152,7 @@ export class SessionController extends Model {
     this.unsubscribe = null;
     this.generation += 1;
     this.pending = null;
+    this.signingIn = false;
     const scope = this.scope;
     this.scope = null;
     scope?.end();
@@ -133,7 +178,7 @@ export class SessionController extends Model {
   }
 
   private observed(identity: SessionIdentity | null): void {
-    if (this.state === "unconfigured" || this.state === "restoring") return;
+    if (this.state === "unconfigured" || this.state === "restoring" || this.signingIn) return;
     if (identity && this.credentialsCleared) return;
     const desired = identity?.userId ?? null;
     if (desired === null && this.state === "restoreFailed") return; // Credentials kept; Retry decides.
@@ -167,6 +212,7 @@ export class SessionController extends Model {
       await this.runCleanups(ended);
       if (generation !== this.generation) return; // Superseded: the newer transition exposes its result.
       this.pending = null;
+      this.signingIn = false; // Any exposed result ends a sign-in.
       if (target.kind === "account") {
         this.scope = new AccountScope(target.identity.userId);
         this.state = "authenticated";

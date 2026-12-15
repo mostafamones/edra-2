@@ -1,4 +1,4 @@
-import type { AuthFailureKind } from "./authority.ts";
+import type { AuthFailureKind, SignInFailureKind } from "./authority.ts";
 
 /**
  * supabase-js error classification by error type and auth-server status/code, never by message text.
@@ -32,4 +32,17 @@ export function classifySessionError(error: unknown): AuthFailureKind {
     default:
       return "unavailable"; // AuthRetryableFetchError (network, 502–504) and unknown errors
   }
+}
+
+const RATE_LIMIT_CODES = new Set(["over_request_rate_limit", "over_sms_send_rate_limit"]);
+
+/** Password sign-in failures, by error type and auth-server status/code. */
+export function classifySignInError(error: unknown): SignInFailureKind {
+  const e = fields(error);
+  const name = e.__isAuthError === true && typeof e.name === "string" ? e.name : null;
+  if (name === "AuthRetryableFetchError") return "network";
+  if (name !== "AuthApiError") return "other";
+  const { status, code } = e;
+  if (status === 429 || (typeof code === "string" && RATE_LIMIT_CODES.has(code))) return "rateLimited";
+  return code === "invalid_credentials" ? "invalidCredentials" : "other";
 }
