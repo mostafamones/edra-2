@@ -231,3 +231,35 @@ test("auth errors are classified by type and code, never by message", () => {
   assert.equal(codeErrorOf(apiError(400, "anything"), "verify"), "unavailable");
   assert.equal(codeErrorOf(new Error("otp_expired"), "verify"), "unavailable");
 });
+
+test("recovery server failures spend the ticket; throttling keeps it; verification 503 can be repeated", async () => {
+  const verification = json(200, { recovery_ticket: TICKET, expires_at: "2026-12-15T10:10:00.000Z" });
+  const run = async (replies: Reply[]) => {
+    const h = harness({ "api/v1/auth/recovery/verification": [verification], "api/v1/auth/recovery/password": replies });
+    const grant = await h.service.verifyRecoveryCode({ phone: "+201001234567", code: "123456" });
+    assert.ok(grant.ok);
+    return { ...h, grant: grant.value };
+  };
+
+  for (const reply of [error(503, "SERVICE_UNAVAILABLE"), error(500, "INTERNAL"), error(502, "SIGN_OUT_INCOMPLETE"), error(504, "UNCODED_ERROR")]) {
+    const failed = await run([reply]);
+    assert.deepEqual(await failed.service.completeRecovery(failed.grant, "new password"), { ok: false, error: "password_maybe_changed" });
+    assert.equal(failed.service.heldTickets, 0);
+    // Never sent again.
+    assert.deepEqual(await failed.service.completeRecovery(failed.grant, "new password"), { ok: false, error: "session_expired" });
+    assert.equal(failed.requests.length, 2);
+  }
+
+  const throttled = await run([error(429, "THROTTLED", { retryAfter: 30 }), json(200, { password_changed: true, signed_out: true })]);
+  assert.deepEqual(await throttled.service.completeRecovery(throttled.grant, "new password"), { ok: false, error: "rate_limited", retryAfter: 30 });
+  assert.equal(throttled.service.heldTickets, 1);
+  assert.deepEqual(await throttled.service.completeRecovery(throttled.grant, "new password"), { ok: true, value: { otherSessionsSignedOut: true } });
+  assert.equal(throttled.requests.at(-1)!.body.recovery_ticket, TICKET);
+
+  const { service, requests } = harness({ "api/v1/auth/recovery/verification": [error(503, "SERVICE_UNAVAILABLE"), verification] });
+  assert.deepEqual(await service.verifyRecoveryCode({ phone: "+201001234567", code: "123456" }), { ok: false, error: "unavailable" });
+  // Not repeated automatically; the caller repeats the same code.
+  assert.equal(requests.length, 1);
+  assert.ok((await service.verifyRecoveryCode({ phone: "+201001234567", code: "123456" })).ok);
+  assert.deepEqual(requests[0]!.body, requests[1]!.body);
+});

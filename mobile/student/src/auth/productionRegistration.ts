@@ -294,9 +294,14 @@ export class ProductionRegistrationService implements RegistrationService {
       return fail("session_expired");
     }
     if (failure.code === "WEAK_PASSWORD") return fail("weak_password");
+    // Throttled before the ticket was used: it stays valid for the same request after `Retry-After`.
     if (failure.status === 429) return fail("rate_limited", failure.retryAfter);
-    // A 502 without the changed flag leaves the result unknown.
-    if (failure.status === 502) return fail("outcome_unknown");
+    if (failure.status >= 500) {
+      // `503 SERVICE_UNAVAILABLE`, `500 INTERNAL` or any other server failure: the password may or may not
+      // have changed. The contract treats the ticket as used, so it is never sent again.
+      this.tickets.delete(grant.handle);
+      return fail("password_maybe_changed");
+    }
     return fail("unavailable");
   }
 
