@@ -39,7 +39,7 @@ export function RootScreen({
   /** Opens the QR scanner route. */
   onScanInvitation: () => void;
 }) {
-  const { session, authHandoff, setup, links, invitations } = useServices();
+  const { session, authHandoff, setup, links, invitations, academies } = useServices();
   const { state, signingIn, scope } = useModel(session);
   const { pending } = useModel(links);
   // Remounting setup re-reads the trusted status (joining asked for setup again).
@@ -86,6 +86,7 @@ export function RootScreen({
               next={next}
               scope={scope}
               invitations={invitations}
+              academies={academies}
               links={links}
               openScanner={onScanInvitation}
               openUrl={(url) => void Linking.openURL(url).catch(() => {})}

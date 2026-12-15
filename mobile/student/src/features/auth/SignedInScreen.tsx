@@ -5,8 +5,8 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Button, SPACING, Text, useTheme } from "../../design/index.ts";
 
 /**
- * Temporary Home placeholder for an account with a connected academy (or without bound services): confirms
- * the account and offers sign-out. Phase 3 Home replaces it; it holds no account data.
+ * Signed in without bound services (an unconfigured build, which can't normally hold a session): confirms
+ * the account and offers sign-out. Configured builds continue to setup, joining and the academy landing.
  */
 export function SignedInScreen({ onSignOut, footer }: { onSignOut: () => void; footer?: ReactNode }) {
   const { colors } = useTheme();
