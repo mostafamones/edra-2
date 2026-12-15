@@ -2413,6 +2413,57 @@ export type Database = {
           },
         ]
       }
+      auth_recovery_attempts: {
+        Row: {
+          created_at: string
+          id: number
+          phone_hash: string
+          requester_hash: string
+        }
+        Insert: {
+          created_at?: string
+          id?: never
+          phone_hash: string
+          requester_hash: string
+        }
+        Update: {
+          created_at?: string
+          id?: never
+          phone_hash?: string
+          requester_hash?: string
+        }
+        Relationships: []
+      }
+      auth_recovery_tickets: {
+        Row: {
+          claim_id: string | null
+          claimed_at: string | null
+          created_at: string
+          expires_at: string
+          id: string
+          spent_at: string | null
+          user_id: string
+        }
+        Insert: {
+          claim_id?: string | null
+          claimed_at?: string | null
+          created_at?: string
+          expires_at: string
+          id: string
+          spent_at?: string | null
+          user_id: string
+        }
+        Update: {
+          claim_id?: string | null
+          claimed_at?: string | null
+          created_at?: string
+          expires_at?: string
+          id?: string
+          spent_at?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       concern_attachments: {
         Row: {
           academy_id: string
@@ -9532,6 +9583,10 @@ export type Database = {
         Args: never
         Returns: number
       }
+      begin_recovery_verification: {
+        Args: { p_phone_hash: string; p_requester_hash: string }
+        Returns: Json
+      }
       bump_attendance_revision: {
         Args: { p_session: Database["public"]["Tables"]["sessions"]["Row"] }
         Returns: number
@@ -9719,6 +9774,10 @@ export type Database = {
       claim_parent_messages: {
         Args: { p_allowed_phones?: string[]; p_limit: number }
         Returns: Json
+      }
+      claim_recovery_ticket: {
+        Args: { p_claim_id: string; p_id: string }
+        Returns: boolean
       }
       claim_signup_whatsapp_verification: {
         Args: { p_claim_hash: string; p_id: string }
@@ -10948,6 +11007,10 @@ export type Database = {
         }
         Returns: Json
       }
+      issue_recovery_ticket: {
+        Args: { p_expires_at: string; p_id: string; p_user_id: string }
+        Returns: boolean
+      }
       link_concern_entity: {
         Args: {
           p_academy_id: string
@@ -11597,6 +11660,10 @@ export type Database = {
         Args: { p_auth: string; p_endpoint: string }
         Returns: undefined
       }
+      release_recovery_ticket: {
+        Args: { p_claim_id: string; p_id: string }
+        Returns: boolean
+      }
       release_signup_whatsapp_verification: {
         Args: { p_claim_hash: string; p_id: string }
         Returns: boolean
@@ -12201,6 +12268,10 @@ export type Database = {
       signup_whatsapp_verification_status: {
         Args: { p_claim_hash: string; p_id: string }
         Returns: Json
+      }
+      spend_recovery_ticket: {
+        Args: { p_claim_id: string; p_id: string }
+        Returns: boolean
       }
       staff_can_manage_invitation: {
         Args: {
