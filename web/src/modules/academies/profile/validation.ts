@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { artworkColorSchema, artworkIdSchema } from "@/lib/artwork/schema";
 import { normalizeEgyptianPhone } from "@/lib/phone";
 
 import { ACADEMY_ICON_IDS } from "../validation";
@@ -15,13 +16,16 @@ const contactSchema = z.string().trim().nullable().transform((value, context) =>
   return normalized;
 });
 
-/** The five editable fields; unknown keys (slug, id, timestamps) are rejected, not ignored. Limits match the database. */
+/** The editable fields; unknown keys (slug, id, timestamps) are rejected, not ignored. Limits match the database. */
 export const academyProfileSchema = z.strictObject({
   name: z.string().trim().min(2, "Enter at least 2 characters").max(100, "Use 100 characters or fewer"),
   icon: z.enum(ACADEMY_ICON_IDS, "Choose an icon"),
   subject: z.string().trim().min(1, "Enter a subject").max(60, "Use 60 characters or fewer"),
   phone: contactSchema,
   whatsapp: contactSchema,
+  /** Banner artwork from the bundled library; a null color keeps the artwork's own. */
+  bannerArtwork: artworkIdSchema,
+  bannerColor: artworkColorSchema,
 });
 
 export type AcademyProfileFields = z.input<typeof academyProfileSchema>;
@@ -38,5 +42,6 @@ export type AcademyProfile = AcademyProfileInput & {
 };
 
 export function sameProfileValues(a: AcademyProfileInput, b: AcademyProfileInput) {
-  return a.name === b.name && a.icon === b.icon && a.subject === b.subject && a.phone === b.phone && a.whatsapp === b.whatsapp;
+  return a.name === b.name && a.icon === b.icon && a.subject === b.subject && a.phone === b.phone && a.whatsapp === b.whatsapp
+    && a.bannerArtwork === b.bannerArtwork && a.bannerColor === b.bannerColor;
 }

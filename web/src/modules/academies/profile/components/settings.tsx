@@ -7,12 +7,11 @@ import { Controller, useForm, useWatch } from "react-hook-form";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Call02Icon } from "@hugeicons/core-free-icons";
 import { SiFacebook, SiGooglemaps, SiInstagram, SiTiktok, SiWhatsapp } from "@/components/shared/brands";
-import { IconAlertCircle, IconLink, IconPlus } from "@/components/shared/icons";
+import { IconAlertCircle, IconPlus } from "@/components/shared/icons";
 import { toast } from "sonner";
 
 import { PhoneInput, TextInput } from "@/components/shared/app-input";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Label } from "@/components/ui/label";
@@ -23,6 +22,8 @@ import { cn } from "@/lib/utils";
 import { useAcademyScope, useAuth } from "@/modules/auth";
 
 import { ACADEMY_ICONS } from "../../icons";
+import { BannerPicker } from "./banner";
+import { academyIcon, ProfilePreview } from "./preview";
 import { loadAcademyProfile, saveAcademyProfile, type AcademyProfileResult } from "../actions";
 import { refreshProfileShell } from "../refresh";
 import { academyProfileSchema, sameProfileValues, type AcademyProfile, type AcademyProfileFields, type AcademyProfileInput } from "../validation";
@@ -40,6 +41,7 @@ const MESSAGES = {
 const national = (phone: string | null) => phone?.replace(/^\+20/, "") ?? "";
 const toFields = (profile: AcademyProfile): AcademyProfileFields => ({
   name: profile.name, icon: profile.icon, subject: profile.subject, phone: national(profile.phone), whatsapp: national(profile.whatsapp),
+  bannerArtwork: profile.bannerArtwork, bannerColor: profile.bannerColor,
 });
 
 export function AcademyProfileSettings({ profile }: { profile: AcademyProfile | null }) {
@@ -107,7 +109,8 @@ function ProfileForm({ profile }: { profile: AcademyProfile }) {
 
   const { errors, isSubmitting, isDirty } = form.formState;
   const readOnly = !profile.canEdit;
-  const [name, subject, icon, phone, whatsapp] = useWatch({ control: form.control, name: ["name", "subject", "icon", "phone", "whatsapp"] });
+  const [name, subject, icon, bannerArtwork, bannerColor] = useWatch({ control: form.control, name: ["name", "subject", "icon", "bannerArtwork", "bannerColor"] });
+  const preview = { icon, name, subject, slug: profile.slug };
   return (
     <form className={cn("grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]", FILLED_INPUTS)} onSubmit={form.handleSubmit(onSubmit)} noValidate>
       <div className="flex min-w-0 flex-col gap-8">
@@ -125,6 +128,16 @@ function ProfileForm({ profile }: { profile: AcademyProfile }) {
               </div>
               <TextInput label="Subject" dir="auto" required maxLength={60} error={errors.subject?.message} {...form.register("subject")} />
               {errors.icon && <p role="alert" className="text-xs text-destructive">{errors.icon.message}</p>}
+              <div className="flex flex-col gap-2">
+                <span aria-hidden="true" className="text-sm leading-none font-medium select-none">Banner</span>
+                <BannerPicker disabled={readOnly || isSubmitting} value={{ artwork: bannerArtwork, color: bannerColor ?? null }}
+                  onChange={next => {
+                    form.setValue("bannerArtwork", next.artwork, { shouldDirty: true });
+                    form.setValue("bannerColor", next.color, { shouldDirty: true });
+                  }}
+                  preview={draft => <ProfilePreview {...preview} bannerArtwork={draft.artwork} bannerColor={draft.color} className="ring-1 ring-border" />} />
+                {(errors.bannerArtwork || errors.bannerColor) && <p role="alert" className="text-xs text-destructive">{errors.bannerArtwork?.message ?? errors.bannerColor?.message}</p>}
+              </div>
             </div>
           </Section>
           <Section title="Contact" action={<AddContact />}>
@@ -156,7 +169,7 @@ function ProfileForm({ profile }: { profile: AcademyProfile }) {
       {/* On small screens the preview leads; on wide screens it stays beside the form while it scrolls. */}
       <div className="order-first flex flex-col gap-2 lg:sticky lg:top-6 lg:order-none">
         <span className="text-sm font-medium text-muted-foreground">Preview</span>
-        <ProfilePreview icon={icon} name={name} subject={subject} slug={profile.slug} phone={phone ?? ""} whatsapp={whatsapp ?? ""} />
+        <ProfilePreview {...preview} bannerArtwork={bannerArtwork} bannerColor={bannerColor ?? null} />
       </div>
       {!readOnly && (isDirty || isSubmitting) && (
         <UnsavedBar pending={isSubmitting} saveDisabled={notice?.kind === "conflict"} onDiscard={() => { form.reset(); setNotice(null); }} />
@@ -221,55 +234,6 @@ function Section({ title, className, action, children }: { title: string; classN
       </div>
       {children}
     </section>
-  );
-}
-
-function academyIcon(icon: string) {
-  return ACADEMY_ICONS[icon as keyof typeof ACADEMY_ICONS] ?? ACADEMY_ICONS.school;
-}
-
-/** How the academy appears to others, updated as the fields change. The banner leaves room for later customization. */
-function ProfilePreview({ icon, name, subject, slug, phone, whatsapp }: {
-  icon: string; name: string; subject: string; slug: string; phone: string; whatsapp: string;
-}) {
-  const { Icon } = academyIcon(icon);
-  // The fields hold the national number after the +20 prefix.
-  const links = [
-    phone.trim() && { label: "Phone", href: `tel:+20${phone.trim()}`, icon: CONTACT_ICONS.phone },
-    whatsapp.trim() && { label: "WhatsApp", href: `https://wa.me/20${whatsapp.trim()}`, icon: CONTACT_ICONS.whatsapp },
-  ].filter((link) => !!link);
-  return (
-    <div aria-label="Preview" role="figure" className="overflow-hidden rounded-xl bg-card">
-      <div className="relative h-24 bg-linear-to-br from-primary via-primary/70 to-primary/30">
-        {links.length > 0 && <div className="absolute top-3 right-3 flex rounded-full bg-background/60 shadow-sm backdrop-blur">
-          {links.map((link) => (
-            <a key={link.label} href={link.href} target="_blank" rel="noreferrer" aria-label={link.label}
-              className="flex h-8.5 w-10 items-center justify-center rounded-full transition-colors outline-none hover:bg-background focus-visible:ring-3 focus-visible:ring-ring/50">
-              <link.icon.Icon className={cn("size-4", link.icon.color)} />
-            </a>
-          ))}
-        </div>}
-      </div>
-      <div className="flex flex-col gap-3 px-5 pb-5">
-        <div className="flex items-start gap-3">
-          <span className="-mt-6 flex size-18 shrink-0 items-center justify-center rounded-2xl bg-primary text-primary-foreground">
-            <Icon className="size-9" aria-hidden="true" />
-          </span>
-          <div className="grid min-w-0 pt-2.5">
-            <p dir="auto" className={cn("truncate font-heading text-lg font-semibold", !name.trim() && "text-muted-foreground")}>
-              {name.trim() || "Academy name"}
-            </p>
-          </div>
-        </div>
-        <p dir="ltr" className="flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground">
-          <IconLink className="size-4 shrink-0" aria-hidden="true" />
-          <span className="truncate">edra.academy/{slug}</span>
-        </p>
-        <Badge dir="auto" variant="secondary" className={cn("max-w-full self-start", !subject.trim() && "text-muted-foreground")}>
-          <span className="truncate">{subject.trim() || "Subject"}</span>
-        </Badge>
-      </div>
-    </div>
   );
 }
 
