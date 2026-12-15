@@ -16,6 +16,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Kbd } from "@/components/ui/kbd";
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from "@/components/ui/sidebar";
+import { artworkLook } from "@/lib/artwork";
+import { cn } from "@/lib/utils";
 import { useAuth } from "@/modules/auth";
 
 const academyIcons: Record<string, AppIcon> = {
@@ -33,6 +35,17 @@ const academyIcons: Record<string, AppIcon> = {
 export function AcademyIcon({ icon, className = "size-4" }: { icon: string | undefined; className?: string }) {
   const Icon = academyIcons[icon ?? ""] ?? School;
   return <Icon className={className} aria-hidden="true" />;
+}
+
+/** The academy's icon on its banner gradient, in the banner's accent; the primary color until the banner is known. */
+function AcademyTile({ academy, className }: { academy: AcademyEntry | null | undefined; className: string }) {
+  const look = artworkLook(academy?.bannerArtwork, academy?.bannerColor);
+  return (
+    <span className={cn("flex shrink-0 items-center justify-center bg-primary text-primary-foreground", className)}
+      style={look ? { background: look.background, color: look.accent } : undefined}>
+      <AcademyIcon icon={academy?.icon} />
+    </span>
+  );
 }
 
 export function AcademySwitcher() {
@@ -72,9 +85,7 @@ export function AcademySwitcher() {
         <DropdownMenu open={open} onOpenChange={setOpen}>
           <DropdownMenuTrigger asChild>
             <SidebarMenuButton size="lg" className="w-full font-heading transition-[width,height,padding,margin] group-data-[collapsible=icon]:ms-2 data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground" aria-label={activeAcademy ? `Switch academy, current: ${activeAcademy.name}` : "Switch academy"}>
-              <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-                <AcademyIcon icon={activeAcademy?.icon} />
-              </span>
+              <AcademyTile academy={activeAcademy} className="size-8 rounded-lg" />
               <span className="grid min-w-0 flex-1 text-left text-base">
                 <span className="truncate font-medium">{activeAcademy?.name ?? (academiesLoading ? "Loading academies" : "No academy")}</span>
               </span>

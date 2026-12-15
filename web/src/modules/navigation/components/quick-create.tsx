@@ -14,6 +14,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { useSidebar } from "@/components/ui/sidebar";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { artworkLook } from "@/lib/artwork";
+import { cn } from "@/lib/utils";
 import { useAuth } from "@/modules/auth";
 
 import { canViewStaffItem, STAFF_CREATE_ITEMS } from "../manifest";
@@ -31,14 +33,18 @@ export function QuickCreate({ labeled = false }: { labeled?: boolean }) {
   const href = useCanonicalHref();
   const { activeAcademy } = useAuth();
   const { setOpenMobile, state } = useSidebar();
+  // Matches the active academy's tile: its banner gradient with the banner's accent; the primary color until known.
+  // The gradient starts at the border box so the button's transparent border shows no seam.
+  const look = artworkLook(activeAcademy?.bannerArtwork, activeAcademy?.bannerColor);
+  const academyColors = look ? { style: { background: look.background, backgroundOrigin: "border-box", color: look.accent }, className: "hover:brightness-125" } : { style: undefined, className: "" };
   return (
     <DropdownMenu>
       <Tooltip>
         <TooltipTrigger asChild>
           <DropdownMenuTrigger asChild>
-            {labeled ? <Button type="button" size="sm" className="flex-1 group-data-[collapsible=icon]:size-8 group-data-[collapsible=icon]:flex-none group-data-[collapsible=icon]:px-0">
+            {labeled ? <Button type="button" size="sm" style={academyColors.style} className={cn("flex-1 transition-[filter] group-data-[collapsible=icon]:size-8 group-data-[collapsible=icon]:flex-none group-data-[collapsible=icon]:px-0", academyColors.className)}>
               <HugeiconsIcon icon={Add01Icon} strokeWidth={1.5} aria-hidden="true" /><span className="group-data-[collapsible=icon]:sr-only">Quick Create</span>
-            </Button> : <Button type="button" size="icon-sm" aria-label="Quick Create">
+            </Button> : <Button type="button" size="icon-sm" aria-label="Quick Create" style={academyColors.style} className={cn("transition-[filter]", academyColors.className)}>
               <HugeiconsIcon icon={Add01Icon} strokeWidth={1.5} aria-hidden="true" />
             </Button>}
           </DropdownMenuTrigger>

@@ -25,14 +25,15 @@ export async function listStaffAcademies(authority?: Authority | null): Promise<
     userId = user.id;
   }
   const { data, error } = await client.from("academy_memberships")
-    .select("academy_id, role, academies!inner(name, slug, icon)")
+    .select("academy_id, role, academies!inner(name, slug, icon, banner_artwork, banner_color)")
     .eq("user_id", userId).is("suspended_at", null).order("academy_id");
   // The database refuses ended sessions; the browser cookie must be cleared through sign-out.
   if (!authority && error?.code === "EDRA_SESSION_INACTIVE") redirect("/auth/session-ended");
   if (error) throw error;
   return (data ?? []).flatMap(row => {
     if (!isAcademyRole(row.role)) return [];
-    return [{ id: row.academy_id, role: row.role, ...row.academies }];
+    const { banner_artwork: bannerArtwork, banner_color: bannerColor, ...academy } = row.academies;
+    return [{ id: row.academy_id, role: row.role, ...academy, bannerArtwork, bannerColor }];
   });
 }
 

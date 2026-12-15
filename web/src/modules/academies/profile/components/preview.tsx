@@ -21,7 +21,7 @@ export function ProfilePreview({ icon, name, subject, slug, bannerArtwork, banne
       <ArtworkArt artwork={bannerArtwork} color={bannerColor} className="h-24" />
       <div className="flex flex-col gap-3 px-5 pb-5">
         <div className="flex items-start gap-3">
-          <span className="-mt-6 flex size-18 shrink-0 items-center justify-center rounded-2xl bg-primary text-primary-foreground ring-3 ring-card"
+          <span className="relative z-10 -mt-6 flex size-18 shrink-0 items-center justify-center rounded-2xl bg-primary text-primary-foreground ring-3 ring-card"
             style={look ? { background: look.background, color: look.accent } : undefined}>
             <Icon className="size-9" aria-hidden="true" />
           </span>
