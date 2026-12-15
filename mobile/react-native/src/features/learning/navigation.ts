@@ -12,6 +12,7 @@ export type LearningRoute =
   | Readonly<{ key: string; kind: 'exam'; examId: string; title: string }>
   | Readonly<{ key: string; kind: 'examStudent'; examId: string; recordId: string; title: string }>
   | Readonly<{ key: string; kind: 'examEditor'; examId: string | null }>
+  | Readonly<{ key: string; kind: 'assignmentEditor'; assignmentId: string | null }>
 
 type Without<T> = T extends unknown ? Omit<T, 'key'> : never
 

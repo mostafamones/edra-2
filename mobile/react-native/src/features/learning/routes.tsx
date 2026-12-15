@@ -15,6 +15,9 @@ import { programLabel } from './present.ts'
 import { ExamScreen, ExamSheetScreen } from './exams/ExamScreens.tsx'
 import { ExamEditor } from './exams/ExamEditor.tsx'
 import { ExamEditorModel } from './exams/editor.ts'
+import { AssignmentEditor } from './assignments/AssignmentEditor.tsx'
+import { AssignmentEditorModel } from './assignments/editor.ts'
+import { assignmentEvents } from './assignments/events.ts'
 import { AcademyResource } from '../teaching/models.ts'
 import type { GroupsPage } from '../teaching/contract.ts'
 import { Empty, Pending } from '../teaching/ui.tsx'
@@ -111,6 +114,12 @@ export function learningRoutes({ context, deps, navigator, models, platform }: {
               if (route.examId) void models.exams.peek(route.examId)?.load()
             }} />,
         }
+      case 'assignmentEditor':
+        return {
+          key: route.key,
+          guarded: true,
+          element: <AssignmentEditorRoute key={route.key} context={context} deps={deps} models={models} assignmentId={route.assignmentId} platform={platform} onDone={() => navigator.pop(index)} />,
+        }
       case 'create':
         return {
           key: route.key,
@@ -192,11 +201,34 @@ function ExamStudentRoute({ models, deps, examId, recordId, onDone, platform }: 
   return <ExamSheetScreen model={sheet} onDone={onDone} platform={platform} />
 }
 
-function EditorShell({ platform, onDone, children }: { platform: Platform; onDone: () => void; children: ReactNode }) {
+/** New or existing assignment preparation over the academy structure of the open year. */
+function AssignmentEditorRoute({ context, deps, models, assignmentId, onDone, platform }: {
+  context: AcademyContext; deps: TeachingDeps; models: LearningModels; assignmentId: string | null; onDone: () => void; platform: Platform
+}) {
+  const [structure] = useState(() => new AcademyResource<GroupsPage>(context, { ...deps, path: (c) => `api/v1/academies/${c.academyId}/groups` }))
+  useModel(structure)
+  useEffect(() => void structure.load(), [structure])
+  const year = structure.value?.academic_year?.id ?? null
+  const changed = () => assignmentEvents.emit()
+  const [model, setModel] = useState<AssignmentEditorModel | null>(() => (assignmentId ? new AssignmentEditorModel(context, deps, { assignmentId }, changed) : null))
+  useEffect(() => {
+    if (!model && year) setModel(new AssignmentEditorModel(context, deps, { yearId: year }, changed))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [model, year, context, deps])
+  useEffect(() => () => model?.dispose(), [model])
+  if (!model) {
+    const body = structure.state.kind === 'failed' ? <Empty text={structure.state.message} action="Retry" onAction={() => void structure.load()} />
+      : structure.value && !year ? <Empty text="No open academic year" /> : <Pending label="Loading" />
+    return <EditorShell platform={platform} onDone={onDone} title="New assignment">{body}</EditorShell>
+  }
+  return <AssignmentEditor model={model} structure={structure.value} manager={!!models.catalog.catalog?.manager} onDone={onDone} platform={platform} />
+}
+
+function EditorShell({ platform, onDone, title = 'New exam', children }: { platform: Platform; onDone: () => void; title?: string; children: ReactNode }) {
   const theme = useTheme()
   return (
     <View style={{ flex: 1, backgroundColor: theme.canvas }}>
-      <platform.Header title="New exam" leading={{ title: 'Done', onPress: onDone }} />
+      <platform.Header title={title} leading={{ title: 'Done', onPress: onDone }} />
       {children}
     </View>
   )

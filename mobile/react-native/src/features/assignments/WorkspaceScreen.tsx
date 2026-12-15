@@ -25,10 +25,10 @@ import {
 } from './views.ts'
 import { FILTERS, SORTS, WorkspaceModel } from './workspace.ts'
 
-type Props = { summary: AssignmentSummary; context: AcademyContext; parent: AssignmentsModel; platform: AssessmentPlatform; onClose: () => void }
+type Props = { summary: AssignmentSummary; context: AcademyContext; parent: AssignmentsModel; platform: AssessmentPlatform; onClose: () => void; onEdit?: () => void }
 
 /** One assignment (WorkspaceView.swift): server-searched students with filters, marking entry points and announcement. */
-export function WorkspaceScreen({ summary, context, parent, platform, onClose }: Props) {
+export function WorkspaceScreen({ summary, context, parent, platform, onClose, onEdit }: Props) {
   const [model] = useState(() => new WorkspaceModel(summary, context, parent))
   useModel(model)
   const [searchText, setSearchText] = useState('')
@@ -75,7 +75,9 @@ export function WorkspaceScreen({ summary, context, parent, platform, onClose }:
     : { kind: 'icon', icon: 'chevron-left', label: 'Back', onPress: onClose }
   // Without a search tab there is nothing to turn into the confirm button.
   const trailing: BarItem | null =
-    !model.isSelecting || platform.hasSearchTab
+    !model.isSelecting
+      ? (onEdit ? { kind: 'icon', icon: 'file-edit', label: 'Edit assignment', onPress: onEdit } : null)
+      : platform.hasSearchTab
       ? null
       : sending
         ? { kind: 'progress' }

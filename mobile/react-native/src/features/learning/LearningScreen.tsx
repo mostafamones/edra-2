@@ -49,8 +49,7 @@ export function LearningScreen({ context, deps, catalog, navigator, assessments,
       {navigator.segment === 'lessons'
         ? <Lessons catalog={catalog} navigator={navigator} platform={platform} />
         : navigator.segment === 'exams'
-          ? <ExamsView list={exams} bottom={bottom} onOpen={(exam) => navigator.push({ kind: 'exam', examId: exam.id, title: exam.title })}
-            onCreate={() => navigator.push({ kind: 'examEditor', examId: null })} />
+          ? <ExamsView list={exams} bottom={bottom} onOpen={(exam) => navigator.push({ kind: 'exam', examId: exam.id, title: exam.title })} />
           : <View style={styles.fill}>{assessments}</View>}
     </View>
   )

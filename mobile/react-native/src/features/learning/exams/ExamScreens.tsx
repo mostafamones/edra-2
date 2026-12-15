@@ -7,7 +7,7 @@ import { type } from '../../../design/type.ts'
 import { FeatureIcon } from '../../../platform/chrome/FeatureIcon.tsx'
 import { useDebounced, useModel } from '../../sessions/screens/hooks.ts'
 import { useRefresh } from '../../sessions/screens/SessionsHomeScreen.tsx'
-import { ActionButton, Empty, Pending, SearchField } from '../../teaching/ui.tsx'
+import { Empty, Pending, SearchField } from '../../teaching/ui.tsx'
 import { Box, Line, type Platform } from '../LessonScreen.tsx'
 import type { ExamStudent, ExamSummary } from './contract.ts'
 import { examEvents } from './events.ts'
@@ -49,7 +49,7 @@ function Chips<K extends string>({ options, value, onChange, label }: { options:
 }
 
 /** Learning › Exams: the academy's exams with phase chips and title search, newest first; rows open the workspace. */
-export function ExamsView({ list, onOpen, onCreate, bottom }: { list: ExamListModel; onOpen: (exam: ExamSummary) => void; onCreate: () => void; bottom: number }) {
+export function ExamsView({ list, onOpen, bottom }: { list: ExamListModel; onOpen: (exam: ExamSummary) => void; bottom: number }) {
   const colors = useColors()
   useModel(list)
   const [search, setSearch] = useState(list.search)
@@ -76,7 +76,6 @@ export function ExamsView({ list, onOpen, onCreate, bottom }: { list: ExamListMo
         <View style={styles.head}>
           <SearchField value={search} onChange={setSearch} label="Search exams" />
           <Chips options={PHASE_FILTERS} value={list.filter} label="Phase" onChange={(filter) => void list.load({ filter })} />
-          <ActionButton title="New exam" onPress={onCreate} />
         </View>
       )}
       ListEmptyComponent={empty}
