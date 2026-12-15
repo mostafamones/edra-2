@@ -1,5 +1,5 @@
 import { useImperativeHandle, useState, type RefObject } from "react";
-import { ArrowLeft01Icon } from "@hugeicons/core-free-icons";
+import { ArrowLeft01Icon, Link01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Button } from "@/components/ui/button";
 import { Command, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
@@ -10,7 +10,7 @@ import { RecordIcon } from "./record-icon";
 import { ConcernFeedback } from "./feedback";
 
 export type SearchProps = {
-  scope: ConcernScope; concernId: string | null; chosen: ConcernLink[]; onPick: (record: ConcernLink) => void;
+  scope: ConcernScope; concernId: string | null; chosen: ConcernLink[]; linked?: ConcernLink[]; onPick: (record: ConcernLink) => void;
 };
 
 function shortName(record: ConcernLink) {
@@ -20,7 +20,7 @@ function shortName(record: ConcernLink) {
 export type RecordKeys = (key: string) => boolean;
 type Inline = { query: string; keys: RefObject<RecordKeys | null> };
 
-export function RecordSearch({ scope, concernId, chosen, onPick, back, inline }: SearchProps & { back?: () => void; inline?: Inline }) {
+export function RecordSearch({ scope, concernId, chosen, linked = [], onPick, back, inline }: SearchProps & { back?: () => void; inline?: Inline }) {
   const [text, setInput] = useState("");
   const input = inline?.query ?? text;
   const [highlight, setHighlight] = useState({ query: "", key: "" });
@@ -28,15 +28,25 @@ export function RecordSearch({ scope, concernId, chosen, onPick, back, inline }:
   const seen = new Set(chosen.map(recordKey));
   const items: ConcernLink[] = [];
   const names = new Map<string, number>();
-  for (const page of search.data?.pages ?? []) {
-    for (const record of page.items) {
-      const key = recordKey(record);
-      if (!record.label || seen.has(key) || !concernLinkKindSchema.safeParse(record.kind).success) continue;
-      seen.add(key);
-      items.push(record);
-      if (record.kind === "student") names.set(shortName(record), (names.get(shortName(record)) ?? 0) + 1);
-    }
+  const results = search.data?.pages.flatMap(page => page.items) ?? [];
+  const add = (record: ConcernLink) => {
+    const key = recordKey(record);
+    if (!record.label || seen.has(key) || !concernLinkKindSchema.safeParse(record.kind).success) return;
+    seen.add(key);
+    items.push(record);
+    if (record.kind === "student") names.set(shortName(record), (names.get(shortName(record)) ?? 0) + 1);
+  };
+  // Include linked records even if they're beyond the loaded pages. Prefer search rows for group and archive details.
+  const needle = input.trim().toLowerCase();
+  const matches = new Map(results.map(record => [recordKey(record), record]));
+  for (const record of linked) {
+    if (!record.label) continue;
+    const match = matches.get(recordKey(record));
+    if (match) add(match);
+    else if ([record.label, record.level, record.info, record.groupName].filter(Boolean).join(" ").toLowerCase().includes(needle)) add(record);
   }
+  const linkedCount = items.length;
+  results.forEach(add);
   const more = () => { if (!search.isFetching && search.hasNextPage) void search.fetchNextPage(); };
   // For # queries the editor keeps focus. The paperclip picker uses Command's own input and keyboard handling.
   const index = highlight.query === input ? Math.max(0, items.findIndex(item => recordKey(item) === highlight.key)) : 0;
@@ -67,7 +77,7 @@ export function RecordSearch({ scope, concernId, chosen, onPick, back, inline }:
         const list = event.currentTarget;
         if (list.scrollHeight - list.scrollTop - list.clientHeight < 100 && !search.isError) more();
       }}>
-      {items.map(item => {
+      {items.map((item, position) => {
         const student = item.kind === "student";
         const name = student && names.get(shortName(item)) === 1 ? shortName(item) : item.label;
         const facts = [student ? item.info : recordFacts(item), item.groupName, item.archived ? "Archived" : null].filter(Boolean).join(" · ");
@@ -77,6 +87,9 @@ export function RecordSearch({ scope, concernId, chosen, onPick, back, inline }:
           <span className="min-w-0 flex-1"><span className="block truncate font-medium" dir="auto">{name}</span>
             {facts && <span className="block truncate text-xs text-muted-foreground" dir="auto">{facts}</span>}
           </span>
+          {position < linkedCount && <span className="text-muted-foreground" title="Linked to this concern">
+            <HugeiconsIcon icon={Link01Icon} strokeWidth={1.5} className="size-3.5" aria-label="Linked to this concern" />
+          </span>}
         </CommandItem>;
       })}
       {search.isError ? <ConcernFeedback retry={() => search.isFetchNextPageError ? more() : void search.refetch()}>Could not load records</ConcernFeedback>

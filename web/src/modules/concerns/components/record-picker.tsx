@@ -8,7 +8,7 @@ import { RecordSearch, type SearchProps } from "./record-search";
 function focusList(element: HTMLDivElement | null) { element?.focus(); }
 
 /** The composer starts with attachment choices. Settings and creation open search directly. */
-export function RecordPicker({ scope, concernId, chosen, onPick, attachments, children }: SearchProps & {
+export function RecordPicker({ scope, concernId, chosen, linked, onPick, attachments, children }: SearchProps & {
   attachments?: { browse: (imagesOnly: boolean) => void; filesFull: boolean; recordsFull: boolean };
   /** The trigger (a PopoverTrigger child). */
   children: ReactNode;
@@ -34,7 +34,7 @@ export function RecordPicker({ scope, concernId, chosen, onPick, attachments, ch
             <CommandShortcut><HugeiconsIcon icon={ArrowRight01Icon} strokeWidth={1.5} aria-hidden="true" /></CommandShortcut>
           </CommandItem>
         </CommandList>
-      </Command> : <RecordSearch scope={scope} concernId={concernId} chosen={chosen}
+      </Command> : <RecordSearch scope={scope} concernId={concernId} linked={linked} chosen={chosen}
         back={attachments ? () => setShowRecords(false) : undefined} onPick={record => { close(); onPick(record); }} />}
     </PopoverContent>
   </Popover>;

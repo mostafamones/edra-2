@@ -403,6 +403,37 @@ describe("floating concern panel consumers", () => {
     expect(state.sendConcernMessage.mock.calls[1][0]).toEqual(sent);
   });
 
+  it("prioritizes linked records in both chat pickers without duplicating search hits or staged records", async () => {
+    state.links = [
+      { kind: "group", id: "44444444-4444-4444-8444-444444444444", label: "Physics B" },
+      { kind: "exam", id: "77777777-7777-4777-8777-777777777777", label: "Midterm" },
+      { kind: "group", id: "gone", label: null },
+    ];
+    mount(); await openChat();
+    const box = await screen.findByLabelText("Message");
+    await waitFor(() => expect(document.activeElement).toBe(box));
+    await screen.findByText("Physics B");
+    fireEvent.click(screen.getByRole("button", { name: "Attach" }));
+    fireEvent.click(await screen.findByRole("option", { name: "Edra record" }));
+    await screen.findByRole("option", { name: /Sara Ali/ });
+    const options = screen.getAllByRole("option");
+    expect(options.slice(0, 3).map(item => item.title)).toEqual(["Physics B", "Midterm", "Sara Ali Hassan"]);
+    expect(screen.getAllByRole("option", { name: /Midterm/ })).toHaveLength(1);
+    expect(screen.queryByRole("option", { name: /Unavailable/ })).toBeNull();
+    fireEvent.change(screen.getByLabelText("Search records"), { target: { value: "physics" } });
+    expect(screen.queryByRole("option", { name: /Midterm/ })).toBeNull();
+    fireEvent.click(await screen.findByRole("option", { name: /Physics B/ }));
+    await screen.findByRole("list", { name: "Records to send" });
+    act(() => box.focus());
+    typeMessage(box, "#");
+    await screen.findByRole("option", { name: /Sara Ali/ });
+    expect(screen.queryByRole("option", { name: /Physics B/ })).toBeNull();
+    expect(screen.getAllByRole("option")[0].title).toBe("Midterm");
+    fireEvent.keyDown(box, { key: "Enter" });
+    expect(within(screen.getByRole("list", { name: "Records to send" })).getByText("Midterm")).toBeTruthy();
+    expect(state.sendConcernMessage).not.toHaveBeenCalled();
+  });
+
   it("attaches records at the caret with #, without a second input or an accidental send", async () => {
     mount(); await openChat();
     const box = await screen.findByLabelText("Message");

@@ -7,7 +7,7 @@ import { CONCERN_LIMITS } from "../contracts";
 import { concernMediaSummary } from "../media";
 import { QuotedText } from "./quote";
 import { type ConcernLink, type ConcernMessage, type ConcernParticipant } from "../validation";
-import type { ConcernScope } from "../queries";
+import { useConcernLinks, type ConcernScope } from "../queries";
 import { addRecord, recordKey, recordRef } from "../records";
 import { RecordCard } from "./record-card";
 import { RecordPicker } from "./record-picker";
@@ -54,6 +54,8 @@ export function ConcernComposer({ scope, concernId, inSettings, active, onSend, 
   const [dragging, setDragging] = useState(false);
   // Files stay on this device until the message is sent; chosen records go with it.
   const [staged, setStaged] = useState<ConcernUpload[]>([]);
+  // Subscribe to the strip’s existing query without starting a second fetch or loading links for private chats.
+  const linked = useConcernLinks(scope, concernId, false).data;
   const [records, setRecords] = useState<ConcernLink[]>([]);
   const input = useRef<HTMLElement>(null);
   const picker = useRef<HTMLInputElement>(null);
@@ -133,10 +135,10 @@ export function ConcernComposer({ scope, concernId, inSettings, active, onSend, 
     </InputGroup>{problem && <p role="alert" className="px-2 text-xs text-destructive">{problem}</p>}</> : <ConcernMessageInput id="concern-message" label="Message" autoFocus={active} inputRef={input} value={body} participants={participants} avatarUrls={avatarUrls} header={header} error={problem}
       className={dragging ? "border-dashed border-primary bg-primary/5 has-[[data-slot=input-group-control]:focus-visible]:bg-primary/5" : undefined}
       onChange={(text) => { if (text !== body) setProblem(null); setBody(text); if (!editing) onTyping(text.trim().length > 0); }}
-      recordSearch={editing || recordsFull ? undefined : { scope, concernId, chosen: records, onPick: pickRecord }}
+      recordSearch={editing || recordsFull ? undefined : { scope, concernId, linked, chosen: records, onPick: pickRecord }}
       onMention={(participant) => setMentions((current) => [...current.filter((entry) => entry.userId !== participant.userId), participant])}
       onBlur={() => onTyping(false)}>
-      {!editing && <RecordPicker scope={scope} concernId={concernId} chosen={records} attachments={{ browse, filesFull, recordsFull }}
+      {!editing && <RecordPicker scope={scope} concernId={concernId} linked={linked} chosen={records} attachments={{ browse, filesFull, recordsFull }}
         onPick={pickRecord}>
         <ConcernIconButton label="Attach" icon={Attachment01Icon} disabled={filesFull && recordsFull} />
       </RecordPicker>}
