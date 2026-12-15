@@ -4,6 +4,8 @@ import { Linking } from "react-native";
 
 import { STUDENT_SCHEME } from "./appIdentity.ts";
 import { ApiClient } from "./api/client.ts";
+import { previewInvitation, type InvitationPreviewResult } from "./api/invitationPreview.ts";
+import { ApiJoinService, type JoinService } from "./api/invitations.ts";
 import { nativeFetch } from "./api/nativeFetch.ts";
 import { PublicApiClient } from "./api/publicClient.ts";
 import { ApiSetupService, type SetupService } from "./api/studentSetup.ts";
@@ -14,6 +16,7 @@ import { createSupabaseAuthority, secureItems } from "./auth/supabaseAuthority.t
 import { transientAuthFactory } from "./auth/transientAuth.ts";
 import { bundledConfiguration } from "./config.ts";
 import type { EnvironmentResult } from "./environment.ts";
+import { trustedInvitationHosts, type InvitationLink } from "./links/deepLinks.ts";
 import { LinkIntake } from "./links/intake.ts";
 import { PendingInvitationStore } from "./links/pendingInvitation.ts";
 import type { Model } from "./core/model.ts";
@@ -46,6 +49,20 @@ export type AppServices = Readonly<{
    * exists (no account can be signed in then).
    */
   setup: SetupService | null;
+  /**
+   * Joining (docs/joining.md): the credential-free preview (never with the bearer, signed in or out) and the
+   * bearer resolution and confirmation. `null` until public configuration exists.
+   */
+  invitations: InvitationServices | null;
+}>;
+
+export type InvitationPreviewer = (invitation: InvitationLink, signal?: AbortSignal) => Promise<InvitationPreviewResult>;
+
+export type InvitationServices = Readonly<{
+  preview: InvitationPreviewer;
+  join: JoinService;
+  /** The configured student origin, for the public booking form of a first-time booking. */
+  origin: string;
 }>;
 
 let shared: AppServices | null = null;
@@ -78,10 +95,22 @@ export function appServices(): AppServices {
         })
       : null;
   const setup = api && authority ? new ApiSetupService({ api, accessToken: () => authority.accessToken(false) }) : null;
-  const links = new LinkIntake(new PendingInvitationStore(secureItems), { scheme: STUDENT_SCHEME });
+  const invitations: InvitationServices | null =
+    api && publicApi && configuration.status === "configured"
+      ? {
+          preview: (invitation, signal) => previewInvitation(publicApi, invitation, signal),
+          join: new ApiJoinService(api),
+          origin: configuration.configuration.apiOrigin,
+        }
+      : null;
+  // Pasted and scanned HTTPS links are trusted only on the configured student origin.
+  const links = new LinkIntake(new PendingInvitationStore(secureItems), {
+    scheme: STUDENT_SCHEME,
+    trustedHosts: configuration.status === "configured" ? trustedInvitationHosts(configuration.configuration.apiOrigin) : [],
+  });
   void session.restore();
   void links.start(Linking);
-  shared = Object.freeze({ configuration, session, api, publicApi, links, registration, authHandoff: new AuthHandoff(), setup });
+  shared = Object.freeze({ configuration, session, api, publicApi, links, registration, authHandoff: new AuthHandoff(), setup, invitations });
   return shared;
 }
 

@@ -8,6 +8,12 @@ export interface LinkSource {
   addEventListener(type: "url", handler: (event: { url: string }) => void): { remove(): void };
 }
 
+/**
+ * What a scan or paste produced. `unsupported`: not an Edra invitation link (offer another). `invalid`: an
+ * Edra invitation path with a malformed token. `storageFailed`: it couldn't be kept.
+ */
+export type AcceptResult = "accepted" | "invalid" | "unsupported" | "storageFailed";
+
 /** The latest intake outcome, without the URL itself (it may carry a secret). */
 export type IntakeEvent =
   | { type: "invitation"; invitation: PendingInvitation; sequence: number }
@@ -32,7 +38,7 @@ export class LinkIntake extends Model {
   /** The cold-launch URL, while a duplicate live delivery of it during startup may still arrive. */
   private coldUrl: string | null = null;
   private subscription: { remove(): void } | null = null;
-  private tail: Promise<void> = Promise.resolve();
+  private tail: Promise<unknown> = Promise.resolve();
 
   constructor(store: PendingInvitationStore, options: DeepLinkOptions) {
     super();
@@ -92,6 +98,26 @@ export class LinkIntake extends Model {
     });
   }
 
+  /**
+   * A scanned QR value or pasted text, answered directly so the scanner and paste sheet can respond. The
+   * text is parsed, never fetched or opened. Surrounding whitespace from a paste is ignored. A recognised
+   * invitation replaces the pending one and is announced like any other link.
+   */
+  accept(text: string): Promise<AcceptResult> {
+    return this.enqueue(async () => {
+      const result = parseDeepLink(text.trim(), this.options);
+      if (!result.ok) return result.reason;
+      try {
+        this.pending = await this.store.save(result.link.invitation);
+      } catch {
+        this.emit({ type: "storageFailed", sequence: ++this.sequence });
+        return "storageFailed";
+      }
+      this.emit({ type: "invitation", invitation: this.pending, sequence: ++this.sequence });
+      return "accepted";
+    });
+  }
+
   /** The invitation was consumed (explicit connection acknowledged) or cancelled by the student. */
   clearPending(): Promise<void> {
     return this.enqueue(async () => {
@@ -116,8 +142,22 @@ export class LinkIntake extends Model {
     this.emit({ type: "invitation", invitation: this.pending, sequence: ++this.sequence });
   }
 
+  /**
+   * Clears the pending invitation only if it is still `invitation` (same token and receipt), so finishing
+   * an older invitation never discards a newer link that arrived meanwhile.
+   */
+  clearIfPending(invitation: PendingInvitation): Promise<void> {
+    return this.enqueue(async () => {
+      const current = this.pending;
+      if (!current || current.token !== invitation.token || current.receivedAt !== invitation.receivedAt) return;
+      this.pending = null;
+      this.changed();
+      await this.store.clear().catch(() => {});
+    });
+  }
+
   /** Serializes intake work; one failure never blocks later work. */
-  private enqueue(work: () => Promise<void>): Promise<void> {
+  private enqueue<T>(work: () => Promise<T>): Promise<T> {
     const next = this.tail.then(work, work);
     this.tail = next.catch(() => {});
     return next;
