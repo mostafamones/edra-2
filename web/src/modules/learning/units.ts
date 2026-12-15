@@ -18,12 +18,20 @@ type Progress = { items: { completed: boolean; watchedSeconds?: number }[]; comp
 export type MergedCurriculum = { lessons: CurriculumLesson[]; resumeId: string | null; spotlightExpand: string[]; truncated: boolean };
 
 export function mergeCurriculum(pages: readonly Curriculum[], truncated: boolean): MergedCurriculum {
+  // Offset reads can overlap when the curriculum changes between requests.
+  const seen = new Set<string>();
+  const rows = pages.flatMap((page) => page.lessons);
+  const lessons = rows.filter(({ id }) => {
+    if (seen.has(id)) return false;
+    seen.add(id);
+    return true;
+  });
   return {
-    lessons: pages.flatMap((page) => page.lessons),
+    lessons,
     resumeId: pages.find((page) => page.resume)?.resume?.id ?? null,
     // The read fills `expand` only on the page that holds the spotlight lesson.
     spotlightExpand: pages.map((page) => page.spotlight?.expand ?? []).find((expand) => expand.length > 0) ?? [],
-    truncated,
+    truncated: truncated || rows.length !== lessons.length || pages.some((page) => page.total !== lessons.length),
   };
 }
 

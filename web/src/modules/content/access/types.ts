@@ -56,7 +56,7 @@ export const learningLessonSchema = z.object({
   couponType: z.string().nullable().optional(), prerequisitesMet: z.boolean().default(true),
   progress: lessonProgressSchema.optional(),
   prerequisites: z.array(z.object({ lessonId: z.guid(), kind: z.enum(["access", "assignment", "exam"]), assessmentId: z.guid().nullable(), lessonTitle: z.string(), title: z.string(), submitted: z.boolean() })).default([]),
-  items: z.array(z.object({ id: z.guid(), kind: z.enum(["explanation", "document", "assessment", "answer"]), title: z.string(), available: z.boolean(), assessmentKind: z.preprocess((value: unknown) => value === "quiz" ? "exam" : value, z.enum(["assignment", "exam"]).nullable()), assessmentId: z.guid().optional() })),
+  items: z.array(z.object({ id: z.guid(), kind: z.enum(["explanation", "document", "assessment", "answer"]), title: z.string(), available: z.boolean(), assessmentKind: z.preprocess((value: unknown) => value === "quiz" ? "exam" : value, z.enum(["assignment", "exam"]).nullable()), assessmentId: z.guid().nullish() })),
 });
 export type LearningLesson = z.infer<typeof learningLessonSchema>;
 export const materialSchema = z.object({ kind: z.enum(["video", "document"]), playbackId: z.string().nullable(), storagePath: z.string().nullable(), expiresAt: z.string(), youtubeId: z.string().regex(/^[A-Za-z0-9_-]{11}$/).nullable().optional(), durationSeconds: z.number().positive().nullable().optional() });
