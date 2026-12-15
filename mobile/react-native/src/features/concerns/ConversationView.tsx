@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react'
 import {
-  ActivityIndicator, Animated, AppState, PanResponder, Platform as RNPlatform, Pressable, RefreshControl, ScrollView, StyleSheet, View,
+  ActivityIndicator, Animated, AppState, Keyboard, PanResponder, Platform as RNPlatform, Pressable, RefreshControl, ScrollView, StyleSheet, View,
 } from 'react-native'
 import { Notice, Text } from '../../design/components.tsx'
 import { useKeyboardInset } from '../../platform/chrome/useKeyboardInset.ts'
@@ -55,6 +55,19 @@ export function ConversationView({ model, title: initialTitle, direct: initialDi
   // Scroll: follow the newest message only when it changes or the reader is already at the end.
   const lastId = useRef<string | null>(null)
   const atEnd = useRef(true)
+  const [following, setFollowing] = useState(true)
+  // Shrinking a bottom-aligned short list moves every bubble. Anchoring the first
+  // visible row during that change can put the newest messages behind the keyboard.
+  useEffect(() => {
+    if (RNPlatform.OS !== 'ios') return
+    let followOnShow = false
+    const willShow = Keyboard.addListener('keyboardWillShow', () => { followOnShow = atEnd.current })
+    const didShow = Keyboard.addListener('keyboardDidShow', () => {
+      if (followOnShow) scroll.current?.scrollToEnd({ animated: false })
+      followOnShow = false
+    })
+    return () => { willShow.remove(); didShow.remove() }
+  }, [])
 
   // Opens in flight end with the screen; a download that lands afterwards is deleted, not shown.
   const mounted = useRef(new AbortController())
@@ -138,13 +151,17 @@ export function ConversationView({ model, title: initialTitle, direct: initialDi
         <View style={styles.flex}>
           <ScrollView ref={scroll} style={styles.flex} contentContainerStyle={[styles.thread, floating && { paddingBottom: composerHeight + 12 }]}
             scrollIndicatorInsets={floating ? { bottom: composerHeight } : undefined} keyboardDismissMode="interactive"
-            maintainVisibleContentPosition={{ minIndexForVisible: 1 }}
+            maintainVisibleContentPosition={following ? undefined : { minIndexForVisible: 1 }}
             refreshControl={<RefreshControl refreshing={model.refreshing} onRefresh={() => void model.catchUp()} tintColor={theme.muted} />}
             onLayout={() => { if (atEnd.current) scroll.current?.scrollToEnd({ animated: false }) }}
             scrollEventThrottle={64}
             onScroll={(e) => {
               const { contentOffset, layoutMeasurement, contentSize } = e.nativeEvent
-              atEnd.current = contentOffset.y + layoutMeasurement.height >= contentSize.height - 80
+              const nearEnd = contentOffset.y + layoutMeasurement.height >= contentSize.height - 80
+              if (nearEnd !== atEnd.current) {
+                atEnd.current = nearEnd
+                setFollowing(nearEnd)
+              }
             }}
             onContentSizeChange={() => {
               const last = messages.at(-1)?.id ?? null
