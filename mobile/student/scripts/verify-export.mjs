@@ -45,6 +45,8 @@ const MARKERS = [
   PREVIEW_JOIN.academy,
   PREVIEW_JOIN.otherAcademy,
   PREVIEW_JOIN.origin,
+  PREVIEW_JOIN.preferredName,
+  PREVIEW_JOIN.seamLabel,
   "Group B (Monday)",
   "Arts evening",
   "Joining preview",
@@ -85,6 +87,11 @@ const REQUIRED = [
   "Welcome to",
   "Join another academy",
   "api/v1/student/academies",
+  // Home and the native shell.
+  "Join your first academy",
+  "All academies",
+  "Other academies",
+  "Online access suspended",
 ];
 
 function files(path) {
@@ -115,5 +122,5 @@ if (failures.length) {
   process.exit(1);
 }
 console.log(
-  `✓ ${bundles.length} production bundles contain no development screens or sample links (${MARKERS.length} markers) and include the sign-in, account creation, recovery, student setup, joining, enrollment, welcome and academy landing flows with their production transport`,
+  `✓ ${bundles.length} production bundles contain no development screens or sample links (${MARKERS.length} markers) and include the sign-in, account creation, recovery, student setup, joining, enrollment, welcome and Home flows with their production transport`,
 );

@@ -122,8 +122,11 @@ export const PREVIEW_JOIN = {
     landing: "Connected: one academy",
     landingMany: "Connected: two academies",
     landingNotStarted: "Registered before teaching starts",
-    landingSuspended: "Suspended academy",
+    landingSuspended: "Suspended academy beside another",
+    landingNoYear: "Academy without an open year",
     landingFails: "Academies fail to load once",
+    landingRefreshFails: "Pull to refresh fails once",
+    landingShell: "Shell seams: tabs, ID, bell, name and content",
     archived: "Archived record: staff help",
     conflict: "Conflicting records: staff help",
     mismatch: "Record mismatch: staff help",
@@ -137,6 +140,10 @@ export const PREVIEW_JOIN = {
   /** The second connected academy in the two-academy landing. */
   otherAcademy: "Preview Language Studio",
   origin: "https://learn.edra.invalid",
+  /** The preferred name the shell-seams preview's summary returns. */
+  preferredName: "Preview Learner",
+  /** Labels for the shell-seams preview's placeholder sections and tabs (never in production). */
+  seamLabel: "Seam preview",
 } as const;
 
 export type PreviewJoinScenario = keyof typeof PREVIEW_JOIN.scenarios;

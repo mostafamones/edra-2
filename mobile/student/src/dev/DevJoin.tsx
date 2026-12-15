@@ -14,6 +14,7 @@ import type { RootScreenProps } from "../navigation/RootNavigator.tsx";
 import { useModel } from "../services.tsx";
 import { STUDENT_SCHEME } from "../appIdentity.ts";
 import { AppearanceToggle } from "./DevRegistration.tsx";
+import { previewHomeSeams } from "./previewHome.tsx";
 import { PreviewJoinService } from "./previewJoin.ts";
 import { PREVIEW_JOIN, SAMPLE_STUDENT_TOKEN, type PreviewJoinScenario } from "./samples.ts";
 
@@ -79,10 +80,11 @@ export function DevCamera({ navigation }: RootScreenProps<"DevCamera">) {
 }
 
 /**
- * The production joining, enrollment, welcome and academy landing screens over deterministic preview
- * services, a preview account scope and a separate in-memory intake. Nothing reaches a backend, the session
- * or the real pending invitation; the scanner is simulated by receiving the synthetic invite, and the
- * booking form is never opened. A completed join connects the preview academy for the landing.
+ * The production joining, enrollment, welcome and Home screens over deterministic preview services, a
+ * preview account scope and a separate in-memory intake. Nothing reaches a backend, the session or the real
+ * pending invitation; the scanner is simulated by receiving the synthetic invite, and the booking form is
+ * never opened. A completed join connects the preview academy for Home. The shell-seams scenario binds
+ * development placeholders for every Home seam.
  */
 export function DevJoin({ navigation, route }: RootScreenProps<"DevJoin">) {
   const { scenario } = route.params;
@@ -90,9 +92,9 @@ export function DevJoin({ navigation, route }: RootScreenProps<"DevJoin">) {
   const [preview] = useState(() => {
     const links = new LinkIntake(new PendingInvitationStore(memoryItems()), { scheme: STUDENT_SCHEME, trustedHosts: ["learn.edra.invalid"] });
     const service = new PreviewJoinService(scenario);
-    return { links, service, scope: new AccountScope("preview-student") };
+    return { links, service, scope: new AccountScope("preview-student"), home: scenario === "landingShell" ? previewHomeSeams() : undefined };
   });
-  // Join options and the landing start without an invitation; every other scenario receives the sample invite.
+  // Join options and Home start without an invitation; every other scenario receives the sample invite.
   const withoutInvite = scenario === "options" || scenario.startsWith("landing");
   const [ready, setReady] = useState(withoutInvite);
   useEffect(() => {
@@ -115,6 +117,7 @@ export function DevJoin({ navigation, route }: RootScreenProps<"DevJoin">) {
       invitations={preview.service.services}
       academies={preview.service.academies}
       links={preview.links}
+      home={preview.home}
       reduceMotion={scenario === "welcomeReduced" ? true : undefined}
       openScanner={() => void preview.links.accept(SAMPLE_INVITE)}
       openUrl={() => {}}
