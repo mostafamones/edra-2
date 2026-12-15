@@ -23,7 +23,11 @@ export type AuthScaffoldProps = {
   compact?: boolean;
   /** Top-left over the hero: the wordmark or a back button. */
   leading: ReactNode;
+  /** Top-right over the hero, such as Sign out. */
+  trailing?: ReactNode;
   children: ReactNode;
+  /** Primary actions pinned to the bottom of the column (they scroll with it on short screens). */
+  actions?: ReactNode;
 };
 
 /**
@@ -31,7 +35,7 @@ export type AuthScaffoldProps = {
  * so the status bar stays light), then a keyboard-aware form column. Content scrolls above the keyboard
  * (iOS keyboard insets, Android `KeyboardAvoidingView`) and taps on controls work while it is open.
  */
-export function AuthScaffold({ compact = false, leading, children }: AuthScaffoldProps) {
+export function AuthScaffold({ compact = false, leading, trailing, children, actions }: AuthScaffoldProps) {
   const { colors, scheme } = useTheme();
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
@@ -62,7 +66,11 @@ export function AuthScaffold({ compact = false, leading, children }: AuthScaffol
             ) : null}
           </View>
           <View style={[styles.leading, { top: insets.top + SPACING.sm }]}>{leading}</View>
-          <View style={styles.form}>{children}</View>
+          {trailing ? <View style={[styles.trailing, { top: insets.top + SPACING.sm }]}>{trailing}</View> : null}
+          <View style={[styles.form, actions ? styles.grow : null]}>
+            {children}
+            {actions ? <View style={styles.actions}>{actions}</View> : null}
+          </View>
         </ScrollView>
       </KeyboardAvoidingView>
     </View>
@@ -75,6 +83,24 @@ export function AuthWordmark() {
     <Text variant="title" tone="onBanner" accessibilityRole="text">
       Edra
     </Text>
+  );
+}
+
+/** A text action over the hero (always the dark artwork), such as Sign out. */
+export function AuthHeroAction({ label, onPress, disabled = false }: { label: string; onPress: () => void; disabled?: boolean }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityRole="button"
+      accessibilityState={{ disabled }}
+      hitSlop={4}
+      style={({ pressed }) => [styles.heroAction, { opacity: disabled ? 0.5 : pressed ? 0.7 : 1 }]}
+    >
+      <Text variant="label" tone="onBanner">
+        {label}
+      </Text>
+    </Pressable>
   );
 }
 
@@ -101,6 +127,15 @@ const styles = StyleSheet.create({
   hero: { aspectRatio: undefined, borderRadius: 0 },
   heroFade: { position: "absolute", left: 0, right: 0, bottom: 0, height: "35%" },
   leading: { position: "absolute", left: LAYOUT.screenInset + SPACING.xs },
+  trailing: { position: "absolute", right: LAYOUT.screenInset },
+  heroAction: {
+    minHeight: LAYOUT.minTapTarget,
+    paddingHorizontal: SPACING.sm,
+    borderRadius: LAYOUT.minTapTarget / 2,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(255, 255, 255, 0.12)",
+  },
   back: {
     width: LAYOUT.minTapTarget,
     height: LAYOUT.minTapTarget,
@@ -118,4 +153,6 @@ const styles = StyleSheet.create({
     paddingTop: SPACING.lg,
     gap: SPACING.lg,
   },
+  grow: { flexGrow: 1 },
+  actions: { marginTop: "auto", paddingTop: SPACING.lg, gap: SPACING.xs },
 });
