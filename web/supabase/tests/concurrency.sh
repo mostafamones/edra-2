@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Separate-session race tests for staff access, schedule/group/slot, student-record, import,
-# student-code, check-in, attendance-correction, quiz and exam locking, label assignment/deletion, student online-access suspension, scheduled content publication, lesson curriculum placement, concern messaging, concern notifications and developer data CLI fixtures. Run only through `npm run test:db`, which validates the isolated target and
+# student-code, check-in, attendance-correction, quiz and exam locking, label assignment/deletion, student online-access suspension, scheduled content publication, lesson curriculum placement, concern messaging, concern notifications, developer data CLI fixtures and scheduled announcements. Run only through `npm run test:db`, which validates the isolated target and
 # exports its connection. Races need real concurrent transactions, so fixtures are committed under a
 # run-specific academy, admin and ids. They are retained: preserved history (sessions, attendance,
 # code ledger) cannot be removed through normal flows. Fresh identities keep reruns collision-free.
@@ -1829,6 +1829,36 @@ start dx3b "$(dx_apply "$(uuid)" "$DXS1")"
 wait
 expect_ok dx3a "the refresh lock holder failed"
 expect_rejected dx3b "a fixture wrote beside a concurrent refresh" busy
+
+# AN1-AN2. Scheduled announcements: overlapping cron runs publish a due announcement once (skip locked), and a
+#          schedule cancellation racing the worker leaves exactly one outcome, never a duplicate or partial send.
+an_schedule() { # $1 announcement id, $2 title
+  echo "$as_admin select public.save_announcement('$ACADEMY','$1',null,'{\"title\":\"$2\",\"body\":\"Race\",\"mode\":\"students\",\"delivery\":\"both\",\"targets\":[{\"kind\":\"academy\",\"id\":null}],\"class\":null}'::jsonb,'schedule',now() + interval '1 hour');"
+}
+an_due() { echo "update public.announcements set scheduled_for = now() - interval '1 minute' where id = '$1';"; }
+run_due="set local role service_role; select public.run_due_announcements(50);"
+an_state() { psqlx -tA -c "select a.state || ':' || (select count(*) from public.announcement_recipients r where r.announcement_id = a.id)
+  || ':' || (a.student_count + a.parent_count + a.staff_count) from public.announcements a where a.id = '$1'"; }
+AN1="$(uuid)"; AN2="$(uuid)"
+run an0 "$(an_schedule "$AN1" 'Race schedule')"; expect_ok an0 "scheduling the race announcement failed"
+psqlx >/dev/null -c "$(an_due "$AN1")"
+# AN1. Two cron workers at once: the announcement publishes once with one recipient row per recipient.
+hold an1a an1b "$run_due"
+start an1b "$run_due"
+wait
+expect_ok an1a "the cron worker holding the due announcement failed"; expect_ok an1b "the concurrent cron worker failed"
+state="$(an_state "$AN1")"
+[[ "$state" =~ ^published:([0-9]+):([0-9]+)$ ]] && [ "${BASH_REMATCH[1]}" = "${BASH_REMATCH[2]}" ] && [ "${BASH_REMATCH[1]}" -gt 0 ] \
+  || fail "concurrent cron workers did not publish the announcement exactly once: $state"
+# AN2. A cancellation holds the announcement; the worker behind it finds a draft and publishes nothing.
+run an2 "$(an_schedule "$AN2" 'Race cancel')"; expect_ok an2 "scheduling the cancelled race announcement failed"
+psqlx >/dev/null -c "$(an_due "$AN2")"
+hold an2a an2b "$as_admin select public.cancel_announcement_schedule('$ACADEMY','$AN2',(select version from public.announcements where id = '$AN2'));"
+start an2b "$run_due"
+wait
+expect_ok an2a "the schedule cancellation failed"; expect_ok an2b "the cron worker behind a cancellation failed"
+[ "$(an_state "$AN2")" = "draft:0:0" ] || fail "a cancelled schedule published: $(an_state "$AN2")"
+grep -qi deadlock "$OUT"/an* && fail "an announcement race deadlocked"
 
 # 26. Year closure holds the year row and, through its triggers, the quiz and exam rows; a concurrent worker
 #     settlement and a staff command both queue behind it (year share lock first, then the quiz) and
