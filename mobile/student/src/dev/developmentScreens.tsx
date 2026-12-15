@@ -1,0 +1,33 @@
+import type { createNativeStackNavigator } from "@react-navigation/native-stack";
+
+import type { RootScreenProps } from "../navigation/RootNavigator.tsx";
+import type { RootStackParamList } from "../navigation/routes.ts";
+import { ComponentGallery } from "./ComponentGallery.tsx";
+import { DevHub } from "./DevHub.tsx";
+import { DevInvitation } from "./DevInvitation.tsx";
+import { DevRouteProbe } from "./DevRouteProbe.tsx";
+
+type RootStack = ReturnType<typeof createNativeStackNavigator<RootStackParamList>>;
+
+/**
+ * The development-only stack group. Loaded only through a `__DEV__`-guarded `require` in the root
+ * navigator, so production bundles contain none of these screens or the synthetic sample links.
+ */
+export function developmentScreens(Stack: RootStack) {
+  return (
+    <Stack.Group>
+      <Stack.Screen name="DevHub" component={DevHub} options={{ title: "Developer" }} />
+      <Stack.Screen name="DevGallery" options={{ title: "Components" }}>
+        {({ navigation }: RootScreenProps<"DevGallery">) => (
+          <ComponentGallery onPreviewBootstrap={() => navigation.navigate("Bootstrap")} />
+        )}
+      </Stack.Screen>
+      <Stack.Screen
+        name="DevRouteProbe"
+        component={DevRouteProbe}
+        options={({ route }) => ({ title: `Route ${route.params.depth}` })}
+      />
+      <Stack.Screen name="DevInvitation" component={DevInvitation} options={{ title: "Invitation" }} />
+    </Stack.Group>
+  );
+}

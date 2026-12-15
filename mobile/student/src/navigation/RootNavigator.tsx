@@ -9,16 +9,18 @@ import {
 import { createNativeStackNavigator, type NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import { useTheme } from "../design/index.ts";
-import { ComponentGallery } from "../dev/ComponentGallery.tsx";
-import { DevHub } from "../dev/DevHub.tsx";
-import { DevInvitation } from "../dev/DevInvitation.tsx";
-import { DevRouteProbe } from "../dev/DevRouteProbe.tsx";
 import { BootstrapScreen } from "../screens/BootstrapScreen.tsx";
 import { useModel, useServices } from "../services.tsx";
 import { initialRoute, routeForIntake, type NavigationTarget, type RootStackParamList } from "./routes.ts";
 import { navigationTheme } from "./theme.ts";
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
+
+// Development screens load only when `__DEV__`: Metro inlines it as `false` in production, folds the
+// condition and drops the `require`, so no developer route, screen or sample link reaches a release bundle.
+const development: typeof import("../dev/developmentScreens.tsx") | null = __DEV__
+  ? require("../dev/developmentScreens.tsx")
+  : null;
 export const navigationRef = createNavigationContainerRef<RootStackParamList>();
 
 export type RootScreenProps<K extends keyof RootStackParamList> = NativeStackScreenProps<RootStackParamList, K>;
@@ -61,22 +63,7 @@ export function RootNavigator() {
             <BootstrapScreen onOpenDeveloperHub={__DEV__ ? () => navigation.popTo("DevHub") : undefined} />
           )}
         </Stack.Screen>
-        {__DEV__ ? (
-          <Stack.Group>
-            <Stack.Screen name="DevHub" component={DevHub} options={{ title: "Developer" }} />
-            <Stack.Screen name="DevGallery" options={{ title: "Components" }}>
-              {({ navigation }: RootScreenProps<"DevGallery">) => (
-                <ComponentGallery onPreviewBootstrap={() => navigation.navigate("Bootstrap")} />
-              )}
-            </Stack.Screen>
-            <Stack.Screen
-              name="DevRouteProbe"
-              component={DevRouteProbe}
-              options={({ route }) => ({ title: `Route ${route.params.depth}` })}
-            />
-            <Stack.Screen name="DevInvitation" component={DevInvitation} options={{ title: "Invitation" }} />
-          </Stack.Group>
-        ) : null}
+        {development?.developmentScreens(Stack)}
       </Stack.Navigator>
     </NavigationContainer>
   );
