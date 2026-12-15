@@ -83,6 +83,16 @@ export type ApiErrorCode =
   | "INVITATION_INVALID"
   | "ENTRY_CHANGED"
   | "LEARNING_UNAVAILABLE"
+  | "LESSON_ACCESS_REQUIRED"
+  | "LESSON_ORDER_REQUIRED"
+  | "MATERIAL_UNAVAILABLE"
+  | "PROGRESS_UNAVAILABLE"
+  | "COUPON_UNAVAILABLE"
+  | "COUPON_USED"
+  | "COUPON_TYPE_MISMATCH"
+  | "PREREQUISITES_REQUIRED"
+  | "EXTENSION_USED"
+  | "EXTENSION_NOT_ELIGIBLE"
   | "SERVICE_UNAVAILABLE"
   | "INTERNAL";
 
@@ -165,6 +175,16 @@ const STATUS: Record<ApiErrorCode, number> = {
   INVITATION_INVALID: 404,
   ENTRY_CHANGED: 409,
   LEARNING_UNAVAILABLE: 403,
+  LESSON_ACCESS_REQUIRED: 403,
+  LESSON_ORDER_REQUIRED: 409,
+  MATERIAL_UNAVAILABLE: 409,
+  PROGRESS_UNAVAILABLE: 409,
+  COUPON_UNAVAILABLE: 422,
+  COUPON_USED: 409,
+  COUPON_TYPE_MISMATCH: 422,
+  PREREQUISITES_REQUIRED: 409,
+  EXTENSION_USED: 409,
+  EXTENSION_NOT_ELIGIBLE: 409,
   SERVICE_UNAVAILABLE: 503,
   INTERNAL: 500,
 };
@@ -248,6 +268,16 @@ const MESSAGES: Record<ApiErrorCode, string> = {
   INVITATION_INVALID: "This invitation is not valid. Check the link or ask the academy for a new one.",
   ENTRY_CHANGED: "The joining state changed since it was shown. Nothing was saved; show details.state and confirm again.",
   LEARNING_UNAVAILABLE: "Learning in this academy is not available to you right now (details.reason). Contact the academy.",
+  LESSON_ACCESS_REQUIRED: "Active access to this lesson is required. Read the lesson again for its current state.",
+  LESSON_ORDER_REQUIRED: "Finish the earlier required lesson first. Read the lesson again for its blocker.",
+  MATERIAL_UNAVAILABLE: "This material cannot be opened now.",
+  PROGRESS_UNAVAILABLE: "Playback progress cannot be saved for this video now (details.reason). Start a new progress session or play without tracking.",
+  COUPON_UNAVAILABLE: "This coupon is not available.",
+  COUPON_USED: "A coupon was already redeemed for this lesson.",
+  COUPON_TYPE_MISMATCH: "This coupon does not match this lesson's coupon type.",
+  PREREQUISITES_REQUIRED: "Complete this lesson's unlock and submission requirements first.",
+  EXTENSION_USED: "This academy's extension for this academic year has already been used.",
+  EXTENSION_NOT_ELIGIBLE: "This lesson cannot be extended (details.reason).",
   SERVICE_UNAVAILABLE: "The service is temporarily unavailable. Retry later.",
   INTERNAL: "Something went wrong. Retry with the same Idempotency-Key.",
 };

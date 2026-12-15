@@ -56,7 +56,7 @@ async function readAcademyCurriculum(context: StaffApiContext, academyId: string
 const academyBody = (academy: StudentAcademyLink) => ({ id: academy.id, name: academy.name, slug: academy.slug, access: academy.access });
 
 /** The connected academy for a path id, or the response refusing it. */
-async function connectedAcademy(context: StaffApiContext, academyId: string): Promise<StudentAcademyLink | Response> {
+export async function connectedAcademy(context: StaffApiContext, academyId: string): Promise<StudentAcademyLink | Response> {
   if (!guid.safeParse(academyId).success) return apiError(context, "NOT_FOUND");
   let academies: StudentAcademyLink[];
   try {

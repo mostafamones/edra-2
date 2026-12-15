@@ -66,6 +66,15 @@ export function playbackToken(playbackId: string, audience: "v" | "t" | "s" = "v
   const key = createPrivateKey(Buffer.from(privateKey, "base64").toString("utf8"));
   return { token: `${payload}.${createSign("RSA-SHA256").update(payload).sign(key, "base64url")}`, expires };
 }
+/** Signed stream, poster and storyboard URLs for native players; each token is scoped to its own audience. */
+export function playbackUrls(playbackId: string, tokens: { playback: string; thumbnail: string; storyboard: string }) {
+  const id = encodeURIComponent(playbackId);
+  return {
+    stream: `https://stream.mux.com/${id}.m3u8?token=${encodeURIComponent(tokens.playback)}`,
+    thumbnail: `https://image.mux.com/${id}/thumbnail.jpg?token=${encodeURIComponent(tokens.thumbnail)}`,
+    storyboard: `https://image.mux.com/${id}/storyboard.vtt?token=${encodeURIComponent(tokens.storyboard)}`,
+  };
+}
 export function validMuxWebhook(body: string, signature: string | null, secret: string, now = Date.now()) {
   if (!signature || !secret) return false;
   const entries = signature.split(",").map(part => part.trim().split("="));
