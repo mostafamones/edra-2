@@ -12,7 +12,7 @@ import * as actions from "./actions.server";
 import { concernFailureFromDatabase, type ConcernErrorCode, type ConcernFailure } from "./errors";
 import { discardConcernUpload, finishConcernUpload, serveConcernMedia, startConcernUpload } from "./media.server";
 import {
-  concernDetailSchema, concernHistorySchema, concernInboxSchema, concernLinkKindSchema, concernLinksSchema, concernMessageSchema,
+  concernDetailSchema, concernHistorySchema, concernInboxSchema, concernLinkKindSchema, concernLinksSchema, concernMessageSchema, concernRecordSearchKindSchema,
   concernSearchSchema, concernThreadSchema, concernUnreadSchema,
 } from "./validation";
 
@@ -41,6 +41,7 @@ const CODES: Record<ConcernErrorCode, ApiErrorCode> = {
   attachment_too_large: "ATTACHMENT_TOO_LARGE",
   unsupported_media: "UNSUPPORTED_MEDIA",
   voice_too_long: "VOICE_TOO_LONG",
+  record_unavailable: "RECORD_UNAVAILABLE",
   unavailable: "INTERNAL",
 };
 
@@ -331,7 +332,7 @@ export const links = route("GET, POST, DELETE, OPTIONS", {
 
 export const linkCandidates = route("GET, OPTIONS", {
   GET: ["read", (context, request, params) => {
-    const q = z.object({ kind: concernLinkKindSchema, q: z.string().trim().max(200).default("") }).safeParse(query(request));
+    const q = z.object({ kind: concernRecordSearchKindSchema, q: z.string().trim().max(200).default("") }).safeParse(query(request));
     if (!q.success) return Promise.resolve(invalid(context));
     return read(context, (db) => db.rpc("concern_link_candidates", {
       p_academy_id: params.academyId, p_concern_id: params.concernId, p_kind: q.data.kind, p_query: q.data.q,

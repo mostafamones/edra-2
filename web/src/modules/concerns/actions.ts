@@ -18,6 +18,7 @@ import {
   setConcernMuted as setConcernMutedServer,
   linkConcernEntity as linkConcernEntityServer,
   unlinkConcernEntity as unlinkConcernEntityServer,
+  updateConcernLinks as updateConcernLinksServer,
 } from "./actions.server";
 
 const createConcernFn = createServerFn({ method: "POST", strict: false })
@@ -146,4 +147,12 @@ const unlinkConcernEntityFn = createServerFn({ method: "POST", strict: false })
 
 export async function unlinkConcernEntity(...args: [value: unknown]): Promise<Awaited<ReturnType<typeof unlinkConcernEntityServer>>> {
   return unlinkConcernEntityFn({ data: { args } }) as Promise<Awaited<ReturnType<typeof unlinkConcernEntityServer>>>;
+}
+
+const updateConcernLinksFn = createServerFn({ method: "POST", strict: false })
+  .validator(z.object({ args: z.tuple([z.unknown()]) }))
+  .handler(({ data }) => updateConcernLinksServer(...(data.args as Parameters<typeof updateConcernLinksServer>)));
+
+export async function updateConcernLinks(...args: [value: unknown]): Promise<Awaited<ReturnType<typeof updateConcernLinksServer>>> {
+  return updateConcernLinksFn({ data: { args } }) as Promise<Awaited<ReturnType<typeof updateConcernLinksServer>>>;
 }

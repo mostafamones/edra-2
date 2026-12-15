@@ -1,3 +1,5 @@
+import { PencilEdit02Icon } from "@hugeicons/core-free-icons";
+import { ConcernIconButton } from "./icon-button";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { FloatingSheetTitle } from "@/components/ui/floating-sheet";
@@ -12,8 +14,8 @@ export function concernName(concern: { title: string; direct?: boolean; particip
   return concern.direct ? concern.participants.find((person) => person.userId !== userId)?.name ?? "Staff" : concern.title;
 }
 
-/** The open concern's sheet title. Leadership can double-click (or press Enter) to rename an ongoing concern. */
-export function ConcernTitle({ scope, concernId, fallback, active, onDenied }: { scope: ConcernScope; concernId: string; fallback: string; active: boolean; onDenied: () => void }) {
+/** The open concern's sheet title. Open settings from the title and rename an ongoing concern there. */
+export function ConcernTitle({ scope, concernId, fallback, active, onDenied, inSettings, onSettings }: { inSettings: boolean; onSettings: () => void; scope: ConcernScope; concernId: string; fallback: string; active: boolean; onDenied: () => void }) {
   const detail = useConcernDetail(scope, concernId, active);
   const lifecycle = useConcernLifecycle(scope, concernId, onDenied);
   const attempt = useConcernAttempt();
@@ -28,8 +30,15 @@ export function ConcernTitle({ scope, concernId, fallback, active, onDenied }: {
     if (!next || next === title) return close();
     void attempt.run((requestId) => lifecycle.rename(next, requestId), close);
   };
-  if (draft === null) return <FloatingSheetTitle className="min-w-0 flex-1 truncate text-base font-semibold" title={title} dir="auto"
-    {...editable && { tabIndex: 0, "aria-keyshortcuts": "Enter", onDoubleClick: () => setDraft(title), onKeyDown: (event: React.KeyboardEvent) => { if (event.key === "Enter") { event.preventDefault(); setDraft(title); } } }}>{title}</FloatingSheetTitle>;
+  if (!inSettings) return <FloatingSheetTitle className="min-w-0 flex-1">
+    <Button type="button" variant="ghost" title="Concern settings" size="sm" className="max-w-full justify-start px-2 text-base font-semibold" onClick={onSettings}>
+      <span className="truncate" dir="auto">{title}</span>
+    </Button>
+  </FloatingSheetTitle>;
+  if (draft === null || !editable) return <>
+    <FloatingSheetTitle className="min-w-0 flex-1 truncate text-base font-semibold" title={title} dir="auto">{title}</FloatingSheetTitle>
+    {editable && <ConcernIconButton label="Rename concern" className="text-muted-foreground" icon={PencilEdit02Icon} onClick={() => setDraft(title)} />}
+  </>;
   return <div className="min-w-0 flex-1">
     <FloatingSheetTitle className="sr-only">{title}</FloatingSheetTitle>
     <div className="flex items-center gap-2">

@@ -37,6 +37,8 @@ These are intended product permissions. Current source enforces the Owner, Head 
 | Explicitly recover access to any concern | Yes | No | No | No |
 | Read and participate in concern threads | Participant only | Participant only | Participant only | Participant only |
 | Manage concern participants; settle/reopen concerns | Participant only | Participant only | Participant only | No |
+| Attach academy records to concern messages | Participant only | Participant only | Participant only | Participant only |
+| Change a formal concern's [concern records](domains/concerns.md#academy-records) | Participant only, ongoing | Participant only, ongoing | Participant only, ongoing | No |
 | Delivery diagnostics/retries | Yes | Yes | Yes | Basic delivery outcome only |
 
 Concern actions follow the [concern-thread rules](domains/concerns.md): participant changes and conversation mutations require an ongoing concern; reopening requires a recorded reason. Access requires active academy membership and current participation, with explicit academy Owner recovery as the exception.

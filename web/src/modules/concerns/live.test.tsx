@@ -96,3 +96,16 @@ it("purges a revoked concern through the inbox even when its conversation is col
   await act(async () => inbox.events.get("broadcast:revoked")!({ payload: { concernId: "c" } }));
   expect(client.getQueryData(key)).toBeUndefined();
 });
+
+it("refreshes concern records and history on a content-free links broadcast", async () => {
+  const { wrapper, client } = setup();
+  renderHook(() => useConcernLive({ scope: { academyId: "a", userId: "self" }, concernId: "c", typing: false }), { wrapper });
+  await waitFor(() => expect(api.channel).toHaveBeenCalledTimes(1));
+  const live = api.channel.mock.results[0].value as ReturnType<typeof channel>;
+  const invalidate = vi.spyOn(client, "invalidateQueries");
+  act(() => live.events.get("broadcast:links")!({ payload: {} }));
+  const scope = { academyId: "a", userId: "self" };
+  expect(invalidate).toHaveBeenCalledWith({ queryKey: concernKeys.links(scope, "c") });
+  expect(invalidate).toHaveBeenCalledWith({ queryKey: concernKeys.history(scope, "c") });
+  expect(invalidate).not.toHaveBeenCalledWith({ queryKey: concernKeys.detail(scope, "c") });
+});

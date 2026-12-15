@@ -6,7 +6,7 @@ import { concernEmojiSchema, concernMessageSchema, type ConcernMessage, type Con
 
 const message = (seq: number, revision = seq, patch: Partial<ConcernMessage> = {}): ConcernMessage => ({
   id: `m${seq}`, concernId: "c", seq, revision, authorId: "a", authorName: "A", body: `text ${seq}`, mentions: [],
-  createdAt: "2026-11-04T10:00:00Z", editedAt: null, deletedAt: null, replyTo: null, reactions: [], attachments: [], ...patch,
+  createdAt: "2026-11-04T10:00:00Z", editedAt: null, deletedAt: null, replyTo: null, reactions: [], attachments: [], records: [], ...patch,
 });
 const thread = (seqs: number[], hasMore: boolean, cursor = Math.max(0, ...seqs)): ConcernThread =>
   ({ messages: seqs.map((seq) => message(seq)), hasMore, cursor });

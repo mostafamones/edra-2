@@ -159,7 +159,7 @@ and outcome area, participant/history management as real authorized surfaces, me
 and message body, and notification preferences/activation through the panel context. No placeholder
 buttons claim those actions exist.
 
-Lifecycle UI (EDRA-292): the conversation shows Messages/People/History tabs. Participating
+The chat title opens settings with participants and the copyable concern ID. Back returns to the draft in chat. Participating
 leadership sees Settle/Reopen (written outcome or reason, kept through stale/failed attempts; an
 uncertain result retries with the same request id and version) and, while ongoing, Add people
 (active non-participants from the staff catalog) and confirmed removal. History lists membership,
@@ -312,17 +312,56 @@ pass `notify` to `runConcernCommand`, which schedules push dispatch after the re
 Worker's `waitUntil`; the per-minute Cron Trigger retries. Recipients, previews and authority are in
 the database; see the notifications module README.
 
-## Linked records
+## Records
 
-Migration `20261128190000_concern_links.sql` lets any participant link academy records to an ongoing
-concern: student (academy student profile, named by its latest annual record), group, session,
-schedule, assignment or content lesson. `concern_links(academy, concern)` reads them (label null once
-the record is gone); `concern_link_candidates(academy, concern, kind, query)` returns up to 20
-unlinked records of one kind in the concern's academy; `link_concern_entity` / `unlink_concern_entity`
-(`useConcernLifecycle().link/unlink`) are idempotent, refuse records from another academy and are
-capped at 50 links. The conversation header's link button (which replaced Mute) opens the picker;
-linked records show as badges under the header. Links are not history events and are not broadcast
-live: other participants see them on their next detail refresh.
+Product rules: [academy records](../../../docs/product/domains/concerns.md#academy-records). Migration
+`20261223160000_concern_records.sql` adds two independent models over one live projection.
+
+- **Projection.** `edra_private.concern_record(academy, kind, id)` resolves one record of the academy for the current
+  caller, or null when it does not exist there or the caller is not an active member: `{kind, id, label, info, at,
+  destination, assessment, student}`. Kinds: `student` (academy student profile; `destination` is its latest annual
+  record), `group`, `session`, `schedule`, `assignment`, `exam` and `content_lesson`. Historical messages can still display retired references.
+  Only academy-local staff metadata is projected (names, titles, levels, times, scores), never contacts, answers,
+  drafts or parent data. Readers get `concern_record_json`: the projection or `{kind, id, label: null}` (unavailable).
+  Nothing is snapshotted, so renames show at once and removed records become unavailable.
+- **Message records.** `concern_message_records(message, position, kind, entity_id)` (no browser grants). The single
+  `send_concern_message(..., p_records jsonb default '[]')` signature takes up to 10 distinct `{kind, id}` with text,
+  files or alone; every record must exist in the concern's academy (`record_unavailable`). Any participant, formal
+  concerns, private chats and the Staff room. Retries return the original; edits keep records (and may clear the text
+  of a records-only message); deletion hides them. Message JSON gains `records`; the media summary gains
+  `records` (count, `count` 0 for a records-only message) so quotes, the inbox and push say "Record"/"N records".
+  `message_sent` events record only the record count.
+- **Concern records.** Existing `concern_links`, formal concerns only. `update_concern_links(academy, concern, add,
+  remove)` is the settings command: participating management, ongoing only (`not_permitted` for instructors, the Staff
+  room and private chats; `concern_settled` when settled). Removals then additions in one transaction, idempotent, at
+  most 50, each change a `record_linked`/`record_unlinked` event (history `record` is the live record), followed by a
+  content-free `links` broadcast to current participants. `link_concern_entity`/`unlink_concern_entity` now follow the
+  same rule (previously any participant). `create_concern_with_records` creates and links in one transaction; a retry
+  never re-adds removed records.
+- **Picker.** `concern_link_candidates(academy, concern | null, kind, query)`: a participant read for a concern, or
+  management only with a null concern (creation). Picker kinds replace `assignment`/`exam` with `assessment`.
+
+The web picker uses `concern_record_search(academy, concern, query, offset)` with the same authority checks. It interleaves equally relevant matches across types in pages of 36. Student results add primary group to level. Selected records and overlapping pages are deduplicated by kind and ID.
+
+Web: `RecordPicker` (one search across all types) is shared by the composer, concern settings and creation. Both chat attachment searches put matching linked records first in strip order, excluding unavailable and already staged records. The composer has one Attach menu for Photos, Files and Edra record. Typing `#` in the composer opens the same `RecordSearch` at the caret, using the text after `#` as the query. Picking with a click, Enter or Tab consumes the query and stages a message attachment. Blur hides suggestions until the editor regains focus. Escape dismisses them and leaves the text intact. Photos filters the file chooser to images. Files accepts any supported upload. Staged records stack full width above the editor (scrolling past 10rem), as do staged non-image files; message record cards fill the message column.
+`RecordCard` uses `inline` for messages and settings. The `strip` variant shows the title, available level and a type icon or lesson artwork. `concern_record_json` supplies shared lesson artwork (including nearest section inheritance) and uniform assessment levels for search, settings and chat. `RecordIcon` renders the same tile throughout. Assessments without a single level fall back to their type. Cards open the
+entity sheet through the academy `SheetStackProvider` (which now wraps the panel) in the active academy, else the
+record's page in its own academy; unavailable cards open nothing. `ConcernRecordStrip` sits under the panel header:
+one or two cards fill the width, sharing it equally. Three or more use `min(17rem, 85%)` cards with snap scrolling, arrows and an `n / total` position. The strip collapses to a count.
+`ConcernRecordSettings` (inside settings for participating management while ongoing) edits a draft of linked records, offers
+records from the conversation, and saves through `updateLinks` with the uncertain-retry attempt pattern. Live:
+`links` broadcasts refetch records and history; focus also refetches records. Message records reflect the thread
+cache until the message is refetched; strip and sheet cards are read fresh.
+
+Acceptance states: no records (no strip, settings shows "No linked records"); loading and failed reads with retry;
+unavailable record; records-only, text and files mixed; send failure keeps records for Retry send; settings save
+failure keeps the draft with Retry for uncertain results; settled read-only strip; Staff room/private chat without
+strip or settings; cross-academy chat cards open the record page in its academy. Developer data: `concern-records`
+script and `concern.*`/`records.search` operations ([guide](../../../docs/technical/dev-data-cli.md#message-records-in-a-concern)).
+
+Verification: Vitest (`actions`, `v1`, `live`, `panel`, notifications dispatch, development CLI); SQL
+`supabase/tests/concern_records.sql` runs only in the disposable CI database. Database types for the new functions
+and table were edited by hand to match the migration and must be replaced by the CI `database-types` artifact.
 
 ## Bearer API
 

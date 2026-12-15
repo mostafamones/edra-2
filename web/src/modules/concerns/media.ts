@@ -6,14 +6,16 @@ export function concernMediaUrl(academyId: string, concernId: string, attachment
   return `/api/concerns/${academyId}/${concernId}/${attachmentId}${download ? "?download=1" : ""}`;
 }
 
-export function concernMediaSummary(attachments: ConcernAttachment[]): ConcernMediaSummary {
+export function concernMediaSummary(attachments: ConcernAttachment[], records: unknown[] = []): ConcernMediaSummary {
   const voice = attachments.find((item) => item.kind === "voice");
-  return attachments.length ? { count: attachments.length, voice: !!voice, seconds: voice?.durationSeconds ?? null } : null;
+  if (!attachments.length && !records.length) return null;
+  return { count: attachments.length, voice: !!voice, seconds: voice?.durationSeconds ?? null, ...(records.length ? { records: records.length } : {}) };
 }
 
-/** Preview text for a live message with no text: its media, never a deletion placeholder. */
-export function concernMediaLabel(media: ConcernMediaSummary) {
+/** Preview text for a live message with no text: its media, else its records; never a deletion placeholder. */
+export function concernMediaLabel(media: Pick<NonNullable<ConcernMediaSummary>, "count" | "voice" | "records"> & { seconds?: number | null } | null) {
   if (!media) return "";
+  if (media.count === 0) return media.records === 1 ? "Record" : media.records ? `${media.records} records` : "";
   const voice = media.seconds ? `Voice note ${formatDuration(media.seconds)}` : "Voice note";
   if (media.count === 1) return media.voice ? voice : "Attachment";
   return media.voice ? `${voice} and ${media.count - 1} more` : `${media.count} attachments`;

@@ -13,6 +13,8 @@ import type { ConcernFailure } from "../errors";
 import { CONCERN_LIMITS, type ConcernAttachment } from "../contracts";
 import { concernEmojiSchema, type ConcernMessage, type ConcernParticipant } from "../validation";
 import { QuotedText } from "./quote";
+import { RecordCard } from "./record-card";
+import { recordKey } from "../records";
 import { ConcernAttachments } from "./attachments";
 import { ConcernLocalFiles } from "./local";
 import type { ConcernUpload } from "./uploads";
@@ -126,6 +128,9 @@ export function ConcernMessageItem({ message, outgoing, first = true, readSeq, a
         : <StaffPreview userId={message.authorId} name={name} avatarUrl={avatarUrls[author?.avatarPath ?? ""]} className="font-heading text-sm font-semibold text-foreground" />}{time}</div>}
       <div ref={text} className={cn("min-w-0 text-sm transition-opacity", uploading && "opacity-70", deleted && "italic text-muted-foreground")}>
         {deleted ? "Message deleted" : message.body !== null && <ConcernBody body={message.body} scope={{ academyId, userId }} mentions={mentioned} suffix={<>{edited}{status}</>} />}
+        {!deleted && message.records.length > 0 && <ul aria-label="Records" className="my-1 flex flex-col gap-1.5">
+          {message.records.map((record) => <li key={recordKey(record)}><RecordCard academyId={academyId} record={record} variant="inline" /></li>)}
+        </ul>}
         {!deleted && <div className={cn(message.body === null && "flex items-center gap-1")}>
           <div className="min-w-0">{outgoing ? <ConcernLocalFiles label="Attachments" files={outgoing.files} /> : <ConcernAttachments attachments={message.attachments} academyId={academyId} concernId={message.concernId} onReply={settled ? undefined : () => onReply(message)} />}</div>
           {message.body === null && <>{edited}{status}</>}

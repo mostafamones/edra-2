@@ -21,7 +21,7 @@ vi.mock("@/lib/supabase/authority", () => ({
   cookieAuthority: async () => null,
 }));
 
-import { concern, settlement } from "./v1";
+import { concern, linkCandidates, messages, settlement } from "./v1";
 
 const A = "11111111-1111-4111-8111-111111111111";
 const C = "22222222-2222-4222-8222-222222222222";
@@ -66,5 +66,24 @@ describe("concerns v1", () => {
 
     const missing = await settlement.POST(new Request("http://x/", { method: "POST", headers: auth }), { academyId: A, concernId: C });
     expect(missing.status).toBe(400);
+  });
+
+  it("sends message records as references and searches assessments as one picker kind", async () => {
+    const record = { kind: "assignment", id: K };
+    state.result = { data: { id: K, concernId: C, seq: 3, revision: 3, authorId: "user-1", authorName: null, body: null, mentions: [], createdAt: "t", editedAt: null, deletedAt: null,
+      replyTo: null, reactions: [], attachments: [], records: [{ ...record, label: "Essay", info: "Grade 11", destination: K, assessment: "assignment" }] }, error: null };
+    const response = await messages.POST(new Request("http://x/", { method: "POST", headers: { ...auth, "content-type": "application/json" },
+      body: JSON.stringify({ message_id: K, body: null, records: [record] }) }), { academyId: A, concernId: C });
+    expect(response.status).toBe(200);
+    expect((await response.json()).records[0]).toMatchObject({ kind: "assignment", label: "Essay", assessment: "assignment" });
+    expect(state.calls[0]).toEqual(["send_concern_message", expect.objectContaining({ p_body: null, p_records: [record] })]);
+    state.result = { data: [], error: null };
+    expect((await linkCandidates.GET(new Request("http://x/?kind=assessment&q=essay", { headers: auth }), { academyId: A, concernId: C })).status).toBe(200);
+    expect(state.calls[1]).toEqual(["concern_link_candidates", { p_academy_id: A, p_concern_id: C, p_kind: "assessment", p_query: "essay" }]);
+    state.result = { data: null, error: { code: "P0001", message: "record_unavailable" } };
+    const refused = await messages.POST(new Request("http://x/", { method: "POST", headers: { ...auth, "content-type": "application/json" },
+      body: JSON.stringify({ message_id: K, body: "Hi", records: [record] }) }), { academyId: A, concernId: C });
+    expect(refused.status).toBe(409);
+    expect((await refused.json()).error.code).toBe("RECORD_UNAVAILABLE");
   });
 });

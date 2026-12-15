@@ -14,7 +14,7 @@ function setup() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } }); clients.push(client);
   return { client, wrapper: ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider> };
 }
-function message(seq: number): ConcernMessage { return { id: `m${seq}`, concernId: "c", seq, revision: seq, authorId: "a", authorName: "A", body: `Text ${seq}`, mentions: [], createdAt: "now", editedAt: null, deletedAt: null, replyTo: null, reactions: [], attachments: [] }; }
+function message(seq: number): ConcernMessage { return { id: `m${seq}`, concernId: "c", seq, revision: seq, authorId: "a", authorName: "A", body: `Text ${seq}`, mentions: [], createdAt: "now", editedAt: null, deletedAt: null, replyTo: null, reactions: [], attachments: [], records: [] }; }
 function deferred<T>() { let resolve!: (value: T) => void; const promise = new Promise<T>((done) => { resolve = done; }); return { resolve, promise }; }
 beforeEach(() => { rpc.mockReset(); });
 afterEach(() => { cleanup(); clients.forEach((client) => client.clear()); clients.length = 0; vi.useRealTimers(); });

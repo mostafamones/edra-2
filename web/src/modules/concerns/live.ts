@@ -49,6 +49,13 @@ export function useConcernLive({ scope, concernId, typing }: { scope: ConcernSco
       if (closed) return;
       void queryClient.invalidateQueries({ queryKey: concernKeys.detail(target, concernId) });
       void queryClient.invalidateQueries({ queryKey: concernKeys.history(target, concernId) });
+      void queryClient.invalidateQueries({ queryKey: concernKeys.links(target, concernId) });
+    };
+    // Concern records changed (or a reconnect may have missed it): refetch them and their history.
+    const refreshLinks = () => {
+      if (closed) return;
+      void queryClient.invalidateQueries({ queryKey: concernKeys.links(target, concernId) });
+      void queryClient.invalidateQueries({ queryKey: concernKeys.history(target, concernId) });
     };
 
     const channel = db.channel(`concern:${academyId}:${concernId}:${userId}`, { config: { private: true } });
@@ -59,6 +66,7 @@ export function useConcernLive({ scope, concernId, typing }: { scope: ConcernSco
       })
       // Receipts, membership and lifecycle: the refetch rechecks access and forgets the concern if it ended.
       .on("broadcast", { event: "participants" }, refreshDetail)
+      .on("broadcast", { event: "links" }, refreshLinks)
       .on("broadcast", { event: "concern" }, () => { if (closed) return; refreshDetail(); void invalidateConcernLists(queryClient, target); })
       // The database names the typist from their session; a client cannot type as someone else.
       .on("broadcast", { event: "typing" }, ({ payload }) => {

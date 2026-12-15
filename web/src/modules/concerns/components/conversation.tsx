@@ -1,14 +1,14 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Copy01Icon, UserMultipleIcon } from "@hugeicons/core-free-icons";
+import { Copy01Icon, Tick02Icon } from "@hugeicons/core-free-icons";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { resolveProfileAvatars } from "@/modules/account/browser";
 import { useConcernCommands, useConcernLifecycle, useConcernMedia } from "../commands";
 import { useConcernLive } from "../live";
 import { concernKeys, isConcernDenied, loadConcernTarget, syncConcernThread, useConcernDetail, useConcernThread, type ConcernScope } from "../queries";
-import type { ConcernMessage } from "../validation";
+import type { ConcernLink, ConcernMessage } from "../validation";
 import { ConcernFeedback } from "./feedback";
 import { ConcernComposer, type ConcernSendPayload } from "./composer";
 import type { ConcernFailure } from "../errors";
@@ -20,7 +20,8 @@ import { concernFailure } from "../errors";
 import { releasePreviews, transferUpload, type ConcernUpload } from "./uploads";
 import { ConcernIconButton } from "./icon-button";
 import { ConcernLifecycleForm } from "./lifecycle";
-import { ConcernLinkList, ConcernLinkPicker } from "./links";
+import { ConcernRecordSettings } from "./record-settings";
+import { ConcernRecordStrip } from "./record-strip";
 import { ConcernPeople } from "./people";
 import { ConcernEmptyChat } from "./empty";
 import { ConcernChatSkeleton } from "./skeleton";
@@ -31,7 +32,8 @@ import { useConcernFocusSignal } from "./use-focus-signal";
 
 export type ConcernJump = { messageId: string; seq?: number | null };
 /** `toolbar` is the panel header slot beside the close button; the conversation's actions render there while active. */
-export function ConcernConversation({ scope, concernId, active, target, onDenied, toolbar }: {
+export function ConcernConversation({ scope, concernId, active, target, onDenied, toolbar, section, setSection }: {
+  section: "messages" | "settings"; setSection: (next: "messages" | "settings") => void;
   scope: ConcernScope; concernId: string; active: boolean; target: ConcernJump | null; onDenied: () => void; toolbar: HTMLElement | null;
 }) {
   const client = useQueryClient();
@@ -49,7 +51,6 @@ export function ConcernConversation({ scope, concernId, active, target, onDenied
   const commands = useConcernCommands(scope, concernId, () => { if (isCurrent()) onDenied(); });
   const lifecycle = useConcernLifecycle(scope, concernId, () => { if (isCurrent()) onDenied(); });
   const media = useConcernMedia(scope, concernId, () => { if (isCurrent()) onDenied(); });
-  const [section, setSection] = useState<"messages" | "people">("messages");
   const [deciding, setDeciding] = useState<"settle" | "reopen" | null>(null);
   const [copied, setCopied] = useState<boolean | null>(null);
   // Sends show at once; each stays here until the server's copy is in the thread or it is discarded.
@@ -180,25 +181,31 @@ export function ConcernConversation({ scope, concernId, active, target, onDenied
   const editing = messages.find((message) => message.id === editId && message.deletedAt === null) ?? null;
   // A form opened for one state closes itself once someone else changes it.
   const decision = deciding === (settled ? "reopen" : "settle") && detail.data.canManage && !detail.isError ? deciding : null;
+  // Formal concerns only (`canManage` is false for the Staff room and private chats), and only while ongoing.
+  const manageRecords = detail.data.canManage && !settled && !detail.isError;
   const copy = () => { void navigator.clipboard.writeText(concernId).then(() => { if (isCurrent()) setCopied(true); }, () => { if (isCurrent()) setCopied(false); }); };
   return <div className="flex min-h-0 flex-1 flex-col">
     {active && toolbar && createPortal(<>
       {!settled && live.status === "degraded" && <Badge variant="destructive" role="status">Disconnected</Badge>}
       {!settled && live.status === "degraded" && <Button size="sm" variant="ghost" onClick={() => { void syncConcernThread(client, scope, concernId); void detail.refetch(); live.reconnect(); }}>Reconnect</Button>}
-      <ConcernIconButton label="People" icon={UserMultipleIcon} aria-pressed={section === "people"} className={section === "people" ? "bg-muted" : undefined} onClick={() => setSection((value) => value === "people" ? "messages" : "people")} />
-      <ConcernIconButton label={copied ? "Concern ID copied" : "Copy concern ID"} icon={Copy01Icon} onClick={copy} />
-      {copied === false && <span role="alert" className="text-xs text-destructive">Could not copy</span>}
-      {!settled && !detail.isError && <ConcernLinkPicker scope={scope} concernId={concernId} lifecycle={lifecycle} />}
-      {detail.data.canManage && !detail.isError && !decision && <Button size="sm" variant="outline" onClick={() => { setDeciding(settled ? "reopen" : "settle"); setSection("messages"); }}>{settled ? "Reopen" : "Settle"}</Button>}
+      {reading && detail.data.canManage && !detail.isError && !decision && <Button size="sm" variant="outline" onClick={() => { setDeciding(settled ? "reopen" : "settle"); setSection("messages"); }}>{settled ? "Reopen" : "Settle"}</Button>}
     </>, toolbar)}
-    {live.typers.length > 0 && !settled && <p role="status" className="shrink-0 border-b px-4 py-1 text-xs text-muted-foreground">Typing activity</p>}
-    <ConcernLinkList scope={scope} concernId={concernId} editable={!settled && !detail.isError} lifecycle={lifecycle} active={active} />
-    {settled && detail.data.outcome && <div className="shrink-0 border-b bg-muted/40 px-4 py-3"><h3 className="mb-1 text-xs font-medium">Outcome</h3><p className="max-h-32 overflow-y-auto whitespace-pre-wrap break-words text-sm" dir="auto">{detail.data.outcome}</p>
+    {reading && live.typers.length > 0 && !settled && <p role="status" className="shrink-0 border-b px-4 py-1 text-xs text-muted-foreground">Typing activity</p>}
+    {reading && !detail.isError && !detail.data.direct && <ConcernRecordStrip scope={scope} concernId={concernId} active={active} />}
+    {reading && settled && detail.data.outcome && <div className="shrink-0 border-b bg-muted/40 px-4 py-3"><h3 className="mb-1 text-xs font-medium">Outcome</h3><p className="max-h-32 overflow-y-auto whitespace-pre-wrap break-words text-sm" dir="auto">{detail.data.outcome}</p>
       {detail.data.settledAt && <p className="mt-1 text-xs text-muted-foreground" dir="auto">{detail.data.settledByName ?? "Staff"} · <time dateTime={detail.data.settledAt}>{new Date(detail.data.settledAt).toLocaleString()}</time></p>}</div>}
     {detail.isError && detail.data && <ConcernFeedback retry={() => void detail.refetch()}>Could not refresh concern</ConcernFeedback>}
     {jumpError && <div role="alert" className="px-4 py-2 text-sm"><p>{jumpError}</p><Button size="sm" variant="outline" onClick={() => setJumpRetry((value) => value + 1)}>Retry jump</Button></div>}
     {jumping && <p role="status" className="px-4 py-2 text-sm">Opening message…</p>}
-    {section === "people" && <ConcernPeople scope={scope} detail={detail.data} lifecycle={lifecycle} />}
+    {!reading && <div role="region" aria-label="Concern settings" className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-4 pb-4">
+      <div className="flex items-center gap-2 text-xs text-muted-foreground">
+        <span className="shrink-0">Concern ID</span><code className="min-w-0 truncate select-all" title={concernId}>{concernId}</code>
+        <ConcernIconButton label={copied ? "Concern ID copied" : "Copy concern ID"} icon={copied ? Tick02Icon : Copy01Icon} onClick={copy} />
+        {copied === false && <span role="alert" className="text-destructive">Could not copy</span>}
+      </div>
+      {manageRecords && <ConcernRecordSettings scope={scope} concernId={concernId} lifecycle={lifecycle} messages={messages} onDone={() => setSection("messages")} />}
+      <ConcernPeople avatarUrls={avatars.data} scope={scope} detail={detail.data} lifecycle={lifecycle} />
+    </div>}
     <div ref={scroll} hidden={!reading} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2" aria-label="Messages" tabIndex={0} onScroll={(event) => { const element = event.currentTarget; pinned.current = element.scrollHeight - element.scrollTop - element.clientHeight < 48; previous.current.height = element.scrollHeight; }}>
       <div className="flex min-h-full flex-col justify-end pb-4">
       {thread.data?.hasMore && <div className="p-2 text-center"><Button size="sm" variant="ghost" disabled={thread.loadingOlder || jumping} onClick={() => void thread.loadOlder()}>{thread.loadingOlder ? "Loading…" : "Load older messages"}</Button></div>}
@@ -212,8 +219,8 @@ export function ConcernConversation({ scope, concernId, active, target, onDenied
       </div>
     </div>
     {readError && reading && <div role="alert" className="flex items-center gap-2 px-4 text-xs"><span>Could not update read receipt</span><Button size="sm" variant="ghost" onClick={() => setReadRetry((value) => value + 1)}>Retry receipt</Button></div>}
-    {decision && <ConcernLifecycleForm key={decision} mode={decision} detail={detail.data} lifecycle={lifecycle} onClose={() => setDeciding(null)} />}
-    {reading && !decision && !settled && !detail.isError && <ConcernComposer active={active && !target} userId={scope.userId} participants={participants} avatarUrls={avatars.data} reply={reply} onReplyChange={(message) => setReplyId(message?.id ?? null)} onTyping={setTyping}
+    {decision && <div hidden={!reading}><ConcernLifecycleForm key={decision} mode={decision} detail={detail.data} lifecycle={lifecycle} onClose={() => setDeciding(null)} /></div>}
+    {!decision && !settled && !detail.isError && <ConcernComposer inSettings={!reading} scope={scope} concernId={concernId} active={active && !target} userId={scope.userId} participants={participants} avatarUrls={avatars.data} reply={reply} onReplyChange={(message) => setReplyId(message?.id ?? null)} onTyping={setTyping}
       editing={editing} onEditingChange={(message) => setEditId(message?.id ?? null)} onSave={(message, input) => commands.edit(message.id, input)}
       onSend={(payload, preview) => {
         pinned.current = true;
@@ -230,11 +237,11 @@ function sameRun(previous: ConcernMessage | undefined, next: ConcernMessage | un
 
 type Outgoing = { payload: ConcernSendPayload; message: ConcernMessage; failure: ConcernFailure | null; files: ConcernUpload[] };
 /** The local stand-in shown while a message is on its way; the server's copy replaces it by id. */
-export function outgoingMessage(payload: ConcernSendPayload, preview: { reply: ConcernMessage | null }, concernId: string, userId: string, name: string | null): ConcernMessage {
+export function outgoingMessage(payload: ConcernSendPayload, preview: { reply: ConcernMessage | null; records?: ConcernLink[] }, concernId: string, userId: string, name: string | null): ConcernMessage {
   const reply = preview.reply;
   return {
     id: payload.messageId, concernId, seq: -1, revision: 0, authorId: userId, authorName: name, body: payload.body, mentions: payload.mentions,
-    createdAt: new Date().toISOString(), editedAt: null, deletedAt: null, reactions: [], attachments: [],
-    replyTo: reply && { id: reply.id, seq: reply.seq, authorId: reply.authorId, authorName: reply.authorName, body: reply.body, deleted: !!reply.deletedAt, media: concernMediaSummary(reply.attachments) },
+    createdAt: new Date().toISOString(), editedAt: null, deletedAt: null, reactions: [], attachments: [], records: preview.records ?? [],
+    replyTo: reply && { id: reply.id, seq: reply.seq, authorId: reply.authorId, authorName: reply.authorName, body: reply.body, deleted: !!reply.deletedAt, media: concernMediaSummary(reply.attachments, reply.records) },
   };
 }

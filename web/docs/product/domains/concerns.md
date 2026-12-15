@@ -31,6 +31,7 @@ A participating Owner, Head Admin or Admin can reopen a concern with a recorded 
 The first web delivery includes:
 
 - Text messages and image/file attachments, with previews and downloads.
+- Academy records attached to messages, and concern records on formal concerns (see [Academy records](#academy-records)).
 - Voice-note recording, sending and playback.
 - Replies to specific messages, emoji reactions and participant @mentions.
 - Live messages and typing indicators.
@@ -44,9 +45,22 @@ Allow up to 10 attachments per message, each up to 25 MB. Provide image previews
 
 ## Creation and academy context
 
-A concern has a required title, opening message and selected participants. The creator is automatically included. Links belong in messages rather than only on the whole concern. Staff can include arbitrary URLs, including links to academy records. Do not require a thread-level record association. Linked records retain their own access permissions.
+A concern has a required title, opening message and selected participants. The creator is automatically included. Staff can include arbitrary URLs in messages, including links to academy records.
 
-Participating leadership can rename an ongoing concern; on the web, double-clicking the title in the open concern's header edits it inline. Settled concerns cannot be renamed. Each rename is recorded in concern history with the new title.
+### Academy records
+
+Owner decisions recorded 2026-12-15. Concerns reference academy records in two independent ways. Both cover students, groups, sessions, schedules, assignments, exams and lessons from the concern's academy.
+
+- **Message records.** Any participant can attach records to a message in a formal concern, a private chat or the Staff room: several per message (up to 10), with or without text, alongside ordinary files. They show as compact cards in the message and follow the message's sending retry, edit and delete behaviour. Deleting the message removes them from view.
+- **Concern records.** Only formal concerns have them. Participating Owners, Head Admins and Admins change them through concern settings while the concern is ongoing, and may optionally choose them at creation. Settings also offer records already shared in the conversation's messages. Each addition and removal is recorded in concern history. Settled concerns show their records read-only. A thread-level record is never required.
+
+Records are shown as they are now, never as a stored copy. Each opens its existing sheet over the current page in the active academy, or its page otherwise. A record that was removed, or that the reader can no longer access, shows as unavailable without other details. Linked records retain their own access permissions; a reference reveals nothing the reader cannot otherwise read.
+
+The web composer has one **Attach** button for **Photos**, **Files** and **Edra record**. Choosing Edra record opens one scrollable search across all seven types. The same search is available in settings and creation. Student rows show two names, level and primary group when available, with longer names for ambiguous matches. Each record can appear once per message and once in the concern’s linked records. Typing `#` in a new message also opens the record list at the caret. Continue typing in the message to search, then select a record to attach it and remove the `#` query. Escape keeps the text. The microphone stays separate for voice recording.
+
+On the web, the thread title opens settings with People and the copyable concern ID. People shows staff photos and academy roles, with the current user first and no self-removal action. Returning to chat preserves the unsent message and its attachments. Linked records beneath the header collapse to “Show N attachments”. One or two cards fill the width, sharing it equally. Three or more scroll horizontally with pagination. Record and file attachments in messages and in the unsent message fill the conversation width. Each clickable strip card shows the name, level when available and type icon. Exams and assignments without a single audience level show their type instead. Lessons use the same thumbnail of their own or inherited artwork in search, settings and chat. The Attach picker and `#` search suggest matching linked records first and omit records already selected for the message. Leaving the composer hides `#` suggestions until focus returns to the query. Settings use square add and remove buttons beside each record. Back returns to the chat without saving pending changes.
+
+Participating leadership can rename an ongoing concern; on the web, the pencil beside the title in settings edits it inline. Settled concerns cannot be renamed. Each rename is recorded in concern history with the new title.
 
 ## Web surface
 

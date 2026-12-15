@@ -4,7 +4,10 @@ vi.mock("@tanstack/react-start/server-only", () => ({}));
 
 const api = vi.hoisted(() => ({
   rpc: vi.fn(), adminRpc: vi.fn(), assignmentAcademy: vi.fn(), listMarks: vi.fn(), saveMarks: vi.fn(), recordWork: vi.fn(), createAssignment: vi.fn(),
-  examAcademy: vi.fn(), getStudent: vi.fn(),
+  examAcademy: vi.fn(), getStudent: vi.fn(), listRecordConcerns: vi.fn(), readConcernRecords: vi.fn(), searchConcernRecords: vi.fn(), sendConcernRecords: vi.fn(),
+}));
+vi.mock("@/modules/concerns/records.server", () => ({
+  listRecordConcerns: api.listRecordConcerns, readConcernRecords: api.readConcernRecords, searchConcernRecords: api.searchConcernRecords, sendConcernRecords: api.sendConcernRecords,
 }));
 vi.mock("../service", () => ({ rpc: api.rpc, adminClient: () => ({ rpc: api.adminRpc }) }));
 vi.mock("@/lib/supabase/membership", () => ({ academyMember: vi.fn(async () => ({ role: "instructor" })) }));
@@ -49,7 +52,7 @@ describe("catalogue", () => {
       if (entry.writes) expect(Object.keys((entry.input as { properties: object }).properties).some((name) => ["key", "assignmentId"].includes(name))).toBe(true);
     }
     expect(entries.filter((entry) => entry.writes).map((entry) => entry.name).sort())
-      .toEqual(["assignment.create", "assignment.work", "fixture.apply", "lesson.create", "marks.save", "progress-retime.set", "progress-timeline.apply", "progress.set", "section-artwork.set"]);
+      .toEqual(["assignment.create", "assignment.work", "concern.message", "fixture.apply", "lesson.create", "marks.save", "progress-retime.set", "progress-timeline.apply", "progress.set", "section-artwork.set"]);
   });
 });
 
@@ -123,5 +126,22 @@ describe("runCommand", () => {
     expect(payload).toMatchObject({ command: "dev_paper_exam_fixture", p_exam_id: assignment, p_record_id: student, outcome: "applied" });
     expect(JSON.stringify(payload)).not.toContain(context.grant.tokenHash);
     expect(payload).not.toHaveProperty("p_marks");
+  });
+
+  it("sends concern records as the developer, keyed by the message ID, and maps refusals", async () => {
+    const concern = "c1000000-0000-4000-8000-000000000001";
+    const records = [{ kind: "student", id: student }];
+    expect(await runCommand(context, "concern.message", { concernId: concern, key, records: [] }, true)).toMatchObject({ ok: false, error: "invalid_request" });
+    expect(await runCommand(context, "concern.message", { concernId: concern, key, records: [{ kind: "quiz", id: student }] }, true)).toMatchObject({ ok: false, error: "invalid_request" });
+    expect(await runCommand(context, "concern.message", { concernId: concern, key, records }, false)).toMatchObject({ ok: false, error: "apply_required" });
+    expect(api.sendConcernRecords).not.toHaveBeenCalled();
+    api.sendConcernRecords.mockResolvedValueOnce({ ok: true, message: { id: key, seq: 4, records: [{ ...records[0], label: "Amal" }] } });
+    expect(await runCommand(context, "concern.message", { concernId: concern, key, records }, true)).toEqual({ ok: true, data: { messageId: key, seq: 4, records: [{ ...records[0], label: "Amal" }] } });
+    expect(api.sendConcernRecords).toHaveBeenCalledWith({ academyId: academy, concernId: concern, messageId: key, body: null, records }, context.authority);
+    api.sendConcernRecords.mockResolvedValueOnce({ ok: false, code: "record_unavailable", message: "x" });
+    expect(await runCommand(context, "concern.message", { concernId: concern, key, records }, true)).toMatchObject({ ok: false, error: "record_unavailable" });
+    api.searchConcernRecords.mockResolvedValueOnce({ ok: false, code: "forbidden", message: "x" });
+    expect(await runCommand(context, "records.search", { concernId: concern, kind: "assessment" }, false)).toMatchObject({ ok: false, error: "forbidden" });
+    expect(api.searchConcernRecords).toHaveBeenCalledWith(academy, concern, "assessment", "", context.authority);
   });
 });

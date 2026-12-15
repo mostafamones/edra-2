@@ -6,6 +6,8 @@ import { ARTWORKS } from "@/lib/artwork/catalog";
 import { artworkColorSchema, artworkIdSchema } from "@/lib/artwork/schema";
 import { academyMember } from "@/lib/supabase/membership";
 import { assignmentAcademy, createAssignment, getAssignment, listAssignments, listMarks, recordWork, saveMarks } from "@/modules/assignments/server";
+import { listRecordConcerns, readConcernRecords, searchConcernRecords, sendConcernRecords } from "@/modules/concerns/records.server";
+import { CONCERN_RECORD_SEARCH_KINDS, concernLinkKindSchema } from "@/modules/concerns/validation";
 import { examAcademy, getExam, getStudent, listExams } from "@/modules/exams/server";
 
 import { adminClient, rpc } from "../service";
@@ -41,6 +43,7 @@ const sectionArtwork = z.object({
     .refine((value) => value.artwork !== null || value.color === null, "A color needs an artwork")).min(1).max(500),
 }).strict();
 const key = { key: guid.describe("Idempotency key: a new UUID per intended change, reused for a retry of the same change.") };
+const concernResult = <T>(result: { ok: true; data: T } | { ok: false; code: string }): CliResult => result.ok ? { ok: true, data: result.data } : fail(result.code === "validation" ? "invalid_request" : result.code);
 
 const fail = (error: string, extra: Record<string, unknown> = {}): CliResult => ({ ok: false, error, ...extra });
 const read = <T>(result: { ok: true; data: T } | { ok: false; status: number }): CliResult =>
@@ -249,6 +252,31 @@ export const OPERATIONS: Record<string, Operation<z.ZodType>> = {
         if (offset + 24 >= page.total) break;
       }
       return fail("not_found");
+    },
+  }),
+  concerns: op({
+    writes: false, description: "Your ongoing concerns in the academy (Staff room first). concernRecords says whether it takes concern records (formal concerns only).",
+    input: z.object({}).strict(),
+    run: async ({ grant, authority }) => concernResult(await listRecordConcerns(grant.academyId, authority)),
+  }),
+  "concern.records": op({
+    writes: false, description: "A concern's linked records and the records on its newest messages, as you see them (unavailable records have a null label).",
+    input: z.object({ concernId: guid }).strict(),
+    run: async ({ grant, authority }, { concernId }) => concernResult(await readConcernRecords(grant.academyId, concernId, authority)),
+  }),
+  "records.search": op({
+    writes: false, description: "Academy records you can attach in a concern: one picker kind (student, group, session, schedule, assessment, submission, result, content_lesson), at most 20.",
+    input: z.object({ concernId: guid, kind: z.enum(CONCERN_RECORD_SEARCH_KINDS), query: z.string().max(100).default("") }).strict(),
+    run: async ({ grant, authority }, { concernId, kind, query }) => concernResult(await searchConcernRecords(grant.academyId, concernId, kind, query, authority)),
+  }),
+  "concern.message": op({
+    writes: true, description: "Send a message with records (and optional text) to a concern you take part in, as you. The key is the message ID, so a retry returns the original message.",
+    input: z.object({ concernId: guid, body: z.string().trim().min(1).max(4000).nullable().default(null), ...key,
+      records: z.array(z.object({ kind: concernLinkKindSchema, id: guid }).strict()).min(1).max(10) }).strict(),
+    run: async (context, input) => {
+      const result = await sendConcernRecords({ academyId: context.grant.academyId, concernId: input.concernId, messageId: input.key, body: input.body, records: input.records }, context.authority);
+      log(context, "concern.message", { concernId: input.concernId, messageId: input.key, outcome: result.ok ? "sent" : result.code });
+      return result.ok ? { ok: true, data: { messageId: result.message.id, seq: result.message.seq, records: result.message.records } } : concernResult(result);
     },
   }),
   "progress.preview": op({

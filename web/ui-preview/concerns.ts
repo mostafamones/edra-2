@@ -24,7 +24,7 @@ const detail = (id: string, title: string, extra: Partial<ConcernDetail>): Conce
 let seq = 0;
 const message = (concernId: string, authorId: string, at: number, body: string, extra: Partial<ConcernMessage> = {}): ConcernMessage => {
   seq += 1;
-  return { id: `${concernId}-m${seq}`, concernId, seq, revision: seq, authorId, authorName: names[authorId], body, mentions: [], createdAt: minutes(at), editedAt: null, deletedAt: null, replyTo: null, reactions: [], attachments: [], ...extra };
+  return { id: `${concernId}-m${seq}`, concernId, seq, revision: seq, authorId, authorName: names[authorId], body, mentions: [], createdAt: minutes(at), editedAt: null, deletedAt: null, replyTo: null, reactions: [], attachments: [], records: [], ...extra };
 };
 
 function attendance(): Fixture {
@@ -101,6 +101,7 @@ export async function concernRpc(name: string, input: Record<string, unknown>): 
     case "concern_messages_page": return ok({ messages: fixture?.messages ?? [], hasMore: false, cursor: fixture?.messages.at(-1)?.revision ?? 0 });
     case "concern_message_changes": return ok({ messages: [], hasMore: false, cursor: Number(input.p_after_revision ?? 0) });
     case "concern_history": case "concern_links": case "concern_link_candidates": case "search_concerns": return ok([]);
+    case "concern_record_search": return ok({ items: [], hasMore: false });
     case "set_concern_focus": return ok(null);
     default: return { data: null, error: { message: `Preview has no ${name}` } };
   }
@@ -123,4 +124,4 @@ export async function markConcernRead({ concernId, seq: read }: { concernId: str
 const refuse = async () => ({ ok: false as const, code: "not_permitted" as const, message: "Preview only. Changes are not saved." });
 export const createConcern = refuse, startDirectConcern = refuse, editConcernMessage = refuse, deleteConcernMessage = refuse, setConcernReaction = refuse,
   addConcernParticipants = refuse, removeConcernParticipant = refuse, settleConcern = refuse, reopenConcern = refuse, renameConcern = refuse,
-  recoverConcern = refuse, setConcernMuted = refuse, linkConcernEntity = refuse, unlinkConcernEntity = refuse;
+  recoverConcern = refuse, setConcernMuted = refuse, linkConcernEntity = refuse, unlinkConcernEntity = refuse, updateConcernLinks = refuse;

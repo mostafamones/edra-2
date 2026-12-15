@@ -4,13 +4,16 @@ export const CONCERN_LIMITS = {
   attachmentsPerMessage: 10,
   attachmentBytes: 25 * 1024 * 1024,
   voiceSeconds: 300,
+  /** Records attached to one message; records linked to one formal concern. */
+  recordsPerMessage: 10,
+  recordsPerConcern: 50,
 } as const;
 
 export type ConcernStatus = "ongoing" | "settled";
 export type ConcernEventKind =
   | "created" | "participant_added" | "participant_removed" | "owner_recovered"
   | "settled" | "reopened" | "message_sent" | "message_edited" | "message_deleted"
-  | "reaction_changed" | "read_updated";
+  | "reaction_changed" | "read_updated" | "renamed" | "record_linked" | "record_unlinked";
 
 /** A durable event identity lets delivery adapters deduplicate without coupling writes to push. */
 export type ConcernEvent = {

@@ -46,13 +46,15 @@ Run from `web/`. Output is JSON on stdout; messages go to stderr. Exit codes: `0
 | `assignment.work` | yes | Assignments domain `recordWork` as you (expected version). |
 | `fixture.preview` / `fixture.apply` | apply | Named historical paper-exam fixtures (below). |
 | `lesson.preview` / `lesson.create` | create | Published synthetic lesson with placeholder explanation videos and attached assignments of its level, created as the loader creates library lessons, recorded as published by you. |
+| `concerns`, `concern.records`, `records.search` | no | Concerns domain reads as you: your ongoing concerns (Staff room first; `concernRecords` marks formal concerns), a concern's linked records and the records on its newest messages, and picker search for one kind. Records resolve for you; an unavailable one has `label: null`. |
+| `concern.message` | yes | Concerns domain send as you: a message with up to 10 records (`{kind, id}`) and optional text in a concern you take part in. `key` is the message ID, so a retry returns the original message. Concern records themselves change only through concern settings in Edra (participating Owner, Head Admin or Admin). |
 | `progress.preview` / `progress.set` | set | One registered student's learning activity for one published lesson of their program: `unopened` (no saved coverage or playback sessions), `partial` (first video opened, 40% watched), `completed` (every video fully watched). Writes video coverage and playback sessions. Use the timeline override to set dated lesson finishes. |
 | `progress-timeline.preview` / `progress-timeline.apply` | apply | Replace playback and current-release finishes on four existing lessons for one registered synthetic student. Record expired unwatched access and a 48-hour self-serve extension. |
 | `progress-retime.preview` / `progress-retime.set` | set | Shift one existing staff-granted access window and its playback dates together. |
 | `artworks`, `sections` | no | The bundled artwork library (id, subject, title, own color) and the open year's curriculum sections with level, track and artwork. |
 | `section-artwork.preview` / `section-artwork.set` | set | Set or clear artwork and color (null keeps the artwork's own) on up to 500 open-year sections of the synthetic academy. Replaces only those sections' artwork and advances each affected program's curriculum revision. |
 
-Ordinary writes (`marks.save`, `assignment.*`) use your current staff permissions in the synthetic academy (you are an Instructor there). Scoped synthetic writes (`fixture.apply`, `lesson.create`, `progress.set`, `section-artwork.set`) call one private database function each, which repeats the grant, run and target checks inside its own transaction, refuses a run that is being refreshed (`busy`), replays an identical retry with the same `key` and refuses the same key with different input (`idempotency_conflict`). Every scoped write is recorded in the append-only `edra_private.dev_cli_writes` (developer, grant, run, operation, target, receipt). External deliveries stay suppressed through the existing synthetic-run triggers. Nothing regenerates or refreshes the academy.
+Ordinary writes (`marks.save`, `assignment.*`, `concern.message`) use your current staff permissions in the synthetic academy (you are an Instructor there). Scoped synthetic writes (`fixture.apply`, `lesson.create`, `progress.set`, `section-artwork.set`) call one private database function each, which repeats the grant, run and target checks inside its own transaction, refuses a run that is being refreshed (`busy`), replays an identical retry with the same `key` and refuses the same key with different input (`idempotency_conflict`). Every scoped write is recorded in the append-only `edra_private.dev_cli_writes` (developer, grant, run, operation, target, receipt). External deliveries stay suppressed through the existing synthetic-run triggers. Nothing regenerates or refreshes the academy.
 
 ### Retries and keys
 
@@ -125,6 +127,18 @@ npm run dev:data -- script lesson-with-assignment --param level=preparatory-3 --
 ```
 
 It reuses the dev-academy question bank (`scripts/dev-academy/bank/`) for a written part and choice questions, creates the assignment through the assignments domain, checks it is complete (`ready`), then creates a published lesson with placeholder videos and the assignment attached. Verify: reload the academy's Content page (the lesson is at the end of its level's program root) and the assignment page.
+
+## Message records in a concern
+
+`concern-records` finds the first record of each requested picker kind and sends them in one message to a concern you take part in (the Staff room unless `--param concern=<id>` from `call concerns`), then reads the concern's records back as you see them:
+
+```bash
+npm run dev:data -- script concern-records                                                    # preview: searches and plans the send
+npm run dev:data -- script concern-records --param kinds=student,assessment,session --param body="Please review" --apply
+npm run dev:data -- call concern.records --input '{"concernId":"<id>"}'
+```
+
+The result lists the chosen records, kinds with no match (`missingKinds`), the sent message and its records as read back, and the concern's own linked records (empty for the Staff room and private chats). Rerunning with the reported `--invocation` returns the same message instead of sending another. Verify in Edra: open the concern panel → the concern; the message shows one compact card per record, and each opens its sheet or page. Archived, removed or no-longer-readable records show as unavailable. The send is an ordinary staff message: other synthetic participants receive in-app notifications as usual.
 
 ## Assignment marks
 
