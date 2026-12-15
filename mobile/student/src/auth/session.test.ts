@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { AuthFailure, type AuthAuthority, type SessionIdentity } from "./authority.ts";
+import { AuthFailure, SignInFailure, type AuthAuthority, type SessionIdentity } from "./authority.ts";
+import { rootContent } from "../features/auth/rootContent.ts";
 import { SessionController } from "./session.ts";
 
 function fakeAuthority(restore: () => Promise<SessionIdentity>) {
@@ -11,6 +12,10 @@ function fakeAuthority(restore: () => Promise<SessionIdentity>) {
     restoreSession: () => {
       log.push("restore");
       return restore();
+    },
+    signIn: async (phone) => {
+      log.push(`signIn:${phone}`);
+      return { userId: "u1" };
     },
     accessToken: async () => "t",
     signOut: async () => void log.push("signOut"),
@@ -356,3 +361,143 @@ for (const source of ["ending subscriber", "abort listener"]) {
     assert.equal(session.state, "signedOut");
   });
 }
+
+const signedOutSession = async () => {
+  const fake = fakeAuthority(async () => Promise.reject(new AuthFailure("signedOut")));
+  const session = new SessionController(fake.authority);
+  await session.restore();
+  assert.equal(session.state, "signedOut");
+  fake.log.length = 0;
+  return { ...fake, session };
+};
+
+test("sign-in authenticates the account the authority signed in", async () => {
+  const { authority, log, session } = await signedOutSession();
+  authority.signIn = async (phone) => {
+    log.push(`signIn:${phone}`);
+    return { userId: "u7" };
+  };
+  const result = await session.signIn("+201001234567", "secret");
+  assert.deepEqual(result, { ok: true });
+  assert.equal(session.state, "authenticated");
+  assert.equal(session.userId, "u7");
+  assert.equal(session.signingIn, false);
+  assert.deepEqual(log, ["signIn:+201001234567"]);
+});
+
+test("sign-in after a user sign-out establishes the account despite the stale-identity fence", async () => {
+  const { authority, emit } = fakeAuthority(async () => ({ userId: "u1" }));
+  const session = new SessionController(authority);
+  await session.restore();
+  await session.signOut();
+  emit({ userId: "u1" }); // stale: still ignored before an explicit sign-in
+  await settle();
+  assert.equal(session.state, "signedOut");
+  assert.deepEqual(await session.signIn("+201001234567", "secret"), { ok: true });
+  assert.equal(session.state, "authenticated");
+  assert.equal(session.userId, "u1");
+  // Fence lifted: a later sign-out observed from the SDK ends the account again.
+  emit(null);
+  await settle();
+  assert.equal(session.state, "signedOut");
+});
+
+test("a failed sign-in keeps the signed-out state and reports its kind", async () => {
+  for (const kind of ["invalidCredentials", "rateLimited", "network", "other"] as const) {
+    const { authority, session } = await signedOutSession();
+    authority.signIn = async () => Promise.reject(new SignInFailure(kind));
+    assert.deepEqual(await session.signIn("+201001234567", "x"), { ok: false, failure: kind });
+    assert.equal(session.state, "signedOut");
+    assert.equal(session.signingIn, false);
+  }
+  const { authority, session } = await signedOutSession();
+  authority.signIn = async () => Promise.reject(new Error("boom"));
+  assert.deepEqual(await session.signIn("+201001234567", "x"), { ok: false, failure: "other" });
+});
+
+test("sign-in runs only from signed out and one at a time", async () => {
+  const { authority, log, session } = await signedOutSession();
+  const gate = deferred<SessionIdentity>();
+  authority.signIn = (phone) => {
+    log.push(`signIn:${phone}`);
+    return gate.promise;
+  };
+  const first = session.signIn("+201001234567", "a");
+  assert.equal(session.signingIn, true);
+  assert.deepEqual(await session.signIn("+201001234567", "b"), { ok: false, failure: "unavailable" });
+  gate.resolve({ userId: "u1" });
+  assert.deepEqual(await first, { ok: true });
+  assert.deepEqual(await session.signIn("+201001234567", "c"), { ok: false, failure: "unavailable" });
+  assert.deepEqual(log, ["signIn:+201001234567"]);
+
+  const restoring = new SessionController(fakeAuthority(() => new Promise(() => {})).authority);
+  assert.deepEqual(await restoring.signIn("+201001234567", "a"), { ok: false, failure: "unavailable" });
+  assert.deepEqual(await new SessionController(null).signIn("+201001234567", "a"), { ok: false, failure: "unavailable" });
+});
+
+test("identity events during a sign-in are left to its result", async () => {
+  const { authority, emit, session } = await signedOutSession();
+  const gate = deferred<SessionIdentity>();
+  authority.signIn = () => gate.promise;
+  const signingIn = session.signIn("+201001234567", "a");
+  emit({ userId: "u9" });
+  emit(null);
+  await settle();
+  assert.equal(session.state, "signedOut");
+  gate.resolve({ userId: "u1" });
+  await signingIn;
+  emit({ userId: "u1" }); // the SDK's own SIGNED_IN event, delivered late
+  await settle();
+  assert.equal(session.userId, "u1");
+  assert.equal(session.state, "authenticated");
+});
+
+test("the sign-in screen stays up until the signed-in account is exposed", async () => {
+  const { session } = await signedOutSession();
+  const seen = new Set<string>();
+  session.subscribe(() => seen.add(rootContent(session.state, session.signingIn)));
+  await session.signIn("+201001234567", "a");
+  assert.deepEqual([...seen], ["signIn", "signedIn"]);
+});
+
+test("a sign-out during an in-flight sign-in cancels it and clears its session afterwards", async () => {
+  const { authority, log, session } = await signedOutSession();
+  const gate = deferred<SessionIdentity>();
+  authority.signIn = () => {
+    log.push("signIn");
+    return gate.promise;
+  };
+  // The real authority queues sign-out behind the sign-in that is storing a session.
+  authority.signOut = async () => {
+    await gate.promise;
+    log.push("signOut");
+  };
+  const signingIn = session.signIn("+201001234567", "a");
+  const signingOut = session.signOut();
+  gate.resolve({ userId: "u1" });
+  assert.deepEqual(await signingIn, { ok: false, failure: "cancelled" });
+  await signingOut;
+  assert.equal(session.state, "signedOut");
+  assert.equal(session.scope, null);
+  assert.equal(session.signingIn, false);
+  assert.deepEqual(log, ["signIn", "signOut"]);
+});
+
+test("a new account after sign-out gets a fresh scope; the previous account's cleanup ran first", async () => {
+  const { authority, session } = await signedOutSession();
+  let next = "u1";
+  authority.signIn = async () => ({ userId: next });
+  const ended: string[] = [];
+  session.onAccountEnd((scope) => void ended.push(scope.userId));
+  await session.signIn("+201001234567", "a");
+  const first = session.scope!;
+  await session.signOut();
+  assert.equal(first.isActive, false);
+  assert.deepEqual(ended, ["u1"]);
+  next = "u2";
+  await session.signIn("+201112345678", "b");
+  assert.equal(session.userId, "u2");
+  assert.notEqual(session.scope, first);
+  assert.equal(session.scope?.isActive, true);
+  assert.deepEqual(ended, ["u1"]);
+});

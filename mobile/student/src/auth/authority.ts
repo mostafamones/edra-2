@@ -22,12 +22,39 @@ export class AuthFailure extends Error {
   }
 }
 
+/**
+ * Why a password sign-in failed. Nothing is stored for any of them.
+ * - `invalidCredentials`: the auth server rejected the phone and password pair.
+ * - `rateLimited`: too many attempts (429 or a rate-limit code).
+ * - `network`: the auth server couldn't be reached.
+ * - `other`: any other refusal (including a session that isn't ordinary student access) or an
+ *   unclassified failure.
+ */
+export type SignInFailureKind = "invalidCredentials" | "rateLimited" | "network" | "other";
+
+export class SignInFailure extends Error {
+  readonly kind: SignInFailureKind;
+
+  constructor(kind: SignInFailureKind) {
+    super(`Sign-in failure: ${kind}`);
+    this.name = "SignInFailure";
+    this.kind = kind;
+  }
+}
+
 /** The authenticated Supabase user. Carries no token; obtain one per request via `accessToken`. */
 export type SessionIdentity = Readonly<{ userId: string }>;
 
 export interface AuthAuthority {
   /** Resolves once a valid (refreshed if needed) stored session exists. Rejects with `AuthFailure`. */
   restoreSession(): Promise<SessionIdentity>;
+  /**
+   * Password sign-in with a normalized `+20` phone. Stores the new session and resolves with its identity,
+   * or rejects with `SignInFailure`. Runs in the same mutation queue as `signOut`, so it never interleaves
+   * with clearing an earlier session. Only an ordinary password session is accepted: a phone-code or
+   * recovery session is never stored as a signed-in student.
+   */
+  signIn(phone: string, password: string): Promise<SessionIdentity>;
   /** The current access token; `forceRefresh` renews it first (used once after a 401). Rejects with `AuthFailure`. */
   accessToken(forceRefresh: boolean): Promise<string>;
   /**
