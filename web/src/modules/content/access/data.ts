@@ -1,6 +1,6 @@
 import "@tanstack/react-start/server-only";
 import { z } from "zod";
-import { cookieAuthority } from "@/lib/supabase/authority";
+import { cookieAuthority, type Db } from "@/lib/supabase/authority";
 import { contentCaller } from "../data";
 import { ACCESS_PAGE_SIZE, CURRICULUM_PAGE_SIZE, curriculumSchema, lessonPlaceSchema, accessFilterSchema, historySchema, learningError, learningLessonSchema, lessonInput, workspaceSchema } from "./types";
 
@@ -10,9 +10,10 @@ export async function learningCaller() {
   return caller;
 }
 /** The caller's lessons in curriculum order: `mine` keeps held access, `all` adds eligible and upcoming lessons. */
-export async function readLessonCurriculum(value: unknown) {
+export async function readLessonCurriculum(value: unknown, db?: Db) {
   const input = z.object({ academyId: z.guid(), scope: z.enum(["mine", "all"]), search: z.string().max(100).default(""), page: z.number().int().min(0).max(500).default(0) }).parse(value);
-  const caller = await learningCaller();
+  // `db`: a verified bearer client acting as the same student (native API); the cookie session otherwise.
+  const caller = db ? { db } : await learningCaller();
   const { data, error } = await caller.db.rpc("list_my_lesson_curriculum", { p_academy_id: input.academyId, p_scope: input.scope, p_search: input.search,
     p_offset: input.page * CURRICULUM_PAGE_SIZE, p_limit: CURRICULUM_PAGE_SIZE });
   learningError(error);

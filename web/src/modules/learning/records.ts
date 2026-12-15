@@ -2,6 +2,7 @@ import "@tanstack/react-start/server-only";
 
 import { z } from "zod";
 
+import type { Db } from "@/lib/supabase/authority";
 import { createClient } from "@/lib/supabase/server";
 
 /** The student has no usable record there (not connected this year, or online learning unavailable for dated work). Not a failure. */
@@ -36,19 +37,22 @@ const attendanceSchema = z.object({ items: z.array(z.object({
 })) });
 export type MyAttendance = z.infer<typeof attendanceSchema>["items"][number];
 
+/** The caller's client: the cookie session by default, or a verified bearer client (native API) acting as the same student. */
+const client = async (db?: Db) => db ?? (await createClient()) as unknown as Db;
+
 /** Classes from the student's own current-year audience and rosters, `from`–`to` Cairo dates inclusive. */
-export async function readMyClasses(academyId: string, from: string, to: string) {
-  return check(classesSchema, await (await createClient()).rpc("list_my_classes", { p_academy_id: academyId, p_from: from, p_to: to }));
+export async function readMyClasses(academyId: string, from: string, to: string, db?: Db) {
+  return check(classesSchema, await (await client(db)).rpc("list_my_classes", { p_academy_id: academyId, p_from: from, p_to: to }));
 }
 /** Assignment deadlines and exam availability windows visible to the student between two instants. */
-export async function readMyAssessmentDates(academyId: string, from: string, to: string) {
-  return check(datesSchema, await (await createClient()).rpc("list_my_assessment_dates", { p_academy_id: academyId, p_from: from, p_to: to }));
+export async function readMyAssessmentDates(academyId: string, from: string, to: string, db?: Db) {
+  return check(datesSchema, await (await client(db)).rpc("list_my_assessment_dates", { p_academy_id: academyId, p_from: from, p_to: to }));
 }
 /** Latest announced current-year results; readable during suspension. */
-export async function readMyResults(academyId: string) {
-  return check(resultsSchema, await (await createClient()).rpc("list_my_results", { p_academy_id: academyId })).items;
+export async function readMyResults(academyId: string, db?: Db) {
+  return check(resultsSchema, await (await client(db)).rpc("list_my_results", { p_academy_id: academyId })).items;
 }
 /** Finalized current-year attendance of non-archived sessions; readable during suspension. */
-export async function readMyAttendance(academyId: string) {
-  return check(attendanceSchema, await (await createClient()).rpc("list_my_attendance", { p_academy_id: academyId })).items;
+export async function readMyAttendance(academyId: string, db?: Db) {
+  return check(attendanceSchema, await (await client(db)).rpc("list_my_attendance", { p_academy_id: academyId })).items;
 }
