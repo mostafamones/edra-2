@@ -315,7 +315,7 @@ the database; see the notifications module README.
 ## Records
 
 Product rules: [academy records](../../../docs/product/domains/concerns.md#academy-records). Migration
-`20261223120000_concern_records.sql` adds two independent models over one live projection.
+`20261223160000_concern_records.sql` adds two independent models over one live projection.
 
 - **Projection.** `edra_private.concern_record(academy, kind, id)` resolves one record of the academy for the current
   caller, or null when it does not exist there or the caller is not an active member: `{kind, id, label, info, at,

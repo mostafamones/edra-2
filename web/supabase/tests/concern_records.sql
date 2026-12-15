@@ -1,4 +1,4 @@
--- Concern records (20261223120000_concern_records.sql): grants; message records in formal concerns, the Staff room and
+-- Concern records (20261223160000_concern_records.sql): grants; message records in formal concerns, the Staff room and
 -- private chats (records only or with text, order, limits, duplicates, retries, edits, deletion, quotes and the
 -- notification event); concern records through creation and settings (management participants only, ongoing formal
 -- concerns only, history, idempotency, cap); live projection (current names, unavailable placeholders, cross-academy
