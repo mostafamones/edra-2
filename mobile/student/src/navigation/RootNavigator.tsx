@@ -7,8 +7,10 @@ import {
   createNavigationContainerRef,
 } from "@react-navigation/native";
 import { createNativeStackNavigator, type NativeStackScreenProps } from "@react-navigation/native-stack";
+import { Linking } from "react-native";
 
 import { useTheme } from "../design/index.ts";
+import { CreateAccountHost, RecoveryHost } from "../features/registration/FlowHosts.tsx";
 import { RootScreen } from "../screens/RootScreen.tsx";
 import { useModel, useServices } from "../services.tsx";
 import { initialRoute, routeForIntake, type NavigationTarget, type RootStackParamList } from "./routes.ts";
@@ -37,7 +39,7 @@ function navigate(target: NavigationTarget) {
  */
 export function RootNavigator() {
   const { colors, scheme } = useTheme();
-  const { links } = useServices();
+  const { links, registration, session, authHandoff } = useServices();
   const { lastEvent } = useModel(links);
   const theme = useMemo(
     () => navigationTheme(colors, (scheme === "dark" ? DarkTheme : DefaultTheme).fonts),
@@ -60,11 +62,59 @@ export function RootNavigator() {
       <Stack.Navigator initialRouteName={initialRoute(__DEV__)} screenOptions={{ headerShadowVisible: false }}>
         <Stack.Screen name="Bootstrap" options={{ headerShown: false }}>
           {({ navigation }: RootScreenProps<"Bootstrap">) => (
-            <RootScreen onOpenDeveloperHub={__DEV__ ? () => navigation.popTo("DevHub") : undefined} />
+            <RootScreen
+              onOpenDeveloperHub={__DEV__ ? () => navigation.popTo("DevHub") : undefined}
+              flows={
+                registration
+                  ? {
+                      onCreateAccount: () => navigation.navigate("CreateAccount"),
+                      onForgotPassword: () => navigation.navigate("RecoverPassword"),
+                    }
+                  : undefined
+              }
+            />
           )}
+        </Stack.Screen>
+        <Stack.Screen name="CreateAccount" options={{ headerShown: false }}>
+          {({ navigation }: RootScreenProps<"CreateAccount">) =>
+            registration ? (
+              <CreateAccountHost
+                deps={{
+                  service: registration,
+                  signIn: (phone, password) => session.signIn(phone, password),
+                  openLink: (url) => Linking.openURL(url),
+                }}
+                handoff={authHandoff}
+                navigation={navigation}
+                onExit={(signedIn) => (signedIn ? navigation.popTo("Bootstrap") : navigation.goBack())}
+              />
+            ) : (
+              <Unavailable onReady={() => navigation.goBack()} />
+            )
+          }
+        </Stack.Screen>
+        <Stack.Screen name="RecoverPassword" options={{ headerShown: false }}>
+          {({ navigation }: RootScreenProps<"RecoverPassword">) =>
+            registration ? (
+              <RecoveryHost
+                deps={{ service: registration }}
+                handoff={authHandoff}
+                navigation={navigation}
+                onExit={() => navigation.goBack()}
+              />
+            ) : (
+              <Unavailable onReady={() => navigation.goBack()} />
+            )
+          }
         </Stack.Screen>
         {development?.developmentScreens(Stack)}
       </Stack.Navigator>
     </NavigationContainer>
   );
+}
+
+/** A flow route reached without a bound service (it is never linked then): return at once. */
+function Unavailable({ onReady }: { onReady: () => void }) {
+  useEffect(onReady, []); // eslint-disable-line react-hooks/exhaustive-deps
+  return null;
 }

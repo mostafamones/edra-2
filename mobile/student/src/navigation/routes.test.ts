@@ -10,9 +10,9 @@ import {
   routeForIntake,
 } from "./routes.ts";
 
-test("production launches only the bootstrap", () => {
+test("production launches the bootstrap and registers only the account flows above it", () => {
   assert.equal(initialRoute(false), "Bootstrap");
-  assert.deepEqual(registeredRoutes(false), ["Bootstrap"]);
+  assert.deepEqual(registeredRoutes(false), ["Bootstrap", "CreateAccount", "RecoverPassword"]);
   for (const route of DEVELOPMENT_ROUTES) assert.ok(!registeredRoutes(false).includes(route));
 });
 
