@@ -15,7 +15,8 @@ import { isStudentInviteToken, parseStudentJoinState, studentAcademySchema, type
  * documented in docs/api/student-onboarding.openapi.yaml. The invitation travels in each request body
  * instead of the web portal's pending-invite cookie; resolution and completion call the same database
  * wrappers (`preview_/complete_student_invite`, `preview_/complete_student_booking_entry`) as the
- * caller, which derive identity from the session and recheck every rule. Nothing links on read.
+ * caller, which derive identity from the session and recheck every rule. Completion uses the reviewed
+ * `confirm_*` wrappers instead, bound to the resolution's opaque confirmation. Nothing links on read.
  */
 
 const reference = z.union([
@@ -84,16 +85,20 @@ export const invitationResolution = {
   OPTIONS: (request: Request) => preflight(request, PUBLIC),
 };
 
+const confirmation = z.string().regex(/^[0-9a-f]{64}$/);
 const completionBody = z.discriminatedUnion("intent", [
-  z.object({ intent: z.literal("connect") }),
-  z.object({ intent: z.literal("enroll"), track_id: z.guid().nullable(), group_id: z.guid().nullable() }),
+  z.object({ intent: z.literal("connect"), confirmation }),
+  z.object({ intent: z.literal("enroll"), confirmation, track_id: z.guid().nullable(), group_id: z.guid().nullable() }),
 ]);
 
 /**
  * POST /api/v1/student/invitations/completion — the explicit confirmation. `connect` links the matched
  * current-year record; `enroll` creates new or returning participation with the chosen track and group.
- * The intent must match the current resolution, so a record that disappeared after it was shown can
- * never turn a confirmation into a new enrollment. Safe to retry: a completed join answers `connected`.
+ * Both carry the opaque `confirmation` from the reviewed resolution. The database rechecks the intent
+ * and that confirmation under its completion locks (`confirm_student_invite`/`_booking_entry`), so a
+ * different record, year or state than the one shown is never linked or enrolled; it answers `changed`
+ * without a write and this route returns 409 ENTRY_CHANGED with the fresh resolution. Safe to retry: a
+ * completed join answers `connected`.
  */
 export const invitationCompletion = {
   POST: (request: Request) => withStudentApi(request, PUBLIC, "write", async (context) => {
@@ -104,21 +109,22 @@ export const invitationCompletion = {
     const entry = entryFrom(target.data);
     if (!entry) return apiJson(context, { result: "invalid" });
 
-    const current = await resolve(context, entry);
-    if (current.kind === "connected" || current.kind === "error" || current.kind === "unauthenticated") return answer(context, current);
-    const expected = intent.data.intent === "connect" ? "existing" : "enroll";
-    if (current.kind !== expected) return apiError(context, "ENTRY_CHANGED", { details: { state: stateBody(current) } });
-
     const args = {
       p_token: entry.token,
+      p_intent: intent.data.intent,
+      p_confirmation: intent.data.confirmation,
       // Explicit nulls: an undefined argument is dropped from the request and the function is not found.
       p_track_id: (intent.data.intent === "enroll" ? intent.data.track_id : null) as string,
       p_group_id: (intent.data.intent === "enroll" ? intent.data.group_id : null) as string,
     };
     const { data, error } = entry.kind === "booking"
-      ? await context.authority.db.rpc("complete_student_booking_entry", args)
-      : await context.authority.db.rpc("complete_student_invite", args);
-    return answer(context, error ? { kind: "error" } : parseStudentJoinState(data));
+      ? await context.authority.db.rpc("confirm_student_booking_entry", args)
+      : await context.authority.db.rpc("confirm_student_invite", args);
+    const outcome: StudentJoinState = error ? { kind: "error" } : parseStudentJoinState(data);
+    if (outcome.kind !== "changed") return answer(context, outcome);
+    const current = await resolve(context, entry);
+    if (current.kind === "error" || current.kind === "unauthenticated") return answer(context, current);
+    return apiError(context, "ENTRY_CHANGED", { details: { state: stateBody(current) } });
   }),
   OPTIONS: (request: Request) => preflight(request, PUBLIC),
 };
@@ -131,7 +137,7 @@ function pickReference(raw: Record<string, unknown>) {
 
 /** Completion accepts only the reference and the intent's own fields: no level, record or student ids. */
 function onlyKnownKeys(raw: Record<string, unknown>, intent: "connect" | "enroll") {
-  const allowed = new Set(["intent", "link", "kind", "token", ...(intent === "enroll" ? ["track_id", "group_id"] : [])]);
+  const allowed = new Set(["intent", "confirmation", "link", "kind", "token", ...(intent === "enroll" ? ["track_id", "group_id"] : [])]);
   return Object.keys(raw).every((key) => allowed.has(key));
 }
 

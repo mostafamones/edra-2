@@ -9894,8 +9894,28 @@ export type Database = {
         }
         Returns: Json
       }
+      confirm_student_booking_entry: {
+        Args: {
+          p_confirmation: string
+          p_group_id: string
+          p_intent: string
+          p_token: string
+          p_track_id: string
+        }
+        Returns: Json
+      }
       confirm_student_import: {
         Args: { p_expected_revision: number; p_session_id: string }
+        Returns: Json
+      }
+      confirm_student_invite: {
+        Args: {
+          p_confirmation: string
+          p_group_id: string
+          p_intent: string
+          p_token: string
+          p_track_id: string
+        }
         Returns: Json
       }
       consume_api_quota: {

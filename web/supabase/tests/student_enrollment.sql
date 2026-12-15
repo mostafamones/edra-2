@@ -1,7 +1,8 @@
 -- Student enrollment and account linking: grants, invite management, onboarding paths (existing,
 -- new, returning, archived, conflicts), closed enrollment, revoked/replaced links, one-to-one
 -- links, group capacity, cross-academy independence, archival/independent suspension, and the
--- connected-record resolver used by quizzes and exams.
+-- connected-record resolver used by quizzes and exams, and the reviewed (native) completion bound to
+-- the resolution's opaque confirmation.
 -- Run with `npm run test:db` against the disposable GitHub Actions database (see docs/engineering.md).
 -- Everything runs in one transaction that is rolled back. Separate-session races are not covered.
 
@@ -36,6 +37,12 @@ do $$ begin
     and not has_function_privilege('anon', 'public.preview_student_invite(text)', 'execute')
     and not has_function_privilege('anon', 'public.complete_student_invite(text, uuid, uuid)', 'execute')
     and has_function_privilege('authenticated', 'public.complete_student_invite(text, uuid, uuid)', 'execute')
+    and not has_function_privilege('anon', 'public.confirm_student_invite(text, text, text, uuid, uuid)', 'execute')
+    and not has_function_privilege('anon', 'public.confirm_student_booking_entry(text, text, text, uuid, uuid)', 'execute')
+    and has_function_privilege('authenticated', 'public.confirm_student_invite(text, text, text, uuid, uuid)', 'execute')
+    and has_function_privilege('authenticated', 'public.confirm_student_booking_entry(text, text, text, uuid, uuid)', 'execute')
+    and not has_function_privilege('authenticated', 'edra_private.student_entry_complete(text, text, uuid, uuid, text, text)', 'execute')
+    and not has_function_privilege('authenticated', 'edra_private.student_entry_record_json(uuid)', 'execute')
     and not has_function_privilege('authenticated', 'edra_private.student_caller_record(uuid, uuid)', 'execute')
     and not has_function_privilege('authenticated', 'edra_private.student_enrollment_match(uuid, uuid, uuid, text)', 'execute')
     and not has_table_privilege('authenticated', 'public.academy_student_profiles', 'update'),
@@ -59,7 +66,9 @@ insert into auth.users (id, phone, phone_confirmed_at) values
   ('8b000011-0000-4000-8000-000000000011', '201281000011', now()),  -- the other account
   ('8b000012-0000-4000-8000-000000000012', '201281000012', now()),  -- shares parent phone and name
   ('8b000013-0000-4000-8000-000000000013', '201281000013', now()),  -- Second Secondary (academy has a track)
-  ('8b000014-0000-4000-8000-000000000014', '201281000014', now());  -- First Secondary (not offered)
+  ('8b000014-0000-4000-8000-000000000014', '201281000014', now()),  -- First Secondary (not offered)
+  ('8b000015-0000-4000-8000-000000000015', '201281000015', now()),  -- reviewed existing-record confirmation
+  ('8b000016-0000-4000-8000-000000000016', '201281000016', now());  -- reviewed new enrollment
 
 update public.profiles set full_name = 'Account Name ' || right(id::text, 2) where id::text like '8b%';
 -- Display names: a genuinely new record uses it; existing and returning records keep their names.
@@ -404,6 +413,89 @@ begin
     'amr',jsonb_build_array(jsonb_build_object('method','password')))::text,true);
   perform pg_temp.check(edra_private.student_caller_record(academy,year_id) is null,'revoked session cannot resolve');
   perform set_config('request.jwt.claims','',true);
+end $$;
+
+-- Reviewed completion: the opaque confirmation binds the intent to the shown record, year and details.
+do $$
+declare
+  academy uuid := '8aaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  year_id uuid := '8e000030-0000-4000-8000-000000000030';
+  token text;
+  existing_id uuid;
+  preview jsonb;
+  stale text;
+  fresh text;
+  stale_hex text := repeat('0', 64);
+begin
+  perform pg_temp.act('8a111111-1111-4111-8111-111111111111');
+  token := public.set_student_invite(academy, true) ->> 'inviteToken';
+  select id into existing_id from public.create_student_record(academy, year_id,
+    'Reviewed Existing', '01281000015', '01289999999', 'preparatory-3', null, null, 'in_person');
+  perform public.save_student_code_settings(academy, 0, true, '####', '[]');
+  perform public.change_student_code(academy, existing_id, 'assign', '0415', 0, gen_random_uuid());
+
+  -- The unique eligible match shows its active student code and a confirmation.
+  perform pg_temp.act('8b000015-0000-4000-8000-000000000015');
+  preview := public.preview_student_invite(token);
+  stale := preview ->> 'confirmation';
+  perform pg_temp.check(pg_temp.result(preview) = 'existing' and preview #>> '{student,studentCode}' = '0415'
+    and preview #>> '{student,fullName}' = 'Reviewed Existing' and stale ~ '^[0-9a-f]{64}$', 'existing confirmation and code');
+  perform pg_temp.check(public.preview_student_invite(token) ->> 'confirmation' = stale, 'confirmation is stable');
+
+  -- Wrong confirmation, wrong intent or a missing intent never write.
+  perform pg_temp.check(pg_temp.result(public.confirm_student_invite(token, 'connect', stale_hex, null, null)) = 'changed', 'foreign confirmation');
+  perform pg_temp.check(pg_temp.result(public.confirm_student_invite(token, 'enroll', stale, null, null)) = 'changed', 'enroll against an existing match');
+  perform pg_temp.check(pg_temp.result(public.confirm_student_invite(token, null, stale, null, null)) = 'changed', 'missing intent');
+  perform pg_temp.check(pg_temp.result(public.confirm_student_booking_entry(token, 'connect', stale, null, null)) = 'invalid', 'kind is bound to the wrapper');
+
+  -- Staff edits the shown details: the earlier review is stale.
+  perform pg_temp.act('8a111111-1111-4111-8111-111111111111');
+  update public.annual_student_records set full_name = 'Reviewed Renamed' where id = existing_id;
+  perform pg_temp.act('8b000015-0000-4000-8000-000000000015');
+  perform pg_temp.check(pg_temp.result(public.confirm_student_invite(token, 'connect', stale, null, null)) = 'changed', 'renamed record is stale');
+  perform pg_temp.check(not exists (select 1 from public.academy_student_profiles where user_id = '8b000015-0000-4000-8000-000000000015'),
+    'stale confirmations linked nothing');
+  fresh := public.preview_student_invite(token) ->> 'confirmation';
+  perform pg_temp.check(fresh <> stale, 'new review after the change');
+  perform pg_temp.check(pg_temp.result(public.confirm_student_invite(token, 'connect', fresh, null, null)) = 'connected', 'reviewed connect');
+  perform pg_temp.check((select p.user_id from public.academy_student_profiles p join public.annual_student_records r
+    on r.academy_student_profile_id = p.id where r.id = existing_id) = '8b000015-0000-4000-8000-000000000015', 'reviewed record linked');
+  -- Retries answer connected, even with an outdated confirmation or intent.
+  perform pg_temp.check(pg_temp.result(public.confirm_student_invite(token, 'connect', fresh, null, null)) = 'connected'
+    and pg_temp.result(public.confirm_student_invite(token, 'enroll', stale_hex, null, null)) = 'connected', 'reviewed retry');
+  perform pg_temp.check(public.preview_student_invite(token) ->> 'confirmation' is null, 'connected has no confirmation');
+
+  -- Archived and conflicting matches never expose a code or a confirmation and cannot be confirmed.
+  perform pg_temp.act('8b000002-0000-4000-8000-000000000002');
+  preview := public.preview_student_invite(token);
+  perform pg_temp.check(pg_temp.result(preview) = 'staff_help' and preview ->> 'confirmation' is null and preview -> 'student' is null, 'archived hides details');
+  perform pg_temp.check(pg_temp.result(public.confirm_student_invite(token, 'connect', stale, null, null)) = 'changed', 'archived cannot confirm');
+  perform pg_temp.act('8b000004-0000-4000-8000-000000000004');
+  preview := public.preview_student_invite(token);
+  perform pg_temp.check(preview ->> 'reason' = 'conflict' and preview ->> 'confirmation' is null, 'conflict has no confirmation');
+  perform pg_temp.check(pg_temp.result(public.confirm_student_invite(token, 'enroll', stale, null, null)) = 'changed', 'conflict cannot confirm');
+
+  -- A disabled code setting hides the code.
+  perform pg_temp.act('8a111111-1111-4111-8111-111111111111');
+  perform public.save_student_code_settings(academy, 1, false, '####', '[]');
+  perform pg_temp.check(edra_private.student_entry_record_json(existing_id) ->> 'studentCode' is null, 'disabled codes hidden');
+
+  -- New enrollment: a record staff creates after the review turns the enroll into changed, not a duplicate.
+  perform pg_temp.act('8b000016-0000-4000-8000-000000000016');
+  preview := public.preview_student_invite(token);
+  stale := preview ->> 'confirmation';
+  perform pg_temp.check(pg_temp.result(preview) = 'enroll' and stale ~ '^[0-9a-f]{64}$', 'enroll confirmation');
+  perform pg_temp.check(pg_temp.result(public.confirm_student_invite(token, 'connect', stale, null, null)) = 'changed', 'connect against enroll');
+  perform pg_temp.check(pg_temp.result(public.confirm_student_invite(token, 'enroll', stale_hex, null, null)) = 'changed', 'enroll with a foreign confirmation');
+  perform pg_temp.act('8a111111-1111-4111-8111-111111111111');
+  perform public.create_student_record(academy, year_id, 'Staff Added Later', '01281000016', '01289999999', 'preparatory-3', null, null, 'in_person');
+  perform pg_temp.act('8b000016-0000-4000-8000-000000000016');
+  perform pg_temp.check(pg_temp.result(public.confirm_student_invite(token, 'enroll', stale, null, null)) = 'changed', 'enroll after a staff record');
+  perform pg_temp.check((select count(*) from public.annual_student_records where academy_id = academy and student_phone = '+201281000016') = 1
+    and not exists (select 1 from public.academy_student_profiles where user_id = '8b000016-0000-4000-8000-000000000016'), 'no duplicate participation');
+  preview := public.preview_student_invite(token);
+  perform pg_temp.check(pg_temp.result(preview) = 'existing' and preview #>> '{student,fullName}' = 'Staff Added Later', 're-resolves to the record');
+  perform pg_temp.check(pg_temp.result(public.confirm_student_invite(token, 'connect', preview ->> 'confirmation', null, null)) = 'connected', 'connects the reviewed record');
 end $$;
 
 rollback;

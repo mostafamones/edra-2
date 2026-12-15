@@ -27,14 +27,16 @@ const TOKEN = "A".repeat(42) + "-";
 const LINK = `http://learn.edra.localhost:3000/invite/student/${TOKEN}`;
 const TRACK = "6f1d2c3b-1111-4222-8333-444455556666";
 const GROUP = "7f1d2c3b-1111-4222-8333-444455556666";
+const CONFIRMATION = "c".repeat(64);
 const ACADEMY = { id: "8f1d2c3b-1111-4222-8333-444455556666", name: "Nile", slug: "nile", icon: "atom" };
 const auth = { authorization: "Bearer aaa.bbb.ccc" };
 const post = (body: unknown, headers: Record<string, string> = auth) => new Request("http://learn.edra.localhost:3000/api/v1/student/invitations/x", {
   method: "POST", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify(body),
 });
 const states: Record<string, unknown> = {
-  existing: { result: "existing", academy: ACADEMY, student: { fullName: "Mona Adel", levelName: "First Secondary", trackName: null, groupName: "A" } },
-  enroll: { result: "enroll", academy: ACADEMY, returning: true, programs: [{ levelId: "secondary-1", levelName: "First Secondary", trackId: null, trackName: null, groups: [] }] },
+  existing: { result: "existing", academy: ACADEMY, student: { fullName: "Mona Adel", levelName: "First Secondary", trackName: null, groupName: "A", studentCode: "S-104" }, confirmation: CONFIRMATION },
+  enroll: { result: "enroll", academy: ACADEMY, returning: true, programs: [{ levelId: "secondary-1", levelName: "First Secondary", trackId: null, trackName: null, groups: [] }], confirmation: CONFIRMATION },
+  changed: { result: "changed", academy: ACADEMY },
   connected: { result: "connected", academy: ACADEMY },
   staff_help: { result: "staff_help", academy: ACADEMY, reason: "conflict" },
   group_full: { result: "group_full", academy: ACADEMY },
@@ -71,7 +73,10 @@ describe("POST /api/v1/student/invitations/resolution", () => {
   it("resolves as the caller through the kind-specific wrapper and never links", async () => {
     answers("existing");
     const response = await v1.invitationResolution.POST(post({ kind: "booking", token: TOKEN }));
-    expect(await response.json()).toEqual({ result: "existing", academy: ACADEMY, student: { full_name: "Mona Adel", level_name: "First Secondary", track_name: null, group_name: "A" } });
+    expect(await response.json()).toEqual({
+      result: "existing", academy: ACADEMY, confirmation: CONFIRMATION,
+      student: { full_name: "Mona Adel", level_name: "First Secondary", track_name: null, group_name: "A", student_code: "S-104" },
+    });
     expect(called()).toEqual([["preview_student_booking_entry", { p_token: TOKEN }]]);
   });
 
@@ -89,43 +94,46 @@ describe("POST /api/v1/student/invitations/resolution", () => {
 });
 
 describe("POST /api/v1/student/invitations/completion", () => {
-  it("connects a confirmed existing record with no client choices", async () => {
+  it("connects through the reviewed wrapper with the opaque confirmation and no client choices", async () => {
     answers("existing");
-    const response = await v1.invitationCompletion.POST(post({ link: LINK, intent: "connect" }));
+    const response = await v1.invitationCompletion.POST(post({ link: LINK, intent: "connect", confirmation: CONFIRMATION }));
     expect(await response.json()).toEqual({ result: "connected", academy: ACADEMY });
-    expect(called()).toEqual([["preview_student_invite", { p_token: TOKEN }], ["complete_student_invite", { p_token: TOKEN, p_track_id: null, p_group_id: null }]]);
+    expect(called()).toEqual([["confirm_student_invite", { p_token: TOKEN, p_intent: "connect", p_confirmation: CONFIRMATION, p_track_id: null, p_group_id: null }]]);
   });
 
   it("enrolls with the chosen track and group and returns a full group for re-choice", async () => {
     answers("enroll", "group_full");
-    const response = await v1.invitationCompletion.POST(post({ kind: "booking", token: TOKEN, intent: "enroll", track_id: TRACK, group_id: GROUP }));
+    const response = await v1.invitationCompletion.POST(post({ kind: "booking", token: TOKEN, intent: "enroll", confirmation: CONFIRMATION, track_id: TRACK, group_id: GROUP }));
     expect(await response.json()).toEqual({ result: "group_full", academy: ACADEMY });
-    expect(called()[1]).toEqual(["complete_student_booking_entry", { p_token: TOKEN, p_track_id: TRACK, p_group_id: GROUP }]);
+    expect(called()).toEqual([["confirm_student_booking_entry", { p_token: TOKEN, p_intent: "enroll", p_confirmation: CONFIRMATION, p_track_id: TRACK, p_group_id: GROUP }]]);
   });
 
-  it("never turns a stale confirmation into an enrollment", async () => {
-    answers("enroll");
-    const response = await v1.invitationCompletion.POST(post({ link: LINK, intent: "connect" }));
+  it("answers 409 with the fresh resolution when the database reports the reviewed state changed", async () => {
+    answers("enroll", "changed");
+    const response = await v1.invitationCompletion.POST(post({ link: LINK, intent: "connect", confirmation: CONFIRMATION }));
     expect(response.status).toBe(409);
     const body = await response.json();
     expect(body.error.code).toBe("ENTRY_CHANGED");
-    expect(body.error.details.state.result).toBe("enroll");
-    expect(called()).toEqual([["preview_student_invite", { p_token: TOKEN }]]);
+    expect(body.error.details.state).toMatchObject({ result: "enroll", confirmation: CONFIRMATION });
+    expect(called().map(([name]) => name)).toEqual(["confirm_student_invite", "preview_student_invite"]);
   });
 
-  it("answers connected on retry after success without completing again", async () => {
-    answers("connected");
-    expect(await (await v1.invitationCompletion.POST(post({ link: LINK, intent: "enroll", track_id: null, group_id: null }))).json()).toEqual({ result: "connected", academy: ACADEMY });
+  it("answers connected on retry after success", async () => {
+    answers("connected", "connected");
+    expect(await (await v1.invitationCompletion.POST(post({ link: LINK, intent: "enroll", confirmation: CONFIRMATION, track_id: null, group_id: null }))).json()).toEqual({ result: "connected", academy: ACADEMY });
     expect(called()).toHaveLength(1);
   });
 
-  it("rejects level, record or student identifiers and ambiguous references", async () => {
+  it("rejects a missing or malformed confirmation, client identifiers and ambiguous references", async () => {
     for (const body of [
-      { link: LINK, intent: "connect", record_id: TRACK },
-      { link: LINK, intent: "enroll", track_id: null, group_id: null, level_id: "secondary-3" },
-      { link: LINK, intent: "connect", track_id: TRACK },
-      { link: LINK, kind: "invite", token: TOKEN, intent: "connect" },
-      { link: LINK, intent: "enroll" },
+      { link: LINK, intent: "connect" },
+      { link: LINK, intent: "connect", confirmation: "not-a-fingerprint" },
+      { link: LINK, intent: "connect", confirmation: CONFIRMATION, record_id: TRACK },
+      { link: LINK, intent: "connect", confirmation: CONFIRMATION, student_id: TRACK },
+      { link: LINK, intent: "enroll", confirmation: CONFIRMATION, track_id: null, group_id: null, level_id: "secondary-3" },
+      { link: LINK, intent: "connect", confirmation: CONFIRMATION, track_id: TRACK },
+      { link: LINK, kind: "invite", token: TOKEN, intent: "connect", confirmation: CONFIRMATION },
+      { link: LINK, intent: "enroll", confirmation: CONFIRMATION },
       { link: LINK },
     ]) {
       expect((await v1.invitationCompletion.POST(post(body))).status).toBe(400);
@@ -134,8 +142,8 @@ describe("POST /api/v1/student/invitations/completion", () => {
   });
 
   it("requires a bearer and rejects mixed credentials", async () => {
-    expect((await v1.invitationCompletion.POST(post({ link: LINK, intent: "connect" }, {}))).status).toBe(401);
-    const mixed = await v1.invitationCompletion.POST(post({ link: LINK, intent: "connect" }, { ...auth, cookie: "edra-auth-v1=x" }));
+    expect((await v1.invitationCompletion.POST(post({ link: LINK, intent: "connect", confirmation: CONFIRMATION }, {}))).status).toBe(401);
+    const mixed = await v1.invitationCompletion.POST(post({ link: LINK, intent: "connect", confirmation: CONFIRMATION }, { ...auth, cookie: "edra-auth-v1=x" }));
     expect((await mixed.json()).error.code).toBe("AMBIGUOUS_AUTHENTICATION");
     expect(mocks.rpc).not.toHaveBeenCalled();
   });
