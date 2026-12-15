@@ -36,14 +36,14 @@ function stateBody(state: StudentJoinState) {
   return snakeKeys({ result: kind, ...rest });
 }
 
-const PUBLIC = "POST, OPTIONS";
+const POST_ONLY = "POST, OPTIONS";
 
 /**
- * POST /api/v1/student/invitations/preview — signed-out recognition of a scanned or pasted link:
- * academy name and artwork and the open year only. Takes no credentials.
+ * POST /api/v1/student/invitations/preview — credential-free recognition of a scanned or pasted link
+ * from signed-in or signed-out screens: academy name and artwork and the open year only.
  */
 export const invitationPreview = {
-  POST: (request: Request) => withPublicApi(request, PUBLIC, async (context) => {
+  POST: (request: Request) => withPublicApi(request, POST_ONLY, async (context) => {
     const body = reference.safeParse(await readJson(request, 4096));
     if (!body.success) return apiError(context, "INVALID_REQUEST");
     const entry = entryFrom(body.data);
@@ -53,7 +53,7 @@ export const invitationPreview = {
     if (preview.result === "unavailable") return apiError(context, "SERVICE_UNAVAILABLE");
     return apiJson(context, snakeKeys({ kind: preview.kind, academy: preview.academy, year: preview.year }));
   }),
-  OPTIONS: (request: Request) => preflight(request, PUBLIC),
+  OPTIONS: (request: Request) => preflight(request, POST_ONLY),
 };
 
 async function resolve(context: StaffApiContext, entry: StudentEntryReference): Promise<StudentJoinState> {
@@ -75,14 +75,14 @@ function answer(context: StaffApiContext, state: StudentJoinState) {
  * blocked state). Read only; repeatable.
  */
 export const invitationResolution = {
-  POST: (request: Request) => withStudentApi(request, PUBLIC, "read", async (context) => {
+  POST: (request: Request) => withStudentApi(request, POST_ONLY, "read", async (context) => {
     const body = reference.safeParse(await readJson(request, 4096));
     if (!body.success) return apiError(context, "INVALID_REQUEST");
     const entry = entryFrom(body.data);
     if (!entry) return apiJson(context, { result: "invalid" });
     return answer(context, await resolve(context, entry));
   }),
-  OPTIONS: (request: Request) => preflight(request, PUBLIC),
+  OPTIONS: (request: Request) => preflight(request, POST_ONLY),
 };
 
 const confirmation = z.string().regex(/^[0-9a-f]{64}$/);
@@ -101,7 +101,7 @@ const completionBody = z.discriminatedUnion("intent", [
  * completed join answers `connected`.
  */
 export const invitationCompletion = {
-  POST: (request: Request) => withStudentApi(request, PUBLIC, "write", async (context) => {
+  POST: (request: Request) => withStudentApi(request, POST_ONLY, "write", async (context) => {
     const raw = await readJson(request, 4096);
     const intent = completionBody.safeParse(raw);
     const target = reference.safeParse(raw && typeof raw === "object" ? pickReference(raw as Record<string, unknown>) : null);
@@ -126,7 +126,7 @@ export const invitationCompletion = {
     if (current.kind === "error" || current.kind === "unauthenticated") return answer(context, current);
     return apiError(context, "ENTRY_CHANGED", { details: { state: stateBody(current) } });
   }),
-  OPTIONS: (request: Request) => preflight(request, PUBLIC),
+  OPTIONS: (request: Request) => preflight(request, POST_ONLY),
 };
 
 /** Exactly one reference form: a link, or kind and token. Both together are rejected. */

@@ -35,6 +35,7 @@ export function hasSessionCookie(cookieHeader: string | null): boolean {
  */
 export async function withStaffApi(
   request: Request, methods: string, kind: keyof typeof LIMITS, handler: (context: StaffApiContext) => Promise<Response>,
+  internalMessage?: string,
 ): Promise<Response> {
   const context: ApiContext = { requestId: crypto.randomUUID(), origin: request.headers.get("origin"), methods };
   try {
@@ -55,9 +56,12 @@ export async function withStaffApi(
 
     return await handler({ ...context, authority, token });
   } catch {
-    return apiError(context, "INTERNAL");
+    return apiError(context, "INTERNAL", internalMessage ? { message: internalMessage } : undefined);
   }
 }
+
+/** Onboarding operations take no Idempotency-Key; each documents its own retry behavior. */
+const ONBOARDING_INTERNAL = "Something went wrong. Check the operation's retry guidance before repeating it.";
 
 /**
  * Runs a bearer handler for a signed-in student account. Staff accounts (any membership, suspended
@@ -73,7 +77,7 @@ export async function withStudentApi(
     if (error) return apiError(context, "SERVICE_UNAVAILABLE");
     if (data === true) return apiError(context, "STUDENT_ACCOUNT_REQUIRED");
     return handler(context);
-  });
+  }, ONBOARDING_INTERNAL);
 }
 
 /**
@@ -89,6 +93,6 @@ export async function withPublicApi(
     if (request.headers.has("authorization") || hasSessionCookie(request.headers.get("cookie"))) return apiError(context, "UNEXPECTED_CREDENTIALS");
     return await handler(context);
   } catch {
-    return apiError(context, "INTERNAL");
+    return apiError(context, "INTERNAL", { message: ONBOARDING_INTERNAL });
   }
 }

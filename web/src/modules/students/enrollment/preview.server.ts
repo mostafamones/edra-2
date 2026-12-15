@@ -8,8 +8,8 @@ import type { Database } from "@/lib/supabase/database.types";
 import type { StudentEntryReference } from "./link";
 
 /**
- * The signed-out invitation preview: only the academy's display identity and its open year, so a
- * student can recognise where a scanned or pasted link leads before signing in. It never reveals
+ * The credential-free invitation preview: only the academy's display identity and its open year, so a
+ * signed-in or signed-out student can recognise where a scanned or pasted link leads before resolution. It never reveals
  * academy ids, enrollment availability, records, groups or whether the caller has an account. Tables
  * have no client grants, so the server reads these few columns with the service role after the token
  * check; a revoked or replaced link no longer matches any row.
