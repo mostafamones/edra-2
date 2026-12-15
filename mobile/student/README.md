@@ -1,6 +1,6 @@
 # Edra Student — React Native
 
-Edra Student is a separate Expo React Native project for iOS and Android. It has its own dependencies, lockfile, app identity, native projects and build lifecycle, independent of the [instructor companion](../react-native/README.md) and `web/`. It includes the bootstrap entry, the [reusable native design system](docs/design-system.md) and the [app infrastructure](docs/infrastructure.md): native stack navigation, deep link intake with pending invitations, secure session lifecycle and the bearer API transport. It also includes [phone and password sign-in](docs/authentication.md) with a temporary signed-in landing, and account creation and password recovery screens that production enables once their trusted service is bound; setup and feature screens arrive in later milestones.
+Edra Student is a separate Expo React Native project for iOS and Android. It has its own dependencies, lockfile, app identity, native projects and build lifecycle, independent of the [instructor companion](../react-native/README.md) and `web/`. It includes the bootstrap entry, the [reusable native design system](docs/design-system.md) and the [app infrastructure](docs/infrastructure.md): native stack navigation, deep link intake with pending invitations, secure session lifecycle and the bearer API transport. It also includes [phone and password sign-in](docs/authentication.md) with a temporary signed-in landing, and account creation and password recovery over Edra's public onboarding API; setup and feature screens arrive in later milestones.
 
 ## Toolchain (pinned, matching the instructor companion)
 
@@ -38,7 +38,7 @@ Run everything from `mobile/student`.
 
 ```sh
 npm ci
-npm run check             # typecheck, unit tests, SDK dependency check, production iOS+Android export with sign-in, creation and recovery and no developer code
+npm run check             # typecheck, unit and contract tests, SDK dependency check, production iOS+Android export with sign-in, creation, recovery and their transport, and no developer code
 npm run prebuild:verify   # generate ios/ and android/ twice; check identity, settings and reproducibility
 npm run deps:latest       # optional: compare pins with Expo's current online recommendations
 ```

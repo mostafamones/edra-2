@@ -10,6 +10,8 @@ Navigation, deep link intake, session lifecycle and API transport under `src/`. 
 | --- | --- | --- |
 | `session` (`SessionController`) | Restores the stored Supabase session at launch | State `unconfigured`, no auth client |
 | `api` (`ApiClient`) | Bearer transport to `EXPO_PUBLIC_EDRA_API_ORIGIN` | `null` |
+| `publicApi` (`PublicApiClient`) | Credential-free transport for public endpoints (signup, recovery, invitation preview) | `null` |
+| `registration` (`ProductionRegistrationService`) | Account creation and recovery ([authentication](authentication.md#integration)) | `null` |
 | `links` (`LinkIntake`) | Deep link intake and pending invitation | Same |
 
 `src/config.ts` revalidates the public values inlined at bundle time. `src/environment.ts` parses URLs without the partial React Native `URL` class, so the same checks run in Node and Hermes.
@@ -18,7 +20,7 @@ Navigation, deep link intake, session lifecycle and API transport under `src/`. 
 
 `src/navigation/RootNavigator.tsx` hosts one React Navigation native stack (`react-native-screens`: `UINavigationController` on iOS, fragments with system back on Android). The theme comes from the semantic tokens, so bars match the true-black dark canvas. `src/navigation/routes.ts` types every route and its params. Params carry identifiers only.
 
-- Production registers `Bootstrap`, rendered by `RootScreen`, plus `CreateAccount` and `RecoverPassword` above it. `Bootstrap` shows the title and session status (restoration through `LoadingState`, a `Try again` `InlineFeedback`, signing out), sign-in while signed out, and the signed-in landing; the two flows are linked only when a registration service is bound ([authentication](authentication.md)).
+- Production registers `Bootstrap`, rendered by `RootScreen`, plus `CreateAccount` and `RecoverPassword` above it. `Bootstrap` shows the title and session status (restoration through `LoadingState`, a `Try again` `InlineFeedback`, signing out), sign-in while signed out, and the signed-in landing; the two flows are linked whenever a registration service is bound, which every configured build has ([authentication](authentication.md)).
 - Development (`__DEV__`) also registers `DevHub` (initial route), `DevGallery`, `DevRouteProbe`, `DevInvitation`, `DevSignIn`, `DevCreateAccount` and `DevRecoverPassword`. They load through a `__DEV__`-guarded `require` of `src/dev/developmentScreens.tsx`; Metro folds it away in production, so release bundles contain no developer screens or sample tokens. `npm run export:verify` checks both platform exports for them.
 - The container receives no `linking` config. Deep links are routed from typed intake events via `routeForIntake`, so invitation tokens never enter navigation state.
 
