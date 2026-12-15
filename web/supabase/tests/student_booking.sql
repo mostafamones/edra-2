@@ -319,7 +319,9 @@ begin
   perform pg_temp.check(public.complete_student_booking_entry(token, null, null)->>'result' = 'invalid_choice', 'booking requires a group');
   perform pg_temp.check(public.complete_student_booking_entry(token, null, '9d222222-2222-4222-8222-222222222222')->>'result' = 'invalid_choice',
     'booking onboarding refuses a group not enabled');
-  perform pg_temp.check(public.complete_student_booking_entry(token, null, '9d777777-7777-4777-8777-777777777777')->>'result' = 'connected', 'returning completion');
+  perform pg_temp.check(public.confirm_student_booking_entry(token, 'enroll', state->>'confirmation', null,
+    '9d777777-7777-4777-8777-777777777777')->>'result' = 'connected', 'reviewed returning booking completion');
+  perform pg_temp.check(public.complete_student_booking_entry(token, null, '9d777777-7777-4777-8777-777777777777')->>'result' = 'connected', 'legacy retry after reviewed booking completion');
   select * into rec from public.annual_student_records
   where academy_student_profile_id = '9f000001-0000-4000-8000-000000000001' and academic_year_id = '9e000030-0000-4000-8000-000000000030';
   perform pg_temp.check(rec.participation_type = 'online_only' and rec.created_via = 'booking' and rec.level_id = 'preparatory-3'

@@ -280,7 +280,11 @@ declare
   preview jsonb;
 begin
   perform pg_temp.act('8b000003-0000-4000-8000-000000000003');
-  perform pg_temp.check(pg_temp.result(public.complete_student_invite(token, null, '8d111111-1111-4111-8111-111111111111')) = 'connected', 'returning enrolls');
+  preview := public.preview_student_invite(token);
+  perform pg_temp.check(pg_temp.result(public.confirm_student_invite(token, 'enroll', repeat('0', 64), null,
+    '8d111111-1111-4111-8111-111111111111')) = 'changed', 'returning enrollment rejects a mismatched confirmation');
+  perform pg_temp.check(pg_temp.result(public.confirm_student_invite(token, 'enroll', preview->>'confirmation', null,
+    '8d111111-1111-4111-8111-111111111111')) = 'connected', 'reviewed returning enrollment');
   select * into created from public.annual_student_records
   where academy_student_profile_id = '8f000003-0000-4000-8000-000000000003' and academic_year_id = '8e000030-0000-4000-8000-000000000030';
   perform pg_temp.check(created.participation_type = 'online_only' and created.primary_group_id = '8d111111-1111-4111-8111-111111111111'
