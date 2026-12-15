@@ -31,43 +31,50 @@ export class AccountScope {
 export type RequestTicket = Readonly<{ signal: AbortSignal; isCurrent: () => boolean }>;
 
 /**
- * Newest-request ownership for one load slot: only the latest `begin()` may commit. `cancel()` aborts every
- * outstanding request when the owner goes away (context change, screen closed).
+ * Newest-request ownership for one load slot. `begin()` supersedes the previous ticket: its signal aborts
+ * and `isCurrent()` turns false, so only the latest ticket may commit. `cancel()` does the same without
+ * starting a new request (context change, screen closed). A ticket never becomes current again.
+ * Still check `isCurrent()` after every await: aborting is best effort and a response may already be read.
  */
 export class LatestRequest {
-  private generation = 0;
-  private controller = new AbortController();
+  private current: AbortController | null = null;
 
   begin(): RequestTicket {
-    this.generation += 1;
-    const owner = this.generation;
-    const signal = this.controller.signal;
-    return { signal, isCurrent: () => owner === this.generation && !signal.aborted };
+    this.current?.abort();
+    const controller = new AbortController();
+    this.current = controller;
+    return { signal: controller.signal, isCurrent: () => this.current === controller && !controller.signal.aborted };
   }
 
   cancel(): void {
-    this.generation += 1;
-    this.controller.abort();
-    this.controller = new AbortController();
+    this.current?.abort();
+    this.current = null;
   }
 }
 
-/** Aborts when any input aborts. Returns a disposer that detaches the listeners. */
+/**
+ * Aborts when any input aborts (with that input's reason). Call `dispose()` once the linked work settles:
+ * it detaches every listener so long-lived inputs (an account scope) don't accumulate them.
+ */
 export function linkSignals(...signals: (AbortSignal | undefined)[]): { signal: AbortSignal; dispose: () => void } {
   const controller = new AbortController();
   const sources = signals.filter((s): s is AbortSignal => s !== undefined);
-  const abort = () => controller.abort();
+  const listeners: [AbortSignal, () => void][] = [];
+  const dispose = () => {
+    for (const [source, listener] of listeners.splice(0)) source.removeEventListener("abort", listener);
+  };
   for (const source of sources) {
     if (source.aborted) {
-      controller.abort();
-      break;
+      dispose();
+      controller.abort(source.reason);
+      return { signal: controller.signal, dispose };
     }
-    source.addEventListener("abort", abort, { once: true });
+    const listener = () => {
+      dispose();
+      controller.abort(source.reason);
+    };
+    listeners.push([source, listener]);
+    source.addEventListener("abort", listener, { once: true });
   }
-  return {
-    signal: controller.signal,
-    dispose: () => {
-      for (const source of sources) source.removeEventListener("abort", abort);
-    },
-  };
+  return { signal: controller.signal, dispose };
 }
