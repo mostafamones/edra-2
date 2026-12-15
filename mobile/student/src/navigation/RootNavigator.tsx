@@ -12,6 +12,8 @@ import { Linking } from "react-native";
 import { useTheme } from "../design/index.ts";
 import { ScanInvitationScreen } from "../features/joining/ScanInvitationScreen.tsx";
 import { CreateAccountHost, RecoveryHost } from "../features/registration/FlowHosts.tsx";
+import { StudentIdRoute } from "../features/id/StudentIdRoute.tsx";
+import { ID_MESSAGES } from "../features/id/messages.ts";
 import { RootScreen } from "../screens/RootScreen.tsx";
 import { useModel, useServices } from "../services.tsx";
 import { initialRoute, routeForIntake, type NavigationTarget, type RootStackParamList } from "./routes.ts";
@@ -66,6 +68,7 @@ export function RootNavigator() {
             <RootScreen
               onOpenDeveloperHub={__DEV__ ? () => navigation.popTo("DevHub") : undefined}
               onScanInvitation={() => navigation.navigate("ScanInvitation")}
+              onOpenStudentId={(academyId) => navigation.navigate("StudentId", { academyId })}
               flows={
                 registration
                   ? {
@@ -117,6 +120,11 @@ export function RootNavigator() {
         <Stack.Screen name="ScanInvitation" options={{ headerShown: false, presentation: "fullScreenModal", animation: "slide_from_bottom" }}>
           {({ navigation }: RootScreenProps<"ScanInvitation">) => (
             <ScanInvitationScreen accept={(text) => links.accept(text)} onDone={() => navigation.goBack()} />
+          )}
+        </Stack.Screen>
+        <Stack.Screen name="StudentId" options={{ title: ID_MESSAGES.title, headerBackButtonDisplayMode: "minimal" }}>
+          {({ navigation, route }: RootScreenProps<"StudentId">) => (
+            <StudentIdRoute academyId={route.params.academyId} onClose={() => navigation.goBack()} />
           )}
         </Stack.Screen>
         {development?.developmentScreens(Stack)}

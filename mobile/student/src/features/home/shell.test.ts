@@ -28,10 +28,15 @@ test("selection labels, ID target and other academies", () => {
   assert.equal(selectionLabel(ALL_ACADEMIES, academies), "All academies");
   assert.equal(selectionLabel(academySelection(B), academies), "Atlas English");
   assert.equal(selectionLabel(null, academies), null);
-  assert.equal(idTarget(academySelection(B), academies), B, "the selected academy's ID");
-  assert.equal(idTarget(ALL_ACADEMIES, academies), A, "the first available academy in All academies");
+  assert.deepEqual(idTarget(academySelection(B), academies), { academyId: B }, "the selected academy's ID, kept while suspended");
+  assert.deepEqual(idTarget(ALL_ACADEMIES, academies), { academyId: null }, "the first available ID in All academies");
   assert.equal(idTarget(academySelection("00000000-0000-4000-8000-000000000000"), academies), null);
   assert.equal(idTarget(ALL_ACADEMIES, []), null);
+  const noYear = [academy(A, "Newton", "no_current_year"), academy(B, "Atlas English", "not_started")];
+  assert.equal(idTarget(academySelection(A), noYear), null, "no current-year record has no ID");
+  assert.deepEqual(idTarget(academySelection(B), noYear), { academyId: B }, "registered before teaching starts keeps the ID");
+  assert.deepEqual(idTarget(ALL_ACADEMIES, noYear), { academyId: null });
+  assert.equal(idTarget(ALL_ACADEMIES, [noYear[0]!]), null);
   assert.deepEqual(otherAcademies(academySelection(A), academies).map((item) => item.id), [B]);
   assert.deepEqual(otherAcademies(ALL_ACADEMIES, academies), []);
   assert.ok(sameSelection(ALL_ACADEMIES, { kind: "all" }));

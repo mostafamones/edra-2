@@ -12,14 +12,15 @@ import type { HomeSelection } from "./selection.ts";
  *
  * - `summary`: preferred name and unread state from the upcoming web student summary API.
  * - `notifications`: the Notifications destination (bell beside the greeting).
- * - `id`: milestone 11, the academy ID (header shortcut).
+ * - `id`: milestone 11, the student ID (header shortcut). `academyId` is the selected academy, or `null` in
+ *   All academies for the first available ID.
  * - `content`: milestone 10, Continue learning, Today and My records.
  * - `tabs`: later tab destinations (Lessons, Work). The native tab bar appears once one is bound.
  */
 export type HomeSeams = Readonly<{
   summary?: StudentSummarySource | null;
   notifications?: Readonly<{ open: () => void }> | null;
-  id?: Readonly<{ open: (academyId: string) => void }> | null;
+  id?: Readonly<{ open: (academyId: string | null) => void }> | null;
   content?: HomeContent | null;
   tabs?: TabDestinations | null;
 }>;

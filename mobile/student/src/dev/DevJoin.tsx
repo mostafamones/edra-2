@@ -92,7 +92,7 @@ export function DevJoin({ navigation, route }: RootScreenProps<"DevJoin">) {
   const [preview] = useState(() => {
     const links = new LinkIntake(new PendingInvitationStore(memoryItems()), { scheme: STUDENT_SCHEME, trustedHosts: ["learn.edra.invalid"] });
     const service = new PreviewJoinService(scenario);
-    return { links, service, scope: new AccountScope("preview-student"), home: scenario === "landingShell" ? previewHomeSeams() : undefined };
+    return { links, service, scope: new AccountScope("preview-student"), home: scenario === "landingShell" ? previewHomeSeams((academyId) => navigation.navigate("DevStudentId", { scenario: "idMany", academyId })) : undefined };
   });
   // Join options and Home start without an invitation; every other scenario receives the sample invite.
   const withoutInvite = scenario === "options" || scenario.startsWith("landing");

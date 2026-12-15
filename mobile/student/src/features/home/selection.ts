@@ -22,14 +22,19 @@ export function selectionLabel(selection: HomeSelection | null, academies: reado
 }
 
 /**
- * The academy whose ID the header shortcut opens: the selected academy, or the first listed one in All
- * academies. Never remembered across openings. Milestone 11 decides which academies actually have an ID
- * (issued code) and may skip to the next one; this only fixes the starting academy.
+ * What the header ID shortcut opens: the selected academy's ID, or (`academyId: null`) the first available ID
+ * in All academies. Never remembered across openings. `null` hides the shortcut: no academy in context has a
+ * current-year record, so there is no ID to open.
  */
-export function idTarget(selection: HomeSelection | null, academies: readonly ConnectedAcademy[]): string | null {
+export type IdTarget = Readonly<{ academyId: string | null }>;
+
+export function idTarget(selection: HomeSelection | null, academies: readonly ConnectedAcademy[]): IdTarget | null {
   if (!selection) return null;
-  if (selection.kind === "academy") return academies.some((academy) => academy.id === selection.academyId) ? selection.academyId : null;
-  return academies[0]?.id ?? null;
+  if (selection.kind === "academy") {
+    const academy = academies.find((item) => item.id === selection.academyId);
+    return academy && academy.access !== "no_current_year" ? { academyId: academy.id } : null;
+  }
+  return academies.some((academy) => academy.access !== "no_current_year") ? { academyId: null } : null;
 }
 
 /** The other connected academies listed beneath a selected academy. */
