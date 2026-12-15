@@ -13,6 +13,8 @@ import { InvitationPreviewModel } from "../features/joining/invitationPreviewMod
 import type { AuthHandoff } from "../features/registration/handoff.ts";
 import { invitationKey, type PendingInvitation } from "../links/pendingInvitation.ts";
 import { SetupHost } from "../features/setup/SetupHost.tsx";
+import { homeSummarySource } from "../features/home/content/feed.ts";
+import type { HomeSeams } from "../features/home/seams.ts";
 import { useModel, useServices, type InvitationPreviewer } from "../services.tsx";
 import { BootstrapScreen } from "./BootstrapScreen.tsx";
 
@@ -24,7 +26,8 @@ export type AccountFlowLinks = Readonly<{
 /**
  * The production entry. Shows session restoration, sign-in, or for a signed-in account student setup
  * routed by the trusted setup status (after every sign-in and every restore), then joining (docs/joining.md)
- * and Home (docs/home.md). Home's later seams (`HomeSeams`) are unbound until their APIs and milestones land.
+ * and Home (docs/home.md) with its content over the student Home contract. Home's navigation, ID,
+ * notifications and tab seams stay unbound until their milestones land.
  * Signed out with a pending invitation, the credential-free preview comes first, then sign-in. The pending
  * invitation stays in secure storage through sign-in, account creation, setup and sign-out; only joining
  * clears it (connected, invalid or cancelled).
@@ -40,7 +43,9 @@ export function RootScreen({
   /** Opens the QR scanner route. */
   onScanInvitation: () => void;
 }) {
-  const { session, authHandoff, setup, links, invitations, academies } = useServices();
+  const { session, authHandoff, setup, links, invitations, academies, home } = useServices();
+  // Home's content and summary over the bearer student Home contract; later destinations stay unbound.
+  const [homeSeams] = useState<HomeSeams | undefined>(() => (home ? { feed: home, summary: homeSummarySource(home) } : undefined));
   const { state, signingIn, scope } = useModel(session);
   const { pending } = useModel(links);
   // Remounting setup re-reads the trusted status (joining asked for setup again).
@@ -89,6 +94,7 @@ export function RootScreen({
               scope={scope}
               invitations={invitations}
               academies={academies}
+              home={homeSeams}
               links={links}
               openScanner={onScanInvitation}
               openUrl={(url) => void Linking.openURL(url).catch(() => {})}

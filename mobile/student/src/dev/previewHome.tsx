@@ -4,16 +4,9 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { RADII, SPACING, Text, useTheme } from "../design/index.ts";
 import type { HomeContext, HomeSeams } from "../features/home/seams.ts";
 import { selectionLabel } from "../features/home/selection.ts";
-import { PREVIEW_JOIN } from "./samples.ts";
-
-const wait = (ms: number, signal?: AbortSignal) =>
-  new Promise<void>((resolve) => {
-    const timer = setTimeout(resolve, ms);
-    signal?.addEventListener("abort", () => {
-      clearTimeout(timer);
-      resolve();
-    });
-  });
+import type { PreviewAcademiesService } from "./previewJoin.ts";
+import { PreviewStudentHomeService } from "./previewStudentHome.ts";
+import { PREVIEW_JOIN, type PreviewJoinScenario } from "./samples.ts";
 
 const contextLabel = (context: HomeContext) => selectionLabel(context.selection, context.academies) ?? "";
 
@@ -49,25 +42,28 @@ function SeamTab({ title, context }: { title: string; context: HomeContext }) {
   );
 }
 
+const say = (message: string) => Alert.alert(PREVIEW_JOIN.seamLabel, message);
+
 /**
- * Development-only bindings for every Home seam: a preferred name with unread notifications, the bell, the
- * ID shortcut, the milestone 10 sections and the Lessons and Work tabs. Placeholders name the seam and the
- * academy context they received; nothing contacts a service.
+ * Development-only Home bindings. Every joining scenario gets the deterministic student Home feed (as
+ * production binds the real one). The shell-seams scenario also binds the bell, the ID shortcut, the content
+ * destinations (alerts naming the target and its owning academy) and the Lessons and Work tabs. Nothing
+ * contacts a service.
  */
-export function previewHomeSeams(): HomeSeams {
+export function previewHomeSeams(scenario: PreviewJoinScenario, academies: PreviewAcademiesService): HomeSeams {
+  const feed = new PreviewStudentHomeService(scenario, () => academies.snapshot());
+  if (scenario !== "landingShell") return { feed };
   return {
-    summary: {
-      read: async ({ signal }) => {
-        await wait(400, signal);
-        return signal?.aborted ? null : { preferredName: PREVIEW_JOIN.preferredName, hasUnread: true };
-      },
-    },
-    notifications: { open: () => Alert.alert(PREVIEW_JOIN.seamLabel, "Notifications opens here.") },
-    id: { open: (academyId) => Alert.alert(PREVIEW_JOIN.seamLabel, `ID opens on academy ${academyId}.`) },
-    content: {
-      continueLearning: (context) => <SeamPanel title="Continue learning" context={context} />,
-      today: (context) => <SeamPanel title="Today" context={context} />,
-      records: (context) => <SeamPanel title="My records" context={context} />,
+    feed,
+    notifications: { open: () => say("Notifications opens here.") },
+    id: { open: (academyId) => say(`ID opens on academy ${academyId}.`) },
+    navigation: {
+      openLesson: ({ academyId, lessonId }) => say(`Lesson ${lessonId} opens in academy ${academyId}.`),
+      openClass: ({ academyId, sessionId, scheduleId }) => say(`Class ${sessionId ?? scheduleId} opens in academy ${academyId}.`),
+      openAssignment: ({ academyId, assignmentId }) => say(`Assignment ${assignmentId} opens in academy ${academyId}.`),
+      openExam: ({ academyId, examId }) => say(`Exam ${examId} opens in academy ${academyId}.`),
+      openResults: ({ academyId }) => say(`Results open for ${academyId ?? "All academies"}.`),
+      openAttendance: ({ academyId }) => say(`Attendance opens for ${academyId ?? "All academies"}.`),
     },
     tabs: {
       lessons: (context) => <SeamTab title="Lessons" context={context} />,

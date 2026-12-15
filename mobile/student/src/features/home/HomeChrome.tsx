@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { AppState, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
+import { AppState, Image, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import type { ConnectedAcademy } from "../../api/academies.ts";
@@ -40,12 +40,24 @@ export function HomeFrame({ children, tabbed = false, refreshing = false, onRefr
 }
 
 /** The header row: `leading` (academy selector or wordmark), the optional ID shortcut and the avatar. */
-export function HomeHeader({ leading, onOpenId, preferredName, onOpenAccount }: { leading: ReactNode; onOpenId?: () => void; preferredName: string | null; onOpenAccount: () => void }) {
+export function HomeHeader({
+  leading,
+  onOpenId,
+  preferredName,
+  avatarUrl = null,
+  onOpenAccount,
+}: {
+  leading: ReactNode;
+  onOpenId?: () => void;
+  preferredName: string | null;
+  avatarUrl?: string | null;
+  onOpenAccount: () => void;
+}) {
   return (
     <View style={styles.header}>
       <View style={styles.headerLeading}>{leading}</View>
       {onOpenId ? <IdShortcut onPress={onOpenId} /> : null}
-      <Avatar preferredName={preferredName} onPress={onOpenAccount} />
+      <Avatar preferredName={preferredName} avatarUrl={avatarUrl} onPress={onOpenAccount} />
     </View>
   );
 }
@@ -74,9 +86,13 @@ function IdShortcut({ onPress }: { onPress: () => void }) {
   );
 }
 
-function Avatar({ preferredName, onPress }: { preferredName: string | null; onPress: () => void }) {
+/** The profile picture when one loads, else the preferred name's initials, else the account icon. */
+function Avatar({ preferredName, avatarUrl, onPress }: { preferredName: string | null; avatarUrl: string | null; onPress: () => void }) {
   const { colors } = useTheme();
   const letters = initials(preferredName);
+  // Remembered per URL: a signed URL that failed (expired) never blocks the renewed one.
+  const [failed, setFailed] = useState<string | null>(null);
+  const picture = avatarUrl && avatarUrl !== failed ? avatarUrl : null;
   return (
     <Pressable
       onPress={onPress}
@@ -85,7 +101,9 @@ function Avatar({ preferredName, onPress }: { preferredName: string | null; onPr
       hitSlop={4}
       style={({ pressed }) => [styles.avatar, { backgroundColor: colors.primaryTint, opacity: pressed ? 0.7 : 1 }]}
     >
-      {letters ? (
+      {picture ? (
+        <Image key={picture} source={{ uri: picture }} accessible={false} onError={() => setFailed(picture)} style={styles.avatarImage} />
+      ) : letters ? (
         <Text variant="label" style={{ color: colors.primaryTintForeground }} maxFontSizeMultiplier={1.4}>
           {letters}
         </Text>
@@ -280,6 +298,7 @@ const styles = StyleSheet.create({
     borderRadius: RADII.pill,
   },
   avatar: { width: LAYOUT.minTapTarget, height: LAYOUT.minTapTarget, borderRadius: RADII.pill, alignItems: "center", justifyContent: "center" },
+  avatarImage: { width: LAYOUT.minTapTarget, height: LAYOUT.minTapTarget, borderRadius: RADII.pill },
   greetingRow: { flexDirection: "row", alignItems: "flex-end", gap: SPACING.sm },
   greetingText: { flex: 1, gap: SPACING.xxs },
   bell: { width: LAYOUT.minTapTarget, height: LAYOUT.minTapTarget, borderRadius: RADII.pill, alignItems: "center", justifyContent: "center" },

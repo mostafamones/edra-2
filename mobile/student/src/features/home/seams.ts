@@ -1,27 +1,53 @@
 import type { ReactNode } from "react";
 
 import type { AcademyDetail, ConnectedAcademy } from "../../api/academies.ts";
+import type { StudentHomeService } from "../../api/studentHome.ts";
 import type { IconName } from "../../design/icons/Icon.tsx";
 import { Model } from "../../core/model.ts";
 import { LatestRequest, type AccountScope } from "../../core/scope.ts";
+import { sectionsFor, type HomeSectionKey } from "./content/present.ts";
 import type { HomeSelection } from "./selection.ts";
 
 /**
- * Typed seams for the Home shell's later milestones. Nothing here is bound in production yet, and every
- * control that depends on a seam is hidden until it is bound, so the shell never shows a dead control.
+ * Home's data source and typed seams for later milestones. Every control that depends on an unbound seam is
+ * hidden, so Home never shows a dead control.
  *
- * - `summary`: preferred name and unread state from the upcoming web student summary API.
+ * - `feed`: the trusted student Home read (Continue learning, next class, Today, My records, preferred name
+ *   and unread count). Production binds it; without it Home shows the academy context only.
+ * - `navigation`: destinations opened from Home's content (lessons, classes, work, records). Rows and
+ *   buttons whose destination is unbound are shown without an action.
+ * - `summary`: preferred name and unread state where no feed answer exists (empty Home).
  * - `notifications`: the Notifications destination (bell beside the greeting).
  * - `id`: milestone 11, the academy ID (header shortcut).
- * - `content`: milestone 10, Continue learning, Today and My records.
  * - `tabs`: later tab destinations (Lessons, Work). The native tab bar appears once one is bound.
  */
 export type HomeSeams = Readonly<{
+  feed?: StudentHomeService | null;
+  navigation?: HomeNavigation | null;
   summary?: StudentSummarySource | null;
   notifications?: Readonly<{ open: () => void }> | null;
   id?: Readonly<{ open: (academyId: string) => void }> | null;
-  content?: HomeContent | null;
   tabs?: TabDestinations | null;
+}>;
+
+/**
+ * Destinations opened from Home's content. Each target carries its owning academy (never the All context),
+ * except records screens, which take `null` for All academies and filter by academy themselves. The
+ * destination rechecks access; opening never grants anything.
+ */
+export type HomeNavigation = Readonly<{
+  /** Lessons/player (milestone 12): resume this lesson directly. */
+  openLesson?: (target: Readonly<{ academyId: string; lessonId: string; unitId: string | null }>) => void;
+  /** Class detail: a started session or a planned occurrence. */
+  openClass?: (target: Readonly<{ academyId: string; sessionId: string | null; scheduleId: string | null }>) => void;
+  /** Work: one assignment. */
+  openAssignment?: (target: Readonly<{ academyId: string; assignmentId: string }>) => void;
+  /** Work: one exam's overview (never starts an attempt). */
+  openExam?: (target: Readonly<{ academyId: string; examId: string }>) => void;
+  /** Records: Results, filtered to the academy or All academies. */
+  openResults?: (target: Readonly<{ academyId: string | null }>) => void;
+  /** Records: Attendance, filtered to the academy or All academies. */
+  openAttendance?: (target: Readonly<{ academyId: string | null }>) => void;
 }>;
 
 /** What Home's later sections and tabs read: the account, the selection and the selected academy. */
@@ -36,35 +62,26 @@ export type HomeContext = Readonly<{
 }>;
 
 /**
- * One Home section; return `null` to render nothing. Called as a function, so return an element
- * (`<Today context={context} />`) rather than calling hooks here. Owns its own loading, empty and error states.
+ * A tab's root content in the shared academy context; return `null` to render nothing. Called as a function,
+ * so return an element (`<Lessons context={context} />`) rather than calling hooks here.
  */
 export type HomeSection = (context: HomeContext) => ReactNode;
 
-/**
- * Milestone 10. Rendered only where access allows: all sections for an active academy and All academies,
- * `records` alone for a suspended academy (official records stay readable), none before teaching starts
- * or without an open year. `continueLearning` takes the hero's place; without it the academy banner shows.
- */
-export type HomeContent = Readonly<{
-  continueLearning?: HomeSection;
-  today?: HomeSection;
-  records?: HomeSection;
-}>;
-
 export type TabKey = "lessons" | "work";
-/** A tab's root content in the shared academy context. Its own native stack lives inside it. */
+/** Tab roots in the shared academy context. Each owns its nested native stack. */
 export type TabDestinations = Readonly<Partial<Record<TabKey, HomeSection>>>;
 
 /**
- * The upcoming web student summary (preferred name and unread notifications), not yet in the API. Until it
- * is bound Home greets with "Hi", shows the account icon and no unread dot.
+ * The student summary (preferred name and unread notifications). Connected Home takes it from the feed;
+ * this seam serves empty Home. Unbound, Home greets with "Hi", shows the account icon and no unread dot.
  */
 export type StudentSummary = Readonly<{
   /** The student's preferred (display) name, else `null`. Never an academy record name. */
   preferredName: string | null;
   /** Whether any notification is unread across academies; `null` when unknown. */
   hasUnread: boolean | null;
+  /** The profile picture (signed, short-lived); initials or the account icon without it. */
+  avatarUrl?: string | null;
 }>;
 
 export interface StudentSummarySource {
@@ -104,17 +121,9 @@ export class StudentSummaryModel extends Model {
   }
 }
 
-/** Which Home content sections an academy's access allows (see `HomeContent`). */
-export function allowedSections(detail: AcademyDetail | null): ReadonlySet<keyof HomeContent> {
-  if (!detail) return new Set(["continueLearning", "today", "records"]);
-  switch (detail.access) {
-    case "active":
-      return new Set(["continueLearning", "today", "records"]);
-    case "suspended":
-      return new Set(["records"]);
-    default:
-      return new Set();
-  }
+/** Which Home content sections an academy's access allows (see `sectionsFor`); all for All academies. */
+export function allowedSections(detail: AcademyDetail | null): ReadonlySet<HomeSectionKey> {
+  return detail ? sectionsFor(detail.access) : sectionsFor("active");
 }
 
 /** The connected shell's tabs, in order. Home is always first; the others appear once bound. */
