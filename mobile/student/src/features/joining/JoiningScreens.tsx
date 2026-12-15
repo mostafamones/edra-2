@@ -202,7 +202,7 @@ export function JoinScreen({ flow, onCancel, onScan, onPaste, onOpenBookingForm,
       actions={actions}
     >
       <InvitationHeading preview={preview} loading={state.preview.status === "loading"} name={state.academyName} />
-      {phase === "review" && state.preview.status === "failed" ? (
+      {!locked && phase === "review" && state.preview.status === "failed" ? (
         <InlineFeedback tone="warning" title={JOIN_MESSAGES.previewFailed} actionLabel="Try again" onAction={() => flow.retry()} />
       ) : null}
       {notice ? <InlineFeedback tone="info" title={notice} /> : null}

@@ -43,7 +43,6 @@ export function EnrollmentScreen({ flow, onCancel, onSignOut, footer }: Enrollme
   const levelName = programs[0]?.levelName ?? null;
   const subtitle = [levelName, draft.step === "group" ? program?.trackName : null].filter(Boolean).join(" · ");
   const choice = draft.choice;
-  const sameAsSent = Boolean(flow.error && choice && flow.lastChoice?.trackId === choice.trackId && flow.lastChoice.groupId === choice.groupId);
   const groups = program?.groups ?? [];
   const nothingOpen = programs.length === 0 || (draft.step === "group" && program !== null && !offer.groupOptional && !groups.some(isAvailable));
 
@@ -105,15 +104,15 @@ export function EnrollmentScreen({ flow, onCancel, onSignOut, footer }: Enrollme
         <>
           {draft.step === "group" && !nothingOpen ? (
             <Button
-              label={sameAsSent ? "Try again" : offer.returning ? "Rejoin academy" : "Join academy"}
+              label={flow.pendingEnrollment ? "Try again" : offer.returning ? "Rejoin academy" : "Join academy"}
               fullWidth
               loading={working}
-              disabled={!choice}
+              disabled={!choice && !flow.pendingEnrollment}
               onPress={() => void flow.enroll(choice)}
             />
           ) : null}
-          {flow.pendingEnrollment && !working ? (
-            <Button label="Sign out" variant="ghost" fullWidth onPress={onSignOut} />
+          {flow.pendingEnrollment ? (
+            <Button label="Sign out" variant="ghost" fullWidth disabled={working} onPress={onSignOut} />
           ) : (
             <Button label="Cancel" variant="ghost" fullWidth disabled={locked} onPress={onCancel} />
           )}
@@ -134,7 +133,7 @@ export function EnrollmentScreen({ flow, onCancel, onSignOut, footer }: Enrollme
           {title}
         </Text>
       </View>
-      {flow.preview.status === "failed" ? (
+      {!locked && flow.preview.status === "failed" ? (
         <InlineFeedback tone="warning" title={JOIN_MESSAGES.previewFailed} actionLabel="Try again" onAction={() => flow.retry()} />
       ) : null}
       {notice ? <InlineFeedback tone="info" title={notice} /> : null}

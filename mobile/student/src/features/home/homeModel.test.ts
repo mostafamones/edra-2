@@ -104,13 +104,14 @@ test("switching academies drops the earlier academy's late answer", async () => 
 });
 
 test("a disconnected academy reloads the list; an ended account commits nothing", async () => {
-  const { model, calls } = harness([both, { ok: true, value: [academy(B, "Language Studio")] }], (id) => (id === A ? { ok: false, error: "not_connected" } : ok(id)));
+  const { model, calls, selections } = harness([both, { ok: true, value: [academy(B, "Language Studio")] }], (id) => (id === A ? { ok: false, error: "not_connected" } : ok(id)));
   model.start();
   await flush();
   assert.equal(model.detail.status === "failed" && model.detail.gone, true);
   model.retry();
   await flush();
   assert.equal(selectedId(model), B);
+  assert.deepEqual(selections, [B]);
   assert.deepEqual(calls, ["list", `detail:${A}`, "list", `detail:${B}`]);
 
   const gate = deferred<AcademiesResult<readonly ConnectedAcademy[]>>();
@@ -207,6 +208,7 @@ test("refresh drops a disconnected selection, empties Home or blocks on lost aut
   h.model.refresh();
   await flush();
   assert.equal(selectedId(h.model), A);
+  assert.deepEqual(h.selections, [A]);
   assert.equal(h.model.detail.status === "ready" && h.model.detail.detail.academy.id, A);
 
   h = harness([both, { ok: true, value: [] }], ok);
