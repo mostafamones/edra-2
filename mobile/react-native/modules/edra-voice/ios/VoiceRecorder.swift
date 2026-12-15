@@ -4,7 +4,7 @@ import Foundation
 /// Microphone → 48 kHz mono PCM → Opus packets, held in memory (five minutes at 32 kbit/s is about 1.2 MB) and
 /// written as one Ogg Opus file when stopped. Capture stops by itself at the maximum duration. One at a time.
 final class VoiceRecorder {
-    private let engine = AVAudioEngine()
+    private var engine: AVAudioEngine?
     private let encoder: OpusEncoder
     private let queue = DispatchQueue(label: "edra.voice.recorder")
     private let target: AVAudioFormat
@@ -28,6 +28,11 @@ final class VoiceRecorder {
     var reachedLimit: Bool { queue.sync { limit } }
 
     func start() throws {
+        // expo-audio selects playAndRecord, but the input route may still be inactive.
+        // Activate before creating the engine so it sees the negotiated microphone format.
+        try AVAudioSession.sharedInstance().setActive(true)
+        let engine = AVAudioEngine()
+        self.engine = engine
         let input = engine.inputNode
         let format = input.outputFormat(forBus: 0)
         guard format.sampleRate > 0, format.channelCount > 0, let converter = AVAudioConverter(from: format, to: target) else {
@@ -87,10 +92,12 @@ final class VoiceRecorder {
     }
 
     func halt() {
+        guard let engine else { return }
         if tapped {
             engine.inputNode.removeTap(onBus: 0)
             tapped = false
         }
         engine.stop()
+        self.engine = nil
     }
 }

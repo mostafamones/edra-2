@@ -83,7 +83,12 @@ export class VoiceRecording {
     if (!EdraVoice) throw new Error('unavailable')
     const audio = require('expo-audio') as typeof import('expo-audio')
     await audio.setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true })
-    await EdraVoice.start(maxSeconds)
+    try {
+      await EdraVoice.start(maxSeconds)
+    } catch (error) {
+      await setAudioPlayback()
+      throw error
+    }
     this.max = maxSeconds
     this.levels = []
     this.timer = setInterval(() => {
