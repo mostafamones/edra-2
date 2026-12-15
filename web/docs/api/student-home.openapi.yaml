@@ -110,6 +110,7 @@ paths:
                     items: { $ref: "#/components/schemas/StudentId" }
               examples:
                 ids: { $ref: "#/components/examples/Ids" }
+        "400": { $ref: "#/components/responses/Error" }
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "429": { $ref: "#/components/responses/Error" }
@@ -230,7 +231,7 @@ components:
         academy_id: { type: string, format: uuid }
         id: { type: string, format: uuid, description: Exam id }
         title: { type: string }
-        phase: { type: string, enum: [opens, closes, open], description: "opens / closes: the availability edge falling today; open: the window spans today" }
+        phase: { type: string, enum: [opens, closes, open], description: "opens / closes: the availability edge falling today; open: a bounded window spans today. Without a closing time, show only the opening day" }
         opens_at: { type: string, format: date-time }
         closes_at: { type: [string, "null"], format: date-time, description: Availability window, never the attempt timer }
     TodayItem:
@@ -344,7 +345,7 @@ components:
             slug: { type: string }
             icon: { type: string }
             banner_artwork: { $ref: "#/components/schemas/Artwork" }
-            banner_color: { type: [string, "null"] }
+            banner_color: { type: [string, "null"], pattern: "^#[0-9a-f]{6}$" }
         start_year: { type: [integer, "null"] }
         access: { $ref: "#/components/schemas/Access" }
         record:

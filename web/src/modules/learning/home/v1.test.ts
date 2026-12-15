@@ -151,10 +151,14 @@ describe("GET /api/v1/student/home", () => {
   });
 
   it("treats a record lost meanwhile as empty, not a failure", async () => {
+    const { readLessonCurriculum } = await import("@/modules/content/access/data");
+    mocks.curriculum.mockImplementationOnce(readLessonCurriculum);
     mocks.rpc.mockImplementation(async (name: string) => name === "list_my_student_cards" ? { data: [card(A, "Nile", "active", "online_only")], error: null }
-      : name === "list_my_curriculum_units" || name === "list_my_assessment_dates" || name === "list_my_results"
+      : name === "list_my_lesson_curriculum" || name === "list_my_curriculum_units" || name === "list_my_assessment_dates" || name === "list_my_results"
         ? { data: null, error: { message: "student_unavailable" } } : { data: null, error: { message: "unexpected" } });
     const body = await (await get()).json();
+    expect(calls()).toContainEqual(["list_my_lesson_curriculum", A]);
+    expect(body.continue_learning).toEqual([]);
     expect(body.unavailable).toEqual([]);
     expect(body.records).toEqual({ results: { count: 0, latest: null }, attendance: null });
     expect(calls().some(([name]) => name === "list_my_classes" || name === "list_my_attendance")).toBe(false);

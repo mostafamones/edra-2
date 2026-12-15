@@ -114,25 +114,25 @@ export function todayItems(today: string, sources: { academyId: string; classes:
     for (const exam of dates?.exams ?? []) {
       const opens = on(exam.opensAt), closes = exam.closesAt !== null && on(exam.closesAt);
       const started = academyDateTime(exam.opensAt).date <= today;
-      const ending = exam.closesAt === null || academyDateTime(exam.closesAt).date >= today;
+      const ending = exam.closesAt !== null && academyDateTime(exam.closesAt).date >= today;
       if (!opens && !closes && !(started && ending)) continue;
       items.push({ kind: "exam", academyId, id: exam.id, title: exam.title, phase: opens ? "opens" : closes ? "closes" : "open", opensAt: exam.opensAt, closesAt: exam.closesAt });
     }
   }
-  return items.sort((a, b) => sortAt(a).localeCompare(sortAt(b)) || a.kind.localeCompare(b.kind));
+  return items.sort((a, b) => Date.parse(sortAt(a)) - Date.parse(sortAt(b)) || a.kind.localeCompare(b.kind));
 }
 
 /** The class that is live now or starts next, for a new term without progress. */
 export function nextClass(classes: ClassItem[], now: Date): ClassItem | null {
-  const at = now.toISOString();
-  return classes.filter((item) => item.live || item.startsAt >= at)
-    .sort((a, b) => Number(b.live) - Number(a.live) || a.startsAt.localeCompare(b.startsAt))[0] ?? null;
+  const at = now.getTime();
+  return classes.filter((item) => item.live || Date.parse(item.startsAt) >= at)
+    .sort((a, b) => Number(b.live) - Number(a.live) || Date.parse(a.startsAt) - Date.parse(b.startsAt))[0] ?? null;
 }
 
 /** Results summary: the count and the most recently announced total. Zero and null before the first. */
 export function resultsSummary(groups: { academyId: string; items: MyResult[] }[]) {
   const all = groups.flatMap(({ academyId, items }) => items.map((item) => ({ ...item, academyId })));
-  const latest = all.sort((a, b) => b.publishedAt.localeCompare(a.publishedAt))[0];
+  const latest = all.sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt))[0];
   return {
     count: all.length,
     latest: latest ? { academyId: latest.academyId, kind: latest.kind, id: latest.id, title: latest.title, total: latest.total, maxScore: latest.maxScore, publishedAt: latest.publishedAt, correctedAt: latest.correctedAt } : null,
@@ -147,6 +147,6 @@ export function attendanceSummary(groups: { items: MyAttendance[] }[]) {
   return {
     attended: present + late, total: all.length,
     counts: { present, late, absent: count("absent"), excused: count("excused") },
-    lastClassAt: all.map((item) => item.startedAt).sort().at(-1) ?? null,
+    lastClassAt: all.map((item) => item.startedAt).sort((a, b) => Date.parse(a) - Date.parse(b)).at(-1) ?? null,
   };
 }

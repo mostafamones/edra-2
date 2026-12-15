@@ -77,12 +77,20 @@ describe("today", () => {
       exams: [
         { id: "e1", title: "Opens", opensAt: "2026-12-15T08:00:00Z", closesAt: "2026-12-20T08:00:00Z" },
         { id: "e2", title: "Closes", opensAt: "2026-12-10T08:00:00Z", closesAt: "2026-12-15T12:00:00Z" },
-        { id: "e3", title: "Spans", opensAt: "2026-12-10T08:00:00Z", closesAt: null },
+        { id: "e3", title: "Spans", opensAt: "2026-12-10T08:00:00Z", closesAt: "2026-12-18T08:00:00Z" },
+        { id: "old", title: "No deadline", opensAt: "2026-12-14T18:00:00Z", closesAt: null },
         { id: "e4", title: "Later", opensAt: "2026-12-17T08:00:00Z", closesAt: "2026-12-18T08:00:00Z" },
       ],
     } }]);
     expect(items.map((item) => item.kind === "exam" ? `${item.id}:${item.phase}` : item.kind === "class" ? `class:${item.title}` : item.id))
       .toEqual(["e3:open", "e1:opens", "e2:closes", "class:Live class", "class:Evening", "w1"]);
+  });
+
+  it("compares instants across offsets and includes a class starting exactly now", () => {
+    const earlier = { ...classes[1]!, startsAt: "2026-12-15T12:59:59.999+03:00" };
+    const current = { ...classes[1]!, startsAt: "2026-12-15T10:00:00+00:00" };
+    expect(nextClass([earlier, current], new Date("2026-12-15T10:00:00.000Z"))).toBe(current);
+    expect(todayItems(today, [{ academyId: "a", classes: [current, earlier], dates: null }])).toEqual([earlier, current]);
   });
 
   it("leads with the live class, otherwise the next one", () => {
@@ -96,14 +104,14 @@ describe("records", () => {
   it("summarizes announced results with zero and null before the first", () => {
     expect(resultsSummary([{ academyId: "a", items: [] }])).toEqual({ count: 0, latest: null });
     const item = (id: string, publishedAt: string) => ({ kind: "exam" as const, id, title: id, total: "8", maxScore: "10", feedback: "private?", publishedAt, correctedAt: null });
-    const summary = resultsSummary([{ academyId: "a", items: [item("old", "2026-11-01T00:00:00Z")] }, { academyId: "b", items: [item("new", "2026-12-01T00:00:00Z")] }]);
+    const summary = resultsSummary([{ academyId: "a", items: [item("old", "2026-12-01T01:00:00+02:00")] }, { academyId: "b", items: [item("new", "2026-12-01T00:00:00Z")] }]);
     expect(summary).toEqual({ count: 2, latest: { academyId: "b", kind: "exam", id: "new", title: "new", total: "8", maxScore: "10", publishedAt: "2026-12-01T00:00:00Z", correctedAt: null } });
   });
 
   it("counts attended as present and late", () => {
     const row = (status: "present" | "late" | "absent" | "excused", startedAt: string) => ({ sessionId: startedAt, title: "C", startedAt, status, mandatory: true, origin: "expected" as const });
     expect(attendanceSummary([{ items: [] }])).toEqual({ attended: 0, total: 0, counts: { present: 0, late: 0, absent: 0, excused: 0 }, lastClassAt: null });
-    expect(attendanceSummary([{ items: [row("present", "2026-12-01"), row("late", "2026-12-03")] }, { items: [row("absent", "2026-12-02")] }]))
+    expect(attendanceSummary([{ items: [row("present", "2026-12-01"), row("late", "2026-12-03")] }, { items: [row("absent", "2026-12-03T01:00:00+02:00")] }]))
       .toEqual({ attended: 2, total: 3, counts: { present: 1, late: 1, absent: 1, excused: 0 }, lastClassAt: "2026-12-03" });
   });
 });

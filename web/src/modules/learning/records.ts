@@ -4,9 +4,9 @@ import { z } from "zod";
 
 import type { Db } from "@/lib/supabase/authority";
 import { createClient } from "@/lib/supabase/server";
+import { StudentUnavailable } from "@/lib/supabase/student-unavailable";
 
-/** The student has no usable record there (not connected this year, or online learning unavailable for dated work). Not a failure. */
-export class StudentUnavailable extends Error {}
+export { StudentUnavailable };
 
 function check<T>(schema: z.ZodType<T>, { data, error }: { data: unknown; error: { message: string } | null }): T {
   if (error) throw error.message === "student_unavailable" ? new StudentUnavailable() : new Error(error.message);
