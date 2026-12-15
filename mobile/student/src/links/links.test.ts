@@ -163,3 +163,86 @@ test("a storage failure is reported and leaves no pending invitation", async () 
   assert.equal(intake.pending, null);
   assert.equal(intake.lastEvent?.type, "storageFailed");
 });
+
+function controlledSource(initial: Promise<string | null>) {
+  let handler: ((event: { url: string }) => void) | null = null;
+  let subscriptions = 0;
+  let initialReads = 0;
+  const source: LinkSource = {
+    getInitialURL: () => {
+      initialReads += 1;
+      return initial;
+    },
+    addEventListener: (_type, h) => {
+      subscriptions += 1;
+      handler = h;
+      return { remove: () => (handler = null) };
+    },
+  };
+  return {
+    source,
+    send: (url: string) => handler?.({ url }),
+    counts: () => ({ subscriptions, initialReads }),
+  };
+}
+
+test("a running link received during startup wins over the older cold-launch link", async () => {
+  let resolveInitial!: (url: string | null) => void;
+  const intake = new LinkIntake(new PendingInvitationStore(memoryItems(), () => 1), options);
+  const { source, send } = controlledSource(new Promise((r) => (resolveInitial = r)));
+  const starting = intake.start(source);
+  send(`edra-student://invite/booking/${OTHER}/join`);
+  await new Promise((r) => setTimeout(r, 5));
+  assert.equal(intake.pending as unknown, null, "running links wait for the cold-launch URL");
+  resolveInitial(`edra-student://invite/student/${TOKEN}`);
+  await starting;
+  await intake.receive("https://example.com/ignored");
+  assert.equal(intake.pending?.token, OTHER);
+  assert.equal(intake.lastEvent?.type, "invitation");
+  assert.equal(intake.lastEvent?.sequence, 2);
+});
+
+test("a cold-launch URL also delivered as a running link is processed once", async () => {
+  let resolveInitial!: (url: string | null) => void;
+  const intake = new LinkIntake(new PendingInvitationStore(memoryItems(), () => 1), options);
+  const { source, send } = controlledSource(new Promise((r) => (resolveInitial = r)));
+  const starting = intake.start(source);
+  const url = `edra-student://invite/student/${TOKEN}`;
+  send(url);
+  resolveInitial(url);
+  await starting;
+  await intake.receive("https://example.com/ignored");
+  assert.equal(intake.lastEvent?.sequence, 1);
+  await intake.receive(url);
+  assert.equal(intake.lastEvent?.sequence, 2, "opening it again later is a new event");
+});
+
+test("restarting after stop resubscribes without replaying the cold-launch URL", async () => {
+  const intake = new LinkIntake(new PendingInvitationStore(memoryItems(), () => 1), options);
+  const { source, send, counts } = controlledSource(Promise.resolve(`edra-student://invite/student/${TOKEN}`));
+  await intake.start(source);
+  intake.stop();
+  send(`edra-student://invite/booking/${OTHER}`);
+  assert.equal(counts().subscriptions, 1);
+  await intake.start(source);
+  await intake.start(source);
+  assert.deepEqual(counts(), { subscriptions: 2, initialReads: 1 });
+  send(`edra-student://invite/booking/${OTHER}`);
+  await intake.receive("https://example.com/ignored");
+  assert.equal(intake.pending?.token, OTHER);
+  assert.equal(intake.lastEvent?.sequence, 2);
+});
+
+test("a stored invitation never overwrites a newer link", async () => {
+  const items = memoryItems();
+  await new PendingInvitationStore(items, () => 1).save({ kind: "student", token: TOKEN });
+  const intake = new LinkIntake(new PendingInvitationStore(items, () => 2), options);
+  const { source, send } = controlledSource(Promise.resolve(null));
+  const starting = intake.start(source);
+  send(`edra-student://invite/booking/${OTHER}`);
+  await starting;
+  await intake.receive("https://example.com/ignored");
+  assert.equal(intake.pending?.token, OTHER);
+  const reloaded = await new PendingInvitationStore(items, () => 3).read();
+  assert.equal(reloaded?.token, OTHER);
+});

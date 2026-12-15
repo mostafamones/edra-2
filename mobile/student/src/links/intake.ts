@@ -28,7 +28,9 @@ export class LinkIntake extends Model {
   private readonly store: PendingInvitationStore;
   private readonly options: DeepLinkOptions;
   private sequence = 0;
-  private started: Promise<void> | null = null;
+  private coldStart: Promise<void> | null = null;
+  /** The cold-launch URL, while a duplicate live delivery of it during startup may still arrive. */
+  private coldUrl: string | null = null;
   private subscription: { remove(): void } | null = null;
   private tail: Promise<void> = Promise.resolve();
 
@@ -38,10 +40,20 @@ export class LinkIntake extends Model {
     this.options = options;
   }
 
-  /** Idempotent. Subscribes before reading the initial URL so no link is missed between the two. */
+  /**
+   * Subscribes to running links and, once per instance, processes the stored invitation and the cold-launch
+   * URL. The cold-launch work is queued before any running link, so a newer link received during startup
+   * is always processed after (and wins over) the older cold-launch URL. After `stop()`, `start()`
+   * resubscribes without replaying the cold-launch URL.
+   */
   start(source: LinkSource): Promise<void> {
-    this.started ??= (async () => {
-      this.subscription = source.addEventListener("url", ({ url }) => void this.receive(url));
+    if (!this.subscription) {
+      const subscription = source.addEventListener("url", ({ url }) => {
+        if (this.subscription === subscription) void this.receive(url);
+      });
+      this.subscription = subscription;
+    }
+    this.coldStart ??= this.enqueue(async () => {
       const restored = await this.store.read();
       if (restored && this.pending === null) {
         this.pending = restored;
@@ -51,12 +63,15 @@ export class LinkIntake extends Model {
       try {
         initial = await source.getInitialURL();
       } catch {}
-      if (initial) await this.receive(initial);
-      await this.tail;
+      if (initial) {
+        this.coldUrl = initial;
+        await this.process(initial);
+      }
+    }).then(() => {
       this.ready = true;
       this.changed();
-    })();
-    return this.started;
+    });
+    return this.coldStart;
   }
 
   stop(): void {
@@ -66,33 +81,46 @@ export class LinkIntake extends Model {
 
   /** Handles one URL from any source (OS link, paste, QR). Processed in arrival order. */
   receive(url: string): Promise<void> {
-    const work = async () => {
-      const result = parseDeepLink(url, this.options);
-      if (!result.ok) {
-        if (result.reason === "invalid") this.emit({ type: "invalidInvitation", sequence: ++this.sequence });
+    const duringStartup = !this.ready;
+    return this.enqueue(async () => {
+      // Some platforms also deliver the cold-launch URL as a running link; process it once.
+      if (duringStartup && url === this.coldUrl) {
+        this.coldUrl = null;
         return;
       }
-      try {
-        this.pending = await this.store.save(result.link.invitation);
-      } catch {
-        this.emit({ type: "storageFailed", sequence: ++this.sequence });
-        return;
-      }
-      this.emit({ type: "invitation", invitation: this.pending, sequence: ++this.sequence });
-    };
-    this.tail = this.tail.then(work, work);
-    return this.tail;
+      await this.process(url);
+    });
   }
 
   /** The invitation was consumed (explicit connection acknowledged) or cancelled by the student. */
-  async clearPending(): Promise<void> {
-    const work = async () => {
+  clearPending(): Promise<void> {
+    return this.enqueue(async () => {
       this.pending = null;
       this.changed();
       await this.store.clear().catch(() => {});
-    };
-    this.tail = this.tail.then(work, work);
-    return this.tail;
+    });
+  }
+
+  private async process(url: string): Promise<void> {
+    const result = parseDeepLink(url, this.options);
+    if (!result.ok) {
+      if (result.reason === "invalid") this.emit({ type: "invalidInvitation", sequence: ++this.sequence });
+      return;
+    }
+    try {
+      this.pending = await this.store.save(result.link.invitation);
+    } catch {
+      this.emit({ type: "storageFailed", sequence: ++this.sequence });
+      return;
+    }
+    this.emit({ type: "invitation", invitation: this.pending, sequence: ++this.sequence });
+  }
+
+  /** Serializes intake work; one failure never blocks later work. */
+  private enqueue(work: () => Promise<void>): Promise<void> {
+    const next = this.tail.then(work, work);
+    this.tail = next.catch(() => {});
+    return next;
   }
 
   private emit(event: IntakeEvent): void {
