@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" data-title="Organic Chains and Polymers" data-primary="#a855f7">
+<defs><pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".8" fill="#dfc8ff" opacity=".3"/></pattern><radialGradient id="glow" cx=".28" cy=".2" r=".8"><stop stop-color="#f9f5ff"/><stop offset=".45" stop-color="#c697ff"/><stop offset="1" stop-color="#733ca9"/></radialGradient></defs>
+<rect width="200" height="200" fill="url(#dots)"/>
+<g transform="translate(-14 0)">
+<circle cx="114" cy="100" r="78" fill="none" stroke="#dfc8ff" stroke-width=".8" opacity=".18"/>
+<path d="M72 64H62V136H72" fill="none" stroke="#eee2ff" stroke-width="1.2" stroke-linecap="round"/>
+<path d="M156 64H166V136H156" fill="none" stroke="#eee2ff" stroke-width="1.2" stroke-linecap="round"/>
+<polyline points="56,112 80,88 104,112 128,88 152,112 174,88" fill="none" stroke="#f9f5ff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<line x1="125" y1="88" x2="125" y2="64" stroke="#f9f5ff" stroke-width="1.2"/>
+<line x1="131" y1="88" x2="131" y2="64" stroke="#f9f5ff" stroke-width="1.2"/>
+<line x1="104" y1="112" x2="104" y2="138" stroke="#eee2ff" stroke-width="1.2"/>
+<circle cx="128" cy="58" r="22" fill="#c697ff" opacity=".2"/>
+<circle cx="128" cy="58" r="12" fill="url(#glow)"/>
+<circle cx="80" cy="88" r="5" fill="#eee2ff" stroke="#ffffff" stroke-width=".8"/>
+<circle cx="104" cy="112" r="5" fill="#eee2ff" stroke="#ffffff" stroke-width=".8"/>
+<circle cx="128" cy="88" r="5.5" fill="#ffffff"/>
+<circle cx="152" cy="112" r="5" fill="#eee2ff" stroke="#ffffff" stroke-width=".8"/>
+<circle cx="104" cy="142" r="5.5" fill="#ffc7cb"/>
+<path transform="translate(164 44) scale(0.48)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#ffffff" opacity="1"/>
+<path transform="translate(62 152) scale(0.36)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#eee2ff" opacity="0.85"/>
+</g>
+</svg>

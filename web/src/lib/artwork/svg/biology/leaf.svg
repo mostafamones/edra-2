@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" data-title="Leaf veins" data-primary="#22c55e">
+<defs><pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".8" fill="#9aebaa" opacity=".3"/></pattern><linearGradient id="blade" x1="-40" y1="-80" x2="40" y2="80" gradientUnits="userSpaceOnUse"><stop stop-color="#ecfcee"/><stop offset=".45" stop-color="#53ce74"/><stop offset="1" stop-color="#007130"/></linearGradient><radialGradient id="dew" cx=".28" cy=".2" r=".8"><stop stop-color="#ffffff"/><stop offset=".45" stop-color="#caf5d1"/><stop offset="1" stop-color="#00a549"/></radialGradient></defs>
+<rect width="200" height="200" fill="url(#dots)"/>
+<g transform="translate(-0.7 -5.4)">
+<circle cx="100" cy="100" r="84" fill="none" stroke="#9aebaa" stroke-width=".8" opacity=".25"/><circle cx="100" cy="100" r="66" fill="none" stroke="#9aebaa" stroke-width=".8" opacity=".15"/>
+<g transform="translate(100 98) rotate(-35)">
+<path d="M0 -80C45 -55 50 30 0 80C-50 30 -45 -55 0 -80Z" fill="url(#blade)" stroke="#caf5d1" stroke-width=".8"/>
+<path d="M0 -70V98" stroke="#ecfcee" stroke-width="1.4" stroke-linecap="round"/>
+<g fill="none" stroke="#ecfcee" stroke-width=".8" opacity=".6"><path d="M0 -46Q11.1 -54 21 -70M0 -46Q-11.1 -54 -21 -70"/><path d="M0 -28Q13.8 -36 26.1 -52M0 -28Q-13.8 -36 -26.1 -52"/><path d="M0 -10Q16.5 -18 31.2 -34M0 -10Q-16.5 -18 -31.2 -34"/><path d="M0 8Q16.8 0 31.7 -16M0 8Q-16.8 0 -31.7 -16"/><path d="M0 26Q14.1 18 26.6 2M0 26Q-14.1 18 -26.6 2"/><path d="M0 44Q11.4 36 21.5 20M0 44Q-11.4 36 -21.5 20"/></g>
+<circle cx="18" cy="-18" r="5" fill="url(#dew)"/></g>
+<path transform="translate(160 40) scale(0.55)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#ffffff" opacity="1"/><path transform="translate(40 160) scale(0.38)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#caf5d1" opacity="1"/>
+</g>
+</svg>
