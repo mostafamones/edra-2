@@ -207,7 +207,7 @@ export function decodeJoinState(json: unknown): JoinState {
 }
 
 /** Maps a transport error by status and stable code, never by message. */
-export function joinFailureOf(error: unknown): Exclude<JoinOutcome, { ok: true }> {
+export function joinFailureOf(error: unknown, operation: "resolve" | "complete"): Exclude<JoinOutcome, { ok: true }> {
   if (!(error instanceof ApiError)) return { ok: false, error: "network" };
   const failure = error.failure;
   switch (error.kind) {
@@ -237,7 +237,7 @@ export function joinFailureOf(error: unknown): Exclude<JoinOutcome, { ok: true }
   if (failure.code === "THROTTLED" || failure.status === 429) {
     return { ok: false, error: "rate_limited", ...(failure.retryAfter !== null ? { retryAfter: failure.retryAfter } : {}) };
   }
-  if (failure.code === "INVITATION_INVALID" || (failure.status === 400 && failure.code === "INVALID_REQUEST")) return { ok: false, error: "invalid" };
+  if (failure.code === "INVITATION_INVALID" || (operation === "resolve" && failure.status === 400 && failure.code === "INVALID_REQUEST")) return { ok: false, error: "invalid" };
   return { ok: false, error: "unavailable" };
 }
 
@@ -263,7 +263,7 @@ export class ApiJoinService implements JoinService {
       });
       return { ok: true, value };
     } catch (error) {
-      return joinFailureOf(error);
+      return joinFailureOf(error, "resolve");
     }
   }
 
@@ -280,7 +280,7 @@ export class ApiJoinService implements JoinService {
       });
       return { ok: true, value };
     } catch (error) {
-      return joinFailureOf(error);
+      return joinFailureOf(error, "complete");
     }
   }
 }

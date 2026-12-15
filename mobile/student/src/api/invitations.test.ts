@@ -90,6 +90,8 @@ test("ENTRY_CHANGED returns the fresh resolution; other refusals map by code", a
   assert.deepEqual(await service.resolve(invite, call), { ok: false, error: "student_required" });
   ({ service, call } = harness([failure(400, "INVALID_REQUEST")]));
   assert.deepEqual(await service.resolve(invite, call), { ok: false, error: "invalid" });
+  ({ service, call } = harness([failure(400, "INVALID_REQUEST")]));
+  assert.deepEqual(await service.complete(invite, { intent: "connect", confirmation: CONFIRMATION }, call), { ok: false, error: "unavailable" });
   ({ service, call } = harness(["lost"]));
   assert.deepEqual(await service.complete(invite, { intent: "connect", confirmation: CONFIRMATION }, call), { ok: false, error: "network" });
 });

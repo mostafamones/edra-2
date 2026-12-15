@@ -4,7 +4,7 @@ import { test } from "node:test";
 import type { SecureItems } from "../auth/secureStorage.ts";
 import { bookingFormUrl, parseDeepLink, redactToken, trustedInvitationHosts } from "./deepLinks.ts";
 import { LinkIntake, type LinkSource } from "./intake.ts";
-import { PENDING_INVITATION_KEY, PENDING_INVITATION_TTL_MS, PendingInvitationStore } from "./pendingInvitation.ts";
+import { PENDING_INVITATION_KEY, PENDING_INVITATION_TTL_MS, PendingInvitationStore, invitationKey } from "./pendingInvitation.ts";
 
 const TOKEN = "A".repeat(20) + "_-" + "b".repeat(21);
 const OTHER = "Z".repeat(43);
@@ -297,4 +297,20 @@ test("finishing an older invitation never clears a newer one", async () => {
   await intake.clearIfPending(intake.pending!);
   assert.equal(intake.pending, null);
   assert.equal(items.map.has(PENDING_INVITATION_KEY), false);
+});
+
+test("invalidating a receipt reports the error only for that delivery, even with identical timestamps", async () => {
+  const intake = new LinkIntake(new PendingInvitationStore(memoryItems(), () => 1), options);
+  const link = `edra-student://invite/student/${TOKEN}`;
+  await intake.accept(link);
+  const older = intake.pending!;
+  await intake.accept(link);
+  const current = intake.pending!;
+  assert.notEqual(invitationKey(older), invitationKey(current));
+  await intake.clearIfPending(older, "invalid");
+  assert.equal(intake.pending, current);
+  assert.equal(intake.lastEvent?.type, "invitation");
+  await intake.clearIfPending(current, "invalid");
+  assert.equal(intake.pending, null);
+  assert.deepEqual(intake.lastEvent, { type: "invalidInvitation", sequence: 3 });
 });
