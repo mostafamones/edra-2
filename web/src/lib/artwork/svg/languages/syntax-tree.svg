@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" data-title="Grammar and Syntax" data-primary="#0284c7">
+<defs><pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".8" fill="#acdbff" opacity=".3"/></pattern><radialGradient id="glow" cx=".28" cy=".2" r=".8"><stop stop-color="#f0f8ff"/><stop offset=".45" stop-color="#58baff"/><stop offset="1" stop-color="#006398"/></radialGradient></defs>
+<rect width="200" height="200" fill="url(#dots)"/>
+<g transform="translate(-16 0)">
+<circle cx="116" cy="100" r="78" fill="none" stroke="#acdbff" stroke-width=".8" opacity=".18"/>
+<g stroke="#d3ecff" stroke-width="1.1" fill="none">
+  <path d="M116 62L84 100"/><path d="M116 62L148 100"/>
+  <path d="M84 100L66 138"/><path d="M84 100L102 138"/>
+  <path d="M148 100L130 138"/><path d="M148 100L166 138"/>
+</g>
+<circle cx="116" cy="62" r="24" fill="#58baff" opacity=".2"/>
+<circle cx="116" cy="62" r="13" fill="url(#glow)"/>
+<circle cx="84" cy="100" r="8" fill="#0091db" stroke="#f0f8ff" stroke-width="1.1"/>
+<circle cx="148" cy="100" r="8" fill="#0091db" stroke="#f0f8ff" stroke-width="1.1"/>
+<g fill="#003c5e" stroke="#d3ecff" stroke-width="1">
+  <rect x="56" y="132" width="20" height="12" rx="4"/>
+  <rect x="92" y="132" width="20" height="12" rx="4"/>
+  <rect x="120" y="132" width="20" height="12" rx="4"/>
+  <rect x="156" y="132" width="20" height="12" rx="4"/>
+</g>
+<path transform="translate(164 46) scale(0.48)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#ffffff" opacity="1"/>
+<path transform="translate(62 74) scale(0.36)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#d3ecff" opacity="0.85"/>
+</g>
+</svg>
