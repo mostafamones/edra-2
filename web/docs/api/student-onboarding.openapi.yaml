@@ -1,0 +1,658 @@
+openapi: 3.1.0
+info:
+  title: Edra student onboarding API (native)
+  version: "1.0.0"
+  description: |
+    Registration, verified recovery, global student setup, invitation resolution and academy joining for the
+    native student app. Shares the response conventions of `sessions-attendance.openapi.yaml` (snake_case JSON,
+    `Cache-Control: no-store`, `X-Request-Id`, `{error: {code, message, request_id, details?}}`, CORS only for
+    configured browser origins). The flow, session handoff and retry guide is
+    [student onboarding for native clients](student-onboarding.md); product rules are
+    [student enrollment](../product/domains/student-enrollment.md) and
+    [account settings](../product/domains/account-settings.md).
+
+    **Credentials.** Operations marked `security: []` are public and take no credentials: a request with any
+    `Authorization` header or a browser auth cookie is rejected with `400 UNEXPECTED_CREDENTIALS`. Every other
+    operation needs `Authorization: Bearer <Supabase access token>` from an ordinary phone + password session of a
+    student account. Missing, invalid, expired, revoked and recovery (phone-code) sessions answer
+    `401 UNAUTHENTICATED`; bearer + cookie answers `400 AMBIGUOUS_AUTHENTICATION`; an account with any staff
+    membership answers `403 STUDENT_ACCOUNT_REQUIRED`. Identity always comes from the token; bodies never carry
+    user, level, record or student ids and unknown fields answer `400 INVALID_REQUEST`.
+
+    **Throttling.** Bearer requests share the per-user API quota (`429 THROTTLED` with `Retry-After`). Signup and
+    parent challenges have their own database limits, also reported as `429 THROTTLED`.
+
+    **Deployment.** Source contract only. The code fallback and level step need the deployed
+    `student-onboarding` Supabase function; WhatsApp-message verification needs the inbound verification
+    migration and webhook configuration. Source support is not deployment.
+servers:
+  - url: http://learn.edra.localhost:3000
+    description: Local development (the student origin)
+  - url: "{studentOrigin}"
+    description: Deployed student origin (the value of EDRA_LEARN_ORIGIN)
+    variables:
+      studentOrigin:
+        default: https://learn.example.invalid
+security:
+  - studentToken: []
+tags:
+  - name: Signup
+  - name: Recovery
+  - name: Setup
+  - name: Invitations
+  - name: Academies
+paths:
+  /api/v1/student/signup/verifications:
+    post:
+      tags: [Signup]
+      summary: Start WhatsApp-message signup
+      security: []
+      description: |
+        Opens a ten-minute challenge for this attempt only. Nothing is created or sent and existing accounts are not
+        consulted. Open `link` (wa.me) so the student sends the prefilled message from `phone`. Keep `claim` in
+        memory only: it alone reads the status and completes the signup. `409 SIGNUP_USE_CODE` means inbound signup
+        is disabled; use the Supabase phone code signup instead (see the guide).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [phone, first_name, last_name]
+              properties:
+                phone: { type: string, description: Egyptian mobile in any common form, normalized to +201XXXXXXXXX }
+                first_name: { type: string, minLength: 1, maxLength: 50 }
+                last_name: { type: string, minLength: 1, maxLength: 50 }
+      responses:
+        "201":
+          description: Challenge opened
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, claim, phone, link, expires_at, retry_at]
+                properties:
+                  id: { type: string, format: uuid }
+                  claim: { type: string, description: 43-character secret; never persist, log or put in a URL }
+                  phone: { type: string }
+                  link: { type: string, format: uri }
+                  expires_at: { type: string, format: date-time }
+                  retry_at: { type: string, format: date-time, description: Earliest time a new challenge may be opened }
+        "400": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /api/v1/student/signup/verifications/{id}/status:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
+    post:
+      tags: [Signup]
+      summary: Read signup challenge status (claim-gated)
+      security: []
+      description: Poll while the student sends the message (every 2–3 s, stopping at `expires_at`). Verification alone yields no account or session.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [claim], properties: { claim: { type: string } } }
+      responses:
+        "200":
+          description: Current state
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: { type: string, enum: [pending, verified, expired, locked, superseded, completed, not_found] }
+        "400": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /api/v1/student/signup/verifications/{id}/completion:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
+    post:
+      tags: [Signup]
+      summary: Create the account after verification
+      security: []
+      description: |
+        Single use, within 30 minutes of verification. Creates the account with a confirmed phone and the chosen
+        password; no session is returned. Then sign in with Supabase Auth (`signInWithPassword`). After a lost
+        response, `409 SIGNUP_COMPLETED` means the account exists: sign in with the same password.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [claim, password]
+              properties:
+                claim: { type: string }
+                password: { type: string, minLength: 8, maxLength: 72 }
+      responses:
+        "200":
+          description: Account created
+          content: { application/json: { schema: { type: object, required: [phone], properties: { phone: { type: string } } } } }
+        "400": { $ref: "#/components/responses/Error" }
+        "409": { description: "VERIFICATION_PENDING, ALREADY_REGISTERED, SIGNUP_CONFLICT or SIGNUP_COMPLETED", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "410": { description: "VERIFICATION_ENDED (details.status: expired, locked, superseded or not_found)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "422": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /api/v1/auth/recovery/verification:
+    post:
+      tags: [Recovery]
+      summary: Exchange a recovery code for a recovery ticket
+      security: []
+      description: |
+        Request the code first with Supabase Auth `signInWithOtp({ phone, options: { channel: "sms", shouldCreateUser: false } })`.
+        The server verifies it and returns an opaque, encrypted ticket valid for ten minutes. The ticket is not a
+        bearer token, grants no application access and is accepted only by `/api/v1/auth/recovery/password`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [phone, code]
+              properties:
+                phone: { type: string }
+                code: { type: string, pattern: "^[0-9]{6}$" }
+      responses:
+        "200":
+          description: Code verified
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [recovery_ticket, expires_at]
+                properties:
+                  recovery_ticket: { type: string, description: "Opaque (prefix rcv1.); keep in memory only" }
+                  expires_at: { type: string, format: date-time }
+        "400": { $ref: "#/components/responses/Error" }
+        "422": { description: INVALID_CODE, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "429": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /api/v1/auth/recovery/password:
+    post:
+      tags: [Recovery]
+      summary: Set a new password and sign out every session
+      security: []
+      description: |
+        On success every session of the account is revoked, including the recovery session, so the ticket cannot be
+        replayed. Sign in again with the new password. `422 WEAK_PASSWORD` keeps the ticket usable until it expires.
+        `502 SIGN_OUT_INCOMPLETE` (`details.password_changed: true`) means the password changed but other sessions
+        may remain: sign in and use sign out everywhere.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [recovery_ticket, password]
+              properties:
+                recovery_ticket: { type: string }
+                password: { type: string, minLength: 8, maxLength: 72 }
+      responses:
+        "200":
+          description: Password changed
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [password_changed, signed_out]
+                properties:
+                  password_changed: { type: boolean, const: true }
+                  signed_out: { type: boolean, const: true }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { description: RECOVERY_EXPIRED (expired, forged, already used or revoked), content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "422": { $ref: "#/components/responses/Error" }
+        "502": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /api/v1/student/setup:
+    get:
+      tags: [Setup]
+      summary: Global student setup status
+      description: |
+        `next_step`: `parent` (verify the parent contact), `level` (choose the school level), `join` (setup complete,
+        no connected academy: offer Scan QR code, Paste invite link and Skip for now) or `done`. Verified steps are
+        reused; a verified parent and a set level are never asked again here (later changes belong to account
+        settings). `parent.phone` is returned only once verified. `parent_link` is the latest WhatsApp-message link
+        state (`null` when unreadable).
+      responses:
+        "200":
+          description: Setup status
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [next_step, parent, level_id, connected_academy_count, parent_methods, parent_link, levels]
+                properties:
+                  next_step: { type: string, enum: [parent, level, join, done] }
+                  parent:
+                    type: object
+                    properties:
+                      phone: { type: [string, "null"] }
+                      verified: { type: boolean }
+                  level_id: { type: [string, "null"], enum: [preparatory-1, preparatory-2, preparatory-3, secondary-1, secondary-2, secondary-3, null] }
+                  connected_academy_count: { type: integer }
+                  parent_methods:
+                    type: array
+                    items: { type: string, enum: [whatsapp_link, code] }
+                    description: whatsapp_link first when enabled; code is the fallback
+                  parent_link: { oneOf: [{ $ref: "#/components/schemas/ParentLinkStatus" }, { type: "null" }] }
+                  levels:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: string }
+                        stage: { type: string, enum: [preparatory, secondary] }
+                        label: { type: string, examples: [First Secondary] }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /api/v1/student/setup/parent-verifications:
+    post:
+      tags: [Setup]
+      summary: Open a WhatsApp-message parent link
+      description: |
+        Returns a wa.me link for the parent to send from exactly `phone`; share it (system share sheet or copy).
+        A new link supersedes the previous one. Limits: 30 s cooldown, five per hour. When the parent's message
+        arrives, the parent contact is set; poll `GET .../parent-verifications/current` or `GET /api/v1/student/setup`.
+        `409 PARENT_LINK_UNAVAILABLE` means links are off: use parent codes.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [phone], properties: { phone: { type: string } } }
+      responses:
+        "201":
+          description: Link opened
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, phone, link, expires_at, retry_at]
+                properties:
+                  id: { type: string, format: uuid }
+                  phone: { type: string }
+                  link: { type: string, format: uri }
+                  expires_at: { type: string, format: date-time }
+                  retry_at: { type: string, format: date-time }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { description: STUDENT_ACCOUNT_REQUIRED or ACCOUNT_PHONE_UNVERIFIED, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "409": { description: PARENT_LINK_UNAVAILABLE or SETUP_COMPLETE, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "422": { description: SAME_PHONE, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "429": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /api/v1/student/setup/parent-verifications/current:
+    get:
+      tags: [Setup]
+      summary: Latest parent link state
+      description: The link itself is not stored; a lost link is replaced by opening a new one.
+      responses:
+        "200": { description: State, content: { application/json: { schema: { $ref: "#/components/schemas/ParentLinkStatus" } } } }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /api/v1/student/setup/parent-verifications/{id}:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
+    delete:
+      tags: [Setup]
+      summary: Withdraw the caller's open parent link
+      description: Idempotent. `withdrawn` is false when the link was already used, withdrawn or superseded, or is not the caller's.
+      responses:
+        "200": { description: Result, content: { application/json: { schema: { type: object, properties: { withdrawn: { type: boolean } } } } } }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /api/v1/student/setup/parent-codes:
+    post:
+      tags: [Setup]
+      summary: Send a parent verification code (fallback)
+      description: |
+        Sends a six-digit WhatsApp code to the parent number through the trusted `student-onboarding` function.
+        Ten-minute expiry, five attempts, one request per minute, five per hour. The parent number must differ from
+        the account phone.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [phone], properties: { phone: { type: string } } }
+      responses:
+        "201": { description: Code sent, content: { application/json: { schema: { $ref: "#/components/schemas/ParentCodeChallenge" } } } }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "409": { description: SETUP_COMPLETE, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "422": { description: SAME_PHONE or UNSUPPORTED_RECIPIENT, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "429": { $ref: "#/components/responses/Error" }
+        "502": { description: DELIVERY_FAILED, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "503": { $ref: "#/components/responses/Error" }
+  /api/v1/student/setup/parent-codes/current:
+    get:
+      tags: [Setup]
+      summary: Open parent code challenge
+      description: Restores an interrupted code step. `challenge` is null when none is open; `retry_at` is when another code may be sent.
+      responses:
+        "200":
+          description: State
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  challenge: { oneOf: [{ $ref: "#/components/schemas/ParentCodeChallenge" }, { type: "null" }] }
+                  retry_at: { type: [string, "null"], format: date-time }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /api/v1/student/setup/parent-codes/{id}:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
+    delete:
+      tags: [Setup]
+      summary: Invalidate the caller's parent code challenge
+      responses:
+        "200": { description: Invalidated (idempotent), content: { application/json: { schema: { type: object, properties: { invalidated: { type: boolean, const: true } } } } } }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /api/v1/student/setup/parent-codes/{id}/verification:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
+    post:
+      tags: [Setup]
+      summary: Verify the parent code
+      description: |
+        `422 INVALID_CODE` has `details.reason`: `incorrect` (try again), or `expired`, `locked`, `used` (send a new code).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [code], properties: { code: { type: string, pattern: "^[0-9]{6}$" } } }
+      responses:
+        "200": { description: Parent contact verified, content: { application/json: { schema: { type: object, properties: { verified: { type: boolean, const: true } } } } } }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "409": { description: SETUP_COMPLETE, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "422": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /api/v1/student/setup/level:
+    put:
+      tags: [Setup]
+      summary: Set the account school level
+      description: |
+        Once, after parent verification (`409 PROFILE_INCOMPLETE` before). Repeating the same level is idempotent; a
+        different level once one is set also answers `409 PROFILE_INCOMPLETE`: the level is not editable here.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [level_id]
+              properties:
+                level_id: { type: string, enum: [preparatory-1, preparatory-2, preparatory-3, secondary-1, secondary-2, secondary-3] }
+      responses:
+        "200": { description: Level set, content: { application/json: { schema: { type: object, properties: { level_id: { type: string } } } } } }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /api/v1/student/invitations/preview:
+    post:
+      tags: [Invitations]
+      summary: Signed-out invitation preview
+      security: []
+      description: |
+        Recognise a scanned or pasted link before sign-in. Returns only the academy name and artwork ids and the open
+        academic year (`null` when the academy has none). It never reveals ids, availability, records or accounts.
+        Preserve the link through sign-in and setup, then call `resolution`.
+      requestBody: { $ref: "#/components/requestBodies/Reference" }
+      responses:
+        "200":
+          description: Recognised
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [kind, academy, year]
+                properties:
+                  kind: { type: string, enum: [invite, booking] }
+                  academy:
+                    type: object
+                    properties:
+                      name: { type: string }
+                      icon: { type: string, description: Artwork catalog id }
+                      banner_artwork: { type: string, description: Artwork catalog id }
+                      banner_color: { type: [string, "null"], description: Hex tint or null for the artwork's own color }
+                  year: { oneOf: [{ type: object, properties: { start_year: { type: integer } } }, { type: "null" }] }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { description: INVITATION_INVALID (malformed, foreign, revoked or replaced link), content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "503": { $ref: "#/components/responses/Error" }
+  /api/v1/student/invitations/resolution:
+    post:
+      tags: [Invitations]
+      summary: Resolve the invitation for the signed-in student
+      description: Read only and repeatable. The backend decides the path; see `JoinState`.
+      requestBody: { $ref: "#/components/requestBodies/Reference" }
+      responses:
+        "200": { description: Join state, content: { application/json: { schema: { $ref: "#/components/schemas/JoinState" } } } }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /api/v1/student/invitations/completion:
+    post:
+      tags: [Invitations]
+      summary: Confirm the connection or enrollment
+      description: |
+        `intent: connect` confirms the `existing` record (no other fields). `intent: enroll` sends `track_id` (null when
+        the level has no tracks) and `group_id` (null only when `group_optional`). The intent must match the current
+        resolution, otherwise nothing is saved and `409 ENTRY_CHANGED` returns the current state in `details.state`.
+        The database rechecks every rule under locks. `200` returns the outcome: only `result: connected` is
+        success; `group_full`, `invalid_choice`, `changed`, `closed` and others are retryable states. A retry after a
+        lost response answers `connected` without a second record.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - type: object
+                  additionalProperties: false
+                  required: [intent, link]
+                  properties:
+                    intent: { type: string, enum: [connect, enroll] }
+                    link: { type: string }
+                    track_id: { type: [string, "null"], format: uuid, description: Required for enroll }
+                    group_id: { type: [string, "null"], format: uuid, description: Required for enroll }
+                - type: object
+                  additionalProperties: false
+                  required: [intent, kind, token]
+                  properties:
+                    intent: { type: string, enum: [connect, enroll] }
+                    kind: { type: string, enum: [invite, booking] }
+                    token: { type: string }
+                    track_id: { type: [string, "null"], format: uuid }
+                    group_id: { type: [string, "null"], format: uuid }
+      responses:
+        "200": { description: Outcome, content: { application/json: { schema: { $ref: "#/components/schemas/JoinState" } } } }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "409": { description: ENTRY_CHANGED, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "503": { $ref: "#/components/responses/Error" }
+  /api/v1/student/academies:
+    get:
+      tags: [Academies]
+      summary: Connected academies
+      responses:
+        "200":
+          description: Academies
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  academies:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: string, format: uuid }
+                        name: { type: string }
+                        slug: { type: string }
+                        access: { $ref: "#/components/schemas/Access" }
+                        participation_type: { type: [string, "null"], enum: [in_person, online_only, null] }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /api/v1/student/academies/{academyId}:
+    parameters: [{ name: academyId, in: path, required: true, schema: { type: string, format: uuid } }]
+    get:
+      tags: [Academies]
+      summary: One connected academy
+      description: Registration and access state for the handoff and the registered-before-teaching state. Not connected answers 404.
+      responses:
+        "200":
+          description: Academy
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  academy: { $ref: "#/components/schemas/Academy" }
+                  start_year: { type: [integer, "null"] }
+                  access: { $ref: "#/components/schemas/Access" }
+                  record:
+                    type: [object, "null"]
+                    properties:
+                      full_name: { type: string }
+                      level_name: { type: [string, "null"] }
+                      track_name: { type: [string, "null"] }
+                      group_name: { type: [string, "null"] }
+                      participation_type: { type: string, enum: [in_person, online_only] }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+components:
+  securitySchemes:
+    studentToken: { type: http, scheme: bearer, bearerFormat: JWT, description: Supabase access token of an ordinary (phone + password) student session }
+  parameters:
+    Id: { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+  requestBodies:
+    Reference:
+      required: true
+      description: Exactly one form. `link` is a scanned or pasted student invite (`/invite/student/{token}`) or booking (`/invite/booking/{token}[/join]`) URL on the student origin; it is parsed, never fetched.
+      content:
+        application/json:
+          schema:
+            oneOf:
+              - { type: object, additionalProperties: false, required: [link], properties: { link: { type: string, maxLength: 512 } } }
+              - type: object
+                additionalProperties: false
+                required: [kind, token]
+                properties:
+                  kind: { type: string, enum: [invite, booking] }
+                  token: { type: string, pattern: "^[A-Za-z0-9_-]{43}$" }
+  responses:
+    Error: { description: Error, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  schemas:
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code:
+              type: string
+              enum: [INVALID_REQUEST, UNAUTHENTICATED, AMBIGUOUS_AUTHENTICATION, UNEXPECTED_CREDENTIALS, STUDENT_ACCOUNT_REQUIRED, ACCOUNT_PHONE_UNVERIFIED,
+                NOT_FOUND, THROTTLED, SIGNUP_USE_CODE, VERIFICATION_PENDING, VERIFICATION_ENDED, ALREADY_REGISTERED, SIGNUP_CONFLICT, SIGNUP_COMPLETED,
+                WEAK_PASSWORD, INVALID_CODE, RECOVERY_EXPIRED, SIGN_OUT_INCOMPLETE, SAME_PHONE, SETUP_COMPLETE, PARENT_LINK_UNAVAILABLE, PROFILE_INCOMPLETE,
+                UNSUPPORTED_RECIPIENT, DELIVERY_FAILED, INVITATION_INVALID, ENTRY_CHANGED, SERVICE_UNAVAILABLE, INTERNAL]
+            message: { type: string }
+            request_id: { type: string }
+            details: {}
+    Access:
+      type: string
+      enum: [active, suspended, not_started, no_current_year]
+      description: not_started = registered before managers start the year's learning; suspended = archived participation or staff suspension
+    Academy:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        slug: { type: string }
+        icon: { type: string, description: Artwork catalog id }
+    ParentLinkStatus:
+      type: object
+      required: [status]
+      properties:
+        status: { type: string, enum: [none, pending, verified, expired, locked, superseded] }
+        id: { type: string, format: uuid }
+        phone: { type: string }
+        expires_at: { type: string, format: date-time }
+        retry_at: { type: string, format: date-time }
+    ParentCodeChallenge:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        phone: { type: string }
+        expires_at: { type: string, format: date-time }
+        retry_at: { type: string, format: date-time }
+    Program:
+      type: object
+      properties:
+        level_id: { type: string }
+        level_name: { type: string }
+        track_id: { type: [string, "null"], format: uuid }
+        track_name: { type: [string, "null"] }
+        groups:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string, format: uuid }
+              name: { type: string }
+              full: { type: boolean }
+              seats_left: { type: [integer, "null"], description: null = no capacity limit }
+              slots:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    weekday: { type: integer, description: "0 = Sunday … 6 = Saturday" }
+                    starts_at: { type: string, pattern: "^[0-9]{2}:[0-9]{2}$", description: Academy (Cairo) local time }
+                    location: { type: [string, "null"] }
+    JoinState:
+      type: object
+      required: [result]
+      description: |
+        `existing`: confirm the shown record (`intent: connect`). `enroll`: new (`returning: false`) or returning
+        participation; choose a program of the account's level and optionally a group (`intent: enroll`).
+        `connected`: open the academy. `staff_help` (`reason` archived, conflict or details), `level_unavailable`,
+        `closed`, `unavailable`: exit with staff contact guidance; nothing was created. `form`: a first-time student
+        with a booking link registers through the public booking form. `group_full`, `invalid_choice`, `changed`:
+        resolve again, keeping the level and track. `invalid`: the link is not valid; offer another invitation.
+        `unverified`: the account phone is unverified. `setup_required`: finish global setup first.
+      properties:
+        result:
+          type: string
+          enum: [existing, enroll, connected, staff_help, level_unavailable, closed, unavailable, form, group_full, invalid_choice, changed, invalid, unverified, setup_required]
+        academy: { $ref: "#/components/schemas/Academy" }
+        student:
+          type: object
+          description: existing only — the academy record's name and placement
+          properties:
+            full_name: { type: string }
+            level_name: { type: [string, "null"] }
+            track_name: { type: [string, "null"] }
+            group_name: { type: [string, "null"] }
+        returning: { type: boolean, description: enroll only }
+        programs: { type: array, items: { $ref: "#/components/schemas/Program" }, description: enroll only }
+        group_optional: { type: boolean, description: "enroll only: whether group_id may be null" }
+        reason: { type: string, enum: [archived, conflict, details], description: staff_help only }

@@ -24,6 +24,10 @@ Connected students reach `/<academySlug>` through the student sidebar; `get_my_s
 
 The pending cookie also carries a booking entry (`booking.<token>`, set by `/invite/booking/<token>/join`). `preview_student_invite`/`complete_student_invite` and `preview_student_booking_entry`/`complete_student_booking_entry` are thin wrappers over `edra_private.student_entry_preview/complete(kind, token, …)`; the kind is fixed by the wrapper, never by the client. Booking entry differs only in authority (booking link), new-participation rules (booking open state, enabled programs/groups, `groupOptional`) and provenance (`created_via = 'booking'` plus a receipt). Existing-record connection ignores booking closure and choices. A first-time student gets `form` and is sent back to the public form. Both entry kinds share the year learning gate in `student_caller_record`.
 
+## Native clients
+
+`v1.ts` serves the native student app (contract: [student onboarding OpenAPI](../../../../docs/api/student-onboarding.openapi.yaml), guide: [native onboarding](../../../../docs/api/student-onboarding.md)). The invitation travels in each request body (`link` parsed by `parseStudentEntryLink`, or `kind` + `token`) instead of the pending cookie. Resolution and completion call the same kind-specific wrappers as the caller. Completion takes an explicit `intent` that must match a fresh resolution (`existing` for connect, `enroll` for enroll), so a record that disappeared cannot turn a confirmation into new participation; the remaining preview/complete window is closed by the database's own rechecks. The signed-out preview (`preview.server.ts`) reads only the academy name, artwork ids and open year with the service role. `../setup/v1.ts` covers global setup through the `student-onboarding` function.
+
 ## Not implemented
 
 Per-program enrollment restrictions, invite lookup rate limiting (tokens are 256-bit), mobile bottom-nav academy entries, and academy pages beyond the landing. Suspension management (EDRA-277) is implemented in the records module.

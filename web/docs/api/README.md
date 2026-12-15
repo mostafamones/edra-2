@@ -1,4 +1,4 @@
-# Current staff HTTP API
+# Current HTTP API
 
 - [Edra MCP for ChatGPT](chatgpt-mcp.md).
 - [Sessions and attendance OpenAPI](sessions-attendance.openapi.yaml).
@@ -7,6 +7,7 @@
 - [Exams OpenAPI](exams.openapi.yaml).
 - [Concerns OpenAPI](concerns.openapi.yaml).
 - [Announcements OpenAPI](announcements.openapi.yaml).
+- [Student onboarding OpenAPI](student-onboarding.openapi.yaml) and its [native consumption guide](student-onboarding.md).
 
 Contracts were checked against current route handlers, v1 builders, shared HTTP authority/errors and relevant domain types. This is source verification, not deployment or cloud verification. Bearer authentication is separate from cookie web actions; mixed cookie/bearer requests are rejected. Native clients do not need CORS; browser callers use configured origins.
 
@@ -27,3 +28,5 @@ Exams v1 is staff reads only (list, detail with key, students with work, departu
 Concerns v1 exposes every concern operation of the web panel to bearer clients: inbox, unread, search, active staff for participant choice, detail, message pages and revision catch-up, send/edit/delete, reactions, read receipts, typing, mute, history, participants, rename, settle/reopen, Owner recovery, record links, media upload/verify/discard/download and in-app concern notifications. Handlers (`src/modules/concerns/v1.ts`) call the same database commands as the web panel. Browser push subscription stays web-only; native push is separate delivery.
 
 Announcements v1 exposes the staff side to bearer clients: list (sent, drafts and scheduled, received; keyset pages), detail, composer context, audience search and deduplicated count preview, create (the `Idempotency-Key` is the announcement id) and edit with a draft/schedule/publish action, schedule cancellation, deletion of unpublished drafts, correction, withdrawal, staff read receipts, reactions, reaction identities and instructor publishing scope (`/api/v1/academies/{academyId}/staff/{userId}/announcement-scope`). Handlers (`src/modules/announcements/v1.ts`) call the same domain operations as the web app. Students and parents have no bearer access: students use the cookie learning portal and parents their private report link. Migrations `20261223120000`, `20261223130000` and `20261223140000` must be applied to the target database; source support is not deployment.
+
+Student onboarding v1 is the first student bearer contract: public signup verification (`/api/v1/student/signup/verifications*`), verified password recovery with an opaque server-sealed ticket (`/api/v1/auth/recovery/*`), global setup status, parent WhatsApp links and code fallback, level selection (`/api/v1/student/setup*`), signed-out invitation preview, resolution and explicit connection or enrollment (`/api/v1/student/invitations/*`) and connected academies for the handoff (`/api/v1/student/academies*`). Ordinary sign-in stays in Supabase Auth. Public steps reject any credentials (`400 UNEXPECTED_CREDENTIALS`); student steps refuse staff accounts (`403 STUDENT_ACCOUNT_REQUIRED`). Handlers (`src/modules/verification/v1.ts`, `src/modules/auth/v1.ts`, `src/modules/students/setup/v1.ts`, `src/modules/students/enrollment/v1.ts`) call the same services, database wrappers and `student-onboarding` function as the web pages. Source support is not deployment.
