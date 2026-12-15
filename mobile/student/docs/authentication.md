@@ -10,7 +10,7 @@ Phone and password sign-in over the [session infrastructure](infrastructure.md#s
 | --- | --- |
 | `unconfigured`, `restoring`, `restoreFailed`, `ending` | `BootstrapScreen`: title and session status (`Try again` after a failed restore) |
 | `signedOut`, or a sign-in still establishing its account | `SignInScreen` |
-| `authenticated` | Student setup, then joining or the [academy landing](joining.md#academy-landing). `SignedInScreen` (Sign out only) remains for unconfigured builds |
+| `authenticated` | Student setup, then joining or [Home](home.md). `SignedInScreen` (Sign out only) remains for unconfigured builds |
 
 A stored session restores at launch without showing sign-in. Every sign-out, including one observed from the SDK or a rejected session, returns to a fresh sign-in form: nothing typed for an earlier account survives. The pending invitation stays in secure storage throughout.
 
