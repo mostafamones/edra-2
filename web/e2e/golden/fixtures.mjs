@@ -160,6 +160,12 @@ export const fixtures = {
     return { role, yearId: YEARS.find((year) => year.academy_id === args.p_academy_id)?.id ?? null, manager, canPublish: manager, scope: [] };
   }),
   "rpc:list_announcements": guarded(() => ({ items: [] })),
+  "rpc:search_announcement_audience": guarded(({ args }) => [
+    { kind: "level", id: LEVELS[0].id, label: LEVELS[0].name, detail: "3 students" },
+    { kind: "group", id: "20000000-0000-4000-8000-000000000001", label: "Physics B", detail: LEVELS[0].name },
+  ].filter((option) => !args.p_kind || option.kind === args.p_kind)),
+  "rpc:preview_announcement_audience": guarded(({ args }) => args.p_input?.mode === "staff" ? { students: 0, parents: 0, staff: 2 }
+    : { students: 3, parents: args.p_input?.delivery === "students" ? 0 : 3, staff: 0 }),
   "rpc:get_offering_track_labels": guarded(() => []),
   "rpc:get_student_code_settings": guarded(() => ({ enabled: false, defaultPattern: null, version: 0, levels: [] })),
   "rpc:staff_home": guarded(() => HOME),

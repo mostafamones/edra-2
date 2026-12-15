@@ -1,7 +1,7 @@
 # Announcements
 
 Product authority: [announcements](../../../docs/product/domains/announcements.md). Bearer contract:
-[announcements OpenAPI](../../../docs/api/announcements.openapi.yaml). Schema: `supabase/migrations/20261223120000_announcements.sql`;
+[announcements OpenAPI](../../../docs/api/announcements.openapi.yaml). Schema: `supabase/migrations/20261223120000_announcements.sql` (list search: `20261223140000_announcement_list_search.sql`);
 developer CLI operations: `20261223130000_dev_announcements.sql`.
 
 ## Data and authority
@@ -39,7 +39,7 @@ developer CLI operations: `20261223130000_dev_announcements.sql`.
 - `server.ts`: domain operations (validated input, run as the cookie or bearer caller), shared by `actions.ts` (one
   declared server function per operation), `v1.ts` (bearer API) and the developer CLI (`modules/development/cli`).
   `student.server.ts` reads the student's connected academies; `scheduled.server.ts` is the cron entry.
-- Components: `page.tsx` (staff list: Sent, Drafts and scheduled, Received), `composer.tsx`, `audience.tsx`, `sheet.tsx`
+- Components: `page.tsx` (staff list: header icon switch for Sent, Drafts and Received; search, status filter and New), `composer.tsx`, `audience.tsx`, `sheet.tsx`
   (staff detail), `scope-dialog.tsx` (Team → Announcement audience), `note.tsx`/`note-dialog.tsx` (the shared-note
   recipient presentation), `student-inbox.tsx` (`/learn/notifications`), `parent-section.tsx` (parent report and staff
   preview), `reactions.tsx`, `class-row.tsx`, `prefill.ts` (`composeHref` for session and calendar actions).

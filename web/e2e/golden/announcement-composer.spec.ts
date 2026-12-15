@@ -1,0 +1,36 @@
+import { alpha, expect, signIn, test } from "./harness";
+
+for (const width of [1440]) {
+  test(`announcement composer preserves content across audience, preview and schedule changes at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 820 });
+    await signIn(page, `/${alpha.slug}/announcements`);
+    await page.getByRole("button", { name: "New", exact: true }).click();
+    const composer = page.getByRole("dialog", { name: "New announcement" });
+    const audience = composer.getByRole("combobox", { name: "Audience" });
+    await audience.click();
+    await page.getByRole("option", { name: /Physics B/ }).click();
+    await composer.getByLabel("Title").click();
+    // Chosen audiences are chips inside the field, with no count line.
+    await expect(composer.getByText("Physics B")).toBeVisible();
+    await expect(composer.getByText(/parent reports/)).toHaveCount(0);
+    await composer.getByLabel("Title").fill("Room change for today");
+    await composer.getByLabel("Message").fill("Today's Physics class moves to Room 4.\n\nBring your workbook.");
+    const footer = composer.getByRole("button", { name: "Publish" });
+    const schedule = composer.getByRole("button", { name: "Schedule" });
+    await expect(schedule).toBeInViewport();
+    expect((await schedule.boundingBox())?.y).toEqual((await footer.boundingBox())?.y);
+    await audience.click();
+    await page.getByRole("option", { name: /All staff/ }).click();
+    await expect(composer.getByText("All staff")).toBeVisible();
+    await expect(composer.getByText("Physics B")).toHaveCount(0);
+    await composer.getByRole("button", { name: "Preview" }).click();
+    await expect(composer.getByRole("heading", { name: "Room change for today" })).toBeVisible();
+    await composer.getByRole("button", { name: "Preview" }).click();
+    await schedule.click();
+    await expect(composer.getByLabel("Publish time")).toBeInViewport();
+    await composer.getByRole("button", { name: "Back" }).click();
+    await expect(composer.getByLabel("Title")).toHaveValue("Room change for today");
+    await composer.getByRole("button", { name: "Publish" }).click();
+    await expect(page.getByRole("alertdialog")).toContainText("Publish to 2 staff?");
+  });
+}

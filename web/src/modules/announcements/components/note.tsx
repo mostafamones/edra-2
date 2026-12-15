@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 import { ArtworkArt } from "@/components/shared/artwork/art";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { formatAcademyDateTime } from "@/lib/academy-time";
 import { AcademyIcon } from "@/modules/navigation";
 
@@ -27,7 +27,9 @@ export function NoteBody({ body }: { body: string }) {
  * read-only. It never shows the audience or other recipients.
  */
 export function AnnouncementNoteView({ note, reactions = { reactions: [], myReaction: null }, onReact, reacting, classHref, footer }: {
-  note: Pick<AnnouncementNote, "academy" | "context" | "author" | "publishedAt" | "editedAt" | "title" | "body" | "class">;
+  note: Pick<AnnouncementNote, "academy" | "context" | "publishedAt" | "editedAt" | "title" | "body" | "class"> & {
+    author: AnnouncementNote["author"] & { avatarUrl?: string | null };
+  };
   reactions?: ReactionSummary;
   onReact?: (emoji: string | null) => void;
   reacting?: boolean;
@@ -45,7 +47,7 @@ export function AnnouncementNoteView({ note, reactions = { reactions: [], myReac
       </ArtworkArt>
       {context && <p dir="auto" className="text-xs font-medium text-muted-foreground">{context}</p>}
       <div className="flex items-center gap-2.5">
-        <Avatar className="size-9"><AvatarFallback className="text-xs">{initials(note.author.name)}</AvatarFallback></Avatar>
+        <Avatar className="size-9"><AvatarImage src={note.author.avatarUrl ?? undefined} alt="" /><AvatarFallback className="text-xs">{initials(note.author.name)}</AvatarFallback></Avatar>
         <div className="flex min-w-0 flex-col">
           <span dir="auto" className="truncate text-sm font-medium">{note.author.name ?? "Staff"}</span>
           <span className="text-xs text-muted-foreground tabular-nums">
@@ -53,8 +55,10 @@ export function AnnouncementNoteView({ note, reactions = { reactions: [], myReac
           </span>
         </div>
       </div>
-      <h2 dir="auto" className="font-heading text-xl leading-snug font-semibold tracking-tight break-words">{note.title}</h2>
-      <NoteBody body={note.body} />
+      <div className="flex flex-col gap-1.5">
+        <h2 dir="auto" className="font-heading text-xl leading-snug font-semibold tracking-tight break-words">{note.title}</h2>
+        <NoteBody body={note.body} />
+      </div>
       {(reactions.reactions.length > 0 || onReact) && <ReactionBar summary={reactions} onReact={onReact} pending={reacting} />}
       {note.class && <ClassRow linked={note.class} href={classHref} />}
       {footer}

@@ -146,11 +146,6 @@ export const STAFF_GROUPS: readonly NavGroup[] = [
         href: "/app/schedules",
         icon: "sessions",
       },
-      {
-        label: "Announcements",
-        href: "/app/announcements",
-        icon: "announcements",
-      },
     ],
   },
   {
@@ -201,6 +196,11 @@ export const STAFF_GROUPS: readonly NavGroup[] = [
         label: "Question bank",
         href: "/app/question-bank",
         icon: "questionBank",
+      },
+      {
+        label: "Announcements",
+        href: "/app/announcements",
+        icon: "announcements",
       },
       {
         label: "Marking queue",

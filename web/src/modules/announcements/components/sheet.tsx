@@ -30,7 +30,8 @@ import { ClassRow } from "./class-row";
 import { initials, NoteBody } from "./note";
 import { ReactionBar } from "./reactions";
 import { StatusBadge } from "./status";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { resolveProfileAvatars } from "@/modules/account/browser";
 
 type Tab = "announcement" | "reactions" | "history";
 type Confirm = "withdraw" | "delete" | "cancel";
@@ -54,6 +55,12 @@ export function AnnouncementSheet({ academy, userId, id, onClose, onEdit, onCorr
     retry: false, staleTime: 0,
   });
   const item = query.data;
+  const avatarPath = item?.author.avatarPath ?? null;
+  const avatar = useQuery({
+    queryKey: ["announcement-avatar", userId, avatarPath],
+    queryFn: async () => (await resolveProfileAvatars([avatarPath!]))[avatarPath!],
+    enabled: Boolean(avatarPath), staleTime: 30 * 60_000, retry: false,
+  });
   const refresh = () => client.invalidateQueries({ queryKey: announcementKeys.root(userId, academy.id) });
 
   const marked = useRef(false);
@@ -116,7 +123,7 @@ export function AnnouncementSheet({ academy, userId, id, onClose, onEdit, onCorr
             <div className="flex flex-wrap items-center gap-2"><StatusBadge state={item.state} />{item.editedAt && <Badge variant="outline">Edited</Badge>}</div>
             <h2 dir="auto" className="font-heading text-xl leading-snug font-semibold break-words">{item.title}</h2>
             <div className="flex items-center gap-2 text-sm text-muted-foreground">
-              <Avatar className="size-6"><AvatarFallback className="text-[10px]">{initials(item.author.name)}</AvatarFallback></Avatar>
+              <Avatar className="size-6"><AvatarImage src={avatar.data} alt="" /><AvatarFallback className="text-[10px]">{initials(item.author.name)}</AvatarFallback></Avatar>
               <span dir="auto" className="truncate">{item.author.name ?? "Staff"}</span>
             </div>
           </div>

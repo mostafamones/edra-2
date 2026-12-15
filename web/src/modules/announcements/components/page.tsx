@@ -1,17 +1,18 @@
 import { useEffect, useState } from "react";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Add01Icon, AlertCircleIcon, Megaphone01Icon } from "@hugeicons/core-free-icons";
+import { Add01Icon, AlertCircleIcon, Mail01Icon, Megaphone01Icon, NoteEditIcon, Search01Icon, SentIcon } from "@hugeicons/core-free-icons";
 import { cn } from "cn";
 
 import { FilterPopover } from "@/components/shared/filter-popover";
 import { HeaderActions } from "@/components/shared/header-actions";
+import { Segmented } from "@/components/shared/segmented";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyContent, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { formatAcademyDateTime } from "@/lib/academy-time";
 import { useRouter, useSearchParams, usePathname } from "@/lib/navigation";
 import type { AcademyEntry } from "@/modules/academies";
@@ -26,6 +27,11 @@ import { AnnouncementSheet } from "./sheet";
 import { StatusBadge } from "./status";
 
 const PAGE = 25;
+const BOX_VIEWS: { value: Box; label: string; icon: typeof SentIcon }[] = [
+  { value: "sent", label: "Sent", icon: SentIcon },
+  { value: "drafts", label: "Drafts", icon: NoteEditIcon },
+  { value: "received", label: "Received", icon: Mail01Icon },
+];
 const STATUS_OPTIONS = { sent: [{ value: "all", label: "All" }, { value: "published", label: "Published" }, { value: "withdrawn", label: "Withdrawn" }],
   drafts: [{ value: "all", label: "All" }, { value: "draft", label: "Drafts" }, { value: "scheduled", label: "Scheduled" }, { value: "failed", label: "Not published" }] };
 
@@ -45,6 +51,13 @@ function Content({ academy }: { academy: AcademyEntry }) {
   const search = useSearchParams();
   const [box, setBox] = useState<Box>(search.get("box") === "received" ? "received" : search.get("box") === "drafts" ? "drafts" : "sent");
   const [status, setStatus] = useState("all");
+  const [text, setText] = useState("");
+  const [query, setQuery] = useState("");
+  useEffect(() => {
+    if (text.trim() === query) return;
+    const timer = setTimeout(() => setQuery(text.trim()), 250);
+    return () => clearTimeout(timer);
+  }, [text, query]);
   const [openId, setOpenId] = useState<string | null>(search.get("id"));
   const [composing, setComposing] = useState<Composing | null>(null);
 
@@ -59,10 +72,10 @@ function Content({ academy }: { academy: AcademyEntry }) {
     enabled: Boolean(userId),
   });
   const list = useInfiniteQuery({
-    queryKey: announcementKeys.list(userId, academy.id, box, status === "all" ? null : status),
+    queryKey: [...announcementKeys.list(userId, academy.id, box, status === "all" ? null : status), query],
     initialPageParam: null as Cursor,
     queryFn: async ({ pageParam }) => {
-      const result = await fetchAnnouncements({ academyId: academy.id, box, status: (status === "all" ? null : status) as never, cursor: pageParam, limit: PAGE });
+      const result = await fetchAnnouncements({ academyId: academy.id, box, status: (status === "all" ? null : status) as never, cursor: pageParam, limit: PAGE, query });
       if (!result.ok) throw new Error(result.message);
       return result.data;
     },
@@ -86,33 +99,44 @@ function Content({ academy }: { academy: AcademyEntry }) {
 
   const refresh = () => client.invalidateQueries({ queryKey: announcementKeys.root(userId, academy.id) });
   const items = list.data?.pages.flatMap((page) => page.items) ?? [];
-  const filtered = status !== "all";
+  const filtered = status !== "all" || query !== "";
+  const clearFilters = () => { setStatus("all"); setText(""); setQuery(""); };
+  const compose = () => setComposing({ editing: null, prefill: null, correcting: false });
   const canCreate = context.data?.canPublish ?? false;
   const openItem = (id: string) => setOpenId(id);
 
   return (
     <main className="page-shell min-w-0">
       <h1 className="sr-only">Announcements</h1>
-      {canCreate && (
-        <HeaderActions>
-          <Button size="sm" onClick={() => setComposing({ editing: null, prefill: null, correcting: false })}>
-            <HugeiconsIcon icon={Add01Icon} strokeWidth={1.5} aria-hidden="true" />New announcement
-          </Button>
-        </HeaderActions>
-      )}
-      <div className="flex items-center gap-3">
-        <Tabs value={box} onValueChange={(value) => { setBox(value as Box); setStatus("all"); }} className="min-w-0 flex-1">
-          <TabsList variant="line" className="w-full justify-start border-b">
-            <TabsTrigger value="sent" className="flex-none">Sent</TabsTrigger>
-            <TabsTrigger value="drafts" className="flex-none">Drafts and scheduled</TabsTrigger>
-            <TabsTrigger value="received" className="flex-none">
-              Received{unread.data ? <span className="ml-1.5 rounded-full bg-primary px-1.5 text-[11px] font-medium text-primary-foreground tabular-nums" aria-label={`${unread.data} unread`}>{unread.data}</span> : null}
-            </TabsTrigger>
-          </TabsList>
-        </Tabs>
-        {box !== "received" && (
-          <FilterPopover iconOnly fields={[{ id: "status", label: "Status", value: status, defaultValue: "all", options: STATUS_OPTIONS[box], onChange: setStatus }]} />
-        )}
+      <HeaderActions>
+        <div className="max-w-[calc(100vw-10rem)] overflow-x-auto">
+          <Segmented label="Announcements" value={box} className="h-9" hideSelectedHint onChange={(next) => { setBox(next); setStatus("all"); }}
+            options={BOX_VIEWS.map((view) => ({
+              value: view.value, hint: view.label,
+              label: <>
+                <span className="relative flex">
+                  <HugeiconsIcon icon={view.icon} strokeWidth={1.5} className="size-4" aria-hidden="true" />
+                  {view.value === "received" && unread.data ? <span className="absolute -top-1 -right-1.5 size-2 rounded-full bg-primary" aria-label={`${unread.data} unread`} /> : null}
+                </span>
+                <span className={cn("grid transition-[grid-template-columns,margin-left] duration-200 ease-out motion-reduce:transition-none", box === view.value ? "ml-1.5 grid-cols-[1fr]" : "grid-cols-[0fr]")}>
+                  <span className="overflow-hidden whitespace-nowrap">{view.label}</span>
+                </span>
+              </>,
+            }))} />
+        </div>
+      </HeaderActions>
+      <div className="flex flex-col gap-2 sm:grid sm:grid-cols-2 sm:items-center sm:gap-3 lg:grid-cols-3">
+        <InputGroup>
+          <InputGroupInput type="search" placeholder="Search announcements" aria-label="Search announcements" maxLength={100}
+            value={text} onChange={(event) => setText(event.target.value)} />
+          <InputGroupAddon><HugeiconsIcon icon={Search01Icon} strokeWidth={1.5} aria-hidden="true" /></InputGroupAddon>
+        </InputGroup>
+        <div className="flex flex-wrap items-center gap-2 sm:ml-auto lg:col-span-2">
+          {box !== "received" && (
+            <FilterPopover iconOnly fields={[{ id: "status", label: "Status", value: status, defaultValue: "all", options: STATUS_OPTIONS[box], onChange: setStatus }]} />
+          )}
+          {canCreate && <Button className="gap-1" onClick={compose}><HugeiconsIcon icon={Add01Icon} strokeWidth={1.5} aria-hidden="true" />New</Button>}
+        </div>
       </div>
 
       {list.isPending ? (
@@ -132,8 +156,8 @@ function Content({ academy }: { academy: AcademyEntry }) {
           </EmptyHeader>
           {(filtered || (canCreate && box !== "received")) && (
             <EmptyContent>
-              {filtered ? <Button variant="outline" size="sm" onClick={() => setStatus("all")}>Clear filter</Button>
-                : <Button size="sm" onClick={() => setComposing({ editing: null, prefill: null, correcting: false })}>New announcement</Button>}
+              {filtered ? <Button variant="outline" size="sm" onClick={clearFilters}>Clear filters</Button>
+                : <Button size="sm" onClick={compose}>New announcement</Button>}
             </EmptyContent>
           )}
         </Empty>

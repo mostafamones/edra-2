@@ -1,21 +1,22 @@
 import { useMemo, useRef, useState } from "react";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Cancel01Icon } from "@hugeicons/core-free-icons";
+import { ArrowLeft01Icon, Cancel01Icon, Clock01Icon, ViewIcon } from "@hugeicons/core-free-icons";
 
 import { DateInput } from "@/components/shared/app-input";
-import { Segmented } from "@/components/shared/segmented";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Field, FieldError, FieldLabel } from "@/components/ui/field";
+import { Dialog, DialogClose, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { academyDateTime, academyInstant } from "@/lib/academy-time";
 import type { AcademyEntry } from "@/modules/academies";
+import { useAccountProfile } from "@/modules/account";
 import { TimeSelect } from "@/modules/schedules";
 
 import { correctAnnouncement, fetchAudienceCounts, saveAnnouncement } from "../actions";
@@ -51,7 +52,7 @@ export function AnnouncementComposer({ academy, userId, context, editing, prefil
   onClose: () => void; onSaved: (announcement: StaffAnnouncement) => void;
 }) {
   const createId = useRef(crypto.randomUUID());
-  const [mode, setMode] = useState<Mode>(editing?.mode ?? "students");
+  const account = useAccountProfile();
   const [delivery, setDelivery] = useState<Delivery>(editing?.delivery ?? "both");
   const [targets, setTargets] = useState<Target[]>(editing
     ? editing.targets.map((target) => ({ kind: target.kind, id: target.id, label: target.label }))
@@ -75,6 +76,8 @@ export function AnnouncementComposer({ academy, userId, context, editing, prefil
   const [pending, setPending] = useState<Action | "correct" | null>(null);
   const [confirming, setConfirming] = useState<Action | null>(null);
 
+  // Staff is chosen in the audience picker like any other audience and is exclusive there.
+  const mode: Mode = targets.some((target) => target.kind === "staff") ? "staff" : "students";
   const audienceTargets = mode === "staff" ? [{ kind: "staff" as const, id: null }] : targets;
   const audienceKey = JSON.stringify([mode, delivery, audienceTargets.map((target) => [target.kind, target.id ?? null])]);
   const counts = useQuery({
@@ -84,28 +87,29 @@ export function AnnouncementComposer({ academy, userId, context, editing, prefil
       if (!result.ok) throw new Error(result.message);
       return result.data;
     },
-    enabled: !correcting && audienceTargets.length > 0, placeholderData: keepPreviousData, retry: false, staleTime: 15_000,
+    enabled: !correcting && audienceTargets.length > 0, retry: false, staleTime: 15_000,
   });
   const total = counts.data ? counts.data.students + counts.data.parents + counts.data.staff : 0;
   const broad = mode === "staff" || targets.some((target) => target.kind === "academy") || total > BROAD;
 
   const noteView = useMemo(() => ({
     academy: { name: academy.name, slug: academy.slug, icon: academy.icon, bannerArtwork: academy.bannerArtwork ?? null, bannerColor: academy.bannerColor ?? null },
-    context: null, author: { name: editing?.author.name ?? "You", avatarPath: null }, publishedAt: new Date().toISOString(), editedAt: null,
-    title: title.trim() || "Title", body: body.trim() || "Message", class: linked?.view ?? null,
-  }), [academy, editing, title, body, linked]);
+    context: null, author: { name: editing?.author.name ?? account.name ?? "You", avatarPath: null, avatarUrl: account.avatarUrl }, publishedAt: new Date().toISOString(), editedAt: null,
+    title: title.trim() || "Title", body: body.trim() || "Message", class: mode === "staff" ? null : linked?.view ?? null,
+  }), [academy, editing, account.name, account.avatarUrl, title, body, linked, mode]);
 
   function validate(action: Action | "correct") {
     const next: Record<string, string> = {};
     if (!title.trim()) next.title = "Enter a title.";
     if (!body.trim()) next.body = "Enter a message.";
-    if (action !== "correct" && mode === "students" && targets.length === 0) next.audience = "Choose an audience.";
+    if (action !== "correct" && targets.length === 0) next.audience = "Choose an audience.";
     if (action === "schedule") {
       const at = date && time ? academyInstant(date, time) : null;
       if (!at) next.schedule = "Choose a date and time.";
       else if (Date.parse(at) < Date.now() + 60_000) next.schedule = "Choose a time in the future.";
     }
     if ((action === "publish" || action === "schedule") && counts.data && total === 0) next.audience = "This audience has no recipients.";
+    if (Object.keys(next).length) setPreview(false);
     setErrors(next);
     return Object.keys(next).length === 0;
   }
@@ -145,95 +149,91 @@ export function AnnouncementComposer({ academy, userId, context, editing, prefil
   const busy = pending !== null;
   return (
     <Dialog open onOpenChange={(open) => { if (!open && !busy) onClose(); }}>
-      <DialogContent className="flex max-h-[calc(100svh-2rem)] flex-col gap-0 p-0 sm:max-w-2xl">
-        <DialogHeader className="border-b px-6 py-4">
-          <DialogTitle>{correcting ? "Correct announcement" : editing ? "Edit announcement" : "New announcement"}</DialogTitle>
+      <DialogContent aria-describedby={undefined} showCloseButton={false} className="flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-xl">
+        <DialogHeader className="shrink-0 flex-row items-center justify-between gap-2 ps-5 pe-3 pt-4 pb-2">
+          <DialogTitle className="text-start text-lg leading-snug">{correcting ? "Correct announcement" : editing ? "Edit announcement" : "New announcement"}</DialogTitle>
+          <div className="flex shrink-0 items-center gap-1">
+            <Button type="button" variant={preview ? "secondary" : "ghost"} size="sm" aria-label="Preview" aria-pressed={preview} onClick={() => setPreview(!preview)}>
+              <HugeiconsIcon icon={ViewIcon} strokeWidth={1.5} aria-hidden="true" />
+              <span className="hidden sm:inline">Preview</span>
+            </Button>
+            <DialogClose asChild>
+              <Button type="button" variant="ghost" size="icon-sm" aria-label="Close" disabled={busy}><HugeiconsIcon icon={Cancel01Icon} strokeWidth={1.5} aria-hidden="true" /></Button>
+            </DialogClose>
+          </div>
         </DialogHeader>
-        <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-6 py-5">
-          {preview ? <AnnouncementNoteView note={noteView} reactions={{ reactions: [], myReaction: null }} /> : <>
-            {!correcting && (
-              <>
-                {context.manager && (
-                  <Segmented label="Recipients" value={mode} onChange={setMode} disabled={busy}
-                    options={[{ value: "students", label: "Students and parents" }, { value: "staff", label: "Staff" }]} />
-                )}
-                {mode === "students" && (
-                  <Field data-invalid={errors.audience ? true : undefined}>
-                    <FieldLabel>Audience</FieldLabel>
-                    <AudiencePicker academyId={academy.id} userId={userId} value={targets} manager={context.manager} disabled={busy}
-                      invalid={Boolean(errors.audience)} onChange={(next) => { setTargets(next); setErrors((current) => ({ ...current, audience: "" })); }} />
-                    {errors.audience && <FieldError>{errors.audience}</FieldError>}
-                  </Field>
-                )}
-                {mode === "students" && (
-                  <Field>
-                    <FieldLabel>Send to</FieldLabel>
-                    <Segmented label="Send to" value={delivery} onChange={setDelivery} disabled={busy}
-                      options={[{ value: "students", label: "Students" }, { value: "parents", label: "Parents" }, { value: "both", label: "Both" }]} />
-                  </Field>
-                )}
-                <p role="status" aria-live="polite" className="text-sm tabular-nums">
-                  {audienceTargets.length === 0 ? null
-                    : counts.isError ? <span className="text-destructive">{counts.error.message}</span>
-                    : counts.data ? <span className={total === 0 ? "text-destructive" : "text-muted-foreground"}>{countsLabel(counts.data, mode)}</span>
-                    : <span className="text-muted-foreground">Counting…</span>}
-                </p>
-              </>
-            )}
-            <Field data-invalid={errors.title ? true : undefined}>
-              <FieldLabel htmlFor="announcement-title">Title</FieldLabel>
-              <Input id="announcement-title" dir="auto" value={title} maxLength={ANNOUNCEMENT_TITLE_MAX} disabled={busy} aria-invalid={errors.title ? true : undefined}
-                onChange={(event) => setTitle(event.target.value)} />
-              {errors.title && <FieldError>{errors.title}</FieldError>}
-            </Field>
-            <Field data-invalid={errors.body ? true : undefined}>
-              <FieldLabel htmlFor="announcement-body">Message</FieldLabel>
-              <Textarea id="announcement-body" dir="auto" rows={7} value={body} maxLength={ANNOUNCEMENT_BODY_MAX} disabled={busy} aria-invalid={errors.body ? true : undefined}
-                onChange={(event) => setBody(event.target.value)} className="min-h-36" />
-              {errors.body && <FieldError>{errors.body}</FieldError>}
-            </Field>
-            {!correcting && mode === "students" && linked && (
-              <Field>
-                <FieldLabel>Class</FieldLabel>
+        <div className="min-h-0 overflow-y-auto overscroll-contain px-5 pt-2 pb-5">
+          {preview ? <AnnouncementNoteView note={noteView} /> : (
+            <div className="flex flex-col gap-4">
+              {!correcting && (
+                <div className="flex flex-col gap-1.5">
+                  <div className="flex min-h-8 flex-wrap items-center justify-between gap-x-2">
+                    <span className="text-sm font-medium">Audience</span>
+                    {mode === "students" && (
+                      <Select value={delivery} onValueChange={(value) => { setDelivery(value as Delivery); setErrors((current) => ({ ...current, audience: "" })); }} disabled={busy}>
+                        <SelectTrigger size="sm" aria-label="Send to" className="gap-1.5 border-0 bg-transparent text-muted-foreground hover:bg-muted"><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="both">Students and parents</SelectItem>
+                          <SelectItem value="students">Students only</SelectItem>
+                          <SelectItem value="parents">Parents only</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    )}
+                  </div>
+                  <AudiencePicker academyId={academy.id} userId={userId} value={targets} manager={context.manager} disabled={busy}
+                    invalid={Boolean(errors.audience)} onChange={(next) => { setTargets(next); setErrors((current) => ({ ...current, audience: "" })); }} />
+                  {errors.audience ? <p role="alert" className="text-sm text-destructive">{errors.audience}</p>
+                    : counts.isError && <p role="alert" className="text-sm text-destructive">{counts.error.message} <Button type="button" size="xs" variant="ghost" onClick={() => void counts.refetch()}>Retry</Button></p>}
+                </div>
+              )}
+              <div className="rounded-lg bg-muted/60 px-3.5 focus-within:ring-1 focus-within:ring-ring/50">
+                <Input dir="auto" aria-label="Title" placeholder="Title" value={title} maxLength={ANNOUNCEMENT_TITLE_MAX} disabled={busy} aria-invalid={Boolean(errors.title)}
+                  onChange={(event) => { setTitle(event.target.value); setErrors((current) => ({ ...current, title: "" })); }}
+                  className="h-12 border-0 bg-transparent px-0 font-semibold focus-visible:bg-transparent md:text-base" />
+                {errors.title && <p role="alert" className="pb-2 text-sm text-destructive">{errors.title}</p>}
+                <Textarea dir="auto" aria-label="Message" placeholder="Message" value={body} maxLength={ANNOUNCEMENT_BODY_MAX} disabled={busy} aria-invalid={Boolean(errors.body)}
+                  onChange={(event) => { setBody(event.target.value); setErrors((current) => ({ ...current, body: "" })); }}
+                  className="min-h-44 resize-none rounded-none border-0 border-t border-border bg-transparent px-0 py-3 leading-relaxed focus-visible:bg-transparent" />
+                {errors.body && <p role="alert" className="pb-3 text-sm text-destructive">{errors.body}</p>}
+              </div>
+              {!correcting && mode === "students" && linked && (
                 <div className="flex items-center gap-2">
                   <div className="min-w-0 flex-1"><ClassRow linked={linked.view} /></div>
-                  <Button type="button" variant="ghost" size="icon-sm" aria-label="Remove class" disabled={busy} onClick={() => setLinked(null)}>
-                    <HugeiconsIcon icon={Cancel01Icon} strokeWidth={1.5} aria-hidden="true" />
-                  </Button>
+                  <Tooltip delayDuration={500}>
+                    <TooltipTrigger asChild>
+                      <Button type="button" variant="ghost" size="icon-sm" aria-label="Remove class" disabled={busy} onClick={() => setLinked(null)}>
+                        <HugeiconsIcon icon={Cancel01Icon} strokeWidth={1.5} aria-hidden="true" />
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent>Remove class</TooltipContent>
+                  </Tooltip>
                 </div>
-              </Field>
-            )}
-            {!correcting && scheduling && (
-              <Field data-invalid={errors.schedule ? true : undefined}>
-                <FieldLabel>Publish on</FieldLabel>
-                <div className="flex flex-wrap items-center gap-2">
-                  <DateInput aria-label="Date" value={date || null} containerClassName="w-44" disabled={busy}
-                    onSelect={(value) => setDate(value ? `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, "0")}-${String(value.getDate()).padStart(2, "0")}` : "")} />
-                  <TimeSelect id="announcement-time" aria-label="Time" value={time} onChange={setTime} disabled={busy} invalid={Boolean(errors.schedule)} />
-                  <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => { setScheduling(false); setErrors((current) => ({ ...current, schedule: "" })); }}>Don’t schedule</Button>
-                </div>
-                {errors.schedule && <FieldError>{errors.schedule}</FieldError>}
-              </Field>
-            )}
+              )}
+            </div>
+          )}
+          {scheduling && !correcting && (
+            <div className="mt-4 flex flex-wrap items-center gap-2">
+              <DateInput aria-label="Publish date" value={date || null} containerClassName="min-w-36 flex-1" disabled={busy}
+                onSelect={(value) => setDate(value ? `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, "0")}-${String(value.getDate()).padStart(2, "0")}` : "")} />
+              <div className="min-w-36 flex-1"><TimeSelect id="announcement-time" aria-label="Publish time" value={time} onChange={setTime} disabled={busy} invalid={Boolean(errors.schedule)} /></div>
+              {errors.schedule && <p role="alert" className="w-full text-sm text-destructive">{errors.schedule}</p>}
+            </div>
+          )}
+        </div>
+        <div className="flex shrink-0 flex-wrap items-center gap-2 border-t px-5 py-3 max-[360px]:gap-1">
+          {correcting ? (
+            <Button type="button" className="ms-auto" disabled={busy} onClick={() => void correct()}>{pending === "correct" ? "Saving…" : "Save correction"}</Button>
+          ) : <>
+            <Button type="button" variant="ghost" className="me-auto text-muted-foreground" disabled={busy}
+              onClick={() => { setScheduling(!scheduling); setErrors((current) => ({ ...current, schedule: "" })); }}>
+              <HugeiconsIcon icon={scheduling ? ArrowLeft01Icon : Clock01Icon} strokeWidth={1.5} aria-hidden="true" className="max-[360px]:hidden" />{scheduling ? "Back" : "Schedule"}
+            </Button>
+            {!scheduling && <Button type="button" variant="secondary" disabled={busy} onClick={() => void submit("draft")}>{pending === "draft" ? "Saving…" : "Save draft"}</Button>}
+            <Button type="button" disabled={busy || (targets.length > 0 && !counts.data)} onClick={() => void submit(scheduling ? "schedule" : "publish")}>
+              {scheduling ? pending === "schedule" ? "Scheduling…" : "Schedule" : pending === "publish" ? "Publishing…" : "Publish"}
+            </Button>
           </>}
         </div>
-        <DialogFooter className="flex-row flex-wrap items-center justify-between gap-2 border-t px-6 py-3.5 sm:justify-between">
-          <Button type="button" variant="ghost" onClick={() => setPreview((value) => !value)} aria-pressed={preview}>{preview ? "Edit" : "Preview"}</Button>
-          <div className="flex flex-wrap items-center justify-end gap-2">
-            <Button type="button" variant="outline" disabled={busy} onClick={onClose}>Cancel</Button>
-            {correcting ? (
-              <Button type="button" disabled={busy} onClick={() => void correct()}>{pending === "correct" ? "Saving…" : "Save correction"}</Button>
-            ) : <>
-              <Button type="button" variant="outline" disabled={busy} onClick={() => void submit("draft")}>{pending === "draft" ? "Saving…" : "Save draft"}</Button>
-              {scheduling
-                ? <Button type="button" disabled={busy} onClick={() => void submit("schedule")}>{pending === "schedule" ? "Scheduling…" : "Schedule"}</Button>
-                : <>
-                  <Button type="button" variant="outline" disabled={busy} onClick={() => { setScheduling(true); setPreview(false); }}>Schedule</Button>
-                  <Button type="button" disabled={busy} onClick={() => void submit("publish")}>{pending === "publish" ? "Publishing…" : "Publish now"}</Button>
-                </>}
-            </>}
-          </div>
-        </DialogFooter>
       </DialogContent>
       <AlertDialog open={confirming !== null} onOpenChange={(open) => { if (!open) setConfirming(null); }}>
         <AlertDialogContent>
