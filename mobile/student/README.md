@@ -38,14 +38,14 @@ Run everything from `mobile/student`.
 
 ```sh
 npm ci
-npm run check             # typecheck, unit tests, SDK dependency check, iOS+Android Hermes bundle export
+npm run check             # typecheck, unit tests, SDK dependency check, production iOS+Android export with no developer code
 npm run prebuild:verify   # generate ios/ and android/ twice; check identity, settings and reproducibility
 npm run deps:latest       # optional: compare pins with Expo's current online recommendations
 ```
 
 `deps:check` validates dependencies against the installed SDK's manifest, so the result does not depend on later Expo releases. Run `deps:latest` before planning an SDK upgrade with the instructor companion.
 
-The Hermes export requires macOS or x86-64 Linux, because `hermes-compiler` ships no Linux arm64 `hermesc`. On arm64 Linux, verify the bundles with `npx expo export --platform all --output-dir .export-check --no-minify --no-bytecode`.
+The Hermes export requires macOS or x86-64 Linux, because `hermes-compiler` ships no Linux arm64 `hermesc`. On arm64 Linux, verify the bundles with `EXPORT_FLAGS=--no-bytecode npm run export:verify` (or run `npm run check` with the same variable).
 
 ### Development build
 
@@ -77,9 +77,9 @@ Signing accounts, TestFlight, App Store and Play distribution are separate, owne
 - `app.config.ts`: app identity (`src/appIdentity.ts`), plugins (`expo-font`, `expo-build-properties`, `expo-dev-client`, `expo-secure-store`), and environment validation at config time.
 - `src/App.tsx`: providers and the root navigator. Production opens the bootstrap; development opens the developer menu ([developer routes](docs/infrastructure.md#developer-routes)).
 - `src/navigation/`, `src/links/`, `src/auth/`, `src/api/`, `src/core/`, `src/services.tsx`: [app infrastructure](docs/infrastructure.md).
-- `src/screens/BootstrapScreen.tsx`: production bootstrap with session restore status; `src/dev/`: development-only routes and component gallery.
+- `src/screens/BootstrapScreen.tsx`: production bootstrap with session restore status; `src/dev/`: development-only routes and component gallery, loaded only in development (`src/dev/developmentScreens.tsx`).
 - `src/design/`: semantic colors, Poppins/Figtree/system typography, spacing, Hugeicons 1.5, approved artwork banners, and accessible native primitives (see [design-system.md](docs/design-system.md)).
 - `assets/`: bundled fonts, Hugeicons 1.5 SVGs, and approved repo artworks with `ATTRIBUTION.md` and licenses.
 - `src/environment.ts`: public environment validation for Expo config and tests.
 - `scripts/sync-assets.mjs`: regenerates Hugeicons (1.5) and artwork PNGs from source SVGs.
-- `scripts/verify-prebuild.mjs`: generated-project checks; `scripts/native-client.mjs`: dev-client fingerprint.
+- `scripts/verify-prebuild.mjs`: generated-project checks; `scripts/verify-export.mjs`: production bundles contain no developer code; `scripts/native-client.mjs`: dev-client fingerprint.

@@ -18,7 +18,8 @@
     "test": "node --test 'src/**/*.test.ts'",
     "deps:check": "EXPO_OFFLINE=1 expo install --check",
     "deps:latest": "expo install --check",
-    "check": "npm run typecheck && npm test && npm run deps:check && expo export --platform all --output-dir .export-check --no-minify && rm -rf .export-check",
+    "check": "npm run typecheck && npm test && npm run deps:check && npm run export:verify",
+    "export:verify": "rm -rf .export-check && expo export --platform all --output-dir .export-check $EXPORT_FLAGS && node scripts/verify-export.mjs .export-check && rm -rf .export-check",
     "native:check": "node scripts/native-client.mjs check",
     "native:save": "node scripts/native-client.mjs save"
   },
