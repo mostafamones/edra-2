@@ -10,7 +10,7 @@ After [joining](joining.md), a connected student lands on Home inside the native
 | Connected (`HomeHost`, `src/features/home/HomeScreen.tsx`) | Academy selector, ID shortcut (when bound), avatar, date, greeting, bell (when bound), the selected academy and, once a destination is bound, native tabs |
 | Failed list or blocked account | The wordmark, avatar, greeting and the error with **Try again** or **Sign out**; no tab bar |
 
-`StudentShell` (`src/features/home/StudentShell.tsx`) puts Home, Lessons and Work (Hugeicons `home-07`, `book-open-01` and `file-edit`, 24 pt at 4x via `navigation/barIcon.ts`) into native tabs through `createNativeTabsNavigator` (`src/navigation/`), a route adapter over react-native-screens `Tabs` (UITabBarController on iOS: the floating Liquid Glass tab bar on iOS 26 and the classic bar earlier; Material bottom navigation on Android, labelled, with the semantic surface and primary indicator colours). It mirrors the instructor companion's adapter without its search and action tabs. Home is always the first tab; **Lessons** and **Work** appear only when their destinations are bound (`HomeSeams.tabs`), and the tab bar appears only when at least one is. Production binds none in this milestone, so connected Home renders without a tab bar until the Lessons destination is bound in milestone 12. The shell mounts while Home is loading or ready; empty Home, failures and blocked accounts never mount it.
+`StudentShell` (`src/features/home/StudentShell.tsx`) puts Home, Lessons and Work (Hugeicons `home-07`, `book-open-01` and `file-edit`, 24 pt at 4x via `navigation/barIcon.ts`) into native tabs through `createNativeTabsNavigator` (`src/navigation/`), a route adapter over react-native-screens `Tabs` (UITabBarController on iOS: the floating Liquid Glass tab bar on iOS 26 and the classic bar earlier; Material bottom navigation on Android, labelled, with the semantic surface and primary indicator colours). It mirrors the instructor companion's adapter without its search and action tabs. Home is always the first tab; **Lessons** and **Work** appear only when their destinations are bound (`HomeSeams.tabs`), and the tab bar appears only when at least one is. Production binds **Lessons** (the [Lessons library](lessons.md), through `productionHomeSeams` in `src/features/home/productionSeams.tsx`) whenever the lessons service exists, so connected Home shows the tab bar with Home and Lessons; Work is still unbound. The shell mounts while Home is loading or ready; empty Home, failures and blocked accounts never mount it.
 
 The shell lives inside the root stack's `Bootstrap` screen, so focused flows pushed on the root stack (scanner, account creation, recovery, and later readers, ID, player and full-screen assessments) cover the tab bar and return to the same tab. On iOS each tab's content gets its own safe-area provider (the controller's insets clear the tab bar); on Android a native inset view lifts the page above the bottom navigation. Search is not part of this milestone: no search button or field is shown.
 
@@ -43,7 +43,7 @@ Only after the [welcome](joining.md#welcome) (never on launch, an already connec
 
 ## Seams for later milestones
 
-`JoiningRoot` takes `home?: HomeSeams` (`src/features/home/seams.ts`) and passes it to Home. `RootScreen` binds `id` (the [student ID](id.md) route); the other seams are unbound.
+`JoiningRoot` takes `home?: HomeSeams` (`src/features/home/seams.ts`) and passes it to Home. `RootScreen` binds `id` (the [student ID](id.md) route) and `tabs.lessons` (the [Lessons library](lessons.md)) through `productionHomeSeams`; the other seams are unbound.
 
 | Seam | Type | Consumer |
 | --- | --- | --- |
@@ -51,9 +51,9 @@ Only after the [welcome](joining.md#welcome) (never on launch, an already connec
 | `notifications` | `{ open() }` | Notifications (bell) |
 | `id` | `{ open(academyId \| null) }` | [Student ID](id.md); receives `idTarget` (`null` = All academies, first available ID) |
 | `content` | `{ continueLearning?, today?, records? }`, each `(context: HomeContext) → ReactNode` | Milestone 10 Home sections. `allowedSections(detail)`: all for `active` and All academies, `records` alone for `suspended`, none for `not_started` and `no_current_year`. `continueLearning` replaces the banner |
-| `tabs` | `{ lessons?, work? }`, each `(context: HomeContext) → ReactNode` | Lessons and Work roots (each owns its nested native stack) |
+| `tabs` | `{ lessons?, work? }`, each `(context: HomeContext) → ReactNode` | Lessons ([bound](lessons.md)) and Work roots (each owns its nested native stack) |
 
-`HomeContext` carries the account `scope`, the `selection`, the connected `academies`, the selected academy's `detail` (`null` for All academies) and `refreshCount` (incremented after each successful refresh, so sections reload with it). Sections are called as functions: return an element (`<Today context={context} />`) rather than calling hooks directly, and own their loading, empty and error states. Detail routes opened from them carry the owning academy, never the All context.
+`HomeContext` carries the account `scope`, the `selection`, the connected `academies`, the selected academy's `detail` (`null` for All academies), `refreshCount` (incremented after each successful refresh, so sections reload with it) and `shell`, the shared header actions a tab needs to keep the academy selector and avatar (`select` changes the selection for every tab, `offersAll`, `preferredName`, `openScanner`, `openPaste`, `signOut`). Sections are called as functions: return an element (`<Today context={context} />`) rather than calling hooks directly, and own their loading, empty and error states. Detail routes opened from them carry the owning academy, never the All context.
 
 ## Development preview
 
