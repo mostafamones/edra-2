@@ -1,5 +1,5 @@
-import { useEffect, useState, type ReactNode } from "react";
-import { Platform, Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { AppState, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import type { ConnectedAcademy } from "../../api/academies.ts";
@@ -8,7 +8,7 @@ import { Button, Icon, LAYOUT, ListRow, RADII, SPACING, Sheet, Text, useTheme } 
 import { useModel } from "../../services.tsx";
 import { JoinChoices } from "../joining/JoiningScreens.tsx";
 import { StudentSummaryModel, type StudentSummarySource } from "./seams.ts";
-import { ALL_ACADEMIES, academySelection, accessLabel, greeting, homeDate, initials, sameSelection, type HomeSelection } from "./selection.ts";
+import { ALL_ACADEMIES, academySelection, accessLabel, greeting, homeDate, initials, sameSelection, watchLocalDate, type HomeSelection } from "./selection.ts";
 
 const SHEET_DISMISS_MS = 450;
 /** Home's horizontal content inset; rows bleed past it to full-width hairlines. */
@@ -96,8 +96,30 @@ function Avatar({ preferredName, onPress }: { preferredName: string | null; onPr
   );
 }
 
+function useLocalDate(): Date {
+  const [now, setNow] = useState(() => new Date());
+  const initialRef = useRef(now);
+  useEffect(
+    () =>
+      watchLocalDate(initialRef.current, setNow, {
+        now: () => new Date(),
+        setTimeout: (fn, ms) => setTimeout(fn, ms),
+        clearTimeout: (id) => clearTimeout(id),
+        subscribeForeground: (onForeground) => {
+          const subscription = AppState.addEventListener("change", (state) => {
+            if (state === "active") onForeground();
+          });
+          return () => subscription.remove();
+        },
+      }),
+    [],
+  );
+  return now;
+}
+
 /** The date, the greeting and, when Notifications is bound, the bell with an unread dot only when needed. */
-export function Greeting({ preferredName, now, onOpenNotifications, hasUnread }: { preferredName: string | null; now: Date; onOpenNotifications?: () => void; hasUnread?: boolean | null }) {
+export function Greeting({ preferredName, onOpenNotifications, hasUnread }: { preferredName: string | null; onOpenNotifications?: () => void; hasUnread?: boolean | null }) {
+  const now = useLocalDate();
   return (
     <View style={styles.greetingRow}>
       <View style={styles.greetingText}>

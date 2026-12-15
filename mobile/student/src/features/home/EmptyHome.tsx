@@ -32,13 +32,12 @@ export function EmptyHome({
 }) {
   const summary = useStudentSummary(summarySource, scope);
   const [account, setAccount] = useState(false);
-  const [now] = useState(() => new Date());
   const preferredName = summary?.preferredName ?? null;
   useAnnounce(notice);
   return (
     <HomeFrame>
       <HomeHeader leading={<Wordmark />} preferredName={preferredName} onOpenAccount={() => setAccount(true)} />
-      <Greeting preferredName={preferredName} now={now} />
+      <Greeting preferredName={preferredName} />
       <View style={styles.body}>
         <ArtworkBanner artwork="languages/open-book" variant="tile" style={styles.art} accessibilityLabel="" />
         <Text variant="section" accessibilityRole="header" style={styles.center}>

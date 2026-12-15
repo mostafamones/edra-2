@@ -121,7 +121,6 @@ function HomeView({ model, staged, unstage, preferredName, hasUnread, context, s
   const state = useModel(model);
   const [choosing, setChoosing] = useState(false);
   const [account, setAccount] = useState(false);
-  const [now] = useState(() => new Date());
   const label = selectionLabel(state.selection, state.academies);
   const target = state.phase === "ready" ? idTarget(state.selection, state.academies) : null;
   const id = seams.id;
@@ -157,7 +156,7 @@ function HomeView({ model, staged, unstage, preferredName, hasUnread, context, s
         />
       </Reveal>
       <Reveal stage="greeting" enabled={staged} style={styles.stack}>
-        <Greeting preferredName={preferredName} now={now} onOpenNotifications={seams.notifications?.open} hasUnread={hasUnread} />
+        <Greeting preferredName={preferredName} onOpenNotifications={seams.notifications?.open} hasUnread={hasUnread} />
         {notice ? <InlineFeedback tone="danger" title={notice} /> : null}
         {state.refreshError ? <InlineFeedback tone="warning" title={state.refreshError} actionLabel="Try again" onAction={() => model.refresh()} /> : null}
       </Reveal>
