@@ -12,6 +12,7 @@ import { PublicApiClient } from "./api/publicClient.ts";
 import { ApiSetupService, type SetupService } from "./api/studentSetup.ts";
 import { ApiStudentIdsService, type StudentIdsService } from "./api/studentIds.ts";
 import { ApiLessonsService, type LessonsService } from "./api/studentLessons.ts";
+import { ApiStudentHomeService, type StudentHomeService } from "./api/studentHome.ts";
 import { ProductionRegistrationService } from "./auth/productionRegistration.ts";
 import type { RegistrationService } from "./auth/registration.ts";
 import { SessionController } from "./auth/session.ts";
@@ -72,6 +73,11 @@ export type AppServices = Readonly<{
    * `null` until public configuration exists.
    */
   lessons: LessonsService | null;
+  /**
+   * The student Home read (docs/home.md#content): Continue learning, next class, Today, My records, the
+   * preferred name and unread count, over the scoped bearer client. `null` until public configuration exists.
+   */
+  home: StudentHomeService | null;
 }>;
 
 export type InvitationPreviewer = (invitation: InvitationLink, signal?: AbortSignal) => Promise<InvitationPreviewResult>;
@@ -115,6 +121,7 @@ export function appServices(): AppServices {
   const academies = api ? new ApiAcademiesService(api) : null;
   const studentIds = api ? new ApiStudentIdsService(api) : null;
   const lessons = api ? new ApiLessonsService(api) : null;
+  const home = api ? new ApiStudentHomeService(api) : null;
   const setup = api && authority ? new ApiSetupService({ api, accessToken: () => authority.accessToken(false) }) : null;
   const invitations: InvitationServices | null =
     api && publicApi && configuration.status === "configured"
@@ -131,7 +138,7 @@ export function appServices(): AppServices {
   });
   void session.restore();
   void links.start(Linking);
-  shared = Object.freeze({ configuration, session, api, publicApi, links, registration, authHandoff: new AuthHandoff(), setup, invitations, academies, studentIds, lessons });
+  shared = Object.freeze({ configuration, session, api, publicApi, links, registration, authHandoff: new AuthHandoff(), setup, invitations, academies, studentIds, lessons, home });
   return shared;
 }
 

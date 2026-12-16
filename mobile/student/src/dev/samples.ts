@@ -126,7 +126,12 @@ export const PREVIEW_JOIN = {
     landingNoYear: "Academy without an open year",
     landingFails: "Academies fail to load once",
     landingRefreshFails: "Pull to refresh fails once",
-    landingShell: "Shell seams: tabs, ID, bell, name and content",
+    landingShell: "Shell seams: tabs, ID, bell and content links",
+    landingNewTerm: "Home content: new term, next class leads",
+    landingQuiet: "Home content: quiet day",
+    landingPartial: "Home content: Today and Results fail",
+    landingContentFails: "Home content fails to load once",
+    landingContentSlow: "Home content: first answer arrives late",
     archived: "Archived record: staff help",
     conflict: "Conflicting records: staff help",
     mismatch: "Record mismatch: staff help",
@@ -200,3 +205,17 @@ export const PREVIEW_LESSONS = {
 } as const;
 
 export type PreviewLessonsScenario = keyof typeof PREVIEW_LESSONS.scenarios;
+/** Synthetic Home content for the joining preview's student Home (never in production). */
+export const PREVIEW_HOME = {
+  unit: "Preview unit: Circular motion",
+  lesson: "Preview lesson: Centripetal force",
+  otherUnit: "Preview unit: Essay structure",
+  otherLesson: "Preview lesson: Topic sentences",
+  looseLesson: "Preview lesson: Revision notes",
+  classTitle: "Preview physics class",
+  room: "Preview Room 3",
+  exam: "Preview unit 3 exam",
+  otherExam: "Preview reading exam",
+  assignment: "Preview worksheet 5",
+  result: "Preview unit 2 exam",
+} as const;

@@ -79,7 +79,7 @@ export class StudentIdModel extends Model {
 
   /** Show another academy's ID (tab or swipe). */
   show(index: number): void {
-    if (this.disposed || this.phase !== "ready" || index === this.index || index < 0 || index >= this.ids.length) return;
+    if (this.disposed || this.phase !== "ready" || !Number.isInteger(index) || index === this.index || index < 0 || index >= this.ids.length) return;
     this.index = index;
     this.changed();
   }

@@ -7,6 +7,7 @@ import { join, relative } from "node:path";
 
 import {
   PREVIEW_ID,
+  PREVIEW_HOME,
   PREVIEW_JOIN,
   PREVIEW_LESSONS,
   PREVIEW_REGISTRATION,
@@ -44,6 +45,7 @@ const MARKERS = [
   "Via OS",
   "Sign-in preview",
   ...Object.values(PREVIEW_JOIN.scenarios),
+  ...Object.values(PREVIEW_HOME),
   PREVIEW_JOIN.academy,
   PREVIEW_JOIN.otherAcademy,
   PREVIEW_JOIN.origin,
@@ -113,6 +115,12 @@ const REQUIRED = [
   "Show all",
   "Lessons aren't available right now.",
   "Couldn't load this academy's lessons.",
+  // Home content over the bearer student Home contract.
+  "api/v1/student/home",
+  "My records",
+  "Up next",
+  "Nothing scheduled today",
+  "Latest score",
 ];
 
 function files(path) {
