@@ -224,6 +224,10 @@ test("an academy that is no longer connected clears the shown lessons on refresh
   assert.equal(model.phase, "failed");
   assert.equal(model.groups.length, 0);
   assert.equal(model.error, LESSONS_MESSAGES.notConnected);
+  let reloads = 0;
+  model.retry(() => reloads++);
+  assert.equal(reloads, 1);
+  assert.equal(reads, 2, "retry refreshes the shell instead of requesting the disconnected academy again");
 });
 
 test("an initial failure offers a retry without a false empty state", async () => {

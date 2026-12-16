@@ -1,6 +1,8 @@
 import type { StudentLessonsService } from "../../api/studentLessons.ts";
 import type { LessonActions } from "../lessons/actions.ts";
-import { LessonsTab } from "../lessons/LessonsTab.tsx";
+import type { StudentHomeService } from "../../api/studentHome.ts";
+import { homeSummarySource } from "./content/feed.ts";
+import { LESSON_PAGES, LessonsTab } from "../lessons/LessonsTab.tsx";
 import type { HomeSeams } from "./seams.ts";
 
 /**
@@ -10,6 +12,7 @@ import type { HomeSeams } from "./seams.ts";
  * flows; none exists yet, so production passes none and the lesson page shows no control for them.
  */
 export function productionHomeSeams({
+  home,
   studentIds,
   lessons,
   lessonActions = null,
@@ -18,10 +21,15 @@ export function productionHomeSeams({
   studentIds: ((academyId: string | null) => void) | null;
   lessons: StudentLessonsService | null;
   lessonActions?: LessonActions | null;
+  home: StudentHomeService | null;
 }): HomeSeams | undefined {
-  if (!studentIds && !lessons) return undefined;
+  if (!home && !studentIds && !lessons) return undefined;
   return {
+    feed: home,
+    summary: home ? homeSummarySource(home) : null,
     id: studentIds ? { open: studentIds } : null,
+    lesson: lessons ? LESSON_PAGES.lesson : null,
+    lessonPages: lessons ? { service: lessons, actions: lessonActions } : undefined,
     tabs: lessons ? { lessons: (context) => <LessonsTab context={context} service={lessons} pages={{ service: lessons, actions: lessonActions }} /> } : null,
   };
 }

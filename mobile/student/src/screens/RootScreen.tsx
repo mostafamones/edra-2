@@ -25,8 +25,7 @@ export type AccountFlowLinks = Readonly<{
 /**
  * The production entry. Shows session restoration, sign-in, or for a signed-in account student setup
  * routed by the trusted setup status (after every sign-in and every restore), then joining (docs/joining.md)
- * and Home (docs/home.md). Home binds the student ID shortcut (docs/id.md) and the Lessons tab
- * (docs/lessons.md); its other seams (`HomeSeams`) are unbound until their APIs and milestones land.
+ * and Home with its feed, student ID shortcut and Lessons tab.
  * Signed out with a pending invitation, the credential-free preview comes first, then sign-in. The pending
  * invitation stays in secure storage through sign-in, account creation, setup and sign-out; only joining
  * clears it (connected, invalid or cancelled).
@@ -45,7 +44,7 @@ export function RootScreen({
   /** Opens the student ID route: the selected academy, or `null` for the first available ID. */
   onOpenStudentId?: (academyId: string | null) => void;
 }) {
-  const { session, authHandoff, setup, links, invitations, academies, studentIds, lessons } = useServices();
+  const { session, authHandoff, setup, links, invitations, academies, studentIds, lessons, home } = useServices();
   const { state, signingIn, scope } = useModel(session);
   const { pending } = useModel(links);
   // Remounting setup re-reads the trusted status (joining asked for setup again).
@@ -99,7 +98,7 @@ export function RootScreen({
               openUrl={(url) => void Linking.openURL(url).catch(() => {})}
               onSignOut={signOut}
               onSetupRequired={() => setSetupGeneration((value) => value + 1)}
-              home={productionHomeSeams({ studentIds: studentIds && onOpenStudentId ? onOpenStudentId : null, lessons })}
+              home={productionHomeSeams({ studentIds: studentIds && onOpenStudentId ? onOpenStudentId : null, lessons, home })}
               footer={developerMenu}
             />
           )}

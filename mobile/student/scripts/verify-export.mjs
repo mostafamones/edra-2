@@ -7,7 +7,9 @@ import { join, relative } from "node:path";
 
 import {
   PREVIEW_ID,
+  PREVIEW_HOME,
   PREVIEW_JOIN,
+  PREVIEW_ACCESS,
   PREVIEW_LESSONS,
   PREVIEW_PLAYER,
   PREVIEW_REGISTRATION,
@@ -45,6 +47,7 @@ const MARKERS = [
   "Via OS",
   "Sign-in preview",
   ...Object.values(PREVIEW_JOIN.scenarios),
+  ...Object.values(PREVIEW_HOME),
   PREVIEW_JOIN.academy,
   PREVIEW_JOIN.otherAcademy,
   PREVIEW_JOIN.origin,
@@ -69,6 +72,14 @@ const MARKERS = [
   ...Object.values(PREVIEW_PLAYER.media),
   "Player preview",
   "Preview requests",
+  ...Object.values(PREVIEW_ACCESS.scenarios),
+  PREVIEW_ACCESS.academy,
+  PREVIEW_ACCESS.lesson,
+  PREVIEW_ACCESS.required,
+  PREVIEW_ACCESS.requiredWork,
+  PREVIEW_ACCESS.couponType,
+  PREVIEW_ACCESS.code,
+  "Lesson access preview",
 ];
 // Strings the production flow must ship (sign-in, account creation, recovery and setup), so the export is known
 // to include them.
@@ -131,6 +142,12 @@ const REQUIRED = [
   "Lesson access expired",
   "Before this lesson",
   "Next lesson",
+  // Home content over the bearer student Home contract.
+  "api/v1/student/home",
+  "My records",
+  "Up next",
+  "Nothing scheduled today",
+  "Latest score",
 ];
 
 function files(path) {

@@ -126,7 +126,12 @@ export const PREVIEW_JOIN = {
     landingNoYear: "Academy without an open year",
     landingFails: "Academies fail to load once",
     landingRefreshFails: "Pull to refresh fails once",
-    landingShell: "Shell seams: tabs, ID, bell, name and content",
+    landingShell: "Shell seams: tabs, ID, bell and content links",
+    landingNewTerm: "Home content: new term, next class leads",
+    landingQuiet: "Home content: quiet day",
+    landingPartial: "Home content: Today and Results fail",
+    landingContentFails: "Home content fails to load once",
+    landingContentSlow: "Home content: first answer arrives late",
     archived: "Archived record: staff help",
     conflict: "Conflicting records: staff help",
     mismatch: "Record mismatch: staff help",
@@ -257,3 +262,41 @@ export const PREVIEW_PLAYER = {
 } as const;
 
 export type PreviewPlayerScenario = keyof typeof PREVIEW_PLAYER.scenarios;
+/** Lesson access actions over an in-memory preview lesson (never in production). */
+export const PREVIEW_ACCESS = {
+  scenarios: {
+    accessExtension: "Expired: confirm the 48-hour extension",
+    accessExtensionLost: "Extension response lost, then replayed",
+    accessExtensionUsed: "Expired: extension already used",
+    accessExtensionPrerequisites: "Expired: requirements unmet",
+    accessCoupon: "Locked: redeem a coupon",
+    accessCouponLost: "Coupon response lost, then replayed",
+    accessCouponThrottled: "Coupon attempts throttled",
+    accessPrerequisites: "Locked: requirements unmet",
+    accessLocked: "Locked without a coupon type",
+    accessRevoked: "Revoked lesson access preview",
+  },
+  academy: "Preview Newton Academy",
+  lesson: "Preview: centripetal acceleration",
+  required: "Preview: circular motion basics",
+  requiredWork: "Preview worksheet 4",
+  couponType: "Preview Regular",
+  /** The only code the preview accepts; every other well-formed code is unavailable. */
+  code: "PRV-AB7K-9M3R",
+} as const;
+
+export type PreviewAccessScenario = keyof typeof PREVIEW_ACCESS.scenarios;
+/** Synthetic Home content for the joining preview's student Home (never in production). */
+export const PREVIEW_HOME = {
+  unit: "Preview unit: Circular motion",
+  lesson: "Preview lesson: Centripetal force",
+  otherUnit: "Preview unit: Essay structure",
+  otherLesson: "Preview lesson: Topic sentences",
+  looseLesson: "Preview lesson: Revision notes",
+  classTitle: "Preview physics class",
+  room: "Preview Room 3",
+  exam: "Preview unit 3 exam",
+  otherExam: "Preview reading exam",
+  assignment: "Preview worksheet 5",
+  result: "Preview unit 2 exam",
+} as const;

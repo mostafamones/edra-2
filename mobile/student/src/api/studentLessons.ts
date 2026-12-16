@@ -249,7 +249,7 @@ export function decodeLibrary(json: unknown, request: Readonly<{ show: LessonSco
   if (!Array.isArray(raw)) throw new TypeError("academies expected");
   const academies = raw.map(decodeAcademy);
   if (new Set(academies.map((academy) => academy.id)).size !== academies.length) throw new TypeError("duplicate academy");
-  if (request.academyId && academies.some((academy) => academy.id !== request.academyId)) throw new TypeError("another academy");
+  if (request.academyId != null && (academies.length !== 1 || academies[0]?.id !== request.academyId)) throw new TypeError("another academy");
   return { scope, academies };
 }
 
@@ -581,7 +581,7 @@ export class ApiLessonsService implements StudentLessonsService {
   }
 
   async library(call: LibraryCall): Promise<LessonsResult<Library>> {
-    if (call.academyId && !UUID.test(call.academyId)) return { ok: false, error: "not_connected" };
+    if (call.academyId != null && !UUID.test(call.academyId)) return { ok: false, error: "not_connected" };
     const request = { show: call.show, academyId: call.academyId ?? null };
     try {
       const value = await this.api.get(LIBRARY_PATH, {

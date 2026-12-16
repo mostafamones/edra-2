@@ -19,7 +19,7 @@ import { useModel } from "../../services.tsx";
 import { useAnnounce } from "../registration/hooks.ts";
 import { AcademiesSheet, AcademySelector, AccountSheet, HomeFrame, HomeHeader, HOME_INSET, Wordmark } from "../home/HomeChrome.tsx";
 import type { HomeContext } from "../home/seams.ts";
-import { selectionLabel } from "../home/selection.ts";
+import { sameSelection, selectionLabel } from "../home/selection.ts";
 import type { LessonTarget, UnitTarget } from "./destinations.ts";
 import { canOpenLesson, groupBody, lessonStatus, lessonTarget, unitProgress, unitTarget } from "./library.ts";
 import { LessonsModel } from "./lessonsModel.ts";
@@ -57,12 +57,14 @@ function LibraryView({ model, context, openUnit, openLesson }: { model: LessonsM
   const { shell } = context;
   useAnnounce(state.phase === "failed" || state.phase === "blocked" ? state.error : state.refreshError);
   const grouped = context.selection.kind === "all";
+  if (!sameSelection(state.selection, context.selection)) return <LibrarySkeleton />;
 
   return (
     <HomeFrame tabbed refreshing={state.refreshing} onRefresh={state.phase === "ready" ? () => model.refresh() : undefined}>
       <HomeHeader
         leading={label ? <AcademySelector label={label} onPress={() => setChoosing(true)} /> : <Wordmark />}
         preferredName={shell.preferredName}
+        avatarUrl={shell.avatarUrl}
         onOpenAccount={() => setAccount(true)}
       />
       <View style={styles.titleRow}>
@@ -74,7 +76,7 @@ function LibraryView({ model, context, openUnit, openLesson }: { model: LessonsM
       {state.refreshError ? <InlineFeedback tone="warning" title={state.refreshError} actionLabel={LESSONS_MESSAGES.retry} onAction={() => model.refresh()} /> : null}
 
       {state.phase === "loading" ? <LibrarySkeleton /> : null}
-      {state.phase === "failed" ? <InlineFeedback tone="danger" title={state.error ?? LESSONS_MESSAGES.loadFailed} actionLabel={LESSONS_MESSAGES.retry} onAction={() => model.retry()} /> : null}
+      {state.phase === "failed" ? <InlineFeedback tone="danger" title={state.error ?? LESSONS_MESSAGES.loadFailed} actionLabel={LESSONS_MESSAGES.retry} onAction={() => model.retry(shell.reloadAcademies)} /> : null}
       {state.phase === "blocked" ? <InlineFeedback tone="warning" title={state.error ?? ""} actionLabel="Sign out" onAction={shell.signOut} /> : null}
       {state.phase === "ready"
         ? state.groups.map((group) => (
