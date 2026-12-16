@@ -1,0 +1,122 @@
+import { useEffect, useRef, type RefObject } from "react";
+import { StyleSheet } from "react-native";
+import { useVideoPlayer, VideoView } from "expo-video";
+
+import type { StreamMaterial } from "../../api/studentPlayback.ts";
+import type { PlayerModel, PlayerSource, PlayerSurface } from "./playerModel.ts";
+
+export type FullscreenHandle = { enter: () => void };
+
+type Props = {
+  model: PlayerModel;
+  source: PlayerSource & { material: StreamMaterial };
+  title: string;
+  fullscreen: RefObject<FullscreenHandle | null>;
+  onEnded: () => void;
+};
+
+/**
+ * The signed HLS stream in `expo-video` (AVPlayer on iOS, Media3 ExoPlayer on Android). Inline without native
+ * controls (the player draws its own); native fullscreen shows the platform controls. No background
+ * playback, Picture in Picture, Now Playing notification or external playback, so a signed URL never leaves
+ * the visible player. A new `source.key` replaces the item and resumes at `startAt`.
+ */
+export function StreamSurface({ model, source, title, fullscreen, onEnded }: Props) {
+  const player = useVideoPlayer(null, (created) => {
+    created.timeUpdateEventInterval = 0.5;
+    created.staysActiveInBackground = false;
+    created.showNowPlayingNotification = false;
+    created.allowsExternalPlayback = false;
+    created.keepScreenOnWhilePlaying = true;
+    created.loop = false;
+  });
+  const view = useRef<VideoView>(null);
+  /** Start position and autoplay for the source being loaded, applied once it can play. */
+  const pending = useRef<{ key: number; startAt: number; autoplay: boolean } | null>(null);
+  const onEndedRef = useRef(onEnded);
+  onEndedRef.current = onEnded;
+
+  useEffect(() => {
+    fullscreen.current = { enter: () => void view.current?.enterFullscreen().catch(() => undefined) };
+    return () => {
+      fullscreen.current = null;
+    };
+  }, [fullscreen]);
+
+  useEffect(() => {
+    const surface: PlayerSurface = {
+      play: () => player.play(),
+      pause: () => player.pause(),
+      seekTo: (seconds) => {
+        player.currentTime = seconds;
+      },
+      setRate: (rate) => {
+        player.playbackRate = rate;
+      },
+    };
+    model.attach(surface);
+    const subscriptions = [
+      player.addListener("timeUpdate", ({ currentTime }) => model.timeUpdate(currentTime, player.playing)),
+      player.addListener("playingChange", ({ isPlaying }) => model.playingChanged(isPlaying)),
+      player.addListener("sourceLoad", ({ duration }) => model.durationKnown(duration)),
+      player.addListener("playToEnd", () => onEndedRef.current()),
+      player.addListener("statusChange", ({ status }) => {
+        if (status === "error") {
+          pending.current = null;
+          model.playbackError();
+        } else if (status === "readyToPlay") start();
+      }),
+    ];
+    function start() {
+      const next = pending.current;
+      if (!next) return;
+      pending.current = null;
+      if (next.startAt > 0) player.currentTime = next.startAt;
+      player.playbackRate = model.speed;
+      model.sourceReady(next.key);
+      if (next.autoplay) player.play();
+    }
+    return () => {
+      for (const subscription of subscriptions) subscription.remove();
+      model.detach(surface);
+    };
+  }, [player, model]);
+
+  useEffect(() => {
+    let current = true;
+    pending.current = { key: source.key, startAt: source.startAt, autoplay: source.autoplay };
+    player
+      .replaceAsync({ uri: source.material.streamUrl, contentType: "hls", metadata: { title } })
+      .then(() => {
+        if (!current || pending.current?.key !== source.key || player.status !== "readyToPlay") return;
+        const next = pending.current;
+        pending.current = null;
+        if (next.startAt > 0) player.currentTime = next.startAt;
+        player.playbackRate = model.speed;
+        model.sourceReady(next.key);
+        if (next.autoplay) player.play();
+      })
+      .catch(() => {
+        if (current) model.playbackError();
+      });
+    return () => {
+      current = false;
+    };
+    // Only a new key reloads; the material object is replaced together with it.
+  }, [player, source.key]);
+
+  return (
+    <VideoView
+      ref={view}
+      player={player}
+      style={StyleSheet.absoluteFill}
+      nativeControls={false}
+      contentFit="contain"
+      allowsPictureInPicture={false}
+      startsPictureInPictureAutomatically={false}
+      fullscreenOptions={{ enable: true }}
+      accessible={false}
+      importantForAccessibility="no-hide-descendants"
+    />
+  );
+}
