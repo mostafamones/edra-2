@@ -1,6 +1,6 @@
 import { useEffect, useRef, type RefObject } from "react";
 import { StyleSheet } from "react-native";
-import { useVideoPlayer, VideoView } from "expo-video";
+import { useVideoPlayer, VideoView, type VideoPlayer } from "expo-video";
 
 import type { StreamMaterial } from "../../api/studentPlayback.ts";
 import type { PlayerModel, PlayerSource, PlayerSurface } from "./playerModel.ts";
@@ -32,7 +32,10 @@ export function StreamSurface({ model, source, title, fullscreen, onEnded }: Pro
   });
   const view = useRef<VideoView>(null);
   /** Start position and autoplay for the source being loaded, applied once it can play. */
-  const pending = useRef<{ key: number; startAt: number; autoplay: boolean } | null>(null);
+  const pending = useRef<PendingStart | null>(null);
+  /** The key whose `replaceAsync` resolved: status events before that belong to the previous item. */
+  const loadedKey = useRef<number | null>(null);
+  const keyRef = useRef(source.key);
   const onEndedRef = useRef(onEnded);
   onEndedRef.current = onEnded;
 
@@ -61,21 +64,15 @@ export function StreamSurface({ model, source, title, fullscreen, onEnded }: Pro
       player.addListener("sourceLoad", ({ duration }) => model.durationKnown(duration)),
       player.addListener("playToEnd", () => onEndedRef.current()),
       player.addListener("statusChange", ({ status }) => {
+        // Until the current item finished loading, a status is the previous item's (its errors and readiness
+        // are not this one's); the load's own rejection reports a failure to load.
+        if (loadedKey.current !== keyRef.current) return;
         if (status === "error") {
           pending.current = null;
-          model.playbackError();
-        } else if (status === "readyToPlay") start();
+          model.playbackError(keyRef.current);
+        } else if (status === "readyToPlay") startWhenReady(player, model, pending, loadedKey.current);
       }),
     ];
-    function start() {
-      const next = pending.current;
-      if (!next) return;
-      pending.current = null;
-      if (next.startAt > 0) player.currentTime = next.startAt;
-      player.playbackRate = model.speed;
-      model.sourceReady(next.key);
-      if (next.autoplay) player.play();
-    }
     return () => {
       for (const subscription of subscriptions) subscription.remove();
       model.detach(surface);
@@ -84,20 +81,20 @@ export function StreamSurface({ model, source, title, fullscreen, onEnded }: Pro
 
   useEffect(() => {
     let current = true;
-    pending.current = { key: source.key, startAt: source.startAt, autoplay: source.autoplay };
+    const key = source.key;
+    keyRef.current = key;
+    loadedKey.current = null;
+    pending.current = { key, startAt: source.startAt, autoplay: source.autoplay };
     player
       .replaceAsync({ uri: source.material.streamUrl, contentType: "hls", metadata: { title } })
       .then(() => {
-        if (!current || pending.current?.key !== source.key || player.status !== "readyToPlay") return;
-        const next = pending.current;
-        pending.current = null;
-        if (next.startAt > 0) player.currentTime = next.startAt;
-        player.playbackRate = model.speed;
-        model.sourceReady(next.key);
-        if (next.autoplay) player.play();
+        if (!current) return;
+        loadedKey.current = key;
+        if (player.status === "error") model.playbackError(key);
+        else if (player.status === "readyToPlay") startWhenReady(player, model, pending, key);
       })
       .catch(() => {
-        if (current) model.playbackError();
+        if (current) model.playbackError(key);
       });
     return () => {
       current = false;
@@ -119,4 +116,17 @@ export function StreamSurface({ model, source, title, fullscreen, onEnded }: Pro
       importantForAccessibility="no-hide-descendants"
     />
   );
+}
+
+type PendingStart = { key: number; startAt: number; autoplay: boolean };
+
+/** Applies the start position, speed and autoplay of the loaded item once, then lets samples count. */
+function startWhenReady(player: VideoPlayer, model: PlayerModel, pending: RefObject<PendingStart | null>, key: number | null) {
+  const next = pending.current;
+  if (!next || next.key !== key) return;
+  pending.current = null;
+  if (next.startAt > 0) player.currentTime = next.startAt;
+  player.playbackRate = model.speed;
+  model.sourceReady(next.key);
+  if (next.autoplay) player.play();
 }

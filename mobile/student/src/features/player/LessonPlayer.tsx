@@ -99,7 +99,8 @@ function PlayerBody<T>(props: LessonPlayerProps<T>) {
   // The Up next countdown: cancellable, and only for an eligible next video with auto-advance on. The target
   // is read when it fires, so a re-render with an equal neighbor doesn't restart the timer.
   const target = autoAdvanceTarget(props.next, preferences.autoAdvance);
-  const canAdvance = target !== null;
+  // A refused, replaced or closed playback never counts down to the next video.
+  const canAdvance = target !== null && phase.kind === "ready";
   const finished = model.finished;
   useEffect(() => {
     if (!upNext) return;
@@ -107,7 +108,7 @@ function PlayerBody<T>(props: LessonPlayerProps<T>) {
     if (upNext.remaining <= 0) {
       setUpNext(null);
       const current = autoAdvanceTarget(latest.current.next, latest.current.preferences.autoAdvance);
-      if (current) latest.current.onNavigate?.(current.target, "auto");
+      if (current) void navigate(current, "auto");
       return;
     }
     const timer = setTimeout(() => setUpNext((value) => (value ? { remaining: value.remaining - 1 } : null)), 1000);
@@ -115,15 +116,15 @@ function PlayerBody<T>(props: LessonPlayerProps<T>) {
   }, [upNext, canAdvance, finished]);
 
   const ended = async () => {
-    await model.playbackEnded();
-    if (autoAdvanceTarget(latest.current.next, latest.current.preferences.autoAdvance) && model.finished) setUpNext({ remaining: AUTO_ADVANCE_SECONDS });
+    // `false` when the playback was refused, closed (unmounted) or replaced while the final save settled.
+    if (!(await model.playbackEnded())) return;
+    if (autoAdvanceTarget(latest.current.next, latest.current.preferences.autoAdvance)) setUpNext({ remaining: AUTO_ADVANCE_SECONDS });
   };
 
+  /** Saves first (bounded); never navigates after a refusal or unmount, or twice for a double tap. */
   const navigate = async (neighbor: PlayerNeighbor<T>, reason: NavigationReason) => {
     setUpNext(null);
-    model.surfaceInterrupted();
-    await model.drain(3_000);
-    latest.current.onNavigate?.(neighbor.target, reason);
+    if (await model.leave(3_000)) latest.current.onNavigate?.(neighbor.target, reason);
   };
 
   const source = model.source;
