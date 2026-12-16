@@ -200,3 +200,37 @@ export const PREVIEW_LESSONS = {
 } as const;
 
 export type PreviewLessonsScenario = keyof typeof PREVIEW_LESSONS.scenarios;
+
+/** Development-only player previews (docs/player.md#development-preview). Never in production bundles. */
+export const PREVIEW_PLAYER = {
+  scenarios: {
+    playerStream: "Stream: resume at 1:30, tracked",
+    playerYouTube: "YouTube: tracked",
+    playerYouTubeUntracked: "YouTube without a duration: untracked",
+    playerPlaceholder: "Video not ready yet",
+    playerRenewal: "Short credentials: renew every minute",
+    playerAccessEnds: "Access ends at the first renewal",
+    playerOrder: "Earlier lesson required",
+    playerSuspended: "Academy suspended",
+    playerProvider: "Video provider fails once",
+    playerFlaky: "Checkpoints lose every other response",
+    playerSessionLost: "Progress session lost once",
+    playerAutoAdvance: "Near the end: auto-advance to the next video",
+    playerAccountEnds: "Account ends after 10 seconds",
+  },
+  /** Synthetic lesson and item titles; no academy publishes them. */
+  titles: {
+    lesson: "Preview: centripetal acceleration",
+    first: "Preview: direction of velocity",
+    second: "Preview: acceleration toward the centre",
+    third: "Preview: worked example",
+  },
+  /** Public sample media (Blender Foundation, CC BY 3.0) used only by the development preview. */
+  media: {
+    stream: "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8",
+    poster: "https://upload.wikimedia.org/wikipedia/commons/c/c5/Big_buck_bunny_poster_big.jpg",
+    youtube: "aqz-KE-bpKQ",
+  },
+} as const;
+
+export type PreviewPlayerScenario = keyof typeof PREVIEW_PLAYER.scenarios;

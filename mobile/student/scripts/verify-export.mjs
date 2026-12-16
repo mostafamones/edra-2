@@ -9,6 +9,7 @@ import {
   PREVIEW_ID,
   PREVIEW_JOIN,
   PREVIEW_LESSONS,
+  PREVIEW_PLAYER,
   PREVIEW_REGISTRATION,
   PREVIEW_SETUP,
   PREVIEW_SIGN_IN_PASSWORDS,
@@ -63,6 +64,11 @@ const MARKERS = [
   ...Object.values(PREVIEW_LESSONS.titles),
   "Lessons preview",
   "Open a lesson",
+  ...Object.values(PREVIEW_PLAYER.scenarios),
+  ...Object.values(PREVIEW_PLAYER.titles),
+  ...Object.values(PREVIEW_PLAYER.media),
+  "Player preview",
+  "Preview requests",
 ];
 // Strings the production flow must ship (sign-in, account creation, recovery and setup), so the export is known
 // to include them.
@@ -113,6 +119,10 @@ const REQUIRED = [
   "Show all",
   "Lessons aren't available right now.",
   "Couldn't load this academy's lessons.",
+  // The playback transport (material authorization and watch progress). The player screen itself ships
+  // once milestone 13's lesson page opens it.
+  "progress-sessions",
+  "authorization",
 ];
 
 function files(path) {
