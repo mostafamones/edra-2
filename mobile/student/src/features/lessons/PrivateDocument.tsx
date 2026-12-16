@@ -4,6 +4,7 @@ import { WebView } from "react-native-webview";
 import { isRefusal, type PlaybackService } from "../../api/studentPlayback.ts";
 import type { AccountScope } from "../../core/scope.ts";
 import { InlineFeedback, SPACING, Text } from "../../design/index.ts";
+import { AndroidDocument } from "./AndroidDocument.tsx";
 import type { PlayerItem } from "../player/playerModel.ts";
 
 type Props = { service: PlaybackService; scope: AccountScope; item: PlayerItem; onRefused: () => void };
@@ -42,15 +43,6 @@ export function PrivateDocument({ service, scope, item, onRefused }: Props) {
       const remaining = Date.parse(material.expiresAt) - Date.now();
       if (remaining <= 0) return stop();
       timer = setTimeout(stop, remaining);
-      // Android WebView sends unsupported files to the system download manager. Never give it those URLs.
-      if (Platform.OS === "android") {
-        const response = await fetch(material.url, { method: "HEAD", signal, credentials: "omit", redirect: "error" });
-        if (signal.aborted || !scope.isActive) return;
-        if (!response.ok || !/^image\/(png|jpeg|webp)\b/i.test(response.headers.get("content-type") ?? "")) {
-          setError("This document can't be displayed on this device.");
-          return;
-        }
-      }
       setUrl(material.url);
     })().catch(() => { if (!signal.aborted) setError("Couldn't open this document."); });
     return () => {
@@ -62,7 +54,12 @@ export function PrivateDocument({ service, scope, item, onRefused }: Props) {
   }, [academyId, lessonId, itemId, service, scope, attempt]);
   return <View style={{ flex: 1, padding: SPACING.md, gap: SPACING.md }}>
     <Text variant="section">{item.title}</Text>
-    {error ? <InlineFeedback tone="warning" title={error} actionLabel="Try again" onAction={() => setAttempt((n) => n + 1)} /> : url ? (
+    {error ? <InlineFeedback tone="warning" title={error} actionLabel="Try again" onAction={() => setAttempt((n) => n + 1)} /> : url && Platform.OS === "android" ? (
+      <AndroidDocument url={url} onFailure={(reason) => setError(
+        reason === "tooLarge" ? "This document exceeds 25 MB." :
+        reason === "unsupported" ? "This document format isn't supported." : "Couldn't open this document."
+      )} />
+    ) : url ? (
       <WebView source={{ uri: url }} incognito cacheEnabled={false} javaScriptEnabled={false} allowFileAccess={false}
         sharedCookiesEnabled={false} thirdPartyCookiesEnabled={false} allowsLinkPreview={false} allowsBackForwardNavigationGestures={false}
         originWhitelist={["*"]} onShouldStartLoadWithRequest={(request) => request.url === url}
