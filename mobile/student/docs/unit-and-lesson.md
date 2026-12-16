@@ -5,7 +5,7 @@ The unit page and the lesson page open inside the **Lessons** tab's native stack
 - `GET /api/v1/student/academies/{academyId}/units/{unitId}[?show=all]`
 - `GET /api/v1/student/academies/{academyId}/lessons/{lessonId}`
 
-Home and Lessons open the same lesson page. The production app provides [playback](player.md), private documents and [access actions](lesson-access.md). Search and assessment destinations remain separate milestones.
+Home and Lessons open the same lesson page. The production app provides [playback](player.md), private documents and [access actions](lesson-access.md). [Work](work.md) opens assignment detail or an exam summary above the current tab. Search remains separate.
 
 ## Binding
 
@@ -41,7 +41,7 @@ Home and Lessons open the same lesson page. The production app provides [playbac
   Dates and times are in the academy's time zone (Africa/Cairo). Expired and revoked lessons never show progress as complete.
 - **Description** when not blank.
 - **Actions** include Start, Resume and Watch again. Students can redeem an eligible coupon on access-locked, expired and revoked lessons. The annual 48-hour extension applies only to expired lessons. Both actions require satisfied prerequisites.
-- **Complete first** lists missing prerequisites. A prerequisite can open its owning lesson. Assessment launch remains unbound.
+- **Complete first** lists missing prerequisites. A prerequisite can open its owning lesson. Eligible prerequisite assessments open Work in the owning academy.
 - **Activities**: the ordered `items` (teaching order; a document follows its video), with an icon tile, the title and the kind and facts: `Watched · 5:32`, `Paused · 12:44` (saved position), `Video · 7:08`, `Document`, `Assignment`, `Exam`, `Answers · Assignment`. Explanations and documents require active access. Only explanations check required lesson order. Assessments can remain available after expiry and earned answers have independent authorization. A closed item shows **Locked** with a lock icon. A row has a chevron and opens only when its seam is bound. `No activities in this lesson yet` without items.
 - **Next lesson**: `place.next` as a final row that pushes that lesson. The contract has no previous lesson, so the page relies on native Back.
 
@@ -61,7 +61,7 @@ An academy-wide refusal triggers a fresh academy read, unmounting both protected
 | --- | --- | --- |
 | `play` | `PlayRequest`: `itemId`, `itemTitle`, `positionSeconds` (saved resume position) | The primary play button and video rows |
 | `openDocument` | `DocumentRequest`: `itemId`, `itemTitle` | Document rows |
-| `openAssessment` | `AssessmentRequest`: `assessmentId`, `assessmentKind`, `title`, `answers` (answer material) | Assessment and answer rows, prerequisite assessments (the lesson fields then name the prerequisite's lesson) |
+| `openAssessment` | `AssessmentRequest`: `assessmentId`, `assessmentKind`, `title`, `answers` (answer material) | Assessment, answer and prerequisite rows. An explicit callback takes precedence; otherwise Work opens the assignment or exam summary, not an exam attempt or answer video. |
 | `redeemCoupon` | `CouponRequest`: `couponType` | **Redeem coupon** |
 | `extendAccess` | `ExtensionRequest`: `expiredAt` | **Extend by 48 hours** |
 

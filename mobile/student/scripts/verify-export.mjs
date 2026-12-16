@@ -27,6 +27,7 @@ if (!dir) {
 
 // Strings that exist only in development modules (sample tokens and developer menu rows).
 const MARKERS = [
+  "Motion workbook", "Simulated lost receipt", "upload.invalid/preview-only",
   SAMPLE_STUDENT_TOKEN,
   SAMPLE_BOOKING_TOKEN,
   ...Object.values(PREVIEW_SIGN_IN_PASSWORDS),
@@ -145,6 +146,7 @@ const REQUIRED = [
   "Lesson access expired",
   "Before this lesson",
   "Next lesson",
+  "/assignments/", "/commands", "Check submission", "Review assignment", "Attach PDF",
   // Home content over the bearer student Home contract.
   "api/v1/student/home",
   "My records",
@@ -181,5 +183,5 @@ if (failures.length) {
   process.exit(1);
 }
 console.log(
-  `✓ ${bundles.length} production bundles contain no development screens or sample links (${MARKERS.length} markers) and include the sign-in, account creation, recovery, student setup, joining, enrollment, welcome, Home, student ID, Lessons library, unit page, lesson page, playback and lesson access flows with their production transport`,
+  `✓ ${bundles.length} production bundles contain no development screens or sample links (${MARKERS.length} markers) and include the sign-in, account creation, recovery, student setup, joining, enrollment, welcome, Home, student ID, Lessons library, unit page, lesson page, playback, lesson access and Work flows with their production transport`,
 );

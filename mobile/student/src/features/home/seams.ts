@@ -25,6 +25,7 @@ import type { HomeSelection } from "./selection.ts";
  * - `tabs`: tab destinations (milestone 12 Lessons, later Work). The native tab bar appears once one is bound.
  */
 export type HomeSeams = Readonly<{
+  work?: import("../../api/work.ts").WorkService | null;
   lessonPages?: LessonPagesBinding;
   lesson?: LessonsDestinations["lesson"];
   feed?: StudentHomeService | null;
@@ -57,6 +58,7 @@ export type HomeNavigation = Readonly<{
 
 /** What Home's later sections and tabs read: the account, the selection and the selected academy. */
 export type HomeContext = Readonly<{
+  openWork?: (target: import("../work/work.ts").WorkTarget) => void;
   scope: AccountScope;
   selection: HomeSelection;
   academies: readonly ConnectedAcademy[];

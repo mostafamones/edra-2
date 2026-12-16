@@ -8,6 +8,8 @@ import { ApiLessonAccessService, type LessonAccessService } from "./api/lessonAc
 import { ApiClient } from "./api/client.ts";
 import { previewInvitation, type InvitationPreviewResult } from "./api/invitationPreview.ts";
 import { ApiJoinService, type JoinService } from "./api/invitations.ts";
+import { File } from "expo-file-system";
+import { ApiWorkService, type WorkService } from "./api/work.ts";
 import { nativeFetch } from "./api/nativeFetch.ts";
 import { PublicApiClient } from "./api/publicClient.ts";
 import { ApiSetupService, type SetupService } from "./api/studentSetup.ts";
@@ -75,6 +77,7 @@ export type AppServices = Readonly<{
    * bearer client. Read per visit, never stored.
    * `null` until public configuration exists.
    */
+  work: WorkService | null;
   lessons: StudentLessonsService | null;
   lessonAccess: LessonAccessService | null;
   /**
@@ -131,6 +134,19 @@ export function appServices(): AppServices {
       : null;
   const academies = api ? new ApiAcademiesService(api) : null;
   const studentIds = api ? new ApiStudentIdsService(api) : null;
+  const work = api && configuration.status === "configured" ? new ApiWorkService(api, async (url, file, signal) => {
+    if (new URL(url).origin !== new URL(configuration.configuration.supabaseUrl).origin || signal.aborted) throw Error();
+    const bytes = await new File(file.uri).arrayBuffer();
+    if (bytes.byteLength !== file.size || signal.aborted) throw Error();
+    const controller = new AbortController();
+    const abort = () => controller.abort();
+    signal.addEventListener("abort", abort);
+    const timer = setTimeout(abort, 60000);
+    try {
+      const response = await nativeFetch(url, { method: "PUT", signal: controller.signal, body: bytes, headers: { "Content-Type": file.mime, "x-upsert": "false" } });
+      if (!response.ok || response.redirected) throw Error();
+    } finally { clearTimeout(timer); signal.removeEventListener("abort", abort); }
+  }) : null;
   const lessons = api ? new ApiLessonsService(api) : null;
   const playback: PlaybackServices | null =
     api && configuration.status === "configured" ? { service: new ApiPlaybackService(api), youtubeOrigin: configuration.configuration.apiOrigin } : null;
@@ -152,7 +168,7 @@ export function appServices(): AppServices {
   });
   void session.restore();
   void links.start(Linking);
-  shared = Object.freeze({ configuration, session, api, publicApi, links, registration, authHandoff: new AuthHandoff(), setup, invitations, academies, studentIds, lessons, lessonAccess, home, playback });
+  shared = Object.freeze({ configuration, session, api, publicApi, links, registration, authHandoff: new AuthHandoff(), setup, invitations, academies, studentIds, work, lessons, lessonAccess, home, playback });
   return shared;
 }
 

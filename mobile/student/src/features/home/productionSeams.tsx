@@ -12,6 +12,7 @@ import type { HomeSeams } from "./seams.ts";
  */
 export function productionHomeSeams({
   home,
+  work,
   studentIds,
   lessons,
   lessonActions = null,
@@ -20,10 +21,12 @@ export function productionHomeSeams({
   studentIds: ((academyId: string | null) => void) | null;
   lessons: StudentLessonsService | null;
   lessonActions?: LessonActions | null;
+  work?: import("../../api/work.ts").WorkService | null;
   home: StudentHomeService | null;
 }): HomeSeams | undefined {
   if (!home && !studentIds && !lessons) return undefined;
   return {
+    work,
     feed: home,
     summary: home ? homeSummarySource(home) : null,
     id: studentIds ? { open: studentIds } : null,

@@ -78,11 +78,15 @@ function LessonBody({
   const { colors } = useTheme();
   const { lesson, academy, place } = page;
   const [mediaId, setMediaId] = useState<string | null>(null);
-  const actions: LessonActions = bindings.playback ? {
+  const media: LessonActions = bindings.playback ? {
     ...bindings,
     play: ({ itemId }) => setMediaId(itemId),
     openDocument: ({ itemId }) => setMediaId(itemId),
   } : bindings;
+  const actions: LessonActions = media.openAssessment || !context.openWork ? media : {
+    ...media,
+    openAssessment: ({ academyId, assessmentId, assessmentKind }) => context.openWork?.(assessmentKind === "assignment" ? { academyId, assignmentId: assessmentId } : { academyId, examId: assessmentId }),
+  };
   const accessService = bindings.lessonAccess;
   const showActions = accessService && (lesson.state === "expired" || lesson.state === "revoked" || lesson.lockReason === "access");
   const owning = context.academies.find((row) => row.id === academy.id);

@@ -31,6 +31,8 @@ import { HomeStack } from "./HomeStack.tsx";
 import { HomeModel } from "./homeModel.ts";
 import { allowedSections, hasTabs, type HomeContext, type HomeNavigation, type HomeSeams } from "./seams.ts";
 import { accessLabel, academySelection, idTarget, otherAcademies, selectionLabel, type HomeSelection } from "./selection.ts";
+import { WorkModal, WorkTab } from "../work/WorkScreen.tsx";
+import type { WorkTarget } from "../work/work.ts";
 import { StudentShell } from "./StudentShell.tsx";
 
 export type HomeHostProps = {
@@ -59,6 +61,9 @@ export type HomeHostProps = {
  * `HomeFeedModel` per account mount.
  */
 export function HomeHost({ service, scope, preferred, onSelect, entrance, onScan, onPaste, onSignOut, notice, seams = {}, footer }: HomeHostProps) {
+  const [workTarget, openWork] = useState<WorkTarget | null>(null);
+  const work = seams.work;
+  if (work) seams = { ...seams, navigation: { ...seams.navigation, openAssignment: openWork, openExam: openWork }, tabs: { ...seams.tabs, work: (context) => <WorkTab context={context} service={work} /> } };
   const [model] = useState(() => new HomeModel({ service, scope, preferred, onSelect }));
   useEffect(() => {
     model.start();
@@ -100,6 +105,7 @@ export function HomeHost({ service, scope, preferred, onSelect, entrance, onScan
     state.phase === "ready" && state.selection
       ? {
           scope,
+          openWork: work ? openWork : undefined,
           selection: state.selection,
           academies: connected,
           detail: state.selection.kind === "academy" && detail ? reconciledDetail(detail, currentFeed ? feed.academy(detail.academy.id) : null) : null,
@@ -144,7 +150,10 @@ export function HomeHost({ service, scope, preferred, onSelect, entrance, onScan
     : renderFeed();
   // The tab bar belongs to connected Home (loading or ready); failures, blocked accounts and empty Home have none.
   if (!hasTabs(seams.tabs) || (state.phase !== "loading" && state.phase !== "ready")) return home;
-  return <StudentShell home={home} tabs={seams.tabs!} context={context} />;
+  return <>
+    <StudentShell home={home} tabs={seams.tabs!} context={context} />
+    {context && work && workTarget && <WorkModal context={context} service={work} target={workTarget} close={() => openWork(null)} />}
+  </>;
 }
 
 type HomeViewProps = {
