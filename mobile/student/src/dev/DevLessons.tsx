@@ -52,7 +52,7 @@ export function DevLessons({ navigation, route }: RootScreenProps<"DevLessons">)
   const [preview] = useState(() => {
     const join = new PreviewJoinService(academiesScenario(scenario));
     const lessons = new PreviewLessonsService(scenario);
-    const pages = { service: lessons, actions: scenario === "lessonsActions" ? previewActions() : { lessonAccess: lessons.access, playback: { service: new PreviewPlaybackService("playerStream"), youtubeOrigin: "https://learn.edra.invalid" } } };
+    const pages = { service: lessons, actions: scenario === "lessonsActions" ? previewActions() : { lessonAccess: lessons.access, playback: { service: new PreviewPlaybackService("playerStream", scenario === "lessonsOne" ? "image" : "document"), youtubeOrigin: "https://learn.edra.invalid" } } };
     const home: HomeSeams = {
       feed: new PreviewStudentHomeService(academiesScenario(scenario), () => join.academies.snapshot()),
       lesson: LESSON_PAGES.lesson,

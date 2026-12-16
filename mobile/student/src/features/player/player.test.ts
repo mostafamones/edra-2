@@ -89,6 +89,20 @@ test("opens with authorization and a progress session, resuming at the saved pos
   assert.equal(service.count("session"), 1);
 });
 
+test("auto-advance starts the authorized next video at its saved position only in the foreground", async () => {
+  for (const background of [false, true]) {
+    const service = new ScriptedService();
+    service.authorizations = [ok(streamMaterial(at(15 * 60_000)))];
+    service.sessions = [ok(trackedSession(SESSION, 90, 596))];
+    const { model, clock } = setup(service);
+    model.start(true);
+    if (background) model.background();
+    await clock.advance(0);
+    assert.equal(model.source?.startAt, 90);
+    assert.equal(model.source?.autoplay, !background);
+  }
+});
+
 test("a resume position near the end starts over", async () => {
   const service = new ScriptedService();
   service.authorizations = [ok(streamMaterial(at(15 * 60_000)))];
@@ -336,6 +350,23 @@ test("replaced content drops the old ranges and loads again", async () => {
   assert.equal(model.duration, 420);
   assert.equal(model.source?.material.source === "stream" && model.source.material.streamUrl, "https://stream.example/new.m3u8");
   assert.equal(service.count("checkpoint"), 1);
+});
+
+test("an end event before playback cannot replace the saved position or trigger auto-advance", async () => {
+  const service = new ScriptedService();
+  service.authorizations = [ok(streamMaterial(at(15 * 60_000)))];
+  service.sessions = [ok(trackedSession(SESSION, 90, 596))];
+  const { model, clock } = setup(service);
+  model.start();
+  await clock.advance(0);
+  assert.equal(await model.playbackEnded(), false);
+  assert.ok(model.source);
+  model.sourceReady(model.source.key);
+  model.timeUpdate(90, false);
+  assert.equal(await model.playbackEnded(), false);
+  assert.equal(model.finished, false);
+  assert.equal(model.position, 90);
+  assert.equal(service.count("checkpoint"), 0);
 });
 
 test("the ending saves the final checkpoint before resolving; the server decides completion", async () => {
