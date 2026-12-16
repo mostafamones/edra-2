@@ -28,9 +28,9 @@ import { LESSONS_MESSAGES } from "./messages.ts";
 export type LibraryHostProps = {
   context: HomeContext;
   service: LessonsService;
-  /** Milestone 13's unit page; rows have no press action while it is unbound. */
+  /** The unit page; rows have no press action while it is unbound. */
   openUnit?: (target: UnitTarget) => void;
-  /** Milestone 13's lesson page; standalone lessons have no press action while it is unbound. */
+  /** The lesson page; standalone lessons have no press action while it is unbound. */
   openLesson?: (target: LessonTarget) => void;
 };
 
@@ -257,10 +257,10 @@ function LessonEntry({ lesson, academyName, divider, onPress }: { lesson: Lesson
   );
 }
 
-function ProgressBar({ fraction }: { fraction: number }) {
+export function ProgressBar({ fraction, width = 128 }: { fraction: number; width?: number | `${number}%` }) {
   const { colors } = useTheme();
   return (
-    <View style={[styles.track, { backgroundColor: colors.surfaceMuted }]} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+    <View style={[styles.track, { width, backgroundColor: colors.surfaceMuted }]} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
       <View style={[styles.fill, { backgroundColor: colors.primary, width: `${Math.round(Math.min(1, Math.max(0, fraction)) * 100)}%` }]} />
     </View>
   );
@@ -288,7 +288,7 @@ function EmptyGroup({ title, onShowAll }: { title: string; onShowAll?: () => voi
 }
 
 /** A status line with its icon and text, never colour alone. */
-function StatusLine({ icon, tone, title, message }: { icon: IconName; tone: "info" | "danger"; title: string; message?: string }) {
+export function StatusLine({ icon, tone, title, message }: { icon: IconName; tone: "info" | "danger"; title: string; message?: string }) {
   const { colors } = useTheme();
   const palette = colors.status[tone];
   return (
