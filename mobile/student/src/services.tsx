@@ -12,6 +12,7 @@ import { PublicApiClient } from "./api/publicClient.ts";
 import { ApiSetupService, type SetupService } from "./api/studentSetup.ts";
 import { ApiStudentIdsService, type StudentIdsService } from "./api/studentIds.ts";
 import { ApiLessonsService, type LessonsService } from "./api/studentLessons.ts";
+import { ApiPlaybackService, type PlaybackService } from "./api/studentPlayback.ts";
 import { ProductionRegistrationService } from "./auth/productionRegistration.ts";
 import type { RegistrationService } from "./auth/registration.ts";
 import { SessionController } from "./auth/session.ts";
@@ -72,7 +73,14 @@ export type AppServices = Readonly<{
    * `null` until public configuration exists.
    */
   lessons: LessonsService | null;
+  /**
+   * The lesson player (docs/player.md): material authorization and watch progress over the scoped bearer
+   * client, and the student origin for the YouTube embed. `null` until public configuration exists.
+   */
+  playback: PlaybackServices | null;
 }>;
+
+export type PlaybackServices = Readonly<{ service: PlaybackService; youtubeOrigin: string }>;
 
 export type InvitationPreviewer = (invitation: InvitationLink, signal?: AbortSignal) => Promise<InvitationPreviewResult>;
 
@@ -115,6 +123,8 @@ export function appServices(): AppServices {
   const academies = api ? new ApiAcademiesService(api) : null;
   const studentIds = api ? new ApiStudentIdsService(api) : null;
   const lessons = api ? new ApiLessonsService(api) : null;
+  const playback: PlaybackServices | null =
+    api && configuration.status === "configured" ? { service: new ApiPlaybackService(api), youtubeOrigin: configuration.configuration.apiOrigin } : null;
   const setup = api && authority ? new ApiSetupService({ api, accessToken: () => authority.accessToken(false) }) : null;
   const invitations: InvitationServices | null =
     api && publicApi && configuration.status === "configured"
@@ -131,7 +141,7 @@ export function appServices(): AppServices {
   });
   void session.restore();
   void links.start(Linking);
-  shared = Object.freeze({ configuration, session, api, publicApi, links, registration, authHandoff: new AuthHandoff(), setup, invitations, academies, studentIds, lessons });
+  shared = Object.freeze({ configuration, session, api, publicApi, links, registration, authHandoff: new AuthHandoff(), setup, invitations, academies, studentIds, lessons, playback });
   return shared;
 }
 
