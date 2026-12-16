@@ -44,7 +44,7 @@ export function RootScreen({
   /** Opens the student ID route: the selected academy, or `null` for the first available ID. */
   onOpenStudentId?: (academyId: string | null) => void;
 }) {
-  const { session, authHandoff, setup, links, invitations, academies, studentIds, lessons, home } = useServices();
+  const { session, authHandoff, setup, links, invitations, academies, studentIds, lessons, home, lessonAccess, playback } = useServices();
   const { state, signingIn, scope } = useModel(session);
   const { pending } = useModel(links);
   // Remounting setup re-reads the trusted status (joining asked for setup again).
@@ -98,7 +98,7 @@ export function RootScreen({
               openUrl={(url) => void Linking.openURL(url).catch(() => {})}
               onSignOut={signOut}
               onSetupRequired={() => setSetupGeneration((value) => value + 1)}
-              home={productionHomeSeams({ studentIds: studentIds && onOpenStudentId ? onOpenStudentId : null, lessons, home })}
+              home={productionHomeSeams({ studentIds: studentIds && onOpenStudentId ? onOpenStudentId : null, lessons, home, lessonActions: { lessonAccess, playback } })}
               footer={developerMenu}
             />
           )}

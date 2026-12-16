@@ -1,3 +1,5 @@
+import type { LessonAccessService } from "../api/lessonAccess.ts";
+import { PreviewLessonAccessService } from "./previewLessonAccess.ts";
 import type {
   DetailResult,
   LessonCall,
@@ -109,6 +111,21 @@ export class PreviewLessonsService implements StudentLessonsService {
   private readonly scenario: PreviewLessonsScenario;
   private reads = 0;
   private otherReads = 0;
+  private readonly accessByLesson = new Map<string, PreviewLessonAccessService>();
+  private readonly spent = new Set<string>();
+  private readonly keys = new PreviewLessonAccessService("accessExtension");
+  readonly access: LessonAccessService = {
+    newKey: () => this.keys.newKey(),
+    redeemCoupon: async (call) => this.accessByLesson.get(`${call.academyId}/${call.lessonId}`)?.redeemCoupon(call) ?? { ok: false, failure: { error: "not_found" } },
+    extend: async (call) => {
+      const service = this.accessByLesson.get(`${call.academyId}/${call.lessonId}`);
+      if (!service) return { ok: false, failure: { error: "not_found" } };
+      if (this.spent.has(call.academyId)) service.lesson = { ...service.lesson, extensionAvailable: false };
+      const result = await service.extend(call);
+      if (result.ok) this.spent.add(call.academyId);
+      return result;
+    },
+  };
   private readonly detailReads = new Map<string, number>();
 
   constructor(scenario: PreviewLessonsScenario) {
@@ -123,7 +140,10 @@ export class PreviewLessonsService implements StudentLessonsService {
     if (this.scenario === "lessonsFails" && this.reads === 1) return { ok: false, error: "network" };
     if (this.scenario === "lessonsRefreshFails" && this.reads === 2) return { ok: false, error: "network" };
     const all = call.show === "all";
-    const groups = this.groups(all, call.academyId ?? null);
+    const groups = this.groups(all, call.academyId ?? null).map((group) => ({
+      ...group,
+      entries: group.entries.map((entry) => entry.kind === "lesson" ? this.currentRow(group.id, entry) : entry),
+    }));
     return { ok: true, value: { scope: call.show, academies: groups } };
   }
 
@@ -136,7 +156,10 @@ export class PreviewLessonsService implements StudentLessonsService {
     const group = this.groups(all, call.academyId)[0];
     const summary = group?.entries.find((entry): entry is UnitSummary => entry.kind === "unit" && entry.id === call.unitId);
     if (!group || group.status !== "ok" || !summary) return group && group.status === "unavailable" ? { ok: false, error: "learning_unavailable", reason: group.access === "active" ? "unavailable" : group.access } : { ok: false, error: "not_found" };
-    const children = unitTree(summary, all);
+    const project = (node: UnitNode): UnitNode => node.kind === "lesson"
+      ? this.currentRow(group.id, node)
+      : { ...node, children: node.children.map(project) };
+    const children = unitTree(summary, all).map(project);
     const expand = summary.id === id(1) && all ? [id(33)] : [];
     return {
       ok: true,
@@ -166,10 +189,28 @@ export class PreviewLessonsService implements StudentLessonsService {
       if (place.row.state === "locked" && place.row.lockReason === "access") return { ok: false, error: "not_found" };
       if (reads === 2) return { ok: false, error: "unavailable" };
     }
+    const key = `${group.id}/${call.lessonId}`;
+    let lesson = detailFor(place.row);
+    if (lesson.state === "expired" || lesson.state === "revoked" || lesson.lockReason === "access") {
+      let access = this.accessByLesson.get(key);
+      if (!access) {
+        access = new PreviewLessonAccessService("accessExtension");
+        access.lesson = { ...lesson, lessonId: lesson.id, academyId: group.id, academyName: group.name, academyAccess: group.access };
+        this.accessByLesson.set(key, access);
+      }
+      const current = access.read();
+      if (current.access.status === "active") lesson = detailFor({ ...place.row, state: "start", access: current.access, lockReason: null });
+      if (this.spent.has(group.id)) lesson = { ...lesson, extensionAvailable: false };
+    }
     return {
       ok: true,
-      value: { academy: { id: group.id, name: group.name, slug: group.slug, access: group.access }, lesson: detailFor(place.row), place: { path: place.path, next: place.next } },
+      value: { academy: { id: group.id, name: group.name, slug: group.slug, access: group.access }, lesson, place: { path: place.path, next: place.next } },
     };
+  }
+
+  private currentRow(academyId: string, row: LessonRow): LessonRow {
+    const access = this.accessByLesson.get(`${academyId}/${row.id}`)?.read().access;
+    return access?.status === "active" ? { ...row, state: "start", access, lockReason: null, blocker: null } : row;
   }
 
   private count(key: string): number {
@@ -303,7 +344,7 @@ function detailFor(row: LessonRow): LessonDetail {
   });
   const items: LessonItem[] = [
     video(1, T.direction, 332, watched || resuming),
-    video(2, T.toward, 900, watched, resuming ? 764 : null),
+    video(2, T.toward, 596, watched, resuming ? 90 : null),
     { id: id(73), kind: "document", title: T.sheet, available: active, assessmentKind: null, assessmentId: null, progress: null },
     video(4, T.worked, 428, watched),
     { id: id(75), kind: "assessment", title: T.calculating, available: active, assessmentKind: "assignment", assessmentId: id(80), progress: null },
@@ -320,7 +361,7 @@ function detailFor(row: LessonRow): LessonDetail {
     access: row.access ?? { status: "locked", expiresAt: null },
     accessDays: 14,
     extensionAvailable: state === "expired",
-    couponType: accessLocked || state === "expired" ? T.coupon : null,
+    couponType: accessLocked || state === "expired" || state === "revoked" ? T.coupon : null,
     prerequisitesMet: !accessLocked,
     prerequisites: accessLocked
       ? [

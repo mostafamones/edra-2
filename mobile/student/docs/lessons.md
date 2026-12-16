@@ -1,6 +1,6 @@
 # Lessons library
 
-The **Lessons** tab of the [native shell](home.md#shell) lists the student's units and lessons, grouped by academy, in Home's academy context. Product rules come from the owner-approved student specification: `mobile/docs/student/screens.md` (App shell, and Lessons and player), `states.md` (first use and routine states) and `integration.md`, with `lessons.png` and `unit.png`. That specification is not yet on this branch. Data comes only from the bearer lessons contract, `GET /api/v1/student/lessons` (`web/docs/api/student-lessons.md` and `student-lessons.openapi.yaml`, a source contract with no deployment claimed). The [unit and lesson pages](unit-and-lesson.md) open from the library; the [player](player.md), search and Home's Continue learning belong to later milestones.
+The **Lessons** tab of the [native shell](home.md#shell) lists the student's units and lessons, grouped by academy, in Home's academy context. Product rules come from the owner-approved student specification: `mobile/docs/student/screens.md` (App shell, and Lessons and player), `states.md` (first use and routine states) and `integration.md`, with `lessons.png` and `unit.png`. That specification is not yet on this branch. Data comes only from the bearer lessons contract, `GET /api/v1/student/lessons` (`web/docs/api/student-lessons.md` and `student-lessons.openapi.yaml`, a source contract with no deployment claimed). The [unit and lesson pages](unit-and-lesson.md) open from the library. Home uses the same lesson page for Continue learning. See [playback](player.md) and [lesson access](lesson-access.md).
 
 ## Tab and header
 
@@ -64,8 +64,6 @@ Entries of an `unavailable` or `failed` academy are never kept, even if a respon
 | `lesson` | `LessonsDestinationProps<LessonTarget>`: `target` `{ academyId, lessonId, title }`, `context`, `openLesson`, `close` | A standalone lesson row (except `upcoming`, which has no page), the unit page, and the lesson page's blocker, prerequisites and Next lesson |
 
 Targets carry identifiers and the header title only. A destination reads its own data and always names the owning academy, never All academies. `UnitTarget.show` keeps the library's scope, as the unit page requires. Without `pages` or `destinations` (unbound), rows have no chevron or press action, so nothing leads to a dead route.
-
-Targets carry identifiers and the header title only; a destination reads its own data and always names the owning academy, never All academies. `UnitTarget.show` keeps the library's scope, as the unit page requires. While a seam is unbound (production today), rows have no chevron or press action, so nothing leads to a dead route. The decoded `LessonRow`, `UnitSummary`, counts and artwork types and decoders in `src/api/studentLessons.ts` are exported for the unit page. The lesson page's coupon and extension actions are the reusable [lesson access actions](lesson-access.md).
 
 ## Development preview
 

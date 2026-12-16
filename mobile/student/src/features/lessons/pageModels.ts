@@ -41,6 +41,7 @@ export type AcademyContext = Readonly<{
 }>;
 
 export type PageModelDependencies = Readonly<{
+  onAccessLost?: () => void;
   service: LessonDetailsService;
   /** The signed-in account. Nothing commits once it ends. */
   scope: AccountScope;
@@ -163,12 +164,14 @@ abstract class PageModel<T> extends Model {
     switch (result.error) {
       case "student_required":
         this.clear("blocked", lessonsMessageOf("student_required"), null);
+        this.deps.onAccessLost?.();
         return true;
       case "not_found":
         this.clear("missing", null, null);
         return true;
       case "learning_unavailable":
         this.clear("unavailable", null, result.reason ?? "unavailable");
+        this.deps.onAccessLost?.();
         return true;
       default:
         return false;

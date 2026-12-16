@@ -4,6 +4,7 @@ import { Linking } from "react-native";
 
 import { STUDENT_SCHEME } from "./appIdentity.ts";
 import { ApiAcademiesService, type AcademiesService } from "./api/academies.ts";
+import { ApiLessonAccessService, type LessonAccessService } from "./api/lessonAccess.ts";
 import { ApiClient } from "./api/client.ts";
 import { previewInvitation, type InvitationPreviewResult } from "./api/invitationPreview.ts";
 import { ApiJoinService, type JoinService } from "./api/invitations.ts";
@@ -75,6 +76,7 @@ export type AppServices = Readonly<{
    * `null` until public configuration exists.
    */
   lessons: StudentLessonsService | null;
+  lessonAccess: LessonAccessService | null;
   /**
    * The lesson player (docs/player.md): material authorization and watch progress over the scoped bearer
    * client, and the student origin for the YouTube embed. `null` until public configuration exists.
@@ -132,6 +134,7 @@ export function appServices(): AppServices {
   const lessons = api ? new ApiLessonsService(api) : null;
   const playback: PlaybackServices | null =
     api && configuration.status === "configured" ? { service: new ApiPlaybackService(api), youtubeOrigin: configuration.configuration.apiOrigin } : null;
+  const lessonAccess = api ? new ApiLessonAccessService(api) : null;
   const home = api ? new ApiStudentHomeService(api) : null;
   const setup = api && authority ? new ApiSetupService({ api, accessToken: () => authority.accessToken(false) }) : null;
   const invitations: InvitationServices | null =
@@ -149,7 +152,7 @@ export function appServices(): AppServices {
   });
   void session.restore();
   void links.start(Linking);
-  shared = Object.freeze({ configuration, session, api, publicApi, links, registration, authHandoff: new AuthHandoff(), setup, invitations, academies, studentIds, lessons, home, playback });
+  shared = Object.freeze({ configuration, session, api, publicApi, links, registration, authHandoff: new AuthHandoff(), setup, invitations, academies, studentIds, lessons, lessonAccess, home, playback });
   return shared;
 }
 

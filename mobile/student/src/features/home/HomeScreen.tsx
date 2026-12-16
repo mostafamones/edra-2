@@ -70,7 +70,9 @@ export function HomeHost({ service, scope, preferred, onSelect, entrance, onScan
   useModel(feed);
   // The feed follows the ready selection; a refresh re-reads it quietly.
   const feedSelection = state.phase === "ready" ? state.selection : null;
-  useEffect(() => feed.show(feedSelection, state.refreshCount), [feed, feedSelection, state.refreshCount]);
+  const [learningRevision, setLearningRevision] = useState(0);
+  const refreshCount = state.refreshCount + learningRevision;
+  useEffect(() => feed.show(feedSelection, refreshCount), [feed, feedSelection, refreshCount]);
   // Connected Home takes the name and unread state from the feed; the summary seam serves when it's unbound.
   const summary = useStudentSummary(feed.bound ? null : seams.summary, scope, state.refreshCount);
   // A blocked account (staff, unverified number) shows nothing read under its former authority.
@@ -101,9 +103,10 @@ export function HomeHost({ service, scope, preferred, onSelect, entrance, onScan
           selection: state.selection,
           academies: connected,
           detail: state.selection.kind === "academy" && detail ? reconciledDetail(detail, currentFeed ? feed.academy(detail.academy.id) : null) : null,
-          refreshCount: state.refreshCount,
+          refreshCount,
           shell: {
             reloadAcademies: () => model.reload(),
+            refreshLearning: () => setLearningRevision((revision) => revision + 1),
             avatarUrl,
             select: (selection) => {
               unstage();

@@ -20,7 +20,7 @@ export function HomeStack({ context, lesson: Lesson, pages, renderFeed }: {
       <Stack.Screen name="Feed" options={{ headerShown: false, title: "Home" }}>
         {({ navigation }) => renderFeed(({ academyId, lessonId, title }) => navigation.push("Lesson", { academyId, lessonId, title }))}
       </Stack.Screen>
-      <Stack.Screen name="Lesson" options={({ route }) => ({ title: route.params.title })}>
+      <Stack.Screen name="Lesson" options={{ title: "Lesson" }}>
         {({ navigation, route }) => (
           <Lesson
             context={context}

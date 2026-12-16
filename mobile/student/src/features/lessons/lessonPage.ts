@@ -87,12 +87,16 @@ export type ItemView = Readonly<{
 const ACTION: Record<LessonItem["kind"], ItemAction> = { explanation: "play", document: "document", assessment: "assessment", answer: "answers" };
 
 /**
- * One activity row. Material needs active access and passes the required-order gate (the lesson's `state`,
- * not item flags); related work follows its own `available` answer.
+ * Order gates explanations. Documents require active access and earned answers keep their own eligibility.
  */
 export function itemView(item: LessonItem, lesson: LessonDetail): ItemView {
-  const material = item.kind === "explanation" || item.kind === "document";
-  const open = item.available && (!material || (lesson.state !== "locked" && lesson.state !== "expired" && lesson.state !== "revoked"));
+  const active = lesson.access.status === "active";
+  const open = item.available && (
+    item.kind === "answer" ||
+    (item.kind === "assessment" && (active || lesson.access.status === "expired")) ||
+    (item.kind === "document" && active) ||
+    (item.kind === "explanation" && active && lesson.state !== "locked")
+  );
   const completed = item.progress?.completed === true;
   let subtitle: string;
   let icon: IconName;
@@ -185,11 +189,11 @@ export function primaryPlay(lesson: LessonDetail): Readonly<{ item: LessonItem; 
  * confirms the resulting end time and the server decides; replaying the request can't spend another.
  */
 export function canExtend(lesson: LessonDetail): boolean {
-  return lesson.state === "expired" && lesson.access.status === "expired" && lesson.extensionAvailable;
+  return lesson.state === "expired" && lesson.access.status === "expired" && lesson.extensionAvailable && lesson.prerequisitesMet;
 }
 
-/** A coupon can grant access to a lesson without one: never granted or expired. Revoked access points to the academy. */
+/** A coupon can grant access to a lesson without one: never granted, expired or revoked. */
 export function canRedeemCoupon(lesson: LessonDetail): boolean {
-  if (!lesson.couponType) return false;
-  return (lesson.state === "locked" && lesson.lockReason === "access") || lesson.state === "expired";
+  if (!lesson.couponType || !lesson.prerequisitesMet) return false;
+  return (lesson.state === "locked" && lesson.lockReason === "access") || lesson.state === "expired" || lesson.state === "revoked";
 }

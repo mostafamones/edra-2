@@ -15,6 +15,7 @@ import { memoryItems } from "./DevJoin.tsx";
 import { AppearanceToggle } from "./DevRegistration.tsx";
 import { PreviewStudentHomeService } from "./previewStudentHome.ts";
 import { PreviewJoinService } from "./previewJoin.ts";
+import { PreviewPlaybackService } from "./previewPlayback.ts";
 import { PreviewLessonsService, academiesScenario } from "./previewLessons.ts";
 import { PREVIEW_JOIN, PREVIEW_LESSONS, type PreviewLessonsScenario } from "./samples.ts";
 
@@ -51,7 +52,7 @@ export function DevLessons({ navigation, route }: RootScreenProps<"DevLessons">)
   const [preview] = useState(() => {
     const join = new PreviewJoinService(academiesScenario(scenario));
     const lessons = new PreviewLessonsService(scenario);
-    const pages = { service: lessons, actions: scenario === "lessonsActions" ? previewActions() : null };
+    const pages = { service: lessons, actions: scenario === "lessonsActions" ? previewActions() : { lessonAccess: lessons.access, playback: { service: new PreviewPlaybackService("playerStream"), youtubeOrigin: "https://learn.edra.invalid" } } };
     const home: HomeSeams = {
       feed: new PreviewStudentHomeService(academiesScenario(scenario), () => join.academies.snapshot()),
       lesson: LESSON_PAGES.lesson,

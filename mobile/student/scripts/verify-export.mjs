@@ -130,8 +130,11 @@ const REQUIRED = [
   "Show all",
   "Lessons aren't available right now.",
   "Couldn't load this academy's lessons.",
-  // The playback transport (material authorization and watch progress). The player screen itself ships
-  // once milestone 13's lesson page opens it.
+  // Playback, access controls and their signed-in transport.
+  "Back to lesson",
+  "Auto-advance",
+  "coupon-redemptions",
+  "Extend by 48 hours",
   "progress-sessions",
   "authorization",
   // The unit page and lesson detail over the bearer lessons contract.
@@ -178,5 +181,5 @@ if (failures.length) {
   process.exit(1);
 }
 console.log(
-  `✓ ${bundles.length} production bundles contain no development screens or sample links (${MARKERS.length} markers) and include the sign-in, account creation, recovery, student setup, joining, enrollment, welcome, Home, student ID, Lessons library, unit page and lesson page flows with their production transport`,
+  `✓ ${bundles.length} production bundles contain no development screens or sample links (${MARKERS.length} markers) and include the sign-in, account creation, recovery, student setup, joining, enrollment, welcome, Home, student ID, Lessons library, unit page, lesson page, playback and lesson access flows with their production transport`,
 );

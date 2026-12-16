@@ -53,7 +53,7 @@ export function LessonsTab({
         )}
       </Stack.Screen>
       {Unit ? (
-        <Stack.Screen name="Unit" options={({ route }: ScreenProps<"Unit">) => ({ title: route.params.title })}>
+        <Stack.Screen name="Unit" options={{ title: "Unit" }}>
           {({ navigation, route }: ScreenProps<"Unit">) => (
             <Unit
               target={route.params}
@@ -65,7 +65,7 @@ export function LessonsTab({
         </Stack.Screen>
       ) : null}
       {Lesson ? (
-        <Stack.Screen name="Lesson" options={({ route }: ScreenProps<"Lesson">) => ({ title: route.params.title })}>
+        <Stack.Screen name="Lesson" options={{ title: "Lesson" }}>
           {({ navigation, route }: ScreenProps<"Lesson">) => (
             <Lesson target={route.params} context={context} openLesson={(target) => navigation.push("Lesson", target)} close={() => navigation.goBack()} />
           )}

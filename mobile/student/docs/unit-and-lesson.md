@@ -5,11 +5,11 @@ The unit page and the lesson page open inside the **Lessons** tab's native stack
 - `GET /api/v1/student/academies/{academyId}/units/{unitId}[?show=all]`
 - `GET /api/v1/student/academies/{academyId}/lessons/{lessonId}`
 
-The player, documents, assessments (Work), coupon redemption, the access extension, search and Home's Continue learning belong to later milestones. The lesson page exposes typed seams for the first five ([Seams](#seams-for-later-flows)).
+Home and Lessons open the same lesson page. The production app provides [playback](player.md), private documents and [access actions](lesson-access.md). Search and assessment destinations remain separate milestones.
 
 ## Binding
 
-- `productionHomeSeams` (`src/features/home/productionSeams.tsx`) passes `pages: { service: lessons, actions: lessonActions }` to `LessonsTab`. `lessons` is the bearer `ApiLessonsService` (`StudentLessonsService`: the library plus `LessonDetailsService`). `lessonActions` defaults to `null`, so production binds no later flow and shows no control for one.
+- `productionHomeSeams` (`src/features/home/productionSeams.tsx`) passes `pages: { service: lessons, actions: lessonActions }` to `LessonsTab`. `lessons` is the bearer `ApiLessonsService` (`StudentLessonsService`: the library plus `LessonDetailsService`). `RootScreen` passes the scoped services in `lessonActions`.
 - With `pages`, `LessonsTab` registers `LESSON_PAGES` (`UnitPage` from `UnitScreen.tsx` and `LessonPage` from `LessonScreen.tsx`) as M12's `LessonsDestinations`, and provides their service, actions and per-account unit memory through `LessonPagesProvider` (`pagesContext.tsx`). The destination components are stable module-level types, so re-rendering Home doesn't remount a page. An explicit `destinations` prop still overrides them.
 - Unit rows in the library now push `Unit` (`UnitTarget`: academy, unit, the library's `show` and the title). Standalone lessons push `Lesson`, except `upcoming` ones. The unit page pushes lessons, and the lesson page pushes its blocker, prerequisite lessons and Next lesson. Every page keeps the tab bar and the native title and Back.
 - A page always reads its target's owning academy and ignores Home's selection. If Home's connected list stops including the academy, the page clears and shows the not-connected message with **Back**. If the academy's access in Home stops being `active`, the page clears and shows the academy state, and reads again once access returns. A Home refresh (`refreshCount`) refreshes an open page in place.
@@ -40,12 +40,20 @@ The player, documents, assessments (Work), coupon redemption, the access extensi
 
   Dates and times are in the academy's time zone (Africa/Cairo). Expired and revoked lessons never show progress as complete.
 - **Description** when not blank.
-- **Actions**, each only when its seam is bound and the state allows it: **Start**, **Resume** or **Watch again** (`primaryPlay`: the first unfinished available video, else the first one) for active access. **Extend by 48 hours** (`canExtend`) for an expired, unrevoked lesson whose academy still offers this year's extension. **Redeem coupon** (`canRedeemCoupon`) when the lesson accepts a coupon type and is access-locked or expired; revoked access points to the academy instead.
-- **Before this lesson**: shown only while `prerequisites_met` is false. Each row states `Unlocked` / `Not unlocked` (required lesson) or `Submitted` / `Not submitted` (assignment or exam, with the lesson beneath). Required lessons open the lesson page; assessments use `openAssessment` when bound.
-- **Activities**: the ordered `items` (teaching order; a document follows its video), with an icon tile, the title and the kind and facts: `Watched · 5:32`, `Paused · 12:44` (saved position), `Video · 7:08`, `Document`, `Assignment`, `Exam`, `Answers · Assignment`. Material (videos, documents) is open only with `available` and no lesson-level gate: the required-order gate is the lesson `state`, not item flags. Related work follows its own `available`. A closed item shows **Locked** with a lock icon. A row has a chevron and opens only when its seam is bound. `No activities in this lesson yet` without items.
+- **Actions** include Start, Resume and Watch again. Students can redeem an eligible coupon on access-locked, expired and revoked lessons. The annual 48-hour extension applies only to expired lessons. Both actions require satisfied prerequisites.
+- **Complete first** lists missing prerequisites. A prerequisite can open its owning lesson. Assessment launch remains unbound.
+- **Activities**: the ordered `items` (teaching order; a document follows its video), with an icon tile, the title and the kind and facts: `Watched · 5:32`, `Paused · 12:44` (saved position), `Video · 7:08`, `Document`, `Assignment`, `Exam`, `Answers · Assignment`. Explanations and documents require active access. Only explanations check required lesson order. Assessments can remain available after expiry and earned answers have independent authorization. A closed item shows **Locked** with a lock icon. A row has a chevron and opens only when its seam is bound. `No activities in this lesson yet` without items.
 - **Next lesson**: `place.next` as a final row that pushes that lesson. The contract has no previous lesson, so the page relies on native Back.
 
-## Seams for later flows
+## Production flows
+
+`LessonMedia` presents the player in a full-screen native modal above either tab. The current account owns the player, preferences and progress. Adjacent explanation videos may advance automatically. Documents and eligible answers require an explicit tap. A locked item or assessment stops progression. The page rereads after closing the player, completion, refusal and access changes.
+
+`PrivateDocument` requests a fresh link for each open. It closes the viewer when the app backgrounds, the account ends or the link expires. The iOS reader uses an ephemeral WebView with scripts and external navigation disabled. Android currently displays supported images only. No link is passed to a third-party viewer.
+
+An academy-wide refusal triggers a fresh academy read, unmounting both protected stacks. A missing lesson clears just that detail because another published lesson may still be available.
+
+## Optional action callbacks
 
 `LessonActions` (`src/features/lessons/actions.ts`), passed as `productionHomeSeams({ lessonActions })` or `LessonsTab pages.actions`:
 
