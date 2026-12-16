@@ -99,6 +99,10 @@ export const CHECKPOINT_INTERVAL_MS = 5_000;
 const ERROR_RECOVERIES = 2;
 /** A resume position this close to the end starts over. */
 const RESTART_NEAR_END_SECONDS = 3;
+/** Playing this long without reaching a seek target means the native player stayed where it was. */
+const SEEK_SETTLE_SECONDS = 5;
+/** After a granted navigation, further taps are ignored this long (the owner is moving away). */
+const LEAVE_LATCH_MS = 1_000;
 
 export class PlayerModel extends Model {
   readonly item: PlayerItem;
@@ -128,13 +132,32 @@ export class PlayerModel extends Model {
   private isFinished = false;
   private lastFlushAt = 0;
   private errorRecoveries = 0;
+  /** The source key whose native error was already handled (a failure can be reported twice). */
+  private erroredKey = -1;
+  /** Speed reported by the surface (YouTube's own menu), else the preference. */
+  private reportedRate: number | null = null;
+  /**
+   * After the app moves the position (resume or seek), samples still describing the old position are stale
+   * until one lands nearer the target than the old position.
+   */
+  private seekGuard: { from: number; target: number; at: number } | null = null;
+  /** The credentials stop working at this time; past it the source is dropped even while paused. */
+  private hardExpiryAt = 0;
+  /** The last renewal moved `expires_at` later. When capped (access ends), renewing early again is useless. */
+  private extendable = true;
+  private leaving = false;
 
   private renewTimer: unknown = null;
+  private expiryTimer: unknown = null;
+  private leaveTimer: unknown = null;
   private sessionTimer: unknown = null;
   private renewAttempt = 0;
   private sessionAttempt = 0;
   private generation = 0;
   private closed = false;
+  private discarded = false;
+  /** The queue still saving after `close()`; it keeps the tracker's ranges until it settles. */
+  private closingQueue: CheckpointQueue | null = null;
 
   constructor(options: PlayerModelOptions) {
     super();
@@ -188,6 +211,11 @@ export class PlayerModel extends Model {
     return this.options.preferences.speed;
   }
 
+  /** The speed media actually plays at: the surface's report when it has one. */
+  private get rate(): number {
+    return this.reportedRate ?? this.speed;
+  }
+
   /** Authorizes and opens the progress session. Safe to call again to retry from a failure. */
   start(): void {
     if (this.closed) return;
@@ -195,23 +223,25 @@ export class PlayerModel extends Model {
     this.renewAttempt = 0;
     this.sessionAttempt = 0;
     this.setPhase({ kind: "loading" });
-    const lesson = this.lessonRef();
     const service = this.options.service;
-    void Promise.all([service.authorize(lesson, this.item.itemId), service.openProgressSession(lesson, this.item.itemId)]).then(
-      ([authorization, session]) => {
-        if (!this.current(generation)) return;
-        if (!authorization.ok) return this.fail(authorization.failure);
-        const material = authorization.value;
-        if (material.kind === "document" || material.source === "placeholder") {
-          this.clearCredentials();
-          return this.setPhase({ kind: material.kind === "document" ? "document" : "placeholder" });
-        }
-        if (!session.ok && isRefusal(session.failure)) return this.refuse(session.failure);
-        this.applySession(session.ok ? session.value : null, session.ok ? null : session.failure, generation);
-        this.load(material, this.resumeAt(), false);
-        this.scheduleRenewal(material, generation);
-      },
-    );
+    // Authorize first: a placeholder, a document or a refusal never opens a progress session (which would
+    // move the saved resume position).
+    void service.authorize(this.lessonRef(), this.item.itemId).then(async (authorization) => {
+      if (!this.current(generation)) return;
+      if (!authorization.ok) return this.fail(authorization.failure);
+      const material = authorization.value;
+      if (material.kind === "document" || material.source === "placeholder") {
+        this.dropSource();
+        return this.setPhase({ kind: material.kind === "document" ? "document" : "placeholder" });
+      }
+      const session = await service.openProgressSession(this.lessonRef(), this.item.itemId);
+      if (!this.current(generation)) return;
+      if (!session.ok && isRefusal(session.failure)) return this.refuse(session.failure);
+      this.applySession(session.ok ? session.value : null, session.ok ? null : session.failure, generation);
+      this.extendable = true;
+      this.load(material, this.resumeAt(), false);
+      this.scheduleRenewal(generation);
+    });
   }
 
   /** Retry after a transient failure or a placeholder (only on the student's request). */
@@ -246,11 +276,13 @@ export class PlayerModel extends Model {
     if (!this.surface || !this.currentSource) return;
     const max = this.duration ?? Number.POSITIVE_INFINITY;
     const target = Math.min(Math.max(0, seconds), max);
+    const now = this.clock.now();
     this.tracker.seeked();
     this.surface.seekTo(target);
+    this.seekGuard = target === this.positionSeconds ? null : { from: this.positionSeconds, target, at: now };
     this.positionSeconds = target;
     // Playing on from the target: the range starts there, never bridging the jump.
-    if (this.isPlaying && this.tracking !== "untracked") this.tracker.sample(target, true, this.speed, this.clock.now());
+    if (this.isPlaying && this.tracking !== "untracked") this.tracker.sample(target, true, this.rate, now);
     if (target < max) this.isFinished = false;
     this.changed();
   }
@@ -267,15 +299,17 @@ export class PlayerModel extends Model {
 
   // MARK: Reports from the native surface
 
-  /** A time sample from the native player. */
-  timeUpdate(position: number, playing: boolean): void {
+  /** A time sample from the native player. `rate` is the speed the surface reports, when it knows it. */
+  timeUpdate(position: number, playing: boolean, rate?: number): void {
     const source = this.currentSource;
     // Samples from before the new source reached its start position are stale.
     if (!source || source.key !== this.readyKey || !Number.isFinite(position)) return;
+    if (rate !== undefined && Number.isFinite(rate) && rate > 0) this.reportedRate = rate;
     const now = this.clock.now();
+    if (this.isStale(position, playing, now)) return;
     // Playing on well past the recovery point: later errors are new errors.
     if (playing && this.errorRecoveries > 0 && position - source.startAt >= 5) this.errorRecoveries = 0;
-    if (this.tracking !== "untracked") this.tracker.sample(position, playing, this.speed, now);
+    if (this.tracking !== "untracked") this.tracker.sample(position, playing, this.rate, now);
     this.positionSeconds = position;
     if (playing && now - this.lastFlushAt >= CHECKPOINT_INTERVAL_MS) this.flush();
     this.changed();
@@ -288,7 +322,8 @@ export class PlayerModel extends Model {
       this.isFinished = false;
       this.lastFlushAt = this.clock.now();
       // Start the range at the known position so the first half second isn't lost.
-      if (this.tracking !== "untracked") this.tracker.sample(this.positionSeconds, true, this.speed, this.lastFlushAt);
+      if (this.tracking !== "untracked") this.tracker.sample(this.positionSeconds, true, this.rate, this.lastFlushAt);
+      if (this.seekGuard) this.seekGuard.at = this.lastFlushAt;
     } else {
       this.tracker.interrupted();
       this.flush();
@@ -304,30 +339,47 @@ export class PlayerModel extends Model {
     this.changed();
   }
 
-  /** The source can play at its start position: time samples count from now on. */
+  /**
+   * The source can play at its start position: time samples count from now on. Only the first report for the
+   * current key counts; until a sample reaches the start position, samples near 0 are the native player's
+   * pre-seek state and never replace the resume position.
+   */
   sourceReady(key: number): void {
-    if (this.currentSource?.key === key) this.readyKey = key;
+    const source = this.currentSource;
+    if (source?.key !== key || this.readyKey === key) return;
+    this.readyKey = key;
+    this.seekGuard = source.startAt > 0 ? { from: 0, target: source.startAt, at: this.clock.now() } : null;
   }
 
-  /** Reached the end. Resolves after the final checkpoint settles (bounded), so a reread sees completion. */
-  async playbackEnded(): Promise<void> {
-    if (!this.currentSource) return;
+  /**
+   * Reached the end. Resolves after the final checkpoint settles (bounded), so a reread sees completion, with
+   * whether the player may still advance (not refused, closed or replaced meanwhile).
+   */
+  async playbackEnded(): Promise<boolean> {
+    const source = this.currentSource;
+    if (!source || this.isFinished) return false;
     this.isPlaying = false;
     this.isFinished = true;
     const end = this.duration ?? this.positionSeconds;
-    if (this.tracking !== "untracked") this.tracker.sample(end, true, this.speed, this.clock.now());
+    if (this.tracking !== "untracked") this.tracker.sample(end, true, this.rate, this.clock.now());
     this.tracker.interrupted();
+    this.seekGuard = null;
     this.positionSeconds = end;
     this.changed();
     await this.drain(5_000);
+    return this.canLeave() && this.currentSource?.key === source.key && this.isFinished;
   }
 
   /**
    * The native player failed (often an expired or refused signed URL). Authorize again, which also rechecks
    * access, and continue at the current position; after repeated failures ask the student.
    */
-  playbackError(): void {
-    if (!this.currentSource || this.closed) return;
+  playbackError(key?: number): void {
+    const source = this.currentSource;
+    if (!source || this.closed) return;
+    // A stale source's error, or the same failure reported again (status change and load rejection).
+    if (key !== undefined && (key !== source.key || key === this.erroredKey)) return;
+    this.erroredKey = source.key;
     const wasPlaying = this.isPlaying;
     this.isPlaying = false;
     this.tracker.interrupted();
@@ -354,37 +406,65 @@ export class PlayerModel extends Model {
     this.flush();
   }
 
-  /** Back in the foreground: renew right away if the credentials lapsed meanwhile. */
+  /**
+   * Back in the foreground (timers may not have run meanwhile): lapsed credentials stop the source and
+   * authorize again; credentials about to lapse renew now.
+   */
   foreground(): void {
-    const material = this.material;
-    if (!material || this.closed) return;
-    if (Date.parse(material.expiresAt) - this.clock.now() <= RENEW_LEAD_MS) {
+    if (!this.material || this.closed) return;
+    const now = this.clock.now();
+    if (now >= this.hardExpiryAt) return this.expire(this.generation);
+    if (this.extendable && this.renewTimer !== null && this.credentialExpiry() - now <= RENEW_LEAD_MS) {
       this.clearRenewTimer();
       void this.renew(this.generation, false, false);
     }
   }
 
-  /** Saves pending progress, bounded by `timeoutMs`. Use before navigating away from a finished video. */
+  /** Saves pending progress, bounded by `timeoutMs`. */
   async drain(timeoutMs: number): Promise<void> {
     this.flushPositionNow();
     await this.queue?.drain(this.positionSeconds, timeoutMs);
+  }
+
+  /**
+   * Before navigating away (Previous, Next, auto-advance): saves pending progress (bounded) and resolves
+   * whether the owner may navigate. `false` when another navigation is already under way (a double tap), or
+   * when the player was refused or closed (unmounted) meanwhile.
+   */
+  async leave(timeoutMs: number): Promise<boolean> {
+    if (this.leaving || !this.canLeave()) return false;
+    this.leaving = true;
+    let allowed = false;
+    try {
+      await this.drain(timeoutMs);
+      allowed = this.canLeave();
+    } finally {
+      // A granted navigation keeps the latch briefly so a second tap before the owner moves is ignored.
+      if (allowed && !this.closed) this.leaveTimer = this.clock.setTimeout(() => this.releaseLeave(), LEAVE_LATCH_MS);
+      else this.leaving = false;
+    }
+    return allowed;
   }
 
   /** Leaving the player: save what is pending once (bounded), then stop everything. */
   close(): void {
     if (this.closed) return;
     this.closed = true;
-    this.detachScope();
     this.controller.abort();
     this.clearTimers();
+    this.releaseLeave();
+    this.tracker.interrupted();
+    this.seekGuard = null;
     const queue = this.queue;
-    if (queue && this.options.scope.isActive) {
-      void queue.drain(this.positionSeconds, 10_000).then(() => queue.stop(false));
-    } else queue?.stop(false);
     this.queue = null;
-    this.clearCredentials();
-    this.tracker.clear();
+    this.dropSource();
     this.setPhase({ kind: "closed" });
+    if (queue && this.options.scope.isActive) {
+      // The tracker keeps the unsent ranges until the drain settles: a checkpoint in flight is followed by
+      // one with the ranges played after it.
+      this.closingQueue = queue;
+      void queue.drain(this.positionSeconds, 10_000).then(() => this.finishClose(queue));
+    } else this.finishClose(queue);
   }
 
   // MARK: Internals
@@ -404,6 +484,37 @@ export class PlayerModel extends Model {
     return this.generation;
   }
 
+  private finishClose(queue: CheckpointQueue | null): void {
+    queue?.stop(false);
+    if (this.closingQueue === queue) this.closingQueue = null;
+    this.tracker.clear();
+    this.detachScope();
+  }
+
+  private canLeave(): boolean {
+    return !this.closed && this.currentPhase.kind !== "refused" && this.currentPhase.kind !== "closed";
+  }
+
+  private releaseLeave(): void {
+    if (this.leaveTimer !== null) this.clock.clearTimeout(this.leaveTimer);
+    this.leaveTimer = null;
+    this.leaving = false;
+  }
+
+  /** Whether a sample still describes the position before the last app-issued move (see `seekGuard`). */
+  private isStale(position: number, playing: boolean, now: number): boolean {
+    const guard = this.seekGuard;
+    if (!guard) return false;
+    const elapsed = Math.max(0, now - guard.at) / 1000;
+    const advance = playing ? this.rate * elapsed : 0;
+    const fromDistance = Math.abs(position - (guard.from + advance));
+    const targetDistance = Math.abs(position - (guard.target + advance));
+    // The native player never reached the target and keeps playing from where it was: that is real playback.
+    if (fromDistance < targetDistance && !(playing && elapsed >= SEEK_SETTLE_SECONDS)) return true;
+    this.seekGuard = null;
+    return false;
+  }
+
   private current(generation: number): boolean {
     return generation === this.generation && !this.closed && this.options.scope.isActive;
   }
@@ -417,21 +528,34 @@ export class PlayerModel extends Model {
   }
 
   private load(material: StreamMaterial | YouTubeMaterial, startAt: number, autoplay: boolean): void {
+    // The embed starts at whole seconds; matching it keeps the first samples from looking stale.
+    const start = material.source === "youtube" ? Math.floor(startAt) : startAt;
     this.material = material;
     this.pendingMaterial = null;
     this.sourceKey += 1;
     this.tracker.seeked();
-    this.positionSeconds = startAt;
-    this.currentSource = { key: this.sourceKey, material, startAt, autoplay };
+    this.seekGuard = null;
+    this.reportedRate = null;
+    this.positionSeconds = start;
+    this.currentSource = { key: this.sourceKey, material, startAt: start, autoplay };
     this.setPhase({ kind: "ready" });
   }
 
-  /** Swaps renewed stream credentials in at the current position. Returns whether it did. */
+  /** Swaps renewed stream credentials in at the current position. Returns whether it did. Expired ones never. */
   private swapPendingMaterial(autoplay: boolean): boolean {
     const pending = this.pendingMaterial;
     if (!pending || !this.currentSource) return false;
+    if (expiryOf(pending) <= this.clock.now()) {
+      this.pendingMaterial = null;
+      return false;
+    }
     this.load(pending, this.positionSeconds, autoplay);
     return true;
+  }
+
+  /** The latest moment any credentials held for the current media still work. */
+  private credentialExpiry(): number {
+    return Math.max(this.material ? expiryOf(this.material) : 0, this.pendingMaterial ? expiryOf(this.pendingMaterial) : 0);
   }
 
   private applySession(session: ProgressSession | null, failure: PlaybackFailure | null, generation: number): void {
@@ -497,10 +621,17 @@ export class PlayerModel extends Model {
         void this.reopenSession(generation);
         return;
       case "content_changed": {
-        // The video was replaced: its ranges and credentials belong to the old media.
+        // The video was replaced: stop the old media; its ranges, progress, resume position and credentials
+        // belong to it. The new video starts from its own session's position.
+        this.dropSource();
         this.tracker.clear();
         this.session = null;
+        this.receipt = null;
         this.tracking = "pending";
+        this.positionSeconds = 0;
+        this.durationSeconds = null;
+        this.isFinished = false;
+        this.errorRecoveries = 0;
         this.start();
         return;
       }
@@ -520,14 +651,42 @@ export class PlayerModel extends Model {
     this.flush();
   }
 
-  private scheduleRenewal(material: StreamMaterial | YouTubeMaterial, generation: number): void {
+  /**
+   * Plans the early renewal and the hard expiry of the credentials just received. When the last renewal
+   * couldn't move `expires_at` later (it is capped at the end of access), only the hard expiry remains.
+   */
+  private scheduleRenewal(generation: number): void {
     this.clearRenewTimer();
-    const remaining = Date.parse(material.expiresAt) - this.clock.now() - RENEW_LEAD_MS;
-    const delay = Math.min(MAX_RENEW_MS, Math.max(MIN_RENEW_MS, remaining));
+    this.clearExpiryTimer();
+    const now = this.clock.now();
+    const expiry = this.credentialExpiry();
+    // Fresh credentials get at least a few seconds, so clock skew can't turn into an authorization loop.
+    this.hardExpiryAt = Math.max(expiry, now + MIN_RENEW_MS);
+    this.expiryTimer = this.clock.setTimeout(() => {
+      this.expiryTimer = null;
+      this.expire(generation);
+    }, this.hardExpiryAt - now);
+    if (!this.extendable) return;
+    const delay = Math.min(MAX_RENEW_MS, Math.max(MIN_RENEW_MS, expiry - now - RENEW_LEAD_MS));
+    if (now + delay >= this.hardExpiryAt) return;
     this.renewTimer = this.clock.setTimeout(() => {
       this.renewTimer = null;
       void this.renew(generation, false, false);
     }, delay);
+  }
+
+  /**
+   * The credentials lapsed (also while paused or in the background): the native player is stopped, nothing
+   * expired is swapped in, and the item is authorized again at the same position. A refusal ends playback.
+   */
+  private expire(generation: number): void {
+    if (!this.current(generation) || !this.material) return;
+    const wasPlaying = this.isPlaying;
+    this.clearTimers();
+    this.flushPositionNow();
+    this.dropSource();
+    this.setPhase({ kind: "loading" });
+    void this.renew(generation, wasPlaying, true);
   }
 
   /**
@@ -542,14 +701,16 @@ export class PlayerModel extends Model {
       const failure = result.failure;
       if (failure.kind === "cancelled") return;
       if (isRefusal(failure)) return this.refuse(failure);
-      if (swapNow) {
+      if (swapNow || !this.material) {
         // The player already failed and there are no fresh credentials: ask the student.
         this.dropSource();
         return this.setPhase({ kind: "failed", failure: transientKind(failure) });
       }
+      // Retry while the current credentials still work; the hard expiry stops playback otherwise.
       const delay = RETRY_DELAYS_MS[Math.min(this.renewAttempt, RETRY_DELAYS_MS.length - 1)];
       this.renewAttempt += 1;
       this.clearRenewTimer();
+      if (this.clock.now() + delay >= this.hardExpiryAt) return;
       this.renewTimer = this.clock.setTimeout(() => {
         this.renewTimer = null;
         void this.renew(generation, false, false);
@@ -563,19 +724,29 @@ export class PlayerModel extends Model {
       return this.setPhase({ kind: material.kind === "document" ? "document" : "placeholder" });
     }
     const current = this.material;
-    if (material.source === "youtube") {
+    const extended = current === null || expiryOf(material) > this.credentialExpiry();
+    this.extendable = extended;
+    if (current === null) {
+      // Reloading after an expiry: continue where the student was.
+      this.load(material, this.positionSeconds, autoplay);
+    } else if (material.source === "youtube") {
       // The embed doesn't carry credentials: renewal is an access recheck unless the video changed.
-      if (current?.source !== "youtube" || current.youtubeId !== material.youtubeId) this.load(material, swapNow ? this.positionSeconds : 0, autoplay);
+      // After a player error the failed embed is mounted again at the position.
+      if (current.source !== "youtube" || current.youtubeId !== material.youtubeId) this.load(material, swapNow ? this.positionSeconds : 0, autoplay);
+      else if (swapNow) this.load(material, this.positionSeconds, autoplay);
       else this.material = material;
-    } else if (current?.source !== "stream") {
+    } else if (current.source !== "stream") {
       this.load(material, 0, autoplay);
-    } else if (swapNow || !this.isPlaying) {
+    } else if (swapNow) {
+      this.load(material, this.positionSeconds, autoplay);
+    } else if (!extended) {
+      // Capped at the end of access: the same lifetime again. Reloading would only interrupt the student.
+    } else if (!this.isPlaying) {
       this.load(material, this.positionSeconds, autoplay);
     } else {
       this.pendingMaterial = material;
-      this.material = { ...current, expiresAt: material.expiresAt };
     }
-    this.scheduleRenewal(material, generation);
+    this.scheduleRenewal(generation);
   }
 
   private fail(failure: PlaybackFailure): void {
@@ -598,9 +769,13 @@ export class PlayerModel extends Model {
     this.options.callbacks?.onRefused?.(refusal);
   }
 
-  /** The account ended: discard everything; no request is sent for it. */
+  /** The account ended: discard everything; no request is sent for it (also a save still running after close). */
   private discard(): void {
-    if (this.closed) return;
+    if (this.discarded) return;
+    this.discarded = true;
+    this.closingQueue?.stop(false);
+    this.closingQueue = null;
+    this.releaseLeave();
     this.closed = true;
     this.controller.abort();
     this.clearTimers();
@@ -616,6 +791,8 @@ export class PlayerModel extends Model {
   private dropSource(): void {
     this.surface?.pause();
     this.isPlaying = false;
+    this.tracker.interrupted();
+    this.seekGuard = null;
     this.currentSource = null;
     this.clearCredentials();
   }
@@ -631,8 +808,14 @@ export class PlayerModel extends Model {
     this.renewTimer = null;
   }
 
+  private clearExpiryTimer(): void {
+    if (this.expiryTimer !== null) this.clock.clearTimeout(this.expiryTimer);
+    this.expiryTimer = null;
+  }
+
   private clearTimers(): void {
     this.clearRenewTimer();
+    this.clearExpiryTimer();
     if (this.sessionTimer !== null) this.clock.clearTimeout(this.sessionTimer);
     this.sessionTimer = null;
   }
@@ -641,6 +824,11 @@ export class PlayerModel extends Model {
     this.currentPhase = phase;
     this.changed();
   }
+}
+
+function expiryOf(material: Material): number {
+  const value = Date.parse(material.expiresAt);
+  return Number.isFinite(value) ? value : 0;
 }
 
 function transientKind(failure: PlaybackFailure): PlayerFailure {
