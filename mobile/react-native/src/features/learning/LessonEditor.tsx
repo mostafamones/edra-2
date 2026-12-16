@@ -42,6 +42,7 @@ export function LessonEditor({ model, onDone, platform }: { model: LessonModel; 
     if (model.state.kind === 'idle') void model.load()
   }, [model])
   const bottom = platform.useBottomInset()
+  const { fontScale } = useWindowDimensions()
   const detail = model.detail
   const draft = model.draft
   const save = model.save
@@ -85,7 +86,6 @@ export function LessonEditor({ model, onDone, platform }: { model: LessonModel; 
   const assets = new Map(detail.assets.map((a) => [a.id, a]))
   const unused = detail.assets.filter((a) => !draft.items.some((i) => i.asset_id === a.id) && a.status !== 'deleting' && a.status !== 'failed')
   const readOnly = !model.editable
-  const { fontScale } = useWindowDimensions()
   const largeText = fontScale > 1.2
 
   return (

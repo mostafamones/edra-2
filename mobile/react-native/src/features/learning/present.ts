@@ -67,7 +67,7 @@ export function catalogSections(catalog: Catalog, programId: string | null, filt
     const program = catalog.programs.find((p) => p.id === row.program_id)
     const path = row.section_path.length ? row.section_path.join(' › ') : 'Lessons'
     const title = row.section_path.at(-1) || 'Lessons'
-    const programTitle = programId ? null : (program ? programLabel(program) : null)
+    const programTitle = program ? programLabel(program) : null
     const key = `${row.program_id}|${row.section_id ?? JSON.stringify(row.section_path)}`
     if (!sections.has(key)) sections.set(key, { key, title, path, program: programTitle, section: row.section_id ? byId.get(row.section_id) : undefined, lessons: [] })
     sections.get(key)!.lessons.push(row)

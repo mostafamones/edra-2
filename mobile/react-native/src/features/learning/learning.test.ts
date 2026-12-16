@@ -76,8 +76,8 @@ test('catalog sections separate leaf title, full path and program without splitt
   ])
   const oneProgram = catalogSections(catalog, 'p1', 'all', '')
   assert.deepEqual(oneProgram.map((s) => ({ title: s.title, path: s.path, program: s.program })), [
-    { title: 'Optics › Part 1', path: 'Term 1 · Fall › Optics › Part 1', program: null },
-    { title: 'Lessons', path: 'Lessons', program: null },
+    { title: 'Optics › Part 1', path: 'Term 1 · Fall › Optics › Part 1', program: 'Grade 11 · Science' },
+    { title: 'Lessons', path: 'Lessons', program: 'Grade 11 · Science' },
   ])
   // Search matches parent segments even when only the leaf title is displayed.
   assert.deepEqual(catalogSections(catalog, null, 'all', 'fall').map((s) => s.lessons.map((l) => l.id)), [['a']])
