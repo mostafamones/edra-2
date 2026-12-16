@@ -1,0 +1,88 @@
+# Unit and lesson pages
+
+The unit page and the lesson page open inside the **Lessons** tab's native stack, above the [Lessons library](lessons.md). Product rules come from the owner-approved student specification: `mobile/docs/student/screens.md` (App shell, and Lessons and player), `states.md` (first use and routine states, academy suspension, expired explanation, never granted or revoked) and `integration.md`, with `unit.png`, `player.png` and `expired.png`. That specification is not yet on this branch. Data comes only from the bearer lessons contract (`web/docs/api/student-lessons.md` and `student-lessons.openapi.yaml`, a source contract with no deployment claimed):
+
+- `GET /api/v1/student/academies/{academyId}/units/{unitId}[?show=all]`
+- `GET /api/v1/student/academies/{academyId}/lessons/{lessonId}`
+
+The player, documents, assessments (Work), coupon redemption, the access extension, search and Home's Continue learning belong to later milestones. The lesson page exposes typed seams for the first five ([Seams](#seams-for-later-flows)).
+
+## Binding
+
+- `productionHomeSeams` (`src/features/home/productionSeams.tsx`) passes `pages: { service: lessons, actions: lessonActions }` to `LessonsTab`. `lessons` is the bearer `ApiLessonsService` (`StudentLessonsService`: the library plus `LessonDetailsService`). `lessonActions` defaults to `null`, so production binds no later flow and shows no control for one.
+- With `pages`, `LessonsTab` registers `LESSON_PAGES` (`UnitPage` from `UnitScreen.tsx` and `LessonPage` from `LessonScreen.tsx`) as M12's `LessonsDestinations`, and provides their service, actions and per-account unit memory through `LessonPagesProvider` (`pagesContext.tsx`). The destination components are stable module-level types, so re-rendering Home doesn't remount a page. An explicit `destinations` prop still overrides them.
+- Unit rows in the library now push `Unit` (`UnitTarget`: academy, unit, the library's `show` and the title). Standalone lessons push `Lesson`, except `upcoming` ones. The unit page pushes lessons, and the lesson page pushes its blocker, prerequisite lessons and Next lesson. Every page keeps the tab bar and the native title and Back.
+- A page always reads its target's owning academy and ignores Home's selection. If Home's connected list stops including the academy, the page clears and shows the not-connected message with **Back**. If the academy's access in Home stops being `active`, the page clears and shows the academy state, and reads again once access returns. A Home refresh (`refreshCount`) refreshes an open page in place.
+
+## Unit page
+
+- **Banner**: the unit's artwork (built-in fallback for `null` or an unbundled id) with the academy name, the unit title and the scope's progress line and bar (`unitProgress`, as in the library).
+- **Tree**: sections and lessons in authored order as a single flattened list (`unitRows` in `unitPage.ts`), with full-width hairlines. Nested rows are indented, and lessons inside a section have a guide line.
+  - A section row has a chevron (rotated when open), its title and `completed / total` (none without a published lesson). It is a button with the expanded state, and its screen-reader label carries the progress wording.
+  - A lesson row shows a leading mark: a check for Watched, a calendar for Upcoming, otherwise its number among the unit's published lessons (`01`, `02`, …). Numbers are counted over the whole unit, so they don't change with expansion. Then the title, the state's second line and the state label as text, as in the library (`lessonStatus`). A chevron appears only when the row opens (`canOpenLesson`, so never on upcoming rows). The Continue lesson is tinted and its number uses the primary colour.
+- **Expansion and scroll**: the first visit opens the server's `expand` plus the path to `continue_lesson_id`, then scrolls the Continue lesson about a third down the viewport. Afterwards the student's own expansion and scroll position are kept per academy, unit and scope in `UnitMemory`. They survive pull to refresh and are restored when the unit is opened again during the same Lessons tab session. Back from a lesson returns to the still-mounted page in place. The memory lives in memory only, belongs to one account and is dropped for an academy whose learning becomes unavailable or that leaves.
+- `truncated: true` adds `Some lessons in this unit may not be shown.`
+
+## Lesson page
+
+- **Banner**: academy name, lesson title and the ancestor sections (`place.path`, the unit first). The lesson detail carries no artwork, so the banner uses the built-in artwork.
+- **Status** (`lessonAccess` in `lessonPage.ts`): icon and text, never colour alone. Access takes precedence over progress.
+
+| `state` | Title | Facts |
+| --- | --- | --- |
+| `completed` | Watched | `Access until <date, time>` when it expires; `n of m activities complete` |
+| `resume` | In progress | As above |
+| `start` | Not started | As above |
+| `locked` + `lesson_order` | Locked | `Watch <blocker> first` (or `Watch an earlier lesson first`), and an **Open <blocker>** button when the blocker is visible |
+| `locked` + `access` | Locked | Unmet prerequisites below |
+| `expired` | Lesson access expired | The expiry date and time |
+| `revoked` | Access revoked | `Contact <academy>` |
+
+  Dates and times are in the academy's time zone (Africa/Cairo). Expired and revoked lessons never show progress as complete.
+- **Description** when not blank.
+- **Actions**, each only when its seam is bound and the state allows it: **Start**, **Resume** or **Watch again** (`primaryPlay`: the first unfinished available video, else the first one) for active access. **Extend by 48 hours** (`canExtend`) for an expired, unrevoked lesson whose academy still offers this year's extension. **Redeem coupon** (`canRedeemCoupon`) when the lesson accepts a coupon type and is access-locked or expired; revoked access points to the academy instead.
+- **Before this lesson**: shown only while `prerequisites_met` is false. Each row states `Unlocked` / `Not unlocked` (required lesson) or `Submitted` / `Not submitted` (assignment or exam, with the lesson beneath). Required lessons open the lesson page; assessments use `openAssessment` when bound.
+- **Activities**: the ordered `items` (teaching order; a document follows its video), with an icon tile, the title and the kind and facts: `Watched · 5:32`, `Paused · 12:44` (saved position), `Video · 7:08`, `Document`, `Assignment`, `Exam`, `Answers · Assignment`. Material (videos, documents) is open only with `available` and no lesson-level gate: the required-order gate is the lesson `state`, not item flags. Related work follows its own `available`. A closed item shows **Locked** with a lock icon. A row has a chevron and opens only when its seam is bound. `No activities in this lesson yet` without items.
+- **Next lesson**: `place.next` as a final row that pushes that lesson. The contract has no previous lesson, so the page relies on native Back.
+
+## Seams for later flows
+
+`LessonActions` (`src/features/lessons/actions.ts`), passed as `productionHomeSeams({ lessonActions })` or `LessonsTab pages.actions`:
+
+| Seam | Request | Shown as |
+| --- | --- | --- |
+| `play` | `PlayRequest`: `itemId`, `itemTitle`, `positionSeconds` (saved resume position) | The primary play button and video rows |
+| `openDocument` | `DocumentRequest`: `itemId`, `itemTitle` | Document rows |
+| `openAssessment` | `AssessmentRequest`: `assessmentId`, `assessmentKind`, `title`, `answers` (answer material) | Assessment and answer rows, prerequisite assessments (the lesson fields then name the prerequisite's lesson) |
+| `redeemCoupon` | `CouponRequest`: `couponType` | **Redeem coupon** |
+| `extendAccess` | `ExtensionRequest`: `expiredAt` | **Extend by 48 hours** |
+
+Every request also carries `academyId`, `academyName`, `lessonId`, `lessonTitle` and `reload()`. `reload()` re-reads the lesson page in place after the flow is acknowledged, and does nothing once the page has closed or the account has ended. Requests carry identifiers and titles only, never playback ids, document links or tokens. Each flow authorizes again with the server. The extension flow must show the resulting end time before commitment, and replaying it must not spend a second extension (server rule).
+
+## States and safety
+
+`UnitModel` and `LessonModel` (`pageModels.ts`) share one page lifecycle:
+
+- **First read**: a layout-matched skeleton (banner and rows). No placeholder data.
+- **Pull to refresh** (native `RefreshControl`) and **Home refresh**: keep the page, its expansion and scroll position. A failure shows an inline warning with **Try again**.
+- **Initial failure**: `Couldn't load this unit.` / `Couldn't load this lesson.` (or the network or rate-limit message) with **Try again**. Never an empty page.
+- **404** (`not_found`: not visible in this scope, not a unit, or not connected): the page is cleared and shows `This unit isn't available.` / `This lesson isn't available.` with **Back**.
+- **403 `LEARNING_UNAVAILABLE`**: the page is cleared and shows the academy state from `details.reason` (`Online access suspended` with `Contact <academy> to restore access.`, `Classes haven’t started yet`, `No open academic year`, or `Lessons aren't available right now.`) with **Back**. The ID and official records keep their own surfaces.
+- **Staff account** (`403 STUDENT_ACCOUNT_REQUIRED`): cleared and blocked with **Sign out**.
+- **Late answers**: each page owns one `LatestRequest`. A newer read, a closed page, an ended account or a context clear cancels the read in flight, and nothing it returns commits. `401` refreshes once in the transport and then signs out. Nothing is stored on the device.
+- **Decoding** (`decodeUnitPage`, `decodeLessonPage`): strict. The echoed scope, academy, unit and lesson must match the request. Tree nodes and items must be unique. Lesson detail is never `upcoming`, and lock reasons and blockers follow the row invariants. Assessment fields appear only on related work, and durations are non-negative. Any mismatch rejects the whole response (shown as unavailable).
+
+## Development preview
+
+**Lessons preview** binds the production unit and lesson pages in every scenario over `PreviewLessonsService` (`src/dev/previewLessons.ts`). The first physics unit has nested sections (a completed section, the Continue lesson with an order-locked successor, a nested section with a start and an access-locked lesson, an expired lesson and, in Show all, an upcoming one that `expand` opens). Its other units are flat. Every published lesson has detail with three videos, a document, an assignment and its answers, a Next lesson and, depending on its state, prerequisites, a coupon type or the extension. **Lesson action seams (later milestones)** also binds `LessonActions` that show each typed request in an alert. **Unit and lesson page failures** fails a unit's first read and a lesson's refresh, answers 404 for access-locked lessons and `LEARNING_UNAVAILABLE` (suspended) for revoked ones. **Staff account** blocks the pages too. Nothing contacts a service. `npm run export:verify` fails if a scenario label or preview title ships, and requires the unit and lesson paths and page strings.
+
+## Verification
+
+`npm test` covers:
+
+- **Client**: paths and the scope query, bearer-only reads, strict decoding and echo checks, 404 and `LEARNING_UNAVAILABLE` reasons, malformed ids never sent, ended accounts.
+- **Presentation**: tree order, expansion, numbering, section counts, paths, unit memory isolation, every lesson state on the page, item gating by the lesson state, subtitles, unbound actions, prerequisites, coupon and extension eligibility, the primary play choice.
+- **Models**: first-visit expansion and the Continue restore, kept expansion across refreshes and visits, refresh failures, clearing on 404, 403 and staff accounts, superseded, closed and ended-account answers, lost and restricted academies from Home's context, Home refreshes, lesson reloads.
+- **Preview data**.
+
+Static checks don't cover the rendered pages on devices: the nested stack inside native tabs on iOS 26, earlier iOS and Android, banner layout, scroll restoration and the Continue scroll, expansion, pull to refresh, Dynamic Type, VoiceOver and TalkBack (expanded state, row labels), narrow screens and both appearances. Verify these on iOS and Android devices, and against a deployed lessons API.
