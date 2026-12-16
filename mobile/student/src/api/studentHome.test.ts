@@ -98,6 +98,22 @@ test("refuses an answer for another scope or an item owned by another academy", 
   assert.throws(() => decodeStudentHome({ ...homeAll(), scope: { academy_id: id("7") } }, id("7")), /unlisted scope/);
 });
 
+test("rejects missing required fields, invalid clocks, inconsistent results and unrelated failures", () => {
+  const data = homeAll();
+  const [exam] = data.today as Record<string, unknown>[];
+  const { results } = data.records as { results: { latest: Record<string, unknown> } };
+  for (const patch of [
+    { scope: {} }, { time_zone: "bad/zone" }, { records: {} }, { today: [{ ...exam, closes_at: null }] },
+    { records: { results: { count: 1, latest: null }, attendance: null } },
+    { records: { results: { ...results, count: 0 }, attendance: null } },
+    { records: { results: { ...results, latest: { ...results.latest, max_score: "0" } }, attendance: null } },
+    { unavailable: [{ section: "today", academy_id: id("7") }] },
+  ]) assert.throws(() => decodeStudentHome({ ...data, ...patch }, null));
+  const single = { ...data, scope: { academy_id: A } };
+  assert.throws(() => decodeStudentHome({ ...single, unavailable: [{ section: "today", academy_id: B }] }, A));
+  assert.doesNotThrow(() => decodeStudentHome({ ...single, unavailable: [{ section: "notifications", academy_id: B }] }, A));
+});
+
 test("rejects malformed values and skips unknown Today kinds and sources", () => {
   const broken = homeAll();
   (broken.continue_learning as Record<string, unknown>[])[0]!.progress = { completed: 10, total: 9 };

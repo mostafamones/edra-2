@@ -14,6 +14,7 @@ import {
   decimal,
   heroOf,
   localDate,
+  reconciledDetail,
   recordFailures,
   recordRows,
   sectionsFor,
@@ -172,7 +173,7 @@ test("up next names the day, time and room, and opens the class only when bound"
   assert.equal(view.when, "Tomorrow · 4:30 PM");
   assert.equal(view.location, "Room 3");
   assert.equal(view.onPress, undefined);
-  assert.equal(view.accessibilityLabel, "Up next, Physics class, Tomorrow · 4:30 PM, Room 3");
+  assert.equal(view.accessibilityLabel, "Up next, Newton Academy, Physics class, Tomorrow · 4:30 PM, Room 3");
   assert.equal(upNextView({ ...item, live: true }, home(), null, EN).when, "Live now");
   const { opened, navigation } = recorder();
   upNextView(item, home(), navigation, EN).onPress?.();
@@ -249,4 +250,14 @@ test("My records: the latest announced total, attended of finalized, None yet be
     ["results", { academyId: null }],
     ["attendance", { academyId: null }],
   ]);
+});
+
+test("a feed-only restriction applies immediately and a changed year drops the old record", () => {
+  const detail = { academy: { id: A, name: "Newton", icon: null, slug: null }, startYear: 2026, access: "active" as const,
+    record: { fullName: "Maya", levelName: "One", trackName: null, groupName: null, participationType: "in_person" as const } };
+  const suspended = reconciledDetail(detail, academy(A, "Newton", "suspended"));
+  assert.equal(suspended.access, "suspended");
+  assert.equal(reconciledDetail(suspended, academy(A, "Newton")).access, "suspended");
+  assert.equal(reconciledDetail(detail, { ...academy(A, "Newton"), startYear: 2027 }).record, null);
+  assert.equal(reconciledDetail(detail, academy(A, "Newton", "no_current_year")).record, null);
 });

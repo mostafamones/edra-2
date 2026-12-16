@@ -168,6 +168,9 @@ export class HomeFeedModel extends Model {
       case "phone_unverified":
         // Authority changed: clear this academy's content and let Home re-read its academy list.
         this.request.cancel();
+        this.account = null;
+        this.unread = null;
+        this.academies = [];
         this.key = null;
         this.selection = null;
         this.state = { status: "loading" };

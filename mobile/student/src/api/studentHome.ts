@@ -104,10 +104,10 @@ export interface StudentHomeService {
 }
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
-const DECIMAL = /^-?\d+(\.\d+)?$/;
+const DECIMAL = /^\d+(\.\d+)?$/;
 const HEX = /^#[0-9a-fA-F]{6}$/;
 
-const nullable = <T>(value: unknown, decode: (value: unknown) => T): T | null => (value === null || value === undefined ? null : decode(value));
+const nullable = <T>(value: unknown, decode: (value: unknown) => T): T | null => (value === null ? null : decode(value));
 const id = (value: unknown) => read.string(value, UUID);
 const text = (value: unknown) => read.string(value, /\S/);
 const bool = (value: unknown): boolean => {
@@ -181,6 +181,7 @@ function decodeToday(value: unknown): TodayItem | null {
     case "assignment_due":
       return { kind: "assignment_due", academyId: id(item.academy_id), id: id(item.id), title: text(item.title), dueAt: read.time(item.due_at) };
     case "exam":
+      if (item.phase === "closes" && item.closes_at === null) throw new TypeError("exam closing time expected");
       return {
         kind: "exam",
         academyId: id(item.academy_id),
@@ -198,8 +199,11 @@ function decodeToday(value: unknown): TodayItem | null {
 function decodeResults(value: unknown): ResultsSummary {
   const results = read.object(value);
   const latest = nullable(results.latest, read.object);
+  const resultCount = count(results.count);
+  if ((resultCount === 0) !== (latest === null)) throw new TypeError("inconsistent latest result");
+  if (latest && Number(read.string(latest.max_score, DECIMAL)) <= 0) throw new TypeError("positive maximum expected");
   return {
-    count: count(results.count),
+    count: resultCount,
     latest: latest
       ? {
           academyId: id(latest.academy_id),
@@ -253,7 +257,7 @@ export function decodeStudentHome(json: unknown, expectedAcademyId: string | nul
   return {
     academyId,
     date: read.string(body.date, DATE),
-    timeZone: text(body.time_zone),
+    timeZone: read.oneOf(body.time_zone, ["Africa/Cairo"] as const),
     account: { name: nullable(account.name, read.string), avatarUrl: nullable(account.avatar_url, (url) => read.string(url, /^https:\/\//)) },
     unread: count(read.object(body.notifications).unread),
     academies,
@@ -266,7 +270,13 @@ export function decodeStudentHome(json: unknown, expectedAcademyId: string | nul
     unavailable: array(body.unavailable).flatMap((value) => {
       const entry = read.object(value);
       if (!(HOME_SOURCES as readonly unknown[]).includes(entry.section)) return [];
-      return [{ section: entry.section as HomeSource, academyId: nullable(entry.academy_id, id) }];
+      const owner = nullable(entry.academy_id, id);
+      // Notifications span all connected academies even on a single-academy Home.
+      if (owner !== null) {
+        if (!listed.has(owner)) throw new TypeError("unlisted source");
+        if (entry.section !== "notifications") owned(owner);
+      }
+      return [{ section: entry.section as HomeSource, academyId: owner }];
     }),
   };
 }

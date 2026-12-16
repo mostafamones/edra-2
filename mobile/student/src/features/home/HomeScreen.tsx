@@ -26,7 +26,7 @@ import { AcademiesSheet, AcademySelector, AccountSheet, Greeting, HomeFrame, Hom
 import { HomeFeedModel, type FeedState } from "./content/feed.ts";
 import { ContinueCarousel, HeroSkeleton, RecordsSection, RowsSkeleton, TodaySection, UpNextCard } from "./content/HomeSections.tsx";
 import { HOME_CONTENT_MESSAGES } from "./content/messages.ts";
-import { cardView, contentView, heroOf, recordFailures, recordRows, startIndex, todayRow, upNextView, type HomeContentView } from "./content/present.ts";
+import { cardView, contentView, heroOf, reconciledDetail, sectionsFor, recordFailures, recordRows, startIndex, todayRow, upNextView, type HomeContentView } from "./content/present.ts";
 import { HomeModel } from "./homeModel.ts";
 import { allowedSections, hasTabs, type HomeContext, type HomeNavigation, type HomeSeams } from "./seams.ts";
 import { accessLabel, academySelection, idTarget, otherAcademies, selectionLabel, type HomeSelection } from "./selection.ts";
@@ -85,13 +85,20 @@ export function HomeHost({ service, scope, preferred, onSelect, entrance, onScan
     return <EmptyHome scope={scope} summarySource={seams.summary} onScan={onScan} onPaste={onPaste} onSignOut={onSignOut} notice={notice} footer={footer} />;
   }
 
+  const answer = state.selection && feed.stateFor(state.selection);
+  const currentFeed = answer?.status === "ready" ? answer.home : null;
+  const connected = currentFeed ? state.academies.map((academy) => {
+    const latest = feed.academy(academy.id);
+    return latest && latest.access !== "active" ? { ...academy, access: latest.access } : academy;
+  }) : state.academies;
+  const detail = state.detail.status === "ready" ? state.detail.detail : null;
   const context: HomeContext | null =
     state.phase === "ready" && state.selection
       ? {
           scope,
           selection: state.selection,
-          academies: state.academies,
-          detail: state.selection.kind === "academy" && state.detail.status === "ready" ? state.detail.detail : null,
+          academies: connected,
+          detail: state.selection.kind === "academy" && detail ? reconciledDetail(detail, currentFeed ? feed.academy(detail.academy.id) : null) : null,
           refreshCount: state.refreshCount,
         }
       : null;
@@ -102,7 +109,7 @@ export function HomeHost({ service, scope, preferred, onSelect, entrance, onScan
       staged={staged}
       unstage={unstage}
       preferredName={preferredName}
-      avatarUrl={blocked ? null : (feed.account?.avatarUrl ?? null)}
+      avatarUrl={blocked ? null : (feed.bound ? feed.account?.avatarUrl : summary?.avatarUrl) ?? null}
       hasUnread={hasUnread}
       context={context}
       seams={seams}
@@ -143,7 +150,7 @@ function HomeView({ model, feed, staged, unstage, preferredName, avatarUrl, hasU
   const [choosing, setChoosing] = useState(false);
   const [account, setAccount] = useState(false);
   const label = selectionLabel(state.selection, state.academies);
-  const target = state.phase === "ready" ? idTarget(state.selection, state.academies) : null;
+  const target = state.phase === "ready" ? idTarget(state.selection, context?.academies ?? state.academies) : null;
   const id = seams.id;
   const select = (selection: HomeSelection) => {
     unstage();
@@ -195,8 +202,8 @@ function HomeView({ model, feed, staged, unstage, preferredName, avatarUrl, hasU
       {state.phase === "ready" && context ? (
         context.selection.kind === "all" ? (
           <AllAcademiesHome context={context} {...content} />
-        ) : state.detail.status === "ready" ? (
-          <AcademyHome detail={state.detail.detail} context={context} {...content} />
+        ) : context.detail ? (
+          <AcademyHome detail={context.detail} context={context} {...content} />
         ) : state.detail.status === "failed" ? (
           <InlineFeedback tone="danger" title={state.detail.message} actionLabel="Try again" onAction={retry} />
         ) : (
@@ -208,7 +215,7 @@ function HomeView({ model, feed, staged, unstage, preferredName, avatarUrl, hasU
       <AcademiesSheet
         visible={choosing}
         onClose={() => setChoosing(false)}
-        academies={state.academies}
+        academies={context?.academies ?? state.academies}
         selection={state.selection}
         offersAll={model.offersAll}
         onSelect={select}
@@ -302,19 +309,22 @@ function AcademyHome({ detail, context, feed, navigation, staged, onSelect }: Se
 /** All academies: the content across academies (each item gated by its academy's access), then each academy to open. */
 function AllAcademiesHome({ context, feed, navigation, staged, onSelect }: SectionProps) {
   const { state, view } = useContent(feed, context);
+  const access = state.status === "ready" ? state.home.academies : context.academies;
+  const showToday = access.some((academy) => sectionsFor(academy.access).has("today"));
+  const showRecords = access.some((academy) => sectionsFor(academy.access).has("records"));
   return (
     <>
       {feed.bound ? (
         <>
           <Reveal stage="hero" enabled={staged} style={styles.stack}>
-            <Hero state={state} view={view} navigation={navigation} academyId={null} fallback={null} retry={() => feed.retry()} />
+            {showToday ? <Hero state={state} view={view} navigation={navigation} academyId={null} fallback={null} retry={() => feed.retry()} /> : null}
           </Reveal>
           <Reveal stage="daily" enabled={staged} style={styles.stack}>
             {state.status === "failed" ? <InlineFeedback tone="danger" title={state.message} actionLabel="Try again" onAction={() => feed.retry()} /> : null}
-            <Today state={state} view={view} navigation={navigation} retry={() => feed.retry()} />
+            {showToday ? <Today state={state} view={view} navigation={navigation} retry={() => feed.retry()} /> : null}
           </Reveal>
           <Reveal stage="records" enabled={staged}>
-            <Records state={state} view={view} navigation={navigation} academyId={null} retry={() => feed.retry()} />
+            {showRecords ? <Records state={state} view={view} navigation={navigation} academyId={null} retry={() => feed.retry()} /> : null}
           </Reveal>
         </>
       ) : null}
@@ -339,7 +349,12 @@ function Hero({ state, view, navigation, academyId, fallback, retry }: PartProps
   if (hero.kind === "learning") {
     const cards = view.cards.map((card, index) => cardView(card, home.academies, navigation, { index, count: view.cards.length }));
     // Keyed by the card set's owner, so a different selection starts afresh while a refresh keeps the position.
-    return <ContinueCarousel key={academyId ?? "all"} cards={cards} initialIndex={startIndex(view.cards, academyId)} />;
+    return (
+      <>
+        <ContinueCarousel key={academyId ?? "all"} cards={cards} initialIndex={startIndex(view.cards, academyId)} />
+        {learningFailed}
+      </>
+    );
   }
   if (hero.kind === "upNext") {
     const owner = home.academies.find((academy) => academy.id === hero.item.academyId) ?? null;

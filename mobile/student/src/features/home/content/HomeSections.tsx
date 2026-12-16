@@ -122,7 +122,7 @@ export function UpNextCard({ view, artwork, artworkColor }: { view: UpNextView; 
         {view.title}
       </Text>
       <Text variant="caption" tone="onBanner">
-        {view.when}
+        {[view.academyName, view.when].filter(Boolean).join(" · ")}
       </Text>
       {view.location ? (
         <Text variant="caption" tone="onBanner">
@@ -152,7 +152,8 @@ export function TodaySection({ rows, failed, onRetry }: { rows: readonly TodayRo
       <SectionTitle title={M.today} />
       {failed ? (
         <InlineFeedback tone="danger" title={M.todayUnavailable} actionLabel={M.tryAgain} onAction={onRetry} />
-      ) : rows.length ? (
+      ) : null}
+      {rows.length ? (
         <Rows>
           {rows.map((row, index) => (
             <Row
@@ -168,7 +169,7 @@ export function TodaySection({ rows, failed, onRetry }: { rows: readonly TodayRo
             />
           ))}
         </Rows>
-      ) : (
+      ) : failed ? null : (
         <Text variant="body" tone="muted">
           {M.nothingToday}
         </Text>

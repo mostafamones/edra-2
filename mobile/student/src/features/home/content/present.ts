@@ -1,4 +1,4 @@
-import type { AcademyAccess } from "../../../api/academies.ts";
+import type { AcademyAccess, AcademyDetail } from "../../../api/academies.ts";
 import type {
   AttendanceSummary,
   ClassItem,
@@ -34,6 +34,15 @@ export function sectionsFor(access: AcademyAccess): ReadonlySet<HomeSectionKey> 
     default:
       return new Set();
   }
+}
+
+/** A feed retry can discover a restriction before the academy detail refreshes. */
+export function reconciledDetail(detail: AcademyDetail, academy: HomeAcademy | null): AcademyDetail {
+  if (!academy) return detail;
+  if (academy.access === "no_current_year" || detail.startYear !== academy.startYear) {
+    return { ...detail, access: academy.access, startYear: academy.startYear, record: null };
+  }
+  return academy.access === "active" ? detail : { ...detail, access: academy.access };
 }
 
 /** One academy's or All academies' content, gated per owning academy's access. */
@@ -165,9 +174,9 @@ function when(iso: string, today: string, timeZone: string, locale?: string): st
 
 export type UpNextView = Readonly<{ when: string; title: string; location: string | null; academyName: string | null; onPress?: () => void; accessibilityLabel: string }>;
 
-export function upNextView(item: ClassItem, home: Pick<StudentHome, "date" | "timeZone" | "academies">, navigation?: HomeNavigation | null, locale?: string): UpNextView {
+export function upNextView(item: ClassItem, home: Pick<StudentHome, "date" | "timeZone" | "academies" | "academyId">, navigation?: HomeNavigation | null, locale?: string): UpNextView {
   const label = item.live ? "Live now" : `${dayLabel(item.startsAt, home.date, home.timeZone, locale)} · ${clockTime(item.startsAt, home.timeZone, locale)}`;
-  const academyName = academyOf(home.academies, item.academyId)?.name ?? null;
+  const academyName = home.academyId === null ? academyOf(home.academies, item.academyId)?.name ?? null : null;
   const openClass = navigation?.openClass;
   return {
     when: label,
@@ -175,7 +184,7 @@ export function upNextView(item: ClassItem, home: Pick<StudentHome, "date" | "ti
     location: item.location,
     academyName,
     onPress: openClass ? () => openClass(classTarget(item)) : undefined,
-    accessibilityLabel: [M.upNext, item.title, label, item.location].filter(Boolean).join(", "),
+    accessibilityLabel: [M.upNext, academyName, item.title, label, item.location].filter(Boolean).join(", "),
   };
 }
 

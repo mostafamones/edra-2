@@ -121,10 +121,17 @@ test("a failed account or notifications source keeps the previous greeting and u
 
 test("a disconnected academy or lost authority clears the content and asks Home to reload its academies", async () => {
   for (const error of ["not_connected", "student_required"] as const) {
-    let fail = true;
+    let fail = false;
     const { feed, lost, calls } = harness((call) => (fail ? { ok: false, error } : ok(call)));
     feed.show(academySelection(A), 0);
     await flush();
+    assert.equal(feed.account?.name, "Maya Hassan");
+    fail = true;
+    feed.retry();
+    await flush();
+    assert.equal(feed.account, null);
+    assert.equal(feed.unread, null);
+    assert.deepEqual(feed.academies, []);
     assert.equal(lost(), 1);
     assert.equal(feed.state.status, "loading");
     // Home reloads (no selection while loading), then shows the same academy again: it is re-read.
@@ -133,7 +140,7 @@ test("a disconnected academy or lost authority clears the content and asks Home 
     feed.show(academySelection(A), 0);
     await flush();
     assert.equal(feed.state.status, "ready");
-    assert.deepEqual(calls, [A, A]);
+    assert.deepEqual(calls, [A, A, A]);
   }
 });
 
