@@ -50,7 +50,7 @@ export type LessonPrerequisite = Readonly<{
  * - `locked`: never granted and no coupon type; access comes from attendance or the academy.
  * - `extension`: expired, the annual extension is unused and requirements are met.
  * - `extension_used`: expired and this academy's extension for the year is spent.
- * - `revoked`: the latest grant was revoked; older grants never apply again and nothing here restores it.
+ * - `revoked`: the latest grant was revoked; older grants never apply again and only a new grant can restore access.
  */
 export type AccessOffer =
   | Readonly<{ kind: "none" }>
@@ -62,6 +62,12 @@ export type AccessOffer =
   | Readonly<{ kind: "extension_used"; expiredAt: string | null }>
   | Readonly<{ kind: "revoked" }>;
 
+/** A coupon is independent of the annual extension. Only the server knows prior redemption history. */
+export function canRedeem(input: LessonAccessInput): boolean {
+  return input.academyAccess === "active" && !!input.couponType && input.prerequisitesMet &&
+    ((input.state === "locked" && input.lockReason === "access") || input.state === "expired" || input.state === "revoked");
+}
+
 export function accessOffer(input: LessonAccessInput): AccessOffer {
   if (input.academyAccess !== "active") return { kind: "academy", access: input.academyAccess };
   const missing = input.prerequisites.filter((item) => !item.satisfied);
@@ -70,7 +76,7 @@ export function accessOffer(input: LessonAccessInput): AccessOffer {
       return { kind: "revoked" };
     case "expired": {
       const expiredAt = input.access.expiresAt;
-      // A spent allowance is the more useful answer: meeting the requirements wouldn't help.
+      // Keep the spent allowance visible even when the student can still redeem a coupon.
       if (!input.extensionAvailable) return { kind: "extension_used", expiredAt };
       if (!input.prerequisitesMet) return { kind: "prerequisites", missing, expiredAt };
       return { kind: "extension", expiredAt };

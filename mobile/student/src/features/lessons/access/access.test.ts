@@ -115,7 +115,7 @@ test("never granted offers a coupon only with a type and met requirements; other
   assert.equal(accessOffer(locked({ prerequisitesMet: false, prerequisites: [prerequisite(false)] })).kind, "prerequisites");
 });
 
-test("revoked offers no extension or coupon, and an academy that can't learn offers nothing", () => {
+test("revoked offers no extension, and an academy that can't learn offers nothing", () => {
   assert.deepEqual(accessOffer(expired({ state: "revoked", access: { status: "revoked", expiresAt: null } })), { kind: "revoked" });
   assert.deepEqual(accessOffer(locked({ academyAccess: "not_started" })), { kind: "academy", access: "not_started" });
   assert.deepEqual(accessOffer(expired({ academyAccess: "suspended" })), { kind: "academy", access: "suspended" });
@@ -376,4 +376,80 @@ test("another lesson resets the flow and supersedes the request in flight", asyn
   pending.resolve({ ok: true, grant: grant(h.calls[0]!.key) });
   await done;
   assert.equal(h.flow.granted, null);
+});
+
+test("suspension supersedes an in-flight confirmation even on the same lesson", async () => {
+  const pending = deferred<AccessResult>();
+  const h = flowFor(expired(), [pending.promise]);
+  h.flow.openExtension();
+  const done = h.flow.submit();
+  h.flow.update(expired({ academyAccess: "suspended" }));
+  assert.equal(h.flow.sheet, null);
+  assert.equal(h.flow.hasPending, false);
+  pending.resolve({ ok: true, grant: grant(h.calls[0]!.key) });
+  await done;
+  assert.equal(h.flow.granted, null);
+  assert.equal(h.granted.length, 0);
+});
+
+test("a receipt cannot conceal a later suspension or expired lesson", async () => {
+  for (const next of [active({ academyAccess: "suspended" }), expired({ extensionAvailable: false })]) {
+    const h = flowFor(expired());
+    h.flow.openExtension();
+    await h.flow.submit();
+    h.flow.update(active());
+    assert.ok(h.flow.granted);
+    h.flow.update(next);
+    assert.equal(h.flow.granted, null);
+  }
+});
+
+test("signing out before confirmation prevents a submission", async () => {
+  const h = flowFor(expired());
+  h.flow.openExtension();
+  h.scope.end();
+  await h.flow.submit();
+  assert.equal(h.calls.length, 0);
+});
+
+test("coupons remain separate from expired or revoked grants and annual extension eligibility", async () => {
+  for (const input of [expired(), expired({ extensionAvailable: false }), expired({ state: "revoked", access: { status: "revoked", expiresAt: null } })]) {
+    const h = flowFor(input);
+    h.flow.openCoupon();
+    h.flow.setCouponDraft("REG-AB7K-9M3R");
+    await h.flow.submit();
+    assert.deepEqual(h.calls.map((call) => call.action), ["coupon"]);
+  }
+  for (const input of [active(), expired({ prerequisitesMet: false }), expired({ academyAccess: "suspended" }), expired({ couponType: null })]) {
+    assert.equal(flowFor(input).flow.canOpen("coupon"), false);
+  }
+});
+
+test("an uncertain redemption prevents spending the extension and survives an allowance change", async () => {
+  const h = flowFor(expired(), [fail({ error: "outcome_unknown" }), "grant"]);
+  h.flow.openCoupon();
+  h.flow.setCouponDraft("REG-AB7K-9M3R");
+  await h.flow.submit();
+  h.flow.closeSheet();
+  h.flow.openExtension();
+  assert.equal(h.flow.sheet, null);
+  h.flow.update(expired({ extensionAvailable: false }));
+  h.flow.openCoupon();
+  await h.flow.submit();
+  assert.equal(h.calls[0]!.key, h.calls[1]!.key);
+  assert.equal(h.calls[1]!.action, "coupon");
+});
+
+test("the extension estimate follows the clock until submission and stays fixed across retries", async () => {
+  const h = flowFor(expired(), [fail({ error: "outcome_unknown" })]);
+  h.flow.openExtension();
+  await h.clock.advance(60_000);
+  const estimate = h.flow.extensionEndsAt;
+  assert.equal(estimate, extensionEndsAt(START + 60_000));
+  await h.flow.submit();
+  h.flow.closeSheet();
+  await h.clock.advance(120_000);
+  h.flow.openExtension();
+  assert.equal(h.flow.extensionEndsAt, estimate);
+  assert.equal(h.flow.canOpen("coupon"), false);
 });

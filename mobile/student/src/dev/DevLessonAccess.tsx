@@ -48,6 +48,7 @@ export function DevLessonAccess({ route }: RootScreenProps<"DevLessonAccess">) {
   return (
     <ScrollView
       style={{ backgroundColor: colors.background }}
+      keyboardShouldPersistTaps="handled"
       contentInsetAdjustmentBehavior="automatic"
       contentContainerStyle={[styles.page, { paddingBottom: insets.bottom + SPACING.xl }]}
     >

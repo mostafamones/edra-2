@@ -102,7 +102,7 @@ export class PreviewLessonAccessService implements LessonAccessService {
       this.throttled = true;
       return { ok: false, failure: { error: "rate_limited", retryAfter: 10 } };
     }
-    if (this.lesson.state !== "locked" || this.lesson.lockReason !== "access") return { ok: false, failure: { error: "coupon_used" } };
+    if (Array.from(this.receipts.values()).some((receipt) => receipt.action === "coupon")) return { ok: false, failure: { error: "coupon_used" } };
     if (!this.lesson.prerequisitesMet) return { ok: false, failure: { error: "prerequisites_required" } };
     if (!sameCoupon(call.code, PREVIEW_ACCESS.code)) return { ok: false, failure: { error: "coupon_unavailable", format: false } };
     const grant = this.issue(call.key, ACCESS_DAYS * 24 * HOUR, null);

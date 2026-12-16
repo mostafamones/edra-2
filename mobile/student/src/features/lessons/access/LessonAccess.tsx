@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { StyleSheet, View } from "react-native";
 
 import type { LessonAccessService } from "../../../api/lessonAccess.ts";
@@ -77,7 +77,7 @@ export function useLessonAccessFlow({
       }),
   );
   useEffect(() => () => flow.dispose(), [flow]);
-  useEffect(() => flow.update(input), [flow, input]);
+  useLayoutEffect(() => flow.update(input), [flow, input]);
   useSyncExternalStore(flow.subscribe, () => flow.version);
   return flow;
 }
@@ -95,12 +95,24 @@ export function LessonAccessPanel({ flow, onOpenPrerequisite }: LessonAccessPane
     return <InlineFeedback tone="success" title={grantedMessage(accessTime(granted.expiresAt, "short"))} />;
   }
 
+  const coupon = flow.canOpen("coupon") ? (
+    <>
+      <Button label={ACCESS_MESSAGES.redeem} variant="secondary" fullWidth onPress={() => flow.openCoupon()} />
+      <CouponSheet flow={flow} />
+    </>
+  ) : null;
+
   switch (offer.kind) {
     case "none":
     case "academy":
       return null;
     case "revoked":
-      return <AccessStatus tone="danger" icon="alert-circle" title={ACCESS_MESSAGES.revoked} detail={revokedMessage(input.academyName)} />;
+      return (
+        <View style={styles.stack}>
+          <AccessStatus tone="danger" icon="alert-circle" title={ACCESS_MESSAGES.revoked} detail={revokedMessage(input.academyName)} />
+          {coupon}
+        </View>
+      );
     case "locked":
       return <AccessStatus tone="neutral" icon="lock-password" title={ACCESS_MESSAGES.locked} />;
     case "extension_used":
@@ -108,6 +120,7 @@ export function LessonAccessPanel({ flow, onOpenPrerequisite }: LessonAccessPane
         <View style={styles.stack}>
           <ExpiredStatus expiredAt={offer.expiredAt} />
           <Note icon="calendar-03" message={extensionUsedMessage(input.academyName)} />
+          {coupon}
         </View>
       );
     case "prerequisites":
@@ -125,7 +138,10 @@ export function LessonAccessPanel({ flow, onOpenPrerequisite }: LessonAccessPane
       return (
         <View style={styles.stack}>
           <ExpiredStatus expiredAt={offer.expiredAt} />
-          <Button label={ACCESS_MESSAGES.extend} leadingIcon="calendar-03" variant="secondary" fullWidth onPress={() => flow.openExtension()} />
+          {flow.canOpen("extension") ? (
+            <Button label={ACCESS_MESSAGES.extend} leadingIcon="calendar-03" variant="secondary" fullWidth onPress={() => flow.openExtension()} />
+          ) : null}
+          {coupon}
           <ExtensionSheet flow={flow} />
         </View>
       );
@@ -133,8 +149,7 @@ export function LessonAccessPanel({ flow, onOpenPrerequisite }: LessonAccessPane
       return (
         <View style={styles.stack}>
           <AccessStatus tone="neutral" icon="lock-password" title={ACCESS_MESSAGES.locked} />
-          <Button label={ACCESS_MESSAGES.redeem} variant="secondary" fullWidth onPress={() => flow.openCoupon()} />
-          <CouponSheet flow={flow} />
+          {coupon}
         </View>
       );
   }
@@ -193,7 +208,7 @@ export function CouponSheet({ flow }: Readonly<{ flow: LessonAccessFlow }>) {
   useSyncExternalStore(flow.subscribe, () => flow.version);
   const submitting = flow.phase === "submitting";
   const unconfirmed = flow.phase === "unconfirmed";
-  const couponType = flow.offer.kind === "coupon" ? flow.offer.couponType : null;
+  const couponType = flow.input.couponType;
   return (
     <Sheet
       visible={flow.sheet === "coupon"}

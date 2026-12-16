@@ -3,7 +3,7 @@ import type { AccessFailure, AccessGrant, LessonAccessService } from "../../../a
 import { systemClock, type Clock } from "../../../core/clock.ts";
 import { Model } from "../../../core/model.ts";
 import { LatestRequest, type AccountScope } from "../../../core/scope.ts";
-import { accessOffer, couponCode, extensionEndsAt, sameCoupon, type AccessOffer, type LessonAccessInput } from "./accessModel.ts";
+import { accessOffer, canRedeem, couponCode, extensionEndsAt, sameCoupon, type AccessOffer, type LessonAccessInput } from "./accessModel.ts";
 import { ACCESS_MESSAGES, accessFailureMessage } from "./messages.ts";
 
 export type AccessAction = "coupon" | "extension";
@@ -68,7 +68,7 @@ export class LessonAccessFlow extends Model {
   fieldError: string | null = null;
   /** A refusal or unconfirmed outcome, shown in the open sheet. */
   error: string | null = null;
-  /** The end time shown before confirmation: 48 hours from when the confirmation opened. */
+  /** The end time shown before confirmation: 48 hours from now, frozen during a pending action. */
   extensionEndsAt: string | null = null;
   /** The last receipt for this lesson. */
   granted: AccessGrant | null = null;
@@ -80,6 +80,7 @@ export class LessonAccessFlow extends Model {
   private readonly request = new LatestRequest();
   private callbacks: LessonAccessCallbacks;
   private pending: Pending | null = null;
+  private estimateTimer: unknown = null;
   private retryTimer: unknown = null;
   private disposed = false;
 
@@ -112,44 +113,50 @@ export class LessonAccessFlow extends Model {
    */
   update(input: LessonAccessInput): void {
     if (this.disposed) return;
-    if (identity(input) !== identity(this.input)) {
+    const offer = accessOffer(input);
+    const changedLesson = identity(input) !== identity(this.input);
+    const action = this.pending?.action ?? this.sheet;
+    const couponChanged = !canRedeem(input) || input.couponType !== this.input.couponType;
+    const invalidated = action === "extension" ? offer.kind !== "extension" : couponChanged;
+    if (changedLesson || invalidated) {
       this.request.cancel();
       this.pending = null;
-      this.granted = null;
       this.couponDraft = "";
+      this.stopEstimate();
+      this.extensionEndsAt = null;
       this.resetStatus();
       this.sheet = null;
     }
+    // A receipt can accompany the matching active lesson, never a later refusal or another grant.
+    if (changedLesson || input.academyAccess !== "active" || input.access.status !== "active" ||
+        input.access.expiresAt !== this.granted?.expiresAt) this.granted = null;
     this.input = input;
-    this.offer = accessOffer(input);
-    const offered: AccessAction | null = this.offer.kind === "coupon" ? "coupon" : this.offer.kind === "extension" ? "extension" : null;
-    if (this.pending && this.pending.action !== offered && this.phase !== "submitting") {
-      this.pending = null;
-      if (this.phase === "unconfirmed") this.resetStatus();
-    }
-    if (this.sheet && this.sheet !== offered && this.phase !== "submitting") {
-      this.sheet = null;
-      this.resetStatus();
-    }
+    this.offer = offer;
     this.changed();
   }
 
+  canOpen(action: AccessAction): boolean {
+    if (this.disposed || !this.deps.scope.isActive || this.granted || (this.pending && this.pending.action !== action)) return false;
+    return action === "coupon" ? canRedeem(this.input) : this.offer.kind === "extension";
+  }
+
   openCoupon(): void {
-    if (this.disposed || this.offer.kind !== "coupon" || this.sheet) return;
+    if (!this.canOpen("coupon") || this.sheet) return;
     this.sheet = "coupon";
     this.changed();
   }
 
   openExtension(): void {
-    if (this.disposed || this.offer.kind !== "extension" || this.sheet) return;
+    if (!this.canOpen("extension") || this.sheet) return;
     this.sheet = "extension";
-    this.extensionEndsAt = extensionEndsAt(this.clock.now());
+    if (!this.pending) this.startEstimate();
     this.changed();
   }
 
   /** Dismissal keeps a pending key and the typed code, so reopening and confirming replays the same action. */
   closeSheet(): void {
     if (!this.sheet || this.phase === "submitting") return;
+    this.stopEstimate();
     this.sheet = null;
     if (this.phase === "refused") this.resetStatus();
     this.error = this.phase === "unconfirmed" ? this.error : null;
@@ -167,11 +174,11 @@ export class LessonAccessFlow extends Model {
 
   /** Redeem the typed code, or confirm the extension, depending on the open sheet. */
   async submit(): Promise<void> {
-    if (this.disposed || !this.sheet || this.phase === "submitting" || this.waiting) return;
+    if (this.disposed || !this.deps.scope.isActive || !this.sheet || this.phase === "submitting" || this.waiting) return;
     const action = this.sheet;
     let pending: Pending;
     if (action === "coupon") {
-      if (this.offer.kind !== "coupon") return;
+      if (!this.canOpen("coupon")) return;
       const parsed = this.pending?.action === "coupon" ? { ok: true as const, code: this.pending.code } : couponCode(this.couponDraft);
       if (!parsed.ok) {
         this.fieldError = parsed.error === "empty" ? ACCESS_MESSAGES.couponEmpty : ACCESS_MESSAGES.couponFormat;
@@ -180,9 +187,10 @@ export class LessonAccessFlow extends Model {
       }
       pending = this.pending?.action === "coupon" ? this.pending : { action: "coupon", key: this.deps.service.newKey(), code: parsed.code };
     } else {
-      if (this.offer.kind !== "extension") return;
+      if (!this.canOpen("extension")) return;
       pending = this.pending?.action === "extension" ? this.pending : { action: "extension", key: this.deps.service.newKey() };
     }
+    this.stopEstimate();
     this.pending = pending;
     this.phase = "submitting";
     this.fieldError = null;
@@ -209,6 +217,7 @@ export class LessonAccessFlow extends Model {
 
   dispose(): void {
     this.disposed = true;
+    this.stopEstimate();
     this.request.cancel();
     if (this.retryTimer !== null) this.clock.clearTimeout(this.retryTimer);
     this.retryTimer = null;
@@ -253,8 +262,25 @@ export class LessonAccessFlow extends Model {
         reread = "changed";
         break;
     }
+    if (this.sheet === "extension") this.startEstimate();
     this.changed();
     if (reread) this.callbacks.onReread?.(reread);
+  }
+
+  private startEstimate(): void {
+    this.stopEstimate();
+    const now = this.clock.now();
+    this.extensionEndsAt = extensionEndsAt(now);
+    this.estimateTimer = this.clock.setTimeout(() => {
+      if (this.disposed || !this.deps.scope.isActive || this.sheet !== "extension" || this.pending) return;
+      this.startEstimate();
+      this.changed();
+    }, 60_000 - (now % 60_000));
+  }
+
+  private stopEstimate(): void {
+    if (this.estimateTimer !== null) this.clock.clearTimeout(this.estimateTimer);
+    this.estimateTimer = null;
   }
 
   private wait(retryAfter: number | null): void {

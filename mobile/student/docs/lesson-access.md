@@ -28,13 +28,13 @@ Reusable components, state and client for a lesson page's access status and acti
 | `locked` or `expired`, `prerequisites_met: false` | `prerequisites` | The lock or the expiry, then **Complete first** with each unmet lesson or assessment and its lesson. No action bypasses them |
 | `expired`, extension unused, requirements met | `extension` | **Lesson access expired** with the expiry, and **Extend by 48 hours** |
 | `expired`, extension used | `extension_used` | The expiry and `You've used your 48-hour extension at <academy> this year. Contact the academy for more time.` |
-| `revoked` | `revoked` | **Lesson access removed** and `Contact <academy> for access.` No extension or coupon |
+| `revoked` | `revoked` | **Lesson access removed** and `Contact <academy> for access.` No extension |
 
-Times are in the academy's time zone (Africa/Cairo) in the device locale. Coupons are offered only for a never-granted lesson, as the contract requires; an expired lesson offers only the extension.
+Times are in the academy's time zone (Africa/Cairo) in the device locale. A lesson locked for access, expired or revoked can also offer a coupon when it has a coupon type and the prerequisites are met. The server checks prior redemption. While either action is unconfirmed, only that action can be retried. A later suspension or loss of eligibility cancels an outstanding confirmation and clears stale success feedback.
 
 ## Confirmation and redemption
 
-- **Extension**: the sheet **Use your 48-hour extension?** shows the lesson, `This is your only extension at <academy> for <year>. It starts now. Assignment deadlines stay the same.` and **Access until** 48 hours from when it opened, before anything is sent. **Use extension** sends; **Cancel** closes. The receipt's `expires_at` is authoritative and replaces the estimate.
+- **Extension**: the sheet **Use your 48-hour extension?** shows the lesson, `This is your only extension at <academy> for <year>. It starts now. Assignment deadlines stay the same.` and **Access until** 48 hours from now. The estimate updates each minute until submission and stays fixed during retries. **Use extension** sends; **Cancel** closes. The receipt's `expires_at` is authoritative and replaces the estimate.
 - **Coupon**: the sheet **Redeem coupon** has a `<coupon type> coupon code` field (characters, no autocorrect). The client trims and uppercases, and rejects only an empty entry, characters other than letters, digits, spaces and hyphens, or fewer than 8 or more than 12 code characters; the server decides everything else without consuming a code. A refused code shows on the field.
 - **Success**: the sheet closes and `Access until <expiry>` shows from the receipt; the page rereads the lesson (`onGranted`).
 
