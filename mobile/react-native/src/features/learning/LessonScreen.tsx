@@ -3,32 +3,24 @@ import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, T
 import { Artwork } from '../../design/artwork/Artwork.tsx'
 import { Notice, Text } from '../../design/components.tsx'
 import { useThemeColors as useColors } from '../../design/colors.ts'
-import { useTheme } from '../../design/theme.ts'
+import { themes, useTheme } from '../../design/theme.ts'
+import { FONTS } from '../../design/fonts.ts'
 import { type } from '../../design/type.ts'
 import { FeatureIcon } from '../../platform/chrome/FeatureIcon.tsx'
 import { dayTime } from '../students/format.ts'
 import { useModel } from '../sessions/screens/hooks.ts'
 import type { HeaderProps, SessionsPlatform } from '../sessions/screens/platform.ts'
 import { useRefresh } from '../sessions/screens/SessionsHomeScreen.tsx'
-import { ActionButton, Empty, Pending, SectionTitle, Tag } from '../teaching/ui.tsx'
-import type { DraftItem, LessonAsset, LessonDetail } from './contract.ts'
+import { ActionButton, Empty, Pending, SectionTitle } from '../teaching/ui.tsx'
+import type { DraftItem, LessonAsset } from './contract.ts'
 import { stateTint } from './LearningScreen.tsx'
 import type { LessonModel, Outcome } from './models.ts'
-import { ASSET_STATUS, formatDuration, materialBlocks, publishBlockers, rowStatus, scheduleInput, STATE_LABEL } from './present.ts'
+import { ASSET_STATUS, draftStatus, formatDuration, liveRevision, materialBlocks, publishBlockers, rowStatus, scheduleInput, STATE_LABEL } from './present.ts'
 
 export type Platform = Pick<SessionsPlatform, 'Header' | 'Sheet' | 'present' | 'useBottomInset' | 'GlassButton'>
 
 /** The server schedules publication in Cairo time, as the web does. */
 export const ACADEMY_ZONE = 'Africa/Cairo'
-
-/** The working draft's state as delivery.html names it. */
-export function draftStatus(detail: Pick<LessonDetail, 'state' | 'in_review' | 'changed' | 'published_version' | 'feedback'>): string {
-  if (detail.state === 'archived') return 'Archived'
-  if (detail.in_review) return 'In review'
-  if (detail.feedback.length && detail.changed) return 'Changes requested'
-  if (!detail.changed && detail.published_version > 0) return 'Published'
-  return 'Draft'
-}
 
 /**
  * delivery.html Lesson delivery: the lesson's live version and working draft side by side, review and feedback,
@@ -106,6 +98,9 @@ export function LessonScreen({ model, path, onEdit, onHistory, onAccess, platfor
 
   const manager = detail.actions.publish
   const status = draftStatus(detail)
+  const live = liveRevision(detail)
+  const statusColor = stateTint(status === 'Published' ? 'published' : status === 'In review' || status === 'Changes requested' ? 'review' : 'draft', colors)
+  const breadcrumb = path ?? detail.program.label
   const blockers = publishBlockers(model.draft, detail.assets)
   const schedule = model.publication?.schedule
   const pendingSchedule = schedule?.state === 'pending' ? schedule : null
@@ -131,15 +126,37 @@ export function LessonScreen({ model, path, onEdit, onHistory, onAccess, platfor
       {header}
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: bottom + 110 }]}
         refreshControl={<RefreshControl refreshing={refresh.refreshing} onRefresh={refresh.onRefresh} tintColor={colors.secondary} />}>
-        {!!(path ?? detail.program.label) && <Text variant="small" color={colors.secondary}>{path ?? detail.program.label}</Text>}
+        {!!breadcrumb && (
+          <Text variant="small" color={colors.secondary} numberOfLines={1} ellipsizeMode="middle" accessibilityLabel={breadcrumb} style={styles.breadcrumb}>
+            {breadcrumb}
+          </Text>
+        )}
         <Artwork banner artwork={detail.artwork} artwork_color={detail.artwork_color}
-          fallback={<Text variant="pageTitle" accessibilityRole="header">{title}</Text>}>
-          <Text variant="pageTitle" color="#ffffff" accessibilityRole="header">{title}</Text>
+          fallback={(
+            <View style={styles.plainHeader}>
+              <Text variant="pageTitle" style={styles.lessonTitle} accessibilityRole="header">{title}</Text>
+              <View style={styles.statusLine}>
+                <Text variant="small" color={statusColor}>{status}</Text>
+                {live && (
+                  <View style={styles.liveVersion} accessible accessibilityLabel={live.spoken}>
+                    <Text variant="small" color={colors.secondary}>{live.short}</Text>
+                    <View style={[styles.liveDot, { backgroundColor: colors.green }]} importantForAccessibility="no" accessibilityElementsHidden />
+                  </View>
+                )}
+              </View>
+            </View>
+          )}>
+          <Text variant="pageTitle" color="#ffffff" style={styles.lessonTitle} accessibilityRole="header">{title}</Text>
+          <View style={styles.statusLine}>
+            <Text variant="small" color="#ffffff">{status}</Text>
+            {live && (
+              <View style={styles.liveVersion} accessible accessibilityLabel={live.spoken}>
+                <Text variant="small" color="#ffffff">{live.short}</Text>
+                <View style={[styles.liveDot, { backgroundColor: themes.dark.accent }]} importantForAccessibility="no" accessibilityElementsHidden />
+              </View>
+            )}
+          </View>
         </Artwork>
-        <View style={styles.statusLine}>
-          <Tag text={status} tint={stateTint(status === 'Published' ? 'published' : status === 'In review' || status === 'Changes requested' ? 'review' : 'draft', colors)} />
-          {detail.state !== 'archived' && <Text variant="small" color={colors.secondary}>{detail.published_revision ? `Revision ${detail.published_revision} live` : 'Unpublished'}</Text>}
-        </View>
         {message && (
           <Notice icon={message.tone === 'good' ? 'checkmark-circle-02' : 'alert-02'} tone={message.tone === 'good' ? 'info' : 'warning'} title={message.text}
             action={message.retry ? 'Retry' : 'Dismiss'} onAction={message.retry ? async () => report(await model.retry(), 'Done.') : () => setMessage(null)} />
@@ -417,8 +434,13 @@ function FeedbackPage({ title, platform, busy, onClose, onSend }: { title: strin
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  content: { paddingHorizontal: 16, paddingTop: 8, gap: 10 },
-  statusLine: { flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' },
+  content: { paddingHorizontal: 16, paddingTop: 16, gap: 10 },
+  breadcrumb: { marginBottom: 4 },
+  plainHeader: { gap: 5 },
+  lessonTitle: { fontFamily: FONTS.pageTitle, fontSize: 20, lineHeight: 26 },
+  statusLine: { flexDirection: 'row', alignItems: 'center', columnGap: 10, rowGap: 4, flexWrap: 'wrap' },
+  liveVersion: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  liveDot: { width: 6, height: 6, borderRadius: 3 },
   box: { borderRadius: 20, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth * 2 },
   hairline: { height: StyleSheet.hairlineWidth },
   state: { minHeight: 50, borderRadius: 25, borderWidth: StyleSheet.hairlineWidth * 2, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
@@ -434,4 +456,4 @@ const styles = StyleSheet.create({
   area: { minHeight: 160, paddingTop: 12, textAlignVertical: 'top' },
 })
 
-export { rowStatus, STATE_LABEL }
+export { draftStatus, rowStatus, STATE_LABEL }

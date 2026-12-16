@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native'
 import Svg, { Defs, LinearGradient, Rect, Stop, SvgAst, parse } from 'react-native-svg'
 import { resolveArtwork, type ArtworkFields } from './resolve.ts'
 
-type Props = ArtworkFields & { banner?: boolean; children?: ReactNode; fallback?: ReactNode }
+type Props = ArtworkFields & { banner?: boolean; size?: number; children?: ReactNode; fallback?: ReactNode }
 
 // A section and its lessons commonly show the same art. Limit retained custom palettes.
 function prepareArtwork(fields: ArtworkFields) {
@@ -28,12 +28,13 @@ function cachedArtwork(fields: ArtworkFields) {
 }
 
 /** Section and overview banners keep the illustration at the trailing edge, clear of the title. */
-export const Artwork = memo(function Artwork({ artwork, artwork_color, banner, children, fallback }: Props) {
+export const Artwork = memo(function Artwork({ artwork, artwork_color, banner, size = 48, children, fallback }: Props) {
   const look = useMemo(() => cachedArtwork({ artwork, artwork_color }), [artwork, artwork_color])
   if (!look) return <>{fallback}</>
-  const size = banner ? 106 : 48
+  const artSize = banner ? 106 : size
+  const tileStyle = banner ? styles.banner : { width: size, height: size, borderRadius: size === 48 ? 14 : Math.round(size / 4) }
   return (
-    <View style={[styles.frame, banner ? styles.banner : styles.tile]}>
+    <View style={[styles.frame, tileStyle]}>
       <View style={StyleSheet.absoluteFill} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
         <Svg width="100%" height="100%">
           <Defs><LinearGradient id="base" x1="0%" y1="0%" x2="100%" y2="50%">
@@ -42,7 +43,7 @@ export const Artwork = memo(function Artwork({ artwork, artwork_color, banner, c
           <Rect width="100%" height="100%" fill="url(#base)" />
         </Svg>
         <View style={banner ? styles.trailing : StyleSheet.absoluteFill}>
-          <SvgAst ast={look.ast} override={{ width: size, height: size }} />
+          <SvgAst ast={look.ast} override={{ width: artSize, height: artSize }} />
         </View>
       </View>
       {children}
@@ -52,7 +53,6 @@ export const Artwork = memo(function Artwork({ artwork, artwork_color, banner, c
 
 const styles = StyleSheet.create({
   frame: { overflow: 'hidden', borderRadius: 14 },
-  tile: { width: 48, height: 48 },
   banner: { minHeight: 90, justifyContent: 'center', paddingVertical: 14, paddingStart: 16, paddingEnd: 114, gap: 5 },
   trailing: { position: 'absolute', end: 4, top: '50%', marginTop: -53 },
 })

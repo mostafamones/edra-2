@@ -1,6 +1,6 @@
 // Pure Learning rules for the companion: labels, filters, material editing and publication timing. The server
 // decides permissions, attachment compatibility and readiness; these only shape what is sent.
-import type { Catalog, Prerequisite, DraftItem, LessonAsset, LessonDocument, LessonRow, LessonState } from './contract.ts'
+import type { Catalog, Prerequisite, DraftItem, LessonAsset, LessonDetail, LessonDocument, LessonRow, LessonState } from './contract.ts'
 
 export type LessonFilter = 'all' | 'published' | 'review' | 'draft' | 'archived'
 
@@ -21,9 +21,42 @@ export function materialSummary(m: LessonRow['material']): string {
     .filter(Boolean).join(' · ') || 'No materials'
 }
 
-export type CatalogSection = { key: string; title: string; section?: Catalog['sections'][number]; lessons: LessonRow[] }
+export type MaterialCount = { icon: 'video-01' | 'file-02' | 'file-edit'; count: number }
 
-/** Lessons of one program grouped by their section path, in authored order (the server sorts). */
+/** Non-zero material counts in catalog display order (videos, documents, assessments). */
+export function materialCounts(m: LessonRow['material']): MaterialCount[] {
+  const items: MaterialCount[] = []
+  if (m.videos > 0) items.push({ icon: 'video-01', count: m.videos })
+  if (m.documents > 0) items.push({ icon: 'file-02', count: m.documents })
+  if (m.assessments > 0) items.push({ icon: 'file-edit', count: m.assessments })
+  return items
+}
+
+/** The working draft's state as delivery.html names it. */
+export function draftStatus(detail: Pick<LessonDetail, 'state' | 'in_review' | 'changed' | 'published_version' | 'feedback'>): string {
+  if (detail.state === 'archived') return 'Archived'
+  if (detail.in_review) return 'In review'
+  if (detail.feedback.length && detail.changed) return 'Changes requested'
+  if (!detail.changed && detail.published_version > 0) return 'Published'
+  return 'Draft'
+}
+
+/** Live revision metadata when published and not archived; omitted otherwise (never v0). */
+export function liveRevision(detail: Pick<LessonDetail, 'state' | 'published_revision'>): { short: string; spoken: string } | null {
+  if (detail.state === 'archived' || detail.published_revision <= 0) return null
+  return { short: `v${detail.published_revision}`, spoken: `Version ${detail.published_revision} live` }
+}
+
+export type CatalogSection = {
+  key: string
+  title: string
+  path: string
+  program: string | null
+  section?: Catalog['sections'][number]
+  lessons: LessonRow[]
+}
+
+/** Lessons of one program grouped by their section ID (or path), in authored order (the server sorts). */
 export function catalogSections(catalog: Catalog, programId: string | null, filter: LessonFilter, search: string): CatalogSection[] {
   const q = search.trim().toLocaleLowerCase()
   const rows = catalog.lessons.filter((l) => (!programId || l.program_id === programId) && matchesFilter(l, filter)
@@ -32,10 +65,11 @@ export function catalogSections(catalog: Catalog, programId: string | null, filt
   const sections = new Map<string, CatalogSection>()
   for (const row of rows) {
     const program = catalog.programs.find((p) => p.id === row.program_id)
-    const where = row.section_path.length ? row.section_path.join(' › ') : 'Lessons'
-    const title = programId ? where : [program ? programLabel(program) : null, where === 'Lessons' ? null : where].filter(Boolean).join(' · ') || where
+    const path = row.section_path.length ? row.section_path.join(' › ') : 'Lessons'
+    const title = row.section_path.at(-1) || 'Lessons'
+    const programTitle = programId ? null : (program ? programLabel(program) : null)
     const key = `${row.program_id}|${row.section_id ?? JSON.stringify(row.section_path)}`
-    if (!sections.has(key)) sections.set(key, { key, title, section: row.section_id ? byId.get(row.section_id) : undefined, lessons: [] })
+    if (!sections.has(key)) sections.set(key, { key, title, path, program: programTitle, section: row.section_id ? byId.get(row.section_id) : undefined, lessons: [] })
     sections.get(key)!.lessons.push(row)
   }
   return [...sections.values()]

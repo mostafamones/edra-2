@@ -5,7 +5,7 @@ import type { APIError, RequestPort, Result } from '../sessions/port.ts'
 import type { Catalog, LessonDetail, LessonRow } from './contract.ts'
 import { CatalogModel, CreateLessonModel, LessonModel } from './models.ts'
 import { LearningNavigator, LessonModels } from './navigation.ts'
-import { catalogSections, draftProblem, isRevision, materialBlocks, prerequisiteGroups, suggestCoupon, togglePrerequisite, matchesFilter, moveBlock, publishBlockers, removeItem, rowStatus, scheduleInput } from './present.ts'
+import { catalogSections, draftProblem, draftStatus, isRevision, liveRevision, materialBlocks, materialCounts, materialSummary, prerequisiteGroups, suggestCoupon, togglePrerequisite, matchesFilter, moveBlock, publishBlockers, removeItem, rowStatus, scheduleInput } from './present.ts'
 
 const context = { academyId: 'a', epoch: 1 }
 const owner = { onUnauthenticated: () => {}, onForbidden: () => {} }
@@ -57,6 +57,52 @@ test('same-named sections keep their own banners even when a lesson overrides it
   const groups = catalogSections(catalog, 'p1', 'all', '')
   assert.deepEqual(groups.map(group => group.section?.artwork), ['physics/prism', 'physics/atom'])
   assert.equal(groups[0].lessons[0].artwork, 'physics/orbit')
+})
+
+test('catalog sections separate leaf title, full path and program without splitting strings', () => {
+  const catalog: Catalog = {
+    years: [], academic_year: { id: 'y1', start_year: 2026, closed: false }, manager: false,
+    programs: [{ id: 'p1', level_id: 'g11', level_name: 'Grade 11', track_id: 'sci', track_name: 'Science' }],
+    sections: [],
+    lessons: [
+      row('a', { section_id: 's1', section_path: ['Term 1 · Fall', 'Optics › Part 1'] }),
+      row('b', { section_id: null, section_path: [] }),
+    ],
+  }
+  const allPrograms = catalogSections(catalog, null, 'all', '')
+  assert.deepEqual(allPrograms.map((s) => ({ title: s.title, path: s.path, program: s.program })), [
+    { title: 'Optics › Part 1', path: 'Term 1 · Fall › Optics › Part 1', program: 'Grade 11 · Science' },
+    { title: 'Lessons', path: 'Lessons', program: 'Grade 11 · Science' },
+  ])
+  const oneProgram = catalogSections(catalog, 'p1', 'all', '')
+  assert.deepEqual(oneProgram.map((s) => ({ title: s.title, path: s.path, program: s.program })), [
+    { title: 'Optics › Part 1', path: 'Term 1 · Fall › Optics › Part 1', program: null },
+    { title: 'Lessons', path: 'Lessons', program: null },
+  ])
+  // Search matches parent segments even when only the leaf title is displayed.
+  assert.deepEqual(catalogSections(catalog, null, 'all', 'fall').map((s) => s.lessons.map((l) => l.id)), [['a']])
+})
+
+test('lesson row material counts omit zeros in order while keeping full spoken summary', () => {
+  assert.deepEqual(materialCounts({ videos: 1, documents: 0, assessments: 2, answers: 3 }), [
+    { icon: 'video-01', count: 1 },
+    { icon: 'file-edit', count: 2 },
+  ])
+  assert.deepEqual(materialCounts({ videos: 0, documents: 0, assessments: 0, answers: 0 }), [])
+  assert.equal(materialSummary({ videos: 1, documents: 2, assessments: 1, answers: 0 }), '1 video · 2 documents · 1 assessment')
+  assert.equal(materialSummary({ videos: 0, documents: 0, assessments: 0, answers: 0 }), 'No materials')
+})
+
+test('lesson overview status and live revision omit v0 and archived revisions', () => {
+  assert.equal(draftStatus(detail({ state: 'published', in_review: true, changed: true, published_version: 2 })), 'In review')
+  assert.equal(draftStatus(detail({ state: 'draft', changed: true, feedback: [{ id: 'f1', body: 'Fix', author_id: 'u1', created_at: '2026-12-14T10:00:00Z' }] })), 'Changes requested')
+  assert.equal(draftStatus(detail({ state: 'published', changed: false, published_version: 2 })), 'Published')
+  assert.equal(draftStatus(detail({ state: 'archived', published_version: 2 })), 'Archived')
+
+  assert.equal(liveRevision({ state: 'draft', published_revision: 0 }), null)
+  assert.equal(liveRevision({ state: 'archived', published_revision: 2 }), null)
+  assert.deepEqual(liveRevision({ state: 'published', published_revision: 2 }), { short: 'v2', spoken: 'Version 2 live' })
+  assert.deepEqual(liveRevision({ state: 'draft', published_revision: 3 }), { short: 'v3', spoken: 'Version 3 live' })
 })
 
 test('materials keep attached documents with their video and answers with their assessment', () => {

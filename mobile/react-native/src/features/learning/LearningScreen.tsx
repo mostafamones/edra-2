@@ -16,7 +16,7 @@ import { ExamsView } from './exams/ExamScreens.tsx'
 import { ExamListModel } from './exams/models.ts'
 import type { CatalogModel } from './models.ts'
 import type { LearningNavigator, LearningSegment } from './navigation.ts'
-import { catalogSections, materialSummary, programLabel, rowStatus, STATE_LABEL, type LessonFilter } from './present.ts'
+import { catalogSections, materialCounts, materialSummary, programLabel, rowStatus, STATE_LABEL, type LessonFilter } from './present.ts'
 
 const FILTERS: { key: LessonFilter; title: string }[] = [
   { key: 'all', title: 'All' }, { key: 'published', title: 'Published' }, { key: 'review', title: 'In review' }, { key: 'draft', title: 'Draft' },
@@ -114,19 +114,25 @@ function Lessons({ catalog, navigator, platform }: { catalog: CatalogModel; navi
       const closed = folded.has(section.key) && !searching
       return (
         <View key={section.key} style={styles.section}>
-          <Pressable accessibilityRole="button" accessibilityState={{ expanded: !closed }} accessibilityLabel={`${section.title}, ${count}`}
+          <Pressable accessibilityRole="button" accessibilityState={{ expanded: !closed }}
+            accessibilityLabel={[section.path, section.program, count].filter(Boolean).join(', ')}
             style={({ pressed }) => pressed && { opacity: 0.7 }}
             onPress={() => setFolded((f) => { const n = new Set(f); if (n.has(section.key)) n.delete(section.key); else n.add(section.key); return n })}
           >
             <Artwork banner artwork={section.section?.artwork} artwork_color={section.section?.artwork_color} fallback={
               <View style={styles.sectionTitle}>
-                <Text variant="section" color={theme.heading} numberOfLines={2} style={styles.shrink}>{section.title}</Text>
-                <FeatureIcon name={closed ? 'chevron-right' : 'arrow-down-01'} size={15} color={colors.secondary} />
-                <View style={styles.fill} />
-                <Text variant="small" color={colors.secondary}>{count}</Text>
+                <View style={styles.sectionHeading}>
+                  <Text variant="section" color={theme.heading} numberOfLines={2} ellipsizeMode="tail">{section.title}</Text>
+                  {!!section.program && <Text variant="caption" color={colors.secondary} numberOfLines={1} ellipsizeMode="tail">{section.program}</Text>}
+                </View>
+                <View style={styles.sectionCount}>
+                  <Text variant="small" color={colors.secondary}>{count}</Text>
+                  <FeatureIcon name={closed ? 'chevron-right' : 'arrow-down-01'} size={15} color={colors.secondary} />
+                </View>
               </View>
             }>
-              <Text variant="section" color="#ffffff" numberOfLines={3}>{section.title}</Text>
+              <Text variant="section" color="#ffffff" numberOfLines={2} ellipsizeMode="tail">{section.title}</Text>
+              {!!section.program && <Text variant="caption" color="rgba(255,255,255,0.78)" numberOfLines={1} ellipsizeMode="tail">{section.program}</Text>}
               <View style={styles.meta}>
                 <Text variant="small" color="#ffffff">{count}</Text>
                 <FeatureIcon name={closed ? 'chevron-right' : 'arrow-down-01'} size={15} color="#ffffff" />
@@ -188,25 +194,36 @@ export function stateTint(state: ReturnType<typeof rowStatus>, colors: ReturnTyp
 
 function LessonRowView({ row, onPress }: { row: LessonRow; onPress: () => void }) {
   const colors = useColors()
-  const theme = useTheme()
   const status = rowStatus(row)
   const summary = materialSummary(row.material)
+  const counts = materialCounts(row.material)
   const extra = row.state === 'published' && row.changed ? 'Draft changes not published' : row.schedule?.state === 'pending' ? 'Publication scheduled' : null
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={[row.title, summary, STATE_LABEL[status], extra].filter(Boolean).join(', ')} onPress={onPress}
       style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.fill }]}>
       <Artwork artwork={row.artwork} artwork_color={row.artwork_color} fallback={
-        <View style={[styles.poster, { backgroundColor: theme.soft }]}>
-          <FeatureIcon name="book-open-01" size={22} color={theme.accentText} />
+        <View style={[styles.poster, { backgroundColor: colors.fill }]}>
+          <FeatureIcon name="book-open-01" size={22} color={colors.secondary} />
         </View>
       } />
       <View style={styles.text}>
         <Text variant="title" numberOfLines={2}>{row.title}</Text>
-        {/* Status leads the metadata line (a dot and coloured text, no pill) so it never truncates on narrow phones. */}
-        <View style={styles.meta}>
-          <View style={[styles.dot, { backgroundColor: stateTint(status, colors) }]} />
-          <Text variant="small" color={stateTint(status, colors)}>{STATE_LABEL[status]}</Text>
-          {!!summary && <Text variant="small" numberOfLines={1} color={colors.secondary} style={styles.shrink}>{`· ${summary}`}</Text>}
+        {/* Status leads the metadata line (dot + colored text, non-shrinking) and counts wrap together as a unit. */}
+        <View style={styles.metaRow}>
+          <View style={styles.statusUnit}>
+            <View style={[styles.dot, { backgroundColor: stateTint(status, colors) }]} />
+            <Text variant="small" color={stateTint(status, colors)} style={styles.noShrink}>{STATE_LABEL[status]}</Text>
+          </View>
+          {counts.length > 0 && (
+            <View style={styles.materials}>
+              {counts.map((m) => (
+                <View key={m.icon} style={styles.materialPair}>
+                  <FeatureIcon name={m.icon} size={15} color={colors.secondary} />
+                  <Text variant="small" color={colors.secondary} style={styles.noShrink}>{m.count}</Text>
+                </View>
+              ))}
+            </View>
+          )}
         </View>
         {extra && <Text variant="caption" color={colors.secondary} numberOfLines={1}>{extra}</Text>}
       </View>
@@ -217,7 +234,6 @@ function LessonRowView({ row, onPress }: { row: LessonRow; onPress: () => void }
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  shrink: { flexShrink: 1 },
   switch: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 8 },
   segments: { flexDirection: 'row', borderRadius: 22, padding: 3 },
   segment: { flex: 1, minHeight: 36, borderRadius: 19, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
@@ -228,12 +244,19 @@ const styles = StyleSheet.create({
   rule: { width: StyleSheet.hairlineWidth * 2, height: 18, marginHorizontal: 2, borderRadius: 1 },
   chip: { minHeight: 36, paddingHorizontal: 16, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   section: { gap: 8 },
-  sectionTitle: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 10, marginHorizontal: 4 },
+  sectionTitle: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10, marginHorizontal: 4 },
+  sectionHeading: { flex: 1, minWidth: 0, gap: 2 },
+  sectionCount: { flexDirection: 'row', alignItems: 'center', gap: 5, flexShrink: 0 },
   tile: { borderRadius: 20, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth * 2 },
   hairline: { height: StyleSheet.hairlineWidth },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 12, minHeight: 72 },
   poster: { width: 48, height: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   text: { flex: 1, minWidth: 0, gap: 2 },
   meta: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  metaRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: 12, rowGap: 4 },
+  statusUnit: { flexDirection: 'row', alignItems: 'center', gap: 5, flexShrink: 0 },
+  materials: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: 10, rowGap: 4, flexShrink: 0, maxWidth: '100%' },
+  materialPair: { flexDirection: 'row', alignItems: 'center', gap: 3, flexShrink: 0 },
+  noShrink: { flexShrink: 0 },
   dot: { width: 6, height: 6, borderRadius: 3 },
 })

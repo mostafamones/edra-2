@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { BackHandler, KeyboardAvoidingView, Platform as RNPlatform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native'
+import { BackHandler, KeyboardAvoidingView, Platform as RNPlatform, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native'
 import { Artwork } from '../../design/artwork/Artwork.tsx'
 import { Notice, Text } from '../../design/components.tsx'
 import { useThemeColors as useColors } from '../../design/colors.ts'
+import { FONTS } from '../../design/fonts.ts'
 import { useTheme } from '../../design/theme.ts'
 import { type } from '../../design/type.ts'
 import { FeatureIcon } from '../../platform/chrome/FeatureIcon.tsx'
@@ -84,16 +85,24 @@ export function LessonEditor({ model, onDone, platform }: { model: LessonModel; 
   const assets = new Map(detail.assets.map((a) => [a.id, a]))
   const unused = detail.assets.filter((a) => !draft.items.some((i) => i.asset_id === a.id) && a.status !== 'deleting' && a.status !== 'failed')
   const readOnly = !model.editable
+  const { fontScale } = useWindowDimensions()
+  const largeText = fontScale > 1.2
 
   return (
     <View style={[styles.fill, { backgroundColor: theme.canvas }]}>
       {header}
       <KeyboardAvoidingView style={styles.fill} behavior={RNPlatform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={[styles.content, { paddingBottom: bottom + 32 }]} keyboardShouldPersistTaps="handled">
-          <View style={styles.saveLine} accessibilityLiveRegion="polite">
-            <FeatureIcon name={save.kind === 'saved' ? 'checkmark-circle-02' : save.kind === 'saving' || save.kind === 'dirty' ? 'clock-01' : 'alert-02'} size={16}
-              color={save.kind === 'failed' || save.kind === 'conflict' || save.kind === 'invalid' ? colors.red : colors.secondary} />
-            <Text variant="small" color={colors.secondary}>{readOnly ? 'Read only' : status}</Text>
+          <View style={[styles.topRow, largeText && styles.topRowWrap]}>
+            <Text variant="caption" color={colors.secondary} numberOfLines={largeText ? undefined : 1} ellipsizeMode="tail"
+              style={largeText ? styles.programWrap : styles.program}>
+              {detail.program.label}
+            </Text>
+            <View style={styles.saveLine} accessibilityLiveRegion="polite">
+              <FeatureIcon name={save.kind === 'saved' ? 'checkmark-circle-02' : save.kind === 'saving' || save.kind === 'dirty' ? 'clock-01' : 'alert-02'} size={16}
+                color={save.kind === 'failed' || save.kind === 'conflict' || save.kind === 'invalid' ? colors.red : colors.secondary} />
+              <Text variant="caption" color={colors.secondary} style={styles.noShrink}>{readOnly ? 'Read only' : status}</Text>
+            </View>
           </View>
           {save.kind === 'conflict' && <Notice icon="alert-02" tone="warning" title={save.message} action="Reload" onAction={() => void model.reload()} />}
           {save.kind === 'failed' && <Notice icon="alert-02" tone="warning" title={save.message} action="Retry" onAction={() => void model.saveNow()} />}
@@ -118,9 +127,8 @@ export function LessonEditor({ model, onDone, platform }: { model: LessonModel; 
               ))}
             </Box>
           )}
-          <Text variant="small" color={colors.secondary}>{detail.program.label}</Text>
           <View style={styles.heading}>
-            <Artwork artwork={detail.artwork} artwork_color={detail.artwork_color} />
+            <Artwork artwork={detail.artwork} artwork_color={detail.artwork_color} size={64} />
             <Text variant="pageTitle" style={styles.headingText} accessibilityRole="header">{draft.title || 'Untitled lesson'}</Text>
           </View>
           <View accessibilityRole="tablist" style={[styles.segments, { backgroundColor: colors.fill }]}>
@@ -478,10 +486,15 @@ function RenamePage({ item, platform, onClose, onSave }: { item: DraftItem; plat
 
 const styles = StyleSheet.create({
   heading: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  headingText: { flex: 1 },
+  headingText: { flex: 1, minWidth: 0, fontFamily: FONTS.pageTitle, fontSize: 20, lineHeight: 26 },
   fill: { flex: 1 },
   content: { paddingHorizontal: 16, paddingTop: 8, gap: 10 },
-  saveLine: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', columnGap: 12, rowGap: 4 },
+  topRowWrap: { flexWrap: 'wrap' },
+  program: { flex: 1, minWidth: 0 },
+  programWrap: { flexShrink: 1, minWidth: 0 },
+  saveLine: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 0 },
+  noShrink: { flexShrink: 0 },
   segments: { flexDirection: 'row', borderRadius: 22, padding: 3, marginTop: 4 },
   segment: { flex: 1, minHeight: 36, borderRadius: 19, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
   selected: { shadowColor: '#000', shadowOpacity: 0.08, shadowRadius: 4, shadowOffset: { width: 0, height: 1 } },
