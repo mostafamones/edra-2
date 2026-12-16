@@ -39,3 +39,24 @@ test("the failures scenario fails a unit once and refuses revoked and access-loc
   const locked = await service.lesson({ scope, academyId: A, lessonId: "00000000-0000-4000-8000-000000000126" });
   assert.deepEqual(locked, { ok: false, error: "not_found" });
 });
+
+test("the integrated preview rereads the same lesson after spending an extension", async () => {
+  const service = new PreviewLessonsService("lessonsMany");
+  const target = { scope, academyId: A, lessonId: "00000000-0000-4000-8000-000000000127" };
+  const before = await service.lesson(target);
+  assert.ok(before.ok && before.value.lesson.state === "expired");
+  const request = { ...target, key: service.access.newKey() };
+  const result = await service.access.extend(request);
+  assert.ok(result.ok);
+  assert.deepEqual(await service.access.extend(request), result);
+  const after = await service.lesson(target);
+  assert.ok(after.ok && after.value.lesson.access.status === "active");
+  assert.equal(after.value.lesson.access.expiresAt, result.grant.expiresAt);
+  const unit = await service.unit({ scope, academyId: A, unitId: UNIT, show: "mine" });
+  assert.ok(unit.ok);
+  const section = unit.value.children.find((node) => node.kind === "section" && node.children.some((row) => row.id === target.lessonId));
+  assert.ok(section?.kind === "section");
+  const row = section.children.find((node) => node.id === target.lessonId);
+  assert.ok(row?.kind === "lesson" && row.state === "start");
+  assert.deepEqual(row.access, after.value.lesson.access);
+});

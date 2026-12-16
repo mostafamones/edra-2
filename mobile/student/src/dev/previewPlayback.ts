@@ -53,7 +53,9 @@ export class PreviewPlaybackService extends Model implements PlaybackService {
   async authorize(lesson: LessonRef, itemId: string): Promise<PlaybackResult<Material>> {
     await wait(400, lesson.signal);
     this.authorizations += 1;
-    const result = this.authorization(itemId);
+    const result: PlaybackResult<Material> = itemId === "00000000-0000-4000-8000-000000000173"
+      ? { ok: true, value: { itemId, kind: "document", url: PREVIEW_PLAYER.media.poster, expiresAt: new Date(Date.now() + 120_000).toISOString() } }
+      : this.authorization(itemId);
     this.note(`authorize #${this.authorizations} → ${result.ok ? describe(result.value) : result.failure.kind}`);
     return result;
   }

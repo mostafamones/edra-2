@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, View, type LayoutChangeEvent, type ScrollViewInstance, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
 
 import { ArtworkBanner, Hairline, Icon, InlineFeedback, LAYOUT, SPACING, Text, useTheme } from "../../design/index.ts";
@@ -21,7 +21,7 @@ import { unitRows, type UnitRowItem } from "./unitPage.ts";
 export function UnitPage({ target, context, openLesson, close }: LessonsDestinationProps<UnitTarget>) {
   const { service, memory } = useLessonPages();
   const [model] = useState(
-    () => new UnitModel({ service, scope: context.scope, academyId: target.academyId, unitId: target.unitId, show: target.show, memory }),
+    () => new UnitModel({ service, onAccessLost: context.shell.reloadAcademies, scope: context.scope, academyId: target.academyId, unitId: target.unitId, show: target.show, memory }),
   );
   useEffect(() => {
     model.start();
@@ -29,7 +29,7 @@ export function UnitPage({ target, context, openLesson, close }: LessonsDestinat
   }, [model]);
   const academy = context.academies.find((item) => item.id.toLowerCase() === target.academyId.toLowerCase());
   const known = context.academies.length > 0;
-  useEffect(() => model.setContext({ academy, known, refreshCount: context.refreshCount }), [model, academy, known, context.refreshCount]);
+  useLayoutEffect(() => model.setContext({ academy, known, refreshCount: context.refreshCount }), [model, academy, known, context.refreshCount]);
   return <UnitView model={model} academyName={academy?.name ?? ""} openLesson={openLesson} close={close} signOut={context.shell.signOut} />;
 }
 
@@ -54,10 +54,17 @@ function UnitView({
   const rowY = useRef(new Map<string, number>());
   const viewport = useRef(0);
 
+  useLayoutEffect(() => {
+    if (!page) {
+      listY.current = null;
+      rowY.current.clear();
+    }
+  }, [page]);
+
   // Applies the pending restore once its target is laid out: the remembered offset, or the Continue lesson.
   const applyRestore = useCallback(() => {
     const restore = model.restore;
-    if (!restore || !scroll.current) return;
+    if (!restore || !scroll.current || !viewport.current || listY.current === null) return;
     if (restore.kind === "offset") {
       scroll.current.scrollTo({ y: restore.y, animated: false });
       model.restored();
@@ -69,6 +76,12 @@ function UnitView({
     scroll.current.scrollTo({ y: Math.max(0, listY.current + y - viewport.current * 0.4), animated: false });
     model.restored();
   }, [model]);
+
+  useLayoutEffect(() => {
+    if (!page || !model.restore) return;
+    const frame = requestAnimationFrame(applyRestore);
+    return () => cancelAnimationFrame(frame);
+  }, [model, page, applyRestore]);
 
   const onScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => model.saveOffset(event.nativeEvent.contentOffset.y);
   const rows = page ? unitRows(page.children, state.expanded, name) : [];
@@ -83,6 +96,7 @@ function UnitView({
       onContentSizeChange={applyRestore}
       onViewportHeight={(height) => {
         viewport.current = height;
+        requestAnimationFrame(applyRestore);
       }}
     >
       {state.refreshError ? <InlineFeedback tone="warning" title={state.refreshError} actionLabel={PAGE_MESSAGES.retry} onAction={() => model.refresh()} /> : null}
@@ -115,7 +129,7 @@ function UnitView({
             style={styles.bleed}
             onLayout={(event: LayoutChangeEvent) => {
               listY.current = event.nativeEvent.layout.y;
-              applyRestore();
+              requestAnimationFrame(applyRestore);
             }}
           >
             <Hairline />
@@ -125,7 +139,7 @@ function UnitView({
                 onLayout={(event: LayoutChangeEvent) => {
                   if (row.kind !== "lesson") return;
                   rowY.current.set(row.row.id, event.nativeEvent.layout.y);
-                  if (model.restore?.kind === "lesson" && model.restore.lessonId === row.row.id) applyRestore();
+                  if (model.restore?.kind === "lesson" && model.restore.lessonId === row.row.id) requestAnimationFrame(applyRestore);
                 }}
               >
                 {row.kind === "section" ? (
@@ -243,7 +257,7 @@ const styles = StyleSheet.create({
   },
   open: { transform: [{ rotate: "90deg" }] },
   grow: { flex: 1, minWidth: 0, gap: 2 },
-  leading: { width: 24, alignItems: "center" },
+  leading: { minWidth: 24, alignItems: "center" },
   number: { fontVariant: ["tabular-nums"] },
   guide: { position: "absolute", top: 0, bottom: 0, width: StyleSheet.hairlineWidth },
 });

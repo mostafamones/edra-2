@@ -19,6 +19,7 @@ import { AccountScope } from "../../core/scope.ts";
 import { deferred, flush } from "../registration/testSupport.ts";
 import { canExtend, canRedeemCoupon, duration, itemHandler, itemView, lessonAccess, prerequisiteViews, primaryPlay } from "./lessonPage.ts";
 import { LESSONS_MESSAGES, PAGE_MESSAGES } from "./messages.ts";
+import { mediaNeighbor } from "./media.ts";
 import { LessonModel, UnitModel, unavailableStatus } from "./pageModels.ts";
 import { lessonNumbers, pathTo, sectionCount, UnitMemory, unitRows } from "./unitPage.ts";
 
@@ -197,8 +198,8 @@ test("activities follow teaching order; material honours the lesson's gate and w
   const active = detail("resume");
   const views = active.items.map((entry) => itemView(entry, active));
   assert.deepEqual(views.map((view) => [view.action, view.locked]), [["play", false], ["document", false], ["assessment", false], ["answers", false]]);
-  const locked = detail("locked", { lockReason: "lesson_order", blocker: { lessonId: null, title: null } });
-  assert.deepEqual(locked.items.map((entry) => itemView(entry, locked).locked), [true, true, false, false], "the order gate is the lesson's state, not item flags");
+  const locked = detail("locked", { access: { status: "active", expiresAt: null }, lockReason: "lesson_order", blocker: { lessonId: null, title: null } });
+  assert.deepEqual(locked.items.map((entry) => itemView(entry, locked).locked), [true, false, false, false], "the order gate is the lesson's state, not item flags");
   const unavailable = itemView(item("assessment", { available: false }), active);
   assert.equal(unavailable.locked, true);
   assert.equal(itemView(item("explanation", { progress: { completed: true, watchedSeconds: 330, durationSeconds: 332, positionSeconds: null } }), active).subtitle, "Watched · 5:32");
@@ -227,7 +228,9 @@ test("prerequisites show only while unmet, coupons and the extension only where 
   assert.equal(canExtend(detail("revoked", { extensionAvailable: true })), false, "no extension bypass for revoked access");
   assert.equal(canRedeemCoupon(detail("locked", { couponType: "Unit pass" })), true);
   assert.equal(canRedeemCoupon(detail("expired", { couponType: "Unit pass" })), true);
-  assert.equal(canRedeemCoupon(detail("revoked", { couponType: "Unit pass" })), false);
+  assert.equal(canRedeemCoupon(detail("revoked", { couponType: "Unit pass" })), true);
+  assert.equal(canRedeemCoupon(detail("expired", { couponType: "Unit pass", prerequisitesMet: false })), false);
+  assert.equal(canExtend(detail("expired", { extensionAvailable: true, prerequisitesMet: false })), false);
   assert.equal(canRedeemCoupon(detail("locked", { couponType: null })), false);
   assert.equal(canRedeemCoupon(detail("locked", { couponType: "Unit pass", lockReason: "lesson_order" })), false);
 
@@ -412,4 +415,26 @@ test("an unauthenticated or cancelled answer commits nothing (the session signs 
   await flush();
   assert.equal(model.phase, "loading");
   assert.equal(model.error, null);
+});
+
+test("only eligible adjacent explanations can auto-advance, earned answers always require a tap", () => {
+  const page = detail("resume");
+  assert.deepEqual(page.items.map((row) => mediaNeighbor(page, row)?.kind), ["video", "other", undefined, "other"]);
+  const expired = detail("expired");
+  assert.deepEqual(expired.items.map((row) => mediaNeighbor(expired, row)?.kind), [undefined, undefined, undefined, "other"]);
+  assert.equal(mediaNeighbor(page, item("answer", { available: false })), null);
+  assert.equal(mediaNeighbor(page, undefined), null);
+});
+
+test("an academy refusal invalidates the shell, while a missing lesson only clears that page", async () => {
+  for (const error of ["learning_unavailable", "student_required", "not_found"] as const) {
+    const { service, lessonCalls } = scripted();
+    let invalidations = 0;
+    const model = new LessonModel({ service, scope: new AccountScope("student"), academyId: A, lessonId: id(4), onAccessLost: () => invalidations++ });
+    model.start();
+    lessonCalls[0]!.answer({ ok: false, error });
+    await flush();
+    assert.equal(model.value, null);
+    assert.equal(invalidations, error === "not_found" ? 0 : 1);
+  }
 });

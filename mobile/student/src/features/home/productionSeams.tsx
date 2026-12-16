@@ -8,8 +8,7 @@ import type { HomeSeams } from "./seams.ts";
 /**
  * The Home seams production binds: the student ID shortcut (docs/id.md) and the Lessons tab with its unit and
  * lesson pages (docs/lessons.md, docs/unit-and-lesson.md). Each is bound only with its service; an unbound
- * seam hides its control. `lessonActions` binds the later player, document, assessment, coupon and extension
- * flows; none exists yet, so production passes none and the lesson page shows no control for them.
+ * seam hides its control. `lessonActions` supplies playback and access services for both tabs.
  */
 export function productionHomeSeams({
   home,

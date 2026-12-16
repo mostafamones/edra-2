@@ -289,10 +289,10 @@ export type PreviewAccessScenario = keyof typeof PREVIEW_ACCESS.scenarios;
 /** Synthetic Home content for the joining preview's student Home (never in production). */
 export const PREVIEW_HOME = {
   unit: "Preview unit: Circular motion",
-  lesson: "Preview lesson: Centripetal force",
+  lesson: PREVIEW_LESSONS.titles.acceleration,
   otherUnit: "Preview unit: Essay structure",
-  otherLesson: "Preview lesson: Topic sentences",
-  looseLesson: "Preview lesson: Revision notes",
+  otherLesson: PREVIEW_LESSONS.titles.notes,
+  looseLesson: PREVIEW_LESSONS.titles.gravity,
   classTitle: "Preview physics class",
   room: "Preview Room 3",
   exam: "Preview unit 3 exam",

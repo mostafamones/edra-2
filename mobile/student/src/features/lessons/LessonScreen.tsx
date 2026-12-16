@@ -1,4 +1,8 @@
-import { useEffect, useState } from "react";
+import { LessonAccess } from "./access/LessonAccess.tsx";
+import { LessonMedia } from "./LessonMedia.tsx";
+import { yearSpan } from "../academy/messages.ts";
+import type { HomeContext } from "../home/seams.ts";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
 import type { LessonPage as LessonPageData } from "../../api/studentLessons.ts";
@@ -25,20 +29,18 @@ import { useLessonPages } from "./pagesContext.tsx";
 
 /**
  * Milestone 13's lesson page (`LessonsDestinations.lesson`): the lesson's place, access and progress, unmet
- * prerequisites, its ordered material and related work, and the Next lesson. Playback, documents,
- * assessments, coupons and the extension are typed `LessonActions` for later milestones; an unbound action
- * hides its control. The owning academy is fixed by the target, whatever Home's selection.
+ * prerequisites, its ordered material and related work, and the Next lesson. The same scoped playback and access services serve both tabs. Unbound actions hide their controls. The owning academy is fixed by the target, whatever Home's selection.
  */
 export function LessonPage({ target, context, openLesson, close }: LessonsDestinationProps<LessonTarget>) {
   const { service, actions } = useLessonPages();
-  const [model] = useState(() => new LessonModel({ service, scope: context.scope, academyId: target.academyId, lessonId: target.lessonId }));
+  const [model] = useState(() => new LessonModel({ service, onAccessLost: context.shell.reloadAcademies, scope: context.scope, academyId: target.academyId, lessonId: target.lessonId }));
   useEffect(() => {
     model.start();
     return () => model.dispose();
   }, [model]);
   const academy = context.academies.find((item) => item.id.toLowerCase() === target.academyId.toLowerCase());
   const known = context.academies.length > 0;
-  useEffect(() => model.setContext({ academy, known, refreshCount: context.refreshCount }), [model, academy, known, context.refreshCount]);
+  useLayoutEffect(() => model.setContext({ academy, known, refreshCount: context.refreshCount }), [model, academy, known, context.refreshCount]);
   const state = useModel(model);
   const page = state.phase === "ready" ? state.value : null;
   const name = page?.academy.name ?? academy?.name ?? "";
@@ -55,17 +57,19 @@ export function LessonPage({ target, context, openLesson, close }: LessonsDestin
         onBack={close}
         onSignOut={context.shell.signOut}
       />
-      {page ? <LessonBody page={page} actions={actions} openLesson={openLesson} reload={() => model.reload()} /> : null}
+      {page ? <LessonBody context={context} page={page} actions={actions} openLesson={openLesson} reload={() => model.reload()} /> : null}
     </PageFrame>
   );
 }
 
 function LessonBody({
+  context,
   page,
-  actions,
+  actions: bindings,
   openLesson,
   reload,
 }: {
+  context: HomeContext;
   page: LessonPageData;
   actions: LessonActions;
   openLesson?: (target: LessonTarget) => void;
@@ -73,6 +77,16 @@ function LessonBody({
 }) {
   const { colors } = useTheme();
   const { lesson, academy, place } = page;
+  const [mediaId, setMediaId] = useState<string | null>(null);
+  const actions: LessonActions = bindings.playback ? {
+    ...bindings,
+    play: ({ itemId }) => setMediaId(itemId),
+    openDocument: ({ itemId }) => setMediaId(itemId),
+  } : bindings;
+  const accessService = bindings.lessonAccess;
+  const showActions = accessService && (lesson.state === "expired" || lesson.state === "revoked" || lesson.lockReason === "access");
+  const owning = context.academies.find((row) => row.id === academy.id);
+  const year = context.detail?.academy.id === academy.id ? context.detail.startYear : null;
   const base: LessonActionContext = { academyId: academy.id, academyName: academy.name, lessonId: lesson.id, lessonTitle: lesson.title, reload };
   const access = lessonAccess(lesson, academy.name);
   const palette = colors.status[access.tone];
@@ -86,6 +100,7 @@ function LessonBody({
   const open = (target: { id: string; title: string }) => (openLesson ? () => openLesson(lessonTarget(academy.id, target)) : undefined);
 
   const openItem = (view: ItemView) => {
+    if (bindings.playback && !view.locked && view.item.kind === "answer") return () => setMediaId(view.item.id);
     if (!itemHandler(view, actions)) return undefined;
     const { item } = view;
     switch (view.action) {
@@ -138,6 +153,18 @@ function LessonBody({
         </View>
       </ArtworkBanner>
 
+      {mediaId && bindings.playback && owning?.access === "active" ? (
+        <LessonMedia page={page} scope={context.scope} playback={bindings.playback} itemId={mediaId}
+          onSelect={setMediaId} onClose={() => { setMediaId(null); context.shell.refreshLearning(); }} onReload={reload} />
+      ) : null}
+      {showActions && accessService ? (
+        <LessonAccess key={`${context.scope.userId}|${academy.id}|${lesson.id}`}
+          input={{ ...lesson, lessonId: lesson.id, academyId: academy.id, academyName: academy.name,
+            academyAccess: owning?.access ?? "no_current_year", yearLabel: year ? yearSpan(year) : null }}
+          service={accessService} scope={context.scope} onGranted={context.shell.refreshLearning} onReread={context.shell.refreshLearning}
+          onOpenPrerequisite={openLesson ? (item) => openLesson({ academyId: academy.id, lessonId: item.lessonId, title: item.lessonTitle }) : undefined}
+        />
+      ) : (
       <View style={styles.status} accessible accessibilityRole={access.tone === "danger" || access.tone === "warning" ? "alert" : "summary"} accessibilityLabel={[access.title, access.detail, access.activities].filter(Boolean).join(". ")}>
         <View style={[styles.statusIcon, { backgroundColor: access.tone === "neutral" ? colors.surfaceMuted : palette.background }]}>
           <Icon name={access.icon} size={20} color={tint} opticallyCenter={access.icon === "play"} />
@@ -156,6 +183,7 @@ function LessonBody({
           ) : null}
         </View>
       </View>
+      )}
 
       {lesson.description.trim() ? <Text variant="body">{lesson.description.trim()}</Text> : null}
 
@@ -181,7 +209,7 @@ function LessonBody({
         </View>
       ) : null}
 
-      {prerequisites.length ? (
+      {!showActions && prerequisites.length ? (
         <View style={styles.section}>
           <Text variant="section" accessibilityRole="header">
             {PAGE_MESSAGES.prerequisites}
@@ -216,7 +244,7 @@ function LessonBody({
               <View key={view.item.id}>
                 <Row
                   icon={view.locked ? "lock-password" : view.icon}
-                  iconTone={view.completed ? "success" : "neutral"}
+                  iconTone={!view.locked && view.completed ? "success" : "neutral"}
                   title={view.item.title}
                   subtitle={view.subtitle}
                   trailing={view.locked ? PAGE_MESSAGES.unavailableItem : null}

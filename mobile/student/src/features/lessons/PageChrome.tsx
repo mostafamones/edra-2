@@ -33,6 +33,7 @@ export function PageFrame({
   return (
     <ScrollView
       ref={scrollRef}
+      keyboardShouldPersistTaps="handled"
       style={{ backgroundColor: colors.background }}
       contentInsetAdjustmentBehavior="automatic"
       contentContainerStyle={styles.content}

@@ -1,8 +1,10 @@
+import type { LessonAccessService } from "../../api/lessonAccess.ts";
+import type { PlaybackService } from "../../api/studentPlayback.ts";
 import type { AssessmentKind } from "../../api/studentLessons.ts";
 
 /**
  * Typed seams from the lesson page to later milestones: the player, documents, assessments (Work), coupon
- * redemption and the annual access extension. None is bound in production yet; while a seam is unbound its
+ * redemption and the annual access extension. Production binds the playback and access services. While a callback is unbound its
  * control is hidden, so the lesson page never shows a dead or fake action.
  *
  * Requests carry identifiers and titles for the destination's header only, never tokens, playback ids or
@@ -47,6 +49,8 @@ export type CouponRequest = LessonActionContext & Readonly<{ couponType: string 
 export type ExtensionRequest = LessonActionContext & Readonly<{ expiredAt: string | null }>;
 
 export type LessonActions = Readonly<{
+  lessonAccess?: LessonAccessService | null;
+  playback?: Readonly<{ service: PlaybackService; youtubeOrigin: string }> | null;
   play?: ((request: PlayRequest) => void) | null;
   openDocument?: ((request: DocumentRequest) => void) | null;
   openAssessment?: ((request: AssessmentRequest) => void) | null;
