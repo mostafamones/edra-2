@@ -8,6 +8,8 @@ export { STUDENT_APP_ID, STUDENT_SCHEME };
 // Stops config resolution (prebuild, run, export, start) on partial or unsafe public values.
 assertEnvironment(process.env);
 
+const cameraPermission = "Allow Edra Student to scan academy invitation QR codes and photograph written work.";
+
 const config: ExpoConfig = {
   name: "Edra Student",
   slug: "edra-student",
@@ -48,11 +50,18 @@ const config: ExpoConfig = {
     // Keychain/Keystore credentials. Android Auto Backup excludes SecureStore data (its Keystore key
     // can't be restored on another device); no Face ID prompt is used.
     ["expo-secure-store", { faceIDPermission: false, configureAndroidBackup: true }],
-    // QR scanning of academy invitations only: camera, no microphone or audio recording.
+    [
+      "expo-image-picker",
+      {
+        cameraPermission,
+        photosPermission: "Allow Edra Student to attach selected photos of written work.",
+        microphonePermission: false,
+      },
+    ],
     [
       "expo-camera",
       {
-        cameraPermission: "Allow Edra Student to use the camera to scan academy invitation QR codes.",
+        cameraPermission,
         microphonePermission: false,
         recordAudioAndroid: false,
         barcodeScannerEnabled: true,

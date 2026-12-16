@@ -70,8 +70,12 @@ expect("iOS project has no signing team", !pbxproj.includes("DEVELOPMENT_TEAM"))
 expect("iOS has no arbitrary loads", !/NSAllowsArbitraryLoads<\/key>\s*<true\/>/.test(infoPlist));
 expect("iOS requests no Face ID usage", !infoPlist.includes("NSFaceIDUsageDescription"));
 expect(
-  "iOS explains camera use for invitation QR codes",
-  /<key>NSCameraUsageDescription<\/key>\s*<string>[^<]*invitation QR codes[^<]*<\/string>/.test(infoPlist),
+  "iOS explains camera use for invitations and written work",
+  /<key>NSCameraUsageDescription<\/key>\s*<string>[^<]*invitation QR codes[^<]*written work[^<]*<\/string>/.test(infoPlist),
+);
+expect(
+  "iOS explains photo selection for written work",
+  /<key>NSPhotoLibraryUsageDescription<\/key>\s*<string>[^<]*written work[^<]*<\/string>/.test(infoPlist),
 );
 expect("iOS requests no microphone usage", !infoPlist.includes("NSMicrophoneUsageDescription"));
 
@@ -98,7 +102,7 @@ for (const rules of ["secure_store_backup_rules.xml", "secure_store_data_extract
   } catch {}
   expect(`Android ${rules} excludes SecureStore preferences`, /<exclude[^>]+path="SecureStore"/.test(content));
 }
-expect("Android requests the camera for QR scanning", manifest.includes('android.permission.CAMERA"'));
+expect("Android requests the camera for invitations and written work", manifest.includes('android.permission.CAMERA"'));
 for (const permission of ["RECORD_AUDIO", "READ_EXTERNAL_STORAGE", "WRITE_EXTERNAL_STORAGE", "SYSTEM_ALERT_WINDOW"]) {
   expect(
     `Android removes ${permission}`,
