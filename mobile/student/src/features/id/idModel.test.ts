@@ -52,8 +52,11 @@ test("loads, switches by tab or swipe and never remembers the last ID", async ()
   assert.equal(model.current?.academy.id, B);
   model.show(0);
   assert.equal(model.current?.academy.id, A);
-  model.show(5);
-  assert.equal(model.index, 0, "out of range is ignored");
+  for (const invalid of [NaN, Infinity, -1, 0.5, 5]) {
+    model.show(invalid);
+    assert.equal(model.index, 0, `invalid page ${invalid} is ignored`);
+    assert.equal(model.current?.academy.id, A);
+  }
   model.dispose();
 
   const again = new StudentIdModel({ service: source, scope, academyId: B });

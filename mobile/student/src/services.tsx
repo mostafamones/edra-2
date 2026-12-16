@@ -13,6 +13,7 @@ import { ApiSetupService, type SetupService } from "./api/studentSetup.ts";
 import { ApiStudentIdsService, type StudentIdsService } from "./api/studentIds.ts";
 import { ApiLessonsService, type StudentLessonsService } from "./api/studentLessons.ts";
 import { ApiPlaybackService, type PlaybackService } from "./api/studentPlayback.ts";
+import { ApiStudentHomeService, type StudentHomeService } from "./api/studentHome.ts";
 import { ProductionRegistrationService } from "./auth/productionRegistration.ts";
 import type { RegistrationService } from "./auth/registration.ts";
 import { SessionController } from "./auth/session.ts";
@@ -79,6 +80,11 @@ export type AppServices = Readonly<{
    * client, and the student origin for the YouTube embed. `null` until public configuration exists.
    */
   playback: PlaybackServices | null;
+  /**
+   * The student Home read (docs/home.md#content): Continue learning, next class, Today, My records, the
+   * preferred name and unread count, over the scoped bearer client. `null` until public configuration exists.
+   */
+  home: StudentHomeService | null;
 }>;
 
 export type PlaybackServices = Readonly<{ service: PlaybackService; youtubeOrigin: string }>;
@@ -126,6 +132,7 @@ export function appServices(): AppServices {
   const lessons = api ? new ApiLessonsService(api) : null;
   const playback: PlaybackServices | null =
     api && configuration.status === "configured" ? { service: new ApiPlaybackService(api), youtubeOrigin: configuration.configuration.apiOrigin } : null;
+  const home = api ? new ApiStudentHomeService(api) : null;
   const setup = api && authority ? new ApiSetupService({ api, accessToken: () => authority.accessToken(false) }) : null;
   const invitations: InvitationServices | null =
     api && publicApi && configuration.status === "configured"
@@ -142,7 +149,7 @@ export function appServices(): AppServices {
   });
   void session.restore();
   void links.start(Linking);
-  shared = Object.freeze({ configuration, session, api, publicApi, links, registration, authHandoff: new AuthHandoff(), setup, invitations, academies, studentIds, lessons, playback });
+  shared = Object.freeze({ configuration, session, api, publicApi, links, registration, authHandoff: new AuthHandoff(), setup, invitations, academies, studentIds, lessons, home, playback });
   return shared;
 }
 

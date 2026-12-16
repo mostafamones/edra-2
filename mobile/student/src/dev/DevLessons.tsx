@@ -7,12 +7,13 @@ import { Hairline, ListRow, SPACING, useTheme } from "../design/index.ts";
 import { JoiningRoot } from "../features/joining/JoiningRoot.tsx";
 import type { HomeSeams } from "../features/home/seams.ts";
 import type { LessonActionContext, LessonActions } from "../features/lessons/actions.ts";
-import { LessonsTab } from "../features/lessons/LessonsTab.tsx";
+import { LESSON_PAGES, LessonsTab } from "../features/lessons/LessonsTab.tsx";
 import { LinkIntake } from "../links/intake.ts";
 import { PendingInvitationStore } from "../links/pendingInvitation.ts";
 import type { RootScreenProps } from "../navigation/RootNavigator.tsx";
 import { memoryItems } from "./DevJoin.tsx";
 import { AppearanceToggle } from "./DevRegistration.tsx";
+import { PreviewStudentHomeService } from "./previewStudentHome.ts";
 import { PreviewJoinService } from "./previewJoin.ts";
 import { PreviewLessonsService, academiesScenario } from "./previewLessons.ts";
 import { PREVIEW_JOIN, PREVIEW_LESSONS, type PreviewLessonsScenario } from "./samples.ts";
@@ -51,7 +52,12 @@ export function DevLessons({ navigation, route }: RootScreenProps<"DevLessons">)
     const join = new PreviewJoinService(academiesScenario(scenario));
     const lessons = new PreviewLessonsService(scenario);
     const pages = { service: lessons, actions: scenario === "lessonsActions" ? previewActions() : null };
-    const home: HomeSeams = { tabs: { lessons: (context) => <LessonsTab context={context} service={lessons} pages={pages} /> } };
+    const home: HomeSeams = {
+      feed: new PreviewStudentHomeService(academiesScenario(scenario), () => join.academies.snapshot()),
+      lesson: LESSON_PAGES.lesson,
+      lessonPages: pages,
+      tabs: { lessons: (context) => <LessonsTab context={context} service={lessons} pages={pages} /> },
+    };
     return {
       join,
       home,

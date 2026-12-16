@@ -63,7 +63,7 @@ export class HomeModel extends Model {
   refreshing = false;
   /** The last refresh failed while the current view stays valid. Cleared by the next load or refresh. */
   refreshError: string | null = null;
-  /** Increments after every successful refresh, so Home sections (later content) reload with it. */
+  /** Increments after every successful refresh, so Home's content and tabs reload with it. */
   refreshCount = 0;
 
   private readonly deps: HomeModelDependencies;
@@ -105,6 +105,15 @@ export class HomeModel extends Model {
     } else if (this.phase === "ready" && this.detail.status === "failed" && this.selection?.kind === "academy") {
       void this.loadDetail(this.selection.academyId);
     }
+  }
+
+  /**
+   * Re-read the academy list from scratch: Home's content reported that the selected academy is gone or the
+   * account lost authority. The list settles the selection, empties Home or blocks the account.
+   */
+  reload(): void {
+    if (this.disposed || !this.started) return;
+    void this.load();
   }
 
   select(selection: HomeSelection): void {
