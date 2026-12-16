@@ -12,6 +12,7 @@ import { DevSetup, DevSetupScenarios } from "./DevSetup.tsx";
 import { DevSignIn } from "./DevSignIn.tsx";
 import { DevStudentId, DevStudentIdScenarios } from "./DevStudentId.tsx";
 import { DevLessons, DevLessonsScenarios } from "./DevLessons.tsx";
+import { DevLessonAccess, DevLessonAccessScenarios } from "./DevLessonAccess.tsx";
 
 type RootStack = ReturnType<typeof createNativeStackNavigator<RootStackParamList>>;
 
@@ -46,6 +47,8 @@ export function developmentScreens(Stack: RootStack) {
       <Stack.Screen name="DevStudentId" component={DevStudentId} options={{ headerBackButtonDisplayMode: "minimal" }} />
       <Stack.Screen name="DevLessonsScenarios" component={DevLessonsScenarios} options={{ title: "Lessons preview" }} />
       <Stack.Screen name="DevLessons" component={DevLessons} options={{ headerShown: false }} />
+      <Stack.Screen name="DevLessonAccessScenarios" component={DevLessonAccessScenarios} options={{ title: "Lesson access preview" }} />
+      <Stack.Screen name="DevLessonAccess" component={DevLessonAccess} options={{ title: "Lesson", headerBackButtonDisplayMode: "minimal" }} />
     </Stack.Group>
   );
 }

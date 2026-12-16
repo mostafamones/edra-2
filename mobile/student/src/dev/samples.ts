@@ -205,6 +205,30 @@ export const PREVIEW_LESSONS = {
 } as const;
 
 export type PreviewLessonsScenario = keyof typeof PREVIEW_LESSONS.scenarios;
+/** Lesson access actions over an in-memory preview lesson (never in production). */
+export const PREVIEW_ACCESS = {
+  scenarios: {
+    accessExtension: "Expired: confirm the 48-hour extension",
+    accessExtensionLost: "Extension response lost, then replayed",
+    accessExtensionUsed: "Expired: extension already used",
+    accessExtensionPrerequisites: "Expired: requirements unmet",
+    accessCoupon: "Locked: redeem a coupon",
+    accessCouponLost: "Coupon response lost, then replayed",
+    accessCouponThrottled: "Coupon attempts throttled",
+    accessPrerequisites: "Locked: requirements unmet",
+    accessLocked: "Locked without a coupon type",
+    accessRevoked: "Access revoked",
+  },
+  academy: "Preview Newton Academy",
+  lesson: "Preview: centripetal acceleration",
+  required: "Preview: circular motion basics",
+  requiredWork: "Preview worksheet 4",
+  couponType: "Preview Regular",
+  /** The only code the preview accepts; every other well-formed code is unavailable. */
+  code: "PRV-AB7K-9M3R",
+} as const;
+
+export type PreviewAccessScenario = keyof typeof PREVIEW_ACCESS.scenarios;
 /** Synthetic Home content for the joining preview's student Home (never in production). */
 export const PREVIEW_HOME = {
   unit: "Preview unit: Circular motion",

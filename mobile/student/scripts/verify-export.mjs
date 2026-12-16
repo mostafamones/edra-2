@@ -9,6 +9,7 @@ import {
   PREVIEW_ID,
   PREVIEW_HOME,
   PREVIEW_JOIN,
+  PREVIEW_ACCESS,
   PREVIEW_LESSONS,
   PREVIEW_REGISTRATION,
   PREVIEW_SETUP,
@@ -65,6 +66,14 @@ const MARKERS = [
   ...Object.values(PREVIEW_LESSONS.titles),
   "Lessons preview",
   "Open a lesson",
+  ...Object.values(PREVIEW_ACCESS.scenarios),
+  PREVIEW_ACCESS.academy,
+  PREVIEW_ACCESS.lesson,
+  PREVIEW_ACCESS.required,
+  PREVIEW_ACCESS.requiredWork,
+  PREVIEW_ACCESS.couponType,
+  PREVIEW_ACCESS.code,
+  "Lesson access preview",
 ];
 // Strings the production flow must ship (sign-in, account creation, recovery and setup), so the export is known
 // to include them.

@@ -1,4 +1,4 @@
-import type { PreviewIdScenario, PreviewJoinScenario, PreviewLessonsScenario, PreviewSetupScenario } from "../dev/samples.ts";
+import type { PreviewAccessScenario, PreviewIdScenario, PreviewJoinScenario, PreviewLessonsScenario, PreviewSetupScenario } from "../dev/samples.ts";
 import type { IntakeEvent } from "../links/intake.ts";
 
 /**
@@ -49,6 +49,9 @@ export type RootStackParamList = {
   DevLessonsScenarios: undefined;
   /** A preview scenario id from `PREVIEW_LESSONS.scenarios`; no account data. */
   DevLessons: { scenario: PreviewLessonsScenario };
+  DevLessonAccessScenarios: undefined;
+  /** A preview scenario id from `PREVIEW_ACCESS.scenarios`; no account data. */
+  DevLessonAccess: { scenario: PreviewAccessScenario };
 };
 
 export type RouteName = keyof RootStackParamList;
@@ -58,7 +61,7 @@ export type NavigationTarget = { [K in RouteName]: undefined extends RootStackPa
   : { name: K; params: RootStackParamList[K] } }[RouteName];
 
 export const PRODUCTION_ROUTES = ["Bootstrap", "CreateAccount", "RecoverPassword", "ScanInvitation", "StudentId"] as const satisfies readonly RouteName[];
-export const DEVELOPMENT_ROUTES = ["DevHub", "DevGallery", "DevRouteProbe", "DevInvitation", "DevSignIn", "DevCreateAccount", "DevRecoverPassword", "DevSetupScenarios", "DevSetup", "DevCamera", "DevJoinScenarios", "DevJoin", "DevStudentIdScenarios", "DevStudentId", "DevLessonsScenarios", "DevLessons"] as const satisfies readonly RouteName[];
+export const DEVELOPMENT_ROUTES = ["DevHub", "DevGallery", "DevRouteProbe", "DevInvitation", "DevSignIn", "DevCreateAccount", "DevRecoverPassword", "DevSetupScenarios", "DevSetup", "DevCamera", "DevJoinScenarios", "DevJoin", "DevStudentIdScenarios", "DevStudentId", "DevLessonsScenarios", "DevLessons", "DevLessonAccessScenarios", "DevLessonAccess"] as const satisfies readonly RouteName[];
 
 /** Production always launches the root (bootstrap); development builds open the developer hub. */
 export function initialRoute(isDev: boolean): RouteName {
