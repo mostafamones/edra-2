@@ -1,5 +1,7 @@
 // Wire types for the staff lessons API (web/docs/api/learning.openapi.yaml, `src/modules/content/v1.ts`).
 
+import type { ArtworkFields } from '../../design/artwork/resolve.ts'
+
 export type LessonState = 'draft' | 'review' | 'published' | 'archived'
 export type ItemKind = 'explanation' | 'document' | 'assessment' | 'answer'
 
@@ -15,7 +17,7 @@ export interface LessonActions {
   restore: boolean
 }
 
-export interface LessonRow {
+export interface LessonRow extends ArtworkFields {
   id: string
   title: string
   state: LessonState
@@ -42,7 +44,7 @@ export interface Catalog {
   academic_year: { id: string; start_year: number; closed: boolean } | null
   manager: boolean
   programs: Program[]
-  sections: { id: string; program_id: string; name: string; path: string[] }[]
+  sections: (ArtworkFields & { id: string; program_id: string; name: string; path: string[] })[]
   lessons: LessonRow[]
 }
 
@@ -95,7 +97,7 @@ export interface LessonAsset {
   lesson_id: string
 }
 
-export interface LessonDetail {
+export interface LessonDetail extends ArtworkFields {
   id: string
   state: LessonState
   in_review: boolean

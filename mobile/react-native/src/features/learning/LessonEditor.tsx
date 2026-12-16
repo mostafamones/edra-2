@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { BackHandler, KeyboardAvoidingView, Platform as RNPlatform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native'
+import { Artwork } from '../../design/artwork/Artwork.tsx'
 import { Notice, Text } from '../../design/components.tsx'
 import { useThemeColors as useColors } from '../../design/colors.ts'
 import { useTheme } from '../../design/theme.ts'
@@ -118,7 +119,10 @@ export function LessonEditor({ model, onDone, platform }: { model: LessonModel; 
             </Box>
           )}
           <Text variant="small" color={colors.secondary}>{detail.program.label}</Text>
-          <Text variant="pageTitle" accessibilityRole="header">{draft.title || 'Untitled lesson'}</Text>
+          <View style={styles.heading}>
+            <Artwork artwork={detail.artwork} artwork_color={detail.artwork_color} />
+            <Text variant="pageTitle" style={styles.headingText} accessibilityRole="header">{draft.title || 'Untitled lesson'}</Text>
+          </View>
           <View accessibilityRole="tablist" style={[styles.segments, { backgroundColor: colors.fill }]}>
             {(['material', 'details', 'settings'] as Tab[]).map((t) => (
               <Pressable key={t} accessibilityRole="tab" accessibilityState={{ selected: tab === t }} onPress={() => { setTab(t); setReorder(false) }}
@@ -473,6 +477,8 @@ function RenamePage({ item, platform, onClose, onSave }: { item: DraftItem; plat
 }
 
 const styles = StyleSheet.create({
+  heading: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  headingText: { flex: 1 },
   fill: { flex: 1 },
   content: { paddingHorizontal: 16, paddingTop: 8, gap: 10 },
   saveLine: { flexDirection: 'row', alignItems: 'center', gap: 6 },

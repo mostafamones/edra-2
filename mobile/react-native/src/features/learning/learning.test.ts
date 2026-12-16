@@ -48,6 +48,17 @@ test('catalog filters, sections and statuses follow the web', () => {
   assert.deepEqual(catalogSections(catalog, null, 'all', 'alg').flatMap((s) => s.lessons.map((l) => l.id)), ['a', 'b'])
 })
 
+test('same-named sections keep their own banners even when a lesson overrides its artwork', () => {
+  const catalog: Catalog = {
+    years: [], academic_year: null, manager: false, programs: [],
+    sections: ['physics/prism', 'physics/atom'].map((artwork, i) => ({ id: `s${i}`, program_id: 'p1', name: 'Algebra', path: ['Algebra'], artwork })),
+    lessons: [row('a', { section_id: 's0', artwork: 'physics/orbit' }), row('b', { section_id: 's1' })],
+  }
+  const groups = catalogSections(catalog, 'p1', 'all', '')
+  assert.deepEqual(groups.map(group => group.section?.artwork), ['physics/prism', 'physics/atom'])
+  assert.equal(groups[0].lessons[0].artwork, 'physics/orbit')
+})
+
 test('materials keep attached documents with their video and answers with their assessment', () => {
   const items = [
     { id: 'v', kind: 'explanation' as const, title: 'V', asset_id: 'x' },

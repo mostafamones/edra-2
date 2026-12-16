@@ -16,7 +16,7 @@
     "tokens:check": "node scripts/design-tokens.mjs --check",
     "typecheck": "tsc --noEmit && tsc --noEmit --moduleSuffixes .ios,",
     "test": "node --test 'src/**/*.test.ts' 'preview/**/*.test.ts'",
-    "check": "npm run typecheck && npm test && expo install --check && expo export --platform all --output-dir .export-check --no-minify && rm -rf .export-check",
+    "check": "node scripts/artwork.mjs --check && npm run typecheck && npm test && expo install --check && expo export --platform all --output-dir .export-check --no-minify && rm -rf .export-check",
     "native:check": "node scripts/native-client.mjs check",
     "native:save": "node scripts/native-client.mjs save"
   },

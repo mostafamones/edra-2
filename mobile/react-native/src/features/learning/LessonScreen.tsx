@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, TextInput, View } from 'react-native'
+import { Artwork } from '../../design/artwork/Artwork.tsx'
 import { Notice, Text } from '../../design/components.tsx'
 import { useThemeColors as useColors } from '../../design/colors.ts'
 import { useTheme } from '../../design/theme.ts'
@@ -131,7 +132,10 @@ export function LessonScreen({ model, path, onEdit, onHistory, onAccess, platfor
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: bottom + 110 }]}
         refreshControl={<RefreshControl refreshing={refresh.refreshing} onRefresh={refresh.onRefresh} tintColor={colors.secondary} />}>
         {!!(path ?? detail.program.label) && <Text variant="small" color={colors.secondary}>{path ?? detail.program.label}</Text>}
-        <Text variant="pageTitle" accessibilityRole="header">{title}</Text>
+        <Artwork banner artwork={detail.artwork} artwork_color={detail.artwork_color}
+          fallback={<Text variant="pageTitle" accessibilityRole="header">{title}</Text>}>
+          <Text variant="pageTitle" color="#ffffff" accessibilityRole="header">{title}</Text>
+        </Artwork>
         <View style={styles.statusLine}>
           <Tag text={status} tint={stateTint(status === 'Published' ? 'published' : status === 'In review' || status === 'Changes requested' ? 'review' : 'draft', colors)} />
           {detail.state !== 'archived' && <Text variant="small" color={colors.secondary}>{detail.published_revision ? `Revision ${detail.published_revision} live` : 'Unpublished'}</Text>}

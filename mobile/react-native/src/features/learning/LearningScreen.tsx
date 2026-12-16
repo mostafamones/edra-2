@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native'
+import { Artwork } from '../../design/artwork/Artwork.tsx'
 import { Notice, Text } from '../../design/components.tsx'
 import { useThemeColors as useColors } from '../../design/colors.ts'
 import { useTheme } from '../../design/theme.ts'
@@ -109,16 +110,28 @@ function Lessons({ catalog, navigator, platform }: { catalog: CatalogModel; navi
       : <Empty text="No lessons yet" />
   } else {
     body = sections.map((section) => {
+      const count = `${section.lessons.length} ${section.lessons.length === 1 ? 'lesson' : 'lessons'}`
       const closed = folded.has(section.key) && !searching
       return (
         <View key={section.key} style={styles.section}>
-          <Pressable accessibilityRole="button" accessibilityState={{ expanded: !closed }} accessibilityLabel={`${section.title}, ${section.lessons.length} ${section.lessons.length === 1 ? 'lesson' : 'lessons'}`}
+          <Pressable accessibilityRole="button" accessibilityState={{ expanded: !closed }} accessibilityLabel={`${section.title}, ${count}`}
+            style={({ pressed }) => pressed && { opacity: 0.7 }}
             onPress={() => setFolded((f) => { const n = new Set(f); if (n.has(section.key)) n.delete(section.key); else n.add(section.key); return n })}
-            style={styles.sectionTitle}>
-            <Text variant="section" color={theme.heading} numberOfLines={2} style={styles.shrink}>{section.title}</Text>
-            <FeatureIcon name={closed ? 'chevron-right' : 'arrow-down-01'} size={15} color={colors.secondary} />
-            <View style={styles.fill} />
-            <Text variant="small" color={colors.secondary}>{`${section.lessons.length} ${section.lessons.length === 1 ? 'lesson' : 'lessons'}`}</Text>
+          >
+            <Artwork banner artwork={section.section?.artwork} artwork_color={section.section?.artwork_color} fallback={
+              <View style={styles.sectionTitle}>
+                <Text variant="section" color={theme.heading} numberOfLines={2} style={styles.shrink}>{section.title}</Text>
+                <FeatureIcon name={closed ? 'chevron-right' : 'arrow-down-01'} size={15} color={colors.secondary} />
+                <View style={styles.fill} />
+                <Text variant="small" color={colors.secondary}>{count}</Text>
+              </View>
+            }>
+              <Text variant="section" color="#ffffff" numberOfLines={3}>{section.title}</Text>
+              <View style={styles.meta}>
+                <Text variant="small" color="#ffffff">{count}</Text>
+                <FeatureIcon name={closed ? 'chevron-right' : 'arrow-down-01'} size={15} color="#ffffff" />
+              </View>
+            </Artwork>
           </Pressable>
           {!closed && (
             <View style={[styles.tile, { backgroundColor: colors.tile, borderColor: colors.separator }]}>
@@ -182,9 +195,11 @@ function LessonRowView({ row, onPress }: { row: LessonRow; onPress: () => void }
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={[row.title, summary, STATE_LABEL[status], extra].filter(Boolean).join(', ')} onPress={onPress}
       style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.fill }]}>
-      <View style={[styles.poster, { backgroundColor: theme.soft }]}>
-        <FeatureIcon name="book-open-01" size={22} color={theme.accentText} />
-      </View>
+      <Artwork artwork={row.artwork} artwork_color={row.artwork_color} fallback={
+        <View style={[styles.poster, { backgroundColor: theme.soft }]}>
+          <FeatureIcon name="book-open-01" size={22} color={theme.accentText} />
+        </View>
+      } />
       <View style={styles.text}>
         <Text variant="title" numberOfLines={2}>{row.title}</Text>
         {/* Status leads the metadata line (a dot and coloured text, no pill) so it never truncates on narrow phones. */}

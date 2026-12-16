@@ -21,20 +21,21 @@ export function materialSummary(m: LessonRow['material']): string {
     .filter(Boolean).join(' · ') || 'No materials'
 }
 
-export type CatalogSection = { key: string; title: string; lessons: LessonRow[] }
+export type CatalogSection = { key: string; title: string; section?: Catalog['sections'][number]; lessons: LessonRow[] }
 
 /** Lessons of one program grouped by their section path, in authored order (the server sorts). */
 export function catalogSections(catalog: Catalog, programId: string | null, filter: LessonFilter, search: string): CatalogSection[] {
   const q = search.trim().toLocaleLowerCase()
   const rows = catalog.lessons.filter((l) => (!programId || l.program_id === programId) && matchesFilter(l, filter)
     && (!q || l.title.toLocaleLowerCase().includes(q) || l.section_path.some((s) => s.toLocaleLowerCase().includes(q))))
+  const byId = new Map(catalog.sections.map(s => [s.id, s]))
   const sections = new Map<string, CatalogSection>()
   for (const row of rows) {
     const program = catalog.programs.find((p) => p.id === row.program_id)
     const where = row.section_path.length ? row.section_path.join(' › ') : 'Lessons'
     const title = programId ? where : [program ? programLabel(program) : null, where === 'Lessons' ? null : where].filter(Boolean).join(' · ') || where
-    const key = `${row.program_id}|${row.section_path.join('/')}`
-    if (!sections.has(key)) sections.set(key, { key, title, lessons: [] })
+    const key = `${row.program_id}|${row.section_id ?? JSON.stringify(row.section_path)}`
+    if (!sections.has(key)) sections.set(key, { key, title, section: row.section_id ? byId.get(row.section_id) : undefined, lessons: [] })
     sections.get(key)!.lessons.push(row)
   }
   return [...sections.values()]
