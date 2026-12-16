@@ -75,6 +75,7 @@ export function HomeHost({ service, scope, preferred, onSelect, entrance, onScan
   // A blocked account (staff, unverified number) shows nothing read under its former authority.
   const blocked = state.phase === "blocked";
   const preferredName = blocked ? null : feed.bound ? (feed.account?.name ?? null) : (summary?.preferredName ?? null);
+  const avatarUrl = blocked ? null : (feed.bound ? feed.account?.avatarUrl : summary?.avatarUrl) ?? null;
   const hasUnread = blocked ? null : feed.bound ? (feed.unread === null ? null : feed.unread > 0) : (summary?.hasUnread ?? null);
   // Only the first reveal after the welcome animates; switching, retrying or refreshing never replays it.
   const [staged, setStaged] = useState(entrance);
@@ -101,6 +102,8 @@ export function HomeHost({ service, scope, preferred, onSelect, entrance, onScan
           detail: state.selection.kind === "academy" && detail ? reconciledDetail(detail, currentFeed ? feed.academy(detail.academy.id) : null) : null,
           refreshCount: state.refreshCount,
           shell: {
+            reloadAcademies: () => model.reload(),
+            avatarUrl,
             select: (selection) => {
               unstage();
               model.select(selection);
@@ -120,7 +123,7 @@ export function HomeHost({ service, scope, preferred, onSelect, entrance, onScan
       staged={staged}
       unstage={unstage}
       preferredName={preferredName}
-      avatarUrl={blocked ? null : (feed.bound ? feed.account?.avatarUrl : summary?.avatarUrl) ?? null}
+      avatarUrl={avatarUrl}
       hasUnread={hasUnread}
       context={context}
       seams={seams}

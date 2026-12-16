@@ -66,6 +66,8 @@ export type HomeContext = Readonly<{
 
 /** What a tab's header needs from the shell. Choosing an academy changes the selection for every tab. */
 export type HomeShell = Readonly<{
+  reloadAcademies: () => void;
+  avatarUrl: string | null;
   select: (selection: HomeSelection) => void;
   /** All academies is offered (more than one academy). */
   offersAll: boolean;

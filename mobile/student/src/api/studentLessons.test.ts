@@ -104,12 +104,14 @@ test("Show all and a selected academy are sent as query parameters", async () =>
 
 test("a malformed academy id is never sent", async () => {
   const { service, requests, scope } = harness([json(200, { scope: "mine", academies: [] })]);
+  assert.deepEqual(await service.library({ scope, show: "mine", academyId: "" }), { ok: false, error: "not_connected" });
   assert.deepEqual(await service.library({ scope, show: "mine", academyId: "../ids" }), { ok: false, error: "not_connected" });
   assert.equal(requests.length, 0);
 });
 
 test("strict decoding rejects answers for another scope or academy, duplicates and unknown kinds", () => {
   assert.throws(() => decodeLibrary({ scope: "all", academies: [] }, { show: "mine" }), /scope/);
+  assert.throws(() => decodeLibrary({ scope: "mine", academies: [] }, { show: "mine", academyId: NEWTON }), /another academy/);
   assert.throws(() => decodeLibrary({ scope: "mine", academies: [atlas] }, { show: "mine", academyId: NEWTON }), /another academy/);
   assert.throws(() => decodeLibrary({ scope: "mine", academies: [newton, newton] }, { show: "mine" }), /duplicate/);
   assert.throws(() => decodeLibrary({ scope: "mine", academies: [{ ...newton, entries: [{ ...unit, kind: "section" }] }] }, { show: "mine" }), /kind/);
