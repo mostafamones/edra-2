@@ -211,7 +211,7 @@ function HomeView({ model, feed, staged, unstage, preferredName, avatarUrl, hasU
           onOpenAccount={() => setAccount(true)}
         />
       </Reveal>
-      <Reveal stage="greeting" enabled={staged} style={styles.stack}>
+      <Reveal stage="greeting" enabled={staged} style={styles.greeting}>
         <Greeting preferredName={preferredName} onOpenNotifications={seams.notifications?.open} hasUnread={hasUnread} />
         {notice ? <InlineFeedback tone="danger" title={notice} /> : null}
         {!detailError && refreshError ? <InlineFeedback tone="warning" title={refreshError} actionLabel="Try again" onAction={retryRefresh} /> : null}
@@ -524,6 +524,7 @@ function AcademyRows({ title, academies, onSelect }: { title: string; academies:
 const INSET = HOME_INSET;
 
 const styles = StyleSheet.create({
+  greeting: { gap: SPACING.md, marginVertical: -SPACING.xxs },
   stack: { gap: SPACING.md },
   bleed: { marginHorizontal: -INSET },
   bannerText: { gap: SPACING.xxs },

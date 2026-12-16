@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Pressable, ScrollView, StyleSheet, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance } from "react-native";
 
-import { ArtworkBanner, Button, Icon, InlineFeedback, ListRow, RADII, SPACING, SkeletonBlock, Text, useTheme } from "../../../design/index.ts";
-import { HOME_INSET } from "../HomeChrome.tsx";
+import { ArtworkBanner, Button, Icon, InlineFeedback, LAYOUT, ListRow, RADII, SPACING, SkeletonBlock, Text, useTheme } from "../../../design/index.ts";
 import { HOME_CONTENT_MESSAGES as M } from "./messages.ts";
 import { clampIndex, todayAccessibilityLabel, type CardView, type RecordRowView, type TodayRowView, type UpNextView } from "./present.ts";
 
@@ -73,7 +72,7 @@ function LearningCard({ card }: { card: CardView }) {
             {card.academyName}
           </Text>
         ) : null}
-        <Text variant="section" tone="onBanner" numberOfLines={2}>
+        <Text variant="section" tone="onBanner">
           {card.title}
         </Text>
         <Text variant="caption" tone="onBanner">
@@ -216,7 +215,7 @@ function SectionTitle({ title }: { title: string }) {
   );
 }
 
-/** Full-width rows bleeding past Home's inset, with hairlines between them. */
+/** Offset ListRow padding so leading icons align with the section heading. */
 function Rows({ children }: { children: ReactNode }) {
   return <View style={styles.bleed}>{children}</View>;
 }
@@ -294,14 +293,14 @@ export function RowsSkeleton({ title }: { title: string }) {
 const styles = StyleSheet.create({
   carousel: { gap: SPACING.xs },
   heroPlaceholder: { height: HERO_HEIGHT },
-  cardText: { gap: SPACING.xxs },
-  resume: { alignSelf: "flex-start", marginTop: SPACING.sm },
-  indicators: { flexDirection: "row", justifyContent: "center", alignItems: "center", gap: 4, minHeight: 6 },
+  cardText: { marginHorizontal: -SPACING.xxs, marginTop: -SPACING.xs },
+  resume: { alignSelf: "flex-start", marginStart: -SPACING.xxs, marginBottom: -SPACING.xs },
+  indicators: { flexDirection: "row", justifyContent: "center", alignItems: "center", gap: 4, minHeight: 6, marginBottom: -SPACING.sm },
   dot: { width: 6, height: 6, borderRadius: 3 },
   activeDot: { width: 16 },
   upNextLabel: { flexDirection: "row", alignItems: "center", gap: SPACING.xs, marginBottom: SPACING.xs },
   section: { gap: SPACING.xs },
-  bleed: { marginHorizontal: -HOME_INSET },
+  bleed: { marginHorizontal: -LAYOUT.screenInset },
   skeletonRows: { gap: SPACING.md, paddingVertical: SPACING.xs },
   skeletonRow: { flexDirection: "row", alignItems: "center", gap: SPACING.sm },
   skeletonText: { flex: 1, gap: SPACING.xs },

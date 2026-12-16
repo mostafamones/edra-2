@@ -1,3 +1,4 @@
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { ReactNode, Ref } from "react";
 import { RefreshControl, ScrollView, StyleSheet, View, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance } from "react-native";
 
@@ -16,6 +17,7 @@ export function PageFrame({
   children,
   refreshing,
   onRefresh,
+  customHeader = false,
   scrollRef,
   onScroll,
   onContentSizeChange,
@@ -24,19 +26,21 @@ export function PageFrame({
   children: ReactNode;
   refreshing: boolean;
   onRefresh?: () => void;
+  customHeader?: boolean;
   scrollRef?: Ref<ScrollViewInstance>;
   onScroll?: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
   onContentSizeChange?: (width: number, height: number) => void;
   onViewportHeight?: (height: number) => void;
 }) {
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
   return (
     <ScrollView
       ref={scrollRef}
       keyboardShouldPersistTaps="handled"
       style={{ backgroundColor: colors.background }}
-      contentInsetAdjustmentBehavior="automatic"
-      contentContainerStyle={styles.content}
+      contentInsetAdjustmentBehavior={customHeader ? "never" : "automatic"}
+      contentContainerStyle={[styles.content, customHeader && { paddingTop: insets.top + SPACING.sm, paddingBottom: insets.bottom + SPACING.xl }]}
       onScroll={onScroll}
       scrollEventThrottle={100}
       onContentSizeChange={onContentSizeChange}
