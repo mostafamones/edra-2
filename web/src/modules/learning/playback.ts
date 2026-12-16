@@ -172,7 +172,7 @@ export const progressSession = {
         sequence: body.data.sequence, position: body.data.position_seconds, ranges: body.data.ranges }, context.authority);
       return apiJson(context, snakeKeys(saved));
     } catch (error) {
-      // An unknown, foreign or replaced session cannot take checkpoints; the client starts a new one.
+      // The RPC uses the same refusal for an invalid session and a material that is no longer available.
       return refusal(context, error, { material_unavailable: { code: "PROGRESS_UNAVAILABLE", details: { reason: "session" } } });
     }
   }),

@@ -37,6 +37,7 @@ export async function authorizeLearningMaterial(value: unknown, caller: Authorit
   learningError(error);
   const material = materialSchema.parse(data);
   const deadline = Math.floor(new Date(material.expiresAt).getTime() / 1000);
+  if (!Number.isFinite(deadline)) throw failure("This material is not available.", "material_unavailable");
   if (deadline <= Math.floor(Date.now() / 1000)) throw failure("Your access has expired.", "access_expired");
   if (material.kind === "video" && material.youtubeId) return { kind: "youtube", youtubeId: material.youtubeId, expires: deadline };
   if (material.kind === "video" && material.playbackId) {
@@ -45,17 +46,20 @@ export async function authorizeLearningMaterial(value: unknown, caller: Authorit
       return { kind: "video", playbackId: material.playbackId, token: playback.token, expires: playback.expires,
         thumbnailToken: playbackToken(material.playbackId, "t", deadline).token, storyboardToken: playbackToken(material.playbackId, "s", deadline).token };
     } catch (cause) {
+      if (deadline <= Math.floor(Date.now() / 1000)) throw failure("Your access has expired.", "access_expired");
       throw withLearningCode(cause, "provider_unavailable");
     }
   }
   // A ready video without provider media is a placeholder.
   if (material.kind === "video") return { kind: "placeholder", expires: deadline };
   if (material.kind !== "document" || !material.storagePath) throw failure("This material is not available.", "material_unavailable");
-  const ttl = Math.min(120, deadline - Math.floor(Date.now() / 1000));
+  const issued = Math.floor(Date.now() / 1000);
+  const ttl = Math.min(120, deadline - issued);
   if (ttl <= 0) throw failure("Your access has expired.", "access_expired");
   const signed = await signDocument(material.storagePath, ttl);
+  if (issued + ttl <= Math.floor(Date.now() / 1000)) throw failure("Your access has expired.", "access_expired");
   if (signed.error || !signed.data) throw failure("Could not open this document. Please retry.", "provider_unavailable");
-  return { kind: "document", url: signed.data.signedUrl, expires: Math.floor(Date.now() / 1000) + ttl };
+  return { kind: "document", url: signed.data.signedUrl, expires: issued + ttl };
 }
 
 async function signDocument(path: string, ttl: number) {

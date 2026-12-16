@@ -37,7 +37,7 @@ Watch credit is server side. The server unions the reported watched ranges into 
 
 **Sequence and retry.** Start `sequence` at 1 for each session and increase it by one for every new checkpoint. Keep one checkpoint in flight. The server applies only a sequence greater than the last one it accepted for that session. After a timeout or lost response, resend exactly the same body with the same sequence. If the first attempt was applied, the repeat changes nothing and returns the current totals. Keep a checkpoint's ranges until it is acknowledged, then send them with the next sequence if the save failed. Never reuse a sequence for different ranges, because the server ignores it. Save about every five seconds during playback and when pausing, leaving the player or moving the app to the background.
 
-**Refusals.** `409 PROGRESS_UNAVAILABLE`: `details.reason` `session` means the session is unknown, belongs to someone else or does not belong to this lesson. `content_changed` means the item's video was replaced. In both cases, open a new session. `duration` means the duration cannot be measured, so play without tracking. `403 LESSON_ACCESS_REQUIRED`, `409 LESSON_ORDER_REQUIRED` and `LEARNING_UNAVAILABLE` stop playback as above. `400 INVALID_REQUEST` covers a malformed checkpoint, or a position or range beyond the video's duration.
+**Refusals.** `409 PROGRESS_UNAVAILABLE`: `details.reason` `session` means the session is unknown, belongs to someone else or does not belong to this lesson, or the material is no longer available. `content_changed` means the item's video was replaced. In both cases, open a new session. `duration` means the duration cannot be measured, so play without tracking. `403 LESSON_ACCESS_REQUIRED`, `409 LESSON_ORDER_REQUIRED` and `LEARNING_UNAVAILABLE` stop playback as above. `400 INVALID_REQUEST` covers a malformed checkpoint, or a position or range beyond the video's duration.
 
 ## Coupons and the annual extension
 
@@ -47,7 +47,7 @@ Both operations require `Idempotency-Key: <UUID>`. Create one key per student ac
 - A refusal stores no receipt or grant, although a coupon attempt still counts toward the attempt limit. After correcting a mistyped code, send it with a new key.
 - After a timeout or a `5xx`, retry with the same key and body before showing an outcome. Never infer success or failure from a timeout. Then read the lesson again: `access`, `state` and `extension_available` reflect the result.
 
-**Redeem a coupon.** `POST …/coupon-redemptions` with `{"code": "REG-AB7K-9M3R"}`. Lowercase, spaces, hyphens and the prefix are accepted, as on the web portal. Offer it while the lesson is `locked` with `lock_reason: access` and has a `coupon_type`. The response contains the new grant: its `id`, `issued_at`, and `expires_at` from the lesson's current default duration.
+**Redeem a coupon.** `POST …/coupon-redemptions` with `{"code": "REG-AB7K-9M3R"}`. Lowercase, spaces, hyphens and the prefix are accepted, as on the web portal. Offer it for a lesson with a `coupon_type` that is locked for access, expired or revoked. The server checks whether a coupon was already redeemed. The response contains the new grant: its `id`, `issued_at`, and `expires_at` from the lesson's current default duration.
 
 | Error | Meaning |
 | --- | --- |
@@ -69,7 +69,7 @@ Extensions and coupons do not reopen assessments or unlock answer material.
 
 ## Other errors
 
-- `404 NOT_FOUND`: the academy is not connected, or the lesson or item id is malformed, invisible, upcoming, draft or from another track. Return to the lesson list.
+- `404 NOT_FOUND`: the academy is not connected, or a path ID is malformed, or the lesson is invisible, upcoming or a draft. A valid but absent item on an accessible lesson returns `409 MATERIAL_UNAVAILABLE`. A locked lesson can return `403 LESSON_ACCESS_REQUIRED` before item lookup. Return to the lesson list.
 - `403 LEARNING_UNAVAILABLE` with `details.reason: unavailable`: the database refused the student after the academy check, for example because access changed. Clear protected lesson data for that academy.
 - `429 THROTTLED` (per-user API quota): wait `Retry-After`. Authorization uses the read quota. Progress, coupons and extensions use the write quota.
 - `500 INTERNAL`: retry keyed operations with the same key, and checkpoints with the same sequence.

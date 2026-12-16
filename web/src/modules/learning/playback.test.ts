@@ -121,6 +121,25 @@ describe("POST …/items/{itemId}/authorization", () => {
     expect(mocks.token).not.toHaveBeenCalled();
   });
 
+  it("reports access expiry if the deadline passes during token signing", async () => {
+    database(material({ kind: "video", playbackId: "signed-playback", expiresAt: new Date(NOW + 1000).toISOString() }));
+    mocks.token.mockImplementationOnce(() => {
+      vi.mocked(Date.now).mockReturnValue(NOW + 1000);
+      throw new Error("Playback access has expired.");
+    });
+    expect(await body(await authorize())).toMatchObject({ status: 403, json: { error: { code: "LESSON_ACCESS_REQUIRED" } } });
+  });
+
+  it("never advertises document access beyond its original deadline", async () => {
+    const expiresAt = new Date(NOW + 4000).toISOString();
+    database(material({ kind: "document", storagePath: "academy/private.pdf", expiresAt }));
+    mocks.signed.mockImplementationOnce(async () => {
+      vi.mocked(Date.now).mockReturnValue(NOW + 2000);
+      return { data: { signedUrl: "https://storage.invalid/signed" }, error: null };
+    });
+    expect(await body(await authorize())).toMatchObject({ status: 200, json: { expires_at: expiresAt } });
+  });
+
   it("answers provider and configuration failures as a retryable 503 without their messages", async () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
     const expiresAt = new Date(NOW + 60_000).toISOString();
