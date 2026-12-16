@@ -63,7 +63,7 @@ Entries of an `unavailable` or `failed` academy are never kept, even if a respon
 | `unit` | `LessonsDestinationProps<UnitTarget>`: `target` `{ academyId, unitId, show, title }`, `context`, `openLesson?`, `close` | A unit row (`Unit` route, pushed in the Lessons stack) |
 | `lesson` | `LessonsDestinationProps<LessonTarget>`: `target` `{ academyId, lessonId, title }`, `context`, `openLesson`, `close` | A standalone lesson row, except `upcoming` (no page yet), and from the unit page |
 
-Targets carry identifiers and the header title only; a destination reads its own data and always names the owning academy, never All academies. `UnitTarget.show` keeps the library's scope, as the unit page requires. While a seam is unbound (production today), rows have no chevron or press action, so nothing leads to a dead route. The decoded `LessonRow`, `UnitSummary`, counts and artwork types and decoders in `src/api/studentLessons.ts` are exported for the unit page.
+Targets carry identifiers and the header title only; a destination reads its own data and always names the owning academy, never All academies. `UnitTarget.show` keeps the library's scope, as the unit page requires. While a seam is unbound (production today), rows have no chevron or press action, so nothing leads to a dead route. The decoded `LessonRow`, `UnitSummary`, counts and artwork types and decoders in `src/api/studentLessons.ts` are exported for the unit page. The lesson page's coupon and extension actions are the reusable [lesson access actions](lesson-access.md).
 
 ## Development preview
 
