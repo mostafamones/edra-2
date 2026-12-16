@@ -54,7 +54,10 @@ export function StreamSurface({ model, source, title, fullscreen, onEnded }: Pro
         player.currentTime = seconds;
       },
       setRate: (rate) => {
+        // AVPlayer can start playback when a nonzero rate is assigned.
+        const wasPlaying = player.playing;
         player.playbackRate = rate;
+        if (!wasPlaying) player.pause();
       },
     };
     model.attach(surface);
@@ -129,4 +132,5 @@ function startWhenReady(player: VideoPlayer, model: PlayerModel, pending: RefObj
   player.playbackRate = model.speed;
   model.sourceReady(next.key);
   if (next.autoplay) player.play();
+  else player.pause();
 }
