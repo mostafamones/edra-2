@@ -1,11 +1,11 @@
 # Lessons library
 
-The **Lessons** tab of the [native shell](home.md#shell) lists the student's units and lessons, grouped by academy, in Home's academy context. Product rules come from the owner-approved student specification: `mobile/docs/student/screens.md` (App shell, and Lessons and player), `states.md` (first use and routine states) and `integration.md`, with `lessons.png` and `unit.png`. That specification is not yet on this branch. Data comes only from the bearer lessons contract, `GET /api/v1/student/lessons` (`web/docs/api/student-lessons.md` and `student-lessons.openapi.yaml`, a source contract with no deployment claimed). The unit page, lesson page, search and Home's Continue learning belong to later milestones. The [lesson player](player.md) is built and waits for the lesson page to open it.
+The **Lessons** tab of the [native shell](home.md#shell) lists the student's units and lessons, grouped by academy, in Home's academy context. Product rules come from the owner-approved student specification: `mobile/docs/student/screens.md` (App shell, and Lessons and player), `states.md` (first use and routine states) and `integration.md`, with `lessons.png` and `unit.png`. That specification is not yet on this branch. Data comes only from the bearer lessons contract, `GET /api/v1/student/lessons` (`web/docs/api/student-lessons.md` and `student-lessons.openapi.yaml`, a source contract with no deployment claimed). The [unit and lesson pages](unit-and-lesson.md) open from the library; the [player](player.md), search and Home's Continue learning belong to later milestones.
 
 ## Tab and header
 
 - `RootScreen` binds `HomeSeams.tabs.lessons` through `productionHomeSeams` (`src/features/home/productionSeams.tsx`) whenever the lessons service exists (public configuration). The tab bar therefore appears for every connected account with Home and **Lessons** (`book-open-01`). Work is still unbound.
-- `LessonsTab` (`src/features/lessons/LessonsTab.tsx`) owns the tab's native stack (`LessonsStackParamList`): `Library` without a native header, plus `Unit` and `Lesson` once milestone 13 binds them. Pages pushed inside the tab keep the tab bar; Back returns to the library with its scroll position.
+- `LessonsTab` (`src/features/lessons/LessonsTab.tsx`) owns the tab's native stack (`LessonsStackParamList`): `Library` without a native header, plus `Unit` and `Lesson`, which production binds to the [unit and lesson pages](unit-and-lesson.md). Pages pushed inside the tab keep the tab bar; Back returns to the library with its scroll position.
 - The header repeats Home's **academy selector** and **avatar** (`HomeHeader`, `AcademiesSheet` and `AccountSheet` from `HomeChrome.tsx`). The selection is shared: choosing an academy or All academies on Lessons changes it for Home as well, through `HomeContext.shell` (`select`, `offersAll`, `preferredName`, `openScanner`, `openPaste`, `signOut`). The ID shortcut and bell stay on Home, as in `lessons.png`.
 - **Lessons** title with a native **Show all** switch. Off is My lessons (`show=mine`): held lessons, including expired unrevoked access. On is Show all (`show=all`): eligible publications and upcoming first publications too. The choice lasts for the tab's lifetime and is kept across academy changes.
 
@@ -54,20 +54,20 @@ Entries of an `unavailable` or `failed` academy are never kept, even if a respon
 - **Staff account** (`403 STUDENT_ACCOUNT_REQUIRED`): the library is cleared and blocked with **Sign out**; nothing more is read.
 - **Session**: the model is bound to the account scope of its Home mount. `401` refreshes once in the transport and then signs out; an ended account or a closed tab cancels requests and nothing commits afterwards. Nothing is stored on the device.
 
-## Seams for milestone 13
+## Unit and lesson destinations
 
-`LessonsTab` takes `destinations?: LessonsDestinations` (`src/features/lessons/destinations.ts`):
+`LessonsTab` takes `pages?: LessonPagesBinding` (service and optional `LessonActions`) and `destinations?: LessonsDestinations` (`src/features/lessons/destinations.ts`). Production passes `pages`, which registers `LESSON_PAGES` ([unit and lesson pages](unit-and-lesson.md)):
 
 | Seam | Props | Opened from |
 | --- | --- | --- |
 | `unit` | `LessonsDestinationProps<UnitTarget>`: `target` `{ academyId, unitId, show, title }`, `context`, `openLesson?`, `close` | A unit row (`Unit` route, pushed in the Lessons stack) |
-| `lesson` | `LessonsDestinationProps<LessonTarget>`: `target` `{ academyId, lessonId, title }`, `context`, `openLesson`, `close` | A standalone lesson row, except `upcoming` (no page yet), and from the unit page |
+| `lesson` | `LessonsDestinationProps<LessonTarget>`: `target` `{ academyId, lessonId, title }`, `context`, `openLesson`, `close` | A standalone lesson row (except `upcoming`, which has no page), the unit page, and the lesson page's blocker, prerequisites and Next lesson |
 
-Targets carry identifiers and the header title only; a destination reads its own data and always names the owning academy, never All academies. `UnitTarget.show` keeps the library's scope, as the unit page requires. While a seam is unbound (production today), rows have no chevron or press action, so nothing leads to a dead route. The decoded `LessonRow`, `UnitSummary`, counts and artwork types and decoders in `src/api/studentLessons.ts` are exported for the unit page.
+Targets carry identifiers and the header title only. A destination reads its own data and always names the owning academy, never All academies. `UnitTarget.show` keeps the library's scope, as the unit page requires. Without `pages` or `destinations` (unbound), rows have no chevron or press action, so nothing leads to a dead route.
 
 ## Development preview
 
-**Lessons preview** in the developer hub lists `PREVIEW_LESSONS` scenarios (`src/dev/samples.ts`) over `PreviewLessonsService` (`src/dev/previewLessons.ts`) and the joining preview's academies, inside the production Home shell with a preview account scope: two academies (units with bundled, unbundled and missing artwork, standalone lessons in every state; Show all adds an upcoming and an access-locked lesson), one academy, a failed academy that retries, a suspended academy beside another, nothing held yet (Show all reveals lessons), a library that fails once, a pull to refresh that fails once, a staff account, and **Unit and lesson seams**, which binds placeholder unit and lesson pages showing the typed target they receive. Open the **Lessons** tab after Home loads. Nothing contacts a service. `npm run export:verify` fails if a scenario label, preview title or the preview name ships, and requires the lessons path and library strings.
+**Lessons preview** in the developer hub lists `PREVIEW_LESSONS` scenarios (`src/dev/samples.ts`) over `PreviewLessonsService` (`src/dev/previewLessons.ts`) and the joining preview's academies, inside the production Home shell with a preview account scope: two academies (units with bundled, unbundled and missing artwork, standalone lessons in every state; Show all adds an upcoming and an access-locked lesson), one academy, a failed academy that retries, a suspended academy beside another, nothing held yet (Show all reveals lessons), a library that fails once, a pull to refresh that fails once, and a staff account. Every scenario binds the production unit and lesson pages ([preview](unit-and-lesson.md#development-preview)). Open the **Lessons** tab after Home loads. Nothing contacts a service. `npm run export:verify` fails if a scenario label, preview title or the preview name ships, and requires the lessons path and library strings.
 
 ## Verification
 

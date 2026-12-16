@@ -4,7 +4,8 @@ import type { LessonScope } from "../../api/studentLessons.ts";
 import type { HomeContext } from "../home/seams.ts";
 
 /**
- * Typed navigation seams from the Lessons library to milestone 13. Targets carry identifiers and the title
+ * Typed navigation seams from the Lessons library to the unit and lesson pages (bound in production through
+ * `LessonsTab`'s `pages`, see `LESSON_PAGES`). Targets carry identifiers and the title
  * for the native header only, never tokens or protected lesson data; the destination re-reads its own
  * authority-checked data when it opens. Each always names the owning academy, never All academies.
  */
@@ -33,8 +34,9 @@ export type LessonsDestinationProps<T> = Readonly<{
 }>;
 
 /**
- * Milestone 13 binds these. While a destination is unbound the library shows its rows without a chevron
- * or press action, so nothing in production leads to a dead route.
+ * The unit and lesson page components. Production binds `LESSON_PAGES` (`UnitScreen.tsx`, `LessonScreen.tsx`).
+ * While a destination is unbound the library shows its rows without a chevron or press action, so nothing
+ * leads to a dead route.
  */
 export type LessonsDestinations = Readonly<{
   unit?: ComponentType<LessonsDestinationProps<UnitTarget>> | null;
