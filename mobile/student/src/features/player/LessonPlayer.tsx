@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ActivityIndicator, AppState, Image, Pressable, ScrollView, StyleSheet, Switch, View } from "react-native";
+import { ActivityIndicator, AppState, Image, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import type { PlaybackRefusal, PlaybackService, StreamMaterial, YouTubeMaterial } from "../../api/studentPlayback.ts";
 import type { AccountScope } from "../../core/scope.ts";
-import { Button, Hairline, Icon, LAYOUT, SPACING, StatusBadge, Text, useTheme, type IconName } from "../../design/index.ts";
+import { Button, Hairline, Icon, LabeledSwitch, LAYOUT, SPACING, StatusBadge, Text, useTheme, type IconName } from "../../design/index.ts";
 import { useModel } from "../../services.tsx";
 import { formatTime, PLAYER_MESSAGES, refusalMessage } from "./messages.ts";
 import { AUTO_ADVANCE_SECONDS, autoAdvanceTarget, type NavigationReason, type PlayerNeighbor } from "./neighbors.ts";
@@ -32,6 +32,7 @@ export type LessonPlayerProps<T> = Readonly<{
   academyName?: string | null;
   /** The lesson detail's saved position, used until the progress session answers. */
   resumeHint?: number | null;
+  autoAdvanced?: boolean;
   previous?: PlayerNeighbor<T> | null;
   next?: PlayerNeighbor<T> | null;
   /** Previous/Next taps, and auto-advance to an eligible next video. Progress is saved first (bounded). */
@@ -44,6 +45,8 @@ export type LessonPlayerProps<T> = Readonly<{
   onDocument?: () => void;
   /** The lesson's own content below the player (Lesson and Resources). */
   children?: ReactNode;
+  resources?: ReactNode;
+  startInResources?: boolean;
 }>;
 
 /**
@@ -58,6 +61,7 @@ export function LessonPlayer<T>(props: LessonPlayerProps<T>) {
 function PlayerBody<T>(props: LessonPlayerProps<T>) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  const [resources, setResources] = useState(!!props.startInResources);
   const latest = useRef(props);
   latest.current = props;
   const [model] = useState(
@@ -80,10 +84,13 @@ function PlayerBody<T>(props: LessonPlayerProps<T>) {
   const [upNext, setUpNext] = useState<{ remaining: number } | null>(null);
 
   useEffect(() => {
-    model.start();
+    model.start(props.autoAdvanced);
     const subscription = AppState.addEventListener("change", (state) => {
       if (state === "active") model.foreground();
-      else if (state === "background") model.background();
+      else if (state === "background") {
+        setUpNext(null);
+        model.background();
+      }
     });
     return () => {
       subscription.remove();
@@ -124,7 +131,12 @@ function PlayerBody<T>(props: LessonPlayerProps<T>) {
   /** Saves first (bounded); never navigates after a refusal or unmount, or twice for a double tap. */
   const navigate = async (neighbor: PlayerNeighbor<T>, reason: NavigationReason) => {
     setUpNext(null);
-    if (await model.leave(3_000)) latest.current.onNavigate?.(neighbor.target, reason);
+    if (!(await model.leave(3_000))) return;
+    if (reason === "auto") {
+      const current = autoAdvanceTarget(latest.current.next, latest.current.preferences.autoAdvance);
+      if (AppState.currentState !== "active" || !model.finished || !current) return;
+      latest.current.onNavigate?.(current.target, reason);
+    } else latest.current.onNavigate?.(neighbor.target, reason);
   };
 
   const source = model.source;
@@ -201,20 +213,24 @@ function PlayerBody<T>(props: LessonPlayerProps<T>) {
             {model.trackingState === "untracked" && source ? <StatusBadge label={PLAYER_MESSAGES.untracked} tone="neutral" icon="information-circle" /> : null}
           </View>
         </View>
-        <View style={styles.autoAdvance}>
-          <Text variant="label" importantForAccessibility="no" accessibilityElementsHidden>
-            {PLAYER_MESSAGES.autoAdvance}
-          </Text>
-          <Switch
-            value={preferences.autoAdvance}
-            onValueChange={(value) => preferences.setAutoAdvance(value)}
-            accessibilityLabel={PLAYER_MESSAGES.autoAdvance}
-            trackColor={{ false: colors.surfaceMuted, true: colors.primary }}
-            ios_backgroundColor={colors.surfaceMuted}
-          />
+        <View style={styles.tabs}>
+          {props.resources ? <View accessibilityRole="tablist" style={styles.tabList}>
+            {(["Lesson", "Resources"] as const).map((label) => {
+              const selected = (label === "Resources") === resources;
+              return <Pressable key={label} accessibilityRole="tab" accessibilityState={{ selected }}
+                onPress={() => setResources(label === "Resources")}
+                style={[styles.tab, { borderBottomColor: selected ? colors.primary : "transparent" }]}>
+                <Text variant="bodyStrong" tone={selected ? "default" : "muted"}>{label}</Text>
+              </Pressable>;
+            })}
+          </View> : null}
+          <View style={styles.autoAdvance}>
+            <LabeledSwitch label={PLAYER_MESSAGES.autoAdvance} value={preferences.autoAdvance}
+              onValueChange={(value) => preferences.setAutoAdvance(value)} />
+          </View>
         </View>
         <Hairline />
-        {props.children}
+        {resources && props.resources ? props.resources : props.children}
       </ScrollView>
 
       {props.previous || props.next ? (
@@ -332,7 +348,7 @@ const styles = StyleSheet.create({
   upNext: { backgroundColor: "rgba(0,0,0,0.82)" },
   upNextActions: { flexDirection: "row", alignItems: "center", gap: SPACING.xs, marginTop: SPACING.xs },
   overlayAction: { minHeight: LAYOUT.minTapTarget, paddingHorizontal: SPACING.md, justifyContent: "center" },
-  controls: { paddingHorizontal: LAYOUT.screenInset, paddingBottom: SPACING.xs },
+  controls: { marginTop: -16, paddingHorizontal: LAYOUT.screenInset, paddingBottom: SPACING.xs },
   controlRow: { flexDirection: "row", alignItems: "center", gap: SPACING.xs },
   playButton: { width: LAYOUT.minTapTarget - 4, height: LAYOUT.minTapTarget - 4, borderRadius: 20, backgroundColor: "#FFFFFF", alignItems: "center", justifyContent: "center" },
   control: { width: LAYOUT.minTapTarget, height: LAYOUT.minTapTarget, alignItems: "center", justifyContent: "center" },
@@ -345,9 +361,12 @@ const styles = StyleSheet.create({
   center: { textAlign: "center" },
   body: { flex: 1 },
   bodyContent: { paddingBottom: SPACING.xl },
-  heading: { paddingHorizontal: LAYOUT.screenInset, paddingTop: SPACING.lg, gap: SPACING.xxs },
+  heading: { paddingHorizontal: LAYOUT.screenInset, paddingTop: SPACING.md, gap: SPACING.xxs },
   badges: { flexDirection: "row", flexWrap: "wrap", gap: SPACING.xs, marginTop: SPACING.xxs },
-  autoAdvance: { flexDirection: "row", alignItems: "center", justifyContent: "flex-end", gap: SPACING.xs, paddingHorizontal: LAYOUT.screenInset, paddingVertical: SPACING.sm },
+  tabs: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", paddingHorizontal: LAYOUT.screenInset, columnGap: SPACING.sm },
+  tabList: { flexDirection: "row", gap: SPACING.md },
+  tab: { justifyContent: "center", minHeight: LAYOUT.minTapTarget, borderBottomWidth: 3 },
+  autoAdvance: { marginLeft: "auto", flexShrink: 1 },
   footer: {
     flexDirection: "row",
     alignItems: "center",

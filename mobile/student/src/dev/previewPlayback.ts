@@ -18,7 +18,7 @@ export const PREVIEW_PLAYER_IDS = {
   items: ["7a000000-0000-4000-8000-000000000011", "7a000000-0000-4000-8000-000000000012", "7a000000-0000-4000-8000-000000000013"],
 } as const;
 
-const STREAM_DURATION = 596;
+const STREAM_DURATION = 635;
 const YOUTUBE_DURATION = 634;
 
 const wait = (ms: number, signal?: AbortSignal) =>
@@ -38,6 +38,7 @@ const wait = (ms: number, signal?: AbortSignal) =>
 export class PreviewPlaybackService extends Model implements PlaybackService {
   readonly log: string[] = [];
   private readonly scenario: PreviewPlayerScenario;
+  private readonly documentKind: "document" | "image";
   private authorizations = 0;
   private sessions = 0;
   private saves = 0;
@@ -45,16 +46,17 @@ export class PreviewPlaybackService extends Model implements PlaybackService {
   private readonly coverage = new Map<string, WatchedRange[]>();
   private readonly sessionItems = new Map<string, string>();
 
-  constructor(scenario: PreviewPlayerScenario) {
+  constructor(scenario: PreviewPlayerScenario, documentKind: "document" | "image" = "document") {
     super();
     this.scenario = scenario;
+    this.documentKind = documentKind;
   }
 
   async authorize(lesson: LessonRef, itemId: string): Promise<PlaybackResult<Material>> {
     await wait(400, lesson.signal);
     this.authorizations += 1;
     const result: PlaybackResult<Material> = itemId === "00000000-0000-4000-8000-000000000173"
-      ? { ok: true, value: { itemId, kind: "document", url: PREVIEW_PLAYER.media.poster, expiresAt: new Date(Date.now() + 120_000).toISOString() } }
+      ? { ok: true, value: { itemId, kind: "document", url: PREVIEW_PLAYER.media[this.documentKind], expiresAt: new Date(Date.now() + 120_000).toISOString() } }
       : this.authorization(itemId);
     this.note(`authorize #${this.authorizations} → ${result.ok ? describe(result.value) : result.failure.kind}`);
     return result;

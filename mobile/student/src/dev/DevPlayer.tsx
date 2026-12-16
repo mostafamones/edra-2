@@ -50,6 +50,7 @@ export function DevPlayer({ navigation, route }: RootScreenProps<"DevPlayer">) {
     preferences: new PlaybackPreferences(),
   }));
   useModel(preview.service);
+  const [autoAdvanced, setAutoAdvanced] = useState(false);
   const [index, setIndex] = useState(0);
   const [ended, setEnded] = useState(false);
   useLayoutEffect(() => navigation.setOptions({ title: PREVIEW_PLAYER.titles.lesson }), [navigation]);
@@ -85,7 +86,9 @@ export function DevPlayer({ navigation, route }: RootScreenProps<"DevPlayer">) {
       academyName="Preview Academy"
       previous={neighbor(index - 1)}
       next={next}
-      onNavigate={(target) => {
+      autoAdvanced={autoAdvanced}
+      onNavigate={(target, reason) => {
+        setAutoAdvanced(reason === "auto");
         if (target >= 0) setIndex(target);
       }}
     >

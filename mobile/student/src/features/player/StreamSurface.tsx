@@ -1,4 +1,4 @@
-import { useEffect, useRef, type RefObject } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { StyleSheet } from "react-native";
 import { useVideoPlayer, VideoView, type VideoPlayer } from "expo-video";
 
@@ -30,6 +30,7 @@ export function StreamSurface({ model, source, title, fullscreen, onEnded }: Pro
     created.keepScreenOnWhilePlaying = true;
     created.loop = false;
   });
+  const [nativeControls, setNativeControls] = useState(false);
   const view = useRef<VideoView>(null);
   /** Start position and autoplay for the source being loaded, applied once it can play. */
   const pending = useRef<PendingStart | null>(null);
@@ -40,11 +41,20 @@ export function StreamSurface({ model, source, title, fullscreen, onEnded }: Pro
   onEndedRef.current = onEnded;
 
   useEffect(() => {
-    fullscreen.current = { enter: () => void view.current?.enterFullscreen().catch(() => undefined) };
+    fullscreen.current = { enter: () => setNativeControls(true) };
     return () => {
       fullscreen.current = null;
     };
   }, [fullscreen]);
+
+  // AVPlayer inherits the inline control setting when presenting fullscreen, including its exit button.
+  useEffect(() => {
+    if (!nativeControls) return;
+    const frame = requestAnimationFrame(() => {
+      void view.current?.enterFullscreen().catch(() => setNativeControls(false));
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [nativeControls]);
 
   useEffect(() => {
     const surface: PlayerSurface = {
@@ -110,13 +120,14 @@ export function StreamSurface({ model, source, title, fullscreen, onEnded }: Pro
       ref={view}
       player={player}
       style={StyleSheet.absoluteFill}
-      nativeControls={false}
+      nativeControls={nativeControls}
+      onFullscreenExit={() => setNativeControls(false)}
       contentFit="contain"
       allowsPictureInPicture={false}
       startsPictureInPictureAutomatically={false}
       fullscreenOptions={{ enable: true }}
       accessible={false}
-      importantForAccessibility="no-hide-descendants"
+      importantForAccessibility={nativeControls ? "auto" : "no-hide-descendants"}
     />
   );
 }

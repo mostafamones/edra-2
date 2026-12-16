@@ -16,7 +16,7 @@ Home and Lessons open the same lesson page. The production app provides [playbac
 
 ## Unit page
 
-- **Banner**: the unit's artwork (built-in fallback for `null` or an unbundled id) with the academy name, the unit title and the scope's progress line and bar (`unitProgress`, as in the library).
+- **Banner**: the unit's artwork (built-in fallback for `null` or an unbundled id) with the academy name, the unit title and the scope's progress line. The shared academy selector and avatar sit above the Lessons back link.
 - **Tree**: sections and lessons in authored order as a single flattened list (`unitRows` in `unitPage.ts`), with full-width hairlines. Nested rows are indented, and lessons inside a section have a guide line.
   - A section row has a chevron (rotated when open), its title and `completed / total` (none without a published lesson). It is a button with the expanded state, and its screen-reader label carries the progress wording.
   - A lesson row shows a leading mark: a check for Watched, a calendar for Upcoming, otherwise its number among the unit's published lessons (`01`, `02`, …). Numbers are counted over the whole unit, so they don't change with expansion. Then the title, the state's second line and the state label as text, as in the library (`lessonStatus`). A chevron appears only when the row opens (`canOpenLesson`, so never on upcoming rows). The Continue lesson is tinted and its number uses the primary colour.
@@ -25,7 +25,7 @@ Home and Lessons open the same lesson page. The production app provides [playbac
 
 ## Lesson page
 
-- **Banner**: academy name, lesson title and the ancestor sections (`place.path`, the unit first). The lesson detail carries no artwork, so the banner uses the built-in artwork.
+- **Heading**: academy name, lesson title and the ancestor sections (`place.path`, the unit first). The lesson detail carries no artwork, so the heading uses the page background.
 - **Status** (`lessonAccess` in `lessonPage.ts`): icon and text, never colour alone. Access takes precedence over progress.
 
 | `state` | Title | Facts |
@@ -82,7 +82,7 @@ Every request also carries `academyId`, `academyName`, `lessonId`, `lessonTitle`
 
 ## Development preview
 
-**Lessons preview** binds the production unit and lesson pages in every scenario over `PreviewLessonsService` (`src/dev/previewLessons.ts`). The first physics unit has nested sections (a completed section, the Continue lesson with an order-locked successor, a nested section with a start and an access-locked lesson, an expired lesson and, in Show all, an upcoming one that `expand` opens). Its other units are flat. Every published lesson has detail with three videos, a document, an assignment and its answers, a Next lesson and, depending on its state, prerequisites, a coupon type or the extension. **Lesson action seams (later milestones)** also binds `LessonActions` that show each typed request in an alert. **Unit and lesson page failures** fails a unit's first read and a lesson's refresh, answers 404 for access-locked lessons and `LEARNING_UNAVAILABLE` (suspended) for revoked ones. **Staff account** blocks the pages too. Lesson and access data are synthetic. Opening media loads public samples. `npm run export:verify` fails if a scenario label or preview title ships, and requires the unit and lesson paths and page strings.
+**Lessons preview** binds the production unit and lesson pages in every scenario over `PreviewLessonsService` (`src/dev/previewLessons.ts`). The first physics unit has nested sections (a completed section, the Continue lesson with an order-locked successor, a nested section with a start and an access-locked lesson, an expired lesson and, in Show all, an upcoming one that `expand` opens). Its other units are flat. Every published lesson has detail with three videos, a document, an assignment and its answers, a Next lesson and, depending on its state, prerequisites, a coupon type or the extension. **Lesson action seams (later milestones)** also binds `LessonActions` that show each typed request in an alert. **Unit and lesson page failures** fails a unit's first read and a lesson's refresh, answers 404 for access-locked lessons and `LEARNING_UNAVAILABLE` (suspended) for revoked ones. **Staff account** blocks the pages too. Lesson and access data are synthetic. Opening media loads public samples. The Formula sheet opens a W3C image under **One academy** and a W3C sample PDF in other media scenarios. Both use the private lesson viewer. `npm run export:verify` fails if a scenario label or preview title ships, and requires the unit and lesson paths and page strings.
 
 ## Verification
 

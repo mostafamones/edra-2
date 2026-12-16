@@ -126,8 +126,10 @@ export class PlayerModel extends Model {
   private surface: PlayerSurface | null = null;
   private sourceKey = 0;
   private readyKey = -1;
+  private playedKey = -1;
   private positionSeconds = 0;
   private durationSeconds: number | null = null;
+  private backgrounded = false;
   private isPlaying = false;
   private isFinished = false;
   private lastFlushAt = 0;
@@ -217,7 +219,7 @@ export class PlayerModel extends Model {
   }
 
   /** Authorizes and opens the progress session. Safe to call again to retry from a failure. */
-  start(): void {
+  start(autoplay = false): void {
     if (this.closed) return;
     const generation = this.restartGeneration();
     this.renewAttempt = 0;
@@ -239,7 +241,7 @@ export class PlayerModel extends Model {
       if (!session.ok && isRefusal(session.failure)) return this.refuse(session.failure);
       this.applySession(session.ok ? session.value : null, session.ok ? null : session.failure, generation);
       this.extendable = true;
-      this.load(material, this.resumeAt(), false);
+      this.load(material, this.resumeAt(), autoplay && this.options.preferences.autoAdvance && !this.backgrounded);
       this.scheduleRenewal(generation);
     });
   }
@@ -307,6 +309,7 @@ export class PlayerModel extends Model {
     if (rate !== undefined && Number.isFinite(rate) && rate > 0) this.reportedRate = rate;
     const now = this.clock.now();
     if (this.isStale(position, playing, now)) return;
+    if (playing) this.playedKey = source.key;
     // Playing on well past the recovery point: later errors are new errors.
     if (playing && this.errorRecoveries > 0 && position - source.startAt >= 5) this.errorRecoveries = 0;
     if (this.tracking !== "untracked") this.tracker.sample(position, playing, this.rate, now);
@@ -316,6 +319,7 @@ export class PlayerModel extends Model {
   }
 
   playingChanged(playing: boolean): void {
+    if (playing && this.currentSource?.key === this.readyKey) this.playedKey = this.readyKey;
     if (playing === this.isPlaying) return;
     this.isPlaying = playing;
     if (playing) {
@@ -357,7 +361,8 @@ export class PlayerModel extends Model {
    */
   async playbackEnded(): Promise<boolean> {
     const source = this.currentSource;
-    if (!source || this.isFinished) return false;
+    // Native end events during initial load or replacement must never overwrite a saved resume point.
+    if (!source || source.key !== this.playedKey || this.isFinished) return false;
     this.isPlaying = false;
     this.isFinished = true;
     const end = this.duration ?? this.positionSeconds;
@@ -401,6 +406,7 @@ export class PlayerModel extends Model {
 
   /** The app left the foreground: no background playback; save now. */
   background(): void {
+    this.backgrounded = true;
     this.surface?.pause();
     this.tracker.interrupted();
     this.flush();
@@ -411,6 +417,7 @@ export class PlayerModel extends Model {
    * authorize again; credentials about to lapse renew now.
    */
   foreground(): void {
+    this.backgrounded = false;
     if (!this.material || this.closed) return;
     const now = this.clock.now();
     if (now >= this.hardExpiryAt) return this.expire(this.generation);
