@@ -125,7 +125,11 @@ export class ApiClient {
     return this.request("POST", path, body, idempotencyKey, options);
   }
 
-  put<T>(path: string, body: unknown, idempotencyKey: IdempotencyKey, options: RequestOptions<T>): Promise<T> {
+  /**
+   * `null` only where the contract has its own retry identity instead of an Idempotency-Key (progress
+   * checkpoints carry a per-session `sequence`).
+   */
+  put<T>(path: string, body: unknown, idempotencyKey: IdempotencyKey | null, options: RequestOptions<T>): Promise<T> {
     return this.request("PUT", path, body, idempotencyKey, options);
   }
 
