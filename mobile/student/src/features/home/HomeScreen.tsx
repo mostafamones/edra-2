@@ -27,6 +27,7 @@ import { HomeFeedModel, type FeedState } from "./content/feed.ts";
 import { ContinueCarousel, HeroSkeleton, RecordsSection, RowsSkeleton, TodaySection, UpNextCard } from "./content/HomeSections.tsx";
 import { HOME_CONTENT_MESSAGES } from "./content/messages.ts";
 import { cardView, contentView, heroOf, reconciledDetail, sectionsFor, recordFailures, recordRows, startIndex, todayRow, upNextView, type HomeContentView } from "./content/present.ts";
+import { HomeStack } from "./HomeStack.tsx";
 import { HomeModel } from "./homeModel.ts";
 import { allowedSections, hasTabs, type HomeContext, type HomeNavigation, type HomeSeams } from "./seams.ts";
 import { accessLabel, academySelection, idTarget, otherAcademies, selectionLabel, type HomeSelection } from "./selection.ts";
@@ -116,7 +117,7 @@ export function HomeHost({ service, scope, preferred, onSelect, entrance, onScan
           },
         }
       : null;
-  const home = (
+  const renderFeed = (openLesson?: HomeNavigation["openLesson"]) => (
     <HomeView
       model={model}
       feed={feed}
@@ -126,7 +127,7 @@ export function HomeHost({ service, scope, preferred, onSelect, entrance, onScan
       avatarUrl={avatarUrl}
       hasUnread={hasUnread}
       context={context}
-      seams={seams}
+      seams={openLesson ? { ...seams, navigation: { ...seams.navigation, openLesson } } : seams}
       onScan={onScan}
       onPaste={onPaste}
       onSignOut={onSignOut}
@@ -135,6 +136,9 @@ export function HomeHost({ service, scope, preferred, onSelect, entrance, onScan
       tabbed={hasTabs(seams.tabs) && (state.phase === "loading" || state.phase === "ready")}
     />
   );
+  const home = context && seams.lesson
+    ? <HomeStack context={context} lesson={seams.lesson} renderFeed={renderFeed} />
+    : renderFeed();
   // The tab bar belongs to connected Home (loading or ready); failures, blocked accounts and empty Home have none.
   if (!hasTabs(seams.tabs) || (state.phase !== "loading" && state.phase !== "ready")) return home;
   return <StudentShell home={home} tabs={seams.tabs!} context={context} />;

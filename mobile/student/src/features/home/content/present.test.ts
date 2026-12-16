@@ -140,7 +140,10 @@ test("a card shows its academy, unit, progress and position, and resumes only th
   assert.equal(loose.accessibilityLabel, "Newton Academy, Centripetal force, 3 of 8 complete, 2 of 3");
   assert.equal(loose.resumeLabel, "Continue Centripetal force");
   loose.onResume?.();
-  assert.deepEqual(opened, [["lesson", { academyId: A, lessonId: card(A).lesson.id, unitId: null }]]);
+  assert.deepEqual(opened, [["lesson", { academyId: A, lessonId: card(A).lesson.id, title: card(A).lesson.title, unitId: null }]]);
+
+  cardView(card(B), academies, navigation).onResume?.();
+  assert.deepEqual(opened[1], ["lesson", { academyId: B, lessonId: card(B).lesson.id, title: card(B).lesson.title, unitId: card(B).unit?.id }]);
 
   const unart = cardView(card(B, { unit: { id: "u", name: "Essays", artwork: null, artworkColor: "#123456" } }), academies);
   assert.equal(unart.artwork, null, "no unit or academy artwork: the built-in fallback");

@@ -63,7 +63,8 @@ Only after the [welcome](joining.md#welcome) (never on launch, an already connec
 | Seam | Type | Consumer |
 | --- | --- | --- |
 | `feed` | `StudentHomeService.read({ scope, signal, academyId })` | Bound in production (`ApiStudentHomeService`). Content, preferred name, avatar and unread count for connected Home |
-| `navigation` | `HomeNavigation`: `openLesson({ academyId, lessonId, unitId })`, `openClass({ academyId, sessionId, scheduleId })`, `openAssignment({ academyId, assignmentId })`, `openExam({ academyId, examId })`, `openResults({ academyId \| null })`, `openAttendance({ academyId \| null })` | Lessons/player (milestone 12), class detail, Work, Results and Attendance. Targets carry the owning academy; records take `null` for All academies |
+| `lesson` | Lesson destination shared with Lessons | Continue opens the owning lesson above the mounted feed. Back preserves the carousel position. |
+| `navigation` | `HomeNavigation`: `openLesson({ academyId, lessonId, title, unitId })`, `openClass({ academyId, sessionId, scheduleId })`, `openAssignment({ academyId, assignmentId })`, `openExam({ academyId, examId })`, `openResults({ academyId \| null })`, `openAttendance({ academyId \| null })` | Lessons/player (milestone 12), class detail, Work, Results and Attendance. Targets carry the owning academy; records take `null` for All academies |
 | `summary` | `StudentSummarySource.read({ scope, signal }) → StudentSummary \| null` with `preferredName`, `hasUnread` and `avatarUrl` | Empty Home (bound to `homeSummarySource`), and connected Home only when `feed` is unbound. Read once per mount and after each refresh by `StudentSummaryModel`; a failure keeps `Hi` and no dot |
 | `notifications` | `{ open() }` | Notifications (bell) |
 | `id` | `{ open(academyId \| null) }` | [Student ID](id.md); receives `idTarget` (`null` = All academies, first available ID) |
