@@ -133,7 +133,7 @@ export const unit = {
       return readFailure(context, error);
     }
     const page = buildUnit(read.curriculum, read.art, params.unitId);
-    if (!page) return apiError(context, "NOT_FOUND");
+    if (!page) return apiError(context, read.curriculum.truncated ? "SERVICE_UNAVAILABLE" : "NOT_FOUND");
     return apiJson(context, snakeKeys({
       scope, academy: { ...academyBody(academy), artwork: read.art.academy }, truncated: read.curriculum.truncated, ...page,
     }));
@@ -154,7 +154,9 @@ export const lesson = {
     const input = { academyId: academy.id, lessonId: params.lessonId };
     let read: [Awaited<ReturnType<typeof readLearningLesson>>, Awaited<ReturnType<typeof readLessonPlace>>];
     try {
-      read = await Promise.all([readLearningLesson(input, context.authority), readLessonPlace(input, context.authority)]);
+      // A foreign track can look like a blocked academy to the detail RPC. Establish visibility first.
+      const visiblePlace = await readLessonPlace(input, context.authority);
+      read = [await readLearningLesson(input, context.authority), visiblePlace];
     } catch (error) {
       return readFailure(context, error);
     }

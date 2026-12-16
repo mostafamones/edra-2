@@ -213,7 +213,7 @@ components:
     Scope: { type: string, enum: [mine, all] }
     Truncated:
       type: boolean
-      description: True when the academy's visible curriculum exceeds 2,000 lessons; only the first 2,000 in authored order were read.
+      description: True when the 2,000-lesson limit was exceeded or pagination detected overlap or inconsistent counts. A missing unit on an incomplete read returns 503.
     AcademyRef:
       type: object
       required: [id, name, slug, access]

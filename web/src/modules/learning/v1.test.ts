@@ -136,6 +136,11 @@ describe("GET /api/v1/student/academies/{academyId}/units/{unitId}", () => {
   const unitUrl = (academy = ACADEMY, unit = UNIT, query = "") => get(`/api/v1/student/academies/${academy}/units/${unit}${query}`);
   const params = (academyId = ACADEMY, unitId = UNIT) => ({ academyId, unitId });
 
+  it("cannot establish a missing unit from an incomplete read", async () => {
+    database({ list_my_student_academies: { data: academies }, list_my_lesson_curriculum: { data: curriculum({ total: 3 }) }, list_my_curriculum_artwork: { data: artwork } });
+    expect((await v1.unit.GET(unitUrl(ACADEMY, id(99)), params(ACADEMY, id(99)))).status).toBe(503);
+  });
+
   it("returns the banner, nested sections and lesson states", async () => {
     database({ list_my_student_academies: { data: academies }, list_my_lesson_curriculum: { data: curriculum() }, list_my_curriculum_artwork: { data: artwork } });
     const { status, json } = await body(await v1.unit.GET(unitUrl(), params()));
@@ -199,6 +204,19 @@ describe("GET /api/v1/student/academies/{academyId}/lessons/{lessonId}", () => {
     ]);
     expect(json.place).toEqual({ path: [{ id: UNIT, title: "Circular motion" }, { id: SECTION, title: "Centripetal motion" }], next: { id: id(12), title: "Next" } });
     expect(calls("get_my_content_lesson")).toEqual([{ p_academy_id: ACADEMY, p_lesson_id: LESSON }]);
+  });
+
+  it("hides other tracks before reading details that would report a placement error", async () => {
+    database({ list_my_student_academies: { data: academies }, get_my_content_lesson: { error: { message: "student_unavailable" } }, get_my_lesson_place: { error: { message: "not_found" } } });
+    expect((await v1.lesson.GET(lessonUrl(), params())).status).toBe(404);
+    expect(calls("get_my_content_lesson")).toHaveLength(0);
+  });
+
+  it("retains unavailable legacy exams without a converted assessment id", async () => {
+    const items = [{ ...detail.items[2], assessmentKind: "exam", assessmentId: null }];
+    database({ list_my_student_academies: { data: academies }, get_my_content_lesson: { data: { ...detail, items } }, get_my_lesson_place: { data: place } });
+    const { json } = await body(await v1.lesson.GET(lessonUrl(), params()));
+    expect(json.lesson.items).toMatchObject([{ available: false, assessment_kind: "exam", assessment_id: null }]);
   });
 
   it("locks an active lesson behind an earlier required lesson", async () => {

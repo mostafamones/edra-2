@@ -36,6 +36,11 @@ const curriculum = mergeCurriculum([
   page(lessons.slice(0, 3), { resume: { id: id(2), at: "2026-12-10T10:00:00Z", expand: [UNIT, CENTRIPETAL] }, spotlight: { upcoming: true, at: "2026-12-30T08:00:00Z", expand: [] } }),
   page(lessons.slice(3), { resume: { id: id(2), at: "2026-12-10T10:00:00Z", expand: [] }, spotlight: { upcoming: true, at: "2026-12-30T08:00:00Z", expand: [UNIT] } }),
 ], false);
+it("counts overlapping offset pages only once and signals an incomplete read", () => {
+  const result = mergeCurriculum([page(lessons.slice(0, 3)), page(lessons.slice(2))], false);
+  expect(result.lessons).toEqual(lessons);
+  expect(result.truncated).toBe(true);
+});
 const art = artworkIndex({
   academy: { artwork: ART, color: null },
   sections: [{ id: UNIT, artwork: ART, color: "#123456" }, { id: OTHER, artwork: "retired/piece", color: null }],

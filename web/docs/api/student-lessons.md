@@ -16,7 +16,7 @@ How the native student app reads the Lessons library, a unit page and a lesson's
 - One group per connected academy, in the academy selector order, or only `academy_id` (an unknown id answers `404`). Use `academy_id` for a selected academy and omit it for All academies.
 - `status: ok` has `entries` in authored order. `unavailable` means learning cannot be read there now: `access` explains why (`suspended`, `not_started`, `no_current_year`). If `access` is `active`, the database refused the read for another reason. Do not treat it as a failure or an empty library. `failed` means only that academy could not be read: show it with retry while the others stay usable.
 - A `unit` entry has `title`, `artwork`, `lessons` (`completed` of `total` published lessons visible in the scope, plus `upcoming`) and `continue_lesson_id` when the academy's Continue lesson is inside it. Counts follow the scope, so My lessons and Show all can show different totals for the same unit.
-- `truncated: true` appears only when an academy's visible curriculum exceeds 2,000 lessons.
+- `truncated: true` indicates the 2,000-lesson limit, overlapping pages or inconsistent counts. Pages do not share a snapshot. Duplicate lessons appear once. A missing unit on an incomplete read returns 503 because visibility could not be determined.
 
 ## Unit page
 
