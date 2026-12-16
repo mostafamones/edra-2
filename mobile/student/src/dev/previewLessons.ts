@@ -1,4 +1,23 @@
-import type { LessonRow, LessonsResult, LessonsService, Library, LibraryAcademy, LibraryCall, LibraryEntry, UnitSummary } from "../api/studentLessons.ts";
+import type {
+  DetailResult,
+  LessonCall,
+  LessonDetail,
+  LessonItem,
+  LessonPage,
+  LessonRef,
+  LessonRow,
+  LessonsResult,
+  Library,
+  LibraryAcademy,
+  LibraryCall,
+  LibraryEntry,
+  StudentLessonsService,
+  UnitCall,
+  UnitNode,
+  UnitPage,
+  UnitSection,
+  UnitSummary,
+} from "../api/studentLessons.ts";
 import { PREVIEW_ACADEMIES } from "./previewJoin.ts";
 import { PREVIEW_JOIN, PREVIEW_LESSONS, type PreviewJoinScenario, type PreviewLessonsScenario } from "./samples.ts";
 
@@ -42,8 +61,8 @@ const lesson = (n: number, title: string, state: LessonRow["state"], extra: Part
 /** The physics academy's curriculum: My lessons, or Show all with upcoming and eligible lessons. */
 function physics(all: boolean): LibraryEntry[] {
   const entries: LibraryEntry[] = [
-    unit(1, T.motion, { id: "physics/orbit", color: null }, 3, all ? 10 : 8, all ? 1 : 0, id(20)),
-    unit(2, T.waves, { id: "physics/atom", color: null }, 5, 9),
+    unit(1, T.motion, { id: "physics/orbit", color: null }, 3, 8, all ? 1 : 0, id(20)),
+    unit(2, T.waves, { id: "physics/atom", color: null }, 1, 2),
     // Not bundled in the app: shows the built-in fallback with the academy's tint.
     unit(3, T.optics, { id: "physics/prism", color: "#e0661c" }, 4, 4),
     lesson(4, T.gravity, "resume", { progress: { completed: 1, total: 3 }, continue: true, artwork: { id: "mathematics/unit-circle", color: null } }),
@@ -86,10 +105,11 @@ export function academiesScenario(scenario: PreviewLessonsScenario): PreviewJoin
  * Deterministic Lessons library for the development preview, over the preview academies. Nothing leaves
  * the device; no academy publishes these titles.
  */
-export class PreviewLessonsService implements LessonsService {
+export class PreviewLessonsService implements StudentLessonsService {
   private readonly scenario: PreviewLessonsScenario;
   private reads = 0;
   private otherReads = 0;
+  private readonly detailReads = new Map<string, number>();
 
   constructor(scenario: PreviewLessonsScenario) {
     this.scenario = scenario;
@@ -105,6 +125,57 @@ export class PreviewLessonsService implements LessonsService {
     const all = call.show === "all";
     const groups = this.groups(all, call.academyId ?? null);
     return { ok: true, value: { scope: call.show, academies: groups } };
+  }
+
+  async unit(call: UnitCall): Promise<DetailResult<UnitPage>> {
+    await wait(500, call.signal);
+    if (call.signal?.aborted || !call.scope.isActive) return { ok: false, error: "cancelled" };
+    if (this.scenario === "lessonsBlocked") return { ok: false, error: "student_required" };
+    if (this.scenario === "lessonsPageErrors" && this.count(`unit:${call.unitId}`) === 1) return { ok: false, error: "network" };
+    const all = call.show === "all";
+    const group = this.groups(all, call.academyId)[0];
+    const summary = group?.entries.find((entry): entry is UnitSummary => entry.kind === "unit" && entry.id === call.unitId);
+    if (!group || group.status !== "ok" || !summary) return group && group.status === "unavailable" ? { ok: false, error: "learning_unavailable", reason: group.access === "active" ? "unavailable" : group.access } : { ok: false, error: "not_found" };
+    const children = unitTree(summary, all);
+    const expand = summary.id === id(1) && all ? [id(33)] : [];
+    return {
+      ok: true,
+      value: {
+        scope: call.show,
+        academy: { id: group.id, name: group.name, slug: group.slug, access: group.access, artwork: group.artwork },
+        truncated: false,
+        unit: summary,
+        expand,
+        children,
+      },
+    };
+  }
+
+  async lesson(call: LessonCall): Promise<DetailResult<LessonPage>> {
+    await wait(500, call.signal);
+    if (call.signal?.aborted || !call.scope.isActive) return { ok: false, error: "cancelled" };
+    if (this.scenario === "lessonsBlocked") return { ok: false, error: "student_required" };
+    const group = this.groups(true, call.academyId)[0];
+    if (group?.status === "unavailable") return { ok: false, error: "learning_unavailable", reason: group.access === "active" ? "unavailable" : group.access };
+    if (!group || group.status !== "ok") return { ok: false, error: "not_found" };
+    const place = lessonIndex(group.entries).get(call.lessonId);
+    if (!place || place.row.state === "upcoming") return { ok: false, error: "not_found" };
+    const reads = this.count(`lesson:${call.lessonId}`);
+    if (this.scenario === "lessonsPageErrors") {
+      if (place.row.state === "revoked") return { ok: false, error: "learning_unavailable", reason: "suspended" };
+      if (place.row.state === "locked" && place.row.lockReason === "access") return { ok: false, error: "not_found" };
+      if (reads === 2) return { ok: false, error: "unavailable" };
+    }
+    return {
+      ok: true,
+      value: { academy: { id: group.id, name: group.name, slug: group.slug, access: group.access }, lesson: detailFor(place.row), place: { path: place.path, next: place.next } },
+    };
+  }
+
+  private count(key: string): number {
+    const reads = (this.detailReads.get(key) ?? 0) + 1;
+    this.detailReads.set(key, reads);
+    return reads;
   }
 
   private groups(all: boolean, only: string | null): LibraryAcademy[] {
@@ -139,4 +210,125 @@ export class PreviewLessonsService implements LessonsService {
       entries: failing ? [] : languages(),
     };
   }
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Unit trees and lesson detail
+
+const section = (n: number, title: string, children: UnitNode[]): UnitSection => {
+  const lessons = flatLessons(children);
+  return {
+    kind: "section",
+    id: id(n),
+    title,
+    artwork: null,
+    lessons: {
+      completed: lessons.filter((row) => row.state === "completed").length,
+      total: lessons.filter((row) => row.state !== "upcoming").length,
+      upcoming: lessons.filter((row) => row.state === "upcoming").length,
+    },
+    children,
+  };
+};
+
+function flatLessons(nodes: readonly UnitNode[]): LessonRow[] {
+  return nodes.flatMap((node) => (node.kind === "lesson" ? [node] : flatLessons(node.children)));
+}
+
+const generated = (unitNumber: number, index: number) => `00000000-0000-4000-8000-000000002${String(unitNumber).padStart(2, "0")}${index}`;
+
+/** The unit's tree: a nested curriculum for the first physics unit, otherwise its counts as a flat list. */
+function unitTree(summary: UnitSummary, all: boolean): UnitNode[] {
+  if (summary.id === id(1)) {
+    const applications: UnitNode[] = [
+      section(34, T.orbits, [lesson(25, T.satellites, "start"), lesson(26, T.banking, "locked")]),
+      lesson(27, T.loops, "expired", { access: { status: "expired", expiresAt: "2026-12-14T18:00:00.000Z" }, progress: { completed: 1, total: 2 } }),
+    ];
+    if (all) applications.push(lesson(29, T.rotation, "upcoming", { scheduledFor: "2026-12-22T14:00:00.000Z" }));
+    return [
+      section(31, T.angular, [lesson(21, T.radians, "completed"), lesson(22, T.period, "completed")]),
+      section(32, T.centripetal, [
+        lesson(23, T.tangential, "completed"),
+        lesson(20, T.acceleration, "resume", { progress: { completed: 1, total: 4 }, continue: true }),
+        lesson(24, T.force, "locked", { lockReason: "lesson_order", blocker: { lessonId: id(20), title: T.acceleration } }),
+      ]),
+      section(33, T.applications, applications),
+    ];
+  }
+  const unitNumber = Number(summary.id.slice(-2));
+  return Array.from({ length: summary.lessons.total }, (_, index) =>
+    lesson(0, `${summary.title} · ${index + 1}`, index < summary.lessons.completed ? "completed" : "start", { id: generated(unitNumber, index) }),
+  );
+}
+
+type Place = Readonly<{ row: LessonRow; path: LessonRef[]; next: LessonRef | null }>;
+
+/** Every lesson in an academy's library and unit trees (Show all), with its ancestor sections and Next lesson. */
+function lessonIndex(entries: readonly LibraryEntry[]): Map<string, Place> {
+  const index = new Map<string, Place>();
+  const ordered: { row: LessonRow; path: LessonRef[] }[] = [];
+  const walk = (nodes: readonly UnitNode[], path: LessonRef[]) => {
+    for (const node of nodes) {
+      if (node.kind === "lesson") ordered.push({ row: node, path });
+      else walk(node.children, [...path, { id: node.id, title: node.title }]);
+    }
+  };
+  for (const entry of entries) {
+    if (entry.kind === "lesson") ordered.push({ row: entry, path: [] });
+    else walk(unitTree(entry, true), [{ id: entry.id, title: entry.title }]);
+  }
+  const published = ordered.filter((item) => item.row.state !== "upcoming");
+  published.forEach((item, position) => {
+    const following = published[position + 1];
+    index.set(item.row.id, { ...item, next: following ? { id: following.row.id, title: following.row.title } : null });
+  });
+  for (const item of ordered) if (!index.has(item.row.id)) index.set(item.row.id, { ...item, next: null });
+  return index;
+}
+
+/** A lesson's preview detail: three videos, a document, an assignment and its answers, shaped by the row's state. */
+function detailFor(row: LessonRow): LessonDetail {
+  const state = row.state === "upcoming" ? "start" : row.state;
+  const active = row.access?.status === "active";
+  const watched = state === "completed";
+  const resuming = state === "resume";
+  const video = (n: number, title: string, length: number, done: boolean, position: number | null = null): LessonItem => ({
+    id: id(70 + n),
+    kind: "explanation",
+    title,
+    available: active,
+    assessmentKind: null,
+    assessmentId: null,
+    progress: done || position ? { completed: done, watchedSeconds: done ? length : (position ?? 0), durationSeconds: length, positionSeconds: position } : { completed: false, watchedSeconds: 0, durationSeconds: length, positionSeconds: null },
+  });
+  const items: LessonItem[] = [
+    video(1, T.direction, 332, watched || resuming),
+    video(2, T.toward, 900, watched, resuming ? 764 : null),
+    { id: id(73), kind: "document", title: T.sheet, available: active, assessmentKind: null, assessmentId: null, progress: null },
+    video(4, T.worked, 428, watched),
+    { id: id(75), kind: "assessment", title: T.calculating, available: active, assessmentKind: "assignment", assessmentId: id(80), progress: null },
+    { id: id(76), kind: "answer", title: T.calculatingAnswers, available: watched, assessmentKind: "assignment", assessmentId: id(80), progress: null },
+  ];
+  const accessLocked = state === "locked" && row.lockReason === "access";
+  return {
+    id: row.id,
+    title: row.title,
+    description: "",
+    state,
+    lockReason: row.lockReason,
+    blocker: row.blocker,
+    access: row.access ?? { status: "locked", expiresAt: null },
+    accessDays: 14,
+    extensionAvailable: state === "expired",
+    couponType: accessLocked || state === "expired" ? T.coupon : null,
+    prerequisitesMet: !accessLocked,
+    prerequisites: accessLocked
+      ? [
+          { kind: "access", lessonId: id(20), lessonTitle: T.acceleration, assessmentId: null, title: T.acceleration, satisfied: true },
+          { kind: "exam", lessonId: id(20), lessonTitle: T.acceleration, assessmentId: id(81), title: T.prerequisiteExam, satisfied: false },
+        ]
+      : [],
+    progress: { completed: watched ? 4 : resuming ? 1 : 0, total: 4 },
+    items,
+  };
 }

@@ -113,6 +113,14 @@ const REQUIRED = [
   "Show all",
   "Lessons aren't available right now.",
   "Couldn't load this academy's lessons.",
+  // The unit page and lesson detail over the bearer lessons contract.
+  "/units/",
+  "/lessons/",
+  "Couldn't load this unit.",
+  "Couldn't load this lesson.",
+  "Lesson access expired",
+  "Before this lesson",
+  "Next lesson",
 ];
 
 function files(path) {
@@ -143,5 +151,5 @@ if (failures.length) {
   process.exit(1);
 }
 console.log(
-  `✓ ${bundles.length} production bundles contain no development screens or sample links (${MARKERS.length} markers) and include the sign-in, account creation, recovery, student setup, joining, enrollment, welcome, Home, student ID and Lessons library flows with their production transport`,
+  `✓ ${bundles.length} production bundles contain no development screens or sample links (${MARKERS.length} markers) and include the sign-in, account creation, recovery, student setup, joining, enrollment, welcome, Home, student ID, Lessons library, unit page and lesson page flows with their production transport`,
 );
