@@ -16,7 +16,8 @@ import type { HomeSelection } from "./selection.ts";
  * - `id`: milestone 11, the student ID (header shortcut). `academyId` is the selected academy, or `null` in
  *   All academies for the first available ID.
  * - `content`: milestone 10, Continue learning, Today and My records.
- * - `tabs`: tab destinations (milestone 12 Lessons, later Work). The native tab bar appears once one is bound.
+ * - `tabs`: tab destinations (milestone 12 Lessons with milestone 13's unit and lesson pages, later Work). The
+ *   native tab bar appears once one is bound.
  */
 export type HomeSeams = Readonly<{
   summary?: StudentSummarySource | null;

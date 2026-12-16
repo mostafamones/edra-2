@@ -11,7 +11,7 @@ import { nativeFetch } from "./api/nativeFetch.ts";
 import { PublicApiClient } from "./api/publicClient.ts";
 import { ApiSetupService, type SetupService } from "./api/studentSetup.ts";
 import { ApiStudentIdsService, type StudentIdsService } from "./api/studentIds.ts";
-import { ApiLessonsService, type LessonsService } from "./api/studentLessons.ts";
+import { ApiLessonsService, type StudentLessonsService } from "./api/studentLessons.ts";
 import { ApiPlaybackService, type PlaybackService } from "./api/studentPlayback.ts";
 import { ProductionRegistrationService } from "./auth/productionRegistration.ts";
 import type { RegistrationService } from "./auth/registration.ts";
@@ -69,10 +69,11 @@ export type AppServices = Readonly<{
    */
   studentIds: StudentIdsService | null;
   /**
-   * The Lessons library (docs/lessons.md) over the scoped bearer client. Read per visit, never stored.
+   * The Lessons library, unit pages and lesson detail (docs/lessons.md, docs/unit-and-lesson.md) over the scoped
+   * bearer client. Read per visit, never stored.
    * `null` until public configuration exists.
    */
-  lessons: LessonsService | null;
+  lessons: StudentLessonsService | null;
   /**
    * The lesson player (docs/player.md): material authorization and watch progress over the scoped bearer
    * client, and the student origin for the YouTube embed. `null` until public configuration exists.
