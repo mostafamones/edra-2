@@ -58,6 +58,8 @@ const config: ExpoConfig = {
         barcodeScannerEnabled: true,
       },
     ],
+    // Lesson videos play only in the visible player: no background audio mode or Picture in Picture.
+    ["expo-video", { supportsBackgroundPlayback: false, supportsPictureInPicture: false }],
   ],
 };
 

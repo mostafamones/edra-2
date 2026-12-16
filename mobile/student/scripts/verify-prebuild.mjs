@@ -106,6 +106,11 @@ for (const permission of ["RECORD_AUDIO", "READ_EXTERNAL_STORAGE", "WRITE_EXTERN
   );
 }
 
+// Lesson videos (expo-video) play only in the visible player.
+expect("iOS declares no background audio mode", !/<key>UIBackgroundModes<\/key>[\s\S]*?<string>audio<\/string>/.test(infoPlist));
+expect("Android declares no Picture in Picture activity", !manifest.includes('android:supportsPictureInPicture="true"'));
+expect("Android declares no media playback service", !manifest.includes("FOREGROUND_SERVICE_MEDIA_PLAYBACK"));
+
 const generated = [...files("ios"), ...files("android")].filter((p) => /\.(pbxproj|plist|gradle|xml|json|properties)$/.test(p));
 const leaks = generated.filter((p) => INSTRUCTOR_IDS.some((id) => readFileSync(p, "utf8").includes(id)));
 expect("no instructor identifiers in generated projects", leaks.length === 0);
