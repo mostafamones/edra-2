@@ -80,10 +80,10 @@ export function YouTubeSurface({ model, source, origin, onEnded }: Props) {
         return;
       case "time":
         if (message.duration > 0) model.durationKnown(message.duration);
-        model.timeUpdate(message.position, message.state === YT_STATE.playing);
+        model.timeUpdate(message.position, message.state === YT_STATE.playing, message.rate);
         return;
       case "error":
-        model.playbackError();
+        model.playbackError(source.key);
     }
   };
 
@@ -117,8 +117,8 @@ export function YouTubeSurface({ model, source, origin, onEnded }: Props) {
       scrollEnabled={false}
       bounces={false}
       overScrollMode="never"
-      onContentProcessDidTerminate={() => model.playbackError()}
-      onRenderProcessGone={() => model.playbackError()}
+      onContentProcessDidTerminate={() => model.playbackError(source.key)}
+      onRenderProcessGone={() => model.playbackError(source.key)}
       webviewDebuggingEnabled={__DEV__}
     />
   );

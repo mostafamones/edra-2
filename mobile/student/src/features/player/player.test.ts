@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import type { PlaybackRefusal } from "../../api/studentPlayback.ts";
+import type { Material, PlaybackRefusal, PlaybackResult } from "../../api/studentPlayback.ts";
 import { AccountScope } from "../../core/scope.ts";
 import { formatTime, refusalMessage, spokenTime } from "./messages.ts";
 import { autoAdvanceTarget, type PlayerNeighbor } from "./neighbors.ts";
-import { CHECKPOINT_INTERVAL_MS, PlayerModel, RENEW_LEAD_MS, type PlayerProgress, type PlayerSurface } from "./playerModel.ts";
+import { CHECKPOINT_INTERVAL_MS, PlayerModel, RENEW_LEAD_MS, type PlayerProgress, type PlayerSource, type PlayerSurface } from "./playerModel.ts";
 import { PlaybackPreferences, playbackPreferencesFor, speedLabel } from "./preferences.ts";
 import {
   ACADEMY,
@@ -178,6 +178,7 @@ test("placeholder and document items never load a player", async () => {
     assert.equal(model.phase.kind, phase);
     assert.equal(model.source, null);
     assert.equal(service.count("authorize"), 1, "no retry loop");
+    assert.equal(service.count("session"), 0, "no progress session for a placeholder or document");
   }
 });
 
@@ -194,6 +195,7 @@ test("refusals at opening stop before anything plays and ask the owner to reread
     assert.equal(model.source, null);
     assert.deepEqual(seen, [refusal]);
     assert.equal(clock.pending, 0);
+    assert.equal(service.count("session"), 0, "authorization is checked before a session opens");
   }
 });
 
@@ -528,4 +530,365 @@ test("embed navigation stays inside the embed", () => {
   assert.equal(allowEmbedNavigation("http://www.youtube.com/embed/x", false, base), false);
   assert.equal(allowEmbedNavigation("intent://youtube", true, base), false);
   assert.equal(allowEmbedNavigation("vnd.youtube:aqz-KE-bpKQ", false, base), false);
+});
+
+// MARK: Reliability
+
+function deferred<T>() {
+  let resolve: (value: T) => void = () => undefined;
+  const promise = new Promise<T>((done) => (resolve = done));
+  return { promise, resolve };
+}
+
+const setTime = (clock: ManualClock, ms: number) => ((clock as unknown as { time: number }).time = T0 + ms);
+const youtube = (expiresAt: string) => ({ itemId: ITEM, kind: "video" as const, source: "youtube" as const, youtubeId: "aqz-KE-bpKQ", expiresAt });
+
+test("closing while a checkpoint is in flight still sends the ranges played after it", async () => {
+  const service = new ScriptedService();
+  service.authorizations = [ok(streamMaterial(at(15 * 60_000)))];
+  service.sessions = [ok(trackedSession(SESSION, 0, 600))];
+  const first = deferred<ReturnType<typeof receipt>>();
+  service.checkpoints = [first.promise, receipt(8)];
+  const { model, clock } = setup(service);
+  model.start();
+  await clock.advance(0);
+  await playFor(model, clock, 5);
+  assert.equal(service.count("checkpoint"), 1);
+  for (let t = 5.5; t <= 8; t += 0.5) {
+    await clock.advance(500);
+    model.timeUpdate(t, true);
+  }
+  model.close();
+  first.resolve(receipt(5));
+  await clock.advance(0);
+  assert.deepEqual(service.checkpointCalls()[1], { sequence: 2, positionSeconds: 8, ranges: [[5, 8]] });
+  await clock.advance(20_000);
+  assert.equal(service.count("checkpoint"), 2);
+});
+
+test("the account ending during the closing save stops it", async () => {
+  const service = new ScriptedService();
+  service.authorizations = [ok(streamMaterial(at(15 * 60_000)))];
+  service.sessions = [ok(trackedSession(SESSION, 0, 600))];
+  service.checkpoints = [fail({ kind: "network" })];
+  const { model, clock, scope } = setup(service);
+  model.start();
+  await clock.advance(0);
+  await playFor(model, clock, 3);
+  model.close();
+  await clock.advance(0);
+  scope.end();
+  const saves = service.count("checkpoint");
+  await clock.advance(60_000);
+  assert.equal(service.count("checkpoint"), saves);
+});
+
+test("a paused pre-seek sample at 0 never replaces the resume position", async () => {
+  const service = new ScriptedService();
+  service.authorizations = [ok(streamMaterial(at(15 * 60_000)))];
+  service.sessions = [ok(trackedSession(SESSION, 258, 600))];
+  service.checkpoints = [receipt(0, false, 258)];
+  const { model, clock } = setup(service);
+  model.start();
+  await clock.advance(0);
+  model.sourceReady(model.source!.key);
+  model.timeUpdate(0, false);
+  await clock.advance(10_000);
+  model.timeUpdate(0, false);
+  assert.equal(model.position, 258);
+  model.background();
+  await model.drain(1_000);
+  assert.ok(service.checkpointCalls().every((checkpoint) => checkpoint.positionSeconds !== 0), "resume position kept on the server");
+  // A repeated ready report doesn't re-arm or clear anything; the first real sample is accepted.
+  model.sourceReady(model.source!.key);
+  model.timeUpdate(258.2, false);
+  assert.equal(model.position, 258.2);
+});
+
+test("stale native samples after small seeks are ignored and never bridge the jump", async () => {
+  const service = new ScriptedService();
+  service.authorizations = [ok(streamMaterial(at(15 * 60_000)))];
+  service.sessions = [ok(trackedSession(SESSION, 100, 600))];
+  service.checkpoints = [receipt(1)];
+  const { model, clock } = setup(service);
+  model.start();
+  await clock.advance(0);
+  await playFor(model, clock, 2);
+  // Forward three seconds; the native player still reports the old position once.
+  model.seekTo(105);
+  await clock.advance(250);
+  model.timeUpdate(102.3, true);
+  assert.equal(model.position, 105);
+  await clock.advance(250);
+  model.timeUpdate(105.5, true);
+  await clock.advance(500);
+  model.timeUpdate(106, true);
+  // Back three seconds; a stale sample just past the old position.
+  model.seekTo(103);
+  await clock.advance(250);
+  model.timeUpdate(106.3, true);
+  assert.equal(model.position, 103);
+  await clock.advance(250);
+  model.timeUpdate(103.5, true);
+  await clock.advance(500);
+  model.timeUpdate(104, true);
+  model.playingChanged(false);
+  await model.drain(1_000);
+  const ranges = service.checkpointCalls().flatMap((checkpoint) => checkpoint.ranges);
+  assert.deepEqual(ranges, [[100, 102], [103, 104], [105, 106]]);
+});
+
+test("a seek the native player never performed is accepted after it keeps playing", async () => {
+  const service = new ScriptedService();
+  service.authorizations = [ok(streamMaterial(at(15 * 60_000)))];
+  service.sessions = [ok(trackedSession(SESSION, 0, 600))];
+  service.checkpoints = [receipt(1)];
+  const { model, clock } = setup(service);
+  model.start();
+  await clock.advance(0);
+  await playFor(model, clock, 2);
+  model.seekTo(40);
+  let position = 2;
+  for (let i = 0; i < 12; i++) {
+    await clock.advance(500);
+    position += 0.5;
+    model.timeUpdate(position, true);
+  }
+  assert.equal(model.position, position);
+});
+
+test("YouTube ranges use the speed the player reports", async () => {
+  const service = new ScriptedService();
+  service.authorizations = [ok(youtube(at(15 * 60_000)))];
+  service.sessions = [ok(trackedSession(SESSION, 0, 600))];
+  service.checkpoints = [receipt(1)];
+  const { model, clock } = setup(service);
+  model.start();
+  await clock.advance(0);
+  model.sourceReady(model.source!.key);
+  model.playingChanged(true);
+  // Delayed samples four seconds apart at 2× (the student chose 2× in YouTube's menu; the preference is 1×).
+  for (let t = 8; t <= 16; t += 8) {
+    await clock.advance(4_000);
+    model.timeUpdate(t, true, 2);
+  }
+  model.playingChanged(false);
+  await model.drain(1_000);
+  assert.deepEqual(service.checkpointCalls().flatMap((checkpoint) => checkpoint.ranges), [[0, 16]]);
+});
+
+test("capped credentials renew once, don't reload, and stop at the hard expiry even while paused", async () => {
+  const service = new ScriptedService();
+  const capped = at(30_000);
+  service.authorizations = [ok(streamMaterial(capped, "https://stream.example/a.m3u8?token=1")), ok(streamMaterial(capped, "https://stream.example/a.m3u8?token=2")), fail({ kind: "access_required" })];
+  service.sessions = [ok(trackedSession(SESSION, 30, 600))];
+  const { model, clock, surface, refusals } = setup(service);
+  model.start();
+  await clock.advance(0);
+  const key = model.source!.key;
+  await clock.advance(29_000);
+  assert.equal(service.count("authorize"), 2, "one early renewal, not one every five seconds");
+  assert.equal(model.source?.key, key, "the paused source isn't reloaded for the same lifetime");
+  await clock.advance(1_000);
+  assert.equal(service.count("authorize"), 3);
+  assert.deepEqual(model.phase, { kind: "refused", refusal: { kind: "access_required" } });
+  assert.equal(model.source, null);
+  assert.ok(surface.commands.includes("pause"));
+  assert.deepEqual(refusals, [{ kind: "access_required" }]);
+});
+
+test("the hard expiry keeps the place when authorization succeeds again, and asks on a transient failure", async () => {
+  const service = new ScriptedService();
+  service.authorizations = [ok(streamMaterial(at(20_000))), ok(streamMaterial(at(20_000))), ok(streamMaterial(at(15 * 60_000), "https://stream.example/a.m3u8?token=3"))];
+  service.sessions = [ok(trackedSession(SESSION, 0, 600))];
+  service.checkpoints = [receipt(1)];
+  const { model, clock } = setup(service);
+  model.start();
+  await clock.advance(0);
+  await playFor(model, clock, 4);
+  model.playingChanged(false);
+  await clock.advance(20_000 - 4_000);
+  assert.equal(model.phase.kind, "ready");
+  assert.equal(model.source?.material.source === "stream" && model.source.material.streamUrl, "https://stream.example/a.m3u8?token=3");
+  assert.equal(model.source?.startAt, 4);
+
+  const flaky = new ScriptedService();
+  flaky.authorizations = [ok(streamMaterial(at(20_000))), ok(streamMaterial(at(20_000))), fail({ kind: "network" })];
+  flaky.sessions = [ok(trackedSession(SESSION, 0, 600))];
+  const second = setup(flaky);
+  second.model.start();
+  await second.clock.advance(20_000);
+  assert.deepEqual(second.model.phase, { kind: "failed", failure: "network" });
+  assert.equal(second.model.source, null);
+  assert.equal(second.clock.pending, 0);
+});
+
+test("credentials that lapsed in the background stop the source on return and authorize again", async () => {
+  const service = new ScriptedService();
+  service.authorizations = [ok(streamMaterial(at(15 * 60_000))), fail({ kind: "access_required" })];
+  service.sessions = [ok(trackedSession(SESSION, 0, 600))];
+  service.checkpoints = [receipt(2)];
+  const { model, clock } = setup(service);
+  model.start();
+  await clock.advance(0);
+  await playFor(model, clock, 2);
+  model.background();
+  setTime(clock, 16 * 60_000);
+  model.foreground();
+  assert.equal(model.source, null, "nothing expired stays mounted while authorizing");
+  await clock.advance(0);
+  assert.deepEqual(model.phase, { kind: "refused", refusal: { kind: "access_required" } });
+});
+
+test("expired pending credentials are never swapped in", async () => {
+  const service = new ScriptedService();
+  service.authorizations = [
+    ok(streamMaterial(at(2 * 60_000), "https://stream.example/a.m3u8?token=1")),
+    ok(streamMaterial(at(3 * 60_000), "https://stream.example/a.m3u8?token=2")),
+    ok(streamMaterial(at(20 * 60_000), "https://stream.example/a.m3u8?token=3")),
+  ];
+  service.sessions = [ok(trackedSession(SESSION, 0, 600))];
+  service.checkpoints = [receipt(1)];
+  const { model, clock } = setup(service);
+  model.start();
+  await clock.advance(0);
+  await playFor(model, clock, 61);
+  assert.equal(service.count("authorize"), 2, "renewed while playing; waiting for a pause");
+  // The JS clock was suspended past the pending credentials' expiry; the player then fails.
+  setTime(clock, 4 * 60_000);
+  model.playbackError(model.source!.key);
+  await clock.advance(0);
+  assert.equal(service.count("authorize"), 3);
+  assert.equal(model.source?.material.source === "stream" && model.source.material.streamUrl, "https://stream.example/a.m3u8?token=3");
+});
+
+test("one native failure reported twice counts once; a stale source's failure is ignored", async () => {
+  const service = new ScriptedService();
+  service.authorizations = [ok(streamMaterial(at(15 * 60_000)))];
+  service.sessions = [ok(trackedSession(SESSION, 0, 600))];
+  const { model, clock } = setup(service);
+  model.start();
+  await clock.advance(0);
+  const key = model.source!.key;
+  model.playbackError(key);
+  model.playbackError(key);
+  await clock.advance(0);
+  assert.equal(service.count("authorize"), 2);
+  const next = model.source!.key;
+  model.playbackError(key);
+  model.sourceReady(key);
+  await clock.advance(0);
+  assert.equal(service.count("authorize"), 2);
+  assert.equal(model.source?.key, next);
+  model.timeUpdate(50, false);
+  assert.equal(model.position, 0, "a stale ready report doesn't let samples through");
+  // Two more distinct failures exhaust the recoveries.
+  model.playbackError(next);
+  await clock.advance(0);
+  model.playbackError(model.source!.key);
+  assert.deepEqual(model.phase, { kind: "failed", failure: "playback" });
+});
+
+test("replaced content stops the old media and resets progress and resume before authorizing again", async () => {
+  const service = new ScriptedService();
+  const reauthorized = deferred<PlaybackResult<Material>>();
+  service.authorizations = [ok(streamMaterial(at(15 * 60_000), "https://stream.example/old.m3u8")), reauthorized.promise];
+  service.sessions = [ok(trackedSession(SESSION, 0, 600)), fail({ kind: "network" })];
+  service.checkpoints = [receipt(5, false, 5), fail({ kind: "progress", reason: "content_changed" })];
+  const { model, clock, surface } = setup(service);
+  model.start();
+  await clock.advance(0);
+  await playFor(model, clock, 5);
+  await clock.advance(0);
+  assert.equal(model.progress?.watchedSeconds, 5);
+  await playFor(model, clock, 5);
+  await clock.advance(0);
+  assert.equal(model.source, null, "old media stopped while authorizing");
+  assert.equal(model.playing, false);
+  assert.equal(surface.commands.at(-1), "pause");
+  assert.equal(model.progress, null);
+  assert.equal(model.position, 0);
+  assert.equal(model.phase.kind, "loading");
+  reauthorized.resolve(ok(streamMaterial(at(15 * 60_000), "https://stream.example/new.m3u8")));
+  await clock.advance(0);
+  const reloaded = (model as { source: PlayerSource | null }).source;
+  assert.equal(reloaded?.startAt, 0, "the new video doesn't start at the old position");
+  assert.equal(model.duration, null);
+});
+
+test("leaving: no navigation after a refusal during the save, after closing, or for a double tap", async () => {
+  const service = new ScriptedService();
+  service.authorizations = [ok(streamMaterial(at(15 * 60_000)))];
+  service.sessions = [ok(trackedSession(SESSION, 0, 600))];
+  const save = deferred<ReturnType<typeof receipt>>();
+  service.checkpoints = [save.promise, receipt(3)];
+  const { model, clock } = setup(service);
+  model.start();
+  await clock.advance(0);
+  await playFor(model, clock, 3);
+  const first = model.leave(3_000);
+  const second = model.leave(3_000);
+  save.resolve(receipt(3));
+  assert.equal(await first, true);
+  assert.equal(await second, false, "double tap");
+  assert.equal(await model.leave(3_000), false, "still moving away");
+  await clock.advance(1_000);
+  assert.equal(await model.leave(3_000), true, "the owner stayed; navigation works again");
+  model.close();
+  assert.equal(await model.leave(3_000), false, "unmounted");
+
+  const refusing = new ScriptedService();
+  refusing.authorizations = [ok(streamMaterial(at(15 * 60_000)))];
+  refusing.sessions = [ok(trackedSession(SESSION, 0, 600))];
+  refusing.checkpoints = [fail({ kind: "access_required" })];
+  const other = setup(refusing);
+  other.model.start();
+  await other.clock.advance(0);
+  await playFor(other.model, other.clock, 3);
+  assert.equal(await other.model.leave(3_000), false);
+  assert.equal(other.model.phase.kind, "refused");
+});
+
+test("the ending doesn't offer auto-advance when the final save is refused or the player closes", async () => {
+  const service = new ScriptedService();
+  service.authorizations = [ok(streamMaterial(at(15 * 60_000)))];
+  service.sessions = [ok(trackedSession(SESSION, 596, 600))];
+  service.checkpoints = [fail({ kind: "order_required" })];
+  const { model, clock } = setup(service);
+  model.start();
+  await clock.advance(0);
+  model.seekTo(598);
+  await playFor(model, clock, 2);
+  assert.equal(await model.playbackEnded(), false);
+
+  const closing = new ScriptedService();
+  closing.authorizations = [ok(streamMaterial(at(15 * 60_000)))];
+  closing.sessions = [ok(trackedSession(SESSION, 0, 600))];
+  const save = deferred<ReturnType<typeof receipt>>();
+  closing.checkpoints = [save.promise];
+  const other = setup(closing);
+  other.model.start();
+  await other.clock.advance(0);
+  await playFor(other.model, other.clock, 2);
+  const ended = other.model.playbackEnded();
+  other.model.close();
+  save.resolve(receipt(2));
+  assert.equal(await ended, false);
+});
+
+test("a YouTube player error mounts the embed again at the position", async () => {
+  const service = new ScriptedService();
+  service.authorizations = [ok(youtube(at(15 * 60_000)))];
+  service.sessions = [ok(trackedSession(SESSION, 0, 600))];
+  service.checkpoints = [receipt(1)];
+  const { model, clock } = setup(service);
+  model.start();
+  await clock.advance(0);
+  await playFor(model, clock, 12);
+  const key = model.source!.key;
+  model.playbackError(key);
+  await clock.advance(0);
+  assert.notEqual(model.source?.key, key);
+  assert.equal(model.source?.startAt, 12);
+  assert.equal(model.source?.autoplay, true);
 });
