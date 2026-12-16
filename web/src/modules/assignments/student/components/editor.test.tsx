@@ -16,7 +16,7 @@ const doc = { recordId: "record", generation: 1, version: 1, answers: {}, leaseU
   parts: [{ id: "file", kind: "file_upload" as const, title: "Files", instructions: "", questions: [] }, { id: "questions", kind: "online_questions" as const, title: "Questions", instructions: "", questions: [] }], files: [] as EditorDocument["files"] };
 const props = { academyId: "academy", assignmentId: "assignment", userId: "user", dueAt: null };
 // Submit renders into the site header's actions slot.
-beforeEach(() => { const slot = document.createElement("div"); slot.id = "header-actions"; document.body.append(slot); });
+beforeEach(() => { vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} }); const slot = document.createElement("div"); slot.id = "header-actions"; document.body.append(slot); });
 afterEach(() => { cleanup(); vi.clearAllMocks(); localStorage.clear(); sessionStorage.clear(); document.getElementById("header-actions")?.remove(); });
 
 it("orders document calls while uploads overlap and preserves finished files on save acknowledgement", async () => {

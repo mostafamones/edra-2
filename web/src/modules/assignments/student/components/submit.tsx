@@ -6,20 +6,21 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 
-import type { Answers, EditorDocument } from "../types";
+import { writtenModeOf, type Answers, type EditorDocument } from "../types";
 
 type Props = { doc: EditorDocument; answers: Answers; dueAt: string | null; conflicts: number; busy: boolean; onSubmit: () => Promise<string | null> };
 
 /**
  * The one explicit final submission. Blank choices are warned about but allowed; every Written Work
- * part needs at least one uploaded file, and saves and uploads must finish first.
+ * part needs an accepted file or nonblank text by its active response, and saves and uploads must finish first.
  */
 export function StudentAssignmentSubmit({ doc, answers, dueAt, conflicts, busy, onSubmit }: Props) {
   const [open, setOpen] = useState(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const unanswered = doc.parts.filter((part) => part.kind !== "file_upload" || part.responseMode === "typed").flatMap((part) => part.questions).filter((question) => !answers[question.id]).length;
-  const missing = doc.parts.filter((part) => part.kind === "file_upload" && part.responseMode !== "typed" && !doc.files.some((file) => file.partId === part.id && file.state === "complete"));
+  const unanswered = doc.parts.filter((part) => part.kind !== "file_upload").flatMap((part) => part.questions).filter((question) => !answers[question.id]).length;
+  const missing = doc.parts.filter((part) => writtenModeOf(part) === "files" && !doc.files.some((file) => file.partId === part.id && file.state === "complete"));
+  const unwritten = doc.parts.filter((part) => writtenModeOf(part) === "text" && !part.questions.some((question) => (answers[question.id] ?? "").trim() !== ""));
   const unfinished = doc.files.some((file) => file.state === "pending");
   const [late, setLate] = useState(false);
 
@@ -41,13 +42,14 @@ export function StudentAssignmentSubmit({ doc, answers, dueAt, conflicts, busy, 
           {unanswered > 0 && <li>{unanswered === 1 ? "1 question is unanswered." : `${unanswered} questions are unanswered.`}</li>}
           {late && <li>This submission will be late.</li>}
           {missing.map((part) => <li key={part.id} className="text-destructive">Upload at least one file for {part.title}.</li>)}
+          {unwritten.map((part) => <li key={part.id} className="text-destructive">Write an answer for {part.title}.</li>)}
           {unfinished && <li className="text-destructive">Remove uploads that didn’t finish.</li>}
           {conflicts > 0 && <li className="text-destructive">Choose which answer to keep for {conflicts === 1 ? "1 question" : `${conflicts} questions`} first.</li>}
         </ul>
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         <AlertDialogFooter>
           <AlertDialogCancel disabled={sending}>Cancel</AlertDialogCancel>
-          <AlertDialogAction disabled={sending || busy || missing.length > 0 || unfinished || conflicts > 0} onClick={(event) => { event.preventDefault(); void confirm(); }}>
+          <AlertDialogAction disabled={sending || busy || missing.length > 0 || unwritten.length > 0 || unfinished || conflicts > 0} onClick={(event) => { event.preventDefault(); void confirm(); }}>
             {sending ? "Submitting…" : "Submit"}
           </AlertDialogAction>
         </AlertDialogFooter>

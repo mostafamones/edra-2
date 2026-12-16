@@ -10,7 +10,7 @@ import { PREVIEWABLE_TYPES } from "../../student/files";
 import { loadReceivedFiles, openAssignmentReceivedFile } from "../../actions";
 import type { Assignment } from "../../types";
 
-/** Accepted online Written Work files for one student. Drafts never appear here. */
+/** Accepted online Written Work for one student: each part's text answers or files. Drafts never appear here. */
 export function ReceivedFiles({ assignment, recordId }: { assignment: Assignment; recordId: string }) {
   const [error, setError] = useState<string | null>(null);
   const query = useQuery({
@@ -24,6 +24,7 @@ export function ReceivedFiles({ assignment, recordId }: { assignment: Assignment
   if (query.isError) return <Button type="button" variant="outline" onClick={() => void query.refetch()}>Retry submitted work</Button>;
   if (!query.data?.submittedAt) return null;
   const parts = new Map(assignment.parts.map((part) => [part.id, part.title]));
+  const modes = query.data.modes;
 
   async function open(fileId: string) {
     setError(null);
@@ -37,13 +38,13 @@ export function ReceivedFiles({ assignment, recordId }: { assignment: Assignment
     <ImagesProvider academyId={assignment.academyId}>
       <section aria-label="Submitted online" className="flex max-h-[35svh] shrink-0 flex-col overflow-y-auto gap-2 rounded-md border p-3 text-sm">
         <p className="font-medium">Submitted online <time dateTime={query.data.submittedAt}>{formatAcademyDateTime(query.data.submittedAt)}</time></p>
-        {assignment.parts.filter((part) => part.responseMode).map((part) => (
+        {assignment.parts.filter((part) => part.responseMode || modes[part.id] === "text").map((part) => (
           <div key={part.id} className="grid gap-3">
             <h4 className="font-medium">{part.title}</h4>
             {part.questions.filter((question) => !question.excluded).map((question) => (
               <div key={question.id} className="grid gap-2 whitespace-pre-wrap wrap-anywhere">
-                <div>{question.position}. <RichText value={question.prompt} images="full" /></div>
-                {part.responseMode === "typed" && <p className="rounded-lg bg-muted p-3">{query.data.essays[question.id] || "Unanswered"}</p>}
+                <div>{question.position}. {question.prompt && <RichText value={question.prompt} images="full" />}</div>
+                {modes[part.id] === "text" && <p className="rounded-lg bg-muted p-3">{query.data.essays[question.id] || "Unanswered"}</p>}
                 {question.modelAnswer && <details><summary>Model answer</summary>{question.modelAnswer}</details>}
               </div>
             ))}

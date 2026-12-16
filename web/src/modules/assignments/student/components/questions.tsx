@@ -1,17 +1,17 @@
 import { cardVariant } from "@/components/shared/card-variant";
-import { IconAlertTriangle, IconFileUpload } from "@/components/shared/icons";
+import { IconAlertTriangle, IconFileText, IconFileUpload } from "@/components/shared/icons";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 
-import type { Answers, EditorDocument, EditorPart } from "../types";
+import { writtenModeOf, type Answers, type EditorDocument, type EditorPart } from "../types";
 
-/** One page of the editor: a single question, or a whole Written Work (or empty) part. */
+/** One page of the editor: a single choice question, or a whole Written Work (or empty) part. */
 export type Step = { part: EditorPart; question: EditorPart["questions"][number] | null };
 
 export function assignmentSteps(parts: EditorPart[]): Step[] {
-  return parts.flatMap<Step>((part) => (part.kind === "file_upload" && part.responseMode !== "typed") || part.questions.length === 0
+  return parts.flatMap<Step>((part) => part.kind === "file_upload" || part.questions.length === 0
     ? [{ part, question: null }]
     : part.questions.map((question) => ({ part, question })));
 }
@@ -22,7 +22,9 @@ type Props = { steps: Step[]; current: number; doc: EditorDocument; answers: Ans
 export function StudentAssignmentQuestions({ steps, current, doc, answers, conflicts, onSelect, status, header, className }: Props) {
   const done = (step: Step) => step.question
     ? Boolean(answers[step.question.id])
-    : doc.files.some((file) => file.partId === step.part.id && file.state === "complete");
+    : writtenModeOf(step.part) === "text"
+      ? step.part.questions.some((question) => (answers[question.id] ?? "").trim() !== "")
+      : doc.files.some((file) => file.partId === step.part.id && file.state === "complete");
   const total = steps.filter((step) => step.question).length;
   const answered = steps.filter((step) => step.question && done(step)).length;
   return (
@@ -40,8 +42,9 @@ export function StudentAssignmentQuestions({ steps, current, doc, answers, confl
                 {entries.map(({ step, index }) => {
                   const active = index === current;
                   const finished = done(step);
-                  const conflict = step.question !== null && step.question.id in conflicts;
-                  const state = conflict ? "changed elsewhere" : finished ? (step.question ? "answered" : "uploaded") : step.question ? "unanswered" : "no files";
+                  const text = writtenModeOf(step.part) === "text";
+                  const conflict = (step.question ? [step.question] : step.part.questions).some((entry) => entry.id in conflicts);
+                  const state = conflict ? "changed elsewhere" : finished ? (step.question || text ? "answered" : "uploaded") : step.question || text ? "unanswered" : "no files";
                   const name = step.question ? `Question ${step.question.number}` : step.part.title || "Written work";
                   return (
                     <li key={step.question?.id ?? step.part.id}>
@@ -49,7 +52,7 @@ export function StudentAssignmentQuestions({ steps, current, doc, answers, confl
                         aria-current={active ? "step" : undefined} aria-label={`${name}, ${state}`}
                         className={cn("relative w-full tabular-nums", step.question && "aspect-square h-auto", !finished && !active && "border-dashed", conflict && "ring-2 ring-amber-500")}
                         onClick={() => onSelect(index)}>
-                        {step.question ? step.question.number : <><IconFileUpload aria-hidden="true" />Files</>}
+                        {step.question ? step.question.number : text ? <><IconFileText aria-hidden="true" />Text</> : <><IconFileUpload aria-hidden="true" />Files</>}
                         {conflict && <IconAlertTriangle className="absolute -top-1 -left-1 size-3.5! rounded-full bg-background text-amber-600 dark:text-amber-400" aria-hidden="true" />}
                       </Button>
                     </li>
