@@ -1,6 +1,6 @@
 # Lessons library
 
-The **Lessons** tab of the [native shell](home.md#shell) lists the student's units and lessons, grouped by academy, in Home's academy context. Product rules come from the owner-approved student specification: `mobile/docs/student/screens.md` (App shell, and Lessons and player), `states.md` (first use and routine states) and `integration.md`, with `lessons.png` and `unit.png`. That specification is not yet on this branch. Data comes only from the bearer lessons contract, `GET /api/v1/student/lessons` (`web/docs/api/student-lessons.md` and `student-lessons.openapi.yaml`, a source contract with no deployment claimed). The unit page, lesson page, player, search and Home's Continue learning belong to later milestones.
+The **Lessons** tab of the [native shell](home.md#shell) lists the student's units and lessons, grouped by academy, in Home's academy context. Product rules come from the owner-approved student specification: `mobile/docs/student/screens.md` (App shell, and Lessons and player), `states.md` (first use and routine states) and `integration.md`, with `lessons.png` and `unit.png`. That specification is not yet on this branch. Data comes only from the bearer lessons contract, `GET /api/v1/student/lessons` (`web/docs/api/student-lessons.md` and `student-lessons.openapi.yaml`, a source contract with no deployment claimed). The unit page, lesson page, search and Home's Continue learning belong to later milestones. The [lesson player](player.md) is built and waits for the lesson page to open it.
 
 ## Tab and header
 
