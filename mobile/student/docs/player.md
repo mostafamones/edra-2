@@ -6,7 +6,7 @@ The lesson player plays one lesson video (an `explanation` or `answer` item), ke
 
 | Piece | Where | Use |
 | --- | --- | --- |
-| `PlayerRoute<T>` | `src/features/player/PlayerRoute.tsx` | Production route body. Render it in a root-stack screen, a focused flow without the tab bar. It binds to the account signed in when it opened, calls `onClose` when that account ends or no playback service exists, and supplies the service, YouTube origin and account preferences from `AppServices.playback`. |
+| `PlayerRoute<T>` | `src/features/player/PlayerRoute.tsx` | Optional route wrapper. Both lesson stacks use `LessonMedia` to present `LessonPlayer` in a full-screen modal without passing credentials or callbacks through navigation. It binds to the account signed in when it opened, calls `onClose` when that account ends or no playback service exists, and supplies the service, YouTube origin and account preferences from `AppServices.playback`. |
 | `LessonPlayer<T>` | `src/features/player/LessonPlayer.tsx` | The same player with explicit `service`, `scope`, `preferences` and `youtubeOrigin` (used by the development preview and by tests). |
 | `AppServices.playback` | `src/services.tsx` | `{ service: ApiPlaybackService, youtubeOrigin }` over the scoped bearer client. `null` until public configuration exists. |
 | `playbackPreferencesFor(scope)` | `src/features/player/preferences.ts` | One `PlaybackPreferences` per signed-in account: auto-advance (on by default) and speed. Shared with Settings later. Memory only for now. |
