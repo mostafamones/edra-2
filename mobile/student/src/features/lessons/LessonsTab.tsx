@@ -53,7 +53,7 @@ export function LessonsTab({
         )}
       </Stack.Screen>
       {Unit ? (
-        <Stack.Screen name="Unit" options={{ title: "Unit" }}>
+        <Stack.Screen name="Unit" options={{ title: "Unit", headerShown: Unit !== LESSON_PAGES.unit }}>
           {({ navigation, route }: ScreenProps<"Unit">) => (
             <Unit
               target={route.params}

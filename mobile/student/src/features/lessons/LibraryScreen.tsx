@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { Pressable, StyleSheet, Switch, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 
 import type { LessonRow, LessonScope, LessonsService, LibraryAcademy, UnitSummary } from "../../api/studentLessons.ts";
 import {
@@ -8,6 +8,7 @@ import {
   Icon,
   InlineFeedback,
   LAYOUT,
+  LabeledSwitch,
   RADII,
   SPACING,
   SkeletonBlock,
@@ -51,9 +52,6 @@ export function LibraryHost({ context, service, openUnit, openLesson }: LibraryH
 
 function LibraryView({ model, context, openUnit, openLesson }: { model: LessonsModel; context: HomeContext; openUnit?: LibraryHostProps["openUnit"]; openLesson?: LibraryHostProps["openLesson"] }) {
   const state = useModel(model);
-  const [choosing, setChoosing] = useState(false);
-  const [account, setAccount] = useState(false);
-  const label = selectionLabel(context.selection, context.academies);
   const { shell } = context;
   useAnnounce(state.phase === "failed" || state.phase === "blocked" ? state.error : state.refreshError);
   const grouped = context.selection.kind === "all";
@@ -61,17 +59,13 @@ function LibraryView({ model, context, openUnit, openLesson }: { model: LessonsM
 
   return (
     <HomeFrame tabbed refreshing={state.refreshing} onRefresh={state.phase === "ready" ? () => model.refresh() : undefined}>
-      <HomeHeader
-        leading={label ? <AcademySelector label={label} onPress={() => setChoosing(true)} /> : <Wordmark />}
-        preferredName={shell.preferredName}
-        avatarUrl={shell.avatarUrl}
-        onOpenAccount={() => setAccount(true)}
-      />
+      <LearningHeader context={context} />
       <View style={styles.titleRow}>
         <Text variant="display" accessibilityRole="header" style={styles.title}>
           {LESSONS_MESSAGES.title}
         </Text>
-        <ShowAll value={state.show} disabled={state.phase === "blocked"} onChange={(show) => model.setShow(show)} />
+        <LabeledSwitch label={LESSONS_MESSAGES.showAll} value={state.show === "all"} disabled={state.phase === "blocked"}
+          onValueChange={(all) => model.setShow(all ? "all" : "mine")} />
       </View>
       {state.refreshError ? <InlineFeedback tone="warning" title={state.refreshError} actionLabel={LESSONS_MESSAGES.retry} onAction={() => model.refresh()} /> : null}
 
@@ -93,39 +87,38 @@ function LibraryView({ model, context, openUnit, openLesson }: { model: LessonsM
             />
           ))
         : null}
+    </HomeFrame>
+  );
+}
 
+export function LearningHeader({ context, onSelectionChange }: { context: HomeContext; onSelectionChange?: () => void }) {
+  const [choosing, setChoosing] = useState(false);
+  const [account, setAccount] = useState(false);
+  const label = selectionLabel(context.selection, context.academies);
+  const { shell } = context;
+  return (
+    <>
+      <HomeHeader
+        leading={label ? <AcademySelector label={label} onPress={() => setChoosing(true)} /> : <Wordmark />}
+        preferredName={shell.preferredName}
+        avatarUrl={shell.avatarUrl}
+        onOpenAccount={() => setAccount(true)}
+      />
       <AcademiesSheet
         visible={choosing}
         onClose={() => setChoosing(false)}
         academies={context.academies}
         selection={context.selection}
         offersAll={shell.offersAll}
-        onSelect={shell.select}
+        onSelect={(selection) => {
+          if (!context.selection || !sameSelection(selection, context.selection)) onSelectionChange?.();
+          shell.select(selection);
+        }}
         onScan={shell.openScanner}
         onPaste={shell.openPaste}
       />
       <AccountSheet visible={account} onClose={() => setAccount(false)} onSignOut={shell.signOut} />
-    </HomeFrame>
-  );
-}
-
-function ShowAll({ value, disabled, onChange }: { value: LessonScope; disabled: boolean; onChange: (show: LessonScope) => void }) {
-  const { colors } = useTheme();
-  const on = value === "all";
-  return (
-    <View style={styles.showAll}>
-      <Text variant="label" importantForAccessibility="no" accessibilityElementsHidden>
-        {LESSONS_MESSAGES.showAll}
-      </Text>
-      <Switch
-        value={on}
-        disabled={disabled}
-        onValueChange={(next) => onChange(next ? "all" : "mine")}
-        accessibilityLabel={LESSONS_MESSAGES.showAll}
-        trackColor={{ false: colors.surfaceMuted, true: colors.primary }}
-        ios_backgroundColor={colors.surfaceMuted}
-      />
-    </View>
+    </>
   );
 }
 
@@ -332,7 +325,6 @@ function LibrarySkeleton() {
 const styles = StyleSheet.create({
   titleRow: { flexDirection: "row", alignItems: "center", gap: SPACING.sm, flexWrap: "wrap" },
   title: { flex: 1, minWidth: 140 },
-  showAll: { flexDirection: "row", alignItems: "center", gap: SPACING.xs, minHeight: LAYOUT.minTapTarget },
   group: { gap: SPACING.sm },
   bleed: { marginHorizontal: -HOME_INSET },
   pressable: { minHeight: LAYOUT.rowMinHeight, paddingHorizontal: HOME_INSET, paddingVertical: SPACING.sm, justifyContent: "center" },

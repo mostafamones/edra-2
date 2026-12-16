@@ -5,7 +5,7 @@ import { ArtworkBanner, Hairline, Icon, InlineFeedback, LAYOUT, SPACING, Text, u
 import { useModel } from "../../services.tsx";
 import type { LessonsDestinationProps, UnitTarget } from "./destinations.ts";
 import { lessonTarget, unitProgress } from "./library.ts";
-import { ProgressBar } from "./LibraryScreen.tsx";
+import { LearningHeader } from "./LibraryScreen.tsx";
 import { PAGE_MESSAGES } from "./messages.ts";
 import { PageFrame, PageGate, PageSkeleton, PAGE_INSET } from "./PageChrome.tsx";
 import { UnitModel } from "./pageModels.ts";
@@ -30,16 +30,18 @@ export function UnitPage({ target, context, openLesson, close }: LessonsDestinat
   const academy = context.academies.find((item) => item.id.toLowerCase() === target.academyId.toLowerCase());
   const known = context.academies.length > 0;
   useLayoutEffect(() => model.setContext({ academy, known, refreshCount: context.refreshCount }), [model, academy, known, context.refreshCount]);
-  return <UnitView model={model} academyName={academy?.name ?? ""} openLesson={openLesson} close={close} signOut={context.shell.signOut} />;
+  return <UnitView context={context} model={model} academyName={academy?.name ?? ""} openLesson={openLesson} close={close} signOut={context.shell.signOut} />;
 }
 
 function UnitView({
+  context,
   model,
   academyName,
   openLesson,
   close,
   signOut,
 }: {
+  context: LessonsDestinationProps<UnitTarget>["context"];
   model: UnitModel;
   academyName: string;
   openLesson: LessonsDestinationProps<UnitTarget>["openLesson"];
@@ -47,6 +49,7 @@ function UnitView({
   signOut: () => void;
 }) {
   const state = useModel(model);
+  const { colors } = useTheme();
   const page = state.phase === "ready" ? state.value : null;
   const name = page?.academy.name ?? academyName;
   const scroll = useRef<ScrollViewInstance>(null);
@@ -72,7 +75,7 @@ function UnitView({
     }
     const y = rowY.current.get(restore.lessonId);
     if (listY.current === null || y === undefined) return;
-    // About a third down the viewport, clear of the native header's automatic inset on iOS.
+    // About a third down the viewport, leaving the row and its section in view.
     scroll.current.scrollTo({ y: Math.max(0, listY.current + y - viewport.current * 0.4), animated: false });
     model.restored();
   }, [model]);
@@ -89,6 +92,7 @@ function UnitView({
 
   return (
     <PageFrame
+      customHeader
       scrollRef={scroll}
       refreshing={state.refreshing}
       onRefresh={state.phase === "ready" ? () => model.refresh() : undefined}
@@ -99,6 +103,13 @@ function UnitView({
         requestAnimationFrame(applyRestore);
       }}
     >
+      <View>
+        <LearningHeader context={context} onSelectionChange={close} />
+        <Pressable onPress={close} accessibilityRole="button" style={styles.back}>
+          <Icon name="chevron-left" size={16} color={colors.primary} />
+          <Text variant="bodyStrong" tone="primary">Lessons</Text>
+        </Pressable>
+      </View>
       {state.refreshError ? <InlineFeedback tone="warning" title={state.refreshError} actionLabel={PAGE_MESSAGES.retry} onAction={() => model.refresh()} /> : null}
       <PageGate
         state={state}
@@ -111,7 +122,7 @@ function UnitView({
       />
       {page && progress ? (
         <>
-          <ArtworkBanner artwork={page.unit.artwork?.id} color={page.unit.artwork?.color} variant="banner" minHeight={132}>
+          <ArtworkBanner artwork={page.unit.artwork?.id} color={page.unit.artwork?.color} variant="banner" minHeight={112}>
             <View accessible accessibilityRole="header" accessibilityLabel={`${page.unit.title}, ${page.academy.name}, ${progress.label}`} style={styles.bannerText}>
               <Text variant="caption" tone="onBanner" numberOfLines={1}>
                 {page.academy.name}
@@ -122,7 +133,6 @@ function UnitView({
               <Text variant="caption" tone="onBanner">
                 {progress.label}
               </Text>
-              {progress.fraction !== null ? <ProgressBar fraction={progress.fraction} width="80%" /> : null}
             </View>
           </ArtworkBanner>
           <View
@@ -245,6 +255,7 @@ function LessonLine({ row, isContinue, onPress }: { row: Extract<UnitRowItem, { 
 }
 
 const styles = StyleSheet.create({
+  back: { flexDirection: "row", alignItems: "center", alignSelf: "flex-start", minHeight: LAYOUT.minTapTarget, gap: SPACING.xxs, marginBottom: -SPACING.lg },
   bannerText: { gap: SPACING.xxs },
   bleed: { marginHorizontal: -PAGE_INSET },
   row: {

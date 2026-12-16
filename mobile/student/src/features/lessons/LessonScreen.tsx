@@ -6,7 +6,7 @@ import { useEffect, useLayoutEffect, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
 import type { LessonPage as LessonPageData } from "../../api/studentLessons.ts";
-import { ArtworkBanner, Button, Hairline, Icon, InlineFeedback, LAYOUT, RADII, SPACING, Text, useTheme, type IconName } from "../../design/index.ts";
+import { Button, Hairline, Icon, InlineFeedback, LAYOUT, RADII, SPACING, Text, useTheme, type IconName } from "../../design/index.ts";
 import { useModel } from "../../services.tsx";
 import type { LessonActionContext, LessonActions } from "./actions.ts";
 import type { LessonsDestinationProps, LessonTarget } from "./destinations.ts";
@@ -137,21 +137,38 @@ function LessonBody({
 
   return (
     <>
-      <ArtworkBanner artwork={null} variant="banner" minHeight={120}>
-        <View accessible accessibilityRole="header" accessibilityLabel={[lesson.title, academy.name, path].filter(Boolean).join(", ")} style={styles.bannerText}>
-          <Text variant="caption" tone="onBanner" numberOfLines={1}>
+      {/* Lesson reads carry no artwork, so a plain heading replaces a banner that could only show unrelated fallback art. */}
+      <View style={styles.summary}>
+        <View accessible accessibilityRole="header" accessibilityLabel={[lesson.title, academy.name, path].filter(Boolean).join(", ")} style={styles.heading}>
+          <Text variant="caption" tone="muted" numberOfLines={1}>
             {academy.name}
           </Text>
-          <Text variant="title" tone="onBanner" numberOfLines={3}>
+          <Text variant="title" numberOfLines={3}>
             {lesson.title}
           </Text>
           {path ? (
-            <Text variant="caption" tone="onBanner" numberOfLines={2}>
+            <Text variant="caption" tone="muted" numberOfLines={2}>
               {path}
             </Text>
           ) : null}
         </View>
-      </ArtworkBanner>
+
+        {showActions && accessService ? null : (
+          <View style={styles.status} accessible accessibilityRole={access.tone === "danger" || access.tone === "warning" ? "alert" : "summary"} accessibilityLabel={[access.title, access.detail, access.activities].filter(Boolean).join(". ")}>
+            <View style={[styles.statusIcon, { backgroundColor: access.tone === "neutral" ? colors.surfaceMuted : palette.background }]}>
+              <Icon name={access.icon} size={18} color={tint} opticallyCenter={access.icon === "play"} />
+            </View>
+            <View style={styles.grow}>
+              <Text variant="bodyStrong">{access.title}</Text>
+              {access.detail || access.activities ? (
+                <Text variant="caption" tone="muted">
+                  {[access.detail, access.activities].filter(Boolean).join(" · ")}
+                </Text>
+              ) : null}
+            </View>
+          </View>
+        )}
+      </View>
 
       {mediaId && bindings.playback && owning?.access === "active" ? (
         <LessonMedia page={page} scope={context.scope} playback={bindings.playback} itemId={mediaId}
@@ -164,26 +181,7 @@ function LessonBody({
           service={accessService} scope={context.scope} onGranted={context.shell.refreshLearning} onReread={context.shell.refreshLearning}
           onOpenPrerequisite={openLesson ? (item) => openLesson({ academyId: academy.id, lessonId: item.lessonId, title: item.lessonTitle }) : undefined}
         />
-      ) : (
-      <View style={styles.status} accessible accessibilityRole={access.tone === "danger" || access.tone === "warning" ? "alert" : "summary"} accessibilityLabel={[access.title, access.detail, access.activities].filter(Boolean).join(". ")}>
-        <View style={[styles.statusIcon, { backgroundColor: access.tone === "neutral" ? colors.surfaceMuted : palette.background }]}>
-          <Icon name={access.icon} size={20} color={tint} opticallyCenter={access.icon === "play"} />
-        </View>
-        <View style={styles.grow}>
-          <Text variant="bodyStrong">{access.title}</Text>
-          {access.detail ? (
-            <Text variant="caption" tone="muted">
-              {access.detail}
-            </Text>
-          ) : null}
-          {access.activities ? (
-            <Text variant="caption" tone="muted">
-              {access.activities}
-            </Text>
-          ) : null}
-        </View>
-      </View>
-      )}
+      ) : null}
 
       {lesson.description.trim() ? <Text variant="body">{lesson.description.trim()}</Text> : null}
 
@@ -243,7 +241,7 @@ function LessonBody({
             {items.map((view) => (
               <View key={view.item.id}>
                 <Row
-                  icon={view.locked ? "lock-password" : view.icon}
+                  icon={view.locked ? "lock-password" : view.completed ? "checkmark-circle-02" : view.icon}
                   iconTone={!view.locked && view.completed ? "success" : "neutral"}
                   title={view.item.title}
                   subtitle={view.subtitle}
@@ -296,7 +294,7 @@ function Row({
   const content = (
     <>
       <View style={[styles.tile, { backgroundColor: colors.surfaceMuted }]}>
-        <Icon name={icon} size={18} color={tint} opticallyCenter={icon === "play"} />
+        <Icon name={icon} size={20} color={tint} opticallyCenter={icon === "play"} />
       </View>
       <View style={styles.grow}>
         {overline ? (
@@ -333,13 +331,14 @@ function Row({
 }
 
 const styles = StyleSheet.create({
-  bannerText: { gap: SPACING.xxs },
+  summary: { gap: SPACING.md },
+  heading: { gap: SPACING.xxs },
   status: { flexDirection: "row", alignItems: "center", gap: SPACING.sm },
-  statusIcon: { width: 40, height: 40, borderRadius: RADII.sm, alignItems: "center", justifyContent: "center" },
+  statusIcon: { width: 32, height: 32, borderRadius: RADII.sm, alignItems: "center", justifyContent: "center" },
   grow: { flex: 1, minWidth: 0, gap: 2 },
   actions: { gap: SPACING.sm },
-  section: { gap: SPACING.sm },
+  section: { gap: SPACING.xs },
   bleed: { marginHorizontal: -PAGE_INSET },
   row: { flexDirection: "row", alignItems: "center", gap: SPACING.sm, minHeight: LAYOUT.rowMinHeight, paddingHorizontal: PAGE_INSET, paddingVertical: SPACING.sm },
-  tile: { width: 36, height: 36, borderRadius: RADII.sm, alignItems: "center", justifyContent: "center" },
+  tile: { width: 40, height: 40, borderRadius: RADII.md, alignItems: "center", justifyContent: "center" },
 });

@@ -47,6 +47,7 @@ export {
 export { ICON_NAMES, Icon, iconSource, type IconName, type IconProps } from "./icons/Icon.tsx";
 export { Text, type TextProps, type TextTone } from "./components/Text.tsx";
 export { Hairline, type HairlineProps } from "./components/Hairline.tsx";
+export { LabeledSwitch } from "./components/LabeledSwitch.tsx";
 export { ListRow, type ListRowProps } from "./components/ListRow.tsx";
 export {
   Button,
