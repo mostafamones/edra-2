@@ -27,6 +27,7 @@ import { HomeFeedModel, type FeedState } from "./content/feed.ts";
 import { ContinueCarousel, HeroSkeleton, RecordsSection, RowsSkeleton, TodaySection, UpNextCard } from "./content/HomeSections.tsx";
 import { HOME_CONTENT_MESSAGES } from "./content/messages.ts";
 import { cardView, contentView, heroOf, reconciledDetail, sectionsFor, recordFailures, recordRows, startIndex, todayRow, upNextView, type HomeContentView } from "./content/present.ts";
+import { HomeStack } from "./HomeStack.tsx";
 import { HomeModel } from "./homeModel.ts";
 import { allowedSections, hasTabs, type HomeContext, type HomeNavigation, type HomeSeams } from "./seams.ts";
 import { accessLabel, academySelection, idTarget, otherAcademies, selectionLabel, type HomeSelection } from "./selection.ts";
@@ -75,6 +76,7 @@ export function HomeHost({ service, scope, preferred, onSelect, entrance, onScan
   // A blocked account (staff, unverified number) shows nothing read under its former authority.
   const blocked = state.phase === "blocked";
   const preferredName = blocked ? null : feed.bound ? (feed.account?.name ?? null) : (summary?.preferredName ?? null);
+  const avatarUrl = blocked ? null : (feed.bound ? feed.account?.avatarUrl : summary?.avatarUrl) ?? null;
   const hasUnread = blocked ? null : feed.bound ? (feed.unread === null ? null : feed.unread > 0) : (summary?.hasUnread ?? null);
   // Only the first reveal after the welcome animates; switching, retrying or refreshing never replays it.
   const [staged, setStaged] = useState(entrance);
@@ -101,6 +103,8 @@ export function HomeHost({ service, scope, preferred, onSelect, entrance, onScan
           detail: state.selection.kind === "academy" && detail ? reconciledDetail(detail, currentFeed ? feed.academy(detail.academy.id) : null) : null,
           refreshCount: state.refreshCount,
           shell: {
+            reloadAcademies: () => model.reload(),
+            avatarUrl,
             select: (selection) => {
               unstage();
               model.select(selection);
@@ -113,17 +117,17 @@ export function HomeHost({ service, scope, preferred, onSelect, entrance, onScan
           },
         }
       : null;
-  const home = (
+  const renderFeed = (openLesson?: HomeNavigation["openLesson"]) => (
     <HomeView
       model={model}
       feed={feed}
       staged={staged}
       unstage={unstage}
       preferredName={preferredName}
-      avatarUrl={blocked ? null : (feed.bound ? feed.account?.avatarUrl : summary?.avatarUrl) ?? null}
+      avatarUrl={avatarUrl}
       hasUnread={hasUnread}
       context={context}
-      seams={seams}
+      seams={openLesson ? { ...seams, navigation: { ...seams.navigation, openLesson } } : seams}
       onScan={onScan}
       onPaste={onPaste}
       onSignOut={onSignOut}
@@ -132,6 +136,9 @@ export function HomeHost({ service, scope, preferred, onSelect, entrance, onScan
       tabbed={hasTabs(seams.tabs) && (state.phase === "loading" || state.phase === "ready")}
     />
   );
+  const home = context && seams.lesson
+    ? <HomeStack context={context} lesson={seams.lesson} renderFeed={renderFeed} />
+    : renderFeed();
   // The tab bar belongs to connected Home (loading or ready); failures, blocked accounts and empty Home have none.
   if (!hasTabs(seams.tabs) || (state.phase !== "loading" && state.phase !== "ready")) return home;
   return <StudentShell home={home} tabs={seams.tabs!} context={context} />;

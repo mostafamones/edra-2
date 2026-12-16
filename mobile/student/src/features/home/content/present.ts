@@ -115,7 +115,7 @@ export function cardView(card: ContinueCard, academies: readonly HomeAcademy[], 
     // A unit without its own artwork, or a lesson outside any unit, uses the academy's banner.
     artwork: ownArtwork ?? academy?.bannerArtwork ?? null,
     artworkColor: ownArtwork ? (card.unit?.artworkColor ?? null) : (academy?.bannerColor ?? null),
-    onResume: openLesson ? () => openLesson({ academyId: card.academyId, lessonId: card.lesson.id, unitId: card.unit?.id ?? null }) : undefined,
+    onResume: openLesson ? () => openLesson({ academyId: card.academyId, lessonId: card.lesson.id, title: card.lesson.title, unitId: card.unit?.id ?? null }) : undefined,
     resumeLabel: `${M.continueAction} ${card.lesson.title}`,
     accessibilityLabel: [academy?.name, title, progress, place].filter(Boolean).join(", "),
   };

@@ -14,6 +14,7 @@ import { PendingInvitationStore } from "../links/pendingInvitation.ts";
 import type { RootScreenProps } from "../navigation/RootNavigator.tsx";
 import { memoryItems } from "./DevJoin.tsx";
 import { AppearanceToggle } from "./DevRegistration.tsx";
+import { PreviewStudentHomeService } from "./previewStudentHome.ts";
 import { PreviewJoinService } from "./previewJoin.ts";
 import { PreviewLessonsService, academiesScenario } from "./previewLessons.ts";
 import { PREVIEW_JOIN, PREVIEW_LESSONS, type PreviewLessonsScenario } from "./samples.ts";
@@ -52,7 +53,11 @@ export function DevLessons({ navigation, route }: RootScreenProps<"DevLessons">)
     const join = new PreviewJoinService(academiesScenario(scenario));
     const lessons = new PreviewLessonsService(scenario);
     const destinations: LessonsDestinations | undefined = scenario === "lessonsDestinations" ? { unit: PreviewUnit, lesson: PreviewLesson } : undefined;
-    const home: HomeSeams = { tabs: { lessons: (context) => <LessonsTab context={context} service={lessons} destinations={destinations} /> } };
+    const home: HomeSeams = {
+      feed: new PreviewStudentHomeService(academiesScenario(scenario), () => join.academies.snapshot()),
+      lesson: destinations?.lesson,
+      tabs: { lessons: (context) => <LessonsTab context={context} service={lessons} destinations={destinations} /> },
+    };
     return {
       join,
       home,

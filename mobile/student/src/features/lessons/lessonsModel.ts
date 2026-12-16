@@ -35,6 +35,7 @@ export class LessonsModel extends Model {
   /** Academies whose own retry is in flight. */
   retrying: ReadonlySet<string> = new Set();
 
+  private disconnected = false;
   private readonly deps: LessonsModelDependencies;
   private readonly request = new LatestRequest();
   private readonly academyRequests = new Map<string, LatestRequest>();
@@ -80,8 +81,9 @@ export class LessonsModel extends Model {
     if (this.started && this.phase !== "blocked") void this.load();
   }
 
-  retry(): void {
+  retry(reloadAcademies?: () => void): void {
     if (!this.active || this.phase === "blocked") return;
+    if (this.disconnected && reloadAcademies) return reloadAcademies();
     void this.load();
   }
 
@@ -130,6 +132,7 @@ export class LessonsModel extends Model {
     this.cancelAll();
     const ticket = this.request.begin();
     const key = this.key;
+    this.disconnected = false;
     this.phase = "loading";
     this.groups = [];
     this.error = null;
@@ -143,6 +146,7 @@ export class LessonsModel extends Model {
       if (result.error === "cancelled" || result.error === "unauthenticated") return;
       if (result.error === "student_required") this.block(result.error);
       else {
+        this.disconnected = result.error === "not_connected";
         this.phase = "failed";
         this.error = lessonsMessageOf(result.error);
       }
@@ -173,6 +177,7 @@ export class LessonsModel extends Model {
       if (result.error === "student_required") this.block(result.error);
       // The selected academy left: what was shown is no longer authorized.
       else if (result.error === "not_connected") {
+        this.disconnected = true;
         this.groups = [];
         this.phase = "failed";
         this.error = lessonsMessageOf(result.error);

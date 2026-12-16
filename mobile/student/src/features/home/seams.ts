@@ -6,6 +6,7 @@ import type { IconName } from "../../design/icons/Icon.tsx";
 import { Model } from "../../core/model.ts";
 import { LatestRequest, type AccountScope } from "../../core/scope.ts";
 import { sectionsFor, type HomeSectionKey } from "./content/present.ts";
+import type { LessonsDestinations } from "../lessons/destinations.ts";
 import type { HomeSelection } from "./selection.ts";
 
 /**
@@ -23,6 +24,7 @@ import type { HomeSelection } from "./selection.ts";
  * - `tabs`: tab destinations (milestone 12 Lessons, later Work). The native tab bar appears once one is bound.
  */
 export type HomeSeams = Readonly<{
+  lesson?: LessonsDestinations["lesson"];
   feed?: StudentHomeService | null;
   navigation?: HomeNavigation | null;
   summary?: StudentSummarySource | null;
@@ -38,7 +40,7 @@ export type HomeSeams = Readonly<{
  */
 export type HomeNavigation = Readonly<{
   /** Lessons/player (milestone 12): resume this lesson directly. */
-  openLesson?: (target: Readonly<{ academyId: string; lessonId: string; unitId: string | null }>) => void;
+  openLesson?: (target: Readonly<{ academyId: string; lessonId: string; title: string; unitId: string | null }>) => void;
   /** Class detail: a started session or a planned occurrence. */
   openClass?: (target: Readonly<{ academyId: string; sessionId: string | null; scheduleId: string | null }>) => void;
   /** Work: one assignment. */
@@ -66,6 +68,8 @@ export type HomeContext = Readonly<{
 
 /** What a tab's header needs from the shell. Choosing an academy changes the selection for every tab. */
 export type HomeShell = Readonly<{
+  reloadAcademies: () => void;
+  avatarUrl: string | null;
   select: (selection: HomeSelection) => void;
   /** All academies is offered (more than one academy). */
   offersAll: boolean;
