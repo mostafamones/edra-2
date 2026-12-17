@@ -31,8 +31,9 @@ export function saveStatus(state: AnsweringSnapshot): Status | null {
 }
 
 /** Shown while something is happening; "All answers saved" fades out after a moment. The live region stays mounted. */
-export function StudentExamSaveStatus({ state, className }: { state: AnsweringSnapshot; className?: string }) {
-  const status = saveStatus(state);
+export function StudentExamSaveStatus({ state, className, showSaved = true }: { state: AnsweringSnapshot; className?: string; showSaved?: boolean }) {
+  const current = saveStatus(state);
+  const status = !showSaved && current?.text === SAVED ? null : current;
   const text = status?.text ?? null;
   const [shown, setShown] = useState(text);
   const [hidden, setHidden] = useState(false);

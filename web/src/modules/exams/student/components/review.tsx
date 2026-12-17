@@ -158,7 +158,7 @@ function ReviewQuestion({ question, part }: { question: StudentExamReviewQuestio
       ) : (
         <Labeled title="Your answer">
           {answer.state === "text" ? <p className="whitespace-pre-wrap">{answer.text}</p>
-            : <p className="text-muted-foreground">{answer.state === "paper_work" ? "Completed on paper" : "No answer"}</p>}
+            : <p className="text-muted-foreground">{answer.state === "paper_work" ? "Completed on paper" : "No typed answer"}</p>}
         </Labeled>
       )}
       {question.modelAnswer && (

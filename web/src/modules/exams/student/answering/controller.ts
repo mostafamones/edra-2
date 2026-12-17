@@ -169,6 +169,10 @@ export class AnsweringController {
     return !this.disposed && (this.state.phase === "ready" || this.state.phase === "submitting");
   }
 
+  currentGeneration() {
+    return this.generation;
+  }
+
   currentToken() {
     return this.token;
   }
@@ -595,6 +599,12 @@ export class AnsweringController {
     const result = await this.deps.api.submit(this.token, expectedVersion, key, generation);
     if (this.ended()) return;
     if (!result.ok) {
+      if (result.code === "uploads_pending") {
+        this.submission = null;
+        this.set({ phase: "ready", submitStage: null, notice: result.message });
+        await this.persist();
+        return;
+      }
       this.set({ submitStage: "waiting" });
       this.handleFailure(result, () => void this.pump());
       return;

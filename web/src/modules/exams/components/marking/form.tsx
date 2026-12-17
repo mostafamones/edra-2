@@ -16,6 +16,7 @@ import { confirmPhysicalWork, saveExamMarks, savePhysicalAnswers } from "../../a
 import { examPermissions } from "../../permissions";
 import { loadExam, examQueryKey, loadExamStudent, examStudentQueryKey, examsRootKey } from "../../queries";
 import type { Exam, ExamStudent, StudentDetail } from "../../types";
+import { ReceivedExamFiles } from "./received";
 import { markParts, savedValues } from "./parts";
 
 type Props = { academy: AcademyEntry; exam: Exam; student: ExamStudent; onSaved: () => void };
@@ -97,7 +98,9 @@ function Loaded({ academy, exam, student, detail, onSaved }: Props & { detail: S
         title: `Confirm ${student.fullName}’s physical work?`, action: "Confirm",
         body: `This becomes the student’s final submission${answering ? " and stops their online attempt" : ""}. The result isn’t announced until you announce it. Choice questions left empty count as unanswered.`,
       }}
-      notice={<Notices physical={physical} answering={Boolean(answering)} />}
+      notice={student.submission?.source === "online" && exam.parts.some((part) => part.kind === "written_work")
+        ? <ReceivedExamFiles key={student.submission.id} academyId={academy.id} exam={exam} recordId={student.recordId} submissionId={student.submission.id} />
+        : <Notices physical={physical} answering={Boolean(answering)} />}
     />
   );
 }

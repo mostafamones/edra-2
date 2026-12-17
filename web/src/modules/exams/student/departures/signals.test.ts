@@ -58,3 +58,33 @@ describe("browser signal integration", () => {
     expect(readBreadcrumbs(id, id)).toEqual([]);
   });
 });
+
+it("exempts the exam file picker but counts a later departure", async () => {
+  const { beginPickerExemption, resetPickerExemptions, PICKER_GRACE_MS } = await import("../../uploads/picker");
+  let now = 100;
+  resetPickerExemptions(() => now);
+  try {
+    const h = harness(); h.monitor.attach(h.lifecycle);
+    const end = beginPickerExemption();
+    visible("hidden"); document.dispatchEvent(new Event("visibilitychange"));
+    visible("visible"); end(); document.dispatchEvent(new Event("visibilitychange"));
+    expect(h.departure).not.toHaveBeenCalled();
+    now += PICKER_GRACE_MS + 1;
+    visible("hidden"); document.dispatchEvent(new Event("visibilitychange"));
+    expect(h.departure).toHaveBeenCalledOnce();
+  } finally { resetPickerExemptions(); }
+});
+
+it("requires fullscreen again after a picker exits it without counting a departure", async () => {
+  const { beginPickerExemption, resetPickerExemptions } = await import("../../uploads/picker");
+  const h = harness(); h.monitor.attach(h.lifecycle);
+  try {
+    const end = beginPickerExemption();
+    full(false); document.dispatchEvent(new Event("fullscreenchange")); end();
+    expect(h.monitor.getSnapshot()).toMatchObject({ pickerReturn: true, blocked: true, count: 0 });
+    h.monitor.continue(); expect(h.monitor.getSnapshot().blocked).toBe(true);
+    full(true); h.monitor.continue();
+    expect(h.monitor.getSnapshot().blocked).toBe(false);
+    expect(h.departure).not.toHaveBeenCalled();
+  } finally { resetPickerExemptions(); }
+});
