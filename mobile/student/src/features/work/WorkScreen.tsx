@@ -118,6 +118,7 @@ export function WorkTab({ context, service }: Props) {
                 )}
                 <Pressable
                   accessibilityRole="button"
+                  accessibilityLabel={`${r.title}, ${r.type}, ${r.academy}, ${r.group}, ${r.info || "No deadline"}`}
                   onPress={() => context.openWork?.(r.target)}
                   style={({ pressed }) => [s.row, { opacity: pressed ? 0.6 : 1 }]}
                 >
@@ -129,15 +130,19 @@ export function WorkTab({ context, service }: Props) {
                     />
                   </View>
                   <View style={{ flex: 1, gap: 2 }}>
-                    <Text variant="bodyStrong">{r.title}</Text>
-                    <Text variant="caption" tone="muted">
-                      {r.type} · {r.academy}
-                    </Text>
-                    <Text variant="caption" tone={r.group === "Overdue" ? "destructive" : "default"}>
-                      {r.info || "No deadline"}
-                    </Text>
+                    <View style={s.rowLine}>
+                      <Text variant="bodyStrong" numberOfLines={1} style={{ flex: 1 }}>{r.title}</Text>
+                      <Icon name="chevron-right" size={16} color={colors.mutedForeground} />
+                    </View>
+                    <View style={s.rowLine}>
+                      <Text variant="caption" tone="muted" numberOfLines={1} style={{ flex: 1 }}>
+                        {r.type} · {r.academy}
+                      </Text>
+                      <Text variant="caption" tone={r.group === "Overdue" ? "destructive" : "muted"}>
+                        {r.stamp}
+                      </Text>
+                    </View>
                   </View>
-                  <Icon name="chevron-right" size={16} color={colors.mutedForeground} />
                 </Pressable>
                 <Hairline />
               </View>
@@ -352,6 +357,7 @@ function AssignmentPage({
 }
 const s = StyleSheet.create({
   row: { flexDirection: "row", gap: 12, paddingVertical: 14, alignItems: "center" },
+  rowLine: { flexDirection: "row", gap: 8, alignItems: "center" },
   tile: { width: 40, height: 44, borderRadius: 12, alignItems: "center", justifyContent: "center" },
   body: { padding: HOME_INSET, gap: 16 },
   group: { gap: 8, paddingVertical: 8 },

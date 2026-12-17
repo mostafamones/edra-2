@@ -2,7 +2,7 @@ import { ApiError } from "../../api/client.ts";
 import type { Answers, Assignment, Command, Editor, LocalFile, Part, Reply, Target, WorkService } from "../../api/work.ts";
 import { Model } from "../../core/model.ts";
 import { linkSignals } from "../../core/scope.ts";
-import { mode, review, reasons } from "./work.ts";
+import { mode, review, reasons, uploads } from "./work.ts";
 
 type Save = Extract<Command, { operation: "save" }>;
 type Submission = Extract<Command, { operation: "submit" }>;
@@ -34,7 +34,7 @@ export class Draft extends Model {
   stale = false;
   /** Accepted scans (attached with `source: "scan"`) per part, so the capture screen can observe a (retried) success. */
   acceptedScans: Record<string, number> = {};
-  /** Successful mode switches per part, including retried ones; a switch discards that part's unattached scans. */
+  /** Successful mode switches per part, including retried ones. A switch keeps the part's files; leaving text clears its text. */
   modeChanges: Record<string, number> = {};
   // Conflicts the student has not settled. They survive a lost editor so a same-record takeover asks again.
   private unresolved = new Set<string>();
@@ -393,7 +393,7 @@ export class Draft extends Model {
   }
   /** `source: "scan"` marks a PDF made from this device's scanned pages; only those count toward `acceptedScans`. */
   async attach(p: Part, file: LocalFile, source: "scan" | "file" = "file") {
-    if (!this.editable || mode(p) !== "files" || this.doc!.files.filter((f) => f.partId === p.id).length >= 20) throw Error();
+    if (!this.editable || !uploads(p) || this.doc!.files.filter((f) => f.partId === p.id).length >= 20) throw Error();
     const register: Command = { operation: "register", ...this.base(), partId: p.id, name: file.name, size: file.size, mime: file.mime };
     let finish: Command | undefined;
     this.uploading = file.name;

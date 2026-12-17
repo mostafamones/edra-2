@@ -5,7 +5,16 @@ import { decodeDetail, decodeEditor, decodeWork, type Command, type WorkService,
 import { AccountScope } from "../../core/scope.ts";
 import { PreviewWork, previewEditor } from "../../dev/previewWork.ts";
 import { Draft } from "./draft.ts";
-import { allWork, mode, review, sorted, workRows } from "./work.ts";
+import { allWork, mode, partProgress, review, sorted, tally, workRows, workStamp } from "./work.ts";
+
+test("Work timestamps use Cairo calendar days and switch to day/month a week away", () => {
+  const deadline = "2026-12-17T15:43:00Z";
+  assert.equal(workStamp(deadline, Date.parse("2026-12-16T12:00:00Z")), "Thu 5:43pm");
+  assert.equal(workStamp(deadline, Date.parse("2026-12-10T21:59:00Z")), "17/12");
+  assert.equal(workStamp(deadline, Date.parse("2026-12-10T22:00:00Z")), "Thu 5:43pm");
+  assert.equal(workStamp("2026-12-16T22:00:00Z", Date.parse(deadline)), "Thu 12:00am");
+});
+
 const scope = () => new AccountScope("student");
 const academyId = "00000000-0000-4000-8000-000000000123";
 async function setup(t: TestContext, index = 0) {
@@ -204,4 +213,27 @@ test("files are scoped per part, accepted only after finish and capped at twenty
   assert.equal(review(draft.doc!).required.length, 0);
   await draft.remove(draft.doc!.files[0]!.id);
   assert.equal(draft.doc!.files.length, 19);
+});
+test("a text part keeps its files, accepts more and is answered by text or files alone", async (t) => {
+  const { draft } = await setup(t, 2);
+  const p = draft.doc!.parts[0]!;
+  const file = { name: "a.pdf", size: 6, mime: "application/pdf", uri: "file:///example.pdf" };
+  await draft.attach(p, file);
+  assert.ok(await draft.switchMode(p.id, "text", false));
+  const text = draft.doc!.parts[0]!;
+  assert.equal(mode(text), "text");
+  assert.equal(draft.doc!.files.length, 1);
+  assert.deepEqual(tally(draft.doc!), { done: 1, total: 1 });
+  assert.equal(review(draft.doc!).required.length, 0);
+  assert.equal(partProgress(draft.doc!, text), "0 / 1 answered · 1 file");
+  await draft.attach(text, file);
+  draft.edit(text.questions[0]!.id, "An essay");
+  await draft.flush();
+  assert.equal(partProgress(draft.doc!, text), "1 / 1 answered · 2 files");
+  await draft.remove(draft.doc!.files[0]!.id);
+  await draft.remove(draft.doc!.files[0]!.id);
+  assert.equal(review(draft.doc!).required.length, 0);
+  assert.ok(await draft.switchMode(text.id, "files", true));
+  assert.ok(!draft.doc!.answers[text.questions[0]!.id]);
+  assert.deepEqual(review(draft.doc!).required.map((x) => x.id), [text.id]);
 });

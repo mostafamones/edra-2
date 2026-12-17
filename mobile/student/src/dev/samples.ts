@@ -141,7 +141,7 @@ export const PREVIEW_JOIN = {
     invalid: "Invalid invitation",
     resolveFails: "Resolution fails once",
   },
-  academy: "Preview Academy of Physics",
+  academy: "Puzzle Academy",
   /** The second connected academy in the two-academy landing. */
   otherAcademy: "Preview Language Studio",
   origin: "https://learn.edra.invalid",

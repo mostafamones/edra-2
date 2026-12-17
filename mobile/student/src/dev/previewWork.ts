@@ -102,15 +102,12 @@ export class PreviewWork implements WorkService {
         state.doc = { ...d, answers: { ...d.answers, ...cmd.answers }, version: d.version + 1 };
         return { version: state.doc.version };
       case "mode": {
+        // Like the server: text keeps the part's files; leaving text clears its text. Files always stay.
+        const part = d.parts.find((p) => p.id === cmd.partId)!;
+        if (part.mode === cmd.mode) break;
         const answers = { ...d.answers };
-        for (const q of d.parts.find((p) => p.id === cmd.partId)!.questions) delete answers[q.id];
-        state.doc = {
-          ...d,
-          version: d.version + 1,
-          answers,
-          parts: d.parts.map((p) => (p.id === cmd.partId ? { ...p, mode: cmd.mode } : p)),
-          files: d.files.filter((f) => f.partId !== cmd.partId),
-        };
+        if (cmd.mode === "files") for (const q of part.questions) delete answers[q.id];
+        state.doc = { ...d, version: d.version + 1, answers, parts: d.parts.map((p) => (p.id === cmd.partId ? { ...p, mode: cmd.mode } : p)) };
         break;
       }
       case "register": {

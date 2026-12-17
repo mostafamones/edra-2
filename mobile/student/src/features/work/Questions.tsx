@@ -1,5 +1,5 @@
-import { useRef, useState } from "react";
-import { Alert, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Alert, Keyboard, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
 import { Button, Text, useTheme } from "../../design/index.ts";
 import type { Part, Question } from "../../api/work.ts";
 import { Prompt } from "./QuestionImage.tsx";
@@ -13,7 +13,58 @@ function response(q: Question, value?: string | null) {
   return c ? `${letter(c.position)}  ${c.label}` : value || "Blank";
 }
 type Scans = Record<string, { pages: string[]; epoch: string }>;
-const points = (q: Question) => (q.points != null ? ` · ${Number(q.points)} ${Number(q.points) === 1 ? "pt" : "pts"}` : "");
+const amount = (item: { points: string | null }) => (item.points == null ? null : Number(item.points));
+const points = (item: { points: string | null }) => {
+  const n = amount(item);
+  return n == null ? "" : `${n} ${n === 1 ? "pt" : "pts"}`;
+};
+const spoken = (item: { points: string | null }) => {
+  const n = amount(item);
+  return n == null ? "" : `, ${n} ${n === 1 ? "point" : "points"}`;
+};
+/**
+ * Android only: the assignment modal's window doesn't avoid the keyboard, so the answer can scroll past it far
+ * enough to reach Upload. iOS avoids it with the modal's KeyboardAvoidingView and the scroll view's insets.
+ */
+export function useAndroidKeyboard() {
+  const [height, setHeight] = useState(0);
+  useEffect(() => {
+    if (Platform.OS !== "android") return;
+    const shown = Keyboard.addListener("keyboardDidShow", (e) => setHeight(e.endCoordinates.height));
+    const hidden = Keyboard.addListener("keyboardDidHide", () => setHeight(0));
+    return () => {
+      shown.remove();
+      hidden.remove();
+    };
+  }, []);
+  return height;
+}
+/** Compact heading: "Part / Q1" leading, points (or Excluded) trailing beside any action. Spoken in full. */
+function Heading({ part, item, compact, children }: { part?: Part; item?: Question; compact?: boolean; children?: ReactNode }) {
+  const scored = item ?? part!;
+  const label = [part?.title, item && `Question ${item.number}`].filter(Boolean).join(", ");
+  const trailing = item?.excluded ? "Excluded" : points(scored);
+  return (
+    <View style={s.heading}>
+      <Text
+        variant={compact ? "cardTitle" : "section"}
+        style={s.grow}
+        accessibilityRole="header"
+        accessibilityLabel={`${label}${item?.excluded ? ", excluded" : spoken(scored)}`}
+      >
+        {part?.title}
+        {item && (part?.title ? <Text variant="label" tone="muted">{` /\u00a0Q${item.number}`}</Text> : `Q${item.number}`)}
+      </Text>
+      {!!trailing && (
+        // Already spoken in the heading's label.
+        <Text tone="muted" accessibilityElementsHidden importantForAccessibility="no">
+          {trailing}
+        </Text>
+      )}
+      {children}
+    </View>
+  );
+}
 export function Questions({ draft }: { draft: Draft }) {
   const d = draft.view!,
     { colors } = useTheme();
@@ -22,6 +73,7 @@ export function Questions({ draft }: { draft: Draft }) {
   const [flags, flag] = useState<string[]>([]);
   const [scans, setScans] = useState<Scans>({});
   const [screen, setScreen] = useState<"answer" | "navigator" | "review">("answer");
+  const keyboard = useAndroidKeyboard();
   const scroll = useRef<import("react-native").ScrollViewInstance>(null);
   const p = d.parts[Math.min(part, d.parts.length - 1)]!,
     sequence = steps(d.parts),
@@ -39,9 +91,9 @@ export function Questions({ draft }: { draft: Draft }) {
   };
   const jump = (target: Part, item?: Question) => show(stepAt(sequence, target, item?.id)!);
   const go = (item: Question) => jump(d.parts.find((p) => p.questions.includes(item))!, item);
-  // Scanned pages belong to a part until the draft accepts a scan or switches the part's mode (including after Retry change).
+  // Scanned pages belong to a part until the draft accepts a scan (including after Retry change). Adding text keeps them.
   const accepted = draft.acceptedScans[p.id] ?? 0;
-  const epoch = `${accepted}:${draft.modeChanges[p.id] ?? 0}`;
+  const epoch = String(accepted);
   const pages = scans[p.id]?.epoch === epoch ? scans[p.id]!.pages : [];
   const setPages = (update: (pages: string[]) => string[]) =>
     setScans((current) => {
@@ -69,69 +121,51 @@ export function Questions({ draft }: { draft: Draft }) {
   const offset = sequence.indexOf(step);
   const before = sequence[offset - 1],
     after = sequence[offset + 1];
-  const toggle = (next: "files" | "text") => {
-    if (next === written) return;
-    const discard = !!files.length || p.questions.some((q) => d.answers[q.id]?.trim());
-    const change = () => void draft.switchMode(p.id, next, discard);
-    if (!discard && !pages.length) change();
-    else
-      Alert.alert(next === "files" ? "Delete typed answers?" : "Remove attached files?", p.title, [
-        { text: "Cancel", style: "cancel" },
-        { text: "Switch", style: "destructive", onPress: change },
-      ]);
-  };
-  const navigation = (
-    <>
-      <View style={s.line}>
-        {d.parts.map((a, i) => (
-          <Button
-            key={a.id}
-            size="sm"
-            label={`Part ${i + 1}`}
-            accessibilityLabel={`Part ${i + 1}, ${a.title}, ${partProgress(d, a)}`}
-            style={{ flexGrow: 1 }}
-            variant={p === a ? "primary" : "secondary"}
-            onPress={() => {
-              setPart(i);
-              top();
-            }}
-          />
-        ))}
-      </View>
-      <View style={s.between}>
-        <Text variant="cardTitle">{p.title}</Text>
-        <Text tone="muted">{partProgress(d, p)}</Text>
-      </View>
-      {written !== "files" && (screen === "navigator" || p.kind === "answer_sheet") && (
-        <View style={s.line}>
-          {p.questions.map((item) => {
-            const done = !item.excluded && answered(d, p, item.id),
-              marked = flags.includes(item.id),
-              selected = item === q;
-            return (
-              <Pressable
-                key={item.id}
-                accessibilityRole="button"
-                accessibilityState={{ selected, disabled: item.excluded }}
-                accessibilityLabel={`Question ${item.number}, ${item.excluded ? "excluded" : done ? "answered" : "unanswered"}${marked ? ", flagged" : ""}`}
-                disabled={item.excluded}
-                onPress={() => jump(p, item)}
-                style={[
-                  s.number,
-                  { backgroundColor: done ? colors.primaryTint : colors.secondary, borderColor: selected ? colors.primary : "transparent" },
-                ]}
-              >
-                <Text tone={done ? "primary" : "default"} style={{ textDecorationLine: item.excluded ? "line-through" : "none" }}>
-                  {item.number}
-                  {marked ? " •" : ""}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-      )}
-    </>
+  const grid = (a: Part) => (
+    <View style={s.line}>
+      {a.questions.map((item) => {
+        const done = !item.excluded && answered(d, a, item.id),
+          marked = flags.includes(item.id),
+          selected = a === p && item === q;
+        return (
+          <Pressable
+            key={item.id}
+            accessibilityRole="button"
+            accessibilityState={{ selected, disabled: item.excluded }}
+            accessibilityLabel={`Question ${item.number}, ${item.excluded ? "excluded" : done ? "answered" : "unanswered"}${marked ? ", flagged" : ""}`}
+            disabled={item.excluded}
+            onPress={() => jump(a, item)}
+            style={[s.number, { backgroundColor: done ? colors.primaryTint : colors.secondary, borderColor: selected ? colors.primary : "transparent" }]}
+          >
+            <Text tone={done ? "primary" : "default"} style={{ textDecorationLine: item.excluded ? "line-through" : "none" }}>
+              {item.number}
+              {marked ? " •" : ""}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
   );
+  // All questions: every part with its progress; question parts show their number grid.
+  const navigator = d.parts.map((a) => (
+    <View key={a.id} style={s.block}>
+      <View style={s.between}>
+        <Text variant="cardTitle" style={s.grow}>
+          {a.title}
+        </Text>
+        <Text tone="muted">{partProgress(d, a)}</Text>
+      </View>
+      {mode(a) === "files" || !answerable(a).length ? (
+        <Button variant="secondary" label={`Open ${a.title}`} onPress={() => jump(a)} />
+      ) : (
+        grid(a)
+      )}
+    </View>
+  ));
+  const value = q ? d.answers[q.id] : undefined;
+  // Saved shows only for content: this answer, or an accepted file for a written part.
+  const has = !!value?.trim() || (!!written && files.some((f) => f.state === "complete"));
+  const status = draft.locked ? "Read only" : draft.failed ? "Save failed" : !has ? "" : draft.saving ? "Saving…" : draft.dirty ? "Pending" : "Saved";
   const confirm = () =>
     Alert.alert("Submit assignment?", draft.detail?.title, [
       { text: "Cancel", style: "cancel" },
@@ -139,7 +173,9 @@ export function Questions({ draft }: { draft: Draft }) {
     ]);
   return (
     <>
-      <ScrollView ref={scroll} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets contentContainerStyle={s.body}>
+      <ScrollView ref={scroll} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets
+        contentContainerStyle={[s.body, !!keyboard && { paddingBottom: 20 + keyboard }]}
+      >
         <Text variant="title">{screen === "navigator" ? "All questions" : screen === "review" ? "Review assignment" : draft.detail?.title}</Text>
         <View style={s.between}>
           <Text tone="muted">
@@ -163,9 +199,9 @@ export function Questions({ draft }: { draft: Draft }) {
         {draft.uploading && <Text accessibilityLiveRegion="polite">Uploading {draft.uploading}…</Text>}
         {draft.canRetry && <Button label="Retry change" onPress={() => void draft.retry()} />}
         {draft.failed && !draft.locked && <Button label="Retry save" onPress={() => void draft.flush()} />}
-        {screen !== "review" && navigation}
         {screen !== "answer" ? (
           <>
+            {screen === "navigator" && navigator}
             {screen === "review" && (
               <>
                 {d.parts.map((a) => (
@@ -175,7 +211,7 @@ export function Questions({ draft }: { draft: Draft }) {
                 {issues.pending && <Text>Finish or remove pending uploads.</Text>}
                 {issues.required.map((a) => (
                   <Text key={a.id}>
-                    {a.title} needs {mode(a) === "files" || !answerable(a).length ? "a file" : "a written answer"}.
+                    {a.title} needs {mode(a) === "files" || !answerable(a).length ? "a file" : "a file or a written answer"}.
                   </Text>
                 ))}
               </>
@@ -197,141 +233,133 @@ export function Questions({ draft }: { draft: Draft }) {
           </>
         ) : (
           <>
-            {!!p.instructions && <Prompt draft={draft} text={p.instructions} />}
-            {written === "files" ? (
-              // One files-mode step shows every prompt together; the files answer the whole part.
-              p.questions.map((item) => (
-                <View key={item.id} style={s.block}>
-                  <Text variant="section">
-                    Question {item.number}
-                    {item.excluded ? " · Excluded" : points(item)}
-                  </Text>
-                  {!item.excluded && <Prompt draft={draft} text={item.prompt} />}
-                </View>
-              ))
-            ) : q ? (
+            {written === "files" || !q ? (
+              // One step shows every prompt of a files-mode part (or a part with nothing answerable); files answer the whole part.
+              p.questions.length === 1 ? (
+                <>
+                  <Heading part={p} item={p.questions[0]} />
+                  {!!p.instructions && <Prompt draft={draft} text={p.instructions} />}
+                  {!p.questions[0]!.excluded && <Prompt draft={draft} text={p.questions[0]!.prompt} />}
+                </>
+              ) : (
+                <>
+                  <Heading part={p} />
+                  {!!p.instructions && <Prompt draft={draft} text={p.instructions} />}
+                  {p.questions.map((item) => (
+                    <View key={item.id} style={s.block}>
+                      <Heading item={item} compact />
+                      {!item.excluded && <Prompt draft={draft} text={item.prompt} />}
+                    </View>
+                  ))}
+                </>
+              )
+            ) : (
               <>
-                <View style={s.between}>
-                  <Text variant="section">
-                    Question {q.number}
-                    {points(q)}
-                  </Text>
+                <Heading part={p} item={q}>
                   <Button
                     size="sm"
                     variant="ghost"
                     label={flags.includes(q.id) ? "Unflag" : "Flag"}
+                    accessibilityLabel={`${flags.includes(q.id) ? "Unflag" : "Flag"} question ${q.number}`}
                     onPress={() => flag(flags.includes(q.id) ? flags.filter((id) => id !== q.id) : [...flags, q.id])}
                   />
-                </View>
+                </Heading>
+                {!!p.instructions && <Prompt draft={draft} text={p.instructions} />}
                 <Prompt draft={draft} text={q.prompt} />
-                <View style={p.kind === "answer_sheet" ? s.line : s.block}>
-                  {q.choices.map((c) => {
-                    const chosen = d.answers[q.id] === c.id;
-                    return (
-                      <View
-                        key={c.id}
-                        style={[
-                          s.choice,
-                          {
-                            backgroundColor: chosen ? colors.primaryTint : colors.surface,
-                            borderColor: chosen ? colors.primary : colors.border,
-                          },
-                        ]}
-                      >
+                {!!q.choices.length && (
+                  <View accessibilityRole="radiogroup" accessibilityLabel={`Question ${q.number} choices`} style={p.kind === "answer_sheet" ? s.line : s.block}>
+                    {q.choices.map((c) => {
+                      const chosen = value === c.id;
+                      return (
                         <Pressable
+                          key={c.id}
                           accessibilityRole="radio"
+                          accessibilityLabel={c.label ? `${letter(c.position)}, ${c.label}` : letter(c.position)}
                           accessibilityState={{ checked: chosen, disabled: !draft.editable }}
                           disabled={!draft.editable}
                           onPress={() => draft.edit(q.id, c.id)}
-                          style={s.option}
+                          style={[
+                            s.choice,
+                            c.label ? s.labeled : s.letterOnly,
+                            { backgroundColor: chosen ? colors.primaryTint : colors.surface, borderColor: chosen ? colors.primary : colors.border },
+                          ]}
                         >
-                          <Text variant="bodyStrong" tone={chosen ? "primary" : "default"}>
+                          <Text variant="bodyStrong" tone={chosen ? "primary" : "default"} style={c.label ? s.letter : undefined}>
                             {letter(c.position)}
                           </Text>
-                          {!!c.label && <Prompt draft={draft} text={c.label} />}
+                          {!!c.label && (
+                            <View style={s.grow}>
+                              <Prompt draft={draft} text={c.label} />
+                            </View>
+                          )}
                         </Pressable>
-                      </View>
-                    );
-                  })}
-                </View>
+                      );
+                    })}
+                  </View>
+                )}
+                {written === "text" && (
+                  <TextInput
+                    multiline
+                    accessibilityLabel={`Answer to question ${q.number}`}
+                    style={[s.input, { color: colors.foreground, borderColor: colors.border }]}
+                    editable={draft.editable}
+                    maxLength={10000}
+                    value={value ?? ""}
+                    onChangeText={(next) => draft.edit(q.id, next)}
+                  />
+                )}
               </>
-            ) : (
-              p.questions.map((item) => (
-                <Text key={item.id} variant="section">
-                  Question {item.number} · Excluded
-                </Text>
-              ))
             )}
             {written && (
               <>
-                <View style={s.line}>
-                  {(["files", "text"] as const)
-                    .filter((m) => m === written || m === "files" || answerable(p).length > 0)
-                    .map((m) => (
+                {files.map((f) => (
+                  <View key={f.id} style={s.file}>
+                    <Text style={s.grow} numberOfLines={2}>
+                      {f.name}
+                      <Text tone="muted"> · {f.state === "complete" ? "Attached" : "Pending"}</Text>
+                    </Text>
+                    {f.state === "pending" && (
                       <Button
-                        key={m}
-                        disabled={!draft.editable || files.some((f) => f.state === "pending")}
-                        variant={m === written ? "primary" : "secondary"}
-                        label={m === "files" ? "Upload files" : "Text"}
-                        onPress={() => toggle(m)}
+                        size="sm"
+                        label="Finish upload"
+                        accessibilityLabel={`Finish uploading ${f.name}`}
+                        disabled={!draft.editable}
+                        onPress={() => void draft.finish(f.id)}
                       />
-                    ))}
-                </View>
-                {written === "text" ? (
-                  q && (
-                    <TextInput
-                      multiline
-                      accessibilityLabel={`Answer to question ${q.number}`}
-                      style={[s.input, { color: colors.foreground, borderColor: colors.border }]}
-                      editable={draft.editable}
-                      maxLength={10000}
-                      value={d.answers[q.id] ?? ""}
-                      onChangeText={(value) => draft.edit(q.id, value)}
+                    )}
+                    <Button
+                      size="sm"
+                      label="Remove"
+                      accessibilityLabel={`Remove ${f.name}`}
+                      variant="ghost"
+                      disabled={!draft.editable}
+                      onPress={() =>
+                        Alert.alert("Remove file?", f.name, [
+                          { text: "Cancel", style: "cancel" },
+                          { text: "Remove", style: "destructive", onPress: () => void draft.remove(f.id) },
+                        ])
+                      }
                     />
-                  )
-                ) : (
-                  <>
-                    {files.map((f) => (
-                      <View key={f.id} style={s.block}>
-                        <Text>
-                          {f.name} · {f.state === "complete" ? "Attached" : "Pending"}
-                        </Text>
-                        <View style={s.line}>
-                          {f.state === "pending" && (
-                            <Button label="Finish upload" disabled={!draft.editable} onPress={() => void draft.finish(f.id)} />
-                          )}
-                          <Button
-                            label="Remove"
-                            variant="outline"
-                            disabled={!draft.editable}
-                            onPress={() =>
-                              Alert.alert("Remove file?", f.name, [
-                                { text: "Cancel", style: "cancel" },
-                                { text: "Remove", style: "destructive", onPress: () => void draft.remove(f.id) },
-                              ])
-                            }
-                          />
-                        </View>
-                      </View>
-                    ))}
-                    {files.length >= 20 && <Text>20-file limit reached.</Text>}
-                    <WrittenCapture
-                      key={p.id}
-                      disabled={!draft.editable || files.length >= 20}
-                      onAttach={(file, source) => draft.attach(p, file, source)}
-                      pages={pages}
-                      onPages={setPages}
-                      accepted={accepted + files.filter((f) => f.state === "complete").length}
-                    />
-                  </>
-                )}
+                  </View>
+                ))}
+                {files.length >= 20 && <Text>20-file limit reached.</Text>}
+                <WrittenCapture
+                  key={p.id}
+                  disabled={!draft.editable}
+                  full={files.length >= 20}
+                  onAttach={(file, source) => draft.attach(p, file, source)}
+                  pages={pages}
+                  onPages={setPages}
+                  accepted={accepted + files.filter((f) => f.state === "complete").length}
+                  onText={written === "files" && answerable(p).length ? () => void draft.switchMode(p.id, "text", false) : undefined}
+                />
               </>
             )}
             <View style={s.between}>
               <Text accessibilityLiveRegion="polite" tone="muted">
-                {draft.locked ? "Read only" : draft.failed ? "Save failed" : draft.saving ? "Saving…" : draft.dirty ? "Pending" : "Saved"}
+                {status}
               </Text>
-              {q && written !== "files" && !!d.answers[q.id] && (
+              {q && written !== "files" && !!value?.trim() && (
                 <Button label="Clear answer" size="sm" variant="ghost" disabled={!draft.editable} onPress={() => draft.edit(q.id, null)} />
               )}
             </View>
@@ -370,8 +398,13 @@ const s = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  choice: { borderWidth: 1, borderRadius: 16, flexGrow: 1 },
-  option: { flexDirection: "row", padding: 14, justifyContent: "center", gap: 10, alignItems: "center", minHeight: 50 },
+  heading: { flexDirection: "row", alignItems: "center", gap: 8 },
+  grow: { flex: 1 },
+  choice: { borderWidth: 1, borderRadius: 16, flexDirection: "row", alignItems: "center", gap: 12, minHeight: 50, padding: 14 },
+  labeled: { justifyContent: "flex-start" },
+  letterOnly: { flexGrow: 1, flexBasis: 0, justifyContent: "center" },
+  letter: { width: 20 },
+  file: { flexDirection: "row", alignItems: "center", gap: 6 },
   input: { borderRadius: 14, borderWidth: 1, minHeight: 160, fontSize: 17, textAlignVertical: "top", padding: 12 },
   footer: { paddingVertical: 8, paddingHorizontal: 20 },
 });

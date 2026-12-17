@@ -19,6 +19,17 @@ export const availability = {
   unavailable: "Unavailable",
 };
 const zone = "Africa/Cairo";
+const calendarDay = new Intl.DateTimeFormat("sv-SE", { timeZone: zone });
+const weekday = new Intl.DateTimeFormat("en-US", { timeZone: zone, weekday: "short" });
+const clock = new Intl.DateTimeFormat("en-US", { timeZone: zone, hour: "numeric", minute: "2-digit", hour12: true });
+export function workStamp(date: string, now: number) {
+  const instant = Date.parse(date);
+  const local = calendarDay.format(instant);
+  if (Math.abs(Date.parse(local) - Date.parse(calendarDay.format(now))) >= 7 * 86_400_000) {
+    return `${local.slice(8, 10)}/${local.slice(5, 7)}`;
+  }
+  return `${weekday.format(instant)} ${clock.format(instant).replace(/\s/g, "").toLowerCase()}`;
+}
 export const dateLabel = (date: string) =>
   new Date(date).toLocaleString("en-GB", { timeZone: zone, day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true });
 const day = (date: number) =>
@@ -69,6 +80,7 @@ export function workRows(academy: { id: string; name: string }, page: Omit<WorkP
         submitted,
         date,
         group: group(date, late),
+        stamp: date ? workStamp(date, now) : status || "No deadline",
         academy: academy.name,
         info: [status, date && `${submitted ? "" : "Due "}${dateLabel(date)}`].filter(Boolean).join(" · "),
       };
@@ -83,6 +95,7 @@ export function workRows(academy: { id: string; name: string }, page: Omit<WorkP
         submitted,
         date,
         group: group(date, false),
+        stamp: date ? workStamp(date, now) : availability[e.action],
         academy: academy.name,
         info: [availability[e.action], label].filter(Boolean).join(" · "),
       };
@@ -102,10 +115,14 @@ export function sorted(rows: Row[], submitted: boolean, type: string) {
 export function mode(p: Part) {
   return p.kind === "file_upload" ? (p.mode ?? (p.responseMode === "typed" ? "text" : "files")) : null;
 }
-const complete = (d: Pick<Editor, "files">, p: Part) => d.files.filter((f) => f.partId === p.id && f.state === "complete").length;
+/** Written Work accepts uploads in both modes: files mode only files, text mode text beside files. */
+export const uploads = (p: Part) => p.kind === "file_upload";
+/** Accepted files of a part. */
+export const attached = (d: Pick<Editor, "files">, p: Part) => d.files.filter((f) => f.partId === p.id && f.state === "complete").length;
 export const answerable = (p: Part) => p.questions.filter((q) => !q.excluded);
+/** A saved choice or nonblank text answers a question; an accepted file answers every question of its Written Work part. */
 export function answered(d: Editor, p: Part, id: string) {
-  return mode(p) === "files" ? complete(d, p) > 0 : !!d.answers[id]?.trim();
+  return (mode(p) !== "files" && !!d.answers[id]?.trim()) || (uploads(p) && attached(d, p) > 0);
 }
 /** One step per answerable question; a files-mode part (or a part with nothing answerable) is a single step. */
 export type Step = { part: Part; question?: Question };
@@ -117,29 +134,32 @@ export function steps(parts: Part[]): Step[] {
 /** Whether the step is one response in the totals. A files-mode part counts once even without questions. */
 export const counted = (s: Step) => !!s.question || mode(s.part) === "files";
 export function done(d: Editor, s: Step) {
-  return s.question ? answered(d, s.part, s.question.id) : mode(s.part) === "files" && complete(d, s.part) > 0;
+  return s.question ? answered(d, s.part, s.question.id) : uploads(s.part) && attached(d, s.part) > 0;
 }
 export function tally(d: Editor) {
   const items = steps(d.parts).filter(counted);
   return { done: items.filter((s) => done(d, s)).length, total: items.length };
 }
+const files = (n: number) => `${n} ${n === 1 ? "file" : "files"}`;
 export function partProgress(d: Editor, p: Part) {
+  const n = attached(d, p);
   if (mode(p) === "files") {
-    const n = complete(d, p),
-      pending = d.files.some((f) => f.partId === p.id && f.state === "pending");
-    return n ? `${n} ${n === 1 ? "file" : "files"} attached` : pending ? "Upload pending" : "No files";
+    const pending = d.files.some((f) => f.partId === p.id && f.state === "pending");
+    return n ? `${files(n)} attached` : pending ? "Upload pending" : "No files";
   }
-  const qs = answerable(p);
-  return `${qs.filter((q) => answered(d, p, q.id)).length} / ${qs.length} answered`;
+  const qs = answerable(p),
+    text = `${qs.filter((q) => !!d.answers[q.id]?.trim()).length} / ${qs.length} answered`;
+  return n ? `${text} · ${files(n)}` : text;
 }
 /** Locate the current step of a part from its saved question ID, falling back to the part's first step. */
 export function stepAt(all: Step[], part: Part, question?: string) {
   const own = all.filter((s) => s.part.id === part.id);
   return own.find((s) => s.question?.id === question) ?? own[0];
 }
+/** A Written Work part needs one accepted file or, in text mode, nonblank text; blank choices stay allowed. */
 export function review(d: Editor) {
   const required = d.parts.filter(
-    (p) => p.kind === "file_upload" && (mode(p) === "files" ? !complete(d, p) : !answerable(p).some((q) => answered(d, p, q.id))),
+    (p) => p.kind === "file_upload" && !attached(d, p) && (mode(p) === "files" || !answerable(p).some((q) => answered(d, p, q.id))),
   );
   const blank = steps(d.parts).filter((s) => counted(s) && !done(d, s));
   const missing = blank.flatMap((s) => (s.question ? [s.question] : []));
