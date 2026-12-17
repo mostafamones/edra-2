@@ -3,7 +3,8 @@ import { Alert, AppState, Pressable, KeyboardAvoidingView, Modal, Platform, Scro
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { ApiError } from "../../api/client.ts";
 import type { AccountScope } from "../../core/scope.ts";
-import type { WorkPage, WorkService } from "../../api/work.ts";
+import type { WorkService } from "../../api/work.ts";
+import { ExamScreen } from "../exams/ExamScreen.tsx";
 import { Button, Hairline, Icon, LoadingState, SkeletonBlock, Text, useTheme } from "../../design/index.ts";
 import { useModel } from "../../services.tsx";
 import { HomeFrame, HOME_INSET } from "../home/HomeChrome.tsx";
@@ -11,7 +12,7 @@ import type { HomeContext } from "../home/seams.ts";
 import { LearningHeader } from "../lessons/LibraryScreen.tsx";
 import { Draft } from "./draft.ts";
 import { Questions } from "./Questions.tsx";
-import { allWork, availability, dateLabel, examDate, reasons, sorted, workRows, type Row, type WorkTarget } from "./work.ts";
+import { allWork, dateLabel, reasons, sorted, workRows, type Row, type WorkTarget } from "./work.ts";
 
 type Props = { context: HomeContext; service: WorkService };
 // Lost authority (signed out, disconnected, learning unavailable) drops an academy's rows; anything else is temporary.
@@ -178,10 +179,7 @@ export function WorkModal({ context, service, target, close }: Props & { target:
     <Modal
       visible
       animationType="slide"
-      onRequestClose={() => {
-        if ("examId" in target) close();
-        else back.current();
-      }}
+      onRequestClose={() => back.current()}
     >
       <SafeAreaProvider>
         <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
@@ -189,7 +187,18 @@ export function WorkModal({ context, service, target, close }: Props & { target:
             {"assignmentId" in target ? (
               <AssignmentPage back={back} context={context} service={service} target={target} name={academy.name} close={close} />
             ) : (
-              <Exam context={context} service={service} target={target} name={academy.name} close={close} />
+              <ExamScreen
+                key={`${context.scope.userId}/${target.academyId}/${target.examId}`}
+                back={back}
+                scope={context.scope}
+                service={service}
+                target={target}
+                name={academy.name}
+                close={() => {
+                  close();
+                  context.shell.refreshLearning();
+                }}
+              />
             )}
           </KeyboardAvoidingView>
         </SafeAreaView>
@@ -198,43 +207,6 @@ export function WorkModal({ context, service, target, close }: Props & { target:
   );
 }
 type Page = Props & { name: string; close: () => void };
-function Exam({ context, service, target, name, close }: Page & { target: { academyId: string; examId: string } }) {
-  const [exam, set] = useState<WorkPage["exams"][number] | null>();
-  const [revision, retry] = useState(0);
-  useEffect(() => {
-    const a = new AbortController();
-    set(undefined);
-    const done = (e?: WorkPage["exams"][number]) => {
-      if (!a.signal.aborted && context.scope.isActive) set(e ?? null);
-    };
-    void allWork(service, { scope: context.scope, academyId: target.academyId, signal: a.signal }).then(
-      (r) => done(r.exams.find((x) => x.id === target.examId)),
-      () => done(),
-    );
-    return () => a.abort();
-  }, [revision]);
-  return (
-    <ScrollView contentContainerStyle={s.body}>
-      <Button label="Close" variant="ghost" onPress={close} />
-      <Text tone="muted">{name} · Exam</Text>
-      {exam === undefined ? (
-        <LoadingState />
-      ) : exam === null ? (
-        <>
-          <Text>Exam unavailable</Text>
-          <Button label="Try again" onPress={() => retry((n) => n + 1)} />
-        </>
-      ) : (
-        <>
-          <Text variant="title">{exam.title}</Text>
-          <Text>{availability[exam.action]}</Text>
-          {!!examDate(exam).label && <Text>{examDate(exam).label}</Text>}
-          {!!exam.timeLimitMinutes && <Text>{exam.timeLimitMinutes} minutes</Text>}
-        </>
-      )}
-    </ScrollView>
-  );
-}
 function AssignmentPage({
   context,
   service,

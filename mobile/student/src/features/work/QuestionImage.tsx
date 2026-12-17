@@ -4,7 +4,8 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Button, Text, useTheme } from "../../design/index.ts";
 import type { Draft } from "./draft.ts";
 import { needsImageRefresh, type QuestionImages } from "../../api/work.ts";
-export function Prompt({ draft, text }: { draft: Draft; text: string }) {
+export type ImageSource = Draft | { loadImage: (id: string) => Promise<QuestionImages> };
+export function Prompt({ draft, text }: { draft: ImageSource; text: string }) {
   return (
     <View style={{ gap: 8, flexShrink: 1 }}>
       {text
@@ -13,7 +14,7 @@ export function Prompt({ draft, text }: { draft: Draft; text: string }) {
     </View>
   );
 }
-function Figure({ draft, id }: { draft: Draft; id: string }) {
+function Figure({ draft, id }: { draft: ImageSource; id: string }) {
   const [signed, set] = useState<QuestionImages | null>();
   const [revision, retry] = useState(0);
   const [zoom, show] = useState(0);
@@ -23,9 +24,10 @@ function Figure({ draft, id }: { draft: Draft; id: string }) {
     let current = true;
     set(undefined);
     const done = (v?: QuestionImages) => {
-      if (current && draft.active) set(v ?? null);
+      if (current && (!("active" in draft) || draft.active)) set(v ?? null);
     };
-    void draft.service.images(draft.call, draft.token, [id]).then(
+    const request = "loadImage" in draft ? draft.loadImage(id) : draft.service.images(draft.call, draft.token, [id]);
+    void request.then(
       (response) => done(response),
       () => done(),
     );
@@ -53,7 +55,10 @@ function Figure({ draft, id }: { draft: Draft; id: string }) {
   );
   return (
     <>
-      {!zoom && (url ? <Pressable accessibilityRole="button" accessibilityLabel="Enlarge question image" onPress={() => enlarge(1)}>
+      {!zoom && (url ? <Pressable accessibilityRole="button" accessibilityLabel="Enlarge question image" onPress={(event) => {
+        event.stopPropagation();
+        enlarge(1);
+      }}>
         {image("100%", 180)}
       </Pressable> : status)}
       {zoom > 0 && (

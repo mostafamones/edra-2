@@ -1,4 +1,5 @@
 import { PreviewWork } from "./previewWork.ts";
+import { PreviewExams } from "./previewExams.ts";
 import { useEffect, useLayoutEffect, useState } from "react";
 import { Alert, ScrollView, StyleSheet } from "react-native";
 
@@ -26,6 +27,7 @@ export function DevLessonsScenarios({ navigation }: RootScreenProps<"DevLessonsS
   const entries = Object.entries(PREVIEW_LESSONS.scenarios) as [PreviewLessonsScenario, string][];
   return (
     <ScrollView style={{ backgroundColor: colors.background }} contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.list}>
+      <AppearanceToggle />
       <Hairline />
       {entries.map(([scenario, label], index) => (
         <ListRow
@@ -55,7 +57,7 @@ export function DevLessons({ navigation, route }: RootScreenProps<"DevLessons">)
     const lessons = new PreviewLessonsService(scenario);
     const pages = { service: lessons, actions: scenario === "lessonsActions" ? previewActions() : { lessonAccess: lessons.access, playback: { service: new PreviewPlaybackService("playerStream", scenario === "lessonsOne" ? "image" : "document"), youtubeOrigin: "https://learn.edra.invalid" } } };
     const home: HomeSeams = {
-      work: new PreviewWork(),
+      work: new PreviewWork(new PreviewExams()),
       feed: new PreviewStudentHomeService(academiesScenario(scenario), () => join.academies.snapshot()),
       lesson: LESSON_PAGES.lesson,
       lessonPages: pages,

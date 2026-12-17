@@ -1,4 +1,5 @@
 import type { Assignment, Call, Command, Editor, Part, Reply, Target, WorkService } from "../api/work.ts";
+import type { PreviewExams } from "./previewExams.ts";
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const when = (h: number) => new Date(Date.now() + h * 3600000).toISOString();
 function assignment(n: number): Assignment {
@@ -59,6 +60,10 @@ export function previewEditor(workbook: boolean, written = false): Editor {
   return { recordId: id(300), generation: 1, version: 0, leaseUntil: when(1), answers: {}, files: [], parts, scoringRevision: 1 };
 }
 export class PreviewWork implements WorkService {
+  readonly previewExams?: PreviewExams;
+  constructor(exams?: PreviewExams) {
+    this.previewExams = exams;
+  }
   private next = 500;
   private data = new Map<string, { detail: Assignment; doc: Editor }>();
   key() {
@@ -72,7 +77,7 @@ export class PreviewWork implements WorkService {
   async list(c: Call) {
     return {
       assignments: [0, 1, 2, 3, 4].map((n) => this.state(c.academyId, n).detail),
-      exams: [{ id: id(9), title: "Forces exam", timeLimitMinutes: 30, opensAt: when(1), closesAt: when(6), action: "not_yet_open" as const }],
+      exams: this.previewExams?.list(c.academyId) ?? [{ id: id(9), title: "Forces exam", timeLimitMinutes: 30, opensAt: when(1), closesAt: when(6), action: "not_yet_open" as const }],
       hasMore: false,
     };
   }

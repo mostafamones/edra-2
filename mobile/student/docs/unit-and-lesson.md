@@ -5,7 +5,7 @@ The unit page and the lesson page open inside the **Lessons** tab's native stack
 - `GET /api/v1/student/academies/{academyId}/units/{unitId}[?show=all]`
 - `GET /api/v1/student/academies/{academyId}/lessons/{lessonId}`
 
-Home and Lessons open the same lesson page. The production app provides [playback](player.md), private documents and [access actions](lesson-access.md). [Work](work.md) opens assignment detail or an exam summary above the current tab. Search remains separate.
+Home and Lessons open the same lesson page. The production app provides [playback](player.md), private documents and [access actions](lesson-access.md). [Work](work.md) opens assignment detail or an [exam overview](exams.md) above the current tab. Search remains separate.
 
 ## Binding
 
@@ -61,7 +61,7 @@ An academy-wide refusal triggers a fresh academy read, unmounting both protected
 | --- | --- | --- |
 | `play` | `PlayRequest`: `itemId`, `itemTitle`, `positionSeconds` (saved resume position) | The primary play button and video rows |
 | `openDocument` | `DocumentRequest`: `itemId`, `itemTitle` | Document rows |
-| `openAssessment` | `AssessmentRequest`: `assessmentId`, `assessmentKind`, `title`, `answers` (answer material) | Assessment, answer and prerequisite rows. An explicit callback takes precedence; otherwise Work opens the assignment or exam summary, not an exam attempt or answer video. |
+| `openAssessment` | `AssessmentRequest`: `assessmentId`, `assessmentKind`, `title`, `answers` (answer material) | Assessment, answer and prerequisite rows. An explicit callback takes precedence; otherwise Work opens the assignment or exam overview, not an exam attempt or answer video. |
 | `redeemCoupon` | `CouponRequest`: `couponType` | **Redeem coupon** |
 | `extendAccess` | `ExtensionRequest`: `expiredAt` | **Extend by 48 hours** |
 
