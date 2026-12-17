@@ -10,6 +10,8 @@ import { previewInvitation, type InvitationPreviewResult } from "./api/invitatio
 import { ApiJoinService, type JoinService } from "./api/invitations.ts";
 import { File } from "expo-file-system";
 import { ApiWorkService, type WorkService } from "./api/work.ts";
+import { ApiExamsService } from "./api/exams.ts";
+import { createExamServices, type ExamServices } from "./features/exams/production.ts";
 import { nativeFetch } from "./api/nativeFetch.ts";
 import { PublicApiClient } from "./api/publicClient.ts";
 import { ApiSetupService, type SetupService } from "./api/studentSetup.ts";
@@ -78,6 +80,12 @@ export type AppServices = Readonly<{
    * `null` until public configuration exists.
    */
   work: WorkService | null;
+  /**
+   * Exams (docs/exams.md): overview, explicit start/resume, answering with departures, receipt and gated review
+   * over the scoped bearer client, with the on-device pending-answer journal and secure editor tokens (both
+   * cleared on sign-out and account change). `null` until public configuration exists.
+   */
+  exams: ExamServices | null;
   lessons: StudentLessonsService | null;
   lessonAccess: LessonAccessService | null;
   /**
@@ -147,6 +155,8 @@ export function appServices(): AppServices {
       if (!response.ok || response.redirected) throw Error();
     } finally { clearTimeout(timer); signal.removeEventListener("abort", abort); }
   }) : null;
+  const exams = api ? createExamServices(new ApiExamsService(api), secureItems) : null;
+  if (exams) session.onAccountEnd(() => exams.clearDevice());
   const lessons = api ? new ApiLessonsService(api) : null;
   const playback: PlaybackServices | null =
     api && configuration.status === "configured" ? { service: new ApiPlaybackService(api), youtubeOrigin: configuration.configuration.apiOrigin } : null;
@@ -168,7 +178,7 @@ export function appServices(): AppServices {
   });
   void session.restore();
   void links.start(Linking);
-  shared = Object.freeze({ configuration, session, api, publicApi, links, registration, authHandoff: new AuthHandoff(), setup, invitations, academies, studentIds, work, lessons, lessonAccess, home, playback });
+  shared = Object.freeze({ configuration, session, api, publicApi, links, registration, authHandoff: new AuthHandoff(), setup, invitations, academies, studentIds, work, exams, lessons, lessonAccess, home, playback });
   return shared;
 }
 
