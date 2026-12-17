@@ -26,15 +26,14 @@ type Props = {
 const MODES = [{ value: "files" as const, label: "Upload files" }, { value: "text" as const, label: "Text" }];
 
 /**
- * One Written Work part with one active response: accepted files or plain text. Switching never
- * silently drops work; a change that would remove files or text asks first.
+ * One Written Work part. Files mode shows uploads only; text mode adds plain text beside the
+ * uploads. Switching to text keeps every file; leaving text asks before removing written text.
  */
 export function StudentAssignmentWrittenWork({ part, doc, editor, answers, conflicts, inOrder, alive, busy, badge, onDocument, onUploading, onFailure, onChoose, onResolve, onMode }: Props) {
   const mode = writtenModeOf(part) ?? "files";
   const [confirming, setConfirming] = useState<WrittenMode | null>(null);
   const [switching, setSwitching] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const hasFiles = doc.files.some((file) => file.partId === part.id);
   const hasText = part.questions.some((question) => (answers[question.id] ?? "").trim() !== "");
 
   async function change(next: WrittenMode, discard: boolean) {
@@ -49,7 +48,7 @@ export function StudentAssignmentWrittenWork({ part, doc, editor, answers, confl
 
   function choose(next: WrittenMode) {
     if (next === mode) return;
-    if (mode === "files" ? hasFiles : hasText) setConfirming(next);
+    if (next === "files" && hasText) setConfirming(next);
     else void change(next, false);
   }
 
@@ -66,26 +65,20 @@ export function StudentAssignmentWrittenWork({ part, doc, editor, answers, confl
         <Segmented label="Answer with" value={mode} options={MODES} disabled={busy || switching} onChange={choose} />
       )}
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-      {mode === "files" ? (
-        <>
-          <UploadPrompts part={part} />
-          <StudentAssignmentUploads part={part} doc={doc} editor={editor} inOrder={inOrder} alive={alive} onDocument={onDocument} onUploading={onUploading} onFailure={onFailure} />
-        </>
-      ) : (
-        <StudentAssignmentPart part={part} answers={answers} conflicts={conflicts} onChoose={onChoose} onResolve={onResolve} />
-      )}
+      {mode === "files"
+        ? <UploadPrompts part={part} />
+        : <StudentAssignmentPart part={part} answers={answers} conflicts={conflicts} onChoose={onChoose} onResolve={onResolve} />}
+      <StudentAssignmentUploads part={part} doc={doc} editor={editor} inOrder={inOrder} alive={alive} onDocument={onDocument} onUploading={onUploading} onFailure={onFailure} />
       <AlertDialog open={confirming !== null} onOpenChange={(open) => { if (!open && !switching) setConfirming(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{confirming === "text" ? "Remove your files?" : "Remove your text?"}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {confirming === "text" ? `Answering with text removes the files added to ${part.title}.` : `Uploading files removes the text written for ${part.title}.`}
-            </AlertDialogDescription>
+            <AlertDialogTitle>Remove your text?</AlertDialogTitle>
+            <AlertDialogDescription>{`Answering with files only removes the text written for ${part.title}.`}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={switching}>Cancel</AlertDialogCancel>
             <AlertDialogAction variant="destructive" disabled={switching} onClick={(event) => { event.preventDefault(); if (confirming) void change(confirming, true); }}>
-              {confirming === "text" ? "Remove files" : "Remove text"}
+              Remove text
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

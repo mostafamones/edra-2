@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 
-import { writtenModeOf, type Answers, type EditorDocument, type EditorPart } from "../types";
+import { writtenAnswered, writtenModeOf, type Answers, type EditorDocument, type EditorPart } from "../types";
 
 /** One page of the editor: a single choice question, or a whole Written Work (or empty) part. */
 export type Step = { part: EditorPart; question: EditorPart["questions"][number] | null };
@@ -22,9 +22,7 @@ type Props = { steps: Step[]; current: number; doc: EditorDocument; answers: Ans
 export function StudentAssignmentQuestions({ steps, current, doc, answers, conflicts, onSelect, status, header, className }: Props) {
   const done = (step: Step) => step.question
     ? Boolean(answers[step.question.id])
-    : writtenModeOf(step.part) === "text"
-      ? step.part.questions.some((question) => (answers[question.id] ?? "").trim() !== "")
-      : doc.files.some((file) => file.partId === step.part.id && file.state === "complete");
+    : step.part.kind === "file_upload" ? writtenAnswered(step.part, doc, answers) : false;
   const total = steps.filter((step) => step.question).length;
   const answered = steps.filter((step) => step.question && done(step)).length;
   return (

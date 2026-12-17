@@ -32,14 +32,21 @@ it("switches an empty files response to text without asking", async () => {
   expect(onMode).toHaveBeenCalledWith("p", "text", false);
 });
 
-it("asks before a switch removes accepted files", async () => {
+it("switches to text without removing accepted files", async () => {
   const onMode = vi.fn().mockResolvedValue(null);
   const withFile = { ...doc, files: [{ id: "f", partId: "p", name: "a.pdf", size: 1, mime: "application/pdf", state: "complete" as const }] };
   render(<StudentAssignmentWrittenWork {...props} doc={withFile} part={part} answers={{}} onMode={onMode} />);
-  fireEvent.click(screen.getByRole("radio", { name: /Text/ }));
-  expect(onMode).not.toHaveBeenCalled();
-  await act(async () => fireEvent.click(screen.getByRole("button", { name: "Remove files" })));
-  expect(onMode).toHaveBeenCalledWith("p", "text", true);
+  await act(async () => fireEvent.click(screen.getByRole("radio", { name: /Text/ })));
+  expect(screen.queryByRole("button", { name: "Remove files" })).toBeNull();
+  expect(onMode).toHaveBeenCalledWith("p", "text", false);
+});
+
+it("keeps uploads beside text answers", () => {
+  const withFile = { ...doc, files: [{ id: "f", partId: "p", name: "a.pdf", size: 1, mime: "application/pdf", state: "complete" as const }] };
+  render(<StudentAssignmentWrittenWork {...props} doc={withFile} part={{ ...part, mode: "text" }} answers={{}} onMode={vi.fn()} />);
+  expect(screen.getByRole("textbox", { name: "Answer to question 3" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: /Add files/ })).toBeTruthy();
+  expect(screen.getByText("a.pdf")).toBeTruthy();
 });
 
 it("edits text answers and asks before discarding them for files", async () => {
