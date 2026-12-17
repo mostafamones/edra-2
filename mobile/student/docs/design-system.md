@@ -32,6 +32,7 @@ Import from `src/design/index.ts`:
 
 - Fonts: `assets/fonts/ATTRIBUTION.md` (Poppins & Figtree, SIL OFL 1.1)
 - Icons: `assets/hugeicons/ATTRIBUTION.md` (Hugeicons Free v4.3.5, stroke 1.5, MIT)
+- Illustrations: `assets/illustrations/ATTRIBUTION.md` (prototype exam artwork rasterized by `npm run sync:assets`)
 - Artwork: `assets/artwork/ATTRIBUTION.md` (Edra approved artwork catalog)
 
 Run `npm run sync:assets` from `mobile/student` after updating source SVGs to regenerate rasterized PNGs with `@resvg/resvg-js`.

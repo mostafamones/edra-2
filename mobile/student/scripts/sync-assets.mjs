@@ -55,4 +55,19 @@ for (const file of artworkFiles) {
   writeFileSync(join(artworkOutDir, `${flatName}.png`), renderPng(svg, 400));
 }
 
-console.log(`Synced ${iconFiles.length} Hugeicons and ${artworkFiles.length} approved artworks.`);
+// 3. Product illustrations -> transparent PNGs at 3x their view box width
+const illustrationSourceDir = join(root, "assets/illustrations");
+const illustrationOutDir = join(root, "src/design/illustrations/generated");
+mkdirSync(illustrationOutDir, { recursive: true });
+const illustrationFiles = walkSvgs(illustrationSourceDir);
+for (const file of illustrationFiles) {
+  const svg = readFileSync(file, "utf8");
+  const viewBoxWidth = Number(svg.match(/viewBox="[\d.]+ [\d.]+ ([\d.]+)/)?.[1]);
+  if (!viewBoxWidth) throw new Error(`Illustration ${file} needs a view box`);
+  const name = relative(illustrationSourceDir, file).replace(/\.svg$/, "").replaceAll("/", "--");
+  writeFileSync(join(illustrationOutDir, `${name}.png`), renderPng(svg, viewBoxWidth * 3));
+}
+
+console.log(
+  `Synced ${iconFiles.length} Hugeicons, ${artworkFiles.length} approved artworks and ${illustrationFiles.length} illustrations.`,
+);
