@@ -443,21 +443,47 @@ test('preview fixtures exercise formal links, message records, combined search, 
   assert.equal(staff.attachRecord(student), null)
   assert.equal(await staff.send({ body: '', mentions: [], replyToId: null }), 'sent')
 
-  // Creation with records attaches them in the original POST payload
+  // Creation with pre-creation candidate search, uncertain retry, and atomic links
   const { named } = fixtureRecordCatalog()
   const creator = new CreateModel(d)
-  const createdId = await creator.create({
+  const createSearch = new RecordSearchController(creator.createRecordSource(), { debounceMs: 0 })
+  createSearch.start()
+  await new Promise((r) => setTimeout(r, 20))
+  assert.equal(createSearch.state, 'loaded')
+  const createKinds = new Set(createSearch.items.map((r) => r.kind))
+  for (const kind of ['student', 'group', 'session', 'schedule', 'assignment', 'exam', 'content_lesson']) {
+    assert.ok(createKinds.has(kind as never), `missing pre-creation kind ${kind}`)
+  }
+  assert.ok(api.log.some((e) => e.method === 'GET' && e.path.includes('/concerns/links/candidates?kind=')))
+  createSearch.dispose()
+
+  api.failNext('POST', /\/concerns$/, new ApiError('network'))
+  const createPayload = {
     title: 'Created with link',
     body: 'Initial note',
     participantIds: [PEOPLE.omar.user_id],
     wholeTeam: false,
     mentions: [],
-    records: [{ kind: 'content_lesson', id: named.lessonPrism.id }],
-  })
+    records: [
+      { kind: 'content_lesson' as const, id: named.lessonPrism.id },
+      { kind: 'student' as const, id: named.studentMariam.id },
+    ],
+  }
+  assert.equal(await creator.create(createPayload), null)
+  const createdId = await creator.create(createPayload)
   assert.ok(createdId)
   const createdThread = new ThreadModel(d, createdId!, -1, { formal: true })
   await createdThread.load()
   await tick()
-  assert.equal(createdThread.links.length, 1)
-  assert.equal(createdThread.links[0]!.id, named.lessonPrism.id)
+  assert.deepEqual(createdThread.links.map((r) => r.id), [named.lessonPrism.id, named.studentMariam.id])
+  const createdHistory = await createdThread.history()
+  assert.ok(Array.isArray(createdHistory) && createdHistory.filter((h) => h.kind === 'record_linked').length === 2)
+
+  // Non-manager caller is refused on pre-creation candidate search and concern creation
+  const nonMgrApi = fixtureBackend({ latencyMs: 0, me: PEOPLE.omar.user_id })
+  const nonMgr = new CreateModel({ ...deps(nonMgrApi), userId: PEOPLE.omar.user_id })
+  const deniedSearch = await nonMgr.createRecordSource().search({ q: '', kind: null, offset: 0, signal: new AbortController().signal })
+  assert.ok(deniedSearch && !deniedSearch.ok && deniedSearch.code === 'FORBIDDEN')
+  assert.equal(await nonMgr.create(createPayload), null)
+  assert.ok(nonMgr.error)
 })

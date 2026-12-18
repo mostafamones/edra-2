@@ -112,6 +112,29 @@ export function fixtureBackend({ latencyMs = 180, now = Date.now(), me = PEOPLE.
     return m
   }
 
+  const caller = () => Object.values(PEOPLE).find((p) => p.user_id === me)
+  const isManager = () => {
+    const role: string | undefined = caller()?.role
+    return role === 'owner' || role === 'head_admin' || role === 'admin'
+  }
+  const searchCandidates = (q: URLSearchParams) => {
+    const kind = q.get('kind') ?? ''
+    const trimmed = (q.get('q') ?? '').trim()
+    if (!['student', 'group', 'session', 'schedule', 'assessment', 'content_lesson'].includes(kind)) {
+      throw refused(400, 'INVALID_REQUEST', 'Unsupported candidate kind.')
+    }
+    if (trimmed.length > 200) {
+      throw refused(400, 'INVALID_REQUEST', 'Search query is too long.')
+    }
+    const needle = trimmed.toLocaleLowerCase()
+    const allowed = kind === 'assessment' ? ['assignment', 'exam'] : [kind]
+    const items = catalog.all
+      .filter((r) => allowed.includes(r.kind))
+      .filter((r) => !needle || [r.label, r.level, r.info].filter(Boolean).join(' ').toLocaleLowerCase().includes(needle))
+      .slice(0, 20)
+    return { items }
+  }
+
   function route(method: string, path: string, body: Record<string, unknown>): unknown {
     const prefix = `api/v1/academies/${FIXTURE_ACADEMY}/concerns`
     if (!path.startsWith(prefix)) throw refused(404, 'NOT_FOUND', 'Not part of the fixture API.')
@@ -125,13 +148,29 @@ export function fixtureBackend({ latencyMs = 180, now = Date.now(), me = PEOPLE.
       return { concerns: rows.sort((a, b) => b.updated_at.localeCompare(a.updated_at)), has_more: false }
     }
     if (!parts.length && method === 'POST') {
+      if (!isManager()) throw refused(403, 'FORBIDDEN', 'Only academy management can create concerns.')
       const existing = concerns.find((x) => x.id === String(body.concern_id))
       if (existing) return { concern_id: existing.id }
       const links = resolveRefs(body.records, 50)
+      const nowIso = new Date().toISOString()
+      const actor = caller()?.name ?? 'Staff'
+      const participantIds = body.whole_team === true
+        ? Object.values(PEOPLE).map((p) => p.user_id)
+        : [...new Set([me, ...((body.participant_ids as string[] | undefined) ?? [])])]
       const c: WireConcern = {
-        id: String(body.concern_id), title: String(body.title), status: 'ongoing', created_at: new Date().toISOString(), created_by: me, outcome: null,
-        settled_at: null, settled_by_name: null, muted: false, version: 1, can_manage: true, direct: false, pinned: false, links, history: [], messages: [],
-        participants: [me, ...((body.participant_ids as string[] | undefined) ?? [])].map((uid) => {
+        id: String(body.concern_id), title: String(body.title), status: 'ongoing', created_at: nowIso, created_by: me, outcome: null,
+        settled_at: null, settled_by_name: null, muted: false, version: 1, can_manage: true, direct: false, pinned: false, links,
+        history: links.map((record) => ({
+          id: `${String(body.concern_id)}-h-${++historySeq}`,
+          kind: 'record_linked',
+          occurred_at: nowIso,
+          actor_name: actor,
+          subject_name: null,
+          note: null,
+          record,
+        })),
+        messages: [],
+        participants: participantIds.map((uid) => {
           const p = Object.values(PEOPLE).find((x) => x.user_id === uid)
           return { user_id: uid, name: p?.name ?? null, avatar_url: null, suspended: false, last_read_seq: 0, read_at: null }
         }),
@@ -156,6 +195,10 @@ export function fixtureBackend({ latencyMs = 180, now = Date.now(), me = PEOPLE.
       return { concern_id: c.id, academy_id: FIXTURE_ACADEMY, message: m }
     }
     if (parts[0] === 'staff') return { items: Object.values(PEOPLE).map(({ user_id, name, avatar_url, role }) => ({ user_id, name, avatar_url, role })) }
+    if (parts[0] === 'links' && parts[1] === 'candidates' && parts.length === 2 && method === 'GET') {
+      if (!isManager()) throw refused(403, 'FORBIDDEN', 'Only academy management can search records before creating a concern.')
+      return searchCandidates(q)
+    }
     if (parts[0] === 'search') {
       const term = (q.get('q') ?? '').toLocaleLowerCase()
       return {
@@ -174,17 +217,7 @@ export function fixtureBackend({ latencyMs = 180, now = Date.now(), me = PEOPLE.
     const [, section, target, action] = parts
     if (!section && method === 'GET') return detail(c)
     if (section === 'links' && target === 'candidates' && method === 'GET') {
-      const kind = q.get('kind') ?? ''
-      const needle = (q.get('q') ?? '').trim().toLocaleLowerCase()
-      const allowed = kind === 'assessment' ? ['assignment', 'exam'] : [kind]
-      if (!['student', 'group', 'session', 'schedule', 'assessment', 'content_lesson'].includes(kind)) {
-        throw refused(400, 'INVALID_REQUEST', 'Unsupported candidate kind.')
-      }
-      const items = catalog.all
-        .filter((r) => allowed.includes(r.kind))
-        .filter((r) => !needle || [r.label, r.level, r.info].filter(Boolean).join(' ').toLocaleLowerCase().includes(needle))
-        .slice(0, 20)
-      return { items }
+      return searchCandidates(q)
     }
     if (section === 'links' && !target) {
       if (method === 'GET') {
