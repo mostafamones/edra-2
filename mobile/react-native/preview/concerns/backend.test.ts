@@ -5,10 +5,11 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { AccountScope } from '../../src/core/ownership.ts'
 import { ApiError } from '../../src/core/api.ts'
-import { DirectModel, InboxModel, SearchModel, ThreadModel, type ConcernDeps, type LocalFile } from '../../src/features/concerns/models.ts'
-import { activityPortraits, bubbleLayouts, inboxRows, rowName, visibleChips } from '../../src/features/concerns/present.ts'
+import { CreateModel, DirectModel, InboxModel, SearchModel, ThreadModel, type ConcernDeps, type LocalFile } from '../../src/features/concerns/models.ts'
+import { activityPortraits, bubbleLayouts, inboxRows, previewText, rowName, visibleChips } from '../../src/features/concerns/present.ts'
+import { RecordSearchController } from '../../src/features/records/search.ts'
 import { fixtureBackend } from './backend.ts'
-import { FIXTURE_ACADEMY, PEOPLE } from './fixtures.ts'
+import { FIXTURE_ACADEMY, fixtureRecordCatalog, PEOPLE } from './fixtures.ts'
 
 let n = 0
 const deps = (api = fixtureBackend({ latencyMs: 0 })): ConcernDeps & { api: ReturnType<typeof fixtureBackend> } => ({
@@ -354,4 +355,109 @@ test('a private chat keeps its ids for an uncertain retry, reports another acade
   assert.deepEqual(await direct.start(input), { concernId: uuid(50), academyId: other })
   assert.deepEqual(calls.map((c) => c.concern_id), [uuid(1), uuid(1), uuid(1)])
   assert.deepEqual(calls.map((c) => c.message_id), [uuid(2), uuid(2), uuid(2)])
+})
+
+test('preview fixtures exercise formal links, message records, combined search, permissions, edit/delete and creation', async () => {
+  const api = fixtureBackend({ latencyMs: 0 })
+  const d = deps(api)
+  const inbox = new InboxModel(d)
+  await inbox.load(true)
+
+  // Private chat latest message is records-only -> inbox summary says "Record"
+  const lailaRow = inbox.rows.find((r) => r.direct && r.unread > 0)!
+  assert.equal(previewText(lailaRow.last!, () => null), 'Record')
+
+  // Ongoing formal concern with can_manage=true has 4 linked records, message records (including historical + unavailable) and history
+  const examRow = inbox.rows.find((r) => r.title === 'Grade 9 mock exams')!
+  const formal = new ThreadModel(d, examRow.id, examRow.lastReadSeq, { formal: true })
+  await formal.load()
+  await tick()
+  assert.equal(formal.links.length, 4)
+  assert.ok(formal.messages.some((m) => m.records.some((r) => r.kind === 'result')))
+  assert.ok(formal.messages.some((m) => m.records.some((r) => r.label === null)))
+  const history = await formal.history()
+  assert.ok(Array.isArray(history) && history.some((h) => h.kind === 'record_linked' && h.record?.artwork === 'abstract/eclipse'))
+  assert.ok(Array.isArray(history) && history.some((h) => h.kind === 'record_unlinked' && h.record?.label === null))
+
+  // Combined search over all 6 candidate kinds returns records across kinds
+  const controller = new RecordSearchController(formal.createRecordSource(), { debounceMs: 0 })
+  controller.start()
+  await new Promise((r) => setTimeout(r, 20))
+  assert.equal(controller.state, 'loaded')
+  const foundKinds = new Set(controller.items.map((r) => r.kind))
+  for (const kind of ['student', 'group', 'session', 'schedule', 'assignment', 'exam', 'content_lesson']) {
+    assert.ok(foundKinds.has(kind as never), `missing ${kind}`)
+  }
+  controller.dispose()
+
+  // Attach records, send record-only message, edit preserves records, delete hides records
+  const student = controller.items.find((r) => r.kind === 'student')!
+  assert.equal(formal.attachRecord(student), null)
+  assert.equal(await formal.send({ body: '', mentions: [], replyToId: null }), 'sent')
+  const sent = formal.messages.at(-1)!
+  assert.equal(sent.body, null)
+  assert.equal(sent.records[0]!.id, student.id)
+  assert.equal((await formal.edit(sent.id, 'Added note', [])).ok, true)
+  assert.equal(formal.messages.at(-1)!.records.length, 1)
+  assert.equal((await formal.remove(sent.id)).ok, true)
+  assert.deepEqual(formal.messages.at(-1)!.records, [])
+
+  // Save linked record changes adds & removes and records history
+  const saved = await formal.saveLinks(
+    [{ kind: student.kind, id: student.id }],
+    [{ kind: formal.links[0]!.kind as 'exam', id: formal.links[0]!.id }],
+  )
+  assert.equal(saved.ok, true)
+  const updatedHistory = await formal.history()
+  assert.ok(Array.isArray(updatedHistory) && updatedHistory.at(-1)!.kind === 'record_linked')
+
+  // Non-managing participant on ongoing formal concern (Room 3 projector) sees 2 links read-only, refused on link mutation, CAN send message records
+  const projRow = inbox.rows.find((r) => r.title === 'Room 3 projector')!
+  const nonManager = new ThreadModel(d, projRow.id, projRow.lastReadSeq, { formal: true })
+  await nonManager.load()
+  await tick()
+  assert.equal(nonManager.links.length, 2)
+  assert.equal(nonManager.detail?.canManage, false)
+  const denied = await nonManager.saveLinks([{ kind: student.kind, id: student.id }], [])
+  assert.equal(denied.ok, false)
+  assert.equal(denied.code, 'NOT_PERMITTED')
+  assert.equal(nonManager.attachRecord(student), null)
+  assert.equal(await nonManager.send({ body: '', mentions: [], replyToId: null }), 'sent')
+
+  // Settled formal concern (Evening pickup times) shows 1 link read-only and refuses link changes
+  const settledRow = inbox.rows.find((r) => r.status === 'settled')!
+  const settled = new ThreadModel(d, settledRow.id, settledRow.lastReadSeq, { formal: true })
+  await settled.load()
+  await tick()
+  assert.equal(settled.links.length, 1)
+  const settledRefused = await settled.saveLinks([{ kind: student.kind, id: student.id }], [])
+  assert.equal(settledRefused.ok, false)
+  assert.equal(settledRefused.code, 'CONCERN_SETTLED')
+
+  // Staff room & private chat never load formal links, still accept message records
+  const staffRow = inbox.rows.find((r) => r.pinned)!
+  const staff = new ThreadModel(d, staffRow.id, staffRow.lastReadSeq, { formal: false })
+  await staff.load()
+  assert.equal(staff.isFormal, false)
+  assert.equal(staff.links.length, 0)
+  assert.equal(staff.attachRecord(student), null)
+  assert.equal(await staff.send({ body: '', mentions: [], replyToId: null }), 'sent')
+
+  // Creation with records attaches them in the original POST payload
+  const { named } = fixtureRecordCatalog()
+  const creator = new CreateModel(d)
+  const createdId = await creator.create({
+    title: 'Created with link',
+    body: 'Initial note',
+    participantIds: [PEOPLE.omar.user_id],
+    wholeTeam: false,
+    mentions: [],
+    records: [{ kind: 'content_lesson', id: named.lessonPrism.id }],
+  })
+  assert.ok(createdId)
+  const createdThread = new ThreadModel(d, createdId!, -1, { formal: true })
+  await createdThread.load()
+  await tick()
+  assert.equal(createdThread.links.length, 1)
+  assert.equal(createdThread.links[0]!.id, named.lessonPrism.id)
 })

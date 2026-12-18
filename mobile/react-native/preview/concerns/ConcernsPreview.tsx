@@ -6,6 +6,7 @@ import { StatusBar } from 'expo-status-bar'
 import { useMemo, useState, useSyncExternalStore } from 'react'
 import { Platform, View } from 'react-native'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
+import { openRecord } from '../../src/app/recordRouting.ts'
 import { AccountScope } from '../../src/core/ownership.ts'
 import { useBrandFonts } from '../../src/design/fonts'
 import { useTheme } from '../../src/design/theme'
@@ -13,6 +14,7 @@ import { ConcernsScreen } from '../../src/features/concerns/ConcernsScreen.tsx'
 import { InboxModel, SearchModel, type ConcernDeps } from '../../src/features/concerns/models.ts'
 import { ConcernsNavigator } from '../../src/features/concerns/navigation.ts'
 import { ComposeButton, concernRoutes } from '../../src/features/concerns/routes.tsx'
+import { recordKindLabel, type ConcernRecord } from '../../src/features/records/index.ts'
 import { appChrome, featureChrome } from '../../src/navigation'
 import { fixtureBackend } from './backend.ts'
 import { FIXTURE_ACADEMY, PEOPLE } from './fixtures.ts'
@@ -61,6 +63,31 @@ function Preview() {
   const navigator = useMemo(() => new ConcernsNavigator(), [])
   useSyncExternalStore(navigator.subscribe, () => navigator.version)
   const [models] = useState(() => ({ inbox: new InboxModel(deps), search: new SearchModel(deps) }))
+  const handleOpenRecord = (record: ConcernRecord) => {
+    const actions: string[] = []
+    const routed = openRecord(record, {
+      context: deps.context,
+      academyName: 'Fixture preview',
+      learning: {
+        show: (segment) => actions.push(`Learning -> ${segment}`),
+        push: (route) => actions.push(`push ${route.kind}`),
+      },
+      students: {
+        openProfile: (student) => actions.push(`Student profile (${student.name})`),
+      },
+      selectTab: (tab) => actions.push(`tab ${tab}`),
+      openPage: (page) => actions.push(`Teaching ${page.kind}`),
+      showSession: (session) => actions.push(`Session (${session.schedule_title})`),
+      openAssignment: (assignment) => actions.push(`Assignment (${assignment.title})`),
+    })
+    if (!routed) return
+    platform.present({
+      style: 'alert',
+      title: `Opens ${recordKindLabel(record.kind)}`,
+      message: `${record.label}\n\nResolved route: ${actions.join(' → ')}\n\n(Fixture preview hosts only the Concerns tab; full navigation switches tabs in the signed-in app.)`,
+      actions: [{ title: 'OK', role: 'cancel' }],
+    })
+  }
   const root = (
     <View style={{ flex: 1 }}>
       <chrome.PageHeader title="Concerns" subtitle="Fixture preview"
@@ -74,7 +101,10 @@ function Preview() {
       key: 'concerns', title: 'Concerns', icon: 'hugeicons-bubble-chat',
       content: (
         <chrome.Stack root={root}
-          routes={navigator.path.length ? concernRoutes({ navigator, deps, inbox: models.inbox, academyIcon: 'hugeicons-code', academyName: 'Fixture preview', platform }) : NO_ROUTES}
+          routes={navigator.path.length ? concernRoutes({
+            navigator, deps, inbox: models.inbox, academyIcon: 'hugeicons-code', academyName: 'Fixture preview', platform,
+            onOpenRecord: handleOpenRecord,
+          }) : NO_ROUTES}
           onPop={(length) => { navigator.pop(length); void models.inbox.load() }} />
       ),
     }]} />

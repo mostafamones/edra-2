@@ -4,7 +4,10 @@
 // process's memory only (lost on reload). Read receipts update the in-memory copy so unread counts react.
 import type { ApiClient, RequestOptions } from '../../src/core/api.ts'
 import { ApiError } from '../../src/core/api.ts'
-import { FIXTURE_ACADEMY, PEOPLE, fixtureConcerns, type WireConcern, type WireMessage } from './fixtures.ts'
+import {
+  FIXTURE_ACADEMY, PEOPLE, fixtureConcerns, fixtureRecordCatalog, wireMediaSummary,
+  type WireConcern, type WireMessage, type WireRecord,
+} from './fixtures.ts'
 
 type Api = Pick<ApiClient, 'get' | 'post' | 'patch' | 'put' | 'delete'>
 
@@ -22,10 +25,31 @@ export function fixtureBackend({ latencyMs = 180, now = Date.now(), me = PEOPLE.
 } {
   const failures: { method: string; match: RegExp; error: Error }[] = []
   const concerns = fixtureConcerns(now)
+  const catalog = fixtureRecordCatalog(now)
   const log: FixtureLog = []
   /** Reserved attachments; `arrived` is set by the fixture media's upload (no bytes leave the device). */
   const uploads = new Map<string, FixtureUpload>()
   let revision = 1000
+  let historySeq = 1000
+
+  const resolveRefs = (raw: unknown, max: number): WireRecord[] => {
+    if (!Array.isArray(raw)) return []
+    if (raw.length > max) throw refused(400, 'INVALID_REQUEST', `At most ${max} records allowed.`)
+    const seen = new Set<string>()
+    const resolved: WireRecord[] = []
+    for (const item of raw) {
+      if (!item || typeof item !== 'object') throw refused(400, 'INVALID_REQUEST', 'Invalid record reference.')
+      const ref = item as { kind?: unknown; id?: unknown }
+      if (typeof ref.kind !== 'string' || typeof ref.id !== 'string') throw refused(400, 'INVALID_REQUEST', 'Invalid record reference.')
+      const key = `${ref.kind}:${ref.id.toLowerCase()}`
+      if (seen.has(key)) throw refused(400, 'INVALID_REQUEST', 'Duplicate record reference.')
+      seen.add(key)
+      const found = catalog.byKey.get(key)
+      if (!found) throw refused(409, 'RECORD_UNAVAILABLE', 'One or more records are no longer available.')
+      resolved.push(found)
+    }
+    return resolved
+  }
 
   const find = (concernId: string) => {
     const c = concerns.find((x) => x.id === concernId)
@@ -47,12 +71,12 @@ export function fixtureBackend({ latencyMs = 180, now = Date.now(), me = PEOPLE.
       participants: c.participants.map(({ user_id, name, avatar_url }) => ({ user_id, name, avatar_url })),
       last: last ? {
         seq: last.seq, author_id: last.author_id, author_name: last.author_name, body: last.body, deleted: !!last.deleted_at, created_at: last.created_at,
-        media: last.attachments.length ? { count: last.attachments.length, voice: last.attachments.some((a) => a.kind === 'voice') } : null,
+        media: last.deleted_at ? null : wireMediaSummary(last.attachments, last.records),
       } : null,
     }
   }
   const detail = (c: WireConcern) => {
-    const { messages: _m, history: _h, pinned: _p, ...rest } = c
+    const { messages: _m, history: _h, pinned: _p, links: _l, ...rest } = c
     return { ...rest, last_seq: lastSeq(c) }
   }
   const window = (list: WireMessage[], hasMore: boolean) => ({ messages: list, has_more: hasMore, cursor: revision })
@@ -63,16 +87,24 @@ export function fixtureBackend({ latencyMs = 180, now = Date.now(), me = PEOPLE.
     if (c.status === 'settled') throw refused(409, 'CONCERN_SETTLED', 'This concern is settled.')
     const reply = typeof body.reply_to_id === 'string' ? c.messages.find((m) => m.id === body.reply_to_id) : undefined
     const author = Object.values(PEOPLE).find((p) => p.user_id === me)!
+    const attachments = ((body.attachment_ids as string[] | undefined) ?? []).map((aid) => {
+      const u = uploads.get(aid)
+      if (!u?.arrived) throw refused(409, 'ATTACHMENT_UNAVAILABLE', 'This attachment is not ready.')
+      return { id: u.id, name: u.name, content_type: u.contentType, bytes: u.bytes, kind: u.kind, duration_seconds: u.durationSeconds }
+    })
+    const records = resolveRefs(body.records, 10)
+    const textBody = typeof body.body === 'string' && body.body.trim() ? body.body : null
+    if (!textBody && !attachments.length && !records.length) throw refused(400, 'INVALID_REQUEST', 'Message cannot be empty.')
     const m: WireMessage = {
       id: String(body.message_id), seq: lastSeq(c) + 1, revision: ++revision, author_id: me, author_name: author.name,
-      body: typeof body.body === 'string' ? body.body : null, mentions: (body.mentions as string[] | undefined) ?? [], created_at: new Date().toISOString(),
+      body: textBody, mentions: (body.mentions as string[] | undefined) ?? [], created_at: new Date().toISOString(),
       edited_at: null, deleted_at: null, reactions: [],
-      attachments: ((body.attachment_ids as string[] | undefined) ?? []).map((aid) => {
-        const u = uploads.get(aid)
-        if (!u?.arrived) throw refused(409, 'ATTACHMENT_UNAVAILABLE', 'This attachment is not ready.')
-        return { id: u.id, name: u.name, content_type: u.contentType, bytes: u.bytes, kind: u.kind, duration_seconds: u.durationSeconds }
-      }),
-      reply_to: reply ? { id: reply.id, author_id: reply.author_id, author_name: reply.author_name, body: reply.body, deleted: !!reply.deleted_at, media: null } : null,
+      attachments,
+      records,
+      reply_to: reply ? {
+        id: reply.id, author_id: reply.author_id, author_name: reply.author_name, body: reply.body, deleted: !!reply.deleted_at,
+        media: reply.deleted_at ? null : wireMediaSummary(reply.attachments, reply.records),
+      } : null,
     }
     c.messages.push(m)
     const p = own(c)
@@ -93,18 +125,19 @@ export function fixtureBackend({ latencyMs = 180, now = Date.now(), me = PEOPLE.
       return { concerns: rows.sort((a, b) => b.updated_at.localeCompare(a.updated_at)), has_more: false }
     }
     if (!parts.length && method === 'POST') {
+      const existing = concerns.find((x) => x.id === String(body.concern_id))
+      if (existing) return { concern_id: existing.id }
+      const links = resolveRefs(body.records, 50)
       const c: WireConcern = {
         id: String(body.concern_id), title: String(body.title), status: 'ongoing', created_at: new Date().toISOString(), created_by: me, outcome: null,
-        settled_at: null, settled_by_name: null, muted: false, version: 1, can_manage: true, direct: false, pinned: false, history: [], messages: [],
+        settled_at: null, settled_by_name: null, muted: false, version: 1, can_manage: true, direct: false, pinned: false, links, history: [], messages: [],
         participants: [me, ...((body.participant_ids as string[] | undefined) ?? [])].map((uid) => {
           const p = Object.values(PEOPLE).find((x) => x.user_id === uid)
           return { user_id: uid, name: p?.name ?? null, avatar_url: null, suspended: false, last_read_seq: 0, read_at: null }
         }),
       }
-      if (!concerns.some((x) => x.id === c.id)) {
-        concerns.push(c)
-        message(c, { message_id: body.message_id, body: body.body, mentions: body.mentions })
-      }
+      concerns.push(c)
+      message(c, { message_id: body.message_id, body: body.body, mentions: body.mentions })
       return { concern_id: c.id }
     }
     if (parts[0] === 'direct' && method === 'POST') {
@@ -114,7 +147,7 @@ export function fixtureBackend({ latencyMs = 180, now = Date.now(), me = PEOPLE.
       if (!c) {
         c = {
           id: String(body.concern_id), title: 'Private', status: 'ongoing', created_at: new Date().toISOString(), created_by: me, outcome: null, settled_at: null,
-          settled_by_name: null, muted: false, version: 1, can_manage: false, direct: true, pinned: false, history: [], messages: [],
+          settled_by_name: null, muted: false, version: 1, can_manage: false, direct: true, pinned: false, links: [], history: [], messages: [],
           participants: [me, other].map((uid) => ({ user_id: uid, name: Object.values(PEOPLE).find((x) => x.user_id === uid)?.name ?? null, avatar_url: null, suspended: false, last_read_seq: 0, read_at: null })),
         }
         concerns.push(c)
@@ -127,9 +160,10 @@ export function fixtureBackend({ latencyMs = 180, now = Date.now(), me = PEOPLE.
       const term = (q.get('q') ?? '').toLocaleLowerCase()
       return {
         items: concerns.filter(visible).flatMap((c) => [
-          ...(c.title.toLocaleLowerCase().includes(term) && !c.direct ? [{ concern_id: c.id, title: c.title, status: c.status, message_id: null, body: null, author_name: null, created_at: c.created_at }] : []),
+          ...(c.title.toLocaleLowerCase().includes(term) && !c.direct ? [{ concern_id: c.id, title: c.title, status: c.status, message_id: null, body: null, author_name: null, created_at: c.created_at, media: null }] : []),
           ...c.messages.filter((m) => m.body?.toLocaleLowerCase().includes(term)).map((m) => ({
             concern_id: c.id, title: c.title, status: c.status, message_id: m.id, body: m.body, author_name: m.author_name, created_at: m.created_at,
+            media: m.deleted_at ? null : wireMediaSummary(m.attachments, m.records),
           })),
         ]).slice(0, 30),
       }
@@ -139,6 +173,55 @@ export function fixtureBackend({ latencyMs = 180, now = Date.now(), me = PEOPLE.
     if (!visible(c)) throw refused(403, 'FORBIDDEN', 'You no longer have access to this conversation.')
     const [, section, target, action] = parts
     if (!section && method === 'GET') return detail(c)
+    if (section === 'links' && target === 'candidates' && method === 'GET') {
+      const kind = q.get('kind') ?? ''
+      const needle = (q.get('q') ?? '').trim().toLocaleLowerCase()
+      const allowed = kind === 'assessment' ? ['assignment', 'exam'] : [kind]
+      if (!['student', 'group', 'session', 'schedule', 'assessment', 'content_lesson'].includes(kind)) {
+        throw refused(400, 'INVALID_REQUEST', 'Unsupported candidate kind.')
+      }
+      const items = catalog.all
+        .filter((r) => allowed.includes(r.kind))
+        .filter((r) => !needle || [r.label, r.level, r.info].filter(Boolean).join(' ').toLocaleLowerCase().includes(needle))
+        .slice(0, 20)
+      return { items }
+    }
+    if (section === 'links' && !target) {
+      if (method === 'GET') {
+        return { items: c.direct || c.pinned ? [] : c.links }
+      }
+      if (c.direct || c.pinned || !c.can_manage) {
+        throw refused(403, 'NOT_PERMITTED', 'Only participating leadership can change linked records on formal concerns.')
+      }
+      if (c.status === 'settled') {
+        throw refused(409, 'CONCERN_SETTLED', 'This concern is settled.')
+      }
+      const actor = Object.values(PEOPLE).find((p) => p.user_id === me)?.name ?? 'Staff'
+      if (method === 'POST') {
+        const kind = String(body.kind ?? '')
+        const entityId = String(body.entity_id ?? '')
+        const key = `${kind}:${entityId.toLowerCase()}`
+        const found = catalog.byKey.get(key)
+        if (!found) throw refused(409, 'RECORD_UNAVAILABLE', 'This record is no longer available.')
+        if (!c.links.some((r) => `${r.kind}:${r.id.toLowerCase()}` === key)) {
+          if (c.links.length >= 50) throw refused(400, 'INVALID_REQUEST', 'At most 50 linked records per concern.')
+          c.links.push(found)
+          c.history.push({ id: `${c.id}-h-${++historySeq}`, kind: 'record_linked', occurred_at: new Date().toISOString(), actor_name: actor, subject_name: null, note: null, record: found })
+        }
+        return { items: c.links }
+      }
+      if (method === 'DELETE') {
+        const kind = q.get('kind') ?? ''
+        const entityId = q.get('entity_id') ?? ''
+        const key = `${kind}:${entityId.toLowerCase()}`
+        const idx = c.links.findIndex((r) => `${r.kind}:${r.id.toLowerCase()}` === key)
+        if (idx >= 0) {
+          const [removed] = c.links.splice(idx, 1)
+          c.history.push({ id: `${c.id}-h-${++historySeq}`, kind: 'record_unlinked', occurred_at: new Date().toISOString(), actor_name: actor, subject_name: null, note: null, record: removed! })
+        }
+        return { items: c.links }
+      }
+    }
     if (section === 'history') return { items: c.history }
     if (section === 'read') {
       const p = own(c)!
@@ -189,8 +272,14 @@ export function fixtureBackend({ latencyMs = 180, now = Date.now(), me = PEOPLE.
         return bump(m)
       }
       if (m.author_id !== me) throw refused(403, 'NOT_PERMITTED', 'Only the author can change this message.')
-      if (method === 'PATCH') Object.assign(m, { body: String(body.body), mentions: body.mentions ?? [], edited_at: new Date().toISOString() })
-      if (method === 'DELETE') Object.assign(m, { body: null, deleted_at: new Date().toISOString(), attachments: [], reactions: [] })
+      if (method === 'PATCH') {
+        const nextBody = body.body === null || body.body === undefined ? null : String(body.body).trim() || null
+        if (nextBody === null && !m.attachments.length && !m.records.length) {
+          throw refused(400, 'INVALID_REQUEST', 'Message cannot be empty.')
+        }
+        Object.assign(m, { body: nextBody, mentions: nextBody ? (body.mentions ?? []) : [], edited_at: new Date().toISOString() })
+      }
+      if (method === 'DELETE') Object.assign(m, { body: null, deleted_at: new Date().toISOString(), attachments: [], records: [], reactions: [] })
       return bump(m)
     }
     if (method === 'PATCH' && !section) {
