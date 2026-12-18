@@ -92,6 +92,8 @@ function lookupMessage(code: string, entered: string, message: string): string {
 const queryValue = (s: string) => encodeURIComponent(s).replace(/[!'()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)
 const prefix = (s: string, n: number) => Array.from(s).slice(0, n).join('')
 
+export type AssignmentRouteSummary = Pick<AssignmentSummary, 'id' | 'title'>
+
 /**
  * One assignment's workspace: structure, the server-searched student list, the marking sheet and
  * announcement. Owned by one academy context; anything answering for another is dropped.
@@ -99,7 +101,7 @@ const prefix = (s: string, n: number) => Array.from(s).slice(0, n).join('')
 export class WorkspaceModel extends Observable {
   static readonly pageSize = 50
 
-  readonly summary: AssignmentSummary
+  readonly summary: AssignmentRouteSummary
   readonly context: AcademyContext
   private _detail: AssignmentDetail | null = null
   private _state: ListState = { status: 'loading' }
@@ -135,7 +137,7 @@ export class WorkspaceModel extends Observable {
   private readonly parent: AssignmentsModel
   private get env(): AssignmentsEnvironment { return this.parent.env }
 
-  constructor(summary: AssignmentSummary, context: AcademyContext, parent: AssignmentsModel) {
+  constructor(summary: AssignmentRouteSummary, context: AcademyContext, parent: AssignmentsModel) {
     super()
     this.summary = summary
     this.context = context

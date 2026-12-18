@@ -18,3 +18,7 @@ export function statCardWidth(screenWidth: number, fontScale: number): number {
 export function stackShortcuts(screenWidth: number, fontScale: number): boolean {
   return fontScale > 1.05 && screenWidth < 224 * fontScale + 100
 }
+
+export function shortcutCardWidth(screenWidth: number): number {
+  return Math.max(148, Math.floor((screenWidth - 78) / 2))
+}

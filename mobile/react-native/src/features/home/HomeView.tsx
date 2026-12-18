@@ -18,7 +18,7 @@ import type { SessionsPlatform } from '../sessions/screens/platform.ts'
 import { useRefresh } from '../sessions/screens/SessionsHomeScreen.tsx'
 import type { AttentionItem, Chat, Person, StaffHome } from './api.ts'
 import { Avatar } from './Avatar.tsx'
-import { stackShortcuts, statCardWidth } from './layout.ts'
+import { shortcutCardWidth, stackShortcuts, statCardWidth } from './layout.ts'
 import { NotificationsSheet, type NotificationsModel } from './notifications.tsx'
 import { ATTENTION_LABELS, attentionFooter, chatLabel, chatName, chatPeople, clock, homeStats, initials, upcoming, wallTime, watchRows } from './present.ts'
 import type { ProfileStatus } from './profile.ts'
@@ -58,6 +58,9 @@ export type HomeViewProps = Readonly<{
   onOpenAssignment: (assignment: AssignmentSummary) => void
   onShowSessions: () => void
   onShowAssessments: () => void
+  announcementUnread?: number | null
+  onShowAnnouncements?: () => void
+  onOpenAnnouncementInbox?: () => void
   onRefresh: () => Promise<unknown>
   /** The academy's calendar (its time zone sets "now" and the last-refresh time); the device zone until it loads. */
   timetable?: TimetableModel
@@ -77,6 +80,7 @@ export function HomeView(props: HomeViewProps) {
   const refresh = useRefresh(props.onRefresh)
   const bottom = props.platform.useBottomInset()
   const [bell, setBell] = useState(false)
+  const pendingAnnouncements = useRef(false)
   const { value: data, status } = useModel(props.home)
   const zone = useAcademyZone(props.timetable)
   const updatedAt = useLastLoaded(status, data, zone)
@@ -114,9 +118,30 @@ export function HomeView(props: HomeViewProps) {
         <HomeBones theme={theme} />
       </Skeleton>
       </View>
-      <props.platform.Sheet visible={bell} onDismiss={() => setBell(false)}>
-        {bell && <NotificationsSheet model={props.notifications} platform={props.platform} onClose={() => setBell(false)}
-          onOpen={(chat) => { setBell(false); props.onOpenChat(chat) }} academyId={props.academy.id} />}
+      <props.platform.Sheet
+        visible={bell}
+        onDismiss={() => {
+          setBell(false)
+          if (pendingAnnouncements.current) {
+            pendingAnnouncements.current = false
+            props.onOpenAnnouncementInbox?.()
+          }
+        }}
+      >
+        {bell && (
+          <NotificationsSheet
+            model={props.notifications}
+            academyId={props.academy.id}
+            announcementUnread={props.announcementUnread ?? 0}
+            onClose={() => setBell(false)}
+            onOpen={(chat) => { setBell(false); props.onOpenChat(chat) }}
+            onOpenAnnouncements={props.onOpenAnnouncementInbox ? () => {
+              pendingAnnouncements.current = true
+              setBell(false)
+            } : undefined}
+            platform={props.platform}
+          />
+        )}
       </props.platform.Sheet>
     </View>
   )
@@ -139,11 +164,12 @@ function useAcademyZone(timetable: TimetableModel | undefined) {
 const noSubscribe = () => () => {}
 
 /** home-rise.html: profile at the start, then notifications and the academy at the end. */
-function Header({ academies, academy, icon, onChoose, avatarUrl, onOpenSettings, notifications, onBell, platform }: HomeViewProps & { onBell: () => void }) {
+function Header({ academies, academy, icon, onChoose, avatarUrl, onOpenSettings, notifications, announcementUnread, onBell, platform }: HomeViewProps & { onBell: () => void }) {
   const theme = useTheme()
   const { top } = useSafeAreaInsets()
   useModel(notifications)
-  const unread = notifications.unread > 0
+  const totalUnread = notifications.unread + (announcementUnread ?? 0)
+  const unread = totalUnread > 0
   return (
     <View style={[styles.header, { paddingTop: top + 8 }]}>
       <Pressable accessibilityRole="button" accessibilityLabel="Settings" hitSlop={8} onPress={onOpenSettings} style={({ pressed }) => pressed && styles.pressed}>
@@ -151,7 +177,7 @@ function Header({ academies, academy, icon, onChoose, avatarUrl, onOpenSettings,
       </Pressable>
       <View style={styles.end}>
         <View accessible={false}>
-          <platform.GlassButton icon="hugeicons-notification-02" accessibilityLabel={unread ? `Notifications, ${notifications.unread} unread` : 'Notifications'} diameter={42} onPress={onBell} />
+          <platform.GlassButton icon="hugeicons-notification-02" accessibilityLabel={unread ? `Notifications, ${totalUnread} unread` : 'Notifications'} diameter={42} onPress={onBell} />
           {unread && <View pointerEvents="none" style={[styles.badge, { backgroundColor: theme.danger, borderColor: theme.canvas }]} />}
         </View>
         <View style={styles.pill}>
@@ -239,26 +265,46 @@ function Face({ person, size, theme }: { person: Person; size: number; theme: Th
   )
 }
 
-function Shortcuts({ sessions, assignments, onShowSessions, onShowAssessments }: HomeViewProps) {
+function Shortcuts({ sessions, assignments, announcementUnread, onShowSessions, onShowAssessments, onShowAnnouncements }: HomeViewProps) {
   useModel(sessions)
   useAssignments(assignments)
   const { width, fontScale } = useWindowDimensions()
   const stacked = stackShortcuts(width, fontScale)
+  const cardWidth = shortcutCardWidth(width)
   // Counts only from complete lists: a first page is not a total.
   const live = sessions.state.kind === 'loaded' && sessions.complete ? (sessions.sessions.length ? `${sessions.sessions.length} live now` : 'None live') : null
   const active = assignments.state.status === 'loaded' && !assignments.hasMore ? `${assignments.assignments.length} active` : null
+  const announcements = announcementUnread === null || announcementUnread === undefined ? null : announcementUnread > 0 ? `${announcementUnread} unread` : 'All read'
+  if (stacked) {
+    return (
+      <View style={[styles.pair, styles.pairStacked]}>
+        <Shortcut title="Live Sessions" detail={live} icon="calendar-clock" stacked onPress={onShowSessions} />
+        <Shortcut title="Assessments" detail={active} icon="file-edit" stacked onPress={onShowAssessments} />
+        {onShowAnnouncements && <Shortcut title="Announcements" detail={announcements} icon="megaphone-01" stacked onPress={onShowAnnouncements} />}
+      </View>
+    )
+  }
   return (
-    <View style={[styles.pair, stacked && styles.pairStacked]}>
-      <Shortcut title="Live Sessions" detail={live} icon="calendar-clock" stacked={stacked} onPress={onShowSessions} />
-      <Shortcut title="Assessments" detail={active} icon="file-edit" stacked={stacked} onPress={onShowAssessments} />
-    </View>
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      decelerationRate="fast"
+      snapToInterval={cardWidth + 10}
+      snapToAlignment="start"
+      style={[styles.bleed, styles.shortcutsScroll]}
+      contentContainerStyle={styles.shortcuts}
+    >
+      <Shortcut title="Live Sessions" detail={live} icon="calendar-clock" width={cardWidth} onPress={onShowSessions} />
+      <Shortcut title="Assessments" detail={active} icon="file-edit" width={cardWidth} onPress={onShowAssessments} />
+      {onShowAnnouncements && <Shortcut title="Announcements" detail={announcements} icon="megaphone-01" width={cardWidth} onPress={onShowAnnouncements} />}
+    </ScrollView>
   )
 }
 
-function Shortcut({ title, detail, icon, stacked, onPress }: { title: string; detail: string | null; icon: string; stacked: boolean; onPress: () => void }) {
+function Shortcut({ title, detail, icon, stacked, width, onPress }: { title: string; detail: string | null; icon: string; stacked?: boolean; width?: number; onPress: () => void }) {
   const theme = useTheme()
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={[title, detail].filter(Boolean).join(', ')} onPress={onPress} style={({ pressed }) => [!stacked && styles.flex, pressed && styles.pressed]}>
+    <Pressable accessibilityRole="button" accessibilityLabel={[title, detail].filter(Boolean).join(', ')} onPress={onPress} style={({ pressed }) => [width !== undefined && { width }, pressed && styles.pressed]}>
       <Card style={[styles.shortcut, stacked && styles.shortcutStacked]}>
         <View style={styles.line}>
           <FeatureIcon name={icon} size={26} color={theme.accentText} />
@@ -512,10 +558,12 @@ const styles = StyleSheet.create({
   chatName: { textAlign: 'center', alignSelf: 'stretch' },
   pair: { flexDirection: 'row', gap: 12, marginTop: 20 },
   pairStacked: { flexDirection: 'column' },
+  shortcutsScroll: { marginTop: 20 },
+  shortcuts: { paddingHorizontal: 16, gap: 10 },
   flex: { flex: 1, minWidth: 0 },
-  shortcut: { padding: 14, gap: 2, flex: 1 },
+  shortcut: { padding: 12, gap: 2, flex: 1 },
   shortcutStacked: { flex: 0 },
-  shortcutTitle: { marginTop: 14 },
+  shortcutTitle: { marginTop: 9 },
   line: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   headingRow: { marginTop: 26, marginBottom: 10, marginHorizontal: 6 },
   steps: { flexDirection: 'row', gap: 4 },

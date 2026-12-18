@@ -23,9 +23,9 @@ import {
   tabAction,
   workspaceTabs,
 } from './views.ts'
-import { FILTERS, SORTS, WorkspaceModel } from './workspace.ts'
+import { FILTERS, SORTS, WorkspaceModel, type AssignmentRouteSummary } from './workspace.ts'
 
-type Props = { summary: AssignmentSummary; context: AcademyContext; parent: AssignmentsModel; platform: AssessmentPlatform; onClose: () => void; onEdit?: () => void }
+type Props = { summary: AssignmentRouteSummary; context: AcademyContext; parent: AssignmentsModel; platform: AssessmentPlatform; onClose: () => void; onEdit?: () => void }
 
 /** One assignment (WorkspaceView.swift): server-searched students with filters, marking entry points and announcement. */
 export function WorkspaceScreen({ summary, context, parent, platform, onClose, onEdit }: Props) {

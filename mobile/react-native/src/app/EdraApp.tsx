@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { AppState, Platform, View } from 'react-native'
 import { ApiClient } from '../core/api.ts'
 import type { AccountScope } from '../core/ownership.ts'
@@ -10,6 +10,9 @@ import type { PlatformAccess } from '../features/access/platformTypes.ts'
 import { AssignmentsScreen } from '../features/assignments/AssignmentsScreen.tsx'
 import { systemConfirm, type AssessmentPlatform } from '../features/assignments/platform.ts'
 import { WorkspaceScreen } from '../features/assignments/WorkspaceScreen.tsx'
+import { AnnouncementsScreen } from '../features/announcements/AnnouncementsScreen.tsx'
+import type { AnnouncementDeps, AnnouncementRecord, Box, Target } from '../features/announcements/contract.ts'
+import { AnnouncementEntryModel, type PrefillQuery } from '../features/home/announcementEntry.ts'
 import { ConversationScreen } from '../features/home/ConversationScreen.tsx'
 import { HomeHeader } from '../features/home/HomeScreen.tsx'
 import { HomeView } from '../features/home/HomeView.tsx'
@@ -41,6 +44,7 @@ import { StartSessionSheet } from '../features/sessions/screens/StartSessionScre
 import type { AppChrome, AppServices, EdraAppProps } from './contract.ts'
 import type { Chat } from '../features/home/api.ts'
 import { academyIcon, Shell, type SwitchGuard } from './shell.ts'
+import { openAnnouncementRecord } from './announcementRouting.ts'
 
 let processAccess: PlatformAccess | null = null
 
@@ -106,6 +110,89 @@ function SignedInShell({ auth, scope, client, selection, services, chrome, sessi
 
   const selected = academies.selected
   const context = academies.context
+  const announcementDeps = useMemo<AnnouncementDeps | null>(() => (context ? {
+    api: client,
+    scope,
+    context,
+    isCurrent: academies.isCurrent,
+    onUnauthenticated: () => auth.signOutFrom(scope),
+    onForbidden: () => void academies.revalidate(),
+    newId: services.newId,
+  } : null), [context?.academyId, context?.epoch])
+  const announcementEntry = useMemo(
+    () => (announcementDeps ? new AnnouncementEntryModel(announcementDeps) : null),
+    [announcementDeps],
+  )
+  useSyncExternalStore(
+    announcementEntry?.subscribe ?? noSubscribe,
+    () => announcementEntry?.version ?? 0,
+  )
+  const [announcementPresentation, setAnnouncementPresentation] = useState<{
+    key: number
+    initialBox: Box
+    prefill?: { target: Target; records: AnnouncementRecord[] }
+  } | null>(null)
+  const announcementKeyRef = useRef(0)
+  const pendingAfterAnnouncementRef = useRef<(() => void) | null>(null)
+
+  useEffect(() => {
+    setAnnouncementPresentation(null)
+    pendingAfterAnnouncementRef.current = null
+    if (!announcementEntry) return
+    void announcementEntry.refresh()
+    return () => announcementEntry.close()
+  }, [announcementEntry])
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (next) => {
+      if (next === 'active') void announcementEntry?.refresh()
+    })
+    return () => subscription.remove()
+  }, [announcementEntry])
+
+  const openAnnouncements = (initialBox: Box, prefill?: { target: Target; records: AnnouncementRecord[] }) => {
+    if (!announcementDeps) return
+    pendingAfterAnnouncementRef.current = null
+    setAnnouncementPresentation({ key: ++announcementKeyRef.current, initialBox, prefill })
+  }
+
+  const openAnnouncementPrefill = async (query: PrefillQuery) => {
+    if (!announcementEntry) return
+    const prefill = await announcementEntry.loadPrefill(query)
+    if (prefill) {
+      openAnnouncements('sent', prefill)
+      return
+    }
+    if (announcementEntry.prefillError) {
+      const message = announcementEntry.prefillError
+      sessionsPlatform.present({
+        style: 'alert',
+        title: "Couldn't start announcement",
+        message,
+        actions: [
+          { title: 'Retry', onPress: () => void openAnnouncementPrefill(query) },
+          { title: 'Cancel', role: 'cancel', onPress: () => announcementEntry.dismissPrefillError() },
+        ],
+      })
+    }
+  }
+
+  const handleOpenAnnouncementRecord = (record: AnnouncementRecord) => {
+    if (record.label === null) return
+    pendingAfterAnnouncementRef.current = () => {
+      if (!context || !selected) return
+      openAnnouncementRecord(record, {
+        context,
+        academyName: selected.name,
+        learning,
+        selectTab: shell.selectTab,
+        openPage: shell.openPage,
+        showSession: shell.showSession,
+        openAssignment: shell.openAssignment,
+      })
+    }
+    setAnnouncementPresentation(null)
+  }
   // The Students stack and its recents belong to one academy selection.
   const students = useMemo(() => new StudentsNavigator(), [context?.academyId, context?.epoch])
   useSyncExternalStore(students.subscribe, () => students.version)
@@ -209,12 +296,20 @@ function SignedInShell({ auth, scope, client, selection, services, chrome, sessi
         learning.show('assessments')
         shell.selectTab('assessments')
       }}
+      announcementUnread={announcementEntry?.unread ?? null}
+      onShowAnnouncements={() => openAnnouncements((announcementEntry?.unread ?? 0) > 0 ? 'received' : 'sent')}
+      onOpenAnnouncementInbox={() => openAnnouncements('received')}
       onOpenStudent={(student) => {
         shell.selectTab('students')
         students.openProfile(student)
       }}
       timetable={shell.timetable}
-      onRefresh={() => Promise.all([shell.foreground(), shell.activeAssignments.load(academies.context), notifications.refresh(academies.context)])}
+      onRefresh={() => Promise.all([
+        shell.foreground(),
+        shell.activeAssignments.load(academies.context),
+        notifications.refresh(academies.context),
+        announcementEntry?.refresh(),
+      ])}
       platform={sessionsPlatform}
     />
   ) : (
@@ -291,6 +386,7 @@ function SignedInShell({ auth, scope, client, selection, services, chrome, sessi
                     onCreateSchedule={() => shell.openPage({ kind: 'editor', scheduleId: null })}
                     onCreateGroup={(levelId) => shell.openPage({ kind: 'groupEditor', groupId: null, levelId })}
                     onOpenPast={(past) => shell.openSession(pastAsSession(past))}
+                    onAnnounce={announcementEntry?.canPublish ? (target) => void openAnnouncementPrefill(target) : undefined}
                     platform={sessionsPlatform}
                   />
                 ), startButton)}
@@ -299,6 +395,7 @@ function SignedInShell({ auth, scope, client, selection, services, chrome, sessi
                   guarded: isEditorPage(route.page),
                   element: route.session
                     ? <SessionScreen key={route.key} session={route.session} makeModel={shell.makeSessionModel} platform={sessionsPlatform}
+                        onAnnounce={announcementEntry?.canPublish ? () => void openAnnouncementPrefill({ sessionId: route.session.id }) : undefined}
                         lessons={context ? <SessionLessons context={context} deps={shell.teachingDeps} sessionId={route.session.id} /> : undefined} />
                     : selected && context ? (
                       <TeachingPageScreen key={route.key} page={route.page} context={context} academy={selected} deps={shell.teachingDeps}
@@ -398,9 +495,37 @@ function SignedInShell({ auth, scope, client, selection, services, chrome, sessi
           platform={sessionsPlatform}
         />
       )}
+      {selected && context && announcementDeps && (
+        <sessionsPlatform.Sheet
+          visible={announcementPresentation !== null}
+          onDismiss={() => {
+            setAnnouncementPresentation(null)
+            const pending = pendingAfterAnnouncementRef.current
+            pendingAfterAnnouncementRef.current = null
+            pending?.()
+          }}
+          fullScreen
+          dismissDisabled
+        >
+          {announcementPresentation && (
+            <AnnouncementsScreen
+              key={announcementPresentation.key}
+              deps={announcementDeps}
+              platform={sessionsPlatform}
+              initialBox={announcementPresentation.initialBox}
+              prefill={announcementPresentation.prefill}
+              onClose={() => setAnnouncementPresentation(null)}
+              onRefreshUnread={() => void announcementEntry?.refreshUnread()}
+              onOpenRecord={handleOpenAnnouncementRecord}
+            />
+          )}
+        </sessionsPlatform.Sheet>
+      )}
     </>
   )
 }
+
+const noSubscribe = () => () => {}
 
 /** A conversation route: its model lives as long as the route and belongs to the academy it was opened in. */
 function Conversation({ shell, chat, userId, title, platform }: { shell: Shell; chat: Chat; userId: string; title: string; platform: SessionsPlatform }) {

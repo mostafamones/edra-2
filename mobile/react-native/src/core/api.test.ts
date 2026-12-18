@@ -182,6 +182,32 @@ describe('structured failures', () => {
     assert.equal(error.failure?.code, UNREADABLE_RESPONSE)
   })
 
+  test('an empty 200 is still unreadable', async () => {
+    const structured = await failWith(200, '', true)
+    assert.equal(structured.kind, 'rejected')
+    assert.equal(structured.failure?.code, UNREADABLE_RESPONSE)
+    const plain = await failWith(200, '', false)
+    assert.equal(plain.kind, 'server')
+  })
+
+  test('empty 204 non-GET without decoder succeeds for read and delete, while GET or decoded 204 fails', async () => {
+    const fetch = new ControlledFetch()
+    const client = makeClient(new ScriptedAuth(['t', 't', 't', 't']), fetch)
+    const read = client.post<void>('api/v1/x/read', {}, null)
+    const del = client.delete<void>('api/v1/x', 'del-1')
+    const get204 = rejection(client.get('api/v1/x'))
+    const decoded204 = rejection(client.post('api/v1/x', {}, null, { structuredErrors: true, decode: (v) => v }))
+    await fetch.waitFor(4)
+    fetch.respond(0, 204, '')
+    fetch.respond(1, 204, '')
+    fetch.respond(2, 204, '')
+    fetch.respond(3, 204, '')
+    assert.equal(await read, undefined)
+    assert.equal(await del, undefined)
+    assert.equal((await get204 as ApiError).kind, 'server')
+    assert.equal((await decoded204 as ApiError).failure?.code, UNREADABLE_RESPONSE)
+  })
+
   test('a decoder rejection is an unreadable response', async () => {
     const fetch = new ControlledFetch()
     const decode = (json: unknown) => {

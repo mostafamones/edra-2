@@ -3,12 +3,11 @@ import { Model } from '../core/model.ts'
 import type { AcademyContext, AccountScope } from '../core/ownership.ts'
 import { AcademiesController, type Academy } from '../features/access/academies.ts'
 import type { AuthController, SelectionStore } from '../features/access/auth.ts'
-import type { AssignmentSummary } from '../features/assignments/api.ts'
+import type { AssignmentRouteSummary } from '../features/assignments/workspace.ts'
 import { AssignmentsModel } from '../features/assignments/assignments.ts'
 import type { MarkingModel } from '../features/assignments/marking.ts'
 import { bindRequestPort } from '../features/sessions/binding.ts'
-import type { LiveSession } from '../features/sessions/contract.ts'
-import { SessionDetailModel } from '../features/sessions/detail.ts'
+import { SessionDetailModel, type SessionRouteTarget } from '../features/sessions/detail.ts'
 import { LiveSessionsModel } from '../features/sessions/live.ts'
 import { decodeInbox, decodeStaffHome, type Chat, type StaffHome } from '../features/home/api.ts'
 import { ConversationModel } from '../features/home/conversation.ts'
@@ -39,7 +38,7 @@ export type SwitchGuard = Readonly<{
 }>
 
 /** Teaching's stack: session screens and the pages above the landing screen (groups, schedules). */
-export type SessionRoute = Readonly<{ key: string; session: LiveSession; page?: undefined }> | Readonly<{ key: string; page: TeachingPage; session?: undefined }>
+export type SessionRoute = Readonly<{ key: string; session: SessionRouteTarget; page?: undefined }> | Readonly<{ key: string; page: TeachingPage; session?: undefined }>
 
 /** Home's history: Settings (account-level) and conversations opened from the chats (academy-scoped). */
 export type HomeRoute = Readonly<{ key: string; kind: 'settings' } | { key: string; kind: 'conversation'; chat: Chat }>
@@ -56,7 +55,7 @@ export class Shell extends Model {
   /** Session screens belong to the selected academy; they close when the selection changes. */
   sessionsPath: readonly SessionRoute[] = []
   /** The open assessment workspace; it belongs to the selected academy too. */
-  assignment: AssignmentSummary | null = null
+  assignment: AssignmentRouteSummary | null = null
   /** Home's history. Settings is account-level, so an academy change keeps it; conversations close. */
   homePath: readonly HomeRoute[] = []
   /** Incremented when a Home shortcut explicitly asks Teaching to show today's Agenda. */
@@ -156,7 +155,7 @@ export class Shell extends Model {
     this.changed()
   }
 
-  openSession = (session: LiveSession) => {
+  openSession = (session: SessionRouteTarget) => {
     this.sessionsPath = [...this.sessionsPath, this.route(session)]
     this.changed()
   }
@@ -168,14 +167,14 @@ export class Shell extends Model {
   }
 
   /** From Home or Teaching's agenda: the Teaching tab with only this session open. */
-  showSession = (session: LiveSession) => {
+  showSession = (session: SessionRouteTarget) => {
     this.tab = 'teaching'
     this.sessionsPath = [this.route(session)]
     this.changed()
   }
 
   /** Opens (or, with null, closes) an assessment workspace; from Home it also selects Assessments. */
-  openAssignment = (assignment: AssignmentSummary | null) => {
+  openAssignment = (assignment: AssignmentRouteSummary | null) => {
     if (assignment) this.tab = 'assessments'
     this.assignment = assignment
     this.changed()
@@ -275,7 +274,7 @@ export class Shell extends Model {
   }
 
   /** The session screen belongs to the account scope and academy selection it was opened in. */
-  makeSessionModel = (session: LiveSession) => {
+  makeSessionModel = (session: SessionRouteTarget) => {
     const context = this.academies.context
     return new SessionDetailModel(session, {
       api: this.api,
@@ -309,7 +308,7 @@ export class Shell extends Model {
     this.changed()
   }
 
-  private route(session: LiveSession): SessionRoute {
+  private route(session: SessionRouteTarget): SessionRoute {
     return { key: `${session.id}#${++this.pushes}`, session }
   }
 }

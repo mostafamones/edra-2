@@ -7,6 +7,7 @@ import type { AssessmentPlatform } from './platform.ts'
 import { font, useColors } from './theme.ts'
 import { LoadMoreRow, MenuPill, Row, Section, Spinner, Unavailable, useModel, useRefresh, type PillOption } from './ui.tsx'
 import { isOverdue } from './views.ts'
+import type { AssignmentRouteSummary } from './workspace.ts'
 import { WorkspaceScreen } from './WorkspaceScreen.tsx'
 
 /**
@@ -19,8 +20,8 @@ export function AssignmentsScreen({ model, platform, open, onOpen, onEdit }: {
   model: AssignmentsModel
   platform: AssessmentPlatform
   /** The open workspace. It has its own tab bar (Students, Scan, search), so it covers the app's. */
-  open: AssignmentSummary | null
-  onOpen: (assignment: AssignmentSummary | null) => void
+  open: AssignmentRouteSummary | null
+  onOpen: (assignment: AssignmentRouteSummary | null) => void
   /** Opens the assignment editor (the workspace closes first). */
   onEdit?: (assignmentId: string) => void
 }) {

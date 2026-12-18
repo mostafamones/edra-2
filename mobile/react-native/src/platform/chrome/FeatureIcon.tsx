@@ -78,6 +78,7 @@ const sources: Record<string, number> = {
   'user-circle': require('./icons/user-circle.png'),
   'user-x': require('./icons/user-x.png'),
   'users': require('./icons/users.png'),
+  'megaphone-01': require('./icons/megaphone-01.png'),
 }
 
 // The same glyphs at the heavier Bold Text stroke (`npm run sync:icons`).
@@ -157,6 +158,7 @@ const boldSources: Record<string, number> = {
   'user-circle': require('./icons/bold/user-circle.png'),
   'user-x': require('./icons/bold/user-x.png'),
   'users': require('./icons/bold/users.png'),
+  'megaphone-01': require('./icons/bold/megaphone-01.png'),
 }
 
 export function featureIconSource(name: string, bold = false) {

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native'
 import type { AddAttendeeModel } from '../attendees.ts'
 import type { AttendanceEntry, AttendanceSheet, AttendanceStatus, LiveSession } from '../contract.ts'
-import type { RosterFilter, RosterSort, SessionDetailModel } from '../detail.ts'
+import type { RosterFilter, RosterSort, SessionDetailModel, SessionRouteTarget } from '../detail.ts'
 import type { ScannerModel } from '../scanner.ts'
 import { AddAttendeeScreen } from './AddAttendeeScreen.tsx'
 import { FinalizeReviewSheet } from './FinalizeReviewSheet.tsx'
@@ -39,12 +39,14 @@ type Presented =
  * One live session's attendance. The model is created once per presentation and auto-refreshes while the
  * route is focused. Pushed onto the Sessions stack; the stack header shows the title and Finalize button.
  */
-export function SessionScreen({ session, makeModel, platform, lessons }: {
-  session: LiveSession
-  makeModel: (session: LiveSession) => SessionDetailModel
+export function SessionScreen({ session, makeModel, platform, lessons, onAnnounce }: {
+  session: SessionRouteTarget
+  makeModel: (session: SessionRouteTarget) => SessionDetailModel
   platform: SessionsPlatform
   /** The session's taught lessons (ended sessions opened from History); read only. */
   lessons?: ReactNode
+  /** Opens the announcements composer prefilled for this session (when permitted). */
+  onAnnounce?: () => void
 }) {
   const [created] = useState(() => makeModel(session))
   const model = useModel(created)
@@ -116,6 +118,9 @@ export function SessionScreen({ session, makeModel, platform, lessons }: {
     // sheet confirms this academy uses student codes. Ended sessions (History) never scan.
     ...(model.sheet?.student_codes_enabled === true && model.sheet.session.state === 'live' && model.sheet.permitted_actions.check_in
       ? [{ key: 'scan', title: 'Open scanner', icon: 'hugeicons-scan', onPress: () => present({ kind: 'scanner', model: model.makeScanner() }) }]
+      : []),
+    ...(onAnnounce
+      ? [{ key: 'announce', title: 'Announce', icon: 'hugeicons-megaphone-01', onPress: onAnnounce }]
       : []),
   ]
 

@@ -77,9 +77,11 @@ export interface SessionDeps {
   now?: () => Date
 }
 
+export type SessionRouteTarget = Pick<LiveSession, 'id' | 'academy_id' | 'academy_name' | 'schedule_title'>
+
 /** One session's attendance screen, owned by the account and academy selection it was opened in. */
 export class SessionDetailModel extends Model {
-  readonly session: LiveSession
+  readonly session: SessionRouteTarget
   state: SheetState = { kind: 'loading' }
   sheet: AttendanceSheet | null = null
   lastRefreshed: Date | null = null
@@ -112,7 +114,7 @@ export class SessionDetailModel extends Model {
   private generation = 0
   private readonly deps: Required<Omit<SessionDeps, 'lateAfter'>> & { lateAfter?: LateAfterStore }
 
-  constructor(session: LiveSession, deps: SessionDeps) {
+  constructor(session: SessionRouteTarget, deps: SessionDeps) {
     super()
     this.session = session
     this.deps = { newKey, now: () => new Date(), ...deps }

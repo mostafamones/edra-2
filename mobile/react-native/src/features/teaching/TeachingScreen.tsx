@@ -43,9 +43,11 @@ export type TeachingProps = Readonly<{
   onCreateGroup?: (levelId: string | null) => void
   /** An ended session from History; its screen loads everything else from the server. */
   onOpenPast: (session: PastSession) => void
+  /** Opens the announcements composer prefilled for a live session or future planned class. */
+  onAnnounce?: (target: { sessionId: string } | { scheduleId: string; date: string; time: string }) => void
   /** Incremented by external Live Sessions shortcuts to return Teaching to today's Agenda. */
   agendaRequest?: number
-  platform: Pick<SessionsPlatform, 'present' | 'useBottomInset' | 'PillMenu'>
+  platform: Pick<SessionsPlatform, 'present' | 'useBottomInset' | 'PillMenu' | 'Menu'>
 }>
 
 /** Re-renders each minute so today and finished meetings follow the clock. */
@@ -182,11 +184,22 @@ export function TeachingScreen(props: TeachingProps) {
         {timetable.hasOpenYear && !items.length && (timetable.state.kind === 'loading' && !timetable.schedules.length
           ? <ActivityIndicator style={styles.pending} />
           : <Text style={[styles.empty, { color: colors.secondary }]}>No sessions</Text>)}
-        {items.map((item) => (
-          <Entry key={item.kind === 'live' ? `live:${item.session.id}` : `plan:${item.occurrence.schedule.id}:${item.occurrence.startsAt}`}
-            item={item} disabled={start.isStarting}
-            onPress={item.kind === 'live' ? () => props.onOpenSession(item.session) : item.startable ? () => confirm(item.occurrence.schedule) : undefined} />
-        ))}
+        {items.map((item) => {
+          const announce = !props.onAnnounce ? undefined
+            : item.kind === 'live' ? () => props.onAnnounce!({ sessionId: item.session.id })
+            : !item.past ? () => props.onAnnounce!(
+                item.live && item.occurrence.schedule.live_session_id
+                  ? { sessionId: item.occurrence.schedule.live_session_id }
+                  : { scheduleId: item.occurrence.schedule.id, date: selected, time: hm(item.occurrence.startsAt) },
+              )
+            : undefined
+          return (
+            <Entry key={item.kind === 'live' ? `live:${item.session.id}` : `plan:${item.occurrence.schedule.id}:${item.occurrence.startsAt}`}
+              item={item} disabled={start.isStarting} platform={platform}
+              onPress={item.kind === 'live' ? () => props.onOpenSession(item.session) : item.startable ? () => confirm(item.occurrence.schedule) : undefined}
+              onAnnounce={announce} />
+          )
+        })}
         {timetable.truncated && <Text style={[styles.small, styles.refreshFailed, { color: colors.secondary }]}>Some schedules didn't load.</Text>}
       </ScrollView>
     </View>
@@ -196,7 +209,13 @@ export function TeachingScreen(props: TeachingProps) {
 const zoneName = (zone: string) => (zone.split('/').pop() ?? zone).replace(/_/g, ' ')
 const hm = (time: string) => time.slice(0, 5)
 
-function Entry({ item, onPress, disabled }: { item: AgendaItem; onPress?: () => void; disabled: boolean }) {
+function Entry({ item, onPress, onAnnounce, disabled, platform }: {
+  item: AgendaItem
+  onPress?: () => void
+  onAnnounce?: () => void
+  disabled: boolean
+  platform: Pick<SessionsPlatform, 'Menu'>
+}) {
   const colors = useColors()
   const palette = useTeachingPalette()
   let start: string, end: string | null, title: string, detail: string, stripe: string | undefined, badge: string | null = null
@@ -238,12 +257,26 @@ function Entry({ item, onPress, disabled }: { item: AgendaItem; onPress?: () => 
     </>
   )
   const past = item.kind === 'planned' && item.past
-  if (!onPress) return <View accessible accessibilityLabel={label} style={[styles.entry, past && styles.past]}>{body}</View>
+  const main = !onPress
+    ? <View accessible accessibilityLabel={label} style={[styles.entryMain, past && styles.past]}>{body}</View>
+    : (
+      <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityHint={item.kind === 'live' ? 'Opens the session' : live ? 'Joins the live session' : 'Starts a session'}
+        accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} style={({ pressed }) => [styles.entryMain, pressed && styles.pressed]}>
+        {body}
+      </Pressable>
+    )
+  if (!onAnnounce) return main
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityHint={item.kind === 'live' ? 'Opens the session' : live ? 'Joins the live session' : 'Starts a session'}
-      accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} style={({ pressed }) => [styles.entry, pressed && styles.pressed]}>
-      {body}
-    </Pressable>
+    <View style={styles.entryRow}>
+      {main}
+      <platform.Menu
+        items={[{ key: 'announce', title: 'Announce', icon: 'hugeicons-megaphone-01', onPress: onAnnounce }]}
+        accessibilityLabel={`Actions for ${title}`}
+        style={styles.menuButton}
+      >
+        <FeatureIcon name="more-horizontal" size={18} color={colors.secondary} />
+      </platform.Menu>
+    </View>
   )
 }
 
@@ -262,7 +295,9 @@ const styles = StyleSheet.create({
   empty: { textAlign: 'center', paddingVertical: 32, fontSize: 15 },
   pending: { paddingVertical: 32 },
   refreshFailed: { alignSelf: 'center', paddingVertical: 8 },
-  entry: { flexDirection: 'row', gap: 10, alignItems: 'stretch' },
+  entryMain: { flex: 1, flexDirection: 'row', gap: 10, alignItems: 'stretch' },
+  entryRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  menuButton: { minWidth: 32, minHeight: 36, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
   past: { opacity: 0.6 },
   pressed: { opacity: 0.6 },
   time: { width: 50, paddingTop: 13 },

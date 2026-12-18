@@ -205,6 +205,9 @@ export class ApiClient {
     }
 
     if (status >= 200 && status < 300) {
+      if (status === 204 && method !== 'GET' && text.length === 0 && !options.decode) {
+        return undefined as T
+      }
       try {
         const json: unknown = JSON.parse(text)
         return options.decode ? options.decode(json) : (json as T)

@@ -15,8 +15,14 @@ const WHAT: Record<string, string> = {
 }
 
 /** The bell's sheet: newest notifications; opening one opens its concern. */
-export function NotificationsSheet({ model, academyId, onOpen, onClose, platform }: {
-  model: NotificationsModel; academyId: string; onOpen: (chat: Chat) => void; onClose: () => void; platform: Pick<SessionsPlatform, 'Header'>
+export function NotificationsSheet({ model, academyId, announcementUnread = 0, onOpen, onOpenAnnouncements, onClose, platform }: {
+  model: NotificationsModel
+  academyId: string
+  announcementUnread?: number
+  onOpen: (chat: Chat) => void
+  onOpenAnnouncements?: () => void
+  onClose: () => void
+  platform: Pick<SessionsPlatform, 'Header'>
 }) {
   const theme = useTheme()
   useModel(model)
@@ -24,23 +30,41 @@ export function NotificationsSheet({ model, academyId, onOpen, onClose, platform
   const open = (item: AppNotification) =>
     // A concern opened from a notification; the conversation reads everything else from the server.
     onOpen({ id: item.concernId, academyId, title: item.concernTitle, direct: false, pinned: false, unread: 0, unreadMentions: 0, updatedAt: item.createdAt, participants: [] } as unknown as Chat)
+  const showAnnouncementsRow = announcementUnread > 0 && !!onOpenAnnouncements
+  const announcementRow = showAnnouncementsRow ? (
+    <Pressable key="announcements-unread" accessibilityRole="button" onPress={onOpenAnnouncements}
+      accessibilityLabel={`Announcements, ${announcementUnread} unread`}
+      style={({ pressed }) => [styles.row, { borderColor: theme.border }, pressed && { backgroundColor: theme.fill }]}>
+      <View style={[styles.dot, { backgroundColor: theme.accent }]} />
+      <View style={styles.text}>
+        <Text variant="title" numberOfLines={1}>Announcements</Text>
+        <Text variant="small" color={theme.muted} numberOfLines={1}>{`${announcementUnread} unread`}</Text>
+      </View>
+      <FeatureIcon name="chevron-right" size={16} color={theme.muted} />
+    </Pressable>
+  ) : null
   let body
-  if (model.state === 'failed' && !model.items.length) body = <Notice icon="cloud-off" title="Couldn't load notifications" action="Retry" onAction={() => void model.load()} />
-  else if (model.state === 'loading' && !model.items.length) body = <ActivityIndicator style={styles.pending} />
-  else if (!model.items.length) body = <CenterState icon="inbox-check" title="You’re all caught up" />
+  if (model.state === 'failed' && !model.items.length && !showAnnouncementsRow) body = <Notice icon="cloud-off" title="Couldn't load notifications" action="Retry" onAction={() => void model.load()} />
+  else if (model.state === 'loading' && !model.items.length && !showAnnouncementsRow) body = <ActivityIndicator style={styles.pending} />
+  else if (!model.items.length && !showAnnouncementsRow) body = <CenterState icon="inbox-check" title="You’re all caught up" />
   else {
-    body = model.items.map((item) => (
-      <Pressable key={item.id} accessibilityRole="button" onPress={() => open(item)}
-        accessibilityLabel={[item.concernTitle, WHAT[item.kind] ?? 'Update', item.actorName, item.body, item.read ? null : 'Unread'].filter(Boolean).join(', ')}
-        style={({ pressed }) => [styles.row, { borderColor: theme.border }, pressed && { backgroundColor: theme.fill }]}>
-        <View style={[styles.dot, { backgroundColor: item.read ? 'transparent' : theme.accent }]} />
-        <View style={styles.text}>
-          <Text variant="title" numberOfLines={1}>{item.concernTitle}</Text>
-          <Text variant="small" color={theme.muted} numberOfLines={2}>{[WHAT[item.kind] ?? 'Update', item.actorName, item.body].filter(Boolean).join(' · ')}</Text>
-        </View>
-        <FeatureIcon name="chevron-right" size={16} color={theme.muted} />
-      </Pressable>
-    ))
+    body = (
+      <>
+        {announcementRow}
+        {model.items.map((item) => (
+          <Pressable key={item.id} accessibilityRole="button" onPress={() => open(item)}
+            accessibilityLabel={[item.concernTitle, WHAT[item.kind] ?? 'Update', item.actorName, item.body, item.read ? null : 'Unread'].filter(Boolean).join(', ')}
+            style={({ pressed }) => [styles.row, { borderColor: theme.border }, pressed && { backgroundColor: theme.fill }]}>
+            <View style={[styles.dot, { backgroundColor: item.read ? 'transparent' : theme.accent }]} />
+            <View style={styles.text}>
+              <Text variant="title" numberOfLines={1}>{item.concernTitle}</Text>
+              <Text variant="small" color={theme.muted} numberOfLines={2}>{[WHAT[item.kind] ?? 'Update', item.actorName, item.body].filter(Boolean).join(' · ')}</Text>
+            </View>
+            <FeatureIcon name="chevron-right" size={16} color={theme.muted} />
+          </Pressable>
+        ))}
+      </>
+    )
   }
   return (
     <View style={{ flex: 1, backgroundColor: theme.canvas }}>
