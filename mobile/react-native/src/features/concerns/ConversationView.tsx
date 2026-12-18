@@ -122,6 +122,10 @@ export function ConversationView({ model, title: initialTitle, direct: initialDi
     <platform.Header title={name} titleView={titleView}
       trailing={{ title: 'Conversation details', icon: 'hugeicons-more-horizontal', onPress: () => setDetails(true) }} />
   )
+  const linkableFormalLinks = useMemo<ConcernLinkRecord[]>(() => {
+    if (!model.isFormal) return []
+    return model.links.filter((r): r is ConcernLinkRecord => r.label !== null && r.kind !== 'submission' && r.kind !== 'result')
+  }, [model.isFormal, model.links])
 
   if (model.state.kind === 'failed') {
     return <View style={{ flex: 1, backgroundColor: theme.canvas }}>{header}<Empty text={model.state.message} action={model.lost ? undefined : 'Retry'} onAction={() => void model.load()} /></View>
@@ -140,10 +144,6 @@ export function ConversationView({ model, title: initialTitle, direct: initialDi
     setEditing(m)
     setReplyTo(null)
   }
-  const linkableFormalLinks = useMemo<ConcernLinkRecord[]>(() => {
-    if (!model.isFormal) return []
-    return model.links.filter((r): r is ConcernLinkRecord => r.label !== null && r.kind !== 'submission' && r.kind !== 'result')
-  }, [model.isFormal, model.links])
   const openRecordFromThread = (record: ConcernRecord) => {
     if (record.label === null || !onOpenRecord) return
     if (editing && editingDirty) {

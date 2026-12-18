@@ -1,6 +1,10 @@
 // Run: node --test src/features/concerns/concerns.test.ts
 import assert from 'node:assert/strict'
+import { readdirSync, readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 import { test } from 'node:test'
+import { fileURLToPath } from 'node:url'
+import ts from 'typescript'
 import { AccountScope } from '../../core/ownership.ts'
 import type { InboxRow, Message } from './api.ts'
 import { ApiError } from '../../core/api.ts'
@@ -540,4 +544,75 @@ test('CreateModel searches pre-creation candidates, enforces 50 distinct refs at
   assert.equal(await create.create({ ...input, records: [{ kind: 'student' as const, id: uuid(10) }] }), uuid(5))
   assert.notEqual(bodies.at(-1)!.concern_id, failedConcernId)
   assert.deepEqual(bodies.at(-1)!.records, [{ kind: 'student', id: uuid(10) }])
+})
+
+test('concerns and records components call React hooks unconditionally before any early return', () => {
+  const here = dirname(fileURLToPath(import.meta.url))
+  const dirs = [here, join(here, '../records')]
+  const files = dirs.flatMap((dir) => readdirSync(dir)
+    .filter((name) => /\.(ts|tsx)$/.test(name) && !name.endsWith('.test.ts'))
+    .map((name) => join(dir, name)))
+  const hookRe = /^use[A-Z]/
+  const violations: string[] = []
+
+  const hasReturn = (node: ts.Node): boolean => {
+    let found = false
+    const walk = (x: ts.Node) => {
+      if (found || ts.isFunctionDeclaration(x) || ts.isFunctionExpression(x) || ts.isArrowFunction(x)) return
+      if (ts.isReturnStatement(x)) {
+        found = true
+        return
+      }
+      ts.forEachChild(x, walk)
+    }
+    walk(node)
+    return found
+  }
+
+  for (const file of files) {
+    const src = readFileSync(file, 'utf8')
+    const sf = ts.createSourceFile(file, src, ts.ScriptTarget.Latest, true, file.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS)
+    const checkFn = (fn: ts.FunctionLikeDeclarationBase, name: string) => {
+      if (!fn.body || !ts.isBlock(fn.body)) return
+      let sawReturn = false
+      const scan = (node: ts.Node, conditional: boolean) => {
+        if (ts.isFunctionDeclaration(node) || ts.isFunctionExpression(node) || ts.isArrowFunction(node)) return
+        if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && hookRe.test(node.expression.text)) {
+          if (sawReturn || conditional) {
+            const { line } = sf.getLineAndCharacterOfPosition(node.getStart())
+            violations.push(`${file}:${line + 1} (${name}) calls ${node.expression.text} ${sawReturn ? 'after early return' : 'conditionally'}`)
+          }
+        }
+        const nextCond = conditional
+          || ts.isIfStatement(node)
+          || ts.isConditionalExpression(node)
+          || ts.isForStatement(node)
+          || ts.isForOfStatement(node)
+          || ts.isWhileStatement(node)
+        ts.forEachChild(node, (child) => scan(child, nextCond))
+      }
+      for (const stmt of fn.body.statements) {
+        scan(stmt, false)
+        if (hasReturn(stmt)) sawReturn = true
+      }
+    }
+    const visit = (node: ts.Node) => {
+      if (ts.isFunctionDeclaration(node) && node.name && /^[A-Z]|^use[A-Z]/.test(node.name.text)) {
+        checkFn(node, node.name.text)
+      }
+      if (
+        ts.isVariableDeclaration(node)
+        && ts.isIdentifier(node.name)
+        && /^[A-Z]|^use[A-Z]/.test(node.name.text)
+        && node.initializer
+        && (ts.isArrowFunction(node.initializer) || ts.isFunctionExpression(node.initializer))
+      ) {
+        checkFn(node.initializer, node.name.text)
+      }
+      ts.forEachChild(node, visit)
+    }
+    visit(sf)
+  }
+
+  assert.deepEqual(violations, [])
 })
