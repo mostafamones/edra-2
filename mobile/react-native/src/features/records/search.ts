@@ -1,6 +1,6 @@
 import { Model } from '../../core/model.ts'
 import { LatestRequest } from '../../core/ownership.ts'
-import { recordKey, type NormalizedRecord } from './contract.ts'
+import { recordKey, type NormalizedRecord, type RecordRef } from './contract.ts'
 import type { RecordPickerKindChip, RecordSearchSource } from './sources.ts'
 
 export type RecordSearchState = 'idle' | 'loading' | 'loadingMore' | 'loaded' | 'failed'
@@ -16,6 +16,7 @@ export class RecordSearchController<T extends NormalizedRecord = NormalizedRecor
   state: RecordSearchState = 'idle'
   error: string | null = null
   loadMoreError: string | null = null
+  partialError: string | null = null
 
   private source: RecordSearchSource<T> | null
   private readonly debounceMs: number
@@ -55,6 +56,7 @@ export class RecordSearchController<T extends NormalizedRecord = NormalizedRecor
     this.state = 'loading'
     this.error = null
     this.loadMoreError = null
+    this.partialError = null
     this.changed()
 
     this.debounceTimer = setTimeout(() => {
@@ -96,6 +98,7 @@ export class RecordSearchController<T extends NormalizedRecord = NormalizedRecor
     this.hasMore = false
     this.error = null
     this.loadMoreError = null
+    this.partialError = null
     this.state = 'loading'
     this.changed()
 
@@ -132,7 +135,19 @@ export class RecordSearchController<T extends NormalizedRecord = NormalizedRecor
     this.state = 'idle'
     this.error = null
     this.loadMoreError = null
+    this.partialError = null
     this.changed()
+  }
+
+  /** Cancels any pending debounce timer and in-flight request without disposing the controller. */
+  cancel(): void {
+    this.clearTimer()
+    this.req.cancel()
+    this.generation += 1
+    if (this.state === 'loading' || this.state === 'loadingMore') {
+      this.state = this.items.length > 0 ? 'loaded' : 'idle'
+      this.changed()
+    }
   }
 
   dispose(): void {
@@ -156,6 +171,7 @@ export class RecordSearchController<T extends NormalizedRecord = NormalizedRecor
       this.state = 'loading'
       this.error = null
       this.loadMoreError = null
+      this.partialError = null
     }
     this.changed()
 
@@ -194,6 +210,7 @@ export class RecordSearchController<T extends NormalizedRecord = NormalizedRecor
       this.state = 'loaded'
       this.error = null
       this.loadMoreError = null
+      this.partialError = res.partialError ?? null
     } else {
       if (mode === 'more' && this.items.length > 0) {
         this.state = 'loaded'
@@ -204,8 +221,63 @@ export class RecordSearchController<T extends NormalizedRecord = NormalizedRecor
         this.hasMore = false
         this.state = 'failed'
         this.error = res.message
+        this.partialError = null
       }
     }
     this.changed()
   }
+}
+
+/**
+ * Merges matching linked concern records ahead of search results, omitting unavailable records,
+ * retired historical kinds, and (when `omitSelected` is true) already-selected refs.
+ * Prefers the richer search result entry when a linked record also appears in `searchItems`.
+ */
+export function mergeLinkedAndSearchRecords<T extends NormalizedRecord>(options: {
+  linked?: readonly T[]
+  searchItems: readonly T[]
+  query: string
+  selectedRefs?: readonly RecordRef[]
+  omitSelected?: boolean
+}): { items: T[]; linkedKeys: ReadonlySet<string> } {
+  const { linked = [], searchItems, query, selectedRefs = [], omitSelected = false } = options
+  const excluded = new Set<string>(omitSelected ? selectedRefs.map((ref) => recordKey(ref)) : [])
+  const seen = new Set<string>(excluded)
+  const items: T[] = []
+  const linkedKeys = new Set<string>()
+  const needle = query.trim().toLocaleLowerCase()
+
+  const searchByKey = new Map<string, T>()
+  for (const item of searchItems) {
+    if (item.label !== null && item.kind !== 'submission' && item.kind !== 'result') {
+      searchByKey.set(recordKey(item), item)
+    }
+  }
+
+  const push = (record: T, isLinked: boolean) => {
+    if (record.label === null || record.kind === 'submission' || record.kind === 'result') return
+    const key = recordKey(record)
+    if (seen.has(key)) return
+    seen.add(key)
+    items.push(record)
+    if (isLinked) linkedKeys.add(key)
+  }
+
+  for (const record of linked) {
+    if (record.label === null || record.kind === 'submission' || record.kind === 'result') continue
+    const key = recordKey(record)
+    const fromSearch = searchByKey.get(key)
+    if (fromSearch) {
+      push(fromSearch, true)
+    } else {
+      const haystack = [record.label, record.level, record.info].filter(Boolean).join(' ').toLocaleLowerCase()
+      if (!needle || haystack.includes(needle)) push(record, true)
+    }
+  }
+
+  for (const record of searchItems) {
+    push(record, false)
+  }
+
+  return { items, linkedKeys }
 }

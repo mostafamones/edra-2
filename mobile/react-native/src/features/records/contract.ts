@@ -80,7 +80,7 @@ export const CONCERN_RECORD_KINDS: readonly ConcernRecordKind[] = [
 ]
 
 export function recordKey(record: Pick<RecordRef, 'kind' | 'id'>): string {
-  return `${record.kind}:${record.id}`
+  return `${record.kind}:${record.id.toLowerCase()}`
 }
 
 export function toRecordRef<K extends RecordKind>(

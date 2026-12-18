@@ -2,7 +2,7 @@ import { ApiError, type ApiClient, type ApiFailure } from '../../core/api.ts'
 import type { AcademyContext, AccountScope } from '../../core/ownership.ts'
 import { writeOutcome, type WriteOutcome } from '../../core/write.ts'
 import { adaptAnnouncementRecords, adaptConcernLinkRecords } from './adapters.ts'
-import type { AnnouncementRecord, ConcernLinkRecord, NormalizedRecord } from './contract.ts'
+import { recordKey, type AnnouncementRecord, type ConcernLinkRecord, type NormalizedRecord } from './contract.ts'
 
 export type RecordSourceDeps = Readonly<{
   api: Pick<ApiClient, 'get'>
@@ -19,7 +19,7 @@ export type RecordPickerKindChip<K extends string = string> = Readonly<{
 }>
 
 export type RecordSearchResult<T extends NormalizedRecord = NormalizedRecord> =
-  | Readonly<{ ok: true; items: T[]; hasMore: boolean; rawCount: number }>
+  | Readonly<{ ok: true; items: T[]; hasMore: boolean; rawCount: number; partialError?: string | null }>
   | Readonly<{ ok: false; outcome: WriteOutcome; message: string; code: string | null }>
 
 export type RecordSearchSource<T extends NormalizedRecord = NormalizedRecord> = Readonly<{
@@ -193,6 +193,135 @@ export function createConcernRecordSource(
         items: adaptConcernLinkRecords(rawItems),
         hasMore: false,
         rawCount: rawItems.length,
+      }
+    },
+  }
+}
+
+/**
+ * Deterministically merges per-kind concern candidate lists into one scrollable list.
+ * Interleaves kinds round-robin, ranks direct label matches first when `query` is non-empty,
+ * omits unavailable entries (`label === null`), and deduplicates by `recordKey`.
+ */
+export function mergeConcernCandidates(
+  perKindLists: readonly (readonly ConcernLinkRecord[])[],
+  query: string,
+): ConcernLinkRecord[] {
+  const needle = query.trim().toLocaleLowerCase()
+  const ranked: { item: ConcernLinkRecord; tier: number; round: number; bucket: number }[] = []
+  const seen = new Set<string>()
+  const maxLen = perKindLists.reduce((max, list) => Math.max(max, list.length), 0)
+
+  for (let round = 0; round < maxLen; round += 1) {
+    for (let bucket = 0; bucket < perKindLists.length; bucket += 1) {
+      const item = perKindLists[bucket]?.[round]
+      if (!item || item.label === null) continue
+      const key = recordKey(item)
+      if (seen.has(key)) continue
+      seen.add(key)
+
+      let tier = 3
+      if (needle) {
+        const lower = item.label.trim().toLocaleLowerCase()
+        if (lower === needle) tier = 0
+        else if (lower.startsWith(needle)) tier = 1
+        else if (lower.includes(needle)) tier = 2
+      } else {
+        tier = 0
+      }
+      ranked.push({ item, tier, round, bucket })
+    }
+  }
+
+  ranked.sort((a, b) => a.tier - b.tier || a.round - b.round || a.bucket - b.bucket || recordKey(a.item).localeCompare(recordKey(b.item)))
+  return ranked.map((entry) => entry.item)
+}
+
+/**
+ * Combined scrollable search over all supported concern candidate kinds.
+ * Queries the documented per-kind bearer endpoint in parallel, deterministically merges
+ * and deduplicates results, guards stale responses/races, and surfaces partial errors
+ * without hiding succeeded kinds.
+ */
+export function createCombinedConcernRecordSource(
+  deps: RecordSourceDeps,
+  ctx: AcademyContext,
+  concernId: string,
+): RecordSearchSource<ConcernLinkRecord> {
+  const candidateKinds: readonly ConcernCandidateKind[] = CONCERN_PICKER_KINDS.map((chip) => chip.key)
+  return {
+    kinds: [],
+    defaultKind: null,
+    maxQueryLength: 200,
+    async search({ q, signal }) {
+      if (!deps.scope.isActive || !deps.isCurrent(ctx)) return null
+      const trimmed = q.trim().slice(0, 200)
+      let unauthFired = false
+      let forbiddenFired = false
+      const guardedDeps: RecordSourceDeps = {
+        ...deps,
+        onUnauthenticated: () => {
+          if (unauthFired) return
+          unauthFired = true
+          deps.onUnauthenticated()
+        },
+        onForbidden: () => {
+          if (forbiddenFired) return
+          forbiddenFired = true
+          deps.onForbidden()
+        },
+      }
+
+      const results = await Promise.all(
+        candidateKinds.map((kind) => {
+          const qs = new URLSearchParams()
+          qs.set('kind', kind)
+          if (trimmed) qs.set('q', trimmed)
+          return runSourceGet<{ items?: unknown }>(
+            guardedDeps,
+            ctx,
+            `api/v1/academies/${encodeURIComponent(ctx.academyId)}/concerns/${encodeURIComponent(concernId)}/links/candidates?${qs.toString()}`,
+            signal,
+          )
+        }),
+      )
+
+      if (!deps.scope.isActive || !deps.isCurrent(ctx) || signal.aborted) return null
+
+      const perKind: ConcernLinkRecord[][] = []
+      let succeeded = 0
+      let authFailure: Extract<RecordSearchResult<ConcernLinkRecord>, { ok: false }> | null = null
+      let firstFailure: Extract<RecordSearchResult<ConcernLinkRecord>, { ok: false }> | null = null
+      let failedCount = 0
+
+      for (const res of results) {
+        if (!res) return null
+        if (res.ok) {
+          succeeded += 1
+          const rawItems = Array.isArray(res.data?.items) ? res.data.items : []
+          perKind.push(adaptConcernLinkRecords(rawItems))
+        } else {
+          failedCount += 1
+          perKind.push([])
+          if (res.outcome.kind === 'unauthenticated') {
+            authFailure = res
+          } else if (res.outcome.kind === 'forbidden' && authFailure?.outcome.kind !== 'unauthenticated') {
+            authFailure = res
+          }
+          if (!firstFailure) firstFailure = res
+        }
+      }
+
+      if (authFailure) return authFailure
+      if (succeeded === 0) return firstFailure ?? { ok: false, outcome: { kind: 'uncertain', reason: 'network', failure: null }, message: NETWORK_ERROR_MESSAGE, code: null }
+
+      const merged = mergeConcernCandidates(perKind, trimmed)
+      return {
+        ok: true,
+        items: merged,
+        hasMore: false,
+        rawCount: merged.length,
+        partialError: failedCount > 0 ? "Some record types couldn't load." : null,
       }
     },
   }

@@ -2,18 +2,20 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { AcademySelection, AccountScope } from '../../core/ownership.ts'
 import { ControlledFetch, ScriptedAuth, makeClient } from '../../core/testing.ts'
-import { formatRecordMeta, recordAccessibilityLabel } from './present.ts'
+import { formatRecordMeta, recordAccessibilityLabel, recordStripSubtitle } from './present.ts'
 import {
   adaptAnnouncementRecord,
   adaptConcernLinkRecord,
   adaptConcernRecord,
 } from './adapters.ts'
 import { toRecordRef } from './contract.ts'
-import { RecordSearchController } from './search.ts'
+import { mergeLinkedAndSearchRecords, RecordSearchController } from './search.ts'
 import {
   CONCERN_PICKER_KINDS,
   createAnnouncementRecordSource,
+  createCombinedConcernRecordSource,
   createConcernRecordSource,
+  mergeConcernCandidates,
   type RecordSourceDeps,
 } from './sources.ts'
 
@@ -340,5 +342,91 @@ describe('RecordSearchController & sources', () => {
     await new Promise((r) => setImmediate(r))
     assert.equal(env.counts().unauthCount, 1)
     controller.dispose()
+  })
+
+  it('formats strip subtitles with level or assessment type fallback and hides unavailable details', () => {
+    const withLevel = adaptConcernRecord({ kind: 'exam', id: 'e1', label: 'Mock', level: 'Grade 9' })!
+    const examNoLevel = adaptConcernRecord({ kind: 'exam', id: 'e2', label: 'Placement', level: null, info: 'All levels' })!
+    const assignmentNoLevel = adaptConcernRecord({ kind: 'assignment', id: 'a1', label: 'Sheet', level: null })!
+    const studentNoLevel = adaptConcernRecord({ kind: 'student', id: 's1', label: 'Mariam', level: null })!
+    const unavailable = adaptConcernRecord({ kind: 'exam', id: 'e3', label: null, level: 'Grade 9' })!
+    assert.equal(recordStripSubtitle(withLevel), 'Grade 9')
+    assert.equal(recordStripSubtitle(examNoLevel), 'Exam')
+    assert.equal(recordStripSubtitle(assignmentNoLevel), 'Assignment')
+    assert.equal(recordStripSubtitle(studentNoLevel), null)
+    assert.equal(recordStripSubtitle(unavailable), null)
+  })
+
+  it('merges combined concern candidates deterministically, surfaces partial errors, and deduplicates auth callbacks', async () => {
+    const s1 = adaptConcernLinkRecord({ kind: 'student', id: 'S1', label: 'Grade 9 Student' })!
+    const s1Dup = adaptConcernLinkRecord({ kind: 'student', id: 's1', label: 'Grade 9 Student' })!
+    const g1 = adaptConcernLinkRecord({ kind: 'group', id: 'g1', label: 'Grade 9' })!
+    const l1 = adaptConcernLinkRecord({ kind: 'content_lesson', id: 'l1', label: 'Optics', artwork: 'abstract/eclipse' })!
+    const unavail = adaptConcernLinkRecord({ kind: 'session', id: 'x1', label: null })!
+    const merged = mergeConcernCandidates([[s1, s1Dup], [g1], [unavail], [l1]], 'grade 9')
+    // Exact match ("Grade 9") ranks first, then prefix ("Grade 9 Student"), then non-label ("Optics"); unavailable & duplicate omitted.
+    assert.deepEqual(merged.map((r) => `${r.kind}:${r.id}`), ['group:g1', 'student:S1', 'content_lesson:l1'])
+
+    // Combined source fans out across all 6 kinds and handles partial errors without hiding succeeded results
+    const env = makeDeps()
+    const source = createCombinedConcernRecordSource(env.deps, env.deps.context, 'c-99')
+    assert.equal(source.kinds.length, 0)
+    assert.equal(source.defaultKind, null)
+    const controller = new RecordSearchController(source, { debounceMs: 5 })
+    controller.start()
+    await env.mock.waitFor(6)
+    const urls = env.mock.calls.map((c) => new URL(c.url).searchParams.get('kind'))
+    assert.deepEqual(urls, ['student', 'group', 'session', 'schedule', 'assessment', 'content_lesson'])
+
+    env.mock.respond(0, 200, JSON.stringify({ items: [{ kind: 'student', id: 'st-1', label: 'Mariam' }] }))
+    env.mock.respond(1, 500, JSON.stringify({ error: { code: 'INTERNAL', message: 'Oops' } }))
+    env.mock.respond(2, 200, JSON.stringify({ items: [{ kind: 'session', id: 'se-1', label: 'Physics Lab' }] }))
+    env.mock.respond(3, 200, JSON.stringify({ items: [] }))
+    env.mock.respond(4, 200, JSON.stringify({ items: [{ kind: 'exam', id: 'ex-1', label: 'Mock Exam' }] }))
+    env.mock.respond(5, 200, JSON.stringify({ items: [] }))
+    await new Promise((r) => setImmediate(r))
+    assert.equal(controller.state, 'loaded')
+    assert.equal(controller.items.length, 3)
+    assert.equal(controller.partialError, "Some record types couldn't load.")
+
+    // Cancel aborts in-flight combined search and ignores late responses
+    controller.setQuery('lab')
+    await new Promise((r) => setTimeout(r, 15))
+    await env.mock.waitFor(12)
+    controller.cancel()
+    for (let i = 6; i < 12; i++) {
+      env.mock.respond(i, 200, JSON.stringify({ items: [{ kind: 'student', id: `late-${i}`, label: 'Late' }] }))
+    }
+    await new Promise((r) => setImmediate(r))
+    assert.equal(controller.items.length, 3)
+
+    // 403 FORBIDDEN across all 6 kinds fires onForbidden at most once
+    controller.setQuery('forbidden')
+    await new Promise((r) => setTimeout(r, 15))
+    await env.mock.waitFor(18)
+    for (let i = 12; i < 18; i++) {
+      env.mock.respond(i, 403, JSON.stringify({ error: { code: 'FORBIDDEN', message: 'Denied' } }))
+    }
+    await new Promise((r) => setImmediate(r))
+    assert.equal(env.counts().forbiddenCount, 1)
+    assert.equal(controller.state, 'failed')
+    controller.dispose()
+  })
+
+  it('offers matching linked records first, prefers search rows, omits selected and historical records', () => {
+    const linkedLesson = adaptConcernLinkRecord({ kind: 'content_lesson', id: 'l1', label: 'Prism', level: 'Grade 9' })!
+    const linkedStudent = adaptConcernLinkRecord({ kind: 'student', id: 'st1', label: 'Mariam', level: 'Grade 9' })!
+    const richerLesson = adaptConcernLinkRecord({ kind: 'content_lesson', id: 'l1', label: 'Prism', level: 'Grade 9', info: 'Physics · Unit 2' })!
+    const otherGroup = adaptConcernLinkRecord({ kind: 'group', id: 'g1', label: 'Prism Group', level: 'Grade 9' })!
+    const { items, linkedKeys } = mergeLinkedAndSearchRecords({
+      linked: [linkedLesson, linkedStudent],
+      searchItems: [otherGroup, richerLesson],
+      query: 'prism',
+      selectedRefs: [{ kind: 'group', id: 'g1' }],
+      omitSelected: true,
+    })
+    assert.deepEqual(items.map((r) => `${r.kind}:${r.id}`), ['content_lesson:l1'])
+    assert.equal(items[0]?.info, 'Physics · Unit 2')
+    assert.equal(linkedKeys.has('content_lesson:l1'), true)
   })
 })

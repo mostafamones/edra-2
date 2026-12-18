@@ -32,7 +32,9 @@ export {
 export {
   CONCERN_PICKER_KINDS,
   createAnnouncementRecordSource,
+  createCombinedConcernRecordSource,
   createConcernRecordSource,
+  mergeConcernCandidates,
   type ConcernCandidateKind,
   type RecordPickerKindChip,
   type RecordSearchResult,
@@ -40,6 +42,7 @@ export {
   type RecordSourceDeps,
 } from './sources.ts'
 export {
+  mergeLinkedAndSearchRecords,
   RECORD_SEARCH_DEBOUNCE_MS,
   RecordSearchController,
   type RecordSearchState,
@@ -48,12 +51,15 @@ export {
   RecordCard,
   RecordCardList,
   type RecordCardProps,
+  type RecordCardSurface,
+  type RecordCardVariant,
 } from './RecordCard.tsx'
 export {
   formatRecordMeta,
   recordAccessibilityLabel,
   recordIconName,
   recordKindLabel,
+  recordStripSubtitle,
 } from './present.ts'
 export { RecordPicker, type RecordPickerProps } from './RecordPicker.tsx'
 export { ACADEMY_TIMEZONE, formatCairoDateTime, formatShortDate, getCairoParts } from './time.ts'

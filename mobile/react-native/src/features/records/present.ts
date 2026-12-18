@@ -72,9 +72,22 @@ export function formatRecordMeta(record: NormalizedRecord): string | null {
   return parts.length > 0 ? parts.join(' · ') : null
 }
 
+/**
+ * Subtitle for compact linked-record strip cards: level when available, or record type
+ * for exams/assignments without a uniform audience level. Null when unavailable.
+ */
+export function recordStripSubtitle(record: NormalizedRecord): string | null {
+  if (record.label === null) return null
+  const level = record.level?.trim() || null
+  if (record.kind === 'exam' || record.kind === 'assignment') {
+    return level ?? recordKindLabel(record.kind)
+  }
+  return level
+}
+
 export function recordAccessibilityLabel(
   record: NormalizedRecord,
-  options?: { selected?: boolean },
+  options?: { selected?: boolean; linked?: boolean },
 ): string {
   const kind = recordKindLabel(record.kind)
   if (record.label === null) return `${kind}, Unavailable`
@@ -83,6 +96,7 @@ export function recordAccessibilityLabel(
     record.pending ? 'Pending release' : null,
     record.label,
     formatRecordMeta(record),
+    options?.linked ? 'Linked to this concern' : null,
     options?.selected ? 'Selected' : null,
   ].filter(Boolean)
   return parts.join(', ')

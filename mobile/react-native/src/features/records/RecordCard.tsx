@@ -9,11 +9,21 @@ import {
   recordAccessibilityLabel,
   recordIconName,
   recordKindLabel,
+  recordStripSubtitle,
 } from './present.ts'
+
+export type RecordCardVariant = 'default' | 'strip' | 'compact'
+export type RecordCardSurface = 'default' | 'bubble'
 
 export type RecordCardProps = Readonly<{
   record: NormalizedRecord
-  platform: SessionsPlatform
+  platform: Pick<SessionsPlatform, 'Icon'>
+  /** Visual density: `default` for full rows/bubbles, `strip` for formal header links, `compact` for composer/inline lists. */
+  variant?: RecordCardVariant
+  /** Surface contrast: `bubble` adapts background inside chat bubbles for light and dark modes. */
+  surface?: RecordCardSurface
+  /** Marks a record that is already linked to the active concern (picker / inline `#` search). */
+  linked?: boolean
   /** Open mode: navigates to the record when available. Ignored when `onRemove` or `onSelect` is set. */
   onPress?: () => void
   /** Removable mode: renders an explicit 44pt remove button (allowed even when unavailable). */
@@ -27,6 +37,9 @@ export type RecordCardProps = Readonly<{
 export function RecordCard({
   record,
   platform,
+  variant = 'default',
+  surface = 'default',
+  linked = false,
   onPress,
   onRemove,
   onSelect,
@@ -36,6 +49,9 @@ export function RecordCard({
   const unavailable = record.label === null
   const kindLabel = recordKindLabel(record.kind)
   const meta = formatRecordMeta(record)
+  const strip = variant === 'strip'
+  const compact = variant === 'compact'
+  const stripSubtitle = strip ? recordStripSubtitle(record) : null
 
   const mode: 'remove' | 'select' | 'open' | 'preview' = onRemove
     ? 'remove'
@@ -46,45 +62,83 @@ export function RecordCard({
         : 'preview'
 
   const rowPressable = !unavailable && (mode === 'select' || mode === 'open')
-  const a11yLabel = recordAccessibilityLabel(record, { selected: mode === 'select' && selected })
+  const a11yLabel = recordAccessibilityLabel(record, { selected: mode === 'select' && selected, linked })
+
+  const tileSize = strip ? 34 : compact ? 36 : 44
+  const tileRadius = strip ? 8 : compact ? 9 : 11
+  const iconSize = strip ? 18 : compact ? 18 : 20
+  const cardBg = surface === 'bubble' ? (theme.dark ? theme.fill : theme.card) : theme.fill
+  const iconBg = surface === 'bubble' ? (theme.dark ? theme.card : theme.fill) : theme.card
 
   const fallbackIcon = (
-    <View style={[styles.iconBox, { backgroundColor: theme.card }]}>
-      <platform.Icon name={recordIconName(record.kind)} size={20} color={theme.muted} />
+    <View style={[styles.iconBox, { width: tileSize, height: tileSize, borderRadius: tileRadius, backgroundColor: iconBg }]}>
+      <platform.Icon name={recordIconName(record.kind)} size={iconSize} color={theme.muted} />
     </View>
   )
 
+  const compactMeta = compact && !unavailable
+    ? [kindLabel, record.pending ? 'Pending release' : null, meta].filter(Boolean).join(' · ')
+    : null
+
   const content = (
-    <View style={[styles.card, { backgroundColor: theme.fill, borderColor: theme.border }]}>
+    <View
+      style={[
+        styles.card,
+        strip && styles.cardStrip,
+        compact && styles.cardCompact,
+        { backgroundColor: cardBg, borderColor: theme.border },
+      ]}
+    >
       {record.kind === 'content_lesson' && !unavailable ? (
         <Artwork
           artwork={record.artwork}
           artwork_color={record.artworkColor}
-          size={44}
+          size={tileSize}
           fallback={fallbackIcon}
         />
       ) : (
         fallbackIcon
       )}
       <View style={styles.body}>
-        <Text variant="label" color={theme.muted}>
-          {kindLabel}
-          {!unavailable && record.pending ? ' · Pending release' : ''}
-        </Text>
+        {!strip && !compact && (
+          <Text variant="label" color={theme.muted} numberOfLines={1}>
+            {kindLabel}
+            {!unavailable && record.pending ? ' · Pending release' : ''}
+          </Text>
+        )}
         <Text
           variant="callout"
           color={unavailable ? theme.muted : theme.text}
-          numberOfLines={2}
+          numberOfLines={strip || compact ? 1 : 2}
           style={styles.title}
         >
           {unavailable ? 'Unavailable' : record.label}
         </Text>
-        {!!meta && (
-          <Text variant="caption" color={theme.muted} numberOfLines={2}>
-            {meta}
-          </Text>
+        {strip ? (
+          !!stripSubtitle && (
+            <Text variant="caption" color={theme.muted} numberOfLines={1}>
+              {stripSubtitle}
+            </Text>
+          )
+        ) : compact ? (
+          !!compactMeta && (
+            <Text variant="caption" color={theme.muted} numberOfLines={1}>
+              {compactMeta}
+            </Text>
+          )
+        ) : (
+          !!meta && (
+            <Text variant="caption" color={theme.muted} numberOfLines={2}>
+              {meta}
+            </Text>
+          )
         )}
       </View>
+      {linked && !unavailable && mode !== 'remove' && (
+        <View style={styles.linkedMark} accessible={false}>
+          <platform.Icon name="hugeicons-link-01" size={16} color={theme.accentText} />
+        </View>
+      )}
       {mode === 'remove' ? (
         <Pressable
           accessibilityRole="button"
@@ -100,7 +154,7 @@ export function RecordCard({
           size={18}
           color={selected ? theme.accentText : theme.muted}
         />
-      ) : mode === 'open' && !unavailable ? (
+      ) : mode === 'open' && !unavailable && !strip ? (
         <platform.Icon name="hugeicons-chevron-right" size={16} color={theme.muted} />
       ) : null}
     </View>
@@ -130,22 +184,28 @@ export function RecordCard({
 export function RecordCardList({
   records,
   platform,
+  variant = 'default',
+  surface = 'default',
   onPressRecord,
   onRemoveRecord,
 }: {
   records: readonly NormalizedRecord[]
-  platform: SessionsPlatform
+  platform: Pick<SessionsPlatform, 'Icon'>
+  variant?: RecordCardVariant
+  surface?: RecordCardSurface
   onPressRecord?: (record: NormalizedRecord) => void
   onRemoveRecord?: (record: NormalizedRecord) => void
 }) {
   if (records.length === 0) return null
   return (
-    <View style={styles.stack}>
+    <View style={[styles.stack, variant === 'compact' && styles.stackCompact]}>
       {records.map((record) => (
         <RecordCard
           key={recordKey(record)}
           record={record}
           platform={platform}
+          variant={variant}
+          surface={surface}
           onPress={onPressRecord ? () => onPressRecord(record) : undefined}
           onRemove={onRemoveRecord ? () => onRemoveRecord(record) : undefined}
         />
@@ -165,6 +225,20 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     borderWidth: StyleSheet.hairlineWidth,
   },
+  cardStrip: {
+    minHeight: 52,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    gap: 8,
+    borderRadius: 12,
+  },
+  cardCompact: {
+    minHeight: 50,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    gap: 10,
+    borderRadius: 12,
+  },
   iconBox: {
     width: 44,
     height: 44,
@@ -180,6 +254,10 @@ const styles = StyleSheet.create({
   title: {
     fontWeight: '600',
   },
+  linkedMark: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   removeBtn: {
     minWidth: 44,
     minHeight: 44,
@@ -190,5 +268,8 @@ const styles = StyleSheet.create({
   stack: {
     width: '100%',
     gap: 8,
+  },
+  stackCompact: {
+    gap: 6,
   },
 })

@@ -1,18 +1,22 @@
 import { useMemo } from 'react'
 import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, View } from 'react-native'
-import { CenterState, SecondaryButton, Text } from '../../design/components.tsx'
+import { CenterState, Notice, SecondaryButton, Text } from '../../design/components.tsx'
 import { useTheme } from '../../design/theme.ts'
 import { useModel } from '../sessions/screens/hooks.ts'
 import type { SessionsPlatform } from '../sessions/screens/platform.ts'
 import { RecordCard } from './RecordCard.tsx'
 import { recordKey, type NormalizedRecord, type RecordRef } from './contract.ts'
-import type { RecordSearchController } from './search.ts'
+import { mergeLinkedAndSearchRecords, type RecordSearchController } from './search.ts'
 
 export type RecordPickerProps<T extends NormalizedRecord = NormalizedRecord> = Readonly<{
   controller: RecordSearchController<T>
-  platform: SessionsPlatform
+  platform: Pick<SessionsPlatform, 'Header' | 'Icon'>
   title?: string
   selectedRefs?: readonly RecordRef[]
+  /** Records linked to the current concern, prioritized at the top when matching the query. */
+  linkedRecords?: readonly T[]
+  /** When true, omits already-selected records instead of rendering them with a selected checkmark. */
+  omitSelected?: boolean
   onSelect: (record: T) => void
   onBack: () => void
   bottomInset?: number
@@ -23,6 +27,8 @@ export function RecordPicker<T extends NormalizedRecord = NormalizedRecord>({
   platform,
   title = 'Attach record',
   selectedRefs,
+  linkedRecords,
+  omitSelected = false,
   onSelect,
   onBack,
   bottomInset = 0,
@@ -37,6 +43,19 @@ export function RecordPicker<T extends NormalizedRecord = NormalizedRecord>({
     }
     return set
   }, [selectedRefs])
+
+  const { items: displayItems, linkedKeys } = useMemo(() => {
+    if (!omitSelected && (!linkedRecords || linkedRecords.length === 0)) {
+      return { items: controller.items, linkedKeys: new Set<string>() as ReadonlySet<string> }
+    }
+    return mergeLinkedAndSearchRecords({
+      linked: linkedRecords,
+      searchItems: controller.items,
+      query: controller.query,
+      selectedRefs,
+      omitSelected,
+    })
+  }, [linkedRecords, controller.items, controller.query, selectedRefs, omitSelected])
 
   return (
     <View style={[styles.root, { backgroundColor: theme.canvas }]}>
@@ -89,11 +108,11 @@ export function RecordPicker<T extends NormalizedRecord = NormalizedRecord>({
         </View>
       )}
 
-      {controller.state === 'loading' || controller.state === 'idle' ? (
+      {(controller.state === 'loading' || controller.state === 'idle') && displayItems.length === 0 ? (
         <View style={styles.center}>
           <ActivityIndicator />
         </View>
-      ) : controller.state === 'failed' && controller.items.length === 0 ? (
+      ) : controller.state === 'failed' && displayItems.length === 0 ? (
         <CenterState
           icon="hugeicons-alert-02"
           title="Couldn't load records"
@@ -101,11 +120,11 @@ export function RecordPicker<T extends NormalizedRecord = NormalizedRecord>({
           primary={{ title: 'Retry', onPress: () => controller.retry() }}
           warn
         />
-      ) : controller.items.length === 0 ? (
+      ) : displayItems.length === 0 ? (
         <CenterState icon="hugeicons-file-02" title="No records found" />
       ) : (
         <FlatList
-          data={controller.items}
+          data={displayItems}
           keyExtractor={(item) => recordKey(item)}
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={[
@@ -113,11 +132,29 @@ export function RecordPicker<T extends NormalizedRecord = NormalizedRecord>({
             { paddingBottom: Math.max(bottomInset, 16) + 16 },
           ]}
           ItemSeparatorComponent={RowGap}
+          ListHeaderComponent={
+            controller.partialError || (controller.state === 'failed' && controller.error) ? (
+              <View style={styles.noticeWrap}>
+                <Notice
+                  icon="alert-02"
+                  tone="warning"
+                  title={controller.partialError ?? controller.error ?? "Couldn't load all records"}
+                  action="Retry"
+                  onAction={() => controller.retry()}
+                />
+              </View>
+            ) : controller.state === 'loading' ? (
+              <View style={styles.loadingInline}>
+                <ActivityIndicator size="small" />
+              </View>
+            ) : undefined
+          }
           renderItem={({ item }) => (
             <RecordCard
               record={item}
               platform={platform}
-              selected={selectedKeys.has(recordKey(item))}
+              linked={linkedKeys.has(recordKey(item))}
+              selected={!omitSelected && selectedKeys.has(recordKey(item))}
               onSelect={() => onSelect(item)}
             />
           )}
@@ -163,6 +200,8 @@ const styles = StyleSheet.create({
   },
   chipActiveText: { fontWeight: '600' },
   listContent: { paddingHorizontal: 16, paddingTop: 8 },
+  noticeWrap: { paddingBottom: 10 },
+  loadingInline: { paddingVertical: 8, alignItems: 'center' },
   rowGap: { height: 8 },
   footerWrap: { paddingTop: 14, gap: 8, alignItems: 'center' },
   footerError: { textAlign: 'center' },
