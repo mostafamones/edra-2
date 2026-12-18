@@ -1030,6 +1030,27 @@ export class CreateModel extends Owned {
   error: string | null = null
   private ids: { concernId: string; messageId: string; input: string } | null = null
 
+  /** Combined scrollable record search source for pre-creation linking (management only). */
+  createRecordSource(): RecordSearchSource<ConcernLinkRecord> {
+    return createCombinedConcernRecordSource(
+      {
+        api: this.deps.api,
+        context: this.deps.context,
+        scope: this.deps.scope,
+        isCurrent: this.deps.isCurrent,
+        onUnauthenticated: () => {
+          void this.deps.onUnauthenticated()
+        },
+        onForbidden: () => {
+          this.lostAccess()
+          void this.deps.onForbidden()
+        },
+      },
+      this.deps.context,
+      null,
+    )
+  }
+
   async create(input: {
     title: string
     body: string

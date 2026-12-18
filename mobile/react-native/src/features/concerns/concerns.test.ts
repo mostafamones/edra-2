@@ -459,37 +459,85 @@ test('formal concern saveLinks runs removals before additions and reloads server
   assert.ok(ops.at(-1)?.startsWith('GET api/v1/academies/a/concerns/c1/links'))
 })
 
-test('CreateModel includes distinct ordered records in original payload and idempotency signature', async () => {
+test('CreateModel searches pre-creation candidates, enforces 50 distinct refs atomically, and handles retries/refusals', async () => {
+  const calls: string[] = []
   const bodies: Record<string, unknown>[] = []
-  let answer: unknown = failure('network')
+  let getAnswer: unknown = { items: [] }
+  let postAnswer: unknown = failure('network')
   let n = 0
+  let unauth = 0
+  let forbidden = 0
   const uuid = (k: number) => `00000000-0000-4000-8000-${String(k).padStart(12, '0')}`
-  const base = deps(() => answer, [])
+  const base = deps(() => postAnswer, [])
+  const get = async (path: string) => {
+    calls.push(path)
+    if (getAnswer instanceof Error) throw getAnswer
+    return getAnswer
+  }
   const post = async (_p: string, b: Record<string, unknown>, _k: unknown, o?: { decode?: (v: unknown) => unknown }) => {
     bodies.push(b)
-    if (answer instanceof Error) throw answer
-    return o?.decode ? o.decode(answer) : answer
+    if (postAnswer instanceof Error) throw postAnswer
+    return o?.decode ? o.decode(postAnswer) : postAnswer
   }
-  const d = { ...base, newId: () => uuid(++n), api: { ...(base.api as object), post } as never }
+  const d = {
+    ...base,
+    onUnauthenticated: () => { unauth++ },
+    onForbidden: () => { forbidden++ },
+    newId: () => uuid(++n),
+    api: { ...(base.api as object), get, post } as never,
+  }
   const create = new CreateModel(d)
+
+  // Pre-creation record source targets academy creation route with no concern id
+  const source = create.createRecordSource()
+  getAnswer = { items: [{ kind: 'student', id: uuid(10), label: 'Mariam' }] }
+  const found = await source.search({ q: '  Mar  ', kind: null, offset: 0, signal: new AbortController().signal })
+  assert.ok(found && found.ok)
+  assert.equal(calls.length, 6)
+  assert.ok(calls.every((p) => p.startsWith('api/v1/academies/a/concerns/links/candidates?kind=') && p.endsWith('&q=Mar')))
+
+  // 403 FORBIDDEN on creation candidates triggers onForbidden once
+  getAnswer = failure('forbidden', 'FORBIDDEN', 403)
+  const denied = await source.search({ q: '', kind: null, offset: 0, signal: new AbortController().signal })
+  assert.ok(denied && !denied.ok && denied.code === 'FORBIDDEN')
+  assert.equal(forbidden, 1)
+
+  // 401 UNAUTHENTICATED triggers onUnauthenticated once
+  getAnswer = new ApiError('unauthenticated')
+  const expired = await source.search({ q: '', kind: null, offset: 0, signal: new AbortController().signal })
+  assert.ok(expired && !expired.ok && expired.code === 'UNAUTHENTICATED')
+  assert.equal(unauth, 1)
+
+  // Distinct refs (case-insensitive) capped at 50, preserved with same ids on uncertain retry
+  const refs = [
+    { kind: 'student' as const, id: uuid(10) },
+    { kind: 'student' as const, id: uuid(10).toUpperCase() }, // duplicate deduped
+    ...Array.from({ length: 55 }, (_, i) => ({ kind: 'content_lesson' as const, id: uuid(100 + i) })),
+  ]
   const input = {
     title: 'With records',
     body: 'Opening',
     participantIds: [MONA],
     wholeTeam: false,
     mentions: [],
-    records: [
-      { kind: 'student' as const, id: uuid(10) },
-      { kind: 'student' as const, id: uuid(10) }, // duplicate deduped
-      { kind: 'content_lesson' as const, id: uuid(11) },
-    ],
+    records: refs,
   }
-  await create.create(input)
-  answer = { concern_id: uuid(1) }
+  assert.equal(await create.create(input), null)
+  postAnswer = { concern_id: uuid(1) }
   assert.equal(await create.create(input), uuid(1))
   assert.equal(bodies[0]!.concern_id, bodies[1]!.concern_id)
-  assert.deepEqual(bodies[0]!.records, [
-    { kind: 'student', id: uuid(10) },
-    { kind: 'content_lesson', id: uuid(11) },
-  ])
+  assert.equal(bodies[0]!.message_id, bodies[1]!.message_id)
+  assert.equal((bodies[0]!.records as unknown[]).length, 50)
+  assert.deepEqual(bodies[0]!.records, bodies[1]!.records)
+
+  // Definitive RECORD_UNAVAILABLE clears retry ids and allows resubmitting after removing offending record
+  postAnswer = failure('rejected', 'RECORD_UNAVAILABLE', 409)
+  const failingInput = { ...input, records: [{ kind: 'student' as const, id: uuid(10) }, { kind: 'group' as const, id: uuid(20) }] }
+  assert.equal(await create.create(failingInput), null)
+  assert.ok(create.error)
+  const failedConcernId = bodies.at(-1)!.concern_id
+  postAnswer = { concern_id: uuid(5) }
+  assert.equal(await create.create({ ...input, records: [{ kind: 'student' as const, id: uuid(10) }] }), uuid(5))
+  assert.notEqual(bodies.at(-1)!.concern_id, failedConcernId)
+  assert.deepEqual(bodies.at(-1)!.records, [{ kind: 'student', id: uuid(10) }])
 })

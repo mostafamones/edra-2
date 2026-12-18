@@ -429,4 +429,44 @@ describe('RecordSearchController & sources', () => {
     assert.equal(items[0]?.info, 'Physics · Unit 2')
     assert.equal(linkedKeys.has('content_lesson:l1'), true)
   })
+
+  it('targets the pre-creation candidate route when concernId is null without fabricating an id', async () => {
+    const env = makeDeps()
+    const source = createCombinedConcernRecordSource(env.deps, env.deps.context, null)
+    const controller = new RecordSearchController(source, { debounceMs: 5 })
+
+    controller.setQuery(`  ${'a'.repeat(210)}  `)
+    await new Promise((r) => setTimeout(r, 15))
+    await env.mock.waitFor(6)
+
+    const paths = env.mock.calls.map((c) => new URL(c.url).pathname)
+    const kinds = env.mock.calls.map((c) => new URL(c.url).searchParams.get('kind'))
+    const queries = env.mock.calls.map((c) => new URL(c.url).searchParams.get('q'))
+    assert.deepEqual(paths, Array(6).fill('/api/v1/academies/a1/concerns/links/candidates'))
+    assert.deepEqual(kinds, ['student', 'group', 'session', 'schedule', 'assessment', 'content_lesson'])
+    assert.ok(queries.every((q) => q === 'a'.repeat(200)))
+
+    env.mock.respond(0, 200, JSON.stringify({ items: [{ kind: 'student', id: 'st-1', label: 'Amal' }] }))
+    env.mock.respond(1, 200, JSON.stringify({ items: [] }))
+    env.mock.respond(2, 200, JSON.stringify({ items: [] }))
+    env.mock.respond(3, 200, JSON.stringify({ items: [] }))
+    env.mock.respond(4, 200, JSON.stringify({ items: [{ kind: 'assignment', id: 'as-1', label: 'Essay' }] }))
+    env.mock.respond(5, 200, JSON.stringify({ items: [{ kind: 'content_lesson', id: 'ls-1', label: 'Optics', artwork_color: '#112233' }] }))
+    await new Promise((r) => setImmediate(r))
+    assert.equal(controller.state, 'loaded')
+    assert.deepEqual(controller.items.map((r) => `${r.kind}:${r.id}`), ['student:st-1', 'assignment:as-1', 'content_lesson:ls-1'])
+    assert.equal(controller.items[2]?.artworkColor, '#112233')
+
+    // Academy switch drops in-flight pre-creation results
+    controller.setQuery('optics')
+    await new Promise((r) => setTimeout(r, 15))
+    await env.mock.waitFor(12)
+    env.switchAcademy()
+    for (let i = 6; i < 12; i++) {
+      env.mock.respond(i, 200, JSON.stringify({ items: [{ kind: 'student', id: `other-${i}`, label: 'Other Academy' }] }))
+    }
+    await new Promise((r) => setImmediate(r))
+    assert.deepEqual(controller.items.map((r) => r.id), ['st-1', 'as-1', 'ls-1'])
+    controller.dispose()
+  })
 })

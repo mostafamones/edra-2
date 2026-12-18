@@ -25,7 +25,8 @@ export function CreateRoute({ deps, onCreated, onCancel, platform }: {
   deps: ConcernDeps; onCreated: (conversation: ConversationRef) => void; onCancel: () => void; platform: Platform
 }) {
   const [model] = useState(() => new CreateModel(deps))
-  return <CreateConcern model={model} userId={deps.userId} platform={platform} onCancel={onCancel}
+  const [recordSource] = useState(() => model.createRecordSource())
+  return <CreateConcern model={model} userId={deps.userId} platform={platform} recordSource={recordSource} onCancel={onCancel}
     onCreated={(id, title) => onCreated({ id, name: title, direct: false, pinned: false, lastReadSeq: -1 })} />
 }
 

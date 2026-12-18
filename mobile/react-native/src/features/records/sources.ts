@@ -164,10 +164,17 @@ export function createAnnouncementRecordSource(
   }
 }
 
+function concernCandidatesPath(academyId: string, concernId: string | null, qs: URLSearchParams): string {
+  const base = `api/v1/academies/${encodeURIComponent(academyId)}/concerns`
+  return concernId === null
+    ? `${base}/links/candidates?${qs.toString()}`
+    : `${base}/${encodeURIComponent(concernId)}/links/candidates?${qs.toString()}`
+}
+
 export function createConcernRecordSource(
   deps: RecordSourceDeps,
   ctx: AcademyContext,
-  concernId: string,
+  concernId: string | null = null,
 ): RecordSearchSource<ConcernLinkRecord> {
   return {
     kinds: CONCERN_PICKER_KINDS,
@@ -182,7 +189,7 @@ export function createConcernRecordSource(
       const res = await runSourceGet<{ items?: unknown }>(
         deps,
         ctx,
-        `api/v1/academies/${encodeURIComponent(ctx.academyId)}/concerns/${encodeURIComponent(concernId)}/links/candidates?${qs.toString()}`,
+        concernCandidatesPath(ctx.academyId, concernId, qs),
         signal,
       )
       if (!res) return null
@@ -246,7 +253,7 @@ export function mergeConcernCandidates(
 export function createCombinedConcernRecordSource(
   deps: RecordSourceDeps,
   ctx: AcademyContext,
-  concernId: string,
+  concernId: string | null = null,
 ): RecordSearchSource<ConcernLinkRecord> {
   const candidateKinds: readonly ConcernCandidateKind[] = CONCERN_PICKER_KINDS.map((chip) => chip.key)
   return {
@@ -280,7 +287,7 @@ export function createCombinedConcernRecordSource(
           return runSourceGet<{ items?: unknown }>(
             guardedDeps,
             ctx,
-            `api/v1/academies/${encodeURIComponent(ctx.academyId)}/concerns/${encodeURIComponent(concernId)}/links/candidates?${qs.toString()}`,
+            concernCandidatesPath(ctx.academyId, concernId, qs),
             signal,
           )
         }),

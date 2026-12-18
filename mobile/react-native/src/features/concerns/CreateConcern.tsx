@@ -32,7 +32,7 @@ export function CreateConcern({ model, userId, onCreated, onCancel, platform, re
   onCreated: (concernId: string, title: string) => void
   onCancel: () => void
   platform: Pick<SessionsPlatform, 'Header' | 'Icon' | 'Sheet' | 'present' | 'useBottomInset'>
-  /** Optional authorized pre-creation record candidate source (live bearer API currently requires an existing concernId). */
+  /** Optional authorized pre-creation record candidate source. */
   recordSource?: RecordSearchSource<ConcernLinkRecord> | null
 }) {
   const theme = useTheme()
@@ -54,7 +54,12 @@ export function CreateConcern({ model, userId, onCreated, onCancel, platform, re
   useEffect(() => () => searchController?.dispose(), [searchController])
   const viewport = useRef<ComponentRef<typeof View>>(null)
   const keyboard = useKeyboardInset(viewport)
-  const bottom = Math.max(0, platform.useBottomInset() - keyboard)
+  const safeBottom = platform.useBottomInset()
+  const bottom = Math.max(0, safeBottom - keyboard)
+  const closeRecordPicker = () => {
+    searchController?.cancel()
+    setRecordPickerOpen(false)
+  }
   const dirty = !!title.trim() || !!draft.trim() || chosen.size > 0 || wholeTeam || records.length > 0
   const cancel = useEditorGuard({ dirty, busy: model.busy, onLeave: onCancel, present: platform.present })
   const others = Array.isArray(staff) ? staff.filter((s) => s.userId !== userId) : []
@@ -116,7 +121,7 @@ export function CreateConcern({ model, userId, onCreated, onCancel, platform, re
           ))}
           {searchController && (
             <>
-              <SectionTitle gap={12} title="Linked records" detail={records.length ? String(records.length) : undefined} />
+              <SectionTitle gap={12} title="Linked records" detail={records.length ? `${records.length} / ${RECORD_LIMITS.perConcern}` : undefined} />
               <SecondaryButton
                 title="Link a record"
                 disabled={model.busy || records.length >= RECORD_LIMITS.perConcern}
@@ -129,6 +134,7 @@ export function CreateConcern({ model, userId, onCreated, onCancel, platform, re
                 records={records}
                 platform={platform}
                 onRemoveRecord={(record) => {
+                  if (model.busy) return
                   const key = recordKey(record)
                   setRecords((current) => current.filter((item) => recordKey(item) !== key))
                 }}
@@ -164,7 +170,7 @@ export function CreateConcern({ model, userId, onCreated, onCancel, platform, re
         </View>
       </View>
       {searchController && (
-        <platform.Sheet visible={recordPickerOpen} onDismiss={() => setRecordPickerOpen(false)}>
+        <platform.Sheet visible={recordPickerOpen} onDismiss={closeRecordPicker}>
           {recordPickerOpen && (
             <RecordPicker
               controller={searchController}
@@ -172,17 +178,18 @@ export function CreateConcern({ model, userId, onCreated, onCancel, platform, re
               title="Link a record"
               selectedRefs={records}
               omitSelected
-              bottomInset={bottom}
+              bottomInset={safeBottom}
               onSelect={(record) => {
+                if (model.busy || record.label === null) return
                 setRecords((current) => {
                   if (current.length >= RECORD_LIMITS.perConcern) return current
                   const key = recordKey(record)
                   if (current.some((item) => recordKey(item) === key)) return current
                   return [...current, record]
                 })
-                setRecordPickerOpen(false)
+                closeRecordPicker()
               }}
-              onBack={() => setRecordPickerOpen(false)}
+              onBack={closeRecordPicker}
             />
           )}
         </platform.Sheet>
