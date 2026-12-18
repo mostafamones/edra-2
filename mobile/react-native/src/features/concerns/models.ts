@@ -3,8 +3,10 @@
 import { ApiError, UNREADABLE_RESPONSE, type ApiClient } from '../../core/api.ts'
 import { Model } from '../../core/model.ts'
 import type { AcademyContext, AccountScope } from '../../core/ownership.ts'
+import { recordKey, toRecordRef, type ConcernLinkRecord, type ConcernLinkRef, type ConcernRecord } from '../records/contract.ts'
+import { createCombinedConcernRecordSource, type RecordSearchSource } from '../records/sources.ts'
 import {
-  decodeAttachment, decodeDetail, decodeHistory, decodeInboxPage, decodeMessage, decodeSearch, decodeStaff, decodeWindow,
+  decodeAttachment, decodeDetail, decodeHistory, decodeInboxPage, decodeLinks, decodeMessage, decodeSearch, decodeStaff, decodeWindow,
   type Attachment, type Detail, type HistoryItem, type InboxRow, type Message, type SearchHit, type StaffMember,
 } from './api.ts'
 
@@ -222,10 +224,32 @@ export class SearchModel extends Owned {
   }
 }
 
-/** A message waiting for acknowledgment; its id is reused on every retry. */
-export type Outgoing = Readonly<{ messageId: string; body: string | null; mentions: readonly string[]; replyToId: string | null; attachments: readonly Attachment[] }>
+/** A message waiting for acknowledgment; its id and record refs are reused unchanged on every retry. */
+export type Outgoing = Readonly<{
+  messageId: string
+  body: string | null
+  mentions: readonly string[]
+  replyToId: string | null
+  attachments: readonly Attachment[]
+  records: readonly ConcernLinkRef[]
+  previewRecords: readonly ConcernLinkRecord[]
+}>
 
 export type CommandOutcome = { ok: true } | { ok: false; message: string; uncertain: boolean }
+
+export type SaveLinksOutcome =
+  | Readonly<{ ok: true; links: readonly ConcernRecord[] }>
+  | Readonly<{
+      ok: false
+      message: string
+      uncertain: boolean
+      partial: boolean
+      appliedAdd: readonly ConcernLinkRef[]
+      appliedRemove: readonly ConcernLinkRef[]
+      code: string | null
+    }>
+
+export const RECORD_LIMITS = { perMessage: 10, perConcern: 50 } as const
 
 /** A chosen photo, document or recorded voice note on this device, before it is uploaded. */
 export type LocalFile = Readonly<{
@@ -280,16 +304,21 @@ export class ThreadModel extends Owned {
   refreshing = false
   cursor = 0
   detail: Detail | null = null
+  links: readonly ConcernRecord[] = []
+  linksState: Load = { kind: 'idle' }
   outgoing: Outgoing | null = null
   sending = false
   sendError: { message: string; uncertain: boolean } | null = null
   /** A definitively refused message, returned to the composer once (stored body with `<@id>` tokens). */
   returned: Readonly<{ body: string; mentions: readonly string[] }> | null = null
   pending: readonly Pending[] = []
+  pendingRecords: readonly ConcernLinkRecord[] = []
   busy = false
   /** Access ended (FORBIDDEN): the conversation can't be reloaded from here. */
   lost = false
   private generation = 0
+  private linksGeneration = 0
+  private readonly formalOption: boolean
   private readSeq: number
   private readonly keys: RetryKeys
   private readonly uploads = new Map<string, AbortController>()
@@ -301,15 +330,21 @@ export class ThreadModel extends Owned {
   private earlierToken = 0
 
   /** `lastReadSeq` from the inbox row (when known): nothing is posted unless newer messages arrive. */
-  constructor(deps: ConcernDeps, concernId: string, lastReadSeq = -1) {
+  constructor(deps: ConcernDeps, concernId: string, lastReadSeq = -1, options?: { formal?: boolean }) {
     super(deps)
     this.concernId = concernId
     this.readSeq = lastReadSeq
+    this.formalOption = options?.formal === true
     this.keys = new RetryKeys(deps.newId)
   }
 
   private get path() {
     return `${this.base}/${encodeURIComponent(this.concernId)}`
+  }
+
+  /** Whether this thread supports formal concern-level linked records (never private chats or Staff room). */
+  get isFormal() {
+    return this.formalOption && !this.detail?.direct
   }
 
   get settled() {
@@ -325,6 +360,10 @@ export class ThreadModel extends Owned {
     return this.writable && !!this.deps.media && this.pending.length < ATTACHMENT_LIMITS.count
   }
 
+  get canAttachRecord() {
+    return this.writable && this.pendingRecords.length < RECORD_LIMITS.perMessage
+  }
+
   protected override get scopeId() {
     return this.concernId
   }
@@ -334,16 +373,47 @@ export class ThreadModel extends Owned {
     return !!this.outgoing?.attachments.some((a) => a.id === id)
   }
 
+  /** Whether a staged message record belongs to an unconfirmed send. */
+  isRecordLocked(ref: Pick<ConcernLinkRef, 'kind' | 'id'>) {
+    const key = recordKey(ref)
+    return !!this.outgoing?.records.some((r) => recordKey(r) === key)
+  }
+
+  /** Combined scrollable record search source bound to this conversation, academy selection and access eviction. */
+  createRecordSource(): RecordSearchSource<ConcernLinkRecord> {
+    return createCombinedConcernRecordSource(
+      {
+        api: this.deps.api,
+        context: this.deps.context,
+        scope: this.deps.scope,
+        isCurrent: this.deps.isCurrent,
+        onUnauthenticated: () => {
+          void this.deps.onUnauthenticated()
+        },
+        onForbidden: () => {
+          this.lostAccess()
+          void this.deps.onForbidden()
+        },
+      },
+      this.deps.context,
+      this.concernId,
+    )
+  }
+
   /** Access to this conversation (or the academy) ended: nothing cached from it survives, and no work resumes. */
   protected override evict(concernId: string | null) {
     if (concernId !== null && concernId !== this.concernId) return
     this.generation++
+    this.linksGeneration++
     this.lost = true
     this.stopTransfers()
     for (const p of this.pending) this.deps.media?.release(p.file)
     this.messages = []
     this.detail = null
+    this.links = []
+    this.linksState = { kind: 'idle' }
     this.pending = []
+    this.pendingRecords = []
     this.outgoing = null
     this.returned = null
     this.sendError = null
@@ -379,11 +449,16 @@ export class ThreadModel extends Owned {
       this.hasMore = window.hasMore
       this.cursor = window.cursor
       this.detail = detail
+      if (detail.direct) {
+        this.links = []
+        this.linksState = { kind: 'idle' }
+      }
       // The server's receipt for this person: opening a conversation already read posts nothing.
       const own = detail.participants.find((p) => p.userId === this.deps.userId)
       if (own) this.readSeq = Math.max(this.readSeq, own.lastReadSeq)
       this.state = { kind: 'loaded' }
       void this.markRead()
+      if (this.isFormal) void this.loadLinks()
     } catch (error) {
       if (generation !== this.generation || !this.current) return
       const message = this.failure(error)
@@ -411,7 +486,14 @@ export class ThreadModel extends Owned {
       const detail = await this.deps.api.get(this.path, this.opts(decodeDetail))
       if (generation !== this.generation || !this.current) return
       this.detail = detail
+      if (this.outgoing && this.messages.some((m) => m.id === this.outgoing!.messageId)) {
+        const reconciled = this.outgoing
+        this.outgoing = null
+        this.sendError = null
+        this.releaseSent(reconciled)
+      }
       void this.markRead()
+      if (this.isFormal) void this.loadLinks()
     } catch (error) {
       if (generation === this.generation && this.current) this.failure(error)
     } finally {
@@ -462,6 +544,129 @@ export class ThreadModel extends Owned {
     }
   }
 
+  /** Loads formal concern linked records independently of the message list so failures degrade gracefully. */
+  async loadLinks(): Promise<void> {
+    if (this.lost || !this.isFormal || !this.current) return
+    const generation = this.generation
+    const linksGen = ++this.linksGeneration
+    if (!this.links.length) this.linksState = { kind: 'loading' }
+    this.changed()
+    try {
+      const items = await this.deps.api.get(`${this.path}/links`, this.opts(decodeLinks))
+      if (generation !== this.generation || linksGen !== this.linksGeneration || !this.current || !this.isFormal) return
+      this.links = items
+      this.linksState = { kind: 'loaded' }
+    } catch (error) {
+      if (generation !== this.generation || linksGen !== this.linksGeneration || !this.current) return
+      const message = this.failure(error)
+      if (this.lost) return
+      this.linksState = message === null
+        ? { kind: this.links.length ? 'loaded' : 'idle' }
+        : { kind: 'failed', message }
+    }
+    this.changed()
+  }
+
+  /**
+   * Saves staged formal concern record link changes (removals first to free capacity, then additions).
+   * Reloads authoritative server truth if a call fails midway so partial saves never leave stale state.
+   */
+  async saveLinks(
+    add: readonly ConcernLinkRef[],
+    remove: readonly ConcernLinkRef[],
+  ): Promise<SaveLinksOutcome> {
+    if (this.busy || !this.current || !this.isFormal) {
+      return { ok: false, message: 'Busy.', uncertain: false, partial: false, appliedAdd: [], appliedRemove: [], code: null }
+    }
+    if (add.length + remove.length === 0) {
+      return { ok: true, links: this.links }
+    }
+    const generation = this.generation
+    this.busy = true
+    this.changed()
+    const appliedRemove: ConcernLinkRef[] = []
+    const appliedAdd: ConcernLinkRef[] = []
+    let latest: readonly ConcernRecord[] = this.links
+    try {
+      for (const ref of remove) {
+        const qs = new URLSearchParams({ kind: ref.kind, entity_id: ref.id })
+        latest = await this.deps.api.delete(`${this.path}/links?${qs.toString()}`, null, this.opts(decodeLinks))
+        if (generation !== this.generation || !this.current) {
+          return { ok: false, message: '', uncertain: false, partial: false, appliedAdd, appliedRemove, code: null }
+        }
+        appliedRemove.push(ref)
+        this.links = latest
+        this.linksState = { kind: 'loaded' }
+      }
+      for (const ref of add) {
+        latest = await this.deps.api.post(`${this.path}/links`, { kind: ref.kind, entity_id: ref.id }, null, this.opts(decodeLinks))
+        if (generation !== this.generation || !this.current) {
+          return { ok: false, message: '', uncertain: false, partial: false, appliedAdd, appliedRemove, code: null }
+        }
+        appliedAdd.push(ref)
+        this.links = latest
+        this.linksState = { kind: 'loaded' }
+      }
+      return { ok: true, links: this.links }
+    } catch (error) {
+      const uncertain = uncertainFailure(error)
+      const code = error instanceof ApiError ? error.failure?.code ?? null : null
+      const baseMessage = this.failure(error)
+      const partial = appliedRemove.length + appliedAdd.length > 0
+      if (generation === this.generation && this.current && !this.lost) {
+        // Reload server truth so any already-applied mutations match the server exactly.
+        try {
+          const fresh = await this.deps.api.get(`${this.path}/links`, this.opts(decodeLinks))
+          if (generation === this.generation && this.current && !this.lost) {
+            this.links = fresh
+            this.linksState = { kind: 'loaded' }
+          }
+        } catch {
+          // Keep last known links; UI still shows failure and retry.
+        }
+        if (code === 'CONCERN_SETTLED' || code === 'NOT_PERMITTED') {
+          void this.catchUp()
+        }
+      }
+      const fallback = code === 'RECORD_UNAVAILABLE'
+        ? 'One or more records are no longer available.'
+        : uncertain
+          ? UNCERTAIN
+          : baseMessage ?? "Couldn't save linked records."
+      const message = partial ? `Some changes were saved before an error occurred. ${fallback}` : fallback
+      return { ok: false, message, uncertain, partial, appliedAdd, appliedRemove, code }
+    } finally {
+      if (this.current) {
+        this.busy = false
+        this.changed()
+      }
+    }
+  }
+
+  /** Stages an available academy record for the next message (ordered, distinct, max 10). */
+  attachRecord(record: ConcernLinkRecord): string | null {
+    if (!this.writable) return this.settled ? 'This concern is settled.' : "Can't attach records right now."
+    if (record.label === null) return 'This record is unavailable.'
+    const key = recordKey(record)
+    if (this.pendingRecords.some((r) => recordKey(r) === key)) return null
+    if (this.pendingRecords.length >= RECORD_LIMITS.perMessage) {
+      return `Up to ${RECORD_LIMITS.perMessage} records per message.`
+    }
+    this.pendingRecords = [...this.pendingRecords, record]
+    this.changed()
+    return null
+  }
+
+  /** Removes a staged message record unless it belongs to an unconfirmed send. */
+  removePendingRecord(ref: Pick<ConcernLinkRef, 'kind' | 'id'>): void {
+    if (this.isRecordLocked(ref)) return
+    const key = recordKey(ref)
+    const next = this.pendingRecords.filter((r) => recordKey(r) !== key)
+    if (next.length === this.pendingRecords.length) return
+    this.pendingRecords = next
+    this.changed()
+  }
+
   /** Reserves, uploads and verifies a file for the next message. Limits are checked first; the server rechecks. */
   async attach(file: LocalFile): Promise<string | null> {
     const refuse = (message: string) => (this.deps.media?.release(file), message)
@@ -481,7 +686,7 @@ export class ThreadModel extends Owned {
    * failed upload stays in the composer with Retry.
    */
   async sendVoice(file: LocalFile, replyToId: string | null): Promise<SendResult | string> {
-    if (this.outgoing || this.pending.length || !this.writable) return (this.deps.media?.release(file), 'ignored')
+    if (this.outgoing || this.pending.length || this.pendingRecords.length || !this.writable) return (this.deps.media?.release(file), 'ignored')
     const refused = await this.attach(file)
     if (refused) return refused
     const id = this.pending.at(-1)!.id
@@ -564,8 +769,9 @@ export class ThreadModel extends Owned {
   }
 
   /**
-   * Sends new text and ready attachments (with an optional reply and mentions), or with no argument retries the
-   * unacknowledged message. `pending`: accepted but unconfirmed (the composer clears; Retry resends the same id).
+   * Sends new text, ready attachments and staged records (with an optional reply and mentions), or with no argument
+   * retries the unacknowledged message. `pending`: accepted but unconfirmed (the composer clears; Retry resends the
+   * exact same id and record refs).
    */
   async send(message?: { body: string; mentions: readonly string[]; replyToId: string | null }): Promise<SendResult> {
     if (this.sending || !this.current) return 'ignored'
@@ -574,8 +780,18 @@ export class ThreadModel extends Owned {
       if (this.pending.some((p) => p.state !== 'ready')) return 'ignored'
       const body = message.body.trim()
       const attachments = this.pending.map((p) => p.attachment!).filter(Boolean)
-      if ((!body && !attachments.length) || body.length > 4000) return 'ignored'
-      this.outgoing = Object.freeze({ messageId: this.deps.newId(), body: body || null, mentions: message.mentions, replyToId: message.replyToId, attachments })
+      const previewRecords = Object.freeze([...this.pendingRecords])
+      const records = Object.freeze(previewRecords.map(toRecordRef))
+      if ((!body && !attachments.length && !records.length) || body.length > 4000) return 'ignored'
+      this.outgoing = Object.freeze({
+        messageId: this.deps.newId(),
+        body: body || null,
+        mentions: message.mentions,
+        replyToId: message.replyToId,
+        attachments,
+        records,
+        previewRecords,
+      })
     }
     const outgoing = this.outgoing
     if (!outgoing) return 'ignored'
@@ -585,8 +801,12 @@ export class ThreadModel extends Owned {
     this.changed()
     try {
       const sent = await this.deps.api.post(`${this.path}/messages`, {
-        message_id: outgoing.messageId, body: outgoing.body, mentions: outgoing.mentions, reply_to_id: outgoing.replyToId,
+        message_id: outgoing.messageId,
+        body: outgoing.body,
+        mentions: outgoing.mentions,
+        reply_to_id: outgoing.replyToId,
         attachment_ids: outgoing.attachments.map((a) => a.id),
+        ...(outgoing.records.length ? { records: outgoing.records } : {}),
       }, null, this.opts(decodeMessage))
       if (generation !== this.generation || !this.current) return 'ignored'
       this.outgoing = null
@@ -600,11 +820,15 @@ export class ThreadModel extends Owned {
         this.sendError = { message: "Couldn't confirm the message was sent.", uncertain: true }
         return 'pending'
       }
+      const code = error instanceof ApiError ? error.failure?.code ?? null : null
       const reason = this.failure(error)
       if (generation !== this.generation) return 'refused' // access lost
-      this.sendError = { message: reason ?? "Couldn't send the message.", uncertain: false }
+      const actionable = code === 'RECORD_UNAVAILABLE'
+        ? 'One or more attached records are no longer available. Remove unavailable records and try again.'
+        : reason ?? "Couldn't send the message."
+      this.sendError = { message: actionable, uncertain: false }
       this.outgoing = null
-      // The attachments stay with the composer; the text comes back once.
+      // Attachments and staged records stay with the composer so the user can adjust/remove them; text comes back once on retry.
       if (outgoing.body && !message) this.returned = { body: outgoing.body, mentions: outgoing.mentions }
       return 'refused'
     } finally {
@@ -620,6 +844,10 @@ export class ThreadModel extends Owned {
     const sent = new Set(outgoing.attachments.map((a) => a.id))
     for (const p of this.pending) if (sent.has(p.id)) this.deps.media?.release(p.file)
     this.pending = this.pending.filter((p) => !sent.has(p.id))
+    if (outgoing.records.length) {
+      const sentRecords = new Set(outgoing.records.map((r) => recordKey(r)))
+      this.pendingRecords = this.pendingRecords.filter((r) => !sentRecords.has(recordKey(r)))
+    }
   }
 
   /** Deletes an app-made device file this conversation no longer needs (a discarded recording). */
@@ -672,8 +900,9 @@ export class ThreadModel extends Owned {
     this.deps.media?.discard(uri)
   }
 
-  edit(messageId: string, body: string, mentions: readonly string[]) {
-    const payload = { body: body.trim(), mentions }
+  edit(messageId: string, body: string | null, mentions: readonly string[]) {
+    const trimmed = body === null ? null : body.trim() || null
+    const payload = { body: trimmed, mentions: trimmed ? mentions : [] }
     return this.keyed(`edit:${messageId}`, payload, (key) => this.deps.api.patch(`${this.path}/messages/${messageId}`, payload, key, this.opts(decodeMessage)), true)
   }
 
@@ -741,10 +970,12 @@ export class ThreadModel extends Owned {
   dispose() {
     this.stopObservingAccess()
     this.generation++
+    this.linksGeneration++
     const unsent = this.pending.filter((p) => !this.isLocked(p.id)).map((p) => [p.id, this.inflight.get(p.id)] as const)
     this.stopTransfers()
     for (const p of this.pending) this.deps.media?.release(p.file)
     this.pending = []
+    this.pendingRecords = []
     for (const [id, upload] of unsent) this.deleteReservation(id, upload)
   }
 
@@ -799,10 +1030,30 @@ export class CreateModel extends Owned {
   error: string | null = null
   private ids: { concernId: string; messageId: string; input: string } | null = null
 
-  async create(input: { title: string; body: string; participantIds: readonly string[]; wholeTeam: boolean; mentions: readonly string[] }): Promise<string | null> {
+  async create(input: {
+    title: string
+    body: string
+    participantIds: readonly string[]
+    wholeTeam: boolean
+    mentions: readonly string[]
+    records?: readonly ConcernLinkRef[]
+  }): Promise<string | null> {
     if (this.busy || !this.current) return null
+    const seen = new Set<string>()
+    const records: ConcernLinkRef[] = []
+    for (const ref of input.records ?? []) {
+      const key = recordKey(ref)
+      if (seen.has(key) || records.length >= RECORD_LIMITS.perConcern) continue
+      seen.add(key)
+      records.push({ kind: ref.kind, id: ref.id })
+    }
     const payload = {
-      title: input.title.trim(), body: input.body.trim(), participant_ids: [...input.participantIds].sort(), whole_team: input.wholeTeam, mentions: input.mentions,
+      title: input.title.trim(),
+      body: input.body.trim(),
+      participant_ids: [...input.participantIds].sort(),
+      whole_team: input.wholeTeam,
+      mentions: input.mentions,
+      ...(records.length ? { records } : {}),
     }
     const signature = JSON.stringify(payload)
     if (this.ids?.input !== signature) this.ids = { concernId: this.deps.newId(), messageId: this.deps.newId(), input: signature }

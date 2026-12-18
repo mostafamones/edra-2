@@ -182,7 +182,8 @@ function HitRow({ hit, first, rows, userId, onOpen, nameOf }: {
   const theme = useTheme()
   const row = rows.find((r) => r.id === hit.concernId)
   const name = row ? rowName(row, userId) : hit.title
-  const text = hit.body ? `${hit.authorName ? `${hit.authorName.split(/\s+/)[0]}: ` : ''}${previewText({ body: hit.body, deleted: false, media: null }, nameOf)}` : hit.status === 'settled' ? 'Settled' : 'Title match'
+  const preview = hit.messageId ? previewText({ body: hit.body, deleted: false, media: hit.media }, nameOf) : ''
+  const text = preview ? `${hit.authorName ? `${hit.authorName.split(/\s+/)[0]}: ` : ''}${preview}` : hit.status === 'settled' ? 'Settled' : 'Title match'
   return (
     <View>
       {!first && <View style={[DIVIDER, { backgroundColor: theme.border }]} />}

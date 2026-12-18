@@ -1,6 +1,7 @@
 // Pure Concerns rules: inbox filters and order, mention text, bubble grouping, activity avatars and the message
 // actions the conversation permissions allow. The server decides; these shape what is shown and offered.
-import type { Detail, InboxRow, Message, Person } from './api.ts'
+import { recordKey, type ConcernLinkRecord, type RecordRef } from '../records/contract.ts'
+import type { Detail, InboxRow, MediaSummary, Message, Person } from './api.ts'
 
 export type Chip = 'unread' | 'ongoing' | 'private'
 export type InboxView = Readonly<{ chips: ReadonlySet<Chip>; settled: boolean }>
@@ -54,12 +55,34 @@ export function segments(body: string, names: (userId: string) => string | null)
   return out
 }
 
-/** One line of preview text for a message (inbox rows, reply quotes). */
-export function previewText(m: { body: string | null; deleted: boolean; media: { count: number; voice: boolean } | null }, names: (id: string) => string | null): string {
+/** Media summary for a live message's attachments and records (quotes, inbox, accessibility). */
+export function messageMediaSummary(m: Pick<Message, 'attachments' | 'records'>): MediaSummary {
+  const count = m.attachments.length
+  const records = m.records.length
+  if (!count && !records) return null
+  const voice = m.attachments.find((a) => a.kind === 'voice')
+  return {
+    count,
+    voice: !!voice,
+    ...(voice?.durationSeconds ? { seconds: voice.durationSeconds } : {}),
+    ...(records > 0 ? { records } : {}),
+  }
+}
+
+/** One line of preview text for a message (inbox rows, reply quotes, notifications). */
+export function previewText(
+  m: { body: string | null; deleted: boolean; media: { count: number; voice: boolean; seconds?: number | null; records?: number } | null },
+  names: (id: string) => string | null,
+): string {
   if (m.deleted) return 'Message deleted'
   if (m.body) return segments(m.body, names).map((s) => (s.kind === 'text' ? s.text : `@${s.name}`)).join('').replace(/\s+/g, ' ').trim()
-  if (m.media?.voice) return 'Voice note'
-  if (m.media) return m.media.count === 1 ? 'Attachment' : `${m.media.count} attachments`
+  if (m.media) {
+    if (m.media.count === 0) {
+      return m.media.records === 1 ? 'Record' : m.media.records ? `${m.media.records} records` : ''
+    }
+    if (m.media.voice) return 'Voice note'
+    return m.media.count === 1 ? 'Attachment' : `${m.media.count} attachments`
+  }
   return ''
 }
 
@@ -136,13 +159,83 @@ export function activityPortraits(messages: readonly Pick<Message, 'id' | 'seq' 
 
 export type MessageAction = 'reply' | 'edit' | 'delete'
 
-/** Conversation capabilities: reply while ongoing; edit own text within five minutes; delete own while ongoing. */
-export function messageActions(m: Pick<Message, 'authorId' | 'createdAt' | 'deletedAt' | 'body'>, userId: string, status: 'ongoing' | 'settled', now: number): MessageAction[] {
+/** Conversation capabilities: reply while ongoing; edit own text/record messages within five minutes; delete own while ongoing. */
+export function messageActions(
+  m: Pick<Message, 'authorId' | 'createdAt' | 'deletedAt' | 'body'> & { records?: readonly unknown[] },
+  userId: string,
+  status: 'ongoing' | 'settled',
+  now: number,
+): MessageAction[] {
   if (m.deletedAt || status !== 'ongoing') return []
   const out: MessageAction[] = ['reply']
-  if (m.authorId === userId && m.body !== null && now - Date.parse(m.createdAt) < EDIT_WINDOW_MS) out.push('edit')
+  const hasEditableContent = m.body !== null || (m.records?.length ?? 0) > 0
+  if (m.authorId === userId && hasEditableContent && now - Date.parse(m.createdAt) < EDIT_WINDOW_MS) out.push('edit')
   if (m.authorId === userId) out.push('delete')
   return out
+}
+
+/** An active `#query` at the caret in a new message composer. */
+export type HashQuery = Readonly<{ query: string; start: number; end: number }>
+
+const HASH_QUERY_MAX = 100
+
+/**
+ * Finds an active `#query` at a collapsed caret position on the current line.
+ * Triggers only when `#` is at index 0 or immediately after whitespace (not inside words/URLs),
+ * allows spaces inside the query, and yields to `@mention` tokens.
+ */
+export function recordHashQuery(
+  text: string,
+  selection: Readonly<{ start: number; end: number }>,
+): HashQuery | null {
+  if (selection.start !== selection.end) return null
+  const caret = selection.start
+  if (caret < 1 || caret > text.length) return null
+  const lineStart = text.lastIndexOf('\n', caret - 1) + 1
+  for (let i = caret - 1; i >= lineStart; i -= 1) {
+    if (text[i] !== '#') continue
+    if (i > lineStart && !/\s/.test(text[i - 1]!)) continue
+    const query = text.slice(i + 1, caret)
+    if (query.length > HASH_QUERY_MAX) return null
+    if (/(?:^|\s)@/.test(query)) return null
+    return { query, start: i, end: caret }
+  }
+  return null
+}
+
+/** Removes only the matched `#query` span and returns the restored caret index. */
+export function removeHashQuery(
+  text: string,
+  range: Readonly<{ start: number; end: number }>,
+): { text: string; caret: number } {
+  const start = Math.max(0, Math.min(text.length, range.start))
+  const end = Math.max(start, Math.min(text.length, range.end))
+  return {
+    text: text.slice(0, start) + text.slice(end),
+    caret: start,
+  }
+}
+
+/**
+ * Distinct, available, linkable records shared in non-deleted messages of a conversation,
+ * omitting any records already in `exclude`. Retired historical kinds are never offered.
+ */
+export function sharedConversationRecords(
+  messages: readonly Message[],
+  exclude: readonly RecordRef[],
+): ConcernLinkRecord[] {
+  const excluded = new Set(exclude.map((ref) => recordKey(ref)))
+  const shared = new Map<string, ConcernLinkRecord>()
+  for (const m of messages) {
+    if (m.deletedAt) continue
+    for (const record of m.records) {
+      if (record.label === null || record.kind === 'submission' || record.kind === 'result') continue
+      const key = recordKey(record)
+      if (excluded.has(key)) continue
+      shared.set(key, record as ConcernLinkRecord)
+    }
+  }
+  return [...shared.values()]
 }
 
 /** The open `@query` at the end of the composer text, or null. */

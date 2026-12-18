@@ -6,11 +6,16 @@ import { Notice, Text } from '../../design/components.tsx'
 import { useKeyboardInset } from '../../platform/chrome/useKeyboardInset.ts'
 import { useTheme } from '../../design/theme.ts'
 import { FeatureIcon } from '../../platform/chrome/FeatureIcon.tsx'
+import {
+  RecordCardList, RecordPicker, RecordSearchController,
+  type ConcernLinkRecord, type ConcernRecord,
+} from '../records/index.ts'
 import { useModel } from '../sessions/screens/hooks.ts'
 import type { SessionsPlatform } from '../sessions/screens/platform.ts'
 import { Empty, Pending as Loading } from '../teaching/ui.tsx'
 import type { Attachment, Message, Person } from './api.ts'
 import { Composer } from './Composer.tsx'
+import { ConcernRecordStrip } from './ConcernRecordStrip.tsx'
 import { DetailsSheet } from './DetailsSheet.tsx'
 import { ConversationFaces, Face } from './Faces.tsx'
 import { personColor } from './participantColors.ts'
@@ -18,10 +23,11 @@ import { openFile } from '../../platform/services/media.ts'
 import { AttachmentRow, ImageViewer, VoiceNote, type Playback } from './Media.tsx'
 import type { ThreadModel } from './models.ts'
 import {
-  activityPortraits, bubbleLayouts, cornerRadii, decodeMentions, formatDuration, messageActions, previewText, QUICK_REACTIONS, segments,
+  activityPortraits, bubbleLayouts, cornerRadii, decodeMentions, formatDuration, messageActions,
+  messageMediaSummary, previewText, QUICK_REACTIONS, segments,
 } from './present.ts'
 
-type Platform = Pick<SessionsPlatform, 'Header' | 'Sheet' | 'present' | 'useBottomInset' | 'openSettings'>
+type Platform = Pick<SessionsPlatform, 'Header' | 'Icon' | 'Sheet' | 'present' | 'useBottomInset' | 'openSettings'>
 
 const READERS_SHOWN = 3
 
@@ -32,8 +38,9 @@ const READERS_SHOWN = 3
  * mentions, reactions and permitted actions on hold, files, photos and voice notes, and the details sheet.
  * Read-only once settled, and cleared when access ends.
  */
-export function ConversationView({ model, title: initialTitle, direct: initialDirect, pinned, userId, academyIcon, academyName, platform }: {
+export function ConversationView({ model, title: initialTitle, direct: initialDirect, pinned, userId, academyIcon, academyName, platform, onOpenRecord }: {
   model: ThreadModel; title: string; direct: boolean; pinned: boolean; userId: string; academyIcon: string; academyName: string | null; platform: Platform
+  onOpenRecord?: (record: ConcernRecord) => void
 }) {
   const theme = useTheme()
   useModel(model)
@@ -44,14 +51,19 @@ export function ConversationView({ model, title: initialTitle, direct: initialDi
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null)
   const [replyTo, setReplyTo] = useState<Message | null>(null)
   const [editing, setEditing] = useState<Message | null>(null)
+  const [editingDirty, setEditingDirty] = useState(false)
   const [held, setHeld] = useState<Message | null>(null)
   const [activity, setActivity] = useState<string | null>(null)
   const [details, setDetails] = useState(false)
+  const [recordPickerOpen, setRecordPickerOpen] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
   const [image, setImage] = useState<{ uri: string; attachment: Attachment } | null>(null)
+  const pendingRecordAfterDetails = useRef<ConcernRecord | null>(null)
   const widths = useRef(new Map<string, number>())
   const [, setMeasured] = useState(0)
   const playback = usePlayback()
+  const pickerSearch = useMemo(() => new RecordSearchController<ConcernLinkRecord>(model.createRecordSource()), [model])
+  useEffect(() => () => pickerSearch.dispose(), [pickerSearch])
   // Scroll: follow the newest message only when it changes or the reader is already at the end.
   const lastId = useRef<string | null>(null)
   const atEnd = useRef(true)
@@ -128,6 +140,36 @@ export function ConversationView({ model, title: initialTitle, direct: initialDi
     setEditing(m)
     setReplyTo(null)
   }
+  const linkableFormalLinks = useMemo<ConcernLinkRecord[]>(() => {
+    if (!model.isFormal) return []
+    return model.links.filter((r): r is ConcernLinkRecord => r.label !== null && r.kind !== 'submission' && r.kind !== 'result')
+  }, [model.isFormal, model.links])
+  const openRecordFromThread = (record: ConcernRecord) => {
+    if (record.label === null || !onOpenRecord) return
+    if (editing && editingDirty) {
+      platform.present({
+        style: 'alert',
+        title: 'Leave while editing?',
+        message: 'Your unsaved edit will stay in this chat when you return.',
+        actions: [
+          { title: 'Keep editing', role: 'cancel' },
+          { title: 'Open record', onPress: () => onOpenRecord(record) },
+        ],
+      })
+      return
+    }
+    onOpenRecord(record)
+  }
+  const openRecordFromDetails = (record: ConcernRecord) => {
+    if (record.label === null || !onOpenRecord) return
+    pendingRecordAfterDetails.current = record
+    setDetails(false)
+  }
+  const openRecordPicker = () => {
+    if (!model.canAttachRecord) return
+    pickerSearch.setQuery('')
+    setRecordPickerOpen(true)
+  }
   const openAttachment = async (attachment: Attachment) => {
     const signal = mounted.current.signal
     const result = await model.open(attachment, signal)
@@ -147,6 +189,7 @@ export function ConversationView({ model, title: initialTitle, direct: initialDi
   return (
     <View style={{ flex: 1, backgroundColor: theme.canvas }}>
       {header}
+      <ConcernRecordStrip model={model} platform={platform} onOpenRecord={onOpenRecord ? openRecordFromThread : undefined} />
       <View ref={viewport} collapsable={false} style={{ flex: 1, paddingBottom: keyboard }}>
         <View style={styles.flex}>
           <ScrollView ref={scroll} style={styles.flex} contentContainerStyle={[styles.thread, floating && { paddingBottom: composerHeight + 12 }]}
@@ -189,18 +232,26 @@ export function ConversationView({ model, title: initialTitle, direct: initialDi
                 <View key={m.id}>
                   {layout.timeBreak && <Text variant="caption" color={theme.muted} style={styles.timeBreak}>{breakLabel(m.createdAt)}</Text>}
                   <Bubble message={m} own={own} group={group} layout={layout} radii={radii} nameOf={nameOf} people={people} userId={userId}
-                    readers={portraits.get(m.id) ?? []} canReply={!settled && !m.deletedAt} playback={playback} model={model}
+                    readers={portraits.get(m.id) ?? []} canReply={!settled && !m.deletedAt} playback={playback} model={model} platform={platform}
                     onMeasure={(w) => { if (Math.abs((widths.current.get(m.id) ?? 0) - w) > 0.5) { widths.current.set(m.id, w); setMeasured((n) => n + 1) } }}
                     onReply={() => { setEditing(null); setReplyTo(m) }} onHold={() => setHeld(m)} onReaders={() => setActivity(m.id)}
-                    onOpen={openAttachment} />
+                    onOpen={openAttachment} onOpenRecord={onOpenRecord ? openRecordFromThread : undefined} />
                 </View>
               )
             })}
             {model.outgoing && (
               <View style={[styles.pending, { alignSelf: 'flex-end' }]}>
                 <View style={[styles.bubble, { backgroundColor: theme.soft, opacity: 0.7 }]}>
-                  <Text variant="body">{previewText({ body: model.outgoing.body, deleted: false, media: model.outgoing.attachments.length
-                    ? { count: model.outgoing.attachments.length, voice: model.outgoing.attachments.some((a) => a.kind === 'voice') } : null }, nameOf)}</Text>
+                  {model.outgoing.previewRecords.length > 0 && (
+                    <View style={styles.bubbleRecords}>
+                      <RecordCardList records={model.outgoing.previewRecords} platform={platform} surface="bubble" />
+                    </View>
+                  )}
+                  {(model.outgoing.body || model.outgoing.attachments.length > 0) && (
+                    <Text variant="body">{previewText({ body: model.outgoing.body, deleted: false, media: model.outgoing.attachments.length
+                      ? { count: model.outgoing.attachments.length, voice: model.outgoing.attachments.some((a) => a.kind === 'voice'),
+                        ...(model.outgoing.records.length ? { records: model.outgoing.records.length } : {}) } : null }, nameOf)}</Text>
+                  )}
                 </View>
                 {model.sending ? <Text variant="caption" color={theme.muted}>Sending…</Text> : model.sendError && (
                   <View style={styles.retryLine}>
@@ -230,7 +281,9 @@ export function ConversationView({ model, title: initialTitle, direct: initialDi
               <Composer model={model} userId={userId} bottom={bottom} platform={platform} playback={playback}
                 replyTo={replyTo} editing={editing} nameOf={nameOf}
                 onClearContext={() => { setEditing(null); setReplyTo(null) }} onNotice={setNotice}
-                decodeEdit={(m) => decodeMentions(m.body ?? '', nameOf)} />
+                decodeEdit={(m) => decodeMentions(m.body ?? '', nameOf)}
+                onOpenRecordPicker={openRecordPicker}
+                onEditingDirtyChange={setEditingDirty} />
             </View>
           ) : null}
         </View>
@@ -247,8 +300,52 @@ export function ConversationView({ model, title: initialTitle, direct: initialDi
         {image && <ImageViewer uri={image.uri} attachment={image.attachment} platform={platform} onClose={() => setImage(null)} onNotice={setNotice}
           onRelease={() => model.close(image.uri)} />}
       </platform.Sheet>
-      <platform.Sheet visible={details} onDismiss={() => setDetails(false)}>
-        {details && <DetailsSheet model={model} title={title} direct={direct} pinned={pinned} userId={userId} academyIcon={academyIcon} academyName={academyName} platform={platform} onClose={() => setDetails(false)} />}
+      <platform.Sheet
+        visible={details}
+        onDismiss={() => {
+          setDetails(false)
+          const next = pendingRecordAfterDetails.current
+          pendingRecordAfterDetails.current = null
+          if (next) openRecordFromThread(next)
+        }}
+      >
+        {details && (
+          <DetailsSheet
+            model={model}
+            title={title}
+            direct={direct}
+            pinned={pinned}
+            userId={userId}
+            academyIcon={academyIcon}
+            academyName={academyName}
+            platform={platform}
+            onClose={() => setDetails(false)}
+            onOpenRecord={onOpenRecord ? openRecordFromDetails : undefined}
+          />
+        )}
+      </platform.Sheet>
+      <platform.Sheet visible={recordPickerOpen} onDismiss={() => { pickerSearch.cancel(); setRecordPickerOpen(false) }}>
+        {recordPickerOpen && (
+          <RecordPicker
+            controller={pickerSearch}
+            platform={platform}
+            title="Attach record"
+            selectedRefs={model.pendingRecords}
+            linkedRecords={linkableFormalLinks}
+            omitSelected
+            bottomInset={bottom}
+            onSelect={(record) => {
+              const err = model.attachRecord(record)
+              if (err) setNotice(err)
+              pickerSearch.cancel()
+              setRecordPickerOpen(false)
+            }}
+            onBack={() => {
+              pickerSearch.cancel()
+              setRecordPickerOpen(false)
+            }}
+          />
+        )}
       </platform.Sheet>
     </View>
   )
@@ -283,11 +380,12 @@ export const clock = (iso: string) => new Date(iso).toLocaleTimeString([], { hou
 const EDGE = 28
 const REPLY_DISTANCE = 60
 
-function Bubble({ message: m, own, group, layout, radii, nameOf, people, userId, readers, canReply, playback, model, onMeasure, onReply, onHold, onReaders, onOpen }: {
+function Bubble({ message: m, own, group, layout, radii, nameOf, people, userId, readers, canReply, playback, model, platform, onMeasure, onReply, onHold, onReaders, onOpen, onOpenRecord }: {
   message: Message; own: boolean; group: boolean; layout: ReturnType<typeof bubbleLayouts>[number]; radii: Record<string, number>
   nameOf: (id: string) => string | null; people: Map<string, Person>; userId: string; readers: Person[]; canReply: boolean
-  playback: Playback; model: ThreadModel
+  playback: Playback; model: ThreadModel; platform: Pick<SessionsPlatform, 'Icon'>
   onMeasure: (w: number) => void; onReply: () => void; onHold: () => void; onReaders: () => void; onOpen: (a: Attachment) => Promise<void>
+  onOpenRecord?: (record: ConcernRecord) => void
 }) {
   const theme = useTheme()
   const deleted = !!m.deletedAt
@@ -316,10 +414,12 @@ function Bubble({ message: m, own, group, layout, radii, nameOf, people, userId,
   const named = (id: string) => people.get(id)?.name ?? nameOf(id)
   const voice = !deleted ? m.attachments.find((a) => a.kind === 'voice') : undefined
   const files = deleted ? [] : m.attachments.filter((a) => a.kind !== 'voice')
-  const media = m.attachments.length ? { count: m.attachments.length, voice: !!voice } : null
+  const records = deleted ? [] : m.records
+  const media = deleted ? null : messageMediaSummary(m)
   const label = [own ? 'You' : nameOf(m.authorId) ?? m.authorName ?? 'Staff', deleted ? 'Message deleted' : previewText({ body: m.body, deleted: false, media }, nameOf),
     voice ? formatDuration(voice.durationSeconds) : null, clock(m.createdAt), m.editedAt ? 'Edited' : null].filter(Boolean).join(', ')
   const time = `${m.editedAt && !deleted ? 'Edited · ' : ''}${clock(m.createdAt)}`
+  const hasInteractiveChildren = !!voice || records.length > 0
   return (
     <Animated.View style={[styles.messageRow, { marginTop: layout.gap === 'small' ? 3 : layout.gap === 'large' ? 12 : 4 },
       { transform: [{ translateX: drag }] }]} {...pan.panHandlers}>
@@ -328,7 +428,7 @@ function Bubble({ message: m, own, group, layout, radii, nameOf, people, userId,
       </Animated.View>
       <View style={[styles.bubbleLine, own && styles.ownRow]}>
         {group && !own && <View style={styles.portrait}>{layout.showPortrait && <Face person={sender} size={30} />}</View>}
-        <Pressable accessible={!voice} accessibilityRole="text" accessibilityLabel={voice ? undefined : label} accessibilityHint={deleted ? undefined : 'Hold for reactions and actions'}
+        <Pressable accessible={!hasInteractiveChildren} accessibilityRole="text" accessibilityLabel={hasInteractiveChildren ? undefined : label} accessibilityHint={deleted ? undefined : 'Hold for reactions and actions'}
           accessibilityActions={deleted ? undefined : [{ name: 'activate', label: 'Reactions and actions' }]}
           onAccessibilityAction={onHold} onLongPress={deleted ? undefined : onHold} delayLongPress={300}
           onLayout={(e) => onMeasure(e.nativeEvent.layout.width)}
@@ -340,11 +440,28 @@ function Bubble({ message: m, own, group, layout, radii, nameOf, people, userId,
               <Text variant="small" numberOfLines={2} color={theme.muted}>{previewText({ body: m.replyTo.body, deleted: m.replyTo.deleted, media: m.replyTo.media }, named)}</Text>
             </View>
           )}
+          {records.length > 0 && (
+            <View style={[styles.bubbleRecords, (!!m.body || files.length > 0 || !!voice) && styles.bubbleRecordsGap]}>
+              <RecordCardList
+                records={records}
+                platform={platform}
+                surface="bubble"
+                onPressRecord={onOpenRecord ? (r) => onOpenRecord(r as ConcernRecord) : undefined}
+              />
+            </View>
+          )}
           {files.map((a) => <AttachmentRow key={a.id} attachment={a} onOpen={() => onOpen(a)} />)}
           {voice && <VoiceNote id={voice.id} width={210} messageActions={{ label, onHold }} durationSeconds={voice.durationSeconds} time={m.body ? null : time} playback={playback}
             load={(signal) => model.open(voice, signal)} release={(uri) => model.close(uri)} />}
-          {(deleted || m.body || !voice) && (
-            <View style={styles.textLine}>
+          {(deleted || m.body || (!voice && records.length === 0)) ? (
+            <View
+              style={styles.textLine}
+              accessible={!deleted && hasInteractiveChildren}
+              accessibilityLabel={!deleted && hasInteractiveChildren ? label : undefined}
+              accessibilityHint={!deleted && hasInteractiveChildren ? 'Activate for reactions and actions' : undefined}
+              accessibilityActions={!deleted && hasInteractiveChildren ? [{ name: 'activate', label: 'Reactions and actions' }] : undefined}
+              onAccessibilityAction={!deleted && hasInteractiveChildren ? onHold : undefined}
+            >
               <Text variant="body" color={deleted ? theme.muted : theme.text} style={deleted && styles.italic}>
                 {deleted ? 'Message deleted' : m.body && segments(m.body, named).map((s, k) => (s.kind === 'text' ? s.text
                   : <Text key={k} variant="body" color={personColor(s.userId, theme.dark)} style={styles.mention}>@{s.name}</Text>))}
@@ -353,7 +470,18 @@ function Bubble({ message: m, own, group, layout, radii, nameOf, people, userId,
               </Text>
               {!bidi && <Text variant="caption" color={theme.muted} style={[styles.stamp, styles.time]}>{time}</Text>}
             </View>
-          )}
+          ) : !voice ? (
+            <View
+              accessible
+              accessibilityLabel={label}
+              accessibilityHint="Activate for reactions and actions"
+              accessibilityActions={[{ name: 'activate', label: 'Reactions and actions' }]}
+              onAccessibilityAction={onHold}
+              style={styles.recordsTime}
+            >
+              <Text variant="caption" color={theme.muted} style={styles.stamp}>{time}</Text>
+            </View>
+          ) : null}
         </Pressable>
         {!own && readers.length > 0 && <Readers incoming people={readers} onPress={onReaders} />}
       </View>
@@ -484,6 +612,9 @@ const styles = StyleSheet.create({
   replyTop: { paddingTop: 12 },
   reacted: { paddingBottom: 15 },
   bubble: { maxWidth: '82%', paddingHorizontal: 12, paddingVertical: 7, borderRadius: 18, flexShrink: 1 },
+  bubbleRecords: { minWidth: 230, alignSelf: 'stretch' },
+  bubbleRecordsGap: { marginBottom: 6 },
+  recordsTime: { alignSelf: 'flex-end', marginTop: 4 },
   name: { marginBottom: 3 },
   quote: { borderLeftWidth: 3, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 5, marginBottom: 5, gap: 1 },
   textLine: { position: 'relative' },

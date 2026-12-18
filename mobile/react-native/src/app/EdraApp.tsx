@@ -197,6 +197,32 @@ function SignedInShell({ auth, scope, client, selection, services, chrome, sessi
     }
     setAnnouncementPresentation(null)
   }
+
+  const handleOpenConcernRecord = (record: NormalizedRecord) => {
+    if (record.label === null || !context || !selected) return
+    const capturedContext = context
+    if (!scope.isActive || !academies.isCurrent(capturedContext)) return
+    if (shell.assignments.switchNeedsConfirmation) {
+      sessionsPlatform.present({
+        style: 'alert',
+        title: 'Unsaved marks',
+        message: 'Save or discard your unsaved assignment marks before opening this record.',
+        actions: [{ title: 'OK', role: 'cancel' }],
+      })
+      return
+    }
+    openRecord(record, {
+      context: capturedContext,
+      academyName: selected.name,
+      learning,
+      students,
+      selectTab: shell.selectTab,
+      openPage: shell.openPage,
+      showSession: shell.showSession,
+      openAssignment: shell.openAssignment,
+      hasUnsavedChanges: () => shell.assignments.switchNeedsConfirmation,
+    })
+  }
   // The Students stack and its recents belong to one academy selection.
   const students = useMemo(() => new StudentsNavigator(), [context?.academyId, context?.epoch])
   useSyncExternalStore(students.subscribe, () => students.version)
@@ -336,6 +362,7 @@ function SignedInShell({ auth, scope, client, selection, services, chrome, sessi
     if (concernDeps && chatAcademy === context?.academyId) {
       return { key: route.key, element: <ConversationRoute key={route.key} deps={concernDeps} platform={sessionsPlatform}
         academyIcon={academyIcon(selected?.icon ?? '')} academyName={selected?.name ?? null}
+        onOpenRecord={handleOpenConcernRecord}
         conversation={{ id: route.chat.id, name: chatName(route.chat, userId), direct: route.chat.direct, pinned: route.chat.pinned, lastReadSeq: -1 }} /> }
     }
     return { key: route.key, element: <Conversation key={route.key} shell={shell} chat={route.chat} userId={userId} title={chatName(route.chat, userId)} platform={sessionsPlatform} /> }
@@ -482,6 +509,7 @@ function SignedInShell({ auth, scope, client, selection, services, chrome, sessi
                   : undefined)}
                 routes={concernDeps && concernModels && selected ? concernRoutes({
                   navigator: concerns, deps: concernDeps, inbox: concernModels.inbox, academyIcon: academyIcon(selected.icon), academyName: selected.name, platform: sessionsPlatform,
+                  onOpenRecord: handleOpenConcernRecord,
                 }) : NO_ROUTES}
                 onPop={(length) => { concerns.pop(length); void concernModels?.inbox.load() }}
               />

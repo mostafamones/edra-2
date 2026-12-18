@@ -4,11 +4,15 @@ import { test } from 'node:test'
 import { AccountScope } from '../../core/ownership.ts'
 import type { InboxRow, Message } from './api.ts'
 import { ApiError } from '../../core/api.ts'
-import { decodeDetail, decodeInboxPage, decodeMessage } from './api.ts'
+import { decodeDetail, decodeHistory, decodeInboxPage, decodeMessage, decodeSearch } from './api.ts'
 import { CreateModel, InboxModel, merge, SearchModel, ThreadModel } from './models.ts'
 import {
-  activityPortraits, bubbleLayouts, cornerRadii, decodeMentions, encodeMentions, inboxRows, mentionQuery, messageActions, previewText, rowName, segments, visibleChips,
+  activityPortraits, bubbleLayouts, cornerRadii, decodeMentions, encodeMentions, inboxRows, mentionQuery,
+  messageActions, messageMediaSummary, previewText, recordHashQuery, removeHashQuery, rowName, segments,
+  sharedConversationRecords, visibleChips,
 } from './present.ts'
+import { adaptConcernLinkRecord } from '../records/adapters.ts'
+import { decodeNotifications, notificationPreview } from '../home/notificationsModel.ts'
 
 const ME = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
 const MONA = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
@@ -246,4 +250,246 @@ test('light chat avatar fills contrast with white initials at every palette posi
     const [r, g, b] = color.slice(1).match(/../g)!.map((pair) => parseInt(pair, 16))
     assert.ok(contrast({ r: r!, g: g!, b: b!, a: 1 }, { r: 255, g: 255, b: 255, a: 1 }) >= 4.5, color)
   }
+})
+
+test('# query matches at caret, allows spaces, yields to @mention, and removes only the query restoring caret', () => {
+  assert.deepEqual(recordHashQuery('#', { start: 1, end: 1 }), { query: '', start: 0, end: 1 })
+  assert.deepEqual(recordHashQuery('Check #Grade 9 now', { start: 14, end: 14 }), { query: 'Grade 9', start: 6, end: 14 })
+  assert.deepEqual(recordHashQuery('Line 1\n#prism', { start: 13, end: 13 }), { query: 'prism', start: 7, end: 13 })
+  // Not triggered inside words/URLs, range selection, or when @mention follows
+  assert.equal(recordHashQuery('https://edra.app#top', { start: 20, end: 20 }), null)
+  assert.equal(recordHashQuery('foo#bar', { start: 7, end: 7 }), null)
+  assert.equal(recordHashQuery('Check #math', { start: 6, end: 11 }), null)
+  assert.equal(recordHashQuery('#math @Mo', { start: 9, end: 9 }), null)
+  // Removing only the query preserves surrounding text and restores caret at query start
+  assert.deepEqual(removeHashQuery('Check #Grade 9 tomorrow', { start: 6, end: 14 }), { text: 'Check  tomorrow', caret: 6 })
+  assert.deepEqual(removeHashQuery('See #prism', { start: 4, end: 10 }), { text: 'See ', caret: 4 })
+})
+
+test('record summaries cover inbox, replies, search hits, notifications, deleted hiding and history events', () => {
+  const names = () => null
+  assert.equal(previewText({ body: null, deleted: false, media: { count: 0, voice: false, records: 1 } }, names), 'Record')
+  assert.equal(previewText({ body: null, deleted: false, media: { count: 0, voice: false, records: 3 } }, names), '3 records')
+  assert.equal(previewText({ body: null, deleted: true, media: { count: 0, voice: false, records: 2 } }, names), 'Message deleted')
+
+  // Deleted message hides records on decode; live message keeps historical and unavailable records
+  const live = decodeMessage(wire(1, {
+    body: null,
+    records: [
+      { kind: 'result', id: 'r1', label: 'Unit 1', info: '38/40', destination: 'ex1', assessment: 'exam', student: 'stu1' },
+      { kind: 'student', id: 's1', label: null, info: 'Secret' },
+    ],
+  }))
+  assert.equal(live.records.length, 2)
+  assert.equal(live.records[1]!.label, null)
+  assert.equal(live.records[1]!.info, null)
+  assert.deepEqual(messageMediaSummary(live), { count: 0, voice: false, records: 2 })
+  const deleted = decodeMessage(wire(2, {
+    deleted_at: '2026-12-14T09:05:00Z',
+    body: null,
+    records: [{ kind: 'student', id: 's1', label: 'Should hide' }],
+  }))
+  assert.deepEqual(deleted.records, [])
+
+  // Search hit decodes media summary
+  const hits = decodeSearch({
+    items: [{ concern_id: 'c1', title: 'T', status: 'ongoing', message_id: 'm1', body: null, author_name: 'Omar', created_at: 'x', media: { count: 0, voice: false, records: 1 } }],
+  })
+  assert.equal(previewText({ body: hits[0]!.body, deleted: false, media: hits[0]!.media }, names), 'Record')
+
+  // Notifications decode media summary and deleted state
+  const notifs = decodeNotifications({
+    items: [
+      { id: 'n1', kind: 'concern_message', concern_id: 'c1', concern_title: 'T', actor_name: 'Salma', body: null, media: { count: 0, voice: false, records: 2 }, deleted: false, created_at: 'x', read_at: null },
+      { id: 'n2', kind: 'concern_message', concern_id: 'c1', concern_title: 'T', actor_name: 'Salma', body: 'hi', media: { count: 0, voice: false, records: 1 }, deleted: true, created_at: 'x', read_at: null },
+    ],
+  })
+  assert.equal(notificationPreview(notifs[0]!), '2 records')
+  assert.equal(notificationPreview(notifs[1]!), 'Message deleted')
+
+  // History decodes record_linked and record_unlinked live records
+  const hist = decodeHistory({
+    items: [
+      { id: 'h1', kind: 'record_linked', occurred_at: 'x', actor_name: 'Salma', subject_name: null, note: null, record: { kind: 'content_lesson', id: 'l1', label: 'Prism', artwork: 'abstract/eclipse' } },
+      { id: 'h2', kind: 'record_unlinked', occurred_at: 'x', actor_name: 'Salma', subject_name: null, note: null, record: { kind: 'student', id: 's1', label: null, info: 'Hidden' } },
+    ],
+  })
+  assert.equal(hist[0]!.record?.label, 'Prism')
+  assert.equal(hist[1]!.record?.label, null)
+  assert.equal(hist[1]!.record?.info, null)
+
+  // Shared conversation records omit deleted, unavailable, historical, and excluded entries
+  const shared = sharedConversationRecords([
+    decodeMessage(wire(1, { records: [{ kind: 'student', id: 's1', label: 'Mariam' }, { kind: 'result', id: 'r1', label: 'Old' }, { kind: 'group', id: 'g1', label: null }] })),
+    decodeMessage(wire(2, { deleted_at: '2026-12-14T09:05:00Z', records: [{ kind: 'group', id: 'g2', label: 'Deleted' }] })),
+  ], [])
+  assert.deepEqual(shared.map((r) => `${r.kind}:${r.id}`), ['student:s1'])
+})
+
+test('message records enforce distinct/max-10, immutable retry payload, catchUp reconciliation and RECORD_UNAVAILABLE refusal', async () => {
+  const posted: Record<string, unknown>[] = []
+  let answer: unknown = failure('network')
+  let n = 0
+  const base = deps(() => answer, [])
+  const d = {
+    ...base,
+    newId: () => `00000000-0000-4000-8000-${String(++n).padStart(12, '1')}`,
+    api: {
+      ...(base.api as object),
+      post: async (_p: string, body: Record<string, unknown>, _k: unknown, o?: { decode?: (v: unknown) => unknown }) => {
+        posted.push(body)
+        if (answer instanceof Error) throw answer
+        return o?.decode ? o.decode(answer) : answer
+      },
+    } as never,
+  }
+  const thread = new ThreadModel(d, 'c', -1, { formal: true })
+  thread.state = { kind: 'loaded' }
+  thread.detail = decodeDetail({ id: 'c', title: 't', status: 'ongoing', created_at: 'x', created_by: ME, outcome: null, settled_at: null, settled_by_name: null, last_seq: 0, muted: false, version: 1, can_manage: true, participants: [] })
+
+  // Unavailable rejected; distinct enforced; max 10 enforced
+  assert.equal(thread.attachRecord(adaptConcernLinkRecord({ kind: 'student', id: 'u1', label: null })!), 'This record is unavailable.')
+  for (let i = 1; i <= 10; i++) {
+    assert.equal(thread.attachRecord(adaptConcernLinkRecord({ kind: 'student', id: `s${i}`, label: `S${i}` })!), null)
+  }
+  assert.equal(thread.attachRecord(adaptConcernLinkRecord({ kind: 'student', id: 's1', label: 'S1' })!), null) // duplicate no-op
+  assert.equal(thread.pendingRecords.length, 10)
+  assert.equal(thread.attachRecord(adaptConcernLinkRecord({ kind: 'student', id: 's11', label: 'S11' })!), 'Up to 10 records per message.')
+
+  // Trim back to 2 and test record-only send + uncertain retry with immutable message_id + records refs
+  for (let i = 3; i <= 10; i++) thread.removePendingRecord({ kind: 'student', id: `s${i}` })
+  assert.equal(await thread.send({ body: '', mentions: [], replyToId: null }), 'pending')
+  assert.equal(thread.isRecordLocked({ kind: 'student', id: 's1' }), true)
+  thread.removePendingRecord({ kind: 'student', id: 's1' }) // locked during unconfirmed send
+  assert.equal(thread.pendingRecords.length, 2)
+
+  // Retry fails definitively with RECORD_UNAVAILABLE -> actionable message, outgoing cleared, pending records kept removable
+  answer = failure('rejected', 'RECORD_UNAVAILABLE', 409)
+  assert.equal(await thread.send(), 'refused')
+  assert.equal(thread.outgoing, null)
+  assert.match(thread.sendError?.message ?? '', /no longer available/i)
+  assert.equal(thread.pendingRecords.length, 2)
+  assert.deepEqual(posted[0]!.message_id, posted[1]!.message_id)
+  assert.deepEqual(posted[0]!.records, posted[1]!.records)
+
+  // Remove offending record and succeed
+  thread.removePendingRecord({ kind: 'student', id: 's2' })
+  answer = wire(5, { id: '00000000-0000-4000-8000-000000000002', body: null, records: [{ kind: 'student', id: 's1', label: 'S1' }] })
+  assert.equal(await thread.send({ body: '', mentions: [], replyToId: null }), 'sent')
+  assert.equal(thread.pendingRecords.length, 0)
+  assert.equal(thread.messages.at(-1)!.records[0]!.id, 's1')
+
+  // Unconfirmed outgoing message reconciles cleanly when catchUp receives it from server
+  const r3 = adaptConcernLinkRecord({ kind: 'group', id: 'g3', label: 'Group 3' })!
+  assert.equal(thread.attachRecord(r3), null)
+  answer = failure('network')
+  assert.equal(await thread.send({ body: 'check group', mentions: [], replyToId: null }), 'pending')
+  const pendingId = thread.outgoing!.messageId
+  const apiObj = d.api as unknown as { get: (path: string, o?: { decode?: (v: unknown) => unknown }) => Promise<unknown> }
+  const prevGet = apiObj.get
+  apiObj.get = async (path, o) => {
+    if (path.includes('/messages/changes')) {
+      const payload = {
+        messages: [wire(6, { id: pendingId, body: 'check group', records: [{ kind: 'group', id: 'g3', label: 'Group 3' }] })],
+        has_more: false,
+        cursor: 6,
+      }
+      return o?.decode ? o.decode(payload) : payload
+    }
+    if (path.endsWith('/links')) return o?.decode ? o.decode({ items: [] }) : { items: [] }
+    const det = { id: 'c', title: 't', status: 'ongoing', created_at: 'x', created_by: ME, outcome: null, settled_at: null, settled_by_name: null, last_seq: 6, muted: false, version: 1, can_manage: true, participants: [] }
+    return o?.decode ? o.decode(det) : det
+  }
+  await thread.catchUp()
+  apiObj.get = prevGet
+  assert.equal(thread.outgoing, null)
+  assert.equal(thread.sendError, null)
+  assert.equal(thread.pendingRecords.length, 0)
+  assert.ok(thread.messages.some((m) => m.id === pendingId && m.records[0]?.id === 'g3'))
+})
+
+test('formal concern saveLinks runs removals before additions and reloads server truth on partial save failure', async () => {
+  const ops: string[] = []
+  let links = [
+    { kind: 'group', id: 'g1', label: 'Group 1' },
+    { kind: 'exam', id: 'e1', label: 'Exam 1' },
+  ]
+  const base = deps(() => ({}), [])
+  const d = {
+    ...base,
+    api: {
+      get: async (path: string, o?: { decode?: (v: unknown) => unknown }) => {
+        ops.push(`GET ${path}`)
+        if (path.endsWith('/links')) return o?.decode ? o.decode({ items: links }) : { items: links }
+        return {}
+      },
+      delete: async (path: string, _k: unknown, o?: { decode?: (v: unknown) => unknown }) => {
+        ops.push(`DELETE ${path}`)
+        const qs = new URLSearchParams(path.split('?')[1] ?? '')
+        links = links.filter((r) => !(r.kind === qs.get('kind') && r.id === qs.get('entity_id')))
+        return o?.decode ? o.decode({ items: links }) : { items: links }
+      },
+      post: async (path: string, body: { kind: string; entity_id: string }, _k: unknown, o?: { decode?: (v: unknown) => unknown }) => {
+        ops.push(`POST ${path} ${body.kind}:${body.entity_id}`)
+        if (body.entity_id === 'bad') throw failure('rejected', 'RECORD_UNAVAILABLE', 409)
+        links = [...links, { kind: body.kind, id: body.entity_id, label: `Added ${body.entity_id}` }]
+        return o?.decode ? o.decode({ items: links }) : { items: links }
+      },
+      patch: async () => ({}),
+      put: async () => ({}),
+    } as never,
+  }
+  const thread = new ThreadModel(d, 'c1', -1, { formal: true })
+  thread.state = { kind: 'loaded' }
+  thread.detail = decodeDetail({ id: 'c1', title: 'Formal', status: 'ongoing', created_at: 'x', created_by: ME, outcome: null, settled_at: null, settled_by_name: null, last_seq: 0, muted: false, version: 1, can_manage: true, participants: [] })
+  await thread.loadLinks()
+  assert.equal(thread.links.length, 2)
+
+  const outcome = await thread.saveLinks(
+    [{ kind: 'student', id: 's1' }, { kind: 'student', id: 'bad' }],
+    [{ kind: 'group', id: 'g1' }],
+  )
+  assert.equal(outcome.ok, false)
+  assert.equal(outcome.partial, true)
+  assert.equal(outcome.code, 'RECORD_UNAVAILABLE')
+  assert.deepEqual(outcome.appliedRemove, [{ kind: 'group', id: 'g1' }])
+  assert.deepEqual(outcome.appliedAdd, [{ kind: 'student', id: 's1' }])
+  // Server truth reloaded after partial failure: g1 removed, s1 added, e1 kept
+  assert.deepEqual(thread.links.map((r) => r.id), ['e1', 's1'])
+  assert.ok(ops.at(-1)?.startsWith('GET api/v1/academies/a/concerns/c1/links'))
+})
+
+test('CreateModel includes distinct ordered records in original payload and idempotency signature', async () => {
+  const bodies: Record<string, unknown>[] = []
+  let answer: unknown = failure('network')
+  let n = 0
+  const uuid = (k: number) => `00000000-0000-4000-8000-${String(k).padStart(12, '0')}`
+  const base = deps(() => answer, [])
+  const post = async (_p: string, b: Record<string, unknown>, _k: unknown, o?: { decode?: (v: unknown) => unknown }) => {
+    bodies.push(b)
+    if (answer instanceof Error) throw answer
+    return o?.decode ? o.decode(answer) : answer
+  }
+  const d = { ...base, newId: () => uuid(++n), api: { ...(base.api as object), post } as never }
+  const create = new CreateModel(d)
+  const input = {
+    title: 'With records',
+    body: 'Opening',
+    participantIds: [MONA],
+    wholeTeam: false,
+    mentions: [],
+    records: [
+      { kind: 'student' as const, id: uuid(10) },
+      { kind: 'student' as const, id: uuid(10) }, // duplicate deduped
+      { kind: 'content_lesson' as const, id: uuid(11) },
+    ],
+  }
+  await create.create(input)
+  answer = { concern_id: uuid(1) }
+  assert.equal(await create.create(input), uuid(1))
+  assert.equal(bodies[0]!.concern_id, bodies[1]!.concern_id)
+  assert.deepEqual(bodies[0]!.records, [
+    { kind: 'student', id: uuid(10) },
+    { kind: 'content_lesson', id: uuid(11) },
+  ])
 })

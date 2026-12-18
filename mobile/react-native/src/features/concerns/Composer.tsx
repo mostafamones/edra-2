@@ -1,56 +1,98 @@
-import { useEffect, useRef, useState } from 'react'
-import { ActivityIndicator, Platform as RNPlatform, Pressable, StyleSheet, TextInput, View } from 'react-native'
-import { Text } from '../../design/components.tsx'
+import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react'
+import { ActivityIndicator, Platform as RNPlatform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native'
+import { Notice, Text } from '../../design/components.tsx'
 import { useTheme } from '../../design/theme.ts'
 import { type } from '../../design/type.ts'
 import { GlassCapsule, GlassButton } from '../../platform/chrome/Controls'
 import { FeatureIcon } from '../../platform/chrome/FeatureIcon.tsx'
 import { mediaAvailable, microphoneAccess, pickDocument, pickPhoto, VoiceRecording } from '../../platform/services/media.ts'
+import {
+  mergeLinkedAndSearchRecords, RecordCard, recordKey, RecordSearchController,
+  type ConcernLinkRecord,
+} from '../records/index.ts'
 import { useModel } from '../sessions/screens/hooks.ts'
 import type { SessionsPlatform } from '../sessions/screens/platform.ts'
 import type { Message } from './api.ts'
 import { Face } from './Faces.tsx'
 import { VoiceNote, type Playback } from './Media.tsx'
 import { ATTACHMENT_LIMITS, type LocalFile, type ThreadModel } from './models.ts'
-import { completeMention, decodeMentions, encodeMentions, formatBytes, formatDuration, mentionQuery, previewText, type MentionPick } from './present.ts'
+import {
+  completeMention, decodeMentions, encodeMentions, formatBytes, formatDuration, mentionQuery,
+  messageMediaSummary, previewText, recordHashQuery, removeHashQuery, type MentionPick,
+} from './present.ts'
 
-type Platform = Pick<SessionsPlatform, 'present' | 'openSettings'>
+type Platform = Pick<SessionsPlatform, 'Icon' | 'present' | 'openSettings'>
 type Mode = { kind: 'text' } | { kind: 'recording'; seconds: number } | { kind: 'preview'; file: LocalFile; levels: number[] }
 
 /**
  * chat.html composer: the field with the microphone inside it while empty (the send arrow once there is something
- * to send), the attachment plus outside it on the right, reply/edit context and pending attachments above.
+ * to send), the attachment plus outside it on the right, reply/edit context and pending attachments/records above.
  * Recording replaces the row with Discard · timer · Stop; a stopped note previews before it is sent on its own.
  */
-export function Composer({ model, userId, bottom, platform, playback, replyTo, editing, nameOf, onClearContext, onNotice, decodeEdit }: {
+export function Composer({
+  model, userId, bottom, platform, playback, replyTo, editing, nameOf,
+  onClearContext, onNotice, decodeEdit, onOpenRecordPicker, onEditingDirtyChange,
+}: {
   model: ThreadModel; userId: string; bottom: number; platform: Platform; playback: Playback
   replyTo: Message | null; editing: Message | null; nameOf: (id: string) => string | null
   onClearContext: () => void; onNotice: (text: string) => void; decodeEdit: (m: Message) => { text: string; picks: MentionPick[] }
+  onOpenRecordPicker: () => void
+  onEditingDirtyChange?: (dirty: boolean) => void
 }) {
   const theme = useTheme()
   useModel(model)
   const [draft, setDraft] = useState('')
   const [picks, setPicks] = useState<MentionPick[]>([])
   const [mode, setMode] = useState<Mode>({ kind: 'text' })
+  const [focused, setFocused] = useState(false)
+  const [caret, setCaret] = useState<{ start: number; end: number }>({ start: 0, end: 0 })
+  const [dismissedHashStart, setDismissedHashStart] = useState<number | null>(null)
+  const inputRef = useRef<ComponentRef<typeof TextInput>>(null)
+  const selectionRef = useRef<{ start: number; end: number }>({ start: 0, end: 0 })
+  const editInitialTextRef = useRef('')
   const recording = useRef<VoiceRecording | null>(null)
   const preview = useRef<LocalFile | null>(null)
+
+  const hashSearch = useMemo(() => new RecordSearchController<ConcernLinkRecord>(model.createRecordSource()), [model])
+  useModel(hashSearch)
+  useEffect(() => () => hashSearch.dispose(), [hashSearch])
 
   // Editing loads the message text (mentions as names); cancelling clears it.
   const editingId = editing?.id ?? null
   useEffect(() => {
-    if (!editing) return
+    if (!editing) {
+      editInitialTextRef.current = ''
+      onEditingDirtyChange?.(false)
+      return
+    }
     const { text, picks: p } = decodeEdit(editing)
+    editInitialTextRef.current = text
     setDraft(text)
     setPicks(p)
+    const end = text.length
+    selectionRef.current = { start: end, end }
+    setCaret({ start: end, end })
+    onEditingDirtyChange?.(false)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editingId])
+
+  useEffect(() => {
+    if (!editing) return
+    onEditingDirtyChange?.(draft.trim() !== editInitialTextRef.current.trim())
+  }, [draft, editing, onEditingDirtyChange])
+
   // A retried message the server refused comes back once, as names rather than tokens.
   useEffect(() => {
     const returned = model.returned
     if (!returned) return
     model.returned = null
     const { text, picks: p } = decodeMentions(returned.body, nameOf)
-    setDraft((d) => (d.trim() ? `${d}\n${text}` : text))
+    setDraft((d) => {
+      const next = d.trim() ? `${d}\n${text}` : text
+      selectionRef.current = { start: next.length, end: next.length }
+      setCaret({ start: next.length, end: next.length })
+      return next
+    })
     setPicks((x) => [...x, ...p])
   })
   // Leaving (or the conversation becoming read-only) discards an unfinished recording and its preview file.
@@ -60,31 +102,117 @@ export function Composer({ model, userId, bottom, platform, playback, replyTo, e
   }, [model])
 
   const participants = model.detail?.participants ?? []
-  const query = mode.kind === 'text' ? mentionQuery(draft) : null
-  const suggestions = query === null ? [] : participants
-    .filter((p) => p.userId !== userId && !p.suspended && (p.name ?? '').toLocaleLowerCase().includes(query.toLocaleLowerCase())).slice(0, 5)
   const pending = model.pending
+  const pendingRecords = model.pendingRecords
   const uploading = pending.some((p) => p.state !== 'ready')
   const hasText = !!draft.trim()
-  const canSend = !model.sending && !model.busy && !model.outgoing && !uploading && (hasText || (!editing && pending.length > 0))
-  const showSend = hasText || !!editing || pending.length > 0
-  const voice = !editing && !pending.length && mediaAvailable.voice()
-  const attachable = !editing && model.canAttach && (mediaAvailable.photos() || mediaAvailable.documents())
+  const canClearEditedText = !!editing && (editing.attachments.length > 0 || editing.records.length > 0)
+  const canSend = !model.sending && !model.busy && !model.outgoing && !uploading
+    && (hasText || canClearEditedText || (!editing && (pending.length > 0 || pendingRecords.length > 0)))
+  const showSend = hasText || !!editing || pending.length > 0 || pendingRecords.length > 0
+  const voice = !editing && !pending.length && !pendingRecords.length && mediaAvailable.voice()
+  const canAttachPhotos = model.canAttach && mediaAvailable.photos()
+  const canAttachFiles = model.canAttach && mediaAvailable.documents()
+  const canAttachRecord = model.canAttachRecord
+  const attachable = !editing && model.writable && (canAttachPhotos || canAttachFiles || canAttachRecord)
+
+  const hashMatch = mode.kind === 'text' && !editing && focused && canAttachRecord
+    ? recordHashQuery(draft, caret)
+    : null
+
+  // Reset dismissal when the user leaves that `#` token or deletes it.
+  useEffect(() => {
+    if (dismissedHashStart === null) return
+    if (!hashMatch || hashMatch.start !== dismissedHashStart) {
+      setDismissedHashStart(null)
+    }
+  }, [hashMatch, dismissedHashStart])
+
+  const showHashSuggestions = !!hashMatch && hashMatch.start !== dismissedHashStart
+  const hashQueryText = showHashSuggestions ? hashMatch.query : null
+
+  useEffect(() => {
+    if (hashQueryText === null) {
+      hashSearch.cancel()
+      return
+    }
+    if (hashSearch.state === 'idle' && hashQueryText === '') {
+      hashSearch.start()
+      return
+    }
+    hashSearch.setQuery(hashQueryText)
+  }, [hashQueryText, hashSearch])
+
+  const linkableFormalLinks = useMemo<ConcernLinkRecord[]>(() => {
+    if (!model.isFormal) return []
+    return model.links.filter((r): r is ConcernLinkRecord => r.label !== null && r.kind !== 'submission' && r.kind !== 'result')
+  }, [model.isFormal, model.links])
+
+  const { items: hashItems, linkedKeys: hashLinkedKeys } = useMemo(() => {
+    if (!showHashSuggestions || !hashMatch) {
+      return { items: [] as ConcernLinkRecord[], linkedKeys: new Set<string>() as ReadonlySet<string> }
+    }
+    return mergeLinkedAndSearchRecords({
+      linked: linkableFormalLinks,
+      searchItems: hashSearch.items,
+      query: hashMatch.query,
+      selectedRefs: pendingRecords,
+      omitSelected: true,
+    })
+  }, [showHashSuggestions, hashMatch, linkableFormalLinks, hashSearch.items, pendingRecords])
+
+  const query = mode.kind === 'text' && !showHashSuggestions ? mentionQuery(draft) : null
+  const suggestions = query === null ? [] : participants
+    .filter((p) => p.userId !== userId && !p.suspended && (p.name ?? '').toLocaleLowerCase().includes(query.toLocaleLowerCase())).slice(0, 5)
 
   const clear = () => {
     setDraft('')
     setPicks([])
+    selectionRef.current = { start: 0, end: 0 }
+    setCaret({ start: 0, end: 0 })
+    setDismissedHashStart(null)
+  }
+  const handleChangeText = (next: string) => {
+    const prev = draft
+    const sel = selectionRef.current
+    if (sel.start === sel.end) {
+      const delta = next.length - prev.length
+      const estimated = Math.max(0, Math.min(next.length, sel.start + delta))
+      selectionRef.current = { start: estimated, end: estimated }
+      setCaret({ start: estimated, end: estimated })
+    } else {
+      const end = Math.max(0, Math.min(next.length, sel.start + Math.max(0, next.length - (prev.length - (sel.end - sel.start)))))
+      selectionRef.current = { start: end, end }
+      setCaret({ start: end, end })
+    }
+    setDraft(next)
+  }
+  const pickInlineRecord = (record: ConcernLinkRecord) => {
+    if (!hashMatch) return
+    const err = model.attachRecord(record)
+    if (err) {
+      onNotice(err)
+      return
+    }
+    const { text, caret: nextCaret } = removeHashQuery(draft, hashMatch)
+    selectionRef.current = { start: nextCaret, end: nextCaret }
+    setCaret({ start: nextCaret, end: nextCaret })
+    setDismissedHashStart(null)
+    setDraft(text)
+    requestAnimationFrame(() => {
+      inputRef.current?.setSelection(nextCaret, nextCaret)
+    })
   }
   const send = async () => {
     const { body, mentions } = encodeMentions(draft, picks)
     if (editing) {
-      if (!body) return
-      const outcome = await model.edit(editing.id, body, mentions)
+      if (!body && !canClearEditedText) return
+      const outcome = await model.edit(editing.id, body || null, mentions)
       if (outcome.ok) { onClearContext(); clear() } else onNotice(outcome.message || "Couldn't edit the message.")
       return
     }
     const result = await model.send({ body, mentions, replyToId: replyTo?.id ?? null })
-    // Accepted (sent, or waiting to be confirmed with Retry): the text now lives in the pending bubble.
+    // Accepted (sent, or waiting to be confirmed with Retry): the text and records now live in the pending bubble.
     if (result === 'sent' || result === 'pending') {
       clear()
       onClearContext()
@@ -93,8 +221,9 @@ export function Composer({ model, userId, bottom, platform, playback, replyTo, e
   const attach = () => platform.present({
     style: 'actionSheet', title: 'Attach',
     actions: [
-      ...(mediaAvailable.photos() ? [{ title: 'Photo', onPress: () => void choose(pickPhoto) }] : []),
-      ...(mediaAvailable.documents() ? [{ title: 'Document', onPress: () => void choose(pickDocument) }] : []),
+      ...(canAttachPhotos ? [{ title: 'Photos', onPress: () => void choose(pickPhoto) }] : []),
+      ...(canAttachFiles ? [{ title: 'Files', onPress: () => void choose(pickDocument) }] : []),
+      ...(canAttachRecord ? [{ title: 'Edra record', onPress: onOpenRecordPicker }] : []),
       { title: 'Cancel', role: 'cancel' as const },
     ],
   })
@@ -197,11 +326,79 @@ export function Composer({ model, userId, bottom, platform, playback, replyTo, e
 
   return (
     <View style={{ paddingBottom: bottom + 8 }}>
+      {showHashSuggestions && hashMatch && (
+        <View style={[styles.suggestions, { backgroundColor: theme.card, borderColor: theme.border }]}>
+          <View style={[styles.hashHeader, { borderBottomColor: theme.border }]}>
+            <Text variant="label" color={theme.muted} numberOfLines={1} style={styles.flex}>
+              {hashMatch.query.trim() ? `Records matching "${hashMatch.query.trim()}"` : 'Attach record'}
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Dismiss record suggestions"
+              hitSlop={8}
+              onPress={() => setDismissedHashStart(hashMatch.start)}
+              style={styles.hashDismiss}
+            >
+              <FeatureIcon name="cancel-01" size={16} color={theme.muted} />
+            </Pressable>
+          </View>
+          {hashSearch.partialError && (
+            <View style={styles.hashNotice}>
+              <Notice icon="alert-02" tone="warning" title={hashSearch.partialError} action="Retry" onAction={() => hashSearch.retry()} />
+            </View>
+          )}
+          {(hashSearch.state === 'loading' || hashSearch.state === 'idle') && hashItems.length === 0 ? (
+            <View style={styles.hashState}>
+              <ActivityIndicator size="small" />
+            </View>
+          ) : hashSearch.state === 'failed' && hashItems.length === 0 ? (
+            <View style={styles.hashNotice}>
+              <Notice icon="cloud-off" tone="warning" title={hashSearch.error ?? "Couldn't load records"} action="Retry" onAction={() => hashSearch.retry()} />
+            </View>
+          ) : hashItems.length === 0 ? (
+            <View style={styles.hashState}>
+              <Text variant="caption" color={theme.muted}>No matching records</Text>
+            </View>
+          ) : (
+            <ScrollView
+              nestedScrollEnabled
+              keyboardShouldPersistTaps="always"
+              style={styles.hashScroll}
+              contentContainerStyle={styles.hashList}
+            >
+              {hashItems.map((record) => (
+                <RecordCard
+                  key={recordKey(record)}
+                  record={record}
+                  platform={platform}
+                  variant="compact"
+                  linked={hashLinkedKeys.has(recordKey(record))}
+                  onSelect={() => pickInlineRecord(record)}
+                />
+              ))}
+              {hashSearch.state === 'loading' && (
+                <View style={styles.hashLoadingMore}>
+                  <ActivityIndicator size="small" />
+                </View>
+              )}
+            </ScrollView>
+          )}
+        </View>
+      )}
       {suggestions.length > 0 && (
         <View style={[styles.suggestions, { backgroundColor: theme.card, borderColor: theme.border }]}>
           {suggestions.map((p) => (
             <Pressable key={p.userId} accessibilityRole="button" accessibilityLabel={`Mention ${p.name ?? 'Staff'}`} style={styles.suggestion}
-              onPress={() => { const pick = { userId: p.userId, name: p.name ?? 'Staff' }; setDraft((d) => completeMention(d, pick)); setPicks((x) => [...x, pick]) }}>
+              onPress={() => {
+                const pick = { userId: p.userId, name: p.name ?? 'Staff' }
+                setDraft((d) => {
+                  const next = completeMention(d, pick)
+                  selectionRef.current = { start: next.length, end: next.length }
+                  setCaret({ start: next.length, end: next.length })
+                  return next
+                })
+                setPicks((x) => [...x, pick])
+              }}>
               <Face person={p} size={28} />
               <Text variant="title" numberOfLines={1}>{p.name ?? 'Staff'}</Text>
             </Pressable>
@@ -213,7 +410,7 @@ export function Composer({ model, userId, bottom, platform, playback, replyTo, e
           <View style={styles.flex}>
             <Text variant="label" color={theme.accentText}>{editing ? 'Editing' : `Replying to ${nameOf(replyTo!.authorId) ?? 'Staff'}`}</Text>
             <Text variant="small" numberOfLines={1} color={theme.muted}>{previewText({ body: (editing ?? replyTo)!.body, deleted: false,
-              media: (editing ?? replyTo)!.attachments.length ? { count: (editing ?? replyTo)!.attachments.length, voice: (editing ?? replyTo)!.attachments.some((a) => a.kind === 'voice') } : null }, nameOf)}</Text>
+              media: messageMediaSummary((editing ?? replyTo)!) }, nameOf)}</Text>
           </View>
           <Pressable accessibilityRole="button" accessibilityLabel={editing ? 'Cancel editing' : 'Cancel reply'} hitSlop={8}
             onPress={() => { if (editing) clear(); onClearContext() }}>
@@ -221,7 +418,26 @@ export function Composer({ model, userId, bottom, platform, playback, replyTo, e
           </Pressable>
         </View>
       )}
-      {pending.map((p) => (
+      {!editing && pendingRecords.length > 0 && (
+        <ScrollView
+          nestedScrollEnabled
+          keyboardShouldPersistTaps="handled"
+          style={styles.stagedRecordsScroll}
+          contentContainerStyle={styles.stagedRecordsContent}
+          accessibilityLabel="Records to send"
+        >
+          {pendingRecords.map((record) => (
+            <RecordCard
+              key={recordKey(record)}
+              record={record}
+              platform={platform}
+              variant="compact"
+              onRemove={model.isRecordLocked(record) ? undefined : () => model.removePendingRecord(record)}
+            />
+          ))}
+        </ScrollView>
+      )}
+      {!editing && pending.map((p) => (
         <View key={p.id} style={[styles.context, { backgroundColor: theme.canvas, borderColor: p.state === 'failed' ? theme.danger : theme.accentText }]}>
           <FeatureIcon name={p.file.kind === 'voice' ? 'mic-01' : p.file.mimeType?.startsWith('image/') ? 'image-01' : 'file-02'} size={20} color={theme.accentText} />
           <View style={styles.flex}>
@@ -249,8 +465,29 @@ export function Composer({ model, userId, bottom, platform, playback, replyTo, e
           {RNPlatform.OS === 'ios' && (
             <View pointerEvents="none" style={[styles.glassBacking, { backgroundColor: theme.canvas }]} />
           )}
-          <TextInput value={draft} onChangeText={setDraft} placeholder={editing ? 'Edit message' : 'Message'} placeholderTextColor={theme.muted} multiline maxLength={4000}
-            accessibilityLabel="Message" style={[type.field, styles.input, { color: theme.text }]} />
+          <TextInput
+            ref={inputRef}
+            value={draft}
+            onChangeText={handleChangeText}
+            onFocus={() => setFocused(true)}
+            onBlur={() => setFocused(false)}
+            onSelectionChange={(e) => {
+              const sel = e.nativeEvent.selection
+              selectionRef.current = sel
+              setCaret(sel)
+            }}
+            onKeyPress={(e) => {
+              if (e.nativeEvent.key === 'Escape' && showHashSuggestions && hashMatch) {
+                setDismissedHashStart(hashMatch.start)
+              }
+            }}
+            placeholder={editing ? 'Edit message' : 'Message'}
+            placeholderTextColor={theme.muted}
+            multiline
+            maxLength={4000}
+            accessibilityLabel="Message"
+            style={[type.field, styles.input, { color: theme.text }]}
+          />
           {showSend ? (
             <Pressable accessibilityRole="button" accessibilityLabel={editing ? 'Save edit' : 'Send'} disabled={!canSend}
               onPress={() => void send()} style={[styles.send, { backgroundColor: theme.accent, opacity: canSend ? 1 : 0.4 }]}>
@@ -289,5 +526,14 @@ const styles = StyleSheet.create({
   tabular: { fontVariant: ['tabular-nums'] },
   suggestions: { marginHorizontal: 12, marginBottom: 6, borderRadius: 16, borderWidth: StyleSheet.hairlineWidth * 2, overflow: 'hidden' },
   suggestion: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingVertical: 8 },
-  context: { flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: 12, marginBottom: 6, borderLeftWidth: 3, paddingLeft: 10 },
+  hashHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 8, borderBottomWidth: StyleSheet.hairlineWidth },
+  hashDismiss: { width: 28, height: 28, alignItems: 'center', justifyContent: 'center' },
+  hashNotice: { padding: 8 },
+  hashState: { paddingVertical: 14, alignItems: 'center', justifyContent: 'center' },
+  hashLoadingMore: { paddingVertical: 6, alignItems: 'center', justifyContent: 'center' },
+  hashScroll: { maxHeight: 220 },
+  hashList: { padding: 8, gap: 6 },
+  stagedRecordsScroll: { maxHeight: 248, marginBottom: 6 },
+  stagedRecordsContent: { paddingHorizontal: 12, gap: 6 },
+  context: { flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: 12, marginBottom: 6, borderStartWidth: 3, paddingStart: 10 },
 })

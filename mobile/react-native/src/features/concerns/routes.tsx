@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react'
+import type { ConcernRecord } from '../records/index.ts'
 import type { SessionsPlatform } from '../sessions/screens/platform.ts'
 import { ConversationView } from './ConversationView.tsx'
 import { CreateConcern } from './CreateConcern.tsx'
@@ -6,15 +7,18 @@ import { CreateModel, DirectModel, ThreadModel, type ConcernDeps, type InboxMode
 import type { ConcernsNavigator, ConversationRef } from './navigation.ts'
 import { StartDirect } from './StartDirect.tsx'
 
-type Platform = Pick<SessionsPlatform, 'Header' | 'Sheet' | 'present' | 'useBottomInset' | 'openSettings'>
+type Platform = Pick<SessionsPlatform, 'Header' | 'Icon' | 'Sheet' | 'present' | 'useBottomInset' | 'openSettings'>
 
 /** A conversation route: its model lives as long as the route, in the academy selection it was opened in. */
-export function ConversationRoute({ deps, conversation, academyIcon, academyName, platform }: {
+export function ConversationRoute({ deps, conversation, academyIcon, academyName, platform, onOpenRecord }: {
   deps: ConcernDeps; conversation: ConversationRef; academyIcon: string; academyName: string | null; platform: Platform
+  onOpenRecord?: (record: ConcernRecord) => void
 }) {
-  const [model] = useState(() => new ThreadModel(deps, conversation.id, conversation.lastReadSeq))
+  const [model] = useState(
+    () => new ThreadModel(deps, conversation.id, conversation.lastReadSeq, { formal: !conversation.direct && !conversation.pinned }),
+  )
   return <ConversationView model={model} title={conversation.name} direct={conversation.direct} pinned={conversation.pinned} userId={deps.userId}
-    academyIcon={academyIcon} academyName={academyName} platform={platform} />
+    academyIcon={academyIcon} academyName={academyName} platform={platform} onOpenRecord={onOpenRecord} />
 }
 
 export function CreateRoute({ deps, onCreated, onCancel, platform }: {
@@ -40,14 +44,15 @@ export function DirectRoute({ deps, onStarted, onCancel, platform }: {
 type StackRoutes = readonly Readonly<{ key: string; element: ReactNode; guarded?: boolean }>[]
 
 /** The Concerns tab's pushed routes for one academy selection (conversations, a new concern, a new private chat). */
-export function concernRoutes({ navigator, deps, inbox, academyIcon, academyName, platform }: {
+export function concernRoutes({ navigator, deps, inbox, academyIcon, academyName, platform, onOpenRecord }: {
   navigator: ConcernsNavigator; deps: ConcernDeps; inbox: InboxModel; academyIcon: string; academyName: string | null; platform: Platform
+  onOpenRecord?: (record: ConcernRecord) => void
 }): StackRoutes {
   return navigator.path.map((route, index) => ({
     key: route.key,
     guarded: route.kind !== 'conversation',
     element: route.kind === 'conversation'
-      ? <ConversationRoute key={route.key} deps={deps} conversation={route.conversation} academyIcon={academyIcon} academyName={academyName} platform={platform} />
+      ? <ConversationRoute key={route.key} deps={deps} conversation={route.conversation} academyIcon={academyIcon} academyName={academyName} platform={platform} onOpenRecord={onOpenRecord} />
       : route.kind === 'create'
         ? <CreateRoute key={route.key} deps={deps} platform={platform} onCancel={() => navigator.pop(index)}
             onCreated={(conversation) => { navigator.replaceTop(conversation); void inbox.load() }} />

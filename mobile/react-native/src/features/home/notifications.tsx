@@ -6,9 +6,9 @@ import { FeatureIcon } from '../../platform/chrome/FeatureIcon.tsx'
 import { useModel } from '../sessions/screens/hooks.ts'
 import type { SessionsPlatform } from '../sessions/screens/platform.ts'
 import type { Chat } from './api.ts'
-import type { AppNotification, NotificationsModel } from './notificationsModel.ts'
+import { notificationPreview, type AppNotification, type NotificationsModel } from './notificationsModel.ts'
 
-export { decodeNotifications, NotificationsModel, type AppNotification, type NotificationsDeps } from './notificationsModel.ts'
+export { decodeNotifications, notificationPreview, NotificationsModel, type AppNotification, type NotificationMedia, type NotificationsDeps } from './notificationsModel.ts'
 
 const WHAT: Record<string, string> = {
   concern_added: 'Added you', concern_message: 'New message', concern_mention: 'Mentioned you', concern_settled: 'Settled', concern_reopened: 'Reopened',
@@ -51,18 +51,21 @@ export function NotificationsSheet({ model, academyId, announcementUnread = 0, o
     body = (
       <>
         {announcementRow}
-        {model.items.map((item) => (
-          <Pressable key={item.id} accessibilityRole="button" onPress={() => open(item)}
-            accessibilityLabel={[item.concernTitle, WHAT[item.kind] ?? 'Update', item.actorName, item.body, item.read ? null : 'Unread'].filter(Boolean).join(', ')}
-            style={({ pressed }) => [styles.row, { borderColor: theme.border }, pressed && { backgroundColor: theme.fill }]}>
-            <View style={[styles.dot, { backgroundColor: item.read ? 'transparent' : theme.accent }]} />
-            <View style={styles.text}>
-              <Text variant="title" numberOfLines={1}>{item.concernTitle}</Text>
-              <Text variant="small" color={theme.muted} numberOfLines={2}>{[WHAT[item.kind] ?? 'Update', item.actorName, item.body].filter(Boolean).join(' · ')}</Text>
-            </View>
-            <FeatureIcon name="chevron-right" size={16} color={theme.muted} />
-          </Pressable>
-        ))}
+        {model.items.map((item) => {
+          const preview = notificationPreview(item)
+          return (
+            <Pressable key={item.id} accessibilityRole="button" onPress={() => open(item)}
+              accessibilityLabel={[item.concernTitle, WHAT[item.kind] ?? 'Update', item.actorName, preview, item.read ? null : 'Unread'].filter(Boolean).join(', ')}
+              style={({ pressed }) => [styles.row, { borderColor: theme.border }, pressed && { backgroundColor: theme.fill }]}>
+              <View style={[styles.dot, { backgroundColor: item.read ? 'transparent' : theme.accent }]} />
+              <View style={styles.text}>
+                <Text variant="title" numberOfLines={1}>{item.concernTitle}</Text>
+                <Text variant="small" color={theme.muted} numberOfLines={2}>{[WHAT[item.kind] ?? 'Update', item.actorName, preview].filter(Boolean).join(' · ')}</Text>
+              </View>
+              <FeatureIcon name="chevron-right" size={16} color={theme.muted} />
+            </Pressable>
+          )
+        })}
       </>
     )
   }

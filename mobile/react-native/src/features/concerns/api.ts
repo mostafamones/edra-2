@@ -1,5 +1,7 @@
 // Wire decoders for the staff concerns API (web/docs/api/concerns.openapi.yaml). Snake case in, camel out. A
 // response missing a field the companion relies on is unreadable rather than guessed.
+import { adaptConcernRecord, adaptConcernRecords } from '../records/adapters.ts'
+import type { ConcernRecord } from '../records/contract.ts'
 
 type Json = Record<string, unknown>
 const obj = (v: unknown, key: string): Json => {
@@ -27,8 +29,16 @@ const person = (v: unknown): Person => {
   return { userId: str(j, 'user_id'), name: nstr(j, 'name'), avatarUrl: nstr(j, 'avatar_url') }
 }
 
-export type MediaSummary = Readonly<{ count: number; voice: boolean }> | null
-const media = (v: unknown): MediaSummary => (v ? { count: num(obj(v, 'media'), 'count'), voice: obj(v, 'media').voice === true } : null)
+export type MediaSummary = Readonly<{ count: number; voice: boolean; seconds?: number | null; records?: number }> | null
+const media = (v: unknown): MediaSummary => {
+  if (!v) return null
+  const m = obj(v, 'media')
+  const count = num(m, 'count')
+  const voice = m.voice === true
+  const seconds = typeof m.seconds === 'number' ? m.seconds : null
+  const records = typeof m.records === 'number' && m.records > 0 ? m.records : undefined
+  return Object.freeze({ count, voice, ...(seconds !== null ? { seconds } : {}), ...(records !== undefined ? { records } : {}) })
+}
 
 export type Status = 'ongoing' | 'settled'
 
@@ -92,21 +102,24 @@ export type Message = Readonly<{
   replyTo: Readonly<{ id: string; authorId: string; authorName: string | null; body: string | null; deleted: boolean; media: MediaSummary }> | null
   reactions: readonly Readonly<{ emoji: string; userIds: readonly string[] }>[]
   attachments: readonly Attachment[]
+  records: readonly ConcernRecord[]
 }>
 
 export function decodeMessage(value: unknown): Message {
   const m = obj(value, 'message')
   const reply = m.reply_to ? obj(m.reply_to, 'reply_to') : null
+  const deletedAt = nstr(m, 'deleted_at')
   return Object.freeze({
     id: str(m, 'id'), seq: num(m, 'seq'), revision: typeof m.revision === 'number' ? m.revision : 0, authorId: str(m, 'author_id'),
     authorName: nstr(m, 'author_name'), body: nstr(m, 'body'), mentions: optArr(m, 'mentions').map(String), createdAt: str(m, 'created_at'),
-    editedAt: nstr(m, 'edited_at'), deletedAt: nstr(m, 'deleted_at'),
+    editedAt: nstr(m, 'edited_at'), deletedAt,
     replyTo: reply && { id: str(reply, 'id'), authorId: str(reply, 'author_id'), authorName: nstr(reply, 'author_name'), body: nstr(reply, 'body'), deleted: reply.deleted === true, media: media(reply.media) },
     reactions: optArr(m, 'reactions').map((v) => {
       const r = obj(v, 'reaction')
       return { emoji: str(r, 'emoji'), userIds: arr(r.user_ids, 'user_ids').map(String) }
     }),
-    attachments: optArr(m, 'attachments').map(decodeAttachment),
+    attachments: deletedAt ? [] : optArr(m, 'attachments').map(decodeAttachment),
+    records: deletedAt ? [] : Object.freeze(adaptConcernRecords(optArr(m, 'records'))),
   })
 }
 
@@ -148,12 +161,19 @@ export function decodeDetail(value: unknown): Detail {
   })
 }
 
-export type HistoryItem = Readonly<{ id: string; kind: string; occurredAt: string; actorName: string | null; subjectName: string | null; note: string | null }>
+export type HistoryItem = Readonly<{ id: string; kind: string; occurredAt: string; actorName: string | null; subjectName: string | null; note: string | null; record: ConcernRecord | null }>
 export const decodeHistory = (value: unknown): readonly HistoryItem[] =>
   arr(obj(value, 'history').items, 'items').map((v) => {
     const h = obj(v, 'item')
-    return { id: str(h, 'id'), kind: str(h, 'kind'), occurredAt: str(h, 'occurred_at'), actorName: nstr(h, 'actor_name'), subjectName: nstr(h, 'subject_name'), note: nstr(h, 'note') }
+    return Object.freeze({
+      id: str(h, 'id'), kind: str(h, 'kind'), occurredAt: str(h, 'occurred_at'),
+      actorName: nstr(h, 'actor_name'), subjectName: nstr(h, 'subject_name'), note: nstr(h, 'note'),
+      record: h.record ? adaptConcernRecord(h.record) : null,
+    })
   })
+
+export const decodeLinks = (value: unknown): readonly ConcernRecord[] =>
+  Object.freeze(adaptConcernRecords(arr(obj(value, 'links').items, 'items')))
 
 export type StaffMember = Readonly<{ userId: string; role: string; name: string | null; avatarUrl: string | null }>
 export const decodeStaff = (value: unknown): readonly StaffMember[] =>
@@ -162,9 +182,9 @@ export const decodeStaff = (value: unknown): readonly StaffMember[] =>
     return { userId: str(s, 'user_id'), role: str(s, 'role'), name: nstr(s, 'name'), avatarUrl: nstr(s, 'avatar_url') }
   })
 
-export type SearchHit = Readonly<{ concernId: string; title: string; status: Status; messageId: string | null; body: string | null; authorName: string | null; createdAt: string }>
+export type SearchHit = Readonly<{ concernId: string; title: string; status: Status; messageId: string | null; body: string | null; authorName: string | null; createdAt: string; media: MediaSummary }>
 export const decodeSearch = (value: unknown): readonly SearchHit[] =>
   arr(obj(value, 'search').items, 'items').map((v) => {
     const h = obj(v, 'hit')
-    return { concernId: str(h, 'concern_id'), title: str(h, 'title'), status: str(h, 'status') as Status, messageId: nstr(h, 'message_id'), body: nstr(h, 'body'), authorName: nstr(h, 'author_name'), createdAt: str(h, 'created_at') }
+    return { concernId: str(h, 'concern_id'), title: str(h, 'title'), status: str(h, 'status') as Status, messageId: nstr(h, 'message_id'), body: nstr(h, 'body'), authorName: nstr(h, 'author_name'), createdAt: str(h, 'created_at'), media: media(h.media) }
   })

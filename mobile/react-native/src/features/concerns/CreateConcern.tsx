@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState, type ComponentRef } from 'react'
+import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react'
 import { Pressable, ScrollView, StyleSheet, Switch, TextInput, View } from 'react-native'
-import { Notice, Text } from '../../design/components.tsx'
+import { Notice, SecondaryButton, Text } from '../../design/components.tsx'
 import { DIVIDER } from '../../design/divider.ts'
 import { useKeyboardInset } from '../../platform/chrome/useKeyboardInset.ts'
 import { useTheme } from '../../design/theme.ts'
@@ -8,40 +8,54 @@ import { type } from '../../design/type.ts'
 import { useEditorGuard } from '../../design/useEditorGuard.ts'
 import { GlassCapsule } from '../../platform/chrome/Controls'
 import { FeatureIcon } from '../../platform/chrome/FeatureIcon.tsx'
+import {
+  RecordCardList, recordKey, RecordPicker, RecordSearchController, toRecordRef,
+  type ConcernLinkRecord, type RecordSearchSource,
+} from '../records/index.ts'
 import { useModel } from '../sessions/screens/hooks.ts'
 import type { SessionsPlatform } from '../sessions/screens/platform.ts'
 import { Pending, SearchField, SectionTitle } from '../teaching/ui.tsx'
 import type { StaffMember } from './api.ts'
 import { Face } from './Faces.tsx'
-import type { CreateModel } from './models.ts'
+import { RECORD_LIMITS, type CreateModel } from './models.ts'
 import { completeMention, encodeMentions, mentionQuery, type MentionPick } from './present.ts'
 
 /**
  * createchat.html: a new concern (Owners, Head Admins, Admins; the server rechecks) with a title, participants or
- * the whole team, and a text opening message whose composer keeps @ inside the field and a separate send arrow.
- * The title and participants stay until the first message succeeds; retries reuse the same ids.
+ * the whole team, optional linked records when an authorized pre-creation candidate source is available, and a text
+ * opening message whose composer keeps @ inside the field and a separate send arrow.
+ * The title, participants and chosen records stay until the first message succeeds; retries reuse the same ids.
  */
-export function CreateConcern({ model, userId, onCreated, onCancel, platform }: {
+export function CreateConcern({ model, userId, onCreated, onCancel, platform, recordSource = null }: {
   model: CreateModel
   userId: string
   onCreated: (concernId: string, title: string) => void
   onCancel: () => void
-  platform: Pick<SessionsPlatform, 'Header' | 'present' | 'useBottomInset'>
+  platform: Pick<SessionsPlatform, 'Header' | 'Icon' | 'Sheet' | 'present' | 'useBottomInset'>
+  /** Optional authorized pre-creation record candidate source (live bearer API currently requires an existing concernId). */
+  recordSource?: RecordSearchSource<ConcernLinkRecord> | null
 }) {
   const theme = useTheme()
   useModel(model)
   const [title, setTitle] = useState('')
   const [wholeTeam, setWholeTeam] = useState(false)
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set())
+  const [records, setRecords] = useState<ConcernLinkRecord[]>([])
+  const [recordPickerOpen, setRecordPickerOpen] = useState(false)
   const [filter, setFilter] = useState('')
   const [draft, setDraft] = useState('')
   const [picks, setPicks] = useState<MentionPick[]>([])
   const [staff, setStaff] = useState<readonly StaffMember[] | string | null>(null)
   useEffect(() => void model.staff().then(setStaff), [model])
+  const searchController = useMemo(
+    () => (recordSource ? new RecordSearchController<ConcernLinkRecord>(recordSource) : null),
+    [recordSource],
+  )
+  useEffect(() => () => searchController?.dispose(), [searchController])
   const viewport = useRef<ComponentRef<typeof View>>(null)
   const keyboard = useKeyboardInset(viewport)
   const bottom = Math.max(0, platform.useBottomInset() - keyboard)
-  const dirty = !!title.trim() || !!draft.trim() || chosen.size > 0 || wholeTeam
+  const dirty = !!title.trim() || !!draft.trim() || chosen.size > 0 || wholeTeam || records.length > 0
   const cancel = useEditorGuard({ dirty, busy: model.busy, onLeave: onCancel, present: platform.present })
   const others = Array.isArray(staff) ? staff.filter((s) => s.userId !== userId) : []
   const shown = others.filter((s) => (s.name ?? '').toLocaleLowerCase().includes(filter.trim().toLocaleLowerCase()))
@@ -51,7 +65,14 @@ export function CreateConcern({ model, userId, onCreated, onCancel, platform }: 
   const ready = !!title.trim() && !!draft.trim() && (wholeTeam || chosen.size > 0) && !model.busy
   const create = async () => {
     const { body, mentions } = encodeMentions(draft, picks)
-    const id = await model.create({ title, body, participantIds: wholeTeam ? [] : [...chosen], wholeTeam, mentions: mentions.filter((m) => wholeTeam || chosen.has(m)) })
+    const id = await model.create({
+      title,
+      body,
+      participantIds: wholeTeam ? [] : [...chosen],
+      wholeTeam,
+      mentions: mentions.filter((m) => wholeTeam || chosen.has(m)),
+      records: records.map(toRecordRef),
+    })
     if (id) onCreated(id, title.trim())
   }
   return (
@@ -93,6 +114,27 @@ export function CreateConcern({ model, userId, onCreated, onCancel, platform }: 
               </View>}
             </>
           ))}
+          {searchController && (
+            <>
+              <SectionTitle gap={12} title="Linked records" detail={records.length ? String(records.length) : undefined} />
+              <SecondaryButton
+                title="Link a record"
+                disabled={model.busy || records.length >= RECORD_LIMITS.perConcern}
+                onPress={() => {
+                  searchController.setQuery('')
+                  setRecordPickerOpen(true)
+                }}
+              />
+              <RecordCardList
+                records={records}
+                platform={platform}
+                onRemoveRecord={(record) => {
+                  const key = recordKey(record)
+                  setRecords((current) => current.filter((item) => recordKey(item) !== key))
+                }}
+              />
+            </>
+          )}
         </ScrollView>
         <View style={{ paddingBottom: bottom + 8 }}>
           {suggestions.length > 0 && (
@@ -121,6 +163,30 @@ export function CreateConcern({ model, userId, onCreated, onCancel, platform }: 
           </View>
         </View>
       </View>
+      {searchController && (
+        <platform.Sheet visible={recordPickerOpen} onDismiss={() => setRecordPickerOpen(false)}>
+          {recordPickerOpen && (
+            <RecordPicker
+              controller={searchController}
+              platform={platform}
+              title="Link a record"
+              selectedRefs={records}
+              omitSelected
+              bottomInset={bottom}
+              onSelect={(record) => {
+                setRecords((current) => {
+                  if (current.length >= RECORD_LIMITS.perConcern) return current
+                  const key = recordKey(record)
+                  if (current.some((item) => recordKey(item) === key)) return current
+                  return [...current, record]
+                })
+                setRecordPickerOpen(false)
+              }}
+              onBack={() => setRecordPickerOpen(false)}
+            />
+          )}
+        </platform.Sheet>
+      )}
     </View>
   )
 }
