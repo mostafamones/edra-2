@@ -17,12 +17,15 @@ import {
   markAnnouncementRead,
   previewAudienceCounts,
   putReaction,
-  searchAttachableRecords,
   searchAudienceOptions,
   updateAnnouncement,
   withdrawAnnouncement,
   type ApiCallResult,
 } from './api.ts'
+import { adaptAnnouncementRecord } from '../records/adapters.ts'
+import { toRecordRef } from '../records/contract.ts'
+import { RecordSearchController } from '../records/search.ts'
+import { createAnnouncementRecordSource } from '../records/sources.ts'
 import { defaultCairoInputs, isoToCairoInputs, validateCairoSchedule } from './cairoTime.ts'
 import {
   ANNOUNCEMENT_BODY_MAX,
@@ -137,18 +140,14 @@ export class AnnouncementsModel extends Model {
   audienceSearchState: 'idle' | 'loading' | 'loaded' | 'failed' = 'idle'
   audienceSearchError: string | null = null
 
-  // Record picker
-  recordOptions: AnnouncementRecord[] = []
-  recordsHasMore = false
-  recordsSearchState: 'idle' | 'loading' | 'loadingMore' | 'loaded' | 'failed' = 'idle'
-  recordsSearchError: string | null = null
+  // Record picker (shared controller)
+  readonly recordSearch: RecordSearchController<AnnouncementRecord>
 
   private readonly contextReq = new LatestRequest()
   private readonly listReq = new LatestRequest()
   private readonly detailReq = new LatestRequest()
   private readonly previewReq = new LatestRequest()
   private readonly audienceReq = new LatestRequest()
-  private readonly recordsReq = new LatestRequest()
   private readonly reactorsReq = new LatestRequest()
   private readonly onScopeAbort: () => void
 
@@ -164,6 +163,7 @@ export class AnnouncementsModel extends Model {
     this.deps = deps
     this.box = options?.initialBox ?? 'sent'
     this.onRefreshUnread = options?.onRefreshUnread
+    this.recordSearch = new RecordSearchController(createAnnouncementRecordSource(deps, deps.context))
     this.onScopeAbort = () => this.dispose()
     if (deps.scope.signal.aborted) {
       this.dispose()
@@ -186,7 +186,7 @@ export class AnnouncementsModel extends Model {
     this.detailReq.cancel()
     this.previewReq.cancel()
     this.audienceReq.cancel()
-    this.recordsReq.cancel()
+    this.recordSearch.dispose()
     this.reactorsReq.cancel()
   }
 
@@ -503,7 +503,8 @@ export class AnnouncementsModel extends Model {
     const cairo = defaultCairoInputs()
     const targets = prefill ? [prefill.target] : []
     const audienceMode: AnnouncementMode = targets.some((t) => t.kind === 'staff') ? 'staff' : 'students'
-    const record = prefill?.records[0] ?? null
+    const rawRecord = prefill?.records[0] ?? null
+    const record = rawRecord ? (adaptAnnouncementRecord(rawRecord) ?? rawRecord) : null
     const draft: ComposerState = {
       mode: 'create',
       editingId: null,
@@ -535,7 +536,8 @@ export class AnnouncementsModel extends Model {
 
   openEditComposer(announcement: StaffAnnouncement): void {
     const cairo = announcement.scheduled_for ? isoToCairoInputs(announcement.scheduled_for) : defaultCairoInputs()
-    const record = announcement.records[0] ?? null
+    const rawRecord = announcement.records[0] ?? null
+    const record = rawRecord ? (adaptAnnouncementRecord(rawRecord) ?? rawRecord) : null
     const timing: TimingChoice = announcement.publish_on
       ? 'on_publish'
       : announcement.state === 'scheduled'
@@ -601,7 +603,7 @@ export class AnnouncementsModel extends Model {
   closeComposer(): void {
     this.previewReq.cancel()
     this.audienceReq.cancel()
-    this.recordsReq.cancel()
+    this.recordSearch.setSource(createAnnouncementRecordSource(this.deps, this.deps.context))
     this.composer = null
     this.changed()
   }
@@ -790,38 +792,6 @@ export class AnnouncementsModel extends Model {
     this.changed()
   }
 
-  async searchRecords(q: string, mode: 'initial' | 'more' = 'initial'): Promise<void> {
-    const ctx = this.deps.context
-    const offset = mode === 'more' ? this.recordOptions.length : 0
-    if (mode === 'more' && (!this.recordsHasMore || this.recordsSearchState === 'loadingMore')) return
-
-    const ticket = this.recordsReq.begin()
-    this.recordsSearchState = mode === 'more' ? 'loadingMore' : 'loading'
-    this.recordsSearchError = null
-    this.changed()
-
-    const res = await searchAttachableRecords(this.deps, ctx, { q, offset }, ticket.signal)
-    if (!res || !ticket.isCurrent() || !this.isAlive(ctx)) return
-
-    if (res.ok) {
-      if (mode === 'more') {
-        const seen = new Set(this.recordOptions.map((r) => `${r.kind}:${r.id}`))
-        this.recordOptions = [
-          ...this.recordOptions,
-          ...res.data.items.filter((r) => !seen.has(`${r.kind}:${r.id}`)),
-        ]
-      } else {
-        this.recordOptions = res.data.items
-      }
-      this.recordsHasMore = res.data.has_more
-      this.recordsSearchState = 'loaded'
-    } else {
-      this.recordsSearchState = mode === 'more' && this.recordOptions.length > 0 ? 'loaded' : 'failed'
-      this.recordsSearchError = res.message
-    }
-    this.changed()
-  }
-
   validateForSubmit(intent: 'draft' | 'primary', now: Date = new Date()): ValidationResult {
     const c = this.composer
     if (!c) return { ok: false, message: 'Composer is closed.' }
@@ -846,7 +816,7 @@ export class AnnouncementsModel extends Model {
             mode: c.audienceMode,
             delivery: c.audienceMode === 'staff' ? null : c.delivery,
             targets: c.targets.map((t) => ({ kind: t.kind, id: t.id })),
-            records: c.record ? [{ kind: c.record.kind, id: c.record.id }] : [],
+            records: c.record ? [toRecordRef(c.record)] : [],
             publish_on: null,
           },
           action: 'publish',
@@ -903,7 +873,7 @@ export class AnnouncementsModel extends Model {
       mode: c.audienceMode,
       delivery: c.audienceMode === 'staff' ? null : c.delivery,
       targets: c.targets.map((t) => ({ kind: t.kind, id: t.id })),
-      records: c.record ? [{ kind: c.record.kind, id: c.record.id }] : [],
+      records: c.record ? [toRecordRef(c.record)] : [],
       publish_on: publishOn,
     }
 

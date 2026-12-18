@@ -1,15 +1,12 @@
 import type { ReactNode } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
-import { Artwork } from '../../design/artwork/Artwork.tsx'
 import { Card, Text } from '../../design/components.tsx'
 import { useTheme } from '../../design/theme.ts'
 import type { SessionsPlatform } from '../sessions/screens/platform.ts'
-import { formatShortDate } from './cairoTime.ts'
+import { formatShortDate } from '../records/time.ts'
 import {
   QUICK_REACTIONS,
   type AnnouncementListItem,
-  type AnnouncementRecord,
-  type AnnouncementRecordKind,
   type AnnouncementState,
   type Counts,
   type ReactionEntry,
@@ -149,116 +146,6 @@ export function SegmentedControl<T extends string>({
         )
       })}
     </View>
-  )
-}
-
-function recordIconName(kind: AnnouncementRecordKind): string {
-  switch (kind) {
-    case 'content_lesson':
-      return 'hugeicons-book-open-01'
-    case 'schedule':
-      return 'hugeicons-calendar-03'
-    case 'session':
-      return 'hugeicons-clock-01'
-    case 'assignment':
-      return 'hugeicons-file-edit'
-    case 'exam':
-      return 'hugeicons-checkmark-badge-01'
-  }
-}
-
-function recordKindLabel(kind: AnnouncementRecordKind): string {
-  switch (kind) {
-    case 'content_lesson':
-      return 'Lesson'
-    case 'schedule':
-      return 'Class'
-    case 'session':
-      return 'Session'
-    case 'assignment':
-      return 'Assignment'
-    case 'exam':
-      return 'Exam'
-  }
-}
-
-export function RecordCard({
-  record,
-  platform,
-  onPress,
-  onRemove,
-}: {
-  record: AnnouncementRecord
-  platform: SessionsPlatform
-  onPress?: () => void
-  onRemove?: () => void
-}) {
-  const theme = useTheme()
-  const unavailable = record.label === null
-  const interactive = !unavailable && !!onPress
-
-  const content = (
-    <View style={[styles.recordRow, { backgroundColor: theme.fill, borderColor: theme.border }]}>
-      {record.kind === 'content_lesson' && !unavailable ? (
-        <Artwork
-          artwork={record.artwork}
-          artwork_color={record.artwork_color}
-          size={40}
-          fallback={
-            <View style={[styles.recordIconBox, { backgroundColor: theme.soft }]}>
-              <platform.Icon name={recordIconName(record.kind)} size={20} color={theme.accentText} />
-            </View>
-          }
-        />
-      ) : (
-        <View style={[styles.recordIconBox, { backgroundColor: unavailable ? theme.card : theme.soft }]}>
-          <platform.Icon
-            name={recordIconName(record.kind)}
-            size={20}
-            color={unavailable ? theme.muted : theme.accentText}
-          />
-        </View>
-      )}
-      <View style={styles.recordBody}>
-        <Text variant="label" color={theme.muted}>
-          {recordKindLabel(record.kind)}
-          {record.pending ? ' · Pending release' : ''}
-        </Text>
-        <Text variant="callout" color={unavailable ? theme.muted : theme.text} numberOfLines={2}>
-          {unavailable ? 'Unavailable' : record.label}
-        </Text>
-        {!unavailable && !!record.info && (
-          <Text variant="caption" color={theme.muted} numberOfLines={1}>
-            {record.info}
-          </Text>
-        )}
-      </View>
-      {onRemove ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Remove attached record"
-          hitSlop={8}
-          onPress={onRemove}
-          style={styles.recordAction}
-        >
-          <platform.Icon name="hugeicons-cancel-01" size={18} color={theme.muted} />
-        </Pressable>
-      ) : interactive ? (
-        <platform.Icon name="hugeicons-chevron-right" size={16} color={theme.muted} />
-      ) : null}
-    </View>
-  )
-
-  if (!interactive) return content
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`${recordKindLabel(record.kind)}: ${record.label}`}
-      onPress={onPress}
-      style={({ pressed }) => ({ opacity: pressed ? 0.75 : 1 })}
-    >
-      {content}
-    </Pressable>
   )
 }
 
@@ -531,23 +418,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     borderRadius: 9,
   },
-  recordRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    padding: 10,
-    borderRadius: 12,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  recordIconBox: {
-    width: 40,
-    height: 40,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  recordBody: { flex: 1, minWidth: 0, gap: 2 },
-  recordAction: { padding: 4 },
   cardGap: { gap: 8 },
   cardHeader: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   cardAuthorWrap: { flex: 1, minWidth: 0 },

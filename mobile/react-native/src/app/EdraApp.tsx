@@ -44,7 +44,8 @@ import { StartSessionSheet } from '../features/sessions/screens/StartSessionScre
 import type { AppChrome, AppServices, EdraAppProps } from './contract.ts'
 import type { Chat } from '../features/home/api.ts'
 import { academyIcon, Shell, type SwitchGuard } from './shell.ts'
-import { openAnnouncementRecord } from './announcementRouting.ts'
+import type { NormalizedRecord } from '../features/records/contract.ts'
+import { openRecord } from './recordRouting.ts'
 
 let processAccess: PlatformAccess | null = null
 
@@ -178,17 +179,20 @@ function SignedInShell({ auth, scope, client, selection, services, chrome, sessi
   }
 
   const handleOpenAnnouncementRecord = (record: AnnouncementRecord) => {
-    if (record.label === null) return
+    if (record.label === null || !context) return
+    const capturedContext = context
     pendingAfterAnnouncementRef.current = () => {
-      if (!context || !selected) return
-      openAnnouncementRecord(record, {
+      if (!scope.isActive || !academies.isCurrent(capturedContext) || !context || !selected) return
+      openRecord(record as NormalizedRecord, {
         context,
         academyName: selected.name,
         learning,
+        students,
         selectTab: shell.selectTab,
         openPage: shell.openPage,
         showSession: shell.showSession,
         openAssignment: shell.openAssignment,
+        hasUnsavedChanges: () => shell.assignments.switchNeedsConfirmation,
       })
     }
     setAnnouncementPresentation(null)

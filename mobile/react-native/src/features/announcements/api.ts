@@ -1,8 +1,10 @@
 import { ApiError, UNREADABLE_RESPONSE, type ApiFailure } from '../../core/api.ts'
 import type { AcademyContext } from '../../core/ownership.ts'
 import { writeOutcome, type WriteOutcome } from '../../core/write.ts'
+import { adaptAnnouncementRecords } from '../records/adapters.ts'
 import type {
   AnnouncementDeps,
+  AnnouncementListItem,
   AnnouncementListPage,
   AnnouncementMode,
   AudienceSearchPage,
@@ -13,7 +15,6 @@ import type {
   PatchAnnouncementBody,
   ReactionSummary,
   ReactorsPage,
-  RecordsSearchPage,
   SaveAnnouncementBody,
   StaffAnnouncement,
   StaffContext,
@@ -111,6 +112,20 @@ export function fetchStaffContext(
   )
 }
 
+function normalizeAnnouncement<T extends StaffAnnouncement>(item: T): T {
+  return {
+    ...item,
+    records: adaptAnnouncementRecords(item.records),
+  }
+}
+
+function normalizeListPage(page: AnnouncementListPage): AnnouncementListPage {
+  return {
+    ...page,
+    items: page.items.map((item: AnnouncementListItem) => normalizeAnnouncement(item)),
+  }
+}
+
 export function fetchAnnouncementsList(
   deps: AnnouncementDeps,
   ctx: AcademyContext,
@@ -133,8 +148,13 @@ export function fetchAnnouncementsList(
     qs.set('before_id', params.beforeId)
   }
   qs.set('limit', String(params.limit ?? 25))
-  return runRequest(deps, ctx, () =>
-    deps.api.get<AnnouncementListPage>(`${basePath(ctx.academyId)}?${qs.toString()}`, { signal, structuredErrors: true }),
+  return runRequest(deps, ctx, async () =>
+    normalizeListPage(
+      await deps.api.get<AnnouncementListPage>(`${basePath(ctx.academyId)}?${qs.toString()}`, {
+        signal,
+        structuredErrors: true,
+      }),
+    ),
   )
 }
 
@@ -144,8 +164,13 @@ export function fetchAnnouncementDetail(
   id: string,
   signal?: AbortSignal,
 ) {
-  return runRequest(deps, ctx, () =>
-    deps.api.get<StaffAnnouncement>(`${basePath(ctx.academyId)}/${id}`, { signal, structuredErrors: true }),
+  return runRequest(deps, ctx, async () =>
+    normalizeAnnouncement(
+      await deps.api.get<StaffAnnouncement>(`${basePath(ctx.academyId)}/${id}`, {
+        signal,
+        structuredErrors: true,
+      }),
+    ),
   )
 }
 
@@ -168,8 +193,12 @@ export function createAnnouncement(
   body: SaveAnnouncementBody,
   idempotencyKey: string,
 ) {
-  return runRequest(deps, ctx, () =>
-    deps.api.post<StaffAnnouncement>(basePath(ctx.academyId), body, idempotencyKey, { structuredErrors: true }),
+  return runRequest(deps, ctx, async () =>
+    normalizeAnnouncement(
+      await deps.api.post<StaffAnnouncement>(basePath(ctx.academyId), body, idempotencyKey, {
+        structuredErrors: true,
+      }),
+    ),
   )
 }
 
@@ -180,8 +209,12 @@ export function updateAnnouncement(
   body: PatchAnnouncementBody,
   idempotencyKey: string,
 ) {
-  return runRequest(deps, ctx, () =>
-    deps.api.patch<StaffAnnouncement>(`${basePath(ctx.academyId)}/${id}`, body, idempotencyKey, { structuredErrors: true }),
+  return runRequest(deps, ctx, async () =>
+    normalizeAnnouncement(
+      await deps.api.patch<StaffAnnouncement>(`${basePath(ctx.academyId)}/${id}`, body, idempotencyKey, {
+        structuredErrors: true,
+      }),
+    ),
   )
 }
 
@@ -207,8 +240,14 @@ export function cancelAnnouncementSchedule(
   expectedVersion: number,
   idempotencyKey: string,
 ) {
-  return runRequest(deps, ctx, () =>
-    deps.api.delete<StaffAnnouncement>(`${basePath(ctx.academyId)}/${id}/schedule?expected_version=${expectedVersion}`, idempotencyKey, { structuredErrors: true }),
+  return runRequest(deps, ctx, async () =>
+    normalizeAnnouncement(
+      await deps.api.delete<StaffAnnouncement>(
+        `${basePath(ctx.academyId)}/${id}/schedule?expected_version=${expectedVersion}`,
+        idempotencyKey,
+        { structuredErrors: true },
+      ),
+    ),
   )
 }
 
@@ -219,8 +258,15 @@ export function correctAnnouncement(
   body: CorrectAnnouncementBody,
   idempotencyKey: string,
 ) {
-  return runRequest(deps, ctx, () =>
-    deps.api.post<StaffAnnouncement>(`${basePath(ctx.academyId)}/${id}/correction`, body, idempotencyKey, { structuredErrors: true }),
+  return runRequest(deps, ctx, async () =>
+    normalizeAnnouncement(
+      await deps.api.post<StaffAnnouncement>(
+        `${basePath(ctx.academyId)}/${id}/correction`,
+        body,
+        idempotencyKey,
+        { structuredErrors: true },
+      ),
+    ),
   )
 }
 
@@ -231,8 +277,15 @@ export function withdrawAnnouncement(
   body: WithdrawAnnouncementBody,
   idempotencyKey: string,
 ) {
-  return runRequest(deps, ctx, () =>
-    deps.api.post<StaffAnnouncement>(`${basePath(ctx.academyId)}/${id}/withdrawal`, body, idempotencyKey, { structuredErrors: true }),
+  return runRequest(deps, ctx, async () =>
+    normalizeAnnouncement(
+      await deps.api.post<StaffAnnouncement>(
+        `${basePath(ctx.academyId)}/${id}/withdrawal`,
+        body,
+        idempotencyKey,
+        { structuredErrors: true },
+      ),
+    ),
   )
 }
 
@@ -290,19 +343,5 @@ export function previewAudienceCounts(
 ) {
   return runRequest(deps, ctx, () =>
     deps.api.post<Counts>(`${basePath(ctx.academyId)}/audience`, body, null, { signal, structuredErrors: true }),
-  )
-}
-
-export function searchAttachableRecords(
-  deps: AnnouncementDeps,
-  ctx: AcademyContext,
-  params: { q: string; offset: number },
-  signal?: AbortSignal,
-) {
-  const qs = new URLSearchParams()
-  if (params.q.trim()) qs.set('q', params.q.trim())
-  qs.set('offset', String(params.offset))
-  return runRequest(deps, ctx, () =>
-    deps.api.get<RecordsSearchPage>(`${basePath(ctx.academyId)}/records?${qs.toString()}`, { signal, structuredErrors: true }),
   )
 }

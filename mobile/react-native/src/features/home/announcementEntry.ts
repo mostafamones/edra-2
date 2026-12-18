@@ -1,6 +1,7 @@
 import { ApiError } from '../../core/api.ts'
 import { Model } from '../../core/model.ts'
 import { LatestRequest, type RequestTicket } from '../../core/ownership.ts'
+import { adaptAnnouncementRecords } from '../records/adapters.ts'
 import type { AnnouncementDeps, AnnouncementRecord, Target } from '../announcements/contract.ts'
 
 export type PrefillQuery =
@@ -54,7 +55,7 @@ function decodePrefill(json: unknown): AnnouncementPrefill {
   }
   return {
     target: json.target as Target,
-    records: json.records as AnnouncementRecord[],
+    records: adaptAnnouncementRecords(json.records),
   }
 }
 

@@ -15,13 +15,13 @@ import {
 import { Card, CenterState, Notice, PrimaryButton, SecondaryButton, Text } from '../../design/components.tsx'
 import { useTheme } from '../../design/theme.ts'
 import { type as designType } from '../../design/type.ts'
+import { RecordCard, RecordCardList, RecordPicker, createAnnouncementRecordSource, toRecordRef } from '../records/index.ts'
 import type { MenuItem, SessionsPlatform } from '../sessions/screens/platform.ts'
 import { formatCairoDateTime } from './cairoTime.ts'
 import {
   AnnouncementCard,
   AuthorAvatar,
   ReactionBar,
-  RecordCard,
   SectionCard,
   SegmentedControl,
   StatusPill,
@@ -115,7 +115,6 @@ export function AnnouncementsScreen({
   // Search inputs for pickers & custom emoji
   const [audienceQuery, setAudienceQuery] = useState('')
   const [audienceKind, setAudienceKind] = useState<AudienceFilterKind>('all')
-  const [recordQuery, setRecordQuery] = useState('')
   const [customEmoji, setCustomEmoji] = useState('')
   const [customEmojiError, setCustomEmojiError] = useState<string | null>(null)
 
@@ -148,15 +147,6 @@ export function AnnouncementsScreen({
     }, 250)
     return () => clearTimeout(timer)
   }, [model, route, audienceQuery, audienceKind])
-
-  // Debounced record picker search
-  useEffect(() => {
-    if (route !== 'recordPicker') return
-    const timer = setTimeout(() => {
-      void model.searchRecords(recordQuery, 'initial')
-    }, 250)
-    return () => clearTimeout(timer)
-  }, [model, route, recordQuery])
 
   const handleCancelComposer = useCallback(() => {
     const leave = () => {
@@ -582,14 +572,11 @@ export function AnnouncementsScreen({
 
             {d.records.length > 0 && (
               <SectionCard title="Attached record">
-                {d.records.map((rec) => (
-                  <RecordCard
-                    key={`${rec.kind}:${rec.id}`}
-                    record={rec}
-                    platform={platform}
-                    onPress={rec.label !== null ? () => onOpenRecord(rec) : undefined}
-                  />
-                ))}
+                <RecordCardList
+                  records={d.records}
+                  platform={platform}
+                  onPressRecord={(rec) => onOpenRecord(rec as AnnouncementRecord)}
+                />
               </SectionCard>
             )}
 
@@ -901,61 +888,20 @@ export function AnnouncementsScreen({
 
   // Render RECORD PICKER
   if (route === 'recordPicker' && model.composer) {
+    const selectedRefs = model.composer.record ? [toRecordRef(model.composer.record)] : undefined
     return (
-      <View style={[styles.root, { backgroundColor: theme.canvas }]}>
-        <platform.Header
-          title="Attach record"
-          leading={{ title: 'Back', icon: 'hugeicons-chevron-left', role: 'cancel', onPress: () => setRoute('composer') }}
-          search={{
-            value: recordQuery,
-            onChange: setRecordQuery,
-            placeholder: 'Search records',
-            alwaysVisible: true,
-          }}
-        />
-        {model.recordsSearchState === 'loading' ? (
-          <View style={styles.center}>
-            <ActivityIndicator />
-          </View>
-        ) : model.recordsSearchState === 'failed' && model.recordOptions.length === 0 ? (
-          <CenterState
-            icon="hugeicons-alert-02"
-            title="Couldn't load records"
-            detail={model.recordsSearchError}
-            primary={{ title: 'Retry', onPress: () => void model.searchRecords(recordQuery, 'initial') }}
-            warn
-          />
-        ) : model.recordOptions.length === 0 ? (
-          <CenterState icon="hugeicons-file-02" title="No records found" />
-        ) : (
-          <FlatList
-            data={model.recordOptions}
-            keyExtractor={(item) => `${item.kind}:${item.id}`}
-            contentContainerStyle={[styles.listContent, { paddingBottom: Math.max(bottomInset, 16) + 16 }]}
-            renderItem={({ item }) => (
-              <RecordCard
-                record={item}
-                platform={platform}
-                onPress={() => {
-                  model.attachRecord(item)
-                  setRoute('composer')
-                }}
-              />
-            )}
-            ListFooterComponent={
-              model.recordsHasMore ? (
-                <View style={styles.showMoreWrap}>
-                  <SecondaryButton
-                    title={model.recordsSearchState === 'loadingMore' ? 'Loading...' : 'Show more'}
-                    disabled={model.recordsSearchState === 'loadingMore'}
-                    onPress={() => void model.searchRecords(recordQuery, 'more')}
-                  />
-                </View>
-              ) : undefined
-            }
-          />
-        )}
-      </View>
+      <RecordPicker
+        controller={model.recordSearch}
+        platform={platform}
+        title="Attach record"
+        selectedRefs={selectedRefs}
+        onSelect={(item) => {
+          model.attachRecord(item)
+          setRoute('composer')
+        }}
+        onBack={() => setRoute('composer')}
+        bottomInset={bottomInset}
+      />
     )
   }
 
@@ -1147,9 +1093,9 @@ export function AnnouncementsScreen({
                 <SecondaryButton
                   title="Attach record"
                   onPress={() => {
-                    setRecordQuery('')
+                    model.recordSearch.setSource(createAnnouncementRecordSource(model.deps, model.deps.context))
+                    model.recordSearch.start()
                     setRoute('recordPicker')
-                    void model.searchRecords('', 'initial')
                   }}
                 />
               )}

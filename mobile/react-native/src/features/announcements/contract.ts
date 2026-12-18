@@ -36,20 +36,13 @@ export type Target = {
   label: string
 }
 
-export type AnnouncementRecordKind = 'content_lesson' | 'schedule' | 'session' | 'assignment' | 'exam'
+import type {
+  AnnouncementRecord,
+  AnnouncementRecordKind,
+  AnnouncementRecordRef,
+} from '../records/contract.ts'
 
-export type AnnouncementRecord = {
-  kind: AnnouncementRecordKind
-  id: string
-  label: string | null
-  info?: string | null
-  destination?: string | null
-  pending?: boolean
-  artwork?: string | null
-  artwork_color?: string | null
-  level?: string | null
-  at?: string | null
-}
+export type { AnnouncementRecord, AnnouncementRecordKind, AnnouncementRecordRef }
 
 export type Box = 'sent' | 'drafts' | 'received'
 export type AnnouncementState = 'draft' | 'scheduled' | 'failed' | 'published' | 'withdrawn'
@@ -188,7 +181,7 @@ export type AnnouncementInput = {
   mode: AnnouncementMode
   delivery: Delivery | null
   targets: { kind: TargetKind; id: string | null }[]
-  records: { kind: AnnouncementRecordKind; id: string }[]
+  records: AnnouncementRecordRef[]
   publish_on: PublishOn | null
 }
 

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { AcademySelection, AccountScope } from '../../core/ownership.ts'
 import { ControlledFetch, ScriptedAuth, errorJSON, makeClient } from '../../core/testing.ts'
+import { adaptAnnouncementRecord } from '../records/adapters.ts'
 import { parseCairoInputToIso, validateCairoSchedule } from './cairoTime.ts'
 import {
   canHoldOnPublish,
@@ -274,9 +275,9 @@ describe('announcements model & contracts', () => {
     }
     assert.equal(parseCairoInputToIso('2026-02-30', '10:00'), null)
 
-    const pendingLesson: AnnouncementRecord = { kind: 'content_lesson', id: 'r1', label: 'Lesson 1', pending: true }
-    const releasedLesson: AnnouncementRecord = { kind: 'content_lesson', id: 'r2', label: 'Lesson 2', pending: false }
-    const sessionRec: AnnouncementRecord = { kind: 'session', id: 'r3', label: 'Session 1', pending: true }
+    const pendingLesson: AnnouncementRecord = adaptAnnouncementRecord({ kind: 'content_lesson', id: 'r1', label: 'Lesson 1', pending: true })!
+    const releasedLesson: AnnouncementRecord = adaptAnnouncementRecord({ kind: 'content_lesson', id: 'r2', label: 'Lesson 2', pending: false })!
+    const sessionRec: AnnouncementRecord = adaptAnnouncementRecord({ kind: 'session', id: 'r3', label: 'Session 1', pending: true })!
 
     assert.equal(canHoldOnPublish('students', pendingLesson), true)
     assert.equal(canHoldOnPublish('staff', pendingLesson), false)
