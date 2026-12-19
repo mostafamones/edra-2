@@ -6,6 +6,14 @@ export type StudentRoute =
   | Readonly<{ key: string; kind: 'profile'; student: StudentRef }>
   /** Add (no record) or edit a record. */
   | Readonly<{ key: string; kind: 'form'; recordId: string | null }>
+  /** The academy's coupons (types and batches), from the Students menu; not tied to a student. */
+  | Readonly<{ key: string; kind: 'coupons' }>
+  | Readonly<{ key: string; kind: 'couponBatch'; batch: CouponBatchRef }>
+
+export type CouponBatchRef = Readonly<{ id: string; title: string }>
+export type CouponRoute = Extract<StudentRoute, { kind: 'coupons' | 'couponBatch' }>
+
+export const isCouponRoute = (route: StudentRoute): route is CouponRoute => route.kind === 'coupons' || route.kind === 'couponBatch'
 
 const RECENT = 12
 
@@ -25,6 +33,18 @@ export class StudentsNavigator extends Model {
 
   openForm(recordId: string | null) {
     this.path = [...this.path, { key: `form:${recordId ?? 'new'}:${++this.next}`, kind: 'form', recordId }]
+    this.changed()
+  }
+
+  /** Opens Coupons on top of the stack, or returns to it when it is already open. */
+  openCoupons() {
+    const at = this.path.findIndex((r) => r.kind === 'coupons')
+    this.path = at >= 0 ? this.path.slice(0, at + 1) : [...this.path, { key: `coupons:${++this.next}`, kind: 'coupons' }]
+    this.changed()
+  }
+
+  openCouponBatch(batch: CouponBatchRef) {
+    this.path = [...this.path, { key: `couponBatch:${batch.id}:${++this.next}`, kind: 'couponBatch', batch }]
     this.changed()
   }
 

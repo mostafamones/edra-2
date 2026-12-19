@@ -28,8 +28,10 @@ import { TeachingScreen } from '../features/teaching/TeachingScreen.tsx'
 import { StudentForm } from '../features/students/StudentForm.tsx'
 import { StudentProfile } from '../features/students/StudentProfile.tsx'
 import { studentAssessmentRecord, type StudentAssessmentLink } from '../features/students/present.ts'
-import { StudentsNavigator } from '../features/students/navigation.ts'
+import { isCouponRoute, StudentsNavigator } from '../features/students/navigation.ts'
 import { StudentsScreen } from '../features/students/StudentsScreen.tsx'
+import { StudentsActions } from '../features/students/StudentsActions.tsx'
+import { CouponRouteScreen } from '../features/coupons/routes.tsx'
 import { ConcernsScreen } from '../features/concerns/ConcernsScreen.tsx'
 import { InboxModel, SearchModel, type ConcernDeps } from '../features/concerns/models.ts'
 import { ConcernsNavigator } from '../features/concerns/navigation.ts'
@@ -498,11 +500,14 @@ function SignedInShell({ auth, scope, client, selection, services, chrome, sessi
               <chrome.Stack
                 root={page('Students', selected && context && (
                   <StudentsScreen key={`${context.academyId}:${context.epoch}`} context={context} deps={shell.teachingDeps} navigator={students} platform={sessionsPlatform} />
-                ), (diameter) => <sessionsPlatform.GlassButton icon="hugeicons-user-add-01" accessibilityLabel="Add student" diameter={diameter} onPress={() => students.openForm(null)} />)}
+                ), (diameter) => <StudentsActions diameter={diameter} navigator={students} platform={sessionsPlatform} />)}
                 routes={selected && context ? students.path.map((route, index) => ({
                   key: route.key,
                   guarded: route.kind === 'form',
-                  element: route.kind === 'profile'
+                  element: isCouponRoute(route)
+                    ? <CouponRouteScreen key={route.key} route={route} context={context} deps={shell.teachingDeps} academyName={selected.name} timeZone={shell.timetable.timeZone}
+                        navigator={students} platform={sessionsPlatform} />
+                    : route.kind === 'profile'
                     ? <StudentProfile key={route.key} context={context} deps={shell.teachingDeps} student={route.student} timeZone={shell.timetable.timeZone}
                         onEdit={(recordId) => students.openForm(recordId)} platform={sessionsPlatform}
                         onOpenAssessment={(assessment, recordId) => handleOpenStudentAssessment(context, assessment, recordId)} />
