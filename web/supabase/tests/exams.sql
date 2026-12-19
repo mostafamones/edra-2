@@ -660,8 +660,15 @@ do $$ declare run record; begin
   perform pg_temp.check((select s.submitted_at = z.actual_closes_at and s.reason = 'window_closed' from public.exam_submissions s join public.exams z on z.id = s.exam_id
     where s.exam_id = pg_temp.xa() and s.annual_student_record_id = pg_temp.rec('s4')), 'late processing keeps the effective time');
   perform pg_temp.check((select solutions_qualified_at is not null from public.exam_work where exam_id = pg_temp.xa() and annual_student_record_id = pg_temp.rec('s1')), 'physical qualifies at closure after announcement');
-  perform pg_temp.check((select solutions_qualified_at is not null from public.exam_work where exam_id = pg_temp.xa() and annual_student_record_id = pg_temp.rec('s2')), 'kicked work qualifies');
+  perform pg_temp.check((select solutions_qualified_at is null from public.exam_work where exam_id = pg_temp.xa() and annual_student_record_id = pg_temp.rec('s2')), 'unannounced kicked work waits for publication');
   perform pg_temp.check((select health.oldest_overdue_seconds is null from edra_private.exam_deadline_health() health), 'no overdue exam work left');
+end $$;
+set local role authenticated;
+select pg_temp.as_user('fa333333-3333-4333-8333-333333333333');
+do $$ declare v integer := (pg_temp.student(pg_temp.xa(), 's2')->>'version')::integer; begin
+  perform public.announce_exam_results(pg_temp.academy(), pg_temp.xa(), (pg_temp.exam(pg_temp.xa())->>'scoring_revision')::integer,
+    jsonb_build_array(jsonb_build_object('annual_student_record_id', pg_temp.rec('s2'), 'expected_version', v)), gen_random_uuid());
+  perform pg_temp.check((pg_temp.student(pg_temp.xa(), 's2')->>'solutions_qualified')::boolean, 'kicked work qualifies after announcement');
 end $$;
 
 -- ---------------------------------------------------------------------------------------------
