@@ -255,8 +255,8 @@ insert into public.question_bank_question_labels (academy_id, question_id, label
 values ((select academy_id from refresh_before), '${bank.question}', '${bank.label}');`, "the question bank of this academy is not empty")}
 ${guarded("collection", `insert into public.question_bank_collections (academy_id, id, kind, name, created_by)
 values ((select academy_id from refresh_before), '${bank.collection}', 'custom', 'Fixture collection', '${developerId}');`, "the question bank of this academy is not empty")}
-${guarded("media", `insert into public.content_assets (id, academy_id, lesson_id, created_by, kind, name, mime_type, status, provider_upload_id)
-select '${bank.media}', l.academy_id, l.id, '${developerId}', 'video', 'Fixture upload', 'video/mp4', 'processing', 'fixture-upload'
+${guarded("media", `insert into public.content_assets (id, academy_id, lesson_id, created_by, kind, name, mime_type, status, provider_asset_id)
+select '${bank.media}', l.academy_id, l.id, '${developerId}', 'video', 'Fixture upload', 'video/mp4', 'processing', 'fixture-video'
 from public.content_lessons l where l.academy_id = (select academy_id from refresh_before) order by l.id limit 1;`, "uploaded or provider-managed media exists")}
 ${guarded("youtube", youtubeSql, "external YouTube references differ", `doc - 'discardExternal'`)}
 ${guarded("stale", "", "external YouTube references differ")}

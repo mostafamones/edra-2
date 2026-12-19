@@ -210,7 +210,7 @@ paths:
     post:
       tags: [Lessons]
       summary: Start (or resume) an upload
-      description: "Registers the client's `asset_id` under lesson editing rights. Videos answer a Mux direct-upload `url` to PUT the bytes (null once the provider already has them); documents (PDF, Word, PowerPoint, images, up to 25 MB) answer a short-lived signed storage upload `url`, then `POST .../assets/{assetId}` `complete`. The URLs are credentials."
+      description: "Registers the client's `asset_id` under lesson editing rights. Videos answer presigned Bunny Stream TUS credentials: `method: TUS`, the TUS creation endpoint `url`, and `headers` (`AuthorizationSignature`, `AuthorizationExpire`, `VideoId`, `LibraryId`) to send on every TUS request until `expires_at`, with `filetype` and `title` (the `asset_id`) as TUS metadata; `upload` is null once the provider already has the bytes. Retrying with the same `asset_id` returns credentials for the same video so the TUS upload resumes. Documents (PDF, Word, PowerPoint, images, up to 25 MB) answer `method: PUT` and a short-lived signed storage upload `url`, then `POST .../assets/{assetId}` `complete`. URLs and headers are credentials."
       operationId: startLessonUpload
       requestBody:
         required: true
@@ -218,7 +218,7 @@ paths:
           application/json:
             schema: { type: object, required: [asset_id, kind, name, mime, size], properties: { asset_id: { type: string, format: uuid }, kind: { type: string, enum: [video, document] }, name: { type: string, maxLength: 250 }, mime: { type: string }, size: { type: integer, minimum: 1 } } }
       responses:
-        "200": { description: "Upload target.", content: { application/json: { schema: { type: object, properties: { asset_id: { type: string }, kind: { type: string }, upload: { type: [object, "null"], properties: { method: { const: PUT }, url: { type: string } } } } } } } }
+        "200": { description: "Upload target.", content: { application/json: { schema: { type: object, properties: { asset_id: { type: string }, kind: { type: string }, upload: { type: [object, "null"], required: [method, url], properties: { method: { type: string, enum: [PUT, TUS] }, url: { type: string }, headers: { type: object, additionalProperties: { type: string }, description: "TUS only." }, expires_at: { type: string, format: date-time, description: "TUS only." } } } } } } } }
         default: { $ref: "#/components/responses/Error" }
   /api/v1/academies/{academyId}/assets/{assetId}:
     parameters: [{ $ref: "#/components/parameters/AcademyId" }, { name: assetId, in: path, required: true, schema: { type: string, format: uuid } }]

@@ -16,7 +16,7 @@
 /test-results/
 /blob-report/
 /workers-test/image-fixtures.mjs
-/workers-test/mux.fixture.mjs
+/workers-test/deps.fixture.mjs
 
 # Vite and Cloudflare
 /dist/

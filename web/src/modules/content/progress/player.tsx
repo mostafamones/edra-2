@@ -1,17 +1,16 @@
 import { useEffect, useRef, useState } from "react";
-import MuxPlayer from "@mux/mux-player-react";
-import type MuxPlayerElement from "@mux/mux-player";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { unwrapContent } from "../types";
 import { saveVideoProgress, startVideoProgress } from "./actions";
 import { YoutubePlayer } from "../youtube-player";
+import { StreamPlayer } from "../stream-player";
 import { PlaybackCoverage } from "./coverage";
 import type { ProgressSession } from "./types";
 
 type Props = { academyId: string; lessonId: string; itemId: string; title: string } & (
-  { playbackId: string; tokens: { playback: string; thumbnail: string; storyboard: string }; youtubeId?: never }
-  | { youtubeId: string; playbackId?: never; tokens?: never }
+  { stream: { url: string; poster: string }; youtubeId?: never }
+  | { youtubeId: string; stream?: never }
 );
 
 export function LearningVideo(props: Props) {
@@ -32,7 +31,7 @@ export function LearningVideo(props: Props) {
 
 function TrackedVideo({ session, ...props }: Props & { session: ProgressSession & { durationSeconds: number } }) {
   const cache = useQueryClient();
-  const player = useRef<MuxPlayerElement>(null);
+  const player = useRef<HTMLVideoElement>(null);
   const [error, setError] = useState("");
   const flushRef = useRef<() => Promise<void>>(async () => {});
   const checkpoint = useRef({ saving: false, requested: false, sequence: 0 });
@@ -42,7 +41,7 @@ function TrackedVideo({ session, ...props }: Props & { session: ProgressSession 
   const completed = useRef<boolean | null>(null);
   function sample(playing = active.current) {
     const video = player.current;
-    // Mux emits startup time/pause events at zero before applying startTime.
+    // Startup time/pause events fire at zero before the resume position is applied.
     // Those events must not replace the acknowledged resume position.
     if (video && hasPlayed.current) coverage.current.sample(video.currentTime, performance.now(), playing && !seeking.current, video.playbackRate);
   }
@@ -90,8 +89,8 @@ function TrackedVideo({ session, ...props }: Props & { session: ProgressSession 
       if (playing) hasPlayed.current = true;
       active.current = playing;
       if (hasPlayed.current) coverage.current.sample(position, performance.now(), playing, rate);
-    }} onCheckpoint={() => { if (hasPlayed.current) void flushRef.current(); }} /> : <MuxPlayer ref={player} className="block max-h-[70dvh] w-full" style={{ height: "min(60dvh, 32rem)" }} playbackId={props.playbackId} tokens={props.tokens} metadata={{ video_title: props.title }}
-    streamType="on-demand" autoPlay={false} startTime={session.positionSeconds}
+    }} onCheckpoint={() => { if (hasPlayed.current) void flushRef.current(); }} /> : props.stream && <StreamPlayer ref={player} className="block max-h-[70dvh] w-full bg-black" style={{ height: "min(60dvh, 32rem)" }} src={props.stream.url} poster={props.stream.poster} title={props.title}
+    startTime={session.positionSeconds}
     onPlaying={() => { hasPlayed.current = true; active.current = true; coverage.current.reset(); sample(); }}
     onTimeUpdate={() => sample()}
     onSeeking={() => { seeking.current = true; coverage.current.reset(); }}

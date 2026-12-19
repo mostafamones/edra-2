@@ -1,7 +1,7 @@
 import "@tanstack/react-start/server-only";
 import { z } from "zod";
 import type { Authority } from "@/lib/supabase/authority";
-import { muxRequest, type MuxAsset } from "@/lib/video/mux";
+import { readVideo, videoProcessing } from "@/lib/video/bunny";
 import { learningError } from "../access/types";
 import { withLearningCode } from "../access/student";
 import { mediaAdmin } from "../media";
@@ -22,8 +22,7 @@ export async function startLearningProgress(value: unknown, caller: Authority) {
     if (!session.providerAssetId) throw Object.assign(new Error("Playback progress is unavailable for this video."), { code: "progress_unavailable" });
     let duration: number;
     try {
-      const asset = await muxRequest<MuxAsset>(`video/v1/assets/${encodeURIComponent(session.providerAssetId)}`);
-      duration = z.number().finite().positive().max(43200).parse(asset.duration);
+      duration = z.number().finite().positive().max(43200).parse(videoProcessing(await readVideo(session.providerAssetId)).durationSeconds);
     } catch (cause) {
       throw withLearningCode(cause, "provider_unavailable");
     }

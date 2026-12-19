@@ -11,6 +11,7 @@ const LESSON = "77777777-7777-4777-8777-777777777777";
 const YEAR = "22222222-2222-4222-8222-222222222222";
 const ASSET = "33333333-3333-4333-8333-333333333333";
 const ITEM = "55555555-5555-4555-8555-555555555555";
+const VIDEO = "66666666-6666-4666-8666-666666666666";
 
 type Call = [string, ...unknown[]];
 const state = vi.hoisted(() => ({
@@ -21,16 +22,17 @@ const state = vi.hoisted(() => ({
   calls: [] as Call[],
   workspace: null as unknown,
   types: [] as unknown[],
-  muxError: null as string | null,
+  videoError: null as string | null,
 }));
 
 vi.mock("server-only", () => ({}));
 vi.mock("@tanstack/react-start/server-only", () => ({}));
-vi.mock("@/lib/video/mux", () => ({
-  createVideoUpload: async (assetId: string, origin: string) => { if (state.muxError) throw new Error(state.muxError); state.calls.push(["mux.create", assetId, origin]); return { id: "upload-1", url: "https://storage.mux.example/put" }; },
-  muxRequest: async () => ({ id: "upload-1", url: "https://storage.mux.example/put", status: "waiting" }),
+vi.mock("@/lib/video/bunny", async (original) => ({
+  ...(await original<typeof import("@/lib/video/bunny")>()),
+  createVideo: async (assetId: string) => { if (state.videoError) throw new Error(state.videoError); state.calls.push(["video.create", assetId]); return VIDEO; },
+  readVideo: async () => ({ guid: VIDEO, status: 0 }),
   deleteVideo: async () => undefined,
-  playbackToken: () => ({ token: "t" }),
+  uploadTicket: (guid: string) => ({ endpoint: "https://video.bunnycdn.com/tusupload", headers: { AuthorizationSignature: "sig", AuthorizationExpire: "1800003600", VideoId: guid, LibraryId: "42" }, expiresAt: 1800003600 }),
 }));
 vi.mock("@/modules/content/media", () => ({
   mediaAdmin: () => {
@@ -94,7 +96,7 @@ beforeEach(() => {
   state.asset = { id: ASSET, academy_id: ACADEMY, kind: "video", name: "intro.mp4", lesson_id: LESSON, status: "uploading", provider_upload_id: null, deletion_token: null, storage_path: "a/b.pdf" };
   state.workspace = null;
   state.types = [];
-  state.muxError = null;
+  state.videoError = null;
 });
 
 describe("staff lessons", () => {
@@ -207,8 +209,11 @@ describe("staff lessons", () => {
 
   it("starts uploads without exposing anything but the upload target, and completes documents", async () => {
     const video = await lessons.uploads.POST(send("POST", `/${LESSON}/uploads`, { asset_id: ASSET, kind: "video", name: "intro.mp4", mime: "video/mp4", size: 1000 }), p);
-    expect(await video.json()).toEqual({ asset_id: ASSET, kind: "video", upload: { method: "PUT", url: "https://storage.mux.example/put" } });
-    expect(state.calls).toContainEqual(["mux.create", ASSET, "https://app.example.test"]);
+    expect(await video.json()).toEqual({ asset_id: ASSET, kind: "video", upload: {
+      method: "TUS", url: "https://video.bunnycdn.com/tusupload", expires_at: new Date(1800003600 * 1000).toISOString(),
+      headers: { AuthorizationSignature: "sig", AuthorizationExpire: "1800003600", VideoId: VIDEO, LibraryId: "42" },
+    } });
+    expect(state.calls).toContainEqual(["video.create", ASSET]);
     state.asset = { ...state.asset!, kind: "document" };
     const doc = await lessons.uploads.POST(send("POST", `/${LESSON}/uploads`, { asset_id: ASSET, kind: "document", name: "notes.pdf", mime: "application/pdf", size: 1000 }), p);
     expect(await doc.json()).toEqual({ asset_id: ASSET, kind: "document", upload: { method: "PUT", url: "https://project.supabase.co/upload/sign" } });
@@ -219,20 +224,18 @@ describe("staff lessons", () => {
     const done = await assets.POST(new Request(`http://app.edra.localhost:3000/api/v1/academies/${ACADEMY}/assets/${ASSET}`, { method: "POST", headers: { ...auth, "content-type": "application/json" }, body: JSON.stringify({ action: "complete" }) }), assetParams);
     expect(await done.json()).toEqual({ id: ASSET, status: "ready" });
     expect(rpcArgs("complete_content_document")).toEqual({ p_academy_id: ACADEMY, p_asset_id: ASSET });
-    state.asset = { ...state.asset!, kind: "video", status: "processing", provider_upload_id: "upload-1" };
+    state.asset = { ...state.asset!, kind: "video", status: "processing", provider_asset_id: VIDEO };
     const status = await assets.GET(new Request(`http://app.edra.localhost:3000/api/v1/academies/${ACADEMY}/assets/${ASSET}`, { headers: auth }), assetParams);
     expect(await status.json()).toMatchObject({ id: ASSET, status: "processing" });
   });
 
   it("answers video setup problems as definitive refusals with the message, and provider outages as retryable", async () => {
     const body = { asset_id: ASSET, kind: "video", name: "intro.mp4", mime: "video/mp4", size: 1024 };
-    state.muxError = "Video uploads are not configured. Ask a manager to check Mux setup.";
+    state.videoError = "Video uploads are not configured. Ask a manager to check Bunny Stream setup.";
     const missing = await lessons.uploads.POST(send("POST", `/${LESSON}/uploads`, body), p);
     expect(missing.status).toBe(422);
-    expect(await missing.json()).toMatchObject({ error: { code: "CONTENT_REJECTED", message: "Video uploads are not configured. Ask a manager to check Mux setup." } });
-    state.muxError = "Video storage is full on the current plan. Free up space or contact the account owner.";
-    expect((await lessons.uploads.POST(send("POST", `/${LESSON}/uploads`, body), p)).status).toBe(422);
-    state.muxError = "The video provider is unavailable. Please retry.";
+    expect(await missing.json()).toMatchObject({ error: { code: "CONTENT_REJECTED", message: "Video uploads are not configured. Ask a manager to check Bunny Stream setup." } });
+    state.videoError = "The video provider is unavailable. Please retry.";
     expect((await lessons.uploads.POST(send("POST", `/${LESSON}/uploads`, body), p)).status).toBe(500);
   });
 

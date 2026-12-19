@@ -19,9 +19,9 @@ export function DeleteVideo({ academyId, assetId, name, disabled, pending, onDel
   }
   return <><AlertDialog open={open} onOpenChange={value => { if (!busy) { setOpen(value); setError(""); } }}>
     <AlertDialogTrigger asChild><Button variant="ghost" size="sm" className="text-destructive hover:text-destructive" disabled={disabled || busy}><HugeiconsIcon strokeWidth={1.5} icon={Delete02Icon} aria-hidden="true" />{pending ? "Retry deletion" : "Delete"}</Button></AlertDialogTrigger>
-    <AlertDialogContent><AlertDialogHeader><AlertDialogTitle>Permanently delete this video?</AlertDialogTitle><AlertDialogDescription>Delete “{name}” from Edra and Mux. This cannot be undone. Videos still used by saved lessons or published history cannot be deleted.</AlertDialogDescription></AlertDialogHeader>
+    <AlertDialogContent><AlertDialogHeader><AlertDialogTitle>Permanently delete this video?</AlertDialogTitle><AlertDialogDescription>Delete “{name}” from Edra and the video provider. This cannot be undone. Videos still used by saved lessons or published history cannot be deleted.</AlertDialogDescription></AlertDialogHeader>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-      <AlertDialogFooter><AlertDialogCancel disabled={busy}>Cancel</AlertDialogCancel><AlertDialogAction variant="destructive" disabled={busy} onClick={event => { event.preventDefault(); void remove(); }}>{busy ? "Deleting…" : "Delete from Edra and Mux"}</AlertDialogAction></AlertDialogFooter>
+      <AlertDialogFooter><AlertDialogCancel disabled={busy}>Cancel</AlertDialogCancel><AlertDialogAction variant="destructive" disabled={busy} onClick={event => { event.preventDefault(); void remove(); }}>{busy ? "Deleting…" : "Delete permanently"}</AlertDialogAction></AlertDialogFooter>
     </AlertDialogContent>
   </AlertDialog>{!open && error && <p role="alert" className="text-sm text-destructive">{error}</p>}</>;
 }

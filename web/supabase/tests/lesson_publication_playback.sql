@@ -297,7 +297,7 @@ select pg_temp.check(pg_temp.blocker('c','record-second') is null,'advisory orde
 
 -- Finished needs saved coverage of a known duration; a release without explanation videos is finished.
 select pg_temp.check((select watched from edra_private.lesson_order_coverage(pg_temp.id('a'),pg_temp.id('record-student'))),'a watched lesson is finished');
-update public.content_assets set duration_seconds=null,provider_asset_id='mux-a' where id=pg_temp.id('video-a');
+update public.content_assets set duration_seconds=null,provider_asset_id='bunny-a' where id=pg_temp.id('video-a');
 select pg_temp.check(not (select watched from edra_private.lesson_order_coverage(pg_temp.id('a'),pg_temp.id('record-student'))),'an unknown duration is never silently finished');
 update public.content_assets set duration_seconds=100 where id=pg_temp.id('video-a');
 update public.content_revisions set document=document||jsonb_build_object('items',jsonb_build_array(document->'items'->1)) where lesson_id=pg_temp.id('free');

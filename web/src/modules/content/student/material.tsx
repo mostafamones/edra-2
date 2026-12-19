@@ -54,6 +54,6 @@ export function StudentMaterialViewer({ academyId, lessonId, itemId, title, expi
   if (material.kind === "placeholder") return <PlaceholderVideo title={title} />;
   if (material.kind === "youtube") return <LearningVideo academyId={academyId} lessonId={lessonId} itemId={itemId} title={title} youtubeId={material.youtubeId} />;
   return material.kind === "video"
-    ? <LearningVideo academyId={academyId} lessonId={lessonId} itemId={itemId} title={title} playbackId={material.playbackId} tokens={{ playback: material.token, thumbnail: material.thumbnailToken, storyboard: material.storyboardToken }} />
+    ? <LearningVideo academyId={academyId} lessonId={lessonId} itemId={itemId} title={title} stream={{ url: material.streamUrl, poster: material.thumbnailUrl }} />
     : <Button asChild><a href={material.url} target="_blank" rel="noopener noreferrer"><HugeiconsIcon icon={LinkSquare02Icon} strokeWidth={1.5} />Open document</a></Button>;
 }

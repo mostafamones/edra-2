@@ -1,8 +1,8 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@tanstack/react-start/server-only", () => ({}));
 const mocks = vi.hoisted(() => ({
-  rpc: vi.fn(), staff: false as boolean, token: vi.fn(), mux: vi.fn(), admin: vi.fn(), signed: vi.fn(), bucket: vi.fn(), update: vi.fn(),
+  rpc: vi.fn(), staff: false as boolean, token: vi.fn(), video: vi.fn(), admin: vi.fn(), signed: vi.fn(), bucket: vi.fn(), update: vi.fn(),
 }));
 vi.mock("@/lib/supabase/authority", () => ({
   cookieAuthority: async () => { throw new Error("cookie authority must not be used by the bearer API"); },
@@ -17,7 +17,9 @@ vi.mock("@/lib/supabase/authority", () => ({
     },
   } : null,
 }));
-vi.mock("@/lib/video/mux", async (original) => ({ ...(await original<typeof import("@/lib/video/mux")>()), playbackToken: mocks.token, muxRequest: mocks.mux }));
+vi.mock("@/lib/video/bunny", async (original) => ({ ...(await original<typeof import("@/lib/video/bunny")>()), playbackUrls: mocks.token, readVideo: mocks.video }));
+const bunny = await vi.importActual<typeof import("@/lib/video/bunny")>("@/lib/video/bunny");
+const VIDEO = "5d0b1c3e-8f2a-4b6c-9d7e-1a2b3c4d5e6f";
 vi.mock("@/modules/content/media", () => ({ mediaAdmin: mocks.admin }));
 
 const playback = await import("./playback");
@@ -57,27 +59,32 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.spyOn(Date, "now").mockReturnValue(NOW);
   mocks.staff = false;
-  mocks.token.mockImplementation((_id: string, audience: string, deadline: number) => ({ token: `${audience}.token`, expires: Math.min(deadline, NOW / 1000 + 900) }));
+  vi.stubEnv("BUNNY_STREAM_CDN_HOSTNAME", "vz-test.b-cdn.net"); vi.stubEnv("BUNNY_STREAM_TOKEN_KEY", "test-token-key");
+  mocks.token.mockImplementation(bunny.playbackUrls);
+  mocks.video.mockReset();
   mocks.admin.mockReturnValue({ storage: { from: mocks.bucket }, from: () => ({ update: mocks.update }) });
   mocks.bucket.mockReturnValue({ createSignedUrl: mocks.signed });
   mocks.signed.mockResolvedValue({ data: { signedUrl: "https://storage.invalid/signed?token=short" }, error: null });
 });
 
+afterEach(() => { vi.unstubAllEnvs(); });
+
 describe("POST …/items/{itemId}/authorization", () => {
   it("issues signed stream URLs capped at the access expiry, without provider ids or storage paths", async () => {
     const expiresAt = new Date(NOW + 300_000).toISOString();
-    database(material({ kind: "video", playbackId: "signed-playback", expiresAt }));
+    database(material({ kind: "video", playbackId: VIDEO, expiresAt }));
     const { status, json } = await body(await authorize());
     expect(status).toBe(200);
+    const signed = `https://vz-test.b-cdn.net/bcdn_token=HS256-[A-Za-z0-9_-]{43}&token_path=%2F${VIDEO}%2F&expires=${NOW / 1000 + 300}/${VIDEO}`;
     expect(json).toEqual({
       item_id: ITEM, kind: "video", source: "stream", expires_at: expiresAt,
-      stream_url: "https://stream.mux.com/signed-playback.m3u8?token=v.token",
-      thumbnail_url: "https://image.mux.com/signed-playback/thumbnail.jpg?token=t.token",
-      storyboard_url: "https://image.mux.com/signed-playback/storyboard.vtt?token=s.token",
+      stream_url: expect.stringMatching(new RegExp(`^${signed}/playlist\\.m3u8$`)),
+      thumbnail_url: expect.stringMatching(new RegExp(`^${signed}/thumbnail\\.jpg$`)),
+      storyboard_url: null,
     });
-    expect(mocks.token.mock.calls.map(([, audience, deadline]) => [audience, deadline])).toEqual([["v", NOW / 1000 + 300], ["t", NOW / 1000 + 300], ["s", NOW / 1000 + 300]]);
+    expect(mocks.token.mock.calls).toEqual([[VIDEO, NOW / 1000 + 300]]);
     expect(calls("authorize_content_material")).toEqual([{ p_academy_id: ACADEMY, p_lesson_id: LESSON, p_item_id: ITEM }]);
-    expect(JSON.stringify(json)).not.toMatch(/playback_id|asset|storage_path|signing/);
+    expect(JSON.stringify(json)).not.toMatch(/playback_id|asset|storage_path|signing|test-token-key/);
     expect(mocks.admin).not.toHaveBeenCalled();
   });
 
@@ -114,7 +121,7 @@ describe("POST …/items/{itemId}/authorization", () => {
   });
 
   it("refuses an authorization that has already expired", async () => {
-    database(material({ kind: "video", playbackId: "signed-playback", expiresAt: new Date(NOW - 1000).toISOString() }));
+    database(material({ kind: "video", playbackId: VIDEO, expiresAt: new Date(NOW - 1000).toISOString() }));
     const { status, json } = await body(await authorize());
     expect(status).toBe(403);
     expect(json.error.code).toBe("LESSON_ACCESS_REQUIRED");
@@ -122,7 +129,7 @@ describe("POST …/items/{itemId}/authorization", () => {
   });
 
   it("reports access expiry if the deadline passes during token signing", async () => {
-    database(material({ kind: "video", playbackId: "signed-playback", expiresAt: new Date(NOW + 1000).toISOString() }));
+    database(material({ kind: "video", playbackId: VIDEO, expiresAt: new Date(NOW + 1000).toISOString() }));
     mocks.token.mockImplementationOnce(() => {
       vi.mocked(Date.now).mockReturnValue(NOW + 1000);
       throw new Error("Playback access has expired.");
@@ -143,11 +150,11 @@ describe("POST …/items/{itemId}/authorization", () => {
   it("answers provider and configuration failures as a retryable 503 without their messages", async () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
     const expiresAt = new Date(NOW + 60_000).toISOString();
-    database(material({ kind: "video", playbackId: "signed-playback", expiresAt }));
-    mocks.token.mockImplementation(() => { throw new Error("Protected video playback is not configured. MUX_SIGNING_PRIVATE_KEY"); });
+    database(material({ kind: "video", playbackId: VIDEO, expiresAt }));
+    vi.stubEnv("BUNNY_STREAM_TOKEN_KEY", "");
     let result = await body(await authorize());
     expect(result).toMatchObject({ status: 503, json: { error: { code: "SERVICE_UNAVAILABLE", details: { reason: "provider" } } } });
-    expect(JSON.stringify(result.json)).not.toMatch(/MUX|configured/);
+    expect(JSON.stringify(result.json)).not.toMatch(/BUNNY|configured/);
     database(material({ kind: "document", storagePath: "academy/private.pdf", expiresAt }));
     mocks.signed.mockResolvedValue({ data: null, error: { message: "bucket secret detail" } });
     result = await body(await authorize());
@@ -201,30 +208,30 @@ describe("progress sessions", () => {
   const checkpoint = { sequence: 3, position_seconds: 42.5, ranges: [[10, 20], [30, 42.5]] };
 
   it("opens a tracked session from the trusted duration without provider identifiers", async () => {
-    database({ start_my_content_progress: { data: { sessionId: SESSION, assetId: ASSET, providerAssetId: "mux-asset", durationSeconds: 600, positionSeconds: 120 } } });
+    database({ start_my_content_progress: { data: { sessionId: SESSION, assetId: ASSET, providerAssetId: VIDEO, durationSeconds: 600, positionSeconds: 120 } } });
     const { status, json } = await body(await start({ item_id: ITEM }));
     expect(status).toBe(201);
     expect(json).toEqual({ session_id: SESSION, item_id: ITEM, tracked: true, duration_seconds: 600, position_seconds: 120 });
     expect(calls("start_my_content_progress")).toEqual([{ p_academy_id: ACADEMY, p_lesson_id: LESSON, p_item_id: ITEM }]);
-    expect(mocks.mux).not.toHaveBeenCalled();
+    expect(mocks.video).not.toHaveBeenCalled();
   });
 
   it("reports an open-only YouTube session as untracked", async () => {
     database({ start_my_content_progress: { data: { sessionId: SESSION, assetId: ASSET, providerAssetId: null, youtubeId: "4BUq8tldjyo", durationSeconds: null, positionSeconds: 0 } } });
     expect((await body(await start({ item_id: ITEM }))).json).toMatchObject({ tracked: false, duration_seconds: null });
-    expect(mocks.mux).not.toHaveBeenCalled();
+    expect(mocks.video).not.toHaveBeenCalled();
   });
 
   it("backfills an authorized older video's duration and answers provider failure as 503", async () => {
-    database({ start_my_content_progress: { data: { sessionId: SESSION, assetId: ASSET, providerAssetId: "mux-asset", durationSeconds: null, positionSeconds: 0 } } });
-    mocks.mux.mockResolvedValue({ duration: 125.5 });
+    database({ start_my_content_progress: { data: { sessionId: SESSION, assetId: ASSET, providerAssetId: VIDEO, durationSeconds: null, positionSeconds: 0 } } });
+    mocks.video.mockResolvedValue({ guid: VIDEO, status: 4, length: 125 });
     mocks.update.mockReturnValue({ eq: () => ({ eq: () => ({ is: async () => ({ error: null }) }) }) });
-    expect((await body(await start({ item_id: ITEM }))).json).toMatchObject({ tracked: true, duration_seconds: 125.5 });
+    expect((await body(await start({ item_id: ITEM }))).json).toMatchObject({ tracked: true, duration_seconds: 125 });
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
-    mocks.mux.mockRejectedValue(new Error("Mux 500: token id abc"));
+    mocks.video.mockRejectedValue(new Error("Bunny 500: AccessKey abc"));
     const failed = await body(await start({ item_id: ITEM }));
     expect(failed).toMatchObject({ status: 503, json: { error: { code: "SERVICE_UNAVAILABLE", details: { reason: "provider" } } } });
-    expect(JSON.stringify(failed.json)).not.toMatch(/Mux|abc/);
+    expect(JSON.stringify(failed.json)).not.toMatch(/Bunny|abc/);
     error.mockRestore();
   });
 

@@ -1,4 +1,4 @@
-// v6 learning library: per level ten units with a placeholder explanation video (no Mux asset), online-only
+// v6 learning library: per level ten units with a placeholder explanation video (no provider video), online-only
 // attached assignments, varied staff states, and per-student access grants and video progress.
 // v7 covers a full term: every topic has a lesson and a practice unit (17 per level), published about every six days.
 // Watch progress is synthetic activity in the normal progress tables; nobody played a video.

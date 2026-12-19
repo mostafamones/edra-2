@@ -3130,7 +3130,6 @@ export type Database = {
           placeholder: boolean
           playback_id: string | null
           provider_asset_id: string | null
-          provider_upload_id: string | null
           status: string
           storage_path: string | null
           youtube_id: string | null
@@ -3149,7 +3148,6 @@ export type Database = {
           placeholder?: boolean
           playback_id?: string | null
           provider_asset_id?: string | null
-          provider_upload_id?: string | null
           status?: string
           storage_path?: string | null
           youtube_id?: string | null
@@ -3168,7 +3166,6 @@ export type Database = {
           placeholder?: boolean
           playback_id?: string | null
           provider_asset_id?: string | null
-          provider_upload_id?: string | null
           status?: string
           storage_path?: string | null
           youtube_id?: string | null

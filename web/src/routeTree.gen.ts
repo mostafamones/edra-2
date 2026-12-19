@@ -47,7 +47,7 @@ import { Route as ApiStudentsIdRouteImport } from './routes/api/students/$id'
 import { Route as ApiStudentsImportsRouteImport } from './routes/api/students/imports'
 import { Route as ApiV1AcademiesRouteImport } from './routes/api/v1/academies'
 import { Route as ApiV1MeRouteImport } from './routes/api/v1/me'
-import { Route as ApiWebhooksMuxRouteImport } from './routes/api/webhooks/mux'
+import { Route as ApiWebhooksBunnyRouteImport } from './routes/api/webhooks/bunny'
 import { Route as ApiWebhooksWhatsappRouteImport } from './routes/api/webhooks/whatsapp'
 import { Route as AppAcademySlugIndexRouteImport } from './routes/app/$academySlug/index'
 import { Route as AppAcademySlugSplatRouteImport } from './routes/app/$academySlug/$'
@@ -502,9 +502,9 @@ const ApiV1MeRoute = ApiV1MeRouteImport.update({
   path: '/api/v1/me',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiWebhooksMuxRoute = ApiWebhooksMuxRouteImport.update({
-  id: '/api/webhooks/mux',
-  path: '/api/webhooks/mux',
+const ApiWebhooksBunnyRoute = ApiWebhooksBunnyRouteImport.update({
+  id: '/api/webhooks/bunny',
+  path: '/api/webhooks/bunny',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiWebhooksWhatsappRoute = ApiWebhooksWhatsappRouteImport.update({
@@ -2131,7 +2131,7 @@ export interface FileRoutesByFullPath {
   '/api/students/imports': typeof ApiStudentsImportsRouteWithChildren
   '/api/v1/academies': typeof ApiV1AcademiesRouteWithChildren
   '/api/v1/me': typeof ApiV1MeRoute
-  '/api/webhooks/mux': typeof ApiWebhooksMuxRoute
+  '/api/webhooks/bunny': typeof ApiWebhooksBunnyRoute
   '/api/webhooks/whatsapp': typeof ApiWebhooksWhatsappRoute
   '/app/$academySlug/$': typeof AppAcademySlugSplatRoute
   '/auth/recover/verify': typeof AuthRecoverVerifyRoute
@@ -2432,7 +2432,7 @@ export interface FileRoutesByTo {
   '/api/students/imports': typeof ApiStudentsImportsRouteWithChildren
   '/api/v1/academies': typeof ApiV1AcademiesRouteWithChildren
   '/api/v1/me': typeof ApiV1MeRoute
-  '/api/webhooks/mux': typeof ApiWebhooksMuxRoute
+  '/api/webhooks/bunny': typeof ApiWebhooksBunnyRoute
   '/api/webhooks/whatsapp': typeof ApiWebhooksWhatsappRoute
   '/app/$academySlug/$': typeof AppAcademySlugSplatRoute
   '/auth/recover/verify': typeof AuthRecoverVerifyRoute
@@ -2737,7 +2737,7 @@ export interface FileRoutesById {
   '/api/students/imports': typeof ApiStudentsImportsRouteWithChildren
   '/api/v1/academies': typeof ApiV1AcademiesRouteWithChildren
   '/api/v1/me': typeof ApiV1MeRoute
-  '/api/webhooks/mux': typeof ApiWebhooksMuxRoute
+  '/api/webhooks/bunny': typeof ApiWebhooksBunnyRoute
   '/api/webhooks/whatsapp': typeof ApiWebhooksWhatsappRoute
   '/app/$academySlug/$': typeof AppAcademySlugSplatRoute
   '/auth/recover/verify': typeof AuthRecoverVerifyRoute
@@ -3043,7 +3043,7 @@ export interface FileRouteTypes {
     | '/api/students/imports'
     | '/api/v1/academies'
     | '/api/v1/me'
-    | '/api/webhooks/mux'
+    | '/api/webhooks/bunny'
     | '/api/webhooks/whatsapp'
     | '/app/$academySlug/$'
     | '/auth/recover/verify'
@@ -3344,7 +3344,7 @@ export interface FileRouteTypes {
     | '/api/students/imports'
     | '/api/v1/academies'
     | '/api/v1/me'
-    | '/api/webhooks/mux'
+    | '/api/webhooks/bunny'
     | '/api/webhooks/whatsapp'
     | '/app/$academySlug/$'
     | '/auth/recover/verify'
@@ -3648,7 +3648,7 @@ export interface FileRouteTypes {
     | '/api/students/imports'
     | '/api/v1/academies'
     | '/api/v1/me'
-    | '/api/webhooks/mux'
+    | '/api/webhooks/bunny'
     | '/api/webhooks/whatsapp'
     | '/app/$academySlug/$'
     | '/auth/recover/verify'
@@ -3934,7 +3934,7 @@ export interface RootRouteChildren {
   ApiDevelopmentSwitchRoute: typeof ApiDevelopmentSwitchRoute
   ApiV1AcademiesRoute: typeof ApiV1AcademiesRouteWithChildren
   ApiV1MeRoute: typeof ApiV1MeRoute
-  ApiWebhooksMuxRoute: typeof ApiWebhooksMuxRoute
+  ApiWebhooksBunnyRoute: typeof ApiWebhooksBunnyRoute
   ApiWebhooksWhatsappRoute: typeof ApiWebhooksWhatsappRoute
   InviteStaffTokenRoute: typeof InviteStaffTokenRoute
   InviteStudentTokenRoute: typeof InviteStudentTokenRoute
@@ -4250,11 +4250,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiV1MeRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/webhooks/mux': {
-      id: '/api/webhooks/mux'
-      path: '/api/webhooks/mux'
-      fullPath: '/api/webhooks/mux'
-      preLoaderRoute: typeof ApiWebhooksMuxRouteImport
+    '/api/webhooks/bunny': {
+      id: '/api/webhooks/bunny'
+      path: '/api/webhooks/bunny'
+      fullPath: '/api/webhooks/bunny'
+      preLoaderRoute: typeof ApiWebhooksBunnyRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/webhooks/whatsapp': {
@@ -7424,7 +7424,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiDevelopmentSwitchRoute: ApiDevelopmentSwitchRoute,
   ApiV1AcademiesRoute: ApiV1AcademiesRouteWithChildren,
   ApiV1MeRoute: ApiV1MeRoute,
-  ApiWebhooksMuxRoute: ApiWebhooksMuxRoute,
+  ApiWebhooksBunnyRoute: ApiWebhooksBunnyRoute,
   ApiWebhooksWhatsappRoute: ApiWebhooksWhatsappRoute,
   InviteStaffTokenRoute: InviteStaffTokenRoute,
   InviteStudentTokenRoute: InviteStudentTokenRoute,

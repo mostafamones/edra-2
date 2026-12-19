@@ -1,5 +1,6 @@
 import { newUuid } from "@/lib/uuid";
 import { useEffect, useRef, useState } from "react";
+import { Upload as TusUpload } from "tus-js-client";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { RefreshIcon, Upload04Icon } from "@hugeicons/core-free-icons";
 import { Button } from "@/components/ui/button";
@@ -16,8 +17,8 @@ export const isVideo = (file: File) => file.type.startsWith("video/");
 export function useMaterialUpload({ academyId, lessonId, onUploaded }: { academyId: string; lessonId: string; onUploaded: (item: ContentItem, parent?: ContentItem) => void }) {
   const [pending, setPending] = useState<Pending | null>(null);
   const [busy, setBusy] = useState(false), [progress, setProgress] = useState(0), [error, setError] = useState("");
-  const xhr = useRef<XMLHttpRequest | null>(null), mounted = useRef(true);
-  useEffect(() => { mounted.current = true; return () => { mounted.current = false; xhr.current?.abort(); }; }, []);
+  const transfer = useRef<TusUpload | null>(null), mounted = useRef(true);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; void transfer.current?.abort(); }; }, []);
   async function upload({ file, id, parent }: Pending) {
     setPending({ file, id, parent }); setError("");
     const kind = isVideo(file) ? "video" : "document";
@@ -31,16 +32,22 @@ export function useMaterialUpload({ academyId, lessonId, onUploaded }: { academy
         const result = await createClient().storage.from("content-documents").upload(ticket.path!, file, { contentType: file.type, upsert: false });
         if (result.error && !result.error.message.toLowerCase().includes("already exists")) throw new Error("Document upload failed. Retry the upload.");
         unwrapContent(await finishDocument(academyId, id));
-      } else if (ticket.url) {
+      } else if (ticket.upload) {
+        const target = ticket.upload;
+        // Resumable TUS straight to the provider; a retry continues the same video's partial upload.
         await new Promise<void>((resolve, reject) => {
-          const request = new XMLHttpRequest(); xhr.current = request;
-          request.open("PUT", ticket.url!); request.timeout = 30 * 60 * 1000;
-          request.upload.onprogress = event => { if (event.lengthComputable && mounted.current) setProgress(Math.round(event.loaded / event.total * 100)); };
-          request.onload = () => request.status >= 200 && request.status < 300 ? resolve() : reject(new Error("Video upload failed. Retry the upload."));
-          request.onerror = () => reject(new Error("The upload lost its connection. Retry the upload."));
-          request.ontimeout = () => reject(new Error("The upload timed out. Retry it."));
-          request.onabort = () => reject(new Error("Upload cancelled."));
-          request.send(file);
+          const tus = new TusUpload(file, {
+            endpoint: target.endpoint, headers: target.headers, chunkSize: 50 * 1024 * 1024,
+            retryDelays: [0, 3000, 5000, 10000, 20000, 60000],
+            metadata: { filetype: file.type, title: id },
+            fingerprint: async () => ["edra-video", target.headers.VideoId, file.size, file.lastModified].join(":"),
+            removeFingerprintOnSuccess: true,
+            onProgress: (sent, total) => { if (total && mounted.current) setProgress(Math.min(99, Math.round(sent / total * 100))); },
+            onSuccess: () => resolve(),
+            onError: () => reject(new Error(mounted.current ? "Video upload failed. Retry the upload." : "Upload cancelled.")),
+          });
+          transfer.current = tus;
+          tus.findPreviousUploads().then(previous => { if (previous[0]) tus.resumeFromPreviousUpload(previous[0]); tus.start(); }, () => tus.start());
         });
       }
       if (mounted.current) {
