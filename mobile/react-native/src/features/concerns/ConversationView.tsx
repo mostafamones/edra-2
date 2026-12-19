@@ -3,6 +3,7 @@ import {
   ActivityIndicator, Animated, AppState, Keyboard, PanResponder, Platform as RNPlatform, Pressable, RefreshControl, ScrollView, StyleSheet, View,
 } from 'react-native'
 import { Notice, Text } from '../../design/components.tsx'
+import { FONTS } from '../../design/fonts.ts'
 import { useKeyboardInset } from '../../platform/chrome/useKeyboardInset.ts'
 import { useTheme } from '../../design/theme.ts'
 import { FeatureIcon } from '../../platform/chrome/FeatureIcon.tsx'
@@ -112,7 +113,7 @@ export function ConversationView({ model, title: initialTitle, direct: initialDi
     <View style={styles.titleView} accessible accessibilityRole="header" accessibilityLabel={[name, subtitle].filter(Boolean).join(', ')}>
       <ConversationFaces faces={direct ? others.slice(0, 1) : others.slice(0, 2)} pinned={pinned} academyIcon={academyIcon} size={36} />
       <View style={styles.flex}>
-        <Text variant="title" numberOfLines={1}>{name}</Text>
+        <Text variant="title" numberOfLines={1} style={styles.headerName}>{name}</Text>
         {subtitle && <Text variant="caption" color={theme.muted} numberOfLines={1}>{subtitle}</Text>}
       </View>
     </View>
@@ -244,7 +245,7 @@ export function ConversationView({ model, title: initialTitle, direct: initialDi
                 <View style={[styles.bubble, { backgroundColor: theme.soft, opacity: 0.7 }]}>
                   {model.outgoing.previewRecords.length > 0 && (
                     <View style={styles.bubbleRecords}>
-                      <RecordCardList records={model.outgoing.previewRecords} platform={platform} surface="bubble" />
+                      <RecordCardList records={model.outgoing.previewRecords} platform={platform} surface="bubble-own" />
                     </View>
                   )}
                   {(model.outgoing.body || model.outgoing.attachments.length > 0) && (
@@ -435,9 +436,29 @@ function Bubble({ message: m, own, group, layout, radii, nameOf, people, userId,
           style={[styles.bubble, radii, own && m.replyTo && !deleted && styles.replyTop, reacted && styles.reacted, { backgroundColor: own ? theme.soft : theme.dark ? theme.card : theme.fill }]}>
           {layout.showName && <Text variant="label" color={senderColor} style={styles.name}>{nameOf(m.authorId) ?? m.authorName ?? 'Staff'}</Text>}
           {m.replyTo && !deleted && (
-            <View style={[styles.quote, { borderColor: quoteColor, backgroundColor: theme.dark ? theme.fill : theme.card }]}>
-              <Text variant="label" color={quoteColor}>{m.replyTo.authorId === userId ? 'You' : nameOf(m.replyTo.authorId) ?? m.replyTo.authorName ?? 'Staff'}</Text>
-              <Text variant="small" numberOfLines={2} color={theme.muted}>{previewText({ body: m.replyTo.body, deleted: m.replyTo.deleted, media: m.replyTo.media }, named)}</Text>
+            <View
+              style={[
+                styles.quote,
+                {
+                  borderColor: own
+                    ? (theme.dark ? 'rgba(250, 250, 250, 0.32)' : 'rgba(0, 130, 54, 0.45)')
+                    : quoteColor,
+                  backgroundColor: own
+                    ? (theme.dark ? 'rgba(0, 0, 0, 0.18)' : 'rgba(0, 0, 0, 0.12)')
+                    : (theme.dark ? theme.fill : theme.card),
+                },
+              ]}
+            >
+              <Text variant="label" color={own ? theme.text : quoteColor} style={styles.quoteAuthor}>
+                {m.replyTo.authorId === userId ? 'You' : nameOf(m.replyTo.authorId) ?? m.replyTo.authorName ?? 'Staff'}
+              </Text>
+              <Text
+                variant="small"
+                numberOfLines={2}
+                color={own ? (theme.dark ? 'rgba(250, 250, 250, 0.72)' : 'rgba(10, 10, 10, 0.65)') : theme.muted}
+              >
+                {previewText({ body: m.replyTo.body, deleted: m.replyTo.deleted, media: m.replyTo.media }, named)}
+              </Text>
             </View>
           )}
           {records.length > 0 && (
@@ -445,7 +466,7 @@ function Bubble({ message: m, own, group, layout, radii, nameOf, people, userId,
               <RecordCardList
                 records={records}
                 platform={platform}
-                surface="bubble"
+                surface={own ? 'bubble-own' : 'bubble'}
                 onPressRecord={onOpenRecord ? (r) => onOpenRecord(r as ConcernRecord) : undefined}
               />
             </View>
@@ -599,6 +620,7 @@ function ActionRow({ title, icon, onPress, danger }: { title: string; icon: stri
 
 const styles = StyleSheet.create({
   titleView: { flexDirection: 'row', alignItems: 'center', gap: 10, maxWidth: 260 },
+  headerName: { fontFamily: FONTS.pageTitle, includeFontPadding: false },
   floating: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   thread: { flexGrow: 1, justifyContent: 'flex-end', paddingHorizontal: 12, paddingVertical: 12 },
   earlier: { alignSelf: 'center', padding: 10 },
@@ -615,8 +637,9 @@ const styles = StyleSheet.create({
   bubbleRecords: { minWidth: 230, alignSelf: 'stretch' },
   bubbleRecordsGap: { marginBottom: 6 },
   recordsTime: { alignSelf: 'flex-end', marginTop: 4 },
-  name: { marginBottom: 3 },
+  name: { marginBottom: 3, fontFamily: FONTS.pageTitle, includeFontPadding: false },
   quote: { borderLeftWidth: 3, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 5, marginBottom: 5, gap: 1 },
+  quoteAuthor: { fontFamily: FONTS.pageTitle, includeFontPadding: false },
   textLine: { position: 'relative' },
   italic: { fontStyle: 'italic' },
   mention: { fontWeight: '600' },
