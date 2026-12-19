@@ -20,6 +20,9 @@ import { StudentCommands, StudentProfileModel } from './models.ts'
 import type { StudentRef } from './navigation.ts'
 import { activityRows, domesticPhone, type StudentAssessmentLink, formatScore, identityLine, onlineAccess, PARTICIPATION, placementLine, STATUS_LABEL, yearLabel, yearStats } from './present.ts'
 import { ActionLine, Badge, Chip, Field, Group, Initials, useTone, type Tone } from './ui.tsx'
+import type { NormalizedRecord } from '../records/contract.ts'
+import type { NoteDeps } from '../notes/contract.ts'
+import { NoteHistorySection } from '../notes/NoteHistory.tsx'
 
 const ABSENT = '—'
 
@@ -42,7 +45,7 @@ export type ProfileSheet =
  * history open the exam or assignment through `onOpenAssessment`, after the sheet has closed; the parent report
  * preview never navigates.
  */
-export function StudentProfile({ context, deps, student, timeZone, onEdit, onOpenAssessment, platform }: {
+export function StudentProfile({ context, deps, student, timeZone, onEdit, onOpenAssessment, notes, platform }: {
   context: AcademyContext
   deps: TeachingDeps
   student: StudentRef
@@ -51,6 +54,8 @@ export function StudentProfile({ context, deps, student, timeZone, onEdit, onOpe
   onEdit: (recordId: string) => void
   /** Opens one of this student's assessments in its workspace (the app checks the academy and unsaved work). */
   onOpenAssessment?: (assessment: StudentAssessmentLink, recordId: string) => void
+  /** Staff academic notes: the student's note history and Add note (never in the parent report preview). */
+  notes?: Readonly<{ deps: NoteDeps; platform: Pick<SessionsPlatform, 'Icon'>; onAdd: (student: StudentRef) => void; onOpenRecord?: (record: NormalizedRecord) => void }>
   platform: Platform
 }) {
   const theme = useTheme()
@@ -115,12 +120,18 @@ export function StudentProfile({ context, deps, student, timeZone, onEdit, onOpe
           <Chip title="Details" icon="user-group" onPress={() => setSheet({ page: 'details' })} />
           <Chip title="Learning" icon="book-open-01" onPress={() => setSheet({ page: 'learning' })} />
           <Chip title="Report" icon="file-edit" onPress={() => setSheet({ page: 'report' })} />
+          {notes && <Chip title="Add note" icon="pencil-edit-02" onPress={() => notes.onAdd({ id: recordId, name })} />}
         </View>
         {model.record.state.kind === 'failed' && <Notice icon="wifi-off-01" title="Couldn't refresh this student" detail={model.record.state.message} action="Retry" onAction={() => void model.load()} />}
         {report ? <ReportBody report={report} model={model} timeZone={timeZone} tone={tone} onAssessments={() => setSheet({ page: 'assessments' })} onOpen={openAssessment} />
           : model.report.state.kind === 'failed'
             ? <Notice icon="cloud-off" title="Couldn't load attendance and results" detail={model.report.state.message} action="Retry" onAction={() => void model.load()} />
             : <Pending label="Loading activity" />}
+        {notes && (
+          <Rise index={5}>
+            <NoteHistorySection key={recordId} deps={notes.deps} source={{ kind: 'student', id: recordId }} platform={notes.platform} onOpenRecord={notes.onOpenRecord} />
+          </Rise>
+        )}
       </ScrollView>
       <platform.Sheet visible={!!sheet} onDismiss={sheetDismissed}>
         {sheet && <SheetPage sheet={sheet} setSheet={setSheet} context={context} deps={deps} record={record} report={report} reportState={model.report.state} onReload={() => void model.load()} timeZone={timeZone} onEdit={onEdit} onOpenAssessment={openAssessment} platform={platform} />}

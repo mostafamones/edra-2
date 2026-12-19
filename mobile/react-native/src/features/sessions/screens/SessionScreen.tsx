@@ -39,7 +39,7 @@ type Presented =
  * One live session's attendance. The model is created once per presentation and auto-refreshes while the
  * route is focused. Pushed onto the Sessions stack; the stack header shows the title and Finalize button.
  */
-export function SessionScreen({ session, makeModel, platform, lessons, onAnnounce }: {
+export function SessionScreen({ session, makeModel, platform, lessons, onAnnounce, onAddNote, notes }: {
   session: SessionRouteTarget
   makeModel: (session: SessionRouteTarget) => SessionDetailModel
   platform: SessionsPlatform
@@ -47,6 +47,10 @@ export function SessionScreen({ session, makeModel, platform, lessons, onAnnounc
   lessons?: ReactNode
   /** Opens the announcements composer prefilled for this session (when permitted). */
   onAnnounce?: () => void
+  /** Starts a whole-class (staff-only) note about this session. */
+  onAddNote?: () => void
+  /** The session's note history, below the roster. */
+  notes?: ReactNode
 }) {
   const [created] = useState(() => makeModel(session))
   const model = useModel(created)
@@ -119,6 +123,7 @@ export function SessionScreen({ session, makeModel, platform, lessons, onAnnounc
     ...(model.sheet?.student_codes_enabled === true && model.sheet.session.state === 'live' && model.sheet.permitted_actions.check_in
       ? [{ key: 'scan', title: 'Open scanner', icon: 'hugeicons-scan', onPress: () => present({ kind: 'scanner', model: model.makeScanner() }) }]
       : []),
+    ...(onAddNote ? [{ key: 'note', title: 'Add note', icon: 'hugeicons-pencil-edit-02', onPress: onAddNote }] : []),
     ...(onAnnounce
       ? [{ key: 'announce', title: 'Announce', icon: 'hugeicons-megaphone-01', onPress: onAnnounce }]
       : []),
@@ -128,7 +133,7 @@ export function SessionScreen({ session, makeModel, platform, lessons, onAnnounc
   const { state, sheet } = model
   if (state.kind === 'loading') content = <Loading label="Loading attendance…" />
   else if (state.kind === 'failed') content = <Unavailable title="Couldn't load attendance" message={state.message} action="Retry" onAction={() => void model.load()} />
-  else if (sheet) content = <Loaded model={model} sheet={sheet} platform={platform} bottom={bottom} lessons={sheet.session.state === 'live' ? null : lessons} />
+  else if (sheet) content = <Loaded model={model} sheet={sheet} platform={platform} bottom={bottom} lessons={sheet.session.state === 'live' ? null : lessons} notes={notes} />
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
@@ -173,7 +178,7 @@ export function SessionScreen({ session, makeModel, platform, lessons, onAnnounc
   )
 }
 
-function Loaded({ model, sheet, platform, bottom, lessons }: { model: SessionDetailModel; sheet: AttendanceSheet; platform: SessionsPlatform; bottom: number; lessons?: ReactNode }) {
+function Loaded({ model, sheet, platform, bottom, lessons, notes }: { model: SessionDetailModel; sheet: AttendanceSheet; platform: SessionsPlatform; bottom: number; lessons?: ReactNode; notes?: ReactNode }) {
   const colors = useColors()
   const refresh = useRefresh(() => model.load())
   const entries = model.visibleEntries
@@ -223,12 +228,18 @@ function Loaded({ model, sheet, platform, bottom, lessons }: { model: SessionDet
           {model.filter !== 'all' && sheet.entries.length > 0 && (
             <Button title="Show all students" onPress={() => model.setFilter('all')} style={{ marginTop: 12 }} />
           )}
+          {notes ? <View style={styles.emptyNotes}>{notes}</View> : null}
         </View>
       ) : (
         <FlatList
           data={entries}
           keyExtractor={(e) => e.annual_student_record_id}
-          ListFooterComponent={lessons ? <View style={{ marginTop: 20 }}>{lessons}</View> : undefined}
+          ListFooterComponent={lessons || notes ? (
+            <View style={{ marginTop: 20, gap: 20 }}>
+              {lessons}
+              {notes}
+            </View>
+          ) : undefined}
           renderItem={({ item }) => <EntryRow model={model} entry={item} platform={platform} />}
           ItemSeparatorComponent={() => <View style={{ height: 12 }} />}
           // Clear of the floating menu button.
@@ -315,5 +326,6 @@ const styles = StyleSheet.create({
   pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: 16, marginTop: 12, marginBottom: 12 },
   summary: { paddingHorizontal: 20, marginTop: 16, gap: 2 },
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  emptyNotes: { alignSelf: 'stretch', paddingHorizontal: 16, marginTop: 24 },
   fab: { position: 'absolute', right: 20 },
 })

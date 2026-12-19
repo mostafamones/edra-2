@@ -258,7 +258,11 @@ export function ExamScreen({ model, onOpenStudent, platform }: { model: ExamWork
  * accepted; Confirm records received physical work), Written Work marks with maxima and feedback on accepted work,
  * and Announce for a complete saved result. Leaving with unsaved entry asks first.
  */
-export function ExamSheetScreen({ model, onDone, platform }: { model: ExamSheetModel; onDone: () => void; platform: Platform }) {
+export function ExamSheetScreen({ model, onDone, onAddNote, platform }: {
+  model: ExamSheetModel; onDone: () => void; platform: Platform
+  /** Starts a note about this student with the exam attached. */
+  onAddNote?: (student: { id: string; name: string }, exam: { id: string; title: string }) => void
+}) {
   const colors = useColors()
   const theme = useTheme()
   const bottom = platform.useBottomInset()
@@ -286,7 +290,8 @@ export function ExamSheetScreen({ model, onDone, platform }: { model: ExamSheetM
     const result = await command()
     if (result) setOutcome(result.ok ? null : result)
   }
-  const header = <platform.Header title={student?.full_name ?? 'Student'} leading={{ title: 'Done', onPress: () => leave.current() }} />
+  const header = <platform.Header title={student?.full_name ?? 'Student'} leading={{ title: 'Done', onPress: () => leave.current() }}
+    trailing={onAddNote && student && exam ? { title: 'Add note', icon: 'hugeicons-pencil-edit-02', onPress: () => onAddNote({ id: model.recordId, name: student.full_name }, { id: model.workspace.examId, title: exam.title }) } : undefined} />
   if (!exam || !student || !model.detail) {
     return (
       <View style={[styles.fill, { backgroundColor: theme.canvas }]}>

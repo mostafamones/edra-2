@@ -12,6 +12,8 @@ import { LessonModels, type LearningNavigator } from './navigation.ts'
 import { programLabel } from './present.ts'
 import { ExamScreen, ExamSheetScreen } from './exams/ExamScreens.tsx'
 import { ExamModels, ExamSheetModel, ExamWorkspace } from './exams/models.ts'
+import type { NoteSeed } from '../notes/contract.ts'
+import { seedRecord } from '../notes/present.ts'
 
 type StackRoutes = readonly Readonly<{ key: string; element: ReactNode; guarded?: boolean }>[]
 
@@ -51,8 +53,10 @@ function lessonPath(catalog: CatalogModel, lessonId: string): string | null {
  * The Learning tab's pushed routes. Lesson editing and creating are guarded (their own Done/Cancel decide leaving).
  * Assignments and exams are authored on the web; the companion marks them and applies managers' scoring corrections.
  */
-export function learningRoutes({ context, deps, navigator, models, platform }: {
+export function learningRoutes({ context, deps, navigator, models, platform, onAddNote }: {
   context: AcademyContext; deps: TeachingDeps; navigator: LearningNavigator; models: LearningModels; platform: Platform & Pick<SessionsPlatform, 'Menu'>
+  /** Starts a student note from a route that knows the student (exam marking, a student's lesson access). */
+  onAddNote?: (seed: NoteSeed) => void
 }): StackRoutes {
   return navigator.path.map((route, index) => {
     const done = () => {
@@ -82,7 +86,11 @@ export function learningRoutes({ context, deps, navigator, models, platform }: {
         return {
           key: route.key,
           element: <LessonAccessPageView key={route.key} context={context} deps={deps} record={route.record} lessonId={route.lessonId} title={route.title}
-            leading={undefined} trailing={undefined} timeZone={ACADEMY_ZONE} platform={platform} />,
+            leading={undefined} timeZone={ACADEMY_ZONE} platform={platform}
+            trailing={onAddNote ? {
+              title: 'Add note', icon: 'hugeicons-pencil-edit-02',
+              onPress: () => onAddNote({ kind: 'student', student: { id: route.record.id, name: route.record.full_name }, records: [seedRecord('content_lesson', route.lessonId, route.title)] }),
+            } : undefined} />,
         }
       case 'exam':
         return {
@@ -94,7 +102,8 @@ export function learningRoutes({ context, deps, navigator, models, platform }: {
         return {
           key: route.key,
           guarded: true,
-          element: <ExamStudentRoute key={route.key} models={models} deps={deps} examId={route.examId} recordId={route.recordId} platform={platform} onDone={() => navigator.pop(index)} />,
+          element: <ExamStudentRoute key={route.key} models={models} deps={deps} examId={route.examId} recordId={route.recordId} platform={platform} onDone={() => navigator.pop(index)}
+            onAddNote={onAddNote ? (student, exam) => onAddNote({ kind: 'student', student, records: [seedRecord('exam', exam.id, exam.title)] }) : undefined} />,
         }
       case 'create':
         return {
@@ -143,8 +152,9 @@ function ExamRoute({ models, examId, onOpenStudent, platform }: {
   return <ExamScreen model={workspace} onOpenStudent={onOpenStudent} platform={platform} />
 }
 
-function ExamStudentRoute({ models, deps, examId, recordId, onDone, platform }: {
+function ExamStudentRoute({ models, deps, examId, recordId, onDone, onAddNote, platform }: {
   models: LearningModels; deps: TeachingDeps; examId: string; recordId: string; onDone: () => void; platform: Platform
+  onAddNote?: (student: { id: string; name: string }, exam: { id: string; title: string }) => void
 }) {
   const workspace = useExamWorkspace(models, examId)
   const [sheet] = useState(() => new ExamSheetModel(workspace, recordId, deps))
@@ -153,5 +163,5 @@ function ExamStudentRoute({ models, deps, examId, recordId, onDone, platform }: 
     if (!workspace.exam && workspace.state.kind !== 'loading') void workspace.load()
     return () => sheet.dispose()
   }, [workspace, sheet])
-  return <ExamSheetScreen model={sheet} onDone={onDone} platform={platform} />
+  return <ExamSheetScreen model={sheet} onDone={onDone} onAddNote={onAddNote} platform={platform} />
 }

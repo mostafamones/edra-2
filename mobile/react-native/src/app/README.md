@@ -18,6 +18,7 @@
 - Choosing another academy with an unsaved marking draft shows "Save marks before switching academy?" with Save, Discard and Keep editing. Save switches only after an acknowledged save. No action runs if the academy or draft changed while the dialog was open. A dismissal leaves no pending switch.
 - The page header and its academy name, or the Loading academies, Couldn't load academies and No staff access states. The Start session glass button matches `ShellView`.
 - Late-after minutes are stored per academy through `services.lateDeadlines(academyId)`.
+- Academic notes (`features/notes/README.md`): one full-screen composer cover per academy selection, opened through `openNote(seed)` from student profiles and rows, session menus, exam and lesson student routes; the marking sheet presents its own cover from the sheet. A second note or the announcements cover never presents over an open one, and an academy change closes it.
 
 ## React Native shell (supersedes the SwiftUI Academy tab for this app)
 

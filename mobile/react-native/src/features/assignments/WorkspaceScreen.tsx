@@ -4,7 +4,8 @@ import type { AcademyContext } from '../../core/ownership.ts'
 import { studentStatus, type AssignmentSummary, type StudentWork } from './api.ts'
 import type { AssignmentsModel } from './assignments.ts'
 import { CorrectionsSheet } from './CorrectionsSheet.tsx'
-import { MarkingSheet } from './MarkingSheet.tsx'
+import { MarkingSheet, type NoteSheetRenderer } from './MarkingSheet.tsx'
+import { seedRecord } from '../notes/present.ts'
 import { systemAlert, type AssessmentPlatform, type BarItem, type Pane } from './platform.ts'
 import { ScanPane } from './ScanPane.tsx'
 import { displayScore } from './score.ts'
@@ -27,13 +28,17 @@ import {
 import { useModel as useCorrections } from '../sessions/screens/hooks.ts'
 import { FILTERS, SORTS, WorkspaceModel, type AssignmentRouteSummary } from './workspace.ts'
 
-type Props = { summary: AssignmentRouteSummary; context: AcademyContext; parent: AssignmentsModel; platform: AssessmentPlatform; onClose: () => void }
+type Props = {
+  summary: AssignmentRouteSummary; context: AcademyContext; parent: AssignmentsModel; platform: AssessmentPlatform; onClose: () => void
+  /** Academic notes from the marking sheet: the student with this assignment attached. */
+  noteSheet?: NoteSheetRenderer
+}
 
 /**
  * One assignment (WorkspaceView.swift): server-searched students with filters, marking entry points and announcement.
  * Managers open the Answer key for key corrections and exclusions once work has begun; authoring stays on the web.
  */
-export function WorkspaceScreen({ summary, context, parent, platform, onClose }: Props) {
+export function WorkspaceScreen({ summary, context, parent, platform, onClose, noteSheet }: Props) {
   const [model] = useState(() => new WorkspaceModel(summary, context, parent))
   useModel(model)
   // The answer key's own changes (sending, unconfirmed) drive its sheet's dismissal guard, so subscribe here too.
@@ -130,7 +135,8 @@ export function WorkspaceScreen({ summary, context, parent, platform, onClose }:
         />
       )}
       <platform.Sheet visible={marking !== null} presentation="sheet" dismissDisabled={marking !== null && !marking.canDismiss} onDismiss={closeMarking}>
-        {marking && <MarkingSheet key={marking.student.id} model={marking} platform={platform} onClose={() => model.closeMarking()} />}
+        {marking && <MarkingSheet key={marking.student.id} model={marking} platform={platform} onClose={() => model.closeMarking()}
+          noteSheet={noteSheet} noteRecord={seedRecord('assignment', model.summary.id, model.detail?.title ?? model.summary.title)} />}
       </platform.Sheet>
       <platform.Sheet
         visible={showsAnnounceSheet(announcement)}

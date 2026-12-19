@@ -8,6 +8,11 @@ import { displayScore } from './score.ts'
 import { digits, font, useColors } from './theme.ts'
 import { BorderedButton, ProminentButton, TextButton, useModel } from './ui.tsx'
 import { enteredText, leaveTitle, questionRange, replaceMessage, showsQuickBar } from './views.ts'
+import type { NoteSeed } from '../notes/contract.ts'
+import type { NoteRecord } from '../records/contract.ts'
+
+/** Renders the note composer over this sheet (a full-screen cover presented from the sheet), open while `seed` is set. */
+export type NoteSheetRenderer = (seed: NoteSeed | null, close: () => void) => ReactNode
 
 const FAST_FIELD = 'fast'
 
@@ -15,8 +20,13 @@ const FAST_FIELD = 'fast'
  * Full-height marking sheet for one student (MarkingSheet.swift): part, By question / Fast mark, entry,
  * feedback, Save. The shortcut chips sit in a bottom bar that stays above the keyboard.
  */
-export function MarkingSheet({ model, platform, onClose }: { model: MarkingModel; platform: AssessmentPlatform; onClose: () => void }) {
+export function MarkingSheet({ model, platform, onClose, noteSheet, noteRecord }: {
+  model: MarkingModel; platform: AssessmentPlatform; onClose: () => void
+  /** Add note starts a note about this student with `noteRecord` attached; the draft marks stay as they are. */
+  noteSheet?: NoteSheetRenderer; noteRecord?: NoteRecord
+}) {
   useModel(model)
+  const [noteSeed, setNoteSeed] = useState<NoteSeed | null>(null)
   const colors = useColors()
   const confirm = platform.confirm ?? systemConfirm
   const [focus, setFocus] = useState<string | null>(null)
@@ -163,15 +173,21 @@ export function MarkingSheet({ model, platform, onClose }: { model: MarkingModel
                 accessibilityLabel="Feedback"
               />
             </Card>
-          ) : model.canEdit ? (
-            <View style={styles.leading}>
-              <TextButton title="Add feedback" style={font.subheadline} onPress={() => setShowFeedback(true)} />
+          ) : null}
+          {(!showFeedback && model.canEdit) || noteSheet ? (
+            <View style={[styles.leading, styles.links]}>
+              {!showFeedback && model.canEdit && <TextButton title="Add feedback" style={font.subheadline} onPress={() => setShowFeedback(true)} />}
+              {noteSheet && (
+                <TextButton title="Add note" style={font.subheadline}
+                  onPress={() => setNoteSeed({ kind: 'student', student: { id: model.student.id, name: model.student.fullName }, records: noteRecord ? [noteRecord] : [] })} />
+              )}
             </View>
           ) : null}
           <Status model={model} />
         </ScrollView>
         {quickBar && <QuickBar model={model} platform={platform} />}
       </View>
+      {noteSheet?.(noteSeed, () => setNoteSeed(null))}
     </platform.NavigationBar>
   )
 }
@@ -503,6 +519,7 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: 16, paddingVertical: 12, gap: 14 },
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   leading: { alignItems: 'flex-start' },
+  links: { flexDirection: 'row', flexWrap: 'wrap', gap: 20 },
   card: { padding: 14, borderRadius: 14, gap: 8 },
   header: { gap: 8 },
   scores: { flexDirection: 'row', alignItems: 'stretch', gap: 8 },

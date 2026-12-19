@@ -26,11 +26,13 @@ const ACCESS: Record<AccessFilter, string> = { suspended: 'Suspended', has_acces
  * group, participation and online-access filters, Recently viewed (this session) and initials. Mounted per
  * academy selection.
  */
-export function StudentsScreen({ context, deps, navigator, platform }: {
+export function StudentsScreen({ context, deps, navigator, onAddNote, platform }: {
   context: AcademyContext
   deps: TeachingDeps
   navigator: StudentsNavigator
-  platform: Pick<SessionsPlatform, 'PillMenu' | 'useBottomInset'>
+  /** A row's actions (long press or the accessibility action) start a note about that student. */
+  onAddNote?: (student: StudentRef) => void
+  platform: Pick<SessionsPlatform, 'PillMenu' | 'useBottomInset' | 'present'>
 }) {
   const theme = useTheme()
   const [model] = useState(() => new StudentsDirectory(context, deps))
@@ -126,12 +128,25 @@ export function StudentsScreen({ context, deps, navigator, platform }: {
       ListFooterComponent={model.isLoadingMore ? <ActivityIndicator style={styles.more} /> : model.loadMoreError ? (
         <Notice icon="cloud-off" title="Couldn't load more students" detail={model.loadMoreError} action="Retry" onAction={() => void model.loadMore()} />
       ) : undefined}
-      renderItem={({ item, index }) => <StudentRow row={item} first={index === 0} last={index === model.rows.length - 1} onPress={() => open({ id: item.id, name: item.full_name })} />}
+      renderItem={({ item, index }) => {
+        const student = { id: item.id, name: item.full_name }
+        return (
+          <StudentRow row={item} first={index === 0} last={index === model.rows.length - 1} onPress={() => open(student)}
+            onAddNote={onAddNote ? () => onAddNote(student) : undefined}
+            onActions={onAddNote ? () => platform.present({
+              style: 'actionSheet',
+              title: item.full_name,
+              actions: [{ title: 'Add note', onPress: () => onAddNote(student) }, { title: 'Cancel', role: 'cancel' }],
+            }) : undefined} />
+        )
+      }}
     />
   )
 }
 
-function StudentRow({ row, first, last, onPress }: { row: DirectoryRow; first: boolean; last: boolean; onPress: () => void }) {
+function StudentRow({ row, first, last, onPress, onActions, onAddNote }: {
+  row: DirectoryRow; first: boolean; last: boolean; onPress: () => void; onActions?: () => void; onAddNote?: () => void
+}) {
   const theme = useTheme()
   const line = placementLine(row)
   const status = row.archived_at ? 'Archived' : row.manually_suspended ? 'Suspended' : null
@@ -139,7 +154,10 @@ function StudentRow({ row, first, last, onPress }: { row: DirectoryRow; first: b
     <View style={[styles.rowShell, { backgroundColor: theme.card, borderColor: theme.border }, first && styles.first, last && styles.last]}>
       {!first && <View style={[styles.hairline, { backgroundColor: theme.border }]} />}
       <Pressable accessibilityRole="button" accessibilityLabel={[row.full_name, line, PARTICIPATION[row.participation_type], status].filter(Boolean).join(', ')}
-        onPress={onPress} style={({ pressed }) => [styles.row, pressed && { backgroundColor: theme.fill }]}>
+        onPress={onPress} onLongPress={onActions}
+        accessibilityActions={onAddNote ? [{ name: 'activate' }, { name: 'addNote', label: 'Add note' }] : undefined}
+        onAccessibilityAction={(e) => (e.nativeEvent.actionName === 'addNote' ? onAddNote?.() : onPress())}
+        style={({ pressed }) => [styles.row, pressed && { backgroundColor: theme.fill }]}>
         <Initials name={row.full_name} />
         <View style={styles.text}>
           <Text variant="title" numberOfLines={2}>{row.full_name}</Text>

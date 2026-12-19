@@ -50,6 +50,8 @@ import { academyIcon, Shell, type SwitchGuard } from './shell.ts'
 import { recordGuardDialog, switchDialog } from './guards.ts'
 import type { NormalizedRecord } from '../features/records/contract.ts'
 import { openRecord } from './recordRouting.ts'
+import { NoteComposerSheet, NoteHistorySection, type NoteDeps, type NoteRequest, type NoteSeed } from '../features/notes/index.ts'
+import type { LiveSession } from '../features/sessions/contract.ts'
 
 let processAccess: PlatformAccess | null = null
 
@@ -181,6 +183,21 @@ function SignedInShell({ auth, scope, client, selection, services, chrome, sessi
       })
     }
   }
+
+  // Academic notes: one composer sheet over the current screen, owned by the academy selection (as announcements).
+  const noteDeps: NoteDeps | null = announcementDeps
+  const [noteRequest, setNoteRequest] = useState<NoteRequest | null>(null)
+  const noteKeyRef = useRef(0)
+  useEffect(() => setNoteRequest(null), [noteDeps])
+  const openNote = (seed: NoteSeed) => {
+    // Never a second presentation over an open composer or the announcements cover.
+    if (!noteDeps || noteRequest || announcementPresentation) return
+    setNoteRequest({ key: ++noteKeyRef.current, seed })
+  }
+  /** The composer over a page sheet (marking): a cover presented from that sheet, open while `seed` is set. */
+  const noteSheetOver = (seed: NoteSeed | null, close: () => void) => (
+    <LocalNoteSheet seed={seed} deps={noteDeps} platform={sessionsPlatform} onClose={close} />
+  )
 
   const handleOpenAnnouncementRecord = (record: AnnouncementRecord) => {
     if (record.label === null || !context) return
@@ -428,6 +445,8 @@ function SignedInShell({ auth, scope, client, selection, services, chrome, sessi
                   element: route.session
                     ? <SessionScreen key={route.key} session={route.session} makeModel={shell.makeSessionModel} platform={sessionsPlatform}
                         onAnnounce={announcementEntry?.canPublish ? () => void openAnnouncementPrefill({ sessionId: route.session.id }) : undefined}
+                        onAddNote={noteDeps ? () => openNote({ kind: 'session', session: noteSession(route.session) }) : undefined}
+                        notes={noteDeps ? <NoteHistorySection deps={noteDeps} source={{ kind: 'session', id: route.session.id }} platform={sessionsPlatform} onOpenRecord={handleOpenConcernRecord} /> : undefined}
                         lessons={context ? <SessionLessons context={context} deps={shell.teachingDeps} sessionId={route.session.id} /> : undefined} />
                     : selected && context ? (
                       <TeachingPageScreen key={route.key} page={route.page} context={context} academy={selected} deps={shell.teachingDeps}
@@ -454,11 +473,12 @@ function SignedInShell({ auth, scope, client, selection, services, chrome, sessi
                     accessibilityLabel="New lesson" onPress={() => learning.push({ kind: 'create' })} />
                   : undefined)}
                 routes={[
-                  ...(context && learningModels ? learningRoutes({ context, deps: shell.teachingDeps, navigator: learning, models: learningModels, platform: sessionsPlatform }) : []),
+                  ...(context && learningModels ? learningRoutes({ context, deps: shell.teachingDeps, navigator: learning, models: learningModels, platform: sessionsPlatform, onAddNote: noteDeps ? openNote : undefined }) : []),
                   ...(chrome.modalRoutes && shell.assignment && context ? [{
                     key: `assignment:${shell.assignment.id}`,
                     modal: true,
-                    element: <WorkspaceScreen key={shell.assignment.id} summary={shell.assignment} context={context} parent={shell.assignments} platform={assessmentPlatform} onClose={closeAssignment} />,
+                    element: <WorkspaceScreen key={shell.assignment.id} summary={shell.assignment} context={context} parent={shell.assignments} platform={assessmentPlatform} onClose={closeAssignment}
+                      noteSheet={noteDeps ? noteSheetOver : undefined} />,
                   }] : []),
                 ]}
                 onPop={(length) => {
@@ -478,7 +498,8 @@ function SignedInShell({ auth, scope, client, selection, services, chrome, sessi
             content: (
               <chrome.Stack
                 root={page('Students', selected && context && (
-                  <StudentsScreen key={`${context.academyId}:${context.epoch}`} context={context} deps={shell.teachingDeps} navigator={students} platform={sessionsPlatform} />
+                  <StudentsScreen key={`${context.academyId}:${context.epoch}`} context={context} deps={shell.teachingDeps} navigator={students} platform={sessionsPlatform}
+                    onAddNote={noteDeps ? (student) => openNote({ kind: 'student', student }) : undefined} />
                 ), (diameter) => <StudentsActions diameter={diameter} navigator={students} platform={sessionsPlatform} />)}
                 routes={selected && context ? students.path.map((route, index) => ({
                   key: route.key,
@@ -489,7 +510,8 @@ function SignedInShell({ auth, scope, client, selection, services, chrome, sessi
                     : route.kind === 'profile'
                     ? <StudentProfile key={route.key} context={context} deps={shell.teachingDeps} student={route.student} timeZone={shell.timetable.timeZone}
                         onEdit={(recordId) => students.openForm(recordId)} platform={sessionsPlatform}
-                        onOpenAssessment={(assessment, recordId) => handleOpenStudentAssessment(context, assessment, recordId)} />
+                        onOpenAssessment={(assessment, recordId) => handleOpenStudentAssessment(context, assessment, recordId)}
+                        notes={noteDeps ? { deps: noteDeps, platform: sessionsPlatform, onAdd: (student) => openNote({ kind: 'student', student }), onOpenRecord: handleOpenConcernRecord } : undefined} />
                     : <StudentForm key={route.key} context={context} deps={shell.teachingDeps} recordId={route.recordId} platform={sessionsPlatform}
                         onDone={(created) => (created ? students.replaceTop({ kind: 'profile', student: created }) : students.pop(index))} />,
                 })) : NO_ROUTES}
@@ -556,8 +578,23 @@ function SignedInShell({ auth, scope, client, selection, services, chrome, sessi
           )}
         </sessionsPlatform.Sheet>
       )}
+      {selected && context && noteDeps && (
+        <NoteComposerSheet request={noteRequest} deps={noteDeps} platform={sessionsPlatform} onClose={() => setNoteRequest(null)} />
+      )}
     </>
   )
+}
+
+/** A session route's title, start time and location for a whole-class note (time and location when the route has them). */
+function noteSession(session: Pick<LiveSession, 'id' | 'schedule_title'> & Partial<Pick<LiveSession, 'started_at' | 'location'>>) {
+  return { id: session.id, title: session.schedule_title, startedAt: session.started_at ?? null, location: session.location ?? null }
+}
+
+/** A composer cover rendered inside another presentation; each opening gets a fresh composer. */
+function LocalNoteSheet({ seed, deps, platform, onClose }: { seed: NoteSeed | null; deps: NoteDeps | null; platform: SessionsPlatform; onClose: () => void }) {
+  const counter = useRef(0)
+  const request = useMemo(() => (seed ? { key: ++counter.current, seed } : null), [seed])
+  return <NoteComposerSheet request={request} deps={deps} platform={platform} onClose={onClose} />
 }
 
 const noSubscribe = () => () => {}
