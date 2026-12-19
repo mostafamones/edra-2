@@ -31,7 +31,7 @@ export function HomeView({ name, actions, concerns, academyName, base, live, ove
       {actions}
     </header>
     {live.error && <QueryContent query={live} label="live sessions" isEmpty={() => false} emptyTitle="No live sessions">{() => null}</QueryContent>}
-    <div className="relative flex flex-col gap-(--page-section-gap)">
+    <div className="relative flex flex-col gap-4">
     <LateSkeleton pending={overview.isPending && !overview.error} skeleton={<HomeSkeleton />} />
     <QueryContent query={overview} label="academy overview" isEmpty={() => false} emptyTitle="No overview" loading={false}>
       {data => data.year === null ? <Card className="rise-in [--rise:1] p-5 font-medium">No open academic year</Card> : <>
@@ -73,7 +73,7 @@ export function HomeView({ name, actions, concerns, academyName, base, live, ove
 
 /** Mirrors the loaded layout: four stats, chart beside two side cards, then the bottom pair. */
 function HomeSkeleton() {
-  return <div className="flex flex-col gap-(--page-section-gap)" aria-hidden="true">
+  return <div className="flex flex-col gap-4" aria-hidden="true">
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
       {[1, 2, 3, 4].map(index => <Skeleton key={index} className="rise-in h-31 rounded-xl" style={rise(index)} />)}
     </div>
