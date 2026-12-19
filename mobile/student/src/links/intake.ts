@@ -1,5 +1,5 @@
 import { Model } from "../core/model.ts";
-import { parseDeepLink, type DeepLinkOptions } from "./deepLinks.ts";
+import { parseDeepLink, type AuthenticatedDeepLink, type DeepLinkOptions } from "./deepLinks.ts";
 import type { PendingInvitation, PendingInvitationStore } from "./pendingInvitation.ts";
 
 /** The subset of React Native `Linking` the intake needs; injectable for tests. */
@@ -17,6 +17,7 @@ export type AcceptResult = "accepted" | "invalid" | "unsupported" | "storageFail
 /** The latest intake outcome, without the URL itself (it may carry a secret). */
 export type IntakeEvent =
   | { type: "invitation"; invitation: PendingInvitation; sequence: number }
+  | { type: "destination"; destination: AuthenticatedDeepLink; sequence: number }
   | { type: "invalidInvitation"; sequence: number }
   | { type: "storageFailed"; sequence: number };
 
@@ -27,6 +28,8 @@ export type IntakeEvent =
  */
 export class LinkIntake extends Model {
   pending: PendingInvitation | null = null;
+  /** Authenticated in-app destination (e.g., notification or announcement tap). Memory-only, cleared on sign-out. */
+  pendingDestination: AuthenticatedDeepLink | null = null;
   lastEvent: IntakeEvent | null = null;
   /** True once the stored pending invitation and the cold-launch URL have both been processed. */
   ready = false;
@@ -107,6 +110,7 @@ export class LinkIntake extends Model {
     return this.enqueue(async () => {
       const result = parseDeepLink(text.trim(), this.options);
       if (!result.ok) return result.reason;
+      if (result.link.type !== "invitation") return "unsupported";
       try {
         this.pending = await this.store.save(result.link.invitation);
       } catch {
@@ -116,6 +120,22 @@ export class LinkIntake extends Model {
       this.emit({ type: "invitation", invitation: this.pending, sequence: ++this.sequence });
       return "accepted";
     });
+  }
+
+  /** Consumes the pending authenticated destination once navigated. */
+  consumeDestination(): AuthenticatedDeepLink | null {
+    const current = this.pendingDestination;
+    if (!current) return null;
+    this.pendingDestination = null;
+    this.changed();
+    return current;
+  }
+
+  /** Clears any queued authenticated destination (for sign-out or account change). */
+  clearPendingDestination(): void {
+    if (!this.pendingDestination) return;
+    this.pendingDestination = null;
+    this.changed();
   }
 
   /** The invitation was consumed (explicit connection acknowledged) or cancelled by the student. */
@@ -132,6 +152,11 @@ export class LinkIntake extends Model {
     const result = parseDeepLink(url, this.options);
     if (!result.ok) {
       if (result.reason === "invalid") this.emit({ type: "invalidInvitation", sequence: ++this.sequence });
+      return;
+    }
+    if (result.link.type !== "invitation") {
+      this.pendingDestination = result.link;
+      this.emit({ type: "destination", destination: result.link, sequence: ++this.sequence });
       return;
     }
     try {

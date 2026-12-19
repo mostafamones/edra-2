@@ -314,3 +314,33 @@ test("invalidating a receipt reports the error only for that delivery, even with
   assert.equal(intake.pending, null);
   assert.deepEqual(intake.lastEvent, { type: "invalidInvitation", sequence: 3 });
 });
+
+test("notification and announcement deep links parse safely and exclude academic notes", async () => {
+  const academyId = "11111111-1111-4111-8111-111111111111";
+  const annId = "22222222-2222-4222-8222-222222222222";
+  assert.deepEqual(parseDeepLink("edra-student://notifications", options), {
+    ok: true,
+    link: { type: "notifications" },
+  });
+  assert.deepEqual(parseDeepLink("https://learn.edra.example/learn/notifications", options), {
+    ok: true,
+    link: { type: "notifications" },
+  });
+  assert.deepEqual(parseDeepLink(`edra-student://announcements/${academyId}/${annId}`, options), {
+    ok: true,
+    link: { type: "announcement", academyId, announcementId: annId },
+  });
+  // Academic notes and malformed announcement ids are rejected.
+  assert.deepEqual(parseDeepLink("edra-student://academic-notes", options), { ok: false, reason: "unsupported" });
+  assert.deepEqual(parseDeepLink("edra-student://notes/123", options), { ok: false, reason: "unsupported" });
+  assert.deepEqual(parseDeepLink("edra-student://announcements/not-a-uuid/also-bad", options), { ok: false, reason: "unsupported" });
+
+  // Intake stores authenticated destinations in memory only and never overwrites pending invitations.
+  const store = new PendingInvitationStore(memoryItems());
+  const intake = new LinkIntake(store, options);
+  await intake.receive(`edra-student://announcements/${academyId}/${annId}`);
+  assert.equal(intake.pending, null);
+  assert.deepEqual(intake.pendingDestination, { type: "announcement", academyId, announcementId: annId });
+  assert.deepEqual(intake.consumeDestination(), { type: "announcement", academyId, announcementId: annId });
+  assert.equal(intake.pendingDestination, null);
+});

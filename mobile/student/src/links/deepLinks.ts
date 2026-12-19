@@ -8,7 +8,14 @@ export type InvitationKind = "student" | "booking";
 
 export type InvitationLink = Readonly<{ kind: InvitationKind; token: string }>;
 
-export type DeepLink = Readonly<{ type: "invitation"; invitation: InvitationLink }>;
+export type AuthenticatedDeepLink =
+  | Readonly<{ type: "notifications" }>
+  | Readonly<{ type: "announcement"; academyId: string; announcementId: string }>
+  | Readonly<{ type: "academic_note"; academyId: string; noteId: string }>;
+
+export type DeepLink =
+  | Readonly<{ type: "invitation"; invitation: InvitationLink }>
+  | AuthenticatedDeepLink;
 
 /**
  * - `unsupported`: not an Edra Student link (another scheme or host, an unknown path, the dev client's own
@@ -29,8 +36,14 @@ const TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
 const MAX_URL_LENGTH = 2048;
 const URL_PATTERN = /^([A-Za-z][A-Za-z0-9+.-]*):\/\/([^/?#]*)(\/[^?#]*)?(?:\?[^#]*)?(?:#.*)?$/;
 
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export function isInvitationToken(value: unknown): value is string {
   return typeof value === "string" && TOKEN_PATTERN.test(value);
+}
+
+function isUuid(value: unknown): value is string {
+  return typeof value === "string" && UUID_PATTERN.test(value);
 }
 
 export function parseDeepLink(raw: unknown, options: DeepLinkOptions): DeepLinkResult {
@@ -62,6 +75,24 @@ export function parseDeepLink(raw: unknown, options: DeepLinkOptions): DeepLinkR
   }
 
   const [root, kind, token, suffix, ...rest] = decoded;
+  if (root === "notifications" && kind === undefined) {
+    return { ok: true, link: Object.freeze({ type: "notifications" }) };
+  }
+  if (root === "learn" && kind === "notifications" && token === undefined) {
+    return { ok: true, link: Object.freeze({ type: "notifications" }) };
+  }
+  if (root === "announcements" && isUuid(kind) && isUuid(token) && suffix === undefined) {
+    return {
+      ok: true,
+      link: Object.freeze({ type: "announcement", academyId: kind.toLowerCase(), announcementId: token.toLowerCase() }),
+    };
+  }
+  if (root === "academic-notes" && isUuid(kind) && isUuid(token) && suffix === undefined) {
+    return {
+      ok: true,
+      link: Object.freeze({ type: "academic_note", academyId: kind.toLowerCase(), noteId: token.toLowerCase() }),
+    };
+  }
   if (root !== "invite" || (kind !== "student" && kind !== "booking")) return unsupported();
   if (rest.length || (suffix !== undefined && !(kind === "booking" && suffix === "join"))) return unsupported();
   if (!isInvitationToken(token)) return { ok: false, reason: "invalid" };
