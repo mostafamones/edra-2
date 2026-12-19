@@ -10,6 +10,7 @@ import type {
   TodayItem,
 } from "../../../api/studentHome.ts";
 import type { IconName } from "../../../design/icons/Icon.tsx";
+import { TYPOGRAPHY } from "../../../design/tokens/typography.ts";
 import { classTarget } from "../../records/navigation.ts";
 import type { HomeNavigation } from "../seams.ts";
 import { HOME_CONTENT_MESSAGES as M } from "./messages.ts";
@@ -96,6 +97,46 @@ export type CardView = Readonly<{
   resumeLabel: string;
   accessibilityLabel: string;
 }>;
+
+/** Continue card geometry in points at 1x text; spacing mirrors the design tokens used by `HomeSections`. */
+export const HERO_LAYOUT = {
+  /** Vertical banner padding (2 x 20) net of the content's optical inset (2 x 8). */
+  frame: 24,
+  titleLines: 2,
+  /** Space between the title and the progress count. */
+  countGap: 4,
+  /** Minimum space between the progress count and Continue. */
+  actionGap: 16,
+  /** Visible Continue pill: label line plus vertical padding, never below the compact height. */
+  actionPadding: 12,
+  actionMinHeight: 32,
+} as const;
+
+/** Text scale for hero geometry: smaller-than-default text keeps the default card. */
+function heroScale(fontScale: number): number {
+  return Number.isFinite(fontScale) ? Math.max(1, fontScale) : 1;
+}
+
+function lineHeight(role: "caption" | "cardTitle" | "label"): number {
+  return TYPOGRAPHY[role].lineHeight ?? 0;
+}
+
+/** The Continue pill's exact height at the current text scale, so label rounding never grows it. */
+export function heroActionHeight(fontScale: number): number {
+  const scale = heroScale(fontScale);
+  return Math.max(HERO_LAYOUT.actionMinHeight, Math.ceil(lineHeight("label") * scale + HERO_LAYOUT.actionPadding));
+}
+
+/**
+ * The hero's exact height: academy, a two-line title, the count and Continue, at the current text scale.
+ * The card is fixed at this height and its text block absorbs sub-point text rounding, so one- and
+ * two-line titles render the same height. Larger Dynamic Type grows it proportionally.
+ */
+export function heroHeight(fontScale: number): number {
+  const scale = heroScale(fontScale);
+  const text = (lineHeight("caption") * 2 + lineHeight("cardTitle") * HERO_LAYOUT.titleLines + HERO_LAYOUT.countGap) * scale;
+  return Math.ceil(HERO_LAYOUT.frame + text + HERO_LAYOUT.actionGap) + heroActionHeight(fontScale);
+}
 
 export function progressLabel(progress: ContinueCard["progress"]): string {
   return `${progress.completed} of ${progress.total} complete`;

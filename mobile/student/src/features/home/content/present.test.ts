@@ -12,6 +12,8 @@ import {
   dayLabel,
   dayOffset,
   decimal,
+  heroActionHeight,
+  heroHeight,
   heroOf,
   localDate,
   reconciledDetail,
@@ -148,6 +150,26 @@ test("a card shows its academy, unit, progress and position, and resumes only th
   const unart = cardView(card(B, { unit: { id: "u", name: "Essays", artwork: null, artworkColor: "#123456" } }), academies);
   assert.equal(unart.artwork, null, "no unit or academy artwork: the built-in fallback");
   assert.equal(unart.artworkColor, null);
+});
+
+test("the hero keeps one height for one- and two-line titles and grows with larger text", () => {
+  // 2 x 12 frame + (18 academy + 2 x 22 title + 4 + 18 count) + 16 gap + 32 Continue.
+  assert.equal(heroHeight(1), 156);
+  assert.equal(heroHeight(0.82), 156, "smaller text keeps the default card");
+  assert.equal(heroHeight(Number.NaN), 156);
+  assert.equal(heroHeight(2), 24 + 84 * 2 + 16 + (20 * 2 + 12));
+  assert.ok(heroHeight(1.35) > heroHeight(1) && heroHeight(3.1) > heroHeight(2), "Dynamic Type never clips the content");
+  assert.ok(Number.isInteger(heroHeight(1.35)));
+});
+
+test("the Continue pill has an exact compact height that grows with larger text", () => {
+  assert.equal(heroActionHeight(1), 32, "20 label + 12 padding");
+  assert.equal(heroActionHeight(0.82), 32);
+  assert.equal(heroActionHeight(2), 52);
+  assert.ok(Number.isInteger(heroActionHeight(1.35)) && heroActionHeight(1.35) >= 32);
+  for (const scale of [1, 1.17, 1.35, 2, 3.1]) {
+    assert.equal(heroHeight(scale) - heroActionHeight(scale) - 24 - 16 >= 84 * scale, true, `text fits at ${scale}x`);
+  }
 });
 
 test("the carousel starts at the selected academy's first card and keeps a valid position", () => {

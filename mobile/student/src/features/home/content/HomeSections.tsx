@@ -1,14 +1,21 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Pressable, ScrollView, StyleSheet, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance } from "react-native";
 
 import type { ConnectedAcademy } from "../../../api/academies.ts";
-import { ArtworkBanner, Button, Icon, InlineFeedback, LAYOUT, ListRow, RADII, SPACING, SkeletonBlock, Text, useTheme } from "../../../design/index.ts";
+import { ArtworkBanner, Icon, InlineFeedback, LAYOUT, ListRow, RADII, SPACING, SkeletonBlock, Text, useTheme } from "../../../design/index.ts";
 import { accessLabel, academySelection, type HomeSelection } from "../selection.ts";
 import { HOME_CONTENT_MESSAGES as M } from "./messages.ts";
-import { clampIndex, todayAccessibilityLabel, type CardView, type RecordRowView, type TodayRowView, type UpNextView } from "./present.ts";
+import { HERO_LAYOUT, clampIndex, heroActionHeight, heroHeight, todayAccessibilityLabel, type CardView, type RecordRowView, type TodayRowView, type UpNextView } from "./present.ts";
 
-const HERO_HEIGHT = 148;
 const CARD_GAP = SPACING.sm;
+/** The banner's content padding less the content's optical inset, so the card is exactly `heroHeight`. */
+const HERO_INSET = SPACING.lg - SPACING.xs;
+
+/** The shared hero geometry (Continue, Up next and their placeholders) at the current text scale. */
+function useHeroGeometry() {
+  const { fontScale } = useWindowDimensions();
+  return { height: heroHeight(fontScale), actionHeight: heroActionHeight(fontScale) };
+}
 
 /**
  * Continue learning: an illustrated horizontal carousel, one card per page with a slight gap, and tightly
@@ -17,6 +24,7 @@ const CARD_GAP = SPACING.sm;
  * scroll the pages natively. The position survives refreshes while the carousel stays mounted.
  */
 export function ContinueCarousel({ cards, initialIndex }: { cards: readonly CardView[]; initialIndex: number }) {
+  const { height, actionHeight } = useHeroGeometry();
   const [width, setWidth] = useState(0);
   const [index, setIndex] = useState(() => clampIndex(initialIndex, cards.length));
   const scroller = useRef<ScrollViewInstance>(null);
@@ -53,46 +61,65 @@ export function ContinueCarousel({ cards, initialIndex }: { cards: readonly Card
         >
           {cards.map((card) => (
             <View key={card.key} style={{ width }}>
-              <LearningCard card={card} />
+              <LearningCard card={card} height={height} actionHeight={actionHeight} />
             </View>
           ))}
         </ScrollView>
       ) : (
-        <View style={styles.heroPlaceholder} />
+        <View style={{ height }} />
       )}
       {cards.length > 1 ? <Indicators count={cards.length} index={current} /> : null}
     </View>
   );
 }
 
-function LearningCard({ card }: { card: CardView }) {
+/**
+ * A fixed-height card: academy and a title of up to two lines with its count at the top, and a quiet
+ * Continue pinned to the bottom, so one- and two-line titles keep every page the same height. Every
+ * text line is capped and the body has an exact height; the text block shrinks to absorb native
+ * sub-point text rounding, so a two-line title never pushes the card past `heroHeight`.
+ */
+function LearningCard({ card, height, actionHeight }: { card: CardView; height: number; actionHeight: number }) {
   return (
-    <ArtworkBanner artwork={card.artwork} color={card.artworkColor} variant="banner" minHeight={HERO_HEIGHT}>
-      <View style={styles.cardText} accessible accessibilityLabel={card.accessibilityLabel}>
-        {card.academyName ? (
-          <Text variant="caption" tone="onBanner" numberOfLines={1}>
-            {card.academyName}
+    <ArtworkBanner artwork={card.artwork} color={card.artworkColor} variant="banner" minHeight={height}>
+      <View style={[styles.cardBody, { height: height - 2 * HERO_INSET }]}>
+        <View style={styles.cardText} accessible accessibilityLabel={card.accessibilityLabel}>
+          {card.academyName ? (
+            <Text variant="caption" tone="onBanner" numberOfLines={1}>
+              {card.academyName}
+            </Text>
+          ) : null}
+          <Text variant="cardTitle" tone="onBanner" numberOfLines={HERO_LAYOUT.titleLines}>
+            {card.title}
           </Text>
-        ) : null}
-        <Text variant="section" tone="onBanner">
-          {card.title}
-        </Text>
-        <Text variant="caption" tone="onBanner">
-          {card.progress}
-        </Text>
+          <Text variant="caption" tone="onBanner" numberOfLines={1} style={styles.count}>
+            {card.progress}
+          </Text>
+        </View>
+        {card.onResume ? <ResumeAction label={card.resumeLabel} height={actionHeight} onPress={card.onResume} /> : null}
       </View>
-      {card.onResume ? (
-        <Button
-          label={M.continueAction}
-          variant="banner"
-          size="sm"
-          trailingIcon="chevron-right"
-          onPress={card.onResume}
-          accessibilityLabel={card.resumeLabel}
-          style={styles.resume}
-        />
-      ) : null}
     </ArtworkBanner>
+  );
+}
+
+/**
+ * A translucent pill over the artwork, like the auth hero's actions. Its exact height keeps label rounding
+ * out of the card; slop restores the full tap target when the pill is shorter than it.
+ */
+function ResumeAction({ label, height, onPress }: { label: string; height: number; onPress: () => void }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      hitSlop={Math.max(0, (LAYOUT.minTapTarget - height) / 2)}
+      style={({ pressed }) => [styles.resume, { height }, pressed ? styles.resumePressed : null]}
+    >
+      <Text variant="label" tone="onBanner" numberOfLines={1} style={styles.resumeLabel}>
+        {M.continueAction}
+      </Text>
+      <Icon name="chevron-right" size={16} color="#FFFFFF" />
+    </Pressable>
   );
 }
 
@@ -111,8 +138,9 @@ function Indicators({ count, index }: { count: number; index: number }) {
 /** A new term without progress: the next class leads instead of Continue learning. */
 export function UpNextCard({ view, artwork, artworkColor }: { view: UpNextView; artwork: string | null; artworkColor: string | null }) {
   const { colors } = useTheme();
+  const { height } = useHeroGeometry();
   const body = (
-    <ArtworkBanner artwork={artwork} color={artworkColor} variant="banner" minHeight={HERO_HEIGHT}>
+    <ArtworkBanner artwork={artwork} color={artworkColor} variant="banner" minHeight={height}>
       <View style={styles.upNextLabel}>
         <Icon name="calendar-03" size={18} color={colors.bannerCtaBackground} />
         <Text variant="label" style={{ color: colors.bannerCtaBackground }}>
@@ -281,9 +309,10 @@ function Row({ icon, title, subtitle, value, meta, onPress, label, divider }: Ro
 
 /** Layout-matched placeholders for the hero (with its indicator) while Home's content loads. */
 export function HeroSkeleton() {
+  const { height } = useHeroGeometry();
   return (
     <View style={styles.carousel} accessible accessibilityLabel="Loading">
-      <SkeletonBlock height={HERO_HEIGHT} width="100%" radius={RADII.lg} />
+      <SkeletonBlock height={height} width="100%" radius={RADII.lg} />
       <View style={styles.indicators}>
         <SkeletonBlock height={4} width={16} radius={RADII.pill} />
       </View>
@@ -317,9 +346,22 @@ export function RowsSkeleton({ title }: { title: string }) {
 
 const styles = StyleSheet.create({
   carousel: { gap: SPACING.xs },
-  heroPlaceholder: { height: HERO_HEIGHT },
-  cardText: { marginHorizontal: -SPACING.xxs, marginTop: -SPACING.xs },
-  resume: { alignSelf: "flex-start", marginStart: -SPACING.xxs, marginBottom: -SPACING.xs },
+  cardBody: { justifyContent: "space-between", gap: HERO_LAYOUT.actionGap, marginHorizontal: -SPACING.xxs, marginVertical: -SPACING.xs },
+  cardText: { flexShrink: 1 },
+  count: { marginTop: HERO_LAYOUT.countGap },
+  resume: {
+    alignSelf: "flex-start",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: SPACING.xxs,
+    maxWidth: "100%",
+    paddingStart: SPACING.sm,
+    paddingEnd: SPACING.xs,
+    borderRadius: RADII.pill,
+    backgroundColor: "rgba(255, 255, 255, 0.16)",
+  },
+  resumePressed: { backgroundColor: "rgba(255, 255, 255, 0.28)" },
+  resumeLabel: { flexShrink: 1 },
   indicators: { flexDirection: "row", justifyContent: "center", alignItems: "center", gap: 4, minHeight: 6, marginBottom: -SPACING.sm },
   dot: { width: 6, height: 6, borderRadius: 3 },
   activeDot: { width: 16 },
