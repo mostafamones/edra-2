@@ -36,7 +36,7 @@ select pg_temp.check(not has_function_privilege('anon', 'public.list_my_student_
 
 insert into auth.users(id) select id from attendance_ids where name in ('owner', 'student', 'online', 'classmate');
 insert into public.academies(id, name, slug, icon, subject, created_by)
-  select id, 'Attendance ' || name, 'student-attendance-' || id, 'school', 'Math', pg_temp.id('owner')
+  select id, 'Attendance ' || name, 'att-' || id, 'school', 'Math', pg_temp.id('owner')
   from attendance_ids where name in ('academy', 'other');
 insert into public.academy_memberships(academy_id, user_id, role, created_by)
   values (pg_temp.id('academy'), pg_temp.id('owner'), 'owner', pg_temp.id('owner'));

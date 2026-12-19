@@ -116,11 +116,12 @@ begin
   insert into public.announcements (id, academy_id, academic_year_id, author_id, mode, delivery, state, title, body, published_at, published_by, student_count)
   values (ann1, ac1, y1, staff_u, 'students', 'students', 'published', 'Lab schedule', 'Bring calculators tomorrow.', now() - interval '5 minutes', staff_u, 1);
 
-  insert into public.announcement_recipients (announcement_id, academy_id, kind, recipient_key, record_id)
-  values (ann1, ac1, 'student', r1, r1);
+  insert into public.announcement_recipients (announcement_id, academy_id, kind, recipient_key, record_id, created_at)
+  values (ann1, ac1, 'student', r1, r1, now() - interval '5 minutes');
 
   -- As u1: verify Profile -> Academic notes list, academy filter, and unread count.
-  perform set_config('request.jwt.claims', json_build_object('sub', u1::text, 'role', 'authenticated')::text, true);
+  perform set_config('request.jwt.claims', '', true);
+  perform set_config('request.jwt.claim.sub', u1::text, true);
   set local role authenticated;
 
   res := public.list_my_student_academic_notes(null, null, null, 30);
@@ -183,7 +184,8 @@ begin
       student_shared_body = 'Shared personal note on lab focus.'
   where id = note_personal;
 
-  perform set_config('request.jwt.claims', json_build_object('sub', u1::text, 'role', 'authenticated')::text, true);
+  perform set_config('request.jwt.claims', '', true);
+  perform set_config('request.jwt.claim.sub', u1::text, true);
   set local role authenticated;
 
   res := public.open_my_student_academic_note(ac1, note_personal);
@@ -203,7 +205,8 @@ begin
       student_shared_version = 2
   where id = note_personal;
 
-  perform set_config('request.jwt.claims', json_build_object('sub', u1::text, 'role', 'authenticated')::text, true);
+  perform set_config('request.jwt.claims', '', true);
+  perform set_config('request.jwt.claim.sub', u1::text, true);
   set local role authenticated;
 
   res := public.open_my_student_academic_note(ac1, note_personal);
@@ -221,7 +224,8 @@ begin
   set student_retracted_at = now()
   where id = note_personal;
 
-  perform set_config('request.jwt.claims', json_build_object('sub', u1::text, 'role', 'authenticated')::text, true);
+  perform set_config('request.jwt.claims', '', true);
+  perform set_config('request.jwt.claim.sub', u1::text, true);
   set local role authenticated;
 
   if (public.open_my_student_academic_note(ac1, note_personal)->>'state') <> 'withdrawn' then
@@ -247,7 +251,8 @@ begin
 
   -- Staff caller is rejected by student academic notes RPCs.
   reset role;
-  perform set_config('request.jwt.claims', json_build_object('sub', staff_u::text, 'role', 'authenticated')::text, true);
+  perform set_config('request.jwt.claims', '', true);
+  perform set_config('request.jwt.claim.sub', staff_u::text, true);
   set local role authenticated;
   begin
     perform public.list_my_student_academic_notes(null, null, null, 30);

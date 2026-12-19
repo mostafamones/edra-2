@@ -112,7 +112,8 @@ begin
   end;
 
   -- 3. Register push devices for u1 and verify token rotation + cross-account takeover.
-  perform set_config('request.jwt.claims', json_build_object('sub', u1::text, 'role', 'authenticated')::text, true);
+  perform set_config('request.jwt.claims', '', true);
+  perform set_config('request.jwt.claim.sub', u1::text, true);
   set local role authenticated;
   res := public.register_student_push_device('ios', 'apns', 'tok_initial_1234567890abcdef', 'device-install-1');
   if res->>'platform' <> 'ios' then raise exception 'expected ios device'; end if;
@@ -126,14 +127,18 @@ begin
   insert into public.announcements (id, academy_id, academic_year_id, author_id, mode, delivery, state, title, body, published_at, published_by, withdrawn_at, withdrawn_by, student_count)
   values
     (ann1, ac1, y1, staff_u, 'students', 'students', 'published', 'Room change', 'Meet in Room 3 today.', now() - interval '10 minutes', staff_u, null, null, 1),
-    (ann_wd, ac1, y1, staff_u, 'students', 'students', 'withdrawn', 'Old notice', 'Should not show.', now() - interval '20 minutes', staff_u, now() - interval '18 minutes', staff_u, 1),
+    (ann_wd, ac1, y1, staff_u, 'students', 'students', 'published', 'Old notice', 'Should not show.', now() - interval '20 minutes', staff_u, null, null, 1),
     (ann_parent, ac1, y1, staff_u, 'students', 'parents', 'published', 'Parent only', 'Parents only.', now() - interval '5 minutes', staff_u, null, null, 0);
 
-  insert into public.announcement_recipients (announcement_id, academy_id, kind, recipient_key, record_id)
+  insert into public.announcement_recipients (announcement_id, academy_id, kind, recipient_key, record_id, created_at)
   values
-    (ann1, ac1, 'student', r1, r1),
-    (ann_wd, ac1, 'student', r1, r1),
-    (ann_parent, ac1, 'parent', r1, r1);
+    (ann1, ac1, 'student', r1, r1, now() - interval '10 minutes'),
+    (ann_wd, ac1, 'student', r1, r1, now() - interval '20 minutes'),
+    (ann_parent, ac1, 'parent', r1, r1, now() - interval '5 minutes');
+
+  update public.announcements
+  set state = 'withdrawn', withdrawn_at = now() - interval '18 minutes', withdrawn_by = staff_u
+  where id = ann_wd;
 
   -- Insert two student notifications (one result with score text that must be sanitized, one class reminder in ac2).
   insert into public.student_notifications (id, academy_id, academic_year_id, record_id, kind, category, source_key, title, preview, target_kind, created_at)
@@ -142,7 +147,8 @@ begin
     (n_cls, ac2, y2, r1_ac2, 'class_reminder', 'classes', 'cls-1', 'English class', 'Starts in 30 minutes.', null, now() - interval '15 minutes');
 
   -- Verify inbox projection for u1: 3 items (ann1, n_res, n_cls). No withdrawn, no parent-only, no marks leak.
-  perform set_config('request.jwt.claims', json_build_object('sub', u1::text, 'role', 'authenticated')::text, true);
+  perform set_config('request.jwt.claims', '', true);
+  perform set_config('request.jwt.claim.sub', u1::text, true);
   set local role authenticated;
   res := public.list_my_student_inbox(null, 'all', null, null, 20);
   if (res->>'unread')::integer <> 3 or jsonb_array_length(res->'items') <> 3 then
@@ -181,7 +187,8 @@ begin
 
   -- Cross-student isolation: u2 cannot see u1's items or open ann1.
   reset role;
-  perform set_config('request.jwt.claims', json_build_object('sub', u2::text, 'role', 'authenticated')::text, true);
+  perform set_config('request.jwt.claims', '', true);
+  perform set_config('request.jwt.claim.sub', u2::text, true);
   set local role authenticated;
   if public.student_inbox_unread(null) <> 0 then
     raise exception 'u2 saw u1 unread count';
@@ -193,7 +200,8 @@ begin
 
   -- Staff cannot call student inbox.
   reset role;
-  perform set_config('request.jwt.claims', json_build_object('sub', staff_u::text, 'role', 'authenticated')::text, true);
+  perform set_config('request.jwt.claims', '', true);
+  perform set_config('request.jwt.claim.sub', staff_u::text, true);
   set local role authenticated;
   begin
     perform public.student_inbox_unread(null);
@@ -204,7 +212,8 @@ begin
 
   -- 5. Mark all read scoped to ac1 marks n_res only; n_cls in ac2 stays unread.
   reset role;
-  perform set_config('request.jwt.claims', json_build_object('sub', u1::text, 'role', 'authenticated')::text, true);
+  perform set_config('request.jwt.claims', '', true);
+  perform set_config('request.jwt.claim.sub', u1::text, true);
   set local role authenticated;
   res := public.mark_my_student_inbox_read(ac1);
   if (res->>'unread')::integer <> 1 then
@@ -340,7 +349,8 @@ begin
   on conflict (user_id) do update set class_reminder_minutes = 0;
 
   -- 7. Mismatched platform/provider is rejected; cross-account token takeover removes u1's device and deliveries.
-  perform set_config('request.jwt.claims', json_build_object('sub', u2::text, 'role', 'authenticated')::text, true);
+  perform set_config('request.jwt.claims', '', true);
+  perform set_config('request.jwt.claim.sub', u2::text, true);
   set local role authenticated;
   begin
     perform public.register_student_push_device('ios', 'fcm', 'tok_mismatch_1234567890abcdef', 'device-install-mismatch');

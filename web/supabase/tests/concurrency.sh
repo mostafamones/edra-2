@@ -85,6 +85,7 @@ work() { # $1 name, $2 SQL
 run() { work "$@"; }
 start() { work "$@" & }
 hold() { # $1 holder, $2 contender, $3 SQL that takes the contested lock
+  [ ! -e "$OUT/$1.rc" ] || fail "duplicate worker name $1"
   start "$1" "$GATE_FN $3 select pg_temp.gate('$TAG-$2');"
   local deadline=$((SECONDS + 30))
   until psqlx -tA -c "select 1 from pg_stat_activity where application_name = '$TAG-$1' and wait_event = 'PgSleep'" | grep -qx 1; do
@@ -909,7 +910,7 @@ grep -q connected "$OUT/45a" && grep -q connected "$OUT/45b" || fail "concurrent
 psqlx -tA -c "select count(*)=1 from public.academy_student_profiles p join public.annual_student_records r on r.academy_student_profile_id=p.id
  where p.academy_id='$ACADEMY' and p.user_id='$USER42' and r.academic_year_id='$YEAR'" | grep -qx t || fail "concurrent completion duplicated participation"
 
-# 46. Reviewed (native) completion: the student reviewed a record, then a staff edit of its shown
+# 49. Reviewed (native) completion: the student reviewed a record, then a staff edit of its shown
 #     details wins the annual row. The waiting confirm re-derives its confirmation under the lock,
 #     reports changed and links nothing; a fresh review then connects.
 USER43="$(uuid)"
@@ -923,12 +924,12 @@ SQL
 as_user43="set local role authenticated; set local request.jwt.claim.sub='$USER43';"
 CONF43="$(psqlx -tA -c "begin; $as_user43 select public.preview_student_invite('$TOKEN41')->>'confirmation'; commit;" | tail -1)"
 [[ "$CONF43" =~ ^[0-9a-f]{64}$ ]] || fail "reviewed existing record returned no confirmation"
-hold 46a 46b "update public.annual_student_records set full_name='Reviewed race renamed' where id='$RECORD43';"
-start 46b "$as_user43 select public.confirm_student_invite('$TOKEN41','connect','$CONF43',null,null);"
+hold 49a 49b "update public.annual_student_records set full_name='Reviewed race renamed' where id='$RECORD43';"
+start 49b "$as_user43 select public.confirm_student_invite('$TOKEN41','connect','$CONF43',null,null);"
 wait
-expect_ok 46a "staff rename failed"
-expect_ok 46b "reviewed completion failed during rename"
-grep -q changed "$OUT/46b" || fail "stale reviewed confirmation did not report changed"
+expect_ok 49a "staff rename failed"
+expect_ok 49b "reviewed completion failed during rename"
+grep -q changed "$OUT/49b" || fail "stale reviewed confirmation did not report changed"
 psqlx -tA -c "select not exists(select 1 from public.academy_student_profiles where academy_id='$ACADEMY' and user_id='$USER43')" | grep -qx t || fail "stale reviewed confirmation linked a profile"
 CONF43B="$(psqlx -tA -c "begin; $as_user43 select public.preview_student_invite('$TOKEN41')->>'confirmation'; commit;" | tail -1)"
 [ "$CONF43B" != "$CONF43" ] || fail "renamed record kept its confirmation"
