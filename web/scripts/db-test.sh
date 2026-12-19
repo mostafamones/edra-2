@@ -8,6 +8,8 @@
 #
 # Usage: npm run test:db [-- --check] [-- suite ...]   (suites: SQL file basenames, `concurrency`)
 # Exit status: 0 passed, 1 a suite failed, 2 configuration/target/prerequisite rejected before writes.
+# Full runs (no explicit suites) run every rollback-isolated SQL suite and concurrency so one CI run
+# reports all suite failures together; explicit suite selections stop on the first failure.
 # See docs/engineering.md "Database assertions" for the target contract and fixture retention.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -32,7 +34,11 @@ for arg in "$@"; do
     *) [[ " ${SQL_SUITES[*]} " == *" $arg "* ]] || reject "unknown suite '$arg'"; selected+=("$arg") ;;
   esac
 done
-[ ${#selected[@]} -gt 0 ] || selected=("${SQL_SUITES[@]}" concurrency)
+full_run=false
+if [ ${#selected[@]} -eq 0 ]; then
+  full_run=true
+  selected=("${SQL_SUITES[@]}" concurrency)
+fi
 
 # Configuration -----------------------------------------------------------------------------------
 [ -n "${EDRA_DB_TEST_URL:-}" ] || reject "EDRA_DB_TEST_URL is not set (no default connection is used)"
@@ -73,12 +79,23 @@ redact() {
 }
 export EDRA_DB_TEST_HOST="$host" EDRA_DB_TEST_USER="$user"
 
+first_error_line() {
+  local text="$1" line
+  line="$(grep -m1 -E '(^| )(ERROR:|FATAL:|PANIC:|FAIL:|psql: error:|concurrency: )' <<<"$text" || true)"
+  if [ -z "$line" ]; then
+    line="$(grep -m1 -E '[^[:space:]]' <<<"$text" || true)"
+  fi
+  line="${line//$'\r'/}"
+  printf '%s' "${line:-(no stderr output)}"
+}
+
 # Read-only preflight -----------------------------------------------------------------------------
 versions="$(ls supabase/migrations | sed -n 's/^\([0-9]\{1,\}\)_.*\.sql$/\1/p' | sort | paste -sd, -)"
 fixture_ids="$(grep -ohE "'[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'" "$TESTS"/*.sql | tr -d "'" | sort -u | paste -sd, -)"
 fixture_phones="$(grep -hA30 'insert into auth.users' "$TESTS"/*.sql | grep -ohE "'20[0-9]{10}'" | tr -d "'" | sort -u | paste -sd, -)"
 
-preflight_out="$(mktemp)"; trap 'rm -f "$preflight_out"' EXIT
+preflight_out="$(mktemp)"; errors=""
+trap 'rm -f "$preflight_out" "${errors:-}"' EXIT
 if ! psql "$EDRA_DB_TEST_CONN" -X -q -tA -v ON_ERROR_STOP=1 -v target="$EDRA_DB_TEST_TARGET" -v versions="$versions" \
   -v fixture_ids="$fixture_ids" -v fixture_phones="$fixture_phones" >"$preflight_out" 2>&1 <<'SQL'
 begin transaction read only;
@@ -139,6 +156,9 @@ if $check_only; then echo "db-test: --check wrote nothing"; exit 0; fi
 export EDRA_DB_TEST_RUN
 EDRA_DB_TEST_RUN="$(date -u +%Y%m%dt%H%M%Sz)-$(od -An -N2 -tx1 /dev/urandom | tr -d ' \n')"
 passed=()
+failed_suites=()
+failed_statuses=()
+failed_errors=()
 for suite in "${selected[@]}"; do
   echo "db-test: running $suite"
   errors="$(mktemp)"
@@ -147,11 +167,32 @@ for suite in "${selected[@]}"; do
   else
     psql "$EDRA_DB_TEST_CONN" -X -v ON_ERROR_STOP=1 -f "$TESTS/$suite.sql" 2>"$errors" && status=0 || status=$?
   fi
-  redact <"$errors" >&2; rm -f "$errors"
+  redacted=""
+  if [ -s "$errors" ]; then
+    redacted="$(redact <"$errors")"
+    printf '%s\n' "$redacted" >&2
+  fi
+  rm -f "$errors"; errors=""
   if [ "$status" -ne 0 ]; then
-    echo "db-test: FAILED $suite (exit $status); passed before it: ${passed[*]:-none}" >&2
-    exit 1
+    if ! $full_run; then
+      echo "db-test: FAILED $suite (exit $status); passed before it: ${passed[*]:-none}" >&2
+      exit 1
+    fi
+    first_error="$(first_error_line "$redacted")"
+    echo "db-test: FAILED $suite (exit $status): $first_error" >&2
+    failed_suites+=("$suite")
+    failed_statuses+=("$status")
+    failed_errors+=("$first_error")
+    continue
   fi
   passed+=("$suite")
 done
+if [ ${#failed_suites[@]} -gt 0 ]; then
+  echo "db-test: FAILED ${#failed_suites[@]} of ${#selected[@]} suite(s): ${failed_suites[*]} (passed ${#passed[@]})" >&2
+  echo "db-test: failure summary:" >&2
+  for i in "${!failed_suites[@]}"; do
+    printf '  - %s (exit %s): %s\n' "${failed_suites[$i]}" "${failed_statuses[$i]}" "${failed_errors[$i]}" >&2
+  done
+  exit 1
+fi
 echo "db-test: passed ${#passed[@]} suite(s): ${passed[*]}"

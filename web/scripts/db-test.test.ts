@@ -147,6 +147,86 @@ describe("db-test runner", () => {
     expect(calls.some((call) => call.includes("FILES supabase/tests/attendance.sql"))).toBe(false);
   });
 
+  it(
+    "continues across rollback-isolated SQL suites in a full run and prints a redacted failure summary at the tail",
+    () => {
+      const multiFailPsql = `#!/usr/bin/env bash
+orig_args=("$@")
+fail_file=""
+while [ $# -gt 0 ]; do
+  case "$1" in -f) fail_file="$(basename "$2")"; shift 2 ;; *) shift ;; esac
+done
+if [ "$fail_file" = "sessions.sql" ]; then
+  { echo "CALL"; echo "ARGV \${orig_args[*]}"; echo "PGPASSWORD \${PGPASSWORD:-}"; echo "FILES supabase/tests/sessions.sql"; echo ""; } >>"$FAKE_LOG"
+  echo "psql:supabase/tests/sessions.sql:4: NOTICE:  harmless setup notice" >&2
+  echo "psql:supabase/tests/sessions.sql:12: ERROR:  sessions failed for \${EDRA_DB_TEST_USER}@\${EDRA_DB_TEST_HOST} pw=\${PGPASSWORD}" >&2
+  exit 3
+fi
+if [ "$fail_file" = "student_home.sql" ]; then
+  { echo "CALL"; echo "ARGV \${orig_args[*]}"; echo "PGPASSWORD \${PGPASSWORD:-}"; echo "FILES supabase/tests/student_home.sql"; echo ""; } >>"$FAKE_LOG"
+  echo "psql:supabase/tests/student_home.sql:88: ERROR:  expected empty units" >&2
+  exit 3
+fi
+exec "$FAKE_BASE_PSQL" "\${orig_args[@]}"
+`;
+      const basePsql = join(dir, "fake-psql-base");
+      writeFileSync(basePsql, fakePsql);
+      chmodSync(basePsql, 0o755);
+      writeFileSync(join(dir, "psql"), multiFailPsql);
+      chmodSync(join(dir, "psql"), 0o755);
+
+      const { status, output, calls } = run(runner, [], { FAKE_BASE_PSQL: basePsql });
+      const sqlFiles = readdirSync(join(web, "supabase/tests"))
+        .filter((name) => name.endsWith(".sql"))
+        .map((name) => `supabase/tests/${name}`);
+      const totalSuites = sqlFiles.length + 1;
+
+      expect(status).toBe(1);
+      const fileCalls = calls.filter((call) => /FILES supabase\/tests\/\S+\.sql/.test(call));
+      expect(fileCalls).toHaveLength(sqlFiles.length);
+      for (const call of fileCalls) expect(call).toMatch(/ARGV .*-X -v ON_ERROR_STOP=1/);
+      expect(output).toContain("db-test: running concurrency");
+      expect(output).not.toMatch(/s3cr|127\.0\.0\.1/);
+
+      const summaryStart = output.indexOf("db-test: failure summary:");
+      expect(summaryStart).toBeGreaterThan(-1);
+      const tail = output.slice(summaryStart);
+      expect(output).toContain(
+        `db-test: FAILED 3 of ${totalSuites} suite(s): sessions student_home concurrency (passed ${totalSuites - 3})`,
+      );
+      expect(tail).toContain(
+        "  - sessions (exit 3): psql:supabase/tests/sessions.sql:12: ERROR:  sessions failed for <user>@<host> pw=<password>",
+      );
+      expect(tail).not.toContain("harmless setup notice");
+      expect(tail).toContain("  - student_home (exit 3): psql:supabase/tests/student_home.sql:88: ERROR:  expected empty units");
+      expect(tail).toContain("  - concurrency (exit 1): FAIL:");
+    },
+    15_000,
+  );
+
+  it(
+    "includes a concurrency failure alongside failed SQL suites in a full run while preserving concurrency safeguards",
+    () => {
+      const { status, output } = run(runner, [], {
+        FAKE_FAIL_FILE: "sessions.sql",
+        FAKE_READY: "0",
+        FAKE_FAIL_MATCH: "'application_name', 'edra-race-[^']*-1a'",
+      });
+      const sqlCount = readdirSync(join(web, "supabase/tests")).filter((name) => name.endsWith(".sql")).length;
+      const totalSuites = sqlCount + 1;
+
+      expect(status).toBe(1);
+      expect(output).toMatch(/retained fixtures for run \S+: academy [0-9a-f-]{36}/);
+      expect(output).toContain(`db-test: FAILED 2 of ${totalSuites} suite(s): sessions concurrency (passed ${totalSuites - 2})`);
+      const summaryStart = output.indexOf("db-test: failure summary:");
+      expect(summaryStart).toBeGreaterThan(-1);
+      const tail = output.slice(summaryStart);
+      expect(tail).toContain("  - sessions (exit 3): psql:supabase/tests/sessions.sql:10: ERROR:  assertion failed");
+      expect(tail).toContain("  - concurrency (exit 1): FAIL: holder 1a ended before holding its lock:");
+    },
+    15_000,
+  );
+
   it("registers every SQL suite exactly once and runs concurrency last", () => {
     const registered = readFileSync(runner, "utf8")
       .match(/^SQL_SUITES=\(([^)]*)\)/m)?.[1]
