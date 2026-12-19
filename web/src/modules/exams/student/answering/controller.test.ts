@@ -235,3 +235,18 @@ describe("account journal", () => {
     expect((await readJournal(store, "account", "attempt")).discarded).toBe(true);
   });
 });
+
+it("returns to editing after a pending upload refusal without auto-submitting again", async () => {
+  const h = harness();
+  await h.controller.start();
+  h.api.submit.mockResolvedValueOnce(studentFailure("uploads_pending"));
+  h.controller.confirmSubmit();
+  await tick(2000);
+  expect(h.controller.editable).toBe(true);
+  expect(h.controller.getSnapshot().notice).toBe(studentFailure("uploads_pending").message);
+  expect(h.api.submit).toHaveBeenCalledOnce();
+  expect((await readJournal(h.store, "account", "attempt")).entry?.submission ?? null).toBeNull();
+  h.controller.confirmSubmit();
+  await tick();
+  expect(h.controller.getSnapshot().phase).toBe("finished");
+});

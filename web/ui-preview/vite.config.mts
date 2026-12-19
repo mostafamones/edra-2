@@ -16,6 +16,7 @@ const fixtures: Record<string, string> = {
   "../src/modules/concerns/actions": "./concerns.ts",
   "../src/modules/concerns/live": "./concern-live.ts",
   "../src/modules/exams/student/answering/api": "./exam-api.ts",
+  "../src/modules/exams/uploads/actions": "./exam-uploads.ts",
   "../src/lib/supabase/client": "./supabase.ts",
 };
 const replaced = new Map(Object.entries(fixtures).map(([source, fixture]) => [file(source), file(fixture)]));

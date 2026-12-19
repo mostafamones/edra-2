@@ -15,8 +15,9 @@ const choiceLetter = (question: EditorPart["questions"][number], choiceId: strin
 };
 
 /**
- * One Question Sheet or Answer Sheet part's questions (the editor passes one at a time). Excluded
- * questions are absent and nothing is renumbered. Answer Sheet questions show their number and letters only.
+ * One Question Sheet or Answer Sheet part's questions (the editor passes one at a time), or a
+ * Written Work part answered with text (all its questions together). Excluded questions are absent
+ * and nothing is renumbered. Answer Sheet questions show their number and letters only.
  */
 type Props = {
   part: EditorPart; answers: Answers;
@@ -29,7 +30,7 @@ type Props = {
 };
 
 export function StudentAssignmentPart({ part, answers, conflicts, onChoose, onResolve, badge }: Props) {
-  const essay = part.responseMode === "typed";
+  const essay = part.kind === "file_upload";
   const sheet = part.kind === "answer_sheet";
   return (
     <section aria-label={part.title} className="flex flex-col gap-6">
@@ -105,8 +106,9 @@ export function StudentAssignmentPart({ part, answers, conflicts, onChoose, onRe
   );
 }
 
+/** Authored prompts above a files response; separately supplied work has none. */
 export function UploadPrompts({ part }: { part: EditorPart }) {
-  if (part.responseMode !== "upload") return null;
+  if (!part.questions.some((question) => question.prompt)) return null;
   return <ol className="grid gap-4">{part.questions.map((question) => (
     <li key={question.id} className="whitespace-pre-wrap wrap-anywhere">
       <h3 className="mb-2 text-sm text-muted-foreground">Question {question.number}</h3>

@@ -20,6 +20,6 @@ it("keeps essay prompts in the student flow and excludes model answers, marks an
     }
   }
   expect(parts[2].questions).toEqual([]);
-  expect(assignmentSteps(parts).map((step) => step.question?.prompt ?? null))
-    .toEqual(["Explain aliasing", "Explain copying", null, null]);
+  // Written Work is one page per part: its prompts sit together above the response.
+  expect(assignmentSteps(parts).map((step) => [step.part.id, step.question])).toEqual([["part-0", null], ["part-1", null], ["part-2", null]]);
 });

@@ -85,7 +85,7 @@ export function StudentExamOverviewPage({ academy, data }: { academy: StudentExa
           </CardContent>
         </Card>
       )}
-      {review && <Review academyId={academy.id} examId={exam.examId} review={review} />}
+      {review && <Review academyId={academy.id} examId={exam.examId} published={!!exam.result} review={review} />}
       {(exam.submission || processing) && (
         <StudentExamRefresh poll={awaiting} refreshAt={closing} serverNow={exam.serverNow}
           failure={failure ? "Answers and solutions couldn’t be loaded." : undefined} />
@@ -103,15 +103,15 @@ const STATES: Partial<Record<StudentExamAction, string>> = {
 };
 
 /** Released review, or why it is not available yet. Failures are reported by StudentExamRefresh. */
-function Review({ academyId, examId, review }: { academyId: string; examId: string; review: NonNullable<Extract<StudentExamOverviewData, { kind: "exam" }>["review"]> }) {
+function Review({ academyId, examId, published, review }: { academyId: string; examId: string; published: boolean; review: NonNullable<Extract<StudentExamOverviewData, { kind: "exam" }>["review"]> }) {
   if (review.status === "available") return <StudentExamReviewSection academyId={academyId} examId={examId} review={review.data} />;
   return (
     <Card>
       <CardHeader><CardTitle>Answers and solutions</CardTitle></CardHeader>
       <CardContent className="text-sm font-medium">
-        {review.reason === "awaiting_closure" && review.closesAt
-          ? <p>Available after the exam closes at <StudentExamTime value={review.closesAt} /></p>
-          : <p>{review.reason === "awaiting_closure" ? "Available after the exam closes" : "Available after your result is published"}</p>}
+        {review.reason === "awaiting_closure" ? (
+          <p>Available after the exam closes{review.closesAt && <> at <StudentExamTime value={review.closesAt} /></>}{!published && " and your result is published"}.</p>
+        ) : <p>Available after your result is published.</p>}
       </CardContent>
     </Card>
   );

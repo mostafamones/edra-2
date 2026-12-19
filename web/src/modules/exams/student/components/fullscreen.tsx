@@ -48,7 +48,7 @@ export function FullscreenExamAnswering(props: ExamAnsweringProps) {
 
   return createPortal(
     <div className="fixed inset-0 z-50 flex bg-background text-foreground">
-      <div aria-hidden={state.blocked || undefined} className={cn("flex min-h-0 min-w-0 flex-1 transition-[filter] duration-200",
+      <div inert={state.blocked} aria-hidden={state.blocked || undefined} className={cn("flex min-h-0 min-w-0 flex-1 transition-[filter] duration-200",
         (state.blocked || (!focused && warnings)) && "pointer-events-none blur-xl select-none")}>
         <StudentExamAnswering {...props} sidebarAction={process.env.NODE_ENV !== "production" && (
           <Button variant="outline" className="w-full" onClick={toggleWarnings}>
@@ -60,9 +60,9 @@ export function FullscreenExamAnswering(props: ExamAnsweringProps) {
         <AlertDialogContent onEscapeKeyDown={(event) => event.preventDefault()}>
           <AlertDialogHeader>
             <AlertDialogMedia className="bg-destructive/10 text-destructive"><IconAlertTriangle /></AlertDialogMedia>
-            <AlertDialogTitle>{state.pending ? "Recording departure…" : `Warning ${state.count} of 2`}</AlertDialogTitle>
+            <AlertDialogTitle>{state.pickerReturn ? "Return to fullscreen" : state.pending ? "Recording departure…" : `Warning ${state.count} of 2`}</AlertDialogTitle>
             <AlertDialogDescription>
-              {state.message ?? "You left the exam. Leaving again may end your attempt."}
+              {state.pickerReturn ? "The file picker closed fullscreen. Your timer is still running." : state.message ?? "You left the exam. Leaving again may end your attempt."}
             </AlertDialogDescription>
           </AlertDialogHeader>
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}

@@ -11,6 +11,7 @@ import {
   finishAssignmentUpload as finishAssignmentUploadServer,
   removeAssignmentFile as removeAssignmentFileServer,
   signAssignmentImages as signAssignmentImagesServer,
+  changeWrittenMode as changeWrittenModeServer,
 } from "./actions.server";
 
 const claimAssignmentEditorFn = createServerFn({ method: "POST", strict: false })
@@ -83,4 +84,12 @@ const signAssignmentImagesFn = createServerFn({ method: "POST", strict: false })
 
 export async function signAssignmentImages(value: Parameters<typeof signAssignmentImagesServer>[0]): ReturnType<typeof signAssignmentImagesServer> {
   return signAssignmentImagesFn({ data: { value } }) as ReturnType<typeof signAssignmentImagesServer>;
+}
+
+const changeWrittenModeFn = createServerFn({ method: "POST", strict: false })
+  .validator(z.object({ value: z.unknown() }))
+  .handler(({ data }) => changeWrittenModeServer(data.value as Parameters<typeof changeWrittenModeServer>[0]));
+
+export async function changeWrittenMode(value: Parameters<typeof changeWrittenModeServer>[0]): ReturnType<typeof changeWrittenModeServer> {
+  return changeWrittenModeFn({ data: { value } }) as ReturnType<typeof changeWrittenModeServer>;
 }

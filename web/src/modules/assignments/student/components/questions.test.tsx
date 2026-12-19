@@ -29,3 +29,11 @@ it("marks answered questions and jumps to the chosen one", () => {
   fireEvent.click(screen.getByRole("button", { name: "Written work, no files" }));
   expect(onSelect.mock.calls).toEqual([[1], [2]]);
 });
+
+it("counts a text Written Work part as answered once it has nonblank text", () => {
+  const written = { ...doc, parts: [{ id: "w", kind: "file_upload", mode: "text", title: "Essay", instructions: "", questions: [question("e", 1)] }] } as unknown as EditorDocument;
+  const { rerender } = render(<StudentAssignmentQuestions steps={assignmentSteps(written.parts)} current={1} doc={written} answers={{ e: "  " }} conflicts={{}} onSelect={vi.fn()} />);
+  expect(screen.getByRole("button", { name: "Essay, unanswered" })).toBeTruthy();
+  rerender(<StudentAssignmentQuestions steps={assignmentSteps(written.parts)} current={1} doc={written} answers={{ e: "Done" }} conflicts={{}} onSelect={vi.fn()} />);
+  expect(screen.getByRole("button", { name: "Essay, answered" })).toBeTruthy();
+});

@@ -1,4 +1,5 @@
-import { IconAlertTriangle, IconX } from "@/components/shared/icons";
+import { useRef, useState } from "react";
+import { IconAlertTriangle, IconFileUpload, IconPencil, IconX } from "@/components/shared/icons";
 
 import { RichText } from "@/components/shared/assessment/images/text";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -23,12 +24,20 @@ type Props = {
   progress?: string;
   /** The current question's Flag control, beside its heading. */
   flag?: React.ReactNode;
+  uploads?: (write: React.ReactNode) => React.ReactNode;
 };
 
 const letter = (index: number) => String.fromCharCode(65 + index);
 
-/** One question: authored text and images, then choices (Question Sheet) or a text answer (Written Work). */
-export function StudentExamQuestionView({ question, part, value, conflict, editable, onChange, onResolve, progress, flag }: Props) {
+/** One question: authored text and images, then choices (Question Sheet) or part files and a text answer (Written Work). */
+export function StudentExamQuestionView({ question, part, value, conflict, editable, onChange, onResolve, progress, flag, uploads }: Props) {
+  const [writing, setWriting] = useState(value.text !== null);
+  const focusText = useRef(false);
+  const write = writing || value.text !== null || conflict ? null : (
+    <Button type="button" variant="outline" disabled={!editable} onClick={() => { focusText.current = true; setWriting(true); }}>
+      <IconPencil aria-hidden="true" />Write answer
+    </Button>
+  );
   const heading = `question-${question.id}`;
   return (
     <section aria-labelledby={heading} className="flex flex-col gap-5">
@@ -87,8 +96,18 @@ export function StudentExamQuestionView({ question, part, value, conflict, edita
           )}
         </div>
       ) : (
-        <Textarea value={value.text ?? ""} disabled={!editable} maxLength={10_000} rows={10} aria-labelledby={heading}
-          onChange={(event) => onChange({ choiceId: null, text: event.target.value })} />
+        <div className="flex flex-col gap-4">
+          {!write && <Textarea ref={(node) => {
+            if (node && focusText.current) { focusText.current = false; node.focus(); }
+          }} value={value.text ?? ""} disabled={!editable} maxLength={10_000} rows={8} aria-labelledby={heading}
+            onChange={(event) => onChange({ choiceId: null, text: event.target.value })} />}
+          {uploads ? uploads(write) : (
+            <div className="flex flex-wrap gap-3">
+              <Button type="button" variant="outline" disabled><IconFileUpload aria-hidden="true" />Add files</Button>
+              {write}
+            </div>
+          )}
+        </div>
       )}
     </section>
   );

@@ -12,11 +12,11 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { newUuid } from "@/lib/uuid";
 import { cn } from "@/lib/utils";
 
-import { claimAssignmentEditor, readAssignmentEditor, renewAssignmentEditor, saveAssignmentAnswers, signAssignmentImages, submitAssignment } from "../actions";
+import { changeWrittenMode, claimAssignmentEditor, readAssignmentEditor, renewAssignmentEditor, saveAssignmentAnswers, signAssignmentImages, submitAssignment } from "../actions";
 import { blockedMessage } from "../errors";
 import { clearLocalDraft, conflictsAgainst, editorToken, loadLocalDraft, reconcile, storeLocalDraft, type PendingOperation } from "../local";
-import type { Answers, EditorDocument, StudentAssignmentErrorCode, StudentAssignmentFailure } from "../types";
-import { StudentAssignmentPart, UploadPrompts } from "./part";
+import { answerableParts, type Answers, type EditorDocument, type StudentAssignmentErrorCode, type StudentAssignmentFailure, type WrittenMode } from "../types";
+import { StudentAssignmentPart } from "./part";
 import { assignmentSteps, StudentAssignmentQuestions } from "./questions";
 import { StudentAssignmentSubmit } from "./submit";
 import { StudentAssignmentWrittenWork } from "./written";
@@ -38,8 +38,13 @@ const ASIDE = "md:sticky md:top-[calc(var(--header-height,4rem)+var(--page-paddi
 
 /** Conflicts only for questions still answerable (an excluded question cannot be resolved or saved). */
 function answerable(conflicts: Answers, doc: EditorDocument): Answers {
-  const ids = new Set(doc.parts.filter((part) => part.kind !== "file_upload" || part.responseMode === "typed").flatMap((part) => part.questions.map((question) => question.id)));
+  const ids = new Set(answerableParts(doc.parts).flatMap((part) => part.questions.map((question) => question.id)));
   return Object.fromEntries(Object.entries(conflicts).filter(([id]) => ids.has(id)));
+}
+
+/** The web editor skips excluded questions; their numbers stay as authored. */
+function withoutExcluded(doc: EditorDocument): EditorDocument {
+  return { ...doc, parts: doc.parts.map((part) => ({ ...part, questions: part.questions.filter((question) => !question.excluded) })) };
 }
 
 /**
@@ -77,7 +82,7 @@ export function StudentAssignmentEditor({ academyId, assignmentId, userId, dueAt
     return result;
   }, []);
   // Refs mirror the latest state for async save/submit callbacks.
-  const applyDoc = useCallback((next: EditorDocument | null) => { docRef.current = next; setDoc(next); }, []);
+  const applyDoc = useCallback((value: EditorDocument | null) => { const next = value && withoutExcluded(value); docRef.current = next; setDoc(next); }, []);
   const applyPending = useCallback((next: Answers) => { pendingRef.current = next; setPending(next); }, []);
   const applyConflicts = useCallback((next: Answers) => { conflictsRef.current = next; setConflicts(next); }, []);
 
@@ -109,7 +114,7 @@ export function StudentAssignmentEditor({ academyId, assignmentId, userId, dueAt
       return;
     }
     if ("busy" in result.data) { setPhase(recovering ? "stale" : "busy"); return; }
-    const claimed = result.data;
+    const claimed = withoutExcluded(result.data);
     const outcome = reconcile(loadLocalDraft(userId, claimed.recordId, assignmentId), claimed);
     operation.current = outcome.kind === "resume" ? outcome.draft.operation : null;
     applyDoc(claimed);
@@ -149,7 +154,7 @@ export function StudentAssignmentEditor({ academyId, assignmentId, userId, dueAt
     if (!alive.current) return;
     if (!result.ok) { fail(result); return; }
     operation.current = null;
-    applyConflicts(answerable(conflictsAgainst({ ...conflictsRef.current, ...pendingRef.current }, result.data.answers), result.data));
+    applyConflicts(answerable(conflictsAgainst({ ...conflictsRef.current, ...pendingRef.current }, result.data.answers), withoutExcluded(result.data)));
     applyDoc(result.data);
     applyPending({});
     persist({}, result.data);
@@ -216,6 +221,29 @@ export function StudentAssignmentEditor({ academyId, assignmentId, userId, dueAt
     if (keep === "mine") choose(questionId, mine);
     else persist(pendingRef.current);
   };
+
+  // A response switch is fenced by the saved version, so it runs only once saves have settled.
+  const changeMode = useCallback(async (partId: string, mode: WrittenMode, discard: boolean): Promise<string | null> => {
+    const current = docRef.current;
+    if (!current) return null;
+    const result = await inOrder(() => changeWrittenMode({
+      ...base(), operation: "mode", generation: current.generation, version: current.version, key: newUuid(), partId, mode, ...(discard ? { discard: true } : {}),
+    }));
+    if (!alive.current) return null;
+    if (!result.ok) {
+      if (result.code === "draft_conflict" || result.code === "idempotency_conflict" || result.code === "unavailable") await reload();
+      else fail(result);
+      return result.message;
+    }
+    // The server cleared this part's other response; drop any local copy of it too.
+    const cleared = new Set(current.parts.find((part) => part.id === partId)?.questions.map((question) => question.id) ?? []);
+    const keep = (answers: Answers) => Object.fromEntries(Object.entries(answers).filter(([id]) => !cleared.has(id)));
+    applyConflicts(keep(conflictsRef.current));
+    applyDoc(result.data);
+    applyPending(keep(pendingRef.current));
+    persist(pendingRef.current, docRef.current);
+    return null;
+  }, [applyConflicts, applyDoc, applyPending, base, fail, inOrder, persist, reload]);
 
   const images = useMemo<ImageSource>(() => ({
     scope: `assignment:${userId}:${assignmentId}:${doc?.generation ?? 0}`,
@@ -315,12 +343,10 @@ export function StudentAssignmentEditor({ academyId, assignmentId, userId, dueAt
           )}
           {/* Keyed per step so each move replays the slide from the side being navigated toward. */}
           <Card key={question?.id ?? part.id} className={cn(cardVariant("border"), "px-5 duration-200 ease-out animate-in fade-in-0 motion-reduce:animate-none", forward ? "slide-in-from-end-4" : "slide-in-from-start-4")}>
-            {part.kind === "file_upload" && part.responseMode !== "typed" ? (
-              <>
-                {badge && <div className="flex justify-end">{badge}</div>}
-                <UploadPrompts part={part} />
-                <StudentAssignmentWrittenWork part={part} doc={doc} editor={base} inOrder={inOrder} alive={alive} onDocument={applyDoc} onUploading={(delta) => setUploading((count) => count + delta)} onFailure={fail} />
-              </>
+            {part.kind === "file_upload" ? (
+              <StudentAssignmentWrittenWork part={part} doc={doc} editor={base} answers={answers} conflicts={conflicts} inOrder={inOrder} alive={alive}
+                busy={unsaved || saveState === "saving" || uploading > 0} badge={badge} onDocument={applyDoc}
+                onUploading={(delta) => setUploading((count) => count + delta)} onFailure={fail} onChoose={choose} onResolve={resolve} onMode={changeMode} />
             ) : (
               <StudentAssignmentPart part={{ ...part, questions: question ? [question] : [] }} answers={answers} conflicts={conflicts} onChoose={choose} onResolve={resolve} badge={badge} />
             )}

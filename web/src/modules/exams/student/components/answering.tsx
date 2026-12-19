@@ -19,6 +19,8 @@ import { current, isAnswered } from "../answering/drafts";
 import { studentImageSource } from "../answering/images";
 import { indexedDbJournal } from "../answering/journal";
 import { clearRecoveryToken, storeRecoveryToken } from "../answering/ownership";
+import { ExamUploads } from "./uploads";
+import { useExamFiles } from "./use-exam-files";
 import { StudentExamQuestionView } from "./question";
 import { StudentExamSaveStatus } from "./save-status";
 import { StudentExamSidebar } from "./sidebar";
@@ -119,7 +121,13 @@ function AnsweringSession({ academyId, examId, attempt, editor, onFinished, onLi
   const question = eligible.find((item) => item.id === state.currentId);
   const index = eligible.findIndex((item) => item.id === state.currentId);
   const conflicts = new Set(Object.keys(state.drafts.conflicts));
-  const unanswered = eligible.filter((item) => !isAnswered(current(state.drafts, item.id))).length;
+  const uploads = useExamFiles(controller, academyId, examId, state.phase === "ready" && eligible.some((item) => item.kind === "written_work"));
+  const answered = new Set(eligible.filter((item) => isAnswered(current(state.drafts, item.id)) ||
+    (item.kind === "written_work" && uploads.attached.has(item.partId))).map((item) => item.id));
+  const unanswered = eligible.length - answered.size;
+  const pendingPart = uploads.unfinished && state.partInstructions[uploads.unfinished.partId]?.title;
+  const uploadWarning = uploads.loading ? "Checking attachments…" : uploads.loadError ? "Refresh files before submitting." : uploads.busy ? "Wait for the file changes to finish." :
+    uploads.unfinished ? `Finish or remove the incomplete upload in ${pendingPart || "Written Work"} before submitting.` : undefined;
 
   const flaggedCount = eligible.filter((item) => flags.has(item.id)).length;
   const toggleFlag = (id: string) => setFlags((previous) => {
@@ -142,7 +150,7 @@ function AnsweringSession({ academyId, examId, attempt, editor, onFinished, onLi
         {/* h-auto!: the dev preview frame sizes every sidebar wrapper around its bar, which the exam covers. */}
         <SidebarProvider className="h-auto! min-h-0 flex-1 overflow-hidden">
           <StudentExamSidebar state={state} questions={eligible} unanswered={unanswered} flagged={flags} conflicts={conflicts}
-            answered={(id) => isAnswered(current(state.drafts, id))} disabled={!controller.editable} submitting={state.phase === "submitting"}
+            answered={(id) => answered.has(id)} disabled={!controller.editable} submitting={state.phase === "submitting"}
             onSelect={(id) => { focusQuestion.current = true; controller.goTo(id); }} onSubmit={() => setConfirming(true)} action={sidebarAction} />
           <SidebarInset className="min-h-0 overflow-y-auto">
             <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center gap-2 border-b bg-background px-4">
@@ -168,6 +176,7 @@ function AnsweringSession({ academyId, examId, attempt, editor, onFinished, onLi
               <div inert={state.editBlock !== null} className="flex flex-col gap-8">
                 {question ? <StudentExamQuestionView key={`${question.id}:${state.editBlock !== null}`} question={question} part={state.partInstructions[question.partId]}
                   value={current(state.drafts, question.id)} conflict={state.drafts.conflicts[question.id]} editable={controller.editable}
+                  uploads={question.kind === "written_work" ? (write) => <ExamUploads {...uploads.forPart(question.partId)}>{write}</ExamUploads> : undefined}
                   progress={`${eligible.length - unanswered} of ${eligible.length} answered`}
                   flag={(
                     <Toggle variant="outline" size="sm" pressed={flags.has(question.id)} onPressedChange={() => toggleFlag(question.id)}
@@ -187,7 +196,7 @@ function AnsweringSession({ academyId, examId, attempt, editor, onFinished, onLi
                 : <Button variant="outline" disabled={!controller.editable || index < 0} onClick={() => controller.step(1)}>Next<IconChevronRight /></Button>}
             </footer>
           </SidebarInset>
-          <StudentExamSubmitDialog open={confirming && controller.editable} onOpenChange={setConfirming} unanswered={unanswered} flagged={flaggedCount} conflicts={conflicts.size}
+          <StudentExamSubmitDialog open={confirming && controller.editable} onOpenChange={setConfirming} unanswered={unanswered} flagged={flaggedCount} conflicts={conflicts.size} uploadWarning={uploadWarning} refreshFiles={uploads.loadError ? uploads.reload : undefined}
             onSubmit={() => { setConfirming(false); controller.confirmSubmit(); }} />
         </SidebarProvider>
       </ImageSourceProvider>

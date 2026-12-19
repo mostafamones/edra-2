@@ -33,6 +33,16 @@ export async function submitAssignment(value: unknown) {
   return result;
 }
 
+/** Written Work response mode change; returns the refreshed editor document. */
+export async function changeWrittenMode(value: unknown) {
+  const result = await runAssignmentCommand(value) as StudentAssignmentResult<EditorDocument>;
+  if (result.ok && typeof value === "object" && value) {
+    const { academyId, assignmentId } = value as { academyId: string; assignmentId: string };
+    await cleanupWorkFiles(academyId, assignmentId);
+  }
+  return result;
+}
+
 export async function startAssignmentUpload(value: unknown) {
   return startWorkUpload(value);
 }
