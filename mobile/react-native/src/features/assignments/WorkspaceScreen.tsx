@@ -99,7 +99,8 @@ export function WorkspaceScreen({ summary, context, parent, platform, onClose }:
   // The sheet's swipe-to-dismiss guard follows the draft.
   const marking = useModel(model.marking)
   const announcement = model.announcement
-  // An unconfirmed correction keeps the sheet open (swipe, Back, Close) until it settles or Retry lands it.
+  // Swipe and Android Back never close over a sending or unconfirmed correction; the sheet's own Close offers the
+  // explicit exit (Retry, Close without confirming, Keep open), which settles the model before calling this.
   const closeCorrections = () => {
     if (corrections?.locked) return
     corrections?.select(null)

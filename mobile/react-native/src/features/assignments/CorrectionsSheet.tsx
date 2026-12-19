@@ -1,6 +1,6 @@
 import { ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useModel } from '../sessions/screens/hooks.ts'
-import { STALE_MESSAGE, type CorrectionModel, type CorrectionQuestion } from '../learning/corrections.ts'
+import { RECHECK_FAILED_MESSAGE, STALE_MESSAGE, type CorrectionModel, type CorrectionQuestion } from '../learning/corrections.ts'
 import { systemConfirm, type AssessmentPlatform, type BarItem } from './platform.ts'
 import { displayScore } from './score.ts'
 import { font, useColors } from './theme.ts'
@@ -19,7 +19,8 @@ function byPart(questions: readonly CorrectionQuestion[]) {
 /**
  * Answer key (assignments, a sheet over the workspace): parts with each question's original number and current key,
  * excluded questions faded. A question shows its existing choices to move the key, and Exclude. Both confirm their
- * impact first. Structure, wording and choices never change here.
+ * impact first. Structure, wording and choices never change here. While a correction sends nothing closes the sheet;
+ * an unconfirmed one closes only through an explicit choice (Retry, Close without confirming, Keep open).
  */
 export function CorrectionsSheet({ model, platform, onClose }: { model: CorrectionModel; platform: AssessmentPlatform; onClose: () => void }) {
   const colors = useColors()
@@ -28,6 +29,20 @@ export function CorrectionsSheet({ model, platform, onClose }: { model: Correcti
   const q = model.question
   const status = model.status
   const message = status.kind === 'uncertain' || (status.kind === 'failed' && !(model.stale && status.message === STALE_MESSAGE)) ? status.message : null
+  // Every choice re-checks the model: the dialog can outlive the state it was opened for.
+  const leave = (then: () => void) => {
+    if (model.busy) return
+    if (!model.uncertain) return then()
+    confirm({
+      title: 'Change not confirmed',
+      message: 'It may already have applied.',
+      actions: [
+        { title: 'Retry', onPress: () => void model.retry() },
+        { title: 'Close without confirming', role: 'destructive', onPress: () => { if (model.abandon() || !model.locked) onClose() } },
+        { title: 'Keep open', role: 'cancel' },
+      ],
+    })
+  }
 
   const statusRows = (
     <>
@@ -36,6 +51,14 @@ export function CorrectionsSheet({ model, platform, onClose }: { model: Correcti
           <Row>
             <Text style={[font.body, { color: colors.orange }]}>{STALE_MESSAGE}</Text>
             <View style={styles.action}><TextButton title="Review latest" onPress={() => model.review()} /></View>
+          </Row>
+        </Section>
+      )}
+      {model.recheck === 'failed' && (
+        <Section>
+          <Row>
+            <Text style={[font.body, { color: colors.orange }]}>{RECHECK_FAILED_MESSAGE}</Text>
+            <View style={styles.action}><TextButton title="Retry" onPress={() => void model.refresh()} /></View>
           </Row>
         </Section>
       )}
@@ -52,8 +75,8 @@ export function CorrectionsSheet({ model, platform, onClose }: { model: Correcti
 
   if (!q) {
     return (
-      <platform.NavigationBar title="Answer key" leading={{ kind: 'icon', icon: 'cancel-01', label: 'Close', disabled: model.locked, onPress: onClose }}
-        trailing={model.busy ? { kind: 'progress' } : null}>
+      <platform.NavigationBar title="Answer key" leading={{ kind: 'icon', icon: 'cancel-01', label: 'Close', disabled: model.busy, onPress: () => leave(onClose) }}
+        trailing={model.busy || model.recheck === 'loading' ? { kind: 'progress' } : null}>
         <ScrollView style={{ backgroundColor: colors.groupedBackground }} contentContainerStyle={styles.content}>
           {model.notice !== null && (
             <Section>
@@ -91,11 +114,12 @@ export function CorrectionsSheet({ model, platform, onClose }: { model: Correcti
     title: `Exclude question ${q.number}?`, message: model.impact('exclusion'),
     actions: [{ title: 'Exclude question', role: 'destructive', onPress: () => void model.exclude() }, { title: 'Cancel', role: 'cancel' }],
   })
-  const trailing: BarItem | null = model.busy
+  const trailing: BarItem | null = model.busy || model.recheck === 'loading'
     ? { kind: 'progress' }
-    : model.choice ? { kind: 'text', title: 'Correct', prominent: true, disabled: model.locked || model.stale, onPress: correct } : null
+    : model.choice ? { kind: 'text', title: 'Correct', prominent: true, disabled: model.locked || model.stale || model.unsettled, onPress: correct } : null
+  // Back from an unconfirmed correction offers the same explicit exit as Close.
   return (
-    <platform.NavigationBar title={`Question ${q.number}`} leading={{ kind: 'icon', icon: 'chevron-left', label: 'Questions', disabled: model.locked, onPress: () => model.select(null) }} trailing={trailing}>
+    <platform.NavigationBar title={`Question ${q.number}`} leading={{ kind: 'icon', icon: 'chevron-left', label: 'Questions', disabled: model.busy, onPress: () => leave(() => model.select(null)) }} trailing={trailing}>
       <ScrollView style={{ backgroundColor: colors.groupedBackground }} contentContainerStyle={styles.content}>
         {statusRows}
         {q.excluded ? (
@@ -120,7 +144,7 @@ export function CorrectionsSheet({ model, platform, onClose }: { model: Correcti
               </Section>
             )}
             <Section header={q.choice ? undefined : q.partTitle}>
-              <Row style={styles.row} accessibilityLabel="Exclude question" onPress={blocker || model.locked || model.stale ? undefined : exclude}>
+              <Row style={styles.row} accessibilityLabel="Exclude question" onPress={blocker || model.locked || model.stale || model.unsettled ? undefined : exclude}>
                 <Text style={[font.body, styles.grow, { color: blocker ? colors.secondaryLabel : colors.red }]}>Exclude question</Text>
                 {blocker !== null && <Text style={[font.footnote, { color: colors.secondaryLabel }]}>{blocker}</Text>}
               </Row>

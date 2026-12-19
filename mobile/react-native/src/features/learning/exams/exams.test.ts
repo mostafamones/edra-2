@@ -377,3 +377,97 @@ test('an exam correction 401 drops the command and signs out like assignments; a
   assert.equal(calls.filter((x) => x.method === 'POST').length, 2)
   workspace.dispose()
 })
+
+test('offline exam correction: Retry repeats it; Close without confirming clears it at once, rereads, and a failed reread can be retried', async () => {
+  let post: Result<unknown> = { ok: false, error: { kind: 'network' } }
+  let read: Result<unknown> = { ok: true, value: exam({ scoring_revision: 2, actions: { correct: true } }) }
+  let roster: ExamStudent[] = []
+  const { api, calls } = port((method, path) => {
+    if (method === 'POST') return post
+    if (path.endsWith('/students')) return { ok: true, value: { total: roster.length, students: roster } }
+    return read
+  })
+  let emitted = 0
+  const off = examEvents.subscribe(() => emitted++)
+  const workspace = new ExamWorkspace(context, 'e1', { api, isCurrent: () => true, owner })
+  await workspace.load()
+  const c = workspace.corrections!
+  c.select('q3')
+  assert.equal(await c.exclude(), false)
+  assert.equal(await c.retry(), false)
+  const posts = calls.filter((x) => x.method === 'POST')
+  assert.equal(posts.length, 2)
+  assert.equal(posts[0]!.key, posts[1]!.key)
+  assert.deepEqual(posts[0]!.body, posts[1]!.body)
+  assert.equal(c.locked, true)
+
+  read = { ok: false, error: { kind: 'network' } }
+  assert.equal(c.abandon(), true)
+  assert.equal(c.locked, false, 'the sheet may close at once, even offline')
+  assert.deepEqual([c.selected, c.status.kind], [null, 'idle'])
+  assert.equal(emitted, 1, 'exam lists refresh: the change may have applied')
+  await tick()
+  assert.equal(c.recheck, 'failed')
+  assert.equal(await c.retry(), false, 'no retry is owed afterwards')
+  c.select('q3')
+  post = { ok: true, value: exam({ scoring_revision: 9 }) }
+  assert.equal(await c.exclude(), false, 'a new correction waits for the latest basis')
+  assert.equal(calls.filter((x) => x.method === 'POST').length, 2)
+
+  read = { ok: true, value: exam({ scoring_revision: 3, effective_max_score: '2.00', actions: { correct: true } }) }
+  roster = [student({ publication_state: 'pending_correction' })]
+  await c.refresh()
+  assert.equal(c.recheck, null)
+  assert.equal(c.basis.revision, 3)
+  assert.equal(c.stale, true, 'the kept selection reviews the latest basis first')
+  assert.equal(workspace.students[0]!.publication_state, 'pending_correction')
+  off()
+  workspace.dispose()
+})
+
+test('an exam read started before leaving never settles the recheck; nothing leaves a correction while it sends', async () => {
+  const gets: Array<(value: Result<unknown>) => void> = []
+  let post: (value: Result<unknown>) => void = () => {}
+  const api: RequestPort = {
+    get: <T,>() => new Promise<Result<T>>((resolve) => gets.push(resolve as (value: Result<unknown>) => void)),
+    post: <T,>() => new Promise<Result<T>>((resolve) => (post = resolve as (value: Result<unknown>) => void)),
+    patch: async () => ({ ok: false, error: { kind: 'network' } }),
+  }
+  const answerLoad = async (index: number, revision: number) => {
+    gets[index]!({ ok: true, value: exam({ scoring_revision: revision, actions: { correct: true } }) })
+    await tick()
+    gets[index + 1]!({ ok: true, value: { total: 0, students: [] } })
+    await tick()
+  }
+  const workspace = new ExamWorkspace(context, 'e1', { api, isCurrent: () => true, owner })
+  const first = workspace.load()
+  await answerLoad(0, 2)
+  await first
+  const c = workspace.corrections!
+  c.select('q1')
+  c.choose('c2')
+  const send = c.correctKey()
+  assert.equal(c.abandon(), false)
+  assert.equal(c.busy, true)
+  post({ ok: false, error: { kind: 'network' } })
+  assert.equal(await send, false)
+
+  const earlier = workspace.load() // still unanswered when the manager leaves
+  assert.equal(c.abandon(), true)
+  await tick()
+  assert.equal(gets.length, 4)
+  // The earlier read answers late with the pre-correction basis (and its students): it can't commit.
+  gets[2]!({ ok: true, value: exam({ scoring_revision: 2, actions: { correct: true } }) })
+  await tick()
+  gets[4]!({ ok: true, value: { total: 0, students: [] } })
+  assert.equal(await earlier, false)
+  assert.equal(c.recheck, 'loading')
+  gets[3]!({ ok: true, value: exam({ scoring_revision: 3, actions: { correct: true } }) })
+  await tick()
+  gets[5]!({ ok: true, value: { total: 0, students: [] } })
+  await tick()
+  assert.equal(c.recheck, null)
+  assert.equal(c.basis.revision, 3)
+  assert.equal(c.reviewed, 3)
+  workspace.dispose()
+})

@@ -146,7 +146,8 @@ export function ExamScreen({ model, onOpenStudent, platform }: { model: ExamWork
   }
   const header = <platform.Header title={exam?.title ?? 'Exam'}
     trailing={selected ? { title: 'Cancel', onPress: () => setSelected(null) } : corrections ? { title: 'Answer key', onPress: () => setCorrecting(true) } : undefined} />
-  // An unconfirmed correction keeps the sheet open (swipe, Back, Done) until it settles or Retry lands it.
+  // Swipe and Android Back never close over a sending or unconfirmed correction; the sheet's own Close offers the
+  // explicit exit (Retry, Close without confirming, Keep open), which settles the model before calling this.
   const closeCorrections = () => {
     if (corrections?.locked) return
     corrections?.select(null)

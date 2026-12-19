@@ -4,6 +4,20 @@ import { decodeAssignmentsPage, type AssignmentSummary, type AssignmentsPage } f
 import { ACCESS_LOST_MESSAGE, NETWORK_MESSAGE, Observable, type AssignmentsEnvironment } from './environment.ts'
 import type { MarkingModel } from './marking.ts'
 
+/**
+ * What leaving the open marking sheet (academy switch, record route) runs into: `busy`, a save or work status still
+ * sending (it must answer first; nothing can be discarded); `marks`, unsaved or unconfirmed marks (Save or Retry /
+ * Discard); `work`, an unconfirmed work status with no marks unsaved (Retry / leave without confirming).
+ */
+export type MarkingGuard = 'busy' | 'marks' | 'work'
+
+export function markingGuard(marking: MarkingModel | null): MarkingGuard | null {
+  if (marking === null) return null
+  if (marking.isBusy) return 'busy'
+  if (marking.hasChanges || marking.isUncertain) return 'marks'
+  return marking.needsLeaveConfirmation ? 'work' : null
+}
+
 export type LoadState = Readonly<{ status: 'idle' } | { status: 'loading' } | { status: 'loaded' } | { status: 'failed'; message: string }>
 
 export const sameContext = (a: AcademyContext | null, b: AcademyContext | null): boolean =>
@@ -78,8 +92,12 @@ export class AssignmentsModel extends Observable {
    * or an unconfirmed save or work status.
    */
   get switchNeedsConfirmation(): boolean {
-    const marking = this.activeMarking
-    return marking !== null && (marking.needsLeaveConfirmation || marking.isBusy)
+    return this.leaveGuard !== null
+  }
+
+  /** Which question leaving the open marking sheet asks, or null. */
+  get leaveGuard(): MarkingGuard | null {
+    return markingGuard(this.activeMarking)
   }
 
   /** Discard the open draft before a confirmed switch; false while a request is in flight (it must answer first). */

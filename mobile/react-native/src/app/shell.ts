@@ -4,7 +4,7 @@ import type { AcademyContext, AccountScope } from '../core/ownership.ts'
 import { AcademiesController, type Academy } from '../features/access/academies.ts'
 import type { AuthController, SelectionStore } from '../features/access/auth.ts'
 import type { AssignmentRouteSummary } from '../features/assignments/workspace.ts'
-import { AssignmentsModel } from '../features/assignments/assignments.ts'
+import { AssignmentsModel, markingGuard, type MarkingGuard } from '../features/assignments/assignments.ts'
 import type { MarkingModel } from '../features/assignments/marking.ts'
 import { bindRequestPort } from '../features/sessions/binding.ts'
 import { SessionDetailModel, type SessionRouteTarget } from '../features/sessions/detail.ts'
@@ -28,12 +28,19 @@ export type ShellDeps = Readonly<{
   services: AppServices
 }>
 
-/** A voluntary academy switch that would lose an unsaved marking draft: Save / Discard / Keep editing. */
+/**
+ * A voluntary academy switch while a marking sheet is open. `marks`: Save (or Retry) / Discard / Keep editing;
+ * `work`: Retry / Switch without confirming / Keep open; `busy`: a request is finishing, so nothing is offered.
+ */
 export type SwitchGuard = Readonly<{
   academy: Academy
   marking: MarkingModel
-  /** Saves the draft, then switches if the save was acknowledged and nothing changed the academy meanwhile. */
+  kind: MarkingGuard
+  /** Saves (or retries) the draft, then switches if acknowledged and nothing changed the academy meanwhile. */
   save: () => Promise<void>
+  /** Repeats the unconfirmed work status, then switches if acknowledged and nothing changed meanwhile. */
+  retryWork: () => Promise<void>
+  /** Drops the draft or unconfirmed request and switches; nothing while a request is in flight or the state changed. */
   discard: () => void
 }>
 
@@ -239,18 +246,25 @@ export class Shell extends Model {
     const marking = this.assignments.activeMarking
     // The dialog owns the choice from here; a dismissal without a choice must not leave a pending switch behind.
     this.academies.dismissPendingSwitch()
-    if (!academy || !marking) return null
+    const kind = markingGuard(marking)
+    if (!academy || !marking || !kind) return null
     const context = this.academies.context
-    const unchanged = () => this.academies.context === context && this.assignments.activeMarking === marking
+    // The dialog can outlive the state it was opened for: every choice re-checks it.
+    const unchanged = () => this.academies.context === context && this.assignments.activeMarking === marking && markingGuard(marking) === kind
     return {
       academy,
       marking,
+      kind,
       save: async () => {
-        if (!unchanged()) return
+        if (kind !== 'marks' || !unchanged()) return
         if ((await marking.save()) && this.academies.context === context) this.academies.select(academy.id)
       },
+      retryWork: async () => {
+        if (kind !== 'work' || !unchanged()) return
+        if ((await marking.retryWork()) && this.academies.context === context) this.academies.select(academy.id)
+      },
       discard: () => {
-        if (!unchanged() || !this.assignments.discardActiveMarking()) return
+        if (kind === 'busy' || !unchanged() || !this.assignments.discardActiveMarking()) return
         this.academies.select(academy.id)
       },
     }

@@ -391,3 +391,99 @@ describe('work status in marking', () => {
     assert.deepEqual(s.signedOut, [])
   })
 })
+
+describe('leaving an unconfirmed assignment correction', () => {
+  const settle = async () => { for (let i = 0; i < 10; i++) await new Promise((r) => setImmediate(r)) }
+
+  test('offline: Retry repeats it; Close without confirming clears it at once, rereads, and a failed reread can be retried', async () => {
+    const { h, model } = await workspace()
+    const c = model.corrections!
+    c.select('q1')
+    c.choose('c1b')
+    const send = c.correctKey()
+    await h.fetch.waitFor(3)
+    h.fetch.fail(2)
+    assert.equal(await send, false)
+    const retry = c.retry()
+    await h.fetch.waitFor(4)
+    assert.equal(h.key(3), h.key(2))
+    assert.equal(h.fetch.call(3).init.body, h.fetch.call(2).init.body)
+    assert.equal(c.abandon(), false, 'nothing leaves a correction while it sends')
+    assert.equal(c.busy, true)
+    h.fetch.fail(3)
+    assert.equal(await retry, false)
+    assert.equal(c.locked, true)
+
+    assert.equal(c.abandon(), true)
+    assert.equal(c.locked, false, 'the sheet may close at once, even offline')
+    assert.deepEqual([c.selected, c.choice, c.status.kind], [null, null, 'idle'])
+    assert.equal(c.recheck, 'loading')
+    await h.fetch.waitFor(5)
+    assert.equal(h.path(4).pathname, '/api/v1/assignments/asg')
+    h.fetch.fail(4)
+    await settle()
+    assert.equal(c.recheck, 'failed')
+    assert.equal(await c.retry(), false, 'no retry is owed afterwards')
+    c.select('q1')
+    c.choose('c1b')
+    assert.equal(await c.correctKey(), false, 'a new correction waits for the latest basis')
+    assert.equal(await c.exclude(), false)
+    c.review()
+    assert.equal(c.unsettled, true)
+    assert.equal(h.fetch.calls.length, 5)
+
+    const refresh = c.refresh()
+    await answerReload(h, 5, corrected({ revision: 3 }))
+    await refresh
+    await settle()
+    assert.equal(c.recheck, null)
+    assert.equal(c.basis.revision, 3)
+    assert.equal(c.stale, true, 'the kept selection reviews the latest basis first')
+    assert.equal(model.students[0]!.publicationState, 'pending_correction')
+    assert.equal(h.fetch.calls.filter((x) => x.init.method === 'POST').length, 2)
+  })
+
+  test('a read started before leaving never settles the recheck; only the reread after it does', async () => {
+    const { h, model } = await workspace()
+    const c = model.corrections!
+    c.select('w3')
+    const send = c.exclude()
+    await h.fetch.waitFor(3)
+    h.fetch.fail(2)
+    await send
+    const earlier = model.load() // e.g. a pull to refresh, still unanswered
+    await h.fetch.waitFor(4)
+    assert.equal(c.abandon(), true)
+    await h.fetch.waitFor(5)
+    h.fetch.respond(3, 200, corrected({ revision: 2 })) // the pre-correction basis, answered late
+    assert.equal(await earlier, false)
+    assert.equal(c.recheck, 'loading')
+    assert.equal(c.basis.revision, 2)
+    await answerReload(h, 4, corrected({ revision: 3 }))
+    await settle()
+    assert.equal(c.recheck, null)
+    assert.equal(c.basis.revision, 3)
+    assert.equal(c.reviewed, 3, 'nothing selected: the latest basis is the reviewed one')
+  })
+
+  test('leaving keeps an open marking draft and an announcement under review', async () => {
+    const { h, model } = await workspace()
+    model.open(decodeStudent(student('s1')), 'row')
+    const marking = model.marking!
+    marking.setFeedback('Good work')
+    model.reviewAnnouncement([decodeStudent(student('s1', { marking: 'complete' }))])
+    const c = model.corrections!
+    c.select('q1')
+    c.choose('c1b')
+    const send = c.correctKey()
+    await h.fetch.waitFor(3)
+    h.fetch.fail(2)
+    await send
+    assert.equal(c.abandon(), true)
+    await answerReload(h, 3, corrected({ revision: 3 }))
+    await settle()
+    assert.equal(model.marking, marking)
+    assert.equal(marking.feedback, 'Good work')
+    assert.ok(model.announcement)
+  })
+})

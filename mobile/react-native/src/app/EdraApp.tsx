@@ -47,6 +47,7 @@ import { StartSessionSheet } from '../features/sessions/screens/StartSessionScre
 import type { AppChrome, AppServices, EdraAppProps } from './contract.ts'
 import type { Chat } from '../features/home/api.ts'
 import { academyIcon, Shell, type SwitchGuard } from './shell.ts'
+import { recordGuardDialog, switchDialog } from './guards.ts'
 import type { NormalizedRecord } from '../features/records/contract.ts'
 import { openRecord } from './recordRouting.ts'
 
@@ -205,15 +206,8 @@ function SignedInShell({ auth, scope, client, selection, services, chrome, sessi
     if (record.label === null || !context || !selected) return
     const capturedContext = context
     if (!scope.isActive || !academies.isCurrent(capturedContext)) return
-    if (shell.assignments.switchNeedsConfirmation) {
-      sessionsPlatform.present({
-        style: 'alert',
-        title: 'Unsaved marks',
-        message: 'Save or discard your unsaved assignment marks before opening this record.',
-        actions: [{ title: 'OK', role: 'cancel' }],
-      })
-      return
-    }
+    const blocked = recordGuardDialog(shell.assignments, 'record')
+    if (blocked) return sessionsPlatform.present(blocked)
     openRecord(record, {
       context: capturedContext,
       academyName: selected.name,
@@ -229,15 +223,8 @@ function SignedInShell({ auth, scope, client, selection, services, chrome, sessi
   /** A student's exam or assignment from their profile, through the shared record route and the same guards as Concerns. */
   const handleOpenStudentAssessment = (capturedContext: AcademyContext, assessment: StudentAssessmentLink, recordId: string) => {
     if (!scope.isActive || !academies.isCurrent(capturedContext) || !context || !selected) return
-    if (shell.assignments.switchNeedsConfirmation) {
-      sessionsPlatform.present({
-        style: 'alert',
-        title: 'Unsaved marks',
-        message: 'Save or discard your unsaved assignment marks before opening this assessment.',
-        actions: [{ title: 'OK', role: 'cancel' }],
-      })
-      return
-    }
+    const blocked = recordGuardDialog(shell.assignments, 'assessment')
+    if (blocked) return sessionsPlatform.present(blocked)
     openRecord(studentAssessmentRecord(assessment, recordId), {
       context: capturedContext,
       academyName: selected.name,
@@ -276,15 +263,7 @@ function SignedInShell({ auth, scope, client, selection, services, chrome, sessi
   const concernModels = useMemo(() => (concernDeps ? { inbox: new InboxModel(concernDeps), search: new SearchModel(concernDeps) } : null), [concernDeps])
   const confirm = assessmentPlatform.confirm ?? systemConfirm
 
-  const presentGuard = (guard: SwitchGuard) =>
-    confirm({
-      title: 'Save marks before switching academy?',
-      actions: [
-        { title: 'Save', disabled: !guard.marking.canRequestSave, onPress: () => void guard.save() },
-        { title: 'Discard', role: 'destructive', onPress: guard.discard },
-        { title: 'Keep editing', role: 'cancel' },
-      ],
-    })
+  const presentGuard = (guard: SwitchGuard) => confirm(switchDialog(guard))
 
   /** A destination's root body: its content only while an academy is selected, never a stale one. */
   const body = (content: ReactNode) => {

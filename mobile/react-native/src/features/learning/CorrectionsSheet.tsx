@@ -5,7 +5,7 @@ import { useTheme } from '../../design/theme.ts'
 import { FeatureIcon } from '../../platform/chrome/FeatureIcon.tsx'
 import { useModel } from '../sessions/screens/hooks.ts'
 import { displayScore } from '../assignments/score.ts'
-import { STALE_MESSAGE, type CorrectionModel, type CorrectionQuestion } from './corrections.ts'
+import { RECHECK_FAILED_MESSAGE, STALE_MESSAGE, type CorrectionModel, type CorrectionQuestion } from './corrections.ts'
 import { Box, Line, type Platform } from './LessonScreen.tsx'
 
 /** Parts in order with their questions, keeping original numbers. */
@@ -24,7 +24,8 @@ const keyOf = (q: CorrectionQuestion) => q.choices.find((c) => c.correct)
 /**
  * Answer key (exams, inside the workspace sheet): every question with its original number and current key, excluded
  * ones faded. A question opens its existing choices to move the key, and Exclude. Both confirm their impact first.
- * Structure, wording and choices never change here.
+ * Structure, wording and choices never change here. While a correction sends nothing closes the sheet; an unconfirmed
+ * one closes only through an explicit choice (Retry, Close without confirming, Keep open).
  */
 export function CorrectionsSheet({ model, onClose, platform }: { model: CorrectionModel; onClose: () => void; platform: Platform }) {
   const theme = useTheme()
@@ -37,13 +38,30 @@ export function CorrectionsSheet({ model, onClose, platform }: { model: Correcti
     : status.kind === 'failed' && !(model.stale && status.message === STALE_MESSAGE)
       ? <Notice icon="alert-02" tone="warning" title={status.message} />
       : null
+  const recheckNotice = model.recheck === 'failed'
+    ? <Notice icon="alert-02" tone="warning" title={RECHECK_FAILED_MESSAGE} action="Retry" onAction={() => void model.refresh()} />
+    : null
+  // Every choice re-checks the model: the alert can outlive the state it was opened for.
+  const leave = (then: () => void) => {
+    if (model.busy) return
+    if (!model.uncertain) return then()
+    platform.present({
+      style: 'alert', title: 'Change not confirmed', message: 'It may already have applied.',
+      actions: [
+        { title: 'Retry', onPress: () => void model.retry() },
+        { title: 'Close without confirming', role: 'destructive', onPress: () => { if (model.abandon() || !model.locked) onClose() } },
+        { title: 'Keep open', role: 'cancel' },
+      ],
+    })
+  }
 
   if (!q) {
     return (
       <View style={[styles.fill, { backgroundColor: theme.canvas }]}>
-        <platform.Header title="Answer key" leading={{ title: 'Done', role: 'cancel', onPress: onClose, disabled: model.locked }} />
+        <platform.Header title="Answer key" leading={{ title: 'Done', role: 'cancel', onPress: () => leave(onClose), disabled: model.busy }} />
         <ScrollView contentContainerStyle={styles.content}>
           {model.notice && <Notice icon="checkmark-circle-02" tone="success" title={model.notice} detail="Announce the corrected results when you're ready." />}
+          {recheckNotice}
           {statusNotice}
           {byPart(model.basis.questions).map((part) => (
             <View key={part.id} style={styles.part}>
@@ -77,9 +95,10 @@ export function CorrectionsSheet({ model, onClose, platform }: { model: Correcti
   })
   return (
     <View style={[styles.fill, { backgroundColor: theme.canvas }]}>
-      <platform.Header title={`Question ${q.number}`} leading={{ title: 'Back', role: 'cancel', onPress: () => model.select(null), disabled: model.locked }}
-        trailing={model.choice ? { title: 'Correct', role: 'confirm', busy: model.busy, disabled: model.locked || model.stale, onPress: confirmKey } : undefined} />
+      <platform.Header title={`Question ${q.number}`} leading={{ title: 'Back', role: 'cancel', onPress: () => leave(() => model.select(null)), disabled: model.busy }}
+        trailing={model.choice ? { title: 'Correct', role: 'confirm', busy: model.busy, disabled: model.locked || model.stale || model.unsettled, onPress: confirmKey } : undefined} />
       <ScrollView contentContainerStyle={styles.content}>
+        {recheckNotice}
         {model.stale && <Notice icon="alert-02" tone="warning" title={STALE_MESSAGE} action="Review latest" onAction={() => model.review()} />}
         {statusNotice}
         <Text variant="small" color={colors.secondary}>{`${q.partTitle} · ${displayScore(q.maxScore)} ${displayScore(q.maxScore) === '1' ? 'mark' : 'marks'}`}</Text>
@@ -110,7 +129,7 @@ export function CorrectionsSheet({ model, onClose, platform }: { model: Correcti
             )}
             <Box>
               <Line icon="cancel-01" danger={!blocker} title="Exclude question" detail={blocker}
-                onPress={blocker || model.locked || model.stale ? undefined : confirmExclude} />
+                onPress={blocker || model.locked || model.stale || model.unsettled ? undefined : confirmExclude} />
             </Box>
           </>
         )}

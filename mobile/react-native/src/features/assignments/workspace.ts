@@ -199,7 +199,8 @@ export class WorkspaceModel extends Observable {
 
   // MARK: - Loading
 
-  async load(): Promise<void> {
+  /** Reads the detail, then the students; true when this read's detail committed. */
+  async load(): Promise<boolean> {
     const ticket = this.detailSlot.begin()
     if (this._detail === null) this.set(() => (this._state = { status: 'loading' }))
     let detail: AssignmentDetail
@@ -210,18 +211,19 @@ export class WorkspaceModel extends Observable {
         decode: decodeDetail,
       })
     } catch (error) {
-      if (!ticket.isCurrent() || !this.isCurrent) return
+      if (!ticket.isCurrent() || !this.isCurrent) return false
       const hadDetail = this._detail !== null
       await this.fail(error, (message) => (hadDetail ? (this._notice = message) : (this._state = { status: 'failed', message })))
       this.changed()
-      return
+      return false
     }
-    if (!ticket.isCurrent() || !this.isCurrent) return
+    if (!ticket.isCurrent() || !this.isCurrent) return false
     this._detail = detail
     this.adoptCorrections(detail)
     this._state = { status: 'loaded' }
     this.changed()
     await this.reloadStudents()
+    return true
   }
 
   /** Keeps the corrections basis in step with the latest detail; an unconfirmed command stays reachable. */
@@ -234,10 +236,8 @@ export class WorkspaceModel extends Observable {
     if (this._corrections) return this._corrections.update(assignmentBasis(detail))
     this._corrections = new CorrectionModel(assignmentBasis(detail), {
       send: (body, key) => this.sendCorrection(body, key),
-      reload: async () => {
-        await this.load()
-        return this._detail ? assignmentBasis(this._detail) : null
-      },
+      // The detail and students together, so totals, maxima and announcement state follow the latest scoring.
+      reload: async () => ((await this.load()) && this._detail ? assignmentBasis(this._detail) : null),
       newKey: this.env.newKey,
       onCorrected: () => void this.load(),
     })

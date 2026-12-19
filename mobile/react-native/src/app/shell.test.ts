@@ -226,6 +226,33 @@ test('a request in flight or an unconfirmed work status also guards a switch; Di
   assert.equal(shell.academies.selected?.id, 'b')
 })
 
+test('an unconfirmed work status switch: Retry switches once acknowledged; a stale dialog changes nothing', async () => {
+  const { shell } = setup()
+  await shell.academies.load()
+  await tick()
+  let answer = false
+  const marking = Object.assign(dirtyMarking(true), { hasChanges: false, needsLeaveConfirmation: true, canRequestSave: false, retries: 0 })
+  Object.assign(marking, { retryWork: async () => (marking.retries++, answer) })
+  shell.assignments.activeMarking = marking as unknown as MarkingModel
+  const guard = shell.chooseAcademy('b')!
+  assert.equal(guard.kind, 'work')
+  await guard.save() // not a marks dialog
+  assert.equal(marking.saved, 0)
+  await guard.retryWork()
+  assert.equal(marking.retries, 1)
+  assert.equal(shell.academies.selected?.id, 'a', 'still unconfirmed: the academy stays')
+  // A retry now in flight: the dialog opened earlier can neither drop nor repeat it.
+  marking.isBusy = true
+  guard.discard()
+  await guard.retryWork()
+  assert.deepEqual([marking.discarded, marking.retries], [0, 1])
+  assert.equal(shell.chooseAcademy('b')!.kind, 'busy')
+  marking.isBusy = false
+  answer = true
+  await shell.chooseAcademy('b')!.retryWork()
+  assert.equal(shell.academies.selected?.id, 'b')
+})
+
 test('switching away from unsaved marks asks first: Discard switches, Save switches only after an acknowledged save', async () => {
   const { shell } = setup()
   await shell.academies.load()

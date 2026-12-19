@@ -162,25 +162,28 @@ export class ExamWorkspace extends Model {
     return !this.disposed && generation === this.generation && this.deps.isCurrent(this.context)
   }
 
-  async load(): Promise<void> {
+  /** Reads the exam, then its students; true when both committed. */
+  async load(): Promise<boolean> {
     const generation = ++this.generation
     if (!this.exam) this.state = { kind: 'loading' }
     this.changed()
     // The detail read settles due work first, so the student list after it is current.
     const exam = await this.deps.api.get<Exam>(`api/v1/exams/${this.examId}`)
     const students = exam.ok ? await this.deps.api.get<{ total: number; students: ExamStudent[] }>(`api/v1/exams/${this.examId}/students`) : null
-    if (!this.live(generation)) return
+    if (!this.live(generation)) return false
     const failed = !exam.ok ? exam : students && !students.ok ? students : null
     if (failed && !failed.ok) {
       const message = await failure(this.deps.owner, failed.error)
-      if (!this.live(generation)) return
+      if (!this.live(generation)) return false
       this.state = message === null ? { kind: this.exam ? 'loaded' : 'idle' } : { kind: 'failed', message }
-      return this.changed()
+      this.changed()
+      return false
     }
     if (exam.ok) this.adopt(exam.value)
     if (students?.ok) this.students = students.value.students
     this.state = { kind: 'loaded' }
     this.changed()
+    return true
   }
 
   /** Takes the latest exam document and keeps the corrections basis in step with it. */
@@ -195,12 +198,15 @@ export class ExamWorkspace extends Model {
     if (this.corrections) this.corrections.update(examBasis(exam))
     else this.corrections = new CorrectionModel(examBasis(exam), {
       send: (body, key) => this.sendCorrection(body, key),
-      reload: async () => (await this.load(), this.exam ? examBasis(this.exam) : null),
+      // The exam and students together, so totals and announcement state follow the latest scoring.
+      reload: async () => ((await this.load()) && this.exam ? examBasis(this.exam) : null),
       newKey,
       onCorrected: () => {
         void this.load()
         examEvents.emit()
       },
+      // The change may have applied: exam lists refresh like after a correction (the basis reread follows).
+      onAbandoned: () => examEvents.emit(),
     })
   }
 

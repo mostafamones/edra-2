@@ -3,7 +3,8 @@
 // stays on the web. The server recalculates results privately and keeps announced results official until staff
 // announce the corrections. A command names the scoring revision the manager reviewed: when the basis changes
 // elsewhere the selection stays but a new correction needs a deliberate review of the latest basis. An unanswered
-// command keeps its body and Idempotency-Key so Retry repeats it instead of sending a new one.
+// command keeps its body and Idempotency-Key so Retry repeats it instead of sending a new one. Leaving it is a
+// deliberate choice (`abandon`): the change may have applied, so the basis is reread before any new correction.
 import { Model } from '../../core/model.ts'
 import { displayScore, formatScore, hundredths } from '../assignments/score.ts'
 export { SIGNED_OUT_MESSAGE } from '../assignments/environment.ts'
@@ -45,11 +46,16 @@ export type CorrectionAnswer =
 export interface CorrectionPort {
   /** Sends one correction with its key; null when the answer arrived for a selection that is no longer current. */
   send(body: CorrectionBody, key: string): Promise<CorrectionAnswer | null>
-  /** Rereads the latest basis after a conflict; null when unavailable or no longer current. */
+  /**
+   * Rereads the latest basis (and the workspace's students) after a conflict or an abandoned command; null when
+   * the read failed or is no longer current.
+   */
   reload(): Promise<CorrectionBasis | null>
   newKey(): string
   /** A correction landed: the workspace refreshes its students (private recalculation, pending corrections). */
   onCorrected(): void
+  /** An unconfirmed command was left deliberately: it may have applied (the basis reread follows). */
+  onAbandoned?(): void
 }
 
 export type CorrectionStatus =
@@ -59,6 +65,7 @@ export type CorrectionStatus =
   | Readonly<{ kind: 'failed'; message: string }>
 
 export const STALE_MESSAGE = 'The answer key or exclusions changed. Review the latest before correcting.'
+export const RECHECK_FAILED_MESSAGE = "Couldn't refresh the answer key. The last change may have applied."
 const SETTLED = 'Results recalculate privately. Announced results stay official until you announce the corrections.'
 
 /** The effective maximum once `question` stops counting (null when either value is unreadable). */
@@ -80,7 +87,14 @@ export class CorrectionModel extends Model {
   status: CorrectionStatus = { kind: 'idle' }
   /** The last landed correction, for a short confirmation. */
   notice: string | null = null
+  /**
+   * After an abandoned command the basis may be out of date: `loading` while it is reread, `failed` until a reread
+   * lands. New corrections wait for it.
+   */
+  recheck: 'loading' | 'failed' | null = null
   private pending: Readonly<{ body: CorrectionBody; key: string }> | null = null
+  /** Bumped when a command is abandoned, so an answer for it can never commit. */
+  private epoch = 0
   private readonly port: CorrectionPort
 
   constructor(basis: CorrectionBasis, port: CorrectionPort) {
@@ -97,10 +111,14 @@ export class CorrectionModel extends Model {
   get stale() { return this.basis.revision !== this.reviewed }
   /** Closing would leave an unconfirmed command behind (Retry is still owed). */
   get locked() { return this.busy || this.uncertain }
+  /** The basis must be reread (after an abandoned command) before a new correction. */
+  get unsettled() { return this.recheck !== null }
 
   /** The latest server basis (after any read). Selections stay; a changed revision needs review before sending. */
   update(basis: CorrectionBasis) {
     this.basis = basis
+    // Any committed server read settles an owed recheck (reads started before the abandonment never commit).
+    this.recheck = null
     if (!this.pending && !this.selected && !this.choice) this.reviewed = basis.revision
     const question = this.question
     if (this.choice && (!question || question.excluded || question.choices.find((c) => c.id === this.choice)?.correct)) this.choice = null
@@ -109,7 +127,7 @@ export class CorrectionModel extends Model {
 
   /** Deliberate review of the latest basis. */
   review() {
-    if (this.pending) return
+    if (this.pending || this.unsettled) return
     this.reviewed = this.basis.revision
     if (this.status.kind === 'failed') this.status = { kind: 'idle' }
     this.changed()
@@ -158,30 +176,65 @@ export class CorrectionModel extends Model {
   /** Moves the selected question's key to the chosen choice. */
   correctKey(): Promise<boolean> {
     const q = this.question
-    if (!q || !this.choice || this.pending || this.stale) return Promise.resolve(false)
+    if (!q || !this.choice || this.pending || this.stale || this.unsettled) return Promise.resolve(false)
     return this.run({ kind: 'key', question_id: q.id, choice_id: this.choice, expected_scoring_revision: this.reviewed })
   }
 
   /** Excludes the selected question. */
   exclude(): Promise<boolean> {
     const q = this.question
-    if (!q || this.pending || this.stale || this.excludeBlocker(q)) return Promise.resolve(false)
+    if (!q || this.pending || this.stale || this.unsettled || this.excludeBlocker(q)) return Promise.resolve(false)
     return this.run({ kind: 'exclusion', question_id: q.id, expected_scoring_revision: this.reviewed })
   }
 
   /** Repeats the unconfirmed command with its body and key. */
   retry(): Promise<boolean> {
-    return this.pending ? this.run(this.pending.body) : Promise.resolve(false)
+    return this.pending && !this.busy ? this.run(this.pending.body) : Promise.resolve(false)
+  }
+
+  /**
+   * The manager leaves an unconfirmed command without confirming it. Only while uncertain (never while sending):
+   * the command and selection are dropped, any answer for it is ignored, and the basis is reread since the server
+   * may have applied it. True when the command was left (the sheet may close at once, even offline).
+   */
+  abandon(): boolean {
+    if (!this.uncertain || this.busy) return false
+    this.epoch++
+    this.pending = null
+    this.status = { kind: 'idle' }
+    this.selected = null
+    this.choice = null
+    this.notice = null
+    this.changed()
+    this.port.onAbandoned?.()
+    void this.refresh()
+    return true
+  }
+
+  /** Rereads the basis after an abandoned command; Retry after a failed reread. */
+  async refresh(): Promise<void> {
+    if (this.recheck === 'loading' || this.locked) return
+    this.recheck = 'loading'
+    this.changed()
+    const latest = await this.port.reload()
+    // Another committed read (or a new command) settled it meanwhile.
+    if (this.recheck !== 'loading') return
+    if (latest) return this.update(latest)
+    this.recheck = 'failed'
+    this.changed()
   }
 
   private async run(body: CorrectionBody): Promise<boolean> {
     if (this.busy) return false
     const pending = this.pending ?? { body, key: this.port.newKey() }
+    const epoch = this.epoch
     this.pending = pending
     this.status = { kind: 'sending' }
     this.notice = null
     this.changed()
     const answer = await this.port.send(pending.body, pending.key)
+    // Abandoned meanwhile: the reread owns the basis now.
+    if (epoch !== this.epoch || this.pending !== pending) return false
     if (!answer) {
       // Another selection now: nothing commits, and Retry stays owed if this model is shown again.
       this.status = { kind: 'uncertain', message: "Couldn't confirm the change. Retry sends the same request." }
