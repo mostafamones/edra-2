@@ -156,4 +156,9 @@ export interface SessionsPlatform {
   useIsFocused(): boolean
   /** Bottom safe-area inset of the current presentation, plus the tab bar on tab routes (floating button, sheet footers). */
   useBottomInset(): number
+  /**
+   * Android Back for the screen's own routes (true when handled). Inside a full-screen cover, which receives Back
+   * itself, the cover forwards it here; without it, screens fall back to a `BackHandler` listener.
+   */
+  useBackHandler?(handler: () => boolean): void
 }

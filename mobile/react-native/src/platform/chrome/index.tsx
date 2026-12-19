@@ -10,6 +10,7 @@ import { GlassButton, GlassCapsule, Pill, Popup, Segmented } from './Controls'
 import { FeatureIcon } from './FeatureIcon.tsx'
 import { Header } from './InlineBar.tsx'
 import { FeatureSheet } from './Sheet'
+import { useSheetBack } from './sheetBack.ts'
 import { SheetBarContext, SheetContext, SheetHeader } from './sheetTypes.ts'
 
 export { FeatureIcon }
@@ -68,6 +69,7 @@ export function createFeatureChrome(options: FeatureChromeOptions): { assessment
         const routeInset = options.useRouteBottomInset()
         return inSheet ? bottom : routeInset
       },
+      useBackHandler: useSheetBack,
       present,
     },
   }

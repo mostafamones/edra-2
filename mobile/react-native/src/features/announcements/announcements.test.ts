@@ -349,3 +349,18 @@ describe('announcements model & contracts', () => {
     assert.equal(model.detail?.my_reaction, null)
   })
 })
+
+describe('announcementBack', () => {
+  it('walks child routes back to their parent, guards the composer and closes from the list', async () => {
+    const { announcementBack } = await import('./back.ts')
+    assert.deepEqual(announcementBack('preview'), { kind: 'route', route: 'composer' })
+    assert.deepEqual(announcementBack('audiencePicker'), { kind: 'route', route: 'composer' })
+    assert.deepEqual(announcementBack('recordPicker'), { kind: 'route', route: 'composer' })
+    assert.deepEqual(announcementBack('reactors'), { kind: 'route', route: 'detail' })
+    assert.deepEqual(announcementBack('customEmoji'), { kind: 'route', route: 'detail' })
+    // The composer never leaves directly: cancelling asks "Discard changes?" when dirty.
+    assert.deepEqual(announcementBack('composer'), { kind: 'cancelComposer' })
+    assert.deepEqual(announcementBack('detail'), { kind: 'closeDetail' })
+    assert.deepEqual(announcementBack('list'), { kind: 'close' })
+  })
+})

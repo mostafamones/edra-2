@@ -1,7 +1,9 @@
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Modal, Platform, StyleSheet } from 'react-native'
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context'
 import { useColors } from '../../features/sessions/screens/theme.ts'
+import { BackHandlers, coverBack } from './coverBack.ts'
+import { SheetBackContext } from './sheetBack.ts'
 import { SheetBarContext, SheetContext, type FeatureSheetProps } from './sheetTypes.ts'
 
 export function useClosed({ visible, onDismiss, notifyOnClose }: FeatureSheetProps) {
@@ -22,6 +24,8 @@ export function FullScreen(props: FeatureSheetProps) {
   const colors = useColors()
   const requested = useRef(false)
   const nativeDismiss = Platform.OS === 'ios'
+  // Android Back reaches the cover, not BackHandler listeners: the content's handler routes it first.
+  const [back] = useState(() => new BackHandlers())
   useClosed({ ...props, notifyOnClose: !nativeDismiss && props.notifyOnClose, onDismiss: () => {
     if (!requested.current) onDismiss()
   } })
@@ -35,7 +39,7 @@ export function FullScreen(props: FeatureSheetProps) {
       animationType="slide"
       presentationStyle="fullScreen"
       onRequestClose={() => {
-        if (visible && !dismissDisabled && !requested.current) {
+        if (coverBack({ visible, handler: back.current, dismissDisabled: !!dismissDisabled, requested: requested.current }) === 'dismiss') {
           requested.current = true
           onDismiss()
         }
@@ -47,12 +51,14 @@ export function FullScreen(props: FeatureSheetProps) {
       {visible && (
         <SafeAreaProvider style={styles.fill}>
           <SheetContent>
-            {/* A cover keeps its inline header even when presented from a page sheet. */}
-            <SheetBarContext.Provider value={undefined}>
-              <SafeAreaView edges={['top', 'left', 'right']} style={[styles.fill, { backgroundColor: props.background ?? colors.background }]}>
-                {children}
-              </SafeAreaView>
-            </SheetBarContext.Provider>
+            <SheetBackContext.Provider value={back.register}>
+              {/* A cover keeps its inline header even when presented from a page sheet. */}
+              <SheetBarContext.Provider value={undefined}>
+                <SafeAreaView edges={['top', 'left', 'right']} style={[styles.fill, { backgroundColor: props.background ?? colors.background }]}>
+                  {children}
+                </SafeAreaView>
+              </SheetBarContext.Provider>
+            </SheetBackContext.Provider>
           </SheetContent>
         </SafeAreaProvider>
       )}

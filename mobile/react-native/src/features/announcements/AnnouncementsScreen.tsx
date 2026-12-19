@@ -41,6 +41,7 @@ import {
   type Target,
   type TargetKind,
 } from './contract.ts'
+import { announcementBack, type AnnouncementRoute } from './back.ts'
 import { AnnouncementsModel, type TimingChoice } from './model.ts'
 
 export type AnnouncementsScreenProps = {
@@ -53,15 +54,7 @@ export type AnnouncementsScreenProps = {
   onOpenRecord: (record: AnnouncementRecord) => void
 }
 
-type Route =
-  | 'list'
-  | 'detail'
-  | 'composer'
-  | 'preview'
-  | 'audiencePicker'
-  | 'recordPicker'
-  | 'reactors'
-  | 'customEmoji'
+type Route = AnnouncementRoute
 
 const BOX_OPTIONS: readonly { value: Box; label: string }[] = [
   { value: 'sent', label: 'Sent' },
@@ -87,6 +80,14 @@ const AUDIENCE_FILTERS: readonly { value: AudienceFilterKind; label: string }[] 
   { value: 'exam', label: 'Exams' },
   { value: 'student', label: 'Students' },
 ]
+
+/** Back outside a cover (platforms without `useBackHandler`): a plain `BackHandler` listener. */
+function useHardwareBack(handler: () => boolean) {
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', handler)
+    return () => sub.remove()
+  }, [handler])
+}
 
 export function AnnouncementsScreen({
   deps,
@@ -173,33 +174,29 @@ export function AnnouncementsScreen({
   }, [model, composerOrigin, onClose, platform])
 
   const handleBack = useCallback(() => {
-    switch (route) {
-      case 'preview':
-      case 'audiencePicker':
-      case 'recordPicker':
-        setRoute('composer')
-        return true
-      case 'reactors':
-      case 'customEmoji':
-        setRoute('detail')
-        return true
-      case 'composer':
+    const back = announcementBack(route)
+    switch (back.kind) {
+      case 'route':
+        setRoute(back.route)
+        break
+      case 'cancelComposer':
         handleCancelComposer()
-        return true
-      case 'detail':
+        break
+      case 'closeDetail':
         model.closeDetail()
         setRoute('list')
-        return true
-      case 'list':
+        break
+      case 'close':
         onClose()
-        return true
+        break
     }
+    return true
   }, [route, handleCancelComposer, model, onClose])
 
-  useEffect(() => {
-    const sub = BackHandler.addEventListener('hardwareBackPress', handleBack)
-    return () => sub.remove()
-  }, [handleBack])
+  // Android Back walks the screen's routes and asks before discarding a dirty composer. The full-screen cover
+  // receives Back itself and forwards it here (without that, it swallowed Back while dismissal is disabled).
+  const useBack = platform.useBackHandler ?? useHardwareBack
+  useBack(handleBack)
 
   const handleOpenDetail = (id: string, unread: boolean | null) => {
     setRoute('detail')
