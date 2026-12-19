@@ -1,3 +1,4 @@
+import { AcademicNotes, useNewNote } from "@/modules/notes";
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "@/components/shared/link";
 import { useQuery } from "@tanstack/react-query";
@@ -13,7 +14,8 @@ import { AcademyGate } from "@/modules/auth";
 import { useCanonicalHref } from "@/modules/navigation";
 import { useAnnouncementComposer } from "@/modules/announcements";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Megaphone01Icon } from "@hugeicons/core-free-icons";
+import { Megaphone01Icon, MoreHorizontalIcon, NoteAddIcon } from "@hugeicons/core-free-icons";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { fetchSession, SessionRequestError, sessionQueryKey } from "../queries";
 import type { SessionDetail } from "../types";
@@ -82,6 +84,7 @@ function DetailsContent({ academy, sessionId, attendance, content }: { academy: 
       {query.data && <Details academy={academy} session={query.data} />}
       {query.data && content}
       {query.data && attendance}
+      {query.data && <AcademicNotes source={{ kind: "session", academyId: academy.id, id: query.data.id }} />}
     </main>
   );
 }
@@ -113,6 +116,9 @@ function Details({ academy, session }: { academy: AcademyEntry; session: Session
   const canArchive = session.permittedActions.archive;
   const modifier = useModifierHeld();
   const endAndArchive = live && canArchive && modifier;
+  const newNote = useNewNote();
+  const canNote = Boolean(newNote) && !archived && session.yearOpen;
+  const announce = !archived && composer ? composer : null;
   return (
     <>
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -127,17 +133,6 @@ function Details({ academy, session }: { academy: AcademyEntry; session: Session
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <SessionFacts session={session} />
-          {!archived && composer && (
-            <Tooltip delayDuration={500}>
-              <TooltipTrigger asChild>
-                <Button variant="outline" size="icon" aria-label="Create announcement" disabled={composer.opening}
-                  onClick={() => composer.open({ sessionId: session.id })}>
-                  <HugeiconsIcon icon={Megaphone01Icon} strokeWidth={1.5} aria-hidden="true" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>Create announcement</TooltipContent>
-            </Tooltip>
-          )}
           {live && (
             <Button
               variant="outline"
@@ -147,11 +142,38 @@ function Details({ academy, session }: { academy: AcademyEntry; session: Session
               {endAndArchive ? <><IconArchive />End and archive</> : <><IconPlayerStop />End session</>}
             </Button>
           )}
-          {!live && session.permittedActions.archive && (
-            <Button variant="outline" onClick={() => setChanging(true)}><IconArchive />Archive</Button>
-          )}
-          {session.permittedActions.restore && (
-            <Button variant="outline" onClick={() => setChanging(true)}><IconArchiveOff />Restore</Button>
+          {(canNote || announce || (!live && canArchive) || session.permittedActions.restore) && (
+            <DropdownMenu>
+              <Tooltip delayDuration={500}>
+                <TooltipTrigger asChild>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="outline" size="icon" aria-label="More actions">
+                      <HugeiconsIcon icon={MoreHorizontalIcon} strokeWidth={1.5} aria-hidden="true" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                </TooltipTrigger>
+                <TooltipContent>More actions</TooltipContent>
+              </Tooltip>
+              <DropdownMenuContent align="end" className="w-52">
+                {canNote && (
+                  <DropdownMenuItem onSelect={() => newNote!({ session: { id: session.id, title: session.scheduleTitle, startedAt: session.startedAt } })}>
+                    <HugeiconsIcon icon={NoteAddIcon} strokeWidth={1.5} aria-hidden="true" />Add note
+                  </DropdownMenuItem>
+                )}
+                {announce && (
+                  <DropdownMenuItem disabled={announce.opening} onSelect={() => announce.open({ sessionId: session.id })}>
+                    <HugeiconsIcon icon={Megaphone01Icon} strokeWidth={1.5} aria-hidden="true" />Create announcement
+                  </DropdownMenuItem>
+                )}
+                {(canNote || announce) && ((!live && canArchive) || session.permittedActions.restore) && <DropdownMenuSeparator />}
+                {!live && canArchive && (
+                  <DropdownMenuItem onSelect={() => setChanging(true)}><IconArchive />Archive</DropdownMenuItem>
+                )}
+                {session.permittedActions.restore && (
+                  <DropdownMenuItem onSelect={() => setChanging(true)}><IconArchiveOff />Restore</DropdownMenuItem>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
           )}
         </div>
       </div>

@@ -104,6 +104,33 @@ update public.academy_student_profiles set user_id = pg_temp.id('student1'), lin
 update public.academy_student_profiles set user_id = pg_temp.id('student3'), linked_at = now()
   where id = (select academy_student_profile_id from public.annual_student_records where id = pg_temp.id('r3'));
 
+-- Academic notes share these annual records and report links, independently of announcement scope.
+select pg_temp.check(not has_table_privilege('authenticated','edra_private.academic_notes','select')
+  and not has_function_privilege('anon','public.save_academic_note(uuid,uuid,jsonb)','execute'), 'private notes locked down');
+insert into ids(name) values ('student-note'),('staff-note'),('parent-note'),('both-note');
+create function pg_temp.note_input(rec text, st boolean, pa boolean) returns jsonb language sql as $$
+  select jsonb_build_object('studentId',pg_temp.id(rec),'body','Observation','student',st,'parent',pa,'records','[]'::jsonb)
+$$;
+select pg_temp.act('inst');
+set local role authenticated;
+select public.save_academic_note(pg_temp.id('academy'),pg_temp.id('student-note'),pg_temp.note_input('r1',true,false));
+select public.save_academic_note(pg_temp.id('academy'),pg_temp.id('student-note'),pg_temp.note_input('r1',true,false));
+select public.save_academic_note(pg_temp.id('academy'),pg_temp.id('staff-note'),pg_temp.note_input('r1',false,false));
+select public.save_academic_note(pg_temp.id('academy'),pg_temp.id('parent-note'),pg_temp.note_input('r1',false,true));
+select public.save_academic_note(pg_temp.id('academy'),pg_temp.id('both-note'),pg_temp.note_input('r1',true,true));
+select pg_temp.check(jsonb_array_length(public.staff_academic_notes(pg_temp.id('academy'),'student',pg_temp.id('r1'),0))=4,'note replay deduplicated');
+select pg_temp.expect_error($s$ select public.save_academic_note(pg_temp.id('academy'),pg_temp.id('staff-note'),pg_temp.note_input('r1',true,true)) $s$,'note_conflict');
+select pg_temp.expect_error($s$ select public.save_academic_note(pg_temp.id('academy'),gen_random_uuid(),pg_temp.note_input('rb',false,false)) $s$,'invalid_subject');
+select pg_temp.expect_error($s$ select public.save_academic_note(pg_temp.id('academy'),gen_random_uuid(),pg_temp.note_input('r1',true,false)
+  || jsonb_build_object('records',jsonb_build_array(pg_temp.r('exam',gen_random_uuid())))) $s$,'invalid_records');
+select pg_temp.act('student1');
+select pg_temp.check(jsonb_array_length(public.my_academic_notes(pg_temp.id('academy'),0))=2 and
+  public.my_academic_notes(pg_temp.id('academy'),0) @> jsonb_build_array(jsonb_build_object('id',pg_temp.id('student-note')),jsonb_build_object('id',pg_temp.id('both-note'))),'student note visibility');
+select pg_temp.expect_error($s$ select public.staff_academic_notes(pg_temp.id('academy'),'student',pg_temp.id('r1'),0) $s$,'forbidden');
+select pg_temp.act('student3');
+select pg_temp.check(public.my_academic_notes(pg_temp.id('academy'),0)='[]','other student cannot see notes');
+reset role;
+
 -- Instructor scope: management only; group B for inst, nothing for inst2.
 select pg_temp.act('inst');
 set local role authenticated;
@@ -250,6 +277,8 @@ set local role authenticated;
 select set_config('test.t1', public.get_parent_report_link(pg_temp.id('academy'),pg_temp.id('r1'))#>>'{link,token}', true);
 reset role;
 set local role anon;
+select pg_temp.check(jsonb_array_length(public.parent_academic_notes(current_setting('test.t1'),0))=2 and
+  public.parent_academic_notes(current_setting('test.t1'),0) @> jsonb_build_array(jsonb_build_object('id',pg_temp.id('parent-note')),jsonb_build_object('id',pg_temp.id('both-note'))),'parent note visibility');
 select pg_temp.check((select array_agg(i->>'id' order by i->>'id') from jsonb_array_elements(public.list_parent_announcements(current_setting('test.t1'),null,null,10)->'items') i)
   = (select array_agg(x order by x) from unnest(array[pg_temp.id('a-inst')::text, pg_temp.id('a-parents')::text]) x), 'parent sees parent-targeted only');
 select pg_temp.check(public.open_parent_announcement(current_setting('test.t1'),pg_temp.id('a-overlap'))->>'state' = 'unavailable', 'student-only is not in the report');
@@ -267,6 +296,7 @@ set local role authenticated;
 select public.change_parent_report_link(pg_temp.id('academy'),pg_temp.id('r1'),'replace');
 reset role;
 set local role anon;
+select pg_temp.check(public.parent_academic_notes(current_setting('test.t1'),0) is null,'replaced link cannot see notes');
 select pg_temp.check(public.list_parent_announcements(current_setting('test.t1'),null,null,10) is null, 'replaced link fails');
 select pg_temp.check(public.set_parent_announcement_reaction(current_setting('test.t1'),pg_temp.id('a-inst'),'👍') is null, 'replaced link cannot react');
 reset role;
@@ -413,10 +443,27 @@ select pg_temp.check(not exists (select 1 from public.announcements where id = p
   and not exists (select 1 from public.announcement_targets where announcement_id = pg_temp.id('a-inst')), 'purge removes its rows');
 select pg_temp.expect_error($s$ delete from public.announcements where id = pg_temp.id('a-hold') $s$, 'announcement_history');
 
+-- Whole-class observations never reach student histories. A student observation can also appear on the session.
+select pg_temp.act('admin');
+set local role authenticated;
+insert into ids(name,id) select 'note-session',session_id from public.start_session(pg_temp.id('academy'),current_setting('test.sched')::uuid,gen_random_uuid());
+select public.save_academic_note(pg_temp.id('academy'),gen_random_uuid(),pg_temp.note_input(null,false,false) || jsonb_build_object('sessionId',pg_temp.id('note-session')));
+select pg_temp.expect_error($s$ select public.save_academic_note(pg_temp.id('academy'),gen_random_uuid(),pg_temp.note_input(null,false,true)
+  || jsonb_build_object('sessionId',pg_temp.id('note-session'))) $s$,'invalid_note');
+select public.save_academic_note(pg_temp.id('academy'),gen_random_uuid(),pg_temp.note_input('r1',true,false)
+  || jsonb_build_object('records',jsonb_build_array(pg_temp.r('session',pg_temp.id('note-session')))));
+select pg_temp.check(jsonb_array_length(public.staff_academic_notes(pg_temp.id('academy'),'session',pg_temp.id('note-session'),0))=2,'session subject and link');
+select pg_temp.check(jsonb_array_length(public.staff_academic_notes(pg_temp.id('academy'),'student',pg_temp.id('r1'),0))=5,'class note excluded from student');
+select pg_temp.act('student1');
+select pg_temp.check(public.my_academic_notes(pg_temp.id('academy'),0)#>'{0,records,0}' =
+  '{"kind":"session","label":"Physics B weekly"}'::jsonb,'title and type only');
+reset role;
+
 -- Suspended and removed staff lose access.
 update public.academy_memberships set suspended_at = now() where academy_id = pg_temp.id('academy') and user_id = pg_temp.id('inst');
 select pg_temp.act('inst');
 set local role authenticated;
+select pg_temp.expect_error($s$ select public.staff_academic_notes(pg_temp.id('academy'),'student',pg_temp.id('r1'),0) $s$,'forbidden');
 select pg_temp.expect_error($s$ select public.list_announcements(pg_temp.id('academy'),'sent',null,null,null,25,null) $s$, 'forbidden');
 reset role;
 select pg_temp.act('owner-b');

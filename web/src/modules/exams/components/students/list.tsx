@@ -1,3 +1,4 @@
+import { AddNote } from "@/modules/notes";
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { IconX } from "@/components/shared/icons";
@@ -127,6 +128,7 @@ export function ExamStudents({ academy, exam, permissions, focus, onFocusChange,
             {permissions.mark && (row.submission !== null || (permissions.enterWork && row.eligible)) && (
               <Button size="sm" variant="ghost" onClick={() => onMarkStudent ? onMarkStudent(row.recordId) : setMarking(row.recordId)}>Mark</Button>
             )}
+            {exam.yearOpen && !exam.archivedAt && <AddNote compact reveal name={row.fullName} target={{ studentId: row.recordId, record: { kind: "exam", id: exam.id, label: exam.title } }} />}
             <Button size="sm" variant="ghost" onClick={() => setDetails(row.recordId)}>Details</Button>
           </>
         )}
@@ -135,7 +137,7 @@ export function ExamStudents({ academy, exam, permissions, focus, onFocusChange,
         onClear={() => onFocusChange?.(null)}
       />
       {!onMarkStudent && (
-        <StudentMarkSheet student={students?.find((row) => row.recordId === marking) ?? null} onClose={() => setMarking(null)}
+        <StudentMarkSheet action={row => <AddNote target={{ studentId: row.recordId, record: { kind: "exam", id: exam.id, label: exam.title } }} />} student={students?.find((row) => row.recordId === marking) ?? null} onClose={() => setMarking(null)}
           form={(student, { onSaved }) => <ExamMarks key={student.recordId} academy={academy} exam={exam} student={student} onSaved={onSaved} />} />
       )}
       <StudentDetails academy={academy} exam={exam} recordId={details} name={students?.find((row) => row.recordId === details)?.fullName ?? ""} onClose={() => setDetails(null)} />

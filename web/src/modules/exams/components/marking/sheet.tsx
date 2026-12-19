@@ -1,3 +1,4 @@
+import { AddNote } from "@/modules/notes";
 import { useQuery } from "@tanstack/react-query";
 
 import { MarkingSheet } from "@/components/shared/assessment/marking/sheet";
@@ -22,6 +23,7 @@ export function ExamMarking({ academy, exam, embedded, selectedStudent }: {
   const rows = (query.data ?? []).filter((row) => row.submission !== null || (enterWork && row.eligible));
   return (
     <MarkingSheet
+      action={row => <AddNote target={{ studentId: row.recordId, record: { kind: "exam", id: exam.id, label: exam.title } }} />}
       embedded={embedded}
       selectedStudent={selectedStudent}
       unavailable={query.isPending || (query.isSuccess && rows.length === 0)}

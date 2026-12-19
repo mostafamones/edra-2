@@ -1,22 +1,33 @@
-# Edra — notes
+# Edra — academic notes
 
-Pre-approved working draft, 2026-10-11. Deferred from the first parent release (2026-12-04): parent reports and parent messages ship without notes. Recommendations and open decisions are not final implementation requirements.
+## Approved subjects and audiences
 
-The owner deferred notes from the first family release on 2026-12-04. The report and WhatsApp release have no dependency on note authoring, sharing or notifications.
+Owner decisions for the first academic notes release, 2026-12-18. These replace the subject and visibility options in the October draft.
 
-## Announcements and academic notes
+- **Student note.** Each note belongs to exactly one student's [annual record](student-records.md) and appears in that student's history for the relevant academy and year. An observation about one student's participation in a session, submission or result is a student note. The activity provides context.
+- **Session note.** A whole-class observation belongs to one session and stays staff-only. It appears in session history and never enters individual student histories. There is no option to share it with students or parents.
 
-Announcements are approved and specified separately in [announcements](announcements.md) (2026-12-15). They are academy communications, not notes: an announcement sent to one student does not become an academic note or enter academic history. The student portal's Notifications page has a **Notes** filter that shows announcements now and is intended to include explicitly shared academic notes later; the rest of this page remains a working draft and is not an implementation requirement.
+Student notes start staff-only. Staff can independently choose **Student** and **Parent**. Selecting neither keeps the note internal. Selecting both shares the same note with both audiences. Choosing a student or linking an activity does not share the note.
 
-Staff use notes to record observations, feedback and information relevant to a student or their academic activity. A note has one subject: an annual student record, a session, a submission or a result. Its subject provides context; visibility determines who can read it.
+## Release boundaries
 
-Each note has one explicit visibility:
+The first [parent report](parent-reports.md) and [WhatsApp](messages.md) release has no dependency on academic notes under the 2026-12-04 scope decision.
 
-- **Staff-only:** available to authorized academy staff.
-- **Student-visible:** shared with the relevant student audience.
-- **Parent-visible:** shared with the relevant parent audience and included in the applicable parent report.
+[Announcements](announcements.md) remain academy communications even when sent to one student. They never enter academic performance history. The student portal's Notifications page has a **Notes** filter for announcements and, later, explicitly shared academic notes.
 
-Notes default to staff-only. Choosing a subject does not automatically share a note with students or parents. Parent-visible does not implicitly mean student-visible.
+## Web composer and history
+
+The composer opens over the current page. Staff start a note with **New note** in the student record's or student row's actions menu, or with **Add note** in an assignment's or exam's actions menu, the marking sheet, or the note button on an attendance, assessment student, lesson student or student lesson-progress row. Row buttons appear when the row is hovered or focused, and always on touch screens. **Add note** in a session's actions menu starts a whole-class note. The page supplies the student and related activity where available. Starting on an assessment or lesson without a selected student opens the student picker. Changing the student resets sharing.
+
+Staff enter text, optionally attach sessions, lessons, assignments or exams, and choose **Save note** or **Save and share**. The first implementation accepts up to 5,000 characters and ten distinct record links. **Preview** shows the text and attached titles and types. When closing an unsaved note staff can keep editing or discard it.
+
+Student observations appear in the annual student history and on linked activities. Session history distinguishes whole-class observations from notes about individual students. Staff links respect the reader's access. Students see explicitly shared notes under Notifications and parents see theirs in the private report, including the staff preview. Both receive the attached title and type saved with the note. Sharing grants no access to the underlying record and changes no official mark, feedback, attendance or report metric.
+
+This delivery creates immutable notes. It sends no WhatsApp messages. Native staff clients use the [academic notes API](../../api/notes.openapi.yaml) for the same history, composer search and creation. The correction, withdrawal and messaging proposals below remain undecided.
+
+## Working draft
+
+The following delivery and lifecycle proposals remain open unless separately approved in the [staff permission matrix](../permissions.md).
 
 ### Sharing and corrections
 
@@ -30,14 +41,9 @@ Retraction removes a note from its outward-facing view while retaining its histo
 
 Owners, Head Admins, Admins and Instructors may create notes with the supported visibility options. Instructors may edit and share corrections to their own notes, and delete their own unused drafts. Managers may manage other staff members' notes and unused drafts.
 
-No role may use note visibility to expose another student's private information. Session-level notes require an explicit audience rule before they can be shared outside staff access.
+No role may use note visibility to expose another student's private information.
 
-## Recommendation and open decisions
+## Open decisions
 
-Keep the three visibility options and explicit sharing for outward-facing notes. For session notes, I recommend explicitly selecting recipients rather than automatically sharing with the whole class.
-
-Settle session-note recipients, whether combined student-and-parent visibility is needed, and who may retract shared notes. The draft retains three separate visibility values; it does not introduce a combined option.
-
-For a withdrawn parent note already delivered, I recommend a short withdrawal message. Its exact wording and retry policy remain open.
-
-Evidence: existing note glossary, PAR invariants, permission matrix and Linear EDRA-164/165. No runtime or cloud verification.
+- Can staff share or retract a correction for one audience while leaving the other audience's version unchanged? Who can retract a shared note?
+- Does parent sharing include WhatsApp as well as the report? If so, decide whether to send a withdrawal message after delivery, its wording and retry policy.

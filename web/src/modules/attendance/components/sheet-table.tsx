@@ -1,3 +1,4 @@
+import { AddNote } from "@/modules/notes";
 import { useState } from "react";
 import { SheetName } from "@/components/shared/sheet-stack";
 import { IconChevronLeft, IconChevronRight, IconFilterOff, IconUsers } from "@/components/shared/icons";
@@ -14,6 +15,7 @@ import { StatusInput } from "./status-input";
 import type { PendingEdits } from "./use-edits";
 
 type Props = {
+  noteSession?: { id: string; label: string };
   /** Every roster entry, before search and filters. */
   total: number;
   rows: SheetEntry[];
@@ -28,7 +30,7 @@ type Props = {
 /** The roster with each student's draft input and official value. Empty states replace the table. */
 const PAGE_SIZE = 15;
 
-export function SheetTable({ total, rows, editable, pending, selected, onSelect, onStatus, onClearFilters }: Props) {
+export function SheetTable({ noteSession, total, rows, editable, pending, selected, onSelect, onStatus, onClearFilters }: Props) {
   const [page, setPage] = useState(0);
   if (total === 0) {
     return (
@@ -78,6 +80,7 @@ export function SheetTable({ total, rows, editable, pending, selected, onSelect,
             <TableHead className={editable ? undefined : "pl-4"}>Student</TableHead>
             <TableHead>Attendance</TableHead>
             <TableHead className="w-90 pr-4">Finalized</TableHead>
+            {noteSession && <TableHead className="w-12"><span className="sr-only">Notes</span></TableHead>}
           </TableRow>
         </TableHeader>
         <TableBody className="[&>tr:last-child]:after:hidden">
@@ -127,6 +130,8 @@ export function SheetTable({ total, rows, editable, pending, selected, onSelect,
                   {entry.correctionPending && <Badge variant="secondary">Correction pending</Badge>}
                 </div>
               </TableCell>
+              {noteSession && <TableCell className="pr-3">{!entry.archived && <AddNote compact reveal name={entry.fullName}
+                target={{ studentId: entry.annualStudentRecordId, record: { kind: "session", ...noteSession } }} />}</TableCell>}
             </TableRow>
           ))}
         </TableBody>

@@ -1,5 +1,7 @@
+import { useNewNote, AcademicNotes } from "@/modules/notes";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { NoteAddIcon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Archive02Icon, Calendar03Icon, File01Icon, IdentityCardIcon, MoreVerticalIcon, PencilEdit02Icon, RestoreBinIcon, SidebarRight01Icon, UserBlock01Icon, UserCheck01Icon, ViewIcon } from "@hugeicons/core-free-icons";
 import { Button } from "@/components/ui/button";
@@ -53,6 +55,7 @@ export function StudentDetailsPage({ recordId, returnQuery = "" }: { recordId: s
 
 function Details({ academy, recordId, returnQuery }: { academy: AcademyEntry; recordId: string; returnQuery: string }) {
   const href = useCanonicalHref();
+  const newNote = useNewNote();
   const [editing, setEditing] = useState(false);
   const [codeOpen, setCodeOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
@@ -170,6 +173,9 @@ function Details({ academy, recordId, returnQuery }: { academy: AcademyEntry; re
                             <TooltipContent>More actions</TooltipContent>
                           </Tooltip>
                           <DropdownMenuContent align="end" className="w-52">
+                            {newNote && !student.archivedAt && <DropdownMenuItem onSelect={() => newNote({ studentId: recordId })}>
+                              <HugeiconsIcon icon={NoteAddIcon} strokeWidth={1.5} />New note
+                            </DropdownMenuItem>}
                             {isAcademyManager(academy.role) ? (
                               <DropdownMenuItem onSelect={() => setReportOpen(true)}>
                                 <HugeiconsIcon icon={File01Icon} strokeWidth={1.5} />
@@ -246,6 +252,7 @@ function Details({ academy, recordId, returnQuery }: { academy: AcademyEntry; re
               </div>
             )}
 
+            <AcademicNotes source={{ kind: "student", academyId: academy.id, id: recordId }} />
             <div className="grid gap-4 xl:grid-cols-3">
               <div className="rise-in [--rise:6] flex min-w-0 flex-col gap-4 xl:col-span-2">
                 <StudentAssessments base={base} query={assessments} onViewAll={() => openProgress("assessments")} />

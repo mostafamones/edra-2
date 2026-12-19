@@ -1,3 +1,4 @@
+import { AcademicNotes } from "@/modules/notes";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { usePathname, useRouter, useSearchParams } from "@/lib/navigation";
@@ -220,8 +221,9 @@ function LessonEditor({ academy, data }: { academy: AcademyEntry; data: ContentD
         <MaterialList academyId={academy.id} lessonId={lesson.id} version={saved.version} items={document.items} assets={assets} editable={editable} disabled={disabled} dirty={dirty} upload={upload}
           onItems={change => setDocument(current => ({ ...current, items: change(current.items) }))} onAdd={add} onUploaded={uploaded} onChanged={reload} onRefreshAssets={refreshAssets} onError={setError} />
       </TabsContent>
-      {lesson.published_revision > 0 && <TabsContent value="students" forceMount className={panel}>{studentsSeen && <LessonAccessPanel academy={academy} lessonId={lesson.id} userId={data.userId} />}</TabsContent>}
+      {lesson.published_revision > 0 && <TabsContent value="students" forceMount className={panel}>{studentsSeen && <LessonAccessPanel title={!closed && lesson.state !== "archived" ? lesson.draft.title : undefined} academy={academy} lessonId={lesson.id} userId={data.userId} />}</TabsContent>}
     </Tabs>
+    <AcademicNotes source={{ kind: "content_lesson", academyId: academy.id, id: lesson.id }} />
     <AlertDialog open={archiving} onOpenChange={setArchiving}><AlertDialogContent><AlertDialogHeader><AlertDialogTitle>Archive this lesson?</AlertDialogTitle><AlertDialogDescription>It leaves active student learning. Material and history are preserved, and restoring returns it as a draft.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction variant="destructive" onClick={() => perform("archive")}>Archive lesson</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
   </main>
     {/* The sheet keeps its own draft and saves it; the editor picks the new version up from the shared lesson query. */}

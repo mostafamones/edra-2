@@ -1,10 +1,12 @@
+import { AddNote } from "@/modules/notes";
 import { useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { IconBolt, IconX } from "@/components/shared/icons";
+import { IconBolt, IconPencil, IconX } from "@/components/shared/icons";
 
 import { StudentsTable, type AnnounceSpec, type FilterSpec, type SortSpec, type StudentColumn } from "@/components/shared/assessment/workspace/students";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { AcademyEntry } from "@/modules/academies";
 import { useAcademyScope } from "@/modules/auth";
 import { announceStudentResults } from "../../../actions";
@@ -184,7 +186,18 @@ export function AssignmentStudents({ academy, assignment, focus, onFocusChange, 
         academyId={academy.id}
         query={query} rows={students} filters={filters} sort={SORT} scope={scope} columns={columns} announce={announce}
         toolbar={partFocus && target ? <FocusFilter focus={partFocus} onChange={onFocusChange} /> : undefined}
-        actions={canMark ? (row) => <Button size="sm" variant="ghost" onClick={() => onMarkStudent ? onMarkStudent(row.recordId) : setEditing(row.recordId)}>Edit</Button> : undefined}
+        actions={assignment.yearOpen && !assignment.archivedAt ? (row) => <>
+          <AddNote compact reveal name={row.fullName} target={{ studentId: row.recordId, record: { kind: "assignment", id: assignment.id, label: assignment.title } }} />
+          {canMark && <Tooltip delayDuration={400}>
+            <TooltipTrigger asChild>
+              <Button type="button" size="icon-sm" variant="outline" aria-label={`Edit work for ${row.fullName}`}
+                onClick={() => onMarkStudent ? onMarkStudent(row.recordId) : setEditing(row.recordId)}>
+                <IconPencil aria-hidden="true" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>Edit</TooltipContent>
+          </Tooltip>}
+        </> : undefined}
         emptyText="This assignment has no matching students or recorded work."
         noMatchText={rangeFocus
           ? `No student scored in ${rangeLabel(rangeFocus)} with these filters.`
@@ -194,7 +207,7 @@ export function AssignmentStudents({ academy, assignment, focus, onFocusChange, 
         onClear={() => onFocusChange(null)}
       />
       {!onMarkStudent && (
-        <StudentMarkSheet student={students?.find((row) => row.recordId === editing) ?? null} onClose={() => setEditing(null)}
+        <StudentMarkSheet action={row => <AddNote target={{ studentId: row.recordId, record: { kind: "assignment", id: assignment.id, label: assignment.title } }} />} student={students?.find((row) => row.recordId === editing) ?? null} onClose={() => setEditing(null)}
           form={(student, { onSaved }) => <AssignmentMarks key={student.recordId} assignment={assignment} student={student} onChanged={replace} onSaved={onSaved} />} />
       )}
     </>

@@ -237,3 +237,9 @@ Full synthetic academy creation, verification, refresh and reset stay under `npm
 ## Related: inbound WhatsApp verification
 
 Signup and parent-link verification state is created by the flows themselves, not by this CLI. To complete a verification you started in the local app without a phone, deliver a signed inbound message with `npm run dev:whatsapp-inbound` as described in [WhatsApp verification](whatsapp-verification.md#development); the same write-authorization rule applies.
+
+### Academic notes
+
+Choose an active registered annual student record from `npm run dev:data -- call students`. Preview a single note with
+`npm run dev:data -- script academic-note --param student=<id> --param audience=both`.
+Use `staff` (default), `student`, `parent` or `both`. Optionally pass `--param body="…"`. Only on an explicit request to write this fixture, append `--apply`. Reuse the invocation ID for an identical retry. The command appends one note through the developer's staff authority. Check the student record, the connected student's Notifications and the staff parent report preview against the selected audience. No WhatsApp message is sent.

@@ -271,7 +271,9 @@ export function StudentsTable<R extends StudentRow>(props: Props<R>) {
                     {row.groupName && <span className="block text-xs text-muted-foreground">{row.groupName}</span>}
                   </TableCell>
                   {columns.map((column) => <TableCell key={column.id} className={column.className}>{column.cell(row)}</TableCell>)}
-                  {actions && <TableCell className="text-right whitespace-nowrap">{actions(row)}</TableCell>}
+                  {actions && <TableCell>
+                    <div className="flex items-center justify-end gap-1">{actions(row)}</div>
+                  </TableCell>}
                 </TableRow>
               ))}
             </TableBody>

@@ -1,3 +1,4 @@
+import { AddNote } from "@/modules/notes";
 import { MarkingSheet } from "@/components/shared/assessment/marking/sheet";
 import { formatScore } from "@/lib/score";
 import { useMarks } from "../../hooks/use-marks";
@@ -15,6 +16,7 @@ export function AssignmentMarking({ assignment, embedded, selectedStudent }: {
   const { query, replace } = useMarks(assignment);
   return (
     <MarkingSheet
+      action={row => <AddNote target={{ studentId: row.recordId, record: { kind: "assignment", id: assignment.id, label: assignment.title } }} />}
       embedded={embedded}
       selectedStudent={selectedStudent}
       roster={{ isPending: query.isPending, isError: query.isError, rows: query.data?.students ?? [] }}

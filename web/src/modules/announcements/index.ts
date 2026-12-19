@@ -6,3 +6,4 @@ export { useStaffAnnouncementUnread, useStudentAnnouncementUnread } from "./comp
 export { composeHref, type ComposeTarget } from "./components/prefill";
 export { AnnouncementComposerProvider, useAnnouncementComposer } from "./components/composer-provider";
 export { announcementKeys, studentNoteKeys } from "./queries";
+export { AnnouncementRecordPicker as AcademyRecordPicker } from "./components/record-picker";

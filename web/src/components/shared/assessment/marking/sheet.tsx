@@ -13,6 +13,7 @@ type Guard = (action: () => void) => void;
 
 type Props<R extends Row> = {
   /** Nothing can be marked yet: the Mark button is hidden. */
+  action?: (row: R) => ReactNode;
   unavailable?: boolean;
   roster: { isPending: boolean; isError: boolean; rows: R[] };
   /** What the student's row says on the right: a total, or where their marking stands. */
@@ -41,7 +42,7 @@ export const inStudentList = (target: EventTarget | null) => target instanceof E
  * The marking flow every assessment shares: find a student by name or code, enter their marks, save,
  * and the search is ready for the next student.
  */
-export function MarkingSheet<R extends Row>({ unavailable, roster, summary, form, embedded, selectedStudent }: Props<R>) {
+export function MarkingSheet<R extends Row>({ action, unavailable, roster, summary, form, embedded, selectedStudent }: Props<R>) {
   const [open, setOpen] = useState(false);
   const [studentId, setStudentId] = useState<string | null>(selectedStudent?.id ?? null);
   const [typed, setTyped] = useState("");
@@ -107,7 +108,8 @@ export function MarkingSheet<R extends Row>({ unavailable, roster, summary, form
     </div>
   );
 
-  if (embedded) return <><div className="p-4">{search(embedded)}</div>{chosen}</>;
+  const picker = (guard: Guard) => <div className="flex items-center gap-2"><div className="min-w-0 flex-1">{search(guard)}</div>{student && action?.(student)}</div>;
+  if (embedded) return <><div className="p-4">{picker(embedded)}</div>{chosen}</>;
   if (unavailable) return null;
   return (
     <MarkingGuard>{(request) => <FloatingSheet open={open} onOpenChange={(value) => { if (value) setOpen(true); else request(() => { setOpen(false); next(); }); }}>
@@ -118,7 +120,7 @@ export function MarkingSheet<R extends Row>({ unavailable, roster, summary, form
         onInteractOutside={(event) => { if (inStudentList(event.target)) event.preventDefault(); }}>
         <FloatingSheetHeader className="gap-3">
           <FloatingSheetTitle>Mark students</FloatingSheetTitle>
-          {search(request)}
+          {picker(request)}
         </FloatingSheetHeader>
         {chosen}
       </FloatingSheetContent>

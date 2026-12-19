@@ -1,3 +1,4 @@
+import { AddNote } from "@/modules/notes";
 import { useEffect, useState } from "react";
 import { keepPreviousData, queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -27,7 +28,7 @@ export function accessOptions(academyId: string, lessonId: string, userId: strin
 function accessKeys(userId: string, academyId: string, lessonId: string) { return [["content-access", userId, academyId, lessonId], ["content-access-history", userId, academyId, lessonId], ["learning"]]; }
 const FILTERS = Object.keys(accessFilterLabels) as AccessFilter[];
 
-export function LessonAccessPanel({ academy, lessonId, userId }: { academy: AcademyEntry; lessonId: string; userId: string }) {
+export function LessonAccessPanel({ academy, lessonId, userId, title }: { title?: string; academy: AcademyEntry; lessonId: string; userId: string }) {
   const academyId = academy.id;
   const cache = useQueryClient();
   const href = useCanonicalHref();
@@ -64,10 +65,11 @@ export function LessonAccessPanel({ academy, lessonId, userId }: { academy: Acad
                 {FILTERS.map(filter => <DropdownMenuCheckboxItem key={filter} checked={statuses.includes(filter)} onSelect={e => e.preventDefault()}
                   onCheckedChange={on => setStatuses(current => on ? [...current, filter] : current.filter(s => s !== filter))}>{accessFilterLabels[filter]}</DropdownMenuCheckboxItem>)}
                 {statuses.length > 0 && <><DropdownMenuSeparator /><DropdownMenuItem onSelect={() => setStatuses([])}>Clear filters</DropdownMenuItem></>}
-              </DropdownMenuContent></DropdownMenu></TableHead><TableHead>Expires</TableHead><TableHead className="w-12"><span className="sr-only">Actions</span></TableHead></TableRow></TableHeader><TableBody>{workspace.records.map(record => {
+              </DropdownMenuContent></DropdownMenu></TableHead><TableHead>Expires</TableHead><TableHead className={title ? "w-20" : "w-12"}><span className="sr-only">Actions</span></TableHead></TableRow></TableHeader><TableBody>{workspace.records.map(record => {
             const disabled = !workspace.canIssue || !record.connected || record.suspended;
             const status = record.suspended ? "Suspended" : !record.connected ? "Not connected" : accessLabels[record.access.status];
             return <TableRow key={record.id}><TableCell className="pl-4"><p dir="auto" className="font-medium">{record.name}</p><p dir="ltr" className="text-xs text-muted-foreground tabular-nums">{record.phone}</p></TableCell><TableCell><Badge variant={record.access.status === "active" && !disabled ? "default" : "secondary"}>{status}</Badge></TableCell><TableCell className="text-muted-foreground">{learningDate(record.access.expiresAt)}</TableCell><TableCell className="pr-3 text-right">
+              {title && <AddNote compact reveal name={record.name} target={{ studentId: record.id, record: { kind: "content_lesson", id: lessonId, label: title } }} />}
               <DropdownMenu><DropdownMenuTrigger asChild><Button variant="ghost" size="icon-sm" className="text-muted-foreground" aria-label={`Access actions for ${record.name}`}><HugeiconsIcon icon={MoreHorizontalIcon} strokeWidth={1.5} /></Button></DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-fit">
                   <DropdownMenuItem onSelect={() => setStudent({ id: record.id, open: true, tab: "overview" })}><HugeiconsIcon icon={UserIcon} strokeWidth={1.5} />Overview</DropdownMenuItem>

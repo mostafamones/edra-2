@@ -8,6 +8,7 @@ import { academyMember } from "@/lib/supabase/membership";
 import { assignmentAcademy, createAssignment, getAssignment, listAssignments, listMarks, recordWork, saveMarks } from "@/modules/assignments/server";
 import { listRecordConcerns, readConcernRecords, searchConcernRecords, sendConcernRecords } from "@/modules/concerns/records.server";
 import { CONCERN_RECORD_SEARCH_KINDS, concernLinkKindSchema } from "@/modules/concerns/validation";
+import { saveNote } from "@/modules/notes/server";
 import { examAcademy, getExam, getStudent, listExams } from "@/modules/exams/server";
 import { correctAnnouncement, getAnnouncement, getScope, listAnnouncements, saveAnnouncement, searchAudience, setScope, withdrawAnnouncement } from "@/modules/announcements/server";
 
@@ -414,6 +415,19 @@ export const OPERATIONS: Record<string, Operation<z.ZodType>> = {
     writes: false, description: "Search announcement audience options you may target (grades, groups, sessions, classes, assessments, students), up to 20 per type.",
     input: z.object({ query: z.string().max(100).default(""), kind: z.enum(["level", "group", "session", "class", "assignment", "exam", "student"]).nullable().default(null) }).strict(),
     run: async ({ grant, authority }, input) => announcementResult(await searchAudience({ academyId: grant.academyId, ...input }, authority)),
+  }),
+  "note.create": op({
+    writes: true, description: "Add an academic note to one registered student. No external messages.",
+    input: z.object({ ...key, studentRecordId: guid, body: z.string().trim().min(1).max(5000),
+      student: z.boolean().default(false), parent: z.boolean().default(false) }).strict(),
+    run: async (context, input) => {
+      if (!await registeredStudent(context, input.studentRecordId)) return fail("unregistered_student");
+      const error = await saveNote({ academyId: context.grant.academyId, id: input.key, note: {
+        studentId: input.studentRecordId, sessionId: null, body: input.body, student: input.student, parent: input.parent, records: [],
+      } }, context.authority);
+      log(context, "note.create", { studentRecordId: input.studentRecordId, noteId: input.key, outcome: error ? "failed" : "saved" });
+      return error ? fail("unavailable") : { ok: true, data: { noteId: input.key } };
+    },
   }),
   "announcement.save": op({
     writes: true, description: "Create an announcement as you through the announcements domain and save it as a draft, schedule it or publish it now. Targets: academy, level, group, session, class, assignment, exam, student (student record id) or staff.",

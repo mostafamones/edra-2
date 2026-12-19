@@ -1,7 +1,8 @@
+import { useNewNote } from "@/modules/notes";
 import type { ReactElement } from "react";
 import { RowActionsMenu, RowContextMenu, rowMenuParts, type RowMenuControls } from "@/components/shared/row-menu";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Archive02Icon, BookOpen01Icon, DashboardSquare01Icon, IdentityCardIcon, LinkSquare02Icon, PencilEdit02Icon, RestoreBinIcon, Task01Icon, UserBlock01Icon, UserCheck01Icon, UserIdVerificationIcon, ViewIcon } from "@hugeicons/core-free-icons";
+import { NoteAddIcon, Archive02Icon, BookOpen01Icon, DashboardSquare01Icon, IdentityCardIcon, LinkSquare02Icon, PencilEdit02Icon, RestoreBinIcon, Task01Icon, UserBlock01Icon, UserCheck01Icon, UserIdVerificationIcon, ViewIcon } from "@hugeicons/core-free-icons";
 
 import Link from "@/components/shared/link";
 import { LabelsSubmenu } from "@/modules/labels";
@@ -34,6 +35,7 @@ type Props = { row: StudentRecordRow; actions: RowActions };
 
 /** The one set of actions in both menus. */
 function Items({ row, actions, menu, openerRef, openingRef }: Props & RowMenuControls) {
+  const newNote = useNewNote();
   const { onManageLabels, onCode } = actions;
   const { Item, Separator } = rowMenuParts(menu);
   const archived = Boolean(row.archivedAt);
@@ -50,6 +52,7 @@ function Items({ row, actions, menu, openerRef, openingRef }: Props & RowMenuCon
           ? <><HugeiconsIcon icon={ViewIcon} strokeWidth={1.5} />View</>
           : <><HugeiconsIcon icon={PencilEdit02Icon} strokeWidth={1.5} />Edit</>}
       </Item>
+      {newNote && !archived && <Item onSelect={() => newNote({ studentId: row.id })}><HugeiconsIcon icon={NoteAddIcon} strokeWidth={1.5} />New note</Item>}
       {onCode && !archived && <Item onSelect={() => onCode(row)}><HugeiconsIcon icon={IdentityCardIcon} strokeWidth={1.5} />Student code</Item>}
       {view && <Item onSelect={view}><HugeiconsIcon icon={UserIdVerificationIcon} strokeWidth={1.5} />View as student</Item>}
       {/* Labels are organizational metadata: available on archived records too. */}
