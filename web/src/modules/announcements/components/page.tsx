@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { Empty, EmptyContent, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
@@ -30,6 +31,17 @@ import { AnnouncementComposer, type ComposerPrefill } from "./composer";
 import { prefillFromSearch } from "./prefill";
 
 const PAGE = 25;
+
+function AnnouncementCardSkeleton() {
+  return (
+    <Card aria-hidden="true" className="gap-4 p-4">
+      <div className="flex items-center gap-2.5"><Skeleton className="size-8 shrink-0 rounded-full" /><div className="min-w-0 flex-1 space-y-1.5"><Skeleton className="h-3.5 w-24" /><Skeleton className="h-3 w-32" /></div><Skeleton className="h-6 w-16 rounded-full" /></div>
+      <div className="space-y-2"><Skeleton className="h-5 w-3/4" /><Skeleton className="h-3.5 w-full" /><Skeleton className="h-3.5 w-2/3" /></div>
+      <div className="flex items-center gap-2 border-t pt-3"><Skeleton className="h-3 w-28" /><Skeleton className="h-3 w-20" /></div>
+    </Card>
+  );
+}
+
 const BOX_VIEWS: { value: Box; label: string; icon: typeof SentIcon }[] = [
   { value: "sent", label: "Sent", icon: SentIcon },
   { value: "drafts", label: "Drafts", icon: NoteEditIcon },
@@ -159,7 +171,7 @@ function Content({ academy }: { academy: AcademyEntry }) {
       </div>
 
       {list.isPending ? (
-        <div role="status" aria-label="Loading announcements" className="grid gap-3 lg:grid-cols-2">{[0, 1, 2, 3].map((key) => <Skeleton key={key} className={key % 3 ? "h-44 rounded-xl" : "h-60 rounded-xl"} />)}</div>
+        <div role="status" aria-label="Loading announcements" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{[0, 1, 2, 3, 4, 5].map((key) => <AnnouncementCardSkeleton key={key} />)}</div>
       ) : list.isError && !list.data ? (
         <Alert variant="destructive">
           <HugeiconsIcon icon={AlertCircleIcon} strokeWidth={1.5} />
@@ -182,7 +194,7 @@ function Content({ academy }: { academy: AcademyEntry }) {
         </Empty>
       ) : (
         <div className="flex flex-col gap-3">
-          <Masonry items={items} itemKey={(item) => item.id} renderItem={(item) => (
+          <Masonry items={items} itemKey={(item) => item.id} minColumnWidth={280} maxColumns={3} renderItem={(item) => (
             <AnnouncementCard academyId={academy.id} userId={userId} item={item} avatarUrl={avatars.data?.[item.author.avatarPath ?? ""]}
               onEdit={(target) => setComposing({ editing: target, prefill: null, correcting: target.actions.correct })}
               onRemove={setRemoving} />
