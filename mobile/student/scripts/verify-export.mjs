@@ -1,5 +1,5 @@
-// Fails if a production export contains development-only code: developer screens or the synthetic
-// sample invitation tokens. Development screens load through a `__DEV__`-guarded `require`, which Metro
+// Fails if a production export contains development-only code (developer screens or the synthetic
+// sample invitation tokens) or secret material (server/provider credentials, private keys, JWTs). Development screens load through a `__DEV__`-guarded `require`, which Metro
 // folds away in production.
 //   node scripts/verify-export.mjs <export-dir>
 import { readFileSync, readdirSync, statSync } from "node:fs";
@@ -183,6 +183,33 @@ const REQUIRED = [
   "delete my account",
 ];
 
+// Public configuration (URL, publishable or legacy anon key, API origin) is expected in the bundle; these
+// are not. The literal prefixes `sb_secret_` and `service_role` appear in src/environment.ts's rejection
+// checks, so only whole keys are matched, and JWTs only when their role is service_role.
+function hasServiceRoleJwt(contents) {
+  for (const [, payload] of contents.matchAll(/eyJ[A-Za-z0-9_-]{8,}\.([A-Za-z0-9_-]{12,})\.[A-Za-z0-9_-]{12,}/g)) {
+    try {
+      if (JSON.parse(Buffer.from(payload, "base64url").toString("utf8"))?.role === "service_role") return true;
+    } catch {}
+  }
+  return false;
+}
+const SECRETS = [
+  ["Supabase secret key", (text) => /sb_secret_[A-Za-z0-9_-]{16,}/.test(text)],
+  ["service-role JWT", hasServiceRoleJwt],
+  ["PEM private key", (text) => /-----BEGIN[ A-Z]*PRIVATE KEY-----/.test(text)],
+  [
+    "server credential name",
+    (text) => /SUPABASE_SERVICE_ROLE_KEY|STUDENT_PUSH_[A-Z0-9_]+|MUX_(?:TOKEN|SIGNING|WEBHOOK)_[A-Z_]+|STAFF_INVITE_LINK_KEY|GEMINI_API_KEY/.test(text),
+  ],
+  ["signing property", (text) => /EDRA_STUDENT_UPLOAD_[A-Z_]+/.test(text)],
+];
+const serviceRoleSample = `eyJhbGciOiJIUzI1NiJ9.${Buffer.from('{"role":"service_role"}').toString("base64url")}.c2lnbmF0dXJlLXNhbXBsZQ`;
+const anonSample = `eyJhbGciOiJIUzI1NiJ9.${Buffer.from('{"role":"anon"}').toString("base64url")}.c2lnbmF0dXJlLXNhbXBsZQ`;
+if (SECRETS.some(([, test]) => test("")) || !hasServiceRoleJwt(serviceRoleSample) || hasServiceRoleJwt(anonSample)) {
+  throw new Error("secret scan self-test failed");
+}
+
 function files(path) {
   return statSync(path).isDirectory() ? readdirSync(path).flatMap((name) => files(join(path, name))) : [path];
 }
@@ -196,6 +223,9 @@ for (const path of bundles) {
   const contents = readFileSync(path, "latin1");
   for (const marker of MARKERS) {
     if (contents.includes(marker)) failures.push(`${relative(dir, path)} contains development-only "${marker}"`);
+  }
+  for (const [name, test] of SECRETS) {
+    if (test(contents)) failures.push(`${relative(dir, path)} contains secret material (${name})`);
   }
 }
 
@@ -211,5 +241,5 @@ if (failures.length) {
   process.exit(1);
 }
 console.log(
-  `✓ ${bundles.length} production bundles contain no development screens or sample links (${MARKERS.length} markers) and include the sign-in, account creation, recovery, student setup, joining, enrollment, welcome, Home, student ID, Lessons library, unit page, lesson page, playback, lesson access, Work and student records flows with their production transport`,
+  `✓ ${bundles.length} production bundles contain no development screens or sample links (${MARKERS.length} markers) or secret material (${SECRETS.length} patterns) and include the sign-in, account creation, recovery, student setup, joining, enrollment, welcome, Home, student ID, Lessons library, unit page, lesson page, playback, lesson access, Work and student records flows with their production transport`,
 );

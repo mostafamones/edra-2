@@ -14,3 +14,6 @@ expo-env.d.ts
 *.key
 *.mobileprovision
 .metro-health-check*
+# Deployment-only Firebase/Google config (EDRA_STUDENT_GOOGLE_SERVICES_FILE points outside the repository).
+google-services.json
+GoogleService-Info.plist

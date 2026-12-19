@@ -156,6 +156,17 @@ expect(
     manifest.includes('android:name="com.google.firebase.messaging.default_notification_icon" android:resource="@drawable/notification_icon"'),
 );
 
+// Release signing (plugins/with-android-release-signing.cjs): upload key from Gradle properties, else debug.
+expect(
+  "Android release build type signs with the upload key when configured",
+  gradle.includes("signingConfig findProperty('EDRA_STUDENT_UPLOAD_STORE_FILE') ? signingConfigs.release : signingConfigs.debug"),
+);
+expect("Android release signing reads no credentials from the repository", !/storePassword '(?!android')/.test(gradle));
+// Deployment-only Firebase config is applied only when EDRA_STUDENT_GOOGLE_SERVICES_FILE is supplied.
+if (!process.env.EDRA_STUDENT_GOOGLE_SERVICES_FILE) {
+  expect("Android has no Firebase config without EDRA_STUDENT_GOOGLE_SERVICES_FILE", !files("android").some((p) => p.endsWith("google-services.json")));
+}
+
 const generated = [...files("ios"), ...files("android")].filter((p) => /\.(pbxproj|plist|gradle|xml|json|properties)$/.test(p));
 const leaks = generated.filter((p) => INSTRUCTOR_IDS.some((id) => readFileSync(p, "utf8").includes(id)));
 expect("no instructor identifiers in generated projects", leaks.length === 0);

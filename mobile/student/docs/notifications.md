@@ -28,7 +28,8 @@ Focused student notifications inbox and announcement-only detail sheet.
 
 - **iOS APNs**: Signing team, Push Notifications capability provisioning profile, and Apple `.p8` APNs key are deployment-only and intentionally excluded from the repository.
 - **Android FCM**: `google-services.json` and Firebase Cloud Messaging (FCMv1) service account credentials are deployment-only and excluded from the repository.
-- **Server push transport**: `web/src/modules/notifications/student-dispatch.server.ts` remains cleanly idle until APNs/FCM/Expo server credentials are configured in Cloudflare Worker secrets; no real push traffic is sent in local development or CI.
+- **Server push transport**: `web/src/modules/notifications/student-dispatch.server.ts` remains cleanly idle until APNs/FCM credentials are configured in Cloudflare Worker secrets; no real push traffic is sent in local development or CI.
+- **Build inputs**: Android builds register FCM tokens only when prebuilt with `EDRA_STUDENT_GOOGLE_SERVICES_FILE`. Notifications use the brand notification icon and colour. See [release prerequisites](release.md) for the complete APNs, FCM and signing steps.
 - **Development client rebuild**: Rebuild iOS/Android development clients (`npm run prebuild`, `npm run ios` / `npm run android`, `npm run native:save`) to pick up the newly bundled `expo-notifications` native modules and entitlements.
 
 ## Development previews

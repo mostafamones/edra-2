@@ -47,7 +47,7 @@ npm run deps:latest       # optional: compare pins with Expo's current online re
 
 `deps:check` validates dependencies against the installed SDK's manifest, so the result does not depend on later Expo releases. Run `deps:latest` before planning an SDK upgrade with the instructor companion.
 
-The Hermes export requires macOS or x86-64 Linux, because `hermes-compiler` ships no Linux arm64 `hermesc`. On arm64 Linux, verify the bundles with `EXPORT_FLAGS=--no-bytecode npm run export:verify` (or run `npm run check` with the same variable).
+The Hermes export requires macOS or x86-64 Linux, because `hermes-compiler` ships no Linux arm64 `hermesc`. On arm64 Linux, verify the bundles with `EXPORT_FLAGS=--no-bytecode npm run export:verify` (or run `npm run check` with the same variable). To check bytecode compilation from there, run the pinned macOS or x86-64 `node_modules/hermes-compiler/hermesc/*/hermesc -emit-binary -O` on the exported bundles on such a host.
 
 ### Development build
 
@@ -69,19 +69,20 @@ Edra Student uses its own bundle ID. On the first iOS build, Xcode creates a dev
 
 ```sh
 npm run ios:release
-npm run android:release   # signed with the debug keystore: local testing only
+npm run android:release   # debug keystore (local testing only) unless the upload key properties are set
 ```
 
-Signing accounts, TestFlight, App Store and Play distribution are separate, owner-authorized release actions.
+Signing accounts, TestFlight, App Store and Play distribution are separate, owner-authorized release actions. [Release prerequisites](docs/release.md) lists the deployment-only APNs, FCM and signing inputs (`EDRA_STUDENT_GOOGLE_SERVICES_FILE`, the `EDRA_STUDENT_UPLOAD_*` Gradle properties and the Worker push secrets), and what the repository already verifies.
 
 ## Structure
 
-- `app.config.ts`: app identity (`src/appIdentity.ts`), plugins (`expo-font`, `expo-build-properties`, `expo-dev-client`, `expo-secure-store`), and environment validation at config time.
+- `app.config.ts`: app identity (`src/appIdentity.ts`), icons, plugins (`expo-font`, `expo-build-properties`, `expo-dev-client`, `expo-secure-store`, `expo-image-picker`, `expo-camera`, `expo-video`, `expo-notifications`, release signing), and environment validation at config time.
 - `src/App.tsx`: providers and the root navigator. Production opens the root (session status, sign-in, setup, joining or Home); development opens the developer menu ([developer routes](docs/infrastructure.md#developer-routes)).
 - `src/navigation/`, `src/links/`, `src/auth/`, `src/api/`, `src/core/`, `src/services.tsx`: [app infrastructure](docs/infrastructure.md).
 - `src/screens/RootScreen.tsx`: production root choosing `BootstrapScreen` (session status), sign-in, or student setup and then joining or Home; `src/features/auth/`: [sign-in](docs/authentication.md); `src/features/registration/`: [account creation and recovery](docs/authentication.md#account-creation); `src/features/setup/` and `src/api/studentSetup.ts`: [student setup](docs/setup.md); `src/features/joining/`, `src/features/academy/`, `src/api/invitations.ts` and `src/api/academies.ts`: [joining, enrollment and the welcome](docs/joining.md); `src/features/home/` and `src/navigation/createNativeTabsNavigator.tsx`: [Home and the native shell](docs/home.md); `src/features/id/` and `src/api/studentIds.ts`: [the student ID](docs/id.md); `src/features/lessons/`, `src/features/home/productionSeams.tsx` and `src/api/studentLessons.ts`: [the Lessons library](docs/lessons.md) and [the unit and lesson pages](docs/unit-and-lesson.md); `src/features/work/` and `src/api/work.ts`: [Work](docs/work.md); `src/features/player/`: [the player](docs/player.md); `src/dev/`: development-only routes, previews and component gallery, loaded only in development (`src/dev/developmentScreens.tsx`).
 - `src/design/`: semantic colors, Poppins/Figtree/system typography, spacing, Hugeicons 1.5, approved artwork banners, and accessible native primitives (see [design-system.md](docs/design-system.md)).
 - `assets/`: bundled fonts, Hugeicons 1.5 SVGs, approved repo artworks, the iPhone icon (`edra.icon`) and the brand mark with its generated Android icons (`brand/`), each with `ATTRIBUTION.md` and licenses.
+- `plugins/with-android-release-signing.cjs`: signs Android release builds with the upload key from Gradle properties, otherwise the debug keystore.
 - `src/environment.ts`: public environment validation for Expo config and tests.
 - `scripts/sync-assets.mjs`: regenerates Hugeicons (1.5), artwork, illustration and Android brand icon PNGs from source SVGs.
-- `scripts/verify-prebuild.mjs`: generated-project checks; `scripts/verify-export.mjs`: production bundles contain no developer code; `scripts/native-client.mjs`: dev-client fingerprint.
+- `scripts/verify-prebuild.mjs`: generated-project checks; `scripts/verify-export.mjs`: production bundles contain no developer code or secret material; `scripts/native-client.mjs`: dev-client fingerprint.
