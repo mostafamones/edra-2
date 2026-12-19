@@ -179,13 +179,17 @@ select pg_temp.fails_with($q$select pg_temp.list('all',repeat('x',101))$q$,'vali
 select pg_temp.act('lit-student');
 select pg_temp.check(pg_temp.titles(pg_temp.list('mine'))='Lesson lit1' and pg_temp.sections(pg_temp.list('mine'))=array[pg_temp.cid('lit-unit')],'matching track only');
 select pg_temp.check(position('sci1' in pg_temp.titles(pg_temp.list('all')))=0,'other tracks stay hidden');
-select pg_temp.check(pg_temp.art_ids(pg_temp.art('all'),'sections')=array[pg_temp.cid('lit-unit')]
-  and pg_temp.art_ids(pg_temp.art('all'),'lessons')=array[pg_temp.cid('lit1')],'artwork follows the matching track');
+select pg_temp.check(pg_temp.art_ids(pg_temp.art('mine'),'sections')=array[pg_temp.cid('lit-unit')]
+  and pg_temp.art_ids(pg_temp.art('mine'),'lessons')=array[pg_temp.cid('lit1')],'My lessons artwork follows held matching-track access');
+select pg_temp.check(pg_temp.art_ids(pg_temp.art('all'),'sections')=(select array_agg(x order by x::text) from unnest(array[pg_temp.cid('unit1'),pg_temp.cid('lit-unit')]) x)
+  and pg_temp.art_ids(pg_temp.art('all'),'lessons')=(select array_agg(x order by x::text) from unnest(array[pg_temp.cid('g1'),pg_temp.cid('g2'),pg_temp.cid('lit1')]) x),
+  'artwork follows the matching track');
 select pg_temp.fails_with(format('select public.get_my_lesson_place(%L,%L)',pg_temp.cid('academy'),pg_temp.cid('sci1')),'not_found');
 
 -- Another grade sees nothing of Secondary 1.
 select pg_temp.act('other-level');
 select pg_temp.check(pg_temp.titles(pg_temp.list('all'))='' and pg_temp.sections(pg_temp.list('all'))='{}','other grades see nothing');
+select pg_temp.check(pg_temp.art_ids(pg_temp.art('all'),'sections')='{}' and pg_temp.art_ids(pg_temp.art('all'),'lessons')='{}','other grades see no artwork');
 
 -- Suspension, other academies and anonymous callers are refused.
 reset role;
