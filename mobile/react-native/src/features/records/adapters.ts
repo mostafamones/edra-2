@@ -2,6 +2,7 @@ import {
   ANNOUNCEMENT_RECORD_KINDS,
   CONCERN_LINK_KINDS,
   CONCERN_RECORD_KINDS,
+  NOTE_RECORD_KINDS,
   type AnnouncementRecord,
   type AnnouncementRecordKind,
   type AssessmentKind,
@@ -10,12 +11,15 @@ import {
   type ConcernRecord,
   type ConcernRecordKind,
   type NormalizedRecord,
+  type NoteRecord,
+  type NoteRecordKind,
   type RecordKind,
 } from './contract.ts'
 
 const ANNOUNCEMENT_KIND_SET = new Set<string>(ANNOUNCEMENT_RECORD_KINDS)
 const CONCERN_LINK_KIND_SET = new Set<string>(CONCERN_LINK_KINDS)
 const CONCERN_RECORD_KIND_SET = new Set<string>(CONCERN_RECORD_KINDS)
+const NOTE_RECORD_KIND_SET = new Set<string>(NOTE_RECORD_KINDS)
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -112,6 +116,21 @@ export function adaptConcernRecords(rawList: unknown): ConcernRecord[] {
   const out: ConcernRecord[] = []
   for (const item of rawList) {
     const adapted = adaptConcernRecord(item)
+    if (adapted) out.push(adapted)
+  }
+  return out
+}
+
+/** A note attachment or note record-search row; other kinds (students, groups, schedules) are dropped. */
+export function adaptNoteRecord(raw: unknown): NoteRecord | null {
+  return normalizeRecord<NoteRecordKind>(raw, NOTE_RECORD_KIND_SET, { allowPending: false })
+}
+
+export function adaptNoteRecords(rawList: unknown): NoteRecord[] {
+  if (!Array.isArray(rawList)) return []
+  const out: NoteRecord[] = []
+  for (const item of rawList) {
+    const adapted = adaptNoteRecord(item)
     if (adapted) out.push(adapted)
   }
   return out

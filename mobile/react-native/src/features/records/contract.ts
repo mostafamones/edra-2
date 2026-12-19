@@ -16,6 +16,9 @@ export type ConcernLinkKind =
 
 export type HistoricalRecordKind = 'submission' | 'result'
 
+/** Records an academic note can attach (the notes API filters the shared record search to these). */
+export type NoteRecordKind = 'session' | 'assignment' | 'exam' | 'content_lesson'
+
 export type ConcernRecordKind = ConcernLinkKind | HistoricalRecordKind
 
 export type RecordKind = ConcernRecordKind
@@ -45,6 +48,7 @@ export type AnnouncementRecord = NormalizedRecord<AnnouncementRecordKind>
 export type ConcernLinkRecord = NormalizedRecord<ConcernLinkKind>
 export type HistoricalRecord = NormalizedRecord<HistoricalRecordKind>
 export type ConcernRecord = NormalizedRecord<ConcernRecordKind>
+export type NoteRecord = NormalizedRecord<NoteRecordKind>
 
 export type RecordRef<K extends RecordKind = RecordKind> = Readonly<{
   kind: K
@@ -71,6 +75,8 @@ export const CONCERN_LINK_KINDS: readonly ConcernLinkKind[] = [
   'exam',
   'content_lesson',
 ]
+
+export const NOTE_RECORD_KINDS: readonly NoteRecordKind[] = ['session', 'assignment', 'exam', 'content_lesson']
 
 export const HISTORICAL_RECORD_KINDS: readonly HistoricalRecordKind[] = ['submission', 'result']
 

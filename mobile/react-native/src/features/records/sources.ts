@@ -1,8 +1,8 @@
 import { ApiError, type ApiClient, type ApiFailure } from '../../core/api.ts'
 import type { AcademyContext, AccountScope } from '../../core/ownership.ts'
 import { writeOutcome, type WriteOutcome } from '../../core/write.ts'
-import { adaptAnnouncementRecords, adaptConcernLinkRecords } from './adapters.ts'
-import { recordKey, type AnnouncementRecord, type ConcernLinkRecord, type NormalizedRecord } from './contract.ts'
+import { adaptAnnouncementRecords, adaptConcernLinkRecords, adaptNoteRecords } from './adapters.ts'
+import { recordKey, type AnnouncementRecord, type ConcernLinkRecord, type NormalizedRecord, type NoteRecord } from './contract.ts'
 
 export type RecordSourceDeps = Readonly<{
   api: Pick<ApiClient, 'get'>
@@ -163,6 +163,45 @@ export function createAnnouncementRecordSource(
     },
   }
 }
+
+/**
+ * Records an academic note can attach (`GET .../notes/records?q=&offset=`). The server filters other kinds out of
+ * each raw page of up to 36, so `rawCount` advances the offset by the raw page size while `has_more` decides paging.
+ * The note's own session is never offered.
+ */
+export function createNoteRecordSource(
+  deps: RecordSourceDeps,
+  ctx: AcademyContext = deps.context,
+  options: { excludeSessionId?: string | null } = {},
+): RecordSearchSource<NoteRecord> {
+  const excluded = options.excludeSessionId ? recordKey({ kind: 'session', id: options.excludeSessionId }) : null
+  return {
+    kinds: [],
+    defaultKind: null,
+    maxQueryLength: 100,
+    async search({ q, offset, signal }) {
+      const qs = new URLSearchParams()
+      const trimmed = q.trim().slice(0, 100)
+      if (trimmed) qs.set('q', trimmed)
+      qs.set('offset', String(Math.min(10_000, Math.max(0, offset))))
+      const res = await runSourceGet<{ items?: unknown; has_more?: unknown }>(
+        deps,
+        ctx,
+        `api/v1/academies/${encodeURIComponent(ctx.academyId)}/notes/records?${qs.toString()}`,
+        signal,
+      )
+      if (!res) return null
+      if (!res.ok) return res
+      const items = adaptNoteRecords(res.data?.items).filter((r) => r.label !== null && recordKey(r) !== excluded)
+      const hasMore = res.data?.has_more === true
+      // The server pages 36 raw search rows before filtering; when it says more exist, step past the whole page.
+      return { ok: true, items, hasMore, rawCount: hasMore ? NOTE_RECORD_PAGE : items.length }
+    },
+  }
+}
+
+/** The raw page size of the shared record search behind `notes/records`. */
+export const NOTE_RECORD_PAGE = 36
 
 function concernCandidatesPath(academyId: string, concernId: string | null, qs: URLSearchParams): string {
   const base = `api/v1/academies/${encodeURIComponent(academyId)}/concerns`
