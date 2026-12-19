@@ -17,7 +17,7 @@ create trigger edra_test_fixture_year_started before insert on public.academic_y
 for each row execute function public.edra_test_start_fixture_year();
 
 create temporary table result_ids(name text primary key, id uuid not null default gen_random_uuid());
-insert into result_ids(name) values ('owner'), ('student'), ('peer'), ('academy'), ('other-academy'),
+insert into result_ids(name) values ('owner'), ('other-owner'), ('student'), ('peer'), ('academy'), ('other-academy'),
   ('corrected'), ('assignment-pending'), ('peer-work'), ('other-work'), ('exam-published'), ('exam-pending'),
   ('submission-published'), ('submission-pending');
 grant select on result_ids to authenticated;
@@ -40,29 +40,44 @@ $$;
 select pg_temp.check(not has_function_privilege('anon', 'public.list_my_student_results(uuid)', 'execute')
   and has_function_privilege('authenticated', 'public.list_my_student_results(uuid)', 'execute'), 'execute grants');
 
-insert into auth.users(id) select id from result_ids where name in ('owner', 'student', 'peer');
+insert into auth.users(id) select id from result_ids where name in ('owner', 'other-owner', 'student', 'peer');
 insert into public.academies(id, name, slug, icon, subject, created_by)
-  select id, 'Results ' || name, 'results-' || id, 'school', 'Math', pg_temp.id('owner')
+  select id, 'Results ' || name, 'results-' || id, 'school', 'Math',
+    pg_temp.id(case when name = 'other-academy' then 'other-owner' else 'owner' end)
   from result_ids where name in ('academy', 'other-academy');
 insert into public.academy_memberships(academy_id, user_id, role, created_by)
-  select id, pg_temp.id('owner'), 'owner', pg_temp.id('owner') from result_ids where name in ('academy', 'other-academy');
+  select id,
+    pg_temp.id(case when name = 'other-academy' then 'other-owner' else 'owner' end),
+    'owner',
+    pg_temp.id(case when name = 'other-academy' then 'other-owner' else 'owner' end)
+  from result_ids where name in ('academy', 'other-academy');
 insert into result_ids(name, id)
   select a.name || '-year', y.id from result_ids a join public.academic_years y on y.academy_id = a.id;
 insert into public.academy_levels(academy_id, level_id, sort_order)
   select id, 'preparatory-3', 9 from result_ids where name in ('academy', 'other-academy');
 select pg_temp.act('owner');
-insert into result_ids(name, id) select row_label, (public.create_student_record(pg_temp.id(academy), pg_temp.id(academy || '-year'), row_label,
+insert into result_ids(name, id) select row_label, (public.create_student_record(pg_temp.id('academy'), pg_temp.id('academy-year'), row_label,
   '0107235111' || digit, '01107235000', 'preparatory-3', null, null, 'in_person')).id
-from (values ('student-record', 'academy', '1'), ('peer-record', 'academy', '2'), ('other-record', 'other-academy', '3')) records(row_label, academy, digit);
+from (values ('student-record', '1'), ('peer-record', '2')) records(row_label, digit);
+select pg_temp.act('other-owner');
+insert into result_ids(name, id) values ('other-record', (public.create_student_record(pg_temp.id('other-academy'), pg_temp.id('other-academy-year'), 'other-record',
+  '01072351113', '01107235000', 'preparatory-3', null, null, 'in_person')).id);
 update public.academy_student_profiles p set user_id = pg_temp.id(case when x.name = 'peer-record' then 'peer' else 'student' end), linked_at = now()
 from public.annual_student_records r join result_ids x on x.id = r.id and x.name like '%-record'
 where r.academy_student_profile_id = p.id;
 
-select public.create_assignment(pg_temp.id(academy), pg_temp.id(academy || '-year'), pg_temp.id(label), jsonb_build_object(
+select pg_temp.act('owner');
+select public.create_assignment(pg_temp.id('academy'), pg_temp.id('academy-year'), pg_temp.id(label), jsonb_build_object(
   'title', label, 'audience', 'level', 'level_id', 'preparatory-3', 'parts', jsonb_build_array(
     jsonb_build_object('title', 'Written', 'kind', 'file_upload', 'questions',
       jsonb_build_array(jsonb_build_object('prompt', '', 'max_score', '10'))))))
-from (values ('corrected', 'academy'), ('assignment-pending', 'academy'), ('peer-work', 'academy'), ('other-work', 'other-academy')) work(label, academy);
+from unnest(array['corrected', 'assignment-pending', 'peer-work']) label;
+select pg_temp.act('other-owner');
+select public.create_assignment(pg_temp.id('other-academy'), pg_temp.id('other-academy-year'), pg_temp.id('other-work'), jsonb_build_object(
+  'title', 'other-work', 'audience', 'level', 'level_id', 'preparatory-3', 'parts', jsonb_build_array(
+    jsonb_build_object('title', 'Written', 'kind', 'file_upload', 'questions',
+      jsonb_build_array(jsonb_build_object('prompt', '', 'max_score', '10'))))));
+select pg_temp.act('owner');
 insert into public.assignment_recipients(assignment_id, annual_student_record_id, academy_id, academic_year_id, work_status, received_at, published_revision, feedback)
   select pg_temp.id(label), pg_temp.id(student), pg_temp.id(academy), pg_temp.id(academy || '-year'),
     'submitted'::public.assignment_work_status, now() - interval '17 days', revision, 'PRIVATE DRAFT FEEDBACK'
@@ -75,7 +90,7 @@ insert into public.assignment_result_publications(academy_id, academic_year_id, 
   select r.academy_id, r.academic_year_id, r.assignment_id, r.annual_student_record_id, edition, 5 + edition, 10, 'submitted'::public.assignment_work_status,
     '[]'::jsonb, 'Official feedback', 'fixture-' || edition, case when edition = 2 then 6 end,
     case when edition = 2 then 'submitted'::public.assignment_work_status end, case when edition = 2 then '[]'::jsonb end,
-    pg_temp.id('owner'), now() - (15 - edition) * interval '1 day'
+    pg_temp.id(case when r.academy_id = pg_temp.id('other-academy') then 'other-owner' else 'owner' end), now() - (15 - edition) * interval '1 day'
   from public.assignment_recipients r
   join result_ids x on x.id = r.assignment_id
   join result_ids recipient on recipient.id = r.annual_student_record_id

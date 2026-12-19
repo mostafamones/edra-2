@@ -36,6 +36,7 @@ declare
   lesson1 uuid := '00000000-0000-4000-8000-000000081072';
   sched1 uuid := '00000000-0000-4000-8000-000000081073';
   asgn1 uuid := '00000000-0000-4000-8000-000000081074';
+  asgn_part1 uuid := '00000000-0000-4000-8000-000000081082';
   asgn_pub1 uuid := '00000000-0000-4000-8000-000000081075';
   exam1 uuid := '00000000-0000-4000-8000-000000081076';
   exam_part1 uuid := '00000000-0000-4000-8000-000000081080';
@@ -250,8 +251,10 @@ begin
   -- Assignment result_published trigger produces safe preview without score.
   insert into public.assignments (id, academy_id, academic_year_id, title, audience, level_id, max_score, part_count, due_at, created_by, updated_by, state)
   values (asgn1, ac1, y1, 'Worksheet 7', 'level', 'secondary-2', 10, 1, timestamp '2026-12-20 18:00:00' at time zone 'Africa/Cairo', staff_u, staff_u, 'active');
-  insert into public.assignment_parts (academy_id, assignment_id, position, kind, title, max_score)
-  values (ac1, asgn1, 1, 'file_upload', 'Part 1', 10);
+  insert into public.assignment_parts (id, academy_id, assignment_id, position, kind, title, max_score)
+  values (asgn_part1, ac1, asgn1, 1, 'file_upload', 'Part 1', 10);
+  insert into public.assignment_part_questions (academy_id, assignment_id, part_id, position, prompt, max_score)
+  values (ac1, asgn1, asgn_part1, 1, '', 10);
   insert into public.assignment_recipients (assignment_id, annual_student_record_id, academy_id, academic_year_id, work_status, received_at, published_revision)
   values (asgn1, r1, ac1, y1, 'submitted', now(), 1);
   insert into public.assignment_result_publications (id, academy_id, academic_year_id, assignment_id, annual_student_record_id, revision, total, max_score, work_status, marks, feedback, content_hash, published_by)
