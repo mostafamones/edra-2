@@ -5,7 +5,7 @@ import { z } from "zod";
 import { withStudentApi, type StaffApiContext } from "@/lib/api/handler";
 import { apiError, apiJson, preflight, readJson, snakeKeys, type ApiErrorCode } from "@/lib/api/http";
 
-import { deleteAccountFor, removeAvatarFor, saveProfileFor, uploadAvatarFor } from "./actions.server";
+import { deleteAccountFor, removeAvatarFor, saveProfileFor, uploadAvatarFor } from "./operations.server";
 import { callAccountEdge } from "./edge.server";
 import {
   PLAYBACK_SPEEDS,

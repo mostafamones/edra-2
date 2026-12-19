@@ -1,11 +1,17 @@
 import "@tanstack/react-start/server-only";
 
+import { createHash } from "node:crypto";
+
 import type { Authority } from "@/lib/supabase/authority";
 import { GLOBAL_LEVELS } from "@/modules/academies";
 
-import { avatarVersion } from "./actions.server";
 import { parseTimeFormat, type TimeFormat } from "./time-format";
 import { accountName } from "./validation";
+
+/** Opaque version tag for an avatar path so bearer APIs never leak internal storage paths. */
+export function avatarVersion(path: string | null): string | null {
+  return path ? createHash("sha256").update(path).digest("hex").slice(0, 32) : null;
+}
 
 /** Same lifetime as the web avatar URL; clients re-read the profile to refresh it. */
 export const AVATAR_URL_SECONDS = 60 * 60;

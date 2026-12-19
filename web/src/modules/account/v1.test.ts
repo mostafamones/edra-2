@@ -25,7 +25,7 @@ vi.mock("./server", async (importOriginal) => {
     signAvatarFor: mocks.signAvatarFor,
   };
 });
-vi.mock("./actions.server", () => ({
+vi.mock("./operations.server", () => ({
   saveProfileFor: mocks.saveProfileFor,
   uploadAvatarFor: mocks.uploadAvatarFor,
   removeAvatarFor: mocks.removeAvatarFor,
