@@ -29,6 +29,26 @@ export type SearchModelDeps = Readonly<{
 }>;
 
 const DEFAULT_DEBOUNCE_MS = 220;
+const OVERFLOW_EPSILON = 4;
+
+/** Ordered segments in the horizontal search filter row: academy switcher leads so it is visible first. */
+export const SEARCH_FILTER_ROW_SEGMENTS = ["academy", "divider", "filters"] as const;
+export type SearchFilterRowSegment = (typeof SEARCH_FILTER_ROW_SEGMENTS)[number];
+
+/** Whether a horizontal scroll row has scrolled past its leading edge and clipped content on the start side. */
+export function hasLeadingOverflow(contentWidth: number, viewportWidth: number, scrollX: number): boolean {
+  if (!Number.isFinite(contentWidth) || !Number.isFinite(viewportWidth) || !Number.isFinite(scrollX)) return false;
+  if (contentWidth <= 0 || viewportWidth <= 0) return false;
+  if (contentWidth - viewportWidth <= OVERFLOW_EPSILON) return false;
+  return scrollX > OVERFLOW_EPSILON;
+}
+
+/** Whether a horizontal scroll row still has off-screen content toward its trailing edge. */
+export function hasHorizontalOverflow(contentWidth: number, viewportWidth: number, scrollX: number): boolean {
+  if (!Number.isFinite(contentWidth) || !Number.isFinite(viewportWidth) || !Number.isFinite(scrollX)) return false;
+  if (contentWidth <= 0 || viewportWidth <= 0) return false;
+  return contentWidth - viewportWidth - Math.max(0, scrollX) > OVERFLOW_EPSILON;
+}
 
 export function searchErrorMessage(code: SearchErrorCode): string {
   switch (code) {

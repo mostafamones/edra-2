@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { remoteArtworkUri } from "../artwork/catalog.ts";
-import { SheetStack, sheetKeyboardPadding, type SheetEntry } from "./sheetStack.ts";
+import { IOS_SHEET_TITLE_START_INSET, SheetStack, sheetKeyboardPadding, sheetTitleStartInset, type SheetEntry } from "./sheetStack.ts";
 
 const entry = (log: string[], name: string): SheetEntry => ({ element: name, onBack: () => log.push(`back:${name}`) });
 
@@ -39,6 +39,12 @@ test("snapshots change only when the stack changes", () => {
 test("android sheets clear the keyboard and the navigation bar beneath it", () => {
   assert.equal(sheetKeyboardPadding(0, 48), 0);
   assert.equal(sheetKeyboardPadding(300, 48), 348);
+});
+
+test("iOS sheet titles receive a small start inset while Android sheet titles stay unchanged", () => {
+  assert.equal(sheetTitleStartInset("ios"), IOS_SHEET_TITLE_START_INSET);
+  assert.ok(sheetTitleStartInset("ios") > 0);
+  assert.equal(sheetTitleStartInset("android"), 0);
 });
 
 test("a failed artwork URI never blocks a later valid one", () => {

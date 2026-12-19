@@ -53,3 +53,10 @@ export function sheetKeyboardPadding(keyboardHeight: number, bottomInset: number
   // React Native reports the keyboard height above the system bars; the edge-to-edge app window draws under them.
   return keyboardHeight > 0 ? keyboardHeight + bottomInset : 0;
 }
+
+/** Small leading inset for iOS sheet titles to clear rounded page-sheet corners; Android stays flush with the header inset. */
+export const IOS_SHEET_TITLE_START_INSET = 8;
+
+export function sheetTitleStartInset(platform: "ios" | "android"): number {
+  return platform === "ios" ? IOS_SHEET_TITLE_START_INSET : 0;
+}

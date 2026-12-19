@@ -11,7 +11,7 @@ import { pathToSection } from "../lessons/unitPage.ts";
 import { memorySecureItems } from "../settings/preferences.ts";
 import { SearchHistoryStore } from "../settings/searchHistory.ts";
 import { highlightSegments } from "./highlight.ts";
-import { SearchModel } from "./searchModel.ts";
+import { hasHorizontalOverflow, hasLeadingOverflow, SEARCH_FILTER_ROW_SEGMENTS, SearchModel } from "./searchModel.ts";
 
 const A1 = "8f1d2c3b-1111-4222-8333-444455556666";
 const A2 = "9f1d2c3b-1111-4222-8333-444455556666";
@@ -272,4 +272,29 @@ test("pathToSection and UnitModel focusSectionId expand ancestors and set sectio
 
   model.dispose();
   scope.end();
+});
+
+test("hasHorizontalOverflow and hasLeadingOverflow detect chip row edge fades accurately", () => {
+  assert.equal(hasHorizontalOverflow(460, 390, 0), true);
+  assert.equal(hasHorizontalOverflow(460, 390, 65), true);
+  assert.equal(hasHorizontalOverflow(460, 390, 66), false);
+  assert.equal(hasHorizontalOverflow(460, 390, 70), false);
+  assert.equal(hasHorizontalOverflow(380, 390, 0), false);
+  assert.equal(hasHorizontalOverflow(0, 390, 0), false);
+  assert.equal(hasHorizontalOverflow(460, 0, 0), false);
+  assert.equal(hasHorizontalOverflow(Number.NaN, 390, 0), false);
+
+  assert.equal(hasLeadingOverflow(460, 390, 0), false);
+  assert.equal(hasLeadingOverflow(460, 390, -10), false);
+  assert.equal(hasLeadingOverflow(460, 390, 4), false);
+  assert.equal(hasLeadingOverflow(460, 390, 5), true);
+  assert.equal(hasLeadingOverflow(460, 390, 70), true);
+  assert.equal(hasLeadingOverflow(380, 390, 12), false);
+  assert.equal(hasLeadingOverflow(0, 390, 12), false);
+  assert.equal(hasLeadingOverflow(460, 0, 12), false);
+  assert.equal(hasLeadingOverflow(460, 390, Number.NaN), false);
+});
+
+test("SEARCH_FILTER_ROW_SEGMENTS places the academy switcher before the divider and filter chips", () => {
+  assert.deepEqual(SEARCH_FILTER_ROW_SEGMENTS, ["academy", "divider", "filters"]);
 });

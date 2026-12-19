@@ -34,7 +34,7 @@ import { Icon } from "../icons/Icon.tsx";
 import { useTheme } from "../theme.tsx";
 import { LAYOUT, RADII, SPACING } from "../tokens/spacing.ts";
 import { Hairline } from "./Hairline.tsx";
-import { SheetStack, sheetKeyboardPadding } from "./sheetStack.ts";
+import { SheetStack, sheetKeyboardPadding, sheetTitleStartInset } from "./sheetStack.ts";
 import { Text } from "./Text.tsx";
 
 export type SheetProps = {
@@ -184,7 +184,13 @@ function SheetCard({
       ) : null}
 
       <View style={styles.header} onLayout={isIOS ? (event) => setHeaderHeight(event.nativeEvent.layout.height) : undefined}>
-        <Text ref={titleRef} variant="section" accessibilityRole="header" style={styles.title} numberOfLines={2}>
+        <Text
+          ref={titleRef}
+          variant="section"
+          accessibilityRole="header"
+          style={[styles.title, isIOS ? { paddingStart: sheetTitleStartInset(platform) } : null]}
+          numberOfLines={2}
+        >
           {title}
         </Text>
         {isIOS && NativeClose ? (

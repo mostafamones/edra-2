@@ -1,4 +1,5 @@
 import { createNativeStackNavigator, type NativeStackScreenProps } from "@react-navigation/native-stack";
+import { Platform } from "react-native";
 
 import type { StudentSearchService } from "../../api/studentSearch.ts";
 import type { HomeContext } from "../home/seams.ts";
@@ -39,7 +40,14 @@ export function SearchStack({
 
   const stack = (
     <Stack.Navigator screenOptions={{ headerShadowVisible: false, headerBackButtonDisplayMode: "minimal" }}>
-      <Stack.Screen name="SearchHome" options={{ headerShown: false, title: "Search" }}>
+      <Stack.Screen
+        name="SearchHome"
+        options={{
+          headerShown: Platform.OS === "ios",
+          title: "Search",
+          ...(Platform.OS === "ios" ? { headerLargeTitleEnabled: true } : undefined),
+        }}
+      >
         {({ navigation }: ScreenProps<"SearchHome">) => (
           <SearchScreen
             context={context}

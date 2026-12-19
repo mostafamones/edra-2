@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { NavigationContext } from "@react-navigation/native";
+import { LinearGradient } from "expo-linear-gradient";
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   BackHandler,
   KeyboardAvoidingView,
@@ -8,9 +10,11 @@ import {
   StyleSheet,
   TextInput,
   View,
+  type ScrollViewInstance,
   type TextInputInstance,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import type { SearchBarCommands } from "react-native-screens";
 
 import type { AcademicNotesService } from "../../api/academicNotes.ts";
 import type { NotificationsService } from "../../api/notifications.ts";
@@ -37,7 +41,7 @@ import {
   type IconName,
 } from "../../design/index.ts";
 import { useHour12, useModel, useServices } from "../../services.tsx";
-import { AcademiesSheet, AcademySelector, HOME_INSET } from "../home/HomeChrome.tsx";
+import { AcademiesSheet, HOME_INSET } from "../home/HomeChrome.tsx";
 import type { HomeContext } from "../home/seams.ts";
 import { selectionLabel } from "../home/selection.ts";
 import type { LessonTarget, UnitTarget } from "../lessons/destinations.ts";
@@ -48,7 +52,7 @@ import { AnnouncementDetailModel } from "../notifications/announcementModel.ts";
 import { useAnnounce } from "../registration/hooks.ts";
 import type { SearchHistoryEntry, SearchHistoryStore } from "../settings/searchHistory.ts";
 import { highlightSegments } from "./highlight.ts";
-import { SearchModel } from "./searchModel.ts";
+import { hasHorizontalOverflow, hasLeadingOverflow, SEARCH_FILTER_ROW_SEGMENTS, SearchModel } from "./searchModel.ts";
 
 const FILTER_OPTIONS: readonly { key: SearchType; label: string }[] = [
   { key: "all", label: "All" },
@@ -176,10 +180,59 @@ function SearchView({
   const { colors, scheme } = useTheme();
   const insets = useSafeAreaInsets();
   const [choosingAcademy, setChoosingAcademy] = useState(false);
+  const [chipMetrics, setChipMetrics] = useState({ viewportWidth: 0, contentWidth: 0, scrollX: 0 });
+  const chipScrollRef = useRef<ScrollViewInstance>(null);
+  const selectionKey = state.selection.kind === "academy" ? state.selection.academyId : "all";
+  const prevSelectionKeyRef = useRef(selectionKey);
   const [annSheetOpen, setAnnSheetOpen] = useState(false);
   const [noteSheetOpen, setNoteSheetOpen] = useState(false);
   const activeNoteAcademyIdRef = useRef<string | null>(null);
   const inputRef = useRef<TextInputInstance>(null);
+  const navigation = useContext(NavigationContext);
+  const useNativeIosSearch = Platform.OS === "ios" && navigation !== undefined;
+  const searchBarRef = useRef<SearchBarCommands>(null);
+  const nativeTextRef = useRef(state.query);
+  const activeSearchRef = useRef(false);
+
+  useLayoutEffect(() => {
+    if (!useNativeIosSearch || !navigation) return;
+    activeSearchRef.current = true;
+    navigation.setOptions({
+      headerShown: true,
+      title: "Search",
+      headerLargeTitleEnabled: true,
+      headerSearchBarOptions: {
+        ref: searchBarRef,
+        placeholder: "Search",
+        autoCapitalize: "none",
+        hideWhenScrolling: false,
+        hideNavigationBar: false,
+        tintColor: colors.primary,
+        onChangeText: ({ nativeEvent: { text } }: { nativeEvent: { text: string } }) => {
+          if (!activeSearchRef.current || text === nativeTextRef.current) return;
+          nativeTextRef.current = text;
+          model.setQuery(text);
+        },
+        onSearchButtonPress: () => model.submit(),
+        onCancelButtonPress: () => {
+          if (!activeSearchRef.current) return;
+          nativeTextRef.current = "";
+          model.clearQuery();
+        },
+      },
+    });
+    return () => {
+      activeSearchRef.current = false;
+    };
+  }, [useNativeIosSearch, navigation, colors.primary, model]);
+
+  useEffect(() => {
+    if (!useNativeIosSearch) return;
+    if (state.query !== nativeTextRef.current) {
+      nativeTextRef.current = state.query;
+      searchBarRef.current?.setText(state.query);
+    }
+  }, [useNativeIosSearch, state.query]);
 
   const [announcementDetail] = useState(() =>
     notificationsService
@@ -220,7 +273,25 @@ function SearchView({
 
   useAnnounce(state.phase === "failed" || state.phase === "blocked" ? state.error : null);
 
+  useEffect(() => {
+    if (prevSelectionKeyRef.current === selectionKey) return;
+    prevSelectionKeyRef.current = selectionKey;
+    chipScrollRef.current?.scrollTo({ x: 0, animated: false });
+    setChipMetrics((prev) => (prev.scrollX === 0 ? prev : { ...prev, scrollX: 0 }));
+  }, [selectionKey]);
+
   const label = selectionLabel(state.selection, context.academies) ?? "All academies";
+  const academyScoped = state.selection.kind === "academy";
+  const showLeadingFade = hasLeadingOverflow(
+    chipMetrics.contentWidth,
+    chipMetrics.viewportWidth,
+    chipMetrics.scrollX,
+  );
+  const showTrailingFade = hasHorizontalOverflow(
+    chipMetrics.contentWidth,
+    chipMetrics.viewportWidth,
+    chipMetrics.scrollX,
+  );
   const query = state.activeQuery;
   const isAndroid = Platform.OS === "android";
 
@@ -377,7 +448,7 @@ function SearchView({
   return (
     <KeyboardAvoidingView
       style={[styles.screen, { backgroundColor: colors.background }]}
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
+      behavior={Platform.OS === "ios" && !useNativeIosSearch ? "padding" : undefined}
     >
       {/* Android top app bar search */}
       {isAndroid ? (
@@ -430,58 +501,154 @@ function SearchView({
         contentContainerStyle={[
           styles.content,
           {
-            paddingTop: isAndroid ? SPACING.sm : insets.top + SPACING.sm,
+            paddingTop: useNativeIosSearch ? SPACING.xs : isAndroid ? SPACING.sm : insets.top + SPACING.sm,
             paddingBottom: (isAndroid ? insets.bottom : 0) + SPACING.xl,
           },
         ]}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
-        contentInsetAdjustmentBehavior="never"
+        contentInsetAdjustmentBehavior={useNativeIosSearch ? "automatic" : "never"}
       >
-        {/* Title + Academy selector row */}
-        <View style={styles.titleRow}>
-          <Text variant="display" accessibilityRole="header" style={styles.titleText}>
-            Search
-          </Text>
-          <View style={[styles.academyPill, { backgroundColor: colors.surfaceMuted, borderColor: colors.border }]}>
-            <AcademySelector label={label} onPress={() => setChoosingAcademy(true)} />
+        {!useNativeIosSearch ? (
+          <View style={styles.titleRow}>
+            <Text variant="display" accessibilityRole="header" style={styles.titleText}>
+              Search
+            </Text>
           </View>
-        </View>
+        ) : null}
 
-        {/* Filter pills: All / Lessons / Work / Notes */}
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          style={styles.filterScroll}
-          contentContainerStyle={styles.filterRow}
-          accessibilityRole="tablist"
-        >
-          {FILTER_OPTIONS.map((option) => {
-            const active = state.filter === option.key;
-            const activeBg = scheme === "dark" ? colors.foreground : colors.primary;
-            const activeFg = scheme === "dark" ? colors.background : colors.primaryForeground;
-            return (
-              <Pressable
-                key={option.key}
-                onPress={() => model.setFilter(option.key)}
-                accessibilityRole="tab"
-                accessibilityState={{ selected: active }}
-                accessibilityLabel={option.label}
-                style={({ pressed }) => [
-                  styles.filterPill,
-                  {
-                    backgroundColor: active ? activeBg : colors.surfaceMuted,
-                    opacity: pressed ? 0.75 : 1,
-                  },
-                ]}
-              >
-                <Text variant="bodyStrong" style={{ color: active ? activeFg : colors.foreground }}>
-                  {option.label}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
+        {/* Academy switcher + divider + filter chips (All / Lessons / Work / Notes) */}
+        <View style={styles.filterScrollWrap}>
+          <ScrollView
+            ref={chipScrollRef}
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={styles.filterScroll}
+            contentContainerStyle={styles.filterRow}
+            scrollEventThrottle={16}
+            onLayout={({ nativeEvent: { layout } }) => {
+              setChipMetrics((prev) => {
+                const maxScroll = prev.contentWidth > 0 ? Math.max(0, prev.contentWidth - layout.width) : prev.scrollX;
+                const nextScrollX = Math.min(prev.scrollX, maxScroll);
+                if (prev.viewportWidth === layout.width && prev.scrollX === nextScrollX) return prev;
+                return { ...prev, viewportWidth: layout.width, scrollX: nextScrollX };
+              });
+            }}
+            onContentSizeChange={(width) => {
+              setChipMetrics((prev) => {
+                const maxScroll = prev.viewportWidth > 0 ? Math.max(0, width - prev.viewportWidth) : prev.scrollX;
+                const nextScrollX = Math.min(prev.scrollX, maxScroll);
+                if (prev.contentWidth === width && prev.scrollX === nextScrollX) return prev;
+                return { ...prev, contentWidth: width, scrollX: nextScrollX };
+              });
+            }}
+            onScroll={({ nativeEvent: { contentOffset } }) => {
+              setChipMetrics((prev) =>
+                Math.abs(prev.scrollX - contentOffset.x) < 1 ? prev : { ...prev, scrollX: contentOffset.x },
+              );
+            }}
+          >
+            {SEARCH_FILTER_ROW_SEGMENTS.map((segment) => {
+              if (segment === "academy") {
+                return (
+                  <Pressable
+                    key={segment}
+                    onPress={() => setChoosingAcademy(true)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${label}, change academy`}
+                    hitSlop={{ top: 4, bottom: 4 }}
+                    style={({ pressed }) => [
+                      styles.academyChip,
+                      {
+                        backgroundColor: academyScoped ? colors.primaryTint : colors.surfaceMuted,
+                        borderColor: academyScoped ? colors.primary : colors.border,
+                        opacity: pressed ? 0.75 : 1,
+                      },
+                    ]}
+                  >
+                    <Icon name="school-01" size={16} color={academyScoped ? colors.primaryTintForeground : colors.foreground} />
+                    <Text
+                      variant="label"
+                      numberOfLines={1}
+                      style={[styles.academyChipLabel, { color: academyScoped ? colors.primaryTintForeground : colors.foreground }]}
+                    >
+                      {label}
+                    </Text>
+                    <Icon
+                      name="arrow-down-01"
+                      size={16}
+                      color={academyScoped ? colors.primaryTintForeground : colors.mutedForeground}
+                    />
+                  </Pressable>
+                );
+              }
+              if (segment === "divider") {
+                return (
+                  <View
+                    key={segment}
+                    accessible={false}
+                    importantForAccessibility="no"
+                    style={[styles.filterDivider, { backgroundColor: colors.border }]}
+                  />
+                );
+              }
+              return (
+                <View key={segment} accessibilityRole="tablist" style={styles.filterTabs}>
+                  {FILTER_OPTIONS.map((option) => {
+                    const active = state.filter === option.key;
+                    const activeBg = scheme === "dark" ? colors.foreground : colors.primary;
+                    const activeFg = scheme === "dark" ? colors.background : colors.primaryForeground;
+                    return (
+                      <Pressable
+                        key={option.key}
+                        onPress={() => model.setFilter(option.key)}
+                        accessibilityRole="tab"
+                        accessibilityState={{ selected: active }}
+                        accessibilityLabel={option.label}
+                        hitSlop={{ top: 4, bottom: 4 }}
+                        style={({ pressed }) => [
+                          styles.filterPill,
+                          {
+                            backgroundColor: active ? activeBg : colors.surfaceMuted,
+                            opacity: pressed ? 0.75 : 1,
+                          },
+                        ]}
+                      >
+                        <Text variant="label" style={{ color: active ? activeFg : colors.foreground }}>
+                          {option.label}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              );
+            })}
+          </ScrollView>
+          {showLeadingFade ? (
+            <LinearGradient
+              pointerEvents="none"
+              accessible={false}
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+              colors={[colors.background, `${colors.background}00`]}
+              start={{ x: 0, y: 0.5 }}
+              end={{ x: 1, y: 0.5 }}
+              style={styles.filterLeadingFade}
+            />
+          ) : null}
+          {showTrailingFade ? (
+            <LinearGradient
+              pointerEvents="none"
+              accessible={false}
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+              colors={[`${colors.background}00`, colors.background]}
+              start={{ x: 0, y: 0.5 }}
+              end={{ x: 1, y: 0.5 }}
+              style={styles.filterTrailingFade}
+            />
+          ) : null}
+        </View>
 
         {/* Global errors & blocked states */}
         {state.phase === "blocked" ? (
@@ -734,8 +901,8 @@ function SearchView({
         ) : null}
       </ScrollView>
 
-      {/* iOS bottom floating search bar + separate circular close button */}
-      {!isAndroid ? (
+      {/* Fallback iOS bottom search bar when rendered outside a native stack */}
+      {!isAndroid && !useNativeIosSearch ? (
         <View
           style={[
             styles.iosBarWrap,
@@ -1133,11 +1300,9 @@ const styles = StyleSheet.create({
     gap: SPACING.sm,
   },
   titleText: { flexShrink: 1 },
-  academyPill: {
-    borderRadius: RADII.pill,
-    borderWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: SPACING.sm,
-    maxWidth: "60%",
+  filterScrollWrap: {
+    marginHorizontal: -HOME_INSET,
+    position: "relative",
   },
   filterScroll: {
     flexGrow: 0,
@@ -1146,14 +1311,54 @@ const styles = StyleSheet.create({
   filterRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: SPACING.xs,
+    paddingHorizontal: HOME_INSET,
+    gap: 6,
+  },
+  filterTabs: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
   },
   filterPill: {
     minHeight: 36,
-    paddingHorizontal: SPACING.md,
+    paddingHorizontal: SPACING.sm,
+    paddingVertical: 6,
     borderRadius: RADII.pill,
     alignItems: "center",
     justifyContent: "center",
+  },
+  filterDivider: {
+    width: 1,
+    height: 20,
+    marginHorizontal: 2,
+  },
+  academyChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    minHeight: 36,
+    paddingHorizontal: SPACING.sm,
+    paddingVertical: 6,
+    borderRadius: RADII.pill,
+    borderWidth: StyleSheet.hairlineWidth,
+    gap: 6,
+    maxWidth: 220,
+  },
+  academyChipLabel: {
+    flexShrink: 1,
+  },
+  filterLeadingFade: {
+    position: "absolute",
+    top: 0,
+    bottom: 0,
+    left: 0,
+    width: 24,
+  },
+  filterTrailingFade: {
+    position: "absolute",
+    top: 0,
+    bottom: 0,
+    right: 0,
+    width: 24,
   },
   section: { gap: SPACING.xs },
   bleed: { marginHorizontal: -HOME_INSET },

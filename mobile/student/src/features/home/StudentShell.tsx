@@ -75,6 +75,7 @@ export function StudentShell({
             title: "Search",
             icon: barIcon("search-01"),
             role: "search",
+            activatesSearch: true,
             accessibilityLabel: "Search",
             testID: "search-tab",
           }}
