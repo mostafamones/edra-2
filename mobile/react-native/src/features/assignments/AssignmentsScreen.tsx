@@ -6,6 +6,7 @@ import { font, useColors } from './theme.ts'
 import { LoadMoreRow, MenuPill, Row, Section, Spinner, Unavailable, useModel, useRefresh, type PillOption } from './ui.tsx'
 import { isOverdue } from './views.ts'
 import type { AssignmentRouteSummary } from './workspace.ts'
+import type { NoteSheetRenderer } from './MarkingSheet.tsx'
 import { WorkspaceScreen } from './WorkspaceScreen.tsx'
 
 /**
@@ -14,12 +15,14 @@ import { WorkspaceScreen } from './WorkspaceScreen.tsx'
  * academy-switch guard (`model.switchNeedsConfirmation`) and the open workspace (`open`), which it
  * closes on every academy change and Overview can request.
  */
-export function AssignmentsScreen({ model, platform, open, onOpen }: {
+export function AssignmentsScreen({ model, platform, open, onOpen, noteSheet }: {
   model: AssignmentsModel
   platform: AssessmentPlatform
   /** The open workspace. It has its own tab bar (Students, Scan, search), so it covers the app's. */
   open: AssignmentRouteSummary | null
   onOpen: (assignment: AssignmentRouteSummary | null) => void
+  /** Academic notes from the open workspace's marking sheet (as the modal-route workspace). */
+  noteSheet?: NoteSheetRenderer
 }) {
   useModel(model)
   const context = model.context
@@ -31,7 +34,8 @@ export function AssignmentsScreen({ model, platform, open, onOpen }: {
       </View>
       <Content model={model} platform={platform} onOpen={onOpen} />
       <platform.Sheet visible={open !== null && context !== null} presentation="fullScreen" onDismiss={() => onOpen(null)}>
-        {open && context && <WorkspaceScreen key={open.id} summary={open} context={context} parent={model} platform={platform} onClose={() => onOpen(null)} />}
+        {open && context && <WorkspaceScreen key={open.id} summary={open} context={context} parent={model} platform={platform} onClose={() => onOpen(null)}
+          noteSheet={noteSheet} />}
       </platform.Sheet>
     </>
   )

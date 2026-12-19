@@ -466,7 +466,8 @@ function SignedInShell({ auth, scope, client, selection, services, chrome, sessi
               <chrome.Stack
                 root={page('Learning', context && learningModels ? (
                   <LearningScreen key={`${context.academyId}:${context.epoch}`} context={context} deps={shell.teachingDeps} catalog={learningModels.catalog} navigator={learning} platform={sessionsPlatform}
-                    assessments={<AssignmentsScreen model={shell.assignments} platform={assessmentPlatform} open={chrome.modalRoutes ? null : shell.assignment} onOpen={shell.openAssignment} />} />
+                    assessments={<AssignmentsScreen model={shell.assignments} platform={assessmentPlatform} open={chrome.modalRoutes ? null : shell.assignment} onOpen={shell.openAssignment}
+                      noteSheet={noteDeps ? noteSheetOver : undefined} />} />
                 ) : null, selected && learning.segment === 'lessons'
                   // New lesson. Assignments and exams are authored on the web.
                   ? (diameter) => <sessionsPlatform.GlassButton icon="hugeicons-add-01" diameter={diameter}

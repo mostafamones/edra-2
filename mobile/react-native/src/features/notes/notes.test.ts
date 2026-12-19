@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { describe, it } from 'node:test'
 import { AcademySelection, AccountScope } from '../../core/ownership.ts'
 import { ControlledFetch, ScriptedAuth, errorJSON, makeClient } from '../../core/testing.ts'
@@ -87,6 +88,14 @@ describe('notes API contract', () => {
     assert.equal(sessionDetail({ startedAt: null, location: 'Room 3' }), 'Room 3')
     assert.equal(noteHeading({ subject: 'Mona', author: 'Nour' }, true), 'Nour')
     assert.equal(noteHeading({ subject: 'Mona', author: 'Nour' }, false), 'Mona · Nour')
+  })
+
+  it('offers Add note from marking in both the iOS modal-route and the Android workspace', () => {
+    const app = readFileSync(new URL('../../app/EdraApp.tsx', import.meta.url), 'utf8')
+    assert.match(app, /<AssignmentsScreen [^]*?open=\{chrome\.modalRoutes \? null : shell\.assignment\}(?:(?!<WorkspaceScreen)[^])*?noteSheet=\{noteDeps \? noteSheetOver : undefined\} \/>\} \/>/)
+    assert.match(app, /modal: true,\s*element: <WorkspaceScreen [^]*?noteSheet=\{noteDeps \? noteSheetOver : undefined\}/)
+    const screen = readFileSync(new URL('../assignments/AssignmentsScreen.tsx', import.meta.url), 'utf8')
+    assert.match(screen, /<WorkspaceScreen [^]*?noteSheet=\{noteSheet\} \/>/)
   })
 
   it('never offers notes in the parent report preview', () => {
