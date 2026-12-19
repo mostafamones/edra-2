@@ -27,6 +27,11 @@ export function losesResults(error: unknown) {
 
 type Position = Readonly<{ x: number; y: number }>;
 
+/** Plot width before layout: the chart spans the screen inset beside a fixed-width score axis. */
+export function initialPlotWidth(windowWidth: number, axisWidth: number, screenInset: number, axisGap: number) {
+  return Math.max(0, windowWidth - screenInset * 2 - axisWidth - axisGap);
+}
+
 /** Include every official score exactly once, in first-publication time order. */
 export function chartData(items: readonly PublishedResult[], width: number, height: number) {
   const series = items.map((item) => ({ at: Date.parse(item.publishedAt), item })).sort((a, b) => a.at - b.at);

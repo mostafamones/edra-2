@@ -5,7 +5,7 @@ import type { PublishedResult } from "../../api/results.ts";
 import { AccountScope } from "../../core/scope.ts";
 import { createPreviewResults } from "../../dev/previewResults.ts";
 import { PREVIEW_ACADEMY_ID, PREVIEW_OTHER_ID } from "../../dev/previewStudentHome.ts";
-import { chartData, chartSegments } from "./present.ts";
+import { chartData, chartSegments, initialPlotWidth } from "./present.ts";
 
 function mark(day: number, percentage: number): PublishedResult {
   const date = `2026-12-${String(day).padStart(2, "0")}`;
@@ -33,6 +33,15 @@ test("the plot handles a single result and multiple results with the same timest
   const same = chartData([mark(2, 1), mark(2, 9)], 80, 100);
   assert.deepEqual(same.points.map(({ x }) => x), [40, 40]);
   assert.equal(chartSegments(same.points).length, 1);
+});
+
+test("the plot draws before layout from the window width and keeps its points inside the plot", () => {
+  // Pixel 411dp window, 16dp screen insets, 35dp axis, 2dp gap.
+  const width = initialPlotWidth(411, 35, 16, 2);
+  assert.equal(width, 342);
+  const { points } = chartData([mark(1, 80), mark(10, 90)], width - 10, 116);
+  assert(points.every(({ x }) => x >= 0 && x <= width - 10));
+  assert.equal(initialPlotWidth(40, 35, 16, 2), 0);
 });
 
 test("preview filters sample results, retains published totals during suspension and removes protected state", async () => {

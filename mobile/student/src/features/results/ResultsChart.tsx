@@ -3,16 +3,21 @@ import { PixelRatio, StyleSheet, View, useWindowDimensions } from "react-native"
 import { LinearGradient } from "expo-linear-gradient";
 
 import type { PublishedResult } from "../../api/results.ts";
-import { Text, useTheme } from "../../design/index.ts";
-import { chartData, chartSegments, shortDate } from "./present.ts";
+import { LAYOUT, Text, useTheme } from "../../design/index.ts";
+import { chartData, chartSegments, initialPlotWidth, shortDate } from "./present.ts";
 
 const HEIGHT = 116;
 const EDGE = 5;
+const AXIS_GAP = 2;
 
 export function ResultsChart({ items }: { items: readonly PublishedResult[] }) {
   const { colors } = useTheme();
-  const { fontScale } = useWindowDimensions();
-  const [width, setWidth] = useState(0);
+  const { width: windowWidth, fontScale } = useWindowDimensions();
+  const axisWidth = 35 * Math.max(1, fontScale);
+  // The chart spans the screen inset and its axis has a fixed width, so the plot width is known before layout.
+  // Drawing on the first render keeps the trend visible when Android delivers the plot's onLayout late or not at all.
+  const [measured, setMeasured] = useState<number | null>(null);
+  const width = measured ?? initialPlotWidth(windowWidth, axisWidth, LAYOUT.screenInset, AXIS_GAP);
   const inner = Math.max(0, width - EDGE * 2);
   const { points, ticks } = useMemo(() => chartData(items, inner, HEIGHT), [items, inner]);
   const segments = useMemo(() => chartSegments(points), [points]);
@@ -28,7 +33,7 @@ export function ResultsChart({ items }: { items: readonly PublishedResult[] }) {
       accessibilityLabel={`Score trend for ${items.length} ${items.length === 1 ? "result" : "results"}. Dates and scores are in Recent results below.`}
       style={styles.chart}
     >
-      <View style={[styles.axis, { minWidth: 35 * Math.max(1, fontScale) }]} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+      <View style={[styles.axis, { minWidth: axisWidth }]} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
         {ticks.map((tick, index) => (
           <View key={tick} style={[styles.axisTick, { top: index * HEIGHT / 2 }]}>
             <Text variant="overline" tone="muted">{`${tick}%`}</Text>
@@ -36,7 +41,10 @@ export function ResultsChart({ items }: { items: readonly PublishedResult[] }) {
         ))}
       </View>
       <View style={styles.plotColumn} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
-        <View style={styles.plot} onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
+        <View style={styles.plot} onLayout={(event) => {
+          const next = event.nativeEvent.layout.width;
+          if (next > 0) setMeasured(next);
+        }}>
           {inner > 0 && (
             <>
               {segments.map(({ from, to }, index) => to.x === from.x ? null : (
@@ -81,7 +89,7 @@ export function ResultsChart({ items }: { items: readonly PublishedResult[] }) {
 
 const styles = StyleSheet.create({
   chart: { flexDirection: "row", marginTop: 8, minHeight: 152 },
-  axis: { marginRight: 2, paddingTop: EDGE },
+  axis: { marginRight: AXIS_GAP, paddingTop: EDGE },
   axisTick: { position: "absolute", right: 3, height: 24, marginTop: EDGE - 12, justifyContent: "center" },
   plotColumn: { flex: 1, minWidth: 0 },
   plot: { height: HEIGHT + 2 * EDGE },
