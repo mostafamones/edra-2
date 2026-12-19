@@ -10,10 +10,13 @@ import { dayTime } from '../students/format.ts'
 import { Badge, Field, Group, type Tone } from '../students/ui.tsx'
 import type { TeachingDeps } from '../teaching/models.ts'
 import { Empty, Pending } from '../teaching/ui.tsx'
+import type { CouponBatchRef } from '../students/navigation.ts'
 import type { Coupon, CouponStatus } from './contract.ts'
-import { couponEvents, CouponBatchModel } from './models.ts'
-import { CODE_FILTERS, couponCount, filterCodes, redemptionLine, shareMessage, spokenCode, statusCounts, STATUS_LABEL, type CodeFilter } from './present.ts'
-import { FilterPills, GroupedRow, PendingNotice, styles as rows, type CouponsPlatform } from './ui.tsx'
+import { couponEvents, CouponBatchModel, shareCodes } from './models.ts'
+import {
+  batchTitle, CODE_FILTERS, couponCount, filterCodes, redemptionLine, shareHeading, spokenCode, statusCounts, STATUS_LABEL, unusedIds, type CodeFilter,
+} from './present.ts'
+import { FilterPills, GroupedRow, PendingNotice, styles as rows, useAfterDialog, type CouponsPlatform } from './ui.tsx'
 
 const TONE: Record<CouponStatus, Tone> = { unused: 'good', redeemed: 'muted', revoked: 'bad' }
 
@@ -23,7 +26,7 @@ const TONE: Record<CouponStatus, Tone> = { unused: 'good', redeemed: 'muted', re
  * browser-only web action. Codes live only while this screen is open and are never logged or stored.
  */
 export function CouponBatchScreen({ context, deps, batch, academyName, timeZone, platform }: {
-  context: AcademyContext; deps: TeachingDeps; batch: { id: string; title: string }; academyName: string; timeZone: string | null; platform: CouponsPlatform
+  context: AcademyContext; deps: TeachingDeps; batch: CouponBatchRef; academyName: string; timeZone: string | null; platform: CouponsPlatform
 }) {
   const theme = useTheme()
   const [model] = useState(() => new CouponBatchModel(context, batch.id, deps))
@@ -38,16 +41,24 @@ export function CouponBatchScreen({ context, deps, batch, academyName, timeZone,
   const bottom = platform.useBottomInset()
   const counts = statusCounts(model.codes)
   const codes = filterCodes(model.codes, filter)
-  const typeName = batch.title.split(' · ')[0] ?? batch.title
+  const title = batchTitle({ type_name: batch.typeName, prefix: batch.prefix })
   const canCopy = clipboardAvailable()
+  const afterDialog = useAfterDialog()
 
+  // The share sheet opens only after the dialog that asked for it has gone, and only for codes that are still unused
+  // in this batch for the current academy; dismissing it is not an error.
+  const share = async (ids: readonly string[]) => {
+    const result = await shareCodes(model, ids, shareHeading(academyName, batch.typeName), Share.share)
+    if (result === 'failed') setMessage({ text: "Couldn't open sharing.", done: false })
+    else if (result === 'stale') setMessage({ text: 'These coupons changed. Review them and share again.', done: false })
+  }
   const shareAll = () => {
-    const text = shareMessage(model.codes, academyName, typeName)
-    if (!text) return
+    const ids = unusedIds(model.codes)
+    if (!ids.length) return
     platform.present({
       style: 'alert',
-      title: `Share ${counts.unused} unused ${counts.unused === 1 ? 'code' : 'codes'}?`,
-      actions: [{ title: 'Cancel', role: 'cancel' }, { title: 'Share', onPress: () => void Share.share({ message: text }).catch(() => {}) }],
+      title: `Share ${ids.length} unused ${ids.length === 1 ? 'code' : 'codes'}?`,
+      actions: [{ title: 'Cancel', role: 'cancel' }, { title: 'Share', onPress: () => afterDialog(() => void share(ids)) }],
     })
   }
   const settle = (outcome: Awaited<ReturnType<CouponBatchModel['revoke']>>) => {
@@ -58,7 +69,7 @@ export function CouponBatchScreen({ context, deps, batch, academyName, timeZone,
     }
     setMessage(outcome.uncertain ? null : { text: outcome.message, done: false })
   }
-  const revoke = (coupon: Coupon) => platform.present({
+  const revoke = (coupon: Coupon) => model.codes.some((c) => c.id === coupon.id && c.status === 'unused') && !model.pending && platform.present({
     style: 'alert',
     title: `Revoke ${coupon.display_code}?`,
     message: 'It can no longer be redeemed.',
@@ -72,8 +83,8 @@ export function CouponBatchScreen({ context, deps, batch, academyName, timeZone,
     title: coupon.display_code,
     actions: [
       ...(canCopy ? [{ title: 'Copy code', onPress: () => void copySensitive(coupon.display_code).then((ok) => ok && setMessage({ text: 'Code copied', done: true })) }] : []),
-      { title: 'Share code', onPress: () => void Share.share({ message: `${academyName} · ${typeName}\n${coupon.display_code}` }).catch(() => {}) },
-      ...(model.manager && !model.pending ? [{ title: 'Revoke coupon', role: 'destructive' as const, onPress: () => revoke(coupon) }] : []),
+      { title: 'Share code', onPress: () => afterDialog(() => void share([coupon.id])) },
+      ...(model.manager && !model.pending ? [{ title: 'Revoke coupon', role: 'destructive' as const, onPress: () => afterDialog(() => revoke(coupon)) }] : []),
       { title: 'Cancel', role: 'cancel' as const },
     ],
   })
@@ -105,7 +116,7 @@ export function CouponBatchScreen({ context, deps, batch, academyName, timeZone,
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.canvas }}>
-      <platform.Header title={batch.title}
+      <platform.Header title={title}
         trailing={{ title: counts.unused ? `Share ${couponCount(counts.unused)}` : 'Share', icon: 'hugeicons-share-08', disabled: !counts.unused, onPress: shareAll }} />
       <FlatList
         data={codes}

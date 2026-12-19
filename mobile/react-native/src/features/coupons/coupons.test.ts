@@ -4,9 +4,9 @@ import { test } from 'node:test'
 import type { AcademyContext, RequestPort, Result } from '../sessions/port.ts'
 import { isCouponRoute, StudentsNavigator } from '../students/navigation.ts'
 import type { Coupon, CouponTypes } from './contract.ts'
-import { BUSY, CouponBatchModel, CouponsModel, DEFAULT_BATCH_FILTER, UNCERTAIN } from './models.ts'
+import { BUSY, CouponBatchModel, CouponsModel, DEFAULT_BATCH_FILTER, INTERRUPTED, shareCodes, UNCERTAIN } from './models.ts'
 import {
-  batchCounts, batchTitle, filterCodes, normalizeName, normalizePrefix, parseQuantity, prefixTabs, redemptionLine, shareMessage, spokenCode, statusCounts, typeKey,
+  batchCounts, batchTitle, filterCodes, normalizeName, normalizePrefix, parseQuantity, prefixTabs, redemptionLine, shareHeading, spokenCode, statusCounts, typeKey, unusedIds,
 } from './present.ts'
 
 const A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
@@ -75,7 +75,7 @@ test('a stale academy selection never commits reads or commands', async () => {
   assert.equal(h.calls.filter((c) => c.method === 'POST').length, 0)
 })
 
-test('a failed refresh keeps loaded rows; 403 revalidates academies and clears them; 401 signs out without a message', async () => {
+test('a failed refresh keeps loaded rows; 403 revalidates academies and clears them; 401 signs out without an access message', async () => {
   let mode: 'ok' | 'down' | 'forbidden' | 'signedOut' = 'ok'
   const h = harness((call) => mode === 'ok' ? reads(call) : mode === 'down' ? { ok: false, error: { kind: 'network' } } : { ok: false, error: { kind: mode === 'forbidden' ? 'forbidden' : 'unauthenticated' } })
   const model = new CouponsModel(context, h.deps)
@@ -91,7 +91,8 @@ test('a failed refresh keeps loaded rows; 403 revalidates academies and clears t
   mode = 'signedOut'
   await model.loadTypes()
   assert.equal(h.owner.unauthenticated, 1)
-  assert.notEqual(model.typesState.kind, 'failed')
+  assert.equal(model.types, null)
+  assert.deepEqual(model.typesState, { kind: 'failed', message: INTERRUPTED }, 'no access message and no endless spinner')
 })
 
 test('generation keeps one key and body until answered, so Retry cannot generate twice', async () => {
@@ -99,25 +100,25 @@ test('generation keeps one key and body until answered, so Retry cannot generate
   const h = harness((call) => call.method === 'POST' ? answer : reads(call))
   const model = new CouponsModel(context, h.deps)
   await model.load()
-  const first = await model.generate({ id: null }, 25)
+  const first = await model.generate(TYPES.types[0]!, 25)
   assert.deepEqual(first, { ok: false, message: UNCERTAIN, uncertain: true })
   const post = h.calls.find((c) => c.method === 'POST')!
   assert.equal(post.path, `api/v1/academies/${A}/coupons/batches`)
   assert.deepEqual(post.body, { year_id: YEAR, type_id: null, quantity: 25 })
   assert.equal(model.pending?.kind, 'generate')
   // A second Generate is refused while the first is unconfirmed; nothing is sent.
-  assert.deepEqual(await model.generate({ id: TYPE }, 5), { ok: false, message: BUSY, uncertain: false })
+  assert.deepEqual(await model.generate(TYPES.types[1]!, 5), { ok: false, message: BUSY, uncertain: false })
   assert.equal(h.calls.filter((c) => c.method === 'POST').length, 1)
   answer = rejected(503, 'INTERNAL')
   assert.equal((await model.retry())?.ok, false)
   answer = ok({ batch_id: post.key, quantity: 25 })
-  assert.deepEqual(await model.retry(), { ok: true, value: { batch_id: post.key, quantity: 25 } })
+  assert.deepEqual(await model.retry(), { ok: true, value: { batch_id: post.key, quantity: 25, type_name: 'Regular', prefix: 'REG' } })
   const posts = h.calls.filter((c) => c.method === 'POST')
   assert.equal(posts.length, 3)
   assert.ok(posts.every((c) => c.key === post.key && JSON.stringify(c.body) === JSON.stringify(post.body)), 'every retry replays the same key and body')
   assert.equal(model.pending, null)
   // A new action after acknowledgment has a new key.
-  await model.generate({ id: TYPE }, 5)
+  await model.generate(TYPES.types[1]!, 5)
   assert.notEqual(h.calls.filter((c) => c.method === 'POST').at(-1)!.key, post.key)
 })
 
@@ -126,7 +127,7 @@ test('a definitive refusal ends the command; Discard forgets an unconfirmed one'
   const h = harness((call) => call.method === 'POST' || call.method === 'PATCH' ? answer : reads(call))
   const model = new CouponsModel(context, h.deps)
   await model.load()
-  assert.deepEqual(await model.generate({ id: TYPE }, 5), { ok: false, message: 'This academic year is closed.', uncertain: false, code: 'YEAR_CLOSED' })
+  assert.deepEqual(await model.generate(TYPES.types[1]!, 5), { ok: false, message: 'This academic year is closed.', uncertain: false, code: 'YEAR_CLOSED' })
   assert.equal(model.pending as unknown, null)
   answer = rejected(429, 'THROTTLED')
   assert.equal((await model.createType('Summer', 'SUM'))?.ok, false)
@@ -165,7 +166,7 @@ test('without an open year nothing is generated or created', async () => {
   const model = new CouponsModel(context, h.deps)
   await model.load()
   assert.equal(h.calls.at(-1)!.path, `api/v1/academies/${A}/coupons/batches?page=0`)
-  assert.equal(await model.generate({ id: null }, 5), null)
+  assert.equal(await model.generate(TYPES.types[0]!, 5), null)
   assert.equal(await model.createType('A', 'AB'), null)
   assert.equal(h.calls.filter((c) => c.method !== 'GET').length, 0)
 })
@@ -208,8 +209,9 @@ test('presentation: prefixes, quantities, counts, filters, sharing and spoken co
   assert.deepEqual(statusCounts(codes), { unused: 2, redeemed: 1, revoked: 1 })
   assert.equal(redemptionLine(codes[1]!), 'Laila · Waves')
   assert.equal(redemptionLine(codes[0]!), null)
-  assert.equal(shareMessage(codes, 'Edra Academy', 'Regular'), 'Edra Academy · Regular\nREG-c1\nREG-c4', 'only unused codes are shared')
-  assert.equal(shareMessage([codes[1]!, codes[2]!], 'Edra Academy', 'Regular'), null)
+  assert.deepEqual(unusedIds(codes), ['c1', 'c4'], 'only unused codes are shared')
+  assert.deepEqual(unusedIds([codes[1]!, codes[2]!]), [])
+  assert.equal(shareHeading('Edra Academy', 'Physics · Term 1'), 'Edra Academy · Physics · Term 1', 'a type name with middle dots stays whole')
   assert.equal(spokenCode('REG-AB7K-9M3R'), 'R E G, A B 7 K, 9 M 3 R')
 })
 
@@ -217,11 +219,151 @@ test('Coupons opens from the Students stack without a student and returns to the
   const nav = new StudentsNavigator()
   nav.openProfile({ id: 'r1', name: 'Laila' })
   nav.openCoupons()
-  nav.openCouponBatch({ id: 'b1', title: 'Regular · REG' })
+  nav.openCouponBatch({ id: 'b1', typeName: 'Regular', prefix: 'REG' })
   assert.deepEqual(nav.path.map((r) => r.kind), ['profile', 'coupons', 'couponBatch'])
   assert.ok(isCouponRoute(nav.path[1]!) && isCouponRoute(nav.path[2]!) && !isCouponRoute(nav.path[0]!))
   nav.openCoupons()
   assert.deepEqual(nav.path.map((r) => r.kind), ['profile', 'coupons'], 'opening Coupons again returns to it')
   assert.deepEqual(nav.recent.map((s) => s.id), ['r1'], 'coupons never enter Recently viewed')
   assert.equal(DEFAULT_BATCH_FILTER.prefix, null)
+})
+
+const flush = () => new Promise((resolve) => setTimeout(resolve, 0))
+const gets = (h: { calls: Call[] }) => h.calls.filter((c) => c.method === 'GET').map((c) => c.path.replace(`api/v1/academies/${A}/coupons`, ''))
+
+test('a generation answered by Retry after the sheet closed clears filters and refreshes once, with types when Regular was created', async () => {
+  let answer: Result<unknown> = { ok: false, error: { kind: 'network' } }
+  const h = harness((call) => call.method === 'POST' ? answer : reads(call))
+  const model = new CouponsModel(context, h.deps)
+  await model.load()
+  await model.loadBatches({ search: 'ab7k', prefix: 'REV' })
+  await model.generate(TYPES.types[0]!, 10)
+  assert.equal(model.pending?.kind, 'generate')
+  const key = h.calls.find((c) => c.method === 'POST')!.key
+  const before = h.calls.length
+  answer = ok({ batch_id: key, quantity: 10 })
+  const outcome = await model.retry()
+  assert.deepEqual(outcome, { ok: true, value: { batch_id: key, quantity: 10, type_name: 'Regular', prefix: 'REG' } })
+  assert.deepEqual(model.filter, DEFAULT_BATCH_FILTER, 'filters are cleared at once, before the screen resets its search')
+  await flush()
+  const after = h.calls.slice(before)
+  assert.equal(after.filter((c) => c.method === 'POST').length, 1, 'one replay with the same key')
+  assert.equal(after.find((c) => c.method === 'POST')!.key, key)
+  assert.deepEqual(gets({ calls: after }), ['/types', `/batches?year_id=${YEAR}&page=0`], 'the created Regular reloads types, then one unfiltered page')
+
+  // A real type: only the unfiltered batch page, no type reload.
+  await model.loadBatches({ search: 'x', prefix: null })
+  answer = ok({ batch_id: 'k2', quantity: 5 })
+  const start = h.calls.length
+  assert.equal((await model.generate(TYPES.types[1]!, 5))?.ok, true)
+  await flush()
+  assert.deepEqual(gets({ calls: h.calls.slice(start) }), [`/batches?year_id=${YEAR}&page=0`])
+})
+
+test('a type change that removes the filtered prefix tab clears it and reloads the unfiltered page', async () => {
+  let types: CouponTypes = TYPES
+  const h = harness((call) => call.method === 'GET' ? (call.path.endsWith('/types') ? ok(types) : reads(call)) : ok({}))
+  const model = new CouponsModel(context, h.deps)
+  await model.load()
+  await model.loadBatches({ search: 'ab', prefix: 'REV' })
+  // Renaming keeps the prefix: the tab and filter stay.
+  let start = h.calls.length
+  await model.rename(TYPES.types[1]!, 'Revision 2')
+  await flush()
+  assert.equal(model.filter.prefix, 'REV')
+  assert.deepEqual(gets({ calls: h.calls.slice(start) }), ['/types', `/batches?year_id=${YEAR}&q=ab&prefix=REV&page=0`])
+  // Deleting the only REV type removes the tab: the filter is cleared and the search kept.
+  types = { ...TYPES, types: [TYPES.types[0]!] }
+  start = h.calls.length
+  await model.deleteType(TYPES.types[1]!)
+  await flush()
+  assert.deepEqual(model.filter, { search: 'ab', prefix: null })
+  assert.deepEqual(gets({ calls: h.calls.slice(start) }), ['/types', `/batches?year_id=${YEAR}&q=ab&page=0`])
+})
+
+test('cancelled reads keep valid data or end in a retryable failure, never a spinner', async () => {
+  let mode: 'ok' | 'cancelled' = 'ok'
+  const h = harness((call) => mode === 'cancelled' ? { ok: false, error: { kind: 'cancelled' } } : reads(call))
+  const model = new CouponsModel(context, h.deps)
+  mode = 'cancelled'
+  await model.load()
+  assert.deepEqual(model.typesState, { kind: 'failed', message: INTERRUPTED })
+  mode = 'ok'
+  await model.load()
+  mode = 'cancelled'
+  await model.load()
+  assert.equal(model.typesState.kind, 'loaded', 'cancelled type refresh keeps the types')
+  assert.equal(model.batchesState.kind, 'loaded', 'cancelled batch refresh keeps the rows')
+  assert.equal(model.batches.length, 1)
+  await model.loadBatches({ search: 'zz', prefix: null })
+  assert.deepEqual(model.batchesState, { kind: 'failed', message: INTERRUPTED }, "another filter's rows are not shown as its answer")
+  assert.equal(model.batches.length, 0)
+  assert.equal(h.owner.forbidden + h.owner.unauthenticated, 0)
+
+  const codes = [coupon('c1', 'unused')]
+  const b = harness((call) => mode === 'cancelled' ? { ok: false, error: { kind: 'cancelled' } } : ok({ manager: true, codes }))
+  const batch = new CouponBatchModel(context, 'b1', b.deps)
+  await batch.load()
+  assert.deepEqual(batch.state, { kind: 'failed', message: INTERRUPTED })
+  mode = 'ok'
+  await batch.load()
+  mode = 'cancelled'
+  await batch.load()
+  assert.equal(batch.state.kind, 'loaded')
+  assert.equal(batch.codes.length, 1)
+})
+
+test('lost authority drops codes: 401, 403 kept by revalidation, and an unstructured 403 on a command', async () => {
+  let mode: 'ok' | 'forbidden' | 'signedOut' = 'ok'
+  const codes = [coupon('c1', 'unused')]
+  const h = harness((call) => mode === 'ok' ? (call.method === 'POST' ? ok({}) : ok({ manager: true, codes })) : { ok: false, error: { kind: mode === 'forbidden' ? 'forbidden' : 'unauthenticated' } })
+  const batch = new CouponBatchModel(context, 'b1', h.deps)
+  await batch.load()
+  mode = 'signedOut'
+  await batch.load()
+  assert.equal(batch.codes.length, 0)
+  assert.equal(batch.state.kind, 'failed')
+  mode = 'ok'
+  await batch.load()
+  // The academy stays selected after revalidation (isCurrent is still true): a retryable failure, no codes.
+  mode = 'forbidden'
+  await batch.load()
+  assert.deepEqual(batch.state, { kind: 'failed', message: 'You no longer have access to this academy.' })
+  assert.equal(batch.codes.length, 0)
+  assert.equal(batch.shareable(['c1']), null)
+  mode = 'ok'
+  await batch.load()
+  mode = 'forbidden'
+  const outcome = await batch.revoke(codes[0]!)
+  assert.equal(outcome?.ok, false)
+  await flush()
+  assert.equal(batch.codes.length, 0, 'an unstructured 403 on revoke drops the codes')
+  assert.equal(batch.state.kind, 'failed')
+})
+
+test('sharing re-checks the academy and the codes, keeps type names whole and reports failures without codes', async () => {
+  let current = true
+  let codes = [coupon('c1', 'unused'), coupon('c2', 'redeemed'), coupon('c3', 'unused')]
+  const h = harness(() => ok({ manager: true, codes }), () => current)
+  const batch = new CouponBatchModel(context, 'b1', h.deps)
+  await batch.load()
+  const sent: string[] = []
+  const share = (action: string) => async (content: { message: string }) => { sent.push(content.message); return { action } }
+  const heading = shareHeading('Edra', 'Physics · Term 1')
+  assert.equal(await shareCodes(batch, ['c1', 'c3'], heading, share('sharedAction')), 'shared')
+  assert.equal(sent.at(-1), 'Edra · Physics · Term 1\nREG-c1\nREG-c3')
+  assert.equal(await shareCodes(batch, ['c1'], heading, share('dismissedAction')), 'dismissed', 'dismissing the sheet is the user\'s choice')
+  assert.equal(await shareCodes(batch, ['c1'], heading, async () => { throw new Error('REG-c1') }), 'failed')
+  assert.equal(await shareCodes(batch, ['c2'], heading, share('sharedAction')), 'stale', 'redeemed codes are never shared')
+  // A code revoked by a refresh between the confirmation and the share sheet.
+  codes = [coupon('c1', 'revoked'), coupon('c3', 'unused')]
+  await batch.load()
+  const before = sent.length
+  assert.equal(await shareCodes(batch, ['c1', 'c3'], heading, share('sharedAction')), 'stale')
+  current = false
+  assert.equal(await shareCodes(batch, ['c3'], heading, share('sharedAction')), 'stale', 'another academy selection')
+  current = true
+  batch.dispose()
+  assert.equal(await shareCodes(batch, ['c3'], heading, share('sharedAction')), 'stale', 'the batch closed')
+  assert.equal(sent.length, before, 'nothing reached the share sheet')
 })

@@ -10,7 +10,8 @@ export type StudentRoute =
   | Readonly<{ key: string; kind: 'coupons' }>
   | Readonly<{ key: string; kind: 'couponBatch'; batch: CouponBatchRef }>
 
-export type CouponBatchRef = Readonly<{ id: string; title: string }>
+/** A batch's type name and the prefix its codes were issued with (kept whole; the title is derived). */
+export type CouponBatchRef = Readonly<{ id: string; typeName: string; prefix: string }>
 export type CouponRoute = Extract<StudentRoute, { kind: 'coupons' | 'couponBatch' }>
 
 export const isCouponRoute = (route: StudentRoute): route is CouponRoute => route.kind === 'coupons' || route.kind === 'couponBatch'

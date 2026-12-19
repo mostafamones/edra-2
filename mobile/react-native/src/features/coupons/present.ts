@@ -59,15 +59,11 @@ export function redemptionLine(coupon: Pick<Coupon, 'student_name' | 'lesson_tit
   return [coupon.student_name, coupon.lesson_title].filter(Boolean).join(' · ') || null
 }
 
-/**
- * The text handed to the system share sheet for unused codes, one printed code per line. Only unused coupons are
- * distributed; redeemed and revoked codes are never shared.
- */
-export function shareMessage(codes: readonly Coupon[], academyName: string, typeName: string): string | null {
-  const unused = codes.filter((c) => c.status === 'unused')
-  if (!unused.length) return null
-  return [`${academyName} · ${typeName}`, ...unused.map((c) => c.display_code)].join('\n')
-}
+/** The first line of shared codes: academy and type, each kept whole (a type name may itself contain " · "). */
+export const shareHeading = (academyName: string, typeName: string) => `${academyName} · ${typeName}`
+
+/** The coupons that may be distributed: unused only; redeemed and revoked codes are never shared. */
+export const unusedIds = (codes: readonly Coupon[]) => codes.filter((c) => c.status === 'unused').map((c) => c.id)
 
 /** A code for VoiceOver/TalkBack: each character spoken, groups separated (`REG-AB7K` → `R E G, A B 7 K`). */
 export function spokenCode(displayCode: string): string {

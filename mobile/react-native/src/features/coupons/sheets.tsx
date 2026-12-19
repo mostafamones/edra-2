@@ -8,8 +8,8 @@ import { FeatureIcon } from '../../platform/chrome/FeatureIcon.tsx'
 import { useModel } from '../sessions/screens/hooks.ts'
 import { Group } from '../students/ui.tsx'
 import { SectionTitle } from '../teaching/ui.tsx'
-import type { CouponType, GenerateReceipt } from './contract.ts'
-import type { CouponsModel, Outcome } from './models.ts'
+import type { CouponType } from './contract.ts'
+import type { CouponsModel, GeneratedBatch, Outcome } from './models.ts'
 import { couponCount, normalizeName, normalizePrefix, parseQuantity, typeKey } from './present.ts'
 import { PendingNotice, type CouponsPlatform } from './ui.tsx'
 
@@ -19,7 +19,7 @@ import { PendingNotice, type CouponsPlatform } from './ui.tsx'
  * never generated twice by accident.
  */
 export function GenerateSheet({ model, platform, onClose, onGenerated }: {
-  model: CouponsModel; platform: CouponsPlatform; onClose: () => void; onGenerated: (receipt: GenerateReceipt, type: CouponType) => void
+  model: CouponsModel; platform: CouponsPlatform; onClose: () => void; onGenerated: (batch: GeneratedBatch) => void
 }) {
   const theme = useTheme()
   useModel(model)
@@ -36,9 +36,9 @@ export function GenerateSheet({ model, platform, onClose, onGenerated }: {
   const otherPending = !!model.pending && !pending
   const ready = !!selected && !!count && !locked && !otherPending && !!model.types?.year
 
-  const settle = (outcome: Outcome<GenerateReceipt> | null) => {
+  const settle = (outcome: Outcome<GeneratedBatch> | null) => {
     if (!outcome) return
-    if (outcome.ok) return selected && onGenerated(outcome.value, selected)
+    if (outcome.ok) return onGenerated(outcome.value)
     setMessage(outcome.uncertain ? null : outcome.message)
   }
   const confirm = () => {
@@ -58,7 +58,7 @@ export function GenerateSheet({ model, platform, onClose, onGenerated }: {
         trailing={model.busy ? { title: 'Generating', busy: true, onPress: () => {} } : { title: 'Generate', role: 'confirm', disabled: !ready, onPress: confirm }} />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={RNPlatform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={styles.content}>
-          {pending && <PendingNotice pending={pending} busy={model.busy} onRetry={async () => settle(await model.retry() as Outcome<GenerateReceipt> | null)} onDiscard={() => model.discardPending()} />}
+          {pending && <PendingNotice pending={pending} busy={model.busy} onRetry={async () => settle(await model.retry() as Outcome<GeneratedBatch> | null)} onDiscard={() => model.discardPending()} />}
           {otherPending && <Notice icon="alert-02" tone="warning" title="Retry or discard the unconfirmed change first." />}
           {message && <Notice icon="alert-02" tone="warning" title={message} />}
           <SectionTitle gap={14} title="Coupon type" />

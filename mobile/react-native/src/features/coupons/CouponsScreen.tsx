@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, View } from 'react-native'
 import { Notice, Text } from '../../design/components.tsx'
 import { useTheme } from '../../design/theme.ts'
+import { FeatureIcon } from '../../platform/chrome/FeatureIcon.tsx'
 import type { AcademyContext } from '../sessions/port.ts'
 import { useDebounced, useModel } from '../sessions/screens/hooks.ts'
 import { useRefresh } from '../sessions/screens/SessionsHomeScreen.tsx'
@@ -9,8 +10,9 @@ import { shortDay } from '../students/format.ts'
 import { Badge } from '../students/ui.tsx'
 import type { TeachingDeps } from '../teaching/models.ts'
 import { Empty, NewButton, Pending, SearchField, SectionTitle } from '../teaching/ui.tsx'
-import type { CouponBatch, CouponType, GenerateReceipt } from './contract.ts'
-import { couponEvents, CouponsModel, DEFAULT_BATCH_FILTER } from './models.ts'
+import type { CouponBatchRef } from '../students/navigation.ts'
+import type { CouponBatch, CouponType } from './contract.ts'
+import { couponEvents, CouponsModel, DEFAULT_BATCH_FILTER, type GeneratedBatch } from './models.ts'
 import { batchCounts, batchTitle, prefixTabs, typeKey } from './present.ts'
 import { GenerateSheet, TypeSheet, type TypeEdit } from './sheets.tsx'
 import { FilterPills, GroupedRow, PendingNotice, styles as rows, type CouponsPlatform } from './ui.tsx'
@@ -24,7 +26,7 @@ type Presented = { kind: 'generate' } | { kind: 'type'; edit: TypeEdit } | null
  */
 export function CouponsScreen({ context, deps, timeZone, platform, onOpenBatch }: {
   context: AcademyContext; deps: TeachingDeps; timeZone: string | null; platform: CouponsPlatform
-  onOpenBatch: (batch: { id: string; title: string }) => void
+  onOpenBatch: (batch: CouponBatchRef) => void
 }) {
   const theme = useTheme()
   const [model] = useState(() => new CouponsModel(context, deps))
@@ -48,22 +50,20 @@ export function CouponsScreen({ context, deps, timeZone, platform, onOpenBatch }
   // A type pending in the sheet keeps the sheet's own Retry; the list shows other unconfirmed type changes.
   const pending = model.pending && !presented ? model.pending : null
 
-  const generated = (receipt: GenerateReceipt, type: CouponType) => {
+  // A generation answered from the sheet or from the list's Retry opens its batch the same way. The model has already
+  // cleared the filters and started the one refresh.
+  const opened = (batch: GeneratedBatch) => {
     setPresented(null)
     setSearch('')
-    if (model.filter !== DEFAULT_BATCH_FILTER) void model.loadBatches(DEFAULT_BATCH_FILTER)
-    onOpenBatch({ id: receipt.batch_id, title: batchTitle({ type_name: type.name, prefix: type.prefix }) })
+    onOpenBatch({ id: batch.batch_id, typeName: batch.type_name, prefix: batch.prefix })
   }
-  const manage = (type: CouponType) => platform.present({
-    style: 'actionSheet',
-    title: `${type.name} · ${type.prefix}`,
-    actions: [
-      ...(type.id ? [{ title: 'Rename', onPress: () => setPresented({ kind: 'type', edit: { mode: 'rename', type } }) }] : []),
-      { title: 'Change prefix', onPress: () => setPresented({ kind: 'type', edit: { mode: 'prefix', type } }) },
-      ...(type.id && !type.is_default ? [{ title: 'Delete type', role: 'destructive' as const, onPress: () => remove(type) }] : []),
-      { title: 'Cancel', role: 'cancel' },
-    ],
-  })
+  // Native row menus (as Teaching's entry rows): a menu closes before its item runs, so the sheet or alert it opens
+  // is never presented from a dismissing dialog.
+  const typeMenu = (type: CouponType) => [
+    ...(type.id ? [{ key: 'rename', title: 'Rename', onPress: () => setPresented({ kind: 'type', edit: { mode: 'rename', type } }) }] : []),
+    { key: 'prefix', title: 'Change prefix', onPress: () => setPresented({ kind: 'type', edit: { mode: 'prefix', type } }) },
+    ...(type.id && !type.is_default ? [{ key: 'delete', title: 'Delete type', destructive: true, onPress: () => remove(type) }] : []),
+  ]
   const remove = (type: CouponType) => platform.present({
     style: 'alert',
     title: `Delete ${type.name}?`,
@@ -79,6 +79,15 @@ export function CouponsScreen({ context, deps, timeZone, platform, onOpenBatch }
       },
     ],
   })
+  const retry = async () => {
+    setMessage(null)
+    const generation = model.pending?.kind === 'generate'
+    const outcome = await model.retry()
+    if (!outcome) return
+    if (outcome.ok) {
+      if (generation) opened(outcome.value as GeneratedBatch)
+    } else if (!outcome.uncertain) setMessage(outcome.message)
+  }
 
   let typesBody
   if (model.typesState.kind === 'failed' && !model.types) typesBody = <Empty text={model.typesState.message} action="Retry" onAction={() => void model.load()} />
@@ -89,7 +98,11 @@ export function CouponsScreen({ context, deps, timeZone, platform, onOpenBatch }
       <View>
         {types.map((t, i) => (
           <GroupedRow key={typeKey(t)} first={i === 0} last={i === types.length - 1} label={[t.name, t.prefix, t.is_default ? 'Default' : null].filter(Boolean).join(', ')}
-            onPress={manager ? () => manage(t) : undefined} disabled={model.busy}>
+            trailing={manager ? (
+              <platform.Menu items={typeMenu(t)} accessibilityLabel={`Actions for ${t.name}`} disabled={model.busy} style={rows.menu}>
+                <FeatureIcon name="more-horizontal" size={20} color={theme.muted} />
+              </platform.Menu>
+            ) : undefined}>
             <View style={rows.text}>
               <Text variant="title" numberOfLines={2}>{t.name}</Text>
               <Text variant="small" color={theme.muted}>{t.prefix}</Text>
@@ -105,10 +118,7 @@ export function CouponsScreen({ context, deps, timeZone, platform, onOpenBatch }
   const header = (
     <View style={styles.header}>
       {model.typesState.kind === 'failed' && model.types && <Notice icon="wifi-off-01" title="Couldn't refresh coupons" detail={model.typesState.message} action="Retry" onAction={() => void model.load()} />}
-      {pending && <PendingNotice pending={pending} busy={model.busy} onRetry={async () => {
-        const outcome = await model.retry()
-        if (outcome && !outcome.ok && !outcome.uncertain) setMessage(outcome.message)
-      }} onDiscard={() => model.discardPending()} />}
+      {pending && <PendingNotice pending={pending} busy={model.busy} onRetry={() => void retry()} onDiscard={() => model.discardPending()} />}
       {message && <Notice icon="alert-02" tone="warning" title={message} />}
       <SectionTitle gap={12} title="Coupon types" trailing={manager && year ? <NewButton label="New type" onPress={() => setPresented({ kind: 'type', edit: { mode: 'create' } })} /> : undefined} />
       {typesBody}
@@ -154,11 +164,11 @@ export function CouponsScreen({ context, deps, timeZone, platform, onOpenBatch }
         ) : undefined}
         renderItem={({ item, index }) => (
           <BatchRow batch={item} first={index === 0} last={index === model.batches.length - 1} timeZone={timeZone}
-            onPress={() => onOpenBatch({ id: item.id, title: batchTitle(item) })} />
+            onPress={() => onOpenBatch({ id: item.id, typeName: item.type_name, prefix: item.prefix })} />
         )}
       />
       <platform.Sheet visible={!!presented} onDismiss={() => setPresented(null)} dismissDisabled={model.busy}>
-        {presented?.kind === 'generate' && <GenerateSheet model={model} platform={platform} onClose={() => setPresented(null)} onGenerated={generated} />}
+        {presented?.kind === 'generate' && <GenerateSheet model={model} platform={platform} onClose={() => setPresented(null)} onGenerated={opened} />}
         {presented?.kind === 'type' && <TypeSheet edit={presented.edit} model={model} platform={platform} onClose={() => setPresented(null)} />}
       </platform.Sheet>
     </View>

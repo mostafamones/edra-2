@@ -6,21 +6,26 @@ import { newKey } from '../../core/key.ts'
 import { Model, UNREADABLE_RESPONSE, type AcademyContext, type APIError, type Result } from '../sessions/port.ts'
 import type { LoadState } from '../sessions/live.ts'
 import { failure, type TeachingDeps } from '../teaching/models.ts'
+import { prefixTabs } from './present.ts'
 import type { Coupon, CouponBatch, CouponBatchCodes, CouponBatchPage, CouponType, CouponTypes, GenerateBody, GenerateReceipt } from './contract.ts'
 
 export type Outcome<T = unknown> = { ok: true; value: T } | { ok: false; message: string; uncertain: boolean; code?: string }
 
 export const UNCERTAIN = "Couldn't confirm the change. Retry sends the same request."
 export const BUSY = 'Retry or discard the unconfirmed change first.'
+/** A read that ended without an answer (cancelled, or the session ended) and left nothing valid to show. */
+const NO_ACCESS = 'You no longer have access to this academy.'
+export const INTERRUPTED = "Couldn't load coupons. Try again."
 
 /** One unanswered write: replayed unchanged by Retry until the server answers. */
 export type PendingCommand = Readonly<{ kind: string; label: string; method: 'post' | 'patch'; path: string; key: string; body: unknown }>
 
 /** As student commands: a structured 403 is an action-level refusal (such as manager-only), not lost academy access. */
-async function outcomeOf(deps: TeachingDeps, error: APIError): Promise<Exclude<Outcome, { ok: true }> | null> {
+async function outcomeOf(deps: TeachingDeps, error: APIError, lost?: () => void): Promise<Exclude<Outcome, { ok: true }> | null> {
   if (error.kind === 'rejected') {
     const { status, code, message } = error.failure
     if (status === 401) {
+      lost?.()
       void deps.owner.onUnauthenticated()
       return null
     }
@@ -28,6 +33,8 @@ async function outcomeOf(deps: TeachingDeps, error: APIError): Promise<Exclude<O
     return { ok: false, message: uncertain ? UNCERTAIN : message, uncertain, code }
   }
   if (error.kind === 'network' || error.kind === 'cancelled') return { ok: false, message: UNCERTAIN, uncertain: true }
+  // An unstructured 403 or a lost session: the academy (or the account) is gone, so nothing sensitive stays shown.
+  if (error.kind === 'forbidden' || error.kind === 'unauthenticated') lost?.()
   const message = await failure(deps.owner, error)
   return message === null ? null : { ok: false, message, uncertain: false }
 }
@@ -39,9 +46,9 @@ async function outcomeOf(deps: TeachingDeps, error: APIError): Promise<Exclude<O
 class Commands {
   busy = false
   pending: PendingCommand | null = null
-  private readonly owner: { context: AcademyContext; deps: TeachingDeps; notify: () => void }
+  private readonly owner: { context: AcademyContext; deps: TeachingDeps; notify: () => void; lost?: () => void }
 
-  constructor(owner: { context: AcademyContext; deps: TeachingDeps; notify: () => void }) {
+  constructor(owner: { context: AcademyContext; deps: TeachingDeps; notify: () => void; lost?: () => void }) {
     this.owner = owner
   }
 
@@ -63,7 +70,7 @@ class Commands {
         this.pending = null
         return { ok: true, value: result.value }
       }
-      const outcome = await outcomeOf(deps, result.error)
+      const outcome = await outcomeOf(deps, result.error, this.owner.lost)
       if (!outcome?.uncertain) this.pending = null
       return outcome
     } finally {
@@ -86,6 +93,9 @@ class Commands {
 export type BatchFilter = Readonly<{ search: string; prefix: string | null }>
 export const DEFAULT_BATCH_FILTER: BatchFilter = Object.freeze({ search: '', prefix: null })
 
+/** The batch a generation created: the type's name and the prefix it was issued with (its route and title). */
+export type GeneratedBatch = Readonly<{ batch_id: string; quantity: number; type_name: string; prefix: string }>
+
 /**
  * The academy Coupons screen: the open year's types, the academy-wide batch pages (search and prefix filter on the
  * server, 25 per page) and the type and generation commands. Made per academy selection.
@@ -100,6 +110,10 @@ export class CouponsModel extends Model {
   isLoadingMore = false
   loadMoreError: string | null = null
   private page = 0
+  /** `batches` is a valid answer for `filter` (possibly empty), kept through a cancelled refresh. */
+  private batchesLoaded = false
+  /** The type an unconfirmed generation names, as it was when sent (its batch keeps that prefix). */
+  private generating: CouponType | null = null
   private typesGeneration = 0
   private batchesGeneration = 0
   private readonly commands: Commands
@@ -130,10 +144,15 @@ export class CouponsModel extends Model {
     return this.types?.manager ?? false
   }
 
-  /** Types, then the batches of their open year (all years when none is open), as the web page. */
+  /**
+   * Types, then the batches of their open year (all years when none is open), as the web page. A prefix tab whose
+   * type was deleted or re-prefixed no longer exists, so its filter is cleared rather than left orphaned.
+   */
   async load(): Promise<void> {
     await this.loadTypes()
-    if (this.typesState.kind === 'loaded') await this.loadBatches()
+    if (this.typesState.kind !== 'loaded' || !this.types) return
+    const prefix = this.filter.prefix
+    await this.loadBatches(prefix && !prefixTabs(this.types.types).includes(prefix) ? { ...this.filter, prefix: null } : this.filter)
   }
 
   async loadTypes(): Promise<void> {
@@ -148,8 +167,9 @@ export class CouponsModel extends Model {
     } else {
       const message = await failure(this.deps.owner, result.error)
       if (generation !== this.typesGeneration || !this.deps.isCurrent(this.context)) return
-      if (result.error.kind === 'forbidden') this.types = null
-      this.typesState = message === null ? { kind: this.types ? 'loaded' : 'idle' } : { kind: 'failed', message }
+      if (result.error.kind === 'forbidden' || result.error.kind === 'unauthenticated') this.types = null
+      // A cancelled refresh keeps the types it had; with none, it ends in a retryable failure, never a spinner.
+      this.typesState = message !== null ? { kind: 'failed', message } : this.types ? { kind: 'loaded' } : { kind: 'failed', message: INTERRUPTED }
     }
     this.changed()
   }
@@ -164,12 +184,19 @@ export class CouponsModel extends Model {
     return `${this.base}/batches?${query}`
   }
 
+  /** Sets the filter; another filter's rows are dropped at once. */
+  private setFilter(filter: BatchFilter) {
+    if (filter.search === this.filter.search && filter.prefix === this.filter.prefix) return
+    this.filter = filter
+    this.batches = []
+    this.hasMore = false
+    this.batchesLoaded = false
+  }
+
   /** The first page for `filter` (default: the current one). Newest load wins; a failed refresh keeps the rows. */
   async loadBatches(filter: BatchFilter = this.filter): Promise<void> {
     const generation = ++this.batchesGeneration
-    const changedFilter = filter !== this.filter
-    this.filter = filter
-    if (changedFilter) this.batches = []
+    this.setFilter(filter)
     this.batchesState = { kind: 'loading' }
     this.loadMoreError = null
     this.isLoadingMore = false
@@ -180,14 +207,21 @@ export class CouponsModel extends Model {
       this.batches = result.value.batches
       this.hasMore = result.value.has_more
       this.page = 0
+      this.batchesLoaded = true
       this.batchesState = { kind: 'loaded' }
     } else {
       const message = await failure(this.deps.owner, result.error)
       if (generation !== this.batchesGeneration || !this.deps.isCurrent(this.context)) return
-      if (result.error.kind === 'forbidden') this.batches = []
-      this.batchesState = message === null ? { kind: 'idle' } : { kind: 'failed', message }
+      if (result.error.kind === 'forbidden' || result.error.kind === 'unauthenticated') this.dropBatches()
+      this.batchesState = message !== null ? { kind: 'failed', message } : this.batchesLoaded ? { kind: 'loaded' } : { kind: 'failed', message: INTERRUPTED }
     }
     this.changed()
+  }
+
+  private dropBatches() {
+    this.batches = []
+    this.hasMore = false
+    this.batchesLoaded = false
   }
 
   async loadMore(): Promise<void> {
@@ -205,7 +239,14 @@ export class CouponsModel extends Model {
       this.hasMore = result.value.has_more
       this.page += 1
     } else {
-      this.loadMoreError = (await failure(this.deps.owner, result.error)) ?? null
+      const message = await failure(this.deps.owner, result.error)
+      if (generation !== this.batchesGeneration || !this.deps.isCurrent(this.context)) return
+      if (result.error.kind === 'forbidden' || result.error.kind === 'unauthenticated') {
+        this.dropBatches()
+        this.batchesState = { kind: 'failed', message: message ?? INTERRUPTED }
+      } else {
+        this.loadMoreError = message
+      }
     }
     this.changed()
   }
@@ -214,11 +255,18 @@ export class CouponsModel extends Model {
    * Generates one batch. The key is created once and kept with the body until the server answers, and becomes the
    * batch id; while it is unconfirmed no other generation starts.
    */
-  async generate(type: Pick<CouponType, 'id'>, quantity: number): Promise<Outcome<GenerateReceipt> | null> {
+  async generate(type: CouponType, quantity: number): Promise<Outcome<GeneratedBatch> | null> {
     const year = this.types?.year
     if (!year) return null
     const body: GenerateBody = { year_id: year.id, type_id: type.id, quantity }
-    return this.finish(await this.commands.send<GenerateReceipt>({ kind: 'generate', label: 'Generate coupons', method: 'post', path: `${this.base}/batches`, body }), true)
+    const command = { kind: 'generate', label: 'Generate coupons', method: 'post', path: `${this.base}/batches`, body } as const
+    if (this.commands.busy || this.commands.pending) {
+      // Nothing is sent (BUSY, or null while a command runs); the unconfirmed generation keeps its type.
+      const refused = await this.commands.send<GenerateReceipt>(command)
+      return refused && !refused.ok ? refused : null
+    }
+    this.generating = type
+    return this.generated(await this.commands.send<GenerateReceipt>(command))
   }
 
   createType(name: string, prefix: string) {
@@ -245,24 +293,47 @@ export class CouponsModel extends Model {
     return this.typeCommand({ kind: 'delete', label: 'Delete type', method: 'post', path: `${this.base}/types/${type.id}/delete`, body: {} })
   }
 
-  retry() {
+  /** Replays the unconfirmed command with its key and body; a generation answers like `generate`. */
+  async retry(): Promise<Outcome<GeneratedBatch | unknown> | null> {
     const pending = this.commands.pending
-    if (!pending) return Promise.resolve(null)
-    return pending.kind === 'generate' ? this.commands.retry<GenerateReceipt>().then((o) => this.finish(o, true)) : this.commands.retry().then((o) => this.finish(o, false))
+    if (!pending) return null
+    if (pending.kind === 'generate') return this.generated(await this.commands.retry<GenerateReceipt>())
+    return this.typesChanged(await this.commands.retry())
   }
 
   discardPending() {
+    if (this.commands.busy) return
+    this.generating = null
     this.commands.discard()
   }
 
   private async typeCommand(command: Omit<PendingCommand, 'key'>) {
-    return this.finish(await this.commands.send(command), false)
+    return this.typesChanged(await this.commands.send(command))
   }
 
-  /** A definitive answer refreshes what it may have changed: types (and the batch tabs) or the batch list. */
-  private finish<T>(outcome: Outcome<T> | null, generated: boolean): Outcome<T> | null {
-    if (outcome && (outcome.ok || !outcome.uncertain)) void (generated ? this.loadBatches() : this.load())
+  /** A definitive answer to a type command reloads the types, their tabs and the batch list once. */
+  private typesChanged<T>(outcome: Outcome<T> | null): Outcome<T> | null {
+    if (outcome && (outcome.ok || !outcome.uncertain)) void this.load()
     return outcome
+  }
+
+  /**
+   * A definitive answer to a generation. Success clears the filters so the new batch is listed, and refreshes once:
+   * the batches, or types and batches when it created the year's Regular (a null id that now exists).
+   */
+  private generated(outcome: Outcome<GenerateReceipt> | null): Outcome<GeneratedBatch> | null {
+    if (!outcome) return null
+    if (!outcome.ok) {
+      if (outcome.uncertain) return outcome
+      this.generating = null
+      void this.loadBatches()
+      return outcome
+    }
+    const type = this.generating
+    this.generating = null
+    this.setFilter(DEFAULT_BATCH_FILTER)
+    void (type && !type.id ? this.load() : this.loadBatches(DEFAULT_BATCH_FILTER))
+    return { ok: true, value: { ...outcome.value, type_name: type?.name ?? '', prefix: type?.prefix ?? '' } }
   }
 }
 
@@ -271,6 +342,9 @@ export class CouponBatchModel extends Model {
   state: LoadState = { kind: 'idle' }
   codes: readonly Coupon[] = []
   manager = false
+  /** `codes` is a valid answer (possibly empty), kept through a cancelled refresh. */
+  private loaded = false
+  private disposed = false
   private generation = 0
   private readonly commands: Commands
 
@@ -283,7 +357,7 @@ export class CouponBatchModel extends Model {
     this.context = context
     this.batchId = batchId
     this.deps = deps
-    this.commands = new Commands({ context, deps, notify: () => this.changed() })
+    this.commands = new Commands({ context, deps, notify: () => this.changed(), lost: () => this.drop(true) })
   }
 
   private get base() {
@@ -299,6 +373,7 @@ export class CouponBatchModel extends Model {
   }
 
   async load(): Promise<void> {
+    if (this.disposed) return
     const generation = ++this.generation
     this.state = { kind: 'loading' }
     this.changed()
@@ -307,12 +382,14 @@ export class CouponBatchModel extends Model {
     if (result.ok) {
       this.codes = result.value.codes
       this.manager = result.value.manager
+      this.loaded = true
       this.state = { kind: 'loaded' }
     } else {
+      // Lost access (403) or a lost session (401) drops the codes before anything else can run.
+      if (result.error.kind === 'forbidden' || result.error.kind === 'unauthenticated') this.drop()
       const message = await failure(this.deps.owner, result.error)
       if (generation !== this.generation || !this.deps.isCurrent(this.context)) return
-      if (result.error.kind === 'forbidden') this.codes = []
-      this.state = message === null ? { kind: 'idle' } : { kind: 'failed', message }
+      this.state = message !== null ? { kind: 'failed', message } : this.loaded ? { kind: 'loaded' } : { kind: 'failed', message: INTERRUPTED }
     }
     this.changed()
   }
@@ -331,15 +408,55 @@ export class CouponBatchModel extends Model {
     this.commands.discard()
   }
 
+  /**
+   * The printed codes of `ids` for sharing, or null unless this batch is still open for the current academy selection
+   * and every one of them is still unused. Checked again when the share sheet opens, after any confirmation.
+   */
+  shareable(ids: readonly string[]): readonly string[] | null {
+    if (this.disposed || !this.loaded || !ids.length || !this.deps.isCurrent(this.context)) return null
+    const byId = new Map(this.codes.map((c) => [c.id, c]))
+    const codes = ids.map((id) => byId.get(id))
+    return codes.every((c) => c?.status === 'unused') ? codes.map((c) => c!.display_code) : null
+  }
+
   /** Drops the codes and ignores late answers (the screen closed or the academy changed). */
   dispose() {
+    this.disposed = true
     this.generation += 1
     this.codes = []
+    this.loaded = false
+  }
+
+  /** Forgets the codes. A command that lost access also ends the screen's content in a retryable failure. */
+  private drop(command = false) {
+    this.codes = []
+    this.loaded = false
+    if (command) this.state = { kind: 'failed', message: NO_ACCESS }
+    this.changed()
   }
 
   private finish(outcome: Outcome | null) {
     if (outcome && (outcome.ok || !outcome.uncertain)) void this.load()
     return outcome
+  }
+}
+
+/** How a share request ended. `stale`: the codes or the academy changed before the share sheet opened. */
+export type ShareResult = 'shared' | 'dismissed' | 'stale' | 'failed'
+export type ShareFn = (content: { message: string }) => Promise<{ action: string }>
+
+/**
+ * Opens the system share sheet for unused codes of the batch, re-checking them first. Dismissing the sheet is the
+ * user's choice, not an error; a sheet that can't open is reported without the codes (never logged).
+ */
+export async function shareCodes(model: CouponBatchModel, ids: readonly string[], heading: string, share: ShareFn): Promise<ShareResult> {
+  const codes = model.shareable(ids)
+  if (!codes) return 'stale'
+  try {
+    const result = await share({ message: [heading, ...codes].join('\n') })
+    return result.action === 'dismissedAction' ? 'dismissed' : 'shared'
+  } catch {
+    return 'failed'
   }
 }
 
