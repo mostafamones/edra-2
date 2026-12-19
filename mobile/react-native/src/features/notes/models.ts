@@ -275,6 +275,17 @@ export function bodyProblem(body: string): string | null {
   return null
 }
 
+/**
+ * Keeps a typed or pasted body within the limit as the server counts it: code points of the trimmed text. Surrounding
+ * whitespace never costs content, and a cut never splits a surrogate pair.
+ */
+export function clampBody(body: string): string {
+  const points = [...body]
+  if (points.length <= NOTE_BODY_MAX) return body
+  const lead = points.length - [...body.trimStart()].length
+  return points.slice(0, lead + NOTE_BODY_MAX).join('')
+}
+
 /** Adds a record unless it is unavailable, another kind, the note's own session, already attached or over ten. */
 export function addNoteRecord(records: readonly NoteRecord[], record: NoteRecord, ownSessionId: string | null): readonly NoteRecord[] {
   if (record.label === null || !NOTE_RECORD_KINDS.includes(record.kind)) return records
@@ -376,6 +387,16 @@ export class NoteComposerModel extends Model {
     return this.submit.kind === 'sending'
   }
 
+  /** The save in flight ("Save note" or "Save and share"), or null; an unconfirmed retry keeps its first intent. */
+  get savingIntent(): SaveIntent | null {
+    return this.sending ? this.command?.intent ?? null : null
+  }
+
+  /** A prefilled student still resolving: Preview waits rather than asking to choose a student. */
+  get studentPending(): boolean {
+    return this.subject === 'student' && !this.student && this.studentState === 'resolving'
+  }
+
   get canShare(): boolean {
     return this.subject === 'student' && (this.shareStudent || this.shareParent)
   }
@@ -399,7 +420,7 @@ export class NoteComposerModel extends Model {
 
   setBody(body: string): void {
     if (this.locked) return
-    this.body = body
+    this.body = clampBody(body)
     this.clearFailure()
     this.changed()
   }
@@ -474,6 +495,7 @@ export class NoteComposerModel extends Model {
   }
 
   openPreview(): boolean {
+    if (this.studentPending) return false
     this.showProblems = true
     if (this.problem !== null) {
       this.changed()

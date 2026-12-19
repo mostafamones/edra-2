@@ -14,6 +14,9 @@ import { audienceLabel, sessionDetail, studentDetail } from './present.ts'
 
 export type NoteRequest = Readonly<{ key: number; seed: NoteSeed }>
 
+/** The native field counts UTF-16 units, so it only bounds input; the model clamps to the server's code-point limit. */
+const NOTE_BODY_INPUT_MAX = NOTE_BODY_MAX * 2
+
 /** Back outside a cover (platforms without `useBackHandler`): a plain `BackHandler` listener. */
 function useHardwareBack(handler: () => boolean) {
   useEffect(() => {
@@ -114,7 +117,7 @@ export function NoteComposer({ deps, seed, platform, onClose }: { deps: NoteDeps
       <platform.Header
         title={model.subject === 'session' ? 'New session note' : 'New note'}
         leading={{ title: 'Cancel', role: 'cancel', onPress: requestClose, disabled: model.sending }}
-        trailing={{ title: 'Preview', role: 'confirm', onPress: () => void model.openPreview(), disabled: model.sending }}
+        trailing={{ title: 'Preview', role: 'confirm', onPress: () => void model.openPreview(), disabled: model.sending || model.studentPending }}
       />
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.root}>
         <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" contentContainerStyle={[styles.content, { paddingBottom: bottom + 24 }]}>
@@ -127,7 +130,7 @@ export function NoteComposer({ deps, seed, platform, onClose }: { deps: NoteDeps
               placeholder="Note"
               accessibilityLabel="Note"
               placeholderTextColor={theme.muted}
-              maxLength={NOTE_BODY_MAX}
+              maxLength={NOTE_BODY_INPUT_MAX}
               multiline
               textAlignVertical="top"
               editable={!locked}
@@ -247,6 +250,7 @@ function StudentIdentity({ student }: { student: NoteStudent }) {
 function Preview({ model, platform, bottom, onBack }: { model: NoteComposerModel; platform: SessionsPlatform; bottom: number; onBack: () => void }) {
   const theme = useTheme()
   const sending = model.sending
+  const intent = model.savingIntent
   const uncertain = model.submit.kind === 'uncertain'
   const shared = model.canShare
   return (
@@ -282,8 +286,8 @@ function Preview({ model, platform, bottom, onBack }: { model: NoteComposerModel
             <PrimaryButton title={sending ? 'Saving…' : 'Retry'} disabled={sending} onPress={() => void model.retry()} />
           ) : (
             <>
-              <PrimaryButton title={sending && model.locked ? 'Saving…' : 'Save note'} disabled={sending} onPress={() => void model.save('private')} />
-              {shared && <SecondaryButton title="Save and share" disabled={sending} onPress={() => void model.save('share')} />}
+              <PrimaryButton title={intent === 'private' ? 'Saving…' : 'Save note'} disabled={sending} onPress={() => void model.save('private')} />
+              {shared && <SecondaryButton title={intent === 'share' ? 'Saving…' : 'Save and share'} disabled={sending} onPress={() => void model.save('share')} />}
             </>
           )}
         </View>

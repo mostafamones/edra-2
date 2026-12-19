@@ -7,7 +7,7 @@ import { adaptAnnouncementRecords, adaptConcernLinkRecords } from '../records/ad
 import { createNoteRecordSource, NOTE_RECORD_PAGE } from '../records/sources.ts'
 import { decodeNotes, decodeStudents, notesPath, studentsPath } from './api.ts'
 import type { NoteDeps, NoteSaved, NoteSeed } from './contract.ts'
-import { addNoteRecord, bodyProblem, NoteComposerModel, noteEvents, NoteHistoryModel, NoteStudentSearch, savedMatches } from './models.ts'
+import { addNoteRecord, bodyProblem, clampBody, NoteComposerModel, noteEvents, NoteHistoryModel, NoteStudentSearch, savedMatches } from './models.ts'
 import { audienceLabel, canStartNote, noteHeading, seedRecord, sessionDetail, studentDetail } from './present.ts'
 
 const ACADEMY_A = '11111111-1111-4111-8111-111111111111'
@@ -153,6 +153,39 @@ describe('note composer', () => {
     model.dispose()
   })
 
+  it('counts and clamps the body in code points as the server does', () => {
+    const emoji = '😀'
+    assert.equal(bodyProblem(emoji.repeat(5000)), null) // 10,000 UTF-16 units, 5,000 characters
+    assert.equal(bodyProblem(emoji.repeat(5001)), 'Notes can be up to 5,000 characters.')
+    assert.equal(clampBody(emoji.repeat(5003)), emoji.repeat(5000)) // never half a surrogate pair
+    assert.equal(clampBody(`\n  ${'x'.repeat(5002)}`), `\n  ${'x'.repeat(5000)}`) // leading whitespace costs nothing
+    const short = `  ${emoji} note  `
+    assert.equal(clampBody(short), short)
+    const env = setup()
+    const model = new NoteComposerModel(env.deps, { kind: 'session', session: { id: SESSION, title: 'Physics', startedAt: null, location: null } })
+    model.setBody(`${'y'.repeat(4999)}${emoji}${emoji}`)
+    assert.equal([...model.body].length, 5000)
+    assert.equal(bodyProblem(model.body), null)
+    model.dispose()
+  })
+
+  it('waits for a prefilled student before opening the preview', async () => {
+    const env = setup()
+    const model = new NoteComposerModel(env.deps, { kind: 'student', student: { id: STUDENT, name: 'Mona' } })
+    model.start()
+    model.setBody('Observed')
+    assert.equal(model.studentPending, true)
+    assert.equal(model.openPreview(), false)
+    assert.equal(model.showProblems, false) // no false "Choose a student."
+    await env.fetch.waitFor(1)
+    env.fetch.respond(0, 200, json({ items: [student(1, { id: STUDENT })] }))
+    await tick()
+    await tick()
+    assert.equal(model.studentPending, false)
+    assert.equal(model.openPreview(), true)
+    model.dispose()
+  })
+
   it('resolves a prefilled student by id and reports one unavailable in the open year', async () => {
     const env = setup()
     const model = new NoteComposerModel(env.deps, { kind: 'student', student: { id: STUDENT, name: 'Mona' } })
@@ -233,6 +266,30 @@ describe('note composer', () => {
     assert.ok(savedMatches(savedEvents[0]!, ACADEMY_A, { kind: 'assignment', id: 'a1' }))
     assert.equal(savedMatches(savedEvents[0]!, ACADEMY_B, { kind: 'student', id: STUDENT }), false)
     off()
+    model.dispose()
+  })
+
+  it('reports which save is in flight, keeping the first intent through an unconfirmed retry', async () => {
+    const env = setup()
+    const model = await resolvedComposer(env)
+    model.setBody('Observed')
+    model.setShareStudent(true)
+    assert.equal(model.savingIntent, null)
+    const sharing = model.save('share')
+    assert.equal(model.savingIntent, 'share')
+    assert.equal(await model.save('private'), false) // the other action submits nothing
+    assert.equal(model.savingIntent, 'share')
+    await env.fetch.waitFor(2)
+    env.fetch.respond(1, 503, errorJSON('INTERNAL'))
+    assert.equal(await sharing, false)
+    assert.equal(model.savingIntent, null)
+    const retry = model.save('private') // still the original Save and share
+    assert.equal(model.savingIntent, 'share')
+    await env.fetch.waitFor(3)
+    assert.equal(env.fetch.calls.length, 3)
+    env.fetch.respond(2, 201, json({ id: env.fetch.header(2, 'Idempotency-Key') }))
+    assert.equal(await retry, true)
+    assert.equal(model.savingIntent, null)
     model.dispose()
   })
 
