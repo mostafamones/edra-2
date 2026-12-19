@@ -38,14 +38,36 @@ begin
   insert into public.student_preferences (user_id, auto_advance, playback_speed, class_reminder_minutes)
   values (u1, false, 1.50, 60);
 
+  -- Own-account RLS check: u1 can read and update its own row.
+  perform set_config('request.jwt.claims', '', true);
+  perform set_config('request.jwt.claim.sub', u1::text, true);
+  set local role authenticated;
+  select count(*) into cnt from public.student_preferences where user_id = u1;
+  if cnt <> 1 then
+    raise exception 'own-account read failed on student_preferences';
+  end if;
+  update public.student_preferences set auto_advance = true where user_id = u1;
+  reset role;
+
   -- Cross-account RLS check: u2 cannot read u1's row.
-  perform set_config('request.jwt.claims', json_build_object('sub', u2::text, 'role', 'authenticated')::text, true);
+  perform set_config('request.jwt.claims', '', true);
+  perform set_config('request.jwt.claim.sub', u2::text, true);
   set local role authenticated;
   select count(*) into cnt from public.student_preferences where user_id = u1;
   if cnt <> 0 then
     raise exception 'cross-account read leaked student_preferences';
   end if;
   reset role;
+
+  -- Disallowed session check: authenticated JWT without a valid session_id sees no rows.
+  perform set_config('request.jwt.claims', json_build_object('sub', u1::text, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  select count(*) into cnt from public.student_preferences where user_id = u1;
+  if cnt <> 0 then
+    raise exception 'disallowed session read leaked student_preferences';
+  end if;
+  reset role;
+  perform set_config('request.jwt.claims', '', true);
 
   -- Cascade cleanup when student_profiles row is deleted.
   delete from public.student_profiles where user_id = u1;

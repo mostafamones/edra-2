@@ -9714,6 +9714,10 @@ export type Database = {
         Args: { p_topic: string }
         Returns: boolean
       }
+      can_access_student_preferences: {
+        Args: { p_user_id: string }
+        Returns: boolean
+      }
       can_join_concern_channel: { Args: { p_topic: string }; Returns: boolean }
       can_name_schedule_occurrence: {
         Args: { target_academy_id: string; target_schedule_id: string }
