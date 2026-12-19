@@ -394,11 +394,6 @@ function SignedInShell({ auth, scope, client, selection, services, chrome, sessi
   })
 
   const closeAssignment = () => shell.openAssignment(null)
-  // The editor is a Learning route: the workspace closes first so the editor isn't beneath it.
-  const editAssignment = (assignmentId: string) => {
-    shell.openAssignment(null)
-    learning.push({ kind: 'assignmentEditor', assignmentId })
-  }
 
   const comingSoon = (title: string) => (
     <chrome.Stack root={page(title, <Unavailable title="Coming soon" />)} routes={NO_ROUTES} onPop={noop} />
@@ -471,20 +466,18 @@ function SignedInShell({ auth, scope, client, selection, services, chrome, sessi
               <chrome.Stack
                 root={page('Learning', context && learningModels ? (
                   <LearningScreen key={`${context.academyId}:${context.epoch}`} context={context} deps={shell.teachingDeps} catalog={learningModels.catalog} navigator={learning} platform={sessionsPlatform}
-                    assessments={<AssignmentsScreen model={shell.assignments} platform={assessmentPlatform} open={chrome.modalRoutes ? null : shell.assignment} onOpen={shell.openAssignment} onEdit={editAssignment} />} />
-                ) : null, selected
-                  // New lesson, assignment or exam, following the Learning segment.
+                    assessments={<AssignmentsScreen model={shell.assignments} platform={assessmentPlatform} open={chrome.modalRoutes ? null : shell.assignment} onOpen={shell.openAssignment} />} />
+                ) : null, selected && learning.segment === 'lessons'
+                  // New lesson. Assignments and exams are authored on the web.
                   ? (diameter) => <sessionsPlatform.GlassButton icon="hugeicons-add-01" diameter={diameter}
-                    accessibilityLabel={learning.segment === 'lessons' ? 'New lesson' : learning.segment === 'exams' ? 'New exam' : 'New assignment'}
-                    onPress={() => learning.push(learning.segment === 'lessons' ? { kind: 'create' } : learning.segment === 'exams' ? { kind: 'examEditor', examId: null } : { kind: 'assignmentEditor', assignmentId: null })} />
+                    accessibilityLabel="New lesson" onPress={() => learning.push({ kind: 'create' })} />
                   : undefined)}
                 routes={[
                   ...(context && learningModels ? learningRoutes({ context, deps: shell.teachingDeps, navigator: learning, models: learningModels, platform: sessionsPlatform }) : []),
                   ...(chrome.modalRoutes && shell.assignment && context ? [{
                     key: `assignment:${shell.assignment.id}`,
                     modal: true,
-                    element: <WorkspaceScreen key={shell.assignment.id} summary={shell.assignment} context={context} parent={shell.assignments} platform={assessmentPlatform} onClose={closeAssignment}
-                      onEdit={() => editAssignment(shell.assignment!.id)} />,
+                    element: <WorkspaceScreen key={shell.assignment.id} summary={shell.assignment} context={context} parent={shell.assignments} platform={assessmentPlatform} onClose={closeAssignment} />,
                   }] : []),
                 ]}
                 onPop={(length) => {

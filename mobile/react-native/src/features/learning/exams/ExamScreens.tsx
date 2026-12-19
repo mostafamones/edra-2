@@ -113,7 +113,7 @@ export function ExamsView({ list, onOpen, bottom }: { list: ExamListModel; onOpe
  * by name or code, and announcement. A long press starts selection of announceable rows; Announce reviews several
  * students first and announces one directly. Rows open the marking sheet.
  */
-export function ExamScreen({ model, onOpenStudent, onEdit, platform }: { model: ExamWorkspace; onOpenStudent: (student: ExamStudent) => void; onEdit: () => void; platform: Platform }) {
+export function ExamScreen({ model, onOpenStudent, platform }: { model: ExamWorkspace; onOpenStudent: (student: ExamStudent) => void; platform: Platform }) {
   const colors = useColors()
   const theme = useTheme()
   useModel(model)
@@ -139,9 +139,8 @@ export function ExamScreen({ model, onOpenStudent, onEdit, platform }: { model: 
     setMessage(outcome.ok ? null : outcome)
     if (outcome.ok || !outcome.uncertain) { setReviewing(false); setSelected(null) }
   }
-  const editable = !!exam && exam.year_open && !exam.archived_at
   const header = <platform.Header title={exam?.title ?? 'Exam'}
-    trailing={selected ? { title: 'Cancel', onPress: () => setSelected(null) } : editable ? { title: 'Edit exam', icon: 'hugeicons-pencil-edit-02', onPress: onEdit } : undefined} />
+    trailing={selected ? { title: 'Cancel', onPress: () => setSelected(null) } : undefined} />
   if (!exam) {
     return (
       <View style={[styles.fill, { backgroundColor: theme.canvas }]}>

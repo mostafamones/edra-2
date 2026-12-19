@@ -1,6 +1,4 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { View } from 'react-native'
-import { useTheme } from '../../design/theme.ts'
 import { LessonAccessPageView } from '../students/LearningAccess.tsx'
 import type { AcademyContext } from '../sessions/port.ts'
 import { useModel } from '../sessions/screens/hooks.ts'
@@ -13,14 +11,6 @@ import { CatalogModel, CreateLessonModel, LessonModel, type LessonMedia } from '
 import { LessonModels, type LearningNavigator } from './navigation.ts'
 import { programLabel } from './present.ts'
 import { ExamScreen, ExamSheetScreen } from './exams/ExamScreens.tsx'
-import { ExamEditor } from './exams/ExamEditor.tsx'
-import { ExamEditorModel } from './exams/editor.ts'
-import { AssignmentEditor } from './assignments/AssignmentEditor.tsx'
-import { AssignmentEditorModel } from './assignments/editor.ts'
-import { assignmentEvents } from './assignments/events.ts'
-import { AcademyResource } from '../teaching/models.ts'
-import type { GroupsPage } from '../teaching/contract.ts'
-import { Empty, Pending } from '../teaching/ui.tsx'
 import { ExamModels, ExamSheetModel, ExamWorkspace } from './exams/models.ts'
 
 type StackRoutes = readonly Readonly<{ key: string; element: ReactNode; guarded?: boolean }>[]
@@ -57,7 +47,10 @@ function lessonPath(catalog: CatalogModel, lessonId: string): string | null {
   return [program ? programLabel(program) : null, ...row.section_path].filter(Boolean).join(' › ') || null
 }
 
-/** The Learning tab's pushed routes. Editing and creating are guarded (their own Done/Cancel decide leaving). */
+/**
+ * The Learning tab's pushed routes. Lesson editing and creating are guarded (their own Done/Cancel decide leaving).
+ * Assignments and exams are authored on the web; the companion marks them and applies managers' scoring corrections.
+ */
 export function learningRoutes({ context, deps, navigator, models, platform }: {
   context: AcademyContext; deps: TeachingDeps; navigator: LearningNavigator; models: LearningModels; platform: Platform & Pick<SessionsPlatform, 'Menu'>
 }): StackRoutes {
@@ -95,7 +88,6 @@ export function learningRoutes({ context, deps, navigator, models, platform }: {
         return {
           key: route.key,
           element: <ExamRoute key={route.key} models={models} examId={route.examId} platform={platform}
-            onEdit={() => navigator.push({ kind: 'examEditor', examId: route.examId })}
             onOpenStudent={(student) => navigator.push({ kind: 'examStudent', examId: route.examId, recordId: student.annual_student_record_id, title: student.full_name })} />,
         }
       case 'examStudent':
@@ -103,22 +95,6 @@ export function learningRoutes({ context, deps, navigator, models, platform }: {
           key: route.key,
           guarded: true,
           element: <ExamStudentRoute key={route.key} models={models} deps={deps} examId={route.examId} recordId={route.recordId} platform={platform} onDone={() => navigator.pop(index)} />,
-        }
-      case 'examEditor':
-        return {
-          key: route.key,
-          guarded: true,
-          element: <ExamEditorRoute key={route.key} context={context} deps={deps} models={models} examId={route.examId} platform={platform}
-            onDone={() => {
-              navigator.pop(index)
-              if (route.examId) void models.exams.peek(route.examId)?.load()
-            }} />,
-        }
-      case 'assignmentEditor':
-        return {
-          key: route.key,
-          guarded: true,
-          element: <AssignmentEditorRoute key={route.key} context={context} deps={deps} models={models} assignmentId={route.assignmentId} platform={platform} onDone={() => navigator.pop(index)} />,
         }
       case 'create':
         return {
@@ -153,18 +129,6 @@ function CreateRoute({ context, deps, catalog, onCancel, onCreated, platform }: 
   return <CreateLessonPage model={model} catalog={catalog} onCancel={onCancel} onCreated={onCreated} platform={platform} />
 }
 
-/**
- * Whether this person is an academy manager, from the Lessons catalog: loaded here when the editor is reached first
- * (through Assignments, Exams or Home), and followed so the controls appear once it answers.
- */
-function useManager(models: LearningModels) {
-  useModel(models.catalog)
-  useEffect(() => {
-    if (!models.catalog.catalog && models.catalog.state.kind !== 'loading') void models.catalog.load()
-  }, [models.catalog])
-  return !!models.catalog.catalog?.manager
-}
-
 /** Holds the exam's shared workspace while the route is shown. */
 function useExamWorkspace(models: LearningModels, examId: string) {
   const [handle] = useState(() => models.exams.acquire(examId))
@@ -172,33 +136,11 @@ function useExamWorkspace(models: LearningModels, examId: string) {
   return handle.model
 }
 
-function ExamRoute({ models, examId, onOpenStudent, onEdit, platform }: {
-  models: LearningModels; examId: string; onOpenStudent: (student: { annual_student_record_id: string; full_name: string }) => void; onEdit: () => void; platform: Platform
+function ExamRoute({ models, examId, onOpenStudent, platform }: {
+  models: LearningModels; examId: string; onOpenStudent: (student: { annual_student_record_id: string; full_name: string }) => void; platform: Platform
 }) {
   const workspace = useExamWorkspace(models, examId)
-  return <ExamScreen model={workspace} onOpenStudent={onOpenStudent} onEdit={onEdit} platform={platform} />
-}
-
-/** New or existing exam preparation over the academy structure (grades, tracks, groups of the open year). */
-function ExamEditorRoute({ context, deps, models, examId, onDone, platform }: {
-  context: AcademyContext; deps: TeachingDeps; models: LearningModels; examId: string | null; onDone: () => void; platform: Platform
-}) {
-  const [structure] = useState(() => new AcademyResource<GroupsPage>(context, { ...deps, path: (c) => `api/v1/academies/${c.academyId}/groups` }))
-  useModel(structure)
-  useEffect(() => void structure.load(), [structure])
-  const year = structure.value?.academic_year?.id ?? null
-  const manager = useManager(models)
-  const [model, setModel] = useState<ExamEditorModel | null>(() => (examId ? new ExamEditorModel(context, deps, { examId }) : null))
-  useEffect(() => {
-    if (!model && year) setModel(new ExamEditorModel(context, deps, { yearId: year }))
-  }, [model, year, context, deps])
-  useEffect(() => () => model?.dispose(), [model])
-  if (!model) {
-    const body = structure.state.kind === 'failed' ? <Empty text={structure.state.message} action="Retry" onAction={() => void structure.load()} />
-      : structure.value && !year ? <Empty text="No open academic year" /> : <Pending label="Loading" />
-    return <EditorShell platform={platform} onDone={onDone}>{body}</EditorShell>
-  }
-  return <ExamEditor model={model} structure={structure.value} manager={manager} onDone={onDone} platform={platform} />
+  return <ExamScreen model={workspace} onOpenStudent={onOpenStudent} platform={platform} />
 }
 
 function ExamStudentRoute({ models, deps, examId, recordId, onDone, platform }: {
@@ -212,38 +154,4 @@ function ExamStudentRoute({ models, deps, examId, recordId, onDone, platform }: 
     return () => sheet.dispose()
   }, [workspace, sheet])
   return <ExamSheetScreen model={sheet} onDone={onDone} platform={platform} />
-}
-
-/** New or existing assignment preparation over the academy structure of the open year. */
-function AssignmentEditorRoute({ context, deps, models, assignmentId, onDone, platform }: {
-  context: AcademyContext; deps: TeachingDeps; models: LearningModels; assignmentId: string | null; onDone: () => void; platform: Platform
-}) {
-  const [structure] = useState(() => new AcademyResource<GroupsPage>(context, { ...deps, path: (c) => `api/v1/academies/${c.academyId}/groups` }))
-  useModel(structure)
-  useEffect(() => void structure.load(), [structure])
-  const year = structure.value?.academic_year?.id ?? null
-  const manager = useManager(models)
-  const changed = () => assignmentEvents.emit()
-  const [model, setModel] = useState<AssignmentEditorModel | null>(() => (assignmentId ? new AssignmentEditorModel(context, deps, { assignmentId }, changed) : null))
-  useEffect(() => {
-    if (!model && year) setModel(new AssignmentEditorModel(context, deps, { yearId: year }, changed))
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [model, year, context, deps])
-  useEffect(() => () => model?.dispose(), [model])
-  if (!model) {
-    const body = structure.state.kind === 'failed' ? <Empty text={structure.state.message} action="Retry" onAction={() => void structure.load()} />
-      : structure.value && !year ? <Empty text="No open academic year" /> : <Pending label="Loading" />
-    return <EditorShell platform={platform} onDone={onDone} title="New assignment">{body}</EditorShell>
-  }
-  return <AssignmentEditor model={model} structure={structure.value} manager={manager} onDone={onDone} platform={platform} />
-}
-
-function EditorShell({ platform, onDone, title = 'New exam', children }: { platform: Platform; onDone: () => void; title?: string; children: ReactNode }) {
-  const theme = useTheme()
-  return (
-    <View style={{ flex: 1, backgroundColor: theme.canvas }}>
-      <platform.Header title={title} leading={{ title: 'Done', onPress: onDone }} />
-      {children}
-    </View>
-  )
 }

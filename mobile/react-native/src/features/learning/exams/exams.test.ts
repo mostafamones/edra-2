@@ -5,9 +5,6 @@ import type { RequestPort, Result } from '../../sessions/port.ts'
 import type { Exam, ExamStudent, StudentDetail } from './contract.ts'
 import { ExamListModel, ExamModels, ExamSheetModel, ExamWorkspace } from './models.ts'
 import { announceable, filterStudents, markProblem, marksBody, physicalBody, workState } from './present.ts'
-import { draftBody, draftFromExam, draftProblems, ExamEditorModel, newPart, zonedInstant, zonedParts } from './editor.ts'
-import { adoptIds, withoutIds } from './authoring.ts'
-import { examEvents } from './events.ts'
 
 const context = { academyId: 'a', epoch: 1 }
 const owner = { onUnauthenticated: () => {}, onForbidden: () => {} }
@@ -223,155 +220,6 @@ test('exam workspaces are shared by routes and disposed a tick after the last ro
   assert.equal(made, 1)
 })
 
-test('exam drafts keep stored ids, normalize the audience and refuse what the web refuses', () => {
-  const draft = draftFromExam(exam())
-  const body = draftBody({ ...draft, audience: 'groups', group_ids: ['g1'], level_id: 'g9', track_id: 't1' })
-  assert.equal(body.level_id, null)
-  assert.equal(body.track_id, null)
-  assert.deepEqual(body.group_ids, ['g1'])
-  assert.equal(body.parts[0]!.id, 'p1')
-  assert.equal(body.parts[0]!.questions[0]!.id, 'q1')
-  assert.deepEqual(body.parts[0]!.questions[0]!.choices[0], { id: 'c1', label: 'x', is_correct: true })
-  assert.equal(body.parts[1]!.questions[0]!.choices.length, 0)
-  const fresh = newPart('question_sheet')
-  assert.equal('id' in draftBody({ ...draft, parts: [fresh] }).parts[0]!, false)
-  assert.deepEqual(draftProblems({ ...draft, title: ' ' }), ['Enter a title.'])
-  assert.deepEqual(draftProblems({ ...draft, audience: 'program', track_id: null }), ['Choose a track.'])
-  assert.deepEqual(draftProblems({ ...draft, time_limit_minutes: 601 }), ['The timer is 1 to 600 minutes.'])
-  const two = { ...fresh, questions: [{ ...fresh.questions[0]!, choices: [{ label: 'a', is_correct: true }, { label: 'b', is_correct: true }] }] }
-  assert.deepEqual(draftProblems({ ...draft, parts: [two] }), ['Choose a single correct answer.'])
-  assert.deepEqual(draftProblems({ ...draft, parts: [{ ...fresh, questions: [{ ...fresh.questions[0]!, max_score: '0' }] }] }), ['Enter marks above 0 and up to 1000, with at most two decimals.'])
-})
-
-test('academy-local window times become UTC instants across daylight saving', () => {
-  assert.equal(zonedInstant('2026-12-20', '08:00', 'Africa/Cairo'), '2026-12-20T06:00:00Z')
-  assert.equal(zonedInstant('2026-07-01', '08:00', 'Africa/Cairo'), '2026-07-01T05:00:00Z')
-  assert.equal(zonedInstant('2026-02-30', '08:00', 'Africa/Cairo'), null)
-  assert.equal(zonedInstant('2026-12-20', '24:00', 'Africa/Cairo'), null)
-  assert.deepEqual(zonedParts('2026-12-20T06:00:00Z', 'Africa/Cairo'), { date: '2026-12-20', time: '08:00' })
-})
-
-test('a new exam is created with one client id across an unanswered retry, then saved against its version', async () => {
-  let createAnswer: Result<unknown> = { ok: false, error: { kind: 'network' } }
-  let patchAnswer: Result<unknown> = { ok: true, value: exam({ version: 2, title: 'Fractions 2' }) }
-  const { api, calls } = port((method) => (method === 'POST' ? createAnswer : patchAnswer))
-  let emitted = 0
-  const off = examEvents.subscribe(() => emitted++)
-  const editor = new ExamEditorModel(context, { api, isCurrent: () => true, owner }, { yearId: 'y1' })
-  assert.equal(await editor.save(), null) // no title yet: nothing is sent
-  editor.edit((d) => ({ ...d, title: 'Fractions', audience: 'level', level_id: 'g9', time_limit_minutes: 30 }))
-  assert.deepEqual(await editor.save(), { ok: false, message: "Couldn't confirm the change. Retry sends the same request.", uncertain: true, conflict: false })
-  createAnswer = { ok: true, value: exam({ version: 1, title: 'Fractions' }) }
-  assert.deepEqual(await editor.save(), { ok: true })
-  const creates = calls.filter((c) => c.method === 'POST')
-  assert.equal(creates.length, 2)
-  assert.equal((creates[0]!.body as { exam_id: string }).exam_id, (creates[1]!.body as { exam_id: string }).exam_id)
-  assert.equal((creates[0]!.body as { academic_year_id: string }).academic_year_id, 'y1')
-  assert.equal(editor.isNew, false)
-  assert.equal(editor.dirty, false)
-  editor.edit((d) => ({ ...d, title: 'Fractions 2' }))
-  assert.deepEqual(await editor.save(), { ok: true })
-  const patch = calls.find((c) => c.method === 'PATCH')!
-  assert.equal(patch.path, 'api/v1/exams/e1')
-  assert.equal((patch.body as { expected_version: number }).expected_version, 1)
-  patchAnswer = { ok: false, error: { kind: 'rejected', failure: { status: 409, code: 'EXAM_CONFLICT', message: 'Someone else changed this exam first.' } } }
-  editor.edit((d) => ({ ...d, title: 'Fractions 3' }))
-  assert.deepEqual(await editor.save(), { ok: false, message: 'Someone else changed this exam first.', uncertain: false, conflict: true })
-  assert.equal(editor.draft.title, 'Fractions 3')
-  assert.equal(emitted, 2)
-  off()
-})
-
-test('window and archive retry the exact command and key, refuse dirty drafts visibly, and keep edits', async () => {
-  let answer: Result<unknown> = { ok: false, error: { kind: 'network' } }
-  let forbidden = 0
-  const { api, calls } = port((method) => (method === 'GET' ? { ok: true, value: exam({ version: 4 }) } : answer))
-  const editor = new ExamEditorModel(context, { api, isCurrent: () => true, owner: { ...owner, onForbidden: () => { forbidden++ } } }, { examId: 'e1' })
-  await editor.load()
-  await editor.setWindow('2026-12-20T06:00:00Z', '2026-12-20T08:00:00Z')
-  assert.equal(editor.pending?.kind, 'command')
-  // Retry repeats the window command (not a save) with the same body and key.
-  answer = { ok: true, value: exam({ version: 5, opens_at: '2026-12-20T06:00:00Z', closes_at: '2026-12-20T08:00:00Z' }) }
-  assert.deepEqual(await editor.retry(), { ok: true })
-  const posts = calls.filter((c) => c.path.endsWith('/availability'))
-  assert.deepEqual(posts[0]!.body, { expected_version: 4, opens_at: '2026-12-20T06:00:00Z', closes_at: '2026-12-20T08:00:00Z' })
-  assert.deepEqual(posts[1]!.body, posts[0]!.body)
-  assert.equal(posts[0]!.key, posts[1]!.key)
-  assert.equal(calls.some((c) => c.method === 'PATCH'), false)
-  // A dirty draft: archive and window are refused with a message, nothing is sent, the edit stays.
-  editor.edit((d) => ({ ...d, title: 'Changed' }))
-  const before = calls.length
-  assert.deepEqual(await editor.archive(), { ok: false, message: 'Save or discard your changes first.', uncertain: false, conflict: false })
-  assert.equal((await editor.setWindow(null, null))?.ok, false)
-  assert.equal(calls.length, before)
-  assert.equal(editor.draft.title, 'Changed')
-  // An action-level 403 is reported without revalidating the academy.
-  editor.edit((d) => ({ ...d, title: 'Unit test' }))
-  answer = { ok: false, error: { kind: 'forbidden' } }
-  assert.deepEqual(await editor.archive(), { ok: false, message: "You can't do this for this exam.", uncertain: false, conflict: false })
-  assert.equal(forbidden, 0)
-  assert.equal(calls.at(-1)!.path, 'api/v1/exams/e1/archive')
-})
-
-test('a lost create followed by edits retries the frozen draft once, then keeps the newer edits with server ids', async () => {
-  let create: Result<unknown> = { ok: false, error: { kind: 'network' } }
-  const stored = exam({ version: 1, title: 'Fractions', parts: [{ ...exam().parts[0]!, questions: [exam().parts[0]!.questions[0]!] }] })
-  const { api, calls } = port((method) => (method === 'POST' ? create : { ok: true, value: exam({ version: 2 }) }))
-  const editor = new ExamEditorModel(context, { api, isCurrent: () => true, owner }, { yearId: 'y1' })
-  editor.edit((d) => ({ ...d, title: 'Fractions', audience: 'level', level_id: 'g9', time_limit_minutes: 30, parts: [newPart('question_sheet')] }))
-  editor.edit((d) => ({ ...d, parts: [{ ...d.parts[0]!, title: 'Choices', questions: [{ ...d.parts[0]!.questions[0]!, prompt: 'A?', choices: [{ label: 'x', is_correct: true }, { label: 'y', is_correct: false }] }] }] }))
-  assert.equal((await editor.save())?.ok, false)
-  const frozen = calls[0]!.body
-  // Edited while unconfirmed: Save retries exactly what was sent, not the newer draft.
-  editor.edit((d) => ({ ...d, title: 'Fractions (revised)' }))
-  create = { ok: true, value: stored }
-  assert.deepEqual(await editor.save(), { ok: true })
-  const creates = calls.filter((c) => c.method === 'POST')
-  assert.equal(creates.length, 2)
-  assert.deepEqual(creates[1]!.body, frozen)
-  // The newer edit survives, now on top of the created exam, with the server's part/question/choice ids adopted.
-  assert.equal(editor.isNew, false)
-  assert.equal(editor.draft.title, 'Fractions (revised)')
-  assert.equal(editor.dirty, true)
-  assert.equal(editor.draft.parts[0]!.id, 'p1')
-  assert.equal(editor.draft.parts[0]!.questions[0]!.id, 'q1')
-  assert.deepEqual(editor.draft.parts[0]!.questions[0]!.choices.map((c) => c.id), ['c1', 'c2'])
-  assert.deepEqual(await editor.save(), { ok: true })
-  const patch = calls.find((c) => c.method === 'PATCH')!
-  assert.equal((patch.body as { draft: { title: string; parts: { id?: string }[] } }).draft.title, 'Fractions (revised)')
-  assert.equal((patch.body as { draft: { parts: { id?: string }[] } }).draft.parts[0]!.id, 'p1')
-  assert.equal(calls.filter((c) => c.method === 'POST').length, 2)
-})
-
-test('a replayed save that answers a conflict is reconciled from the server copy, or reported with edits kept', async () => {
-  let saved = exam({ version: 3, title: 'Saved title' })
-  let patch: Result<unknown> = { ok: false, error: { kind: 'network' } }
-  const { api, calls } = port((method) => (method === 'GET' ? { ok: true, value: saved } : patch))
-  const editor = new ExamEditorModel(context, { api, isCurrent: () => true, owner }, { examId: 'e1' })
-  saved = exam({ version: 2 })
-  await editor.load()
-  editor.edit((d) => ({ ...d, title: 'Saved title' }))
-  assert.equal((await editor.save())?.ok, false)
-  editor.edit((d) => ({ ...d, instructions: 'Newer' }))
-  // The first attempt landed (version 3 holds what was sent); the replay meets the version guard.
-  saved = exam({ version: 3, title: 'Saved title' })
-  patch = { ok: false, error: { kind: 'rejected', failure: { status: 409, code: 'EXAM_CONFLICT', message: 'Someone else changed this exam first.' } } }
-  assert.deepEqual(await editor.retry(), { ok: true })
-  assert.equal(editor.exam!.version, 3)
-  assert.equal(editor.draft.instructions, 'Newer')
-  assert.equal(editor.dirty, true)
-  const keys = calls.filter((c) => c.method === 'PATCH').map((c) => c.key)
-  assert.equal(keys[0], keys[1])
-  // Someone else's change instead: an honest conflict, local edits kept; rebase takes the latest version under them.
-  saved = exam({ version: 5, title: 'Their title' })
-  assert.deepEqual(await editor.save(), { ok: false, message: 'Someone else changed this exam first.', uncertain: false, conflict: true })
-  assert.equal(editor.draft.instructions, 'Newer')
-  assert.equal(await editor.rebase(), true)
-  assert.equal(editor.exam!.version, 5)
-  assert.equal(editor.draft.instructions, 'Newer')
-  assert.equal(editor.dirty, true)
-})
-
 test('confirming received work reads the draft version fresh and confirms nothing when that read fails', async () => {
   let s = student({ physical_draft: { version: 3, updated_at: '', answered: 1 } })
   let reads = 0
@@ -412,16 +260,4 @@ test('an action-level 403 on marking is reported without revalidating the academ
   sheet.setMark('q3', '5')
   assert.deepEqual(await sheet.saveMarks(), { ok: false, message: "You can't do this for this exam.", uncertain: false, conflict: false })
   assert.equal(forbidden, 0)
-})
-
-test('server ids are adopted by position only for items without one; id-free comparison ignores ids and keys', () => {
-  type P = { id?: string; key?: string; questions: { id?: string; key?: string; choices?: { id?: string; label?: string }[] }[] }
-  const local: P[] = [{ key: 'k', questions: [{ key: 'q', choices: [{ label: 'a' }] }] }, { id: 'p9', questions: [] }]
-  const server = [{ id: 'p1', questions: [{ id: 'q1', choices: [{ id: 'c1' }] }] }, { id: 'p2', questions: [] }]
-  const adopted = adoptIds(local, server)
-  assert.equal(adopted[0]!.id, 'p1')
-  assert.equal(adopted[0]!.questions[0]!.id, 'q1')
-  assert.equal(adopted[0]!.questions[0]!.choices![0]!.id, 'c1')
-  assert.equal(adopted[1]!.id, 'p9')
-  assert.deepEqual(withoutIds({ id: 'x', key: 'y', b: [{ id: 'z', a: 1 }] }), { b: [{ a: 1 }] })
 })

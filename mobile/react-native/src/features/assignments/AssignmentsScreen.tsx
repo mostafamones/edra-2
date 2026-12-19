@@ -1,6 +1,4 @@
-import { useEffect } from 'react'
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native'
-import { assignmentEvents } from '../learning/assignments/events.ts'
 import type { AssignmentSummary } from './api.ts'
 import type { AssignmentsFilter, AssignmentsModel } from './assignments.ts'
 import type { AssessmentPlatform } from './platform.ts'
@@ -16,19 +14,15 @@ import { WorkspaceScreen } from './WorkspaceScreen.tsx'
  * academy-switch guard (`model.switchNeedsConfirmation`) and the open workspace (`open`), which it
  * closes on every academy change and Overview can request.
  */
-export function AssignmentsScreen({ model, platform, open, onOpen, onEdit }: {
+export function AssignmentsScreen({ model, platform, open, onOpen }: {
   model: AssignmentsModel
   platform: AssessmentPlatform
   /** The open workspace. It has its own tab bar (Students, Scan, search), so it covers the app's. */
   open: AssignmentRouteSummary | null
   onOpen: (assignment: AssignmentRouteSummary | null) => void
-  /** Opens the assignment editor (the workspace closes first). */
-  onEdit?: (assignmentId: string) => void
 }) {
   useModel(model)
   const context = model.context
-  // Created, saved or archived from the editor: the list reloads its current filter.
-  useEffect(() => assignmentEvents.subscribe(() => void model.load(model.context)), [model])
 
   return (
     <>
@@ -37,7 +31,7 @@ export function AssignmentsScreen({ model, platform, open, onOpen, onEdit }: {
       </View>
       <Content model={model} platform={platform} onOpen={onOpen} />
       <platform.Sheet visible={open !== null && context !== null} presentation="fullScreen" onDismiss={() => onOpen(null)}>
-        {open && context && <WorkspaceScreen key={open.id} summary={open} context={context} parent={model} platform={platform} onClose={() => onOpen(null)} onEdit={onEdit ? () => onEdit(open.id) : undefined} />}
+        {open && context && <WorkspaceScreen key={open.id} summary={open} context={context} parent={model} platform={platform} onClose={() => onOpen(null)} />}
       </platform.Sheet>
     </>
   )
