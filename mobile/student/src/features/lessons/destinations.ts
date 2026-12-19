@@ -11,7 +11,16 @@ import type { HomeContext } from "../home/seams.ts";
  */
 
 /** A unit page. `show` keeps the library's scope (My lessons or Show all), as the contract requires. */
-export type UnitTarget = Readonly<{ academyId: string; unitId: string; show: LessonScope; title: string }>;
+export type UnitTarget = Readonly<{
+  academyId: string;
+  unitId: string;
+  show: LessonScope;
+  title: string;
+  /** Optional nested section to expand and scroll directly into view (e.g. from Global Search). */
+  focusSectionId?: string | null;
+  /** Optional back button label override (defaults to "Lessons"). */
+  backLabel?: string;
+}>;
 
 /** A lesson's page. Lesson detail has no scope parameter. */
 export type LessonTarget = Readonly<{ academyId: string; lessonId: string; title: string }>;

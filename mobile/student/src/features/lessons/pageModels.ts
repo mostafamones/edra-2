@@ -11,7 +11,7 @@ import { Model } from "../../core/model.ts";
 import { LatestRequest, type AccountScope } from "../../core/scope.ts";
 import { accessStatus } from "../academy/messages.ts";
 import { LESSONS_MESSAGES, PAGE_MESSAGES, lessonsMessageOf } from "./messages.ts";
-import { pathTo, UnitMemory } from "./unitPage.ts";
+import { pathTo, pathToSection, UnitMemory } from "./unitPage.ts";
 
 /**
  * - `loading`: first read (or a read after the page was cleared).
@@ -228,13 +228,18 @@ abstract class PageModel<T> extends Model {
 const messageOr = (error: string, fallback: string) =>
   error === "network" ? lessonsMessageOf("network") : error === "rate_limited" ? lessonsMessageOf("rate_limited") : fallback;
 
-/** Where the unit page should scroll once it first shows: the remembered offset or the Continue lesson. */
-export type UnitRestore = Readonly<{ kind: "offset"; y: number }> | Readonly<{ kind: "lesson"; lessonId: string }>;
+/** Where the unit page should scroll once it first shows: the remembered offset, a matching section, or the Continue lesson. */
+export type UnitRestore =
+  | Readonly<{ kind: "offset"; y: number }>
+  | Readonly<{ kind: "lesson"; lessonId: string }>
+  | Readonly<{ kind: "section"; sectionId: string }>;
 
 /**
  * A unit page in the library's scope. The first visit opens the server's `expand` (and the path to the
  * Continue lesson) and scrolls to the Continue lesson; after that the student's own expansion and scroll
  * position are kept for this academy, unit and scope in `UnitMemory`, including across refreshes.
+ * When `focusSectionId` is supplied (e.g. from Global Search), that section and its ancestors expand and
+ * the page scrolls directly to it.
  */
 export class UnitModel extends PageModel<UnitPage> {
   expanded: ReadonlySet<string> = new Set();
@@ -242,13 +247,15 @@ export class UnitModel extends PageModel<UnitPage> {
   restore: UnitRestore | null = null;
   readonly unitId: string;
   readonly show: LessonScope;
+  private readonly focusSectionId: string | null;
   private readonly memory: UnitMemory | null;
   private readonly key: string;
 
-  constructor(deps: PageModelDependencies & Readonly<{ unitId: string; show: LessonScope; memory?: UnitMemory | null }>) {
+  constructor(deps: PageModelDependencies & Readonly<{ unitId: string; show: LessonScope; focusSectionId?: string | null; memory?: UnitMemory | null }>) {
     super(deps);
     this.unitId = deps.unitId;
     this.show = deps.show;
+    this.focusSectionId = deps.focusSectionId ?? null;
     this.memory = deps.memory ?? null;
     this.key = UnitMemory.key(deps.academyId, deps.unitId, deps.show);
   }
@@ -264,6 +271,16 @@ export class UnitModel extends PageModel<UnitPage> {
   protected accept(value: UnitPage, initial: boolean): void {
     super.accept(value, initial);
     if (!initial) return;
+    if (this.focusSectionId) {
+      const sectionPath = pathToSection(value.children, this.focusSectionId);
+      if (sectionPath) {
+        const place = this.memory?.get(this.deps.scope, this.key);
+        this.expanded = new Set([...(place?.expanded ?? value.expand), ...sectionPath]);
+        this.restore = { kind: "section", sectionId: this.focusSectionId };
+        this.memory?.save(this.deps.scope, this.key, { expanded: [...this.expanded], offset: 0 });
+        return;
+      }
+    }
     const place = this.memory?.get(this.deps.scope, this.key);
     if (place) {
       this.expanded = new Set(place.expanded);

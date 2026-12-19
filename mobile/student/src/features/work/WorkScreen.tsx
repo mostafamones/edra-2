@@ -1,18 +1,19 @@
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useMemo, useState, useRef } from "react";
 import { Alert, AppState, Pressable, KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { ApiError } from "../../api/client.ts";
 import type { AccountScope } from "../../core/scope.ts";
-import type { WorkService } from "../../api/work.ts";
+import type { WorkPage, WorkService } from "../../api/work.ts";
 import { ExamScreen } from "../exams/ExamScreen.tsx";
 import { Button, Hairline, Icon, LoadingState, SkeletonBlock, Text, useTheme } from "../../design/index.ts";
-import { useModel } from "../../services.tsx";
+import { useHour12, useModel, useServices } from "../../services.tsx";
 import { HomeFrame, HOME_INSET } from "../home/HomeChrome.tsx";
 import type { HomeContext } from "../home/seams.ts";
 import { LearningHeader } from "../lessons/LibraryScreen.tsx";
+import { ContextualSearchField } from "../search/ContextualSearchField.tsx";
 import { Draft } from "./draft.ts";
 import { Questions } from "./Questions.tsx";
-import { allWork, dateLabel, reasons, sorted, workRows, type Row, type WorkTarget } from "./work.ts";
+import { allWork, dateLabel, reasons, sorted, workRows, type Row, type WorkOrigin, type WorkTarget } from "./work.ts";
 
 type Props = { context: HomeContext; service: WorkService };
 // Lost authority (signed out, disconnected, learning unavailable) drops an academy's rows; anything else is temporary.
@@ -25,39 +26,48 @@ export function WorkTab({ context, service }: Props) {
   const [revision, refresh] = useState(0);
   const [submitted, setSubmitted] = useState(false);
   const [filter, setFilter] = useState("All types");
-  const [result, setResult] = useState<{ key: string; rows: Row[]; errors: string[] }>();
+  const [query, setQuery] = useState("");
+  const { searchHistory, preferences } = useServices();
+  const saveHistory = useModel(preferences).value.saveRecentSearches;
+  const hour12 = useHour12();
+  const [result, setResult] = useState<{ key: string; now: number; pages: { academy: { id: string; name: string }; page: Omit<WorkPage, "hasMore"> }[]; errors: string[] }>();
   const [loading, setLoading] = useState(true);
-  const kept = useRef<{ scope?: AccountScope; rows: Map<string, Row[]> }>({ rows: new Map() });
+  const kept = useRef<{ scope?: AccountScope; pages: Map<string, Omit<WorkPage, "hasMore">> }>({ pages: new Map() });
   useEffect(() => {
     const abort = new AbortController();
     setLoading(true);
     const now = Date.now();
-    if (kept.current.scope !== context.scope) kept.current = { scope: context.scope, rows: new Map() };
-    const cache = kept.current.rows;
+    if (kept.current.scope !== context.scope) kept.current = { scope: context.scope, pages: new Map() };
+    const cache = kept.current.pages;
     for (const id of cache.keys()) if (!academies.some((a) => a.id === id && a.access === "active")) cache.delete(id);
     void Promise.all(
       selected.map(async (a) => {
         if (a.access !== "active") return { error: `Learning unavailable at ${a.name}` };
         try {
-          const rows = workRows(a, await allWork(service, { scope: context.scope, academyId: a.id, signal: abort.signal }), now);
-          if (!abort.signal.aborted) cache.set(a.id, rows);
-          return { rows };
+          const page = await allWork(service, { scope: context.scope, academyId: a.id, signal: abort.signal });
+          if (!abort.signal.aborted) cache.set(a.id, page);
+          return { entry: { academy: { id: a.id, name: a.name }, page } };
         } catch (e) {
           if (abort.signal.aborted) return {};
           if (lost(e)) cache.delete(a.id);
-          return { rows: cache.get(a.id), error: `Couldn’t load work for ${a.name}.` };
+          const cached = cache.get(a.id);
+          return { entry: cached ? { academy: { id: a.id, name: a.name }, page: cached } : undefined, error: `Couldn’t load work for ${a.name}.` };
         }
       }),
     ).then((items) => {
       if (!abort.signal.aborted && context.scope.isActive && kept.current.scope === context.scope) {
-        setResult({ key, rows: items.flatMap((i) => i.rows ?? []), errors: items.flatMap((i) => (i.error ? [i.error] : [])) });
+        setResult({ key, now, pages: items.flatMap((i) => (i.entry ? [i.entry] : [])), errors: items.flatMap((i) => (i.error ? [i.error] : [])) });
         setLoading(false);
       }
     });
     return () => abort.abort();
   }, [service, context.scope, key, revision, context.refreshCount]);
   const current = result?.key === key ? result : null;
-  const rows = sorted(current?.rows ?? [], submitted, filter);
+  const needle = query.trim().toLowerCase();
+  const rows: Row[] = useMemo(() => {
+    const base = sorted(current ? current.pages.flatMap(({ academy, page }) => workRows(academy, page, current.now, hour12)) : [], submitted, filter);
+    return needle ? base.filter((row) => row.title.toLowerCase().includes(needle)) : base;
+  }, [current, hour12, submitted, filter, needle]);
   const reload = () => refresh((n) => n + 1);
   return (
     <HomeFrame tabbed onRefresh={reload} refreshing={loading && !!current}>
@@ -65,12 +75,16 @@ export function WorkTab({ context, service }: Props) {
       <View style={{ gap: 12 }}>
         <Text variant="display">Work</Text>
         <View style={s.line}>
-          {["To do", "Submitted"].map((label, i) => (
-            <Button key={label} size="sm" label={label} variant={submitted === !!i ? "secondary" : "ghost"} onPress={() => setSubmitted(!!i)} />
-          ))}
+          <View style={s.tabs}>
+            {["To do", "Submitted"].map((label, i) => (
+              <Button key={label} size="sm" label={label} variant={submitted === !!i ? "secondary" : "ghost"} onPress={() => setSubmitted(!!i)} />
+            ))}
+          </View>
           <Button
             size="sm"
             label={filter}
+            trailingIcon="arrow-down-01"
+            accessibilityLabel={`Filter by work type, ${filter}`}
             variant="ghost"
             onPress={() =>
               // Android shows at most three buttons; there the back gesture or an outside tap cancels.
@@ -86,6 +100,14 @@ export function WorkTab({ context, service }: Props) {
             }
           />
         </View>
+        {current ? (
+          <ContextualSearchField
+            value={query}
+            onChangeText={setQuery}
+            placeholder="Search work"
+            accessibilityLabel="Search work"
+          />
+        ) : null}
         {!current ? (
           [1, 2, 3, 4].map((i) => (
             <View key={i} style={s.group}>
@@ -120,7 +142,19 @@ export function WorkTab({ context, service }: Props) {
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel={`${r.title}, ${r.type}, ${r.academy}, ${r.group}, ${r.info || "No deadline"}`}
-                  onPress={() => context.openWork?.(r.target)}
+                  onPress={() => {
+                    void searchHistory.recordViewed(
+                      {
+                        itemType: r.type === "Exam" ? "exam" : "assignment",
+                        itemId: "assignmentId" in r.target ? r.target.assignmentId : r.target.examId,
+                        academyId: r.target.academyId,
+                        title: r.title,
+                        academyName: r.academy,
+                      },
+                      saveHistory,
+                    );
+                    context.openWork?.(r.target, "Work");
+                  }}
                   style={({ pressed }) => [s.row, { opacity: pressed ? 0.6 : 1 }]}
                 >
                   <View style={[s.tile, { backgroundColor: r.group === "Overdue" ? colors.status.danger.background : colors.primaryTint }]}>
@@ -131,19 +165,15 @@ export function WorkTab({ context, service }: Props) {
                     />
                   </View>
                   <View style={{ flex: 1, gap: 2 }}>
-                    <View style={s.rowLine}>
-                      <Text variant="bodyStrong" numberOfLines={1} style={{ flex: 1 }}>{r.title}</Text>
-                      <Icon name="chevron-right" size={16} color={colors.mutedForeground} />
-                    </View>
-                    <View style={s.rowLine}>
-                      <Text variant="caption" tone="muted" numberOfLines={1} style={{ flex: 1 }}>
-                        {r.type} · {r.academy}
-                      </Text>
-                      <Text variant="caption" tone={r.group === "Overdue" ? "destructive" : "muted"}>
-                        {r.stamp}
-                      </Text>
-                    </View>
+                    <Text variant="bodyStrong" numberOfLines={1}>{r.title}</Text>
+                    <Text variant="caption" tone="muted" numberOfLines={1}>
+                      {r.type} · {r.academy}
+                    </Text>
                   </View>
+                  <Text variant="caption" tone={r.group === "Overdue" ? "destructive" : "muted"}>
+                    {r.stamp}
+                  </Text>
+                  <Icon name="chevron-right" size={16} color={colors.mutedForeground} />
                 </Pressable>
                 <Hairline />
               </View>
@@ -151,9 +181,14 @@ export function WorkTab({ context, service }: Props) {
             {!rows.length && !current.errors.length && (
               <>
                 <Text variant="section">
-                  {filter !== "All types" ? "No matching work" : submitted ? "No submitted work" : "You’re caught up"}
+                  {needle ? "No matching work" : filter !== "All types" ? "No matching work" : submitted ? "No submitted work" : "You’re caught up"}
                 </Text>
-                {filter !== "All types" ? (
+                {needle ? (
+                  <View style={s.line}>
+                    <Button label="Clear search" variant="secondary" size="sm" onPress={() => setQuery("")} />
+                    {filter !== "All types" ? <Button label="Show all types" size="sm" onPress={() => setFilter("All types")} /> : null}
+                  </View>
+                ) : filter !== "All types" ? (
                   <Button label="Show all types" onPress={() => setFilter("All types")} />
                 ) : (
                   !submitted && <Button label="View submitted work" onPress={() => setSubmitted(true)} />
@@ -167,14 +202,18 @@ export function WorkTab({ context, service }: Props) {
   );
 }
 
-export function WorkModal({ context, service, target, close }: Props & { target: WorkTarget; close: () => void }) {
-  const back = useRef(() => {});
+export function WorkModal({ context, service, target, origin, close }: Props & { target: WorkTarget; origin: WorkOrigin; close: () => void }) {
+  const back = useRef(close);
   const academy = context.academies.find((a) => a.id === target.academyId && a.access === "active");
   const { colors } = useTheme();
   useEffect(() => {
     if (!academy) close();
   }, [academy]);
   if (!academy) return null;
+  const returnToOrigin = () => {
+    close();
+    if (origin !== "Results") context.shell.refreshLearning();
+  };
   return (
     <Modal
       visible
@@ -185,7 +224,7 @@ export function WorkModal({ context, service, target, close }: Props & { target:
         <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
           <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
             {"assignmentId" in target ? (
-              <AssignmentPage back={back} context={context} service={service} target={target} name={academy.name} close={close} />
+              <AssignmentPage back={back} context={context} service={service} target={target} name={academy.name} origin={origin} close={returnToOrigin} />
             ) : (
               <ExamScreen
                 key={`${context.scope.userId}/${target.academyId}/${target.examId}`}
@@ -194,10 +233,8 @@ export function WorkModal({ context, service, target, close }: Props & { target:
                 service={service}
                 target={target}
                 name={academy.name}
-                close={() => {
-                  close();
-                  context.shell.refreshLearning();
-                }}
+                origin={origin}
+                close={returnToOrigin}
               />
             )}
           </KeyboardAvoidingView>
@@ -214,7 +251,9 @@ function AssignmentPage({
   name,
   close,
   back,
-}: Page & { back: { current: () => void }; target: { academyId: string; assignmentId: string } }) {
+  origin,
+}: Page & { back: { current: () => void }; origin: WorkOrigin; target: { academyId: string; assignmentId: string } }) {
+  const hour12 = useHour12();
   const [draft] = useState(() => new Draft(service, { ...target, scope: context.scope }));
   useModel(draft);
   useEffect(() => {
@@ -231,16 +270,12 @@ function AssignmentPage({
   const d = draft.detail;
   const leave = () => {
     if (draft.working) return;
-    const done = () => {
-      close();
-      context.shell.refreshLearning();
-    };
     if (draft.dirty || draft.canRetry || draft.submission) {
       Alert.alert("Leave assignment?", draft.submission ? "Check the receipt when you return." : "Unsaved changes will be lost.", [
         { text: "Stay", style: "cancel" },
-        { text: "Leave", style: "destructive", onPress: done },
+        { text: "Leave", style: "destructive", onPress: close },
       ]);
-    } else done();
+    } else close();
   };
   const requestClose = () => {
     // A failed flush still leaves on the first tap, behind the unsaved-changes confirmation.
@@ -257,7 +292,7 @@ function AssignmentPage({
     <>
       <View style={s.bar}>
         <Text variant="cardTitle">Assignment</Text>
-        <Button label="Close" size="sm" variant="ghost" disabled={draft.working} onPress={requestClose} />
+        <Button label={origin === "Results" ? "Back to Results" : "Close"} size="sm" variant="ghost" disabled={draft.working} onPress={requestClose} />
       </View>
       {draft.stale && draft.doc && !draft.submission && (
         <View style={s.bar}>
@@ -272,7 +307,7 @@ function AssignmentPage({
           {d && (
             <>
               <Text variant="title">{d.title}</Text>
-              {d.dueAt && <Text tone={d.canEdit && Date.parse(d.dueAt) < Date.now() ? "destructive" : "muted"}>Due {dateLabel(d.dueAt)}</Text>}
+              {d.dueAt && <Text tone={d.canEdit && Date.parse(d.dueAt) < Date.now() ? "destructive" : "muted"}>Due {dateLabel(d.dueAt, hour12)}</Text>}
             </>
           )}
           {!!draft.error && (
@@ -295,7 +330,7 @@ function AssignmentPage({
               {!!d.instructions && <Text>{d.instructions}</Text>}
               {d.receipt && (
                 <Text variant="section">
-                  {d.receipt.late ? "Submitted late" : "Submitted"} · {dateLabel(d.receipt.submittedAt)}
+                  {d.receipt.late ? "Submitted late" : "Submitted"} · {dateLabel(d.receipt.submittedAt, hour12)}
                 </Text>
               )}
               {d.result ? (
@@ -329,10 +364,10 @@ function AssignmentPage({
 }
 const s = StyleSheet.create({
   row: { flexDirection: "row", gap: 12, paddingVertical: 14, alignItems: "center" },
-  rowLine: { flexDirection: "row", gap: 8, alignItems: "center" },
   tile: { width: 40, height: 44, borderRadius: 12, alignItems: "center", justifyContent: "center" },
   body: { padding: HOME_INSET, gap: 16 },
   group: { gap: 8, paddingVertical: 8 },
-  line: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", justifyContent: "space-between" },
+  tabs: { flexDirection: "row", alignItems: "center", gap: 4 },
+  line: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", justifyContent: "space-between", gap: 8 },
   bar: { flexDirection: "row", paddingHorizontal: HOME_INSET, alignItems: "center", justifyContent: "space-between" },
 });

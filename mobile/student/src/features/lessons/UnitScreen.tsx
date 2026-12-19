@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { Pressable, StyleSheet, View, type LayoutChangeEvent, type ScrollViewInstance, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
 
 import { ArtworkBanner, Hairline, Icon, InlineFeedback, LAYOUT, SPACING, Text, useTheme } from "../../design/index.ts";
-import { useModel } from "../../services.tsx";
+import { useHour12, useModel } from "../../services.tsx";
 import type { LessonsDestinationProps, UnitTarget } from "./destinations.ts";
 import { lessonTarget, unitProgress } from "./library.ts";
 import { LearningHeader } from "./LibraryScreen.tsx";
@@ -21,7 +21,17 @@ import { unitRows, type UnitRowItem } from "./unitPage.ts";
 export function UnitPage({ target, context, openLesson, close }: LessonsDestinationProps<UnitTarget>) {
   const { service, memory } = useLessonPages();
   const [model] = useState(
-    () => new UnitModel({ service, onAccessLost: context.shell.reloadAcademies, scope: context.scope, academyId: target.academyId, unitId: target.unitId, show: target.show, memory }),
+    () =>
+      new UnitModel({
+        service,
+        onAccessLost: context.shell.reloadAcademies,
+        scope: context.scope,
+        academyId: target.academyId,
+        unitId: target.unitId,
+        show: target.show,
+        focusSectionId: target.focusSectionId ?? null,
+        memory,
+      }),
   );
   useEffect(() => {
     model.start();
@@ -30,13 +40,14 @@ export function UnitPage({ target, context, openLesson, close }: LessonsDestinat
   const academy = context.academies.find((item) => item.id.toLowerCase() === target.academyId.toLowerCase());
   const known = context.academies.length > 0;
   useLayoutEffect(() => model.setContext({ academy, known, refreshCount: context.refreshCount }), [model, academy, known, context.refreshCount]);
-  return <UnitView context={context} model={model} academyName={academy?.name ?? ""} openLesson={openLesson} close={close} signOut={context.shell.signOut} />;
+  return <UnitView context={context} model={model} academyName={academy?.name ?? ""} backLabel={target.backLabel ?? "Lessons"} openLesson={openLesson} close={close} signOut={context.shell.signOut} />;
 }
 
 function UnitView({
   context,
   model,
   academyName,
+  backLabel,
   openLesson,
   close,
   signOut,
@@ -44,12 +55,14 @@ function UnitView({
   context: LessonsDestinationProps<UnitTarget>["context"];
   model: UnitModel;
   academyName: string;
+  backLabel: string;
   openLesson: LessonsDestinationProps<UnitTarget>["openLesson"];
   close: () => void;
   signOut: () => void;
 }) {
   const state = useModel(model);
   const { colors } = useTheme();
+  const hour12 = useHour12();
   const page = state.phase === "ready" ? state.value : null;
   const name = page?.academy.name ?? academyName;
   const scroll = useRef<ScrollViewInstance>(null);
@@ -73,7 +86,8 @@ function UnitView({
       model.restored();
       return;
     }
-    const y = rowY.current.get(restore.lessonId);
+    const targetId = restore.kind === "section" ? `section:${restore.sectionId}` : `lesson:${restore.lessonId}`;
+    const y = rowY.current.get(targetId);
     if (listY.current === null || y === undefined) return;
     // About a third down the viewport, leaving the row and its section in view.
     scroll.current.scrollTo({ y: Math.max(0, listY.current + y - viewport.current * 0.4), animated: false });
@@ -87,7 +101,7 @@ function UnitView({
   }, [model, page, applyRestore]);
 
   const onScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => model.saveOffset(event.nativeEvent.contentOffset.y);
-  const rows = page ? unitRows(page.children, state.expanded, name) : [];
+  const rows = page ? unitRows(page.children, state.expanded, name, undefined, hour12) : [];
   const progress = page ? unitProgress(page.unit.lessons) : null;
 
   return (
@@ -107,7 +121,7 @@ function UnitView({
         <LearningHeader context={context} onSelectionChange={close} />
         <Pressable onPress={close} accessibilityRole="button" style={styles.back}>
           <Icon name="chevron-left" size={16} color={colors.primary} />
-          <Text variant="bodyStrong" tone="primary">Lessons</Text>
+          <Text variant="bodyStrong" tone="primary">{backLabel}</Text>
         </Pressable>
       </View>
       {state.refreshError ? <InlineFeedback tone="warning" title={state.refreshError} actionLabel={PAGE_MESSAGES.retry} onAction={() => model.refresh()} /> : null}
@@ -147,9 +161,14 @@ function UnitView({
               <View
                 key={row.kind === "section" ? row.id : row.row.id}
                 onLayout={(event: LayoutChangeEvent) => {
-                  if (row.kind !== "lesson") return;
-                  rowY.current.set(row.row.id, event.nativeEvent.layout.y);
-                  if (model.restore?.kind === "lesson" && model.restore.lessonId === row.row.id) requestAnimationFrame(applyRestore);
+                  const key = row.kind === "section" ? `section:${row.id}` : `lesson:${row.row.id}`;
+                  rowY.current.set(key, event.nativeEvent.layout.y);
+                  if (
+                    (model.restore?.kind === "lesson" && row.kind === "lesson" && model.restore.lessonId === row.row.id) ||
+                    (model.restore?.kind === "section" && row.kind === "section" && model.restore.sectionId === row.id)
+                  ) {
+                    requestAnimationFrame(applyRestore);
+                  }
                 }}
               >
                 {row.kind === "section" ? (

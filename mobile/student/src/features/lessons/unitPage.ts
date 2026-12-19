@@ -35,7 +35,7 @@ export function sectionCount(counts: LessonCounts): string | null {
  * are numbered over the whole unit (collapsed sections included), so a number never changes with expansion;
  * upcoming first publications have no number yet.
  */
-export function unitRows(children: readonly UnitNode[], expanded: ReadonlySet<string>, academyName: string, locale?: string): UnitRowItem[] {
+export function unitRows(children: readonly UnitNode[], expanded: ReadonlySet<string>, academyName: string, locale?: string, hour12?: boolean): UnitRowItem[] {
   const numbers = lessonNumbers(children);
   const rows: UnitRowItem[] = [];
   const walk = (nodes: readonly UnitNode[], depth: number) => {
@@ -59,7 +59,7 @@ export function unitRows(children: readonly UnitNode[], expanded: ReadonlySet<st
           row: node,
           depth,
           number: position ? String(position).padStart(2, "0") : null,
-          status: lessonStatus(node, academyName, locale),
+          status: lessonStatus(node, academyName, locale, hour12),
           openable: canOpenLesson(node),
         });
       }
@@ -90,6 +90,17 @@ export function pathTo(children: readonly UnitNode[], lessonId: string): string[
       continue;
     }
     const inner = pathTo(node.children, lessonId);
+    if (inner) return [node.id, ...inner];
+  }
+  return null;
+}
+
+/** The section ids leading to and including a target section, outermost first, or `null` when absent. */
+export function pathToSection(children: readonly UnitNode[], sectionId: string): string[] | null {
+  for (const node of children) {
+    if (node.kind !== "section") continue;
+    if (node.id === sectionId) return [node.id];
+    const inner = pathToSection(node.children, sectionId);
     if (inner) return [node.id, ...inner];
   }
   return null;

@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 import type { LessonRow, LessonScope, LessonsService, LibraryAcademy, UnitSummary } from "../../api/studentLessons.ts";
 import {
   ArtworkBanner,
+  Button,
   Hairline,
   Icon,
   InlineFeedback,
@@ -16,7 +17,8 @@ import {
   useTheme,
   type IconName,
 } from "../../design/index.ts";
-import { useModel } from "../../services.tsx";
+import { useHour12, useModel, useServices } from "../../services.tsx";
+import { ContextualSearchField } from "../search/ContextualSearchField.tsx";
 import { useAnnounce } from "../registration/hooks.ts";
 import { AcademiesSheet, AcademySelector, AccountSheet, HomeFrame, HomeHeader, HOME_INSET, Wordmark } from "../home/HomeChrome.tsx";
 import type { HomeContext } from "../home/seams.ts";
@@ -52,10 +54,36 @@ export function LibraryHost({ context, service, openUnit, openLesson }: LibraryH
 
 function LibraryView({ model, context, openUnit, openLesson }: { model: LessonsModel; context: HomeContext; openUnit?: LibraryHostProps["openUnit"]; openLesson?: LibraryHostProps["openLesson"] }) {
   const state = useModel(model);
+  const { searchHistory, preferences } = useServices();
+  const saveHistory = useModel(preferences).value.saveRecentSearches;
+  const [query, setQuery] = useState("");
   const { shell } = context;
   useAnnounce(state.phase === "failed" || state.phase === "blocked" ? state.error : state.refreshError);
   const grouped = context.selection.kind === "all";
   if (!sameSelection(state.selection, context.selection)) return <LibrarySkeleton />;
+
+  const needle = query.trim().toLowerCase();
+  const filteredGroups =
+    state.phase === "ready" && needle
+      ? state.groups.map((group) =>
+          group.status === "ok"
+            ? { ...group, entries: group.entries.filter((entry) => entry.title.toLowerCase().includes(needle)) }
+            : group,
+        )
+      : state.groups;
+  const hasSearchMatch = !needle || filteredGroups.some((g) => g.status !== "ok" || g.entries.length > 0);
+  const handleOpenUnit = openUnit
+    ? (target: UnitTarget, academyName: string) => {
+        void searchHistory.recordViewed({ itemType: "unit", itemId: target.unitId, academyId: target.academyId, title: target.title, academyName, unitId: target.unitId }, saveHistory);
+        openUnit(target);
+      }
+    : undefined;
+  const handleOpenLesson = openLesson
+    ? (target: LessonTarget, academyName: string) => {
+        void searchHistory.recordViewed({ itemType: "lesson", itemId: target.lessonId, academyId: target.academyId, title: target.title, academyName }, saveHistory);
+        openLesson(target);
+      }
+    : undefined;
 
   return (
     <HomeFrame tabbed refreshing={state.refreshing} onRefresh={state.phase === "ready" ? () => model.refresh() : undefined}>
@@ -67,25 +95,46 @@ function LibraryView({ model, context, openUnit, openLesson }: { model: LessonsM
         <LabeledSwitch label={LESSONS_MESSAGES.showAll} value={state.show === "all"} disabled={state.phase === "blocked"}
           onValueChange={(all) => model.setShow(all ? "all" : "mine")} />
       </View>
+      {state.phase === "ready" ? (
+        <ContextualSearchField
+          value={query}
+          onChangeText={setQuery}
+          placeholder="Search lessons"
+          accessibilityLabel="Search lessons"
+        />
+      ) : null}
       {state.refreshError ? <InlineFeedback tone="warning" title={state.refreshError} actionLabel={LESSONS_MESSAGES.retry} onAction={() => model.refresh()} /> : null}
 
       {state.phase === "loading" ? <LibrarySkeleton /> : null}
       {state.phase === "failed" ? <InlineFeedback tone="danger" title={state.error ?? LESSONS_MESSAGES.loadFailed} actionLabel={LESSONS_MESSAGES.retry} onAction={() => model.retry(shell.reloadAcademies)} /> : null}
       {state.phase === "blocked" ? <InlineFeedback tone="warning" title={state.error ?? ""} actionLabel="Sign out" onAction={shell.signOut} /> : null}
-      {state.phase === "ready"
-        ? state.groups.map((group) => (
-            <AcademyGroup
-              key={group.id}
-              group={group}
-              show={state.show}
-              heading={grouped}
-              retrying={state.retrying.has(group.id)}
-              onRetry={() => model.retryAcademy(group.id)}
-              onShowAll={() => model.setShow("all")}
-              openUnit={openUnit}
-              openLesson={openLesson}
-            />
-          ))
+      {state.phase === "ready" && needle && !hasSearchMatch ? (
+        <View style={styles.group}>
+          <Text variant="section" accessibilityRole="header">
+            No matching lessons
+          </Text>
+          <View style={styles.titleRow}>
+            <Button label="Clear search" variant="secondary" size="sm" onPress={() => setQuery("")} />
+            {state.show === "mine" ? <Button label={LESSONS_MESSAGES.showAll} variant="primary" size="sm" onPress={() => model.setShow("all")} /> : null}
+          </View>
+        </View>
+      ) : null}
+      {state.phase === "ready" && hasSearchMatch
+        ? filteredGroups
+            .filter((group) => !needle || group.status !== "ok" || group.entries.length > 0)
+            .map((group) => (
+              <AcademyGroup
+                key={group.id}
+                group={group}
+                show={state.show}
+                heading={grouped}
+                retrying={state.retrying.has(group.id)}
+                onRetry={() => model.retryAcademy(group.id)}
+                onShowAll={() => model.setShow("all")}
+                openUnit={handleOpenUnit ? (target) => handleOpenUnit(target, group.name) : undefined}
+                openLesson={handleOpenLesson ? (target) => handleOpenLesson(target, group.name) : undefined}
+              />
+            ))
         : null}
     </HomeFrame>
   );
@@ -102,7 +151,7 @@ export function LearningHeader({ context, onSelectionChange }: { context: HomeCo
         leading={label ? <AcademySelector label={label} onPress={() => setChoosing(true)} /> : <Wordmark />}
         preferredName={shell.preferredName}
         avatarUrl={shell.avatarUrl}
-        onOpenAccount={() => setAccount(true)}
+        onOpenAccount={shell.openProfile ?? (() => setAccount(true))}
       />
       <AcademiesSheet
         visible={choosing}
@@ -226,7 +275,8 @@ function UnitRow({ unit, divider, onPress }: { unit: UnitSummary; divider: boole
 
 function LessonEntry({ lesson, academyName, divider, onPress }: { lesson: LessonRow; academyName: string; divider: boolean; onPress?: () => void }) {
   const { colors } = useTheme();
-  const status = lessonStatus(lesson, academyName);
+  const hour12 = useHour12();
+  const status = lessonStatus(lesson, academyName, undefined, hour12);
   const palette = colors.status[status.tone];
   const tint = status.tone === "neutral" ? colors.mutedForeground : palette.foreground;
   return (
